@@ -299,7 +299,8 @@ def explicit_dpb_description(fermi_energy: bool = False) -> ModelDescription:
                 known_issues=tuple(
                     i
                     for i in mode.known_issues
-                    if i.id in ("hall_dis_no_reference", "interpolation_extrapolates")
+                    if i.id
+                    in ("collapsed_m_eff", "hall_dis_no_reference", "interpolation_extrapolates")
                     or (fermi_energy and i.id == "fermi_energy_in_gap")
                 ),
                 stages=tuple(
