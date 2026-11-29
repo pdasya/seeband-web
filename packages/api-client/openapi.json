@@ -1369,7 +1369,7 @@
                               "parameters": [
                                 {
                                   "name": "m_eff",
-                                  "meaning": "band mass ratio m2/m1, the sign sets the type of band 2",
+                                  "meaning": "single-valley mass ratio m₂/m₁, the sign sets the type of band 2. S alone assumes equal scattering prefactors, so the ratio also sets band 2's conductivity weight N₂/(N₁|m₂/m₁|)",
                                   "unit": "dimensionless",
                                   "role": "fitted",
                                   "scattering": [
@@ -1635,7 +1635,7 @@
                               "parameters": [
                                 {
                                   "name": "m_eff",
-                                  "meaning": "band mass ratio m2/m1, the sign sets the type of band 2",
+                                  "meaning": "single-valley mass ratio m₂/m₁, the sign sets the type of band 2",
                                   "unit": "dimensionless",
                                   "role": "fitted",
                                   "scattering": [
@@ -2147,7 +2147,7 @@
                               "parameters": [
                                 {
                                   "name": "m_eff",
-                                  "meaning": "band mass ratio m2/m1, the sign sets the type of band 2",
+                                  "meaning": "single-valley mass ratio m₂/m₁, the sign sets the type of band 2",
                                   "unit": "dimensionless",
                                   "role": "fitted",
                                   "scattering": [
@@ -2484,7 +2484,7 @@
                                 },
                                 {
                                   "name": "m1",
-                                  "meaning": "absolute mass of band 1",
+                                  "meaning": "single-valley mass |m₁| of band 1, not its density-of-states mass N₁^(2/3)|m₁|",
                                   "unit": "m_e",
                                   "role": "fitted",
                                   "scattering": [
@@ -2730,7 +2730,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "example": "\"bf5be25a21c681edd6b4bbde0d16ad15\""
+                "example": "\"d5c26f01c2403c5e3ff3ba4798a86260\""
               }
             }
           },
