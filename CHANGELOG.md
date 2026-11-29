@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- P20 (#177, PH-13): the scale factor of the ported two-band thermal
+  conductivity now multiplies its bipolar term too, so κ(s) = s·κ(1). Every
+  caller passes 1, so no calculated value changes.
+
 - Fits of compensated two-band data no longer end as failed. In legacy DPB, an
   S stage that removes band 2 (m₂/m₁ → 0, where R_H is not finite) now stops
   the fit as `stalled` with the termination `non_finite_prediction`, keeping
