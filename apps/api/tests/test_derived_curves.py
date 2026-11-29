@@ -23,10 +23,17 @@ BY_BAND_COLUMNS = {
 }
 MU = {"chemical_potential": ["chemical_potential_k"]}
 SIGMA = {"electrical_conductivity": ["electrical_conductivity_s_per_m"]}
-# κ_e = LσT, and κ_e = L₀σT with the constant Sommerfeld L₀ for comparison.
+# κ_e = LσT, for two bands κ_bip = L_bip σT, and κ_e = L₀σT with the constant L₀.
 KAPPA = {
     "thermal_conductivity": [
         "thermal_conductivity_w_per_m_k",
+        "thermal_conductivity_sommerfeld_w_per_m_k",
+    ]
+}
+KAPPA_TWO = {
+    "thermal_conductivity": [
+        "thermal_conductivity_w_per_m_k",
+        "thermal_conductivity_bipolar_w_per_m_k",
         "thermal_conductivity_sommerfeld_w_per_m_k",
     ]
 }
@@ -68,7 +75,7 @@ OFFERED: dict[str, dict[str, list[str]]] = {
         **BY_BAND_COLUMNS,
         **MU,
         **SIGMA,
-        **KAPPA,
+        **KAPPA_TWO,
         **L_TWO,
     },
     "dpb_s_rho_rh": {
@@ -77,7 +84,7 @@ OFFERED: dict[str, dict[str, list[str]]] = {
         **BY_BAND_COLUMNS,
         **MU,
         **SIGMA,
-        **KAPPA,
+        **KAPPA_TWO,
         **L_TWO,
     },
 }

@@ -61,7 +61,13 @@ def test_thermal_conductivity_uses_the_same_scattering_scale(model_id: str) -> N
             t, parameters["m_eff"], parameters["band_gap"], parameters["fermi_energy"], 1.0
         )
         expected = t * (lorenz[0] * sigma[0] + lorenz[1] * sigma[1])
-        expected += t * sigma[0] * sigma[1] / total_sigma * (own_s[0] - own_s[1]) ** 2
+        bipolar = t * sigma[0] * sigma[1] / total_sigma * (own_s[0] - own_s[1]) ** 2
+        np.testing.assert_allclose(
+            thermal.curves["thermal_conductivity_bipolar_w_per_m_k"],
+            bipolar,
+            rtol=1e-10,
+            atol=1e-18,
+        )
         # Also cross-check individual points; P11 tests the complete-grid sum separately.
         for temperature in t:
             point = model.calculate(

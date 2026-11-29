@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Two-band L and κ_e leave the bipolar part out (#292 follow-up). L is now
+  w₁L₁ + w₂L₂ and κ_e = LσT; the bipolar part w₁w₂(S₁ − S₂)² is reported
+  apart as `lorenz_number_bipolar_w_ohm_per_k2` and as
+  κ_bip = L_bip σT, drawn dotted on the κ_e graph. κ_e + κ_bip equals the
+  former κ_e and the desktop's. The demo DPB fit's L now peaks near
+  1.6 × 10⁻⁸ W·Ω/K² instead of 7.8 × 10⁻⁸. The L graph no longer draws the
+  bipolar part.
+
 - L(T) and κ_e graphs (#292 follow-up): for two bands the L graph also draws
   the bipolar part w₁w₂(S₁ − S₂)² of the total, dotted, beside each band's own
   L, and every L graph shows one band's degenerate limit (π²/3)(k_B/e)² and

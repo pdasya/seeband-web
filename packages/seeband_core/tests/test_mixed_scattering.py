@@ -154,10 +154,13 @@ def test_intrinsic_dilute_mixed_lorenz_retains_temperature_dependent_band_weight
     t = result.temperature_k
     relative = p["B"] * (t + 300 * p["C"]) / (t + 300 * p["D"])
     # Symmetric intrinsic bands have eta=-gap/(2T), opposite S, and L_i=2(kB/e)^2.
-    expected = (mm.kB / mm.e) ** 2 * (
-        2 + 4 * relative / (1 + relative) ** 2 * (2 + p["band_gap"] / (2 * t)) ** 2
+    # L is w₁L₁ + w₂L₂ = 2, and the bipolar part w₁w₂(S₁ − S₂)² comes apart.
+    unit = (mm.kB / mm.e) ** 2
+    bipolar = unit * 4 * relative / (1 + relative) ** 2 * (2 + p["band_gap"] / (2 * t)) ** 2
+    np.testing.assert_allclose(result.curves["lorenz_number_w_ohm_per_k2"], 2 * unit, rtol=1e-11)
+    np.testing.assert_allclose(
+        result.curves["lorenz_number_bipolar_w_ohm_per_k2"], bipolar, rtol=1e-11
     )
-    np.testing.assert_allclose(result.curves["lorenz_number_w_ohm_per_k2"], expected, rtol=1e-11)
 
 
 @pytest.mark.parametrize("name", ["C", "D"])

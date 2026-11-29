@@ -67,10 +67,10 @@ const THERMAL_CONDUCTIVITY = "thermal_conductivity_w_per_m_k";
 const LORENZ = "lorenz_number_w_ohm_per_k2";
 const LORENZ_BAND_1 = "lorenz_number_band_1_w_ohm_per_k2";
 const LORENZ_BAND_2 = "lorenz_number_band_2_w_ohm_per_k2";
-const LORENZ_BIPOLAR = "lorenz_number_bipolar_w_ohm_per_k2";
 const LORENZ_DEGENERATE = "lorenz_number_degenerate_limit_w_ohm_per_k2";
 const LORENZ_NONDEGENERATE = "lorenz_number_nondegenerate_limit_w_ohm_per_k2";
 const THERMAL_SOMMERFELD = "thermal_conductivity_sommerfeld_w_per_m_k";
+const THERMAL_BIPOLAR = "thermal_conductivity_bipolar_w_per_m_k";
 const CARRIERS_BAND_1 = "carrier_concentration_band_1_per_cm3";
 const CARRIERS_BAND_2 = "carrier_concentration_band_2_per_cm3";
 
@@ -506,17 +506,21 @@ function referenceOf(
   name: string,
   factor: number,
   label: string,
+  labelBelow = false,
 ): ReferenceLine[] {
   const value = result?.curves[name]?.find(
     (entry): entry is number => entry !== null && Number.isFinite(entry),
   );
-  return value === undefined ? [] : [{ value: value * factor, label }];
+  return value === undefined
+    ? []
+    : [{ value: value * factor, label, ...(labelBelow ? { labelBelow } : {}) }];
 }
 
 function thermalConductivityView(
   mode: FitModeDescription | undefined,
   derived: CalcResponse | null,
 ): ChartTabView {
+  const bands = derived?.curves[THERMAL_BIPOLAR] !== undefined;
   return derivedView("thermal_conductivity", mode, derived, {
     curves: (result) => [
       ...curveOf(result, THERMAL_CONDUCTIVITY, 1, text.thermalConductivity, {
@@ -529,10 +533,17 @@ function thermalConductivityView(
         text.thermalConductivitySommerfeld,
         { color: "orange", dashed: true },
       ),
+      // Two bands: the bipolar part, which κ_e = LσT leaves out, on its own.
+      ...curveOf(result, THERMAL_BIPOLAR, 1, text.thermalConductivityBipolar, {
+        color: "teal",
+        dotted: true,
+      }),
     ],
     yAxisTitle: text.axes.thermalConductivity,
     description: text.thermalConductivityDescription,
-    note: text.thermalConductivityNote,
+    note: bands
+      ? `${text.thermalConductivityNote} ${text.thermalConductivityBipolarNote}`
+      : text.thermalConductivityNote,
   });
 }
 
@@ -543,7 +554,7 @@ function lorenzView(
   const bands = derived?.curves[LORENZ_BAND_1] !== undefined;
   return derivedView("lorenz_number", mode, derived, {
     curves: (result) => [
-      ...curveOf(result, LORENZ, 1e8, bands ? text.lorenzTotal : text.lorenz, {
+      ...curveOf(result, LORENZ, 1e8, text.lorenz, {
         color: "blue",
       }),
       ...curveOf(result, LORENZ_BAND_1, 1e8, text.band1, {
@@ -554,10 +565,6 @@ function lorenzView(
         color: "teal",
         dashed: true,
       }),
-      ...curveOf(result, LORENZ_BIPOLAR, 1e8, text.lorenzBipolar, {
-        color: "blue",
-        dotted: true,
-      }),
     ],
     referenceLines: (result) => [
       ...referenceOf(result, LORENZ_DEGENERATE, 1e8, text.lorenzDegenerate),
@@ -566,6 +573,8 @@ function lorenzView(
         LORENZ_NONDEGENERATE,
         1e8,
         text.lorenzNondegenerate,
+        // Nondegenerate bands lie on this line, so its label goes under it.
+        true,
       ),
     ],
     yAxisTitle: text.axes.lorenz,

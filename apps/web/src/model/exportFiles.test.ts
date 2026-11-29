@@ -490,7 +490,7 @@ test("a graph file exports absolute L for total and bands in SI units only", () 
       { unit: "K", per_kelvin: 1 },
     ),
   ).toBe(
-    "Temperature [K]\tLorenz number L [W*Ohm/K^2]\t" +
+    "Temperature [K]\tLorenz number L, without bipolar part [W*Ohm/K^2]\t" +
       "Lorenz number of band 1 [W*Ohm/K^2]\tLorenz number of band 2 [W*Ohm/K^2]\n" +
       "100\t4.88e-8\t2e-8\t1.8e-8\n200\t\t2.1e-8\t1.9e-8\n",
   );

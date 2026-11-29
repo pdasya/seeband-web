@@ -651,6 +651,33 @@ describe("the additional graphs", () => {
     expect(view.note).toContain("L₀");
   });
 
+  test("two bands draw κ_bip apart, as κ_e = LσT leaves it out", () => {
+    const view = chartTabView(
+      "thermal_conductivity",
+      mode("dpb_s_rho"),
+      { data: {}, interpolation: NO_INTERPOLATION, energy: KELVIN },
+      null,
+      {
+        temperature_k: [100, 200],
+        curves: {
+          thermal_conductivity_w_per_m_k: [0.5, 1],
+          thermal_conductivity_bipolar_w_per_m_k: [0.1, 0.3],
+          thermal_conductivity_sommerfeld_w_per_m_k: [0.4, 0.6],
+        },
+        known_issues: [],
+        rmse: {},
+      },
+    );
+    expect(view.curves.map(({ label }) => label)).toEqual([
+      "κ_e = LσT",
+      "κ_e = L₀σT, L₀ constant",
+      "κ_bip, bipolar",
+    ]);
+    expect(view.curves[2]?.dotted).toBe(true);
+    expect(view.curves[2]?.values).toEqual([0.1, 0.3]);
+    expect(view.note).toContain("κ_e + κ_bip");
+  });
+
   describe("L(T)", () => {
     const at = (id: string, curves: Record<string, number[]>) =>
       chartTabView(
@@ -672,14 +699,14 @@ describe("the additional graphs", () => {
       expect(view.note).toContain("L₀ = π²/3 (k_B/e)²");
     });
 
-    test("two bands say which line is the total L and which each band's", () => {
+    test("two bands say which line is L and which each band's", () => {
       const view = at("dpb_s_rho", {
         lorenz_number_w_ohm_per_k2: [5e-8, 8e-8],
         lorenz_number_band_1_w_ohm_per_k2: [2e-8, 2e-8],
         lorenz_number_band_2_w_ohm_per_k2: [2e-8, 2e-8],
       });
       expect(view.curves.map(({ label }) => label)).toEqual([
-        "Total L",
+        "L",
         "band 1",
         "band 2",
       ]);
@@ -693,11 +720,11 @@ describe("the additional graphs", () => {
         [2, 2],
         [2, 2],
       ]);
-      // The total above both bands needs its reason on screen.
-      expect(view.note).toContain("bipolar part");
+      // Where the bipolar part went needs saying on screen.
+      expect(view.note).toContain("leaves out the bipolar heat current");
     });
 
-    test("two bands draw the bipolar part, and both limits as lines", () => {
+    test("two bands leave the bipolar part off L, and draw both limits", () => {
       const view = at("dpb_s_rho", {
         lorenz_number_w_ohm_per_k2: [5e-8, 8e-8],
         lorenz_number_band_1_w_ohm_per_k2: [2e-8, 2e-8],
@@ -707,16 +734,18 @@ describe("the additional graphs", () => {
         lorenz_number_nondegenerate_limit_w_ohm_per_k2: [1.49e-8, 1.49e-8],
       });
       expect(view.curves.map(({ label }) => label)).toEqual([
-        "Total L",
+        "L",
         "band 1",
         "band 2",
-        "bipolar part",
       ]);
-      expect(view.curves[3]?.dotted).toBe(true);
-      expect(view.curves[3]?.values).toEqual([2, 4]);
       expect(view.referenceLines.map(({ label }) => label)).toEqual([
-        "L₀, degenerate limit",
+        "degenerate limit",
         "nondegenerate limit",
+      ]);
+      // Nondegenerate bands lie on the lower line, so its label sits under it.
+      expect(view.referenceLines.map(({ labelBelow }) => labelBelow)).toEqual([
+        undefined,
+        true,
       ]);
       expect(view.referenceLines[0]?.value).toBeCloseTo(2.44, 12);
       expect(view.referenceLines[1]?.value).toBeCloseTo(1.49, 12);

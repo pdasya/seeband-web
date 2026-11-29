@@ -52,7 +52,7 @@ def test_dpb_intrinsic_heat_conductivity_can_round_to_zero():
 @pytest.mark.parametrize("scattering", ["acPh", "dis", "ionized"])
 @pytest.mark.parametrize("gap", [2950.0, 4000.0])
 def test_model_lorenz_remains_finite_when_absolute_conductivities_underflow(scattering, gap):
-    from seeband_core.band_models import LORENZ_CURVE
+    from seeband_core.band_models import LORENZ_BIPOLAR_CURVE, LORENZ_CURVE
     from seeband_core.model_catalog import registry
     from seeband_core.model_interface import CurveRequest
     from seeband_core.model_scales import default_start
@@ -73,8 +73,12 @@ def test_model_lorenz_remains_finite_when_absolute_conductivities_underflow(scat
             CurveRequest(mode.id, parameters, 2, 2, 1, scattering, "lorenz_number")
         )
     moment = 4 if scattering == "ionized" else 2
-    expected = (te.kB / te.e) ** 2 * (moment + (moment + gap / 4.0) ** 2)
-    np.testing.assert_allclose(result.curves[LORENZ_CURVE], expected, rtol=1e-11)
+    # L is the band term; the bipolar term comes apart.
+    unit = (te.kB / te.e) ** 2
+    np.testing.assert_allclose(result.curves[LORENZ_CURVE], unit * moment, rtol=1e-11)
+    np.testing.assert_allclose(
+        result.curves[LORENZ_BIPOLAR_CURVE], unit * (moment + gap / 4.0) ** 2, rtol=1e-11
+    )
 
 
 @pytest.mark.parametrize("scattering", ["acPh", "dis", "ionized"])
