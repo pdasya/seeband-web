@@ -628,7 +628,7 @@ describe("the parameters as CSV", () => {
       "band_gap,E_g,position of band 2,eV,0.077555999358,at bound",
     );
     expect(lines.find((line) => line.startsWith("m_eff,"))).toMatch(
-      /^m_eff,m₂\/m₁,"band mass ratio m2\/m1, the sign sets the type of band 2",,/,
+      /^m_eff,m₂\/m₁,"single-valley mass ratio m₂\/m₁, the sign sets the type of band 2",,/,
     );
     expect(lines.slice(-2)).toEqual([
       "band_1_degeneracy,N1,band degeneracies,,1,fixed",

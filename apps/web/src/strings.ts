@@ -519,7 +519,7 @@ export const STRINGS = {
       conductivity: "σ, S/m",
       thermalConductivity: "κ_e, W/(m·K)",
       lorenz: "L / (10⁻⁸ W·Ω/K²)",
-      carrierConcentration: "n, cm⁻³",
+      carrierConcentration: "n (holes < 0), cm⁻³",
     },
     quantityTabs: {
       seebeck: {
@@ -590,7 +590,7 @@ export const STRINGS = {
     thermalConductivityNote:
       "The electronic part only, without the bipolar part; the lattice part is not modelled. The dashed line uses the constant L₀ = 2.44 × 10⁻⁸ W·Ω/K² with the same σ, for comparison.",
     carrierConcentrationDescription:
-      "Chart of the carrier concentration of each band against temperature",
+      "Chart of the carrier concentration of each band against temperature. Electron densities are positive and hole densities negative.",
     carrierConcentrationRelative:
       "With no R_H data, n uses m₁ = 1, so its size is not measured. Compare the bands, not the values.",
     band1: "band 1",
@@ -930,9 +930,9 @@ export const STRINGS = {
       seebeck_band_1_v_per_k: "Seebeck coefficient of band 1 [V/K]",
       seebeck_band_2_v_per_k: "Seebeck coefficient of band 2 [V/K]",
       carrier_concentration_band_1_per_cm3:
-        "Carrier concentration of band 1 [1/cm^3]",
+        "Carrier concentration of band 1, holes negative [1/cm^3]",
       carrier_concentration_band_2_per_cm3:
-        "Carrier concentration of band 2 [1/cm^3]",
+        "Carrier concentration of band 2, holes negative [1/cm^3]",
     },
     // Curves of an energy, which the API gives in K, in the unit the screen shows them in.
     energyCurves: {

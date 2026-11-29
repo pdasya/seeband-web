@@ -128,18 +128,35 @@ _ENERGY_DISPLAY: dict[str, Any] = {
 }
 
 
-def _parameter(entry: dict[str, Any]) -> ParameterSpec:
+# P20 (#177): the desktop wording leaves out conventions that the web states. #252 made m₁ the
+# mass of one valley, not the total density-of-states mass N₁^(2/3)m₁ (PH-09). With S alone, the
+# relative scattering prefactor is fixed at 1, so m₂/m₁ also sets band 2's weight (PH-10).
+_MODE_MEANINGS = {
+    ("dpb_s", "m_eff"): (
+        "single-valley mass ratio m₂/m₁, the sign sets the type of band 2. S alone assumes equal "
+        "scattering prefactors, so the ratio also sets band 2's conductivity weight N₂/(N₁|m₂/m₁|)"
+    ),
+    ("dpb_s_rho", "m_eff"): "single-valley mass ratio m₂/m₁, the sign sets the type of band 2",
+    ("dpb_s_rho_rh", "m_eff"): "single-valley mass ratio m₂/m₁, the sign sets the type of band 2",
+    ("dpb_s_rho_rh", "m1"): (
+        "single-valley mass |m₁| of band 1, not its density-of-states mass N₁^(2/3)|m₁|"
+    ),
+}
+
+
+def _parameter(entry: dict[str, Any], mode_id: str = "") -> ParameterSpec:
     slider = entry["slider"]
     # The web bounds replace the desktop's where the table records a deviation, such as D1.
     bounds = entry.get("web_fit_bounds") or entry.get("default_fit_bounds")
     fit_scale = entry.get("web_fit_scale", entry["fit_scale"])
     return ParameterSpec(
         name=entry["name"],
-        meaning=(
+        meaning=_MODE_MEANINGS.get(
+            (mode_id, entry["name"]),
             {
                 "A": "conductivity normalization at 300 K",
                 "B": "relative band conductivity normalization",
-            }.get(entry["name"], entry["meaning"])
+            }.get(entry["name"], entry["meaning"]),
         ),
         unit="S/m" if entry["name"] == "A" else entry["unit"],
         role=entry["role"],
@@ -164,7 +181,7 @@ def _fit_mode(entry: dict[str, Any]) -> FitMode:
     return FitMode(
         id=entry["id"],
         quantities=FIT_MODE_QUANTITIES[entry["fit_mode"]],
-        parameters=tuple(_parameter(parameter) for parameter in entry["parameters"]),
+        parameters=tuple(_parameter(parameter, entry["id"]) for parameter in entry["parameters"]),
         scattering=("acPh", "dis", "acPhDis", "ionized"),
         default_scattering=scattering.get("default", "acPh"),
         iterative=iteration["kind"] == "iterative",
