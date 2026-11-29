@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 from seeband_core import math_module as mm
-from seeband_core.band_models import DpbModel
+from seeband_core.band_models import REFERENCE_CURVES, DpbModel
 from seeband_core.explicit_transport import (
     explicit_curves,
     explicit_diagram,
@@ -98,6 +98,8 @@ def test_migrated_curves_match_legacy_transport(sign, scattering):
             .calculate(CurveRequest("dpb_s_rho_rh", old_p, 100.0, 800.0, 3, scattering, kind, 2, 6))
             .curves
         )
+        # `calculate` adds the comparison curves for both band descriptions alike.
+        expected = {k: v for k, v in expected.items() if k not in REFERENCE_CURVES}
         actual = explicit_curves(
             settings, "dpb_s_rho_rh", p, np.linspace(100, 800, 3), scattering, 2, 6, kind
         )

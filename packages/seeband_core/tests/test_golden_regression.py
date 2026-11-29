@@ -34,7 +34,7 @@ import numpy as np
 import pytest
 from seeband_core import fit_module
 from seeband_core import math_module as mm
-from seeband_core.band_models import parabolic_band
+from seeband_core.band_models import REFERENCE_CURVES, parabolic_band
 from seeband_core.model_catalog import registry as default_registry
 from seeband_core.model_interface import (
     Bounds,
@@ -617,7 +617,11 @@ def replay(mode: str, scattering: str | None, call: dict[str, Any]) -> Any:
     fit_mode = "dpb_s_rho_rh" if mode == "d1" else mode
     model = default_registry.get(fit_mode.partition("_")[0])
     curve = model.calculate(curve_request(fit_mode, scattering, call))
-    return [curve.temperature_k, *curve.curves.values()]
+    # The desktop has none of the web's comparison curves, such as κ_e with the constant L₀.
+    return [
+        curve.temperature_k,
+        *(values for name, values in curve.curves.items() if name not in REFERENCE_CURVES),
+    ]
 
 
 def flat(value: Any) -> Iterator[float]:

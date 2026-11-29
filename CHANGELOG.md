@@ -9,6 +9,18 @@
   start outside its carrier branch instead of an internal error. No
   calculated value or fit result changes.
 
+- L(T) and κ_e graphs (#292 follow-up): for two bands the L graph also draws
+  the bipolar part w₁w₂(S₁ − S₂)² of the total, dotted, beside each band's own
+  L, and every L graph shows one band's degenerate limit (π²/3)(k_B/e)² and
+  nondegenerate limit (λ + 2)(k_B/e)² as lines. The κ_e graph adds
+  κ_e = L₀σT with the constant Sommerfeld L₀ for comparison. The values of L
+  and κ_e do not change; the new curves are also exported.
+
+- P39 (#292): show the absolute model Lorenz number on a 10⁻⁸ W·Ω/K² scale and
+  export the total and per-band values directly in W·Ω/K². SPB and DPB now
+  return L directly from the model moments, and κ_e = LσT from the same L, so
+  the two cannot drift apart.
+
 - A file chosen in a data slot from the keyboard leaves focus on the slot's
   Remove button again when the page redraws for another reason before the
   read starts; it fell to the page before. The e2e test that a quick live
