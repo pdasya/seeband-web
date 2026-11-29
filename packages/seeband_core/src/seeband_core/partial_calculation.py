@@ -57,7 +57,10 @@ def partial_curve(
     from seeband_core.band_models import (
         _CURVE_NAMES,
         LORENZ_BAND_CURVES,
+        LORENZ_BIPOLAR_CURVE,
         LORENZ_CURVE,
+        LORENZ_LIMIT_CURVES,
+        THERMAL_SOMMERFELD_CURVE,
         DpbModel,
         SpbModel,
     )
@@ -100,10 +103,12 @@ def partial_curve(
             names = (
                 tuple(CURVE_NAMES[q] for q in mode.quantities)
                 if request.kind == "measured"
-                else (LORENZ_CURVE, *LORENZ_BAND_CURVES)
+                else (LORENZ_CURVE, *LORENZ_BAND_CURVES, LORENZ_BIPOLAR_CURVE, *LORENZ_LIMIT_CURVES)
                 if request.kind == "lorenz_number" and isinstance(model, DpbModel)
-                else (LORENZ_CURVE,)
+                else (LORENZ_CURVE, *LORENZ_LIMIT_CURVES)
                 if request.kind == "lorenz_number"
+                else (*_CURVE_NAMES[request.kind], THERMAL_SOMMERFELD_CURVE)
+                if request.kind == "thermal_conductivity"
                 else _CURVE_NAMES[request.kind]
             )
             temperatures = np.linspace(

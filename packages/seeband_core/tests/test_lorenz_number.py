@@ -4,7 +4,13 @@ import math
 
 import numpy as np
 import pytest
-from seeband_core.band_models import LORENZ_BAND_CURVES, LORENZ_CURVE
+from seeband_core.band_models import (
+    LORENZ_BAND_CURVES,
+    LORENZ_BIPOLAR_CURVE,
+    LORENZ_CURVE,
+    LORENZ_LIMIT_CURVES,
+    THERMAL_SOMMERFELD_CURVE,
+)
 from seeband_core.math_module import e, kB
 from seeband_core.model_catalog import registry
 from seeband_core.model_interface import CurveRequest
@@ -104,7 +110,7 @@ def test_one_band_l_is_kappa_over_sigma_t(scattering: str) -> None:
         np.asarray(sigma.curves["electrical_conductivity_s_per_m"]) * lorenz.temperature_k
     )
     np.testing.assert_allclose(lorenz.curves[LORENZ_CURVE], expected, rtol=1e-12)
-    assert set(lorenz.curves) == {LORENZ_CURVE}
+    assert set(lorenz.curves) == {LORENZ_CURVE, *LORENZ_LIMIT_CURVES}
 
 
 @pytest.mark.parametrize("scattering", ["acPh", "dis", "acPhDis", "ionized"])
@@ -129,8 +135,17 @@ def test_two_bands_give_the_effective_l_and_each_band_s(scattering: str) -> None
     l1, l2 = (np.asarray(lorenz.curves[name]) for name in LORENZ_BAND_CURVES)
     weighted = (l1 * s1 + l2 * s2) / (s1 + s2)
     effective = np.asarray(lorenz.curves[LORENZ_CURVE])
-    assert set(lorenz.curves) == {LORENZ_CURVE, *LORENZ_BAND_CURVES}
+    assert set(lorenz.curves) == {
+        LORENZ_CURVE,
+        *LORENZ_BAND_CURVES,
+        LORENZ_BIPOLAR_CURVE,
+        *LORENZ_LIMIT_CURVES,
+    }
     assert np.all(effective >= weighted * (1 - 1e-12))
+    # The bipolar curve is exactly the part of the total above the σ-weighted band L.
+    bipolar = np.asarray(lorenz.curves[LORENZ_BIPOLAR_CURVE])
+    assert np.all(bipolar >= 0)
+    np.testing.assert_allclose(weighted + bipolar, effective, rtol=1e-12)
     thermal = curve("thermal_conductivity").curves["thermal_conductivity_w_per_m_k"]
     np.testing.assert_allclose(effective * (s1 + s2) * lorenz.temperature_k, thermal, rtol=1e-12)
     # Each band alone is a parabolic band, so its L lies between the limits of its scattering.
@@ -263,3 +278,79 @@ def test_modes_without_resistivity_say_why_they_have_no_l() -> None:
         fit_mode = registry.get(model_id).describe().fit_mode(mode_id)
         assert "lorenz_number" not in fit_mode.curve_kinds
         assert fit_mode.unavailable_reason("lorenz_number") == "needs_resistivity"
+
+
+@pytest.mark.parametrize(
+    ("model_id", "scattering", "nondegenerate"),
+    [
+        ("spb", "acPh", 2.0),
+        ("spb", "dis", 2.0),
+        ("spb", "acPhDis", 2.0),
+        ("spb", "ionized", 4.0),
+        ("dpb", "acPh", 2.0),
+        ("dpb", "ionized", 4.0),
+    ],
+)
+def test_the_limit_curves_are_one_band_s_degenerate_and_nondegenerate_l(
+    model_id, scattering, nondegenerate
+):
+    """(π²/3)(k/e)² for any λ, and (λ + 2)(k/e)², the variance of a Gamma(λ + 2) window."""
+    result = _curve(model_id, f"{model_id}_s_rho", scattering, "lorenz_number", C=0.1, D=0.2)
+    degenerate_curve, nondegenerate_curve = (
+        np.asarray(result.curves[name]) / UNIT for name in LORENZ_LIMIT_CURVES
+    )
+    np.testing.assert_allclose(degenerate_curve, math.pi**2 / 3, rtol=1e-15)
+    np.testing.assert_allclose(nondegenerate_curve, nondegenerate, rtol=1e-15)
+
+
+@pytest.mark.parametrize(("scattering", "lam"), [("acPh", 0.0), ("dis", 0.0), ("ionized", 2.0)])
+def test_nondegenerate_bipolar_part_is_price_s(scattering, lam):
+    """Price (1956): with both bands nondegenerate, S₁ − S₂ = (k/e)(2λ + 4 + Δ/(k_B T)).
+
+    So the bipolar part is w₁w₂(k/e)²(2λ + 4 + Δ/(k_B T))², whatever μ is. A gap of 25 k_B T
+    with E_F at midgap keeps both η near −12, where Fermi–Dirac corrections are below 1e-5.
+    """
+    temperature = 400.0
+
+    def curve(kind):
+        return _curve(
+            "dpb",
+            "dpb_s_rho",
+            scattering,
+            kind,
+            m_eff=1.0,
+            band_gap=25 * temperature,
+            fermi_energy=12.5 * temperature,
+            B=2.0,
+            G=2.0,
+            low=temperature,
+            high=temperature,
+        )
+
+    lorenz = curve("lorenz_number")
+    sigma = curve("electrical_conductivity_by_band").curves
+    s1, s2 = (np.asarray(sigma[f"electrical_conductivity_band_{i}_s_per_m"]) for i in (1, 2))
+    w1, w2 = s1 / (s1 + s2), s2 / (s1 + s2)
+    expected = w1 * w2 * (2 * lam + 4 + 25.0) ** 2
+    bipolar = np.asarray(lorenz.curves[LORENZ_BIPOLAR_CURVE]) / UNIT
+    np.testing.assert_allclose(bipolar, expected, rtol=1e-4)
+
+
+@pytest.mark.parametrize(
+    ("model_id", "scattering"),
+    [("spb", "acPh"), ("spb", "ionized"), ("dpb", "acPh"), ("dpb", "dis"), ("dpb", "ionized")],
+)
+def test_sommerfeld_kappa_is_l0_sigma_t_beside_the_model_kappa(model_id, scattering):
+    def curve(kind):
+        return _curve(model_id, f"{model_id}_s_rho", scattering, kind)
+
+    thermal = curve("thermal_conductivity").curves
+    sigma = np.asarray(curve("electrical_conductivity").curves["electrical_conductivity_s_per_m"])
+    lorenz = np.asarray(curve("lorenz_number").curves[LORENZ_CURVE])
+    temperature = np.linspace(100.0, 800.0, 5)
+    np.testing.assert_allclose(
+        thermal[THERMAL_SOMMERFELD_CURVE], math.pi**2 / 3 * UNIT * sigma * temperature, rtol=1e-12
+    )
+    np.testing.assert_allclose(
+        thermal["thermal_conductivity_w_per_m_k"], lorenz * sigma * temperature, rtol=1e-11
+    )

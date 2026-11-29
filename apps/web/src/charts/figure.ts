@@ -13,6 +13,8 @@ export interface ChartCurve {
   values: readonly (number | null)[];
   color?: CurveColor;
   dashed?: boolean;
+  /** Dotted, for a part of another curve drawn in the same colour. */
+  dotted?: boolean;
 }
 
 export interface ChartMeasurements {
@@ -221,7 +223,12 @@ export function buildFigure(
       line: {
         color: theme.curves[curveColor(curve, index)],
         width: 2,
-        dash: curve.dashed === true ? "dash" : "solid",
+        dash:
+          curve.dotted === true
+            ? "dot"
+            : curve.dashed === true
+              ? "dash"
+              : "solid",
       },
     };
   });

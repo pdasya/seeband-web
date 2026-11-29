@@ -57,6 +57,7 @@ from seeband_core.model_interface import (
     Quantity,
 )
 from seeband_core.parameter_status import parameter_statuses
+from seeband_core.transport import SCATTERING_LAMBDA
 
 # Any, because calls here spread lists of mixed arguments that mypy cannot match to a signature.
 _CORE: Any = fit_module.PB_fit()
@@ -88,6 +89,34 @@ LORENZ_BAND_CURVES = (
     "lorenz_number_band_1_w_ohm_per_k2",
     "lorenz_number_band_2_w_ohm_per_k2",
 )
+# For two bands, the part w₁w₂(S₁ − S₂)² of the total L that the bipolar heat current carries.
+LORENZ_BIPOLAR_CURVE = "lorenz_number_bipolar_w_ohm_per_k2"
+# The limits of one band's L: (π²/3)(k/e)² when degenerate, (λ + 2)(k/e)² when nondegenerate.
+LORENZ_LIMIT_CURVES = (
+    "lorenz_number_degenerate_limit_w_ohm_per_k2",
+    "lorenz_number_nondegenerate_limit_w_ohm_per_k2",
+)
+
+# κ_e = L₀σT with the Sommerfeld L₀, beside the model's κ_e = LσT.
+THERMAL_SOMMERFELD_CURVE = "thermal_conductivity_sommerfeld_w_per_m_k"
+# Curves for comparison that `calculate` adds, and the desktop never had.
+REFERENCE_CURVES = frozenset({*LORENZ_LIMIT_CURVES, THERMAL_SOMMERFELD_CURVE})
+
+
+def lorenz_limit_curves(temperature_k: np.ndarray, scattering: str | None) -> dict[str, np.ndarray]:
+    """Return one band's degenerate and nondegenerate L as constant curves in W Ω/K².
+
+    With σ(E) ∝ E^(λ+1), the transport window of a nondegenerate band is a Gamma(λ + 2)
+    distribution in E/(k_B T), whose variance is λ + 2. A degenerate band gives the Sommerfeld
+    value π²/3 for any λ. Mixed acPhDis shares λ = 0 between its two mechanisms.
+    """
+    lam = SCATTERING_LAMBDA["acPh" if scattering == "acPhDis" else scattering]
+    unit = (_CORE_MATH.kB / _CORE_MATH.e) ** 2
+    shape = np.shape(temperature_k)
+    return {
+        LORENZ_LIMIT_CURVES[0]: np.full(shape, np.pi**2 / 3 * unit),
+        LORENZ_LIMIT_CURVES[1]: np.full(shape, (lam + 2.0) * unit),
+    }
 
 
 def parabolic_band(
@@ -598,6 +627,28 @@ class _BandModel:
 
     @_reusing_chemical_potential
     def calculate(self, request: CurveRequest) -> CurveResult:
+        """Add the reference curves of L and κ_e to the curves of the model."""
+        result = self._calculate(request)
+        if request.kind == "lorenz_number":
+            _, scattering = self._mode_and_scattering(
+                request.fit_mode, request.scattering, request.explicit_bands
+            )
+            limits = lorenz_limit_curves(result.temperature_k, scattering)
+            return dataclasses.replace(result, curves=dict(result.curves) | limits)
+        if request.kind == "thermal_conductivity":
+            # κ_e as if L were the Sommerfeld L₀, from the same model σ, for comparison.
+            sigma = self._calculate(dataclasses.replace(request, kind="electrical_conductivity"))
+            sommerfeld = (
+                lorenz_limit_curves(result.temperature_k, None)[LORENZ_LIMIT_CURVES[0]]
+                * np.asarray(sigma.curves["electrical_conductivity_s_per_m"])
+                * result.temperature_k
+            )
+            return dataclasses.replace(
+                result, curves=dict(result.curves) | {THERMAL_SOMMERFELD_CURVE: sommerfeld}
+            )
+        return result
+
+    def _calculate(self, request: CurveRequest) -> CurveResult:
         fit_mode, scattering = self._mode_and_scattering(
             request.fit_mode, request.scattering, request.explicit_bands
         )
@@ -755,6 +806,7 @@ class _BandModel:
         parameters = request.parameters
         ratio = _mode_degeneracy_ratio(request, fit_mode)
         bands: dict[str, np.ndarray] = {}
+        bipolar: np.ndarray | None = None
         if scattering == "ionized":
             from seeband_core.transport import ionized_transport
 
@@ -769,6 +821,7 @@ class _BandModel:
                     LORENZ_BAND_CURVES[0]: predictions["lorenz_band_1"],
                     LORENZ_BAND_CURVES[1]: predictions["lorenz_band_2"],
                 }
+                bipolar = predictions["lorenz_bipolar"]
         elif scattering not in _MOMENT_SCATTERING:
             # Each mechanism needs its own band weight before L may come from the moments.
             raise ValueError(f"No Lorenz moments for scattering {scattering!r}")
@@ -781,7 +834,7 @@ class _BandModel:
                     * (300.0 * _value(parameters, "C") + temperature_k)
                     / (300.0 * _value(parameters, "D") + temperature_k)
                 )
-            effective, band1, band2 = _CORE_MATH.dpb_lorenz_moments(
+            effective, band1, band2, bipolar = _CORE_MATH.dpb_lorenz_moments(
                 temperature_k,
                 _value(parameters, "m_eff") / ratio,
                 _value(parameters, "band_gap"),
@@ -800,7 +853,12 @@ class _BandModel:
         if not np.isfinite(amplitude) or amplitude == 0.0:
             # σ and κ_e are zero, infinite or undefined, so their ratio is too; each band's L stays.
             effective = np.full_like(effective, np.nan)
-        curves = {LORENZ_CURVE: effective} | bands
+            bipolar = None if bipolar is None else np.full_like(bipolar, np.nan)
+        curves = (
+            {LORENZ_CURVE: effective}
+            | bands
+            | ({} if bipolar is None else {LORENZ_BIPOLAR_CURVE: bipolar})
+        )
         # L is κ_e/(σT), so it carries the known issues of both as well as its own.
         issues = tuple(
             dict.fromkeys(
