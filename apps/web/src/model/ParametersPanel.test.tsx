@@ -156,7 +156,7 @@ test("two valence bands show the admissible E_F from the server", async () => {
     {
       name: "fermi_energy",
       band_configuration: "vb_vb",
-      fermi_energy: 500,
+      fermi_energy: 0,
       band_offset_k: 1000,
       mass_ratio: 1,
       band_1_degeneracy: 1,

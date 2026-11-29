@@ -75,6 +75,22 @@ def test_two_valence_bands_just_below_the_higher_edge_conserve_density(gap, mass
         _assert_conserved(densities, target)
 
 
+def test_two_valence_bands_weight_band_two_by_valleys_and_mass():
+    # Population weight N |R|^(3/2), with low-level r = R / N and density mass r N^(5/3).
+    valleys, ratio, gap, fermi_energy = 3.0, -0.5, 1000.0, 900.0
+    mu = mm.dpb_chemPot_diagnostics(
+        TEMPERATURES, gap, ratio / valleys, fermi_energy, valleys
+    ).chemical_potential
+    weight = valleys * mp.mpf(-ratio) ** 1.5
+    with mp.workdps(40):
+        target = _zero_temperature(-fermi_energy) + weight * _zero_temperature(gap - fermi_energy)
+        densities = [
+            _carriers(-root, temperature) + weight * _carriers(gap - root, temperature)
+            for root, temperature in zip(mu, TEMPERATURES, strict=True)
+        ]
+        _assert_conserved(densities, target)
+
+
 @pytest.mark.parametrize("gap", [1000.0, 0.0, -500.0])
 @pytest.mark.parametrize("fermi_energy", [-1e5, -500.0, 0.0, 500.0, 1000.0, 1e5])
 def test_opposite_carrier_bands_always_have_a_root(gap, fermi_energy):

@@ -259,7 +259,6 @@ function useFermiLimit(
     energy !== undefined &&
     configuration !== undefined &&
     configuration !== "vb_cb" &&
-    values.fermi_energy !== undefined &&
     values.band_offset_k !== undefined &&
     values.mass_ratio !== undefined;
   const { data } = useDpbParameterDomain(
@@ -267,7 +266,8 @@ function useFermiLimit(
       ? {
           name: "fermi_energy",
           band_configuration: configuration,
-          fermi_energy: values.fermi_energy as number,
+          // The E_F interval depends only on the other values; a constant keeps one cache entry.
+          fermi_energy: 0,
           band_offset_k: values.band_offset_k as number,
           mass_ratio: values.mass_ratio as number,
           band_1_degeneracy: selection.band1Degeneracy,
@@ -276,10 +276,15 @@ function useFermiLimit(
       : null,
   );
   if (!asked || data === undefined || data.empty) return null;
-  const shown = (core: number) =>
-    `${formatNumber(Number(coreToDisplay(energy, core).toPrecision(4)))} ${unitOf(energy)}`.trim();
-  if (data.upper != null) return text.fermiBelow(shown(data.upper));
-  if (data.lower != null) return text.fermiAbove(shown(data.lower));
+  // Four digits, rounded into the admissible side, so a value beside the edge never looks allowed.
+  const shown = (core: number, round: (value: number) => number) => {
+    const value = coreToDisplay(energy, core);
+    const scale =
+      value === 0 ? 1 : 10 ** (3 - Math.floor(Math.log10(Math.abs(value))));
+    return `${formatNumber(round(value * scale) / scale)} ${unitOf(energy)}`.trim();
+  };
+  if (data.upper != null) return text.fermiBelow(shown(data.upper, Math.floor));
+  if (data.lower != null) return text.fermiAbove(shown(data.lower, Math.ceil));
   return null;
 }
 

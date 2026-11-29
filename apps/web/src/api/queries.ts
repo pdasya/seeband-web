@@ -1,10 +1,5 @@
 import { useSessionStore } from "@/session/store";
-import {
-  keepPreviousData,
-  QueryClient,
-  queryOptions,
-  useQuery,
-} from "@tanstack/react-query";
+import { QueryClient, queryOptions, useQuery } from "@tanstack/react-query";
 
 import { apiClient, type DpbParameterDomainQuery } from "@/api/client";
 import { ApiError, NETWORK_ERROR } from "@/api/errors";
@@ -60,8 +55,13 @@ export function useDpbParameterDomain(query: DpbParameterDomainQuery | null) {
     queryFn: ({ signal }) =>
       apiClient.getDpbParameterDomain(query as DpbParameterDomainQuery, signal),
     enabled: query !== null,
-    // The last interval stays while the next is on its way, so the note does not flicker.
-    placeholderData: keepPreviousData,
+    // The last interval of the same bands stays while the next is on its way, so the note
+    // does not flicker. Another configuration starts with no note.
+    placeholderData: (previous, previousQuery) =>
+      (previousQuery?.queryKey[1] as DpbParameterDomainQuery | null | undefined)
+        ?.band_configuration === query?.band_configuration
+        ? previous
+        : undefined,
     staleTime: Infinity,
   });
 }
