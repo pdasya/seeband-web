@@ -98,9 +98,9 @@ KNOWN_ISSUES: tuple[KnownIssue, ...] = (
         scattering=("ionized",),
         curve_kinds=_DPB_FIT_CURVES,
         affects_fit=True,
-        explanation="Signed-mass DPB weighs band 2 by B/|r| = B N/R, the acoustic-phonon mass law, "
-        "with B held to 0.9-1.1 (1 in S-only). Equal Coulomb scattering in both bands gives N R, "
-        "so B = R^2 would be needed. Explicit DPB lets B reach that benchmark.",
+        explanation="Signed-mass DPB weighs band 2 by B/|r| = B N/R, the acoustic-phonon mass law. "
+        "B's default fit bounds are 0.9-1.1, and S-only fixes B at 1. Equal Coulomb scattering in "
+        "both bands gives N R, so B = R^2: widen B's bounds or use explicit DPB to reach it.",
     ),
     KnownIssue(
         id="interpolation_extrapolates",

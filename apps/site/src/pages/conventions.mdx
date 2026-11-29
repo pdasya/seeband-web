@@ -213,8 +213,10 @@ SeeBand uses the power-law approximation and keeps B independent of M.
 A test checks the band-2 weight at $B=M^2$ against direct Boltzmann integrals
 of the Coulomb lifetime
 ([#247](https://github.com/pdasya/seeband-web/issues/247)). Signed-mass
-(legacy) DPB keeps the acoustic weight $B/\lvert r\rvert$ with B held near 1,
-so its ionized results carry the caution `dpb_ionized_acoustic_weight`.
+(legacy) DPB keeps the acoustic weight $B/\lvert r\rvert$. B's default bounds
+0.9–1.1 keep it near 1, and S-only fixes it at 1, so its ionized results carry
+the caution `dpb_ionized_acoustic_weight`. Widening B's bounds lets a fit reach
+$B=R^2$.
 A two-band fit to p-PbSe also used an adjustable relative mobility, which has
 a different definition from B.
 [Meyer and Bartoli](https://doi.org/10.1103/PhysRevB.31.2353) ·
@@ -459,15 +461,15 @@ independent measurements, and this does not cure overshoot or a poor model.
 Known errors stay flagged where they apply until they are fixed, and results
 and exports name them. The core's registry holds these:
 
-| Issue                         | Severity   | Where it applies                                          | What it means                                                                                                                                      | Tracked in                                               |
-| ----------------------------- | ---------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| `dpb_loop_degeneracy`         | caution    | Legacy DPB S + ρ and S + ρ + $R_H$, N₂/N₁ ≠ 1             | The legacy fit returns m₂/m₁ times N₂/N₁, so the value can leave its bounds.                                                                       | [#85](https://github.com/pdasya/seeband-web/issues/85)   |
-| `collapsed_m_eff`             | unreliable | DPB, with \|m₂/m₁\| below 10⁻⁵                            | The fit can be poorly conditioned, and the band parameters may not be determined separately.                                                       | [#107](https://github.com/pdasya/seeband-web/issues/107) |
-| `fermi_energy_in_gap`         | caution    | DPB, positive valence–conduction gap, $0 \le E_F \le E_g$ | The same carrier target throughout the interval makes the Fermi energy unidentifiable from transport.                                              | [#107](https://github.com/pdasya/seeband-web/issues/107) |
-| `no_chemical_potential`       | unreliable | SPB, with $E_F$ outside the band                          | There are no carriers at T = 0, so no μ(T) exists, and the calculation fails explicitly.                                                           | [#106](https://github.com/pdasya/seeband-web/issues/106) |
-| `hall_dis_no_reference`       | caution    | DPB S + ρ + $R_H$ with alloy disorder                     | The desktop fails this fit, so there is no desktop result to compare with.                                                                         | [#71](https://github.com/pdasya/seeband-web/issues/71)   |
-| `dpb_ionized_acoustic_weight` | caution    | Signed-mass DPB with ionized impurities                   | Band 2 has the acoustic-phonon weight $B/\lvert r\rvert$ with B near 1; equal Coulomb scattering needs $B=R^2$. Explicit DPB can fit it.           | [#247](https://github.com/pdasya/seeband-web/issues/247) |
-| `interpolation_extrapolates`  | unreliable | Results whose request is marked as extrapolated           | Current interpolation never extrapolates; the flag stays for results built from older extrapolated points, which would enter the RMSE and the fit. | [#86](https://github.com/pdasya/seeband-web/issues/86)   |
+| Issue                         | Severity   | Where it applies                                          | What it means                                                                                                                                                        | Tracked in                                               |
+| ----------------------------- | ---------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `dpb_loop_degeneracy`         | caution    | Legacy DPB S + ρ and S + ρ + $R_H$, N₂/N₁ ≠ 1             | The legacy fit returns m₂/m₁ times N₂/N₁, so the value can leave its bounds.                                                                                         | [#85](https://github.com/pdasya/seeband-web/issues/85)   |
+| `collapsed_m_eff`             | unreliable | DPB, with \|m₂/m₁\| below 10⁻⁵                            | The fit can be poorly conditioned, and the band parameters may not be determined separately.                                                                         | [#107](https://github.com/pdasya/seeband-web/issues/107) |
+| `fermi_energy_in_gap`         | caution    | DPB, positive valence–conduction gap, $0 \le E_F \le E_g$ | The same carrier target throughout the interval makes the Fermi energy unidentifiable from transport.                                                                | [#107](https://github.com/pdasya/seeband-web/issues/107) |
+| `no_chemical_potential`       | unreliable | SPB, with $E_F$ outside the band                          | There are no carriers at T = 0, so no μ(T) exists, and the calculation fails explicitly.                                                                             | [#106](https://github.com/pdasya/seeband-web/issues/106) |
+| `hall_dis_no_reference`       | caution    | DPB S + ρ + $R_H$ with alloy disorder                     | The desktop fails this fit, so there is no desktop result to compare with.                                                                                           | [#71](https://github.com/pdasya/seeband-web/issues/71)   |
+| `dpb_ionized_acoustic_weight` | caution    | Signed-mass DPB with ionized impurities                   | Band 2 has the acoustic-phonon weight $B/\lvert r\rvert$ and default B bounds 0.9–1.1; equal Coulomb scattering needs $B=R^2$. Widen B's bounds or use explicit DPB. | [#247](https://github.com/pdasya/seeband-web/issues/247) |
+| `interpolation_extrapolates`  | unreliable | Results whose request is marked as extrapolated           | Current interpolation never extrapolates; the flag stays for results built from older extrapolated points, which would enter the RMSE and the fit.                   | [#86](https://github.com/pdasya/seeband-web/issues/86)   |
 
 At low temperatures with both bands deeply dilute, the absolute conductivity
 can still round to zero. For an intrinsic gap this happens near

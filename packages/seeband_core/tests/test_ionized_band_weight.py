@@ -113,3 +113,23 @@ def test_acoustic_weight_matches_deformation_potential_boltzmann_ratio(mass_rati
     core, eta1, eta2 = _core_ratio("acPh", mass_ratio, 0.0, 2, 3, 1.0)
     expected = _boltzmann_ratio(_tau_acoustic, mass_ratio, 2, 3, eta1, eta2)
     np.testing.assert_allclose(core, expected, rtol=1e-7)
+
+
+@pytest.mark.parametrize("mass_ratio", [0.5, 2.0, 4.0])
+@pytest.mark.parametrize("valleys", [1, 3])
+def test_legacy_ionized_weight_is_the_acoustic_mass_law(mass_ratio, valleys):
+    """Signed-mass DPB at B = 1 weighs band 2 by N/R, a factor R² below the Coulomb ratio.
+
+    This pins the reason for `dpb_ionized_acoustic_weight`: if the legacy weight changes, this
+    test fails and prompts removing the flag.
+    """
+    from seeband_core.transport import ionized_transport
+
+    parameters = dict(m_eff=mass_ratio, band_gap=150.0, fermi_energy=100.0, m1=M1, A=1.0, B=1.0)
+    legacy = ionized_transport(TEMPERATURES_K, parameters, "dpb_s_rho", float(valleys))
+    ratio = legacy["electrical_conductivity_band_2"] / legacy["electrical_conductivity_band_1"]
+    mu_k = legacy["chemical_potential"]
+    # Band 1 is a valence band and band 2, with positive R, a conduction band at the gap.
+    eta1, eta2 = -mu_k / TEMPERATURES_K, (mu_k - 150.0) / TEMPERATURES_K
+    coulomb = _boltzmann_ratio(_tau_coulomb, mass_ratio, 1, valleys, eta1, eta2)
+    np.testing.assert_allclose(ratio * mass_ratio**2, coulomb, rtol=1e-7)

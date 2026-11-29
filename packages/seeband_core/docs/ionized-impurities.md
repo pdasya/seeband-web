@@ -73,7 +73,8 @@ single-valley mass ratio M and valley-count ratio N. B is an editable fixed
 input in S-only (default 1). With resistivity it is fitted or held. The
 default bounds [0, 10000] admit the conditional Coulomb benchmark B=M²
 throughout the default mass range. The signed-mass legacy path retains the
-acoustic weight B/|r| = BN/R, with B held to 0.9-1.1 (1 in S-only), and its
+acoustic weight B/|r| = BN/R. B's default fit bounds are 0.9-1.1 and editable,
+so widening them lets a fit reach B = R^2; S-only fixes B at 1. Its
 ionized results carry the caution `dpb_ionized_acoustic_weight`.
 
 The benchmark assumes isotropic parabolic valleys, the unscreened power law
