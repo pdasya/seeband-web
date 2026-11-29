@@ -2,7 +2,7 @@ import { heldForFit } from "@/model/explicitDpb";
 import { InfoIcon, LockIcon, LockOpenIcon } from "lucide-react";
 import { useId, useState } from "react";
 
-import { useModels } from "@/api/queries";
+import { useDpbParameterDomain, useModels } from "@/api/queries";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
@@ -28,8 +28,8 @@ import {
   type ParameterDescription,
 } from "@/model/parameters";
 import { BoundsEditor } from "@/model/BoundsEditor";
-import { fitModeOf } from "@/model/selection";
-import { isFitActive, useSessionStore } from "@/session/store";
+import { fitModeOf, type FitModeDescription } from "@/model/selection";
+import { isFitActive, useSessionStore, type Selection } from "@/session/store";
 import { Panel } from "@/shell/layout";
 import { STRINGS } from "@/strings";
 import { plainSubscripts, Subscripted } from "@/lib/subscripts";
@@ -58,6 +58,7 @@ function ParameterControl({
   disabled,
   onChange,
   held,
+  limit,
 }: {
   parameter: ParameterDescription;
   /** While a fit moves the values, as it would overwrite a change. */
@@ -67,6 +68,8 @@ function ParameterControl({
   onChange: (value: number) => void;
   /** For a fitted parameter: whether a fit keeps it at its value, and how to change that. */
   held?: { value: boolean; onChange: (held: boolean) => void } | undefined;
+  /** Where the model has a finite chemical potential, when that limits this control. */
+  limit?: string | null | undefined;
 }) {
   const id = useId();
   const hintId = useId();
@@ -224,6 +227,11 @@ function ParameterControl({
         <span>{formatNumber(shownValue(parameter, minimum))}</span>
         <span>{formatNumber(shownValue(parameter, maximum))}</span>
       </div>
+      {limit != null && (
+        <p className="m-0 text-xs text-muted-foreground">
+          <Subscripted text={limit} />
+        </p>
+      )}
       {invalid && (
         <span id={errorId} role="alert" className="text-xs text-destructive">
           <Subscripted
@@ -236,6 +244,48 @@ function ParameterControl({
       )}
     </div>
   );
+}
+
+/** The admissible E_F of explicit bands of one type, from the server, as text. */
+function useFermiLimit(
+  mode: FitModeDescription | undefined,
+  values: Readonly<Record<string, number>>,
+  selection: Selection,
+): string | null {
+  const energy = mode?.parameters.find(({ name }) => name === "fermi_energy");
+  const configuration = selection.bandConfiguration;
+  const asked =
+    selection.parameterization === "explicit_fermi_v1" &&
+    energy !== undefined &&
+    configuration !== undefined &&
+    configuration !== "vb_cb" &&
+    values.fermi_energy !== undefined &&
+    values.band_offset_k !== undefined &&
+    values.mass_ratio !== undefined;
+  const { data } = useDpbParameterDomain(
+    asked
+      ? {
+          name: "fermi_energy",
+          band_configuration: configuration,
+          fermi_energy: values.fermi_energy as number,
+          band_offset_k: values.band_offset_k as number,
+          mass_ratio: values.mass_ratio as number,
+          band_1_degeneracy: selection.band1Degeneracy,
+          band_2_degeneracy: selection.band2Degeneracy,
+        }
+      : null,
+  );
+  if (!asked || data === undefined || data.empty) return null;
+  const shown = (core: number) =>
+    `${formatNumber(Number(coreToDisplay(energy, core).toPrecision(4)))} ${unitOf(energy)}`.trim();
+  if (data.upper != null) return text.fermiBelow(shown(data.upper));
+  if (data.lower != null) return text.fermiAbove(shown(data.lower));
+  return null;
+}
+
+// Energies are shown in K or eV, which read the same in any language.
+function unitOf({ display_unit: unit }: ParameterDescription): string {
+  return unit === "K" || unit === "eV" ? unit : "";
 }
 
 /** The parameters of the chosen fit mode. All of them come from its description. */
@@ -254,6 +304,9 @@ export function ParametersPanel() {
 
   const model = data?.models.find(({ id }) => id === selection.model);
   const mode = fitModeOf(model, selection.fitMode);
+  const values =
+    mode === undefined ? {} : parameterValues(mode, saved[mode.id], selection);
+  const fermiLimit = useFermiLimit(mode, values, selection);
   // Said after a change of model, as values that follow from the other model are easy to miss.
   const notice =
     carried === null
@@ -296,11 +349,8 @@ export function ParametersPanel() {
                   ? customBounds[mode.id]?.[parameter.name]
                   : undefined,
               )}
-              value={
-                parameterValues(mode, saved[mode.id], selection)[
-                  parameter.name
-                ] ?? parameter.core_range.default
-              }
+              value={values[parameter.name] ?? parameter.core_range.default}
+              limit={parameter.name === "fermi_energy" ? fermiLimit : null}
               onChange={(value) => {
                 setParameter(mode.id, parameter.name, value);
               }}

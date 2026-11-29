@@ -6,8 +6,10 @@
   domain in its message, as calculations already do: an SPB Fermi energy
   outside the band, or a Fermi energy at or above the higher edge of two
   valence bands. A zero start `m_eff` in the verified DPB fit now reports a
-  start outside its carrier branch instead of an internal error. No
-  calculated value or fit result changes.
+  start outside its carrier branch instead of an internal error. For two
+  explicit bands of one type, the Parameters panel shows the admissible E_F
+  under its control: below max(0, Δ) for VB+VB and above min(0, Δ) for CB+CB.
+  No calculated value or fit result changes.
 
 - L(T) and κ_e graphs (#292 follow-up): for two bands the L graph also draws
   the bipolar part w₁w₂(S₁ − S₂)² of the total, dotted, beside each band's own

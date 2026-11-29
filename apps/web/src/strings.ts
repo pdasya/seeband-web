@@ -91,6 +91,11 @@ export const STRINGS = {
     fermiReference:
       "E_F counts from the band edge in SPB and from the top of band 1 in DPB, so check it.",
     about: (symbol: string) => `About ${symbol}`,
+    // The admissible E_F of two bands of one type, to 4 digits, with its unit. As the 422 details.
+    fermiBelow: (value: string) =>
+      `Transport needs E_F below ${value}. Above it both valence bands are empty at T = 0, so the model has no carriers.`,
+    fermiAbove: (value: string) =>
+      `Transport needs E_F above ${value}. Below it both conduction bands are empty at T = 0, so the model has no carriers.`,
     // How a parameter is written. Any other shows its name, so a new one needs no change here.
     symbols: {
       band_mass: "m",

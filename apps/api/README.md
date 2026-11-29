@@ -416,7 +416,7 @@ the mixed-band excess conflicts with a supplied historical carrier type.
 `GET /api/dpb/parameter-domain` returns the admissible interval for one
 manual control (`fermi_energy`, `band_offset_k` or `mass_ratio`) at the
 current values of the other parameters. Energies use kelvin. A null endpoint
-is unbounded. The response distinguishes inclusive endpoints and empty intervals.
+is unbounded. The response distinguishes inclusive endpoints and empty intervals. The web Parameters panel uses it for `fermi_energy` in VB+VB and CB+CB, and shows the limit under the E_F control.
 In VB+CB the interval includes exact electron–hole compensation, including
 the whole gap when the bands are separated. With overlapping bands the
 compensation energy depends on the mass ratio and both valley multiplicities.
