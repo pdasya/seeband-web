@@ -341,10 +341,8 @@ def explicit_curves(
     channel_fraction = np.exp(log_channels - log_total[:, None])
     sb, lb = np.asarray(s_bands).T, np.asarray(l_bands).T
     seebeck_parts = channel_fraction * sb
-    total_l = (
-        np.sum(channel_fraction * lb, axis=1)
-        + np.prod(channel_fraction, axis=1) * (sb[:, 0] - sb[:, 1]) ** 2
-    )
+    bipolar_l = np.prod(channel_fraction, axis=1) * (sb[:, 0] - sb[:, 1]) ** 2
+    total_l = np.sum(channel_fraction * lb, axis=1) + bipolar_l
     if kind == "seebeck" or (kind == "measured" and only_s):
         return {"seebeck_v_per_k": np.sum(seebeck_parts, axis=1)}
     if kind == "seebeck_by_band":
@@ -353,6 +351,7 @@ def explicit_curves(
         return {
             "lorenz_number_w_ohm_per_k2": total_l,
             **{f"lorenz_number_band_{i + 1}_w_ohm_per_k2": lb[:, i] for i in range(2)},
+            "lorenz_number_bipolar_w_ohm_per_k2": bipolar_l,
         }
     needs_hall = kind == "measured" and fit_mode == "dpb_s_rho_rh"
     with np.errstate(over="ignore", under="ignore"):

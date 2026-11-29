@@ -41,7 +41,10 @@ CURVE_NAMES: dict[CurveKind, list[str]] = {
         "electrical_conductivity_band_1_s_per_m",
         "electrical_conductivity_band_2_s_per_m",
     ],
-    "thermal_conductivity": ["thermal_conductivity_w_per_m_k"],
+    "thermal_conductivity": [
+        "thermal_conductivity_w_per_m_k",
+        "thermal_conductivity_sommerfeld_w_per_m_k",
+    ],
     "carrier_concentration_by_band": [
         "carrier_concentration_band_1_per_cm3",
         "carrier_concentration_band_2_per_cm3",
@@ -130,16 +133,21 @@ def test_every_curve_runs(
     expected = (
         [MEASURED_NAMES[quantity] for quantity in fit_mode.quantities]
         if kind == "measured"
-        # L, and for two bands each band's own.
+        # L, for two bands each band's own and the bipolar part, then one band's two limits.
         else ["lorenz_number_w_ohm_per_k2"]
         + (
             [
                 "lorenz_number_band_1_w_ohm_per_k2",
                 "lorenz_number_band_2_w_ohm_per_k2",
+                "lorenz_number_bipolar_w_ohm_per_k2",
             ]
             if model_id == "dpb"
             else []
         )
+        + [
+            "lorenz_number_degenerate_limit_w_ohm_per_k2",
+            "lorenz_number_nondegenerate_limit_w_ohm_per_k2",
+        ]
         if kind == "lorenz_number"
         else CURVE_NAMES[kind]
     )

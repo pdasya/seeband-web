@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- L(T) and κ_e graphs (#292 follow-up): for two bands the L graph also draws
+  the bipolar part w₁w₂(S₁ − S₂)² of the total, dotted, beside each band's own
+  L, and every L graph shows one band's degenerate limit (π²/3)(k_B/e)² and
+  nondegenerate limit (λ + 2)(k_B/e)² as lines. The κ_e graph adds
+  κ_e = L₀σT with the constant Sommerfeld L₀ for comparison. The values of L
+  and κ_e do not change; the new curves are also exported.
+
 - P39 (#292): show the absolute model Lorenz number on a 10⁻⁸ W·Ω/K² scale and
   export the total and per-band values directly in W·Ω/K². SPB and DPB now
   return L directly from the model moments, and κ_e = LσT from the same L, so
