@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+- Fits of compensated two-band data no longer end as failed. In legacy DPB, an
+  S stage that removes band 2 (m₂/m₁ → 0, where R_H is not finite) now stops
+  the fit as `stalled` with the termination `non_finite_prediction`, keeping
+  the last parameters every quantity accepts. In explicit VB+CB, μ(T) of a
+  neutral pair is solved as log(n/p) = 0 around the gap midpoint at binary64
+  resolution, so it is continuous through mirrored bands and still exact at
+  the midpoint. A fit that cannot certify a derivative next to that point now
+  reports an uncertified stage instead of failing.
+- The explicit carrier balance is solved at binary64 resolution instead of a
+  fixed 10⁻¹¹ K. Degenerate bands a few kelvin deep now solve below 1 K, for
+  example CB+CB with n = 10²² m⁻³ at 0.05 K, which failed certification
+  before. Elsewhere explicit roots move by at most 1.5 × 10⁻¹¹ K on a grid of
+  the three configurations from 5 to 800 K.
+- Where the carrier density underflows binary64, as for a 3000 K intrinsic gap
+  at 2 K, resistivity and R_H are null with the reason `no_carriers` in both
+  parameterizations, and explicit S stays available. A partial explicit
+  calculation now also passes the band-2 valley count to its per-quantity
+  retry, which failed before.
+- Ionized-impurity S and band weights no longer depend on a zero amplitude A.
+  They were NaN at A = 0 and now equal the A > 0 values, as for acoustic
+  phonons and disorder. The total Lorenz number at A = 0 stays undefined.
+  The study behind these fixes is in
+  [packages/seeband_core/docs/model-limits.md](packages/seeband_core/docs/model-limits.md).
+
 - P39 (#292): show the absolute model Lorenz number on a 10⁻⁸ W·Ω/K² scale and
   export the total and per-band values directly in W·Ω/K². SPB and DPB now
   return L directly from the model moments, and κ_e = LσT from the same L, so

@@ -172,12 +172,15 @@ def ionized_transport(
     scale2 = np.sign(relative_amplitude) * np.exp(np.minimum(log_ratio, 0.0))
     f1, f2 = f1 * scale1, f2 * scale2
     total_f = f1 + f2
-    # The common Boltzmann factor cancels in the band weights. A zero
-    # normalization still leaves these weights undefined.
-    normalizer = np.where(np.isfinite(a) & (a != 0.0), total_f, np.nan)
+    # The common Boltzmann factor and the amplitude A cancel in the band weights, so S and the
+    # band weights are defined for A = 0 too, as in the acoustic and disorder laws. A non-finite
+    # A still leaves them undefined.
+    normalizer = np.where(np.isfinite(a), total_f, np.nan)
     w1, w2 = f1 / normalizer, f2 / normalizer
     # Open-circuit thermal conductivity includes the parallel-channel bipolar term.
     lorenz = w1 * l1 + w2 * l2 + w1 * w2 * (s1 - s2) ** 2
+    # With no conduction, kappa_e/(sigma T) stays undefined, as in the other laws.
+    lorenz = np.where(a != 0.0, lorenz, np.nan)
     # Apply the common factor after forming the observable's coefficient.
     # Two half factors retain precision when the full exponential is subnormal.
     half_scale = np.exp(log_scale / 2.0)

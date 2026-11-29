@@ -199,6 +199,13 @@ class NoFiniteChemicalPotentialError(ChemicalPotentialError):
         self.code = code
 
 
+class NoCarriersError(ChemicalPotentialError):
+    """The carrier density at this temperature underflows binary64, so resistivity and Hall have
+    no representable value. The chemical potential and Seebeck coefficient can still be defined."""
+
+    code = "no_carriers"
+
+
 @dataclass(frozen=True)
 class ChemicalPotentialResult:
     """Checked roots in kelvin, absolute normalized residuals and per-point status."""

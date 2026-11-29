@@ -443,9 +443,14 @@ and exports name them. The core's registry holds these:
 | `interpolation_extrapolates` | unreliable | Results whose request is marked as extrapolated           | Current interpolation never extrapolates; the flag stays for results built from older extrapolated points, which would enter the RMSE and the fit. | [#86](https://github.com/pdasya/seeband-web/issues/86)   |
 
 At low temperatures with both bands deeply dilute, the absolute conductivity
-can still round to zero. The calculation then reports null resistivity and
-the thermal conductivity can round to zero. Seebeck and Lorenz ratios can
-remain finite because the common exponential cancels.
+can still round to zero. For an intrinsic gap this happens near
+$E_g/2k_BT \approx 700$, for example 3000 K at 2 K. Resistivity and $R_H$ are then
+null at those temperatures with the reason `no_carriers`, in both the legacy
+and the explicit parameterization, and the thermal conductivity can round to
+zero. Seebeck and Lorenz ratios can remain finite because the common
+exponential cancels. Well before that, values such as ρ ≈ 10¹²⁵ Ω m are
+representable but not physical: a real sample is then controlled by
+impurities the model does not contain.
 
 ## Model limitations
 
@@ -460,3 +465,27 @@ These are assumptions of the approach, not errors:
   $E_g$, so results hold for the N chosen.
 - Lattice thermal conductivity is not modelled. SPB often holds only over a
   narrow temperature range.
+- The carrier excess is fixed by the zero-temperature $E_F$. There are no
+  dopant levels, so no freeze-out at low temperature and no defect formation
+  at high temperature.
+- Transport is Boltzmann transport in the weak-field limit, with isotropic
+  bands. It does not hold when the mean free path approaches the lattice
+  spacing ($k_F \ell \lesssim 1$), or when $\mu B \gtrsim 1$ in high-mobility
+  semimetals.
+
+Some parameter regimes are computed correctly but leave parameters
+undetermined. A fit there returns its start for those parameters:
+
+- VB+CB with equal masses, equal valley counts and equal transport weights,
+  $E_F$ in the gap: S = 0 and $R_H = 0$ exactly at every temperature, so neither
+  $E_F$ nor $m_1$ is determined. Fitting such data can also remove band 2
+  ($m_2/m_1 \to 0$); the fit then stops with `non_finite_prediction` instead of
+  failing.
+- Any VB+CB with $E_F$ in the gap: every in-gap $E_F$ gives the same curves.
+- $R_H = 0$ needs equal electron and hole mobilities, not mirrored bands. With
+  equal masses and $N_2/N_1 = 6$, S = −(k_B/2e) ln 6 ≈ −77 µV/K at every
+  temperature while $R_H = 0$.
+- An overlapping VB+CB pair with equal masses and λ = 0 (acoustic phonons,
+  alloy disorder or both) has S → 0 at low temperature for any $E_F$ in the
+  overlap, because the two bands' σ(E) add to a constant. Only ρ and $R_H$
+  then constrain $E_F$.

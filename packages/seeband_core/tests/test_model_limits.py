@@ -1,0 +1,142 @@
+"""Regressions for the degenerate regimes found by the model-limits study (N1–N5)."""
+
+import numpy as np
+import pytest
+from seeband_core.band_models import DpbModel
+from seeband_core.explicit_transport import explicit_curves
+from seeband_core.model_interface import (
+    Bounds,
+    CurveRequest,
+    ExplicitBands,
+    FitRequest,
+    Measurement,
+)
+from seeband_core.partial_calculation import partial_curve
+from seeband_core.transport import ionized_transport
+
+AMPLITUDES = {"A": 4e4, "B": 1.0, "C": 1.0, "D": 1.0, "F": 1000.0, "G": 1.0}
+LEGACY = {"m1": 1.0, **AMPLITUDES}
+NEUTRAL = ExplicitBands("vb_cb", carrier_type="n")
+
+
+def _curve(parameters, low, high, points, explicit=None, scattering="acPh"):
+    request = CurveRequest(
+        "dpb_s_rho_rh", parameters, low, high, points, scattering, explicit_bands=explicit
+    )
+    with np.errstate(all="ignore"):
+        return partial_curve(DpbModel(), request)
+
+
+@pytest.mark.parametrize(
+    "mass_ratio, offset_k, density, temperature",
+    [
+        (1.0, 0.0, 1e22, 0.05),
+        (1.0, 0.0, 1e22, 0.2),
+        (3.0, -3000.0, 1e21, 0.5),
+        (3.0, -3000.0, 1e22, 0.2),
+    ],
+)
+def test_degenerate_density_solves_at_millikelvin_fermi_depth(
+    mass_ratio, offset_k, density, temperature
+):
+    # E_F lies only 1-2 K into the band. A fixed 1e-11 K root tolerance was a 1e-11 relative
+    # density error here, above the 1e-12 certification.
+    p = {"m1": 1.0, "mass_ratio": mass_ratio, "band_offset_k": offset_k, "A": 4e4, "B": 1.0}
+    settings = ExplicitBands("cb_cb", density)
+    t = np.array([temperature])
+    carriers = explicit_curves(settings, "dpb_s", p, t, None, 1, 1, "carrier_concentration_by_band")
+    total = sum(values[0] for values in carriers.values()) * 1e6
+    assert total == pytest.approx(density, rel=1e-12)
+
+
+def test_near_symmetric_bands_scale_linearly_with_the_mass_mismatch():
+    t = np.array([50.0, 300.0])
+    slopes = []
+    for delta in (1e-9, 1e-6):
+        p = {"m1": 1.0, "mass_ratio": 1.0 + delta, "band_offset_k": 1000.0, "fermi_energy": 500.0}
+        curves = explicit_curves(NEUTRAL, "dpb_s_rho_rh", p | AMPLITUDES, t, "acPh", 1, 1)
+        slopes.append(curves["seebeck_v_per_k"] / delta)
+    np.testing.assert_allclose(slopes[0], slopes[1], rtol=1e-5)
+
+
+def _measurements(parameters, explicit=None):
+    t = np.linspace(100.0, 700.0, 13)
+    curve, _ = _curve(parameters, 100.0, 700.0, 13, explicit)
+    names = {"seebeck": "seebeck_v_per_k", "resistivity": "resistivity_ohm_m"}
+    names["hall"] = "hall_m3_per_c"
+    return {q: Measurement(t, curve.curves[name]) for q, name in names.items()}
+
+
+def test_legacy_fit_of_compensated_data_stops_instead_of_failing():
+    symmetric = {"m_eff": 1.0, "band_gap": 1000.0, "fermi_energy": 500.0}
+    data = _measurements(LEGACY | symmetric)
+    start = LEGACY | {"m_eff": 1.1, "band_gap": 900.0, "fermi_energy": 300.0}
+    with np.errstate(all="ignore"):
+        result = DpbModel().fit(FitRequest("dpb_s_rho_rh", data, start, scattering="acPh"))
+    # The S stage removed band 2 (m_eff -> 0), where R_H is not finite. That is a stop at
+    # the last parameters every observable accepts, not a failed fit.
+    assert result.status == "stalled"
+    assert result.diagnostics.termination == "non_finite_prediction"
+    assert all(np.isfinite(value) for value in result.parameters.values())
+
+
+@pytest.mark.extended
+def test_explicit_fit_of_compensated_data_from_an_asymmetric_start_does_not_fail():
+    symmetric = {"m1": 1.0, "mass_ratio": 1.0, "band_offset_k": 1000.0, "fermi_energy": 500.0}
+    data = _measurements(symmetric | AMPLITUDES, NEUTRAL)
+    bounds = {
+        "A": Bounds(1e2, 1e7),
+        "B": Bounds(0.1, 10),
+        "band_offset_k": Bounds(-3000, 3000),
+        "fermi_energy": Bounds(-3000, 3000),
+        "m1": Bounds(0.05, 10),
+        "mass_ratio": Bounds(0.01, 100),
+    }
+    start = symmetric | AMPLITUDES | {"mass_ratio": 1.1, "band_offset_k": 900.0}
+    with np.errstate(all="ignore"):
+        result = DpbModel().fit(
+            FitRequest(
+                "dpb_s_rho_rh",
+                data,
+                start | {"fermi_energy": 300.0},
+                bounds=bounds,
+                scattering="acPh",
+                explicit_bands=NEUTRAL,
+            )
+        )
+    assert result.status != "failed"
+
+
+@pytest.mark.parametrize("explicit", [False, True])
+def test_wide_gap_at_low_temperature_reports_no_carriers_and_keeps_seebeck(explicit):
+    gap = 3000.0
+    if explicit:
+        p = {"m1": 1.0, "mass_ratio": 2.0, "band_offset_k": gap, "fermi_energy": gap / 2}
+        curve, issues = _curve(p | AMPLITUDES, 2.0, 4.0, 2, NEUTRAL)
+    else:
+        p = LEGACY | {"m_eff": 2.0, "band_gap": gap, "fermi_energy": gap / 2}
+        curve, issues = _curve(p, 2.0, 4.0, 2)
+    # E_g/2T = 750 at 2 K: n and p underflow binary64. S is a ratio and stays defined.
+    assert np.isfinite(curve.curves["seebeck_v_per_k"]).all()
+    codes = {(issue.quantity, issue.code, issue.temperature_k) for issue in issues}
+    assert codes == {
+        ("resistivity_ohm_m", "no_carriers", (2.0,)),
+        ("hall_m3_per_c", "no_carriers", (2.0,)),
+    }
+
+
+def test_zero_amplitude_keeps_a_non_finite_resistivity_not_no_carriers():
+    p = LEGACY | {"m_eff": 2.0, "band_gap": 500.0, "fermi_energy": -100.0, "A": 0.0}
+    _, issues = _curve(p, 100.0, 300.0, 2)
+    assert {issue.code for issue in issues} == {"non_finite_result"}
+
+
+def test_ionized_seebeck_does_not_depend_on_a_zero_amplitude():
+    t = np.array([100.0, 300.0])
+    p = {"m_eff": 2.0, "band_gap": 500.0, "fermi_energy": -100.0, "B": 1.0, "m1": 1.0}
+    with np.errstate(all="ignore"):
+        zero = ionized_transport(t, p | {"A": 0.0}, "dpb_s_rho")
+        unit = ionized_transport(t, p | {"A": 1.0}, "dpb_s_rho")
+    np.testing.assert_array_equal(zero["seebeck"], unit["seebeck"])
+    # kappa_e/(sigma T) stays undefined without conduction, as for the other laws.
+    assert np.isnan(zero["lorenz_number"]).all()

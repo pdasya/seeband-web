@@ -62,6 +62,8 @@ export const STRINGS = {
       zero_measured_value:
         "A measured value is zero, so the percentage RMSE is undefined.",
       non_finite_result: "The calculation returned a non-finite value.",
+      no_carriers:
+        "Too few carriers at these temperatures for a representable resistivity or Hall coefficient.",
       calculation_failed: "The calculation failed for these values.",
     },
     curveUnavailable: (quantity: string, temperatures: string) =>
@@ -641,6 +643,8 @@ export const STRINGS = {
         cycle_or_stall: "Cycle or stall detected",
         derivative_search_stall:
           "A better trial could not pass derivative validation",
+        non_finite_prediction:
+          "A stage optimum left another quantity without a finite value, as when a band vanishes",
         callback: "Stopped by request",
         sweep_budget: "Iteration budget reached",
         evaluation_budget: "Evaluation budget reached",

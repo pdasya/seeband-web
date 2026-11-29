@@ -8,6 +8,7 @@ import numpy as np
 
 from seeband_core.fit_quality import CURVE_NAMES, Rmse, curve_rmse
 from seeband_core.math_module import (
+    NoCarriersError,
     NoFiniteChemicalPotentialError,
     reuse_chemical_potential,
 )
@@ -94,6 +95,8 @@ def partial_curve(
     with reuse_chemical_potential():
         curve, first_error = _attempt(model, request)
         failed: dict[str, list[float]] = {}
+        # Temperatures where a kernel reported that the carrier density underflows.
+        no_carriers: set[float] = set()
         if curve is None:
             if not isinstance(model, SpbModel | DpbModel):
                 raise ValueError("The calculation failed")
@@ -118,12 +121,16 @@ def partial_curve(
                     max_temperature_k=float(temperature),
                     points=1,
                 )
-                point, _ = _attempt(model, single)
+                point, error = _attempt(model, single)
+                if isinstance(error, NoCarriersError):
+                    no_carriers.add(float(temperature))
                 if point is None and request.kind == "measured":
                     # The Hall kernel runs last. Its absence must not erase the original S/rho.
                     if "hall" in mode.quantities:
                         lower = replace(single, fit_mode=f"{model.describe().id}_s_rho")
-                        point, _ = _attempt(model, lower)
+                        point, error = _attempt(model, lower)
+                        if isinstance(error, NoCarriersError):
+                            no_carriers.add(float(temperature))
                     available = dict(point.curves) if point is not None else {}
                     for quantity in mode.quantities:
                         name = CURVE_NAMES[quantity]
@@ -163,11 +170,14 @@ def partial_curve(
                                     quantities=(quantity,),
                                     check_finite=False,
                                     band_1_degeneracy=request.band_1_degeneracy,
+                                    band_2_degeneracy=request.band_2_degeneracy,
                                     explicit_bands=explicit,
                                 )[quantity]
                             _refuse_complex([available[name]])
                         except NoFiniteChemicalPotentialError:
                             raise
+                        except NoCarriersError:
+                            no_carriers.add(float(temperature))
                         except (ArithmeticError, ValueError):
                             pass
                     point = CurveResult(np.array([temperature]), available)
@@ -192,17 +202,35 @@ def partial_curve(
                     request.extrapolated,
                 ),
             )
+    # With a positive amplitude, infinite resistivity means no conducting carriers. A zero
+    # amplitude is a model with no conduction at all, and stays a non-finite result.
+    resistivity = curve.curves.get(CURVE_NAMES["resistivity"])
+    amplitude = request.parameters.get("F" if request.scattering == "dis" else "A", 1.0)
+    if resistivity is not None and 0 < amplitude < np.inf:
+        no_carriers.update(
+            float(t)
+            for t, value in zip(curve.temperature_k, resistivity, strict=True)
+            if value == np.inf
+        )
     issues = []
     for name, array in curve.curves.items():
         thrown = failed.get(name, [])
-        if thrown:
-            issues.append(CalculationIssue("curve", name, tuple(thrown), "calculation_failed"))
+        carrierless = [t for t in thrown if t in no_carriers]
+        if carrierless:
+            issues.append(CalculationIssue("curve", name, tuple(carrierless), "no_carriers"))
+        failed_here = [t for t in thrown if t not in no_carriers]
+        if failed_here:
+            issues.append(CalculationIssue("curve", name, tuple(failed_here), "calculation_failed"))
         thrown_set = set(thrown)
         nonfinite = [
             float(t)
             for t, value in zip(curve.temperature_k, array, strict=True)
             if not np.isfinite(value) and float(t) not in thrown_set
         ]
+        empty = [t for t in nonfinite if t in no_carriers and name != CURVE_NAMES["seebeck"]]
+        if empty:
+            issues.append(CalculationIssue("curve", name, tuple(empty), "no_carriers"))
+        nonfinite = [t for t in nonfinite if t not in empty]
         if nonfinite:
             issues.append(CalculationIssue("curve", name, tuple(nonfinite), "non_finite_result"))
     return curve, tuple(issues)
