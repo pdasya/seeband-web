@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- #247: legacy signed-mass DPB results with ionized impurities now carry the
+  caution `dpb_ionized_acoustic_weight`. Their band-2 weight is the
+  acoustic-phonon law B·N/R with B held near 1, while equal Coulomb scattering
+  in both bands gives N·R. Explicit DPB keeps its weight N·B/M, where B = M² is
+  that benchmark, and a new test checks it against direct Boltzmann integrals.
+  No calculated values change.
+
 - P16 (#107): explicit DPB, the model the app uses, now flags a mass ratio
   below 10⁻⁵ with `collapsed_m_eff`, as legacy DPB already did for \|m₂/m₁\|.
   A fit whose data pull band 2 towards zero, or that started in the wrong band

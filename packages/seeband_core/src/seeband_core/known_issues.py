@@ -91,6 +91,18 @@ KNOWN_ISSUES: tuple[KnownIssue, ...] = (
         "there is no desktop result to compare with",
     ),
     KnownIssue(
+        id="dpb_ionized_acoustic_weight",
+        severity="caution",
+        fixed_by="#247",
+        fit_modes=_DPB_MODES,
+        scattering=("ionized",),
+        curve_kinds=_DPB_FIT_CURVES,
+        affects_fit=True,
+        explanation="Signed-mass DPB weighs band 2 by B/|r| = B N/R, the acoustic-phonon mass law, "
+        "with B held to 0.9-1.1 (1 in S-only). Equal Coulomb scattering in both bands gives N R, "
+        "so B = R^2 would be needed. Explicit DPB lets B reach that benchmark.",
+    ),
+    KnownIssue(
         id="interpolation_extrapolates",
         severity="unreliable",
         fixed_by="#86",
