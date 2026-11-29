@@ -1422,9 +1422,15 @@ def dpb_thermCond_vs_temp_acPh(
     see1, see2 = dpb_ind_see_vs_temp(temp_array, meff, gap, fermi_energy, degen, scal_fac=1.0)
     lorNum_1, lorNum_2 = dpb_lorNum_vs_temp(temp_array, meff, gap, fermi_energy, degen)
 
-    result: np.ndarray = temp_array * (
-        scal_fac * (lorNum_1 * sig1 + lorNum_2 * sig2)
-        + _bipolar_conductivity(sig1, sig2) * (see1 - see2) ** 2
+    # The scale factor applies to the bipolar term too, so κ(s) = s·κ(1).
+    result: np.ndarray = (
+        scal_fac
+        * temp_array
+        * (
+            lorNum_1 * sig1
+            + lorNum_2 * sig2
+            + _bipolar_conductivity(sig1, sig2) * (see1 - see2) ** 2
+        )
     )
     return result
 
@@ -1482,9 +1488,15 @@ def dpb_thermCond_vs_temp_dis(
     see1, see2 = dpb_ind_see_vs_temp(temp_array, meff, gap, fermi_energy, degen, scal_fac=1.0)
     lorNum_1, lorNum_2 = dpb_lorNum_vs_temp(temp_array, meff, gap, fermi_energy, degen)
 
-    result: np.ndarray = temp_array * (
-        scal_fac * (lorNum_1 * sig1 + lorNum_2 * sig2)
-        + _bipolar_conductivity(sig1, sig2) * (see1 - see2) ** 2
+    # The scale factor applies to the bipolar term too, so κ(s) = s·κ(1).
+    result: np.ndarray = (
+        scal_fac
+        * temp_array
+        * (
+            lorNum_1 * sig1
+            + lorNum_2 * sig2
+            + _bipolar_conductivity(sig1, sig2) * (see1 - see2) ** 2
+        )
     )
     return result
 
@@ -1549,9 +1561,15 @@ def dpb_thermCond_vs_temp_acPh_dis(
     see1, see2 = dpb_ind_see_vs_temp(temp_array, meff, gap, fermi_energy, degen, scal_fac=1.0)
     lorNum_1, lorNum_2 = dpb_lorNum_vs_temp(temp_array, meff, gap, fermi_energy, degen)
 
-    result: np.ndarray = temp_array * (
-        scal_fac * (lorNum_1 * sig1 + lorNum_2 * sig2)
-        + _bipolar_conductivity(sig1, sig2) * (see1 - see2) ** 2
+    # The scale factor applies to the bipolar term too, so κ(s) = s·κ(1).
+    result: np.ndarray = (
+        scal_fac
+        * temp_array
+        * (
+            lorNum_1 * sig1
+            + lorNum_2 * sig2
+            + _bipolar_conductivity(sig1, sig2) * (see1 - see2) ** 2
+        )
     )
     return result
 

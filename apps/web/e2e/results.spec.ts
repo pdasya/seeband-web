@@ -182,13 +182,13 @@ test("a fit sums up: status, KPIs and each parameter with its status", async ({
   await expect(kpi(page, "Iterations")).toContainText("5");
   await expect(kpi(page, "Iterations")).toContainText("limit 1000");
 
-  await expect(row(page, "m₂/m₁")).toContainText("band mass ratio");
+  await expect(row(page, "m₂/m₁")).toContainText("single-valley mass ratio");
   await expect(row(page, "m₂/m₁")).toContainText("0,5");
   await expect(row(page, "m₂/m₁")).toContainText("estimated");
   await expect(row(page, "Eg")).toContainText("0,08 eV");
   await expect(row(page, "N₁, N₂")).toContainText("1, 1");
   await expect(row(page, "N₁, N₂")).toContainText("fixed");
-  await expect(row(page, "m₁")).toContainText("absolute mass");
+  await expect(row(page, "m₁")).toContainText("single-valley mass |m₁|");
   await expect(row(page, "m₁")).toContainText("needs RH");
 
   // The design's stand-ins are gone.

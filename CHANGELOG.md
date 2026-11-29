@@ -9,6 +9,15 @@
   that benchmark, and a new test checks it against direct Boltzmann integrals.
   No calculated values change.
 
+- P20 (#177, PH-13): the scale factor of the ported two-band thermal
+  conductivity now multiplies its bipolar term too, so κ(s) = s·κ(1). Every
+  caller passes 1, so no calculated value changes.
+- P20 (#177, PH-09, PH-10, PH-14): DPB mass parameters now say that they are
+  single-valley masses; the Hall m₁ is not the density-of-states mass
+  N₁^(2/3)|m₁|. In DPB S, m₂/m₁ is described as also setting band 2's
+  conductivity weight, because S alone assumes equal scattering prefactors.
+  The carrier-concentration graph and export say that hole densities are
+  negative. No calculated value changes.
 - P16 (#107): explicit DPB, the model the app uses, now flags a mass ratio
   below 10⁻⁵ with `collapsed_m_eff`, as legacy DPB already did for \|m₂/m₁\|.
   A fit whose data pull band 2 towards zero, or that started in the wrong band

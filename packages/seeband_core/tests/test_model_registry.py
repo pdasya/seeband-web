@@ -330,6 +330,16 @@ def test_meanings_come_from_the_table() -> None:
             assert spec.meaning and spec.meaning != spec.name
 
 
+def test_mass_meanings_state_the_web_conventions() -> None:
+    # P20 (#177): m₁ is one valley's mass (#252), and S alone fixes the relative scattering.
+    assert "single-valley" in parameter_named("dpb_s_rho_rh", "m1").meaning
+    assert "density-of-states" in parameter_named("dpb_s_rho_rh", "m1").meaning
+    for fit_mode_id in ("dpb_s", "dpb_s_rho", "dpb_s_rho_rh"):
+        assert "single-valley" in parameter_named(fit_mode_id, "m_eff").meaning
+    assert "conductivity weight" in parameter_named("dpb_s", "m_eff").meaning
+    assert "weight" not in parameter_named("dpb_s_rho", "m_eff").meaning
+
+
 @pytest.mark.parametrize(
     ("fit_mode_id", "quantities", "iterative", "threshold", "max_iterations", "degeneracy"),
     [
