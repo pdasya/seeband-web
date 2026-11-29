@@ -1,7 +1,7 @@
 import { useSessionStore } from "@/session/store";
 import { QueryClient, queryOptions, useQuery } from "@tanstack/react-query";
 
-import { apiClient } from "@/api/client";
+import { apiClient, type DpbParameterDomainQuery } from "@/api/client";
 import { ApiError, NETWORK_ERROR } from "@/api/errors";
 
 const MAX_RETRIES = 1;
@@ -45,5 +45,23 @@ export function useModels() {
     ...modelsQuery,
     queryKey: ["models", parameterization],
     queryFn: ({ signal }) => apiClient.getModels(signal, parameterization),
+  });
+}
+
+/** The admissible interval of one explicit DPB control at the other current values, or none. */
+export function useDpbParameterDomain(query: DpbParameterDomainQuery | null) {
+  return useQuery({
+    queryKey: ["dpb-parameter-domain", query],
+    queryFn: ({ signal }) =>
+      apiClient.getDpbParameterDomain(query as DpbParameterDomainQuery, signal),
+    enabled: query !== null,
+    // The last interval of the same bands stays while the next is on its way, so the note
+    // does not flicker. Another configuration starts with no note.
+    placeholderData: (previous, previousQuery) =>
+      (previousQuery?.queryKey[1] as DpbParameterDomainQuery | null | undefined)
+        ?.band_configuration === query?.band_configuration
+        ? previous
+        : undefined,
+    staleTime: Infinity,
   });
 }
