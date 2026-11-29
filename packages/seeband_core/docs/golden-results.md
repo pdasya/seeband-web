@@ -417,7 +417,8 @@ tests bound its differences from P14:
 - Stable fit parameters change by at most 5 × 10⁻⁶ relative. The largest
   measured change is 2.2 × 10⁻⁶, in E_F of the 02_SiP SPB S fit.
 - The unreliable D1 case on 01_Fe2VAl09Si01 keeps its 10⁻³ tolerance for the
-  stable parameters. It reaches the sweep limit on Linux.
+  stable parameters. It reached the sweep limit where P20 was recorded and
+  converges before it in CI; the replay accepts either with the same checks.
 
 The P17 diagram curvature is now 442.130064495 K at 1 nm⁻¹ and mₑ, from
 the 2022 mₑ. The desktop captures stay unchanged: they record the desktop's
