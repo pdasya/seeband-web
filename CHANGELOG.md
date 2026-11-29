@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- #247: legacy signed-mass DPB results with ionized impurities now carry the
+  caution `dpb_ionized_acoustic_weight`. Their band-2 weight is the
+  acoustic-phonon law B·N/R, and B's default bounds 0.9–1.1 keep it near 1
+  (S-only fixes B at 1), while equal Coulomb scattering in both bands gives
+  N·R, that is B = R². Widen B's bounds or use explicit DPB to reach it. Explicit DPB keeps its weight N·B/M, where B = M² is
+  that benchmark, and a new test checks it against direct Boltzmann integrals.
+  No calculated values change.
+
 - P20 (#177, PH-13): the scale factor of the ported two-band thermal
   conductivity now multiplies its bipolar term too, so κ(s) = s·κ(1). Every
   caller passes 1, so no calculated value changes.

@@ -82,7 +82,9 @@ def test_fit_and_input_grid_are_consistent(model_id: str, suffix: str, law: str)
             },
         )
         assert residual_response.status_code == 200
-        assert residual_response.json()["known_issues"] == []
+        # Signed-mass DPB weighs band 2 for ionized impurities with the acoustic mass law (#247).
+        expected = ["dpb_ionized_acoustic_weight"] if (model_id, law) == ("dpb", "ionized") else []
+        assert residual_response.json()["known_issues"] == expected
         for residual in result["diagnostics"]["residuals"].values():
             assert residual["relative_l2"] < 1e-5
 
