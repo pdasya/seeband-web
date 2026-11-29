@@ -23,6 +23,9 @@ export type GuessResponse =
   operations["post_guess"]["responses"][200]["content"]["application/json"];
 export type DemoResponse = Schemas["DemoResponse"];
 export type FitRequest = Schemas["FitApiRequest"];
+export type DpbParameterDomainQuery =
+  operations["get_dpb_parameter_domain"]["parameters"]["query"];
+export type ParameterDomain = Schemas["ParameterDomain"];
 
 export interface ApiClientOptions {
   /** Empty in the app, as `/api` is on its own origin. See the README. */
@@ -69,6 +72,19 @@ export class ApiClient {
 
   getDemo(signal?: AbortSignal) {
     return this.request<DemoResponse>("GET", "/api/demo", undefined, signal);
+  }
+
+  getDpbParameterDomain(query: DpbParameterDomainQuery, signal?: AbortSignal) {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== undefined && value !== null) params.set(key, String(value));
+    }
+    return this.request<ParameterDomain>(
+      "GET",
+      `/api/dpb/parameter-domain?${params.toString()}`,
+      undefined,
+      signal,
+    );
   }
 
   migrateDpb(body: Schemas["LegacyDpbPoint"], signal?: AbortSignal) {

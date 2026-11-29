@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import contract from "../../../../packages/api-client/openapi.json";
+import { apiClient } from "@/api/client";
 import { ParametersPanel } from "@/model/ParametersPanel";
 import type { ModelDescription } from "@/model/selection";
 import { useSessionStore } from "@/session/store";
@@ -83,4 +84,104 @@ test("ionized S-only structural B stays editable and has no hold control", () =>
   fireEvent.change(field, { target: { value: "9" } });
   fireEvent.blur(field);
   expect(useSessionStore.getState().parameters.dpb_s?.B).toBe(9);
+});
+
+// E_F is drawn with a subscript, so the note is matched by its whole text.
+const note = (pattern: RegExp) => (_: string, element: Element | null) =>
+  element?.tagName === "P" && pattern.test(element.textContent ?? "");
+
+function explicitPanel(bandConfiguration: "vb_vb" | "vb_cb" | "cb_cb") {
+  assert(MODELS);
+  const source = (MODELS.models as ModelDescription[]).find(
+    (model) => model.id === "dpb",
+  );
+  assert(source);
+  const mode = source.fit_modes.find((mode) => mode.id === "dpb_s");
+  assert(mode);
+  const energy = mode.parameters.find((p) => p.name === "fermi_energy");
+  const gap = mode.parameters.find((p) => p.name === "band_gap");
+  const mass = mode.parameters.find((p) => p.name === "m_eff");
+  assert(energy && gap && mass);
+  const query = new QueryClient({
+    defaultOptions: { queries: { staleTime: Infinity, retry: false } },
+  });
+  query.setQueryData(["models", "explicit_fermi_v1"], {
+    ...MODELS,
+    models: [
+      {
+        ...source,
+        fit_modes: [
+          {
+            ...mode,
+            band_2_edge: "band_offset_k",
+            parameters: [
+              { ...mass, name: "mass_ratio" },
+              { ...gap, name: "band_offset_k" },
+              energy,
+            ],
+          },
+        ],
+      },
+    ],
+  });
+  useSessionStore.setState({
+    selection: {
+      ...original.selection,
+      model: "dpb",
+      fitMode: "dpb_s",
+      scattering: mode.default_scattering ?? null,
+      parameterization: "explicit_fermi_v1",
+      bandConfiguration,
+    },
+    parameters: {
+      dpb_s: { mass_ratio: 1, band_offset_k: 1000, fermi_energy: 500 },
+    },
+  });
+  render(
+    <QueryClientProvider client={query}>
+      <ParametersPanel />
+    </QueryClientProvider>,
+  );
+}
+
+test("two valence bands show the admissible E_F from the server", async () => {
+  const domain = vi
+    .spyOn(apiClient, "getDpbParameterDomain")
+    .mockResolvedValue({ upper: 1000, inclusive: false, empty: false });
+  explicitPanel("vb_vb");
+  expect(
+    await screen.findByText(note(/^Transport needs EF below .+ eV\./)),
+  ).toBeTruthy();
+  expect(domain).toHaveBeenCalledWith(
+    {
+      name: "fermi_energy",
+      band_configuration: "vb_vb",
+      fermi_energy: 0,
+      band_offset_k: 1000,
+      mass_ratio: 1,
+      band_1_degeneracy: 1,
+      band_2_degeneracy: 1,
+    },
+    expect.anything(),
+  );
+  domain.mockRestore();
+});
+
+test("two conduction bands show the lower E_F limit", async () => {
+  const domain = vi
+    .spyOn(apiClient, "getDpbParameterDomain")
+    .mockResolvedValue({ lower: 0, inclusive: false, empty: false });
+  explicitPanel("cb_cb");
+  expect(
+    await screen.findByText(note(/^Transport needs EF above 0 eV\./)),
+  ).toBeTruthy();
+  domain.mockRestore();
+});
+
+test("a valence and a conduction band ask for no E_F limit", () => {
+  const domain = vi.spyOn(apiClient, "getDpbParameterDomain");
+  explicitPanel("vb_cb");
+  expect(screen.queryByText(note(/Transport needs/))).toBeNull();
+  expect(domain).not.toHaveBeenCalled();
+  domain.mockRestore();
 });
