@@ -409,7 +409,8 @@ lower, and mₑ was 9.1093837 × 10⁻³¹ kg, 1.5 × 10⁻⁹ lower.
 
 The P20 overlay, `tests/fixtures/physics/p20.json`, records the P14 calls again
 with the new constants, on Linux with the locked versions, and replaces the
-P14 results as their expectation. `capture_p20_results.py` writes it. The
+P14 results as their expectation. `capture_p20_results.py` writes it. These are
+all recorded calls except the `acPhDis` ones and the diagram sketches. The
 tests bound its differences from P14:
 
 - Curves change by at most 1 × 10⁻⁶ relative. The largest measured change is
@@ -419,6 +420,15 @@ tests bound its differences from P14:
 - The unreliable D1 case on 01_Fe2VAl09Si01 keeps its 10⁻³ tolerance for the
   stable parameters. It reached the sweep limit where P20 was recorded and
   converges before it in CI; the replay accepts either with the same checks.
+
+The `acPhDis` desktop calls are not covered. #230 removed `acPhDis` as a public
+choice, and since then no test replays its recorded calls against expected
+values, before or after P20. Its legacy kernels use the same k_B, so their
+curves move by about the same amount. The tests of those kernels check
+relations, such as scaling and the one-band limits, not recorded values.
+
+The display constant k_B/e in eV/K is now derived from the same k_B and e in
+`seeband_core.constants`, so it changes by 1.7 × 10⁻¹¹.
 
 The P17 diagram curvature is now 442.130064495 K at 1 nm⁻¹ and mₑ, from
 the 2022 mₑ. The desktop captures stay unchanged: they record the desktop's

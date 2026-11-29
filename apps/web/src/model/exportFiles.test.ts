@@ -365,10 +365,10 @@ describe("the parameters file", () => {
     );
     expect(lines[1]).toBe("Parameter\tValue\tStatus");
     expect(lines).toContain(
-      "E_g (position of band 2) [eV]\t0.077555999358\tat bound",
+      "E_g (position of band 2) [eV]\t0.07755599935930661\tat bound",
     );
     expect(lines.find((line) => line.startsWith("E_F"))).toMatch(
-      /\t-0.004308666631\tnot determined by the data$/,
+      /\t-0\.004308666631072589\tnot determined by the data$/,
     );
     expect(lines.at(-1)).toBe("N1, N2 (band degeneracies)\t1, 2\tfixed");
   });
@@ -382,7 +382,7 @@ describe("the parameters file", () => {
       { status: "idle" },
     ).split("\n");
     expect(lines).toContain(
-      "E_g (position of band 2) [eV]\t0.077555999358\tnot fitted yet",
+      "E_g (position of band 2) [eV]\t0.07755599935930661\tnot fitted yet",
     );
     expect(lines.some((line) => line.endsWith("\tfitted"))).toBe(false);
   });
@@ -396,7 +396,7 @@ describe("the parameters file", () => {
       { status: "done", result: { ...RESULT, status: "failed" } },
     ).split("\n");
     expect(lines).toContain(
-      "E_g (position of band 2) [eV]\t0.077555999358\tnot fitted: the fit failed",
+      "E_g (position of band 2) [eV]\t0.07755599935930661\tnot fitted: the fit failed",
     );
     expect(lines[0]).toBe("Parameter\tValue\tStatus");
   });
@@ -427,7 +427,7 @@ describe("the parameters file", () => {
       ["band_gap"],
     ).split("\n");
     expect(lines).toContain(
-      "E_g (position of band 2) [eV]\t0.077555999358\theld at its value",
+      "E_g (position of band 2) [eV]\t0.07755599935930661\theld at its value",
     );
     expect(
       parametersCsv(
@@ -625,7 +625,7 @@ describe("the parameters as CSV", () => {
     );
     expect(lines[2]).toBe("parameter,symbol,meaning,unit,value,status");
     expect(lines).toContain(
-      "band_gap,E_g,position of band 2,eV,0.077555999358,at bound",
+      "band_gap,E_g,position of band 2,eV,0.07755599935930661,at bound",
     );
     expect(lines.find((line) => line.startsWith("m_eff,"))).toMatch(
       /^m_eff,m₂\/m₁,"single-valley mass ratio m₂\/m₁, the sign sets the type of band 2",,/,
@@ -789,7 +789,7 @@ test("Fermi parameter exports use the same virgin start as live curves", () => {
   const csv = parametersCsv([], modeOf("dpb_s_rho"), selection, undefined, {
     status: "idle",
   });
-  expect(csv).toMatch(/fermi_energy,E_F,[^\n]*,-0\.008617333262,/);
+  expect(csv).toMatch(/fermi_energy,E_F,[^\n]*,-0\.008617333262145178,/);
 });
 
 test("Fermi exports retain an explicitly stored legacy carrier sign", () => {

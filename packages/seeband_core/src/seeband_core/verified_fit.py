@@ -951,8 +951,15 @@ class _Engine:
         # Keep the amplitude exactly as returned during this derivative audit.
         profiling = amp is not None and base[amp] == 0.0
         audit_residual = evaluate(x)
-        start_jac = jacobian(x)
-        profiling = True
+        try:
+            start_jac = jacobian(x)
+        except DerivativeValidationError:
+            # Near exactly compensated bands roundoff can defeat every stencil at the stage start
+            # itself. The start stays the candidate, and an infinite measure reports that this
+            # stage is not certified, as for a rejected trial below, instead of failing the fit.
+            return p, np.inf
+        finally:
+            profiling = True
         stationarity = _projected_optimality(start_jac, audit_residual, x, lower, upper)
         initial_cost = float(np.dot(initial, initial))
         best, best_cost = x, initial_cost
@@ -996,8 +1003,12 @@ class _Engine:
                 # Near exactly compensated bands, S and R_H are differences of nearly equal band
                 # terms, and roundoff can defeat every stencil. Keep the certified start and record
                 # the lower uncertified cost, so the stage reports that it is not stationary.
-                if rejected_trial is None or rejected_trial is origin:
+                if rejected_trial is None:
                     raise
+                if rejected_trial is origin:
+                    # The searched point cannot be certified either: keep the certified start,
+                    # so the stage reports the searched point's lower cost as uncertified.
+                    best, best_cost = x, initial_cost
                 uncertified_cost = cost_at(rejected_trial)
             else:
                 cost = float(np.dot(result.fun, result.fun))
@@ -1140,7 +1151,15 @@ class _Engine:
                 ) -> np.ndarray:
                     return final_prediction(q, self.values | coordinates.decode(z)) * _SCALE[q]
 
-                jac = self.jacobian(q, at_final, coordinates, self.values, x, terminal=True)
+                try:
+                    jac = self.jacobian(q, at_final, coordinates, self.values, x, terminal=True)
+                except DerivativeValidationError:
+                    # A stall at an uncertified stage start has no certified terminal derivative
+                    # either, so its optimality is left out. Any other result needs one.
+                    if termination != "derivative_search_stall":
+                        raise
+                    self.optimality.pop(q, None)
+                    continue
                 unidentified.update(
                     n for n, column in zip(names, jac.T, strict=True) if np.linalg.norm(column) == 0
                 )

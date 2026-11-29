@@ -210,7 +210,7 @@ test("run records describe virgin Fermi starts consistently with the live reques
   state.parameters = {};
   state.fit = { status: "idle" };
   expect(runLines(state, MODE, null, false).join("\n")).toContain(
-    "E_F = -0.008617333262 eV",
+    "E_F = -0.00861733326215 eV",
   );
 });
 
@@ -294,7 +294,7 @@ test("restored request bounds take precedence over the current UI bounds", () =>
   const bounds = runLines(state, MODE, null, true).find((line) =>
     line.startsWith("Bounds: "),
   );
-  expect(bounds).toContain("E_g 0.008617333262 eV to 0.017234666524 eV");
+  expect(bounds).toContain("E_g 0.00861733326215 eV to 0.0172346665243 eV");
   const old = { ...RESULT };
   Reflect.deleteProperty(old, "held");
   state.fit = { status: "done", result: old };

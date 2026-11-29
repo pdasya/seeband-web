@@ -11,7 +11,7 @@ from scipy.constants import elementary_charge as e
 from scipy.special import expit, roots_legendre
 
 out = Path(__file__).resolve().parent
-kb = 1.38064852e-23 / e  # match core constants
+kb = 1.38064852e-23 / e  # core constants before P20 (CODATA 2014)
 T = 900.0
 kt = kb * T
 weight = 0.375 * 3 * np.sqrt(5)

@@ -313,12 +313,12 @@ describe("withCustomRange", () => {
     const next = withCustomRange(parameter, { lower: 500, upper: 4000 });
     // In eV, as an energy is shown: 500 K and 4000 K.
     expect(next.display_range).toMatchObject({
-      minimum: 0.04308666631,
-      maximum: 0.34469333048,
+      minimum: 0.04308666631072589,
+      maximum: 0.34469333048580714,
     });
     expect(next.display_range.step).toBe(parameter.display_range.step);
     expect(next.core_range).toEqual(parameter.core_range);
-    expect(parameter.display_range.maximum).toBe(0.25851999786);
+    expect(parameter.display_range.maximum).toBe(0.25851999786435537);
   });
 });
 
