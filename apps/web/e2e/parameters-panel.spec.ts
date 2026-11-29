@@ -74,7 +74,7 @@ test("a parameter's meaning shows on its (i), not under it", async ({
   await expect(tip).toHaveCount(0);
 
   await about.hover();
-  await expect(tip).toContainText(/^band mass ratio m2\/m1/);
+  await expect(tip).toContainText(/^single-valley mass ratio m₂\/m₁/);
   await page.getByRole("heading", { name: "Parameters" }).hover();
   await expect(tip).toHaveCount(0);
 
