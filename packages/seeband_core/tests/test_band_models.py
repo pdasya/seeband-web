@@ -133,13 +133,12 @@ def test_every_curve_runs(
     expected = (
         [MEASURED_NAMES[quantity] for quantity in fit_mode.quantities]
         if kind == "measured"
-        # L, for two bands each band's own and the bipolar part, then one band's two limits.
+        # L, for two bands each band's own, then one band's two limits.
         else ["lorenz_number_w_ohm_per_k2"]
         + (
             [
                 "lorenz_number_band_1_w_ohm_per_k2",
                 "lorenz_number_band_2_w_ohm_per_k2",
-                "lorenz_number_bipolar_w_ohm_per_k2",
             ]
             if model_id == "dpb"
             else []

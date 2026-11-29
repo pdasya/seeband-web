@@ -672,14 +672,14 @@ describe("the additional graphs", () => {
       expect(view.note).toContain("L₀ = π²/3 (k_B/e)²");
     });
 
-    test("two bands say which line is the total L and which each band's", () => {
+    test("two bands say which line is L and which each band's", () => {
       const view = at("dpb_s_rho", {
         lorenz_number_w_ohm_per_k2: [5e-8, 8e-8],
         lorenz_number_band_1_w_ohm_per_k2: [2e-8, 2e-8],
         lorenz_number_band_2_w_ohm_per_k2: [2e-8, 2e-8],
       });
       expect(view.curves.map(({ label }) => label)).toEqual([
-        "Total L",
+        "L",
         "band 1",
         "band 2",
       ]);
@@ -693,30 +693,31 @@ describe("the additional graphs", () => {
         [2, 2],
         [2, 2],
       ]);
-      // The total above both bands needs its reason on screen.
-      expect(view.note).toContain("bipolar part");
+      // Where the bipolar part went needs saying on screen.
+      expect(view.note).toContain("leaves out the bipolar heat current");
     });
 
-    test("two bands draw the bipolar part, and both limits as lines", () => {
+    test("two bands leave the bipolar part off L, and draw both limits", () => {
       const view = at("dpb_s_rho", {
         lorenz_number_w_ohm_per_k2: [5e-8, 8e-8],
         lorenz_number_band_1_w_ohm_per_k2: [2e-8, 2e-8],
         lorenz_number_band_2_w_ohm_per_k2: [2e-8, 2e-8],
-        lorenz_number_bipolar_w_ohm_per_k2: [2e-8, 4e-8],
         lorenz_number_degenerate_limit_w_ohm_per_k2: [2.44e-8, 2.44e-8],
         lorenz_number_nondegenerate_limit_w_ohm_per_k2: [1.49e-8, 1.49e-8],
       });
       expect(view.curves.map(({ label }) => label)).toEqual([
-        "Total L",
+        "L",
         "band 1",
         "band 2",
-        "bipolar part",
       ]);
-      expect(view.curves[3]?.dotted).toBe(true);
-      expect(view.curves[3]?.values).toEqual([2, 4]);
       expect(view.referenceLines.map(({ label }) => label)).toEqual([
-        "L₀, degenerate limit",
+        "degenerate limit",
         "nondegenerate limit",
+      ]);
+      // Nondegenerate bands lie on the lower line, so its label sits under it.
+      expect(view.referenceLines.map(({ labelBelow }) => labelBelow)).toEqual([
+        undefined,
+        true,
       ]);
       expect(view.referenceLines[0]?.value).toBeCloseTo(2.44, 12);
       expect(view.referenceLines[1]?.value).toBeCloseTo(1.49, 12);

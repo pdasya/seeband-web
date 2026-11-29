@@ -605,7 +605,10 @@ def dpb_lorenz_moments(
     degen: float,
     relative_amplitude: float | np.ndarray,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """Return the total L, each band's own L and the bipolar part w₁w₂(S₁ − S₂)² of the total."""
+    """Return L = w₁L₁ + w₂L₂, each band's own L, and the bipolar part w₁w₂(S₁ − S₂)².
+
+    L leaves the bipolar part out, as κ_e = LσT and κ_bip = L_bip σT are reported apart.
+    """
     # Equal temperature factors cancel in the acoustic and disorder weights. Mixed scattering
     # supplies its relative amplitude for each temperature.
     x1, x2 = _dpb_reduced_potentials(temperatures, mass, gap, fermi_energy, degen)
@@ -613,7 +616,7 @@ def dpb_lorenz_moments(
     difference = _band_seebeck(x1, -1) - _band_seebeck(x2, float(np.sign(mass)))
     band1, band2 = _band_lorenz(x1), _band_lorenz(x2)
     bipolar = weight1 * weight2 * difference**2
-    effective = weight1 * band1 + weight2 * band2 + bipolar
+    effective = weight1 * band1 + weight2 * band2
     return effective, band1, band2, bipolar
 
 
