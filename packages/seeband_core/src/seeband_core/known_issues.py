@@ -119,6 +119,18 @@ def fermi_energy_in_gap(
     return mixed and gap > 0 and 0 <= energy <= gap
 
 
+def collapsed_mass_ratio(
+    parameters: Mapping[str, float], explicit_bands: ExplicitBands | None = None
+) -> bool:
+    """The band-2 mass is small next to band 1: |R| in legacy DPB, M = |R| in explicit DPB.
+
+    Both name the same single-valley ratio |m₂|/|m₁| (Conventions, legacy mapping), so one
+    threshold serves both. It is a caution, not a mass floor: no value is changed or refused.
+    """
+    name = "m_eff" if explicit_bands is None else "mass_ratio"
+    return abs(parameters.get(name, 1.0)) < COLLAPSED_M_EFF
+
+
 def _condition_holds(
     issue: KnownIssue,
     parameters: Mapping[str, float],
@@ -129,7 +141,7 @@ def _condition_holds(
     if issue.condition == "degeneracy_not_one":
         return degeneracy_ratio != 1
     if issue.condition == "collapsed_m_eff":
-        return abs(parameters.get("m_eff", 1.0)) < COLLAPSED_M_EFF
+        return collapsed_mass_ratio(parameters, explicit_bands)
     if issue.condition == "fermi_energy_in_gap":
         return fermi_energy_in_gap(parameters, explicit_bands)
     if issue.condition == "fermi_energy_outside_band":

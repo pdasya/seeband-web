@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- P16 (#107): explicit DPB, the model the app uses, now flags a mass ratio
+  below 10⁻⁵ with `collapsed_m_eff`, as legacy DPB already did for \|m₂/m₁\|.
+  A fit whose data pull band 2 towards zero, or that started in the wrong band
+  configuration, ended there as `converged` with no caution. A calculation
+  retried point by point now keeps its explicit known issues; it lost the
+  in-gap Fermi-energy caution before. No calculated values change.
+  Conventions record the shared zero-mass and branch policy of both
+  parameterizations.
+
 - Fits of compensated two-band data no longer end as failed. In legacy DPB, an
   S stage that removes band 2 (m₂/m₁ → 0, where R_H is not finite) now stops
   the fit as `stalled` with the termination `non_finite_prediction`, keeping

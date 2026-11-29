@@ -19,7 +19,7 @@ To remove a flag once its error is fixed, delete its entry and its row here, and
 | Id                           | Severity   | Where                                                                                              | Fixed by |
 | ---------------------------- | ---------- | -------------------------------------------------------------------------------------------------- | -------- |
 | `dpb_loop_degeneracy`        | caution    | explicit legacy iterative DPB fits, when N2/N1 is not 1                                            | #85      |
-| `collapsed_m_eff`            | unreliable | DPB, when m_eff is near 0, as on `02_SiP` (D19)                                                    | #107     |
+| `collapsed_m_eff`            | unreliable | DPB, legacy and explicit, when \|m₂/m₁\| is below 1e-5, as on `02_SiP` (D19)                       | #107     |
 | `fermi_energy_in_gap`        | caution    | DPB with a positive valence–conduction gap, when E_F is in the gap or at either edge               | #107     |
 | `no_chemical_potential`      | unreliable | SPB, when the Fermi energy is outside the band                                                     | #106     |
 | `hall_dis_no_reference`      | caution    | DPB S + ρ + R_H with `dis`. This is a missing reference, not an error: the desktop fails here (D1) | #71      |

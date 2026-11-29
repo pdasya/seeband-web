@@ -204,6 +204,7 @@ def partial_curve(
                     ratio,
                     request.kind,
                     request.extrapolated,
+                    request.explicit_bands,
                 ),
             )
     # With a positive amplitude, infinite resistivity means no conducting carriers. A zero
