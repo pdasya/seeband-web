@@ -133,13 +133,12 @@ def test_every_curve_runs(
     expected = (
         [MEASURED_NAMES[quantity] for quantity in fit_mode.quantities]
         if kind == "measured"
-        # L, for two bands each band's own and the bipolar part, then one band's two limits.
+        # L, for two bands each band's own, then one band's two limits.
         else ["lorenz_number_w_ohm_per_k2"]
         + (
             [
                 "lorenz_number_band_1_w_ohm_per_k2",
                 "lorenz_number_band_2_w_ohm_per_k2",
-                "lorenz_number_bipolar_w_ohm_per_k2",
             ]
             if model_id == "dpb"
             else []
@@ -149,13 +148,6 @@ def test_every_curve_runs(
             "lorenz_number_nondegenerate_limit_w_ohm_per_k2",
         ]
         if kind == "lorenz_number"
-        # κ_e, for two bands κ_bip, then κ_e with the constant L₀.
-        else [
-            "thermal_conductivity_w_per_m_k",
-            *(["thermal_conductivity_bipolar_w_per_m_k"] if model_id == "dpb" else []),
-            "thermal_conductivity_sommerfeld_w_per_m_k",
-        ]
-        if kind == "thermal_conductivity"
         else CURVE_NAMES[kind]
     )
     assert list(result.curves) == expected

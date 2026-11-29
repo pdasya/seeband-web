@@ -569,7 +569,6 @@ export const STRINGS = {
     },
     thermalConductivity: "κ_e = LσT",
     thermalConductivitySommerfeld: "κ_e = L₀σT, L₀ constant",
-    thermalConductivityBipolar: "κ_bip, bipolar",
     thermalConductivityDescription:
       "Chart of κ_e against temperature, from the model L and from the constant L₀",
     lorenz: "L",
@@ -580,11 +579,9 @@ export const STRINGS = {
     lorenzNote:
       "L = κ_e/(σT). It tends to L₀ = π²/3 (k_B/e)² = 2.44 × 10⁻⁸ W·Ω/K² for a degenerate band, and for a nondegenerate one to 2 (k_B/e)² = 1.49 × 10⁻⁸ W·Ω/K² with acoustic phonons or alloy disorder and to 4 (k_B/e)² = 2.97 × 10⁻⁸ W·Ω/K² with ionized impurities.",
     lorenzTwoBandsNote:
-      "The solid line is L = w₁L₁ + w₂L₂, each band's own L, the dashed lines, weighted by wᵢ = σᵢ/σ. It leaves out the bipolar heat current, shown on the κ_e graph as κ_bip. The grey lines are one band's degenerate and nondegenerate limits.",
+      "The solid line is L = w₁L₁ + w₂L₂, each band's own L, the dashed lines, weighted by wᵢ = σᵢ/σ. It leaves out the bipolar heat current. The grey lines are one band's degenerate and nondegenerate limits.",
     thermalConductivityNote:
-      "The electronic part only; the lattice part is not modelled. The dashed line uses the constant L₀ = 2.44 × 10⁻⁸ W·Ω/K² with the same σ, for comparison.",
-    thermalConductivityBipolarNote:
-      "With two bands, κ_e = LσT has no bipolar part. The dotted line is κ_bip = w₁w₂(S₁ − S₂)² σT from the two-band model, and κ_e + κ_bip is the open-circuit electronic heat conduction.",
+      "The electronic part only, without the bipolar part; the lattice part is not modelled. The dashed line uses the constant L₀ = 2.44 × 10⁻⁸ W·Ω/K² with the same σ, for comparison.",
     carrierConcentrationDescription:
       "Chart of the carrier concentration of each band against temperature",
     carrierConcentrationRelative:
@@ -904,14 +901,10 @@ export const STRINGS = {
       electrical_conductivity_s_per_m: "Electrical conductivity [S/m]",
       thermal_conductivity_w_per_m_k:
         "Electronic thermal conductivity, without bipolar part [W/(m*K)]",
-      thermal_conductivity_bipolar_w_per_m_k:
-        "Bipolar thermal conductivity [W/(m*K)]",
       lorenz_number_w_ohm_per_k2:
         "Lorenz number L, without bipolar part [W*Ohm/K^2]",
       lorenz_number_band_1_w_ohm_per_k2: "Lorenz number of band 1 [W*Ohm/K^2]",
       lorenz_number_band_2_w_ohm_per_k2: "Lorenz number of band 2 [W*Ohm/K^2]",
-      lorenz_number_bipolar_w_ohm_per_k2:
-        "Bipolar Lorenz number, not in L [W*Ohm/K^2]",
       lorenz_number_degenerate_limit_w_ohm_per_k2:
         "Degenerate limit of one band's Lorenz number [W*Ohm/K^2]",
       lorenz_number_nondegenerate_limit_w_ohm_per_k2:

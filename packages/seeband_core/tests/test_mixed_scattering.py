@@ -150,7 +150,9 @@ def test_intrinsic_dilute_mixed_lorenz_retains_temperature_dependent_band_weight
     p = default_start(model.describe().fit_mode("dpb_s_rho")) | dict(
         m_eff=1.0, band_gap=4000.0, fermi_energy=0.0, B=0.8, C=0.5, D=2.0
     )
-    result = model.calculate(CurveRequest("dpb_s_rho", p, 2, 3, 2, "acPhDis", "lorenz_number"))
+    result = model._calculate_with_bipolar(
+        CurveRequest("dpb_s_rho", p, 2, 3, 2, "acPhDis", "lorenz_number")
+    )
     t = result.temperature_k
     relative = p["B"] * (t + 300 * p["C"]) / (t + 300 * p["D"])
     # Symmetric intrinsic bands have eta=-gap/(2T), opposite S, and L_i=2(kB/e)^2.

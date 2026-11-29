@@ -69,7 +69,7 @@ def test_model_lorenz_remains_finite_when_absolute_conductivities_underflow(scat
         "G": 1.0,
     }
     with np.errstate(divide="ignore"):
-        result = model.calculate(
+        result = model._calculate_with_bipolar(
             CurveRequest(mode.id, parameters, 2, 2, 1, scattering, "lorenz_number")
         )
     moment = 4 if scattering == "ionized" else 2

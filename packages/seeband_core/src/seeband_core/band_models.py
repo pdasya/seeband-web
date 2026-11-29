@@ -100,8 +100,10 @@ LORENZ_LIMIT_CURVES = (
 # κ_e = L₀σT with the Sommerfeld L₀, beside the model's κ_e = LσT.
 THERMAL_SOMMERFELD_CURVE = "thermal_conductivity_sommerfeld_w_per_m_k"
 # For two bands, κ_bip = L_bip σT, which κ_e = LσT leaves out. κ_e + κ_bip is the open-circuit
-# electronic thermal conductivity.
+# electronic thermal conductivity. Neither bipolar curve is reported for now.
 THERMAL_BIPOLAR_CURVE = "thermal_conductivity_bipolar_w_per_m_k"
+# Kept inside the core for checks, and left out of what `calculate` returns.
+BIPOLAR_CURVES = frozenset({LORENZ_BIPOLAR_CURVE, THERMAL_BIPOLAR_CURVE})
 # Curves for comparison that `calculate` adds, and the desktop never had.
 REFERENCE_CURVES = frozenset({*LORENZ_LIMIT_CURVES, THERMAL_SOMMERFELD_CURVE})
 
@@ -630,7 +632,21 @@ class _BandModel:
 
     @_reusing_chemical_potential
     def calculate(self, request: CurveRequest) -> CurveResult:
-        """Add the reference curves of L and κ_e to the curves of the model."""
+        """The model's curves with the reference curves of L and κ_e, without bipolar parts.
+
+        L and κ_e leave the bipolar part out, and SeeBand does not report it for now.
+        """
+        result = self._calculate_with_bipolar(request)
+        if not BIPOLAR_CURVES & set(result.curves):
+            return result
+        curves = {k: v for k, v in result.curves.items() if k not in BIPOLAR_CURVES}
+        return dataclasses.replace(result, curves=curves)
+
+    def _calculate_with_bipolar(self, request: CurveRequest) -> CurveResult:
+        """As `calculate`, with the two-band L_bip and κ_bip = L_bip σT that it leaves out.
+
+        κ_e + κ_bip is the open-circuit electronic thermal conductivity, as in the desktop.
+        """
         result = self._calculate(request)
         if request.kind == "lorenz_number":
             _, scattering = self._mode_and_scattering(

@@ -616,7 +616,7 @@ def replay(mode: str, scattering: str | None, call: dict[str, Any]) -> Any:
         return [result.parameters[name] for name in FIT_RESULT_NAMES[function]]
     fit_mode = "dpb_s_rho_rh" if mode == "d1" else mode
     model = default_registry.get(fit_mode.partition("_")[0])
-    curve = model.calculate(curve_request(fit_mode, scattering, call))
+    curve = model._calculate_with_bipolar(curve_request(fit_mode, scattering, call))
     curves = dict(curve.curves)
     # The desktop's two-band κ_e includes the bipolar part, which the web reports apart.
     if THERMAL_BIPOLAR_CURVE in curves:

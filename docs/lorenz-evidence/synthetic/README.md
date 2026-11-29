@@ -17,4 +17,4 @@ At 50 K, the sampled maximum and 800 K, an independent 40-digit polylogarithm ca
 
 Run `python peak.py` against the pinned core. Run `python api_replay.py` in a SeeBand API development environment to compare the original export at all 50 temperatures via the FastAPI test client.
 
-Since the #292 follow-up, SeeBand's L is the conductivity-weighted band term alone (1.552827 at the peak above), and the electron–hole term is reported apart as the bipolar Lorenz number and κ_bip = L_bip σT. The table still holds: their sum is the open-circuit total.
+Since the #292 follow-up, SeeBand's L is the conductivity-weighted band term alone (1.552827 at the peak above), and the electron–hole term is no longer reported. The table still holds: their sum is the open-circuit total.

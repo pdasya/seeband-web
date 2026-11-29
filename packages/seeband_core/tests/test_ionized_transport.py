@@ -216,7 +216,7 @@ def test_intrinsic_ionized_transport_keeps_boltzmann_band_weights(
     }
     with np.errstate(divide="ignore", invalid="ignore"):
         result = ionized_transport(t, p, "dpb_s_rho_rh")
-        curve = registry.get("dpb").calculate(
+        curve = registry.get("dpb")._calculate_with_bipolar(
             CurveRequest("dpb_s_rho_rh", p, 2.0, 3.0, 2, "ionized", "thermal_conductivity")
         )
     assert result["chemical_potential"][0] == pytest.approx(gap / 2.0)

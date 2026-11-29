@@ -70,7 +70,6 @@ const LORENZ_BAND_2 = "lorenz_number_band_2_w_ohm_per_k2";
 const LORENZ_DEGENERATE = "lorenz_number_degenerate_limit_w_ohm_per_k2";
 const LORENZ_NONDEGENERATE = "lorenz_number_nondegenerate_limit_w_ohm_per_k2";
 const THERMAL_SOMMERFELD = "thermal_conductivity_sommerfeld_w_per_m_k";
-const THERMAL_BIPOLAR = "thermal_conductivity_bipolar_w_per_m_k";
 const CARRIERS_BAND_1 = "carrier_concentration_band_1_per_cm3";
 const CARRIERS_BAND_2 = "carrier_concentration_band_2_per_cm3";
 
@@ -520,7 +519,6 @@ function thermalConductivityView(
   mode: FitModeDescription | undefined,
   derived: CalcResponse | null,
 ): ChartTabView {
-  const bands = derived?.curves[THERMAL_BIPOLAR] !== undefined;
   return derivedView("thermal_conductivity", mode, derived, {
     curves: (result) => [
       ...curveOf(result, THERMAL_CONDUCTIVITY, 1, text.thermalConductivity, {
@@ -533,17 +531,10 @@ function thermalConductivityView(
         text.thermalConductivitySommerfeld,
         { color: "orange", dashed: true },
       ),
-      // Two bands: the bipolar part, which κ_e = LσT leaves out, on its own.
-      ...curveOf(result, THERMAL_BIPOLAR, 1, text.thermalConductivityBipolar, {
-        color: "teal",
-        dotted: true,
-      }),
     ],
     yAxisTitle: text.axes.thermalConductivity,
     description: text.thermalConductivityDescription,
-    note: bands
-      ? `${text.thermalConductivityNote} ${text.thermalConductivityBipolarNote}`
-      : text.thermalConductivityNote,
+    note: text.thermalConductivityNote,
   });
 }
 

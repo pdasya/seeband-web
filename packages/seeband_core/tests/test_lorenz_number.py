@@ -5,6 +5,7 @@ import math
 import numpy as np
 import pytest
 from seeband_core.band_models import (
+    BIPOLAR_CURVES,
     LORENZ_BAND_CURVES,
     LORENZ_BIPOLAR_CURVE,
     LORENZ_CURVE,
@@ -26,7 +27,8 @@ def _curve(model_id: str, mode_id: str, scattering: str, kind: str, **changes: f
     low, high = changes.pop("low", 100.0), changes.pop("high", 800.0)
     n2 = changes.pop("n2", 1.0)
     parameters = default_start(fit_mode) | changes
-    return model.calculate(
+    # With the bipolar curves that `calculate` leaves out, to check them too.
+    return model._calculate_with_bipolar(
         CurveRequest(
             mode_id,
             parameters,
@@ -363,3 +365,23 @@ def test_sommerfeld_kappa_is_l0_sigma_t_beside_the_model_kappa(model_id, scatter
     np.testing.assert_allclose(
         thermal["thermal_conductivity_w_per_m_k"], lorenz * sigma * temperature, rtol=1e-11
     )
+
+
+@pytest.mark.parametrize("scattering", ["acPh", "dis", "acPhDis", "ionized"])
+def test_calculate_reports_no_bipolar_curves(scattering):
+    """L and κ_e leave the bipolar part out, and SeeBand does not report it for now."""
+    model = registry.get("dpb")
+    fit_mode = model.describe().fit_mode("dpb_s_rho")
+    for kind in ("lorenz_number", "thermal_conductivity"):
+        result = model.calculate(
+            CurveRequest(
+                fit_mode.id,
+                default_start(fit_mode) | {"C": 0.1, "D": 5.0},
+                100,
+                800,
+                3,
+                scattering,
+                kind,  # type: ignore[arg-type]
+            )
+        )
+        assert not BIPOLAR_CURVES & set(result.curves)

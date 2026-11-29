@@ -37,7 +37,9 @@ def test_thermal_conductivity_uses_the_same_scattering_scale(model_id: str) -> N
         parameters |= {"D": 2.0, "m_eff": 1.2, "band_gap": 800.0, "fermi_energy": -150.0}
 
     def curve(kind: str):
-        return model.calculate(CurveRequest(mode_id, parameters, 100, 800, 8, "acPh", kind))
+        return model._calculate_with_bipolar(
+            CurveRequest(mode_id, parameters, 100, 800, 8, "acPh", kind)
+        )
 
     thermal = curve("thermal_conductivity")
     t = thermal.temperature_k

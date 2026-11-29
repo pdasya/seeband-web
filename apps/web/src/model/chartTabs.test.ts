@@ -651,33 +651,6 @@ describe("the additional graphs", () => {
     expect(view.note).toContain("L₀");
   });
 
-  test("two bands draw κ_bip apart, as κ_e = LσT leaves it out", () => {
-    const view = chartTabView(
-      "thermal_conductivity",
-      mode("dpb_s_rho"),
-      { data: {}, interpolation: NO_INTERPOLATION, energy: KELVIN },
-      null,
-      {
-        temperature_k: [100, 200],
-        curves: {
-          thermal_conductivity_w_per_m_k: [0.5, 1],
-          thermal_conductivity_bipolar_w_per_m_k: [0.1, 0.3],
-          thermal_conductivity_sommerfeld_w_per_m_k: [0.4, 0.6],
-        },
-        known_issues: [],
-        rmse: {},
-      },
-    );
-    expect(view.curves.map(({ label }) => label)).toEqual([
-      "κ_e = LσT",
-      "κ_e = L₀σT, L₀ constant",
-      "κ_bip, bipolar",
-    ]);
-    expect(view.curves[2]?.dotted).toBe(true);
-    expect(view.curves[2]?.values).toEqual([0.1, 0.3]);
-    expect(view.note).toContain("κ_e + κ_bip");
-  });
-
   describe("L(T)", () => {
     const at = (id: string, curves: Record<string, number[]>) =>
       chartTabView(
@@ -729,7 +702,6 @@ describe("the additional graphs", () => {
         lorenz_number_w_ohm_per_k2: [5e-8, 8e-8],
         lorenz_number_band_1_w_ohm_per_k2: [2e-8, 2e-8],
         lorenz_number_band_2_w_ohm_per_k2: [2e-8, 2e-8],
-        lorenz_number_bipolar_w_ohm_per_k2: [2e-8, 4e-8],
         lorenz_number_degenerate_limit_w_ohm_per_k2: [2.44e-8, 2.44e-8],
         lorenz_number_nondegenerate_limit_w_ohm_per_k2: [1.49e-8, 1.49e-8],
       });
