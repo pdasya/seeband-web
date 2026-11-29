@@ -818,6 +818,8 @@ export const STRINGS = {
         "When E_F is at the band edge or outside the band, SPB has zero carrier density at T = 0 and cannot calculate a curve.",
       "known_issue.hall_dis_no_reference":
         "This fit fails on the desktop, and runs here with other bounds of G, so there is no desktop result to compare with.",
+      "known_issue.dpb_ionized_acoustic_weight":
+        "Signed-mass DPB weighs band 2 for ionized impurities with the acoustic-phonon mass law, B·N₂/N₁·m₁/m₂, and B's default bounds keep it near 1. Equal impurity scattering in both bands needs B = (m₂/m₁)². Widen B's bounds, or use explicit band configurations, to fit that weight. S-only fixes B at 1.",
       "known_issue.interpolation_extrapolates":
         "Interpolation made up points beyond the data, and they count in the RMSE and in a fit.",
     },

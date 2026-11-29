@@ -6,8 +6,22 @@
   k_B is now the exact SI 1.380649 × 10⁻²³ J/K instead of the CODATA 2014
   value, and mₑ is 9.1093837139 × 10⁻³¹ kg. Calculated curves change by at most
   7 × 10⁻⁷ relative and fitted parameters by at most 2.2 × 10⁻⁶ in the golden
-  replays, which a new P20 overlay records. The synthetic demo dataset was
-  regenerated.
+  replays, which a new P20 overlay records. The eV display constant is now
+  k_B/e from the same set, 1.7 × 10⁻¹¹ above the old literal. The synthetic
+  demo dataset was regenerated. `acPhDis`, no longer a public choice since
+  #230, has no recorded-value replay, so its shift is not bounded by a test.
+- A verified fit whose stage start, or searched start, has a derivative that
+  cannot be certified now stops as `stalled` with `derivative_search_stall` at
+  its last valid parameters, instead of failing. Near exactly compensated bands
+  whether this happens depends on the machine's last bits, so the same fit
+  failed on some CI runners and not on others. No tolerance changes.
+- #247: legacy signed-mass DPB results with ionized impurities now carry the
+  caution `dpb_ionized_acoustic_weight`. Their band-2 weight is the
+  acoustic-phonon law B·N/R, and B's default bounds 0.9–1.1 keep it near 1
+  (S-only fixes B at 1), while equal Coulomb scattering in both bands gives
+  N·R, that is B = R². Widen B's bounds or use explicit DPB to reach it. Explicit DPB keeps its weight N·B/M, where B = M² is
+  that benchmark, and a new test checks it against direct Boltzmann integrals.
+  No calculated values change.
 
 - P20 (#177, PH-13): the scale factor of the ported two-band thermal
   conductivity now multiplies its bipolar term too, so κ(s) = s·κ(1). Every

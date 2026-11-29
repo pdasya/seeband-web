@@ -55,6 +55,15 @@ EXPECTED: dict[str, tuple[Any, ...]] = {
         "fermi_energy_outside_band",
     ),
     "hall_dis_no_reference": ("caution", "#71", ("dpb_s_rho_rh",), ("dis",), (), True, None),
+    "dpb_ionized_acoustic_weight": (
+        "caution",
+        "#247",
+        DPB,
+        ("ionized",),
+        DPB_FIT_CURVES,
+        True,
+        None,
+    ),
     "interpolation_extrapolates": (
         "unreliable",
         "#86",
@@ -164,6 +173,22 @@ def test_a_flag_for_one_scattering_type_stays_there() -> None:
     assert "hall_dis_no_reference" not in ids("dpb_s_rho_rh", "acPh")
     assert "acphdis_curve_scale" not in ids("dpb_s_rho", "acPh", "thermal_conductivity")
     assert "acphdis_curve_scale" not in ids("dpb_s_rho", "ionized", "seebeck_by_band")
+
+
+@pytest.mark.parametrize("name", DPB)
+def test_legacy_ionized_dpb_flags_its_acoustic_band_weight(name: str) -> None:
+    assert "dpb_ionized_acoustic_weight" in ids(name, "ionized", "measured")
+    assert "dpb_ionized_acoustic_weight" in ids(name, "ionized", "seebeck_by_band")
+    assert "dpb_ionized_acoustic_weight" not in ids(name, "ionized", "chemical_potential")
+    assert "dpb_ionized_acoustic_weight" not in ids(name, "acPh", "measured")
+
+
+def test_explicit_dpb_does_not_carry_the_legacy_ionized_weight_flag() -> None:
+    from seeband_core.model_descriptions import explicit_dpb_description
+
+    for fermi in (False, True):
+        for mode in explicit_dpb_description(fermi).fit_modes:
+            assert "dpb_ionized_acoustic_weight" not in {i.id for i in mode.known_issues}
 
 
 @pytest.mark.parametrize("ratio", [0.5, 2.0, 3.0])
@@ -291,7 +316,9 @@ def test_curves_carry_their_issues_through_the_model() -> None:
     assert curve_ids("dpb_s") == set()
     assert curve_ids("dpb_s", band_2_degeneracy=2.0) == set()
     assert curve_ids("dpb_s", values={"m_eff": -1.0, "band_gap": -200.0}) == set()
-    assert curve_ids("dpb_s_rho", "ionized", kind="thermal_conductivity") == set()
+    assert curve_ids("dpb_s_rho", "ionized", kind="thermal_conductivity") == {
+        "dpb_ionized_acoustic_weight"
+    }
     assert curve_ids("dpb_s_rho", "acPh", kind="thermal_conductivity") == set()
     assert curve_ids("dpb_s_rho_rh", "acPh") == set()
     assert curve_ids("spb_s", extrapolated=True) == {"interpolation_extrapolates"}

@@ -1602,6 +1602,26 @@
                                   "condition": "fermi_energy_in_gap"
                                 },
                                 {
+                                  "id": "dpb_ionized_acoustic_weight",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.dpb_ionized_acoustic_weight",
+                                  "fixed_by": "#247",
+                                  "scattering": [
+                                    "ionized"
+                                  ],
+                                  "curve_kinds": [
+                                    "measured",
+                                    "seebeck",
+                                    "seebeck_by_band",
+                                    "electrical_conductivity",
+                                    "electrical_conductivity_by_band",
+                                    "thermal_conductivity",
+                                    "lorenz_number"
+                                  ],
+                                  "columns": [],
+                                  "affects_fit": true
+                                },
+                                {
                                   "id": "interpolation_extrapolates",
                                   "severity": "unreliable",
                                   "message_key": "known_issue.interpolation_extrapolates",
@@ -2099,6 +2119,26 @@
                                   "columns": [],
                                   "affects_fit": true,
                                   "condition": "fermi_energy_in_gap"
+                                },
+                                {
+                                  "id": "dpb_ionized_acoustic_weight",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.dpb_ionized_acoustic_weight",
+                                  "fixed_by": "#247",
+                                  "scattering": [
+                                    "ionized"
+                                  ],
+                                  "curve_kinds": [
+                                    "measured",
+                                    "seebeck",
+                                    "seebeck_by_band",
+                                    "electrical_conductivity",
+                                    "electrical_conductivity_by_band",
+                                    "thermal_conductivity",
+                                    "lorenz_number"
+                                  ],
+                                  "columns": [],
+                                  "affects_fit": true
                                 },
                                 {
                                   "id": "interpolation_extrapolates",
@@ -2664,6 +2704,26 @@
                                   "affects_fit": true
                                 },
                                 {
+                                  "id": "dpb_ionized_acoustic_weight",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.dpb_ionized_acoustic_weight",
+                                  "fixed_by": "#247",
+                                  "scattering": [
+                                    "ionized"
+                                  ],
+                                  "curve_kinds": [
+                                    "measured",
+                                    "seebeck",
+                                    "seebeck_by_band",
+                                    "electrical_conductivity",
+                                    "electrical_conductivity_by_band",
+                                    "thermal_conductivity",
+                                    "lorenz_number"
+                                  ],
+                                  "columns": [],
+                                  "affects_fit": true
+                                },
+                                {
                                   "id": "interpolation_extrapolates",
                                   "severity": "unreliable",
                                   "message_key": "known_issue.interpolation_extrapolates",
@@ -2730,7 +2790,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "example": "\"84f65d3b16b839d22bce421e40d04618\""
+                "example": "\"a0db179accf153cf6a5e511f66e31e16\""
               }
             }
           },

@@ -72,8 +72,20 @@ With explicit parabolic bands the same weight is NB/M, using positive
 single-valley mass ratio M and valley-count ratio N. B is an editable fixed
 input in S-only (default 1). With resistivity it is fitted or held. The
 default bounds [0, 10000] admit the conditional Coulomb benchmark B=M²
-throughout the default mass range. The signed-mass legacy path retains its
-original S-only weight. See the [derivation and literature](../../../apps/site/src/pages/conventions.mdx#ionized-impurities-in-explicit-dpb).
+throughout the default mass range. The signed-mass legacy path retains the
+acoustic weight B/|r| = BN/R. B's default fit bounds are 0.9-1.1 and editable,
+so widening them lets a fit reach B = R^2; S-only fixes B at 1. Its
+ionized results carry the caution `dpb_ionized_acoustic_weight`.
+
+The benchmark assumes isotropic parabolic valleys, the unscreened power law
+tau proportional to sqrt(m) E^(3/2), and the same impurity charge, density and
+permittivity in both bands. Then sigma_i is proportional to N_i m_i, so B = M^2.
+Brooks-Herring screening moves that benchmark by a factor of about 0.6-2 at
+10^19 cm^-3, so B remains a fitted, empirical normalization.
+`tests/test_ionized_band_weight.py` compares the core's band-2 conductivity
+ratio at B = M^2 with direct SI Boltzmann integrals of the Coulomb lifetime, at
+M from 0.25 to 4, N = 1 and 3/2 and two band offsets, and the acoustic weight
+with the deformation-potential lifetime as a control. See the [derivation and literature](../../../apps/site/src/pages/conventions.mdx#ionized-impurities-in-explicit-dpb).
 
 ## Fitting and starting estimates
 
