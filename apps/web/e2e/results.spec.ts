@@ -841,7 +841,7 @@ test("Parameters to file has each value, its unit and how it was found", async (
   const lines = file.split("\n");
   expect(lines).toContain("Parameter\tValue\tStatus");
   expect(lines).toContain(
-    "E_g (position of band 2) [eV]\t0.077555999358\tat bound",
+    "E_g (position of band 2) [eV]\t0.07755599935930661\tat bound",
   );
   expect(lines).toContain("N1, N2 (band degeneracies)\t1, 1\tfixed");
 
@@ -849,7 +849,7 @@ test("Parameters to file has each value, its unit and how it was found", async (
     await inFormat(page, "CSV, one table", "Parameters to file")
   ).toString("utf8");
   expect(csv.split("\n")).toContain(
-    "band_gap,E_g,position of band 2,eV,0.077555999358,at bound",
+    "band_gap,E_g,position of band 2,eV,0.07755599935930661,at bound",
   );
 });
 
@@ -905,9 +905,9 @@ test("μ downloads in eV, as the screen shows it", async ({ page }) => {
   // From -100, 0 and 100 K.
   expect(rows[0]).toBe("Temperature [K]\tChemical potential [eV]");
   expect(rows.slice(1).map((row) => row.split("\t")[1])).toEqual([
-    "-0.008617333262",
+    "-0.008617333262145178",
     "0",
-    "0.008617333262",
+    "0.008617333262145178",
   ]);
 });
 

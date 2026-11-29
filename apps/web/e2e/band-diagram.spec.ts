@@ -4,7 +4,8 @@ import { chart, show } from "./support/fitScreen";
 import { serveModels } from "./support/models";
 
 // Energies come in K and show in eV.
-const EV_PER_K = 8.617333262e-5;
+// k_B / e, CODATA 2022 exact values, as the core and the display derive it.
+const EV_PER_K = 1.380649e-23 / 1.602176634e-19;
 const inEv = (values: (number | null)[]) =>
   values.map((value) => (value === null ? null : value * EV_PER_K));
 
@@ -150,7 +151,7 @@ test("it follows the parameters and the degeneracies", async ({ page }) => {
   await field(page, "Eg").blur();
   await expect
     .poll(() => bodies.at(-1)?.parameters.band_gap)
-    .toBe(580.225906087);
+    .toBe(580.225906078);
 
   await page.getByLabel("N₂").fill("2");
   await page.getByLabel("N₂").blur();
@@ -202,7 +203,7 @@ test("it stops asking when no chart shows it, and asks again when one does", asy
   await expect(traces(page)).toHaveCount(3);
   await page.waitForTimeout(400);
   expect(bodies).toHaveLength(asked + 1);
-  expect(bodies.at(-1)?.parameters.band_gap).toBe(580.225906087);
+  expect(bodies.at(-1)?.parameters.band_gap).toBe(580.225906078);
 });
 
 test("it labels the assumed mass in DPB without Hall data", async ({

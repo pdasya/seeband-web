@@ -208,7 +208,7 @@ test("rapid moves do not queue up: one request at a time, then the latest", asyn
 
   await expect.poll(() => bodies.length).toBe(2);
   // 10 steps of 0,01 eV from 1000 K.
-  expect(bodies[1]?.parameters.band_gap).toBe(2160.45181217);
+  expect(bodies[1]?.parameters.band_gap).toBe(2160.45181216);
   await page.waitForTimeout(500);
   expect(bodies).toHaveLength(2);
   expect(mostRunning).toBe(1);
