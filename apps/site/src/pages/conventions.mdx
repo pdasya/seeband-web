@@ -175,6 +175,27 @@ inter-band scattering. Longitudinal transport uses the positive mass magnitude
 
 Alloy disorder gives the same mass dependence for equal alloy potentials.
 
+### Zero mass ratio and carrier branches
+
+R = 0 removes band 2 and selects no band type: as R → 0⁺ and R → 0⁻ the
+curves tend to different limits. For gap 600 K, $E_F$ = −150 K and N₂ = N₁, S at 100 K
+is −670.8 µV/K at R = 10⁻⁴ and 41.5 µV/K at R = −10⁻⁴. The two parameterizations
+treat this point the same way:
+
+| Legacy DPB                                                       | Explicit DPB                                                          |
+| ---------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Band 1 is a valence band; the sign of R sets the type of band 2. | You choose VB+VB, VB+CB or CB+CB, and it stays fixed during the fit.  |
+| A fit keeps the sign of its starting R and never crosses zero.   | The mass ratio M is positive, and its lower bound cannot be negative. |
+| R = 0 is refused as a start or in a calculation.                 | M = 0 is refused in a calculation.                                    |
+| A legacy VB+VB is R < 0 and VB+CB is R > 0, with M = \|R\|.      | CB+CB has no legacy equivalent.                                       |
+
+No mass floor is applied: a fit may approach zero if the data pull it there.
+When \|R\| or M ends below 10⁻⁵, the result carries `collapsed_m_eff`. A fit
+started on the wrong branch cannot reach the other one, so it can only shrink
+band 2 towards zero and stop at that bound. Read such a result as the wrong band
+type for the data, not as a determined second band, and start again with the
+other sign or configuration.
+
 ### Ionized impurities in explicit DPB
 
 Define $M=|m_2|/|m_1|$ using single-valley masses and $N=N_2/N_1$. The
