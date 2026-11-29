@@ -342,7 +342,8 @@ def explicit_curves(
     sb, lb = np.asarray(s_bands).T, np.asarray(l_bands).T
     seebeck_parts = channel_fraction * sb
     bipolar_l = np.prod(channel_fraction, axis=1) * (sb[:, 0] - sb[:, 1]) ** 2
-    total_l = np.sum(channel_fraction * lb, axis=1) + bipolar_l
+    # L and κ_e leave out the bipolar part, which `calculate` reports as κ_bip = L_bip σT.
+    total_l = np.sum(channel_fraction * lb, axis=1)
     if kind == "seebeck" or (kind == "measured" and only_s):
         return {"seebeck_v_per_k": np.sum(seebeck_parts, axis=1)}
     if kind == "seebeck_by_band":

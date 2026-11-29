@@ -31,6 +31,8 @@ export interface ChartFitRange {
 export interface ReferenceLine {
   value: number;
   label: string;
+  /** Puts the label under the line, so it stays clear of curves that lie on it. */
+  labelBelow?: boolean;
 }
 
 export interface FigureInput {
@@ -329,7 +331,7 @@ export function buildFigure(
       x: 1,
       y: line.value,
       xanchor: "right",
-      yanchor: "bottom",
+      yanchor: line.labelBelow === true ? "top" : "bottom",
       showarrow: false,
       text: plotlySubscripts(line.label),
       font: { size: 11, color: theme.titleText, family: theme.fontFamily },

@@ -176,9 +176,9 @@ def ionized_transport(
     # normalization still leaves these weights undefined.
     normalizer = np.where(np.isfinite(a) & (a != 0.0), total_f, np.nan)
     w1, w2 = f1 / normalizer, f2 / normalizer
-    # Open-circuit thermal conductivity includes the parallel-channel bipolar term.
+    # L and κ_e leave out the bipolar part w₁w₂(S₁ − S₂)², which `calculate` reports as κ_bip.
     bipolar = w1 * w2 * (s1 - s2) ** 2
-    lorenz = w1 * l1 + w2 * l2 + bipolar
+    lorenz = w1 * l1 + w2 * l2
     # Apply the common factor after forming the observable's coefficient.
     # Two half factors retain precision when the full exponential is subnormal.
     half_scale = np.exp(log_scale / 2.0)

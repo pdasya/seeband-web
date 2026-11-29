@@ -67,7 +67,6 @@ const THERMAL_CONDUCTIVITY = "thermal_conductivity_w_per_m_k";
 const LORENZ = "lorenz_number_w_ohm_per_k2";
 const LORENZ_BAND_1 = "lorenz_number_band_1_w_ohm_per_k2";
 const LORENZ_BAND_2 = "lorenz_number_band_2_w_ohm_per_k2";
-const LORENZ_BIPOLAR = "lorenz_number_bipolar_w_ohm_per_k2";
 const LORENZ_DEGENERATE = "lorenz_number_degenerate_limit_w_ohm_per_k2";
 const LORENZ_NONDEGENERATE = "lorenz_number_nondegenerate_limit_w_ohm_per_k2";
 const THERMAL_SOMMERFELD = "thermal_conductivity_sommerfeld_w_per_m_k";
@@ -506,11 +505,14 @@ function referenceOf(
   name: string,
   factor: number,
   label: string,
+  labelBelow = false,
 ): ReferenceLine[] {
   const value = result?.curves[name]?.find(
     (entry): entry is number => entry !== null && Number.isFinite(entry),
   );
-  return value === undefined ? [] : [{ value: value * factor, label }];
+  return value === undefined
+    ? []
+    : [{ value: value * factor, label, ...(labelBelow ? { labelBelow } : {}) }];
 }
 
 function thermalConductivityView(
@@ -543,7 +545,7 @@ function lorenzView(
   const bands = derived?.curves[LORENZ_BAND_1] !== undefined;
   return derivedView("lorenz_number", mode, derived, {
     curves: (result) => [
-      ...curveOf(result, LORENZ, 1e8, bands ? text.lorenzTotal : text.lorenz, {
+      ...curveOf(result, LORENZ, 1e8, text.lorenz, {
         color: "blue",
       }),
       ...curveOf(result, LORENZ_BAND_1, 1e8, text.band1, {
@@ -554,10 +556,6 @@ function lorenzView(
         color: "teal",
         dashed: true,
       }),
-      ...curveOf(result, LORENZ_BIPOLAR, 1e8, text.lorenzBipolar, {
-        color: "blue",
-        dotted: true,
-      }),
     ],
     referenceLines: (result) => [
       ...referenceOf(result, LORENZ_DEGENERATE, 1e8, text.lorenzDegenerate),
@@ -566,6 +564,8 @@ function lorenzView(
         LORENZ_NONDEGENERATE,
         1e8,
         text.lorenzNondegenerate,
+        // Nondegenerate bands lie on this line, so its label goes under it.
+        true,
       ),
     ],
     yAxisTitle: text.axes.lorenz,

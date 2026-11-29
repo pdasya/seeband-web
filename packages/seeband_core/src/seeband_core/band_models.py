@@ -83,13 +83,13 @@ _CURVE_NAMES: dict[CurveKind, tuple[str, ...]] = {
         "carrier_concentration_band_2_per_cm3",
     ),
 }
-# L = κ_e/(σT), and for two bands each band's own L, which κ_e weighs by its σ.
+# L = κ_e/(σT), for two bands w₁L₁ + w₂L₂ without the bipolar part, and each band's own L.
 LORENZ_CURVE = "lorenz_number_w_ohm_per_k2"
 LORENZ_BAND_CURVES = (
     "lorenz_number_band_1_w_ohm_per_k2",
     "lorenz_number_band_2_w_ohm_per_k2",
 )
-# For two bands, the part w₁w₂(S₁ − S₂)² of the total L that the bipolar heat current carries.
+# For two bands, w₁w₂(S₁ − S₂)², which the bipolar heat current carries. L leaves it out.
 LORENZ_BIPOLAR_CURVE = "lorenz_number_bipolar_w_ohm_per_k2"
 # The limits of one band's L: (π²/3)(k/e)² when degenerate, (λ + 2)(k/e)² when nondegenerate.
 LORENZ_LIMIT_CURVES = (
@@ -99,6 +99,11 @@ LORENZ_LIMIT_CURVES = (
 
 # κ_e = L₀σT with the Sommerfeld L₀, beside the model's κ_e = LσT.
 THERMAL_SOMMERFELD_CURVE = "thermal_conductivity_sommerfeld_w_per_m_k"
+# For two bands, κ_bip = L_bip σT, which κ_e = LσT leaves out. κ_e + κ_bip is the open-circuit
+# electronic thermal conductivity. Neither bipolar curve is reported for now.
+THERMAL_BIPOLAR_CURVE = "thermal_conductivity_bipolar_w_per_m_k"
+# Kept inside the core for checks, and left out of what `calculate` returns.
+BIPOLAR_CURVES = frozenset({LORENZ_BIPOLAR_CURVE, THERMAL_BIPOLAR_CURVE})
 # Curves for comparison that `calculate` adds, and the desktop never had.
 REFERENCE_CURVES = frozenset({*LORENZ_LIMIT_CURVES, THERMAL_SOMMERFELD_CURVE})
 
@@ -645,7 +650,21 @@ class _BandModel:
 
     @_reusing_chemical_potential
     def calculate(self, request: CurveRequest) -> CurveResult:
-        """Add the reference curves of L and κ_e to the curves of the model."""
+        """The model's curves with the reference curves of L and κ_e, without bipolar parts.
+
+        L and κ_e leave the bipolar part out, and SeeBand does not report it for now.
+        """
+        result = self._calculate_with_bipolar(request)
+        if not BIPOLAR_CURVES & set(result.curves):
+            return result
+        curves = {k: v for k, v in result.curves.items() if k not in BIPOLAR_CURVES}
+        return dataclasses.replace(result, curves=curves)
+
+    def _calculate_with_bipolar(self, request: CurveRequest) -> CurveResult:
+        """As `calculate`, with the two-band L_bip and κ_bip = L_bip σT that it leaves out.
+
+        κ_e + κ_bip is the open-circuit electronic thermal conductivity, as in the desktop.
+        """
         result = self._calculate(request)
         if request.kind == "lorenz_number":
             _, scattering = self._mode_and_scattering(
@@ -654,16 +673,29 @@ class _BandModel:
             limits = lorenz_limit_curves(result.temperature_k, scattering)
             return dataclasses.replace(result, curves=dict(result.curves) | limits)
         if request.kind == "thermal_conductivity":
+            sigma = np.asarray(
+                self._calculate(
+                    dataclasses.replace(request, kind="electrical_conductivity")
+                ).curves["electrical_conductivity_s_per_m"]
+            )
+            sigma_t = sigma * result.temperature_k
+            extra: dict[str, np.ndarray] = {}
+            # For two bands, κ_bip = L_bip σT beside κ_e = LσT, as L leaves the bipolar part
+            # out. L_bip does not depend on the amplitude, so a zero σ gives κ_bip = 0.
+            _, scattering = self._mode_and_scattering(
+                request.fit_mode, request.scattering, request.explicit_bands
+            )
+            unit = dict(request.parameters) | {_amplitude_name(scattering): 1.0}
+            lorenz = self._calculate(
+                dataclasses.replace(request, kind="lorenz_number", parameters=unit)
+            ).curves
+            if LORENZ_BIPOLAR_CURVE in lorenz:
+                extra[THERMAL_BIPOLAR_CURVE] = np.asarray(lorenz[LORENZ_BIPOLAR_CURVE]) * sigma_t
             # κ_e as if L were the Sommerfeld L₀, from the same model σ, for comparison.
-            sigma = self._calculate(dataclasses.replace(request, kind="electrical_conductivity"))
-            sommerfeld = (
-                lorenz_limit_curves(result.temperature_k, None)[LORENZ_LIMIT_CURVES[0]]
-                * np.asarray(sigma.curves["electrical_conductivity_s_per_m"])
-                * result.temperature_k
+            extra[THERMAL_SOMMERFELD_CURVE] = (
+                lorenz_limit_curves(result.temperature_k, None)[LORENZ_LIMIT_CURVES[0]] * sigma_t
             )
-            return dataclasses.replace(
-                result, curves=dict(result.curves) | {THERMAL_SOMMERFELD_CURVE: sommerfeld}
-            )
+            return dataclasses.replace(result, curves=dict(result.curves) | extra)
         return result
 
     def _calculate(self, request: CurveRequest) -> CurveResult:
@@ -814,9 +846,10 @@ class _BandModel:
     ) -> CurveResult:
         """Calculate absolute L in W Ω/K² from transport moments.
 
-        DPB includes the conductivity-weighted band moments and the bipolar term.
-        The shared conductivity amplitude cancels; an explicit zero keeps the
-        historical undefined effective L, while each band's L remains defined.
+        DPB gives the conductivity-weighted band moments w₁L₁ + w₂L₂, and the bipolar part
+        w₁w₂(S₁ − S₂)² as a separate curve that L leaves out. The shared conductivity
+        amplitude cancels; an explicit zero keeps the historical undefined effective L,
+        while each band's L remains defined.
         """
         temperature_k = np.linspace(
             request.min_temperature_k, request.max_temperature_k, request.points

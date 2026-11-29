@@ -16,3 +16,5 @@ Lorenz values in the table are in 10⁻⁸ W Ω K⁻². For two independent cond
 At 50 K, the sampled maximum and 800 K, an independent 40-digit polylogarithm calculation solves carrier balance and recomputes the moments. The pre-change core agrees to within 7×10⁻¹⁴ relative. At all 50 temperatures the pre-change HTTP API reproduces the three absolute columns within 2.5×10⁻¹² relative using the rounded exported parameters.
 
 Run `python peak.py` against the pinned core. Run `python api_replay.py` in a SeeBand API development environment to compare the original export at all 50 temperatures via the FastAPI test client.
+
+Since the #292 follow-up, SeeBand's L is the conductivity-weighted band term alone (1.552827 at the peak above), and the electron–hole term is no longer reported. The table still holds: their sum is the open-circuit total.

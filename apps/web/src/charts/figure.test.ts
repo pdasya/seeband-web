@@ -313,6 +313,24 @@ test("a reference line is dashed across the plot, with its label", () => {
   expect(layout.annotations).toMatchObject([{ y: 900, text: "E<sub>g</sub>" }]);
 });
 
+test("a reference line can put its label under it", () => {
+  const { layout } = buildFigure(
+    {
+      ...INPUT,
+      referenceLines: [
+        { value: 2, label: "above" },
+        { value: 1, label: "below", labelBelow: true },
+      ],
+    },
+    THEME,
+  );
+
+  expect(layout.annotations).toMatchObject([
+    { y: 2, yanchor: "bottom" },
+    { y: 1, yanchor: "top" },
+  ]);
+});
+
 test("the figure does not share arrays with its input", () => {
   const temperatureK = [100];
   const { data } = buildFigure(

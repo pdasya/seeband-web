@@ -5,6 +5,7 @@ import math
 import numpy as np
 import pytest
 from seeband_core.band_models import (
+    BIPOLAR_CURVES,
     LORENZ_BAND_CURVES,
     LORENZ_BIPOLAR_CURVE,
     LORENZ_CURVE,
@@ -26,7 +27,8 @@ def _curve(model_id: str, mode_id: str, scattering: str, kind: str, **changes: f
     low, high = changes.pop("low", 100.0), changes.pop("high", 800.0)
     n2 = changes.pop("n2", 1.0)
     parameters = default_start(fit_mode) | changes
-    return model.calculate(
+    # With the bipolar curves that `calculate` leaves out, to check them too.
+    return model._calculate_with_bipolar(
         CurveRequest(
             mode_id,
             parameters,
@@ -115,7 +117,7 @@ def test_one_band_l_is_kappa_over_sigma_t(scattering: str) -> None:
 
 @pytest.mark.parametrize("scattering", ["acPh", "dis", "acPhDis", "ionized"])
 def test_two_bands_give_the_effective_l_and_each_band_s(scattering: str) -> None:
-    """κ_e = T (L₁σ₁ + L₂σ₂) plus a bipolar part that is not negative, so L ≥ the σ-weighted L.
+    """L = (L₁σ₁ + L₂σ₂)/σ and κ_e = LσT, with κ_bip = L_bip σT, which both leave out, apart.
 
     With acPhDis and C ≠ D, band 2's weight varies with T, which a constant B would miss.
     """
@@ -141,13 +143,18 @@ def test_two_bands_give_the_effective_l_and_each_band_s(scattering: str) -> None
         LORENZ_BIPOLAR_CURVE,
         *LORENZ_LIMIT_CURVES,
     }
-    assert np.all(effective >= weighted * (1 - 1e-12))
-    # The bipolar curve is exactly the part of the total above the σ-weighted band L.
+    # L is the σ-weighted band L, without the bipolar part.
+    np.testing.assert_allclose(effective, weighted, rtol=1e-12)
     bipolar = np.asarray(lorenz.curves[LORENZ_BIPOLAR_CURVE])
     assert np.all(bipolar >= 0)
-    np.testing.assert_allclose(weighted + bipolar, effective, rtol=1e-12)
-    thermal = curve("thermal_conductivity").curves["thermal_conductivity_w_per_m_k"]
-    np.testing.assert_allclose(effective * (s1 + s2) * lorenz.temperature_k, thermal, rtol=1e-12)
+    kappa = curve("thermal_conductivity").curves
+    sigma_t = (s1 + s2) * lorenz.temperature_k
+    np.testing.assert_allclose(
+        effective * sigma_t, kappa["thermal_conductivity_w_per_m_k"], rtol=1e-12
+    )
+    np.testing.assert_allclose(
+        bipolar * sigma_t, kappa["thermal_conductivity_bipolar_w_per_m_k"], rtol=1e-12
+    )
     # Each band alone is a parabolic band, so its L lies between the limits of its scattering.
     low, high = sorted((4.0 if scattering == "ionized" else 2.0, math.pi**2 / 3))
     for band in (l1, l2):
@@ -215,10 +222,12 @@ def test_lorenz_moments_survive_conductivity_underflow(model_id, scattering):
     else:
         # Symmetric intrinsic bands have equal unit-amplitude conductivities. A relative weight
         # of 3 gives weights 1/4 and 3/4, even after absolute underflow. Each band is
-        # nondegenerate with η = −1000, so L_i = λ + 2 and S_i = ±(λ + 2 + 1000).
+        # nondegenerate with η = −1000, so L_i = λ + 2 and S_i = ±(λ + 2 + 1000). L leaves the
+        # bipolar part 3/16 (2 (λ + 2 + 1000))² out.
         lam = 2.0 if scattering == "ionized" else 0.0
         parameters = {"m_eff": 1.0, "band_gap": 4000.0, "fermi_energy": 0.0, "B": 3.0, "G": 3.0}
-        expected = UNIT * (lam + 2 + 3.0 / 16.0 * (2 * (lam + 2 + 1000.0)) ** 2)
+        expected = UNIT * (lam + 2)
+        bipolar = UNIT * 3.0 / 16.0 * (2 * (lam + 2 + 1000.0)) ** 2
     with np.errstate(all="ignore"):
         result = _curve(
             model_id,
@@ -231,6 +240,8 @@ def test_lorenz_moments_survive_conductivity_underflow(model_id, scattering):
             high=2.0,
         )
     np.testing.assert_allclose(result.curves[LORENZ_CURVE], expected, rtol=1e-8)
+    if model_id == "dpb":
+        np.testing.assert_allclose(result.curves[LORENZ_BIPOLAR_CURVE], bipolar, rtol=1e-8)
 
 
 def test_zero_conductivity_leaves_only_individual_band_moments():
@@ -354,3 +365,23 @@ def test_sommerfeld_kappa_is_l0_sigma_t_beside_the_model_kappa(model_id, scatter
     np.testing.assert_allclose(
         thermal["thermal_conductivity_w_per_m_k"], lorenz * sigma * temperature, rtol=1e-11
     )
+
+
+@pytest.mark.parametrize("scattering", ["acPh", "dis", "acPhDis", "ionized"])
+def test_calculate_reports_no_bipolar_curves(scattering):
+    """L and κ_e leave the bipolar part out, and SeeBand does not report it for now."""
+    model = registry.get("dpb")
+    fit_mode = model.describe().fit_mode("dpb_s_rho")
+    for kind in ("lorenz_number", "thermal_conductivity"):
+        result = model.calculate(
+            CurveRequest(
+                fit_mode.id,
+                default_start(fit_mode) | {"C": 0.1, "D": 5.0},
+                100,
+                800,
+                3,
+                scattering,
+                kind,  # type: ignore[arg-type]
+            )
+        )
+        assert not BIPOLAR_CURVES & set(result.curves)
