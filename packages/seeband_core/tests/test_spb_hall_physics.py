@@ -105,7 +105,7 @@ def test_synthetic_hall_fit_recovers_physical_parameters(
     before = copy.deepcopy(request)
     result = model.fit(request)
     assert result.status == "converged", result.message
-    golden = json.loads((Path(__file__).parent / "fixtures" / "physics" / "p14.json").read_text())
+    golden = json.loads((Path(__file__).parent / "fixtures" / "physics" / "p20.json").read_text())
     reference = golden["synthetic"][f"{mass}:{scattering}"]
     assert reference["known_parameters"] == known
     assert result.parameters == pytest.approx(reference["fitted_parameters"], rel=2e-5)

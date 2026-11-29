@@ -399,3 +399,27 @@ PYTHONPATH=packages/seeband_core/src uv run python packages/seeband_core/scripts
 Desktop/web comparison in #71 and a physicist's confirmation remain release
 requirements. The overlay measures reproducibility of the corrected numerical
 paths.
+
+## CODATA 2022 constants (P20)
+
+The core's constants come from one set, CODATA 2022 (#177, PH-12): the exact
+2019 SI values of k_B, e and h, and mₑ = 9.1093837139 × 10⁻³¹ kg. Before P20,
+k_B was the CODATA 2014 value 1.38064852 × 10⁻²³ J/K, 3.5 × 10⁻⁷ relative
+lower, and mₑ was 9.1093837 × 10⁻³¹ kg, 1.5 × 10⁻⁹ lower.
+
+The P20 overlay, `tests/fixtures/physics/p20.json`, records the P14 calls again
+with the new constants, on Linux with the locked versions, and replaces the
+P14 results as their expectation. `capture_p20_results.py` writes it. The
+tests bound its differences from P14:
+
+- Curves change by at most 1 × 10⁻⁶ relative. The largest measured change is
+  7.0 × 10⁻⁷, in κ_e, which goes with k_B².
+- Stable fit parameters change by at most 5 × 10⁻⁶ relative. The largest
+  measured change is 2.2 × 10⁻⁶, in E_F of the 02_SiP SPB S fit.
+- The unreliable D1 case on 01_Fe2VAl09Si01 keeps its 10⁻³ tolerance for the
+  stable parameters. It reaches the sweep limit on Linux.
+
+The P17 diagram curvature is now 442.130064495 K at 1 nm⁻¹ and mₑ, from
+the 2022 mₑ. The desktop captures stay unchanged: they record the desktop's
+own constants. The synthetic demo dataset was regenerated, and the synthetic
+SPB Hall regressions moved to the P20 overlay.

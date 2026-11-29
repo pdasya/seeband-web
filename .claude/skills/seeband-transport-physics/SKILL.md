@@ -26,7 +26,7 @@ Golden results record what the desktop application computes, including its error
   The conductivity temperature power is lambda + 1 + tau power. `acPhDis` is documented in `docs/physics/acphdis.md`, with Θ_1 = 300 K · C and Θ_2 = 300 K · D.
 
 - **DPB parameters.** `m_eff` = m2/|m1|, its sign sets the type of band 2. `degen` N = N2/N1 > 0. The population weight of band 2 is N |m_eff|^(3/2). `m1` is a free absolute mass only in S + ρ + R_H. A, F are band-1 scales; B, G are band-2/band-1 ratios; C, D are tau_ph/tau_dis at 300 K. The full per-mode table, with units, is `packages/seeband_core/src/seeband_core/data/desktop_modes.json`, described in `packages/seeband_core/docs/desktop-modes.md`.
-- **Constants.** `math_module.py` uses kB = 1.38064852e-23 J/K (CODATA 2014) with the exact 2019 e and h. Independent checks with `scipy.constants` differ by about 3.5e-7 relative in k_B; choose tolerances accordingly.
+- **Constants.** `math_module.py` uses CODATA 2022: the exact 2019 SI k_B, e and h, and mₑ = 9.1093837139e-31 kg (P20, #177). `scipy.constants` in the SciPy the project uses (1.18) gives the same values. Results recorded before P20 used k_B = 1.38064852e-23 J/K (CODATA 2014), 3.5e-7 relative lower.
 
 ## Single-band formulas
 

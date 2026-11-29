@@ -52,6 +52,12 @@ CURVE_TOLERANCE = 1e-9
 FIT_TOLERANCE = 1e-5
 P14_CURVE_DELTA_RTOL = 3e-5
 P14_FIT_DELTA_RTOL = 1e-4
+# P20 moved k_B from CODATA 2014 to the exact SI value (3.5e-7 relative) and m_e to CODATA 2022
+# (1.5e-9). Curves scale with k_B to a small power, so P20_CURVE_DELTA_RTOL bounds their change.
+# The largest measured change is 7.0e-7 in κ_e, which goes with k_B². Stable fits moved by at most
+# 2.2e-6, in E_F of the 02_SiP SPB S fit.
+P20_CURVE_DELTA_RTOL = 1e-6
+P20_FIT_DELTA_RTOL = 5e-6
 # Number of leading arguments that are measurement arrays in each fit function.
 ARRAY_ARGUMENTS = {
     "spb_see_fit": 2,
@@ -193,11 +199,17 @@ def p14_document() -> dict[str, Any]:
     return json.loads((GOLDEN.parent / "physics" / "p14.json").read_text())
 
 
+@cache
+def p20_document() -> dict[str, Any]:
+    return json.loads((GOLDEN.parent / "physics" / "p20.json").read_text())
+
+
 def current_regression_expected(
     identifier: str, scattering: str | None, call: dict[str, Any]
 ) -> Any:
     if affected_by_p14(scattering, call):
-        return p14_document()["results"][p8_key(identifier, call)]
+        # P20 recorded the same calls again with the CODATA 2022 constants.
+        return p20_document()["results"][p8_key(identifier, call)]
     return regression_expected(identifier, scattering, call)
 
 
@@ -374,6 +386,40 @@ def test_p14_preserves_prior_evidence_and_covers_affected_calls() -> None:
                 )
             else:
                 assert_close(current["result"][1:], previous["result"][1:], P14_CURVE_DELTA_RTOL)
+        else:
+            assert current == previous
+
+
+def test_p20_changes_the_p14_results_only_by_the_constants() -> None:
+    document = p20_document()
+    assert document["constants"] == {"k_B": mm.kB, "e": mm.e, "h": mm.h, "m_e": mm.me}
+    assert document["constants"] == {
+        "k_B": 1.380649e-23,
+        "e": 1.602176634e-19,
+        "h": 6.62607015e-34,
+        "m_e": 9.1093837139e-31,
+    }
+    path = GOLDEN.parent / "physics" / "p14.json"
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == document["prior_sha256"]["p14.json"]
+    previous_results = p14_document()["results"]
+    assert document["results"].keys() == previous_results.keys()
+    for key, current in document["results"].items():
+        previous = previous_results[key]
+        if "result" in current and "result" in previous:
+            assert current["result"][0] == previous["result"][0]
+            assert_close(current["result"][1:], previous["result"][1:], P20_CURVE_DELTA_RTOL)
+        elif key.startswith(D1_01_DIS_FIT + "-"):
+            # The unreliable D1 case reaches the sweep limit on Linux and converges on the Mac
+            # that recorded P14; its stable parameters keep their prior tolerance.
+            assert {previous["status"], current["status"]} <= {"converged", "iteration_limit"}
+            names = sorted(current["parameters"].keys() - {"m_eff", "F", "G"})
+            old, new = previous["parameters"], current["parameters"]
+            assert_close([new[n] for n in names], [old[n] for n in names], D1_01_TOLERANCE)
+        elif current.get("status") == "converged":
+            assert previous["status"] == "converged"
+            old, new = previous["parameters"], current["parameters"]
+            assert new.keys() == old.keys()
+            assert_close(list(new.values()), [old[n] for n in new], P20_FIT_DELTA_RTOL)
         else:
             assert current == previous
 

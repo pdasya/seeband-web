@@ -18,11 +18,12 @@ Constants
 #################################################
 """
 
-kB = 1.38064852e-23
+# CODATA 2022 (P20, #177). k_B, e and h are exact in the 2019 SI; m_e is the 2022 value.
+kB = 1.380649e-23
 e = 1.602176634e-19
 h = 6.62607015e-34
 hbar = h / (2 * np.pi)
-me = 9.1093837e-31
+me = 9.1093837139e-31
 # Historical kernels below retain lambda=0; generic exponents live in transport.py.
 
 

@@ -229,5 +229,6 @@ def test_thermal_conductivity_scale_factor_scales_every_term(scatter):
     two = kappa(temps, *f0, *scattering, mass, gap, fermi, degen, scal_fac=2.0)
     np.testing.assert_allclose(two, 2 * one, rtol=1e-14)
     if scatter == "acPh":
-        # The value reported in the 2026-11-20 triage, to its solver tolerance.
-        np.testing.assert_allclose(one, 0.9424295361, rtol=1e-7)
+        # The 2026-11-20 triage reported 0.9424295361 with the CODATA 2014 k_B; P20 moved to
+        # CODATA 2022, which raises κ_e by 6.9e-7 relative.
+        np.testing.assert_allclose(one, 0.9424301862, rtol=1e-9)

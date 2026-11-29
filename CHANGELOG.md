@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- P20 (#177, PH-12): the core's constants come from one set, CODATA 2022.
+  k_B is now the exact SI 1.380649 × 10⁻²³ J/K instead of the CODATA 2014
+  value, and mₑ is 9.1093837139 × 10⁻³¹ kg. Calculated curves change by at most
+  7 × 10⁻⁷ relative and fitted parameters by at most 2.2 × 10⁻⁶ in the golden
+  replays, which a new P20 overlay records. The synthetic demo dataset was
+  regenerated.
+
 - P20 (#177, PH-13): the scale factor of the ported two-band thermal
   conductivity now multiplies its bipolar term too, so κ(s) = s·κ(1). Every
   caller passes 1, so no calculated value changes.
