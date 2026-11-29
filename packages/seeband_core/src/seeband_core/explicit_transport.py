@@ -103,12 +103,10 @@ def _solve_potentials(
         )
     prefactors = _log_prefactors(masses, valleys)
     target_log = log(abs(doping)) if doping else -np.inf
-    symmetric_balance = (
-        settings.band_configuration == "vb_cb"
-        and doping == 0
-        and masses[0] == masses[1]
-        and valleys[0] == valleys[1]
-    )
+    # A neutral VB+CB pair solves log(n/p) = 0 around the gap midpoint, so the root is continuous
+    # through mirrored bands and lands on the exact midpoint when they are identical.
+    intrinsic = settings.band_configuration == "vb_cb" and doping == 0
+    center = float(edges[1] / 2) if intrinsic else 0.0
     roots, populations = [], []
     for temperature in temperatures:
 
@@ -120,32 +118,56 @@ def _solve_potentials(
 
         def balance(mu: float) -> float:
             logs = log_populations(mu)
+            if intrinsic:
+                # (n-p)/(n+p) = tanh(log(n/p)/2), defined even where n and p round to zero.
+                return float(np.tanh((logs[1] - logs[0]) / 2))
             # Relative SI density residual without ever subtracting underflowed zeros.
             scale = max(float(logsumexp(logs)), target_log)
             return float(
                 np.dot(signs, np.exp(logs - scale)) - np.sign(doping) * exp(target_log - scale)
             )
 
-        if symmetric_balance:
-            # The midpoint gives identical reduced energies for the two mirrored bands.
-            # Solving numerically can leave a roundoff imbalance in S and Hall.
-            root = float(edges[1] / 2)
+        def shifted(offset: float) -> float:
+            return balance(center + offset)
+
+        width = max(1.0, temperature, abs(float(edges[1])))
+        for _ in range(128):
+            if shifted(-width) <= 0 <= shifted(width):
+                break
+            width *= 2
         else:
-            width = max(1.0, temperature, abs(float(edges[1])))
-            for _ in range(128):
-                if balance(-width) <= 0 <= balance(width):
-                    break
-                width *= 2
-            else:
-                raise mm.ChemicalPotentialError(
-                    float(temperature), "explicit density bracket failed"
-                )
-            root = brentq(balance, -width, width, xtol=1e-11, rtol=4 * np.finfo(float).eps)
-        residual = abs(balance(root))
+            raise mm.ChemicalPotentialError(float(temperature), "explicit density bracket failed")
+        # Solve to the resolution of binary64, as the legacy solver does. A fixed absolute
+        # tolerance in kelvin is too coarse when the Fermi level is only a few kelvin into a band.
+        offset = brentq(
+            shifted,
+            -width,
+            width,
+            xtol=np.nextafter(0.0, 1.0),
+            rtol=4 * np.finfo(float).eps,
+            maxiter=256,
+        )
+        # The root can lie between two adjacent floats: take the best representable one.
+        guess = center + offset
+        below, above = float(np.nextafter(guess, -np.inf)), float(np.nextafter(guess, np.inf))
+        # The midpoint joins the candidates: for mirrored bands it balances exactly, and then the
+        # two reduced energies are equal, so S and R_H cancel exactly along the symmetric family.
+        candidates = (guess, below, above, center) if intrinsic else (guess, below, above)
+        residual, _, root = min(
+            (abs(balance(value)), abs(value - center), value) for value in candidates
+        )
         logs = log_populations(root)
-        if residual > 1e-12 or not isfinite(root) or float(logsumexp(logs)) < _LOG_TINY:
+        # The neutral balance is certified in log space, so it holds even where n and p
+        # underflow; a doped balance needs a representable density to compare with.
+        underflow = not intrinsic and float(logsumexp(logs)) < _LOG_TINY
+        if residual > 1e-12 or not isfinite(root) or underflow:
+            unrepresentable = np.sign(balance(below)) != np.sign(balance(above))
             raise mm.ChemicalPotentialError(
-                float(temperature), "explicit density precision cannot be certified", residual
+                float(temperature),
+                "no representable chemical potential meets the density tolerance"
+                if unrepresentable and isfinite(residual)
+                else "explicit density precision cannot be certified",
+                residual,
             )
         with np.errstate(over="ignore", under="ignore"):
             pop = np.exp(logs)
@@ -362,13 +384,18 @@ def explicit_curves(
             if needs_hall
             else np.zeros((len(t), 2))
         )
+    if np.isfinite(log_total).all() and (
+        (sigma == 0).any() or (np.isfinite(sigma).all() and not np.isfinite(hall_terms).all())
+    ):
+        # Finite log-conductivities whose exponentials underflow: too few carriers to represent.
+        raise mm.NoCarriersError(None, "carrier density underflows; no representable transport")
     if (sigma <= 0).any() or not np.isfinite(sigma).all() or not np.isfinite(hall_terms).all():
         raise mm.ChemicalPotentialError(None, "explicit transport scale is not representable")
     if kind == "measured":
         with np.errstate(over="ignore"):
             rho = 1 / sigma
         if not np.isfinite(rho).all():
-            raise mm.ChemicalPotentialError(None, "explicit resistivity is not representable")
+            raise mm.NoCarriersError(None, "carrier density underflows; resistivity overflows")
         output = {"seebeck_v_per_k": np.sum(seebeck_parts, axis=1), "resistivity_ohm_m": rho}
         if needs_hall:
             output["hall_m3_per_c"] = hall_terms @ -np.asarray(signs)

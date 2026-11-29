@@ -43,6 +43,11 @@ _MAX_EVALUATIONS = 12000
 _SCALE: dict[Quantity, float] = {"seebeck": 1e6, "resistivity": 1e8, "hall": 1e10}
 
 
+class NonFiniteModelError(ValueError):
+    """A trial gave non-finite predictions, as near a vanishing band mass. A fit rejects that
+    trial like a point outside the density domain; a single evaluation still raises."""
+
+
 class DerivativeValidationError(ValueError):
     """No admissible step gave independently agreeing derivative estimates."""
 
@@ -148,7 +153,7 @@ def _evaluate_quantity(
             t, p, fit_mode, degen, potentials=potentials, band_1_degeneracy=band_1_degeneracy
         )[q]
         if check_finite and not np.all(np.isfinite(out)):
-            raise ValueError("The model gave values that are not finite")
+            raise NonFiniteModelError("The model gave values that are not finite")
         return out
     dpb = fit_mode.startswith("dpb")
     ef = p["fermi_energy"]
@@ -207,7 +212,7 @@ def _evaluate_quantity(
                     out = getattr(mm, "spb_rho_vs_temp_" + str(sc))(t, f, a)
     out = np.asarray(out, dtype=float)
     if check_finite and not np.all(np.isfinite(out)):
-        raise ValueError("The model gave values that are not finite")
+        raise NonFiniteModelError("The model gave values that are not finite")
     return out
 
 
@@ -361,7 +366,7 @@ def _validated_jacobian(
                 return None
             try:
                 value = evaluate(trial)
-            except mm.NoFiniteChemicalPotentialError:
+            except (mm.NoFiniteChemicalPotentialError, NonFiniteModelError):
                 value = None
             cache[delta] = value
             return value
@@ -438,6 +443,8 @@ class _Engine:
         }
         self.evaluations = 0
         self.recoveries = 0
+        # Set when a stage optimum left another observable without a finite prediction.
+        self.nonfinite_stop = False
         self.optimality: dict[str, float] = {}
         self.objectives: dict[str, float] = {}
         self.iterations = 0
@@ -905,13 +912,14 @@ class _Engine:
         def evaluate(z: np.ndarray) -> np.ndarray:
             return prediction(z) - target
 
-        # Invalid density trials are rejected; valid-domain numerical failures propagate.
+        # Invalid density trials and non-finite predictions are rejected; the start must be valid,
+        # and other numerical failures propagate.
         initial = evaluate(x)
 
         def residual(z: np.ndarray) -> np.ndarray:
             try:
                 return evaluate(z)
-            except mm.NoFiniteChemicalPotentialError:
+            except (mm.NoFiniteChemicalPotentialError, NonFiniteModelError):
                 return np.full_like(target, np.inf)
 
         relative = "G" if self.request.scattering == "dis" else "B"
@@ -948,7 +956,6 @@ class _Engine:
         stationarity = _projected_optimality(start_jac, audit_residual, x, lower, upper)
         initial_cost = float(np.dot(initial, initial))
         best, best_cost = x, initial_cost
-        uncertified_cost = np.inf
         flat_fermi_only = self.dpb and names == ["fermi_energy"] and self.in_intrinsic_gap(p)
         gap_searched = self.held_gap_search_applies(q, coordinates, base, x)
         origin = self.upper_gap_reference(evaluate, coordinates, base, x)
@@ -962,22 +969,42 @@ class _Engine:
             if origin is not x:
                 self.recoveries += 1
         stationary_edge = gap_searched and origin is x and stationarity <= _STATIONARITY_TOL
+        uncertified_cost = np.inf
+        rejected_trial: np.ndarray | None = None
+
+        def recovery_jacobian(z: np.ndarray) -> np.ndarray:
+            nonlocal rejected_trial
+            try:
+                return jacobian(z)
+            except DerivativeValidationError:
+                rejected_trial = z
+                raise
+
         if not flat_fermi_only and not stationary_edge:
-            result = least_squares(
-                residual,
-                origin,
-                jac=jacobian,
-                bounds=(lower, upper),
-                ftol=1e-11,
-                xtol=1e-11,
-                gtol=1e-8,
-                max_nfev=250,
-            )
-            cost = float(np.dot(result.fun, result.fun))
-            # Without a search, the local solve's result replaces the start; after one, only a
-            # lower cost does.
-            if (origin is x and not gap_searched) or cost < best_cost:
-                best, best_cost = result.x, cost
+            try:
+                result = least_squares(
+                    residual,
+                    origin,
+                    jac=recovery_jacobian,
+                    bounds=(lower, upper),
+                    ftol=1e-11,
+                    xtol=1e-11,
+                    gtol=1e-8,
+                    max_nfev=250,
+                )
+            except DerivativeValidationError:
+                # Near exactly compensated bands, S and R_H are differences of nearly equal band
+                # terms, and roundoff can defeat every stencil. Keep the certified start and record
+                # the lower uncertified cost, so the stage reports that it is not stationary.
+                if rejected_trial is None or rejected_trial is origin:
+                    raise
+                uncertified_cost = cost_at(rejected_trial)
+            else:
+                cost = float(np.dot(result.fun, result.fun))
+                # Without a search, the local solve's result replaces the start; after one, only
+                # a lower cost does.
+                if (origin is x and not gap_searched) or cost < best_cost:
+                    best, best_cost = result.x, cost
         # Flat initial derivatives can terminate immediately in a populated/hidden-band limit.
         # A stationary full-rank nonzero-residual optimum does not need recovery.
         # Rank loss can conceal a useful direction even when its computed gradient is zero.
@@ -1003,16 +1030,6 @@ class _Engine:
             and (deficient or nonstationary)
         ):
             seeds.extend((seed, None) for seed in self.recovery_seeds(coordinates))
-        rejected_trial: np.ndarray | None = None
-
-        def recovery_jacobian(z: np.ndarray) -> np.ndarray:
-            nonlocal rejected_trial
-            try:
-                return jacobian(z)
-            except DerivativeValidationError:
-                rejected_trial = z
-                raise
-
         tried = {tuple(x)}
         for seed, seed_cost in seeds:
             key = tuple(seed)
@@ -1022,7 +1039,7 @@ class _Engine:
             if seed_cost is None:
                 try:
                     seed_cost = cost_at(seed)
-                except mm.NoFiniteChemicalPotentialError:
+                except (mm.NoFiniteChemicalPotentialError, NonFiniteModelError):
                     continue
             elif "band_gap" in names and best_cost - seed_cost <= _AUDIT_RTOL * max(1.0, best_cost):
                 continue
@@ -1057,7 +1074,16 @@ class _Engine:
         if best_cost - uncertified_cost > _AUDIT_RTOL * max(1.0, best_cost):
             stationarity = np.inf
         p.update(coordinates.decode(best))
-        self.profile(q, p)
+        try:
+            self.profile(q, p)
+            # A stage fits one observable. Its optimum must leave the others defined: with
+            # compensated data an S stage can remove band 2 (m_eff -> 0) where R_H is not finite.
+            for other in self.mode.quantities:
+                if other != q:
+                    self.predict(other, p)
+        except NonFiniteModelError:
+            self.nonfinite_stop = True
+            return dict(base), np.inf
         return p, stationarity
 
     def result(self, status: FitStatus, termination: str, consistent: bool) -> FitResult:
@@ -1247,6 +1273,8 @@ def fit_verified(
                 except Exception as error:
                     callback_error = error
                     break
+            if engine.nonfinite_stop:
+                return engine.result("stalled", "non_finite_prediction", False)
             if uncertified_improvement:
                 return engine.result("stalled", "derivative_search_stall", False)
             final = dict(engine.values)
@@ -1254,6 +1282,8 @@ def fit_verified(
             for q in mode.quantities:
                 before = engine.predict(q, final) * _SCALE[q] - engine.data[q][1] * _SCALE[q]
                 candidate, stationarity = engine.stage(q, final)
+                if engine.nonfinite_stop:
+                    return engine.result("stalled", "non_finite_prediction", False)
                 if np.isinf(stationarity):
                     return engine.result("stalled", "derivative_search_stall", False)
                 after = engine.predict(q, candidate) * _SCALE[q] - engine.data[q][1] * _SCALE[q]
@@ -1316,6 +1346,7 @@ def evaluate(
 
         if model_id != "dpb" or band_2_degeneracy is None:
             raise ValueError("Explicit DPB requires both absolute valley multiplicities")
+        # S alone needs no conductivity scale, so it stays available where rho and R_H are not.
         curves = explicit_curves(
             explicit_bands,
             fit_mode,
@@ -1324,6 +1355,7 @@ def evaluate(
             scattering,
             band_1_degeneracy,
             band_2_degeneracy,
+            kind="seebeck" if tuple(selected) == ("seebeck",) else "measured",
         )
         return {q: curves[CURVE_NAMES[q]] for q in selected}
     return {

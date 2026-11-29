@@ -171,12 +171,23 @@ def test_explicit_diagram_uses_physical_single_valley_curvature_and_gap_interval
     assert "fermi_energy_k" not in diagram.curves
 
 
-def test_intrinsic_underflow_is_numerical_failure_not_wrong_density():
-    p = dict(m1=1.7, mass_ratio=0.8 / 1.7, band_offset_k=35000.0)
-    with pytest.raises(mm.ChemicalPotentialError, match="precision cannot be certified") as failure:
-        explicit_curves(
-            ExplicitBands("vb_cb", 0), "dpb_s", p, np.array([1.0]), None, 2, 6, "chemical_potential"
-        )
+def test_intrinsic_underflow_is_solved_in_log_space_not_from_rounded_densities():
+    # E/2T = 1000: n and p are near exp(-1000) and underflow, so a linear density balance would
+    # compare zeros. log(n/p) = 0 is still exact: with Boltzmann tails,
+    # mu = E/2 + T*(3/4 ln(m_v/m_c) + 1/2 ln(N_v/N_c)), independent of the magnitudes.
+    p = dict(m1=1.7, mass_ratio=0.8 / 1.7, band_offset_k=3000.0)
+    t = np.array([1.5])
+    settings = ExplicitBands("vb_cb", 0)
+    mu = explicit_curves(settings, "dpb_s", p, t, None, 2, 6, "chemical_potential")
+    expected = 1500.0 + 1.5 * (0.75 * np.log(1.7 / 0.8) + 0.5 * np.log(2 / 6))
+    np.testing.assert_allclose(mu["chemical_potential_k"], expected, rtol=0, atol=1e-11)
+    with pytest.raises(mm.NoCarriersError):
+        explicit_curves(settings, "dpb_s_rho", p, t, "acPh", 2, 6)
+    # At E/2 = 17500 K and 1 K one float step in mu moves log(n/p) by about 7e-12, more than the
+    # tolerance: a limit of binary64, reported as such and not as a domain error.
+    wide = p | {"band_offset_k": 35000.0}
+    with pytest.raises(mm.ChemicalPotentialError, match="no representable") as failure:
+        explicit_curves(settings, "dpb_s", wide, np.array([1.0]), None, 2, 6, "chemical_potential")
     assert not isinstance(failure.value, mm.NoFiniteChemicalPotentialError)
 
 
@@ -277,7 +288,7 @@ def test_seebeck_only_does_not_require_unused_resistivity_or_hall_scale():
     explicit = explicit_curves(settings, "dpb_s", p, t, "acPh", 2, 6)
     np.testing.assert_array_equal(implicit["seebeck_v_per_k"], explicit["seebeck_v_per_k"])
     assert np.isfinite(implicit["seebeck_v_per_k"]).all()
-    with pytest.raises(mm.ChemicalPotentialError, match="not representable"):
+    with pytest.raises(mm.NoCarriersError, match="no representable"):
         explicit_curves(settings, "dpb_s_rho", p, t, "acPh", 2, 6)
 
 
