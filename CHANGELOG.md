@@ -26,6 +26,18 @@
   The study behind these fixes is in
   [packages/seeband_core/docs/model-limits.md](packages/seeband_core/docs/model-limits.md).
 
+- Two-band L and κ_e leave the bipolar part out (#292 follow-up). L is now
+  w₁L₁ + w₂L₂ and κ_e = LσT, and the bipolar part w₁w₂(S₁ − S₂)² is not
+  reported for now. The core keeps it for checks: κ_e + κ_bip equals the
+  former κ_e and the desktop's. The demo DPB fit's L now peaks near
+  1.6 × 10⁻⁸ W·Ω/K² instead of 7.8 × 10⁻⁸. The degenerate limit line is
+  labelled without L₀, and the nondegenerate label sits under its line.
+
+- L(T) and κ_e graphs (#292 follow-up): every L graph shows one band's degenerate limit (π²/3)(k_B/e)² and
+  nondegenerate limit (λ + 2)(k_B/e)² as lines. The κ_e graph adds
+  κ_e = L₀σT with the constant Sommerfeld L₀ for comparison. The values of L
+  and κ_e do not change; the new curves are also exported.
+
 - P39 (#292): show the absolute model Lorenz number on a 10⁻⁸ W·Ω/K² scale and
   export the total and per-band values directly in W·Ω/K². SPB and DPB now
   return L directly from the model moments, and κ_e = LσT from the same L, so

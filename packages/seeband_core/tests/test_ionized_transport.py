@@ -216,21 +216,27 @@ def test_intrinsic_ionized_transport_keeps_boltzmann_band_weights(
     }
     with np.errstate(divide="ignore", invalid="ignore"):
         result = ionized_transport(t, p, "dpb_s_rho_rh")
-        curve = registry.get("dpb").calculate(
+        curve = registry.get("dpb")._calculate_with_bipolar(
             CurveRequest("dpb_s_rho_rh", p, 2.0, 3.0, 2, "ionized", "thermal_conductivity")
         )
     assert result["chemical_potential"][0] == pytest.approx(gap / 2.0)
     for band in (1, 2):
         sigma = result[f"electrical_conductivity_band_{band}"][0]
         assert (sigma == 0.0) == conductivities_underflow
-    # The unrounded Boltzmann limits are 2.92e-329 and 4.28e-324 W/(m K).
-    assert curve.curves["thermal_conductivity_w_per_m_k"][0] == kappa
+    # The unrounded Boltzmann limits of κ_e + κ_bip are 2.92e-329 and 4.28e-324 W/(m K).
+    open_circuit = (
+        curve.curves["thermal_conductivity_w_per_m_k"][0]
+        + curve.curves["thermal_conductivity_bipolar_w_per_m_k"][0]
+    )
+    assert open_circuit == kappa
     # For equal DOS masses, the Boltzmann mean transport energy is 4 k_B T
     # above each edge, and the relative conductivities are 1:B.
     s1 = mm.kB / mm.e * (4.0 + p["band_gap"] / (2.0 * t[0]))
     assert result["seebeck"][0] == pytest.approx(s1 * (1.0 - p["B"]) / (1.0 + p["B"]), rel=1e-12)
-    expected_lorenz = 4.0 * (mm.kB / mm.e) ** 2 + p["B"] * (2.0 * s1 / (1.0 + p["B"])) ** 2
-    assert result["lorenz_number"][0] == pytest.approx(expected_lorenz, rel=1e-12)
+    # L leaves the bipolar part out; it comes apart.
+    assert result["lorenz_number"][0] == pytest.approx(4.0 * (mm.kB / mm.e) ** 2, rel=1e-12)
+    expected_bipolar = p["B"] * (2.0 * s1 / (1.0 + p["B"])) ** 2
+    assert result["lorenz_bipolar"][0] == pytest.approx(expected_bipolar, rel=1e-12)
     assert np.isneginf(result["hall"][0])
 
 

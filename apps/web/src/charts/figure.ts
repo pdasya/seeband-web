@@ -13,6 +13,8 @@ export interface ChartCurve {
   values: readonly (number | null)[];
   color?: CurveColor;
   dashed?: boolean;
+  /** Dotted, for a part of another curve drawn in the same colour. */
+  dotted?: boolean;
 }
 
 export interface ChartMeasurements {
@@ -29,6 +31,8 @@ export interface ChartFitRange {
 export interface ReferenceLine {
   value: number;
   label: string;
+  /** Puts the label under the line, so it stays clear of curves that lie on it. */
+  labelBelow?: boolean;
 }
 
 export interface FigureInput {
@@ -221,7 +225,12 @@ export function buildFigure(
       line: {
         color: theme.curves[curveColor(curve, index)],
         width: 2,
-        dash: curve.dashed === true ? "dash" : "solid",
+        dash:
+          curve.dotted === true
+            ? "dot"
+            : curve.dashed === true
+              ? "dash"
+              : "solid",
       },
     };
   });
@@ -322,7 +331,7 @@ export function buildFigure(
       x: 1,
       y: line.value,
       xanchor: "right",
-      yanchor: "bottom",
+      yanchor: line.labelBelow === true ? "top" : "bottom",
       showarrow: false,
       text: plotlySubscripts(line.label),
       font: { size: 11, color: theme.titleText, family: theme.fontFamily },

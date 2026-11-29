@@ -23,14 +23,26 @@ BY_BAND_COLUMNS = {
 }
 MU = {"chemical_potential": ["chemical_potential_k"]}
 SIGMA = {"electrical_conductivity": ["electrical_conductivity_s_per_m"]}
-KAPPA = {"thermal_conductivity": ["thermal_conductivity_w_per_m_k"]}
-# R11: L = κ_e/(σT), not a window of the desktop, and for two bands each band's own L.
-L_ONE = {"lorenz_number": ["lorenz_number_w_ohm_per_k2"]}
+# κ_e = LσT, without a bipolar part, and κ_e = L₀σT with the constant L₀.
+KAPPA = {
+    "thermal_conductivity": [
+        "thermal_conductivity_w_per_m_k",
+        "thermal_conductivity_sommerfeld_w_per_m_k",
+    ]
+}
+# R11: L = κ_e/(σT), not a window of the desktop, for two bands each band's own L and the
+# not the bipolar part, and one band's degenerate and nondegenerate limits.
+L_LIMITS = [
+    "lorenz_number_degenerate_limit_w_ohm_per_k2",
+    "lorenz_number_nondegenerate_limit_w_ohm_per_k2",
+]
+L_ONE = {"lorenz_number": ["lorenz_number_w_ohm_per_k2", *L_LIMITS]}
 L_TWO = {
     "lorenz_number": [
         "lorenz_number_w_ohm_per_k2",
         "lorenz_number_band_1_w_ohm_per_k2",
         "lorenz_number_band_2_w_ohm_per_k2",
+        *L_LIMITS,
     ]
 }
 TOTAL_S = {"seebeck": ["seebeck_v_per_k"]}

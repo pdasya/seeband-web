@@ -177,10 +177,13 @@ def ionized_transport(
     # A still leaves them undefined.
     normalizer = np.where(np.isfinite(a), total_f, np.nan)
     w1, w2 = f1 / normalizer, f2 / normalizer
-    # Open-circuit thermal conductivity includes the parallel-channel bipolar term.
-    lorenz = w1 * l1 + w2 * l2 + w1 * w2 * (s1 - s2) ** 2
-    # With no conduction, kappa_e/(sigma T) stays undefined, as in the other laws.
+    # L and κ_e leave out the bipolar part w₁w₂(S₁ − S₂)², which `calculate` reports as κ_bip.
+    bipolar = w1 * w2 * (s1 - s2) ** 2
+    lorenz = w1 * l1 + w2 * l2
+    # With no conduction, kappa_e/(sigma T) and its bipolar part stay undefined, as in the
+    # other laws.
     lorenz = np.where(a != 0.0, lorenz, np.nan)
+    bipolar = np.where(a != 0.0, bipolar, np.nan)
     # Apply the common factor after forming the observable's coefficient.
     # Two half factors retain precision when the full exponential is subnormal.
     half_scale = np.exp(log_scale / 2.0)
@@ -213,4 +216,5 @@ def ionized_transport(
         # Each band's own L, which `thermal` weighs by its σ.
         "lorenz_band_1": l1,
         "lorenz_band_2": l2,
+        "lorenz_bipolar": bipolar,
     }
