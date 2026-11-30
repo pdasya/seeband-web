@@ -28,7 +28,14 @@ FitAlgorithm = Literal["verified-sequential-v2", "legacy-sequential-v1"]
 FitStatus = Literal["converged", "iteration_limit", "stopped", "failed", "stalled"]
 # How a fit found each parameter, see `parameter_status`. None of these says that a value is right.
 ParameterStatus = Literal[
-    "fixed", "held", "estimated", "at_bound", "not_determined", "did_not_move", "not_assessed"
+    "fixed",
+    "held",
+    "estimated",
+    "at_bound",
+    "not_determined",
+    "weakly_identified",
+    "did_not_move",
+    "not_assessed",
 ]
 IssueSeverity = Literal["disabled", "unreliable", "caution"]
 IssueCondition = Literal[
@@ -395,6 +402,69 @@ class ResidualDiagnostics:
     unit: str
 
 
+Identification = Literal["identified", "weakly_identified", "not_determined", "not_assessed"]
+IdentificationReason = Literal[
+    "rank_deficient",
+    "error_above_100_percent",
+    "error_above_10_percent",
+    "error_above_half_bound_width",
+    "correlation_above_0_99",
+    "no_derivative",
+]
+NoiseModel = Literal["residual_rms_per_quantity"]
+
+
+@dataclass(frozen=True)
+class ParameterIdentifiability:
+    """`standard_error` is in the parameter's core unit; `relative_error` is that over |value|.
+
+    Both are local Cramér–Rao bounds under the stated noise model, None where not assessed. They
+    are not confidence intervals (#182).
+    """
+
+    identification: Identification
+    reasons: tuple[IdentificationReason, ...] = ()
+    standard_error: float | None = None
+    relative_error: float | None = None
+
+
+@dataclass(frozen=True)
+class Identifiability:
+    """Local identifiability at a fit result; see `seeband_core.identifiability`.
+
+    `parameters` names the columns of the Jacobian, in order, after leaving out parameters at a
+    bound. `singular_values` are those of the full column-scaled, standardised Jacobian, largest
+    first. `correlations` is over the parameters left after the rank test, in `assessed` order, and
+    is empty when there are fewer than two. `noise` is the standard deviation of each quantity, in
+    its core unit.
+    """
+
+    parameters: tuple[str, ...]
+    singular_values: tuple[float, ...]
+    rank_deficient: bool
+    noise_model: NoiseModel
+    noise: Mapping[Quantity, float]
+    errors_assessed: bool
+    assessed: tuple[str, ...]
+    correlations: tuple[tuple[float, ...], ...]
+    by_parameter: Mapping[str, ParameterIdentifiability]
+
+    @property
+    def weakly_identified(self) -> tuple[str, ...]:
+        return self._with("weakly_identified")
+
+    @property
+    def not_determined(self) -> tuple[str, ...]:
+        return self._with("not_determined")
+
+    def _with(self, identification: Identification) -> tuple[str, ...]:
+        return tuple(
+            name
+            for name, found in self.by_parameter.items()
+            if found.identification == identification
+        )
+
+
 @dataclass(frozen=True)
 class FitDiagnostics:
     """Numerical diagnostics, separate from physical adequacy and uncertainty.
@@ -402,6 +472,9 @@ class FitDiagnostics:
     `optimality` is the normalized projected gradient at the returned parameters,
     in scaled stage coordinates. Conditional objective-reduction audits also have
     to pass before `stage_consistent` can be true.
+
+    `identifiability` is the local assessment of `seeband_core.identifiability` over every fitted
+    quantity together, for a converged fit only; None otherwise.
     """
 
     termination: str
@@ -414,6 +487,7 @@ class FitDiagnostics:
     unidentified: tuple[str, ...]
     uncertainty: Literal["not_assessed"] = "not_assessed"
     residual_adequacy: Literal["not_assessed"] = "not_assessed"
+    identifiability: Identifiability | None = None
 
 
 @dataclass(frozen=True)

@@ -857,6 +857,9 @@ export interface components {
          *     `optimality` is the normalized projected gradient at the returned parameters,
          *     in scaled stage coordinates. Conditional objective-reduction audits also have
          *     to pass before `stage_consistent` can be true.
+         *
+         *     `identifiability` is the local assessment of `seeband_core.identifiability` over every fitted
+         *     quantity together, for a converged fit only; None otherwise.
          */
         FitDiagnostics: {
             /** Termination */
@@ -893,6 +896,7 @@ export interface components {
              * @constant
              */
             residual_adequacy?: "not_assessed";
+            identifiability?: components["schemas"]["Identifiability"] | null;
         };
         /**
          * FitDone
@@ -1011,10 +1015,15 @@ export interface components {
          *     applies of: `held`; `fixed`, not fitted in this mode or scattering; `not_assessed`, a failed
          *     fit or a stage it never reached; `at_bound`; `not_assessed`, a stage with no more points than
          *     parameters, or a legacy error that is not finite; `not_determined`, the data do not depend on
-         *     it; `not_assessed`, any other of a fit that did not converge; `did_not_move`, within 1e-9
-         *     relative of its start; and `estimated`, which means only that no signal said otherwise. None
-         *     says that a value is right. `uncertainty` is `not_assessed` for every fit until confidence
-         *     intervals exist (#182).
+         *     it, or a converged fit's identifiability assessment found a rank-deficient direction or a
+         *     relative standard error above 100 %; `not_assessed`, any other of a fit that did not converge;
+         *     `did_not_move`, within 1e-9 relative of its start; `weakly_identified`, a relative standard
+         *     error above 10 %, one above half the bound width, or |correlation| above 0.99; and
+         *     `estimated`, which means only that no signal said otherwise. None says that a value is right.
+         *     `diagnostics.identifiability` holds that assessment for a converged verified fit: the joint
+         *     Jacobian's singular values, local Cramér–Rao standard errors under a noise level estimated
+         *     from each quantity's residuals, and correlations. These are not confidence intervals.
+         *     `uncertainty` is `not_assessed` for every fit until confidence intervals exist (#182).
          *
          *     `last_changes` holds, for an iterative legacy fit, the relative change of each parameter of
          *     its loop in the last iteration, as its stop rule compared it with the mode's `threshold`; the
@@ -1088,7 +1097,7 @@ export interface components {
             diagnostics?: components["schemas"]["FitDiagnostics"] | null;
             /** Parameter Status */
             parameter_status: {
-                [key: string]: "fixed" | "held" | "estimated" | "at_bound" | "not_determined" | "did_not_move" | "not_assessed";
+                [key: string]: "fixed" | "held" | "estimated" | "at_bound" | "not_determined" | "weakly_identified" | "did_not_move" | "not_assessed";
             };
             /**
              * Uncertainty
@@ -1297,6 +1306,43 @@ export interface components {
              * @default 0.4.2
              */
             core_version?: string;
+        };
+        /**
+         * Identifiability
+         * @description Local identifiability at a fit result; see `seeband_core.identifiability`.
+         *
+         *     `parameters` names the columns of the Jacobian, in order, after leaving out parameters at a
+         *     bound. `singular_values` are those of the full column-scaled, standardised Jacobian, largest
+         *     first. `correlations` is over the parameters left after the rank test, in `assessed` order, and
+         *     is empty when there are fewer than two. `noise` is the standard deviation of each quantity, in
+         *     its core unit.
+         */
+        Identifiability: {
+            /** Parameters */
+            parameters: string[];
+            /** Singular Values */
+            singular_values: number[];
+            /** Rank Deficient */
+            rank_deficient: boolean;
+            /**
+             * Noise Model
+             * @constant
+             */
+            noise_model: "residual_rms_per_quantity";
+            /** Noise */
+            noise: {
+                [key: string]: number;
+            };
+            /** Errors Assessed */
+            errors_assessed: boolean;
+            /** Assessed */
+            assessed: string[];
+            /** Correlations */
+            correlations: number[][];
+            /** By Parameter */
+            by_parameter: {
+                [key: string]: components["schemas"]["ParameterIdentifiability"];
+            };
         };
         /**
          * InterpolatedResponse
@@ -1525,6 +1571,29 @@ export interface components {
              * @default false
              */
             empty?: boolean;
+        };
+        /**
+         * ParameterIdentifiability
+         * @description `standard_error` is in the parameter's core unit; `relative_error` is that over |value|.
+         *
+         *     Both are local Cramér–Rao bounds under the stated noise model, None where not assessed. They
+         *     are not confidence intervals (#182).
+         */
+        ParameterIdentifiability: {
+            /**
+             * Identification
+             * @enum {string}
+             */
+            identification: "identified" | "weakly_identified" | "not_determined" | "not_assessed";
+            /**
+             * Reasons
+             * @default []
+             */
+            reasons?: ("rank_deficient" | "error_above_100_percent" | "error_above_10_percent" | "error_above_half_bound_width" | "correlation_above_0_99" | "no_derivative")[];
+            /** Standard Error */
+            standard_error?: number | null;
+            /** Relative Error */
+            relative_error?: number | null;
         };
         /**
          * ParameterResponse

@@ -243,10 +243,26 @@ their order and how the fit stopped.
 </figure>
 
 A parameter's status says what the fit can tell about it: estimated, at
-bound, not determined by the data, did not move from its start or not
-assessed; held, for a parameter you locked; fixed, as the degeneracies are;
-or not fitted yet, or not fitted because the fit failed. None of these says
-that a value is right.
+bound, not determined by the data, weakly determined by the data, did not move
+from its start or not assessed; held, for a parameter you locked; fixed, as the
+degeneracies are; or not fitted yet, or not fitted because the fit failed. None
+of these says that a value is right.
+
+After a converged fit, **Numerical diagnostics** also shows how well the data
+determine each fitted parameter near the result. It differentiates the
+residuals of all fitted data together and reports the smallest to largest
+singular value, a relative standard error for each parameter and any pair
+correlated above 0.99. A parameter is not determined when some combination of
+parameters has no effect on the data (smallest to largest singular value below
+10⁻⁸) or its relative standard error is above 100 %, and weakly determined
+when that error is above 10 %, above half its bound width, or it correlates
+above 0.99 with another. The noise of each quantity is estimated from its own
+residuals, so a poor model inflates it; these errors are local bounds under
+that assumption, not confidence intervals. A parameter at a bound is left out.
+On the demo data with S and ρ under acoustic phonon scattering, m₂/m₁ and B
+correlate at 0.997, so both are weakly determined although each error is
+below 3 %. This is local: a fit that ends in the wrong minimum can still look
+well determined.
 Uncertainties are not assessed. A fit that converges does not show that the
 model suits the sample: check the RMSE, the curves against the data, and any
 parameter at its bound.

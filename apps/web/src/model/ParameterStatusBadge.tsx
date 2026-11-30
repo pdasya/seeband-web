@@ -10,6 +10,7 @@ const FOUND_VARIANTS = {
   estimated: "neutral",
   at_bound: "warning",
   not_determined: "warning",
+  weakly_identified: "warning",
   did_not_move: "warning",
   not_assessed: "neutral",
   fixed: "neutral",

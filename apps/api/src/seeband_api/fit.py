@@ -187,10 +187,15 @@ class FitResponse(BaseModel):
     applies of: `held`; `fixed`, not fitted in this mode or scattering; `not_assessed`, a failed
     fit or a stage it never reached; `at_bound`; `not_assessed`, a stage with no more points than
     parameters, or a legacy error that is not finite; `not_determined`, the data do not depend on
-    it; `not_assessed`, any other of a fit that did not converge; `did_not_move`, within 1e-9
-    relative of its start; and `estimated`, which means only that no signal said otherwise. None
-    says that a value is right. `uncertainty` is `not_assessed` for every fit until confidence
-    intervals exist (#182).
+    it, or a converged fit's identifiability assessment found a rank-deficient direction or a
+    relative standard error above 100 %; `not_assessed`, any other of a fit that did not converge;
+    `did_not_move`, within 1e-9 relative of its start; `weakly_identified`, a relative standard
+    error above 10 %, one above half the bound width, or |correlation| above 0.99; and
+    `estimated`, which means only that no signal said otherwise. None says that a value is right.
+    `diagnostics.identifiability` holds that assessment for a converged verified fit: the joint
+    Jacobian's singular values, local Cramér–Rao standard errors under a noise level estimated
+    from each quantity's residuals, and correlations. These are not confidence intervals.
+    `uncertainty` is `not_assessed` for every fit until confidence intervals exist (#182).
 
     `last_changes` holds, for an iterative legacy fit, the relative change of each parameter of
     its loop in the last iteration, as its stop rule compared it with the mode's `threshold`; the

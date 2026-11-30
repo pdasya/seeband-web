@@ -26,6 +26,7 @@ import { parameterSymbol } from "@/model/parameters";
 import { formatNumber } from "@/lib/numbers";
 import { STRINGS } from "@/strings";
 import { Subscripted } from "@/lib/subscripts";
+import { IdentifiabilityDetails } from "@/model/IdentifiabilityDetails";
 
 const { fit: text } = STRINGS;
 
@@ -304,6 +305,9 @@ export function NumericalDiagnostics({ fit }: { fit: FitState }) {
                 )}
               />
             </p>
+          )}
+          {diagnostics.identifiability != null && (
+            <IdentifiabilityDetails found={diagnostics.identifiability} />
           )}
           <p>{text.diagnostics.notAssessed}</p>
         </details>
