@@ -254,6 +254,8 @@ export function steppedDisplayValue(
   value: number,
   steps: number,
 ): number {
-  const { minimum, maximum, step } = parameter.display_range;
+  const { step } = parameter.display_range;
+  // Within what a value may be typed, so that a key never drops a fixed SPB mass typed past the slider.
+  const { minimum, maximum } = entryRange(parameter);
   return Math.min(maximum, Math.max(minimum, tidy(value + steps * step)));
 }

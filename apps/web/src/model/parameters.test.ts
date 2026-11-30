@@ -475,8 +475,10 @@ describe("entryRange", () => {
     expect(typedDisplayValue(mass, "-100")).toBe(-100);
     expect(typedDisplayValue(mass, "42,5")).toBe(42.5);
     expect(typedDisplayValue(mass, "101")).toBeNull();
-    // The slider keeps its own range.
+    // The slider keeps its own range, and a key steps from a typed value without dropping it.
     expect(mass.display_range.maximum).toBe(3);
+    expect(steppedDisplayValue(mass, 50, 1)).toBe(50.01);
+    expect(steppedDisplayValue(mass, 100, 1)).toBe(100);
   });
 
   test("a fitted parameter is typed within its control", () => {

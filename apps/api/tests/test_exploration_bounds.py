@@ -149,3 +149,24 @@ def test_a_negative_spb_amplitude_bound_is_refused(client: TestClient, name: str
 
     assert response.status_code == 422
     assert [d["code"] for d in response.json()["details"]] == ["negative_bound"]
+
+
+def test_a_negative_dpb_amplitude_bound_is_refused(client: TestClient) -> None:
+    mode = registry.get("dpb").describe().fit_mode("dpb_s_rho")
+    body = accepted(
+        {
+            "model": "dpb",
+            "fit_mode": "dpb_s_rho",
+            "scattering": "acPh",
+            "start": default_start(mode),
+            "bounds": {"A": {"lower": -1.0, "upper": 1e6}},
+            "min_temperature_k": 100.0,
+            "max_temperature_k": 300.0,
+            "measurements": _measurements("dpb_s_rho"),
+        }
+    )
+
+    response = client.post("/api/fit", json=body)
+
+    assert response.status_code == 422
+    assert [d["code"] for d in response.json()["details"]] == ["negative_bound"]
