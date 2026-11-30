@@ -1548,6 +1548,14 @@ export interface components {
          *     shown in eV. `display_range` is already in `display_unit`. `fit_bounds` is in core units, and is
          *     left out for a parameter that a fit does not change. `meaning` is English text, for a client
          *     with no translation.
+         *
+         *     `exploration_bounds` is the wide exploration preset in core units (#261): numerical allowances a
+         *     user may choose as bounds, which say nothing of a sample, whether a parabolic band suits it, or
+         *     its valley counts. With `exploration_by_branch`, it bounds the magnitude of a signed mass on the
+         *     branch of its start value's sign, as a fit keeps that branch: [lower, upper] for a positive
+         *     start and [-upper, -lower] for a negative one. For a `fixed` parameter, it is the range a typed
+         *     value may take beyond `display_range`, of either sign with `exploration_by_branch`. Left out
+         *     where there is no preset.
          */
         ParameterResponse: {
             /** Name */
@@ -1577,6 +1585,12 @@ export interface components {
             fit_bounds?: components["schemas"]["BoundsResponse"] | null;
             /** Bounds Editable */
             bounds_editable: boolean;
+            exploration_bounds?: components["schemas"]["BoundsResponse"] | null;
+            /**
+             * Exploration By Branch
+             * @default false
+             */
+            exploration_by_branch?: boolean;
         };
         /**
          * ParseRequest
@@ -1797,7 +1811,7 @@ export interface operations {
                 headers: {
                     /** @example no-cache */
                     "Cache-Control"?: string;
-                    /** @example "a0db179accf153cf6a5e511f66e31e16" */
+                    /** @example "8534048ccd32cc3e56a5faef9cc0c560" */
                     ETag?: string;
                     [name: string]: unknown;
                 };

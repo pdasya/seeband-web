@@ -77,6 +77,12 @@ class ParameterSpec:
     `display_factor` from the one to the other, and `display_step` the step of a control in it: an
     energy in K is shown in eV. `fit_bounds` is in core units, before any factor or transform inside
     a fit, and is None for a parameter that a fit does not change.
+
+    `exploration_bounds` is the wide exploration preset (P31, #261), in core units: a numerical
+    allowance a user may choose for a first look, not a range for any sample. With
+    `exploration_by_branch`, it bounds the magnitude, on the branch of the start value's sign, as a
+    fit keeps a signed mass on that branch. For a fixed parameter it is the range a typed value may
+    take beyond the control's.
     """
 
     name: str
@@ -90,6 +96,8 @@ class ParameterSpec:
     calc_scale: float
     fit_bounds: Bounds | None = None
     bounds_editable: bool = False
+    exploration_bounds: Bounds | None = None
+    exploration_by_branch: bool = False
     display_unit: str | None = None
     display_factor: float = 1.0
     display_step: float | None = None

@@ -4,8 +4,10 @@ interface FitBody {
   fit_mode: string;
   start: Record<string, number>;
   measurements: Record<string, unknown>;
-  bounds?: object;
+  bounds?: Partial<Record<string, { lower: number; upper: number }>>;
   held?: string[];
+  band_1_degeneracy?: number;
+  band_2_degeneracy?: number;
 }
 
 declare global {

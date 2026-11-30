@@ -127,6 +127,20 @@ describes the sample.
 take in a fit. To keep a parameter at its value, lock it with the padlock
 beside it instead of narrowing its bounds.
 
+**Wide exploration bounds**, in the same dialog, sets every bound it lists to
+a wide numerical allowance for a first look at a sample: band-edge separation
+±5 eV, $E_F$ ±8 eV, masses 0.005–100 $m_e$ on the sign of their start,
+$|m_2/m_1|$ 0.001–1000, A $10^{-6}$–$10^{10}$ S/m, F the same divided by
+300 K, B and G $10^{-4}$–$10^{4}$. Each slider follows, so a 3 eV gap can be
+entered. These ranges say nothing about your sample: whether a parabolic band
+applies, which bounds suit it and how many valleys it has remain your
+judgment. Far from the defaults, deep Fermi-integral tails and the
+chemical-potential solve can fail or give unreliable curves, and a fit there
+may converge to values that mean nothing physically. Start values, holds and
+$N_1$, $N_2$ stay as they are, and **Default bounds** or **Reset** restores
+the historical bounds. A fixed SPB mass can be typed up to 100 $m_e$ of
+either sign, beyond its slider.
+
 ## Two bands: Seebeck, resistivity and Hall
 
 Choose **DPB** and the fit mode **S + ρ + $R_H$**. The two-band model has a

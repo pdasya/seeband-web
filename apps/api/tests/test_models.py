@@ -247,6 +247,11 @@ def _check_mode(mode: dict[str, Any], fit_mode: FitMode) -> None:
             assert "fit_bounds" not in spec
         else:
             assert spec["fit_bounds"] == asdict(parameter.fit_bounds)
+        assert spec["exploration_by_branch"] == parameter.exploration_by_branch
+        if parameter.exploration_bounds is None:
+            assert "exploration_bounds" not in spec
+        else:
+            assert spec["exploration_bounds"] == asdict(parameter.exploration_bounds)
 
 
 def test_explanation_for_developers_does_not_reach_clients(response: Any) -> None:

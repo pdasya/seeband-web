@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- P31 (#261): **Edit bounds** offers **Wide exploration bounds** for every
+  public SPB and DPB fit mode, and `GET /api/models` describes them under each
+  parameter's `exploration_bounds`: band-edge separation ±5 eV (the historical
+  ±3000 K is ±0.25852 eV), E_F ±8 eV, |m| and m₁ 0.005–100 mₑ, |m₂/m₁|
+  0.001–1000, A 10⁻⁶–10¹⁰ S/m, F the same divided by 300 K, B and G
+  10⁻⁴–10⁴. These are numerical allowances, not bounds for a sample. A signed
+  mass takes them on the branch of its start (`exploration_by_branch`), and
+  start values, holds and N₁, N₂ stay as they are; Default bounds and Reset
+  restore the historical bounds. SPB A and F now take a researcher's bounds,
+  never below 0 (`negative_bound`), and a fixed SPB mass may be typed up to
+  100 mₑ of either sign, while its slider keeps ±3 mₑ. Default bounds and the
+  control ranges are unchanged, so the SPB estimate still keeps samples below
+  133 K and the DPB net its range. Deep Fermi-integral tails (#105) and the
+  μ(T) solve limit parts of this envelope, and it awaits a physicist's
+  confirmation before a scientific release. Fits on the default bounds give
+  the same numbers as before.
 - P26 (#249): the recorded `acPhDis` desktop calls are replayed against expected
   values again, for the first time since #230 removed the option in core 0.3.0.
   A new P26 overlay records the 90 calls with the current core and CODATA 2022

@@ -634,16 +634,100 @@ test("a change of bounds ends the last result, and a fit locks them", async ({
   await expect(fitBadges(page)).toHaveCount(0);
 });
 
-test("only editable bounds can be changed", async ({ page }) => {
+test("SPB amplitudes take bounds of the researcher's (#261)", async ({
+  page,
+}) => {
   await open(page);
   await page.getByRole("radio", { name: "SPB", exact: true }).click();
   await page.getByRole("radio", { name: "S + ρ", exact: true }).click();
 
-  // A, C and F are fixed here, so only E_F can change.
   await expect(row(page, "A")).toContainText("1 … 10000000");
+  await setBounds(page, "A", "10", "100000000");
+  await expect(row(page, "A")).toContainText("10 … 100000000");
+  await clickRun(page);
+  expect((await fitBodies(page))[0]?.bounds?.A).toEqual({
+    lower: 10,
+    upper: 1e8,
+  });
+});
+
+test("wide exploration bounds take a 3 eV gap to the curves and the fit, and keep the rest (#261)", async ({
+  page,
+}) => {
+  await open(page);
+  await page
+    .getByRole("button", { name: "Hold EF at its value in a fit" })
+    .click();
+  await value(page, "m₂/m₁").fill("-0,5");
+  await value(page, "m₂/m₁").blur();
+
   await openEditor(page);
-  await expect(lower(page, "EF")).toBeVisible();
-  await expect(lower(page, "A")).toHaveCount(0);
+  await expect(editor(page).getByText(/numerical allowances/)).toBeVisible();
+  await page.getByRole("button", { name: "Wide exploration bounds" }).click();
+  await expect(lower(page, "Eg")).toHaveValue("-5");
+  await expect(upper(page, "Eg")).toHaveValue("5");
+  await expect(lower(page, "EF")).toHaveValue("-8");
+  // On the branch of the negative start.
+  await expect(lower(page, "m₂/m₁")).toHaveValue("-1000");
+  await expect(upper(page, "m₂/m₁")).toHaveValue("-0,001");
+  await expect(
+    page.getByRole("button", { name: "Wide exploration bounds" }),
+  ).toHaveCount(0);
+  await done(page);
+
+  const calc = page.waitForRequest(
+    (request) =>
+      request.url().endsWith("/api/calc") &&
+      Math.abs(
+        ((request.postDataJSON() as { parameters?: { band_gap?: number } })
+          .parameters?.band_gap ?? 0) - 34813.554,
+      ) < 0.01,
+  );
+  await value(page, "Eg").fill("3");
+  await value(page, "Eg").blur();
+  await expect(value(page, "Eg")).toHaveValue("3");
+  await expect(value(page, "Eg")).not.toHaveAttribute("aria-invalid", "true");
+  await calc;
+
+  await clickRun(page);
+  const [body] = await fitBodies(page);
+  expect(body?.start.band_gap).toBeCloseTo(34813.554, 2);
+  expect(body?.start.m_eff).toBe(-0.5);
+  expect(body?.held).toEqual(["fermi_energy"]);
+  expect(body?.band_1_degeneracy).toBe(1);
+  expect(body?.bounds?.band_gap?.upper).toBeCloseTo(58022.59, 1);
+  expect(body?.bounds?.m_eff).toEqual({ lower: -1000, upper: -0.001 });
+  expect(body?.bounds?.A).toEqual({ lower: 1e-6, upper: 1e10 });
+  expect(body?.bounds?.B).toEqual({ lower: 1e-4, upper: 1e4 });
+
+  // Default bounds restores the historical ones and keeps the values.
+  await stop(page).click();
+  await expect(run(page)).toBeEnabled();
+  await openEditor(page);
+  await defaults(page).click();
+  await expect(upper(page, "Eg")).toHaveValue("0,26");
+  await done(page);
+  await expect(value(page, "Eg")).toHaveValue("3");
+});
+
+test("a fixed SPB mass may be typed up to 100 mₑ of either sign (#261)", async ({
+  page,
+}) => {
+  await open(page);
+  await page.getByRole("radio", { name: "SPB", exact: true }).click();
+  await page.getByRole("radio", { name: "S", exact: true }).click();
+
+  await value(page, "m").fill("-100");
+  await value(page, "m").blur();
+  await expect(value(page, "m")).toHaveValue("-100");
+  await expect(value(page, "m")).not.toHaveAttribute("aria-invalid", "true");
+  // The slider keeps its range of ±3 mₑ.
+  await expect(slider(page, "m")).toHaveAttribute("aria-valuemax", "3");
+
+  await value(page, "m").fill("101");
+  await value(page, "m").blur();
+  await expect(value(page, "m")).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByText(/enter a number from -100 to 100/)).toBeVisible();
 });
 
 test("with no editable bounds, there is no button", async ({ page }) => {

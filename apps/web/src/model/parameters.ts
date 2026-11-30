@@ -54,6 +54,45 @@ export function editableParameters(
   });
 }
 
+/**
+ * The wide exploration preset of a parameter (#261), in core units, or null where it has none. A
+ * signed mass takes it on the branch of its start's sign, as a fit keeps that branch. These are
+ * numerical allowances for a first look, not bounds for a sample.
+ */
+export function explorationBounds(
+  parameter: ParameterDescription,
+  start: number,
+): FitBounds | null {
+  const preset = parameter.exploration_bounds;
+  if (preset == null) {
+    return null;
+  }
+  return parameter.exploration_by_branch === true && start < 0
+    ? { lower: -preset.upper, upper: -preset.lower }
+    : { lower: preset.lower, upper: preset.upper };
+}
+
+/**
+ * The range a typed value may take, in display units: the control's, or for a fixed parameter with
+ * a preset, such as the SPB mass, the preset's, of either sign where it bounds a magnitude.
+ */
+export function entryRange(parameter: ParameterDescription): {
+  minimum: number;
+  maximum: number;
+} {
+  const preset = parameter.exploration_bounds;
+  const { minimum, maximum } = parameter.display_range;
+  if (parameter.role !== "fixed" || preset == null) {
+    return { minimum, maximum };
+  }
+  const lower =
+    parameter.exploration_by_branch === true ? -preset.upper : preset.lower;
+  return {
+    minimum: Math.min(minimum, coreToDisplay(parameter, lower)),
+    maximum: Math.max(maximum, coreToDisplay(parameter, preset.upper)),
+  };
+}
+
 /** The control of a parameter with bounds of the user's, as on the desktop they set its range. */
 export function withCustomRange(
   parameter: ParameterDescription,
@@ -200,7 +239,7 @@ export function typedDisplayValue(
   text: string,
 ): number | null {
   const value = parseNumber(text);
-  const { minimum, maximum } = parameter.display_range;
+  const { minimum, maximum } = entryRange(parameter);
   // Bounds as the screen shows them, so that a bound typed as shown counts, as that bound.
   return value !== null &&
     value >= Math.min(minimum, shownValue(parameter, minimum)) &&
@@ -215,6 +254,8 @@ export function steppedDisplayValue(
   value: number,
   steps: number,
 ): number {
-  const { minimum, maximum, step } = parameter.display_range;
+  const { step } = parameter.display_range;
+  // Within what a value may be typed, so that a key never drops a fixed SPB mass typed past the slider.
+  const { minimum, maximum } = entryRange(parameter);
   return Math.min(maximum, Math.max(minimum, tidy(value + steps * step)));
 }

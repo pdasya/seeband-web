@@ -22,7 +22,9 @@ import {
   coreToDisplay,
   displayToCore,
   editableParameters,
+  explorationBounds,
   parameterSymbol,
+  parameterValues,
   shownValue,
   type FitBounds,
   type ParameterDescription,
@@ -183,8 +185,26 @@ export function BoundsEditor({
   const setBounds = useSessionStore((state) => state.setCustomBounds);
   const clearBounds = useSessionStore((state) => state.clearCustomBounds);
   const active = useSessionStore((state) => isFitActive(state.fit));
+  const saved = useSessionStore((state) => state.parameters[mode.id]);
+  const selection = useSessionStore((state) => state.selection);
   const editable = editableParameters(mode, scattering);
   const hasCustom = custom !== undefined && Object.keys(custom).length > 0;
+  // The preset of each row, on the branch of the start where it bounds a signed mass (#261).
+  const starts = parameterValues(mode, saved, selection);
+  const presets = editable.flatMap(({ parameter, bounds: defaults }) => {
+    const preset = explorationBounds(
+      parameter,
+      starts[parameter.name] ?? parameter.core_range.default,
+    );
+    return preset === null ? [] : [{ parameter, preset, defaults }];
+  });
+  const isExploring =
+    presets.length > 0 &&
+    presets.every(
+      ({ parameter, preset }) =>
+        custom?.[parameter.name]?.lower === preset.lower &&
+        custom[parameter.name]?.upper === preset.upper,
+    );
 
   if (editable.length === 0) {
     return null;
@@ -236,6 +256,11 @@ export function BoundsEditor({
           <DialogTitle>{text.boundsTitle}</DialogTitle>
           <DialogDescription>{text.boundsHint}</DialogDescription>
         </DialogHeader>
+        {presets.length > 0 && (
+          <p className="m-0 text-xs text-muted-foreground">
+            <Subscripted text={text.explorationHint} />
+          </p>
+        )}
         <div className="flex flex-col gap-2">
           <div className="grid grid-cols-[3.5rem_1fr_1fr] gap-2 text-xs text-muted-foreground">
             <span />
@@ -269,6 +294,26 @@ export function BoundsEditor({
           ))}
         </div>
         <DialogFooter>
+          {presets.length > 0 && !isExploring && (
+            <Button
+              variant="ghost"
+              disabled={active}
+              onClick={() => {
+                // Only bounds: start values, holds and multiplicities stay as they are.
+                for (const { parameter, preset, defaults } of presets) {
+                  const same =
+                    preset.lower === defaults.lower &&
+                    preset.upper === defaults.upper;
+                  setBounds(mode.id, parameter.name, same ? null : preset);
+                }
+                setGeneration(generation + 1);
+                setInvalidRows(new Set());
+                done.current?.focus();
+              }}
+            >
+              {text.explorationBounds}
+            </Button>
+          )}
           {hasCustom && (
             <Button
               variant="ghost"

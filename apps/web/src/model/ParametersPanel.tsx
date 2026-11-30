@@ -16,6 +16,7 @@ import { formatNumber } from "@/lib/numbers";
 import {
   coreToDisplay,
   displayToCore,
+  entryRange,
   parameterSymbol,
   parameterValues,
   isShownValue,
@@ -79,6 +80,8 @@ function ParameterControl({
   const [invalid, setInvalid] = useState(false);
   const [hintOpen, setHintOpen] = useState(false);
   const { minimum, maximum } = parameter.display_range;
+  // A typed value may go past the slider where the description allows, as the fixed SPB mass.
+  const entry = entryRange(parameter);
   const label = parameterSymbol(parameter.name);
   const displayed = tidy(coreToDisplay(parameter, value));
   // A value moved from elsewhere, such as by a fit, ends what was being typed.
@@ -236,8 +239,8 @@ function ParameterControl({
         <span id={errorId} role="alert" className="text-xs text-destructive">
           <Subscripted
             text={`${label}: ${text.outOfRange(
-              formatNumber(shownValue(parameter, minimum)),
-              formatNumber(shownValue(parameter, maximum)),
+              formatNumber(shownValue(parameter, entry.minimum)),
+              formatNumber(shownValue(parameter, entry.maximum)),
             )}`}
           />
         </span>
