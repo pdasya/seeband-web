@@ -231,7 +231,8 @@ class EdgeReferencedPotential(np.ndarray):
     the density tolerance allows, so the solver certifies μ − E_g itself and this array keeps it.
     Only `band_2_offset` reads it, and only for the gap it was solved with. Any array derived from
     this one, by arithmetic, indexing or a copy, is a plain absolute μ again, so a stale offset
-    can never be read.
+    can never be read; `copy_potentials` is the copy that keeps it. Do not write into its elements
+    in place: that would change μ without its offset.
     """
 
     band_2_offset_k: np.ndarray | None
@@ -260,6 +261,15 @@ class EdgeReferencedPotential(np.ndarray):
     def __reduce__(self) -> Any:
         # Pickled copies, for example to a fit worker, are plain absolute μ.
         return np.asarray(self).__reduce__()
+
+
+def copy_potentials(potentials: np.ndarray) -> np.ndarray:
+    """A copy of solved roots that keeps a certified band-2 offset, which `.copy()` drops."""
+    offset = getattr(potentials, "band_2_offset_k", None)
+    gap = getattr(potentials, "gap_k", None)
+    if offset is None or gap is None:
+        return np.array(potentials, dtype=float)
+    return EdgeReferencedPotential(np.array(potentials, dtype=float), offset, gap)
 
 
 def band_2_offset(potentials: np.ndarray, gap: float) -> np.ndarray:

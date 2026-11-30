@@ -439,3 +439,28 @@ def test_p33_every_in_gap_fermi_energy_gives_the_same_state(gap_ev):
     for other in curves[1:]:
         for name, values in curves[0].items():
             np.testing.assert_array_equal(other[name], values)
+
+
+def test_verified_fit_root_provider_keeps_the_certified_offset():
+    """The fit evaluator and the drawn curve read the same μ − E_g (review of #317)."""
+    from seeband_core.verified_fit import _CheckedRootProvider
+
+    degeneracy = P34_VALLEYS[1] / P34_VALLEYS[0]
+    # Near 2.04 K the absolute μ − E_g misses the tolerance by the widest margin in 2–4 K.
+    temperatures = np.array([2.038, P34_TEMPERATURE_K])
+    expected = mm.dpb_chemPot_vs_temp(
+        temperatures, P34_GAP_K, P34_MASS_RATIO, P34_FERMI_ENERGY_K, degeneracy
+    )
+    provider = _CheckedRootProvider()
+    for _ in range(2):  # a fresh solve, then the cached copy
+        roots = provider(
+            "dpb", temperatures, P34_MASS_RATIO, P34_FERMI_ENERGY_K, P34_GAP_K, degeneracy
+        )
+        np.testing.assert_array_equal(
+            mm.band_2_offset(roots, P34_GAP_K), mm.band_2_offset(expected, P34_GAP_K)
+        )
+        assert roots.flags.writeable
+        roots[0] = 0.0  # the caller's copy is its own
+    np.testing.assert_array_equal(
+        mm.copy_potentials(expected).band_2_offset_k, expected.band_2_offset_k
+    )
