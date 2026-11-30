@@ -229,14 +229,19 @@ parameters. For a linear G this is GMRES on v − G(v), which needs no contracti
 test checks it on a map with an eigenvalue of 1.32. The combination is clipped to the bounds,
 and one without a finite prediction restarts the window from the last sweep. The
 acceleration only chooses where a sweep starts. Objectives, bounds, tolerances, budgets and
-the stage audits are unchanged, every returned vector is a sweep result, and fits whose
-sweeps contract never use it.
+the stage audits are unchanged, and a converged result is an audited sweep output. Once on,
+the acceleration stays on for the rest of the fit, and a single growing step turns it on, so a
+fit whose sweeps contract only after an early transient can use it too. On #265's matrix, no
+acPh or dis fit did, and their results are bit-identical to before. There is no separate
+safeguard on the step norm or the conditioning of the combination; a combination that does
+not help only spends sweeps until the audit, a budget, a cycle check or a bound ends the fit,
+each with its usual status.
 
 On #265's start and bounds matrix, the displaced ionized fits now converge to truth within
 5.5 × 10⁻⁷ in 4 to 11 sweeps, where all eight had stopped at a budget up to 36 % off. acPhDis
-converges to truth in 6 of 8; from ±5 % with bounds 60–140 % of truth its sweeps reach B and
-D's upper bounds before acceleration starts, and the fit converges there with a 1.7 % S
-residual, as before. Which of several conditional optima a fit reaches still depends on its
+converges to truth in 6 of 8. From ±5 % with bounds 60–140 % of truth, the accelerated sweeps
+still reach B and D's upper bounds, and the fit converges there, with those bounds listed as
+active, m₂/m₁ 10 % from truth and a 1.7 % S residual, as before. Which of several conditional optima a fit reaches still depends on its
 start. S + ρ + R_H under dis from ±5 % still reaches the 20-sweep budget, since its sweeps
 contract at 0.58× and are not accelerated.
 

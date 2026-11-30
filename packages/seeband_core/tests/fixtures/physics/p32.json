@@ -1,7 +1,7 @@
 {
  "description": "P32 audit matrix: public measured curves of every registered model, mode and mechanism against an independent quadrature and charge-balance reference, domain outcomes of known failures, and one-parameter conditional fits. Inputs are synthetic and noise-free.",
  "revision": {
-  "commit": "84d2cc5279b9dde90bfcabe8a3752e4d37c21c9a",
+  "commit": "ee2e27f4e4c49b5613164907b9c4061ebb36acc4",
   "core_source_modified": false
  },
  "core_version": "0.4.2",
@@ -4887,7 +4887,7 @@
    "algorithm": "verified-sequential-v2",
    "at_bounds": [],
    "termination": "conditional_stage_optima",
-   "evaluations": 50,
+   "evaluations": 53,
    "relative_l2": {
     "seebeck": 1.3590603694416177e-16
    }
@@ -4906,7 +4906,7 @@
    "algorithm": "verified-sequential-v2",
    "at_bounds": [],
    "termination": "conditional_stage_optima",
-   "evaluations": 50,
+   "evaluations": 53,
    "relative_l2": {
     "seebeck": 1.3590603694416177e-16
    }
@@ -4925,7 +4925,7 @@
    "algorithm": "verified-sequential-v2",
    "at_bounds": [],
    "termination": "conditional_stage_optima",
-   "evaluations": 50,
+   "evaluations": 53,
    "relative_l2": {
     "seebeck": 1.3590603694416177e-16
    }
@@ -4944,7 +4944,7 @@
    "algorithm": "verified-sequential-v2",
    "at_bounds": [],
    "termination": "conditional_stage_optima",
-   "evaluations": 50,
+   "evaluations": 53,
    "relative_l2": {
     "seebeck": 6.141126300737627e-17
    }
@@ -4963,7 +4963,7 @@
    "algorithm": "verified-sequential-v2",
    "at_bounds": [],
    "termination": "conditional_stage_optima",
-   "evaluations": 53,
+   "evaluations": 59,
    "relative_l2": {
     "seebeck": 1.3590603694416177e-16,
     "resistivity": 2.1102860549254299e-16
@@ -4983,7 +4983,7 @@
    "algorithm": "verified-sequential-v2",
    "at_bounds": [],
    "termination": "conditional_stage_optima",
-   "evaluations": 53,
+   "evaluations": 59,
    "relative_l2": {
     "seebeck": 1.3590603694416177e-16,
     "resistivity": 3.085068815923811e-16
@@ -5003,7 +5003,7 @@
    "algorithm": "verified-sequential-v2",
    "at_bounds": [],
    "termination": "conditional_stage_optima",
-   "evaluations": 53,
+   "evaluations": 59,
    "relative_l2": {
     "seebeck": 1.3590603694416177e-16,
     "resistivity": 3.559936131176458e-16
@@ -5023,7 +5023,7 @@
    "algorithm": "verified-sequential-v2",
    "at_bounds": [],
    "termination": "conditional_stage_optima",
-   "evaluations": 53,
+   "evaluations": 59,
    "relative_l2": {
     "seebeck": 6.141126300737627e-17,
     "resistivity": 4.251435019578885e-16
@@ -5043,7 +5043,7 @@
    "algorithm": "verified-sequential-v2",
    "at_bounds": [],
    "termination": "conditional_stage_optima",
-   "evaluations": 10,
+   "evaluations": 19,
    "relative_l2": {
     "seebeck": 1.6516487260521577e-16,
     "resistivity": 0.0,
@@ -5064,7 +5064,7 @@
    "algorithm": "verified-sequential-v2",
    "at_bounds": [],
    "termination": "conditional_stage_optima",
-   "evaluations": 10,
+   "evaluations": 19,
    "relative_l2": {
     "seebeck": 1.6516487260521577e-16,
     "resistivity": 0.0,
@@ -5085,7 +5085,7 @@
    "algorithm": "verified-sequential-v2",
    "at_bounds": [],
    "termination": "conditional_stage_optima",
-   "evaluations": 10,
+   "evaluations": 19,
    "relative_l2": {
     "seebeck": 1.6516487260521577e-16,
     "resistivity": 0.0,
@@ -5106,7 +5106,7 @@
    "algorithm": "verified-sequential-v2",
    "at_bounds": [],
    "termination": "conditional_stage_optima",
-   "evaluations": 10,
+   "evaluations": 19,
    "relative_l2": {
     "seebeck": 1.2282252601475254e-16,
     "resistivity": 2.982950236982674e-16,
@@ -5127,7 +5127,7 @@
    "algorithm": "verified-sequential-v2",
    "at_bounds": [],
    "termination": "conditional_stage_optima",
-   "evaluations": 50,
+   "evaluations": 53,
    "relative_l2": {
     "seebeck": 7.325914859473222e-16
    }
@@ -5146,7 +5146,7 @@
    "algorithm": "verified-sequential-v2",
    "at_bounds": [],
    "termination": "conditional_stage_optima",
-   "evaluations": 50,
+   "evaluations": 53,
    "relative_l2": {
     "seebeck": 7.325914859473222e-16
    }
@@ -5165,7 +5165,7 @@
    "algorithm": "verified-sequential-v2",
    "at_bounds": [],
    "termination": "conditional_stage_optima",
-   "evaluations": 50,
+   "evaluations": 53,
    "relative_l2": {
     "seebeck": 7.325914859473222e-16
    }
@@ -5184,7 +5184,7 @@
    "algorithm": "verified-sequential-v2",
    "at_bounds": [],
    "termination": "conditional_stage_optima",
-   "evaluations": 50,
+   "evaluations": 53,
    "relative_l2": {
     "seebeck": 0.0
    }
@@ -5203,7 +5203,7 @@
    "algorithm": "verified-sequential-v2",
    "at_bounds": [],
    "termination": "conditional_stage_optima",
-   "evaluations": 46,
+   "evaluations": 52,
    "relative_l2": {
     "seebeck": 4.967712689749773e-16,
     "resistivity": 2.335877286946932e-16
@@ -5223,7 +5223,7 @@
    "algorithm": "verified-sequential-v2",
    "at_bounds": [],
    "termination": "conditional_stage_optima",
-   "evaluations": 46,
+   "evaluations": 52,
    "relative_l2": {
     "seebeck": 1.6964337074529184e-16,
     "resistivity": 2.0784227061921715e-17
@@ -5243,7 +5243,7 @@
    "algorithm": "verified-sequential-v2",
    "at_bounds": [],
    "termination": "conditional_stage_optima",
-   "evaluations": 46,
+   "evaluations": 52,
    "relative_l2": {
     "seebeck": 4.822968224311531e-16,
     "resistivity": 2.6263251822879243e-16
@@ -5263,7 +5263,7 @@
    "algorithm": "verified-sequential-v2",
    "at_bounds": [],
    "termination": "conditional_stage_optima",
-   "evaluations": 46,
+   "evaluations": 52,
    "relative_l2": {
     "seebeck": 2.392105139526601e-16,
     "resistivity": 9.1515678336203e-17
@@ -5283,7 +5283,7 @@
    "algorithm": "verified-sequential-v2",
    "at_bounds": [],
    "termination": "conditional_stage_optima",
-   "evaluations": 10,
+   "evaluations": 19,
    "relative_l2": {
     "seebeck": 0.0,
     "resistivity": 0.0,
@@ -5304,7 +5304,7 @@
    "algorithm": "verified-sequential-v2",
    "at_bounds": [],
    "termination": "conditional_stage_optima",
-   "evaluations": 10,
+   "evaluations": 19,
    "relative_l2": {
     "seebeck": 0.0,
     "resistivity": 0.0,
@@ -5325,7 +5325,7 @@
    "algorithm": "verified-sequential-v2",
    "at_bounds": [],
    "termination": "conditional_stage_optima",
-   "evaluations": 10,
+   "evaluations": 19,
    "relative_l2": {
     "seebeck": 0.0,
     "resistivity": 0.0,
@@ -5346,7 +5346,7 @@
    "algorithm": "verified-sequential-v2",
    "at_bounds": [],
    "termination": "conditional_stage_optima",
-   "evaluations": 10,
+   "evaluations": 19,
    "relative_l2": {
     "seebeck": 0.0,
     "resistivity": 0.0,
@@ -5355,7 +5355,7 @@
   }
  ],
  "joint_recovery": {
-  "decision": "Not claimed. One-parameter fits with the others held test conditional recovery only. The all-free fits below are recorded, not asserted: their stalls are diagnosed in #265 (P35) and identifiability in #180 (P23).",
+  "decision": "Not claimed. One-parameter fits with the others held test conditional recovery only. The all-free fits below are recorded, not asserted. #265 (P35) found the ionized and acPhDis sweeps repelling and starts them from an Anderson combination; identifiability is #180 (P23).",
   "fits": [
    {
     "model": "spb",
@@ -5367,7 +5367,7 @@
     ],
     "status": "converged",
     "termination": "conditional_stage_optima",
-    "evaluations": 50,
+    "evaluations": 53,
     "at_bounds": [],
     "relative_parameter_errors": {
      "fermi_energy": 2.220446049250313e-16
@@ -5386,7 +5386,7 @@
     ],
     "status": "converged",
     "termination": "conditional_stage_optima",
-    "evaluations": 50,
+    "evaluations": 53,
     "at_bounds": [],
     "relative_parameter_errors": {
      "fermi_energy": 2.220446049250313e-16
@@ -5405,7 +5405,7 @@
     ],
     "status": "converged",
     "termination": "conditional_stage_optima",
-    "evaluations": 50,
+    "evaluations": 53,
     "at_bounds": [],
     "relative_parameter_errors": {
      "fermi_energy": 2.220446049250313e-16
@@ -5424,7 +5424,7 @@
     ],
     "status": "converged",
     "termination": "conditional_stage_optima",
-    "evaluations": 50,
+    "evaluations": 53,
     "at_bounds": [],
     "relative_parameter_errors": {
      "fermi_energy": 2.220446049250313e-16
@@ -5444,7 +5444,7 @@
     ],
     "status": "converged",
     "termination": "conditional_stage_optima",
-    "evaluations": 58,
+    "evaluations": 68,
     "at_bounds": [],
     "relative_parameter_errors": {
      "fermi_energy": 2.220446049250313e-16,
@@ -5466,7 +5466,7 @@
     ],
     "status": "converged",
     "termination": "conditional_stage_optima",
-    "evaluations": 58,
+    "evaluations": 68,
     "at_bounds": [],
     "relative_parameter_errors": {
      "fermi_energy": 2.220446049250313e-16,
@@ -5489,7 +5489,7 @@
     ],
     "status": "converged",
     "termination": "conditional_stage_optima",
-    "evaluations": 161,
+    "evaluations": 175,
     "at_bounds": [],
     "relative_parameter_errors": {
      "fermi_energy": 2.220446049250313e-16,
@@ -5512,7 +5512,7 @@
     ],
     "status": "converged",
     "termination": "conditional_stage_optima",
-    "evaluations": 58,
+    "evaluations": 68,
     "at_bounds": [],
     "relative_parameter_errors": {
      "fermi_energy": 2.220446049250313e-16,
@@ -5535,7 +5535,7 @@
     ],
     "status": "converged",
     "termination": "conditional_stage_optima",
-    "evaluations": 66,
+    "evaluations": 87,
     "at_bounds": [],
     "relative_parameter_errors": {
      "band_mass": 2.220446049250313e-16,
@@ -5560,7 +5560,7 @@
     ],
     "status": "converged",
     "termination": "conditional_stage_optima",
-    "evaluations": 66,
+    "evaluations": 87,
     "at_bounds": [],
     "relative_parameter_errors": {
      "band_mass": 2.220446049250313e-16,
@@ -5586,7 +5586,7 @@
     ],
     "status": "converged",
     "termination": "conditional_stage_optima",
-    "evaluations": 172,
+    "evaluations": 199,
     "at_bounds": [],
     "relative_parameter_errors": {
      "band_mass": 2.220446049250313e-16,
@@ -5612,7 +5612,7 @@
     ],
     "status": "converged",
     "termination": "conditional_stage_optima",
-    "evaluations": 67,
+    "evaluations": 88,
     "at_bounds": [],
     "relative_parameter_errors": {
      "band_mass": 2.220446049250313e-16,
@@ -5637,7 +5637,7 @@
     ],
     "status": "converged",
     "termination": "conditional_stage_optima",
-    "evaluations": 125,
+    "evaluations": 132,
     "at_bounds": [],
     "relative_parameter_errors": {
      "m_eff": 0.0,
@@ -5660,7 +5660,7 @@
     ],
     "status": "converged",
     "termination": "conditional_stage_optima",
-    "evaluations": 125,
+    "evaluations": 132,
     "at_bounds": [],
     "relative_parameter_errors": {
      "m_eff": 0.0,
@@ -5683,7 +5683,7 @@
     ],
     "status": "converged",
     "termination": "conditional_stage_optima",
-    "evaluations": 125,
+    "evaluations": 132,
     "at_bounds": [],
     "relative_parameter_errors": {
      "m_eff": 0.0,
@@ -5706,7 +5706,7 @@
     ],
     "status": "converged",
     "termination": "conditional_stage_optima",
-    "evaluations": 126,
+    "evaluations": 133,
     "at_bounds": [],
     "relative_parameter_errors": {
      "m_eff": 2.220446049250313e-16,
@@ -5731,7 +5731,7 @@
     ],
     "status": "converged",
     "termination": "conditional_stage_optima",
-    "evaluations": 2548,
+    "evaluations": 2570,
     "at_bounds": [],
     "relative_parameter_errors": {
      "m_eff": 3.042382679119271e-07,
@@ -5759,7 +5759,7 @@
     ],
     "status": "converged",
     "termination": "conditional_stage_optima",
-    "evaluations": 4823,
+    "evaluations": 4845,
     "at_bounds": [],
     "relative_parameter_errors": {
      "m_eff": 5.043493329637272e-07,
@@ -5789,23 +5789,20 @@
     ],
     "status": "converged",
     "termination": "conditional_stage_optima",
-    "evaluations": 8396,
-    "at_bounds": [
-     "B",
-     "D"
-    ],
+    "evaluations": 6243,
+    "at_bounds": [],
     "relative_parameter_errors": {
-     "m_eff": 0.1637202186400457,
-     "band_gap": 0.385147466776117,
-     "fermi_energy": 0.10722981866819703,
-     "A": 0.11852227782128089,
-     "B": 0.09999999999999987,
-     "C": 0.22621573847898324,
-     "D": 1.8571428571428572
+     "m_eff": 1.286287965029942e-09,
+     "band_gap": 2.040307478523573e-09,
+     "fermi_energy": 6.774523164665425e-10,
+     "A": 5.98039728849642e-10,
+     "B": 4.727740199328423e-09,
+     "C": 1.6289972704086608e-09,
+     "D": 1.866371013292678e-08
     },
     "relative_l2": {
-     "seebeck": 0.10135011766341429,
-     "resistivity": 0.039367805955598814
+     "seebeck": 4.222283904575567e-09,
+     "resistivity": 1.252503560697663e-10
     }
    },
    {
@@ -5822,20 +5819,18 @@
     ],
     "status": "converged",
     "termination": "conditional_stage_optima",
-    "evaluations": 1521,
-    "at_bounds": [
-     "B"
-    ],
+    "evaluations": 2423,
+    "at_bounds": [],
     "relative_parameter_errors": {
-     "m_eff": 0.043110801545037436,
-     "band_gap": 0.02842822643389331,
-     "fermi_energy": 0.0028982304895777133,
-     "A": 0.0064357713438770725,
-     "B": 0.09999999999999987
+     "m_eff": 1.1611081873752482e-08,
+     "band_gap": 7.812687718988798e-09,
+     "fermi_energy": 8.0882422981432e-10,
+     "A": 1.8278545343974884e-09,
+     "B": 3.206349208362269e-08
     },
     "relative_l2": {
-     "seebeck": 0.0013589636396832958,
-     "resistivity": 0.0011895388418318113
+     "seebeck": 5.238745951807506e-09,
+     "resistivity": 3.1129174399669246e-10
     }
    },
    {
@@ -5853,7 +5848,7 @@
     ],
     "status": "converged",
     "termination": "conditional_stage_optima",
-    "evaluations": 2665,
+    "evaluations": 2704,
     "at_bounds": [],
     "relative_parameter_errors": {
      "m_eff": 3.042382679119271e-07,
@@ -5917,25 +5912,22 @@
     ],
     "status": "converged",
     "termination": "conditional_stage_optima",
-    "evaluations": 8504,
-    "at_bounds": [
-     "B",
-     "D"
-    ],
+    "evaluations": 6544,
+    "at_bounds": [],
     "relative_parameter_errors": {
-     "m_eff": 0.1637202186400457,
-     "band_gap": 0.385147466776117,
-     "fermi_energy": 0.10722981866819703,
-     "A": 0.11852227782128089,
-     "B": 0.09999999999999987,
-     "C": 0.22621573847898324,
-     "D": 1.8571428571428572,
-     "m1": 0.0723440698509239
+     "m_eff": 3.0946838203149696e-08,
+     "band_gap": 1.7112566585986144e-08,
+     "fermi_energy": 7.064758777985958e-09,
+     "A": 6.310822642241476e-09,
+     "B": 6.45516937680668e-08,
+     "C": 1.7141037256251934e-08,
+     "D": 1.9288359931479704e-07,
+     "m1": 1.2388335468571654e-08
     },
     "relative_l2": {
-     "seebeck": 0.10135011766341429,
-     "resistivity": 0.039367805955598814,
-     "hall": 0.07949986365182507
+     "seebeck": 6.466090444760125e-08,
+     "resistivity": 1.4065078229703267e-09,
+     "hall": 2.0719850848088193e-08
     }
    },
    {
@@ -5953,22 +5945,20 @@
     ],
     "status": "converged",
     "termination": "conditional_stage_optima",
-    "evaluations": 1563,
-    "at_bounds": [
-     "B"
-    ],
+    "evaluations": 2314,
+    "at_bounds": [],
     "relative_parameter_errors": {
-     "m_eff": 0.043110801545037436,
-     "band_gap": 0.02842822643389331,
-     "fermi_energy": 0.0028982304895777133,
-     "A": 0.0064357713438770725,
-     "B": 0.09999999999999987,
-     "m1": 0.0017765915125508291
+     "m_eff": 4.06158973120796e-09,
+     "band_gap": 2.7329005725107436e-09,
+     "fermi_energy": 2.8292912457317243e-10,
+     "A": 6.393896523348985e-10,
+     "B": 1.1215910533657336e-08,
+     "m1": 3.689932803752072e-10
     },
     "relative_l2": {
-     "seebeck": 0.0013589636396832958,
-     "resistivity": 0.0011895388418318113,
-     "hall": 0.0020245268198869604
+     "seebeck": 1.8325360172569082e-09,
+     "resistivity": 1.0889083120915023e-10,
+     "hall": 4.680258919531725e-10
     }
    }
   ]
