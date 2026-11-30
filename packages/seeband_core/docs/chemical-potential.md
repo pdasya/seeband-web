@@ -74,6 +74,24 @@ balances still require a normal binary64 scale. Accept a root only with
 absolute normalized residual at most 1e-12. Bracketing failure, iteration
 failure, nonfinite values or an excessive residual raise an explicit error.
 
+A DPB balance with a nonzero target is solved as a shift from the band edge
+nearest E_F: from 0 for band 1, or from E_g for band 2 (P34, #264). μ and
+μ − E_g are each formed from that shift in one rounding, and the certificate
+is the residual of exactly those two values. A few kelvin from a distant
+edge, for example μ − E_g ≈ 2 K at E_g ≈ 5.7·10⁴ K and T ≈ 2.75 K, one float
+of absolute μ moves the density by about 2·10⁻¹² relative, so for some
+temperatures no absolute float meets 1e-12, while μ − E_g resolves the root to
+about 1e-16. `ChemicalPotentialResult.band_2_offset_k` returns μ − E_g, and
+`dpb_chemPot_vs_temp` returns an `EdgeReferencedPotential`: an array of
+absolute μ that also carries it. Transport reads band 2's reduced energy
+through `band_2_offset`, which uses the carried offset only for the gap it
+was solved with. Arithmetic, indexing and copies give a plain absolute μ, so
+a stale offset is never read. Explicit DPB does the same for its band 2
+edge: when the first root is nearer that edge, it is solved again as a shift
+from it, and transport reads each band's certified μ − edge. The tolerance
+is unchanged. When even the edge coordinate cannot meet it, the error says
+that no representable chemical potential meets the density tolerance.
+
 When the opposite-sign bands have equal density-of-states normalization
 and the target is zero, the representable midpoint is an exact root by
 symmetry. The solver returns it directly. If the Hall weights also match,
