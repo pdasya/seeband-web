@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- P31 follow-up (#261): tests now keep the wide exploration envelope numerically
+  checked. The Fermi integrals match 60-digit references to 5·10⁻¹⁵ for
+  |η| ≤ 3·10⁵, degenerate SPB S at E_F = 8 eV keeps its Sommerfeld limit to
+  10⁻¹¹, and a band 5 eV away leaves the SPB S to 10⁻¹². Model limits records
+  a study of 19,488 curves at the preset's corners, which found no failure
+  outside the known no-carrier domains, so no range of η is marked as
+  numerically unreliable. A Fermi energy beyond about 1 eV is unphysical for a
+  real sample, which no check reports. No calculated values change.
 - P31 (#261): **Edit bounds** offers **Wide exploration bounds** for every
   public SPB and DPB fit mode, and `GET /api/models` describes them under each
   parameter's `exploration_bounds`: band-edge separation ±5 eV (the historical
