@@ -13,6 +13,34 @@
   is unphysical for a semiconductor in a parabolic band, which no check
   reports. No calculated
   values change.
+- P23 (#180): a converged verified fit now assesses how well the data determine
+  each fitted parameter at its result, under
+  `diagnostics.identifiability` of `POST /api/fit` and in **Numerical
+  diagnostics**. It takes the Jacobian of the residuals of all fitted
+  quantities together (central differences, relative step 10⁻⁷), each
+  quantity divided by a noise level estimated from its own residuals, and
+  reports singular values, local Gauss–Newton standard errors and correlations,
+  conditional on parameters at a bound or held. E_F and E_g are scaled by at
+  least the highest measured temperature, as their origin is arbitrary.
+  These are not confidence intervals (#182). A new parameter status,
+  `weakly_identified`, marks a relative standard error above 10 %, one above
+  half the bound width, or |correlation| above 0.99; `not_determined` now also
+  covers a rank-deficient direction (s_min/s_max < 10⁻⁸) or an error above
+  100 %. On the synthetic demo data, DPB S+ρ under acPh now shows m₂/m₁ and B as weakly
+  determined (correlation 0.997). Parameters at a bound, and fits that did not
+  converge, are not assessed. Fitted values do not change.
+- P32 (#262): the SPB/DPB transport and fit audit is now a maintained
+  regression check. Every registered mode and scattering law, 132 public curves
+  on 11 synthetic cases (hole and electron bands, gap, overlap, exact and near
+  compensation, two valence bands, unequal masses, N₁ = 2 and N₂ = 6), agrees
+  with an independent quadrature and charge-balance reference to 8.2 × 10⁻¹³
+  of the curve scale or better; the check allows 10⁻⁹. Tests also cover the
+  degenerate and nondegenerate limits of each law, parallel-channel and
+  cross-mode identities, sensitivity to every fitted parameter, the outcome of
+  known invalid and unrepresentable domains, and a one-parameter conditional
+  fit in each of the 24 combinations. Results are versioned in
+  `p32.json`; joint all-free recovery is recorded, not claimed (#265). No
+  calculated values change.
 - P31 (#261): **Edit bounds** offers **Wide exploration bounds** for every
   public SPB and DPB fit mode, and `GET /api/models` describes them under each
   parameter's `exploration_bounds`: band-edge separation ±5 eV (the historical

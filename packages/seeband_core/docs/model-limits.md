@@ -5,7 +5,9 @@ A study on 2026-11-29 ran about 68,000 parameter sets through
 DPB, explicit VB+CB, VB+VB and CB+CB set by Fermi energy or by n − p, all four
 scattering laws, temperatures from 0.5 to 1500 K, gaps and offsets from −3000 to
 30,000 K, and valley counts up to 6. Fits of compensated data were run separately.
-The scripts are outside the repository. The results are summarized here.
+The scripts are outside the repository. The results are summarized here. The
+[audit matrix](audit-matrix.md) (P32) keeps the verified domain and the pinned failure
+outcomes as a regression check.
 
 ## Fixed numerical failures
 

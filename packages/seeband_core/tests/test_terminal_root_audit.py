@@ -37,14 +37,17 @@ def test_terminal_audit_solves_fresh_and_restores_prediction_reuse(monkeypatch, 
         engine.predict("seebeck", p)
         assert calls == 1
         engine.result("converged", "conditional_stage_optima", True)
-        assert calls == 2
+        # At least the fresh terminal solve; a converged result's identifiability assessment
+        # (P23) differentiates the band mass, which needs its own fresh solves.
+        audited = calls
+        assert audited >= 2
         engine.predict("seebeck", p)
         mm.spb_chemPot_vs_temp(t, p["band_mass"], p["fermi_energy"])
-        assert calls == 2
+        assert calls == audited
         fail = True
         with pytest.raises(RuntimeError, match="synthetic audit failure"):
             engine.result("converged", "conditional_stage_optima", True)
         fail = False
         mm.spb_chemPot_vs_temp(t, p["band_mass"], p["fermi_energy"])
-        assert calls == 3
+        assert calls == audited + 1
     assert mm._REUSED_ROOTS.get() is None

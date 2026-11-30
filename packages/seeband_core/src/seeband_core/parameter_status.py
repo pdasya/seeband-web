@@ -15,10 +15,15 @@ statuses say what the fit can tell, and no more:
   data (a legacy stage error of exactly 0, from a Jacobian column of zeros, or an unidentified
   parameter of the verified method), or it is the DPB Fermi energy in a positive gap,
   0 <= E_F <= E_g with m_eff > 0. The carrier populations at 0 K vanish throughout that interval,
-  so with the other parameters fixed, transport cannot distinguish these energies.
+  so with the other parameters fixed, transport cannot distinguish these energies. A converged fit
+  also says `not_determined` where its local identifiability assessment (P23,
+  `seeband_core.identifiability`) found a rank-deficient direction or a relative standard error
+  above 100 %.
 - `not_assessed` again for any other parameter of a fit that did not converge: one stopped, at its
   iteration limit or stalled has values that did not settle.
 - `did_not_move`: it ended within `DID_NOT_MOVE_TOLERANCE`, relative, of its start.
+- `weakly_identified`: the identifiability assessment found a relative standard error above 10 %,
+  one above half the width of its bounds, or |correlation| above 0.99 with another parameter.
 - `estimated`: none of the above. This does not mean that the data determine it well, or that it
   is right; its uncertainty is not assessed (#182).
 
@@ -47,11 +52,13 @@ def parameter_statuses(
     reached: Collection[str] | None,
     points: Mapping[Quantity, int],
     unassessed: Collection[str] = (),
+    weak: Collection[str] = (),
 ) -> dict[str, ParameterStatus]:
     """The status of each parameter in `parameters`. `reached` None means every fitted one.
 
     `points` is the number of points of each quantity the fit used, and `unassessed` names
-    parameters whose stage could not say, such as a legacy error that is not finite.
+    parameters whose stage could not say, such as a legacy error that is not finite. `weak` names
+    parameters the identifiability assessment found weakly identified.
     """
     active = {spec.name for spec in fit_mode.parameters_for(scattering)}
     unassessed = set(unassessed) | _without_spare_points(fit_mode, active, held, points)
@@ -79,6 +86,8 @@ def parameter_statuses(
             statuses[name] = "not_assessed"
         elif _did_not_move(parameters[name], start.get(name)):
             statuses[name] = "did_not_move"
+        elif name in weak:
+            statuses[name] = "weakly_identified"
         else:
             statuses[name] = "estimated"
     return statuses
