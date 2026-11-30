@@ -23,7 +23,7 @@ from seeband_core.transport import SCATTERING_LAWS, band_transport
 _SIGNS = {"vb_vb": (-1, -1), "vb_cb": (-1, 1), "cb_cb": (1, 1)}
 _LOG_TINY = log(np.finfo(float).tiny)
 _ROOT_CACHE: contextvars.ContextVar[
-    dict[tuple[object, ...], tuple[np.ndarray, np.ndarray]] | None
+    dict[tuple[object, ...], tuple[np.ndarray, np.ndarray, np.ndarray]] | None
 ] = contextvars.ContextVar("explicit_density_root_cache", default=None)
 
 
@@ -91,7 +91,8 @@ def _solve_potentials(
     valleys: np.ndarray,
     edges: np.ndarray,
     temperatures: np.ndarray,
-) -> tuple[np.ndarray, np.ndarray]:
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Roots μ in kelvin, each band's certified μ − edge in kelvin, and populations in m^-3."""
     signs = np.asarray(_SIGNS[settings.band_configuration])
     doping = settings.net_electron_density_per_m3
     assert doping is not None
@@ -106,18 +107,20 @@ def _solve_potentials(
     # A neutral VB+CB pair solves log(n/p) = 0 around the gap midpoint, so the root is continuous
     # through mirrored bands and lands on the exact midpoint when they are identical.
     intrinsic = settings.band_configuration == "vb_cb" and doping == 0
-    center = float(edges[1] / 2) if intrinsic else 0.0
-    roots, populations = [], []
+    midpoint = float(edges[1] / 2) if intrinsic else 0.0
+    roots, offsets, populations = [], [], []
     for temperature in temperatures:
 
-        def log_populations(mu: float, temperature: float = float(temperature)) -> np.ndarray:
-            eta = signs * (mu - edges) / temperature
+        def log_populations(
+            offset: np.ndarray, temperature: float = float(temperature)
+        ) -> np.ndarray:
+            eta = signs * offset / temperature
             return np.asarray(
                 prefactors + 1.5 * log(temperature) + np.array([_log_fhalf(x) for x in eta])
             )
 
-        def balance(mu: float) -> float:
-            logs = log_populations(mu)
+        def balance(offset: np.ndarray) -> float:
+            logs = log_populations(offset)
             if intrinsic:
                 # (n-p)/(n+p) = tanh(log(n/p)/2), defined even where n and p round to zero.
                 return float(np.tanh((logs[1] - logs[0]) / 2))
@@ -127,41 +130,78 @@ def _solve_potentials(
                 np.dot(signs, np.exp(logs - scale)) - np.sign(doping) * exp(target_log - scale)
             )
 
-        def shifted(offset: float) -> float:
-            return balance(center + offset)
+        def solve_about(
+            center: float, width: float, guess: float = 0.0, temperature: float = float(temperature)
+        ) -> tuple[float, np.ndarray, float, bool]:
+            """Best μ − edge_i for both bands, solved as a shift from `center`.
+
+            Each offset is formed from the shift in one rounding, so the certified balance is the
+            balance of exactly these offsets. Returns them with the absolute root, its residual and
+            whether the root falls between two adjacent shifts.
+            """
+
+            def offsets_at(shift: float) -> np.ndarray:
+                return (center - edges) + shift
+
+            def shifted(shift: float) -> float:
+                return balance(offsets_at(shift))
+
+            for _ in range(128):
+                if shifted(guess - width) <= 0 <= shifted(guess + width):
+                    break
+                width *= 2
+            else:
+                raise mm.ChemicalPotentialError(temperature, "explicit density bracket failed")
+            # Solve to the resolution of binary64, as the legacy solver does. A fixed absolute
+            # tolerance in kelvin is too coarse when the Fermi level is only a few kelvin into a
+            # band.
+            shift = brentq(
+                shifted,
+                guess - width,
+                guess + width,
+                xtol=np.nextafter(0.0, 1.0),
+                rtol=4 * np.finfo(float).eps,
+                maxiter=256,
+            )
+            # The root can lie between two adjacent floats: take the best representable one.
+            below, above = float(np.nextafter(shift, -np.inf)), float(np.nextafter(shift, np.inf))
+            candidates = [shift, below, above]
+            if intrinsic:
+                # The midpoint joins the candidates: for mirrored bands it balances exactly, and
+                # then the two reduced energies are equal, so S and R_H cancel exactly along the
+                # symmetric family.
+                candidates.append(midpoint - center)
+            residual, _, best = min(
+                (abs(shifted(value)), abs(center + value - midpoint), value) for value in candidates
+            )
+            unrepresentable = residual > 1e-12 and bool(
+                np.sign(shifted(below)) != np.sign(shifted(above))
+            )
+            return residual, offsets_at(best), center + best, unrepresentable
 
         width = max(1.0, temperature, abs(float(edges[1])))
-        for _ in range(128):
-            if shifted(-width) <= 0 <= shifted(width):
-                break
-            width *= 2
-        else:
-            raise mm.ChemicalPotentialError(float(temperature), "explicit density bracket failed")
-        # Solve to the resolution of binary64, as the legacy solver does. A fixed absolute
-        # tolerance in kelvin is too coarse when the Fermi level is only a few kelvin into a band.
-        offset = brentq(
-            shifted,
-            -width,
-            width,
-            xtol=np.nextafter(0.0, 1.0),
-            rtol=4 * np.finfo(float).eps,
-            maxiter=256,
-        )
-        # The root can lie between two adjacent floats: take the best representable one.
-        guess = center + offset
-        below, above = float(np.nextafter(guess, -np.inf)), float(np.nextafter(guess, np.inf))
-        # The midpoint joins the candidates: for mirrored bands it balances exactly, and then the
-        # two reduced energies are equal, so S and R_H cancel exactly along the symmetric family.
-        candidates = (guess, below, above, center) if intrinsic else (guess, below, above)
-        residual, _, root = min(
-            (abs(balance(value)), abs(value - center), value) for value in candidates
-        )
-        logs = log_populations(root)
+        residual, offset, root, unrepresentable = solve_about(midpoint, width)
+        if not intrinsic and abs(root - float(edges[1])) < abs(root):
+            # Near band 2's edge, solve in its own coordinate μ − E₂. A few kelvin from a distant
+            # edge one float of absolute μ can move the density by more than the tolerance,
+            # while μ − E₂ there resolves the root (P34, #264).
+            # The first root brackets the second within a few floats of it. If this coordinate
+            # cannot bracket it, the first root and its own certificate stand.
+            try:
+                near = solve_about(
+                    float(edges[1]),
+                    4 * float(np.spacing(max(abs(root), abs(float(edges[1]))))),
+                    guess=root - float(edges[1]),
+                )
+            except (mm.ChemicalPotentialError, ValueError, RuntimeError):
+                near = None
+            if near is not None and near[0] <= residual:
+                residual, offset, root, unrepresentable = near
+        logs = log_populations(offset)
         # The neutral balance is certified in log space, so it holds even where n and p
         # underflow; a doped balance needs a representable density to compare with.
         underflow = not intrinsic and float(logsumexp(logs)) < _LOG_TINY
         if residual > 1e-12 or not isfinite(root) or underflow:
-            unrepresentable = np.sign(balance(below)) != np.sign(balance(above))
             raise mm.ChemicalPotentialError(
                 float(temperature),
                 "no representable chemical potential meets the density tolerance"
@@ -176,8 +216,13 @@ def _solve_potentials(
                 float(temperature), "explicit density overflow", residual
             )
         roots.append(root)
+        offsets.append(offset)
         populations.append(pop)
-    return np.asarray(roots), np.asarray(populations).reshape(-1, 2)
+    return (
+        np.asarray(roots),
+        np.asarray(offsets).reshape(-1, 2),
+        np.asarray(populations).reshape(-1, 2),
+    )
 
 
 def _potentials(
@@ -186,7 +231,7 @@ def _potentials(
     valleys: np.ndarray,
     edges: np.ndarray,
     temperatures: np.ndarray,
-) -> tuple[np.ndarray, np.ndarray]:
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     cache = _ROOT_CACHE.get() if temperatures.size <= 10000 else None
     key = (
         settings.band_configuration,
@@ -197,14 +242,14 @@ def _potentials(
         temperatures.tobytes(),
     )
     if cache is not None and key in cache:
-        mu, populations = cache[key]
-        return mu.copy(), populations.copy()
-    mu, populations = _solve_potentials(settings, masses, valleys, edges, temperatures)
+        mu, offsets, populations = cache[key]
+        return mu.copy(), offsets.copy(), populations.copy()
+    mu, offsets, populations = _solve_potentials(settings, masses, valleys, edges, temperatures)
     if cache is not None:
         if len(cache) >= 32:
             cache.pop(next(iter(cache)))
-        cache[key] = mu.copy(), populations.copy()
-    return mu, populations
+        cache[key] = mu.copy(), offsets.copy(), populations.copy()
+    return mu, offsets, populations
 
 
 def zero_temperature_density(
@@ -294,7 +339,7 @@ def explicit_curves(
             None, "temperatures must be finite positive one-dimensional"
         )
     signs, masses, valleys, edges = _bands(settings.band_configuration, parameters, n1, n2)
-    mu, populations = _potentials(settings, masses, valleys, edges, t)
+    mu, offsets, populations = _potentials(settings, masses, valleys, edges, t)
     if kind == "chemical_potential":
         return {"chemical_potential_k": mu}
     if kind == "carrier_concentration_by_band":
@@ -321,7 +366,7 @@ def explicit_curves(
     factor = t**power if scattering == "dis" else (t / 300.0) ** power
     log_f, s_bands, l_bands, log_hall = [], [], [], []
     for i in range(2):
-        eta = signs[i] * (mu - edges[i]) / t
+        eta = signs[i] * offsets[:, i] / t
         # Remove valley multiplicity from charge sign, include it exactly once in Hall mass.
         hall_mass = signs[i] * masses[i] * valleys[i] ** (2 / 3)
         f, seebeck, lorenz, hall_weighted = band_transport(

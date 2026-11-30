@@ -13,6 +13,21 @@
   of N₁ or N₂, not after a change of start values; the model curves do not
   wait. Accepting is not recorded in session files. Fits that accept the
   defaults give the same numbers as before.
+- P34 (#264): a two-band μ a few kelvin from a distant occupied band edge is now
+  solved and certified as μ − E_g in that band's own coordinate, and S, ρ and
+  R_H read that offset. One float of absolute μ there can move the density by
+  more than the 1e-12 tolerance, so legacy and explicit DPB failed at some low
+  temperatures, such as the VB+VB case in #264 at 2.75 K. The tolerance is
+  unchanged. The certified offset agrees with a 40-digit polylogarithm root to
+  1e-13. #264 quotes δ = 2.174044255934925 K from the interpolation table that
+  #243 retired; the current quadrature gives 2.1740440003 K. Elsewhere only
+  the last bits move: in 300 random legacy DPB curves with E_F near E_g the
+  largest change was 3 × 10⁻¹³ relative.
+- P33 (#263): the intrinsic VB+CB root at 2 K with both populations below
+  binary64, fixed in #243, now has regression tests at 2, 50 and 300 K, 3 and
+  5 eV and N₁ = 2, N₂ = 6. μ and S match the Boltzmann closed form for acPh,
+  dis and ionized, and ρ and R_H stay `no_carriers` at 2 K instead of a
+  clipped value. No calculated values change.
 - P20 (#177, PH-12): the core's constants come from one set, CODATA 2022.
   k_B is now the exact SI 1.380649 × 10⁻²³ J/K instead of the CODATA 2014
   value, and mₑ is 9.1093837139 × 10⁻³¹ kg. Calculated curves change by at most
