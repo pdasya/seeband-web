@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+- P35 (#265): verified DPB fits with resistivity no longer drift away from
+  their own solution under ionized and acPhDis scattering. A fit alternates
+  an S stage and a ρ stage (and R_H), and its result is the point where every
+  stage is conditionally optimal. On #265's noise-free sample each plain sweep
+  enlarged the distance to that point by 1.046× under ionized and about 2.6×
+  under acPhDis, against 0.35× under acPh and 0.58× under dis. So ionized
+  fits ran out of budget, or stopped with B at a bound, and acPhDis stopped
+  with B and D or C and D at their bounds. When a sweep step grows, or two in
+  a row shrink by less than 0.9×, the next sweep now starts from an Anderson
+  combination of the recent sweeps. Objectives, bounds, tolerances, budgets
+  and the stage audits are unchanged, and every returned vector is a sweep
+  result certified as before. On the 48-run matrix of #265 (13 points,
+  100–850 K, starts ±0.1 % and ±5 %, bounds 60–140 % of truth or the wide
+  preset), all 8 displaced ionized fits now converge to truth within
+  5.5 × 10⁻⁷ (before: 8 budget stops, up to 36 % off), and 6 of 8 acPhDis fits
+  do (before: all 8 converged at bounds). From ±5 % with the narrow bounds,
+  acPhDis still converges with B and D at their bounds and a 1.7 % S residual,
+  which the result reports. acPh and dis fits, which contract, give the same
+  numbers as before. Results of DPB ionized and acPhDis fits with resistivity
+  can change.
 - P31 follow-up (#261): tests now check the wide exploration envelope for
   accuracy: Fermi integrals against 60-digit references for η ≤ 3·10⁵, μ(T) and
   the band quadrature's S and L against their degenerate limits, and a band

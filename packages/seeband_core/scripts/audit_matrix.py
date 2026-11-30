@@ -821,9 +821,9 @@ def main() -> None:
                 "joint_recovery": {
                     "decision": (
                         "Not claimed. One-parameter fits with the others held test conditional "
-                        "recovery only. The all-free fits below are recorded, not asserted: "
-                        "their stalls are diagnosed in #265 (P35) and identifiability in #180 "
-                        "(P23)."
+                        "recovery only. The all-free fits below are recorded, not asserted. "
+                        "#265 (P35) found the ionized and acPhDis sweeps repelling and starts "
+                        "them from an Anderson combination; identifiability is #180 (P23)."
                     ),
                     "fits": [joint_fit(*entry) for entry in registry_entries()],
                 },
