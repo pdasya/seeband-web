@@ -36,6 +36,9 @@ The public HTTP moment comparison covers VB+VB, VB+CB and CB+CB at 100, 450 and 
 uv run pytest -q apps/api/tests/test_explicit_dpb_curves.py -k acPhDis
 uv run pytest -q packages/seeband_core/tests/test_mixed_scattering.py
 uv run python packages/seeband_core/scripts/check_p11_fixed_point.py
+uv run pytest -q packages/seeband_core/tests/test_golden_regression.py -k "acPhDis or p26"
 ```
+
+The last command replays the recorded desktop `acPhDis` calls against the P26 overlay and bounds its change from their earlier expectations. See [golden results](../../packages/seeband_core/docs/golden-results.md#mixed-scattering-replay-p26).
 
 For a reproducible desktop example with fixed inputs, historical numerical discrepancies and separately evaluated residuals, see the [example-03 comparison](../../packages/seeband_core/docs/dpb-acphdis-weight.md).

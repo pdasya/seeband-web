@@ -18,6 +18,15 @@
   μ(T) solve limit parts of this envelope, and it awaits a physicist's
   confirmation before a scientific release. Fits on the default bounds give
   the same numbers as before.
+- P26 (#249): the recorded `acPhDis` desktop calls are replayed against expected
+  values again, for the first time since #230 removed the option in core 0.3.0.
+  A new P26 overlay records the 90 calls with the current core and CODATA 2022
+  constants. Against their last expectations, curves move by at most
+  1.9 × 10⁻⁵ relative, at a zero crossing of R_H, and otherwise by at most
+  4.9 × 10⁻⁶. Fit parameters move by at most 2.2 × 10⁻⁵, in an SPB fit whose A
+  stops at its bound. On 03_AWI32_SI band 2 no longer underflows at
+  50 K, as P14 fixed for `acPh` and `dis`; those values match an independent
+  60-digit reference to 10⁻¹³. No calculated values change.
 - P30 (#260): a fit no longer runs on server-default bounds and N₁ = N₂ = 1
   that nobody looked at. `POST /api/fit` now refuses a request that leaves out
   the bounds of a fitted parameter that is not held (`missing_bounds`), or, in
@@ -51,7 +60,7 @@
   replays, which a new P20 overlay records. The eV display constant is now
   k_B/e from the same set, 1.7 × 10⁻¹¹ above the old literal. The synthetic
   demo dataset was regenerated. `acPhDis`, no longer a public choice since
-  #230, has no recorded-value replay, so its shift is not bounded by a test.
+  #230, had no recorded-value replay then; P26 added one (above).
 - A verified fit whose stage start, or searched start, has a derivative that
   cannot be certified now stops as `stalled` with `derivative_search_stall` at
   its last valid parameters, instead of failing. Near exactly compensated bands

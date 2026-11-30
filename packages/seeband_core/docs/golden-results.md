@@ -421,11 +421,9 @@ tests bound its differences from P14:
   stable parameters. It reached the sweep limit where P20 was recorded and
   converges before it in CI; the replay accepts either with the same checks.
 
-The `acPhDis` desktop calls are not covered. #230 removed `acPhDis` as a public
-choice, and since then no test replays its recorded calls against expected
-values, before or after P20. Its legacy kernels use the same k_B, so their
-curves move by about the same amount. The tests of those kernels check
-relations, such as scaling and the one-band limits, not recorded values.
+The `acPhDis` desktop calls are not in this overlay. #230 removed `acPhDis` as a
+public choice, and from then until P26 no test replayed its recorded calls
+against expected values. P26 records them in their own overlay, below.
 
 The display constant k_B/e in eV/K is now derived from the same k_B and e in
 `seeband_core.constants`, so it changes by 1.7 × 10⁻¹¹.
@@ -434,3 +432,46 @@ The P17 diagram curvature is now 442.130064495 K at 1 nm⁻¹ and mₑ, from
 the 2022 mₑ. The desktop captures stay unchanged: they record the desktop's
 own constants. The synthetic demo dataset was regenerated, and the synthetic
 SPB Hall regressions moved to the P20 overlay.
+
+## Mixed scattering replay (P26)
+
+#230 (core 0.3.0) removed `acPhDis` from the public interface, and the replay
+skipped its 114 recorded calls from then on. So the P14 numerical changes and
+the P20 constants were never checked against them. P26 (#249) made the option
+public again in core 0.4.2. The P26 overlay, `tests/fixtures/physics/p26.json`,
+records the 90 calls other than the band sketches again with the current core,
+on Linux with the locked versions, and is their expectation from now on. The
+24 band sketches keep the P17 reference. `capture_p26_results.py` writes the
+overlay. The tests bound its differences from the last expectations, in P8,
+P11 and P13:
+
+- Curves change by at most 3.1 × 10⁻⁵ relative, the P14 and P20 bounds added,
+  since the overlay spans both. The largest measured change is 1.9 × 10⁻⁵, in
+  R_H of the 01_Fe2VAl09Si01 DPB S + ρ + R_H slider curve at 494 K, where R_H
+  crosses zero: 1.3 × 10⁻¹⁰ m³/C against a range of 6 × 10⁻⁸ m³/C. The check
+  is relative, so a point this close to zero leaves the least margin. Elsewhere
+  the largest change is 4.9 × 10⁻⁶, in S and ρ of the 02_SiP SPB S + ρ fit
+  curve at 142 K. The median change
+  is about 3.5 × 10⁻⁷, the size of the k_B change.
+- Fit parameters change by at most 1.05 × 10⁻⁴ relative. The largest measured
+  change is 2.2 × 10⁻⁵, in C of the 03_AWI32_SI SPB S + ρ fit, where A stops at
+  its upper bound of 10⁷. The DPB fits of 02_SiP still fail as recorded (D19).
+- On 03_AWI32_SI the dilute second band underflowed before P14 (#105), as for
+  `acPh` and `dis`: band 2's σ and S were 0 at 50 K and κ_e was NaN there. The
+  test checks those values against the same independent 60-digit reference,
+  with each band's acoustic conductivity multiplied by T/(T + Θ),
+  Θ = (300 K) · 100 = 30 000 K. They agree to 10⁻¹³.
+- The desktop drew μ and band densities without C and D. The core now asks for
+  both in mixed scattering, so the replay passes C = D = 1. A test checks that
+  other values, C = 7.5 and D = 0, give identical curves.
+
+Regenerate the overlay from the source checkout with:
+
+```sh
+cd packages/seeband_core/scripts && uv run python capture_p26_results.py
+```
+
+As for P14 and P20, the overlay records what the code computes, so it guards
+against unintended changes. It is not independent evidence that the mixed
+model is right. That evidence is in
+[the mixed-scattering design](../../../docs/physics/acphdis.md).
