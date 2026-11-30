@@ -157,7 +157,7 @@ def ionized_transport(
     r, gap = p["m_eff"] / degen, p["band_gap"]
     mu = mm.dpb_chemPot_vs_temp(t, gap, r, ef, degen) if potentials is None else potentials
     m1 = p.get("m1", 1.0)
-    eta1, eta2 = -mu / t, np.sign(r) * (mu - gap) / t
+    eta1, eta2 = -np.asarray(mu, dtype=float) / t, np.sign(r) * mm.band_2_offset(mu, gap) / t
     f1, s1, l1, h1 = _scaled_band_transport(t, eta1, -m1, law.energy_lambda)
     f2, s2, l2, h2 = _scaled_band_transport(
         t, eta2, r * m1 * degen ** (5.0 / 3.0), law.energy_lambda

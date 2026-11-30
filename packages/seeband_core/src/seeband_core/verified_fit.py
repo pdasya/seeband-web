@@ -98,13 +98,14 @@ class _CheckedRootProvider:
         )
         key = (model, t.shape, t.dtype.str, t.tobytes(), scalars)
         if key not in self._roots:
-            roots = solve().copy()
+            # Copies keep a two-band root's certified μ − E_g, which `.copy()` drops (P34, #264).
+            roots = mm.copy_potentials(solve())
             roots.setflags(write=False)
             self._roots[key] = roots
             if len(self._roots) > 32:
                 self._roots.popitem(last=False)
         self._roots.move_to_end(key)
-        return self._roots[key].copy()
+        return mm.copy_potentials(self._roots[key])
 
 
 def _evaluate_quantity(
