@@ -237,8 +237,13 @@ function boundLines(state: RunState, mode: FitModeDescription): string[] {
       "legacy-sequential-v1" &&
     fitted.some(({ name }) => name === "m_eff") &&
     !held.includes("m_eff");
+  // The API echoes what the request accepted; a result of a server before #260 has none.
+  const accepted = result?.accepted;
   return [
     ...(bounds.length > 0 ? [text.bounds(bounds.join("; "))] : []),
+    ...(accepted == null
+      ? []
+      : [text.accepted(accepted.band_1_degeneracy != null)]),
     ...(legacyMass ? [text.massBranch] : []),
     ...(held.length > 0
       ? [text.held(held.map((name) => parameterSymbol(name)).join(", "))]

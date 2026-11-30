@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { openData, fitBadges } from "./support/fitScreen";
 
-import { fakeFit } from "./support/fakeFit";
+import { fakeFit, clickRun } from "./support/fakeFit";
 import { CALC, serveModels } from "./support/models";
 
 const PARSED = (quantity: string) => ({
@@ -97,7 +97,7 @@ const RESULT = {
 };
 
 async function startFit(page: Page) {
-  await run(page).click();
+  await clickRun(page);
   await send(page, { type: "started" });
   await expect(stop(page)).toBeVisible();
 }
@@ -126,14 +126,14 @@ test("Run says what it needs, and is enabled once it has that", async ({
   ).toBeVisible();
 });
 
-test("a fit sends its start values and data, and no bounds", async ({
+test("a fit sends its start values and data, and the bounds it accepted", async ({
   page,
 }) => {
   await openWithData(page);
   await field(page, "Eg").fill("0,05");
   await field(page, "Eg").blur();
 
-  await run(page).click();
+  await clickRun(page);
 
   const bodies = await fitBodies(page);
   expect(bodies).toHaveLength(1);
@@ -144,7 +144,10 @@ test("a fit sends its start values and data, and no bounds", async ({
     "resistivity",
     "seebeck",
   ]);
-  expect(bodies[0]?.bounds).toBeUndefined();
+  // The description's, accepted as shown (#260).
+  expect(bodies[0]?.bounds).toMatchObject({
+    band_gap: { lower: -3000, upper: 3000 },
+  });
   expect(bodies[0]?.held).toBeUndefined();
 });
 
@@ -213,7 +216,7 @@ test("an iterative fit: status, counter, moving values and Stop", async ({
   await openWithData(page);
   await expect(fitBadges(page)).toHaveCount(0);
 
-  await run(page).click();
+  await clickRun(page);
   await expect(page.getByText("Fitting… waiting in the queue")).toBeVisible();
   await expect(stop(page)).toBeVisible();
   await expect(run(page)).toHaveCount(0);
@@ -254,24 +257,34 @@ test("an iterative fit: status, counter, moving values and Stop", async ({
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
+/** Accepts the assumptions with a first fit, and stops it, so that Run then fits at once. */
+async function acceptOnce(page: Page) {
+  await clickRun(page);
+  await stop(page).click();
+  await expect(run(page)).toBeEnabled();
+  expect(await aborted(page)).toBe(1);
+}
+
 test("a double click on Run does not stop the fit", async ({ page }) => {
   await openWithData(page);
+  await acceptOnce(page);
 
   await run(page).dblclick();
 
   await expect(stop(page)).toBeVisible();
-  expect(await aborted(page)).toBe(0);
-  expect(await fitBodies(page)).toHaveLength(1);
+  expect(await aborted(page)).toBe(1);
+  expect(await fitBodies(page)).toHaveLength(2);
 
   // A single click after that does stop it.
   await page.waitForTimeout(600);
   await stop(page).click();
   await expect(run(page)).toBeEnabled();
-  expect(await aborted(page)).toBe(1);
+  expect(await aborted(page)).toBe(2);
 });
 
 test("a held key on Run does not stop the fit", async ({ page }) => {
   await openWithData(page);
+  await acceptOnce(page);
   await run(page).focus();
 
   await page.keyboard.down("Enter");
@@ -281,13 +294,13 @@ test("a held key on Run does not stop the fit", async ({ page }) => {
   await page.keyboard.up("Enter");
 
   await expect(stop(page)).toBeVisible();
-  expect(await aborted(page)).toBe(0);
-  expect(await fitBodies(page)).toHaveLength(1);
+  expect(await aborted(page)).toBe(1);
+  expect(await fitBodies(page)).toHaveLength(2);
 });
 
 test("a press of Enter stops the fit", async ({ page }) => {
   await openWithData(page);
-  await run(page).click();
+  await clickRun(page);
   await stop(page).focus();
 
   await page.keyboard.press("Enter");
@@ -298,7 +311,7 @@ test("a press of Enter stops the fit", async ({ page }) => {
 
 test("Stop before any iteration keeps the start values", async ({ page }) => {
   await openWithData(page);
-  await run(page).click();
+  await clickRun(page);
 
   await stop(page).click();
 
@@ -495,7 +508,7 @@ test("a failure event says so in our words, and a new run clears it", async ({
   await expect(page.getByRole("alert")).toContainText("time limit");
   await expect(page.getByText("SECRET-VALUE")).toHaveCount(0);
 
-  await run(page).click();
+  await clickRun(page);
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
@@ -533,7 +546,7 @@ test("a refusal says so, with nothing left running", async ({ page }) => {
     };
   });
 
-  await run(page).click();
+  await clickRun(page);
 
   await expect(page.getByRole("alert")).toContainText("Too many fits");
   await expect(page.getByText("SECRET-VALUE")).toHaveCount(0);
@@ -549,7 +562,7 @@ test("the limit of fits for one client says so", async ({ page }) => {
     };
   });
 
-  await run(page).click();
+  await clickRun(page);
 
   await expect(page.getByRole("alert")).toContainText("too many fits running");
 });
@@ -714,14 +727,14 @@ test("method choice is explicit in browser requests", async ({ page }) => {
   await openWithData(page);
   const method = page.getByRole("combobox", { name: "Fitting method" });
   await expect(method).toHaveValue("verified-sequential-v2");
-  await run(page).click();
+  await clickRun(page);
   await expect.poll(async () => (await fitBodies(page)).length).toBe(1);
   expect((await fitBodies(page))[0]).toMatchObject({
     algorithm: "verified-sequential-v2",
   });
   await stop(page).click();
   await method.selectOption("legacy-sequential-v1");
-  await run(page).click();
+  await clickRun(page);
   await expect.poll(async () => (await fitBodies(page)).length).toBe(2);
   expect((await fitBodies(page))[1]).toMatchObject({
     algorithm: "legacy-sequential-v1",

@@ -4,7 +4,7 @@ import { strFromU8, unzipSync } from "fflate";
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { fakeFit } from "./support/fakeFit";
+import { fakeFit, clickRun } from "./support/fakeFit";
 import {
   CALC,
   DEMO,
@@ -102,7 +102,7 @@ const send = (page: Page, event: object) =>
   }, event);
 
 async function finishWith(page: Page, result: object = {}) {
-  await page.getByRole("button", { name: "Run fit" }).click();
+  await clickRun(page);
   await send(page, { type: "started" });
   await send(page, { type: "done", result: { ...RESULT, ...result } });
   await expect(page.getByRole("button", { name: "Run fit" })).toBeVisible();
@@ -227,7 +227,7 @@ test("a fit under way, or one that gave no values, has no summary", async ({
   page,
 }) => {
   await openFit(page);
-  await page.getByRole("button", { name: "Run fit" }).click();
+  await clickRun(page);
   await send(page, { type: "started" });
   await toResults(page);
   await expect(page.getByText(/^A fit is running/)).toBeVisible();
@@ -417,7 +417,7 @@ test("a fit stopped here assesses nothing, and a held value says so", async ({
   page,
 }) => {
   await openFit(page);
-  await page.getByRole("button", { name: "Run fit" }).click();
+  await clickRun(page);
   await send(page, { type: "started" });
   await send(page, {
     type: "iteration",
@@ -557,7 +557,7 @@ test("the fit log follows the stages of the mode and how the fit ended", async (
 
 test("a fit stopped by the user says where", async ({ page }) => {
   await openFit(page);
-  await page.getByRole("button", { name: "Run fit" }).click();
+  await clickRun(page);
   await send(page, { type: "started" });
   await send(page, {
     type: "iteration",
@@ -1080,7 +1080,7 @@ test("a session saved to file opens in a new tab as it was, and fits again with 
     );
   }
 
-  await other.getByRole("button", { name: "Run fit" }).click();
+  await clickRun(other);
   const bodies = await other.evaluate(() => window.fitTest.bodies);
   const again = bodies.at(-1) as unknown as Record<string, unknown>;
   const first = file.fit?.request ?? {};
@@ -1098,7 +1098,7 @@ test("a session cannot be opened while a fit runs", async ({ page }) => {
   await openFit(page);
   const open = page.getByRole("button", { name: "Open session" });
   await expect(open).toBeEnabled();
-  await page.getByRole("button", { name: "Run fit" }).click();
+  await clickRun(page);
   await send(page, { type: "started" });
   await expect(open).toBeDisabled();
   await send(page, { type: "done", result: RESULT });
@@ -1320,7 +1320,7 @@ test("during a fit, the curve before it still comes from its start, and the file
       });
     }),
   );
-  await page.getByRole("button", { name: "Run fit" }).click();
+  await clickRun(page);
   await send(page, { type: "started" });
   await send(page, {
     type: "iteration",
@@ -1347,7 +1347,7 @@ test("a fit that ends while the server answers does not change the file's header
   page,
 }) => {
   await openFit(page);
-  await page.getByRole("button", { name: "Run fit" }).click();
+  await clickRun(page);
   await send(page, { type: "started" });
   // The export's curves wait until the fit has ended.
   const held: (() => void)[] = [];

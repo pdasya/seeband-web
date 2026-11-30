@@ -16,6 +16,7 @@ import {
   fitFailureText,
   missingDataText,
 } from "@/model/fitStatus";
+import { FitReview } from "@/model/FitReview";
 import { guessBadge, guessMessages } from "@/model/guessStatus";
 import type { useFitControl } from "@/model/useFitControl";
 import type { useGuess } from "@/model/useGuess";
@@ -65,11 +66,22 @@ export function FitStatusBadge({
 
 const BLOCKER_ID = "fit-blocker";
 
-/** Why Run fit cannot be pressed, in words; missing data show as a badge instead. */
+/**
+ * Why Run fit cannot be pressed, in words, or that it first asks to accept the assumptions;
+ * missing data show as a badge instead.
+ */
 function blockerMessage(control: Control): string | null {
-  return control.blocker !== null &&
-    control.blocker.reason !== "missing_data" &&
-    !control.active
+  if (control.active) {
+    return null;
+  }
+  if (control.blocker === null) {
+    return control.changedSinceAccepted
+      ? text.review.again
+      : control.unreviewed
+        ? text.review.pending
+        : null;
+  }
+  return control.blocker.reason !== "missing_data"
     ? fitBlockerText(control.blocker)
     : null;
 }
@@ -131,6 +143,11 @@ export function FitActions({
           {text.run}
         </Button>
       )}
+      <FitReview
+        review={control.review}
+        onAccept={control.acceptAndRun}
+        onCancel={control.cancelReview}
+      />
     </>
   );
 }

@@ -30,6 +30,7 @@ def body(algorithm: str | None) -> dict[str, Any]:
         "start": parameters,
         "min_temperature_k": 100.0,
         "max_temperature_k": 400.0,
+        "bounds": {"fermi_energy": {"lower": -3000.0, "upper": 3000.0}},
         "measurements": {
             "seebeck": {
                 "temperature_k": curve.temperature_k.tolist(),

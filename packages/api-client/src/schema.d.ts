@@ -197,6 +197,25 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * AcceptedAssumptions
+         * @description The assumptions a fit ran on, as its request accepted them, in core units.
+         *
+         *     `bounds` holds those of every parameter the fit found, and `band_1_degeneracy` and
+         *     `band_2_degeneracy`, N1 and N2, are left out for a mode without valley multiplicities. They
+         *     record what the result rests on. Neither they nor a converged fit show that the model
+         *     describes the sample.
+         */
+        AcceptedAssumptions: {
+            /** Bounds */
+            bounds: {
+                [key: string]: components["schemas"]["BoundsResponse"];
+            };
+            /** Band 1 Degeneracy */
+            band_1_degeneracy?: number | null;
+            /** Band 2 Degeneracy */
+            band_2_degeneracy?: number | null;
+        };
+        /**
          * BandDiagramRequest
          * @description What to draw. `parameters` holds every parameter of the mode in core units, as in a curve.
          * @example {
@@ -719,7 +738,13 @@ export interface components {
          *
          *     `start` holds every parameter of the mode in core units, including those of other scattering
          *     types. C and D are required only for mixed transport.
-         *     `bounds` overrides the description's bounds for fitted parameters, in core units.
+         *     `bounds` holds the bounds the researcher accepted for every fitted parameter that is not held,
+         *     in core units. A request must name them all, even where they equal the description's
+         *     `fit_bounds`, so that no fit runs on bounds nobody chose; a bound the description does not let
+         *     change must be sent as it stands there. `band_1_degeneracy` and `band_2_degeneracy`, the valley
+         *     multiplicities N1 and N2, are required by a mode with `degeneracy` for the same reason, and a
+         *     mode without one takes only 1 or none. Accepting them says what the fit assumes, not that the
+         *     model describes the sample.
          *     `measurements` holds each quantity of the mode, and only points from `min_temperature_k` to
          *     `max_temperature_k`, inclusive, enter the fit. `extrapolated` says that interpolation made up
          *     some of these points, so that the result says so too.
@@ -727,10 +752,20 @@ export interface components {
          *     `held` names fitted parameters to keep at their start values: the fit finds only the others.
          *     A name the mode does not fit, for the scattering type, or every fitted parameter, is refused.
          * @example {
+         *       "band_1_degeneracy": 1,
+         *       "band_2_degeneracy": 1,
          *       "bounds": {
          *         "band_gap": {
          *           "lower": 0,
          *           "upper": 4000
+         *         },
+         *         "fermi_energy": {
+         *           "lower": -3000,
+         *           "upper": 3000
+         *         },
+         *         "m_eff": {
+         *           "lower": -3,
+         *           "upper": 3
          *         }
          *       },
          *       "fit_mode": "dpb_s",
@@ -793,16 +828,10 @@ export interface components {
             min_temperature_k: number;
             /** Max Temperature K */
             max_temperature_k: number;
-            /**
-             * Band 1 Degeneracy
-             * @default 1
-             */
-            band_1_degeneracy?: number;
-            /**
-             * Band 2 Degeneracy
-             * @default 1
-             */
-            band_2_degeneracy?: number;
+            /** Band 1 Degeneracy */
+            band_1_degeneracy?: number | null;
+            /** Band 2 Degeneracy */
+            band_2_degeneracy?: number | null;
             /**
              * Extrapolated
              * @default false
@@ -994,6 +1023,8 @@ export interface components {
          *     the first change of m_eff compares with its start divided by N2/N1, so it reads too large
          *     (#85). At `iteration_limit` the loop fits S once more after these changes, so m_eff, E_g and
          *     E_F are from that stage. Otherwise it is empty.
+         *
+         *     `accepted` holds the bounds and valley multiplicities the request accepted.
          * @example {
          *       "at_bounds": [],
          *       "core_version": "0.4.2",
@@ -1069,6 +1100,7 @@ export interface components {
             last_changes?: {
                 [key: string]: number | null;
             };
+            accepted?: components["schemas"]["AcceptedAssumptions"] | null;
         };
         /**
          * FitStageResponse

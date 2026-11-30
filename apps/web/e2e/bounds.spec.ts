@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { fitBadges } from "./support/fitScreen";
-import { fakeFit } from "./support/fakeFit";
+import { fakeFit, clickRun } from "./support/fakeFit";
 import { MODELS, serveModels } from "./support/models";
 
 interface ModelsForTest {
@@ -186,15 +186,27 @@ test("Escape closes the dialog, and drops what was being typed", async ({
   await expect(lower(page, "Eg")).toHaveValue("-0,26");
 });
 
-test("a fit sends only the bounds changed, in core units", async ({ page }) => {
+/** The description's bounds of DPB S + ρ with acoustic phonons, which a fit sends unless changed. */
+const DEFAULTS = {
+  m_eff: { lower: -3, upper: 3 },
+  band_gap: { lower: -3000, upper: 3000 },
+  fermi_energy: { lower: -3000, upper: 3000 },
+  A: { lower: 0, upper: 1000000 },
+  B: { lower: 0.9, upper: 1.1 },
+};
+
+test("a fit sends the bounds changed, in core units, with the others", async ({
+  page,
+}) => {
   await open(page);
 
   await setBounds(page, "Eg", "0,04", "0,13");
   await setBounds(page, "B", "0,95", "1.05");
-  await run(page).click();
+  await clickRun(page);
 
   const bodies = await fitBodies(page);
   expect(bodies[0]?.bounds).toEqual({
+    ...DEFAULTS,
     // 0,04 and 0,13 eV.
     band_gap: { lower: 464.180724862, upper: 1508.5873558 },
     B: { lower: 0.95, upper: 1.05 },
@@ -370,8 +382,9 @@ test("an end left as it is keeps its exact value, and the check uses that", asyn
     };
     useSessionStore.getState().setParameter("dpb_s_rho", "band_gap", 1005);
   });
-  await run(page).click();
+  await clickRun(page);
   expect((await fitBodies(page))[0]?.bounds).toEqual({
+    ...DEFAULTS,
     band_gap: { lower: 1000.0004, upper: 1009.59307657 },
   });
 });
@@ -402,7 +415,7 @@ test("a fit whose values read past the bounds goes on, and only the next is stop
 }) => {
   await open(page);
   await setBounds(page, "m₂/m₁", "0,5", "3");
-  await run(page).click();
+  await clickRun(page);
   await send(page, { type: "started" });
   await expect(stop(page)).toBeVisible();
 
@@ -511,10 +524,10 @@ test("bounds of another scattering neither go with a fit nor stop it", async ({
     .getByRole("option", { name: "Acoustic phonons (acPh)", exact: true })
     .click();
   await expect(run(page)).toBeEnabled();
-  await run(page).click();
+  await clickRun(page);
 
   const bodies = await fitBodies(page);
-  expect(bodies[0]?.bounds).toBeUndefined();
+  expect(bodies[0]?.bounds).toEqual(DEFAULTS);
 });
 
 test("they follow to another fit mode, and back with what was changed there", async ({
@@ -560,11 +573,11 @@ test("Default bounds ends a change and what was being typed, and keeps the value
   await expect(row(page, "Eg")).toContainText("-0,26 … 0,26");
   await expect(value(page, "Eg")).toHaveValue("0,1");
 
-  await run(page).click();
-  expect((await fitBodies(page))[0]?.bounds).toBeUndefined();
+  await clickRun(page);
+  expect((await fitBodies(page))[0]?.bounds).toEqual(DEFAULTS);
 });
 
-test("typing the default bounds back sends nothing", async ({ page }) => {
+test("typing the default bounds back sends the defaults", async ({ page }) => {
   await open(page);
   await setBounds(page, "Eg", "0,04", "0,13");
   // The default bounds, ±3000 K, as they show.
@@ -573,8 +586,8 @@ test("typing the default bounds back sends nothing", async ({ page }) => {
   await openEditor(page);
   await expect(defaults(page)).toHaveCount(0);
   await done(page);
-  await run(page).click();
-  expect((await fitBodies(page))[0]?.bounds).toBeUndefined();
+  await clickRun(page);
+  expect((await fitBodies(page))[0]?.bounds).toEqual(DEFAULTS);
 });
 
 test("Reset restores the default bounds with the values", async ({ page }) => {
@@ -591,15 +604,15 @@ test("Reset restores the default bounds with the values", async ({ page }) => {
   await openEditor(page);
   await expect(lower(page, "Eg")).toHaveValue("-0,26");
   await done(page);
-  await run(page).click();
-  expect((await fitBodies(page))[0]?.bounds).toBeUndefined();
+  await clickRun(page);
+  expect((await fitBodies(page))[0]?.bounds).toEqual(DEFAULTS);
 });
 
 test("a change of bounds ends the last result, and a fit locks them", async ({
   page,
 }) => {
   await open(page);
-  await run(page).click();
+  await clickRun(page);
   await send(page, { type: "started" });
   await expect(stop(page)).toBeVisible();
   await openEditor(page);

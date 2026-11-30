@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 import seeband_core
+from accepted_fit import accepted
 from fastapi.testclient import TestClient
 from jsonschema import Draft202012Validator
 from running_server import read_events
@@ -71,6 +72,11 @@ def _mode(model_id: str, fit_mode_id: str) -> Any:
 
 
 def _body(model_id: str = "dpb", fit_mode_id: str = "dpb_s", **changes: Any) -> dict[str, Any]:
+    """A body with the description's bounds and N1 = N2 = 1 accepted, unless `changes` name them."""
+    return accepted(_raw_body(model_id, fit_mode_id, **changes))
+
+
+def _raw_body(model_id: str = "dpb", fit_mode_id: str = "dpb_s", **changes: Any) -> dict[str, Any]:
     mode = _mode(model_id, fit_mode_id)
     return {
         "model": model_id,
@@ -512,6 +518,103 @@ def test_holding_what_the_fit_does_not_find_or_everything_is_refused(
 
     assert response.status_code == 422
     assert _details(response) == expected
+
+
+@pytest.mark.parametrize(
+    ("model_id", "fit_mode_id", "scattering"),
+    [("spb", "spb_s", None), ("spb", "spb_s_rho", "acPh"), ("dpb", "dpb_s_rho_rh", "dis")],
+)
+def test_a_fit_without_accepted_bounds_is_refused(
+    client: TestClient, model_id: str, fit_mode_id: str, scattering: str | None
+) -> None:
+    body = _raw_body(model_id, fit_mode_id, scattering=scattering) | {
+        "band_1_degeneracy": 1.0,
+        "band_2_degeneracy": 1.0,
+    }
+    if model_id == "spb":
+        del body["band_1_degeneracy"], body["band_2_degeneracy"]
+    fitted = [
+        spec.name
+        for spec in _mode(model_id, fit_mode_id).parameters_for(scattering)
+        if spec.role == "fitted"
+    ]
+
+    response = client.post("/api/fit", json=body)
+
+    assert response.status_code == 422
+    assert sorted(_details(response)) == sorted(
+        (["body", "bounds", name], "missing_bounds") for name in fitted
+    )
+
+
+def test_a_fit_with_one_bound_left_out_names_it(client: TestClient) -> None:
+    body = _body()
+    del body["bounds"]["fermi_energy"]
+
+    assert _details(client.post("/api/fit", json=body)) == [
+        (["body", "bounds", "fermi_energy"], "missing_bounds")
+    ]
+
+
+def test_a_held_parameter_needs_no_bounds(client: TestClient) -> None:
+    body = _body(held=["band_gap"])
+
+    assert "band_gap" not in body["bounds"]
+    assert _result(client, body)["accepted"]["bounds"].keys() == {"m_eff", "fermi_energy"}
+
+
+@pytest.mark.parametrize("missing", ["band_1_degeneracy", "band_2_degeneracy"])
+def test_a_dpb_fit_without_accepted_valley_multiplicities_is_refused(
+    client: TestClient, missing: str
+) -> None:
+    body = _body()
+    del body[missing]
+
+    assert _details(client.post("/api/fit", json=body)) == [
+        (["body", missing], "missing_degeneracy")
+    ]
+
+
+def test_bounds_the_desktop_fixes_may_be_sent_as_they_stand(client: TestClient) -> None:
+    fixed = _mode("spb", "spb_s_rho").parameters_for("acPh")
+    bound = next(spec.fit_bounds for spec in fixed if spec.name == "A")
+    assert bound is not None
+    body = _body(
+        "spb",
+        "spb_s_rho",
+        scattering="acPh",
+        bounds={"A": {"lower": bound.lower, "upper": bound.upper}},
+    )
+
+    assert _result(client, body)["accepted"]["bounds"]["A"] == {
+        "lower": bound.lower,
+        "upper": bound.upper,
+    }
+
+
+def test_the_result_records_the_accepted_bounds_and_multiplicities(client: TestClient) -> None:
+    body = _body(
+        "dpb",
+        "dpb_s_rho",
+        scattering="acPh",
+        band_1_degeneracy=2.0,
+        band_2_degeneracy=3.0,
+        bounds={"band_gap": {"lower": 500.0, "upper": 1500.0}},
+    )
+
+    accepted_now = _result(client, body)["accepted"]
+
+    assert accepted_now["bounds"] == body["bounds"]
+    assert accepted_now["band_1_degeneracy"] == 2.0
+    assert accepted_now["band_2_degeneracy"] == 3.0
+
+
+def test_a_mode_without_valley_multiplicities_records_none(client: TestClient) -> None:
+    accepted_now = _result(client, _body("spb", "spb_s"))["accepted"]
+
+    assert accepted_now["bounds"].keys() == {"fermi_energy"}
+    assert "band_1_degeneracy" not in accepted_now
+    assert "band_2_degeneracy" not in accepted_now
 
 
 def test_degeneracy_is_refused_on_a_mode_without_one(client: TestClient) -> None:

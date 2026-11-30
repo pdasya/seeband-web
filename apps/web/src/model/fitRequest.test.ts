@@ -89,7 +89,10 @@ describe("fitRequest", () => {
     expect(answer.request.measurements.seebeck?.temperature_k).toEqual([
       100, 900,
     ]);
-    expect(answer.request).not.toHaveProperty("bounds");
+    // Every bound the fit rests on goes with it, the description's too (#260).
+    expect(Object.keys(answer.request.bounds ?? {}).sort()).toEqual(
+      ["A", "B", "band_gap", "fermi_energy", "m_eff"].sort(),
+    );
   });
 
   test("starts from the values set", () => {
@@ -287,24 +290,30 @@ describe("bounds of the user's", () => {
   ) => fitRequest({ ...STATE, customBounds, ...extra } as never, models);
   const GAP = { band_gap: { lower: 500, upper: 1500 } };
 
-  test("are left out with none, and sent as they are with some", () => {
-    const none = fitRequest(STATE, models);
-    expect("request" in none && "bounds" in none.request).toBe(false);
+  const DESCRIBED_GAP = { lower: -3000, upper: 3000 };
+  const boundsOf = (answer: ReturnType<typeof withBounds>) => {
+    if (!("request" in answer)) {
+      throw new Error("blocked");
+    }
+    return answer.request.bounds ?? {};
+  };
 
-    const answer = withBounds({ dpb_s_rho: GAP });
-    expect("request" in answer && answer.request.bounds).toEqual(GAP);
+  test("are the description's with none, and sent as they are with some", () => {
+    expect(boundsOf(fitRequest(STATE, models)).band_gap).toEqual(DESCRIBED_GAP);
+    expect(boundsOf(withBounds({ dpb_s_rho: GAP }))).toMatchObject(GAP);
   });
 
   test("of another mode do not go with this one", () => {
-    const answer = withBounds({ dpb_s: GAP });
-    expect("request" in answer && "bounds" in answer.request).toBe(false);
+    expect(boundsOf(withBounds({ dpb_s: GAP })).band_gap).toEqual(
+      DESCRIBED_GAP,
+    );
   });
 
   test("of another scattering neither go nor stop it", () => {
     const answer = withBounds({
       dpb_s_rho: { G: { lower: 1.5, upper: 2 } },
     });
-    expect("request" in answer && "bounds" in answer.request).toBe(false);
+    expect(boundsOf(answer)).not.toHaveProperty("G");
   });
 
   const outside = (bounds: object, extra: object = {}) => {
@@ -312,7 +321,7 @@ describe("bounds of the user's", () => {
     if (!("request" in answer)) {
       throw new Error("blocked");
     }
-    return startsOutsideBounds(answer.request);
+    return startsOutsideBounds(answer.request, { band_gap: bounds as never });
   };
 
   test("name a start outside them, at either end", () => {
@@ -708,7 +717,10 @@ test("mixed S-only requests ignore dormant transport drafts and controls", () =>
     "band_gap",
     "fermi_energy",
   ]);
-  expect(built.request.bounds).toBeUndefined();
+  // Only those of what the fit finds, none of the dormant transport parameters.
+  expect(Object.keys(built.request.bounds ?? {}).sort()).toEqual(
+    ["band_gap", "fermi_energy", "m_eff"].sort(),
+  );
   expect(built.request.held).toBeUndefined();
   expect(calcRequest(state, models)?.parameters).toEqual(built.request.start);
 });

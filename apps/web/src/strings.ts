@@ -681,6 +681,23 @@ export const STRINGS = {
       settled:
         "The numerical stop criteria were met; physical adequacy and uncertainty have not been assessed.",
     },
+    review: {
+      title: "Accept the fit assumptions",
+      hint: "A fit stays within these bounds and uses these valley multiplicities. The values shown are starting assumptions, not values for your sample: enter your own or accept them as they are.",
+      hintNoValleys:
+        "A fit stays within these bounds. The values shown are starting assumptions, not values for your sample: enter your own or accept them as they are.",
+      valleys: "Valley multiplicities, N₁ and N₂",
+      fixed: "fixed by this mode",
+      notEvidence:
+        "Accepting them records what the fit assumes. Neither valid inputs nor a converged fit show that the model describes the sample.",
+      again:
+        "The bounds or multiplicities changed since they were accepted, so Run fit asks again.",
+      accept: "Accept and run fit",
+      cancel: "Cancel",
+      close: "Close",
+      pending:
+        "Run fit first asks you to accept the bounds and multiplicities.",
+    },
     pageTitle: "Model fit",
     data: "Data",
     charts: "Charts",
@@ -1014,6 +1031,8 @@ export const STRINGS = {
       bound: (symbol: string, lower: string, upper: string, custom: boolean) =>
         `${symbol} ${lower} to ${upper}${custom ? " (set by the user)" : ""}`,
       bounds: (bounds: string) => `Bounds: ${bounds}`,
+      accepted: (valleys: boolean) =>
+        `Accepted by the user before the fit: these bounds${valleys ? " and the valley multiplicities N₁ and N₂" : ""}. This records what the fit assumes, not that the model describes the sample`,
       held: (symbols: string) => `Held at their values: ${symbols}`,
       massBranch:
         "The legacy loop also keeps m2/m1 on the sign of its start, and with N2/N1 other than 1 its bounds apply to m2/m1 divided by N2/N1",

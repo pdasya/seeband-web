@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- P30 (#260): a fit no longer runs on server-default bounds and N₁ = N₂ = 1
+  that nobody looked at. `POST /api/fit` now refuses a request that leaves out
+  the bounds of a fitted parameter that is not held (`missing_bounds`), or, in
+  a mode with valley multiplicities, `band_1_degeneracy` or
+  `band_2_degeneracy` (`missing_degeneracy`). A bound the mode fixes may be
+  sent as it stands. The result echoes the accepted bounds and N₁, N₂ under
+  `accepted`. In the app, the first Run fit of a mode shows them as starting
+  assumptions to change or accept, and asks again after a change of a bound or
+  of N₁ or N₂, not after a change of start values; the model curves do not
+  wait. Accepting is not recorded in session files. Fits that accept the
+  defaults give the same numbers as before.
 - P34 (#264): a two-band μ a few kelvin from a distant occupied band edge is now
   solved and certified as μ − E_g in that band's own coordinate, and S, ρ and
   R_H read that offset. One float of absolute μ there can move the density by

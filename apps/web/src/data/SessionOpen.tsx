@@ -1,4 +1,4 @@
-import { offersExplicitDpb } from "@/model/selection";
+import { fitModeOf, offersExplicitDpb } from "@/model/selection";
 import {
   convertedSession,
   historicalSource,
@@ -22,7 +22,7 @@ import {
 import { formatNumber, parseNumber } from "@/lib/numbers";
 import type { SessionFile } from "@/session/sessionFile";
 import { Button } from "@/components/ui/button";
-import { fitRequest } from "@/model/fitRequest";
+import { fitRequest, withAssumptionsSpelledOut } from "@/model/fitRequest";
 import {
   canonical,
   MAX_SESSION_BYTES,
@@ -248,7 +248,15 @@ function useStaleRestoredFit() {
       }
       return;
     }
-    if (inputsOf(built.request) !== inputsOf(kept)) {
+    const mode = fitModeOf(
+      models.models.find(({ id }) => id === selection.model),
+      selection.fitMode,
+    );
+    if (
+      mode === undefined ||
+      inputsOf(withAssumptionsSpelledOut(built.request, mode)) !==
+        inputsOf(withAssumptionsSpelledOut(kept, mode))
+    ) {
       stale();
     }
   }, [

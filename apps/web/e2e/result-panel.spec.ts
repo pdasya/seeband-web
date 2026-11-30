@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { show } from "./support/fitScreen";
-import { fakeFit } from "./support/fakeFit";
+import { fakeFit, clickRun } from "./support/fakeFit";
 import {
   CALC,
   MODELS,
@@ -86,7 +86,7 @@ const send = (page: Page, event: object) =>
   }, event);
 
 async function startFit(page: Page) {
-  await page.getByRole("button", { name: "Run fit" }).click();
+  await clickRun(page);
   await send(page, { type: "started" });
   await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
 }
@@ -290,7 +290,7 @@ test("a refused fit also says the values are not fitted", async ({ page }) => {
     };
   });
 
-  await page.getByRole("button", { name: "Run fit" }).click();
+  await clickRun(page);
 
   await expect(page.getByText(/these are not a fitted result/)).toBeVisible();
 });

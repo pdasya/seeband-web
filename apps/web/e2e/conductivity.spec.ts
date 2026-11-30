@@ -1,7 +1,7 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 
 import { serveModels } from "./support/models";
-import { fakeFit } from "./support/fakeFit";
+import { fakeFit, clickRun } from "./support/fakeFit";
 import { openData } from "./support/fitScreen";
 
 interface ParseBody {
@@ -181,7 +181,7 @@ for (const headerless of [false, true]) {
         expect(sigmaRequest?.mapping).toBeUndefined();
         expect(sigmaRequest?.expected).toBe("conductivity");
       }
-      await page.getByRole("button", { name: "Run fit" }).click();
+      await clickRun(page);
       await expect
         .poll(() => page.evaluate(() => window.fitTest.bodies.length))
         .toBe(1);
