@@ -677,6 +677,38 @@ export const STRINGS = {
         "Fit-input residuals (including interpolated points when used)",
       unavailable: "not defined for a zero signal",
       unidentified: (names: string) => `Not identified: ${names}`,
+      identifiability: {
+        title:
+          "Local identifiability, from the Jacobian of all fitted data at these values",
+        condition: (ratio: string) =>
+          `Smallest to largest singular value: ${ratio}`,
+        rankDeficient:
+          "Rank deficient: some combination of parameters has no effect on the data.",
+        noise:
+          "Noise level of each quantity estimated from its own residuals, so it includes any model error. Standard errors are local estimates, not confidence intervals, and hold any parameter at a bound or held where it is, so they can be too small.",
+        exact:
+          "A quantity fits exactly, so standard errors are not assessed; rank and correlations still are.",
+        parameter: (symbol: string, error: string | null, finding: string) =>
+          error === null
+            ? `${symbol}: ${finding}`
+            : `${symbol}: relative standard error ${error} %; ${finding}`,
+        identification: {
+          identified: "no sign of weak determination",
+          weakly_identified: "weakly determined",
+          not_determined: "not determined",
+          not_assessed: "not assessed",
+        },
+        reasons: {
+          rank_deficient: "no independent effect on the data",
+          error_above_100_percent: "error above 100 %",
+          error_above_10_percent: "error above 10 %",
+          error_above_half_bound_width: "error above half the bound width",
+          correlation_above_0_99: "|correlation| above 0.99",
+          no_derivative: "no derivative within the bounds",
+        },
+        correlated: (first: string, second: string, value: string) =>
+          `Correlation of ${first} and ${second}: ${value}`,
+      },
       notAssessed:
         "Physical adequacy and parameter uncertainty have not been assessed.",
       stalled:
@@ -982,6 +1014,7 @@ export const STRINGS = {
         estimated: "estimated",
         at_bound: "at bound",
         not_determined: "not determined by the data",
+        weakly_identified: "weakly determined by the data",
         did_not_move: "did not move from its start",
         not_assessed: "not assessed",
       },
@@ -1187,6 +1220,7 @@ export const STRINGS = {
         estimated: "estimated",
         at_bound: "at bound",
         not_determined: "not determined by the data",
+        weakly_identified: "weakly determined by the data",
         did_not_move: "did not move from its start",
         not_assessed: "not assessed",
       },

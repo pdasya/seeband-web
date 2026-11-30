@@ -267,7 +267,8 @@ def _with_parameter_status[**P](method: Callable[P, FitResult]) -> Callable[P, F
     """Gives a result the status of each parameter, if its fit has not.
 
     The legacy fit does that itself, from its stage errors. A verified fit has its unidentified
-    parameters, and a failed fit of either kind leaves every fitted parameter not assessed.
+    parameters and, when it converged, its identifiability assessment (P23), and a failed fit
+    of either kind leaves every fitted parameter not assessed.
     """
 
     @functools.wraps(method)
@@ -279,6 +280,9 @@ def _with_parameter_status[**P](method: Callable[P, FitResult]) -> Callable[P, F
             return result
         fit_mode = model._request_mode(request.fit_mode, request.explicit_bands)
         diagnostics = result.diagnostics
+        found = diagnostics.identifiability if diagnostics is not None else None
+        undetermined = set(diagnostics.unidentified if diagnostics is not None else ())
+        undetermined.update(found.not_determined if found is not None else ())
         return dataclasses.replace(
             result,
             parameter_status=parameter_statuses(
@@ -289,9 +293,10 @@ def _with_parameter_status[**P](method: Callable[P, FitResult]) -> Callable[P, F
                 status=result.status,
                 held=request.held,
                 at_bounds=result.at_bounds,
-                undetermined=diagnostics.unidentified if diagnostics is not None else (),
+                undetermined=undetermined,
                 reached=None,
                 points=_points(request),
+                weak=found.weakly_identified if found is not None else (),
             ),
         )
 

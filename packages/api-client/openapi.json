@@ -7876,6 +7876,16 @@
             "const": "not_assessed",
             "title": "Residual Adequacy",
             "default": "not_assessed"
+          },
+          "identifiability": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Identifiability"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -7890,7 +7900,7 @@
           "unidentified"
         ],
         "title": "FitDiagnostics",
-        "description": "Numerical diagnostics, separate from physical adequacy and uncertainty.\n\n`optimality` is the normalized projected gradient at the returned parameters,\nin scaled stage coordinates. Conditional objective-reduction audits also have\nto pass before `stage_consistent` can be true."
+        "description": "Numerical diagnostics, separate from physical adequacy and uncertainty.\n\n`optimality` is the normalized projected gradient at the returned parameters,\nin scaled stage coordinates. Conditional objective-reduction audits also have\nto pass before `stage_consistent` can be true.\n\n`identifiability` is the local assessment of `seeband_core.identifiability` over every fitted\nquantity together, for a converged fit only; None otherwise."
       },
       "FitDone": {
         "properties": {
@@ -8244,6 +8254,7 @@
                 "estimated",
                 "at_bound",
                 "not_determined",
+                "weakly_identified",
                 "did_not_move",
                 "not_assessed"
               ]
@@ -8293,7 +8304,7 @@
           "parameter_status"
         ],
         "title": "FitResponse",
-        "description": "The outcome of a fit, in core units.\n\n`converged` means numerical termination, not physical adequacy or identification.\n`stalled` is a usable endpoint that did not converge. `iteration_limit`\nis not a converged result. `failed` returns the start values, with fixed text in `message`.\n`iterations` is left out for a single-pass mode. A value that is not finite is null.\n\nIn the legacy method, `parameter_errors` holds standard errors from the last solver run of\neach stage, holding other stages fixed. They can be far too small in a staged fit. The verified\nmethod leaves errors empty and reports uncertainty as `not_assessed`; it does not manufacture\nzero errors for profiled or unidentified parameters.\n`at_bounds` names fitted parameters that ended at a bound, which may be what set them.\n`known_issues` names known errors that apply, as in `GET /api/models`. `held` names the\nparameters the request held, which come back as sent, with no error and no at-bound mark; the\nerrors of the others hold the held values exact. A held value outside its bounds fails as a\nstart would. Holding m1, or the SPB Hall mass, skips the R_H stage.\n\n`parameter_status` says how the fit found each parameter in `parameters`, the first that\napplies of: `held`; `fixed`, not fitted in this mode or scattering; `not_assessed`, a failed\nfit or a stage it never reached; `at_bound`; `not_assessed`, a stage with no more points than\nparameters, or a legacy error that is not finite; `not_determined`, the data do not depend on\nit; `not_assessed`, any other of a fit that did not converge; `did_not_move`, within 1e-9\nrelative of its start; and `estimated`, which means only that no signal said otherwise. None\nsays that a value is right. `uncertainty` is `not_assessed` for every fit until confidence\nintervals exist (#182).\n\n`last_changes` holds, for an iterative legacy fit, the relative change of each parameter of\nits loop in the last iteration, as its stop rule compared it with the mode's `threshold`; the\nfirst iteration compares with the start values, and null is a change that is not finite. The\nloop stops by its rule only when every one is at most the threshold. With N2/N1 other than 1,\nthe first change of m_eff compares with its start divided by N2/N1, so it reads too large\n(#85). At `iteration_limit` the loop fits S once more after these changes, so m_eff, E_g and\nE_F are from that stage. Otherwise it is empty.\n\n`accepted` holds the bounds and valley multiplicities the request accepted.",
+        "description": "The outcome of a fit, in core units.\n\n`converged` means numerical termination, not physical adequacy or identification.\n`stalled` is a usable endpoint that did not converge. `iteration_limit`\nis not a converged result. `failed` returns the start values, with fixed text in `message`.\n`iterations` is left out for a single-pass mode. A value that is not finite is null.\n\nIn the legacy method, `parameter_errors` holds standard errors from the last solver run of\neach stage, holding other stages fixed. They can be far too small in a staged fit. The verified\nmethod leaves errors empty and reports uncertainty as `not_assessed`; it does not manufacture\nzero errors for profiled or unidentified parameters.\n`at_bounds` names fitted parameters that ended at a bound, which may be what set them.\n`known_issues` names known errors that apply, as in `GET /api/models`. `held` names the\nparameters the request held, which come back as sent, with no error and no at-bound mark; the\nerrors of the others hold the held values exact. A held value outside its bounds fails as a\nstart would. Holding m1, or the SPB Hall mass, skips the R_H stage.\n\n`parameter_status` says how the fit found each parameter in `parameters`, the first that\napplies of: `held`; `fixed`, not fitted in this mode or scattering; `not_assessed`, a failed\nfit or a stage it never reached; `at_bound`; `not_assessed`, a stage with no more points than\nparameters, or a legacy error that is not finite; `not_determined`, the data do not depend on\nit, or a converged fit's identifiability assessment found a rank-deficient direction or a\nrelative standard error above 100 %; `not_assessed`, any other of a fit that did not converge;\n`did_not_move`, within 1e-9 relative of its start; `weakly_identified`, a relative standard\nerror above 10 %, one above half the bound width, or |correlation| above 0.99; and\n`estimated`, which means only that no signal said otherwise. None says that a value is right.\n`diagnostics.identifiability` holds that assessment for a converged verified fit: the joint\nJacobian's singular values, local Gauss–Newton standard errors under a noise level estimated\nfrom each quantity's residuals, and correlations, conditional on parameters at a bound or\nheld. These are not confidence intervals.\n`uncertainty` is `not_assessed` for every fit until confidence intervals exist (#182).\n\n`last_changes` holds, for an iterative legacy fit, the relative change of each parameter of\nits loop in the last iteration, as its stop rule compared it with the mode's `threshold`; the\nfirst iteration compares with the start values, and null is a change that is not finite. The\nloop stops by its rule only when every one is at most the threshold. With N2/N1 other than 1,\nthe first change of m_eff compares with its start divided by N2/N1, so it reads too large\n(#85). At `iteration_limit` the loop fits S once more after these changes, so m_eff, E_g and\nE_F are from that stage. Otherwise it is empty.\n\n`accepted` holds the bounds and valley multiplicities the request accepted.",
         "examples": [
           {
             "at_bounds": [],
@@ -8713,6 +8724,89 @@
             "version": "1.0.0"
           }
         ]
+      },
+      "Identifiability": {
+        "properties": {
+          "parameters": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Parameters"
+          },
+          "singular_values": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Singular Values"
+          },
+          "rank_deficient": {
+            "type": "boolean",
+            "title": "Rank Deficient"
+          },
+          "noise_model": {
+            "type": "string",
+            "const": "residual_rms_per_quantity",
+            "title": "Noise Model"
+          },
+          "noise": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "propertyNames": {
+              "enum": [
+                "seebeck",
+                "resistivity",
+                "hall"
+              ]
+            },
+            "type": "object",
+            "title": "Noise"
+          },
+          "errors_assessed": {
+            "type": "boolean",
+            "title": "Errors Assessed"
+          },
+          "assessed": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Assessed"
+          },
+          "correlations": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Correlations"
+          },
+          "by_parameter": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ParameterIdentifiability"
+            },
+            "type": "object",
+            "title": "By Parameter"
+          }
+        },
+        "type": "object",
+        "required": [
+          "parameters",
+          "singular_values",
+          "rank_deficient",
+          "noise_model",
+          "noise",
+          "errors_assessed",
+          "assessed",
+          "correlations",
+          "by_parameter"
+        ],
+        "title": "Identifiability",
+        "description": "Local identifiability at a fit result; see `seeband_core.identifiability`.\n\n`parameters` names the columns of the Jacobian, in order, after leaving out parameters at a\nbound. `singular_values` are those of the full column-scaled, standardised Jacobian, largest\nfirst. `correlations` is over the parameters left after the rank test, in `assessed` order, and\nis empty when there are fewer than two. `noise` is the standard deviation of each quantity, in\nits core unit."
       },
       "InterpolatedResponse": {
         "properties": {
@@ -9294,6 +9388,64 @@
             "upper": 1000.0
           }
         ]
+      },
+      "ParameterIdentifiability": {
+        "properties": {
+          "identification": {
+            "type": "string",
+            "enum": [
+              "identified",
+              "weakly_identified",
+              "not_determined",
+              "not_assessed"
+            ],
+            "title": "Identification"
+          },
+          "reasons": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "rank_deficient",
+                "error_above_100_percent",
+                "error_above_10_percent",
+                "error_above_half_bound_width",
+                "correlation_above_0_99",
+                "no_derivative"
+              ]
+            },
+            "type": "array",
+            "title": "Reasons",
+            "default": []
+          },
+          "standard_error": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Standard Error"
+          },
+          "relative_error": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relative Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "identification"
+        ],
+        "title": "ParameterIdentifiability",
+        "description": "`standard_error` is in the parameter's core unit; `relative_error` is that over its scale.\n\nThe scale is |value|, or for an energy with an arbitrary origin at least the highest measured\ntemperature in K; see `seeband_core.identifiability`.\n\nBoth are local Gauss–Newton estimates under the stated noise model, conditional on the\nparameters left out, None where not assessed. They are not confidence intervals (#182)."
       },
       "ParameterResponse": {
         "properties": {

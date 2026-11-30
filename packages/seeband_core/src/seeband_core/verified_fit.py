@@ -15,6 +15,7 @@ from scipy.optimize import least_squares, minimize_scalar
 
 from seeband_core import math_module as mm
 from seeband_core.fit_module import _dpb_branch_bounds
+from seeband_core.identifiability import assess
 from seeband_core.known_issues import active_issue_ids, fermi_energy_in_gap
 from seeband_core.model_interface import (
     QUANTITY_UNITS,
@@ -1190,7 +1191,7 @@ class _Engine:
             extrapolated=self.request.extrapolated,
             explicit_bands=self.request.explicit_bands,
         )
-        at_bounds = []
+        at_bounds: list[str] = []
         for n in sorted(self.free):
             b = self.bound(n)
             v = self.values[n]
@@ -1199,6 +1200,23 @@ class _Engine:
                 for edge in (b.lower, b.upper)
             ):
                 at_bounds.append(n)
+        found = None
+        if status == "converged":
+            found = assess(
+                lambda p: {
+                    q: final_prediction(q, self.values | dict(p)) - self.data[q][1]
+                    for q in self.mode.quantities
+                },
+                self.values,
+                [n for n in sorted(self.free) if n not in at_bounds],
+                {n: self.bound(n) for n in self.free},
+                {q: self.data[q][1] for q in self.mode.quantities},
+                domain_errors=(mm.ChemicalPotentialError, NonFiniteModelError),
+                scale_floors=dict.fromkeys(
+                    ("fermi_energy", "band_gap", "band_offset_k"),
+                    max(float(np.max(self.data[q][0])) for q in self.mode.quantities),
+                ),
+            )
         return FitResult(
             dict(self.values),
             status,
@@ -1217,6 +1235,7 @@ class _Engine:
                 self.recoveries,
                 residuals,
                 tuple(sorted(unidentified)),
+                identifiability=found,
             ),
         )
 
