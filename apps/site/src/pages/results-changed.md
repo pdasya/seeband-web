@@ -12,8 +12,11 @@ had moved away from their common solution with every sweep, so such fits ran
 out of budget or stopped with B, C or D at a bound. When the sweeps stop
 shrinking, the next one now starts from a combination of the last sweeps. On
 noise-free synthetic data the displaced ionized fits now recover the truth to
-5.5 × 10⁻⁷. The objectives, bounds, tolerances and convergence checks are the
-same, and acPh and dis fits do not change. See
+5.5 × 10⁻⁷. acPhDis from starts 5 % off can still return `converged` with B
+and D at their bounds and 1–3 % residuals; such a result is not a recovery.
+The objectives, bounds, tolerances and convergence checks are the same, and
+acPh and dis fits are unchanged where their sweeps contract, as on #265's
+sample. See
 [the sweep fixed point](https://github.com/pdasya/seeband-web/blob/main/packages/seeband_core/docs/verified-sequential-fit.md#sweep-fixed-point-p35).
 
 Core `0.4.2` restores mixed acoustic phonons and alloy disorder (`acPhDis`)

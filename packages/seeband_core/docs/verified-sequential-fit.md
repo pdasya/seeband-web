@@ -217,7 +217,8 @@ Plain sweeps are block Gauss–Seidel. They approach the fixed point only where 
 The S stage absorbs a change of B into the mass ratio and the gap, and the ρ stage then moves
 B further. On #265's noise-free sample (R = 1.2, E_g = 450 K, E_F = −180 K, A = 30000 S/m,
 B = 0.8, 13 points from 100 to 850 K) the ratio of successive steps is 0.35 under acPh, 0.58
-under dis, 1.046 under ionized and about 2.6 under acPhDis. Under ionized and acPhDis the
+under dis, 1.046 under ionized and about 2.6 under acPhDis. These ratios are measured on
+this one sample, not derived from the scattering laws. Under ionized and acPhDis the
 sweeps therefore drift from the solution until a budget or a bound stops them; at a bound
 the constrained point is a genuine conditional optimum, so such a fit could return
 `converged` with B at that bound.
@@ -241,7 +242,9 @@ On #265's start and bounds matrix, the displaced ionized fits now converge to tr
 5.5 × 10⁻⁷ in 4 to 11 sweeps, where all eight had stopped at a budget up to 36 % off. acPhDis
 converges to truth in 6 of 8. From ±5 % with bounds 60–140 % of truth, the accelerated sweeps
 still reach B and D's upper bounds, and the fit converges there, with those bounds listed as
-active, m₂/m₁ 10 % from truth and a 1.7 % S residual, as before. Which of several conditional optima a fit reaches still depends on its
+active, m₂/m₁ 10 % from truth and residuals of 1.7 % (S), 1.3 % (ρ) and 2.3 % (R_H), as
+before; with the start signs swapped it converges with D at its bound. Such a result is a
+constrained conditional optimum, not a recovery. Which of several conditional optima a fit reaches still depends on its
 start. S + ρ + R_H under dis from ±5 % still reaches the 20-sweep budget, since its sweeps
 contract at 0.58× and are not accelerated.
 
