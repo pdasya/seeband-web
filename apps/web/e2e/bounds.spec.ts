@@ -196,7 +196,7 @@ test("a fit sends only the bounds changed, in core units", async ({ page }) => {
   const bodies = await fitBodies(page);
   expect(bodies[0]?.bounds).toEqual({
     // 0,04 and 0,13 eV.
-    band_gap: { lower: 464.18072487, upper: 1508.58735583 },
+    band_gap: { lower: 464.180724862, upper: 1508.5873558 },
     B: { lower: 0.95, upper: 1.05 },
   });
 });
@@ -372,7 +372,7 @@ test("an end left as it is keeps its exact value, and the check uses that", asyn
   });
   await run(page).click();
   expect((await fitBodies(page))[0]?.bounds).toEqual({
-    band_gap: { lower: 1000.0004, upper: 1009.59307659 },
+    band_gap: { lower: 1000.0004, upper: 1009.59307657 },
   });
 });
 
@@ -586,7 +586,7 @@ test("Reset restores the default bounds with the values", async ({ page }) => {
   await expect(row(page, "Eg")).toContainText("-0,26 … 0,26");
   await expect(slider(page, "Eg")).toHaveAttribute(
     "aria-valuemax",
-    "0.25851999786",
+    "0.25851999786435537",
   );
   await openEditor(page);
   await expect(lower(page, "Eg")).toHaveValue("-0,26");

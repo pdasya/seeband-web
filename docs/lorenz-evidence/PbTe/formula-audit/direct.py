@@ -74,7 +74,7 @@ def compare():
 
 print("SciPy constants")
 compare()
-# CODATA values used by the pinned comparison kernel.
+# Core constants before P20 (CODATA 2014 k_B), used by the pinned comparison kernel.
 from math import pi  # noqa: E402
 
 kb = 1.38064852e-23  # noqa: F811

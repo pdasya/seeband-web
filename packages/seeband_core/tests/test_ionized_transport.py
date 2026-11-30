@@ -189,7 +189,7 @@ def test_two_boltzmann_channels_do_not_square_overflowing_inverse_density():
     p = {"m_eff": 1.4, "band_gap": 800.0, "fermi_energy": 400.0, "A": 20000.0, "B": 1.0, "m1": 1.2}
     result = ionized_transport(np.array([1.0]), p, "dpb_s_rho_rh", 2.0)
     assert np.isfinite(result["hall"][0])
-    assert result["hall"][0] == pytest.approx(2.1664969e170, rel=1e-7)
+    assert result["hall"][0] == pytest.approx(2.1664958e170, rel=1e-7)
 
 
 @pytest.mark.parametrize(

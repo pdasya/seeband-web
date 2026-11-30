@@ -183,11 +183,13 @@ def test_intrinsic_underflow_is_solved_in_log_space_not_from_rounded_densities()
     np.testing.assert_allclose(mu["chemical_potential_k"], expected, rtol=0, atol=1e-11)
     with pytest.raises(mm.NoCarriersError):
         explicit_curves(settings, "dpb_s_rho", p, t, "acPh", 2, 6)
-    # At E/2 = 17500 K and 1 K one float step in mu moves log(n/p) by about 7e-12, more than the
-    # tolerance: a limit of binary64, reported as such and not as a domain error.
+    # At E/2 = 17500 K and 0.5 K one float step in mu moves log(n/p) by about 1.4e-11, more than
+    # the tolerance: a limit of binary64, reported as such and not as a domain error. Near 1 K the
+    # step is about 7e-12, so whether some float meets the tolerance there depends on rounding;
+    # with the CODATA 2022 constants (P20) one does at 1 K.
     wide = p | {"band_offset_k": 35000.0}
     with pytest.raises(mm.ChemicalPotentialError, match="no representable") as failure:
-        explicit_curves(settings, "dpb_s", wide, np.array([1.0]), None, 2, 6, "chemical_potential")
+        explicit_curves(settings, "dpb_s", wide, np.array([0.5]), None, 2, 6, "chemical_potential")
     assert not isinstance(failure.value, mm.NoFiniteChemicalPotentialError)
 
 

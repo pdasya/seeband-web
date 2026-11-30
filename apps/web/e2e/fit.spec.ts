@@ -139,7 +139,7 @@ test("a fit sends its start values and data, and no bounds", async ({
   expect(bodies).toHaveLength(1);
   expect(bodies[0]?.fit_mode).toBe("dpb_s_rho");
   // 0,05 eV, in K.
-  expect(bodies[0]?.start.band_gap).toBe(580.225906087);
+  expect(bodies[0]?.start.band_gap).toBe(580.225906078);
   expect(Object.keys(bodies[0]?.measurements ?? {}).sort()).toEqual([
     "resistivity",
     "seebeck",
@@ -168,14 +168,14 @@ test("a held parameter goes with the fit, stays editable, and its result says so
   await startFit(page);
   const bodies = await fitBodies(page);
   expect(bodies[0]?.held).toEqual(["band_gap"]);
-  expect(bodies[0]?.start.band_gap).toBe(580.225906087);
+  expect(bodies[0]?.start.band_gap).toBe(580.225906078);
   await expect(hold(page, "Eg")).toBeDisabled();
 
   await send(page, {
     type: "done",
     result: {
       ...RESULT,
-      parameters: { ...RESULT.parameters, band_gap: 580.225906087 },
+      parameters: { ...RESULT.parameters, band_gap: 580.225906078 },
       held: ["band_gap"],
     },
   });
@@ -401,7 +401,7 @@ test("a long value shows short, and stays exact", async ({ page }) => {
     result: { ...RESULT, parameters: { band_gap: 651.553903512 } },
   });
   await expect(field(page, "Eg")).toHaveValue("0,06");
-  await expect(field(page, "Eg")).toHaveAttribute("title", "0,0561465712472");
+  await expect(field(page, "Eg")).toHaveAttribute("title", "0,0561465712481");
   await expect
     .poll(() => bodies.at(-1)?.parameters.band_gap)
     .toBe(651.553903512);
@@ -456,7 +456,7 @@ test("a value beyond the control's range shows, with the slider at its end", asy
   await expect(field(page, "Eg")).toHaveValue("0,78");
   await expect(slider(page, "Eg")).toHaveAttribute(
     "aria-valuenow",
-    "0.25851999786",
+    "0.25851999786435537",
   );
 });
 

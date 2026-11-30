@@ -99,9 +99,10 @@ def independent_seebeck(temperature, ratio, gap, fermi_energy, degeneracy):
         mu = brentq(charge, -5000, 5000)
         eta1, eta2 = -mu / temp, (mu - gap) / temp
         f0_1, f0_2 = np.logaddexp(0, eta1), np.logaddexp(0, eta2)
-        # Preserve the port's kB/e constants to isolate degeneracy from constant updates.
-        thermopower1 = (1.38064852e-23 / 1.602176634e-19) * (2 * integral(1, eta1) - eta1 * f0_1)
-        thermopower2 = -(1.38064852e-23 / 1.602176634e-19) * (2 * integral(1, eta2) - eta2 * f0_2)
+        # Use the core's kB/e to isolate degeneracy from constant updates.
+        kb_over_e = math_module.kB / math_module.e
+        thermopower1 = kb_over_e * (2 * integral(1, eta1) - eta1 * f0_1)
+        thermopower2 = -kb_over_e * (2 * integral(1, eta2) - eta2 * f0_2)
         transport_weight = degeneracy / ratio
         result.append(
             (thermopower1 + transport_weight * thermopower2) / (f0_1 + transport_weight * f0_2)

@@ -52,11 +52,11 @@ test("starts with the mode's parameters, defaults and ranges", async ({
   // ±3000 K.
   await expect(slider(page, "EF")).toHaveAttribute(
     "aria-valuemin",
-    "-0.25851999786",
+    "-0.25851999786435537",
   );
   await expect(slider(page, "EF")).toHaveAttribute(
     "aria-valuemax",
-    "0.25851999786",
+    "0.25851999786435537",
   );
   await expect(page.getByText("-0,26", { exact: true }).first()).toBeVisible();
   await expect(field(page, "EF")).toHaveAccessibleDescription(
@@ -139,14 +139,14 @@ test("a typed value counts on leaving the field, and moves the slider", async ({
   await field(page, "Eg").fill("0.1234");
   await expect(slider(page, "Eg")).toHaveAttribute(
     "aria-valuenow",
-    "0.08617333262",
+    "0.0861733326215",
   );
 
   await field(page, "Eg").blur();
 
   await expect(slider(page, "Eg")).toHaveAttribute("aria-valuenow", "0.1234");
   expect(await stored(page, "dpb_s_rho")).toEqual({
-    band_gap: 1431.99753622,
+    band_gap: 1431.9975362,
   });
   await moveAway(page);
   await expect(field(page, "Eg")).toHaveValue("0,12");
@@ -169,7 +169,7 @@ for (const typed of ["0,27", "-0,27", "", "abc", "1,2,3"]) {
       "Eg: enter a number from -0,26 to 0,26",
     );
     expect(await stored(page, "dpb_s_rho")).toEqual({
-      band_gap: 580.225906087,
+      band_gap: 580.225906078,
     });
 
     await moveAway(page);

@@ -409,7 +409,7 @@ def test_spb_diagram_uses_the_signed_mass_on_a_physical_grid(mass_m_e: float) ->
 
     assert len(result.wavevector_nm_inv) == 101
     assert result.wavevector_nm_inv[[0, 25, 50, 75, 100]].tolist() == [-2, -1, 0, 1, 2]
-    expected = 442.13006509 * result.wavevector_nm_inv**2 / mass_m_e
+    expected = 442.130064495 * result.wavevector_nm_inv**2 / mass_m_e
     np.testing.assert_allclose(result.curves["band_1_energy_k"], expected, rtol=1e-9)
     np.testing.assert_array_equal(result.curves["fermi_energy_k"], np.full(101, -25.0))
     assert not result.reference_mass_assumed
@@ -428,7 +428,7 @@ def test_spb_diagram_without_hall_data_assumes_the_electron_mass(
     parameters = {**default_start(fit_mode), "band_mass": mass_m_e}
     result = model.band_diagram(BandDiagramRequest(fit_mode.id, parameters))
 
-    expected = 442.13006509 * result.wavevector_nm_inv**2 * np.sign(mass_m_e)
+    expected = 442.130064495 * result.wavevector_nm_inv**2 * np.sign(mass_m_e)
     np.testing.assert_allclose(result.curves["band_1_energy_k"], expected, rtol=1e-9)
     assert result.reference_mass_assumed
 
@@ -445,7 +445,7 @@ def test_dpb_diagram_uses_signed_single_valley_masses(fit_mode_id: str, mass_rat
     result = model.band_diagram(BandDiagramRequest(fit_mode_id, parameters, 8.0, 3.0))
 
     mass_1_m_e = 1.5 if hall else 1.0
-    energy = 442.13006509 * result.wavevector_nm_inv**2
+    energy = 442.130064495 * result.wavevector_nm_inv**2
     np.testing.assert_allclose(result.curves["band_1_energy_k"], -energy / mass_1_m_e, rtol=1e-9)
     energy_2 = result.curves["band_2_energy_k"]
     assert energy_2[50] == 700.0
@@ -480,7 +480,7 @@ def test_extreme_masses_give_no_warning(m_eff: float) -> None:
 def test_band_diagram_is_available_without_a_model() -> None:
     wavevector, energy = parabolic_band(-1.0, 1.0, 3, 1.0, 5.0)
     assert wavevector.tolist() == [-1.0, 0.0, 1.0]
-    assert energy.tolist() == pytest.approx([447.13006509, 5.0, 447.13006509], rel=1e-9)
+    assert energy.tolist() == pytest.approx([447.130064495, 5.0, 447.130064495], rel=1e-9)
 
 
 @pytest.mark.parametrize("mass", [0.0, float("inf"), float("nan")])

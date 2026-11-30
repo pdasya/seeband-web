@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- P20 (#177, PH-12): the core's constants come from one set, CODATA 2022.
+  k_B is now the exact SI 1.380649 × 10⁻²³ J/K instead of the CODATA 2014
+  value, and mₑ is 9.1093837139 × 10⁻³¹ kg. Calculated curves change by at most
+  7 × 10⁻⁷ relative and fitted parameters by at most 2.2 × 10⁻⁶ in the golden
+  replays, which a new P20 overlay records. The eV display constant is now
+  k_B/e from the same set, 1.7 × 10⁻¹¹ above the old literal. The synthetic
+  demo dataset was regenerated. `acPhDis`, no longer a public choice since
+  #230, has no recorded-value replay, so its shift is not bounded by a test.
+- A verified fit whose stage start, or searched start, has a derivative that
+  cannot be certified now stops as `stalled` with `derivative_search_stall` at
+  its last valid parameters, instead of failing. Near exactly compensated bands
+  whether this happens depends on the machine's last bits, so the same fit
+  failed on some CI runners and not on others. No tolerance changes.
 - #247: legacy signed-mass DPB results with ionized impurities now carry the
   caution `dpb_ionized_acoustic_weight`. Their band-2 weight is the
   acoustic-phonon law B·N/R, and B's default bounds 0.9–1.1 keep it near 1

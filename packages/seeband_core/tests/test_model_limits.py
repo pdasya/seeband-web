@@ -140,3 +140,42 @@ def test_ionized_seebeck_does_not_depend_on_a_zero_amplitude():
     np.testing.assert_array_equal(zero["seebeck"], unit["seebeck"])
     # kappa_e/(sigma T) stays undefined without conduction, as for the other laws.
     assert np.isnan(zero["lorenz_number"]).all()
+
+
+def test_an_uncertified_derivative_at_a_stage_start_stalls_instead_of_failing(monkeypatch):
+    # Near exactly compensated bands roundoff can defeat every stencil at the stage start, and
+    # whether it does depends on the machine's last bits. Force it, so the outcome is the same
+    # everywhere: a stall that keeps the valid start, not a failed fit.
+    from seeband_core import verified_fit
+
+    def uncertified(*args, **kwargs):
+        raise verified_fit.DerivativeValidationError("No validated admissible derivative stencil")
+
+    monkeypatch.setattr(verified_fit, "_validated_jacobian", uncertified)
+    symmetric = {"m1": 1.0, "mass_ratio": 1.0, "band_offset_k": 1000.0, "fermi_energy": 500.0}
+    data = _measurements(symmetric | AMPLITUDES, NEUTRAL)
+    start = symmetric | AMPLITUDES | {"mass_ratio": 1.1, "band_offset_k": 900.0}
+    with np.errstate(all="ignore"):
+        result = DpbModel().fit(
+            FitRequest(
+                "dpb_s_rho_rh",
+                data,
+                start | {"fermi_energy": 300.0},
+                bounds={
+                    "A": Bounds(1e2, 1e7),
+                    "B": Bounds(0.1, 10),
+                    "band_offset_k": Bounds(-3000, 3000),
+                    "fermi_energy": Bounds(-3000, 3000),
+                    "m1": Bounds(0.05, 10),
+                    "mass_ratio": Bounds(0.01, 100),
+                },
+                scattering="acPh",
+                explicit_bands=NEUTRAL,
+            )
+        )
+    assert result.status == "stalled"
+    assert result.diagnostics.termination == "derivative_search_stall"
+    assert not result.diagnostics.stage_consistent
+    assert result.diagnostics.optimality == {}
+    for name in ("m1", "mass_ratio", "band_offset_k", "fermi_energy"):
+        assert result.parameters[name] == (start | {"fermi_energy": 300.0})[name]

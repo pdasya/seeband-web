@@ -9,6 +9,7 @@ import numpy as np
 from scipy.optimize import brentq
 from scipy.special import expit
 
+from seeband_core import constants
 from seeband_core.fermi_integrals import fermi_integral, scaled_fermi_integral
 from seeband_core.model_scales import BOLTZMANN_EV_PER_K
 
@@ -18,11 +19,12 @@ Constants
 #################################################
 """
 
-kB = 1.38064852e-23
-e = 1.602176634e-19
-h = 6.62607015e-34
+# CODATA 2022, from seeband_core.constants (P20, #177).
+kB = constants.BOLTZMANN_J_PER_K
+e = constants.ELEMENTARY_CHARGE_C
+h = constants.PLANCK_J_S
 hbar = h / (2 * np.pi)
-me = 9.1093837e-31
+me = constants.ELECTRON_MASS_KG
 # Historical kernels below retain lambda=0; generic exponents live in transport.py.
 
 
