@@ -4,6 +4,7 @@ import json
 
 import numpy as np
 import pytest
+from accepted_fit import accepted
 from fastapi.testclient import TestClient
 from seeband_api.main import create_app
 from seeband_core.model_catalog import registry
@@ -48,17 +49,19 @@ def test_fit_and_input_grid_are_consistent(model_id: str, suffix: str, law: str)
     with TestClient(create_app()) as client:
         response = client.post(
             "/api/fit",
-            json={
-                "model": model_id,
-                "fit_mode": mode_id,
-                "scattering": law,
-                "start": start,
-                "held": held,
-                "measurements": measurements,
-                "min_temperature_k": 200.0,
-                "max_temperature_k": 500.0,
-                "algorithm": "verified-sequential-v2",
-            },
+            json=accepted(
+                {
+                    "model": model_id,
+                    "fit_mode": mode_id,
+                    "scattering": law,
+                    "start": start,
+                    "held": held,
+                    "measurements": measurements,
+                    "min_temperature_k": 200.0,
+                    "max_temperature_k": 500.0,
+                    "algorithm": "verified-sequential-v2",
+                }
+            ),
         )
         assert response.status_code == 200
         events = [

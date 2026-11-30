@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
+import { clickRun } from "./support/fakeFit";
 
 import { fitBadges } from "./support/fitScreen";
 import { CALC, NO_GUESS, serveModels } from "./support/models";
@@ -616,7 +617,7 @@ test("a fit started while the answer is on its way keeps its values", async ({
   await page.route("**/api/fit", () => new Promise<void>(() => undefined));
   await load(page);
   await choose(page, "S");
-  await page.getByRole("button", { name: "Run fit" }).click();
+  await clickRun(page);
   await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
 
   gate.release();
@@ -644,7 +645,7 @@ test("a fit that fails before the answer keeps its message", async ({
   );
   await load(page);
   await choose(page, "S");
-  await page.getByRole("button", { name: "Run fit" }).click();
+  await clickRun(page);
   await expect(page.getByRole("alert")).toBeVisible();
 
   gate.release();
@@ -663,7 +664,7 @@ test("the button cannot be pressed during a fit", async ({ page }) => {
     await gate.held;
     await route.abort().catch(() => undefined);
   });
-  await page.getByRole("button", { name: "Run fit" }).click();
+  await clickRun(page);
 
   await expect(button(page)).toBeDisabled();
   gate.release();

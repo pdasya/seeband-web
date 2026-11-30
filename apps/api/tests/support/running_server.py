@@ -88,6 +88,13 @@ FAKE_FIT_BODY = {
     "start": {"m_eff": 1.01, "band_gap": 1000.0, "fermi_energy": -100.0},
     "min_temperature_k": 100.0,
     "max_temperature_k": 500.0,
+    "bounds": {
+        "m_eff": {"lower": -3.0, "upper": 3.0},
+        "band_gap": {"lower": -3000.0, "upper": 3000.0},
+        "fermi_energy": {"lower": -3000.0, "upper": 3000.0},
+    },
+    "band_1_degeneracy": 1.0,
+    "band_2_degeneracy": 1.0,
     "measurements": {"seebeck": {"temperature_k": [100.0, 200.0], "values": [2.0e-4, 1.0e-4]}},
 }
 

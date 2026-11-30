@@ -100,6 +100,13 @@ class BandInputs(BaseModel):
         settings = self.explicit_settings()
         if settings is not None:
             for name in ("band_1_degeneracy", "band_2_degeneracy"):
+                if name in type(self).model_fields and (
+                    name not in self.model_fields_set or getattr(self, name) is None
+                ):
+                    raise ValueError(
+                        f"Supply {name} explicitly for the selected band configuration"
+                    )
+            for name in ("band_1_degeneracy", "band_2_degeneracy"):
                 value = getattr(self, name, 1.0)
                 if not float(value).is_integer():
                     raise ValueError(f"{name} must be a positive integer for explicit bands")
@@ -128,11 +135,6 @@ class BandInputs(BaseModel):
                     if exc.code is None:
                         raise
                     raise PydanticCustomError(exc.code, exc.reason) from exc
-            for name in ("band_1_degeneracy", "band_2_degeneracy"):
-                if name in type(self).model_fields and name not in self.model_fields_set:
-                    raise ValueError(
-                        f"Supply {name} explicitly for the selected band configuration"
-                    )
         return self
 
 

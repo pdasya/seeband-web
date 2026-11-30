@@ -5,12 +5,17 @@ import {
   isValidCarrierDensity,
 } from "@/model/explicitDpb";
 import type { FitRequest } from "@/api/client";
+import { fitAssumptions } from "@/model/fitAssumptions";
 import {
-  editableParameters,
   parameterValues,
   visibleParameters,
+  type FitBounds,
 } from "@/model/parameters";
-import { fitModeOf, type ModelDescription } from "@/model/selection";
+import {
+  fitModeOf,
+  type FitModeDescription,
+  type ModelDescription,
+} from "@/model/selection";
 import {
   fitData,
   hasOpenUnitDoubt,
@@ -119,18 +124,18 @@ export function fitRequest(
     return { blocked: { reason: "all_held" } };
   }
 
-  const custom = state.customBounds[mode.id] ?? {};
+  // Every bound the fit rests on goes with it, the description's too, so the request and the
+  // record of the fit say what it assumed, and no server default stands in unseen (#260).
+  const assumptions = fitAssumptions(state, mode);
   const bounds = Object.fromEntries(
-    editableParameters(mode, selection.scattering).flatMap(
-      ({ parameter, bounds: defaults }) => {
-        if (isExplicitDpb(selection) && held.includes(parameter.name))
-          return [];
-        const chosen =
-          custom[parameter.name] ??
-          (isExplicitDpb(selection) ? defaults : undefined);
-        return chosen === undefined ? [] : [[parameter.name, chosen] as const];
-      },
-    ),
+    assumptions.bounds
+      .filter(
+        ({ parameter }) =>
+          !(isExplicitDpb(selection) && held.includes(parameter.name)),
+      )
+      .map(
+        ({ parameter, bounds: chosen }) => [parameter.name, chosen] as const,
+      ),
   );
 
   return {
@@ -147,8 +152,13 @@ export function fitRequest(
       ...(held.length === 0 ? {} : { held }),
       min_temperature_k: minK,
       max_temperature_k: maxK,
-      band_1_degeneracy: selection.band1Degeneracy,
-      band_2_degeneracy: selection.band2Degeneracy,
+      // Only a mode with valley multiplicities takes them.
+      ...(assumptions.degeneracy === null
+        ? {}
+        : {
+            band_1_degeneracy: assumptions.degeneracy.band1,
+            band_2_degeneracy: assumptions.degeneracy.band2,
+          }),
       extrapolated,
       measurements,
     },
@@ -158,14 +168,21 @@ export function fitRequest(
 /**
  * What a request starts outside the bounds the user set. It is separate from the request because it
  * is about values, which a fit moves as it runs: with N2/N1 other than 1 they can read past the
- * bounds (D12), and that must not look like a change of what is being fitted. A start outside the
- * description's own bounds is for the API to report.
+ * bounds (D12), and that must not look like a change of what is being fitted. A request holds the
+ * description's bounds too (#260), and a start outside those is for the API to report, except with
+ * explicit bands, whose bounds are all the user's to choose.
  */
-export function startsOutsideBounds(request: FitRequest): string[] {
+export function startsOutsideBounds(
+  request: FitRequest,
+  custom: Readonly<Record<string, FitBounds>> = {},
+): string[] {
+  const explicit = request.band_configuration != null;
   return Object.entries(request.bounds ?? {}).flatMap(
     ([name, { lower, upper }]) => {
       const value = request.start[name];
-      return value !== undefined && (value < lower || value > upper)
+      return (explicit || name in custom) &&
+        value !== undefined &&
+        (value < lower || value > upper)
         ? [name]
         : [];
     },
@@ -178,4 +195,34 @@ export function startsOutsideBounds(request: FitRequest): string[] {
  */
 export function fitInputsKey(request: FitRequest): string {
   return JSON.stringify({ ...request, start: undefined });
+}
+
+/**
+ * A request as a client from before #260 meant it: a bound it left out was the description's, and
+ * so were N1 = N2 = 1, which it sent for a mode without valley multiplicities too. This lets a
+ * session file of that time compare with a request of now.
+ */
+export function withAssumptionsSpelledOut(
+  request: FitRequest,
+  mode: FitModeDescription,
+): FitRequest {
+  const bounds = { ...request.bounds };
+  const held = request.held ?? [];
+  for (const parameter of visibleParameters(mode, request.scattering ?? null)) {
+    const defaults = parameter.fit_bounds;
+    if (
+      parameter.role === "fitted" &&
+      defaults != null &&
+      bounds[parameter.name] === undefined &&
+      !(request.band_configuration != null && held.includes(parameter.name))
+    ) {
+      bounds[parameter.name] = { lower: defaults.lower, upper: defaults.upper };
+    }
+  }
+  const spelled: FitRequest = { ...request, bounds };
+  if (mode.degeneracy == null) {
+    delete spelled.band_1_degeneracy;
+    delete spelled.band_2_degeneracy;
+  }
+  return spelled;
 }

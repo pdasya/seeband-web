@@ -34,7 +34,7 @@ import { plainSubscripts, Subscripted } from "@/lib/subscripts";
 
 const { parameters: text } = STRINGS;
 
-function BoundsRow({
+export function BoundsRow({
   parameter,
   bounds,
   disabled,

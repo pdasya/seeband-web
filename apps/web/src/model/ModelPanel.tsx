@@ -215,7 +215,7 @@ function DegeneracyField({
   );
 }
 
-function DegeneracyFields({
+export function DegeneracyFields({
   band1,
   band2,
   onBand1Commit,

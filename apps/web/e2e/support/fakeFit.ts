@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 interface FitBody {
   fit_mode: string;
@@ -18,6 +18,21 @@ declare global {
       fail: () => void;
       refuse: { status: number; body: object } | null;
     };
+  }
+}
+
+/**
+ * Presses Run fit, and accepts the bounds and multiplicities as shown if it asks for them (#260),
+ * as a researcher who has checked them would, for tests about something else.
+ */
+export async function clickRun(scope: Page | Locator) {
+  const page = "page" in scope ? scope.page() : scope;
+  await scope.getByRole("button", { name: "Run fit", exact: true }).click();
+  const accept = page
+    .getByRole("dialog", { name: "Accept the fit assumptions" })
+    .getByRole("button", { name: "Accept and run fit" });
+  if (await accept.isVisible()) {
+    await accept.click();
   }
 }
 

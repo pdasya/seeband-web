@@ -359,6 +359,13 @@ export interface SessionState {
   customBounds: Record<string, Record<string, FitBounds>>;
   /** Fitted parameters a fit of each mode keeps at their values, as the design's fix toggle. */
   held: Record<string, readonly string[]>;
+  /**
+   * The fit assumptions, bounds and valley multiplicities, the user accepted for each mode, as the
+   * key `assumptionsKey` gives. A fit runs only while the key of what is on screen equals it, so a
+   * change of these asks again. It is the user's own choice, so no guess, session file or default
+   * sets it, and a session file does not keep it.
+   */
+  acceptedAssumptions: Record<string, string>;
   /** Slots with a file on its way or waiting for a choice, which is the user's though not in `data`. */
   slotsReading: readonly Quantity[];
   /** What each model had when another was chosen, as the design keeps them apart. */
@@ -423,6 +430,7 @@ export interface SessionState {
   ) => void;
   clearCustomBounds: (fitMode: string) => void;
   setHeld: (fitMode: string, parameter: string, held: boolean) => void;
+  acceptAssumptions: (fitMode: string, key: string) => void;
   fileReadStarted: (quantity: Quantity) => void;
   fileReadEnded: (quantity: Quantity) => void;
   guessStarted: () => void;
@@ -709,6 +717,7 @@ export const createSessionStore = () =>
       carryNotice: null,
       customBounds: {},
       held: {},
+      acceptedAssumptions: {},
       slotsReading: [],
       savedModelSettings: {},
       restored: null,
@@ -751,6 +760,8 @@ export const createSessionStore = () =>
           guessedParameters: session.guessedParameters ?? {},
           customBounds: session.customBounds,
           held: session.held,
+          // The user accepts the assumptions of a session file as of any other, before a fit.
+          acceptedAssumptions: {},
           interpolation: {
             ...INITIAL_INTERPOLATION,
             enabled: session.interpolationEnabled,
@@ -1080,6 +1091,11 @@ export const createSessionStore = () =>
             fit: withoutOldResult(state.fit),
           };
         });
+      },
+      acceptAssumptions: (fitMode, key) => {
+        set((state) => ({
+          acceptedAssumptions: { ...state.acceptedAssumptions, [fitMode]: key },
+        }));
       },
       clearCustomBounds: (fitMode) => {
         set((state) => ({

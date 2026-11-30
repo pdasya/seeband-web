@@ -30,6 +30,13 @@ _FIT = {
     "start": default_start(_MODE),
     "min_temperature_k": 100.0,
     "max_temperature_k": 300.0,
+    "bounds": {
+        "m_eff": {"lower": -3.0, "upper": 3.0},
+        "band_gap": {"lower": -3000.0, "upper": 3000.0},
+        "fermi_energy": {"lower": -3000.0, "upper": 3000.0},
+    },
+    "band_1_degeneracy": 1.0,
+    "band_2_degeneracy": 1.0,
     "measurements": {"seebeck": _MEASUREMENT},
 }
 _CALC = {

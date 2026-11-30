@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- P30 (#260): a fit no longer runs on server-default bounds and N₁ = N₂ = 1
+  that nobody looked at. `POST /api/fit` now refuses a request that leaves out
+  the bounds of a fitted parameter that is not held (`missing_bounds`), or, in
+  a mode with valley multiplicities, `band_1_degeneracy` or
+  `band_2_degeneracy` (`missing_degeneracy`). A bound the mode fixes may be
+  sent as it stands. The result echoes the accepted bounds and N₁, N₂ under
+  `accepted`. In the app, the first Run fit of a mode shows them as starting
+  assumptions to change or accept, and asks again after a change of a bound or
+  of N₁ or N₂, not after a change of start values; the model curves do not
+  wait. Accepting is not recorded in session files. Fits that accept the
+  defaults give the same numbers as before.
 - P20 (#177, PH-12): the core's constants come from one set, CODATA 2022.
   k_B is now the exact SI 1.380649 × 10⁻²³ J/K instead of the CODATA 2014
   value, and mₑ is 9.1093837139 × 10⁻³¹ kg. Calculated curves change by at most

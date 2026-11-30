@@ -114,6 +114,15 @@ The field shows 0,06 eV, at its step of 0.01 eV; **Parameters to file** gives
 the full value. The desktop guide gave 0.059 eV for the same 641 K, which was
 a conversion error: 641 K × $k_B$ = 0.0552 eV.
 
+The first **Run fit** of a mode does not fit yet. It shows the bounds of every
+parameter the fit can find and, for two bands, $N_1$ and $N_2$. The values
+shown are starting assumptions, not values for your sample: change them there,
+or accept them as they stand with **Accept and run fit**. The request and the
+result then record what you accepted. A later change of a bound or of $N_1$ or
+$N_2$ asks again; editing a start value does not, and the model curves never
+wait for this. Accepting says what the fit assumes, not that the model
+describes the sample.
+
 **Edit bounds**, the gear beside Parameters, sets the range each parameter may
 take in a fit. To keep a parameter at its value, lock it with the padlock
 beside it instead of narrowing its bounds.

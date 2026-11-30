@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { clickRun } from "./support/fakeFit";
 import { fileURLToPath } from "node:url";
 
 import type { components } from "@seeband/api-client";
@@ -490,7 +491,7 @@ async function runVerifiedFit(page: Page) {
     });
     return { body };
   });
-  await page.getByRole("button", { name: "Run fit" }).click();
+  await clickRun(page);
   const raw = await capture.evaluate(({ body }) => body);
   await capture.dispose();
   const last = raw
