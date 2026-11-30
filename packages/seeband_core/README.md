@@ -47,3 +47,7 @@ solver diagnostics and explicit no-root/precision failures in core `0.1.1` (P8).
 
 [Pointwise acPhDis Seebeck](docs/dpb-acphdis-weight.md) describes P11, the
 changed example fits and the independent outer-iteration reference.
+
+The [transport and fit audit matrix](docs/audit-matrix.md) (P32) checks every registered
+mode and scattering law against an independent quadrature and charge-balance reference,
+classifies known failures, and records versioned results in `tests/fixtures/physics/p32.json`.

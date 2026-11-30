@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- P32 (#262): the SPB/DPB transport and fit audit is now a maintained
+  regression check. Every registered mode and scattering law, 132 public curves
+  on 11 synthetic cases (hole and electron bands, gap, overlap, exact and near
+  compensation, two valence bands, unequal masses, N₁ = 2 and N₂ = 6), agrees
+  with an independent quadrature and charge-balance reference to 8.2 × 10⁻¹³
+  of the curve scale or better; the check allows 10⁻⁹. Tests also cover the
+  degenerate and nondegenerate limits of each law, parallel-channel and
+  cross-mode identities, sensitivity to every fitted parameter, the outcome of
+  known invalid and unrepresentable domains, and a one-parameter conditional
+  fit in each of the 24 combinations. Results are versioned in
+  `p32.json`; joint all-free recovery is recorded, not claimed (#265). No
+  calculated values change.
 - P31 (#261): **Edit bounds** offers **Wide exploration bounds** for every
   public SPB and DPB fit mode, and `GET /api/models` describes them under each
   parameter's `exploration_bounds`: band-edge separation ±5 eV (the historical
