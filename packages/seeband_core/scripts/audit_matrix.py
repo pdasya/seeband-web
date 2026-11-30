@@ -29,7 +29,7 @@ from pathlib import Path
 
 import numpy as np
 from scipy import constants
-from scipy.integrate import quad
+from scipy.integrate import IntegrationWarning, quad
 from scipy.optimize import brentq
 from scipy.special import expit
 
@@ -437,7 +437,10 @@ def forward_row(model: str, mode: str, mechanism: str, case: Case) -> dict:
         with np.errstate(divide="ignore", invalid="ignore"):
             relative = np.where(reference != 0, difference / np.abs(reference), np.inf)
         row["errors"][quantity] = {
-            "max_relative": float(np.max(relative)) if finite else None,
+            # None, not inf, where the reference is exactly 0, so the file stays strict JSON.
+            "max_relative": (
+                float(np.max(relative)) if finite and np.all(np.isfinite(relative)) else None
+            ),
             "max_absolute": float(np.max(difference)) if finite else None,
             "max_over_scale": float(np.max(difference) / scale) if finite and scale else None,
             "curve_scale": scale,
@@ -769,7 +772,9 @@ def main() -> None:
     import scipy
     from seeband_core import __version__ as core_version
 
-    warnings.simplefilter("ignore")
+    # The core warns on purpose in pinned domain cases; the reference must not warn at all.
+    warnings.simplefilter("ignore", RuntimeWarning)
+    warnings.simplefilter("error", IntegrationWarning)
     rows = forward_matrix()
     domain = [{"id": c.id, "expected": c.expected, **classify(c)} for c in DOMAIN_CASES]
     fits = conditional_fits()
@@ -825,6 +830,7 @@ def main() -> None:
             },
             indent=1,
             sort_keys=False,
+            allow_nan=False,
         )
         + "\n"
     )

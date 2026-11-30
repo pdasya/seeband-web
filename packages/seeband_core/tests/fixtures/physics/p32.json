@@ -1,7 +1,7 @@
 {
  "description": "P32 audit matrix: public measured curves of every registered model, mode and mechanism against an independent quadrature and charge-balance reference, domain outcomes of known failures, and one-parameter conditional fits. Inputs are synthetic and noise-free.",
  "revision": {
-  "commit": "7136b587584e293cfcd7512cacd94bfe93ac021b",
+  "commit": "84d2cc5279b9dde90bfcabe8a3752e4d37c21c9a",
   "core_source_modified": false
  },
  "core_version": "0.4.2",
@@ -1527,7 +1527,7 @@
    "n2": 1.0,
    "errors": {
     "seebeck": {
-     "max_relative": Infinity,
+     "max_relative": null,
      "max_absolute": 0.0,
      "max_over_scale": null,
      "curve_scale": 0.0,
@@ -1711,7 +1711,7 @@
    "n2": 1.0,
    "errors": {
     "seebeck": {
-     "max_relative": Infinity,
+     "max_relative": null,
      "max_absolute": 0.0,
      "max_over_scale": null,
      "curve_scale": 0.0,
@@ -1895,7 +1895,7 @@
    "n2": 1.0,
    "errors": {
     "seebeck": {
-     "max_relative": Infinity,
+     "max_relative": null,
      "max_absolute": 0.0,
      "max_over_scale": null,
      "curve_scale": 0.0,
@@ -2079,7 +2079,7 @@
    "n2": 1.0,
    "errors": {
     "seebeck": {
-     "max_relative": Infinity,
+     "max_relative": null,
      "max_absolute": 0.0,
      "max_over_scale": null,
      "curve_scale": 0.0,
@@ -2311,7 +2311,7 @@
    "n2": 1.0,
    "errors": {
     "seebeck": {
-     "max_relative": Infinity,
+     "max_relative": null,
      "max_absolute": 0.0,
      "max_over_scale": null,
      "curve_scale": 0.0,
@@ -2607,7 +2607,7 @@
    "n2": 1.0,
    "errors": {
     "seebeck": {
-     "max_relative": Infinity,
+     "max_relative": null,
      "max_absolute": 0.0,
      "max_over_scale": null,
      "curve_scale": 0.0,
@@ -2903,7 +2903,7 @@
    "n2": 1.0,
    "errors": {
     "seebeck": {
-     "max_relative": Infinity,
+     "max_relative": null,
      "max_absolute": 0.0,
      "max_over_scale": null,
      "curve_scale": 0.0,
@@ -3199,7 +3199,7 @@
    "n2": 1.0,
    "errors": {
     "seebeck": {
-     "max_relative": Infinity,
+     "max_relative": null,
      "max_absolute": 0.0,
      "max_over_scale": null,
      "curve_scale": 0.0,
@@ -3520,7 +3520,7 @@
    "n2": 1.0,
    "errors": {
     "seebeck": {
-     "max_relative": Infinity,
+     "max_relative": null,
      "max_absolute": 0.0,
      "max_over_scale": null,
      "curve_scale": 0.0,
@@ -3535,7 +3535,7 @@
      "positive": true
     },
     "hall": {
-     "max_relative": Infinity,
+     "max_relative": null,
      "max_absolute": 0.0,
      "max_over_scale": null,
      "curve_scale": 0.0,
@@ -3880,7 +3880,7 @@
    "n2": 1.0,
    "errors": {
     "seebeck": {
-     "max_relative": Infinity,
+     "max_relative": null,
      "max_absolute": 0.0,
      "max_over_scale": null,
      "curve_scale": 0.0,
@@ -3895,7 +3895,7 @@
      "positive": true
     },
     "hall": {
-     "max_relative": Infinity,
+     "max_relative": null,
      "max_absolute": 0.0,
      "max_over_scale": null,
      "curve_scale": 0.0,
@@ -4240,7 +4240,7 @@
    "n2": 1.0,
    "errors": {
     "seebeck": {
-     "max_relative": Infinity,
+     "max_relative": null,
      "max_absolute": 0.0,
      "max_over_scale": null,
      "curve_scale": 0.0,
@@ -4255,7 +4255,7 @@
      "positive": true
     },
     "hall": {
-     "max_relative": Infinity,
+     "max_relative": null,
      "max_absolute": 0.0,
      "max_over_scale": null,
      "curve_scale": 0.0,
@@ -4600,7 +4600,7 @@
    "n2": 1.0,
    "errors": {
     "seebeck": {
-     "max_relative": Infinity,
+     "max_relative": null,
      "max_absolute": 0.0,
      "max_over_scale": null,
      "curve_scale": 0.0,
@@ -4615,7 +4615,7 @@
      "positive": true
     },
     "hall": {
-     "max_relative": Infinity,
+     "max_relative": null,
      "max_absolute": 0.0,
      "max_over_scale": null,
      "curve_scale": 0.0,

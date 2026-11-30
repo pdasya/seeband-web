@@ -5,17 +5,24 @@ registered model, fit mode and scattering law is compared with an independent re
 declared synthetic inputs. The results are versioned in
 [`p32.json`](../tests/fixtures/physics/p32.json), for the release-status table in #191.
 
-- Reference and inputs: [`scripts/audit_matrix.py`](../scripts/audit_matrix.py). It imports
-  nothing from `seeband_core`: adaptive `scipy.integrate.quad` of the unnormalised Fermi
-  integrals, a bracketed `brentq` charge balance for μ(T), the Putley sum for two-band Hall,
-  and CODATA 2022 constants from `scipy.constants`. Only the documented conventions are shared
-  with the core.
+- Reference and inputs: [`scripts/audit_matrix.py`](../scripts/audit_matrix.py). Its reference
+  section imports nothing from `seeband_core`: adaptive `scipy.integrate.quad` of the
+  unnormalised Fermi integrals, a bracketed `brentq` charge balance for μ(T), the Putley sum for
+  two-band Hall, and CODATA 2022 constants from `scipy.constants`. The rest of the script takes
+  the registry, mode defaults and `partial_curve` from the core to build and run the requests.
+- What agreement means: the reference re-derives the numerics but encodes the same documented
+  conventions, including B/|r| as the band-2 weight for every law, the implicit weight 1 of the
+  S-only modes, acPhDis falling back to acPh there, and the per-valley m₁ in the Hall sum.
+  Agreement shows that the code implements those conventions, not that they are physically
+  right.
 - Checks: [`tests/test_audit_matrix.py`](../tests/test_audit_matrix.py), 284 cases in about 6 s
   on 8 workers.
 - Regenerate the file with `uv run python packages/seeband_core/scripts/audit_matrix.py`
   (about 2.5 min, mostly the all-free fits). It records the parent commit, whether the core
   source differed from it, the versions of Python, NumPy and SciPy, units, the temperature
-  grid, tolerances, inputs, per-quantity errors and fit diagnostics.
+  grid, tolerances, inputs, per-quantity errors and fit diagnostics. The test checks the
+  file's inputs and outcomes against the matrix, not its recorded numbers, which depend on the
+  platform; the numbers are recomputed by the tests themselves.
 
 All inputs are synthetic and noise-free. The counts below measure this design only.
 
@@ -90,8 +97,9 @@ Joint recovery is not claimed. The file records, without asserting, all-free fit
 alternating ±5 % starts, as in #265. At 7136b58 all SPB and `dpb_s` fits, DPB acPh and
 DPB dis in S + ρ recover truth to 10⁻⁶ or better. DPB dis in S + ρ + R_H stops at `iteration_limit` (sweep budget) with
 parameters within 3.4 × 10⁻⁵. DPB acPhDis in both resistivity modes returns `converged` with
-B and D at their bounds, D 186 % from truth and an S residual of 11 % relative L2, and DPB
-ionized returns `converged` with B at a bound and residuals near 7 × 10⁻⁴. A converged status
+B and D at their bounds, D 186 % from truth and an S residual of 10 % relative L2. DPB
+ionized returns `converged` with B at a bound, B 10 % and m_eff 4.3 % from truth, and
+residuals of 1.4 × 10⁻³ (S), 1.2 × 10⁻³ (ρ) and 2.0 × 10⁻³ (R_H). A converged status
 is a certificate of conditional stage optima, not of a correct or unique inverse. The stalls
 are diagnosed in #265 (P35) and identifiability in #180 (P23).
 
@@ -99,4 +107,7 @@ are diagnosed in #265 (P35) and identifiability in #180 (P23).
 
 Real samples, noise, the explicit band parameterizations, Lorenz and κ curves (checked in
 their own tests), temperatures below 50 K except the pinned domain cases, and the physical
-validity of the ionized DPB band weight, which follows the phenomenological B/|r| (#247).
+validity of the shared conventions above. The ionized DPB band weight follows the
+phenomenological B/|r| (#247); B/|r| for dis and acPhDis and the unit weight of the S-only
+modes have had no separate physical confirmation. The sensitivity check catches a parameter
+with no effect at all, not a weakly determined one, and is not an identifiability test.

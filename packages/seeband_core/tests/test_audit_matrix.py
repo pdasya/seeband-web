@@ -176,7 +176,8 @@ def test_degenerate_limit_of_each_law(mechanism, rho_power, mass):
     # E_F / T >= 100: S = -s pi^2 (lambda + 1) k T / (3 e E_F), rho ∝ T^(lambda+1-p-lambda-1).
     fermi_energy = 30000.0 * mass
     p = {"band_mass": mass, "fermi_energy": fermi_energy, "A": 3e4, "C": 1.0, "F": 150.0}
-    curve = _curve("spb", "spb_s_rho", mechanism, p, 50.0, 300.0, 6)
+    # T <= 200 K keeps x >= 150: the ionized correction 3 pi^2 / (4 x^2) is then 3e-4.
+    curve = _curve("spb", "spb_s_rho", mechanism, p, 50.0, 200.0, 6)
     t = curve.temperature_k
     lam = LAMBDA[mechanism]
     expected = -np.sign(mass) * math.pi**2 * (lam + 1) * KB_OVER_E * t / (3 * abs(fermi_energy))
