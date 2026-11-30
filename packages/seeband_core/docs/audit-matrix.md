@@ -94,14 +94,16 @@ converge with `verified-sequential-v2`, at most 8.9 × 10⁻¹⁶ from truth, no
 This tests conditional recovery only.
 
 Joint recovery is not claimed. The file records, without asserting, all-free fits from
-alternating ±5 % starts, as in #265. At 7136b58 all SPB and `dpb_s` fits, DPB acPh and
-DPB dis in S + ρ recover truth to 10⁻⁶ or better. DPB dis in S + ρ + R_H stops at `iteration_limit` (sweep budget) with
-parameters within 3.4 × 10⁻⁵. DPB acPhDis in both resistivity modes returns `converged` with
-B and D at their bounds, D 186 % from truth and an S residual of 10 % relative L2. DPB
-ionized returns `converged` with B at a bound, B 10 % and m_eff 4.3 % from truth, and
-residuals of 1.4 × 10⁻³ (S), 1.2 × 10⁻³ (ρ) and 2.0 × 10⁻³ (R_H). A converged status
-is a certificate of conditional stage optima, not of a correct or unique inverse. The stalls
-are diagnosed in #265 (P35) and identifiability in #180 (P23).
+alternating ±5 % starts, as in #265. Since P35 all SPB and `dpb_s` fits, and DPB acPh,
+dis, acPhDis and ionized in S + ρ and S + ρ + R_H, recover truth to 10⁻⁶ or better with no
+bound active, except DPB dis in S + ρ + R_H, which stops at `iteration_limit` (sweep budget)
+with parameters within 3.4 × 10⁻⁵. Before P35, at 7136b58, DPB acPhDis returned `converged`
+with B and D at their bounds, D 186 % from truth and an S residual of 10 % relative L2, and
+DPB ionized returned `converged` with B at a bound, B 10 % and m_eff 4.3 % from truth. Their
+plain sweeps moved away from the solution; see
+[Sweep fixed point](verified-sequential-fit.md#sweep-fixed-point-p35). A converged status is
+a certificate of conditional stage optima, not of a correct or unique inverse; identifiability
+is #180 (P23).
 
 ## Not covered
 

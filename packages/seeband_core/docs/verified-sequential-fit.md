@@ -206,6 +206,48 @@ below and 10⁻⁶ K above, at equal bounds of `1000 K` and `1500 K` (999.9701
 and 1499.9988 K), and on the demo curve interpolated to 1000 points, which
 all failed before, it now converges.
 
+## Sweep fixed point (P35)
+
+A DPB fit with resistivity repeats its stages: S fits m₂/m₁, E_g and E_F with B held, then
+ρ fits B (and C, D or G) with the band parameters held, then R_H fits m₁. One sweep maps the
+free vector v to G(v), and the estimator is the fixed point v = G(v), where every stage is
+conditionally optimal. The audit after each sweep certifies that point, not the path to it.
+
+Plain sweeps are block Gauss–Seidel. They approach the fixed point only where G contracts.
+The S stage absorbs a change of B into the mass ratio and the gap, and the ρ stage then moves
+B further. On #265's noise-free sample (R = 1.2, E_g = 450 K, E_F = −180 K, A = 30000 S/m,
+B = 0.8, 13 points from 100 to 850 K) the ratio of successive steps is 0.35 under acPh, 0.58
+under dis, 1.046 under ionized and about 2.6 under acPhDis. These ratios are measured on
+this one sample, not derived from the scattering laws. Under ionized and acPhDis the
+sweeps therefore drift from the solution until a budget or a bound stops them; at a bound
+the constrained point is a genuine conditional optimum, so such a fit could return
+`converged` with B at that bound.
+
+When a step grows, or two in a row shrink by less than 0.9×, the next sweep starts from the
+Anderson (type II) combination of the last sweeps, in the stage coordinates (log |m| for
+masses, scaled linear values otherwise), with a window of up to the number of free
+parameters. For a linear G this is GMRES on v − G(v), which needs no contraction; a unit
+test checks it on a map with an eigenvalue of 1.32. The combination is clipped to the bounds,
+and one without a finite prediction restarts the window from the last sweep. The
+acceleration only chooses where a sweep starts. Objectives, bounds, tolerances, budgets and
+the stage audits are unchanged, and a converged result is an audited sweep output. Once on,
+the acceleration stays on for the rest of the fit, and a single growing step turns it on, so a
+fit whose sweeps contract only after an early transient can use it too. On #265's matrix, no
+acPh or dis fit did, and their results are bit-identical to before. There is no separate
+safeguard on the step norm or the conditioning of the combination; a combination that does
+not help only spends sweeps until the audit, a budget, a cycle check or a bound ends the fit,
+each with its usual status.
+
+On #265's start and bounds matrix, the displaced ionized fits now converge to truth within
+5.5 × 10⁻⁷ in 4 to 11 sweeps, where all eight had stopped at a budget up to 36 % off. acPhDis
+converges to truth in 6 of 8. From ±5 % with bounds 60–140 % of truth, the accelerated sweeps
+still reach B and D's upper bounds, and the fit converges there, with those bounds listed as
+active, m₂/m₁ 10 % from truth and residuals of 1.7 % (S), 1.3 % (ρ) and 2.3 % (R_H), as
+before; with the start signs swapped it converges with D at its bound. Such a result is a
+constrained conditional optimum, not a recovery. Which of several conditional optima a fit reaches still depends on its
+start. S + ρ + R_H under dis from ±5 % still reaches the 20-sweep budget, since its sweeps
+contract at 0.58× and are not accelerated.
+
 ## Result interpretation
 
 Algorithm and diagnostics travel with the API result and exports. Diagnostics

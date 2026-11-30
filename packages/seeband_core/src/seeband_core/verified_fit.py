@@ -1274,6 +1274,86 @@ def _failed(
     )
 
 
+# P35 (#265): plain sweeps are kept while each sweep shortens the step by at least this factor.
+_SWEEP_CONTRACTION = 0.9
+
+
+class _SweepAcceleration:
+    """Locate the sweep fixed point when plain sweeps do not contract.
+
+    A sweep maps a free vector v to G(v), the result of every stage in turn. The estimator is the
+    fixed point v = G(v), where each stage is conditionally optimal; the stage audits certify it.
+    Plain sweeps are block Gauss-Seidel and approach it only when G contracts there. With a
+    shared band parameter its linearization can have an eigenvalue above one, as for DPB
+    ionized (≈1.05) and acPhDis (≈2.6) on #265's samples, and the sweeps then drift away.
+
+    After a step that grows, or two in a row that do not shrink by `_SWEEP_CONTRACTION`, the next
+    sweep starts from the Anderson (type II) combination of the recent sweeps, which for a linear
+    map is GMRES on v − G(v) and needs no contraction. This changes only where a sweep starts:
+    every returned vector is a sweep output, audited as before. An extrapolated start outside the
+    bounds is clipped, and one that has no valid prediction restarts the history.
+    """
+
+    def __init__(self, engine: _Engine) -> None:
+        self.engine = engine
+        self.names = sorted(engine.free)
+        self.coordinates = _Coordinates(self.names, engine.values, engine.bound)
+        self.window = len(self.names)
+        self.inputs: list[np.ndarray] = []
+        self.outputs: list[np.ndarray] = []
+        self.active = False
+
+    def _encode(self, parameters: Mapping[str, float]) -> np.ndarray:
+        return self.coordinates.encode(np.array([parameters[n] for n in self.names], dtype=float))
+
+    def record(self, start: Mapping[str, float], end: Mapping[str, float]) -> None:
+        self.inputs.append(self._encode(start))
+        self.outputs.append(self._encode(end))
+        del self.inputs[: -self.window - 1], self.outputs[: -self.window - 1]
+
+    def _restart(self) -> None:
+        del self.inputs[:-1], self.outputs[:-1]
+
+    def next_start(self, final: dict[str, float]) -> dict[str, float]:
+        steps = [g - v for v, g in zip(self.inputs, self.outputs, strict=True)]
+        norms = [float(np.linalg.norm(f)) for f in steps]
+        if not self.active:
+            ratios = [b / a for a, b in zip(norms, norms[1:], strict=False) if a > 0]
+            # A growing step, or two in a row that shrink by less than the contraction factor.
+            self.active = bool(ratios) and (
+                ratios[-1] >= 1.0 or (len(ratios) >= 2 and min(ratios[-2:]) >= _SWEEP_CONTRACTION)
+            )
+            if not self.active:
+                return final
+            # The sweeps that showed the slow mode, without the larger transient before them.
+            del self.inputs[:-3], self.outputs[:-3]
+            steps = steps[-3:]
+        if len(steps) < 2 or not np.all(np.isfinite(steps)):
+            return final
+        # Columns are successive differences of the steps and of the sweep outputs.
+        step_changes = np.diff(np.asarray(steps), axis=0).T
+        output_changes = np.diff(np.asarray(self.outputs), axis=0).T
+        gamma = np.linalg.lstsq(step_changes, steps[-1], rcond=None)[0]
+        candidate = np.clip(
+            self.outputs[-1] - output_changes @ gamma,
+            self.coordinates.lower,
+            self.coordinates.upper,
+        )
+        if not np.all(np.isfinite(candidate)):
+            self._restart()
+            return final
+        start = final | self.coordinates.decode(candidate)
+        try:
+            for q in self.engine.mode.quantities:
+                p = dict(start)
+                self.engine.profile(q, p)
+                self.engine.predict(q, p)
+        except (mm.ChemicalPotentialError, NonFiniteModelError, _UnattainedAmplitude):
+            self._restart()
+            return final
+        return start
+
+
 def fit_verified(
     request: FitRequest, mode: FitMode, on_iteration: IterationCallback | None = None
 ) -> FitResult:
@@ -1298,7 +1378,9 @@ def fit_verified(
             engine.values = p
         engine.coupled_density_start()
         history: list[np.ndarray] = []
+        sweeps = _SweepAcceleration(engine)
         for iteration in range(1, (mode.max_iterations or 1) + 1):
+            sweep_start = dict(engine.values)
             uncertified_improvement = False
             for q in mode.quantities:
                 engine.values, stationarity = engine.stage(q, engine.values)
@@ -1337,6 +1419,8 @@ def fit_verified(
             if any(np.allclose(vector, v, rtol=1e-10, atol=1e-12) for v in history):
                 return engine.result("stalled", "cycle_or_stall", False)
             history.append(vector)
+            sweeps.record(sweep_start, final)
+            engine.values = sweeps.next_start(final)
         if callback_error is None:
             return engine.result("iteration_limit", "sweep_budget", False)
     except _BudgetReached:
