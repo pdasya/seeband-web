@@ -7,7 +7,7 @@ from seeband_core.constants import BOLTZMANN_EV_PER_K
 from seeband_core.initial_guess import single_band_guess
 from seeband_core.model_catalog import registry
 from seeband_core.model_descriptions import explicit_dpb_description
-from seeband_core.model_interface import Bounds, FitMode, ParameterSpec
+from seeband_core.model_interface import Bounds, CurveRequest, FitMode, ParameterSpec
 from seeband_core.model_scales import core_range
 
 
@@ -122,3 +122,43 @@ def test_the_spb_guess_keeps_samples_below_133_k() -> None:
 
     assert "low_temperature_omitted" not in result.warnings
     assert result["fermi_energy"] == pytest.approx(-400.0, abs=1)
+
+
+@pytest.mark.parametrize("reduced", [1e3, 1e4, 1e5, 3e5])
+def test_degenerate_spb_seebeck_holds_its_sommerfeld_limit_across_the_preset(
+    reduced: float,
+) -> None:
+    # E_F = 8 eV at T = E_F / η: acoustic phonons give |S| = (π²/3)(k_B/e)/η_μ, η_μ = μ/k_B T.
+    fermi_k = 8 / BOLTZMANN_EV_PER_K
+    t = np.array([fermi_k / reduced])
+    eta_mu = reduced * (1 - np.pi**2 / (12 * reduced**2))
+
+    s = abs(float(math_module.spb_see_vs_temp(t, fermi_k, 1.0)[0]))
+
+    assert s == pytest.approx((np.pi**2 / 3) * BOLTZMANN_EV_PER_K / eta_mu, rel=1e-11)
+
+
+@pytest.mark.parametrize("fermi_ev", [-0.05, -1.0])
+@pytest.mark.parametrize("window_k", [(2.0, 20.0), (300.0, 1500.0)])
+def test_a_band_5_ev_away_leaves_the_single_band_seebeck(
+    fermi_ev: float, window_k: tuple[float, float]
+) -> None:
+    # A 5 eV gap empties band 2 at every temperature of the preset, so DPB S is SPB's.
+    model = registry.get("dpb")
+    single = registry.get("spb")
+    fermi_k = fermi_ev / BOLTZMANN_EV_PER_K
+    common = dict(min_temperature_k=window_k[0], max_temperature_k=window_k[1], points=5)
+    dpb = model.calculate(
+        CurveRequest(
+            "dpb_s",
+            {"m_eff": 1.0, "band_gap": 5 / BOLTZMANN_EV_PER_K, "fermi_energy": fermi_k},
+            **common,
+        )
+    )
+    spb = single.calculate(
+        CurveRequest("spb_s", {"band_mass": -1.0, "fermi_energy": fermi_k}, **common)
+    )
+
+    np.testing.assert_allclose(
+        dpb.curves["seebeck_v_per_k"], spb.curves["seebeck_v_per_k"], rtol=1e-12, atol=0
+    )

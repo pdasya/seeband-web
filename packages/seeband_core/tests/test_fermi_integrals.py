@@ -9,6 +9,9 @@ from seeband_core.fermi_integrals import fermi_integral, scaled_fermi_integral
 @pytest.mark.parametrize(
     "reduced_mu",
     [
+        # P31 (#261): the wide exploration preset reaches |η| ≈ 3·10⁵ (13 eV over k_B·0.5 K).
+        -3e5,
+        -3e4,
         -6000.0,
         -1000.0,
         -746.0,
@@ -31,6 +34,8 @@ from seeband_core.fermi_integrals import fermi_integral, scaled_fermi_integral
         710.0,
         1000.0,
         6000.0,
+        3e4,
+        3e5,
     ],
 )
 def test_fermi_integrals_match_high_precision_reference(order: float, reduced_mu: float) -> None:
