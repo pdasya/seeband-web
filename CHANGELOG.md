@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- P31 follow-up (#261): tests now check the wide exploration envelope for
+  accuracy: Fermi integrals against 60-digit references for η ≤ 3·10⁵, μ(T) and
+  the band quadrature's S and L against their degenerate limits, and a band
+  5 eV away leaving the SPB S. Model limits records these and a study of
+  19,488 curves at the preset's corners, which found no failure outside the
+  known no-carrier domains. Near-compensated two-band μ, cancelling band
+  contributions and two-band κ and L were checked only for crashes and
+  non-finite values, so no η threshold is set. A Fermi energy beyond about 1 eV
+  is unphysical for a semiconductor in a parabolic band, which no check
+  reports. No calculated
+  values change.
 - P23 (#180): a converged verified fit now assesses how well the data determine
   each fitted parameter at its result, under
   `diagnostics.identifiability` of `POST /api/fit` and in **Numerical

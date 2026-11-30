@@ -31,6 +31,9 @@ from seeband_core.fermi_integrals import fermi_integral, scaled_fermi_integral
         710.0,
         1000.0,
         6000.0,
+        # P31 (#261): 13 eV at 0.5 K. Below -6000 the scaled value is Γ(order + 1) already.
+        3e4,
+        3e5,
     ],
 )
 def test_fermi_integrals_match_high_precision_reference(order: float, reduced_mu: float) -> None:
