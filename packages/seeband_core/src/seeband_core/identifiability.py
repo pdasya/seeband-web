@@ -11,16 +11,25 @@ the fit's own residuals of that quantity, with the degrees of freedom of the who
 sigma_q^2 = RSS_q / n_q * n / (n - p). The estimate therefore includes any model error, and the
 standard errors below are conditional on that model and on every other assumption of the fit.
 
-The Jacobian is taken in relative coordinates, d r / d(theta / s) with s = |theta| (or 1 at 0), by
-central differences with a relative step of `RELATIVE_STEP`, one-sided where a bound or the model's
-domain is in the way. A parameter that ended at a bound is left out of it, because a bound and not
-the data set it; its status says so already.
+The Jacobian is taken in relative coordinates, d r / d(theta / s), by central differences with a
+relative step of `RELATIVE_STEP`, one-sided where a bound or the model's domain is in the way. The
+scale is s = |theta| (or 1 at 0), except that an energy measured from an arbitrary origin, such as
+a Fermi energy or a band offset in K, takes s = max(|theta|, floor) with a floor in the same unit,
+the highest measured temperature: otherwise an energy near its origin would get a step below
+roundoff, and an error of a few K would read as above 100 % of a value near 0 K. The relative
+error of the rules is the standard error over s.
+
+A parameter that ended at a bound is left out, because a bound and not the data set it; its status
+says so already. Every error and correlation is then conditional on the parameters left out (at a
+bound, held, or removed by the rank test) staying where they are, so it can be too small.
 
 Rules, in this order:
 
 - `rank_deficient` when s_min / s_max < `RANK_RATIO`. The parameter with the largest component in
   the weakest direction is `not_determined` and left out, and the test repeats.
 - `not_determined` when the relative standard error is above `UNDETERMINED_RELATIVE_ERROR`.
+  The rank test catches an exactly flat direction; with this step, a nearly flat one can stay above
+  `RANK_RATIO` and is caught by the error and correlation rules instead.
 - `weakly_identified` when it is above `WEAK_RELATIVE_ERROR`, when the standard error is above half
   the width of the bounds, or when |correlation| with another parameter is above
   `WEAK_CORRELATION`.
@@ -61,12 +70,14 @@ def assess(
     data: Mapping[Quantity, np.ndarray],
     *,
     domain_errors: tuple[type[Exception], ...] = (),
+    scale_floors: Mapping[str, float] | None = None,
 ) -> Identifiability:
     """Assess `names` at `values`. `residuals` returns model minus data for each quantity.
 
     `data` holds the measured values of each quantity, in the same order as its residuals, and
     `bounds` the bounds of each name. `values` is not changed. An exception in `domain_errors`
     marks a trial point outside the model's domain, so the difference goes the other way.
+    `scale_floors` gives the smallest scale of a parameter whose origin is arbitrary.
     """
     base = dict(values)
     at_values = residuals(base)
@@ -92,7 +103,8 @@ def assess(
         return np.concatenate([np.asarray(found[q]) / weights[q] for q in quantities])
 
     by_parameter: dict[str, ParameterIdentifiability] = {}
-    scales = {name: abs(float(base[name])) or 1.0 for name in names}
+    floors = scale_floors or {}
+    scales = {name: max(abs(float(base[name])), floors.get(name, 0.0)) or 1.0 for name in names}
     columns: list[np.ndarray] = []
     kept: list[str] = []
     for name in names:
@@ -135,7 +147,7 @@ def assess(
             error = relative = None
             if errors_assessed:
                 error = float(spread[i] * scales[name])
-                relative = error / abs(float(base[name])) if base[name] != 0 else None
+                relative = error / scales[name]
                 width = bounds[name].upper - bounds[name].lower
                 if relative is not None and relative > UNDETERMINED_RELATIVE_ERROR:
                     reasons.append("error_above_100_percent")

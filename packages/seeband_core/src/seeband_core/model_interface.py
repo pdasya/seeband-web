@@ -416,10 +416,13 @@ NoiseModel = Literal["residual_rms_per_quantity"]
 
 @dataclass(frozen=True)
 class ParameterIdentifiability:
-    """`standard_error` is in the parameter's core unit; `relative_error` is that over |value|.
+    """`standard_error` is in the parameter's core unit; `relative_error` is that over its scale.
 
-    Both are local Cramér–Rao bounds under the stated noise model, None where not assessed. They
-    are not confidence intervals (#182).
+    The scale is |value|, or for an energy with an arbitrary origin at least the highest measured
+    temperature in K; see `seeband_core.identifiability`.
+
+    Both are local Gauss–Newton estimates under the stated noise model, conditional on the
+    parameters left out, None where not assessed. They are not confidence intervals (#182).
     """
 
     identification: Identification

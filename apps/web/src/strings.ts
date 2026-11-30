@@ -685,7 +685,7 @@ export const STRINGS = {
         rankDeficient:
           "Rank deficient: some combination of parameters has no effect on the data.",
         noise:
-          "Noise level of each quantity estimated from its own residuals, so it includes any model error. Standard errors are local bounds, not confidence intervals.",
+          "Noise level of each quantity estimated from its own residuals, so it includes any model error. Standard errors are local estimates, not confidence intervals, and hold any parameter at a bound or held where it is, so they can be too small.",
         exact:
           "A quantity fits exactly, so standard errors are not assessed; rank and correlations still are.",
         parameter: (symbol: string, error: string | null, finding: string) =>

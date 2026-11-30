@@ -252,3 +252,26 @@ def test_s13b_trapped_fits_are_flagged():
 @pytest.mark.extended
 def test_s13b_all_40_draws_are_recovered_or_flagged():
     _check_s13b(_s13b(40))
+
+
+def test_an_energy_near_its_origin_is_scaled_by_the_floor():
+    """An energy of 1e-6 K must not get a step below roundoff or a relative error over 100 %."""
+    rng = np.random.default_rng(3)
+    x = np.linspace(100.0, 800.0, 20)
+    design = np.column_stack((np.exp(-x / 300.0), np.ones(20)))
+    data = design @ np.array([1e-6, 0.5]) + 1e-3 * rng.standard_normal(20)
+    theta, *_ = np.linalg.lstsq(design, data, rcond=None)
+    values = {"fermi_energy": 1e-6, "c": float(theta[1])}
+    names = ["fermi_energy", "c"]
+    found = assess(
+        _linear(design, data, names),
+        values,
+        names,
+        dict.fromkeys(names, WIDE),
+        {"seebeck": data},
+        scale_floors={"fermi_energy": 800.0},
+    )
+    energy = found.by_parameter["fermi_energy"]
+    assert not found.rank_deficient
+    assert energy.relative_error == pytest.approx(energy.standard_error / 800.0)
+    assert energy.identification == "identified"

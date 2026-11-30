@@ -1212,6 +1212,10 @@ class _Engine:
                 {n: self.bound(n) for n in self.free},
                 {q: self.data[q][1] for q in self.mode.quantities},
                 domain_errors=(mm.ChemicalPotentialError, NonFiniteModelError),
+                scale_floors=dict.fromkeys(
+                    ("fermi_energy", "band_gap", "band_offset_k"),
+                    max(float(np.max(self.data[q][0])) for q in self.mode.quantities),
+                ),
             )
         return FitResult(
             dict(self.values),

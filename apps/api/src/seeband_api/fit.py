@@ -193,8 +193,9 @@ class FitResponse(BaseModel):
     error above 10 %, one above half the bound width, or |correlation| above 0.99; and
     `estimated`, which means only that no signal said otherwise. None says that a value is right.
     `diagnostics.identifiability` holds that assessment for a converged verified fit: the joint
-    Jacobian's singular values, local Cramér–Rao standard errors under a noise level estimated
-    from each quantity's residuals, and correlations. These are not confidence intervals.
+    Jacobian's singular values, local Gauss–Newton standard errors under a noise level estimated
+    from each quantity's residuals, and correlations, conditional on parameters at a bound or
+    held. These are not confidence intervals.
     `uncertainty` is `not_assessed` for every fit until confidence intervals exist (#182).
 
     `last_changes` holds, for an iterative legacy fit, the relative change of each parameter of

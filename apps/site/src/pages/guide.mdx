@@ -257,9 +257,14 @@ parameters has no effect on the data (smallest to largest singular value below
 10⁻⁸) or its relative standard error is above 100 %, and weakly determined
 when that error is above 10 %, above half its bound width, or it correlates
 above 0.99 with another. The noise of each quantity is estimated from its own
-residuals, so a poor model inflates it; these errors are local bounds under
-that assumption, not confidence intervals. A parameter at a bound is left out.
-On the demo data with S and ρ under acoustic phonon scattering, m₂/m₁ and B
+residuals, so a poor model inflates it; these errors are local estimates under
+that assumption, not confidence intervals. E_F and E_g are measured against
+the highest measured temperature when they are closer to 0 K than that, as
+their origin is arbitrary. A parameter at a bound is left out, and every error
+and correlation then holds it, and any held parameter, where it is, so they can
+be too small: in the in-gap trap of the independent review (synthetic data),
+E_g ends at its bound and m₂/m₁ shows a 2 % error in the wrong minimum. On the
+synthetic demo data with S and ρ under acoustic phonon scattering, m₂/m₁ and B
 correlate at 0.997, so both are weakly determined although each error is
 below 3 %. This is local: a fit that ends in the wrong minimum can still look
 well determined.
