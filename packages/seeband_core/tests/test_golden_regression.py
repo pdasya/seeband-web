@@ -60,9 +60,10 @@ P14_FIT_DELTA_RTOL = 1e-4
 P20_CURVE_DELTA_RTOL = 1e-6
 P20_FIT_DELTA_RTOL = 5e-6
 # acPhDis had no recorded-value replay from #230 (core 0.3.0) until P26, so its P26 overlay spans
-# the P14 numerical changes and the P20 constants together. The largest measured changes are 4.9e-6
-# in the 02_SiP SPB S + ρ curve near 142 K and 2.2e-5 in C of the 03_AWI32_SI SPB S + ρ fit, where
-# A stops at its upper bound.
+# the P14 numerical changes and the P20 constants together. The largest measured curve change is
+# 1.9e-5, in R_H of the 01_Fe2VAl09Si01 DPB S + ρ + R_H slider curve at 494 K, where R_H crosses
+# zero; elsewhere it is at most 4.9e-6. The largest fit change is 2.2e-5 in C of the 03_AWI32_SI
+# SPB S + ρ fit, where A stops at its upper bound.
 P26_CURVE_DELTA_RTOL = P14_CURVE_DELTA_RTOL + P20_CURVE_DELTA_RTOL
 P26_FIT_DELTA_RTOL = P14_FIT_DELTA_RTOL + P20_FIT_DELTA_RTOL
 # The desktop drew μ and band densities for acPhDis without C and D, which μ and n do not depend on.
@@ -552,14 +553,17 @@ def assert_p14_awi32_dilute_correction(
     actual = replay(mode, scattering, call)
     delta = P26_CURVE_DELTA_RTOL if scattering == "acPhDis" else P14_CURVE_DELTA_RTOL
 
+    a, _, c, d, f, _ = arguments.get("parameter_res", [40000, 1.0, 100, 100, 1000, 1.0])
+    assert c == d  # One crossover for both bands, so band 2 has the same factor as band 1.
+
     def amplitude(t: float) -> float:
-        # A = 40000 for acPh, F·T = 1000·T for dis. In acPhDis C = D = 100 gives both bands the
-        # crossover Θ = (300 K)·100, so each keeps the fraction T/(T + Θ) of its acPh conductivity.
+        # A for acPh, F·T for dis. In acPhDis the crossover Θ = (300 K)·C leaves each band the
+        # fraction T/(T + Θ) of its acPh conductivity.
         if scattering == "acPh":
-            return 40000.0
+            return a
         if scattering == "acPhDis":
-            return 40000.0 * t / (t + 300.0 * 100)
-        return 1000.0 * t
+            return a * t / (t + 300.0 * c)
+        return f * t
 
     if call["function"] == "dpb_thermCond_calc":
         assert math.isnan(previous[1][0])
@@ -904,15 +908,18 @@ def test_replay_matches_current_expectations(
         assert_close(replay(mode, scattering, call), expected["result"], CURVE_TOLERANCE)
 
 
+MIXED_DENSITY_CALLS = [
+    case
+    for case in CALLS
+    if case[2] == "acPhDis" and CURVE_KINDS.get(case[4]["function"]) in SCATTERING_FREE_KINDS
+]
+
+
 @pytest.mark.filterwarnings("ignore")
 @pytest.mark.parametrize(
     ("example", "mode", "scattering", "source", "call"),
-    [
-        case
-        for case in CALLS
-        if case[2] == "acPhDis" and CURVE_KINDS.get(case[4]["function"]) in SCATTERING_FREE_KINDS
-    ],
-    ids=lambda value: value if isinstance(value, str) else None,
+    [case for case in CALLS if case in MIXED_DENSITY_CALLS],
+    ids=[i for i, case in zip(CALL_IDS, CALLS, strict=True) if case in MIXED_DENSITY_CALLS],
 )
 def test_acphdis_density_curves_do_not_depend_on_the_supplied_ratios(
     example: str, mode: str, scattering: str, source: str, call: dict[str, Any]

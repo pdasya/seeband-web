@@ -6,8 +6,9 @@
   values again, for the first time since #230 removed the option in core 0.3.0.
   A new P26 overlay records the 90 calls with the current core and CODATA 2022
   constants. Against their last expectations, curves move by at most
-  4.9 × 10⁻⁶ relative and fit parameters by at most 2.2 × 10⁻⁵, in an SPB fit
-  whose A stops at its bound. On 03_AWI32_SI band 2 no longer underflows at
+  1.9 × 10⁻⁵ relative, at a zero crossing of R_H, and otherwise by at most
+  4.9 × 10⁻⁶. Fit parameters move by at most 2.2 × 10⁻⁵, in an SPB fit whose A
+  stops at its bound. On 03_AWI32_SI band 2 no longer underflows at
   50 K, as P14 fixed for `acPh` and `dis`; those values match an independent
   60-digit reference to 10⁻¹³. No calculated values change.
 - P30 (#260): a fit no longer runs on server-default bounds and N₁ = N₂ = 1

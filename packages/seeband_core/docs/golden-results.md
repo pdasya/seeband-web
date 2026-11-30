@@ -446,8 +446,12 @@ overlay. The tests bound its differences from the last expectations, in P8,
 P11 and P13:
 
 - Curves change by at most 3.1 × 10⁻⁵ relative, the P14 and P20 bounds added,
-  since the overlay spans both. The largest measured change is 4.9 × 10⁻⁶, in
-  S and ρ of the 02_SiP SPB S + ρ fit curve at 142 K. The median change
+  since the overlay spans both. The largest measured change is 1.9 × 10⁻⁵, in
+  R_H of the 01_Fe2VAl09Si01 DPB S + ρ + R_H slider curve at 494 K, where R_H
+  crosses zero: 1.3 × 10⁻¹⁰ m³/C against a range of 6 × 10⁻⁸ m³/C. The check
+  is relative, so a point this close to zero leaves the least margin. Elsewhere
+  the largest change is 4.9 × 10⁻⁶, in S and ρ of the 02_SiP SPB S + ρ fit
+  curve at 142 K. The median change
   is about 3.5 × 10⁻⁷, the size of the k_B change.
 - Fit parameters change by at most 1.05 × 10⁻⁴ relative. The largest measured
   change is 2.2 × 10⁻⁵, in C of the 03_AWI32_SI SPB S + ρ fit, where A stops at
