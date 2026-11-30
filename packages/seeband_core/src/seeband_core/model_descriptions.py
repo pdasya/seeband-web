@@ -144,33 +144,81 @@ _MODE_MEANINGS = {
 }
 
 
+# P31 (#261): the wide exploration preset, in core units. These are numerical allowances for a first
+# look at a sample, not bounds for it: whether a parabolic band applies, what bounds suit the
+# sample and how many valleys it has stay the researcher's judgment. Energies are given in eV and
+# kept in K. The historical ±3000 K is ±0.25852 eV.
+_EV_IN_K = 1 / BOLTZMANN_EV_PER_K
+# Conductivity normalizations at 300 K, and the alloy term F, whose 1/T law gives A/300 K at 300 K.
+_CONDUCTIVITY_S_PER_M = Bounds(1e-6, 1e10)
+EXPLORATION_BOUNDS: dict[str, Bounds] = {
+    # Signed band-edge separation: negative is an overlap only for a valence and a conduction band.
+    "band_gap": Bounds(-5 * _EV_IN_K, 5 * _EV_IN_K),
+    "band_offset_k": Bounds(-5 * _EV_IN_K, 5 * _EV_IN_K),
+    "fermi_energy": Bounds(-8 * _EV_IN_K, 8 * _EV_IN_K),
+    # Magnitudes in m_e, on the branch of the start's sign for a signed mass.
+    "band_mass": Bounds(0.005, 100),
+    "m1": Bounds(0.005, 100),
+    # A practical range of the mass ratio |R| = |m₂/m₁|.
+    "m_eff": Bounds(0.001, 1000),
+    "mass_ratio": Bounds(0.001, 1000),
+    "A": _CONDUCTIVITY_S_PER_M,
+    "F": Bounds(_CONDUCTIVITY_S_PER_M.lower / 300, _CONDUCTIVITY_S_PER_M.upper / 300),
+    "B": Bounds(1e-4, 1e4),
+    "G": Bounds(1e-4, 1e4),
+}
+# Signed masses, whose preset bounds the magnitude on the start's branch.
+EXPLORATION_BY_BRANCH = frozenset({"band_mass", "m_eff"})
+
+
+def with_exploration(spec: ParameterSpec) -> ParameterSpec:
+    """The parameter with its exploration preset, where it has one.
+
+    A fitted parameter gets it where its bounds may change, and a fixed one only as the SPB mass,
+    whose typed value may then take either sign up to 100 mₑ.
+    """
+    bounds = EXPLORATION_BOUNDS.get(spec.name)
+    offered = (spec.role == "fitted" and spec.bounds_editable) or (
+        spec.role == "fixed" and spec.name == "band_mass"
+    )
+    return replace(
+        spec,
+        exploration_bounds=bounds if offered else None,
+        exploration_by_branch=offered and bounds is not None and spec.name in EXPLORATION_BY_BRANCH,
+    )
+
+
 def _parameter(entry: dict[str, Any], mode_id: str = "") -> ParameterSpec:
     slider = entry["slider"]
     # The web bounds replace the desktop's where the table records a deviation, such as D1.
     bounds = entry.get("web_fit_bounds") or entry.get("default_fit_bounds")
     fit_scale = entry.get("web_fit_scale", entry["fit_scale"])
-    return ParameterSpec(
-        name=entry["name"],
-        meaning=_MODE_MEANINGS.get(
-            (mode_id, entry["name"]),
-            {
-                "A": "conductivity normalization at 300 K",
-                "B": "relative band conductivity normalization",
-            }.get(entry["name"], entry["meaning"]),
-        ),
-        unit="S/m" if entry["name"] == "A" else entry["unit"],
-        role=entry["role"],
-        scattering=tuple(entry["scattering"])
-        + (("ionized",) if "acPh" in entry["scattering"] else ()),
-        value_range=ValueRange(slider["min"], slider["max"], slider["step"], slider["default"]),
-        # C is the actual dimensionless ratio, including SPB where the desktop
-        # display divided the core value by 100. Stored core values stay unchanged.
-        display_scale=fit_scale if entry["name"] == "C" else entry["display_scale"],
-        fit_scale=fit_scale,
-        calc_scale=entry["calc_scale"],
-        fit_bounds=Bounds(bounds["lower"], bounds["upper"]) if bounds else None,
-        bounds_editable=entry.get("editable", False) or entry["name"] == "C",
-        **(_ENERGY_DISPLAY if entry["unit"] == "K" else {}),
+    # P31 (#261): SPB A and F take a researcher's bounds as the other amplitudes do.
+    editable = entry.get("editable", False) or entry["name"] in ("C", "A", "F")
+    return with_exploration(
+        ParameterSpec(
+            name=entry["name"],
+            meaning=_MODE_MEANINGS.get(
+                (mode_id, entry["name"]),
+                {
+                    "A": "conductivity normalization at 300 K",
+                    "B": "relative band conductivity normalization",
+                }.get(entry["name"], entry["meaning"]),
+            ),
+            unit="S/m" if entry["name"] == "A" else entry["unit"],
+            role=entry["role"],
+            scattering=tuple(entry["scattering"])
+            + (("ionized",) if "acPh" in entry["scattering"] else ()),
+            value_range=ValueRange(slider["min"], slider["max"], slider["step"], slider["default"]),
+            # C is the actual dimensionless ratio, including SPB where the desktop
+            # display divided the core value by 100. Stored core values stay unchanged.
+            display_scale=fit_scale if entry["name"] == "C" else entry["display_scale"],
+            fit_scale=fit_scale,
+            calc_scale=entry["calc_scale"],
+            fit_bounds=Bounds(bounds["lower"], bounds["upper"]) if bounds else None,
+            bounds_editable=editable,
+            **(_ENERGY_DISPLAY if entry["unit"] == "K" else {}),
+        )
     )
 
 
@@ -292,8 +340,9 @@ def explicit_dpb_description(fermi_energy: bool = False) -> ModelDescription:
         modes.append(
             replace(
                 mode,
-                parameters=tuple(parameters),
-                parameter_overrides=(("ionized", (ionized_weight,)),),
+                # Renamed parameters take the preset of their own name and meaning.
+                parameters=tuple(with_exploration(p) for p in parameters),
+                parameter_overrides=(("ionized", (with_exploration(ionized_weight),)),),
                 band_2_edge="band_offset_k",
                 relative_curve_kinds=(),
                 known_issues=tuple(

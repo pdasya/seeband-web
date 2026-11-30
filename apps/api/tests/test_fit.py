@@ -2,6 +2,7 @@ import asyncio
 import json
 import math
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +17,7 @@ from seeband_api.fit import (
     _STREAM_EXAMPLES,
     FitApiRequest,
     FitResponse,
+    _check_bounds,
     _last_event,
     _to_response,
 )
@@ -448,15 +450,24 @@ def test_invalid_fits_name_the_problem(
     assert _details(response) == expected
 
 
-def test_bounds_the_desktop_fixes_are_refused(client: TestClient) -> None:
-    response = client.post(
-        "/api/fit",
-        json=_body(
-            "spb", "spb_s_rho", scattering="acPh", bounds={"A": {"lower": 1.0, "upper": 2.0}}
+def test_bounds_a_description_fixes_are_refused() -> None:
+    # Every bound is editable since #261, so a description with one fixed stands in for one.
+    mode = _mode("spb", "spb_s_rho")
+    fixed = replace(
+        mode,
+        parameters=tuple(
+            replace(p, bounds_editable=False) if p.name == "A" else p for p in mode.parameters
         ),
     )
+    body = FitApiRequest.model_validate(
+        _body("spb", "spb_s_rho", scattering="acPh", bounds={"A": {"lower": 1.0, "upper": 2.0}})
+    )
 
-    assert _details(response) == [(["body", "bounds", "A"], "bounds_not_editable")]
+    details = _check_bounds(body, fixed)
+
+    assert [(d.location, d.code) for d in details] == [
+        (["body", "bounds", "A"], "bounds_not_editable")
+    ]
 
 
 def test_bounds_of_a_parameter_of_another_scattering_type_are_refused(client: TestClient) -> None:

@@ -366,16 +366,23 @@ def _check_bounds(body: FitApiRequest, fit_mode: FitMode) -> list[ErrorDetail]:
                     ["bounds", spec.name],
                 )
             )
-    if body.explicit_settings() is not None:
-        for name in ("mass_ratio", "m1", "A", "F", "B", "G"):
-            if name in body.bounds and body.bounds[name].lower < 0:
-                details.append(
-                    invalid(
-                        "negative_bound",
-                        "Use nonnegative bounds for magnitudes",
-                        ["bounds", name, "lower"],
-                    )
+    # SPB A and F take a researcher's bounds since #261, and an amplitude is never negative.
+    magnitudes = (
+        ("mass_ratio", "m1", "A", "F", "B", "G")
+        if body.explicit_settings() is not None
+        else ("A", "F")
+        if body.model == "spb"
+        else ()
+    )
+    for name in magnitudes:
+        if name in body.bounds and body.bounds[name].lower < 0:
+            details.append(
+                invalid(
+                    "negative_bound",
+                    "Use nonnegative bounds for magnitudes",
+                    ["bounds", name, "lower"],
                 )
+            )
     return details
 
 

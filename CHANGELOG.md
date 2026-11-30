@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- P31 (#261): **Edit bounds** offers **Wide exploration bounds** for every
+  public SPB and DPB fit mode, and `GET /api/models` describes them under each
+  parameter's `exploration_bounds`: band-edge separation ±5 eV (the historical
+  ±3000 K is ±0.25852 eV), E_F ±8 eV, |m| and m₁ 0.005–100 mₑ, |m₂/m₁|
+  0.001–1000, A 10⁻⁶–10¹⁰ S/m, F the same divided by 300 K, B and G
+  10⁻⁴–10⁴. These are numerical allowances, not bounds for a sample. A signed
+  mass takes them on the branch of its start (`exploration_by_branch`), and
+  start values, holds and N₁, N₂ stay as they are; Default bounds and Reset
+  restore the historical bounds. SPB A and F now take a researcher's bounds,
+  never below 0 (`negative_bound`), and a fixed SPB mass may be typed up to
+  100 mₑ of either sign, while its slider keeps ±3 mₑ. Default bounds and the
+  control ranges are unchanged, so the SPB estimate still keeps samples below
+  133 K and the DPB net its range. Deep Fermi-integral tails (#105) and the
+  μ(T) solve limit parts of this envelope, and it awaits a physicist's
+  confirmation before a scientific release. Fits on the default bounds give
+  the same numbers as before.
 - P30 (#260): a fit no longer runs on server-default bounds and N₁ = N₂ = 1
   that nobody looked at. `POST /api/fit` now refuses a request that leaves out
   the bounds of a fitted parameter that is not held (`missing_bounds`), or, in

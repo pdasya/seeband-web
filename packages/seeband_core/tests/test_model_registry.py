@@ -235,16 +235,16 @@ EXPECTED_PARAMETERS: dict[str, list[tuple[Any, ...]]] = {
     "spb_s_rho": [
         ("band_mass", "m_e", "fixed", -300, 300, 1, -100, 0.01, 0.01, 0.01, None, False),
         ("fermi_energy", *K_FULL, 1, -100, 1, 1, 1, (-3000, 3000), True),
-        ("A", "S/m", "fitted", 0, 1000000, 1000, 40000, 1, 1, 1, (1, 1e7), False),
+        ("A", "S/m", "fitted", 0, 1000000, 1000, 40000, 1, 1, 1, (1, 1e7), True),
         ("C", "dimensionless", "fitted", 0, 300, 1, 100, 1, 1, 1, (0.001, 1000), True),
-        ("F", "unknown", "fitted", 0, 100000, 100, 4000, 1, 1, 1, (1, 1e7), False),
+        ("F", "unknown", "fitted", 0, 100000, 100, 4000, 1, 1, 1, (1, 1e7), True),
     ],
     "spb_s_rho_rh": [
         ("band_mass", "m_e", "fitted", -300, 300, 1, 100, 0.01, 0.01, 0.01, (-3, 3), True),
         ("fermi_energy", *K_FULL, 1, 100, 1, 1, 1, (-3000, 3000), True),
-        ("A", "S/m", "fitted", 0, 1000000, 1000, 40000, 1, 1, 1, (1, 1e7), False),
+        ("A", "S/m", "fitted", 0, 1000000, 1000, 40000, 1, 1, 1, (1, 1e7), True),
         ("C", "dimensionless", "fitted", 0, 300, 1, 100, 1, 1, 300, (0.001, 1000), True),
-        ("F", "unknown", "fitted", 0, 100000, 100, 4000, 1, 1, 1, (1, 1e7), False),
+        ("F", "unknown", "fitted", 0, 100000, 100, 4000, 1, 1, 1, (1, 1e7), True),
     ],
     "dpb_s": [
         ("m_eff", "dimensionless", "fitted", -300, 300, 1, 101, 0.01, 0.01, 0.01, (-3, 3), True),

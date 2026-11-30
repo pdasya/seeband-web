@@ -568,7 +568,12 @@
                                   "fit_scale": 0.01,
                                   "display_unit": "m_e",
                                   "display_factor": 1.0,
-                                  "bounds_editable": false
+                                  "bounds_editable": false,
+                                  "exploration_bounds": {
+                                    "lower": 0.005,
+                                    "upper": 100.0
+                                  },
+                                  "exploration_by_branch": true
                                 },
                                 {
                                   "name": "fermi_energy",
@@ -607,7 +612,12 @@
                                     "lower": -3000.0,
                                     "upper": 3000.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": -92836.14497240065,
+                                    "upper": 92836.14497240065
+                                  },
+                                  "exploration_by_branch": false
                                 }
                               ],
                               "parameter_overrides": {},
@@ -759,7 +769,12 @@
                                   "fit_scale": 0.01,
                                   "display_unit": "m_e",
                                   "display_factor": 1.0,
-                                  "bounds_editable": false
+                                  "bounds_editable": false,
+                                  "exploration_bounds": {
+                                    "lower": 0.005,
+                                    "upper": 100.0
+                                  },
+                                  "exploration_by_branch": true
                                 },
                                 {
                                   "name": "fermi_energy",
@@ -798,7 +813,12 @@
                                     "lower": -3000.0,
                                     "upper": 3000.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": -92836.14497240065,
+                                    "upper": 92836.14497240065
+                                  },
+                                  "exploration_by_branch": false
                                 },
                                 {
                                   "name": "A",
@@ -836,7 +856,12 @@
                                     "lower": 1.0,
                                     "upper": 10000000.0
                                   },
-                                  "bounds_editable": false
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": 1e-06,
+                                    "upper": 10000000000.0
+                                  },
+                                  "exploration_by_branch": false
                                 },
                                 {
                                   "name": "C",
@@ -872,7 +897,8 @@
                                     "lower": 0.001,
                                     "upper": 1000.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_by_branch": false
                                 },
                                 {
                                   "name": "F",
@@ -908,7 +934,12 @@
                                     "lower": 1.0,
                                     "upper": 10000000.0
                                   },
-                                  "bounds_editable": false
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": 3.333333333333333e-09,
+                                    "upper": 33333333.333333332
+                                  },
+                                  "exploration_by_branch": false
                                 }
                               ],
                               "parameter_overrides": {},
@@ -1074,7 +1105,12 @@
                                     "lower": -3.0,
                                     "upper": 3.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": 0.005,
+                                    "upper": 100.0
+                                  },
+                                  "exploration_by_branch": true
                                 },
                                 {
                                   "name": "fermi_energy",
@@ -1113,7 +1149,12 @@
                                     "lower": -3000.0,
                                     "upper": 3000.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": -92836.14497240065,
+                                    "upper": 92836.14497240065
+                                  },
+                                  "exploration_by_branch": false
                                 },
                                 {
                                   "name": "A",
@@ -1151,7 +1192,12 @@
                                     "lower": 1.0,
                                     "upper": 10000000.0
                                   },
-                                  "bounds_editable": false
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": 1e-06,
+                                    "upper": 10000000000.0
+                                  },
+                                  "exploration_by_branch": false
                                 },
                                 {
                                   "name": "C",
@@ -1187,7 +1233,8 @@
                                     "lower": 0.001,
                                     "upper": 1000.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_by_branch": false
                                 },
                                 {
                                   "name": "F",
@@ -1223,7 +1270,12 @@
                                     "lower": 1.0,
                                     "upper": 10000000.0
                                   },
-                                  "bounds_editable": false
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": 3.333333333333333e-09,
+                                    "upper": 33333333.333333332
+                                  },
+                                  "exploration_by_branch": false
                                 }
                               ],
                               "parameter_overrides": {},
@@ -1404,7 +1456,12 @@
                                     "lower": -3.0,
                                     "upper": 3.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": 0.001,
+                                    "upper": 1000.0
+                                  },
+                                  "exploration_by_branch": true
                                 },
                                 {
                                   "name": "band_gap",
@@ -1443,7 +1500,12 @@
                                     "lower": -3000.0,
                                     "upper": 3000.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": -58022.590607750404,
+                                    "upper": 58022.590607750404
+                                  },
+                                  "exploration_by_branch": false
                                 },
                                 {
                                   "name": "fermi_energy",
@@ -1482,7 +1544,12 @@
                                     "lower": -3000.0,
                                     "upper": 3000.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": -92836.14497240065,
+                                    "upper": 92836.14497240065
+                                  },
+                                  "exploration_by_branch": false
                                 }
                               ],
                               "parameter_overrides": {},
@@ -1690,7 +1757,12 @@
                                     "lower": -3.0,
                                     "upper": 3.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": 0.001,
+                                    "upper": 1000.0
+                                  },
+                                  "exploration_by_branch": true
                                 },
                                 {
                                   "name": "band_gap",
@@ -1729,7 +1801,12 @@
                                     "lower": -3000.0,
                                     "upper": 3000.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": -58022.590607750404,
+                                    "upper": 58022.590607750404
+                                  },
+                                  "exploration_by_branch": false
                                 },
                                 {
                                   "name": "fermi_energy",
@@ -1768,7 +1845,12 @@
                                     "lower": -3000.0,
                                     "upper": 3000.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": -92836.14497240065,
+                                    "upper": 92836.14497240065
+                                  },
+                                  "exploration_by_branch": false
                                 },
                                 {
                                   "name": "A",
@@ -1806,7 +1888,12 @@
                                     "lower": 0.0,
                                     "upper": 1000000.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": 1e-06,
+                                    "upper": 10000000000.0
+                                  },
+                                  "exploration_by_branch": false
                                 },
                                 {
                                   "name": "B",
@@ -1844,7 +1931,12 @@
                                     "lower": 0.9,
                                     "upper": 1.1
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": 0.0001,
+                                    "upper": 10000.0
+                                  },
+                                  "exploration_by_branch": false
                                 },
                                 {
                                   "name": "C",
@@ -1880,7 +1972,8 @@
                                     "lower": 0.5,
                                     "upper": 2.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_by_branch": false
                                 },
                                 {
                                   "name": "D",
@@ -1916,7 +2009,8 @@
                                     "lower": 0.5,
                                     "upper": 2.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_by_branch": false
                                 },
                                 {
                                   "name": "F",
@@ -1952,7 +2046,12 @@
                                     "lower": 0.0,
                                     "upper": 100000.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": 3.333333333333333e-09,
+                                    "upper": 33333333.333333332
+                                  },
+                                  "exploration_by_branch": false
                                 },
                                 {
                                   "name": "G",
@@ -1988,7 +2087,12 @@
                                     "lower": 0.5,
                                     "upper": 2.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": 0.0001,
+                                    "upper": 10000.0
+                                  },
+                                  "exploration_by_branch": false
                                 }
                               ],
                               "parameter_overrides": {},
@@ -2222,7 +2326,12 @@
                                     "lower": -3.0,
                                     "upper": 3.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": 0.001,
+                                    "upper": 1000.0
+                                  },
+                                  "exploration_by_branch": true
                                 },
                                 {
                                   "name": "band_gap",
@@ -2261,7 +2370,12 @@
                                     "lower": -3000.0,
                                     "upper": 3000.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": -58022.590607750404,
+                                    "upper": 58022.590607750404
+                                  },
+                                  "exploration_by_branch": false
                                 },
                                 {
                                   "name": "fermi_energy",
@@ -2300,7 +2414,12 @@
                                     "lower": -3000.0,
                                     "upper": 3000.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": -92836.14497240065,
+                                    "upper": 92836.14497240065
+                                  },
+                                  "exploration_by_branch": false
                                 },
                                 {
                                   "name": "A",
@@ -2338,7 +2457,12 @@
                                     "lower": 0.0,
                                     "upper": 1000000.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": 1e-06,
+                                    "upper": 10000000000.0
+                                  },
+                                  "exploration_by_branch": false
                                 },
                                 {
                                   "name": "B",
@@ -2376,7 +2500,12 @@
                                     "lower": 0.9,
                                     "upper": 1.1
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": 0.0001,
+                                    "upper": 10000.0
+                                  },
+                                  "exploration_by_branch": false
                                 },
                                 {
                                   "name": "C",
@@ -2412,7 +2541,8 @@
                                     "lower": 0.5,
                                     "upper": 2.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_by_branch": false
                                 },
                                 {
                                   "name": "D",
@@ -2448,7 +2578,8 @@
                                     "lower": 0.5,
                                     "upper": 2.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_by_branch": false
                                 },
                                 {
                                   "name": "F",
@@ -2484,7 +2615,12 @@
                                     "lower": 0.0,
                                     "upper": 100000.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": 3.333333333333333e-09,
+                                    "upper": 33333333.333333332
+                                  },
+                                  "exploration_by_branch": false
                                 },
                                 {
                                   "name": "G",
@@ -2520,7 +2656,12 @@
                                     "lower": 0.5,
                                     "upper": 2.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": 0.0001,
+                                    "upper": 10000.0
+                                  },
+                                  "exploration_by_branch": false
                                 },
                                 {
                                   "name": "m1",
@@ -2559,7 +2700,12 @@
                                     "lower": 0.1,
                                     "upper": 10.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": 0.005,
+                                    "upper": 100.0
+                                  },
+                                  "exploration_by_branch": false
                                 }
                               ],
                               "parameter_overrides": {},
@@ -2790,7 +2936,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "example": "\"a0db179accf153cf6a5e511f66e31e16\""
+                "example": "\"8534048ccd32cc3e56a5faef9cc0c560\""
               }
             }
           },
@@ -9216,6 +9362,21 @@
           "bounds_editable": {
             "type": "boolean",
             "title": "Bounds Editable"
+          },
+          "exploration_bounds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BoundsResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "exploration_by_branch": {
+            "type": "boolean",
+            "title": "Exploration By Branch",
+            "default": false
           }
         },
         "type": "object",
@@ -9235,7 +9396,7 @@
           "bounds_editable"
         ],
         "title": "ParameterResponse",
-        "description": "One parameter of a fit mode.\n\n`display_range` is the control's range as a user sees it, and `core_range` is the same range in\nthe core units of requests and results. Use these two, and do not calculate core values from the\nscales: `display_scale` and `fit_scale`, from control units in `value_range`, are there for\ninformation, as the desktop divides where a multiplication would change the last bit.\n\nIn each range, `step` is the desktop's keyboard increment, not a grid: values between steps are\nvalid, and the default or maximum need not lie on a step.\n\n`scattering` lists the types the parameter applies to, and empty means all of them. A mode with\nno choice of scattering uses all its parameters, whatever they list. A `fixed` parameter is set\nby the user, and a fit does not change it. Requests hold every parameter of a mode, including\nthose of other scattering types. C and D are required only for mixed transport.\n\n`unit` is the unit of the scaled value, and can be `dimensionless` or `unknown`. `display_unit`\nis the one a user sees, and `display_factor` goes from the one to the other: an energy in K is\nshown in eV. `display_range` is already in `display_unit`. `fit_bounds` is in core units, and is\nleft out for a parameter that a fit does not change. `meaning` is English text, for a client\nwith no translation."
+        "description": "One parameter of a fit mode.\n\n`display_range` is the control's range as a user sees it, and `core_range` is the same range in\nthe core units of requests and results. Use these two, and do not calculate core values from the\nscales: `display_scale` and `fit_scale`, from control units in `value_range`, are there for\ninformation, as the desktop divides where a multiplication would change the last bit.\n\nIn each range, `step` is the desktop's keyboard increment, not a grid: values between steps are\nvalid, and the default or maximum need not lie on a step.\n\n`scattering` lists the types the parameter applies to, and empty means all of them. A mode with\nno choice of scattering uses all its parameters, whatever they list. A `fixed` parameter is set\nby the user, and a fit does not change it. Requests hold every parameter of a mode, including\nthose of other scattering types. C and D are required only for mixed transport.\n\n`unit` is the unit of the scaled value, and can be `dimensionless` or `unknown`. `display_unit`\nis the one a user sees, and `display_factor` goes from the one to the other: an energy in K is\nshown in eV. `display_range` is already in `display_unit`. `fit_bounds` is in core units, and is\nleft out for a parameter that a fit does not change. `meaning` is English text, for a client\nwith no translation.\n\n`exploration_bounds` is the wide exploration preset in core units (#261): numerical allowances a\nuser may choose as bounds, which say nothing of a sample, whether a parabolic band suits it, or\nits valley counts. With `exploration_by_branch`, it bounds the magnitude of a signed mass on the\nbranch of its start value's sign, as a fit keeps that branch: [lower, upper] for a positive\nstart and [-upper, -lower] for a negative one. For a `fixed` parameter, it is the range a typed\nvalue may take beyond `display_range`, of either sign with `exploration_by_branch`. Left out\nwhere there is no preset."
       },
       "ParseRequest": {
         "properties": {

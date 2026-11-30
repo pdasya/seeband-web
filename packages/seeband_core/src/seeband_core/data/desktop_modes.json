@@ -1910,6 +1910,19 @@
         "seeband.py:3445",
         "seeband.py:4467"
       ]
+    },
+    {
+      "id": "D24",
+      "title": "SPB A and F take bounds, and a wide exploration preset",
+      "desktop": "SPB A and F have fixed fit bounds of 1 to 1e7, and Advanced options widen only slider ranges, so the fixed SPB mass and every energy stay within the sliders' ±3 mₑ and ±3000 K.",
+      "web": "SPB A and F take a researcher's bounds, as DPB's do. Edit bounds offers wide exploration bounds for every public mode, and a fixed SPB mass may be typed up to 100 mₑ of either sign. Default bounds and control ranges stay the desktop's.",
+      "resolved_by": "#261 (P31)",
+      "source": [
+        "seeband.py:812",
+        "seeband.py:816",
+        "seeband.py:1136",
+        "seeband.py:1140"
+      ]
     }
   ]
 }

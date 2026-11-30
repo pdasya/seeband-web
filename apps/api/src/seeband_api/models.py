@@ -16,6 +16,7 @@ from seeband_core.model_catalog import registry
 from seeband_core.model_descriptions import explicit_dpb_description
 from seeband_core.model_interface import (
     ALL_CURVE_KINDS,
+    Bounds,
     CurveKind,
     DpbParameterization,
     FitMode,
@@ -76,6 +77,14 @@ class ParameterResponse(BaseModel):
     shown in eV. `display_range` is already in `display_unit`. `fit_bounds` is in core units, and is
     left out for a parameter that a fit does not change. `meaning` is English text, for a client
     with no translation.
+
+    `exploration_bounds` is the wide exploration preset in core units (#261): numerical allowances a
+    user may choose as bounds, which say nothing of a sample, whether a parabolic band suits it, or
+    its valley counts. With `exploration_by_branch`, it bounds the magnitude of a signed mass on the
+    branch of its start value's sign, as a fit keeps that branch: [lower, upper] for a positive
+    start and [-upper, -lower] for a negative one. For a `fixed` parameter, it is the range a typed
+    value may take beyond `display_range`, of either sign with `exploration_by_branch`. Left out
+    where there is no preset.
     """
 
     name: str
@@ -92,6 +101,8 @@ class ParameterResponse(BaseModel):
     display_factor: float
     fit_bounds: BoundsResponse | None = None
     bounds_editable: bool
+    exploration_bounds: BoundsResponse | None = None
+    exploration_by_branch: bool = False
 
 
 class DegeneracyResponse(BaseModel):
@@ -229,7 +240,13 @@ def _parameter(spec: ParameterSpec) -> ParameterResponse:
         display_factor=spec.display_factor,
         fit_bounds=BoundsResponse(lower=bounds.lower, upper=bounds.upper) if bounds else None,
         bounds_editable=spec.bounds_editable,
+        exploration_bounds=_bounds(spec.exploration_bounds),
+        exploration_by_branch=spec.exploration_by_branch,
     )
+
+
+def _bounds(bounds: Bounds | None) -> BoundsResponse | None:
+    return None if bounds is None else BoundsResponse(lower=bounds.lower, upper=bounds.upper)
 
 
 def _known_issue(issue: KnownIssue) -> KnownIssueResponse:
