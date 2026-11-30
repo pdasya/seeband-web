@@ -9,6 +9,7 @@ from seeband_core.model_catalog import registry
 from seeband_core.model_descriptions import explicit_dpb_description
 from seeband_core.model_interface import Bounds, CurveRequest, FitMode, ParameterSpec
 from seeband_core.model_scales import core_range
+from seeband_core.transport import band_transport
 
 
 def _ev(bounds: Bounds | None) -> tuple[float, float]:
@@ -162,3 +163,21 @@ def test_a_band_5_ev_away_leaves_the_single_band_seebeck(
     np.testing.assert_allclose(
         dpb.curves["seebeck_v_per_k"], spb.curves["seebeck_v_per_k"], rtol=1e-12, atol=0
     )
+
+
+@pytest.mark.parametrize("scattering_lambda", [0.0, 2.0])
+@pytest.mark.parametrize("reduced", [1e5, 3e5])
+def test_band_quadrature_keeps_its_degenerate_limits(
+    scattering_lambda: float, reduced: float
+) -> None:
+    # The transport quadrature itself, which two-band curves use: S = (π²/3)(k_B/e)(λ+1)/η and
+    # L = (π²/3)(k_B/e)². Both corrections are O(η⁻²), about 3·10⁻¹⁰ at η = 10⁵.
+    _, seebeck, lorenz, _ = band_transport(
+        np.array([10.0]), np.array([reduced]), 1.0, scattering_lambda
+    )
+
+    k = BOLTZMANN_EV_PER_K
+    assert abs(seebeck[0]) == pytest.approx(
+        (np.pi**2 / 3) * k * (scattering_lambda + 1) / reduced, rel=2e-9
+    )
+    assert lorenz[0] == pytest.approx((np.pi**2 / 3) * k**2, rel=2e-9)
