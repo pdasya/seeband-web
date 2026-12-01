@@ -4,6 +4,7 @@ import { describe, expect, test } from "vitest";
 import { MODELS } from "../../e2e/support/models";
 
 import {
+  bandType,
   editableParameters,
   entryRange,
   explorationBounds,
@@ -487,5 +488,30 @@ describe("entryRange", () => {
       minimum: gap.display_range.minimum,
       maximum: gap.display_range.maximum,
     });
+  });
+});
+
+describe("bandType", () => {
+  test("the sign of the SPB mass names its band, and 0 names none", () => {
+    for (const id of ["spb_s", "spb_s_rho", "spb_s_rho_rh"]) {
+      const mass = parameter(id, "band_mass");
+      expect(bandType(mass, 1.01)).toEqual({
+        short: "CB",
+        name: "Conduction band",
+        conduction: true,
+      });
+      expect(bandType(mass, -0.5)).toEqual({
+        short: "VB",
+        name: "Valence band",
+        conduction: false,
+      });
+      expect(bandType(mass, 0)).toBeNull();
+      expect(bandType(mass, Number.NaN)).toBeNull();
+    }
+  });
+
+  test("other parameters have no band label", () => {
+    expect(bandType(parameter("spb_s", "fermi_energy"), 1)).toBeNull();
+    expect(bandType(parameter("dpb_s", "band_gap"), 1)).toBeNull();
   });
 });

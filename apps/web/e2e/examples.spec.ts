@@ -322,7 +322,7 @@ test("the real descriptions fill the parameters", async ({ page }) => {
   ).toHaveValue("vb_cb");
   await page.getByRole("radio", { name: "SPB" }).click();
   await expect(
-    page.getByRole("slider", { name: "m", exact: true }),
+    page.getByRole("slider", { name: "m*/mₑ", exact: true }),
   ).toHaveAttribute("aria-valuemin", "-3");
 });
 
