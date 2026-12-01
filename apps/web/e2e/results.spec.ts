@@ -38,6 +38,7 @@ const PARSED = (quantity: string) => ({
 });
 
 const RESULT = {
+  algorithm: "verified-sequential-v2",
   parameters: { m_eff: 0.5, band_gap: 900, fermi_energy: -50 },
   status: "converged",
   iterations: 5,

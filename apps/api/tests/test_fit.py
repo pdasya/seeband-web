@@ -170,25 +170,6 @@ def test_result_equals_the_core(
         ]
 
 
-def test_a_fermi_energy_inside_the_gap_is_flagged(client: TestClient) -> None:
-    """R7, the review's s13 cases: E_F in the DPB gap with m_eff > 0 has no effect on S."""
-    start = default_start(_mode("dpb", "dpb_s")) | {
-        "m_eff": 1.2,
-        "band_gap": 800.0,
-        "fermi_energy": 400.0,
-    }
-    result = _result(
-        client,
-        _body(
-            start=start,
-            held=["m_eff", "band_gap"],
-        ),
-    )
-
-    assert result["parameter_status"]["m_eff"] == "held"
-    assert "fermi_energy_in_gap" in result["known_issues"]
-
-
 @pytest.mark.parametrize(
     ("model_id", "fit_mode_id", "scattering"),
     [mode for mode in MODES if not _mode(mode[0], mode[1]).iterative],

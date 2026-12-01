@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import type { ModelDescription } from "../src/model/selection";
 
 import { show } from "./support/fitScreen";
 import { fakeFit, clickRun } from "./support/fakeFit";
@@ -35,6 +36,7 @@ const PARSED = (quantity: string) => ({
 });
 
 const RESULT = {
+  algorithm: "verified-sequential-v2",
   parameters: { m_eff: 0.5, band_gap: 900, fermi_energy: -50 },
   status: "converged",
   iterations: 5,
@@ -437,14 +439,27 @@ test("an error with every measured curve marks each RMSE", async ({ page }) => {
 test("an error of the fit alone goes under the fitted values, once", async ({
   page,
 }) => {
-  await open(page, {
-    ...CALC,
-    rmse: RMSE,
-    known_issues: ["fermi_energy_in_gap"],
-  });
-  await finishWith(page, { known_issues: ["fermi_energy_in_gap"] });
+  const fitOnly = {
+    ...SYNTHETIC_SEEBECK_ISSUE,
+    id: "fit_only",
+    curve_kinds: [],
+  };
+  const models = {
+    ...MODELS,
+    models: (MODELS.models as ModelDescription[]).map((model) => ({
+      ...model,
+      fit_modes: model.fit_modes.map((mode) => ({
+        ...mode,
+        known_issues: [...mode.known_issues, fitOnly],
+      })),
+    })),
+  };
+  await open(page, { ...CALC, rmse: RMSE, known_issues: [fitOnly.id] }, models);
+  await finishWith(page, { known_issues: [fitOnly.id] });
 
-  const text = page.getByText(/The 0 K Fermi energy is in the DPB gap/);
+  const text = page.getByText(
+    "Unreliable: A known error applies to this result.",
+  );
   await expect(text).toHaveCount(1);
   await expect(page.locator("dl").getByText("unreliable")).toHaveCount(0);
 

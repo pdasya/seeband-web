@@ -87,6 +87,7 @@ const badge = (page: Page, text: string) =>
   });
 
 const RESULT = {
+  algorithm: "verified-sequential-v2",
   parameters: { m_eff: 0.5, band_gap: 900, fermi_energy: -50 },
   status: "converged",
   iterations: 5,
@@ -360,7 +361,7 @@ test("a single-pass mode shows no counter", async ({ page }) => {
     result: { ...RESULT, iterations: null },
   });
 
-  await expect(badge(page, "Solver finished")).toBeVisible();
+  await expect(badge(page, "Numerically settled")).toBeVisible();
   await expect(page.getByText(/iter/)).toHaveCount(0);
 });
 

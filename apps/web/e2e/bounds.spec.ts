@@ -42,6 +42,7 @@ const PARSED = (quantity: string) => ({
 });
 
 const RESULT = {
+  algorithm: "verified-sequential-v2",
   parameters: { band_gap: 900 },
   status: "converged",
   iterations: 5,
