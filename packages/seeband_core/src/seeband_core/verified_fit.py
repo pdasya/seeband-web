@@ -445,9 +445,14 @@ def _bound_binds(
     measure = np.divide(
         np.abs(gradient), denominator, out=np.zeros_like(gradient), where=denominator > 0
     )
-    # Descent lowers a coordinate with a positive gradient, so it presses on the lower edge.
+    # Descent lowers a coordinate with a positive gradient, so it presses on the lower edge. The
+    # caller keeps only parameters at a public bound, by the tolerance of `at_bounds`, so here it is
+    # enough that this edge is finite and the nearer one: a coordinate tolerance would disagree with
+    # that public one in log coordinates of bounds below 1.
     edge = np.where(gradient > 0.0, lower, upper)
-    touching = np.abs(x - edge) <= 1e-6 * np.maximum(1.0, np.abs(edge))
+    other = np.where(gradient > 0.0, upper, lower)
+    with np.errstate(invalid="ignore"):
+        touching = np.isfinite(edge) & (np.abs(x - edge) <= np.abs(x - other))
     return [bool(t and m > _STATIONARITY_TOL) for t, m in zip(touching, measure, strict=True)]
 
 

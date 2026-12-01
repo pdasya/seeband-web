@@ -89,8 +89,8 @@ export function fitBadge(
 }
 
 /**
- * The symbols of the parameters whose bounds hold a converged verified fit away from the optimum
- * of its data (#325), or null when there are none. The fit still converged, within its bounds.
+ * The symbols of the parameters whose bound holds a converged verified fit (#325): the stage that
+ * fits each would still improve past it. Null when there are none.
  */
 export function boundLimited(fit: FitState): string | null {
   if (

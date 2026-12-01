@@ -12,7 +12,10 @@
   **Numerically settled**. On #265's noise-free acPhDis sample from ±5 %
   starts, B and D (D alone with the signs swapped) are listed, with gradients
   of 0.019 and 0.15; a fit whose truth lies on B's bound lists nothing, with
-  gradients of about 10⁻¹¹. The criterion does not use the residual size,
+  gradients of about 10⁻¹¹ (noise-free data; with noise, noise alone can make
+  a bound active). The flagged endpoint is where the bound holds the fit, not
+  necessarily the best fit inside the bounds: there the truth lies inside
+  them, and bounds of 20–300 % recover it. The criterion does not use the residual size,
   since the data's noise is not known (#179). The convergence certificate,
   termination labels, parameter statuses and fitted values do not change.
 - P35 (#265): verified DPB fits with resistivity under ionized and acPhDis

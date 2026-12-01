@@ -240,7 +240,7 @@ test("a converged verified fit that its bounds limit is a warning, not a settled
     boundLimitedText(
       done({ algorithm: "verified-sequential-v2", diagnostics }),
     ),
-  ).toMatch(/^The bounds of B, D limit this fit/);
+  ).toMatch(/^The bounds of B, D hold this fit/);
   // Only a converged fit is limited: a stalled one says so already.
   expect(
     fitBadge(

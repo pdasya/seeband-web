@@ -861,10 +861,11 @@ export interface components {
          *     `identifiability` is the local assessment of `seeband_core.identifiability` over every fitted
          *     quantity together, for a converged fit only; None otherwise.
          *
-         *     `bound_limited` names the parameters at a bound of a converged fit whose bound holds their stage
-         *     away from its unconstrained optimum (#325): the stage's objective still falls past the bound, by
-         *     more than the stationarity tolerance. The fit is then the best one inside the bounds, and not a
-         *     stationary point of the data's objective, whatever its residuals.
+         *     `bound_limited` names the parameters at a bound of a converged fit whose bound is active (#325):
+         *     the objective of the stage that fits each still falls past the bound, with the other parameters
+         *     held, by more than the stationarity tolerance. The fit stopped where the bound holds it, a
+         *     conditional stage optimum, not necessarily the best fit inside the bounds. Other stages can
+         *     get worse past the bound, and with noisy data noise alone can make a bound active.
          */
         FitDiagnostics: {
             /** Termination */

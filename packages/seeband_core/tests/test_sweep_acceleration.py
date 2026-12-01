@@ -173,3 +173,15 @@ def test_a_bound_binds_only_where_descent_presses_on_it():
     # At a bound, a target inside the bounds pulls inwards, so the bound does not bind.
     residual = x - np.array([0.5, 0.5, 0.5])
     assert verified_fit._bound_binds(jac, residual, x, lower, upper) == [False, False, False]
+
+
+def test_a_bound_binds_by_the_nearer_finite_edge():
+    """A log coordinate of a bound below 1 sits farther from it, in log units, than 1e-6."""
+    jac = np.eye(2)
+    # log(0.0100005) - log(0.01) = 5e-5: the public at-bound test accepts it, so this must too.
+    x = np.log(np.array([0.0100005, 0.5]))
+    lower = np.log(np.array([0.01, 0.1]))
+    upper = np.array([np.log(1.0), np.inf])
+    # Descent lowers the first towards its bound; the second presses on an infinite edge.
+    residual = np.array([1.0, -1.0])
+    assert verified_fit._bound_binds(jac, residual, x, lower, upper) == [True, False]

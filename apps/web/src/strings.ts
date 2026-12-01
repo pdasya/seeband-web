@@ -717,7 +717,7 @@ export const STRINGS = {
       settled:
         "The numerical stop criteria were met; physical adequacy and uncertainty have not been assessed.",
       boundLimited: (names: string) =>
-        `The bounds of ${names} limit this fit: the fit would improve past them. These are the best values inside the bounds, not values the data determine, and the residuals show how far that is from the data. Widen these bounds if they allow it, or treat the model as not describing these data.`,
+        `The bounds of ${names} hold this fit: the stage that fits each of them would still improve past its bound, with the other parameters held where they are. The fit stopped there, so better values may exist inside or beyond the bounds. Widen these bounds if the physics allows it, or try other starts.`,
       boundLimitedShort: (names: string) => `Limited by the bounds of ${names}`,
     },
     review: {

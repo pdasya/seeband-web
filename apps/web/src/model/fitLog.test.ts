@@ -190,7 +190,7 @@ test("the verified log names the bounds that limit a converged fit (#325)", () =
   ).toEqual({
     title: "Settled at a bound",
     text: expect.stringMatching(
-      /^The bounds of B, D limit this fit: the fit would improve past them\./,
+      /^The bounds of B, D hold this fit: the stage that fits each of them would still improve past its bound/,
     ) as unknown,
   });
 });
