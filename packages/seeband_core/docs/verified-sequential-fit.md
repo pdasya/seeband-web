@@ -1,10 +1,9 @@
 # Verified sequential fitting (P19/P6)
 
-Core `0.2.0` defaults to `verified-sequential-v2`. Requests may explicitly select
-`legacy-sequential-v1` to reproduce the core 0.1.4 fitting path. A failed or
-stalled verified fit never silently falls back to legacy. The result records
-the algorithm that actually ran; historical results without this information
-remain unknown.
+Core `0.2.0` made `verified-sequential-v2` the default, and it is now the only
+SPB and DPB method: `legacy-sequential-v1`, the core 0.1.4 fitting path, was
+removed. The result records the algorithm that ran. The app opens a historical
+session whose fit was legacy, or names no method, without that fit result.
 
 ## Preserved scientific contract
 

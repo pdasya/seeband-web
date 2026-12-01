@@ -279,11 +279,12 @@ that amplitude direction. Neither result establishes physical fit validity.
 The general numerical defect remains P19 (#176); this diagnostic exception
 does not repair it, change the estimator or supply a physical acceptance gate.
 
-## Explicit legacy and verified fitting (P19)
+## Legacy and verified fitting (P19)
 
-Since core 0.2.0, historical estimator replays in `test_golden_regression.py`
-request `legacy-sequential-v1` explicitly. The Desktop/P8/P11/P13 artifacts
-are preserved. The P14 section below defines how changed outputs are compared
+From core 0.2.0 the historical estimator replays in `test_golden_regression.py`
+requested `legacy-sequential-v1` explicitly. That method was removed later, so
+the recorded fit calls are now only inputs, and only curve calls replay. The
+Desktop/P8/P11/P13 artifacts are preserved. The P14 section below defines how changed outputs are compared
 with that evidence. The Verified estimator has its own numerical checks.
 New verified-sequential-v2 tests independently check profiling, final conditional
 consistency, public-R bounds/held values and physical limits. New implementation

@@ -87,6 +87,5 @@ confirmation and the #71 parity gate remain pending.
 Core `0.2.0`'s default `verified-sequential-v2` uses public R for every optimized,
 held, bounded and returned DPB mass coordinate, converting R/N only at the
 physical kernel. This completes the iterative part of P6 for the verified
-route. The historical captures above and the explicit legacy-sequential-v1
-route retain their original coordinate behavior. The legacy warning is not
-emitted by verified fits. See [P19](verified-sequential-fit.md).
+route. The historical captures above keep their original coordinate behavior.
+The legacy route and its warning were removed later. See [P19](verified-sequential-fit.md).

@@ -92,11 +92,10 @@ edge, having started 6 K above it. Both fits took 2 iterations.
 The start matters near the band edge. In the app, with the same bounds and
 S + ρ + $R_H$:
 
-| $E_F$ start          | Method              | Outcome                                                                                          |
-| -------------------- | ------------------- | ------------------------------------------------------------------------------------------------ |
-| 1.08 eV, at the edge | Verified sequential | Failed                                                                                           |
-| 1.09 eV, 116 K above | Verified sequential | Failed                                                                                           |
-| 1.08 eV, at the edge | Legacy sequential   | stopped after 2 iterations with A, B and $m_1$ at their bounds, $E_g$ = 1.35 eV, RMSE S 162 µV/K |
+| $E_F$ start          | Method              | Outcome |
+| -------------------- | ------------------- | ------- |
+| 1.08 eV, at the edge | Verified sequential | Failed  |
+| 1.09 eV, 116 K above | Verified sequential | Failed  |
 
 A check with `seeband_core` directly, S + ρ with the same bounds and $E_F$
 started 5.8 K above the band edge, ended at the same values from $E_g$ = 1.0,
@@ -170,8 +169,7 @@ Wider bounds, once with **S + ρ** and the two files above, once with
    by Enter.
 4. Press **Run fit**, then **Parameters to file** for the full values.
 
-For the other starts, type 1,08 or 1,09 for $E_F$ in step 3, and for the last
-choose **Legacy sequential** under **Fitting method**.
+For the other starts, type 1,08 or 1,09 for $E_F$ in step 3.
 
 ## References
 

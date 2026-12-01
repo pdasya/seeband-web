@@ -450,7 +450,6 @@ test("explicit fit, calculation and diagram agree on band identity, SI density a
     ...STATE,
     selection: {
       ...STATE.selection,
-      algorithm: "legacy-sequential-v1" as const,
       parameterization: "explicit_density_v1" as const,
       bandConfiguration: "cb_cb" as const,
       netElectronDensityPerM3: 2e24,
