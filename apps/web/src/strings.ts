@@ -938,7 +938,7 @@ export const STRINGS = {
       "known_issue.interpolation_extrapolates":
         "Interpolation made up points beyond the data, and they count in the RMSE and in a fit.",
       "known_issue.three_band_near_coincident_edges":
-        "All three bands are of one type, with edges closer than the energy of the highest temperature. Their masses, weights and the amplitude can trade off almost freely, so the data may not set them separately.",
+        "All three bands are of one type, with edges closer than the energy of the highest temperature. Their masses, weights and any amplitude can trade off almost freely, so the data may not set them separately.",
     },
     iterations: "Iterations",
     noIterations: "—",
@@ -956,7 +956,7 @@ export const STRINGS = {
       stoppedAtStart:
         "The fit was stopped before its first result, so these are the values it started from.",
       notDetermined:
-        "The data do not determine every fitted parameter, so these values are one of a set that fits as well, not a unique result.",
+        "The data do not determine every fitted parameter: they fit about as well along some direction near these values, so they are not a unique result.",
       failed:
         "The fit failed, so these are not a fitted result: they are its start values or those of its last iteration.",
     },

@@ -9,9 +9,10 @@
   least-squares problem over every fitted quantity with the fixed SI residual
   scales of the verified fit. A fit whose identifiability assessment finds a
   parameter not determined now ends with the new status `not_determined`
-  ("Parameters not uniquely determined") rather than as converged. On
-  synthetic three-band data with Hall it recovers every free parameter to
-  10⁻⁸ relative; on an exactly flat case (three CB bands at one edge with
+  ("Parameters not uniquely determined") rather than as converged, and a
+  solver exit that fails the verified fit's stationarity check is `stalled`. On
+  noise-free synthetic three-band data with Hall and b₂, b₃ held it recovers
+  every free parameter to 10⁻⁸ relative; on an exactly flat case (three CB bands at one edge with
   m₁, M₂ and b₂ free) it reports `not_determined` with the near-coincident
   caution. Ionized impurities answer 422 `three_band_ionized_unavailable`.
   `GET /api/models` without that parameterization is unchanged, and the app

@@ -443,8 +443,10 @@ b3. Energies are in K from the edge of band 1. Scattering is `acPh`, `dis` or
 `acPhDis`; `ionized` answers 422 with the detail code
 `three_band_ionized_unavailable`. Fits must send
 `algorithm: "joint-least-squares-v1"`, which no other model takes, and bounds
-for every fitted parameter that is not held. Masses, weights, crossover ratios
-and amplitudes need nonnegative bounds; edges and the Fermi energy are signed.
+for every fitted parameter that is not held. Masses and amplitudes need
+positive bounds, weights and crossover ratios nonnegative ones; edges and the
+Fermi energy are signed. A solver exit that fails the stationarity check of
+the verified fit ends as `stalled`.
 A fit whose identifiability assessment finds a parameter not determined ends
 with status `not_determined` and the message "Parameters not uniquely
 determined". There is no initial guess and no stability diagnostic for three

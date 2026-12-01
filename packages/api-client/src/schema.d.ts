@@ -1058,9 +1058,9 @@ export interface components {
          *     `stalled` is a usable endpoint that did not converge. `iteration_limit`
          *     is not a converged result. `not_determined` comes only from the three-band joint fit,
          *     `joint-least-squares-v1`: the solver ended, but the identifiability assessment found a
-         *     parameter the data do not determine, so the values are one point of a set that fits as well,
-         *     with message "Parameters not uniquely determined". `failed` returns the start values, with
-         *     fixed text in `message`.
+         *     parameter the data do not determine: the data fit about as well along some direction near
+         *     this result, with message "Parameters not uniquely determined". `failed` returns the start
+         *     values, with fixed text in `message`.
          *     `iterations` is left out for a single-pass mode. A value that is not finite is null.
          *
          *     In the legacy method, `parameter_errors` holds standard errors from the last solver run of

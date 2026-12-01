@@ -281,12 +281,26 @@ bounded least-squares problem over every measured quantity of the mode, from
 the researcher's start values and bounds, with no initial guess. Each residual
 is in SI units times a fixed scale: $10^6$ for S in V/K, $10^8$ for ρ in Ω·m
 and $10^{10}$ for $R_H$ in m³/C, the scales of the verified two-band fit.
-$m_1$ is fitted only with Hall data, and $b_2$, $b_3$ only with resistivity.
-At the result, the local identifiability assessment looks at the same
-residuals. When it finds a parameter the data do not determine, the fit
-reports _Parameters not uniquely determined_ instead of a settled result:
-the values are then one point of a set that fits as well. Its other
+In one joint problem these scales also weigh S, ρ and $R_H$ against each
+other, a choice with no physical justification of its own yet.
+$m_1$ is fitted only with Hall data, and $b_2$, $b_3$ only with resistivity;
+their default bounds, 0.9 to 1.1, keep $b_i$ near 1 unless the researcher
+widens them. In S-only, the fixed $b_i$ still set the band weights for
+acoustic phonons or alloy disorder, so the result rests on the values chosen;
+acPh + dis S-only ignores them.
+A solver exit counts as settled only when the projected gradient at the
+result passes the same stationarity check as the verified fit; otherwise the
+fit is reported as stalled. At a settled result, the local identifiability
+assessment looks at the same residuals, but weighs each quantity by the noise
+estimated from its own residuals, which includes any misfit of the model.
+When it finds a parameter the data do not determine, the fit reports
+_Parameters not uniquely determined_ instead of a settled result: the data
+then fit about as well along some direction near this result. Its other
 parameters keep their own statuses, which are conditional on that one.
+The electronic thermal conductivity $\kappa_e = L\sigma T$ leaves out the
+bipolar term, as for two bands
+([#312](https://github.com/pdasya/seeband-web/issues/312)); with bands of both
+types it can be large.
 
 ## Band diagram
 

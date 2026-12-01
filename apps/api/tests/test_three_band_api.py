@@ -216,6 +216,7 @@ def test_a_fit_runs_the_joint_fit_and_reports_its_algorithm(client: TestClient) 
         ({"scattering": "ionized"}, "three_band_ionized_unavailable"),
         ({"bounds": FIT_BOUNDS | {"b2.mass_ratio": {"lower": -1.0, "upper": 20.0}}}, None),
         ({"bounds": {k: v for k, v in FIT_BOUNDS.items() if k != "A"}}, "missing_bounds"),
+        ({"bounds": FIT_BOUNDS | {"A": {"lower": 0.0, "upper": 1e6}}}, "nonpositive_bound"),
     ],
 )
 def test_invalid_fits_are_refused_before_they_run(

@@ -272,3 +272,57 @@ def test_a_start_outside_the_model_fails_without_values_from_the_fit():
     result = MODEL.fit(request)
     assert result.status == "failed"
     assert result.parameters == start
+
+
+def test_a_trial_outside_the_model_never_wins_over_large_residuals():
+    """Numerics review of #330: with R_H residuals far above 1e6, a fixed penalty was cheaper than
+    the start, so the solver stepped out of the model and the fit failed from a valid start."""
+    structure = BandStructure(("cb", "cb", "cb"), (1, 1, 1))
+    truth = {k: v for k, v in TRUE.items() if not k.endswith("crossover_ratio") and k != "F"}
+    truth |= {"fermi_energy": 3.0, "b2.edge_offset_k": 400.0, "b3.edge_offset_k": 900.0}
+    free = {
+        "fermi_energy": Bounds(-1000, 1000),
+        "A": Bounds(1e3, 1e6),
+        "b2.mass_ratio": Bounds(0.05, 20),
+    }
+    request = FitRequest(
+        "tpb_s_rho_rh",
+        measurements("tpb_s_rho_rh", truth, structure, noise=1e-3),
+        truth | {"fermi_energy": 200.0, "A": 2e4},
+        free,
+        "acPh",
+        held=frozenset(set(truth) - set(free)),
+        band_structure=structure,
+    )
+    result = MODEL.fit(request)
+    assert result.status != "failed"
+    assert result.parameters["fermi_energy"] == pytest.approx(3.0, abs=5.0)
+
+
+def test_a_parameter_at_a_bound_of_zero_is_reported_at_its_bound():
+    start = {k: v for k, v in TRUE.items() if not k.endswith("crossover_ratio") and k != "F"}
+    # b₃ = 0 in truth, and its lower bound is 0: the fit ends on that bound.
+    truth = start | {"b3.weight": 0.0}
+    request = FitRequest(
+        "tpb_s_rho",
+        measurements("tpb_s_rho", truth),
+        start,
+        {"b3.weight": Bounds(0.0, 2.0)},
+        "acPh",
+        held=frozenset(
+            {
+                "fermi_energy",
+                "b2.edge_offset_k",
+                "b3.edge_offset_k",
+                "b2.mass_ratio",
+                "b3.mass_ratio",
+                "b2.weight",
+                "A",
+            }
+        ),
+        band_structure=MIXED,
+    )
+    result = MODEL.fit(request)
+    assert result.status == "converged"
+    assert result.at_bounds == ("b3.weight",)
+    assert result.parameter_status["b3.weight"] == "at_bound"

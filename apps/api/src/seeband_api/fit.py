@@ -179,9 +179,9 @@ class FitResponse(BaseModel):
     `stalled` is a usable endpoint that did not converge. `iteration_limit`
     is not a converged result. `not_determined` comes only from the three-band joint fit,
     `joint-least-squares-v1`: the solver ended, but the identifiability assessment found a
-    parameter the data do not determine, so the values are one point of a set that fits as well,
-    with message "Parameters not uniquely determined". `failed` returns the start values, with
-    fixed text in `message`.
+    parameter the data do not determine: the data fit about as well along some direction near
+    this result, with message "Parameters not uniquely determined". `failed` returns the start
+    values, with fixed text in `message`.
     `iterations` is left out for a single-pass mode. A value that is not finite is null.
 
     In the legacy method, `parameter_errors` holds standard errors from the last solver run of
@@ -388,8 +388,18 @@ def _check_bounds(body: FitApiRequest, fit_mode: FitMode) -> list[ErrorDetail]:
     if body.explicit_settings() is not None:
         magnitudes = ("mass_ratio", "m1", "A", "F", "B", "G")
     elif body.model == THREE_BAND_MODEL:
-        # Every three-band parameter but the energies is a magnitude.
+        # Every three-band parameter but the energies is a magnitude. Masses and amplitudes must
+        # be positive, as the model has no result at 0; weights and crossover ratios may be 0.
         magnitudes = tuple(name for name in body.bounds if name not in _THREE_BAND_ENERGIES)
+        for name in magnitudes:
+            if (name in ("A", "F") or "mass" in name) and body.bounds[name].lower == 0:
+                details.append(
+                    invalid(
+                        "nonpositive_bound",
+                        "Use positive bounds for masses and amplitudes",
+                        ["bounds", name, "lower"],
+                    )
+                )
     for name in magnitudes:
         if name in body.bounds and body.bounds[name].lower < 0:
             details.append(

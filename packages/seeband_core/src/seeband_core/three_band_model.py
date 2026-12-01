@@ -8,10 +8,13 @@ its mass ratio and weight are 1.
 The fit is `joint-least-squares-v1`: one bounded least-squares problem over every quantity the mode
 fits, with the fixed absolute residual scales of the verified fit (10⁶ for S in V/K, 10⁸ for ρ in
 Ω·m, 10¹⁰ for R_H in m³/C), from the researcher's start values and bounds. There is no initial
-guess. At the result, the local identifiability assessment (#180) looks at the same residuals. A
-converged fit in which that assessment finds any parameter not determined (a rank-deficient
-direction or a relative error above 100 %) reports `not_determined` instead of `converged`
-("Parameters not uniquely determined"), and those parameters get the `not_determined` status.
+guess. A solver exit counts as converged only when the scaled projected gradient at the result
+passes the verified fit's stationarity check; otherwise the fit is `stalled`. At a converged
+result, the local identifiability assessment (#180) looks at the same residuals, though it weighs
+each quantity by the noise estimated from its own residuals, not by the fixed scales. A converged
+fit in which that assessment finds any parameter not determined (a rank-deficient direction or a
+relative error above 100 %) reports `not_determined` instead of `converged` ("Parameters not
+uniquely determined"), and those parameters get the `not_determined` status.
 Ionized impurities are not offered for three bands (TDD §11).
 """
 
@@ -58,6 +61,7 @@ from seeband_core.model_interface import (
 )
 from seeband_core.model_scales import BOLTZMANN_EV_PER_K, ENERGY_DISPLAY_UNIT
 from seeband_core.parameter_status import parameter_statuses
+from seeband_core.verified_fit import _STATIONARITY_TOL, _projected_optimality
 
 MODEL_ID = "tpb"
 ALGORITHM: FitAlgorithm = "joint-least-squares-v1"
@@ -71,13 +75,25 @@ _QUANTITY_KEYS: dict[Quantity, str] = {
 }
 # The fixed absolute residual scales of the verified fit (P19), for S, ρ and R_H in SI.
 RESIDUAL_SCALES: dict[Quantity, float] = {"seebeck": 1e6, "resistivity": 1e8, "hall": 1e10}
-# A trial outside the model's domain (no root, no carriers) gets this scaled residual per point,
-# far above any fitted one, so the solver steps back. Its Jacobian there is not meaningful.
-_OUTSIDE_DOMAIN_RESIDUAL = 1e6
-_MAX_EVALUATIONS = 4000
+# A trial outside the model's domain (no root, no carriers) gets a constant scaled residual per
+# point, sized so that its cost is at least this many times the start's. TRF accepts only steps
+# that lower the cost, so it never accepts such a trial. Its Jacobian there is not meaningful.
+_OUTSIDE_DOMAIN_COST_FACTOR = 100.0
+_OUTSIDE_DOMAIN_FLOOR = 1e6
+# Solver evaluations, not counting the finite-difference Jacobian's p more for each: about
+# 300 × (p + 1) forward solves, which keeps a 10-parameter fit well inside the 180 s fit timeout.
+_MAX_EVALUATIONS = 300
+# A coordinate this close to 0 or 1 on its unit interval is at its bound.
+_AT_BOUND_UNIT = 1e-8
 _ENERGIES = ("fermi_energy", "b2.edge_offset_k", "b3.edge_offset_k")
 _AMPLITUDE = {"acPh": "A", "acPhDis": "A", "dis": "F"}
-_DOMAIN_ERRORS: tuple[type[Exception], ...] = (mm.ChemicalPotentialError, ValueError)
+
+
+class _OutsideDomain(Exception):
+    """The forward model has no result at a trial: no μ, no carriers, or a non-finite value."""
+
+
+_DOMAIN_ERRORS: tuple[type[Exception], ...] = (_OutsideDomain,)
 
 NEAR_COINCIDENT_EDGES = "three_band_near_coincident_edges"
 _ALL_KINDS: tuple[CurveKind, ...] = (
@@ -539,6 +555,7 @@ class _JointFit:
         # A positive interval over more than a decade is fitted in its logarithm.
         self.log = {n: bounds[n].lower > 0 and bounds[n].upper / bounds[n].lower > 10 for n in free}
         self.outside = 0
+        self.penalty = _OUTSIDE_DOMAIN_FLOOR
         self.grid = np.unique(np.concatenate([t for t, _ in data.values()]))
         self.index = {q: np.searchsorted(self.grid, t) for q, (t, _) in data.items()}
 
@@ -561,16 +578,21 @@ class _JointFit:
         }
 
     def predict(self, values: Mapping[str, float]) -> dict[Quantity, np.ndarray]:
-        composition = composition_from(self.request.band_structure, values)
         key = _MODE_KEYS[self.mode.id]
         amplitude = _amplitude(self.scattering, values)
-        # One solve on the union of every quantity's temperatures; each takes its own points.
-        curves = composition_curves(composition, self.grid, self.scattering, key, amplitude)
+        try:
+            # The checks of the start and bounds have passed, so a ValueError here is the model's
+            # domain at these values, such as a density overflow.
+            composition = composition_from(self.request.band_structure, values)
+            # One solve on the union of every quantity's temperatures; each takes its own points.
+            curves = composition_curves(composition, self.grid, self.scattering, key, amplitude)
+        except (mm.ChemicalPotentialError, ValueError) as error:
+            raise _OutsideDomain from error
         out: dict[Quantity, np.ndarray] = {}
         for q in self.data:
             prediction = np.asarray(curves[_QUANTITY_KEYS[q]], dtype=float)[self.index[q]]
             if not np.isfinite(prediction).all():
-                raise mm.ChemicalPotentialError(None, "nonfinite prediction")
+                raise _OutsideDomain
             out[q] = prediction
         return out
 
@@ -583,15 +605,23 @@ class _JointFit:
             found = self.residuals(self.values(x))
         except _DOMAIN_ERRORS:
             self.outside += 1
-            return np.full(sum(len(v) for _, v in self.data.values()), _OUTSIDE_DOMAIN_RESIDUAL)
+            return np.full(sum(len(v) for _, v in self.data.values()), self.penalty)
         return np.concatenate([found[q] * RESIDUAL_SCALES[q] for q in self.data])
 
     def run(self) -> FitResult:
         x0 = np.array([self._to_unit(n, self.start[n]) for n in self.free])
         try:
             first = self._scaled(x0)
-            if self.outside:
-                raise mm.ChemicalPotentialError(None, "the start values are outside the model")
+        except _DOMAIN_ERRORS:
+            return self._failed()
+        if self.outside:
+            return self._failed()
+        # Cost n·p²/2 at least the factor times the start's ‖r₀‖²/2.
+        self.penalty = max(
+            _OUTSIDE_DOMAIN_FLOOR,
+            float(np.sqrt(_OUTSIDE_DOMAIN_COST_FACTOR / first.size) * np.linalg.norm(first)),
+        )
+        try:
             solution = least_squares(
                 self._scaled,
                 x0,
@@ -605,18 +635,22 @@ class _JointFit:
             )
         except _DOMAIN_ERRORS:
             return self._failed()
-        del first
         values = self.values(solution.x)
         try:
             final = self.residuals(values)
         except _DOMAIN_ERRORS:
             return self._failed()
         status: FitStatus = "converged" if solution.status > 0 else "iteration_limit"
+        # An xtol or ftol exit does not certify a stationary point; audit it as the verified fit
+        # does, with the solver's own Jacobian at the result, in unit coordinates.
+        zeros, ones = np.zeros_like(solution.x), np.ones_like(solution.x)
+        stationarity = _projected_optimality(solution.jac, solution.fun, solution.x, zeros, ones)
+        if status == "converged" and not stationarity <= _STATIONARITY_TOL:
+            status = "stalled"
         at_bounds = tuple(
             n
-            for n in self.free
-            if _at_bound(values[n], self.bounds[n].lower)
-            or _at_bound(values[n], self.bounds[n].upper)
+            for n, u in zip(self.free, solution.x, strict=True)
+            if u <= _AT_BOUND_UNIT or u >= 1.0 - _AT_BOUND_UNIT
         )
         identifiability: Identifiability | None = None
         undetermined: tuple[str, ...] = ()
@@ -680,7 +714,7 @@ class _JointFit:
                 termination=str(solution.message),
                 stage_consistent=status != "iteration_limit",
                 objectives={"joint": float(2 * solution.cost)},
-                optimality={"joint": float(solution.optimality)},
+                optimality={"joint": stationarity},
                 evaluations=int(solution.nfev),
                 recoveries=self.outside,
                 residuals=residuals,
@@ -712,10 +746,6 @@ class _JointFit:
             algorithm=ALGORITHM,
             parameter_status=statuses,
         )
-
-
-def _at_bound(value: float, bound: float) -> bool:
-    return abs(value - bound) <= 1e-6 * max(abs(bound), 1e-12)
 
 
 __all__ = [
