@@ -603,35 +603,11 @@ def dpb_chemPot_diagnostics(
     return _chemical_potential_diagnostics(temp_array, meff, fermi_energy, gap, degen)
 
 
-# Calculates the signed density imbalance of a single band at a temperature T
-def spb_chemPot(eta_here: np.ndarray, temp: float, band_mass: float, fermi_energy: float) -> float:
-    """Signed SPB density residual; compatibility helper for external callers."""
-    result = spb_carCon(eta_here[0], band_mass, temp) - spb_carCon(fermi_energy, band_mass, 0)
-    return float(result)
-
-
 # Calculates the temperature-dependent chemical potential of a single band
 def spb_chemPot_vs_temp(
     temp_array: np.ndarray, band_mass: float, fermi_energy: float
 ) -> np.ndarray:
     return spb_chemPot_diagnostics(temp_array, band_mass, fermi_energy).chemical_potential
-
-
-# Calculates the chemical potential of two bands at a temperature T with variable degeneracy ratio
-# degen
-def dpb_chemPot(
-    eta_here: np.ndarray, temp: float, gap: float, meff: float, fermi_energy: float, degen: float
-) -> float:
-    """Signed DPB density residual; compatibility helper for external callers."""
-    result = (
-        (-1) * spb_carCon(eta_here[0], -1, temp)
-        + np.sign(meff) * spb_carCon(eta_here[0] - gap, meff * degen ** (5 / 3), temp)
-        - (
-            (-1) * spb_carCon(fermi_energy, -1, 0)
-            + np.sign(meff) * spb_carCon(fermi_energy - gap, meff * degen ** (5 / 3), 0)
-        )
-    )
-    return float(result)
 
 
 # Calculates the temperature-dependent chemical potential of two bands
