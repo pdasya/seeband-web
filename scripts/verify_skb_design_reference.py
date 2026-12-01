@@ -121,14 +121,18 @@ def table_checks(all_rows=False):
             grid_delta = max(abs(a - b) for a, b in zip(result, fine, strict=True))
             tail_delta = max(abs(a - b) for a, b in zip(fine, extended, strict=True))
             print(f"Grid change={grid_delta:.3e}; tail change={tail_delta:.3e}")
-            # Regression anchors use the imported historical core constants.
-            # 1e-9 relative exceeds measured grid/tail error and is far below the
-            # ~1e-6 change caused by accidentally retaining the modern kB value.
+            # Regression anchors use the imported core constants, CODATA 2022
+            # since #316. The earlier anchors, (-1.9837855013717587,
+            # 1.3600869936445175, 0.9522765632389062) at 350 K and
+            # (4.77681594357335, 1.1422377403061614, 0.038761516675358654) at
+            # 300 K, used CODATA 2014 kB and me and differ by up to 1.3e-6.
+            # 1e-9 relative exceeds measured grid/tail error and is far below
+            # that ~1e-6 change between constant sets.
             if all_rows and temperature in (350, 300):
                 expected_core = (
-                    (-1.9837855013717587, 1.3600869936445175, 0.9522765632389062)
+                    (-1.983784063904367, 1.3600870575730852, 0.9522753322585457)
                     if temperature == 350
-                    else (4.77681594357335, 1.1422377403061614, 0.038761516675358654)
+                    else (4.77681701828924, 1.1422377676033464, 0.03876149027574691)
                 )
                 assert max(relative_errors(extended, expected_core)) < 1e-9
                 print("PASS fixed core-output anchor (1e-9 relative tolerance)")
