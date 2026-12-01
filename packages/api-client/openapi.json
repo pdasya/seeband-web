@@ -2105,7 +2105,6 @@
                               ],
                               "default_scattering": "acPh",
                               "iterative": true,
-                              "threshold": 0.1,
                               "max_iterations": 1000,
                               "degeneracy": {
                                 "band_1_default": 1.0,
@@ -2707,7 +2706,6 @@
                               ],
                               "default_scattering": "acPh",
                               "iterative": true,
-                              "threshold": 0.1,
                               "max_iterations": 20,
                               "degeneracy": {
                                 "band_1_default": 1.0,
@@ -2915,7 +2913,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "example": "\"ff014fc3a8397b8091a96e2a45e7cc74\""
+                "example": "\"a8543854973d54f129712deccbd37b8a\""
               }
             }
           },
@@ -8467,17 +8465,6 @@
             "type": "boolean",
             "title": "Iterative"
           },
-          "threshold": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Threshold"
-          },
           "max_iterations": {
             "anyOf": [
               {
@@ -8576,7 +8563,7 @@
           "stages"
         ],
         "title": "FitModeResponse",
-        "description": "One way of fitting a model.\n\nA client must not offer a mode with `disabled`. `disabled_by` names the `known_issues` that say\nwhy. `iterative` tells whether an iteration count means anything. `threshold`, a relative\nchange, and `max_iterations` are what an iterative fit uses, and a request cannot change them.\n`scattering` is empty when a mode has no choice of scattering. `stages` are the solver runs of\na fit, in their order. `band_2_edge` names the parameter whose core value is the edge of band 2\nabove that of band 1, in K, and is left out for a mode with one band.\n`parameter_overrides` replaces or appends parameters by name for the selected scattering\nbefore filtering applicability. Missing overrides preserve the base parameter metadata."
+        "description": "One way of fitting a model.\n\nA client must not offer a mode with `disabled`. `disabled_by` names the `known_issues` that say\nwhy. `iterative` tells whether an iteration count means anything. `max_iterations` is the most\nsweeps an iterative fit takes, and a request cannot change it.\n`scattering` is empty when a mode has no choice of scattering. `stages` are the solver runs of\na fit, in their order. `band_2_edge` names the parameter whose core value is the edge of band 2\nabove that of band 1, in K, and is left out for a mode with one band.\n`parameter_overrides` replaces or appends parameters by name for the selected scattering\nbefore filtering applicability. Missing overrides preserve the base parameter metadata."
       },
       "FitResponse": {
         "properties": {

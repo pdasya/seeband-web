@@ -1019,8 +1019,8 @@ export interface components {
          * @description One way of fitting a model.
          *
          *     A client must not offer a mode with `disabled`. `disabled_by` names the `known_issues` that say
-         *     why. `iterative` tells whether an iteration count means anything. `threshold`, a relative
-         *     change, and `max_iterations` are what an iterative fit uses, and a request cannot change them.
+         *     why. `iterative` tells whether an iteration count means anything. `max_iterations` is the most
+         *     sweeps an iterative fit takes, and a request cannot change it.
          *     `scattering` is empty when a mode has no choice of scattering. `stages` are the solver runs of
          *     a fit, in their order. `band_2_edge` names the parameter whose core value is the edge of band 2
          *     above that of band 1, in K, and is left out for a mode with one band.
@@ -1044,8 +1044,6 @@ export interface components {
             default_scattering?: string | null;
             /** Iterative */
             iterative: boolean;
-            /** Threshold */
-            threshold?: number | null;
             /** Max Iterations */
             max_iterations?: number | null;
             degeneracy?: components["schemas"]["DegeneracyResponse"] | null;
@@ -2241,7 +2239,7 @@ export interface operations {
                 headers: {
                     /** @example no-cache */
                     "Cache-Control"?: string;
-                    /** @example "ff014fc3a8397b8091a96e2a45e7cc74" */
+                    /** @example "a8543854973d54f129712deccbd37b8a" */
                     ETag?: string;
                     [name: string]: unknown;
                 };

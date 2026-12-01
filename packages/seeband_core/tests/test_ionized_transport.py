@@ -127,10 +127,6 @@ def test_verified_fit_recovers_ionized_conductivity_amplitude(model_id):
     assert result.status == "converged", result.message
     assert result.parameters["A"] == pytest.approx(p["A"], rel=1e-10)
     assert result.diagnostics.residuals["resistivity"].relative_l2 < 1e-10
-    from dataclasses import replace
-
-    with pytest.raises(ValueError, match="requires verified-sequential-v2"):
-        model.fit(replace(request))
 
 
 def test_ionized_initial_estimate_uses_its_scattering_exponent():

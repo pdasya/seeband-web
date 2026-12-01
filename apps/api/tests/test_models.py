@@ -77,26 +77,24 @@ def test_all_current_modes_are_enabled(modes: dict[str, dict[str, Any]]) -> None
 
 
 @pytest.mark.parametrize(
-    ("name", "iterative", "threshold", "max_iterations"),
+    ("name", "iterative", "max_iterations"),
     [
-        ("spb_s", False, None, None),
-        ("spb_s_rho", False, None, None),
-        ("dpb_s", False, None, None),
-        ("dpb_s_rho", True, 0.1, 1000),
-        ("dpb_s_rho_rh", True, 0.1, 20),
+        ("spb_s", False, None),
+        ("spb_s_rho", False, None),
+        ("dpb_s", False, None),
+        ("dpb_s_rho", True, 1000),
+        ("dpb_s_rho_rh", True, 20),
     ],
 )
 def test_single_pass_and_iterative_modes(
     modes: dict[str, dict[str, Any]],
     name: str,
     iterative: bool,
-    threshold: float | None,
     max_iterations: int | None,
 ) -> None:
     mode = modes[name]
 
     assert mode["iterative"] is iterative
-    assert mode.get("threshold") == threshold
     assert mode.get("max_iterations") == max_iterations
 
 
@@ -205,7 +203,6 @@ def _check_mode(mode: dict[str, Any], fit_mode: FitMode) -> None:
     assert mode["quantities"] == list(fit_mode.quantities)
     assert mode["scattering"] == list(fit_mode.scattering)
     assert mode.get("default_scattering") == fit_mode.default_scattering
-    assert mode.get("threshold") == fit_mode.threshold
     assert mode.get("max_iterations") == fit_mode.max_iterations
     assert mode["curve_kinds"] == list(fit_mode.curve_kinds)
     if fit_mode.degeneracy is None:
@@ -290,7 +287,6 @@ def test_values_that_the_real_models_share_are_not_assumed() -> None:
     fit_mode = replace(
         made_up.fit_modes[0],
         iterative=True,
-        threshold=0.25,
         max_iterations=7,
         degeneracy=Degeneracy(2, 3),
     )
@@ -301,7 +297,6 @@ def test_values_that_the_real_models_share_are_not_assumed() -> None:
     assert model.default_max_temperature_k == 20
     assert model.default_curve_points == 5
     [mode] = model.fit_modes
-    assert mode.threshold == 0.25
     assert mode.max_iterations == 7
     assert mode.degeneracy is not None
     assert (mode.degeneracy.band_1_default, mode.degeneracy.band_2_default) == (2, 3)

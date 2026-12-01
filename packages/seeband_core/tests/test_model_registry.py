@@ -341,28 +341,26 @@ def test_mass_meanings_state_the_web_conventions() -> None:
 
 
 @pytest.mark.parametrize(
-    ("fit_mode_id", "quantities", "iterative", "threshold", "max_iterations", "degeneracy"),
+    ("fit_mode_id", "quantities", "iterative", "max_iterations", "degeneracy"),
     [
-        ("spb_s", ("seebeck",), False, None, None, None),
-        ("spb_s_rho", ("seebeck", "resistivity"), False, None, None, None),
-        ("spb_s_rho_rh", ("seebeck", "resistivity", "hall"), False, None, None, None),
-        ("dpb_s", ("seebeck",), False, None, None, Degeneracy(1, 1)),
-        ("dpb_s_rho", ("seebeck", "resistivity"), True, 0.1, 1000, Degeneracy(1, 1)),
-        ("dpb_s_rho_rh", ("seebeck", "resistivity", "hall"), True, 0.1, 20, Degeneracy(1, 1)),
+        ("spb_s", ("seebeck",), False, None, None),
+        ("spb_s_rho", ("seebeck", "resistivity"), False, None, None),
+        ("spb_s_rho_rh", ("seebeck", "resistivity", "hall"), False, None, None),
+        ("dpb_s", ("seebeck",), False, None, Degeneracy(1, 1)),
+        ("dpb_s_rho", ("seebeck", "resistivity"), True, 1000, Degeneracy(1, 1)),
+        ("dpb_s_rho_rh", ("seebeck", "resistivity", "hall"), True, 20, Degeneracy(1, 1)),
     ],
 )
 def test_fit_modes_are_as_written_here(
     fit_mode_id: str,
     quantities: tuple[str, ...],
     iterative: bool,
-    threshold: float | None,
     max_iterations: int | None,
     degeneracy: Degeneracy | None,
 ) -> None:
     fit_mode = fit_mode_named(fit_mode_id)
     assert fit_mode.quantities == quantities
     assert fit_mode.iterative is iterative
-    assert fit_mode.threshold == threshold
     assert fit_mode.max_iterations == max_iterations
     assert fit_mode.degeneracy == degeneracy
 

@@ -5,7 +5,8 @@
 - Core, API and app: the legacy fitting method, `legacy-sequential-v1`, is
   removed. Every SPB and DPB fit uses `verified-sequential-v2`, whose results
   do not change. The API refuses `legacy-sequential-v1` with 422, its fit
-  responses no longer have `last_changes`, and the known issue
+  responses no longer have `last_changes`, fit modes no longer describe the
+  legacy stop `threshold`, which no fit used, and the known issue
   `dpb_loop_degeneracy`, which only the legacy fit raised, is gone. The app no
   longer shows a fitting method choice or the method under a fit, and exports
   name the method of a fit that ran. A session file whose fit was legacy, or

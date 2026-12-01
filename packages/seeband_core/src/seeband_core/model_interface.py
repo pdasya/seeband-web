@@ -198,7 +198,6 @@ class FitMode:
     scattering: tuple[str, ...] = ()
     default_scattering: str | None = None
     iterative: bool = False
-    threshold: float | None = None
     max_iterations: int | None = None
     degeneracy: Degeneracy | None = None
     curve_kinds: tuple[CurveKind, ...] = ("measured",)

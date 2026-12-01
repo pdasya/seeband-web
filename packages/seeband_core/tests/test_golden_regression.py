@@ -675,12 +675,9 @@ def fit_request(fit_mode: str, call: dict[str, Any]) -> FitRequest:
     if "initial_mass1" in a:
         start["m1"] = a["initial_mass1"]
         bounds |= named_bounds(("m1",), a["limits_mass1"])
-    if "threshold" in a:
+    if "max_num_iterations" in a:
         described = default_registry.get("dpb").describe().fit_mode(fit_mode)
-        assert (a["threshold"], a["max_num_iterations"]) == (
-            described.threshold,
-            described.max_iterations,
-        )
+        assert a["max_num_iterations"] == described.max_iterations
     return FitRequest(
         fit_mode,
         measurements,

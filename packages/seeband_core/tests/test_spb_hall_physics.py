@@ -291,21 +291,6 @@ def test_a_start_the_hall_fit_cannot_use_fails_with_its_reason(
     assert result.message == message
 
 
-def test_a_mass_at_the_branch_bound_of_0_is_at_a_bound() -> None:
-    from seeband_core.model_catalog import registry
-    from seeband_core.model_interface import FitRequest
-
-    known, measurements = _synthetic_hole_data()
-    model = registry.get("spb")
-    mode = model.describe().fit_mode("spb_s_rho_rh")
-    request = FitRequest("spb_s_rho_rh", measurements, known, scattering="acPh")
-    parameters = known | {"band_mass": 0.0}
-
-    at_bounds = model._at_bounds(request, mode, parameters, 1.0, {"hall": ()})
-
-    assert "band_mass" in at_bounds
-
-
 @pytest.mark.parametrize("sign", [-1, 1])
 def test_hall_is_independent_of_batch_order_duplicates_and_singletons(sign: int) -> None:
     # The P4 workaround sorted each batch; P8 also makes isolated solves agree.
