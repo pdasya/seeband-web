@@ -22,6 +22,9 @@ from seeband_core.model_scales import default_start
 
 EXAMPLE = Path(__file__).parent / "fixtures" / "examples" / "01_Fe2VAl09Si01"
 
+# Three bands have their own tests, in test_three_band_model.py.
+SPB_DPB = tuple(d for d in registry.descriptions() if d.id in ("spb", "dpb"))
+
 
 @contextlib.contextmanager
 def _as_before(monkeypatch: pytest.MonkeyPatch) -> Any:
@@ -88,7 +91,7 @@ def _variations(fit_mode: Any) -> list[int]:
 
 def _cases() -> list[tuple[str, str, str | None, str, int, float]]:
     cases = []
-    for description in registry.descriptions():
+    for description in SPB_DPB:
         for fit_mode in description.fit_modes:
             variations = _variations(fit_mode)
             for scattering in fit_mode.scattering or (None,):
@@ -109,7 +112,7 @@ def test_the_comparison_covers_every_mode_scattering_and_kind() -> None:
     covered = {(model, mode, scattering, kind) for model, mode, scattering, kind, *_ in CASES}
     expected = {
         (description.id, fit_mode.id, scattering, kind)
-        for description in registry.descriptions()
+        for description in SPB_DPB
         for fit_mode in description.fit_modes
         for scattering in fit_mode.scattering or (None,)
         for kind in fit_mode.curve_kinds
@@ -120,7 +123,7 @@ def test_the_comparison_covers_every_mode_scattering_and_kind() -> None:
 def test_each_variation_that_touches_a_mode_changes_its_input() -> None:
     # Dropping duplicates must not drop a branch: if a default moves onto a variation's value, the
     # variation stops testing anything, and this fails so that the variations can be updated.
-    for description in registry.descriptions():
+    for description in SPB_DPB:
         for fit_mode in description.fit_modes:
             names = {spec.name for spec in fit_mode.parameters}
             touching = [

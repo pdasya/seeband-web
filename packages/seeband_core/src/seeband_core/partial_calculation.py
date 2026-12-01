@@ -265,6 +265,7 @@ def partial_rmse(
             request.band_2_degeneracy,
             points,
             explicit_bands=request.explicit_bands,
+            band_structure=request.band_structure,
         )
 
     try:

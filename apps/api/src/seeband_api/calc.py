@@ -302,6 +302,7 @@ async def post_calc(body: CalcRequest, pool: CalcPoolDep, max_points: MaxPointsD
         scattering=body.scattering,
         kind=body.kind,
         explicit_bands=body.explicit_settings(),
+        band_structure=body.band_structure(),
         band_1_degeneracy=body.band_1_degeneracy,
         band_2_degeneracy=body.band_2_degeneracy,
         extrapolated=body.extrapolated,

@@ -18,7 +18,6 @@ from seeband_core.model_interface import (
     ALL_CURVE_KINDS,
     Bounds,
     CurveKind,
-    DpbParameterization,
     FitMode,
     IssueCondition,
     IssueSeverity,
@@ -36,6 +35,7 @@ from seeband_core.model_scales import (
     display_range,
 )
 
+from seeband_api.request_checks import THREE_BAND_MODEL, Parameterization
 from seeband_api.routing import api_router
 
 # Clients revalidate, as a client holding old descriptions could offer a mode that is now disabled.
@@ -333,16 +333,21 @@ def build_models_response(descriptions: Iterable[ModelDescription]) -> ModelsRes
 
 
 @cache
-def _registry_response(parameterization: DpbParameterization = "legacy_fermi") -> ModelsResponse:
+def _registry_response(parameterization: Parameterization = "legacy_fermi") -> ModelsResponse:
+    """The models that take `parameterization`: `band_composition_v1` lists only three bands, and
+    the others list SPB and DPB, with DPB in that parameterization."""
+    if parameterization == "band_composition_v1":
+        return build_models_response(d for d in registry.descriptions() if d.id == THREE_BAND_MODEL)
     return build_models_response(
         explicit_dpb_description(parameterization == "explicit_fermi_v1")
         if d.id == "dpb" and parameterization != "legacy_fermi"
         else d
         for d in registry.descriptions()
+        if d.id != THREE_BAND_MODEL
     )
 
 
-def _registry_etag(parameterization: DpbParameterization = "legacy_fermi") -> str:
+def _registry_etag(parameterization: Parameterization = "legacy_fermi") -> str:
     body = _registry_response(parameterization).model_dump_json(exclude_none=True)
     return f'"{sha256(body.encode()).hexdigest()[:32]}"'
 
@@ -371,7 +376,7 @@ def _registry_example() -> dict[str, Any]:
 )
 async def get_models(
     response: Response,
-    parameterization: DpbParameterization = "legacy_fermi",
+    parameterization: Parameterization = "legacy_fermi",
     if_none_match: Annotated[str | None, Header()] = None,
 ) -> ModelsResponse | Response:
     etag = _registry_etag(parameterization)

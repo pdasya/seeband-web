@@ -258,13 +258,15 @@ export interface components {
              * @default legacy_fermi
              * @enum {string}
              */
-            parameterization?: "legacy_fermi" | "explicit_density_v1" | "explicit_fermi_v1";
+            parameterization?: "legacy_fermi" | "explicit_density_v1" | "explicit_fermi_v1" | "band_composition_v1";
             /** Band Configuration */
             band_configuration?: ("vb_vb" | "vb_cb" | "cb_cb") | null;
             /** Net Electron Density Per M3 */
             net_electron_density_per_m3?: number | null;
             /** Carrier Type */
             carrier_type?: ("p" | "n") | null;
+            /** Bands */
+            bands?: components["schemas"]["BandInput"][] | null;
             /** Fit Mode */
             fit_mode: string;
             /** Parameters */
@@ -322,6 +324,19 @@ export interface components {
             known_issues: string[];
             /** Reference Mass Assumed */
             reference_mass_assumed: boolean;
+        };
+        /**
+         * BandInput
+         * @description One band of a composition: its type, `vb` or `cb`, and its valley count without spin.
+         */
+        BandInput: {
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "vb" | "cb";
+            /** Valleys */
+            valleys: number;
         };
         /** BoundsInput */
         BoundsInput: {
@@ -390,13 +405,15 @@ export interface components {
              * @default legacy_fermi
              * @enum {string}
              */
-            parameterization?: "legacy_fermi" | "explicit_density_v1" | "explicit_fermi_v1";
+            parameterization?: "legacy_fermi" | "explicit_density_v1" | "explicit_fermi_v1" | "band_composition_v1";
             /** Band Configuration */
             band_configuration?: ("vb_vb" | "vb_cb" | "cb_cb") | null;
             /** Net Electron Density Per M3 */
             net_electron_density_per_m3?: number | null;
             /** Carrier Type */
             carrier_type?: ("p" | "n") | null;
+            /** Bands */
+            bands?: components["schemas"]["BandInput"][] | null;
             /** Fit Mode */
             fit_mode: string;
             /** Scattering */
@@ -774,6 +791,11 @@ export interface components {
          *
          *     `held` names fitted parameters to keep at their start values: the fit finds only the others.
          *     A name the mode does not fit, for the scattering type, or every fitted parameter, is refused.
+         *
+         *     Three bands, `model` `tpb` with `band_composition_v1`, fit with `joint-least-squares-v1` only:
+         *     one bounded least-squares problem over every quantity of the mode, each residual in SI units
+         *     times a fixed scale (S 1e6, rho 1e8, R_H 1e10). They have no ionized scattering, refused with
+         *     `three_band_ionized_unavailable`, and no stability diagnostics.
          * @example {
          *       "band_1_degeneracy": 1,
          *       "band_2_degeneracy": 1,
@@ -828,13 +850,15 @@ export interface components {
              * @default legacy_fermi
              * @enum {string}
              */
-            parameterization?: "legacy_fermi" | "explicit_density_v1" | "explicit_fermi_v1";
+            parameterization?: "legacy_fermi" | "explicit_density_v1" | "explicit_fermi_v1" | "band_composition_v1";
             /** Band Configuration */
             band_configuration?: ("vb_vb" | "vb_cb" | "cb_cb") | null;
             /** Net Electron Density Per M3 */
             net_electron_density_per_m3?: number | null;
             /** Carrier Type */
             carrier_type?: ("p" | "n") | null;
+            /** Bands */
+            bands?: components["schemas"]["BandInput"][] | null;
             /** Fit Mode */
             fit_mode: string;
             /** Scattering */
@@ -871,7 +895,7 @@ export interface components {
              * @default verified-sequential-v2
              * @enum {string}
              */
-            algorithm?: "verified-sequential-v2" | "legacy-sequential-v1";
+            algorithm?: "verified-sequential-v2" | "legacy-sequential-v1" | "joint-least-squares-v1";
         };
         /**
          * FitDiagnostics
@@ -1032,7 +1056,11 @@ export interface components {
          *
          *     `converged` means numerical termination, not physical adequacy or identification.
          *     `stalled` is a usable endpoint that did not converge. `iteration_limit`
-         *     is not a converged result. `failed` returns the start values, with fixed text in `message`.
+         *     is not a converged result. `not_determined` comes only from the three-band joint fit,
+         *     `joint-least-squares-v1`: the solver ended, but the identifiability assessment found a
+         *     parameter the data do not determine: the data fit about as well along some direction near
+         *     this result, with message "Parameters not uniquely determined". `failed` returns the start
+         *     values, with fixed text in `message`.
          *     `iterations` is left out for a single-pass mode. A value that is not finite is null.
          *
          *     In the legacy method, `parameter_errors` holds standard errors from the last solver run of
@@ -1108,7 +1136,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "converged" | "iteration_limit" | "stopped" | "failed" | "stalled";
+            status: "converged" | "iteration_limit" | "stopped" | "failed" | "stalled" | "not_determined";
             /** Iterations */
             iterations?: number | null;
             /** Message */
@@ -1128,7 +1156,7 @@ export interface components {
              * @default legacy-sequential-v1
              * @enum {string}
              */
-            algorithm?: "verified-sequential-v2" | "legacy-sequential-v1";
+            algorithm?: "verified-sequential-v2" | "legacy-sequential-v1" | "joint-least-squares-v1";
             diagnostics?: components["schemas"]["FitDiagnostics"] | null;
             /** Parameter Status */
             parameter_status: {
@@ -1160,7 +1188,7 @@ export interface components {
              * Centre Status
              * @enum {string}
              */
-            centre_status: "converged" | "iteration_limit" | "stopped" | "failed" | "stalled";
+            centre_status: "converged" | "iteration_limit" | "stopped" | "failed" | "stalled" | "not_determined";
             /** Centre */
             centre: {
                 [key: string]: number;
@@ -1289,13 +1317,15 @@ export interface components {
              * @default legacy_fermi
              * @enum {string}
              */
-            parameterization?: "legacy_fermi" | "explicit_density_v1" | "explicit_fermi_v1";
+            parameterization?: "legacy_fermi" | "explicit_density_v1" | "explicit_fermi_v1" | "band_composition_v1";
             /** Band Configuration */
             band_configuration?: ("vb_vb" | "vb_cb" | "cb_cb") | null;
             /** Net Electron Density Per M3 */
             net_electron_density_per_m3?: number | null;
             /** Carrier Type */
             carrier_type?: ("p" | "n") | null;
+            /** Bands */
+            bands?: components["schemas"]["BandInput"][] | null;
             /** Fit Mode */
             fit_mode: string;
             /** Scattering */
@@ -1332,7 +1362,7 @@ export interface components {
              * @default verified-sequential-v2
              * @enum {string}
              */
-            algorithm?: "verified-sequential-v2" | "legacy-sequential-v1";
+            algorithm?: "verified-sequential-v2" | "legacy-sequential-v1" | "joint-least-squares-v1";
             /** Values */
             values: {
                 [key: string]: number;
@@ -1477,13 +1507,15 @@ export interface components {
              * @default legacy_fermi
              * @enum {string}
              */
-            parameterization?: "legacy_fermi" | "explicit_density_v1" | "explicit_fermi_v1";
+            parameterization?: "legacy_fermi" | "explicit_density_v1" | "explicit_fermi_v1" | "band_composition_v1";
             /** Band Configuration */
             band_configuration?: ("vb_vb" | "vb_cb" | "cb_cb") | null;
             /** Net Electron Density Per M3 */
             net_electron_density_per_m3?: number | null;
             /** Carrier Type */
             carrier_type?: ("p" | "n") | null;
+            /** Bands */
+            bands?: components["schemas"]["BandInput"][] | null;
             /** Scattering */
             scattering?: string | null;
             /** Temperature K */
@@ -2098,7 +2130,7 @@ export interface components {
                 [key: string]: number;
             };
             /** Status */
-            status: ("converged" | "iteration_limit" | "stopped" | "failed" | "stalled") | null;
+            status: ("converged" | "iteration_limit" | "stopped" | "failed" | "stalled" | "not_determined") | null;
             /** Skipped */
             skipped: ("too_few_points" | "not_converged" | "budget") | null;
             /** By Parameter */
@@ -2194,7 +2226,7 @@ export interface operations {
     get_models: {
         parameters: {
             query?: {
-                parameterization?: "legacy_fermi" | "explicit_density_v1" | "explicit_fermi_v1";
+                parameterization?: "legacy_fermi" | "explicit_density_v1" | "explicit_fermi_v1" | "band_composition_v1";
             };
             header?: {
                 "if-none-match"?: string | null;

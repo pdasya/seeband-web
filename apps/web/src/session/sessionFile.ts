@@ -330,7 +330,14 @@ const isSelection = shape({
 
 const isResult = shape({
   parameters: recordOf(orNull(isNumber)),
-  status: oneOf("converged", "iteration_limit", "stopped", "failed", "stalled"),
+  status: oneOf(
+    "converged",
+    "iteration_limit",
+    "stopped",
+    "failed",
+    "stalled",
+    "not_determined",
+  ),
   core_version: optional(isString),
   iterations: optional(orNull(isInteger)),
   message: optional(orNull(isString)),

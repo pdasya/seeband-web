@@ -95,6 +95,12 @@ function endOf(
       text: STRINGS.fit.diagnostics.stalled,
     };
   }
+  if (status === "not_determined") {
+    return {
+      title: STRINGS.status.notDetermined,
+      text: STRINGS.fit.endNotes.notDetermined,
+    };
+  }
   if (
     fit.status === "done" &&
     fit.result.algorithm === "verified-sequential-v2" &&

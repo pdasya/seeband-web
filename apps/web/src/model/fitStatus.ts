@@ -54,6 +54,9 @@ export function fitBadge(
       if (status === "iteration_limit") {
         return { status: "iterationLimit" };
       }
+      if (status === "not_determined") {
+        return { status: "notDetermined" };
+      }
       if (status === "failed") {
         return { status: "failed" };
       }

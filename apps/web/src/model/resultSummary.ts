@@ -60,6 +60,8 @@ export function fitEndNote(
       return text.diagnostics.stalled;
     case "iteration_limit":
       return text.endNotes.iterationLimit(maxIterations);
+    case "not_determined":
+      return text.endNotes.notDetermined;
     case "stopped":
       return text.endNotes.stopped;
     case "failed":

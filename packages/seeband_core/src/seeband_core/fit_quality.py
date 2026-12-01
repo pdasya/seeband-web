@@ -5,7 +5,14 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from seeband_core.model_interface import CurveRequest, ExplicitBands, Measurement, Model, Quantity
+from seeband_core.model_interface import (
+    BandStructure,
+    CurveRequest,
+    ExplicitBands,
+    Measurement,
+    Model,
+    Quantity,
+)
 
 CURVE_NAMES: Mapping[Quantity, str] = {
     "seebeck": "seebeck_v_per_k",
@@ -57,10 +64,12 @@ def curve_rmse(
     points: int = RMSE_GRID_POINTS,
     *,
     explicit_bands: ExplicitBands | None = None,
+    band_structure: BandStructure | None = None,
 ) -> dict[Quantity, Rmse]:
     """Return the RMSE of a model against each measured quantity, for any parameters.
 
-    Built-in SPB/DPB kernels evaluate at each quantity's measured temperatures.
+    Built-in SPB/DPB kernels and three bands, with `band_structure`, evaluate at each quantity's
+    measured temperatures.
     Other registered models retain interpolation from a curve grid; `points`
     controls that fallback only. Pass only the data inside the intended fit range.
     """
@@ -69,8 +78,26 @@ def curve_rmse(
     for quantity, measurement in measurements.items():
         measurement.check(quantity)
     from seeband_core.band_models import DpbModel, SpbModel
+    from seeband_core.three_band_model import ThreeBandModel
     from seeband_core.verified_fit import evaluate
 
+    results: dict[Quantity, Rmse] = {}
+    if isinstance(model, ThreeBandModel):
+        for quantity, measurement in measurements.items():
+            values = model.measured_values(
+                fit_mode,
+                parameters,
+                measurement.temperature_k,
+                scattering,
+                band_structure,
+                (quantity,),
+            )[quantity]
+            results[quantity] = (
+                Rmse(None, "%")
+                if quantity != "seebeck" and np.any(measurement.values == 0)
+                else rmse(quantity, values, measurement.values)
+            )
+        return results
     if isinstance(model, SpbModel | DpbModel):
         mode = model.describe().fit_mode(fit_mode)
         if scattering is None and mode.scattering and not mode.id.endswith("_s"):
@@ -81,7 +108,6 @@ def curve_rmse(
             if band_1_degeneracy <= 0 or band_2_degeneracy <= 0:
                 raise ValueError("Band degeneracies must be positive")
             ratio = band_2_degeneracy / band_1_degeneracy
-        results: dict[Quantity, Rmse] = {}
         for quantity, measurement in measurements.items():
             if quantity not in mode.quantities:
                 raise ValueError(f"Fit mode {fit_mode} has no curve for {quantity}")
@@ -120,7 +146,6 @@ def curve_rmse(
             band_2_degeneracy,
         )
     )
-    results = {}
     for quantity, measurement in measurements.items():
         if CURVE_NAMES[quantity] not in curve.curves:
             raise ValueError(f"Fit mode {fit_mode} has no curve for {quantity}")

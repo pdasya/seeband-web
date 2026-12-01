@@ -94,6 +94,7 @@ def post_band_diagram(body: BandDiagramRequest) -> BandDiagramResponse:
                 fit_mode=fit_mode.id,
                 parameters=body.parameters,
                 explicit_bands=body.explicit_settings(),
+                band_structure=body.band_structure(),
                 band_1_degeneracy=body.band_1_degeneracy,
                 band_2_degeneracy=body.band_2_degeneracy,
             )

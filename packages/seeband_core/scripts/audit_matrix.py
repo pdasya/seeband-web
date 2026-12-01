@@ -356,6 +356,8 @@ def registry_entries() -> list[tuple[str, str, str]]:
     return [
         (description.id, mode.id, mechanism)
         for description in registry.descriptions()
+        # The audit covers SPB and DPB; three bands need a band structure (#282).
+        if description.id in ("spb", "dpb")
         for mode in description.fit_modes
         for mechanism in mode.scattering
     ]
