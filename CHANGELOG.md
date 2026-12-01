@@ -16,9 +16,10 @@
   point where all the data fit better than the result by more than 3.84, it
   offers that point as a start for a new fit. On the review's s13b case
   (synthetic, E_F = −50 K in band 1, start and result in the gap) the E_F
-  profile finds such a point in each of 10 draws, and the verified fit from
-  there converges within 5 % of all three true values every time; the
-  extended test runs 40 draws. Fitted values, objectives, bounds and
+  profile finds such a point in all 40 draws, and the verified fit from
+  there converges out of the gap every time, within 5 % of all three true
+  values in 39 (in the other, E_F = −52.6 K, 5.2 % off), which meets the
+  issue's 38 of 40. Fitted values, objectives, bounds and
   tolerances of the fit itself do not change.
 - P35 (#265): verified DPB fits with resistivity under ionized and acPhDis
   scattering no longer drift away from their own solution where it can be

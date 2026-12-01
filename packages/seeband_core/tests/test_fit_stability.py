@@ -197,24 +197,28 @@ def _recovered(values) -> bool:
     )
 
 
-def _check_s13b(cases: list[tuple]) -> None:
-    """A trapped fit's E_F profile finds a better start, and the same fit from there recovers."""
+def _check_s13b(cases: list[tuple], at_least: int) -> None:
+    """The issue's acceptance: at least `at_least` land within 5 %, counting a trapped fit that the
+    same fit recovers from the E_F profile's better start. A trapped fit always gets that start."""
+    recovered = 0
     for model, request, result, stability in cases:
         if _recovered(result.parameters):
+            recovered += 1
             continue
         assert fermi_energy_in_gap(result.parameters)
         (profile,) = (p for p in stability.profiles if p.parameter == "fermi_energy")
         assert profile.better_start is not None
         refit = model.fit(dataclasses.replace(request, start=dict(profile.better_start)))
         assert refit.status == "converged"
-        assert _recovered(refit.parameters)
         assert not fermi_energy_in_gap(refit.parameters)
+        recovered += _recovered(refit.parameters)
+    assert recovered >= at_least
 
 
 def test_s13b_a_trapped_fit_is_led_out_of_the_gap():
-    _check_s13b(_s13b(2))
+    _check_s13b(_s13b(2), 2)
 
 
 @pytest.mark.extended
 def test_s13b_all_40_trapped_fits_are_led_out_of_the_gap():
-    _check_s13b(_s13b(40))
+    _check_s13b(_s13b(40), 38)
