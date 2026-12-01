@@ -2922,6 +2922,1625 @@
                         "per_kelvin": 8.617333262145179e-05
                       }
                     }
+                  },
+                  "band_composition": {
+                    "summary": "parameterization=band_composition_v1",
+                    "value": {
+                      "models": [
+                        {
+                          "id": "tpb",
+                          "name": "Three parabolic bands",
+                          "default_min_temperature_k": 50.0,
+                          "default_max_temperature_k": 800.0,
+                          "default_curve_points": 50,
+                          "has_initial_guess": false,
+                          "fit_modes": [
+                            {
+                              "id": "tpb_s",
+                              "quantities": [
+                                "seebeck"
+                              ],
+                              "parameters": [
+                                {
+                                  "name": "fermi_energy",
+                                  "meaning": "Zero-temperature Fermi energy relative to band 1",
+                                  "unit": "K",
+                                  "role": "fitted",
+                                  "scattering": [],
+                                  "value_range": {
+                                    "minimum": -3000.0,
+                                    "maximum": 3000.0,
+                                    "step": 1.0,
+                                    "default": 100.0
+                                  },
+                                  "display_range": {
+                                    "minimum": -0.25851999786435537,
+                                    "maximum": 0.25851999786435537,
+                                    "step": 8.617333262145179e-05,
+                                    "default": 0.008617333262145178
+                                  },
+                                  "core_range": {
+                                    "minimum": -3000.0,
+                                    "maximum": 3000.0,
+                                    "step": 1.0,
+                                    "default": 100.0
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "eV",
+                                  "display_factor": 8.617333262145179e-05,
+                                  "fit_bounds": {
+                                    "lower": -3000.0,
+                                    "upper": 3000.0
+                                  },
+                                  "bounds_editable": true,
+                                  "exploration_by_branch": false
+                                },
+                                {
+                                  "name": "b2.edge_offset_k",
+                                  "meaning": "Band offset E₂ − E₁",
+                                  "unit": "K",
+                                  "role": "fitted",
+                                  "scattering": [],
+                                  "value_range": {
+                                    "minimum": -35000.0,
+                                    "maximum": 35000.0,
+                                    "step": 10.0,
+                                    "default": 500.0
+                                  },
+                                  "display_range": {
+                                    "minimum": -3.0160666417508124,
+                                    "maximum": 3.0160666417508124,
+                                    "step": 0.0008617333262145179,
+                                    "default": 0.04308666631072589
+                                  },
+                                  "core_range": {
+                                    "minimum": -35000.0,
+                                    "maximum": 35000.0,
+                                    "step": 10.0,
+                                    "default": 500.0
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "eV",
+                                  "display_factor": 8.617333262145179e-05,
+                                  "fit_bounds": {
+                                    "lower": -35000.0,
+                                    "upper": 35000.0
+                                  },
+                                  "bounds_editable": true,
+                                  "exploration_by_branch": false
+                                },
+                                {
+                                  "name": "b3.edge_offset_k",
+                                  "meaning": "Band offset E₃ − E₁",
+                                  "unit": "K",
+                                  "role": "fitted",
+                                  "scattering": [],
+                                  "value_range": {
+                                    "minimum": -35000.0,
+                                    "maximum": 35000.0,
+                                    "step": 10.0,
+                                    "default": -500.0
+                                  },
+                                  "display_range": {
+                                    "minimum": -3.0160666417508124,
+                                    "maximum": 3.0160666417508124,
+                                    "step": 0.0008617333262145179,
+                                    "default": -0.04308666631072589
+                                  },
+                                  "core_range": {
+                                    "minimum": -35000.0,
+                                    "maximum": 35000.0,
+                                    "step": 10.0,
+                                    "default": -500.0
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "eV",
+                                  "display_factor": 8.617333262145179e-05,
+                                  "fit_bounds": {
+                                    "lower": -35000.0,
+                                    "upper": 35000.0
+                                  },
+                                  "bounds_editable": true,
+                                  "exploration_by_branch": false
+                                },
+                                {
+                                  "name": "b1.mass_me",
+                                  "meaning": "Single-valley mass m₁ of band 1",
+                                  "unit": "m_e",
+                                  "role": "fixed",
+                                  "scattering": [],
+                                  "value_range": {
+                                    "minimum": 0.1,
+                                    "maximum": 10.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_range": {
+                                    "minimum": 0.1,
+                                    "maximum": 10.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "core_range": {
+                                    "minimum": 0.1,
+                                    "maximum": 10.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "m_e",
+                                  "display_factor": 1.0,
+                                  "bounds_editable": false,
+                                  "exploration_by_branch": false
+                                },
+                                {
+                                  "name": "b2.mass_ratio",
+                                  "meaning": "Single-valley mass ratio m2/m₁",
+                                  "unit": "dimensionless",
+                                  "role": "fitted",
+                                  "scattering": [],
+                                  "value_range": {
+                                    "minimum": 0.01,
+                                    "maximum": 100.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_range": {
+                                    "minimum": 0.01,
+                                    "maximum": 100.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "core_range": {
+                                    "minimum": 0.01,
+                                    "maximum": 100.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "dimensionless",
+                                  "display_factor": 1.0,
+                                  "fit_bounds": {
+                                    "lower": 0.01,
+                                    "upper": 100.0
+                                  },
+                                  "bounds_editable": true,
+                                  "exploration_by_branch": false
+                                },
+                                {
+                                  "name": "b3.mass_ratio",
+                                  "meaning": "Single-valley mass ratio m3/m₁",
+                                  "unit": "dimensionless",
+                                  "role": "fitted",
+                                  "scattering": [],
+                                  "value_range": {
+                                    "minimum": 0.01,
+                                    "maximum": 100.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_range": {
+                                    "minimum": 0.01,
+                                    "maximum": 100.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "core_range": {
+                                    "minimum": 0.01,
+                                    "maximum": 100.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "dimensionless",
+                                  "display_factor": 1.0,
+                                  "fit_bounds": {
+                                    "lower": 0.01,
+                                    "upper": 100.0
+                                  },
+                                  "bounds_editable": true,
+                                  "exploration_by_branch": false
+                                },
+                                {
+                                  "name": "b2.weight",
+                                  "meaning": "Relative channel factor b2 of band 2",
+                                  "unit": "dimensionless",
+                                  "role": "fixed",
+                                  "scattering": [],
+                                  "value_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 10000.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 10000.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "core_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 10000.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "dimensionless",
+                                  "display_factor": 1.0,
+                                  "bounds_editable": false,
+                                  "exploration_by_branch": false
+                                },
+                                {
+                                  "name": "b3.weight",
+                                  "meaning": "Relative channel factor b3 of band 3",
+                                  "unit": "dimensionless",
+                                  "role": "fixed",
+                                  "scattering": [],
+                                  "value_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 10000.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 10000.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "core_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 10000.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "dimensionless",
+                                  "display_factor": 1.0,
+                                  "bounds_editable": false,
+                                  "exploration_by_branch": false
+                                },
+                                {
+                                  "name": "b1.crossover_ratio",
+                                  "meaning": "τ_ac/τ_dis of band 1 at 300 K",
+                                  "unit": "dimensionless",
+                                  "role": "fixed",
+                                  "scattering": [
+                                    "acPhDis"
+                                  ],
+                                  "value_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 100.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 100.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "core_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 100.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "dimensionless",
+                                  "display_factor": 1.0,
+                                  "bounds_editable": false,
+                                  "exploration_by_branch": false
+                                },
+                                {
+                                  "name": "b2.crossover_ratio",
+                                  "meaning": "τ_ac/τ_dis of band 2 at 300 K",
+                                  "unit": "dimensionless",
+                                  "role": "fixed",
+                                  "scattering": [
+                                    "acPhDis"
+                                  ],
+                                  "value_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 100.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 100.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "core_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 100.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "dimensionless",
+                                  "display_factor": 1.0,
+                                  "bounds_editable": false,
+                                  "exploration_by_branch": false
+                                },
+                                {
+                                  "name": "b3.crossover_ratio",
+                                  "meaning": "τ_ac/τ_dis of band 3 at 300 K",
+                                  "unit": "dimensionless",
+                                  "role": "fixed",
+                                  "scattering": [
+                                    "acPhDis"
+                                  ],
+                                  "value_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 100.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 100.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "core_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 100.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "dimensionless",
+                                  "display_factor": 1.0,
+                                  "bounds_editable": false,
+                                  "exploration_by_branch": false
+                                }
+                              ],
+                              "parameter_overrides": {},
+                              "scattering": [
+                                "acPh",
+                                "dis",
+                                "acPhDis"
+                              ],
+                              "default_scattering": "acPh",
+                              "iterative": false,
+                              "curve_kinds": [
+                                "measured",
+                                "seebeck_by_band",
+                                "chemical_potential",
+                                "carrier_concentration_by_band"
+                              ],
+                              "curves": [
+                                {
+                                  "kind": "measured",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "seebeck",
+                                  "available": false,
+                                  "reason": "same_as_measured",
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "seebeck_by_band",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "chemical_potential",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "electrical_conductivity",
+                                  "available": false,
+                                  "reason": "needs_resistivity",
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "electrical_conductivity_by_band",
+                                  "available": false,
+                                  "reason": "needs_resistivity",
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "thermal_conductivity",
+                                  "available": false,
+                                  "reason": "needs_resistivity",
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "carrier_concentration_by_band",
+                                  "available": true,
+                                  "relative": true
+                                },
+                                {
+                                  "kind": "lorenz_number",
+                                  "available": false,
+                                  "reason": "needs_resistivity",
+                                  "relative": false
+                                }
+                              ],
+                              "disabled": false,
+                              "disabled_by": [],
+                              "known_issues": [
+                                {
+                                  "id": "three_band_near_coincident_edges",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.three_band_near_coincident_edges",
+                                  "fixed_by": "#282",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured",
+                                    "seebeck",
+                                    "seebeck_by_band",
+                                    "chemical_potential",
+                                    "electrical_conductivity",
+                                    "electrical_conductivity_by_band",
+                                    "thermal_conductivity",
+                                    "carrier_concentration_by_band",
+                                    "lorenz_number"
+                                  ],
+                                  "columns": [],
+                                  "affects_fit": true
+                                }
+                              ],
+                              "stages": [],
+                              "band_2_edge": "b2.edge_offset_k"
+                            },
+                            {
+                              "id": "tpb_s_rho",
+                              "quantities": [
+                                "seebeck",
+                                "resistivity"
+                              ],
+                              "parameters": [
+                                {
+                                  "name": "fermi_energy",
+                                  "meaning": "Zero-temperature Fermi energy relative to band 1",
+                                  "unit": "K",
+                                  "role": "fitted",
+                                  "scattering": [],
+                                  "value_range": {
+                                    "minimum": -3000.0,
+                                    "maximum": 3000.0,
+                                    "step": 1.0,
+                                    "default": 100.0
+                                  },
+                                  "display_range": {
+                                    "minimum": -0.25851999786435537,
+                                    "maximum": 0.25851999786435537,
+                                    "step": 8.617333262145179e-05,
+                                    "default": 0.008617333262145178
+                                  },
+                                  "core_range": {
+                                    "minimum": -3000.0,
+                                    "maximum": 3000.0,
+                                    "step": 1.0,
+                                    "default": 100.0
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "eV",
+                                  "display_factor": 8.617333262145179e-05,
+                                  "fit_bounds": {
+                                    "lower": -3000.0,
+                                    "upper": 3000.0
+                                  },
+                                  "bounds_editable": true,
+                                  "exploration_by_branch": false
+                                },
+                                {
+                                  "name": "b2.edge_offset_k",
+                                  "meaning": "Band offset E₂ − E₁",
+                                  "unit": "K",
+                                  "role": "fitted",
+                                  "scattering": [],
+                                  "value_range": {
+                                    "minimum": -35000.0,
+                                    "maximum": 35000.0,
+                                    "step": 10.0,
+                                    "default": 500.0
+                                  },
+                                  "display_range": {
+                                    "minimum": -3.0160666417508124,
+                                    "maximum": 3.0160666417508124,
+                                    "step": 0.0008617333262145179,
+                                    "default": 0.04308666631072589
+                                  },
+                                  "core_range": {
+                                    "minimum": -35000.0,
+                                    "maximum": 35000.0,
+                                    "step": 10.0,
+                                    "default": 500.0
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "eV",
+                                  "display_factor": 8.617333262145179e-05,
+                                  "fit_bounds": {
+                                    "lower": -35000.0,
+                                    "upper": 35000.0
+                                  },
+                                  "bounds_editable": true,
+                                  "exploration_by_branch": false
+                                },
+                                {
+                                  "name": "b3.edge_offset_k",
+                                  "meaning": "Band offset E₃ − E₁",
+                                  "unit": "K",
+                                  "role": "fitted",
+                                  "scattering": [],
+                                  "value_range": {
+                                    "minimum": -35000.0,
+                                    "maximum": 35000.0,
+                                    "step": 10.0,
+                                    "default": -500.0
+                                  },
+                                  "display_range": {
+                                    "minimum": -3.0160666417508124,
+                                    "maximum": 3.0160666417508124,
+                                    "step": 0.0008617333262145179,
+                                    "default": -0.04308666631072589
+                                  },
+                                  "core_range": {
+                                    "minimum": -35000.0,
+                                    "maximum": 35000.0,
+                                    "step": 10.0,
+                                    "default": -500.0
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "eV",
+                                  "display_factor": 8.617333262145179e-05,
+                                  "fit_bounds": {
+                                    "lower": -35000.0,
+                                    "upper": 35000.0
+                                  },
+                                  "bounds_editable": true,
+                                  "exploration_by_branch": false
+                                },
+                                {
+                                  "name": "b1.mass_me",
+                                  "meaning": "Single-valley mass m₁ of band 1",
+                                  "unit": "m_e",
+                                  "role": "fixed",
+                                  "scattering": [],
+                                  "value_range": {
+                                    "minimum": 0.1,
+                                    "maximum": 10.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_range": {
+                                    "minimum": 0.1,
+                                    "maximum": 10.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "core_range": {
+                                    "minimum": 0.1,
+                                    "maximum": 10.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "m_e",
+                                  "display_factor": 1.0,
+                                  "bounds_editable": false,
+                                  "exploration_by_branch": false
+                                },
+                                {
+                                  "name": "b2.mass_ratio",
+                                  "meaning": "Single-valley mass ratio m2/m₁",
+                                  "unit": "dimensionless",
+                                  "role": "fitted",
+                                  "scattering": [],
+                                  "value_range": {
+                                    "minimum": 0.01,
+                                    "maximum": 100.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_range": {
+                                    "minimum": 0.01,
+                                    "maximum": 100.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "core_range": {
+                                    "minimum": 0.01,
+                                    "maximum": 100.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "dimensionless",
+                                  "display_factor": 1.0,
+                                  "fit_bounds": {
+                                    "lower": 0.01,
+                                    "upper": 100.0
+                                  },
+                                  "bounds_editable": true,
+                                  "exploration_by_branch": false
+                                },
+                                {
+                                  "name": "b3.mass_ratio",
+                                  "meaning": "Single-valley mass ratio m3/m₁",
+                                  "unit": "dimensionless",
+                                  "role": "fitted",
+                                  "scattering": [],
+                                  "value_range": {
+                                    "minimum": 0.01,
+                                    "maximum": 100.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_range": {
+                                    "minimum": 0.01,
+                                    "maximum": 100.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "core_range": {
+                                    "minimum": 0.01,
+                                    "maximum": 100.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "dimensionless",
+                                  "display_factor": 1.0,
+                                  "fit_bounds": {
+                                    "lower": 0.01,
+                                    "upper": 100.0
+                                  },
+                                  "bounds_editable": true,
+                                  "exploration_by_branch": false
+                                },
+                                {
+                                  "name": "b2.weight",
+                                  "meaning": "Relative channel factor b2 of band 2",
+                                  "unit": "dimensionless",
+                                  "role": "fitted",
+                                  "scattering": [],
+                                  "value_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 10000.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 10000.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "core_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 10000.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "dimensionless",
+                                  "display_factor": 1.0,
+                                  "fit_bounds": {
+                                    "lower": 0.1,
+                                    "upper": 10.0
+                                  },
+                                  "bounds_editable": true,
+                                  "exploration_by_branch": false
+                                },
+                                {
+                                  "name": "b3.weight",
+                                  "meaning": "Relative channel factor b3 of band 3",
+                                  "unit": "dimensionless",
+                                  "role": "fitted",
+                                  "scattering": [],
+                                  "value_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 10000.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 10000.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "core_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 10000.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "dimensionless",
+                                  "display_factor": 1.0,
+                                  "fit_bounds": {
+                                    "lower": 0.1,
+                                    "upper": 10.0
+                                  },
+                                  "bounds_editable": true,
+                                  "exploration_by_branch": false
+                                },
+                                {
+                                  "name": "A",
+                                  "meaning": "Conductivity normalization",
+                                  "unit": "S/m",
+                                  "role": "fitted",
+                                  "scattering": [
+                                    "acPh",
+                                    "acPhDis"
+                                  ],
+                                  "value_range": {
+                                    "minimum": 1000.0,
+                                    "maximum": 1000000.0,
+                                    "step": 1000.0,
+                                    "default": 40000.0
+                                  },
+                                  "display_range": {
+                                    "minimum": 1000.0,
+                                    "maximum": 1000000.0,
+                                    "step": 1000.0,
+                                    "default": 40000.0
+                                  },
+                                  "core_range": {
+                                    "minimum": 1000.0,
+                                    "maximum": 1000000.0,
+                                    "step": 1000.0,
+                                    "default": 40000.0
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "S/m",
+                                  "display_factor": 1.0,
+                                  "fit_bounds": {
+                                    "lower": 1e-06,
+                                    "upper": 10000000000.0
+                                  },
+                                  "bounds_editable": true,
+                                  "exploration_by_branch": false
+                                },
+                                {
+                                  "name": "F",
+                                  "meaning": "Alloy-disorder conductivity normalization",
+                                  "unit": "S/(m K)",
+                                  "role": "fitted",
+                                  "scattering": [
+                                    "dis"
+                                  ],
+                                  "value_range": {
+                                    "minimum": 1.0,
+                                    "maximum": 100000.0,
+                                    "step": 1.0,
+                                    "default": 100.0
+                                  },
+                                  "display_range": {
+                                    "minimum": 1.0,
+                                    "maximum": 100000.0,
+                                    "step": 1.0,
+                                    "default": 100.0
+                                  },
+                                  "core_range": {
+                                    "minimum": 1.0,
+                                    "maximum": 100000.0,
+                                    "step": 1.0,
+                                    "default": 100.0
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "S/(m K)",
+                                  "display_factor": 1.0,
+                                  "fit_bounds": {
+                                    "lower": 1e-09,
+                                    "upper": 100000000.0
+                                  },
+                                  "bounds_editable": true,
+                                  "exploration_by_branch": false
+                                },
+                                {
+                                  "name": "b1.crossover_ratio",
+                                  "meaning": "τ_ac/τ_dis of band 1 at 300 K",
+                                  "unit": "dimensionless",
+                                  "role": "fitted",
+                                  "scattering": [
+                                    "acPhDis"
+                                  ],
+                                  "value_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 100.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 100.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "core_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 100.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "dimensionless",
+                                  "display_factor": 1.0,
+                                  "fit_bounds": {
+                                    "lower": 0.0,
+                                    "upper": 10.0
+                                  },
+                                  "bounds_editable": true,
+                                  "exploration_by_branch": false
+                                },
+                                {
+                                  "name": "b2.crossover_ratio",
+                                  "meaning": "τ_ac/τ_dis of band 2 at 300 K",
+                                  "unit": "dimensionless",
+                                  "role": "fitted",
+                                  "scattering": [
+                                    "acPhDis"
+                                  ],
+                                  "value_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 100.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 100.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "core_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 100.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "dimensionless",
+                                  "display_factor": 1.0,
+                                  "fit_bounds": {
+                                    "lower": 0.0,
+                                    "upper": 10.0
+                                  },
+                                  "bounds_editable": true,
+                                  "exploration_by_branch": false
+                                },
+                                {
+                                  "name": "b3.crossover_ratio",
+                                  "meaning": "τ_ac/τ_dis of band 3 at 300 K",
+                                  "unit": "dimensionless",
+                                  "role": "fitted",
+                                  "scattering": [
+                                    "acPhDis"
+                                  ],
+                                  "value_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 100.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 100.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "core_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 100.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "dimensionless",
+                                  "display_factor": 1.0,
+                                  "fit_bounds": {
+                                    "lower": 0.0,
+                                    "upper": 10.0
+                                  },
+                                  "bounds_editable": true,
+                                  "exploration_by_branch": false
+                                }
+                              ],
+                              "parameter_overrides": {},
+                              "scattering": [
+                                "acPh",
+                                "dis",
+                                "acPhDis"
+                              ],
+                              "default_scattering": "acPh",
+                              "iterative": false,
+                              "curve_kinds": [
+                                "measured",
+                                "seebeck",
+                                "seebeck_by_band",
+                                "chemical_potential",
+                                "electrical_conductivity",
+                                "electrical_conductivity_by_band",
+                                "thermal_conductivity",
+                                "carrier_concentration_by_band",
+                                "lorenz_number"
+                              ],
+                              "curves": [
+                                {
+                                  "kind": "measured",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "seebeck",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "seebeck_by_band",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "chemical_potential",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "electrical_conductivity",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "electrical_conductivity_by_band",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "thermal_conductivity",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "carrier_concentration_by_band",
+                                  "available": true,
+                                  "relative": true
+                                },
+                                {
+                                  "kind": "lorenz_number",
+                                  "available": true,
+                                  "relative": false
+                                }
+                              ],
+                              "disabled": false,
+                              "disabled_by": [],
+                              "known_issues": [
+                                {
+                                  "id": "three_band_near_coincident_edges",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.three_band_near_coincident_edges",
+                                  "fixed_by": "#282",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured",
+                                    "seebeck",
+                                    "seebeck_by_band",
+                                    "chemical_potential",
+                                    "electrical_conductivity",
+                                    "electrical_conductivity_by_band",
+                                    "thermal_conductivity",
+                                    "carrier_concentration_by_band",
+                                    "lorenz_number"
+                                  ],
+                                  "columns": [],
+                                  "affects_fit": true
+                                }
+                              ],
+                              "stages": [],
+                              "band_2_edge": "b2.edge_offset_k"
+                            },
+                            {
+                              "id": "tpb_s_rho_rh",
+                              "quantities": [
+                                "seebeck",
+                                "resistivity",
+                                "hall"
+                              ],
+                              "parameters": [
+                                {
+                                  "name": "fermi_energy",
+                                  "meaning": "Zero-temperature Fermi energy relative to band 1",
+                                  "unit": "K",
+                                  "role": "fitted",
+                                  "scattering": [],
+                                  "value_range": {
+                                    "minimum": -3000.0,
+                                    "maximum": 3000.0,
+                                    "step": 1.0,
+                                    "default": 100.0
+                                  },
+                                  "display_range": {
+                                    "minimum": -0.25851999786435537,
+                                    "maximum": 0.25851999786435537,
+                                    "step": 8.617333262145179e-05,
+                                    "default": 0.008617333262145178
+                                  },
+                                  "core_range": {
+                                    "minimum": -3000.0,
+                                    "maximum": 3000.0,
+                                    "step": 1.0,
+                                    "default": 100.0
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "eV",
+                                  "display_factor": 8.617333262145179e-05,
+                                  "fit_bounds": {
+                                    "lower": -3000.0,
+                                    "upper": 3000.0
+                                  },
+                                  "bounds_editable": true,
+                                  "exploration_by_branch": false
+                                },
+                                {
+                                  "name": "b2.edge_offset_k",
+                                  "meaning": "Band offset E₂ − E₁",
+                                  "unit": "K",
+                                  "role": "fitted",
+                                  "scattering": [],
+                                  "value_range": {
+                                    "minimum": -35000.0,
+                                    "maximum": 35000.0,
+                                    "step": 10.0,
+                                    "default": 500.0
+                                  },
+                                  "display_range": {
+                                    "minimum": -3.0160666417508124,
+                                    "maximum": 3.0160666417508124,
+                                    "step": 0.0008617333262145179,
+                                    "default": 0.04308666631072589
+                                  },
+                                  "core_range": {
+                                    "minimum": -35000.0,
+                                    "maximum": 35000.0,
+                                    "step": 10.0,
+                                    "default": 500.0
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "eV",
+                                  "display_factor": 8.617333262145179e-05,
+                                  "fit_bounds": {
+                                    "lower": -35000.0,
+                                    "upper": 35000.0
+                                  },
+                                  "bounds_editable": true,
+                                  "exploration_by_branch": false
+                                },
+                                {
+                                  "name": "b3.edge_offset_k",
+                                  "meaning": "Band offset E₃ − E₁",
+                                  "unit": "K",
+                                  "role": "fitted",
+                                  "scattering": [],
+                                  "value_range": {
+                                    "minimum": -35000.0,
+                                    "maximum": 35000.0,
+                                    "step": 10.0,
+                                    "default": -500.0
+                                  },
+                                  "display_range": {
+                                    "minimum": -3.0160666417508124,
+                                    "maximum": 3.0160666417508124,
+                                    "step": 0.0008617333262145179,
+                                    "default": -0.04308666631072589
+                                  },
+                                  "core_range": {
+                                    "minimum": -35000.0,
+                                    "maximum": 35000.0,
+                                    "step": 10.0,
+                                    "default": -500.0
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "eV",
+                                  "display_factor": 8.617333262145179e-05,
+                                  "fit_bounds": {
+                                    "lower": -35000.0,
+                                    "upper": 35000.0
+                                  },
+                                  "bounds_editable": true,
+                                  "exploration_by_branch": false
+                                },
+                                {
+                                  "name": "b1.mass_me",
+                                  "meaning": "Single-valley mass m₁ of band 1",
+                                  "unit": "m_e",
+                                  "role": "fitted",
+                                  "scattering": [],
+                                  "value_range": {
+                                    "minimum": 0.1,
+                                    "maximum": 10.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_range": {
+                                    "minimum": 0.1,
+                                    "maximum": 10.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "core_range": {
+                                    "minimum": 0.1,
+                                    "maximum": 10.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "m_e",
+                                  "display_factor": 1.0,
+                                  "fit_bounds": {
+                                    "lower": 0.1,
+                                    "upper": 10.0
+                                  },
+                                  "bounds_editable": true,
+                                  "exploration_by_branch": false
+                                },
+                                {
+                                  "name": "b2.mass_ratio",
+                                  "meaning": "Single-valley mass ratio m2/m₁",
+                                  "unit": "dimensionless",
+                                  "role": "fitted",
+                                  "scattering": [],
+                                  "value_range": {
+                                    "minimum": 0.01,
+                                    "maximum": 100.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_range": {
+                                    "minimum": 0.01,
+                                    "maximum": 100.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "core_range": {
+                                    "minimum": 0.01,
+                                    "maximum": 100.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "dimensionless",
+                                  "display_factor": 1.0,
+                                  "fit_bounds": {
+                                    "lower": 0.01,
+                                    "upper": 100.0
+                                  },
+                                  "bounds_editable": true,
+                                  "exploration_by_branch": false
+                                },
+                                {
+                                  "name": "b3.mass_ratio",
+                                  "meaning": "Single-valley mass ratio m3/m₁",
+                                  "unit": "dimensionless",
+                                  "role": "fitted",
+                                  "scattering": [],
+                                  "value_range": {
+                                    "minimum": 0.01,
+                                    "maximum": 100.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_range": {
+                                    "minimum": 0.01,
+                                    "maximum": 100.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "core_range": {
+                                    "minimum": 0.01,
+                                    "maximum": 100.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "dimensionless",
+                                  "display_factor": 1.0,
+                                  "fit_bounds": {
+                                    "lower": 0.01,
+                                    "upper": 100.0
+                                  },
+                                  "bounds_editable": true,
+                                  "exploration_by_branch": false
+                                },
+                                {
+                                  "name": "b2.weight",
+                                  "meaning": "Relative channel factor b2 of band 2",
+                                  "unit": "dimensionless",
+                                  "role": "fitted",
+                                  "scattering": [],
+                                  "value_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 10000.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 10000.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "core_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 10000.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "dimensionless",
+                                  "display_factor": 1.0,
+                                  "fit_bounds": {
+                                    "lower": 0.1,
+                                    "upper": 10.0
+                                  },
+                                  "bounds_editable": true,
+                                  "exploration_by_branch": false
+                                },
+                                {
+                                  "name": "b3.weight",
+                                  "meaning": "Relative channel factor b3 of band 3",
+                                  "unit": "dimensionless",
+                                  "role": "fitted",
+                                  "scattering": [],
+                                  "value_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 10000.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 10000.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "core_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 10000.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "dimensionless",
+                                  "display_factor": 1.0,
+                                  "fit_bounds": {
+                                    "lower": 0.1,
+                                    "upper": 10.0
+                                  },
+                                  "bounds_editable": true,
+                                  "exploration_by_branch": false
+                                },
+                                {
+                                  "name": "A",
+                                  "meaning": "Conductivity normalization",
+                                  "unit": "S/m",
+                                  "role": "fitted",
+                                  "scattering": [
+                                    "acPh",
+                                    "acPhDis"
+                                  ],
+                                  "value_range": {
+                                    "minimum": 1000.0,
+                                    "maximum": 1000000.0,
+                                    "step": 1000.0,
+                                    "default": 40000.0
+                                  },
+                                  "display_range": {
+                                    "minimum": 1000.0,
+                                    "maximum": 1000000.0,
+                                    "step": 1000.0,
+                                    "default": 40000.0
+                                  },
+                                  "core_range": {
+                                    "minimum": 1000.0,
+                                    "maximum": 1000000.0,
+                                    "step": 1000.0,
+                                    "default": 40000.0
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "S/m",
+                                  "display_factor": 1.0,
+                                  "fit_bounds": {
+                                    "lower": 1e-06,
+                                    "upper": 10000000000.0
+                                  },
+                                  "bounds_editable": true,
+                                  "exploration_by_branch": false
+                                },
+                                {
+                                  "name": "F",
+                                  "meaning": "Alloy-disorder conductivity normalization",
+                                  "unit": "S/(m K)",
+                                  "role": "fitted",
+                                  "scattering": [
+                                    "dis"
+                                  ],
+                                  "value_range": {
+                                    "minimum": 1.0,
+                                    "maximum": 100000.0,
+                                    "step": 1.0,
+                                    "default": 100.0
+                                  },
+                                  "display_range": {
+                                    "minimum": 1.0,
+                                    "maximum": 100000.0,
+                                    "step": 1.0,
+                                    "default": 100.0
+                                  },
+                                  "core_range": {
+                                    "minimum": 1.0,
+                                    "maximum": 100000.0,
+                                    "step": 1.0,
+                                    "default": 100.0
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "S/(m K)",
+                                  "display_factor": 1.0,
+                                  "fit_bounds": {
+                                    "lower": 1e-09,
+                                    "upper": 100000000.0
+                                  },
+                                  "bounds_editable": true,
+                                  "exploration_by_branch": false
+                                },
+                                {
+                                  "name": "b1.crossover_ratio",
+                                  "meaning": "τ_ac/τ_dis of band 1 at 300 K",
+                                  "unit": "dimensionless",
+                                  "role": "fitted",
+                                  "scattering": [
+                                    "acPhDis"
+                                  ],
+                                  "value_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 100.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 100.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "core_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 100.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "dimensionless",
+                                  "display_factor": 1.0,
+                                  "fit_bounds": {
+                                    "lower": 0.0,
+                                    "upper": 10.0
+                                  },
+                                  "bounds_editable": true,
+                                  "exploration_by_branch": false
+                                },
+                                {
+                                  "name": "b2.crossover_ratio",
+                                  "meaning": "τ_ac/τ_dis of band 2 at 300 K",
+                                  "unit": "dimensionless",
+                                  "role": "fitted",
+                                  "scattering": [
+                                    "acPhDis"
+                                  ],
+                                  "value_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 100.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 100.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "core_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 100.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "dimensionless",
+                                  "display_factor": 1.0,
+                                  "fit_bounds": {
+                                    "lower": 0.0,
+                                    "upper": 10.0
+                                  },
+                                  "bounds_editable": true,
+                                  "exploration_by_branch": false
+                                },
+                                {
+                                  "name": "b3.crossover_ratio",
+                                  "meaning": "τ_ac/τ_dis of band 3 at 300 K",
+                                  "unit": "dimensionless",
+                                  "role": "fitted",
+                                  "scattering": [
+                                    "acPhDis"
+                                  ],
+                                  "value_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 100.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 100.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "core_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 100.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "dimensionless",
+                                  "display_factor": 1.0,
+                                  "fit_bounds": {
+                                    "lower": 0.0,
+                                    "upper": 10.0
+                                  },
+                                  "bounds_editable": true,
+                                  "exploration_by_branch": false
+                                }
+                              ],
+                              "parameter_overrides": {},
+                              "scattering": [
+                                "acPh",
+                                "dis",
+                                "acPhDis"
+                              ],
+                              "default_scattering": "acPh",
+                              "iterative": false,
+                              "curve_kinds": [
+                                "measured",
+                                "seebeck",
+                                "seebeck_by_band",
+                                "chemical_potential",
+                                "electrical_conductivity",
+                                "electrical_conductivity_by_band",
+                                "thermal_conductivity",
+                                "carrier_concentration_by_band",
+                                "lorenz_number"
+                              ],
+                              "curves": [
+                                {
+                                  "kind": "measured",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "seebeck",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "seebeck_by_band",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "chemical_potential",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "electrical_conductivity",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "electrical_conductivity_by_band",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "thermal_conductivity",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "carrier_concentration_by_band",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "lorenz_number",
+                                  "available": true,
+                                  "relative": false
+                                }
+                              ],
+                              "disabled": false,
+                              "disabled_by": [],
+                              "known_issues": [
+                                {
+                                  "id": "three_band_near_coincident_edges",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.three_band_near_coincident_edges",
+                                  "fixed_by": "#282",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured",
+                                    "seebeck",
+                                    "seebeck_by_band",
+                                    "chemical_potential",
+                                    "electrical_conductivity",
+                                    "electrical_conductivity_by_band",
+                                    "thermal_conductivity",
+                                    "carrier_concentration_by_band",
+                                    "lorenz_number"
+                                  ],
+                                  "columns": [],
+                                  "affects_fit": true
+                                }
+                              ],
+                              "stages": [],
+                              "band_2_edge": "b2.edge_offset_k"
+                            }
+                          ]
+                        }
+                      ],
+                      "energy_display": {
+                        "unit": "eV",
+                        "per_kelvin": 8.617333262145179e-05
+                      }
+                    }
                   }
                 }
               }

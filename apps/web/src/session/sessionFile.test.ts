@@ -207,10 +207,6 @@ test.each([
     JSON.stringify({ format: "seeband-session", version: SESSION_VERSION + 1 }),
   ],
   [
-    "unsupported_version",
-    JSON.stringify({ format: "seeband-session", version: 3 }),
-  ],
-  [
     "invalid",
     JSON.stringify({ format: "seeband-session", version: SESSION_VERSION }),
   ],
@@ -473,9 +469,48 @@ test("new explicit sessions retain user S-only B and wide rho defaults on reopen
   const restored = restoredSession(loaded.session.content);
   expect(restored.parameters.dpb_s?.B).toBe(9);
   expect(restored.customBounds).toEqual({});
+  // Version 3 is that of three bands, which an explicit DPB session is not.
   expect(
     await readSessionFile(JSON.stringify({ ...file, version: 3 })),
-  ).toEqual({ problem: "unsupported_version" });
+  ).toEqual({ problem: "invalid" });
+});
+
+test("three bands save as version 3, with their bands, and reopen", async () => {
+  const state = session();
+  state.selection = {
+    ...state.selection,
+    model: "tpb",
+    parameterization: "band_composition_v1",
+    bands: [
+      { type: "vb", valleys: 2 },
+      { type: "cb", valleys: 1 },
+      { type: "vb", valleys: 6 },
+    ],
+    algorithm: "joint-least-squares-v1",
+    fitMode: "tpb_s",
+    scattering: "acPh",
+  };
+  const file = await sessionFile(
+    state,
+    { appVersion: "new", apiVersion: "new", saved: "2026-12-01" },
+    () => null,
+  );
+  expect(file.version).toBe(3);
+  expect(file.content.ionizedBInputs).toBeUndefined();
+  const loaded = await readSessionFile(JSON.stringify(file));
+  if (!("session" in loaded)) throw new Error(loaded.problem);
+  expect(restoredSession(loaded.session.content).selection.bands).toEqual(
+    state.selection.bands,
+  );
+  // Another version, or a band with no valid valley count, is not a three-band session.
+  expect(
+    await readSessionFile(JSON.stringify({ ...file, version: 4 })),
+  ).toEqual({ problem: "invalid" });
+  const broken = structuredClone(file);
+  broken.content.selection.bands = [{ type: "vb", valleys: 0 }];
+  expect(await readSessionFile(JSON.stringify(broken))).toEqual({
+    problem: "invalid",
+  });
 });
 
 test.each([

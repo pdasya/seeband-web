@@ -46,7 +46,11 @@ test("new sessions request Fermi metadata and restored density sessions request 
     </QueryClientProvider>,
   );
   await waitFor(() => expect(screen.getByText("Fermi energy")).toBeTruthy());
-  expect(requests).toEqual(["/api/models?parameterization=explicit_fermi_v1"]);
+  // Three bands are listed only with their own parameterization, so their list comes too.
+  expect(requests.sort()).toEqual([
+    "/api/models?parameterization=band_composition_v1",
+    "/api/models?parameterization=explicit_fermi_v1",
+  ]);
   act(() =>
     useSessionStore.getState().setSelection({
       model: "dpb",

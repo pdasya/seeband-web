@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- P36 (#282), app: Model offers **3 SPB**, three parabolic bands, with a row
+  per band for its type (VB or CB) and valley count Nᵢ, by default VB, CB,
+  VB with one valley each. Live curves, per-band S, n and L, the band diagram
+  (k to scale, bands named by type) and fits use the three-band API; three
+  bands always fit by joint least squares, with the default error scales. A
+  valley count that is not a positive integer stops curves and fits instead
+  of being rounded. Sessions with three bands save as version 3, which older
+  builds refuse. SPB and DPB are unchanged.
+
 - P36 (#282), three-band fit after review against the SeeBand paper: S-only
   now weighs the bands by the same conductivity fractions as the modes with
   ρ, so one set of parameters gives one S(T) in every mode; with acPh + dis
@@ -11,7 +20,7 @@
   scattering, rᵢ = 0, is inside them. Fits take `error_scales`, the absolute
   error of one point of each quantity in SI units, by default the former fixed
   scales (1 µV/K, 0.01 µΩ·m, 10⁻¹⁰ m³/C); the result records them and reports
-  each quantity's share of χ². Three bands are not in the app yet.
+  each quantity's share of χ².
 
 - P36 (#282), API: three parabolic bands are the model `tpb`, offered through
   `parameterization=band_composition_v1` with a type and valley count for

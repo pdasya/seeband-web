@@ -11,6 +11,7 @@ import type {
 } from "@/charts/figure";
 import { coreToDisplay, parameterValues, shownValue } from "@/model/parameters";
 import type { FitModeDescription } from "@/model/selection";
+import type { CompositionBand } from "@/model/composition";
 import type { ChartTab, Quantity, SessionState } from "@/session/store";
 import { STRINGS } from "@/strings";
 
@@ -61,17 +62,20 @@ export function quantityCurve(quantity: Quantity): string {
 const SEEBECK_TOTAL = QUANTITY_TABS.seebeck.curve;
 const SEEBECK_BAND_1 = "seebeck_band_1_v_per_k";
 const SEEBECK_BAND_2 = "seebeck_band_2_v_per_k";
+const SEEBECK_BAND_3 = "seebeck_band_3_v_per_k";
 const CHEMICAL_POTENTIAL = "chemical_potential_k";
 const CONDUCTIVITY = "electrical_conductivity_s_per_m";
 const THERMAL_CONDUCTIVITY = "thermal_conductivity_w_per_m_k";
 const LORENZ = "lorenz_number_w_ohm_per_k2";
 const LORENZ_BAND_1 = "lorenz_number_band_1_w_ohm_per_k2";
 const LORENZ_BAND_2 = "lorenz_number_band_2_w_ohm_per_k2";
+const LORENZ_BAND_3 = "lorenz_number_band_3_w_ohm_per_k2";
 const LORENZ_DEGENERATE = "lorenz_number_degenerate_limit_w_ohm_per_k2";
 const LORENZ_NONDEGENERATE = "lorenz_number_nondegenerate_limit_w_ohm_per_k2";
 const THERMAL_SOMMERFELD = "thermal_conductivity_sommerfeld_w_per_m_k";
 const CARRIERS_BAND_1 = "carrier_concentration_band_1_per_cm3";
 const CARRIERS_BAND_2 = "carrier_concentration_band_2_per_cm3";
+const CARRIERS_BAND_3 = "carrier_concentration_band_3_per_cm3";
 
 type CurveKind = FitModeDescription["curves"][number]["kind"];
 
@@ -239,6 +243,8 @@ type ViewState = Pick<SessionState, "data" | "interpolation"> & {
   bandGapK?: number | undefined;
   bandConfiguration?: SessionState["selection"]["bandConfiguration"];
   parameterization?: SessionState["selection"]["parameterization"];
+  /** The bands of a three-band selection, which name the bands of its diagram. */
+  bands?: readonly CompositionBand[];
   energy: EnergyDisplay;
 };
 
@@ -556,6 +562,11 @@ function lorenzView(
         color: "teal",
         dashed: true,
       }),
+      // Three colours, so band 3 is the total's, dashed.
+      ...curveOf(result, LORENZ_BAND_3, 1e8, text.band3, {
+        color: "blue",
+        dashed: true,
+      }),
     ],
     referenceLines: (result) => [
       ...referenceOf(result, LORENZ_DEGENERATE, 1e8, text.lorenzDegenerate),
@@ -591,6 +602,10 @@ function carrierConcentrationView(
       }),
       ...curveOf(result, CARRIERS_BAND_2, 1, text.band2, {
         color: "teal",
+        dashed: true,
+      }),
+      ...curveOf(result, CARRIERS_BAND_3, 1, text.band3, {
+        color: "blue",
         dashed: true,
       }),
     ],
@@ -633,8 +648,28 @@ function bandsView(
         color: "teal",
         dashed: true,
       }),
+      ...curveOf(derived, SEEBECK_BAND_3, factor, text.band3Contribution, {
+        color: "blue",
+        dashed: true,
+      }),
     ],
   };
+}
+
+/** Band i of a composition, by its type, as explicit DPB names its two. */
+function compositionBandLabel(
+  name: string,
+  bands: readonly CompositionBand[],
+  labels: Record<string, string>,
+): string {
+  const index = /^band_(\d+)_energy_k$/.exec(name)?.[1];
+  const band = index === undefined ? undefined : bands[Number(index) - 1];
+  return band === undefined || index === undefined
+    ? (labels[name] ?? name)
+    : STRINGS.explicitDpb.bandLabel(
+        Number(index),
+        STRINGS.composition.types[band.type],
+      );
 }
 
 /** What a tab shows, from the answers and session. It calculates nothing but units. */
@@ -644,12 +679,15 @@ function bandDiagramView(
   energy: EnergyDisplay,
   configuration?: SessionState["selection"]["bandConfiguration"],
   parameterization?: SessionState["selection"]["parameterization"],
+  bands?: readonly CompositionBand[],
 ): ChartTabView {
   const { fit } = STRINGS;
   const labels: Record<string, string> = text.diagramCurves;
   const issueTexts: Record<string, string> = fit.knownIssueTexts;
+  // Three bands draw k to scale, as their masses are parameters.
   const schematic =
-    configuration === undefined || parameterization === "explicit_fermi_v1";
+    bands === undefined &&
+    (configuration === undefined || parameterization === "explicit_fermi_v1");
   const wavevector = diagram?.wavevector_nm_inv ?? [];
   const first = wavevector[0];
   const last = wavevector.at(-1);
@@ -684,16 +722,18 @@ function bandDiagramView(
       .map(([name, values]) => ({
         id: name,
         label:
-          configuration &&
-          (name === "band_1_energy_k" || name === "band_2_energy_k")
-            ? STRINGS.explicitDpb.bandLabel(
-                name === "band_1_energy_k" ? 1 : 2,
-                configuration
-                  .split("_")
-                  .at(name === "band_1_energy_k" ? 0 : 1)
-                  ?.toUpperCase() ?? "",
-              )
-            : (labels[name] ?? name),
+          bands !== undefined
+            ? compositionBandLabel(name, bands, labels)
+            : configuration &&
+                (name === "band_1_energy_k" || name === "band_2_energy_k")
+              ? STRINGS.explicitDpb.bandLabel(
+                  name === "band_1_energy_k" ? 1 : 2,
+                  configuration
+                    .split("_")
+                    .at(name === "band_1_energy_k" ? 0 : 1)
+                    ?.toUpperCase() ?? "",
+                )
+              : (labels[name] ?? name),
         temperatureK: wavevector,
         values: energies(values, energy),
         dashed: name.startsWith("fermi_energy"),
@@ -718,6 +758,7 @@ function baseChartTabView(
         state.energy,
         state.bandConfiguration,
         state.parameterization,
+        state.bands,
       );
     case "conductivity":
       return conductivityView(mode, state, measured, derived);

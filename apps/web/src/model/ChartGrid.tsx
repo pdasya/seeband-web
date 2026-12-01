@@ -4,6 +4,7 @@ import { useId, useMemo } from "react";
 
 import type { ApiError } from "@/api/errors";
 import { carrierValidationMessage } from "@/model/explicitDpb";
+import { DEFAULT_BANDS, isThreeBand } from "@/model/composition";
 import { NETWORK_ERROR } from "@/api/errors";
 import { useModels } from "@/api/queries";
 import { TransportChart } from "@/charts/TransportChart";
@@ -94,6 +95,7 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
       ? measured.result
       : null;
   const diagramResult = tab === "band_diagram" ? diagram.result : null;
+  const threeBand = isThreeBand(selection);
   const view = useMemo(
     () =>
       chartTabView(
@@ -107,6 +109,12 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
           temperatureRangeSet:
             selection.minTemperatureK !== null &&
             selection.maxTemperatureK !== null,
+          ...(threeBand
+            ? {
+                parameterization: "band_composition_v1" as const,
+                bands: selection.bands ?? DEFAULT_BANDS,
+              }
+            : {}),
           ...(selection.parameterization !== undefined &&
           selection.model === "dpb"
             ? {
@@ -134,6 +142,8 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
       selection.parameterization,
       selection.model,
       selection.bandConfiguration,
+      threeBand,
+      selection.bands,
     ],
   );
   const fitRange = useMemo((): ChartFitRange | null => {
@@ -173,8 +183,11 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
   // The hook keeps only the RMSE of the measurements the current request sends.
   const rmse = isQuantityTab(tab) ? measured.result?.rmse?.[tab] : undefined;
   // Shown as its field shows it, to the same step.
+  // E_g names the gap of two bands; three have two edge offsets, which Parameters shows.
   const gap =
-    tab === "band_diagram" ? band2EdgeShown(mode, parameters) : undefined;
+    tab === "band_diagram" && !threeBand
+      ? band2EdgeShown(mode, parameters)
+      : undefined;
   const rmseIssue = isQuantityTab(tab)
     ? rmseIssueText(measured.result, tab)
     : null;

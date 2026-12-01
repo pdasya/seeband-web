@@ -1,7 +1,12 @@
 import { useSessionStore } from "@/session/store";
 import { QueryClient, queryOptions, useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
 
-import { apiClient, type DpbParameterDomainQuery } from "@/api/client";
+import {
+  apiClient,
+  type DpbParameterDomainQuery,
+  type ModelsResponse,
+} from "@/api/client";
 import { ApiError, NETWORK_ERROR } from "@/api/errors";
 
 const MAX_RETRIES = 1;
@@ -36,16 +41,47 @@ export const demoQuery = queryOptions({
   staleTime: Infinity,
 });
 
-/** Historical density sessions retain their own metadata and parameter meanings. */
+/**
+ * Historical density sessions retain their own metadata and parameter meanings. Three bands are
+ * listed only with `band_composition_v1`, so their list is asked for too and joins the end of the
+ * other: a choice of three bands keeps the DPB list of the session as it was.
+ */
 export function useModels() {
-  const parameterization = useSessionStore(
-    (state) => state.selection.parameterization ?? "explicit_fermi_v1",
+  const parameterization = useSessionStore((state) =>
+    state.selection.parameterization === undefined ||
+    state.selection.parameterization === "band_composition_v1"
+      ? "explicit_fermi_v1"
+      : state.selection.parameterization,
   );
-  return useQuery({
+  const listed = useQuery({
     ...modelsQuery,
     queryKey: ["models", parameterization],
     queryFn: ({ signal }) => apiClient.getModels(signal, parameterization),
   });
+  const composition = useQuery(compositionModelsQuery);
+  const data = useMemo(
+    () => joinModels(listed.data, composition.data),
+    [listed.data, composition.data],
+  );
+  return { ...listed, data };
+}
+
+export const compositionModelsQuery = queryOptions({
+  queryKey: ["models", "band_composition_v1"],
+  queryFn: ({ signal }) => apiClient.getModels(signal, "band_composition_v1"),
+});
+
+/** The models of the first list, then those of the second it does not have. */
+export function joinModels(
+  listed: ModelsResponse | undefined,
+  more: ModelsResponse | undefined,
+): ModelsResponse | undefined {
+  if (listed === undefined || more === undefined) return listed;
+  const known = new Set(listed.models.map(({ id }) => id));
+  const added = more.models.filter(({ id }) => !known.has(id));
+  return added.length === 0
+    ? listed
+    : { ...listed, models: [...listed.models, ...added] };
 }
 
 /** The admissible interval of one explicit DPB control at the other current values, or none. */

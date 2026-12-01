@@ -1,5 +1,5 @@
+import { bandInputs, hasValidValleys, isThreeBand } from "@/model/composition";
 import {
-  explicitDpbInputs,
   heldForFit,
   isExplicitDpb,
   isValidCarrierDensity,
@@ -43,6 +43,7 @@ export type FitBlocker =
   | { reason: "no_points_in_range"; quantities: Quantity[] }
   | { reason: "all_held" }
   | { reason: "invalid_density" }
+  | { reason: "invalid_valleys" }
   | { reason: "start_outside_bounds"; parameters: string[] };
 
 /** Blockers that come from the request as it is, and so before it is built. */
@@ -70,6 +71,8 @@ export function fitRequest(
 
   if (!isValidCarrierDensity(selection))
     return { blocked: { reason: "invalid_density" } };
+  if (!hasValidValleys(selection))
+    return { blocked: { reason: "invalid_valleys" } };
   const quantities = mode.quantities;
   const missing = quantities.filter((q) => state.data[q] === undefined);
   if (missing.length > 0) {
@@ -140,11 +143,13 @@ export function fitRequest(
 
   return {
     request: {
-      algorithm: isExplicitDpb(selection)
-        ? "verified-sequential-v2"
-        : (selection.algorithm ?? "verified-sequential-v2"),
+      algorithm: isThreeBand(selection)
+        ? "joint-least-squares-v1"
+        : isExplicitDpb(selection)
+          ? "verified-sequential-v2"
+          : (selection.algorithm ?? "verified-sequential-v2"),
       model: model.id,
-      ...explicitDpbInputs(selection),
+      ...bandInputs(selection),
       fit_mode: mode.id,
       scattering: selection.scattering,
       start: parameterValues(mode, state.parameters[mode.id], selection),

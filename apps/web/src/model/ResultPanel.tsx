@@ -27,7 +27,7 @@ import {
   type ResultIssue,
 } from "@/model/resultSummary";
 import { isWarning, ParameterStatusBadge } from "@/model/ParameterStatusBadge";
-import { fitModeOf } from "@/model/selection";
+import { fitModeOf, modelLabel } from "@/model/selection";
 import { useExport } from "@/model/useExport";
 import { ExportButtons } from "@/model/ExportButtons";
 import type { LiveCurves } from "@/model/useLiveCurves";
@@ -137,7 +137,7 @@ export function ResultPanel({ live }: { live: LiveCurves }) {
         );
   const { minTemperatureK: minK, maxTemperatureK: maxK } = selection;
   const subtitle = [
-    model?.id.toUpperCase(),
+    model === undefined ? undefined : modelLabel(model.id),
     selection.scattering,
     minK === null || maxK === null
       ? null
