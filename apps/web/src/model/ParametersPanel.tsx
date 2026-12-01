@@ -13,9 +13,11 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { formatNumber } from "@/lib/numbers";
+import { cn } from "@/lib/utils";
 import {
   coreToDisplay,
   displayToCore,
+  bandType,
   entryRange,
   parameterSymbol,
   parameterValues,
@@ -37,7 +39,15 @@ import { plainSubscripts, Subscripted } from "@/lib/subscripts";
 
 const { parameters: text } = STRINGS;
 
-function hint({ meaning, display_unit: unit }: ParameterDescription): string {
+function hint({
+  name,
+  meaning,
+  display_unit: unit,
+}: ParameterDescription): string {
+  const special = text.hints[name];
+  if (special !== undefined) {
+    return special;
+  }
   const known: Record<string, string> = text.units;
   const shown = known[unit] ?? unit;
   return shown === "" ? meaning : `${meaning}, ${shown}`;
@@ -82,8 +92,9 @@ function ParameterControl({
   const { minimum, maximum } = parameter.display_range;
   // A typed value may go past the slider where the description allows, as the fixed SPB mass.
   const entry = entryRange(parameter);
-  const label = parameterSymbol(parameter.name);
+  const label = text.labels[parameter.name] ?? parameterSymbol(parameter.name);
   const displayed = tidy(coreToDisplay(parameter, value));
+  const band = bandType(parameter, value);
   // A value moved from elsewhere, such as by a fit, ends what was being typed.
   const [typedOver, setTypedOver] = useState(displayed);
   if (typedOver !== displayed) {
@@ -115,7 +126,7 @@ function ParameterControl({
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1">
           <label htmlFor={id} className="text-[13px] font-medium">
             <Subscripted text={label} />
           </label>
@@ -139,6 +150,21 @@ function ParameterControl({
               <Subscripted text={hint(parameter)} />
             </TooltipContent>
           </Tooltip>
+          {band !== null && (
+            // Blue for electrons and red for holes, as band types are usually drawn.
+            <Badge
+              variant={band.conduction ? "info" : "outline"}
+              className={cn(
+                "px-1 py-0 text-[10px]",
+                !band.conduction &&
+                  "border-destructive-border bg-destructive-background text-destructive-foreground",
+              )}
+              title={band.name}
+            >
+              <span aria-hidden="true">{band.short}</span>
+              <span className="sr-only">{band.name}</span>
+            </Badge>
+          )}
           {parameter.role === "fixed" && (
             <Badge variant="secondary">{text.fixed}</Badge>
           )}

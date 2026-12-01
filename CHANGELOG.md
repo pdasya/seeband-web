@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Web: the SPB mass control is labelled m*/mₑ and shows a CB or VB badge
+  that follows its sign (m* > 0 conduction band, m* < 0 valence band, as the
+  core reads it), blue for a conduction band and red for a valence band. Its
+  hint says so. Exports, results and calculations keep the symbol m and are
+  unchanged.
+
 - P36 (#282), three-band fit after review against the SeeBand paper: S-only
   now weighs the bands by the same conductivity fractions as the modes with
   ρ, so one set of parameters gives one S(T) in every mode; with acPh + dis
