@@ -24,6 +24,9 @@ TRUE = {
     "b3.weight": 1.0,
     "A": 5e4,
     "F": 200.0,
+    "b1.crossover_ratio": 0.0,
+    "b2.crossover_ratio": 0.1,
+    "b3.crossover_ratio": 1.0,
 }
 T = np.linspace(100.0, 800.0, 15)
 
@@ -253,3 +256,46 @@ def test_other_models_refuse_the_joint_fit(client: TestClient) -> None:
     )
     assert response.status_code == 422
     assert "unsupported_algorithm" in {d["code"] for d in response.json()["details"]}
+
+
+def test_error_scales_are_recorded_with_the_fit(client: TestClient) -> None:
+    response = client.post("/api/fit", json=fit(error_scales={"hall": 1e-9}))
+    assert response.status_code == 200, response.text
+    result = events(response)[-1]["result"]
+    assert result["accepted"]["error_scales"] == {
+        "seebeck": 1e-6,
+        "resistivity": 1e-8,
+        "hall": 1e-9,
+    }
+    objectives = result["diagnostics"]["objectives"]
+    assert set(objectives) == {"joint", "seebeck", "resistivity", "hall"}
+
+
+@pytest.mark.parametrize("scales", [{"hall": 0.0}, {"hall": -1.0}])
+def test_error_scales_must_be_positive(client: TestClient, scales: dict[str, float]) -> None:
+    response = client.post("/api/fit", json=fit(error_scales=scales))
+    assert response.status_code == 422
+
+
+def test_error_scales_belong_to_the_mode_and_the_joint_fit(client: TestClient) -> None:
+    body = fit(fit_mode="tpb_s_rho", error_scales={"hall": 1e-9})
+    body["measurements"] = {k: v for k, v in body["measurements"].items() if k != "hall"}
+    body["bounds"] = {k: v for k, v in FIT_BOUNDS.items() if k != "b1.mass_me"}
+    response = client.post("/api/fit", json=body)
+    assert response.status_code == 422
+    assert ["body", "error_scales", "hall"] in [d["location"] for d in response.json()["details"]]
+    response = client.post(
+        "/api/fit",
+        json={
+            "model": "spb",
+            "fit_mode": "spb_s",
+            "start": {"band_mass": 1.0, "fermi_energy": 100.0},
+            "bounds": {"fermi_energy": {"lower": -3000.0, "upper": 3000.0}},
+            "min_temperature_k": 100.0,
+            "max_temperature_k": 800.0,
+            "measurements": {"seebeck": measured()["seebeck"]},
+            "error_scales": {"seebeck": 1e-6},
+        },
+    )
+    assert response.status_code == 422
+    assert "error_scales_not_in_algorithm" in {d["code"] for d in response.json()["details"]}

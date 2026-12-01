@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- P36 (#282), three-band fit after review against the SeeBand paper: S-only
+  now weighs the bands by the same conductivity fractions as the modes with
+  ρ, so one set of parameters gives one S(T) in every mode; with acPh + dis
+  S-only holds bᵢ and the crossover ratios rᵢ instead of ignoring them. The
+  default fit bounds are numerical search presets: bᵢ 0.1–10 (in its
+  logarithm, was 0.9–1.1) and rᵢ 0–10 (was 0.5–2), so pure acoustic
+  scattering, rᵢ = 0, is inside them. Fits take `error_scales`, the absolute
+  error of one point of each quantity in SI units, by default the former fixed
+  scales (1 µV/K, 0.01 µΩ·m, 10⁻¹⁰ m³/C); the result records them and reports
+  each quantity's share of χ². Three bands are not in the app yet.
+
 - P36 (#282), API: three parabolic bands are the model `tpb`, offered through
   `parameterization=band_composition_v1` with a type and valley count for
   each band. Calculations, curves of each band, the band diagram, RMSE at the
