@@ -14,19 +14,19 @@ export function parameterSymbol(name: string): string {
   return known[name] ?? name;
 }
 
-/** The band that the sign of the SPB mass selects, as the core reads it, or none at 0. */
+/** The band that the sign of the SPB mass selects, from its core value, or none at 0. */
 export function bandType(
   parameter: ParameterDescription,
-  displayed: number,
+  value: number,
 ): { short: string; name: string; conduction: boolean } | null {
   if (
     parameter.name !== "band_mass" ||
-    !Number.isFinite(displayed) ||
-    displayed === 0
+    !Number.isFinite(value) ||
+    value === 0
   ) {
     return null;
   }
-  return displayed > 0
+  return value > 0
     ? {
         short: STRINGS.parameters.bandType.conduction,
         name: STRINGS.parameters.bandType.conductionName,

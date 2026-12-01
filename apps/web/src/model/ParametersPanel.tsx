@@ -94,7 +94,7 @@ function ParameterControl({
   const entry = entryRange(parameter);
   const label = text.labels[parameter.name] ?? parameterSymbol(parameter.name);
   const displayed = tidy(coreToDisplay(parameter, value));
-  const band = bandType(parameter, displayed);
+  const band = bandType(parameter, value);
   // A value moved from elsewhere, such as by a fit, ends what was being typed.
   const [typedOver, setTypedOver] = useState(displayed);
   if (typedOver !== displayed) {
