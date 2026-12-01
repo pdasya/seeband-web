@@ -28,6 +28,7 @@ const FOUND: FitStability = {
       max_temperature_k: 550,
       points: { seebeck: 10 },
       status: "converged",
+      skipped: null,
       by_parameter: {
         m_eff: {
           finding: "consistent",
@@ -44,6 +45,7 @@ const FOUND: FitStability = {
       max_temperature_k: 800,
       points: { seebeck: 10 },
       status: "converged",
+      skipped: null,
       by_parameter: {
         m_eff: {
           finding: "range_dependent",
