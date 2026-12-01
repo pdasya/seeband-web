@@ -224,7 +224,9 @@ export interface components {
          * @description The assumptions a fit ran on, as its request accepted them, in core units.
          *
          *     `bounds` holds those of every parameter the fit found, and `band_1_degeneracy` and
-         *     `band_2_degeneracy`, N1 and N2, are left out for a mode without valley multiplicities. They
+         *     `band_2_degeneracy`, N1 and N2, are left out for a mode without valley multiplicities.
+         *     `error_scales`, for `joint-least-squares-v1` only, holds the absolute error of one point of each
+         *     fitted quantity in its SI unit, as the fit used it, defaults included. They
          *     record what the result rests on. Neither they nor a converged fit show that the model
          *     describes the sample.
          */
@@ -237,6 +239,10 @@ export interface components {
             band_1_degeneracy?: number | null;
             /** Band 2 Degeneracy */
             band_2_degeneracy?: number | null;
+            /** Error Scales */
+            error_scales?: {
+                [key: string]: number;
+            } | null;
         };
         /**
          * BandDiagramRequest
@@ -793,8 +799,12 @@ export interface components {
          *     A name the mode does not fit, for the scattering type, or every fitted parameter, is refused.
          *
          *     Three bands, `model` `tpb` with `band_composition_v1`, fit with `joint-least-squares-v1` only:
-         *     one bounded least-squares problem over every quantity of the mode, each residual in SI units
-         *     times a fixed scale (S 1e6, rho 1e8, R_H 1e10). They have no ionized scattering, refused with
+         *     one bounded least-squares problem over every quantity of the mode, each residual divided by
+         *     the absolute error of one point of its quantity, in SI units, from `error_scales`. A quantity
+         *     it leaves out takes the default: S 1e-6 V/K, rho 1e-8 ohm m, R_H 1e-10 m^3/C. The scales
+         *     weigh the quantities against each other, and `accepted.error_scales` records those used;
+         *     `diagnostics.objectives` holds the joint chi-squared and each quantity's share. Other
+         *     algorithms take no `error_scales`. Three bands have no ionized scattering, refused with
          *     `three_band_ionized_unavailable`, and no stability diagnostics.
          * @example {
          *       "band_1_degeneracy": 1,
@@ -896,6 +906,10 @@ export interface components {
              * @enum {string}
              */
             algorithm?: "verified-sequential-v2" | "joint-least-squares-v1";
+            /** Error Scales */
+            error_scales?: {
+                [key: string]: number;
+            } | null;
         };
         /**
          * FitDiagnostics
@@ -1345,6 +1359,10 @@ export interface components {
              * @enum {string}
              */
             algorithm?: "verified-sequential-v2" | "joint-least-squares-v1";
+            /** Error Scales */
+            error_scales?: {
+                [key: string]: number;
+            } | null;
             /** Values */
             values: {
                 [key: string]: number;

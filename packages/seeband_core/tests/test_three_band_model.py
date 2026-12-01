@@ -71,9 +71,13 @@ def test_the_description_passes_the_registry_checks_and_has_no_ionized():
     assert roles["tpb_s_rho"]["b2.weight"] == "fitted"
     assert roles["tpb_s_rho"]["b1.mass_me"] == "fixed"
     assert roles["tpb_s_rho_rh"]["b1.mass_me"] == "fitted"
-    # acPh + dis S-only ignores bᵢ, so it is not a parameter there.
-    s_only = description.fit_mode("tpb_s")
-    assert "b2.weight" not in {p.name for p in s_only.parameters_for("acPhDis")}
+    # S-only holds bᵢ and, with acPh + dis, rᵢ: one forward model in every mode.
+    s_only = {p.name: p for p in description.fit_mode("tpb_s").parameters_for("acPhDis")}
+    for name in ("b2.weight", "b3.weight", "b1.crossover_ratio", "b3.crossover_ratio"):
+        assert s_only[name].role == "fixed", name
+    with_rho = {p.name: p for p in description.fit_mode("tpb_s_rho").parameters_for("acPhDis")}
+    assert with_rho["b2.weight"].fit_bounds == Bounds(0.1, 10)
+    assert with_rho["b1.crossover_ratio"].fit_bounds == Bounds(0, 10)
 
 
 def test_ionized_is_refused_for_three_bands():
@@ -325,3 +329,56 @@ def test_a_parameter_at_a_bound_of_zero_is_reported_at_its_bound():
     assert result.status == "converged"
     assert result.at_bounds == ("b3.weight",)
     assert result.parameter_status["b3.weight"] == "at_bound"
+
+
+@pytest.mark.parametrize("scattering", ["acPh", "dis", "acPhDis"])
+def test_s_only_gives_the_seebeck_of_the_modes_with_rho(scattering):
+    """One set of parameters gives one S(T), whatever the mode (review of #330)."""
+    parameters = TRUE | {"b2.weight": 1.7, "b3.weight": 0.4}
+    parameters |= {"b1.crossover_ratio": 0.0, "b2.crossover_ratio": 0.1}
+    s_only = curves("tpb_s", scattering=scattering, parameters=parameters).curves
+    with_rho = curves("tpb_s_rho", scattering=scattering, parameters=parameters).curves
+    np.testing.assert_allclose(
+        s_only["seebeck_v_per_k"], with_rho["seebeck_v_per_k"], rtol=1e-13, atol=0
+    )
+
+
+def test_a_crossover_ratio_of_zero_is_pure_acoustic_scattering():
+    pure = curves("tpb_s_rho", scattering="acPh").curves
+    zero = TRUE | {f"b{i}.crossover_ratio": 0.0 for i in (1, 2, 3)}
+    mixed = curves("tpb_s_rho", scattering="acPhDis", parameters=zero).curves
+    for key in ("seebeck_v_per_k", "resistivity_ohm_m"):
+        np.testing.assert_allclose(mixed[key], pure[key], rtol=1e-13, atol=0)
+
+
+def test_error_scales_weigh_the_quantities_and_are_reported():
+    data = measurements("tpb_s_rho", noise=1e-2)
+    start = {k: v for k, v in TRUE.items() if not k.endswith("crossover_ratio") and k != "F"}
+    free = {"fermi_energy": Bounds(-1000, 1000), "A": Bounds(1e3, 1e6)}
+    held = frozenset({"b2.edge_offset_k", "b3.edge_offset_k", "b2.mass_ratio", "b3.mass_ratio"})
+    held |= {"b2.weight", "b3.weight"}
+
+    def fit(scales):
+        request = FitRequest(
+            "tpb_s_rho",
+            data,
+            start,
+            free,
+            "acPh",
+            held=held,
+            band_structure=MIXED,
+            error_scales=scales,
+        )
+        return MODEL.fit(request)
+
+    default, explicit = fit(None), fit({"seebeck": 1e-6, "resistivity": 1e-8})
+    assert default.parameters == explicit.parameters
+    objectives = default.diagnostics.objectives
+    assert objectives["joint"] == pytest.approx(objectives["seebeck"] + objectives["resistivity"])
+    # Trusting ρ 100 times less moves the fit towards S.
+    loose = fit({"resistivity": 1e-6})
+    assert loose.parameters != default.parameters
+    loose_s = loose.diagnostics.residuals["seebeck"].rmse
+    assert loose_s <= default.diagnostics.residuals["seebeck"].rmse
+    with pytest.raises(ValueError, match="finite and positive"):
+        fit({"seebeck": 0.0})

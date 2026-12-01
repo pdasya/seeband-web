@@ -8,7 +8,7 @@ import asyncio
 from collections.abc import AsyncIterable, AsyncIterator, Mapping
 from dataclasses import dataclass
 from http import HTTPStatus
-from typing import Annotated, Any, Literal, Self
+from typing import Annotated, Any, Literal, Self, get_args
 
 import numpy as np
 from fastapi import Depends, Request
@@ -26,7 +26,9 @@ from seeband_core.model_interface import (
     FitStatus,
     IterationUpdate,
     ParameterStatus,
+    Quantity,
 )
+from seeband_core.three_band_model import DEFAULT_ERROR_SCALES
 
 from seeband_api.errors import (
     INTERNAL_ERROR_CODE,
@@ -104,8 +106,12 @@ class FitApiRequest(BandInputs):
     A name the mode does not fit, for the scattering type, or every fitted parameter, is refused.
 
     Three bands, `model` `tpb` with `band_composition_v1`, fit with `joint-least-squares-v1` only:
-    one bounded least-squares problem over every quantity of the mode, each residual in SI units
-    times a fixed scale (S 1e6, rho 1e8, R_H 1e10). They have no ionized scattering, refused with
+    one bounded least-squares problem over every quantity of the mode, each residual divided by
+    the absolute error of one point of its quantity, in SI units, from `error_scales`. A quantity
+    it leaves out takes the default: S 1e-6 V/K, rho 1e-8 ohm m, R_H 1e-10 m^3/C. The scales
+    weigh the quantities against each other, and `accepted.error_scales` records those used;
+    `diagnostics.objectives` holds the joint chi-squared and each quantity's share. Other
+    algorithms take no `error_scales`. Three bands have no ionized scattering, refused with
     `three_band_ionized_unavailable`, and no stability diagnostics.
     """
 
@@ -150,6 +156,9 @@ class FitApiRequest(BandInputs):
     held: list[str] = Field(default_factory=list, max_length=MAX_HELD)
     measurements: Measurements
     algorithm: FitAlgorithm = "verified-sequential-v2"
+    error_scales: (
+        Annotated[dict[Quantity, PositiveFloat], *bounded(len(get_args(Quantity)))] | None
+    ) = None
 
     @model_validator(mode="after")
     def _range_is_ordered(self) -> Self:
@@ -162,7 +171,9 @@ class AcceptedAssumptions(BaseModel):
     """The assumptions a fit ran on, as its request accepted them, in core units.
 
     `bounds` holds those of every parameter the fit found, and `band_1_degeneracy` and
-    `band_2_degeneracy`, N1 and N2, are left out for a mode without valley multiplicities. They
+    `band_2_degeneracy`, N1 and N2, are left out for a mode without valley multiplicities.
+    `error_scales`, for `joint-least-squares-v1` only, holds the absolute error of one point of each
+    fitted quantity in its SI unit, as the fit used it, defaults included. They
     record what the result rests on. Neither they nor a converged fit show that the model
     describes the sample.
     """
@@ -170,6 +181,7 @@ class AcceptedAssumptions(BaseModel):
     bounds: dict[str, BoundsResponse]
     band_1_degeneracy: float | None = None
     band_2_degeneracy: float | None = None
+    error_scales: dict[Quantity, float] | None = None
 
 
 class FitResponse(BaseModel):
@@ -454,6 +466,11 @@ def _check_measurements(body: FitApiRequest, fit_mode: FitMode) -> list[ErrorDet
         for quantity in body.measurements
         if quantity not in fit_mode.quantities
     ]
+    details += [
+        invalid("quantity_not_in_mode", "This mode does not use it", ["error_scales", quantity])
+        for quantity in body.error_scales or {}
+        if quantity not in fit_mode.quantities
+    ]
     return details
 
 
@@ -472,6 +489,14 @@ def _accepted(request: FitRequest, multiplicities: bool) -> AcceptedAssumptions:
         },
         band_1_degeneracy=request.band_1_degeneracy if multiplicities else None,
         band_2_degeneracy=request.band_2_degeneracy if multiplicities else None,
+        error_scales=(
+            {
+                q: (request.error_scales or {}).get(q, DEFAULT_ERROR_SCALES[q])
+                for q in request.measurements
+            }
+            if request.algorithm == "joint-least-squares-v1"
+            else None
+        ),
     )
 
 
@@ -512,6 +537,14 @@ def _to_core_request(body: FitApiRequest, max_points: int) -> tuple[str, FitRequ
                 ["algorithm"],
             )
         )
+    elif body.error_scales is not None and body.algorithm != "joint-least-squares-v1":
+        details.append(
+            invalid(
+                "error_scales_not_in_algorithm",
+                "Only joint-least-squares-v1 takes error scales",
+                ["error_scales"],
+            )
+        )
     # The bounds depend on the scattering type, so this needs a valid one.
     if not scattering_details:
         details += _check_bounds(body, fit_mode)
@@ -548,6 +581,7 @@ def _to_core_request(body: FitApiRequest, max_points: int) -> tuple[str, FitRequ
         extrapolated=body.extrapolated,
         held=frozenset(body.held),
         algorithm=body.algorithm,
+        error_scales=body.error_scales,
     )
 
 

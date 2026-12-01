@@ -405,6 +405,10 @@ class FitRequest:
     `held` names fitted parameters that keep their start values: each solver run fits only the
     others, and a run with none left is skipped. Naming a parameter the mode does not fit, or every
     one it fits, is an error. The algorithm verifies conditional stage optima.
+
+    `error_scales` is for `joint-least-squares-v1` only: the absolute error, in the SI unit of each
+    quantity (V/K, Ω·m, m³/C), that one residual is divided by before squaring. None takes that
+    fit's defaults; a quantity left out takes its default.
     """
 
     fit_mode: str
@@ -419,6 +423,7 @@ class FitRequest:
     algorithm: FitAlgorithm = "verified-sequential-v2"
     explicit_bands: ExplicitBands | None = None
     band_structure: BandStructure | None = None
+    error_scales: Mapping[Quantity, float] | None = None
 
 
 @dataclass(frozen=True)

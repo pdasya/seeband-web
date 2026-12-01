@@ -339,10 +339,14 @@ def composition_curves(
     scattering: str,
     fit_mode: str,
     amplitude: float = 1.0,
+    *,
+    structural_s_only: bool = True,
 ) -> dict[str, np.ndarray]:
     """Every curve of the composition at once, from one μ(T) and one set of channel weights.
 
     `amplitude` is A in S/m (acPh, acPhDis, ionized) or F in S/(m·K) (dis). S-only ignores it.
+    `structural_s_only` keeps desktop SeeBand's acPh + dis S-only sum, which leaves out bᵢ and the
+    crossovers. False weighs S-only by the same conductivity fractions as the modes with ρ.
     Keys carry their units; per-band keys use the band IDs. ρ is returned in the modes with ρ and
     R_H in S + ρ + Hall.
     """
@@ -358,13 +362,14 @@ def composition_curves(
     lam = law.energy_lambda
     ratios = np.array([band.mass_ratio for band in bands])
     weights = np.array([band.relative_weight for band in bands])
-    if only_s and scattering == "acPhDis":
+    structural = only_s and scattering == "acPhDis" and structural_s_only
+    if structural:
         # Desktop structural S-only sum: the relative weights and crossovers do not enter.
         weights = np.ones_like(weights)
     channel = valleys / valleys[0] * weights / ratios
     log_weights = np.full((len(t), len(bands)), -np.inf)
     np.log(np.broadcast_to(channel, log_weights.shape), out=log_weights, where=channel > 0)
-    if scattering == "acPhDis" and not only_s:
+    if scattering == "acPhDis" and not structural:
         crossovers = np.array([band.crossover_ratio for band in bands])
         log_weights = log_weights + np.log(t[:, None] / (t[:, None] + 300.0 * crossovers))
     log_f, log_hall, s_bands, l_bands = [], [], [], []
@@ -404,7 +409,7 @@ def composition_curves(
     seebeck = np.sum(fraction * sb, axis=1)
     # acPh + dis S-only weighs S by the structural sum, which is not the conductivity fraction of
     # the modes with ρ: it leaves out bᵢ and the crossovers. Name it for what it is.
-    weight_key = "seebeck_weight" if only_s and scattering == "acPhDis" else "conductivity_fraction"
+    weight_key = "seebeck_weight" if structural else "conductivity_fraction"
     output: dict[str, np.ndarray] = {
         "chemical_potential_k": potentials.mu_k,
         "seebeck_v_per_k": seebeck,
