@@ -2,6 +2,7 @@
 import { describe, expect, test } from "vitest";
 
 import {
+  boundLimitedText,
   fitBadge,
   fitBlockerText,
   fitFailureText,
@@ -218,6 +219,48 @@ test("verified numerical settlement and stalling remain distinct", () => {
       true,
     ),
   ).toEqual({ status: "stalled" });
+});
+
+test("a converged verified fit that its bounds limit is a warning, not a settled fit (#325)", () => {
+  const diagnostics = {
+    termination: "conditional_stage_optima",
+    stage_consistent: true,
+    evaluations: 40,
+    recoveries: 0,
+    objectives: {},
+    optimality: {},
+    residuals: {},
+    unidentified: [],
+    bound_limited: ["B", "D"],
+  };
+  expect(
+    fitBadge(done({ algorithm: "verified-sequential-v2", diagnostics }), true),
+  ).toEqual({ status: "settledAtBound" });
+  expect(
+    boundLimitedText(
+      done({ algorithm: "verified-sequential-v2", diagnostics }),
+    ),
+  ).toMatch(/^The bounds of B, D hold this fit/);
+  // Only a converged fit is limited: a stalled one says so already.
+  expect(
+    fitBadge(
+      done({
+        algorithm: "verified-sequential-v2",
+        status: "stalled",
+        diagnostics,
+      }),
+      true,
+    ),
+  ).toEqual({ status: "stalled" });
+  expect(
+    fitBadge(
+      done({
+        algorithm: "verified-sequential-v2",
+        diagnostics: { ...diagnostics, bound_limited: [] },
+      }),
+      true,
+    ),
+  ).toEqual({ status: "settled" });
 });
 
 test("a legacy fit that met its stop rule names the rule, not convergence", () => {

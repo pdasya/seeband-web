@@ -128,3 +128,60 @@ def test_anderson_start_finds_a_repelling_linear_fixed_point():
     assert np.linalg.norm(plain - fixed) > 10.0
     assert active
     np.testing.assert_allclose(accelerated, fixed, rtol=1e-10)
+
+
+@pytest.mark.parametrize(
+    ("displacement", "limited"),
+    [(0.05, ("B", "D")), pytest.param(-0.05, ("D",), marks=pytest.mark.extended)],
+)
+def test_acphdis_fit_settled_at_bounds_is_bound_limited(displacement, limited):
+    """#325: a converged fit whose bounds hold it from the truth says so; its values do not change.
+
+    On #265's sample from ±5 % starts the fit converges with B and D at their bounds (D alone with
+    the signs swapped) and residuals of 1–3 %, far above this noise-free data's.
+    """
+    request, _, _ = _request("dpb_s_rho", "acPhDis", displacement)
+    result = DpbModel().fit(request)
+    assert result.status == "converged", result.diagnostics
+    assert result.diagnostics.termination == "conditional_stage_optima"
+    assert result.at_bounds == limited
+    assert result.diagnostics.bound_limited == limited
+    assert all(r.relative_l2 > 1e-2 for r in result.diagnostics.residuals.values())
+
+
+def test_fit_resting_on_a_bound_is_not_bound_limited():
+    """#325: the truth at B's upper bound is at a bound, but the bound does not hold the fit."""
+    request, truth, _ = _request("dpb_s_rho", "acPhDis", 0.001)
+    bounds = request.bounds | {"B": Bounds(request.bounds["B"].lower, truth["B"])}
+    start = request.start | {"B": truth["B"]}
+    result = DpbModel().fit(
+        FitRequest(request.fit_mode, request.measurements, start, bounds, request.scattering)
+    )
+    assert result.status == "converged", result.diagnostics
+    assert result.at_bounds == ("B",)
+    assert result.diagnostics.bound_limited == ()
+
+
+def test_a_bound_binds_only_where_descent_presses_on_it():
+    """The unprojected gradient at the edge that descent points to, on a linear residual."""
+    jac = np.eye(3)
+    x = np.array([1.0, 0.0, 0.5])
+    lower, upper = np.zeros(3), np.ones(3)
+    # Residual r = x - target: descent moves x towards the target.
+    residual = x - np.array([2.0, -1.0, 0.5 + 1e-9])
+    assert verified_fit._bound_binds(jac, residual, x, lower, upper) == [True, True, False]
+    # At a bound, a target inside the bounds pulls inwards, so the bound does not bind.
+    residual = x - np.array([0.5, 0.5, 0.5])
+    assert verified_fit._bound_binds(jac, residual, x, lower, upper) == [False, False, False]
+
+
+def test_a_bound_binds_by_the_nearer_finite_edge():
+    """A log coordinate of a bound below 1 sits farther from it, in log units, than 1e-6."""
+    jac = np.eye(2)
+    # log(0.0100005) - log(0.01) = 5e-5: the public at-bound test accepts it, so this must too.
+    x = np.log(np.array([0.0100005, 0.5]))
+    lower = np.log(np.array([0.01, 0.1]))
+    upper = np.array([np.log(1.0), np.inf])
+    # Descent lowers the first towards its bound; the second presses on an infinite edge.
+    residual = np.array([1.0, -1.0])
+    assert verified_fit._bound_binds(jac, residual, x, lower, upper) == [True, False]

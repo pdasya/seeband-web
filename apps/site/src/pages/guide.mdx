@@ -294,6 +294,24 @@ review's in-gap trap (synthetic S data, $E_F$ = −50 K, $E_g$ = 1500 K), the fi
 stays with $E_F$ inside the gap and $E_g$ at its bound; the $E_F$ profile finds the
 way out in all 40 synthetic draws, and the fit from there returns all three
 values within 5 % in 39 of them; in the other, $E_F$ is 5.2 % off.
+
+A verified fit that converged with a parameter at a bound shows **Settled at a
+bound**, with a warning, when that bound holds the fit: at the bound, the
+objective of the stage that fits the parameter still falls past it, with the
+other parameters held, by more than the tolerance of the convergence test, so
+without the bound that stage would not count as settled. The fit stopped
+where the bound holds it. That is not necessarily the best fit inside the
+bounds: better values may lie inside or beyond them, and the other stages can
+get worse past the bound. The test does not compare the residuals with the
+noise of your data, which the fit does not know, and with noisy data noise
+alone can make a bound active. Widen the bound if the parameter's physics
+allows it, or try other starts. On the noise-free synthetic sample of #265
+with bounds at 60–140 % of the truth, an acPhDis fit of S and ρ from ±5 %
+starts ends this way, with B and D at their bounds and relative residuals of
+1.3–1.9 %, although the truth lies inside the bounds; with bounds at 20–300 %
+the same starts recover the truth. With the truth on B's bound and noise-free
+data, B rests on its bound without this warning.
+
 Uncertainties are not assessed. A fit that converges does not show that the
 model suits the sample: check the RMSE, the curves against the data, and any
 parameter at its bound.

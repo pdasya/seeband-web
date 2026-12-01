@@ -50,6 +50,35 @@ test("diagnostics keep numerical consistency, zero-signal residuals and unknown 
   ).toBeTruthy();
 });
 
+test("diagnostics name the bounds that limit a converged fit (#325)", () => {
+  const fit: FitState = {
+    status: "done",
+    result: {
+      parameters: {},
+      parameter_errors: {},
+      parameter_status: {},
+      at_bounds: ["B", "D"],
+      known_issues: [],
+      held: [],
+      status: "converged",
+      algorithm: "verified-sequential-v2",
+      diagnostics: {
+        termination: "conditional_stage_optima",
+        stage_consistent: true,
+        evaluations: 40,
+        recoveries: 0,
+        objectives: {},
+        optimality: {},
+        residuals: {},
+        unidentified: [],
+        bound_limited: ["B", "D"],
+      },
+    },
+  };
+  render(<NumericalDiagnostics fit={fit} />);
+  expect(screen.getByText("Limited by the bounds of B, D")).toBeTruthy();
+});
+
 test("ionized scattering cannot select the legacy estimator", () => {
   useSessionStore.setState({
     selection: {
