@@ -1,4 +1,5 @@
 import { formatNumber } from "@/lib/numbers";
+import { boundLimitedText } from "@/model/fitStatus";
 import { parameterSymbol, visibleParameters } from "@/model/parameters";
 import type { FitModeDescription } from "@/model/selection";
 import type { FitState, NetRange } from "@/session/store";
@@ -99,10 +100,13 @@ function endOf(
     fit.result.algorithm === "verified-sequential-v2" &&
     status === "converged"
   ) {
-    return {
-      title: STRINGS.status.settled,
-      text: STRINGS.fit.diagnostics.settled,
-    };
+    const limited = boundLimitedText(fit);
+    return limited === null
+      ? {
+          title: STRINGS.status.settled,
+          text: STRINGS.fit.diagnostics.settled,
+        }
+      : { title: STRINGS.status.settledAtBound, text: limited };
   }
   if (!mode.iterative) {
     return { title: log.done, text: log.singlePass };

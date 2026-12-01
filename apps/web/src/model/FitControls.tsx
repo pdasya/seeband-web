@@ -11,6 +11,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
+  boundLimited,
+  boundLimitedText,
   fitBadge,
   fitBlockerText,
   fitFailureText,
@@ -162,6 +164,7 @@ export function FitMessages({
   guess: ReturnType<typeof useGuess>;
 }) {
   const failure = fitFailureText(control.fit);
+  const limited = boundLimitedText(control.fit);
   return (
     <>
       {guessMessages(guess.outcome).map((message) => (
@@ -182,6 +185,14 @@ export function FitMessages({
       >
         <Subscripted text={blockerMessage(control)} />
       </p>
+      {limited !== null && (
+        <Alert variant="warning">
+          <AlertCircleIcon aria-hidden="true" />
+          <AlertDescription>
+            <Subscripted text={limited} />
+          </AlertDescription>
+        </Alert>
+      )}
       <NumericalDiagnostics fit={control.fit} />
       {failure !== null && (
         <Alert variant="destructive">
@@ -245,6 +256,7 @@ export function NumericalDiagnostics({ fit }: { fit: FitState }) {
   const diagnostics = fit.status === "done" ? fit.result.diagnostics : null;
   const reasons: Record<string, string> = text.diagnostics.terminationReasons;
   const algorithm = fitAlgorithm(fit);
+  const limited = boundLimited(fit);
   return (
     <>
       {(fit.status === "done" ||
@@ -297,6 +309,11 @@ export function NumericalDiagnostics({ fit }: { fit: FitState }) {
               />
             </p>
           ))}
+          {limited !== null && (
+            <p>
+              <Subscripted text={text.diagnostics.boundLimitedShort(limited)} />
+            </p>
+          )}
           {diagnostics.unidentified.length > 0 && (
             <p>
               <Subscripted
