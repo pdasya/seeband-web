@@ -446,7 +446,13 @@ b3. Energies are in K from the edge of band 1. Scattering is `acPh`, `dis` or
 for every fitted parameter that is not held. Masses and amplitudes need
 positive bounds, weights and crossover ratios nonnegative ones; edges and the
 Fermi energy are signed. A solver exit that fails the stationarity check of
-the verified fit ends as `stalled`.
+the verified fit ends as `stalled`. The objective divides each residual by an
+absolute error scale per quantity before squaring, which `error_scales` sets in
+SI units (V/K, Ω·m, m³/C) and which defaults to 1e-6, 1e-8 and 1e-10. The
+scales weigh S, ρ and R_H against each other, so the result rests on them:
+`accepted.error_scales` records them, and `diagnostics.objectives` gives the
+joint χ² and each quantity's share. In S-only, bᵢ and the crossover ratios are
+held parameters that still set the band weights, as in the modes with ρ.
 A fit whose identifiability assessment finds a parameter not determined ends
 with status `not_determined` and the message "Parameters not uniquely
 determined". There is no initial guess and no stability diagnostic for three

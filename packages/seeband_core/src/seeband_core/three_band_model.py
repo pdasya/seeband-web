@@ -6,13 +6,18 @@ request as `BandStructure`, and a fit never changes it. Band 1 is the reference:
 its mass ratio and weight are 1.
 
 The fit is `joint-least-squares-v1`: one bounded least-squares problem over every quantity the mode
-fits, with the fixed absolute residual scales of the verified fit (10⁶ for S in V/K, 10⁸ for ρ in
-Ω·m, 10¹⁰ for R_H in m³/C), from the researcher's start values and bounds. There is no initial
-guess. A solver exit counts as converged only when the scaled projected gradient at the result
-passes the verified fit's stationarity check; otherwise the fit is `stalled`. At a converged
-result, the local identifiability assessment (#180) looks at the same residuals, though it weighs
-each quantity by the noise estimated from its own residuals, not by the fixed scales. A converged
-fit in which that assessment finds any parameter not determined (a rank-deficient direction or a
+fits, each residual divided by an absolute error scale in its SI unit before squaring, from the
+researcher's start values and bounds. The scales are the request's, or by default 1 µV/K,
+0.01 µΩ·m and 10⁻¹⁰ m³/C, the inverse of the verified fit's fixed scales; they weigh S, ρ and R_H
+against each other, so a result rests on them. There is no initial guess. S-only weighs the bands
+by the same conductivity fractions as the modes with ρ, with bᵢ and rᵢ held, so one set of
+parameters gives one S(T) in every mode.
+
+A solver exit counts as converged only when the scaled projected gradient at the result passes
+the verified fit's stationarity check; otherwise the fit is `stalled`. At a converged result, the
+local identifiability assessment (#180) looks at the same residuals, though it weighs each
+quantity by the noise estimated from its own residuals, not by the error scales. A converged fit
+in which that assessment finds any parameter not determined (a rank-deficient direction or a
 relative error above 100 %) reports `not_determined` instead of `converged` ("Parameters not
 uniquely determined"), and those parameters get the `not_determined` status.
 Ionized impurities are not offered for three bands (TDD §11).
@@ -73,8 +78,13 @@ _QUANTITY_KEYS: dict[Quantity, str] = {
     "resistivity": "resistivity_ohm_m",
     "hall": "hall_m3_per_c",
 }
-# The fixed absolute residual scales of the verified fit (P19), for S, ρ and R_H in SI.
-RESIDUAL_SCALES: dict[Quantity, float] = {"seebeck": 1e6, "resistivity": 1e8, "hall": 1e10}
+# The default absolute error of one point, in SI: 1 µV/K, 0.01 µΩ·m and 1e-10 m³/C, the inverse
+# of the verified fit's (P19) fixed residual scales. A request can set its own (`error_scales`).
+DEFAULT_ERROR_SCALES: dict[Quantity, float] = {
+    "seebeck": 1e-6,
+    "resistivity": 1e-8,
+    "hall": 1e-10,
+}
 # A trial outside the model's domain (no root, no carriers) gets a constant scaled residual per
 # point, sized so that its cost is at least this many times the start's. TRF accepts only steps
 # that lower the cost, so it never accepts such a trial. Its Jacobian there is not meaningful.
@@ -186,16 +196,16 @@ def _parameters(mode_id: str) -> tuple[ParameterSpec, ...]:
             )
         )
     for band in (2, 3):
-        # Empirical relative channel factor bᵢ (TDD §4). S-only holds it at the researcher's
-        # value; acPh + dis S-only uses the desktop structural sum, which leaves it out.
+        # Empirical relative channel factor bᵢ (TDD §4), of the acoustic prefactor in acPh + dis.
+        # S-only holds it at the researcher's value, as the same forward model weighs S by it in
+        # every mode. 0.1–10 is a numerical search preset in log space, not a sample's range.
         specs.append(
             _plain(
                 f"b{band}.weight",
                 f"Relative channel factor b{band} of band {band}",
                 "dimensionless",
                 ValueRange(0, 10000, 0.01, 1),
-                Bounds(0.9, 1.1) if with_rho else None,
-                () if with_rho else ("acPh", "dis"),
+                Bounds(0.1, 10) if with_rho else None,
             )
         )
     if with_rho:
@@ -217,17 +227,19 @@ def _parameters(mode_id: str) -> tuple[ParameterSpec, ...]:
                 ("dis",),
             ),
         ]
-        specs += [
-            _plain(
-                f"b{band}.crossover_ratio",
-                f"τ_ac/τ_dis of band {band} at 300 K",
-                "dimensionless",
-                ValueRange(0, 100, 0.01, 1),
-                Bounds(0.5, 2),
-                ("acPhDis",),
-            )
-            for band in (1, 2, 3)
-        ]
+    # rᵢ = τ_ac/τ_dis of band i at 300 K, so its crossover is at T×ᵢ = 300 K·rᵢ; 0 is pure acoustic
+    # scattering. 0–10 (T× up to 3000 K) is a numerical search preset; S-only holds rᵢ.
+    specs += [
+        _plain(
+            f"b{band}.crossover_ratio",
+            f"τ_ac/τ_dis of band {band} at 300 K",
+            "dimensionless",
+            ValueRange(0, 100, 0.01, 1),
+            Bounds(0, 10) if with_rho else None,
+            ("acPhDis",),
+        )
+        for band in (1, 2, 3)
+    ]
     return tuple(specs)
 
 
@@ -373,6 +385,7 @@ class ThreeBandModel:
             scattering,
             _MODE_KEYS[fit_mode.id],
             _amplitude(scattering, request.parameters),
+            structural_s_only=False,
         )
         return CurveResult(
             t,
@@ -402,6 +415,7 @@ class ThreeBandModel:
             scattering,
             _MODE_KEYS[fit_mode.id],
             _amplitude(scattering, parameters),
+            structural_s_only=False,
         )
         index = np.searchsorted(grid, temperatures_k)
         return {q: curves[_QUANTITY_KEYS[q]][index] for q in quantities}
@@ -465,6 +479,11 @@ class ThreeBandModel:
         for quantity in fit_mode.quantities:
             if quantity not in request.measurements:
                 raise ValueError(f"Fit mode {fit_mode.id} needs {quantity} measurements")
+        for quantity, scale in (request.error_scales or {}).items():
+            if quantity not in fit_mode.quantities:
+                raise ValueError(f"Fit mode {fit_mode.id} does not fit {quantity}")
+            if not (isfinite(scale) and scale > 0):
+                raise ValueError(f"The error scale of {quantity} must be finite and positive")
         data = {
             q: (
                 np.asarray(request.measurements[q].temperature_k, dtype=float),
@@ -555,6 +574,7 @@ class _JointFit:
         # A positive interval over more than a decade is fitted in its logarithm.
         self.log = {n: bounds[n].lower > 0 and bounds[n].upper / bounds[n].lower > 10 for n in free}
         self.outside = 0
+        self.error_scales = DEFAULT_ERROR_SCALES | dict(request.error_scales or {})
         self.penalty = _OUTSIDE_DOMAIN_FLOOR
         self.grid = np.unique(np.concatenate([t for t, _ in data.values()]))
         self.index = {q: np.searchsorted(self.grid, t) for q, (t, _) in data.items()}
@@ -585,7 +605,9 @@ class _JointFit:
             # domain at these values, such as a density overflow.
             composition = composition_from(self.request.band_structure, values)
             # One solve on the union of every quantity's temperatures; each takes its own points.
-            curves = composition_curves(composition, self.grid, self.scattering, key, amplitude)
+            curves = composition_curves(
+                composition, self.grid, self.scattering, key, amplitude, structural_s_only=False
+            )
         except (mm.ChemicalPotentialError, ValueError) as error:
             raise _OutsideDomain from error
         out: dict[Quantity, np.ndarray] = {}
@@ -606,7 +628,7 @@ class _JointFit:
         except _DOMAIN_ERRORS:
             self.outside += 1
             return np.full(sum(len(v) for _, v in self.data.values()), self.penalty)
-        return np.concatenate([found[q] * RESIDUAL_SCALES[q] for q in self.data])
+        return np.concatenate([found[q] / self.error_scales[q] for q in self.data])
 
     def run(self) -> FitResult:
         x0 = np.array([self._to_unit(n, self.start[n]) for n in self.free])
@@ -713,7 +735,9 @@ class _JointFit:
             diagnostics=FitDiagnostics(
                 termination=str(solution.message),
                 stage_consistent=status != "iteration_limit",
-                objectives={"joint": float(2 * solution.cost)},
+                # The joint χ² and each quantity's share of it, Σ (residual / error scale)².
+                objectives={"joint": float(2 * solution.cost)}
+                | {q: float(np.sum((d / self.error_scales[q]) ** 2)) for q, d in final.items()},
                 optimality={"joint": stationarity},
                 evaluations=int(solution.nfev),
                 recoveries=self.outside,
@@ -752,7 +776,7 @@ __all__ = [
     "ALGORITHM",
     "MODEL_ID",
     "NEAR_COINCIDENT_EDGES",
-    "RESIDUAL_SCALES",
+    "DEFAULT_ERROR_SCALES",
     "ThreeBandModel",
     "composition_from",
     "describe_three_bands",
