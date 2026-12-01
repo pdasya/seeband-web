@@ -447,25 +447,26 @@ def composition_curves(
 def near_coincident_edges(
     composition: BandComposition, energy_scale_k: float
 ) -> tuple[tuple[str, str, float], ...]:
-    """Pairs of bands of one type whose edges lie closer than `energy_scale_k`, with |ΔE| in K.
+    """Every pair of bands, with |ΔE| in K, when all bands are of one type within `energy_scale_k`.
 
     When all bands are of one type and share one edge, with one mechanism (or equal crossover
     ratios), every band has the same η: S then cannot tell their masses and weights apart, and with
-    Hall, a common mass rescale and the amplitude remove what (Mⱼ, bⱼ) changes (TDD §6.1). That
-    exactness does not carry over to a coincident pair beside a band at another edge or of the
-    other type: there the pair still enters μ(T) through its summed DOS and weight. Near
-    coincidence the directions can still be close to flat, so a pair here is a caution, not a
-    finding. A caller passes the scale it resolves energies on, such as the highest measured
-    temperature, which identifiability also uses as its energy floor. Bands of opposite type never
-    pair.
+    Hall, a common mass rescale and the amplitude remove what (Mⱼ, bⱼ) changes (TDD §6.1). Near
+    that case the directions are close to flat, so these pairs are a caution, not a finding. A
+    coincident pair beside a band at another edge or of the other type is not flagged (decided
+    2026-12-01): the pair still enters μ(T) through its summed DOS and weight. The result is empty
+    unless every band is of one type and the edges span less than `energy_scale_k`. A caller passes
+    the scale it resolves energies on, such as the highest measured temperature, which
+    identifiability also uses as its energy floor.
     """
     if not (isfinite(energy_scale_k) and energy_scale_k > 0):
         raise ValueError("The energy scale must be finite and positive")
-    pairs = []
     bands = composition.bands
-    for i, first in enumerate(bands):
-        for second in bands[i + 1 :]:
-            separation = abs(second.edge_offset_k - first.edge_offset_k)
-            if first.type == second.type and separation < energy_scale_k:
-                pairs.append((first.id, second.id, separation))
-    return tuple(pairs)
+    edges = composition.edges_k
+    if len(bands) < 2 or composition.mixed or float(np.ptp(edges)) >= energy_scale_k:
+        return ()
+    return tuple(
+        (first.id, second.id, abs(second.edge_offset_k - first.edge_offset_k))
+        for i, first in enumerate(bands)
+        for second in bands[i + 1 :]
+    )

@@ -628,10 +628,15 @@ def test_near_coincident_edges_of_one_type_get_a_caution():
         ("b1", "b3", 1.0),
         ("b2", "b3", 2.0),
     )
-    apart = three(("vb", "cb", "vb"), 900.0)
-    # VB b1 and VB b3 are 400 K apart, below the 800 K scale; VB-CB pairs never count.
-    assert near_coincident_edges(apart, 800.0) == (("b1", "b3", 400.0),)
-    assert near_coincident_edges(apart, 300.0) == ()
+    two = BandComposition(near.bands[:2], 700.0, 1.0)
+    assert near_coincident_edges(two, 800.0) == (("b1", "b2", 1.0),)
+    # The edges must all lie within the scale.
+    assert near_coincident_edges(near, 2.0) == ()
+    # A coincident pair next to a band at another edge, or of the other type, is not flagged.
+    beside = _coincident(edges=(0.0, -400.0))
+    assert near_coincident_edges(beside, 300.0) == ()
+    mixed = BandComposition(bands(("vb",), ("vb", 1, 1.0), ("cb", 1, 1.0)), 0.5, 1.0)
+    assert near_coincident_edges(mixed, 800.0) == ()
 
 
 # ---- Reference values of the design ----------------------------------------------------------
