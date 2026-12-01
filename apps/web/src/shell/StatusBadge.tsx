@@ -8,6 +8,7 @@ const VARIANTS = {
   converged: "neutral",
   finished: "neutral",
   settled: "neutral",
+  settledAtBound: "warning",
   stalled: "warning",
   iterationLimit: "warning",
   stopped: "neutral",

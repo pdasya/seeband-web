@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- P35 follow-up (#325): a converged verified fit now says when a bound holds
+  it back. For each fitted parameter at a bound, the gradient of its stage's
+  objective is measured as the convergence test measures it, without the
+  projection onto the bounds; if it points outside the bounds and is above
+  the test's stationarity tolerance (ε^¼ ≈ 1.2 × 10⁻⁴), the parameter is
+  listed in the new `diagnostics.bound_limited`. The app then shows **Settled
+  at a bound** as a warning, with a note naming the bounds, in place of
+  **Numerically settled**. On #265's noise-free acPhDis sample from ±5 %
+  starts, B and D (D alone with the signs swapped) are listed, with gradients
+  of 0.019 and 0.15; a fit whose truth lies on B's bound lists nothing, with
+  gradients of about 10⁻¹¹. The criterion does not use the residual size,
+  since the data's noise is not known (#179). The convergence certificate,
+  termination labels, parameter statuses and fitted values do not change.
 - P35 (#265): verified DPB fits with resistivity under ionized and acPhDis
   scattering no longer drift away from their own solution where it can be
   reached from their start. A fit alternates

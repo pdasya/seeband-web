@@ -61,7 +61,9 @@ export function fitBadge(
         return { status: "stopped" };
       }
       if (fit.result.algorithm === "verified-sequential-v2") {
-        return { status: "settled" };
+        return boundLimited(fit) === null
+          ? { status: "settled" }
+          : { status: "settledAtBound" };
       }
       if (!iterative) {
         return { status: "finished" };
@@ -84,6 +86,28 @@ export function fitBadge(
     default:
       return null;
   }
+}
+
+/**
+ * The symbols of the parameters whose bounds hold a converged verified fit away from the optimum
+ * of its data (#325), or null when there are none. The fit still converged, within its bounds.
+ */
+export function boundLimited(fit: FitState): string | null {
+  if (
+    fit.status !== "done" ||
+    fit.result.status !== "converged" ||
+    fit.result.algorithm !== "verified-sequential-v2"
+  ) {
+    return null;
+  }
+  const names = fit.result.diagnostics?.bound_limited ?? [];
+  return names.length === 0 ? null : names.map(parameterSymbol).join(", ");
+}
+
+/** The warning for a fit that its bounds limit, see `boundLimited`. */
+export function boundLimitedText(fit: FitState): string | null {
+  const names = boundLimited(fit);
+  return names === null ? null : text.diagnostics.boundLimited(names);
 }
 
 /** What went wrong, in our own words, as the server's text is for developers. */

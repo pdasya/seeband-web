@@ -629,6 +629,7 @@ export const STRINGS = {
   status: {
     running: "Fitting…",
     settled: "Numerically settled",
+    settledAtBound: "Settled at a bound",
     stalled: "Numerical fit stalled",
     converged: "Stopped by its rule",
     // A single-pass legacy fit: its solver returned, with no rule of the fit's own to name.
@@ -715,6 +716,9 @@ export const STRINGS = {
         "The numerical fit stalled. These are usable endpoint values, not a converged result.",
       settled:
         "The numerical stop criteria were met; physical adequacy and uncertainty have not been assessed.",
+      boundLimited: (names: string) =>
+        `The bounds of ${names} limit this fit: the fit would improve past them. These are the best values inside the bounds, not values the data determine, and the residuals show how far that is from the data. Widen these bounds if they allow it, or treat the model as not describing these data.`,
+      boundLimitedShort: (names: string) => `Limited by the bounds of ${names}`,
     },
     review: {
       title: "Accept the fit assumptions",

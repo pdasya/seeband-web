@@ -430,6 +430,27 @@ def _projected_optimality(
     )
 
 
+def _bound_binds(
+    jac: np.ndarray, residual: np.ndarray, x: np.ndarray, lower: np.ndarray, upper: np.ndarray
+) -> list[bool]:
+    """#325: whether each coordinate's bound holds the stage away from its unconstrained optimum.
+
+    A coordinate binds when it lies at the edge that its descent direction points to, and its
+    gradient there, measured as in `_projected_optimality` but without the projection, is above
+    `_STATIONARITY_TOL`: without the bound, this stage would not pass the convergence certificate.
+    """
+    gradient = jac.T @ residual
+    norms = np.linalg.norm(jac, axis=0)
+    denominator = norms * max(1.0, float(np.linalg.norm(residual)))
+    measure = np.divide(
+        np.abs(gradient), denominator, out=np.zeros_like(gradient), where=denominator > 0
+    )
+    # Descent lowers a coordinate with a positive gradient, so it presses on the lower edge.
+    edge = np.where(gradient > 0.0, lower, upper)
+    touching = np.abs(x - edge) <= 1e-6 * np.maximum(1.0, np.abs(edge))
+    return [bool(t and m > _STATIONARITY_TOL) for t, m in zip(touching, measure, strict=True)]
+
+
 class _Engine:
     def __init__(self, request: FitRequest, mode: FitMode) -> None:
         self.request, self.mode = request, mode
@@ -1122,6 +1143,8 @@ class _Engine:
                 )
 
         unidentified: set[str] = set()
+        at_bounds = self.at_bounds()
+        bound_limited: set[str] = set()
         for q in self.mode.quantities:
             predicted = final_prediction(q, self.values)
             delta = predicted - self.data[q][1]
@@ -1183,6 +1206,17 @@ class _Engine:
                 if jac.shape[1]
                 else 0.0
             )
+            if status == "converged" and jac.shape[1]:
+                columns = names + ([amp] if amp in self.free else [])
+                bound_limited.update(
+                    name
+                    for name, binds in zip(
+                        columns,
+                        _bound_binds(jac, delta * _SCALE[q], x, lower, upper),
+                        strict=True,
+                    )
+                    if binds and name in at_bounds
+                )
         issues = active_issue_ids(
             self.mode,
             self.request.scattering,
@@ -1191,15 +1225,6 @@ class _Engine:
             extrapolated=self.request.extrapolated,
             explicit_bands=self.request.explicit_bands,
         )
-        at_bounds: list[str] = []
-        for n in sorted(self.free):
-            b = self.bound(n)
-            v = self.values[n]
-            if any(
-                np.isfinite(edge) and abs(v - edge) <= 1e-6 * max(abs(edge), 1.0)
-                for edge in (b.lower, b.upper)
-            ):
-                at_bounds.append(n)
         found = None
         if status == "converged":
             found = assess(
@@ -1236,8 +1261,22 @@ class _Engine:
                 residuals,
                 tuple(sorted(unidentified)),
                 identifiability=found,
+                bound_limited=tuple(n for n in at_bounds if n in bound_limited),
             ),
         )
+
+    def at_bounds(self) -> list[str]:
+        """The free parameters within 1e-6, relative, of a finite public bound."""
+        found: list[str] = []
+        for n in sorted(self.free):
+            b = self.bound(n)
+            v = self.values[n]
+            if any(
+                np.isfinite(edge) and abs(v - edge) <= 1e-6 * max(abs(edge), 1.0)
+                for edge in (b.lower, b.upper)
+            ):
+                found.append(n)
+        return found
 
 
 def _failed(

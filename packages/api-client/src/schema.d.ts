@@ -860,6 +860,11 @@ export interface components {
          *
          *     `identifiability` is the local assessment of `seeband_core.identifiability` over every fitted
          *     quantity together, for a converged fit only; None otherwise.
+         *
+         *     `bound_limited` names the parameters at a bound of a converged fit whose bound holds their stage
+         *     away from its unconstrained optimum (#325): the stage's objective still falls past the bound, by
+         *     more than the stationarity tolerance. The fit is then the best one inside the bounds, and not a
+         *     stationary point of the data's objective, whatever its residuals.
          */
         FitDiagnostics: {
             /** Termination */
@@ -897,6 +902,11 @@ export interface components {
              */
             residual_adequacy?: "not_assessed";
             identifiability?: components["schemas"]["Identifiability"] | null;
+            /**
+             * Bound Limited
+             * @default []
+             */
+            bound_limited?: string[];
         };
         /**
          * FitDone

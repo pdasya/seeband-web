@@ -7886,6 +7886,14 @@
                 "type": "null"
               }
             ]
+          },
+          "bound_limited": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Bound Limited",
+            "default": []
           }
         },
         "type": "object",
@@ -7900,7 +7908,7 @@
           "unidentified"
         ],
         "title": "FitDiagnostics",
-        "description": "Numerical diagnostics, separate from physical adequacy and uncertainty.\n\n`optimality` is the normalized projected gradient at the returned parameters,\nin scaled stage coordinates. Conditional objective-reduction audits also have\nto pass before `stage_consistent` can be true.\n\n`identifiability` is the local assessment of `seeband_core.identifiability` over every fitted\nquantity together, for a converged fit only; None otherwise."
+        "description": "Numerical diagnostics, separate from physical adequacy and uncertainty.\n\n`optimality` is the normalized projected gradient at the returned parameters,\nin scaled stage coordinates. Conditional objective-reduction audits also have\nto pass before `stage_consistent` can be true.\n\n`identifiability` is the local assessment of `seeband_core.identifiability` over every fitted\nquantity together, for a converged fit only; None otherwise.\n\n`bound_limited` names the parameters at a bound of a converged fit whose bound holds their stage\naway from its unconstrained optimum (#325): the stage's objective still falls past the bound, by\nmore than the stationarity tolerance. The fit is then the best one inside the bounds, and not a\nstationary point of the data's objective, whatever its residuals."
       },
       "FitDone": {
         "properties": {
