@@ -18,6 +18,7 @@ import numpy as np
 
 from seeband_core import fit_module
 from seeband_core import math_module as _CORE_MATH
+from seeband_core.fit_stability import FitStability, StabilityProgress, assess_stability
 from seeband_core.known_issues import (
     active_issue_ids,
     band_diagram_issue_ids,
@@ -394,6 +395,39 @@ class _BandModel:
             fit_mode, parameters=tuple(specs.values()), parameter_overrides=()
         )
         return merged, scattering
+
+    def stability(
+        self,
+        request: FitRequest,
+        values: Mapping[str, float],
+        *,
+        time_budget_s: float,
+        on_progress: Callable[[StabilityProgress], None] | None = None,
+    ) -> FitStability:
+        """Profiles and fit-range stability around `values`, which `request` returned (P23).
+
+        See `seeband_core.fit_stability`. Refits run through `fit`, so they take its checks.
+        """
+        from seeband_core.verified_fit import (
+            NonFiniteModelError,
+            fitted_bounds,
+            fitted_predictor,
+        )
+
+        fit_mode, _ = self._mode_and_scattering(
+            request.fit_mode, request.scattering, request.explicit_bands
+        )
+        return assess_stability(
+            self.fit,  # type: ignore[attr-defined]
+            lambda refit: fitted_predictor(refit, fit_mode),
+            lambda refit: fitted_bounds(refit, fit_mode),
+            request,
+            fit_mode,
+            values,
+            time_budget_s=time_budget_s,
+            domain_errors=(ChemicalPotentialError, NonFiniteModelError),
+            on_progress=on_progress,
+        )
 
     def _check_fit(self, request: FitRequest, fit_mode: FitMode) -> None:
         specs = {spec.name: spec for spec in fit_mode.parameters}

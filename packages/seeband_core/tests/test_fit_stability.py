@@ -1,0 +1,220 @@
+"""P23 (#180): profiles and fit-range stability of a converged verified fit."""
+
+import dataclasses
+import math
+
+import numpy as np
+import pytest
+from seeband_core import fit_stability as fs
+from seeband_core import math_module as mm
+from seeband_core.demo_dataset import load_demo_dataset
+from seeband_core.known_issues import fermi_energy_in_gap
+from seeband_core.model_catalog import registry
+from seeband_core.model_interface import Bounds, FitRequest, Measurement
+from seeband_core.model_scales import default_start
+from seeband_core.neural_nets import predict_band_parameters, start_values
+
+WIDE = Bounds(-1e6, 1e6)
+
+
+def _linear_objective(design: np.ndarray, data: np.ndarray, names: list[str], sigma: float):
+    def predict(values):
+        return {"seebeck": design @ np.array([values[n] for n in names])}
+
+    return fs._JointObjective(predict, {"seebeck": data}, {"seebeck": sigma}, ())
+
+
+def test_a_linear_profile_crosses_at_1_96_standard_errors():
+    """For linear least squares with known noise, delta chi^2 = ((a - a_hat) / se)^2 exactly."""
+    rng = np.random.default_rng(4)
+    x = np.linspace(0.0, 1.0, 25)
+    design = np.column_stack((np.ones_like(x), x))
+    sigma = 0.05
+    data = design @ np.array([1.0, 2.0]) + sigma * rng.standard_normal(x.size)
+    theta, *_ = np.linalg.lstsq(design, data, rcond=None)
+    se = np.sqrt(np.diag(sigma**2 * np.linalg.inv(design.T @ design)))
+    names = ["a", "b"]
+    centre = dict(zip(names, map(float, theta), strict=True))
+    objective = _linear_objective(design, data, names, sigma)
+
+    profile, ended_early = fs._profile(
+        objective,
+        fs._Budget(60.0),
+        centre,
+        "b",
+        ["a"],
+        {"a": 1.0, "b": 2.0},
+        {"a": WIDE, "b": WIDE},
+        float(se[1]),
+        lambda: None,
+    )
+
+    assert not ended_early
+    assert profile.lower_end == profile.upper_end == "crossed"
+    half_width = math.sqrt(fs.PROFILE_THRESHOLD) * se[1]
+    assert profile.lower == pytest.approx(theta[1] - half_width, rel=1e-6)
+    assert profile.upper == pytest.approx(theta[1] + half_width, rel=1e-6)
+    assert profile.lowest_delta_chi_square == pytest.approx(0.0, abs=1e-9)
+    assert profile.better_start is None
+    for point in profile.points:
+        expected = ((point.value - theta[1]) / se[1]) ** 2
+        assert point.delta_chi_square == pytest.approx(expected, rel=1e-6, abs=1e-9)
+
+
+def test_a_profile_that_reaches_a_bound_says_so():
+    x = np.linspace(0.0, 1.0, 10)
+    design = np.ones((10, 1))
+    data = 0.5 + 0.0 * x
+    data[::2] += 0.3
+    data[1::2] -= 0.3
+    profile, _ = fs._profile(
+        _linear_objective(design, data, ["a"], 1.0),
+        fs._Budget(60.0),
+        {"a": 0.5},
+        "a",
+        [],
+        {"a": 1.0},
+        {"a": Bounds(0.4, 0.7)},
+        0.05,
+        lambda: None,
+    )
+    assert profile.lower_end == profile.upper_end == "bound"
+    assert profile.lower is None and profile.upper is None
+    assert [p.value for p in profile.points][0] == 0.4
+    assert [p.value for p in profile.points][-1] == 0.7
+
+
+def test_a_profile_finds_a_better_point_away_from_the_centre():
+    x = np.linspace(0.0, 1.0, 20)
+    design = np.column_stack((np.ones_like(x), x))
+    data = design @ np.array([1.0, 2.0])
+    names = ["a", "b"]
+    profile, _ = fs._profile(
+        _linear_objective(design, data, names, 0.01),
+        fs._Budget(60.0),
+        {"a": 1.3, "b": 2.0},
+        "a",
+        ["b"],
+        {"a": 1.0, "b": 2.0},
+        {"a": WIDE, "b": WIDE},
+        0.1,
+        lambda: None,
+    )
+    # The others are refitted at the centre, so the increase is measured from that profile point.
+    assert profile.centre_excess is not None and profile.centre_excess > 0
+    assert profile.lowest_delta_chi_square is not None
+    assert profile.lowest_delta_chi_square < -fs.PROFILE_THRESHOLD
+    assert profile.better_start is not None
+    assert abs(profile.better_start["a"] - 1.0) < abs(1.3 - 1.0)
+
+
+def test_the_budget_ends_a_profile_and_says_so():
+    x = np.linspace(0.0, 1.0, 10)
+    design = np.column_stack((np.ones_like(x), x))
+    data = design @ np.array([1.0, 2.0]) + 0.01 * np.cos(9 * x)
+    budget = fs._Budget(0.0)
+    profile, ended_early = fs._profile(
+        _linear_objective(design, data, ["a", "b"], 0.01),
+        budget,
+        {"a": 1.0, "b": 2.0},
+        "a",
+        ["b"],
+        {"a": 1.0, "b": 2.0},
+        {"a": WIDE, "b": WIDE},
+        0.01,
+        lambda: None,
+    )
+    assert ended_early
+    assert profile.lower_end == profile.upper_end == "budget"
+
+
+def test_sub_ranges_hold_two_thirds_of_the_temperatures_each():
+    t = np.arange(100.0, 400.0, 20.0)  # 15 temperatures
+    mode = registry.get("dpb").describe().fit_mode("dpb_s")
+    request = FitRequest("dpb_s", {"seebeck": Measurement(t, np.ones_like(t))}, {})
+    ranges = fs._sub_ranges(request, mode)
+    assert ranges == {"lower": (100.0, 280.0), "upper": (200.0, 380.0)}
+
+
+def _dpb_s_rho_demo():
+    demo = load_demo_dataset().measurements
+    model = registry.get("dpb")
+    mode = model.describe().fit_mode("dpb_s_rho")
+    request = FitRequest(
+        "dpb_s_rho", {q: demo[q] for q in mode.quantities}, default_start(mode), scattering="acPh"
+    )
+    return model, request, model.fit(request)
+
+
+@pytest.mark.extended
+def test_inv1_profiles_of_the_correlated_pair_cover_the_truth():
+    """Demo data (synthetic, B = 1, m_eff = 1.2): the weakly determined pair gets profiles."""
+    model, request, result = _dpb_s_rho_demo()
+    found = model.stability(request, result.parameters, time_budget_s=600.0)
+
+    assert found.complete and found.centre_status == "converged"
+    profiled = {p.parameter: p for p in found.profiles}
+    assert set(profiled) == {"m_eff", "B"}
+    for name, truth in (("m_eff", 1.2), ("B", 1.0)):
+        profile = profiled[name]
+        assert profile.lower_end == profile.upper_end == "crossed"
+        assert profile.lower < result.parameters[name] < profile.upper
+        assert profile.lower < truth < profile.upper
+    # On the upper sub-range B ends at its bound, so the other changes are only conditional.
+    upper = next(s for s in found.sub_ranges if s.name == "upper")
+    assert upper.by_parameter["B"].finding == "at_bound"
+    assert {c.finding for n, c in upper.by_parameter.items() if n != "B"} == {"conditional"}
+    assert found.range_dependent == ()
+    assert result.parameters == model.fit(request).parameters
+
+
+def _s13b(draws: int) -> list[tuple]:
+    """The review's s13b: near bipolar onset the net start puts E_F inside the gap."""
+    temperature_k = np.linspace(100.0, 800.0, 15)
+    clean = mm.dpb_see_vs_temp(temperature_k, 1.2, 1500.0, -50.0, 1.0)
+    rng = np.random.default_rng(13)
+    model = registry.get("dpb")
+    mode = model.describe().fit_mode("dpb_s")
+    found = []
+    for _ in range(draws):
+        data = clean * (1 + 0.01 * rng.standard_normal(clean.size))
+        start = default_start(mode) | start_values(
+            predict_band_parameters(temperature_k, data), mode
+        )
+        request = FitRequest(
+            "dpb_s", {"seebeck": Measurement(temperature_k, data)}, start, scattering="acPh"
+        )
+        result = model.fit(request)
+        stability = model.stability(request, result.parameters, time_budget_s=600.0)
+        found.append((model, request, result, stability))
+    return found
+
+
+def _recovered(values) -> bool:
+    return all(
+        abs(values[name] - truth) <= 0.05 * abs(truth)
+        for name, truth in (("m_eff", 1.2), ("band_gap", 1500.0), ("fermi_energy", -50.0))
+    )
+
+
+def _check_s13b(cases: list[tuple]) -> None:
+    """A trapped fit's E_F profile finds a better start, and the same fit from there recovers."""
+    for model, request, result, stability in cases:
+        if _recovered(result.parameters):
+            continue
+        assert fermi_energy_in_gap(result.parameters)
+        (profile,) = (p for p in stability.profiles if p.parameter == "fermi_energy")
+        assert profile.better_start is not None
+        refit = model.fit(dataclasses.replace(request, start=dict(profile.better_start)))
+        assert refit.status == "converged"
+        assert _recovered(refit.parameters)
+        assert not fermi_energy_in_gap(refit.parameters)
+
+
+def test_s13b_a_trapped_fit_is_led_out_of_the_gap():
+    _check_s13b(_s13b(2))
+
+
+@pytest.mark.extended
+def test_s13b_all_40_trapped_fits_are_led_out_of_the_gap():
+    _check_s13b(_s13b(40))

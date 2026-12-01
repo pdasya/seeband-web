@@ -709,6 +709,64 @@ export const STRINGS = {
         correlated: (first: string, second: string, value: string) =>
           `Correlation of ${first} and ${second}: ${value}`,
       },
+      stability: {
+        run: "Check profiles and fit-range stability",
+        running: "Checking…",
+        hint: "Refits these data on a lower and an upper part of the temperature range, and profiles each weakly determined parameter. It runs as a fit does and takes up to a few minutes. The values of this fit do not change.",
+        failed: (message: string) => `The check failed: ${message}`,
+        progress: {
+          centre: "Refitting from these values…",
+          sub_range: "Refitting on a sub-range…",
+          profile: (symbol: string) => `Profiling ${symbol}…`,
+        },
+        centreNotConverged: (status: string) =>
+          `The refit from these values ended as “${status}”, so nothing else was assessed.`,
+        incomplete:
+          "Time ran out before every check ended; only what ended is shown.",
+        subRangesTitle: "Fit-range stability",
+        subRangeName: { lower: "Lower part", upper: "Upper part" },
+        subRange: (name: string, from: string, to: string, outcome: string) =>
+          `${name}, ${from} to ${to} K: ${outcome}`,
+        skipped: {
+          too_few_points: "too few points, not refitted",
+          not_converged: "the refit did not converge",
+          budget: "not refitted, time ran out",
+        },
+        converged: "converged",
+        change: (symbol: string, change: string, finding: string) =>
+          `${symbol}: changed by ${change}; ${finding}`,
+        ratio: (ratio: string) => `${ratio} standard errors`,
+        findings: {
+          consistent: "within 3 standard errors",
+          range_dependent: "depends on the fit range",
+          at_bound: "ended at a bound",
+          conditional:
+            "not judged, as another parameter ended at a bound on this part",
+          not_assessed: "no standard error to compare with",
+        },
+        rangeDependent: (symbols: string) =>
+          `Depends on the fit range: ${symbols}. These values describe the chosen range, not the sample as a whole.`,
+        noRangeDependence:
+          "No parameter moved by more than 3 standard errors on either part. This does not show that the model describes the sample.",
+        profilesTitle:
+          "Profiles: where all the data fit worse by Δχ² = 3.84 with the parameter held",
+        profilesNote:
+          "Each profile holds one parameter and refits all others to all the data together, with the noise level above fixed. These ranges show how far the data hold a parameter; they are not confidence intervals.",
+        noProfiles: "No parameter was flagged, so none was profiled.",
+        profile: (symbol: string, lower: string, upper: string) =>
+          `${symbol}: ${lower} to ${upper}`,
+        ends: {
+          bound: "the bound (bounded by the range)",
+          not_reached: "not reached in the steps taken",
+          solve_not_converged: "unknown, a refit did not converge",
+          budget: "unknown, time ran out",
+        },
+        betterStart: (symbol: string, value: string, delta: string) =>
+          `With ${symbol} held at ${value}, all the data fit better than at this result, by Δχ² = ${delta}. This result is not the best fit within the bounds.`,
+        useStart: "Use these values as the start",
+        useStartHint:
+          "Using them replaces the start values and clears this result; run the fit again to refit from them with the same method and bounds.",
+      },
       notAssessed:
         "Physical adequacy and parameter uncertainty have not been assessed.",
       stalled:
