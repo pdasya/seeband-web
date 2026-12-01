@@ -14,6 +14,31 @@ export function parameterSymbol(name: string): string {
   return known[name] ?? name;
 }
 
+/** The band that the sign of the SPB mass selects, as the core reads it, or none at 0. */
+export function bandType(
+  parameter: ParameterDescription,
+  displayed: number,
+): { short: string; name: string; conduction: boolean } | null {
+  if (
+    parameter.name !== "band_mass" ||
+    !Number.isFinite(displayed) ||
+    displayed === 0
+  ) {
+    return null;
+  }
+  return displayed > 0
+    ? {
+        short: STRINGS.parameters.bandType.conduction,
+        name: STRINGS.parameters.bandType.conductionName,
+        conduction: true,
+      }
+    : {
+        short: STRINGS.parameters.bandType.valence,
+        name: STRINGS.parameters.bandType.valenceName,
+        conduction: false,
+      };
+}
+
 /** A mode with no choice of scattering uses all its parameters, whatever they list. */
 export function visibleParameters(
   mode: FitModeDescription,

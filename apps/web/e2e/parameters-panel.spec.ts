@@ -114,9 +114,13 @@ test("the SPB mass spans both signs, and is marked as not fitted", async ({
   await open(page);
   await choose(page, "SPB");
 
-  await expect(field(page, "m")).toHaveValue("1,01");
-  await expect(slider(page, "m")).toHaveAttribute("aria-valuemin", "-3");
-  await expect(slider(page, "m")).toHaveAttribute("aria-valuemax", "3");
+  await expect(field(page, "m*/mₑ")).toHaveValue("1,01");
+  const panel = page
+    .locator("section")
+    .filter({ has: page.getByRole("heading", { name: "Parameters" }) });
+  await expect(panel.getByText("CB", { exact: true })).toBeVisible();
+  await expect(slider(page, "m*/mₑ")).toHaveAttribute("aria-valuemin", "-3");
+  await expect(slider(page, "m*/mₑ")).toHaveAttribute("aria-valuemax", "3");
   await expect(
     page
       .locator("section")
@@ -124,10 +128,12 @@ test("the SPB mass spans both signs, and is marked as not fitted", async ({
       .getByText("not fitted"),
   ).toHaveCount(1);
 
-  await field(page, "m").fill("-2.5");
-  await field(page, "m").press("Enter");
+  await field(page, "m*/mₑ").fill("-2.5");
+  await field(page, "m*/mₑ").press("Enter");
 
-  await expect(slider(page, "m")).toHaveAttribute("aria-valuenow", "-2.5");
+  await expect(slider(page, "m*/mₑ")).toHaveAttribute("aria-valuenow", "-2.5");
+  await expect(panel.getByText("VB", { exact: true })).toBeVisible();
+  await expect(panel.getByText("CB", { exact: true })).toHaveCount(0);
   expect(await stored(page, "spb_s")).toMatchObject({ band_mass: -2.5 });
 });
 
@@ -323,7 +329,7 @@ test("values follow to another fit mode and model, by parameter", async ({
   // SPB S + ρ starts from m = -1 on its own, but takes the m shown in S.
   await choose(page, "S + ρ");
   await expect(field(page, "EF")).toHaveValue("0,06");
-  await expect(field(page, "m")).toHaveValue("1,01");
+  await expect(field(page, "m*/mₑ")).toHaveValue("1,01");
   await field(page, "EF").fill("0,05");
   await field(page, "EF").blur();
 

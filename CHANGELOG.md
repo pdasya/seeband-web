@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Web: the SPB mass control is labelled m*/mₑ and shows a CB or VB badge
+  that follows its sign (m* > 0 conduction band, m* < 0 valence band, as the
+  core reads it), blue for a conduction band and red for a valence band. Its
+  hint says so. Exports, results and calculations keep the symbol m and are
+  unchanged.
+
 - P36 (#282), API: three parabolic bands are the model `tpb`, offered through
   `parameterization=band_composition_v1` with a type and valley count for
   each band. Calculations, curves of each band, the band diagram, RMSE at the
