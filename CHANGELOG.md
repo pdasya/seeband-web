@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- P36 (#282), core only: `seeband_core.band_composition` computes one to
+  three explicit parabolic bands from one zero-temperature Fermi energy, with
+  one μ(T), the channel weight $(N_i/N_1)(b_i/M_i)$, and S, ρ, R_H and the
+  Lorenz number by band. Acoustic phonons, alloy disorder and acPh + dis are
+  supported for three bands; ionized impurities are refused for three bands
+  until the two-band weight (#247) has an independent three-channel check.
+  Two bands reproduce the explicit two-band core to within 10⁻¹² relative,
+  and the band-composition design's synthetic reference values (S-only flat
+  profile at 90.00638, 73.35137, 98.67239 µV/K with outside probes 62.98315
+  and 216.80619 µV/K; μ shift −123.23 K at 800 K) are now asserted by tests.
+  No model, fit, API or app path uses it yet, so no existing result changes.
+
 - P23 (#180): **Numerical diagnostics** now offers, after a converged verified
   fit, a check of profiles and fit-range stability (`POST /api/fit/stability`).
   It runs as a fit does, in the same queue and time limit, and stops early
