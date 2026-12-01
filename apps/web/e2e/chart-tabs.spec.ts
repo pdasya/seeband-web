@@ -70,7 +70,7 @@ async function open(page: Page) {
     return route.fulfill({ json: parsedFor(expected) });
   });
   await page.goto("/fit");
-  await expect(page.getByRole("slider", { name: "E_F" })).toBeVisible();
+  await expect(page.getByRole("slider", { name: "EF" })).toBeVisible();
   return bodies;
 }
 
@@ -110,9 +110,9 @@ test("each chart has a choice of what it shows, by name", async ({ page }) => {
     "Seebeck S(T)",
     "Conductivity σ(T)",
     "Resistivity ρ(T)",
-    "Hall coefficient R_H(T)",
+    "Hall coefficient RH(T)",
     "Chemical potential μ(T)",
-    "Thermal conductivity κ_e(T)",
+    "Thermal conductivity κe(T)",
     "Lorenz number L(T)",
     "Band contributions",
     "Carrier concentration by band",
@@ -122,20 +122,19 @@ test("each chart has a choice of what it shows, by name", async ({ page }) => {
   await show(page, "Resistivity ρ(T)");
 
   await expect(select).toHaveText("Resistivity ρ(T)");
-  await expect(chart(page)).toContainText("No data for this quantity");
+  await expect(lines(page)).toHaveCount(1);
 });
 
-test("each empty state matches its cause", async ({ page }) => {
+test("supported quantities preview curves and unsupported quantities explain why", async ({
+  page,
+}) => {
   await open(page);
 
-  await expect(
-    chart(page).getByText("No data for this quantity"),
-  ).toBeVisible();
+  await expect(legend(page, "Model")).toBeVisible();
 
-  await show(page, "Hall coefficient R_H(T)");
-  await expect(chart(page).getByText("No R_H(T) data")).toBeVisible();
+  await show(page, "Hall coefficient RH(T)");
   await expect(
-    chart(page).getByText("determines the absolute mass"),
+    chart(page).getByText("The RH model is not calculated in this fit mode."),
   ).toBeVisible();
   await expect(chart(page).getByText(/not part of this prototype/)).toHaveCount(
     0,
@@ -147,7 +146,7 @@ test("each empty state matches its cause", async ({ page }) => {
   await expect(chart(page).getByText("two-parabolic-band model")).toBeVisible();
 });
 
-test("ρ and R_H draw their own curves, units and points", async ({ page }) => {
+test("ρ and RH draw their own curves, units and points", async ({ page }) => {
   await open(page);
   await load(page, 1);
 
@@ -159,43 +158,46 @@ test("ρ and R_H draw their own curves, units and points", async ({ page }) => {
   await expect(legend(page, "Model")).toBeVisible();
 
   await show(page, "Seebeck S(T)");
-  await expect(page.getByText("No data for this quantity")).toBeVisible();
+  await expect(legend(page, "Model")).toBeVisible();
+  await expect(legend(page, "Measurements")).toHaveCount(0);
 });
 
-test("R_H has a curve only in the mode with it", async ({ page }) => {
+test("RH has a curve only in the mode with it", async ({ page }) => {
   await open(page);
   await load(page, 2);
-  await show(page, "Hall coefficient R_H(T)");
+  await show(page, "Hall coefficient RH(T)");
 
-  await expect(yTitle(page)).toHaveText("R_H, m³/C");
+  await expect(yTitle(page)).toHaveText("RH, m³/C");
   await expect(legend(page, "Measurements")).toBeVisible();
   await expect(legend(page, "Model")).toHaveCount(0);
   await expect(
-    chart(page).getByText("The R_H model is not calculated in this fit mode."),
+    chart(page).getByText("The RH model is not calculated in this fit mode."),
   ).toBeVisible();
 
-  await page.getByRole("radio", { name: "S + ρ + R_H", exact: true }).click();
+  await page.getByRole("radio", { name: "S + ρ + RH", exact: true }).click();
 
   await expect(legend(page, "Model")).toBeVisible();
-  await expect(page.getByText(/R_H model is not calculated/)).toHaveCount(0);
+  await expect(page.getByText(/RH model is not calculated/)).toHaveCount(0);
 });
 
-test("μ needs no data, has band edges, and follows E_g", async ({ page }) => {
+test("μ needs no data, has band edges, and follows Eg", async ({ page }) => {
   const bodies = await open(page);
 
   await show(page, "Chemical potential μ(T)");
 
   await expect.poll(() => bodies.at(-1)?.kind).toBe("chemical_potential");
   await page.waitForTimeout(400);
-  expect(bodies).toHaveLength(1);
-  expect(bodies[0]?.measurements).toEqual({});
+  expect(
+    bodies.filter(({ kind }) => kind === "chemical_potential"),
+  ).toHaveLength(1);
+  expect(bodies.at(-1)?.measurements).toEqual({});
   await expect(yTitle(page)).toHaveText("μ, eV");
   await expect(lines(page)).toHaveCount(1);
   await expect(page.getByText("band 1 top")).toBeVisible();
-  await expect(page.getByText("band 2 bottom (E_g)")).toBeVisible();
+  await expect(page.getByText("band 2 bottom (Eg)")).toBeVisible();
 
   await page.getByRole("radio", { name: "SPB" }).click();
-  await expect(page.getByText("band edge")).toBeVisible();
+  await expect(page.getByText("band edge", { exact: true })).toBeVisible();
   await expect(page.getByText("band 1 top")).toHaveCount(0);
 });
 
@@ -262,18 +264,18 @@ test("two charts of the same curve ask for it once", async ({ page }) => {
   const asked = () =>
     bodies.filter(({ kind }) => kind === "chemical_potential").length;
   const before = asked();
-  await page.getByRole("slider", { name: "E_g" }).press("ArrowRight");
+  await page.getByRole("slider", { name: "Eg" }).press("ArrowRight");
   await expect.poll(asked).toBe(before + 1);
   await page.waitForTimeout(400);
   expect(asked()).toBe(before + 1);
 
   // A chart that stops showing it leaves the request to the other.
   await show(page, "Seebeck S(T)", 1);
-  await page.getByRole("slider", { name: "E_g" }).press("ArrowRight");
+  await page.getByRole("slider", { name: "Eg" }).press("ArrowRight");
   await expect.poll(asked).toBe(before + 2);
   await show(page, "Seebeck S(T)", 2);
   const last = asked();
-  await page.getByRole("slider", { name: "E_g" }).press("ArrowRight");
+  await page.getByRole("slider", { name: "Eg" }).press("ArrowRight");
   await page.waitForTimeout(400);
   expect(asked()).toBe(last);
 });
@@ -282,6 +284,10 @@ test("other curves are asked for only while their tab is open", async ({
   page,
 }) => {
   const bodies = await open(page);
+  // The S tab previews the model before data load; this test starts from the data's request.
+  await expect.poll(() => bodies.length).toBe(1);
+  expect(bodies[0]?.measurements).toEqual({});
+  bodies.length = 0;
   await load(page, 0);
   await expect.poll(() => bodies.length).toBe(1);
   expect(bodies[0]?.kind).toBeUndefined();
@@ -299,7 +305,7 @@ test("other curves are asked for only while their tab is open", async ({
 
   await show(page, "Seebeck S(T)");
   const count = bodies.length;
-  await page.getByRole("slider", { name: "E_g" }).press("ArrowRight");
+  await page.getByRole("slider", { name: "Eg" }).press("ArrowRight");
   await expect.poll(() => bodies.length).toBe(count + 1);
   await page.waitForTimeout(400);
   expect(bodies).toHaveLength(count + 1);
@@ -319,7 +325,7 @@ test("a change on a tab asks for both, and the RMSE stays live", async ({
     .toHaveLength(1);
   const count = bodies.length;
 
-  await page.getByRole("slider", { name: "E_g" }).press("ArrowRight");
+  await page.getByRole("slider", { name: "Eg" }).press("ArrowRight");
 
   await expect.poll(() => bodies.length).toBe(count + 2);
   await page.waitForTimeout(400);
@@ -355,10 +361,10 @@ test("a failed curve of a tab says so there, and not on the others", async ({
   });
 
   await show(page, "Chemical potential μ(T)");
-  await expect(page.getByRole("alert")).toContainText("no result");
+  await expect(chart(page).getByRole("alert")).toContainText("no result");
 
   await show(page, "Seebeck S(T)");
-  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(chart(page).getByRole("alert")).toHaveCount(0);
 });
 
 test("a failure of S does not show on μ, and the RMSE says it is old", async ({
@@ -397,12 +403,12 @@ test("a failure of S does not show on μ, and the RMSE says it is old", async ({
         });
   });
 
-  await page.getByRole("slider", { name: "E_g" }).press("ArrowRight");
+  await page.getByRole("slider", { name: "Eg" }).press("ArrowRight");
 
   await expect(page.getByText("not from the current values")).toBeVisible();
-  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(chart(page).getByRole("alert")).toHaveCount(0);
   await show(page, "Seebeck S(T)");
-  await expect(page.getByRole("alert")).toContainText("no result");
+  await expect(chart(page).getByRole("alert")).toContainText("no result");
 });
 
 test("known errors of a tab's curves are named while it is open", async ({
@@ -479,11 +485,11 @@ test("known errors of a tab go with it at once, also if the next curve fails", a
   );
 
   gate.release();
-  await expect(page.getByRole("alert")).toContainText("no result");
+  await expect(chart(page).getByRole("alert")).toContainText("no result");
   await expect(page.getByText(/the fit can be poorly conditioned/)).toHaveCount(
     0,
   );
-  await expect(page.getByRole("alert")).not.toContainText("last curve");
+  await expect(chart(page).getByRole("alert")).not.toContainText("last curve");
 });
 
 test("a change of mode takes the old curve away at once, and says it waits", async ({
@@ -538,12 +544,14 @@ for (const detail of [null, "chemical_potential_dpb_fermi_energy"]) {
 
     await page.getByRole("radio", { name: "S", exact: true }).click();
 
-    await expect(page.getByRole("alert")).toContainText(
+    await expect(chart(page).getByRole("alert")).toContainText(
       detail === null
         ? "no result"
-        : "Set E_F below the higher band edge, max(0, E_g).",
+        : "Set EF below the higher band edge, max(0, Eg).",
     );
-    await expect(page.getByRole("alert")).not.toContainText("last curve");
+    await expect(chart(page).getByRole("alert")).not.toContainText(
+      "last curve",
+    );
     await expect(lines(page)).toHaveCount(0);
   });
 }
@@ -559,7 +567,7 @@ test("a failure of the last mode goes at once with the change of mode", async ({
     }),
   );
   await load(page, 0);
-  await expect(page.getByRole("alert")).toContainText("no result");
+  await expect(chart(page).getByRole("alert")).toContainText("no result");
   const gate = hold();
   await page.route("**/api/calc", async (route) => {
     const body = route.request().postDataJSON() as CalcBody;
@@ -569,7 +577,7 @@ test("a failure of the last mode goes at once with the change of mode", async ({
 
   await page.getByRole("radio", { name: "S", exact: true }).click();
 
-  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(chart(page).getByRole("alert")).toHaveCount(0);
   gate.release();
 });
 
@@ -590,8 +598,8 @@ test("failed contributions beside the total do not call it the last curve", asyn
   await show(page, "Band contributions");
 
   await expect(lines(page)).toHaveCount(1);
-  await expect(page.getByRole("alert")).toContainText("no result");
-  await expect(page.getByRole("alert")).not.toContainText("last curve");
+  await expect(chart(page).getByRole("alert")).toContainText("no result");
+  await expect(chart(page).getByRole("alert")).not.toContainText("last curve");
 });
 
 test("a new value keeps the curve while waiting", async ({ page }) => {
@@ -605,7 +613,7 @@ test("a new value keeps the curve while waiting", async ({ page }) => {
     await route.fulfill({ json: answerFor(body) });
   });
 
-  await page.getByRole("slider", { name: "E_g" }).press("ArrowRight");
+  await page.getByRole("slider", { name: "Eg" }).press("ArrowRight");
   await page.waitForTimeout(400);
 
   await expect(lines(page)).toHaveCount(1);
@@ -635,13 +643,13 @@ test("a tab says nothing about curves it does not draw", async ({ page }) => {
   await expect(page.getByText("Updating…")).toBeVisible();
 
   gate.release();
-  await expect(page.getByRole("alert")).toContainText("no result");
+  await expect(chart(page).getByRole("alert")).toContainText("no result");
 
   // With the failure known to have arrived, the tabs that do not draw it stay quiet.
   await show(page, "Resistivity ρ(T)");
-  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(chart(page).getByRole("alert")).toHaveCount(0);
   await show(page, "Band contributions");
-  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(chart(page).getByRole("alert")).toHaveCount(0);
 });
 
 const countRedraws = (page: Page) =>
@@ -674,7 +682,7 @@ test("a slider does not redraw a chart whose values have not changed", async ({
   await countRedraws(page);
 
   for (let move = 0; move < 5; move += 1) {
-    await page.getByRole("slider", { name: "E_g" }).press("ArrowRight");
+    await page.getByRole("slider", { name: "Eg" }).press("ArrowRight");
   }
   await page.waitForTimeout(300);
 
@@ -708,7 +716,7 @@ test("on μ, an answer about S does not redraw the chart", async ({ page }) => {
   await countRedraws(page);
 
   // E_F does not reach this tab's lines, unlike E_g.
-  await page.getByRole("slider", { name: "E_F" }).press("ArrowRight");
+  await page.getByRole("slider", { name: "EF" }).press("ArrowRight");
 
   await expect(page.getByText("333 µV/K", { exact: true })).toBeVisible();
   expect(await redraws(page)).toBe(0);
@@ -846,7 +854,7 @@ test("σ says each failure of the requests it draws from, as one hides no other"
           json: { code: "internal_error", message: "x", details: [] },
         });
   });
-  await page.getByRole("slider", { name: "E_g" }).press("ArrowRight");
+  await page.getByRole("slider", { name: "Eg" }).press("ArrowRight");
 
   const alerts = chart(page).getByRole("alert");
   await expect(alerts).toHaveCount(2);

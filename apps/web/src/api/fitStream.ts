@@ -112,7 +112,7 @@ export async function* readEventData(
   }
 }
 
-function parseEvent(data: string): FitEvent {
+function parseEvent<E extends { type: string }>(data: string): E {
   let event: unknown;
   try {
     event = JSON.parse(data);
@@ -126,7 +126,7 @@ function parseEvent(data: string): FitEvent {
   ) {
     throw new ApiError(200, UNEXPECTED_RESPONSE, "An event has no type");
   }
-  return event as FitEvent;
+  return event as E;
 }
 
 /** A failure to read is a lost connection, unless it is a stop or already says what it is. */
@@ -155,21 +155,34 @@ async function readNext(
  * refusal throws an `ApiError`, as does a stream that ends with no last event, which is a lost
  * connection or a stop of the server, not a Stop.
  */
-export async function* streamFit(
+export function streamFit(
   client: ApiClient,
   request: FitRequest,
   signal?: AbortSignal,
 ): AsyncGenerator<FitEvent, void, undefined> {
+  return streamEvents<FitEvent>(client, "/api/fit", request, signal);
+}
+
+/**
+ * Posts `body` to a route that answers with a stream of fit-like events, and gives them as they
+ * arrive, as `streamFit` does. The last is `done` or `error`.
+ */
+export async function* streamEvents<E extends { type: string }>(
+  client: ApiClient,
+  path: string,
+  body: unknown,
+  signal?: AbortSignal,
+): AsyncGenerator<E, void, undefined> {
   const response = await fetchOrThrow(
     client.fetch,
-    `${client.baseUrl}/api/fit`,
+    `${client.baseUrl}${path}`,
     {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         Accept: "text/event-stream, application/json",
       },
-      body: JSON.stringify(request),
+      body: JSON.stringify(body),
       ...(signal === undefined ? {} : { signal }),
     },
   );
@@ -190,7 +203,7 @@ export async function* streamFit(
       if (next.done) {
         break;
       }
-      const event = parseEvent(next.value);
+      const event = parseEvent<E>(next.value);
       yield event;
       if (event.type === "done" || event.type === "error") {
         return;
@@ -203,5 +216,26 @@ export async function* streamFit(
     response.status,
     STREAM_ENDED,
     "The stream ended with no last event",
+  );
+}
+
+/** The generated type of the stability stream is `unknown`, so this names its four events. */
+export type FitStabilityEvent =
+  | Schemas["FitStarted"]
+  | Schemas["FitStabilityProgress"]
+  | Schemas["FitStabilityDone"]
+  | Schemas["FitStabilityError"];
+
+/** Profiles and fit-range refits around a converged fit (P23). Stops as `streamFit` does. */
+export function streamFitStability(
+  client: ApiClient,
+  request: Schemas["FitStabilityRequest"],
+  signal?: AbortSignal,
+): AsyncGenerator<FitStabilityEvent, void, undefined> {
+  return streamEvents<FitStabilityEvent>(
+    client,
+    "/api/fit/stability",
+    request,
+    signal,
   );
 }

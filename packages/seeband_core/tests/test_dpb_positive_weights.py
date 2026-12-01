@@ -214,3 +214,21 @@ def test_physical_synthetic_fit_recovers_mass_and_curve(mode_id, mass, algorithm
     redrawn = model.calculate(CurveRequest(mode_id, result.parameters, 100, 800, 12, scattering))
     for name, values in reference.curves.items():
         np.testing.assert_allclose(redrawn.curves[name], values, rtol=1e-6, atol=1e-14)
+
+
+@pytest.mark.parametrize("scatter", ["acPh", "dis", "acPh_dis"])
+def test_thermal_conductivity_scale_factor_scales_every_term(scatter):
+    # P20/PH-13: the scale factor multiplies the bipolar term as well as the band terms.
+    # Acoustic case from the issue triage: R = 1.2, N = 3, E_g = 700 K, E_F = -100 K, A = 4e4.
+    temps = np.array([300.0])
+    mass, gap, fermi, degen = 1.2 / 3, 700.0, -100.0, 3.0
+    f0 = te.dpb_fermiInt_vs_temp(0, temps, mass, gap, fermi, degen)
+    scattering = [40000.0, 1.0] + ([150.0, 600.0] if scatter == "acPh_dis" else [])
+    kappa = getattr(te, f"dpb_thermCond_vs_temp_{scatter}")
+    one = kappa(temps, *f0, *scattering, mass, gap, fermi, degen, scal_fac=1.0)
+    two = kappa(temps, *f0, *scattering, mass, gap, fermi, degen, scal_fac=2.0)
+    np.testing.assert_allclose(two, 2 * one, rtol=1e-14)
+    if scatter == "acPh":
+        # The 2026-11-20 triage reported 0.9424295361 with the CODATA 2014 k_B; P20 moved to
+        # CODATA 2022, which raises κ_e by 6.9e-7 relative.
+        np.testing.assert_allclose(one, 0.9424301862, rtol=1e-9)

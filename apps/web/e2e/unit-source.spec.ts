@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 
-import { fakeFit } from "./support/fakeFit";
+import { fakeFit, clickRun } from "./support/fakeFit";
 import { serveModels } from "./support/models";
 
 interface ColumnRole {
@@ -565,7 +565,7 @@ test("a running fit stops when its data come back in doubt", async ({
   await page.goto("/fit");
   await page.getByRole("radio", { name: "S", exact: true }).click();
   await load(page, "seebeck");
-  await page.getByRole("button", { name: "Run fit" }).click();
+  await clickRun(page);
   await expect
     .poll(() => page.evaluate(() => window.fitTest.bodies.length))
     .toBe(1);

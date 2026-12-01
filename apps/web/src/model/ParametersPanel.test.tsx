@@ -1,0 +1,187 @@
+import assert from "node:assert/strict";
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+import contract from "../../../../packages/api-client/openapi.json";
+import { apiClient } from "@/api/client";
+import { ParametersPanel } from "@/model/ParametersPanel";
+import type { ModelDescription } from "@/model/selection";
+import { useSessionStore } from "@/session/store";
+
+vi.stubGlobal(
+  "ResizeObserver",
+  class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  },
+);
+const MODELS = Object.values(
+  contract.paths["/api/models"].get.responses["200"].content["application/json"]
+    .examples,
+)[0]?.value;
+assert(MODELS);
+const original = useSessionStore.getState();
+afterEach(() => {
+  cleanup();
+  useSessionStore.setState(original, true);
+});
+
+test("ionized S-only structural B stays editable and has no hold control", () => {
+  const source = (MODELS.models as ModelDescription[]).find(
+    (model) => model.id === "dpb",
+  );
+  assert(source);
+  const mode = source.fit_modes.find((mode) => mode.id === "dpb_s");
+  assert(mode);
+  const rho = source.fit_modes.find((mode) => mode.id === "dpb_s_rho");
+  assert(rho);
+  const b = rho.parameters.find((p) => p.name === "B");
+  assert(b);
+  const structural = {
+    ...b,
+    role: "fixed" as const,
+    scattering: ["ionized"],
+    bounds_editable: false,
+    fit_bounds: null,
+    display_range: { minimum: 0, maximum: 10000, step: 0.01, default: 1 },
+  };
+  const query = new QueryClient({
+    defaultOptions: { queries: { staleTime: Infinity } },
+  });
+  // The panel reads the description of the session's parameterization.
+  query.setQueryData(["models", "explicit_density_v1"], {
+    ...MODELS,
+    models: [
+      {
+        ...source,
+        fit_modes: [
+          { ...mode, parameter_overrides: { ionized: [structural] } },
+        ],
+      },
+    ],
+  });
+  useSessionStore.setState({
+    selection: {
+      ...original.selection,
+      model: "dpb",
+      fitMode: "dpb_s",
+      scattering: "ionized",
+      parameterization: "explicit_density_v1",
+    },
+    parameters: { dpb_s: { B: 1 } },
+    customBounds: { dpb_s: { B: { lower: 0.9, upper: 1.1 } } },
+  });
+  render(
+    <QueryClientProvider client={query}>
+      <ParametersPanel />
+    </QueryClientProvider>,
+  );
+  const field = screen.getByRole("textbox", { name: "B" }) as HTMLInputElement;
+  expect(field.disabled).toBe(false);
+  expect(screen.queryByRole("button", { name: /Hold B/ })).toBeNull();
+  fireEvent.change(field, { target: { value: "9" } });
+  fireEvent.blur(field);
+  expect(useSessionStore.getState().parameters.dpb_s?.B).toBe(9);
+});
+
+// E_F is drawn with a subscript, so the note is matched by its whole text.
+const note = (pattern: RegExp) => (_: string, element: Element | null) =>
+  element?.tagName === "P" && pattern.test(element.textContent ?? "");
+
+function explicitPanel(bandConfiguration: "vb_vb" | "vb_cb" | "cb_cb") {
+  assert(MODELS);
+  const source = (MODELS.models as ModelDescription[]).find(
+    (model) => model.id === "dpb",
+  );
+  assert(source);
+  const mode = source.fit_modes.find((mode) => mode.id === "dpb_s");
+  assert(mode);
+  const energy = mode.parameters.find((p) => p.name === "fermi_energy");
+  const gap = mode.parameters.find((p) => p.name === "band_gap");
+  const mass = mode.parameters.find((p) => p.name === "m_eff");
+  assert(energy && gap && mass);
+  const query = new QueryClient({
+    defaultOptions: { queries: { staleTime: Infinity, retry: false } },
+  });
+  query.setQueryData(["models", "explicit_fermi_v1"], {
+    ...MODELS,
+    models: [
+      {
+        ...source,
+        fit_modes: [
+          {
+            ...mode,
+            band_2_edge: "band_offset_k",
+            parameters: [
+              { ...mass, name: "mass_ratio" },
+              { ...gap, name: "band_offset_k" },
+              energy,
+            ],
+          },
+        ],
+      },
+    ],
+  });
+  useSessionStore.setState({
+    selection: {
+      ...original.selection,
+      model: "dpb",
+      fitMode: "dpb_s",
+      scattering: mode.default_scattering ?? null,
+      parameterization: "explicit_fermi_v1",
+      bandConfiguration,
+    },
+    parameters: {
+      dpb_s: { mass_ratio: 1, band_offset_k: 1000, fermi_energy: 500 },
+    },
+  });
+  render(
+    <QueryClientProvider client={query}>
+      <ParametersPanel />
+    </QueryClientProvider>,
+  );
+}
+
+test("two valence bands show the admissible E_F from the server", async () => {
+  const domain = vi
+    .spyOn(apiClient, "getDpbParameterDomain")
+    .mockResolvedValue({ upper: 1000, inclusive: false, empty: false });
+  explicitPanel("vb_vb");
+  expect(
+    await screen.findByText(note(/^Transport needs EF below .+ eV\./)),
+  ).toBeTruthy();
+  expect(domain).toHaveBeenCalledWith(
+    {
+      name: "fermi_energy",
+      band_configuration: "vb_vb",
+      fermi_energy: 0,
+      band_offset_k: 1000,
+      mass_ratio: 1,
+      band_1_degeneracy: 1,
+      band_2_degeneracy: 1,
+    },
+    expect.anything(),
+  );
+  domain.mockRestore();
+});
+
+test("two conduction bands show the lower E_F limit", async () => {
+  const domain = vi
+    .spyOn(apiClient, "getDpbParameterDomain")
+    .mockResolvedValue({ lower: 0, inclusive: false, empty: false });
+  explicitPanel("cb_cb");
+  expect(
+    await screen.findByText(note(/^Transport needs EF above 0 eV\./)),
+  ).toBeTruthy();
+  domain.mockRestore();
+});
+
+test("a valence and a conduction band ask for no E_F limit", () => {
+  const domain = vi.spyOn(apiClient, "getDpbParameterDomain");
+  explicitPanel("vb_cb");
+  expect(screen.queryByText(note(/Transport needs/))).toBeNull();
+  expect(domain).not.toHaveBeenCalled();
+  domain.mockRestore();
+});

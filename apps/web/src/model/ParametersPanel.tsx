@@ -1,8 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
+import { heldForFit } from "@/model/explicitDpb";
 import { InfoIcon, LockIcon, LockOpenIcon } from "lucide-react";
 import { useId, useState } from "react";
 
-import { modelsQuery } from "@/api/queries";
+import { useDpbParameterDomain, useModels } from "@/api/queries";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
@@ -16,6 +16,7 @@ import { formatNumber } from "@/lib/numbers";
 import {
   coreToDisplay,
   displayToCore,
+  entryRange,
   parameterSymbol,
   parameterValues,
   isShownValue,
@@ -28,10 +29,11 @@ import {
   type ParameterDescription,
 } from "@/model/parameters";
 import { BoundsEditor } from "@/model/BoundsEditor";
-import { fitModeOf } from "@/model/selection";
-import { isFitActive, useSessionStore } from "@/session/store";
+import { fitModeOf, type FitModeDescription } from "@/model/selection";
+import { isFitActive, useSessionStore, type Selection } from "@/session/store";
 import { Panel } from "@/shell/layout";
 import { STRINGS } from "@/strings";
+import { plainSubscripts, Subscripted } from "@/lib/subscripts";
 
 const { parameters: text } = STRINGS;
 
@@ -57,6 +59,7 @@ function ParameterControl({
   disabled,
   onChange,
   held,
+  limit,
 }: {
   parameter: ParameterDescription;
   /** While a fit moves the values, as it would overwrite a change. */
@@ -66,6 +69,8 @@ function ParameterControl({
   onChange: (value: number) => void;
   /** For a fitted parameter: whether a fit keeps it at its value, and how to change that. */
   held?: { value: boolean; onChange: (held: boolean) => void } | undefined;
+  /** Where the model has a finite chemical potential, when that limits this control. */
+  limit?: string | null | undefined;
 }) {
   const id = useId();
   const hintId = useId();
@@ -75,6 +80,8 @@ function ParameterControl({
   const [invalid, setInvalid] = useState(false);
   const [hintOpen, setHintOpen] = useState(false);
   const { minimum, maximum } = parameter.display_range;
+  // A typed value may go past the slider where the description allows, as the fixed SPB mass.
+  const entry = entryRange(parameter);
   const label = parameterSymbol(parameter.name);
   const displayed = tidy(coreToDisplay(parameter, value));
   // A value moved from elsewhere, such as by a fit, ends what was being typed.
@@ -110,14 +117,14 @@ function ParameterControl({
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           <label htmlFor={id} className="text-[13px] font-medium">
-            {label}
+            <Subscripted text={label} />
           </label>
           {/* Hover and focus open it, and so does a tap, as a touch screen has no hover. */}
           <Tooltip open={hintOpen} onOpenChange={setHintOpen}>
             <TooltipTrigger asChild>
               <button
                 type="button"
-                aria-label={text.about(label)}
+                aria-label={plainSubscripts(text.about(label))}
                 onClick={(event) => {
                   // The trigger would close it on a click.
                   event.preventDefault();
@@ -129,7 +136,7 @@ function ParameterControl({
               </button>
             </TooltipTrigger>
             <TooltipContent className="max-w-64">
-              {hint(parameter)}
+              <Subscripted text={hint(parameter)} />
             </TooltipContent>
           </Tooltip>
           {parameter.role === "fixed" && (
@@ -148,7 +155,7 @@ function ParameterControl({
             disabled={disabled}
             pressed={held.value}
             onPressedChange={held.onChange}
-            aria-label={text.hold(label)}
+            aria-label={plainSubscripts(text.hold(label))}
           >
             {held.value ? (
               <LockIcon aria-hidden="true" />
@@ -182,10 +189,10 @@ function ParameterControl({
       </div>
       {/* The tooltip shows it on demand, and the field keeps it as its description. */}
       <span id={hintId} className="sr-only">
-        {hint(parameter)}
+        {plainSubscripts(hint(parameter))}
       </span>
       <Slider
-        aria-label={label}
+        aria-label={plainSubscripts(label)}
         disabled={disabled}
         min={minimum}
         max={maximum}
@@ -223,21 +230,75 @@ function ParameterControl({
         <span>{formatNumber(shownValue(parameter, minimum))}</span>
         <span>{formatNumber(shownValue(parameter, maximum))}</span>
       </div>
+      {limit != null && (
+        <p className="m-0 text-xs text-muted-foreground">
+          <Subscripted text={limit} />
+        </p>
+      )}
       {invalid && (
         <span id={errorId} role="alert" className="text-xs text-destructive">
-          {`${label}: ${text.outOfRange(
-            formatNumber(shownValue(parameter, minimum)),
-            formatNumber(shownValue(parameter, maximum)),
-          )}`}
+          <Subscripted
+            text={`${label}: ${text.outOfRange(
+              formatNumber(shownValue(parameter, entry.minimum)),
+              formatNumber(shownValue(parameter, entry.maximum)),
+            )}`}
+          />
         </span>
       )}
     </div>
   );
 }
 
+/** The admissible E_F of explicit bands of one type, from the server, as text. */
+function useFermiLimit(
+  mode: FitModeDescription | undefined,
+  values: Readonly<Record<string, number>>,
+  selection: Selection,
+): string | null {
+  const energy = mode?.parameters.find(({ name }) => name === "fermi_energy");
+  const configuration = selection.bandConfiguration;
+  const asked =
+    selection.parameterization === "explicit_fermi_v1" &&
+    energy !== undefined &&
+    configuration !== undefined &&
+    configuration !== "vb_cb" &&
+    values.band_offset_k !== undefined &&
+    values.mass_ratio !== undefined;
+  const { data } = useDpbParameterDomain(
+    asked
+      ? {
+          name: "fermi_energy",
+          band_configuration: configuration,
+          // The E_F interval depends only on the other values; a constant keeps one cache entry.
+          fermi_energy: 0,
+          band_offset_k: values.band_offset_k as number,
+          mass_ratio: values.mass_ratio as number,
+          band_1_degeneracy: selection.band1Degeneracy,
+          band_2_degeneracy: selection.band2Degeneracy,
+        }
+      : null,
+  );
+  if (!asked || data === undefined || data.empty) return null;
+  // Four digits, rounded into the admissible side, so a value beside the edge never looks allowed.
+  const shown = (core: number, round: (value: number) => number) => {
+    const value = coreToDisplay(energy, core);
+    const scale =
+      value === 0 ? 1 : 10 ** (3 - Math.floor(Math.log10(Math.abs(value))));
+    return `${formatNumber(round(value * scale) / scale)} ${unitOf(energy)}`.trim();
+  };
+  if (data.upper != null) return text.fermiBelow(shown(data.upper, Math.floor));
+  if (data.lower != null) return text.fermiAbove(shown(data.lower, Math.ceil));
+  return null;
+}
+
+// Energies are shown in K or eV, which read the same in any language.
+function unitOf({ display_unit: unit }: ParameterDescription): string {
+  return unit === "K" || unit === "eV" ? unit : "";
+}
+
 /** The parameters of the chosen fit mode. All of them come from its description. */
 export function ParametersPanel() {
-  const { data } = useQuery(modelsQuery);
+  const { data } = useModels();
   const selection = useSessionStore((state) => state.selection);
   const saved = useSessionStore((state) => state.parameters);
   const setParameter = useSessionStore((state) => state.setParameter);
@@ -245,10 +306,28 @@ export function ParametersPanel() {
   const customBounds = useSessionStore((state) => state.customBounds);
   const held = useSessionStore((state) => state.held);
   const setHeld = useSessionStore((state) => state.setHeld);
+  const setSelection = useSessionStore((state) => state.setSelection);
   const active = useSessionStore((state) => isFitActive(state.fit));
+  const carried = useSessionStore((state) => state.carryNotice);
 
   const model = data?.models.find(({ id }) => id === selection.model);
   const mode = fitModeOf(model, selection.fitMode);
+  const values =
+    mode === undefined ? {} : parameterValues(mode, saved[mode.id], selection);
+  const fermiLimit = useFermiLimit(mode, values, selection);
+  // Said after a change of model, as values that follow from the other model are easy to miss.
+  const notice =
+    carried === null
+      ? null
+      : [
+          text.carried(
+            carried.names.map(parameterSymbol).join(", "),
+            carried.fromModel.toUpperCase(),
+          ),
+          ...(carried.names.includes("fermi_energy")
+            ? [text.fermiReference]
+            : []),
+        ].join(" ");
 
   return (
     <Panel
@@ -259,6 +338,12 @@ export function ParametersPanel() {
         )
       }
     >
+      <p
+        role="status"
+        className="m-0 text-xs text-muted-foreground empty:hidden"
+      >
+        <Subscripted text={notice} />
+      </p>
       {mode !== undefined && (
         <div className="mt-2 flex flex-col gap-3">
           {visibleParameters(mode, selection.scattering).map((parameter) => (
@@ -268,20 +353,28 @@ export function ParametersPanel() {
               disabled={active}
               parameter={withCustomRange(
                 parameter,
-                customBounds[mode.id]?.[parameter.name],
+                parameter.role === "fitted" && parameter.bounds_editable
+                  ? customBounds[mode.id]?.[parameter.name]
+                  : undefined,
               )}
-              value={
-                parameterValues(mode, saved[mode.id])[parameter.name] ??
-                parameter.core_range.default
-              }
+              value={values[parameter.name] ?? parameter.core_range.default}
+              limit={parameter.name === "fermi_energy" ? fermiLimit : null}
               onChange={(value) => {
                 setParameter(mode.id, parameter.name, value);
               }}
               held={
                 parameter.role === "fitted"
                   ? {
-                      value: (held[mode.id] ?? []).includes(parameter.name),
+                      value: heldForFit(
+                        selection,
+                        held[mode.id] ?? [],
+                      ).includes(parameter.name),
                       onChange: (next) => {
+                        if (
+                          selection.parameterization !== undefined &&
+                          parameter.name === "m1"
+                        )
+                          setSelection({ fitAbsoluteMass: !next });
                         setHeld(mode.id, parameter.name, next);
                       },
                     }

@@ -107,7 +107,7 @@ describe("measurements", () => {
     );
 
     expect(data).toMatchObject([
-      { mode: "lines" },
+      { mode: "lines+markers" },
       {
         mode: "markers",
         marker: { line: { color: ["in", "in", "in", "in"] } },
@@ -310,7 +310,25 @@ test("a reference line is dashed across the plot, with its label", () => {
   expect(layout.shapes).toMatchObject([
     { type: "line", xref: "paper", y0: 900, y1: 900, line: { dash: "dash" } },
   ]);
-  expect(layout.annotations).toMatchObject([{ y: 900, text: "E_g" }]);
+  expect(layout.annotations).toMatchObject([{ y: 900, text: "E<sub>g</sub>" }]);
+});
+
+test("a reference line can put its label under it", () => {
+  const { layout } = buildFigure(
+    {
+      ...INPUT,
+      referenceLines: [
+        { value: 2, label: "above" },
+        { value: 1, label: "below", labelBelow: true },
+      ],
+    },
+    THEME,
+  );
+
+  expect(layout.annotations).toMatchObject([
+    { y: 2, yanchor: "bottom" },
+    { y: 1, yanchor: "top" },
+  ]);
 });
 
 test("the figure does not share arrays with its input", () => {
@@ -339,8 +357,64 @@ describe("a wavevector axis", () => {
     expect(wavevector).not.toHaveProperty("dtick");
   });
 
+  test("with no scale, keeps its title but shows no values or tick marks", () => {
+    const bare = xaxis({
+      xAxisSpan: [-2, 2],
+      xAxisTitle: "k",
+      xAxisScale: false,
+    });
+    expect(bare).toMatchObject({
+      range: [-2, 2],
+      title: { text: "k" },
+      showticklabels: false,
+      ticks: "",
+      showline: true,
+    });
+  });
+
   test("leaves a temperature axis as it was", () => {
     expect(xaxis({})).toMatchObject({ range: [0, 800], dtick: 100 });
     expect(xaxis({})).not.toHaveProperty("showticklabels");
   });
+});
+
+test("isolated finite curve points remain visible without bridging null gaps", () => {
+  const { data } = buildFigure(
+    {
+      ...INPUT,
+      curves: [
+        {
+          id: "partial",
+          label: "Partial",
+          temperatureK: [100, 200, 300, 400, 500, 600],
+          values: [1, null, 3, 4, null, 6],
+        },
+      ],
+    },
+    THEME,
+  );
+  expect(data[0]).toMatchObject({
+    mode: "lines+markers",
+    connectgaps: false,
+    y: [1, null, 3, 4, null, 6],
+    marker: { size: [6, 0, 0, 0, 0, 6] },
+  });
+});
+
+test("a point between non-finite neighbours is marked too", () => {
+  const { data } = buildFigure(
+    {
+      ...INPUT,
+      curves: [
+        {
+          id: "partial",
+          label: "Partial",
+          temperatureK: [100, 200, 300],
+          values: [Number.NaN, 5, Number.POSITIVE_INFINITY],
+        },
+      ],
+    },
+    THEME,
+  );
+  expect(data[0]).toMatchObject({ marker: { size: [0, 6, 0] } });
 });

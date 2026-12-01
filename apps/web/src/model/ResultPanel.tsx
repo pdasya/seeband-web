@@ -1,9 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
+import { rmseIssueText } from "@/model/calcIssues";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { limitedRanges } from "@/model/interpolatedRanges";
 
-import { modelsQuery } from "@/api/queries";
+import { useModels } from "@/api/queries";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -34,6 +34,7 @@ import type { LiveCurves } from "@/model/useLiveCurves";
 import { QUANTITIES, useSessionStore, type Quantity } from "@/session/store";
 import { Panel } from "@/shell/layout";
 import { STRINGS } from "@/strings";
+import { Subscripted } from "@/lib/subscripts";
 
 const { fit, data: dataText } = STRINGS;
 
@@ -44,7 +45,11 @@ function symbols(quantities: readonly Quantity[]): string {
 }
 
 function Note({ children }: { children: string }) {
-  return <p className="mt-3 mb-0 text-xs text-muted-foreground">{children}</p>;
+  return (
+    <p className="mt-3 mb-0 text-xs text-muted-foreground">
+      <Subscripted text={children} />
+    </p>
+  );
 }
 
 function Metric({
@@ -61,12 +66,14 @@ function Metric({
   return (
     <div className="min-w-0 rounded-lg border px-3 py-2.5">
       <dt className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-        {label}
+        <Subscripted text={label} />
         {mark}
       </dt>
       <dd className="m-0 text-base font-semibold tabular-nums">{children}</dd>
       {detail !== undefined && (
-        <dd className="m-0 text-[11px] text-muted-foreground">{detail}</dd>
+        <dd className="m-0 text-[11px] text-muted-foreground">
+          <Subscripted text={detail} />
+        </dd>
       )}
     </div>
   );
@@ -81,7 +88,7 @@ function Issues({ issues }: { issues: readonly ResultIssue[] }) {
 /** What the current values give, and what is known about them. */
 export function ResultPanel({ live }: { live: LiveCurves }) {
   const { result, error } = live.measured;
-  const { data: models } = useQuery(modelsQuery);
+  const { data: models } = useModels();
   const selection = useSessionStore((state) => state.selection);
   const parameters = useSessionStore((state) => state.parameters);
   const data = useSessionStore((state) => state.data);
@@ -100,6 +107,7 @@ export function ResultPanel({ live }: { live: LiveCurves }) {
   const mode = fitModeOf(model, selection.fitMode);
 
   const rows = QUANTITIES.flatMap((quantity) => {
+    // The hook keeps only the RMSE of the measurements the current request sends.
     const rmse = result?.rmse?.[quantity];
     return rmse === undefined ? [] : [{ quantity, rmse }];
   });
@@ -125,6 +133,7 @@ export function ResultPanel({ live }: { live: LiveCurves }) {
           fitState,
           customBounds[mode.id],
           held[mode.id],
+          selection,
         );
   const { minTemperatureK: minK, maxTemperatureK: maxK } = selection;
   const subtitle = [
@@ -198,7 +207,16 @@ export function ResultPanel({ live }: { live: LiveCurves }) {
           )}
         </dl>
       )}
-      {error !== null && result !== null && <Note>{fit.rmseOutdated}</Note>}
+      {QUANTITIES.map((quantity) => {
+        const issue = rmseIssueText(result, quantity);
+        return issue === null ? null : (
+          <Note key={`rmse:${quantity}`}>{issue}</Note>
+        );
+      })}
+      {/* Only an RMSE shown can be outdated; with no data there is none. */}
+      {rows.length > 0 && live.measured.stale === true && (
+        <Note>{fit.rmseOutdated}</Note>
+      )}
       {gaps.noPointsInRange.length > 0 && (
         <Note>{`${symbols(gaps.noPointsInRange)}: ${fit.noPointsInRange}`}</Note>
       )}
@@ -229,7 +247,7 @@ export function ResultPanel({ live }: { live: LiveCurves }) {
                 <TableRow key={row.name}>
                   <TableCell>
                     <span className="inline-flex flex-wrap items-center gap-1.5">
-                      {row.symbol}
+                      <Subscripted text={row.symbol} />
                       {/* Only what says something is wrong with a value, as the panel is narrow. A
                           bound is marked from the result's bounds too, for a server that sends no
                           statuses. */}

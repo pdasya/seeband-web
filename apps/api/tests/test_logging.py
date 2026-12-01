@@ -411,6 +411,9 @@ def test_fit_through_a_real_process_logs_no_values_and_leaves_none(tmp_path: Pat
         "start": {"m_eff": 1.01, "band_gap": 1000.0, "fermi_energy": -100.0},
         "min_temperature_k": 100.0,
         "max_temperature_k": 500.0,
+        "bounds": FAKE_FIT_BODY["bounds"],
+        "band_1_degeneracy": 1.0,
+        "band_2_degeneracy": 1.0,
         "measurements": {
             "seebeck": {
                 "temperature_k": [100.0, 200.0, 300.0, 400.0, 500.0],
@@ -424,7 +427,8 @@ def test_fit_through_a_real_process_logs_no_values_and_leaves_none(tmp_path: Pat
     with running_server(command, port, log_path, env) as client:
         assert client.post("/api/fit", json=body, timeout=60).status_code == 200
         # Bounds that exclude the start make the core's solver raise.
-        failed = {**body, "bounds": {"band_gap": {"lower": 1.0, "upper": 2.0}}}
+        bounds = FAKE_FIT_BODY["bounds"] | {"band_gap": {"lower": 1.0, "upper": 2.0}}
+        failed = {**body, "bounds": bounds}
         response = client.post("/api/fit", json=failed, timeout=60)
         assert '"status":"failed"' in response.text
         children = worker_pids(server_pid(port))
@@ -439,6 +443,7 @@ def test_fit_through_a_real_process_logs_no_values_and_leaves_none(tmp_path: Pat
     assert not any(is_running(pid) for pid in children)
 
 
+@pytest.mark.timing
 def test_stopping_the_server_ends_a_running_fit_soon(tmp_path: Path, support_dir: Path) -> None:
     """A stop must not wait for a fit's time limit, so this fit hangs until its process ends."""
     port = free_port()

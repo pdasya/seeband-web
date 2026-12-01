@@ -20,7 +20,7 @@ import {
   unitIsDefault,
   unitOf,
 } from "@/data/units";
-import { useFileUpload } from "@/data/useFileUpload";
+import { useFileUpload, type UploadState } from "@/data/useFileUpload";
 import { cn } from "@/lib/utils";
 import {
   hasOpenUnitDoubt,
@@ -32,6 +32,7 @@ import {
 } from "@/session/store";
 import { withDecimalComma } from "@/lib/numbers";
 import { STRINGS } from "@/strings";
+import { plainSubscripts, Subscripted } from "@/lib/subscripts";
 
 const TEMPERATURE_FORMAT = new Intl.NumberFormat("en", {
   maximumFractionDigits: 1,
@@ -46,7 +47,7 @@ function Symbol({ children, filled }: { children: string; filled: boolean }) {
         filled ? "bg-muted" : "border bg-background",
       )}
     >
-      {children}
+      <Subscripted text={children} />
     </div>
   );
 }
@@ -183,7 +184,16 @@ export function FileSlot({ quantity }: { quantity: Quantity }) {
   const removeButton = useRef<HTMLButtonElement>(null);
   const firstSelect = useRef<HTMLButtonElement>(null);
   // The element with focus goes away when a slot changes, so it comes back to the slot's control.
-  const keepFocus = useRef(false);
+  // It holds the slot as it was when the change began. A render can come before the change does,
+  // as an update of the store may be drawn before the slot's own state, and focus must not move
+  // in it: the control that has focus is still there, and goes only with the change.
+  const keepFocus = useRef<{
+    state: UploadState;
+    data: SessionData | undefined;
+  } | null>(null);
+  const keepFocusIf = (changing: boolean) => {
+    keepFocus.current = changing ? { state, data } : null;
+  };
   // A unit select waits while the file is read again, which takes focus from it, so it comes back.
   const unitSelects = useRef<Partial<Record<Role, HTMLButtonElement | null>>>(
     {},
@@ -196,8 +206,11 @@ export function FileSlot({ quantity }: { quantity: Quantity }) {
     const settling =
       state.status === "loading" ||
       (state.status === "choose" && state.applying);
-    if (keepFocus.current && !settling) {
-      keepFocus.current = false;
+    const before = keepFocus.current;
+    const changed =
+      before !== null && (before.state !== state || before.data !== data);
+    if (changed && !settling) {
+      keepFocus.current = null;
       (input.current ?? firstSelect.current ?? removeButton.current)?.focus();
     }
     if (unitFocus.current !== null && !rereading) {
@@ -208,7 +221,7 @@ export function FileSlot({ quantity }: { quantity: Quantity }) {
 
   const handlers = {
     onFile: (file: File) => {
-      keepFocus.current = true;
+      keepFocusIf(true);
       void upload(file);
     },
     onSeveralFiles: () => {
@@ -216,7 +229,7 @@ export function FileSlot({ quantity }: { quantity: Quantity }) {
     },
   };
   const onRemove = () => {
-    keepFocus.current = true;
+    keepFocusIf(true);
     remove();
   };
   const { dragging, dropTarget: drop } = useFileDrop(handlers);
@@ -263,7 +276,7 @@ export function FileSlot({ quantity }: { quantity: Quantity }) {
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label={`${text.cancel} ${names.symbol}`}
+            aria-label={plainSubscripts(`${text.cancel} ${names.symbol}`)}
             onClick={onRemove}
           >
             <XIcon aria-hidden="true" />
@@ -292,7 +305,7 @@ export function FileSlot({ quantity }: { quantity: Quantity }) {
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label={`${text.remove} ${names.symbol}`}
+              aria-label={plainSubscripts(`${text.remove} ${names.symbol}`)}
               onClick={onRemove}
             >
               <XIcon aria-hidden="true" />
@@ -304,13 +317,13 @@ export function FileSlot({ quantity }: { quantity: Quantity }) {
             firstSelect={firstSelect}
             // A choice that reads the file may take this card away, so focus comes back.
             onRole={(column, role) => {
-              keepFocus.current = chooseRole(column, role);
+              keepFocusIf(chooseRole(column, role));
             }}
             onUnit={(column, unit) => {
-              keepFocus.current = chooseColumnUnit(column, unit);
+              keepFocusIf(chooseColumnUnit(column, unit));
             }}
             onRetry={() => {
-              keepFocus.current = retryChoice();
+              keepFocusIf(retryChoice());
             }}
           />
         </div>
@@ -341,7 +354,7 @@ export function FileSlot({ quantity }: { quantity: Quantity }) {
             ref={removeButton}
             variant="ghost"
             size="icon-sm"
-            aria-label={`${text.remove} ${names.symbol}`}
+            aria-label={plainSubscripts(`${text.remove} ${names.symbol}`)}
             onClick={onRemove}
           >
             <XIcon aria-hidden="true" />
@@ -393,13 +406,15 @@ export function FileSlot({ quantity }: { quantity: Quantity }) {
               <ul className="m-0 list-none p-0">
                 {data.unitDoubts.map((doubt) => (
                   <li key={doubt.code}>
-                    {unitDoubtMessage(
-                      doubt,
-                      loadedAs(quantity, data),
-                      data.readAs?.find(
-                        ({ role }) => role === loadedAs(quantity, data),
-                      ),
-                    )}
+                    <Subscripted
+                      text={unitDoubtMessage(
+                        doubt,
+                        loadedAs(quantity, data),
+                        data.readAs?.find(
+                          ({ role }) => role === loadedAs(quantity, data),
+                        ),
+                      )}
+                    />
                   </li>
                 ))}
               </ul>
@@ -408,7 +423,7 @@ export function FileSlot({ quantity }: { quantity: Quantity }) {
                 variant="outline"
                 size="sm"
                 className="mt-2"
-                aria-label={text.confirmUnitOf(names.symbol)}
+                aria-label={plainSubscripts(text.confirmUnitOf(names.symbol))}
                 onClick={() => {
                   confirmUnit(quantity);
                 }}
@@ -433,7 +448,9 @@ export function FileSlot({ quantity }: { quantity: Quantity }) {
               <AlertDescription>
                 <ul className="m-0 list-none p-0">
                   {state.failures.map((failure, index) => (
-                    <li key={index}>{failure}</li>
+                    <li key={index}>
+                      <Subscripted text={failure} />
+                    </li>
                   ))}
                 </ul>
               </AlertDescription>
@@ -442,7 +459,9 @@ export function FileSlot({ quantity }: { quantity: Quantity }) {
         {state.status === "idle" && state.warnings.length > 0 && (
           <ul className="m-0 list-none p-0 text-xs text-muted-foreground">
             {state.warnings.map((warning, index) => (
-              <li key={index}>{warning}</li>
+              <li key={index}>
+                <Subscripted text={warning} />
+              </li>
             ))}
           </ul>
         )}
@@ -474,7 +493,9 @@ export function FileSlot({ quantity }: { quantity: Quantity }) {
             )}
             <ul className="m-0 list-none p-0">
               {state.errors.map((error, index) => (
-                <li key={index}>{error}</li>
+                <li key={index}>
+                  <Subscripted text={error} />
+                </li>
               ))}
             </ul>
           </AlertDescription>

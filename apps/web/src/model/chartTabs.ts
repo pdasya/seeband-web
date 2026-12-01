@@ -1,3 +1,4 @@
+import { issueReason, issueTemperatures } from "@/model/calcIssues";
 import type {
   BandDiagramResponse,
   CalcResponse,
@@ -66,12 +67,9 @@ const THERMAL_CONDUCTIVITY = "thermal_conductivity_w_per_m_k";
 const LORENZ = "lorenz_number_w_ohm_per_k2";
 const LORENZ_BAND_1 = "lorenz_number_band_1_w_ohm_per_k2";
 const LORENZ_BAND_2 = "lorenz_number_band_2_w_ohm_per_k2";
-/**
- * L₀ = π²/3 (k_B/e)², the degenerate limit of L, in W·Ω/K², from the exact SI constants. The chart
- * shows L in units of it.
- */
-export const LORENZ_L0 =
-  (Math.PI ** 2 / 3) * (1.380649e-23 / 1.602176634e-19) ** 2;
+const LORENZ_DEGENERATE = "lorenz_number_degenerate_limit_w_ohm_per_k2";
+const LORENZ_NONDEGENERATE = "lorenz_number_nondegenerate_limit_w_ohm_per_k2";
+const THERMAL_SOMMERFELD = "thermal_conductivity_sommerfeld_w_per_m_k";
 const CARRIERS_BAND_1 = "carrier_concentration_band_1_per_cm3";
 const CARRIERS_BAND_2 = "carrier_concentration_band_2_per_cm3";
 
@@ -121,8 +119,9 @@ export function drawsMeasuredCurves(
   mode: FitModeDescription | undefined,
   data: SessionState["data"],
 ): boolean {
+  // The total of S goes with the contributions, even with no data.
   if (tab === "bands") {
-    return needsMeasuredCurves(tab, mode);
+    return derivedKind(tab, mode) !== null;
   }
   // Its points come with the measured curves, from the ρ data.
   if (tab === "conductivity") {
@@ -132,11 +131,7 @@ export function drawsMeasuredCurves(
       mode?.quantities.includes("resistivity") === true
     );
   }
-  return (
-    isQuantityTab(tab) &&
-    data[tab] !== undefined &&
-    mode?.quantities.includes(tab) === true
-  );
+  return isQuantityTab(tab) && mode?.quantities.includes(tab) === true;
 }
 
 /** Whether a tab shows a measured quantity, with its points. */
@@ -192,14 +187,6 @@ export function bandGapForTab(
     : undefined;
 }
 
-/** The total of S goes with the contributions, so that tab needs it even with no data. */
-export function needsMeasuredCurves(
-  tab: ChartTab,
-  mode: FitModeDescription | undefined,
-): boolean {
-  return tab === "bands" && derivedKind(tab, mode) !== null;
-}
-
 function scaled(
   values: readonly (number | null)[],
   factor: number,
@@ -224,8 +211,12 @@ export interface ChartTabView {
   description: string;
   /** Says what a chart with points only leaves out, or what is known to be wrong with it. */
   note: string | null;
-  /** For a chart that is not against temperature. */
-  xAxis?: { title: string; span: readonly [number, number] | null };
+  /** For a chart that is not against temperature. `scale: false` leaves out its values. */
+  xAxis?: {
+    title: string;
+    scale: boolean;
+    span: readonly [number, number] | null;
+  };
 }
 
 const NO_CHART = {
@@ -243,7 +234,11 @@ export type EnergyDisplay = ModelsResponse["energy_display"];
 export const ENERGY_IN_K: EnergyDisplay = { unit: "K", per_kelvin: 1 };
 
 type ViewState = Pick<SessionState, "data" | "interpolation"> & {
+  /** False when no temperature range is set, so that no curve is requested. */
+  temperatureRangeSet?: boolean;
   bandGapK?: number | undefined;
+  bandConfiguration?: SessionState["selection"]["bandConfiguration"];
+  parameterization?: SessionState["selection"]["parameterization"];
   energy: EnergyDisplay;
 };
 
@@ -259,7 +254,7 @@ function curveOf(
   name: string,
   factor: number,
   label: string,
-  style: Pick<ChartCurve, "color" | "dashed"> = {},
+  style: Pick<ChartCurve, "color" | "dashed" | "dotted"> = {},
 ): ChartCurve[] {
   const values = result?.curves[name];
   return result === null || values === undefined
@@ -286,33 +281,48 @@ function quantityView(
   const base = { yAxisTitle: axis, description: words.description };
   const data = state.data[quantity];
   const entry = data?.measurement;
-  if (entry === undefined) {
+  const inMode = mode?.quantities.includes(quantity) === true;
+  if (entry === undefined && mode === undefined) {
+    // The descriptions are still loading, or failed: no reason to say the mode lacks it.
+    return { ...NO_CHART, ...base, empty: text.modelLoading };
+  }
+  if (
+    entry === undefined &&
+    inMode &&
+    (mode?.disabled === true || state.temperatureRangeSet === false)
+  ) {
+    // No request goes out, so nothing else would explain the empty chart.
+    return { ...NO_CHART, ...base, empty: text.noModelCurve };
+  }
+  if (entry === undefined && !inMode) {
     return {
       ...NO_CHART,
       ...base,
-      empty: { title: words.noDataTitle, text: words.noDataText },
+      empty: { title: text.notInThisMode.title, text: words.notInMode },
     };
   }
   const interpolated = state.interpolation.values[quantity];
-  const inMode = mode?.quantities.includes(quantity) === true;
   // ρ from a σ file is 1/σ, which the chart names, as its points are not what was loaded.
-  const fromSigma = entry.loaded_as === "conductivity";
+  const fromSigma = entry?.loaded_as === "conductivity";
   return {
     ...NO_CHART,
     ...base,
     empty: null,
     curves: inMode ? curveOf(measured, curve, factor, text.model) : [],
-    measurements: {
-      // Demo data say what they are wherever they appear.
-      label:
-        data?.source.kind === "demo"
-          ? text.measurementsDemo
-          : fromSigma
-            ? text.measurementsFromSigma
-            : text.measurements,
-      temperatureK: entry.temperature_k,
-      values: scaled(entry.values, factor),
-    },
+    measurements:
+      entry === undefined
+        ? null
+        : {
+            // Demo data say what they are wherever they appear.
+            label:
+              data?.source.kind === "demo"
+                ? text.measurementsDemo
+                : fromSigma
+                  ? text.measurementsFromSigma
+                  : text.measurements,
+            temperatureK: entry.temperature_k,
+            values: scaled(entry.values, factor),
+          },
     interpolated:
       interpolated === undefined
         ? null
@@ -373,7 +383,9 @@ function chemicalPotentialView(
             { value: 0, label: text.band1Top },
             {
               value: bandGapK * state.energy.per_kelvin,
-              label: text.band2Bottom,
+              label: state.bandConfiguration
+                ? text.band2Edge
+                : text.band2Bottom,
             },
           ],
   };
@@ -462,6 +474,7 @@ function derivedView(
     yAxisTitle: string;
     description: string;
     note: string | null;
+    referenceLines?: (result: CalcResponse | null) => ReferenceLine[];
   },
 ): ChartTabView {
   const base = {
@@ -481,8 +494,25 @@ function derivedView(
     ...base,
     empty: null,
     curves: shown.curves(derived),
+    referenceLines: shown.referenceLines?.(derived) ?? [],
     note: shown.note,
   };
+}
+
+/** A constant curve from the server, such as a limit of L, as a horizontal line. */
+function referenceOf(
+  result: CalcResponse | null,
+  name: string,
+  factor: number,
+  label: string,
+  labelBelow = false,
+): ReferenceLine[] {
+  const value = result?.curves[name]?.find(
+    (entry): entry is number => entry !== null && Number.isFinite(entry),
+  );
+  return value === undefined
+    ? []
+    : [{ value: value * factor, label, ...(labelBelow ? { labelBelow } : {}) }];
 }
 
 function thermalConductivityView(
@@ -490,19 +520,24 @@ function thermalConductivityView(
   derived: CalcResponse | null,
 ): ChartTabView {
   return derivedView("thermal_conductivity", mode, derived, {
-    curves: (result) =>
-      curveOf(result, THERMAL_CONDUCTIVITY, 1, text.thermalConductivity),
+    curves: (result) => [
+      ...curveOf(result, THERMAL_CONDUCTIVITY, 1, text.thermalConductivity, {
+        color: "blue",
+      }),
+      ...curveOf(
+        result,
+        THERMAL_SOMMERFELD,
+        1,
+        text.thermalConductivitySommerfeld,
+        { color: "orange", dashed: true },
+      ),
+    ],
     yAxisTitle: text.axes.thermalConductivity,
     description: text.thermalConductivityDescription,
     note: text.thermalConductivityNote,
   });
 }
 
-/**
- * L(T) in units of L₀. For one band it is the band's own; for two, the solid line is the effective
- * L = κ_e/(σT), with the bipolar part, and the dashed ones each band's own L, which κ_e weighs by
- * its σ. The note says which is which.
- */
 function lorenzView(
   mode: FitModeDescription | undefined,
   derived: CalcResponse | null,
@@ -510,24 +545,32 @@ function lorenzView(
   const bands = derived?.curves[LORENZ_BAND_1] !== undefined;
   return derivedView("lorenz_number", mode, derived, {
     curves: (result) => [
-      ...curveOf(
-        result,
-        LORENZ,
-        1 / LORENZ_L0,
-        bands ? text.lorenzEffective : text.lorenz,
-        { color: "blue" },
-      ),
-      ...curveOf(result, LORENZ_BAND_1, 1 / LORENZ_L0, text.band1, {
+      ...curveOf(result, LORENZ, 1e8, text.lorenz, {
+        color: "blue",
+      }),
+      ...curveOf(result, LORENZ_BAND_1, 1e8, text.band1, {
         color: "orange",
         dashed: true,
       }),
-      ...curveOf(result, LORENZ_BAND_2, 1 / LORENZ_L0, text.band2, {
+      ...curveOf(result, LORENZ_BAND_2, 1e8, text.band2, {
         color: "teal",
         dashed: true,
       }),
     ],
+    referenceLines: (result) => [
+      ...referenceOf(result, LORENZ_DEGENERATE, 1e8, text.lorenzDegenerate),
+      ...referenceOf(
+        result,
+        LORENZ_NONDEGENERATE,
+        1e8,
+        text.lorenzNondegenerate,
+        // Nondegenerate bands lie on this line, so its label goes under it.
+        true,
+      ),
+    ],
     yAxisTitle: text.axes.lorenz,
     description: text.lorenzDescription,
+    // Why the total can lie above both bands, and what one band tends to.
     note: bands ? text.lorenzTwoBandsNote : text.lorenzNote,
   });
 }
@@ -599,10 +642,14 @@ function bandDiagramView(
   mode: FitModeDescription | undefined,
   diagram: BandDiagramResponse | null,
   energy: EnergyDisplay,
+  configuration?: SessionState["selection"]["bandConfiguration"],
+  parameterization?: SessionState["selection"]["parameterization"],
 ): ChartTabView {
   const { fit } = STRINGS;
   const labels: Record<string, string> = text.diagramCurves;
   const issueTexts: Record<string, string> = fit.knownIssueTexts;
+  const schematic =
+    configuration === undefined || parameterization === "explicit_fermi_v1";
   const wavevector = diagram?.wavevector_nm_inv ?? [];
   const first = wavevector[0];
   const last = wavevector.at(-1);
@@ -615,29 +662,47 @@ function bandDiagramView(
   if (diagram?.reference_mass_assumed === true) {
     notes.unshift(text.diagramReferenceMass);
   }
+  if (schematic) notes.unshift(text.diagramShape);
   return {
     ...NO_CHART,
     yAxisTitle: text.axes.energy(energy.unit),
     description: text.diagramDescription,
     empty: null,
     xAxis: {
-      title: text.wavevectorAxis,
-      // Before the first answer, the core's own k range, _DIAGRAM_K_RANGE_NM_INV in band_models.
+      title: schematic ? text.wavevectorAxis : text.wavevectorWithUnit("nm⁻¹"),
+      scale: !schematic,
       span: first === undefined || last === undefined ? [-2, 2] : [first, last],
     },
     // Each name comes from the server, so a model with other bands needs no change here.
-    curves: Object.entries(diagram?.curves ?? {}).map(([name, values]) => ({
-      id: name,
-      label: labels[name] ?? name,
-      temperatureK: wavevector,
-      values: energies(values, energy),
-      dashed: name === "fermi_energy_k",
-    })),
-    note: notes.join(" ") || null,
+    curves: Object.entries(diagram?.curves ?? {})
+      .filter(
+        ([name]) =>
+          parameterization !== "explicit_fermi_v1" ||
+          !name.startsWith("fermi_energy_") ||
+          name === "fermi_energy_k",
+      )
+      .map(([name, values]) => ({
+        id: name,
+        label:
+          configuration &&
+          (name === "band_1_energy_k" || name === "band_2_energy_k")
+            ? STRINGS.explicitDpb.bandLabel(
+                name === "band_1_energy_k" ? 1 : 2,
+                configuration
+                  .split("_")
+                  .at(name === "band_1_energy_k" ? 0 : 1)
+                  ?.toUpperCase() ?? "",
+              )
+            : (labels[name] ?? name),
+        temperatureK: wavevector,
+        values: energies(values, energy),
+        dashed: name.startsWith("fermi_energy"),
+      })),
+    note: notes.join(" "),
   };
 }
 
-export function chartTabView(
+function baseChartTabView(
   tab: ChartTab,
   mode: FitModeDescription | undefined,
   state: ViewState,
@@ -647,7 +712,13 @@ export function chartTabView(
 ): ChartTabView {
   switch (tab) {
     case "band_diagram":
-      return bandDiagramView(mode, diagram, state.energy);
+      return bandDiagramView(
+        mode,
+        diagram,
+        state.energy,
+        state.bandConfiguration,
+        state.parameterization,
+      );
     case "conductivity":
       return conductivityView(mode, state, measured, derived);
     case "thermal_conductivity":
@@ -670,4 +741,33 @@ export function chartTabView(
       throw new Error(`No view for the tab ${String(unknown)}`);
     }
   }
+}
+
+/** Availability follows the same selected curves on every chart consumer. */
+export function chartTabView(
+  ...[tab, mode, state, measured, derived, diagram]: Parameters<
+    typeof baseChartTabView
+  >
+): ChartTabView {
+  const view = baseChartTabView(tab, mode, state, measured, derived, diagram);
+  if (view.empty !== null) return view;
+  const notes = [measured, derived].flatMap((result) =>
+    (result?.issues ?? []).flatMap((issue) => {
+      const curve = view.curves.find(({ id }) => id === issue.quantity);
+      return issue.scope !== "curve" || curve === undefined
+        ? []
+        : [
+            `${STRINGS.calculation.curveUnavailable(
+              curve.label === text.model ? view.yAxisTitle : curve.label,
+              issueTemperatures(issue.temperature_k),
+            )} ${issueReason(issue.code)}`,
+          ];
+    }),
+  );
+  return notes.length === 0
+    ? view
+    : {
+        ...view,
+        note: [view.note, ...notes].filter((note) => note !== null).join(" "),
+      };
 }

@@ -1,8 +1,8 @@
 # Known issues
 
-Core 0.3.0 removes acPhDis from public choices. The P3/P11 notes below describe
-historical corrections, not current availability. The ionized impurity option
-uses a separate approved power-law model; see [its assumptions](ionized-impurities.md).
+Core 0.4.2 restores the mixed option removed in 0.3.0. It includes the P3/P11
+corrections below. The [mixed transport equations](../../../docs/physics/acphdis.md)
+and [ionized power law](ionized-impurities.md) describe the two options.
 
 `known_issues.py` records active limitations so users can interpret affected
 results. Corrections remove only the issue they resolve; other limitations
@@ -16,14 +16,15 @@ remain listed until they are separately fixed and validated.
 
 To remove a flag once its error is fixed, delete its entry and its row here, and its i18n text. Tests that name it then fail, on purpose, and `tests/test_known_issues.py` also checks some of the errors themselves, so that a fix prompts removing the flag.
 
-| Id                           | Severity   | Where                                                                                              | Fixed by |
-| ---------------------------- | ---------- | -------------------------------------------------------------------------------------------------- | -------- |
-| `dpb_loop_degeneracy`        | caution    | explicit legacy iterative DPB fits, when N2/N1 is not 1                                            | #85      |
-| `collapsed_m_eff`            | unreliable | DPB, when m_eff is near 0, as on `02_SiP` (D19)                                                    | #107     |
-| `fermi_energy_in_gap`        | caution    | DPB with a positive valence–conduction gap, when E_F is in the gap or at either edge               | #107     |
-| `no_chemical_potential`      | unreliable | SPB, when the Fermi energy is outside the band                                                     | #106     |
-| `hall_dis_no_reference`      | caution    | DPB S + ρ + R_H with `dis`. This is a missing reference, not an error: the desktop fails here (D1) | #71      |
-| `interpolation_extrapolates` | unreliable | any result, when `extrapolated` is set on its request                                              | #86      |
+| Id                            | Severity   | Where                                                                                                                    | Fixed by |
+| ----------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------ | -------- |
+| `dpb_loop_degeneracy`         | caution    | explicit legacy iterative DPB fits, when N2/N1 is not 1                                                                  | #85      |
+| `collapsed_m_eff`             | unreliable | DPB, legacy and explicit, when \|m₂/m₁\| is below 1e-5, as on `02_SiP` (D19)                                             | #107     |
+| `fermi_energy_in_gap`         | caution    | DPB with a positive valence–conduction gap, when E_F is in the gap or at either edge                                     | #107     |
+| `no_chemical_potential`       | unreliable | SPB, when the Fermi energy is outside the band                                                                           | #106     |
+| `hall_dis_no_reference`       | caution    | DPB S + ρ + R_H with `dis`. This is a missing reference, not an error: the desktop fails here (D1)                       | #71      |
+| `dpb_ionized_acoustic_weight` | caution    | signed-mass DPB with `ionized`: band 2 has the acoustic weight B·N/R, with default B bounds 0.9–1.1, not the Coulomb N·R | #247     |
+| `interpolation_extrapolates`  | unreliable | any result, when `extrapolated` is set on its request                                                                    | #86      |
 
 P17 (#108) removes the `band_diagram_formula` flag. The live diagram now
 draws local parabolic bands with physical wavevector units. In DPB modes
@@ -52,6 +53,8 @@ P5 (#84) removes the early-stop flag: DPB mixed-scattering fits now require both
 P4/P12 (#83, #103) remove the SPB Hall disabled-mode and stale-Fermi-energy flags after repairing the fit scales and using μ(T) in Hall integrals. See [the correction and synthetic validation](spb-hall-fit.md). Human physicist confirmation remains pending.
 
 ## What is not here
+
+- **Regimes that are computed correctly but carry no information**, such as symmetric compensated bands, and the physical limits of the models, are described in [Where the models break down](model-limits.md). They are not errors, so they have no flag.
 
 - **Disabled is a flag.** The API refuses any mode carrying a disabled issue with a 409. No current mode carries one after P4/P12.
 - **`underdetermined` interpolation** has no issue that fixes it, because it describes the data. `InterpolatedData` reports it.

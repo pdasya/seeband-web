@@ -30,6 +30,13 @@ _FIT = {
     "start": default_start(_MODE),
     "min_temperature_k": 100.0,
     "max_temperature_k": 300.0,
+    "bounds": {
+        "m_eff": {"lower": -3.0, "upper": 3.0},
+        "band_gap": {"lower": -3000.0, "upper": 3000.0},
+        "fermi_energy": {"lower": -3000.0, "upper": 3000.0},
+    },
+    "band_1_degeneracy": 1.0,
+    "band_2_degeneracy": 1.0,
     "measurements": {"seebeck": _MEASUREMENT},
 }
 _CALC = {
@@ -151,6 +158,16 @@ def _client(**settings: Any) -> TestClient:
     ("path", "setting", "body"),
     [
         ("/api/calc", "calc_per_minute", _CALC),
+        (
+            "/api/dpb/migrate",
+            "calc_per_minute",
+            {
+                "parameters": {"m_eff": 1.8, "band_gap": 600, "fermi_energy": 200},
+                "m1": 1.2,
+                "band_1_degeneracy": 2,
+                "band_2_degeneracy": 3,
+            },
+        ),
         ("/api/parse", "parse_per_minute", _PARSE),
         ("/api/guess", "guess_per_minute", _GUESS),
         ("/api/fit", "fit_per_minute", _FIT),
@@ -174,9 +191,11 @@ def test_every_route_that_takes_a_body_has_a_rate_limit() -> None:
     assert {path for path, operations in paths.items() if "post" in operations} == {
         "/api/calc",
         "/api/band-diagram",
+        "/api/dpb/migrate",
         "/api/parse",
         "/api/guess",
         "/api/fit",
+        "/api/fit/stability",
     }
 
 
@@ -509,6 +528,7 @@ def _timed_middleware(app: Any, receive: Receive, body_timeout_s: float) -> list
     return sent
 
 
+@pytest.mark.timing
 def test_a_body_that_does_not_arrive_in_time_is_answered_408() -> None:
     async def never(*_: Any) -> None:
         raise AssertionError("the app must not run")

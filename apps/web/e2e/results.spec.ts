@@ -4,7 +4,7 @@ import { strFromU8, unzipSync } from "fflate";
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { fakeFit } from "./support/fakeFit";
+import { fakeFit, clickRun } from "./support/fakeFit";
 import {
   CALC,
   DEMO,
@@ -81,7 +81,7 @@ async function openFit(
   await stub(page);
   await more(page);
   await page.goto("/fit");
-  await expect(page.getByRole("slider", { name: "E_F" })).toBeVisible();
+  await expect(page.getByRole("slider", { name: "EF" })).toBeVisible();
   for (const filled of [0, 1]) {
     await page
       .locator('input[type="file"]')
@@ -102,7 +102,7 @@ const send = (page: Page, event: object) =>
   }, event);
 
 async function finishWith(page: Page, result: object = {}) {
-  await page.getByRole("button", { name: "Run fit" }).click();
+  await clickRun(page);
   await send(page, { type: "started" });
   await send(page, { type: "done", result: { ...RESULT, ...result } });
   await expect(page.getByRole("button", { name: "Run fit" })).toBeVisible();
@@ -178,18 +178,18 @@ test("a fit sums up: status, KPIs and each parameter with its status", async ({
   );
   await expect(kpi(page, "RMSE S")).toContainText("111 µV/K");
   await expect(kpi(page, "RMSE ρ")).toContainText("22 %");
-  await expect(kpi(page, "RMSE R_H")).toHaveCount(0);
+  await expect(kpi(page, "RMSE RH")).toHaveCount(0);
   await expect(kpi(page, "Iterations")).toContainText("5");
   await expect(kpi(page, "Iterations")).toContainText("limit 1000");
 
-  await expect(row(page, "m₂/m₁")).toContainText("band mass ratio");
+  await expect(row(page, "m₂/m₁")).toContainText("single-valley mass ratio");
   await expect(row(page, "m₂/m₁")).toContainText("0,5");
   await expect(row(page, "m₂/m₁")).toContainText("estimated");
-  await expect(row(page, "E_g")).toContainText("0,08 eV");
+  await expect(row(page, "Eg")).toContainText("0,08 eV");
   await expect(row(page, "N₁, N₂")).toContainText("1, 1");
   await expect(row(page, "N₁, N₂")).toContainText("fixed");
-  await expect(row(page, "m₁")).toContainText("absolute mass");
-  await expect(row(page, "m₁")).toContainText("needs R_H");
+  await expect(row(page, "m₁")).toContainText("single-valley mass |m₁|");
+  await expect(row(page, "m₁")).toContainText("needs RH");
 
   // The design's stand-ins are gone.
   await expect(page.getByText("[N]")).toHaveCount(0);
@@ -219,15 +219,15 @@ test("known issues and bounds reached are named", async ({ page }) => {
       .getByRole("region", { name: "Additional graphs" })
       .getByText(/^Caution: In the legacy method with N₂\/N₁ other than 1/),
   ).toHaveCount(6);
-  await expect(statusOf(page, "E_g")).toHaveText("at bound");
-  await expect(row(page, "E_F")).not.toContainText("at bound");
+  await expect(statusOf(page, "Eg")).toHaveText("at bound");
+  await expect(row(page, "EF")).not.toContainText("at bound");
 });
 
 test("a fit under way, or one that gave no values, has no summary", async ({
   page,
 }) => {
   await openFit(page);
-  await page.getByRole("button", { name: "Run fit" }).click();
+  await clickRun(page);
   await send(page, { type: "started" });
   await toResults(page);
   await expect(page.getByText(/^A fit is running/)).toBeVisible();
@@ -267,7 +267,7 @@ test("a failed Results curve explains the admissible Fermi energy", async ({
     page
       .getByRole("region", { name: "Additional graphs" })
       .getByRole("alert")
-      .filter({ hasText: "Set E_F below the higher band edge, max(0, E_g)." })
+      .filter({ hasText: "Set EF below the higher band edge, max(0, Eg)." })
       .first(),
   ).toBeVisible();
 });
@@ -325,7 +325,7 @@ test("a change after the fit leaves no summary, for values it did not fit", asyn
 }) => {
   await openFit(page);
   await finishWith(page);
-  await page.getByRole("slider", { name: "E_g" }).press("ArrowRight");
+  await page.getByRole("slider", { name: "Eg" }).press("ArrowRight");
   await toResults(page);
 
   await expect(
@@ -339,7 +339,7 @@ test("a change after the fit leaves no summary, for values it did not fit", asyn
 test("while the models load or fail, it says that, not that a fit gave nothing", async ({
   page,
 }) => {
-  await page.route("**/api/models", (route) =>
+  await page.route(/\/api\/models(?:\?.*)?$/, (route) =>
     route.fulfill({ status: 500, json: { code: "internal_error" } }),
   );
   await page.goto("/results");
@@ -367,8 +367,8 @@ test("each parameter shows how the fit found it, and none in green", async ({
   await expect(statusOf(page, "m₂/m₁")).toHaveText(
     "did not move from its start",
   );
-  await expect(statusOf(page, "E_g")).toHaveText("estimated");
-  await expect(statusOf(page, "E_F")).toHaveText("not determined by the data");
+  await expect(statusOf(page, "Eg")).toHaveText("estimated");
+  await expect(statusOf(page, "EF")).toHaveText("not determined by the data");
   await expect(statusOf(page, "A")).toHaveText("not assessed");
   await expect(statusOf(page, "B")).toHaveText("at bound");
   await expect(statusOf(page, "N₁, N₂")).toHaveText("fixed");
@@ -403,7 +403,7 @@ test("the fit screen shows the warnings beside the values, as the results do", a
   const panel = page.getByRole("table", { name: "Parameters in use" });
   await expect(
     panel
-      .getByRole("row", { name: /E_F/ })
+      .getByRole("row", { name: /EF/ })
       .getByText("not determined by the data"),
   ).toBeVisible();
   // An estimated value gets no badge there, as the panel is narrow.
@@ -417,7 +417,7 @@ test("a fit stopped here assesses nothing, and a held value says so", async ({
   page,
 }) => {
   await openFit(page);
-  await page.getByRole("button", { name: "Run fit" }).click();
+  await clickRun(page);
   await send(page, { type: "started" });
   await send(page, {
     type: "iteration",
@@ -428,7 +428,7 @@ test("a fit stopped here assesses nothing, and a held value says so", async ({
   await toResults(page);
 
   await expect(statusOf(page, "m₂/m₁")).toHaveText("not assessed");
-  await expect(statusOf(page, "E_g")).toHaveText("not assessed");
+  await expect(statusOf(page, "Eg")).toHaveText("not assessed");
 });
 
 test("two fits with other scattering compare side by side after a value changed", async ({
@@ -446,8 +446,8 @@ test("two fits with other scattering compare side by side after a value changed"
     parameters: { m_eff: 0.7, band_gap: 800, fermi_energy: -40, F: 3e4, G: 1 },
   });
   // A value changed: the current result ends, and the runs stay.
-  await page.getByRole("textbox", { name: "E_F", exact: true }).fill("-0,001");
-  await page.getByRole("textbox", { name: "E_F", exact: true }).press("Enter");
+  await page.getByRole("textbox", { name: "EF", exact: true }).fill("-0,001");
+  await page.getByRole("textbox", { name: "EF", exact: true }).press("Enter");
   await toResults(page);
 
   // The page names no result for the values now in use, and the runs apart from it.
@@ -549,7 +549,7 @@ test("the fit log follows the stages of the mode and how the fit ended", async (
 
   await expect(logSteps(page)).toHaveText([
     /^\dStart values\s*The values on the fit screen$/,
-    /^\dFit to S\s*Finds m₂\/m₁, E_g, E_F, in each of 3 iterations$/,
+    /^\dFit to S\s*Finds m₂\/m₁, Eg, EF, in each of 3 iterations$/,
     /^\dFit to ρ\s*Finds A, B, in each of 3 iterations$/,
     /^\dStopped by its rule\s*The legacy fit met its stop rule: each parameter of its loop changed by at most 10 % in iteration 3\.$/,
   ]);
@@ -557,7 +557,7 @@ test("the fit log follows the stages of the mode and how the fit ended", async (
 
 test("a fit stopped by the user says where", async ({ page }) => {
   await openFit(page);
-  await page.getByRole("button", { name: "Run fit" }).click();
+  await clickRun(page);
   await send(page, { type: "started" });
   await send(page, {
     type: "iteration",
@@ -618,7 +618,7 @@ const DERIVED: Record<string, Record<string, number[]>> = {
 };
 
 async function serveCurves(page: Page) {
-  await page.route("**/api/models", (route) =>
+  await page.route(/\/api\/models(?:\?.*)?$/, (route) =>
     route.fulfill({ json: MODELS_WITH_SEEBECK_ISSUE }),
   );
   const kinds: string[] = [];
@@ -664,7 +664,7 @@ test("the additional graphs draw each curve the mode offers", async ({
   for (const name of [
     "Chemical potential μ(T)",
     "Conductivity σ(T)",
-    "Thermal conductivity κ_e(T)",
+    "Thermal conductivity κe(T)",
     "Band contributions",
     "Carrier concentration by band",
   ]) {
@@ -676,8 +676,10 @@ test("the additional graphs draw each curve the mode offers", async ({
     "The electronic part only",
   );
   await expect(graph(page, "Lorenz number")).toContainText(
-    "The solid line is the effective L",
+    "leaves out the bipolar heat current",
   );
+  await expect(graph(page, "Lorenz number")).toContainText("L / (10⁻⁸ W·Ω/K²)");
+  await expect(graph(page, "Lorenz number")).not.toContainText("L / L₀");
   // DPB S + ρ has no R_H data to size n.
   await expect(graph(page, "Carrier concentration")).toContainText(
     "uses m₁ = 1",
@@ -714,7 +716,7 @@ test("a measured S warning follows its total into the band graph", async ({
     "A known error applies to this result.",
   );
   await expect(graph(page, "Band contributions")).not.toContainText(
-    "DPB R_H is half",
+    "DPB RH is half",
   );
 });
 
@@ -839,7 +841,7 @@ test("Parameters to file has each value, its unit and how it was found", async (
   const lines = file.split("\n");
   expect(lines).toContain("Parameter\tValue\tStatus");
   expect(lines).toContain(
-    "E_g (position of band 2) [eV]\t0.077555999358\tat bound",
+    "E_g (position of band 2) [eV]\t0.07755599935930661\tat bound",
   );
   expect(lines).toContain("N1, N2 (band degeneracies)\t1, 1\tfixed");
 
@@ -847,7 +849,7 @@ test("Parameters to file has each value, its unit and how it was found", async (
     await inFormat(page, "CSV, one table", "Parameters to file")
   ).toString("utf8");
   expect(csv.split("\n")).toContain(
-    "band_gap,E_g,position of band 2,eV,0.077555999358,at bound",
+    "band_gap,E_g,position of band 2,eV,0.07755599935930661,at bound",
   );
 });
 
@@ -903,9 +905,9 @@ test("μ downloads in eV, as the screen shows it", async ({ page }) => {
   // From -100, 0 and 100 K.
   expect(rows[0]).toBe("Temperature [K]\tChemical potential [eV]");
   expect(rows.slice(1).map((row) => row.split("\t")[1])).toEqual([
-    "-0.008617333262",
+    "-0.008617333262145178",
     "0",
-    "0.008617333262",
+    "0.008617333262145178",
   ]);
 });
 
@@ -991,10 +993,10 @@ test("a ZIP of a fit with bounds of the user's holds them, the start values and 
   await openFit(page, serveCurves);
   await page.getByRole("button", { name: "Edit bounds" }).click();
   await page
-    .getByRole("textbox", { name: "E_g, lower bound", exact: true })
+    .getByRole("textbox", { name: "Eg, lower bound", exact: true })
     .fill("0,05");
   await page
-    .getByRole("textbox", { name: "E_g, upper bound", exact: true })
+    .getByRole("textbox", { name: "Eg, upper bound", exact: true })
     .fill("0,12");
   await page.getByRole("button", { name: "Done" }).click();
   await finishWith(page);
@@ -1032,10 +1034,10 @@ test("a session saved to file opens in a new tab as it was, and fits again with 
   await openFit(page);
   await page.getByRole("button", { name: "Edit bounds" }).click();
   await page
-    .getByRole("textbox", { name: "E_g, lower bound", exact: true })
+    .getByRole("textbox", { name: "Eg, lower bound", exact: true })
     .fill("0,05");
   await page
-    .getByRole("textbox", { name: "E_g, upper bound", exact: true })
+    .getByRole("textbox", { name: "Eg, upper bound", exact: true })
     .fill("0,12");
   await page.getByRole("button", { name: "Done" }).click();
   await finishWith(page);
@@ -1056,7 +1058,7 @@ test("a session saved to file opens in a new tab as it was, and fits again with 
   const other = await page.context().newPage();
   await stub(other);
   await other.goto("/fit");
-  await expect(other.getByRole("slider", { name: "E_F" })).toBeVisible();
+  await expect(other.getByRole("slider", { name: "EF" })).toBeVisible();
   await openSession(other, {
     name: "seeband-session.json",
     mimeType: "application/json",
@@ -1072,13 +1074,13 @@ test("a session saved to file opens in a new tab as it was, and fits again with 
       .locator('[data-slot="badge"]')
       .filter({ hasText: /^Stopped by its rule/ }),
   ).toBeVisible();
-  for (const name of ["m₂/m₁", "E_g", "E_F"]) {
+  for (const name of ["m₂/m₁", "Eg", "EF"]) {
     await expect(other.getByRole("textbox", { name, exact: true })).toHaveValue(
       await page.getByRole("textbox", { name, exact: true }).inputValue(),
     );
   }
 
-  await other.getByRole("button", { name: "Run fit" }).click();
+  await clickRun(other);
   const bodies = await other.evaluate(() => window.fitTest.bodies);
   const again = bodies.at(-1) as unknown as Record<string, unknown>;
   const first = file.fit?.request ?? {};
@@ -1096,7 +1098,7 @@ test("a session cannot be opened while a fit runs", async ({ page }) => {
   await openFit(page);
   const open = page.getByRole("button", { name: "Open session" });
   await expect(open).toBeEnabled();
-  await page.getByRole("button", { name: "Run fit" }).click();
+  await clickRun(page);
   await send(page, { type: "started" });
   await expect(open).toBeDisabled();
   await send(page, { type: "done", result: RESULT });
@@ -1318,7 +1320,7 @@ test("during a fit, the curve before it still comes from its start, and the file
       });
     }),
   );
-  await page.getByRole("button", { name: "Run fit" }).click();
+  await clickRun(page);
   await send(page, { type: "started" });
   await send(page, {
     type: "iteration",
@@ -1326,7 +1328,7 @@ test("during a fit, the curve before it still comes from its start, and the file
     parameters: { band_gap: 950 },
   });
   await expect(
-    page.getByRole("textbox", { name: "E_g", exact: true }),
+    page.getByRole("textbox", { name: "Eg", exact: true }),
   ).toHaveValue("0,08");
 
   const lines = (await inFormat(page, "Text")).toString("utf8").split("\n");
@@ -1345,7 +1347,7 @@ test("a fit that ends while the server answers does not change the file's header
   page,
 }) => {
   await openFit(page);
-  await page.getByRole("button", { name: "Run fit" }).click();
+  await clickRun(page);
   await send(page, { type: "started" });
   // The export's curves wait until the fit has ended.
   const held: (() => void)[] = [];
@@ -1471,7 +1473,7 @@ test("a report names each chart the mode does not draw, and why", async ({
     "Conductivity σ(T): not drawn. Needs ρ(T):",
   );
   await expect(report).toContainText(
-    "Thermal conductivity κ_e(T): not drawn. Needs ρ(T):",
+    "Thermal conductivity κe(T): not drawn. Needs ρ(T):",
   );
 });
 
@@ -1504,4 +1506,70 @@ test("a report that cannot be prepared says so, and prints nothing", async ({
       () => (window as Window & { printed?: number }).printed,
     ),
   ).toBe(0);
+});
+
+test("Results distinguish unavailable RMSE from partial and wholly unavailable curves", async ({
+  page,
+}) => {
+  await openFit(page);
+  await finishWith(page);
+  await page.route("**/api/calc", (route) => {
+    const { kind = "measured" } = route.request().postDataJSON() as {
+      kind?: string;
+    };
+    return route.fulfill({
+      json: {
+        ...CALC,
+        temperature_k: [100, 200, 300],
+        curves:
+          kind === "thermal_conductivity"
+            ? { thermal_conductivity_w_per_m_k: [null, null, null] }
+            : kind === "chemical_potential"
+              ? { chemical_potential_k: [10, null, 30] }
+              : CALC.curves,
+        rmse: kind === "measured" ? { resistivity: RMSE.resistivity } : {},
+        issues:
+          kind === "measured"
+            ? [
+                {
+                  scope: "rmse",
+                  quantity: "seebeck",
+                  temperature_k: [100],
+                  code: "non_finite_result",
+                },
+              ]
+            : kind === "thermal_conductivity"
+              ? [
+                  {
+                    scope: "curve",
+                    quantity: "thermal_conductivity_w_per_m_k",
+                    temperature_k: [100, 200, 300],
+                    code: "non_finite_result",
+                  },
+                ]
+              : kind === "chemical_potential"
+                ? [
+                    {
+                      scope: "curve",
+                      quantity: "chemical_potential_k",
+                      temperature_k: [200],
+                      code: "non_finite_result",
+                    },
+                  ]
+                : [],
+      },
+    });
+  });
+  await toResults(page);
+  await expect(kpi(page, "RMSE, S")).toContainText(
+    "RMSE, S: unavailable at 100 K",
+  );
+  await expect(kpi(page, "RMSE ρ")).toContainText("22 %");
+  await expect(
+    page.getByText(/κe.*model curve unavailable at 100; 200; 300 K/),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/μ.*model curve unavailable at 200 K/),
+  ).toBeVisible();
+  await expect(page.getByText("The RMSE is being calculated.")).toHaveCount(0);
 });

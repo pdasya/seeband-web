@@ -1,5 +1,7 @@
 import type { Config, Data, Layout, Shape } from "plotly.js";
 
+import { plotlySubscripts } from "@/lib/subscripts";
+
 export type CurveColor = "blue" | "orange" | "teal";
 
 /** Values come from the server, and null marks one that is not finite, which leaves a gap. */
@@ -11,6 +13,8 @@ export interface ChartCurve {
   values: readonly (number | null)[];
   color?: CurveColor;
   dashed?: boolean;
+  /** Dotted, for a part of another curve drawn in the same colour. */
+  dotted?: boolean;
 }
 
 export interface ChartMeasurements {
@@ -27,6 +31,8 @@ export interface ChartFitRange {
 export interface ReferenceLine {
   value: number;
   label: string;
+  /** Puts the label under the line, so it stays clear of curves that lie on it. */
+  labelBelow?: boolean;
 }
 
 export interface FigureInput {
@@ -37,6 +43,8 @@ export interface FigureInput {
   fitRange: ChartFitRange | null;
   referenceLines: readonly ReferenceLine[];
   xAxisTitle: string;
+  /** False for an axis with a title only: no values, units or tick marks. */
+  xAxisScale?: boolean | undefined;
   yAxisTitle: string;
   /** For an axis that is not temperature: its span, once known. */
   xAxisSpan?: readonly [number, number] | null | undefined;
@@ -193,19 +201,39 @@ export function buildFigure(
   const { measurements, fitRange } = input;
   const maxK = axisMaxK(input);
 
-  const lines: Data[] = input.curves.map((curve, index) => ({
-    type: "scatter",
-    mode: "lines",
-    name: curve.label,
-    x: [...curve.temperatureK],
-    y: [...curve.values],
-    connectgaps: false,
-    line: {
-      color: theme.curves[curveColor(curve, index)],
-      width: 2,
-      dash: curve.dashed === true ? "dash" : "solid",
-    },
-  }));
+  const lines: Data[] = input.curves.map((curve, index) => {
+    // A line cannot show a finite point with no finite neighbour.
+    const markerSizes = curve.values.map((value, point) =>
+      value !== null &&
+      Number.isFinite(value) &&
+      !Number.isFinite(curve.values[point - 1] ?? Number.NaN) &&
+      !Number.isFinite(curve.values[point + 1] ?? Number.NaN)
+        ? 6
+        : 0,
+    );
+    return {
+      type: "scatter",
+      mode: markerSizes.some((size) => size > 0) ? "lines+markers" : "lines",
+      name: plotlySubscripts(curve.label),
+      x: [...curve.temperatureK],
+      y: [...curve.values],
+      connectgaps: false,
+      marker: {
+        color: theme.curves[curveColor(curve, index)],
+        size: markerSizes,
+      },
+      line: {
+        color: theme.curves[curveColor(curve, index)],
+        width: 2,
+        dash:
+          curve.dotted === true
+            ? "dot"
+            : curve.dashed === true
+              ? "dash"
+              : "solid",
+      },
+    };
+  });
   const points: Data[] =
     measurements === null
       ? []
@@ -215,7 +243,7 @@ export function buildFigure(
             mode: "markers",
             // A point at the end of the axis would otherwise be cut in half.
             cliponaxis: false,
-            name: measurements.label,
+            name: plotlySubscripts(measurements.label),
             x: [...measurements.temperatureK],
             y: [...measurements.values],
             marker: {
@@ -255,16 +283,20 @@ export function buildFigure(
     showlegend: false,
     hovermode: "closest",
     xaxis: {
-      title: { text: input.xAxisTitle, font: titleFont },
       range: input.xAxisSpan == null ? [0, maxK] : [...input.xAxisSpan],
       showgrid: false,
       zeroline: false,
       showline: true,
       linecolor: theme.axis,
-      ticks: "outside",
-      ticklen: 5,
-      tickcolor: theme.axis,
-      tickfont: tickFont,
+      title: { text: plotlySubscripts(input.xAxisTitle), font: titleFont },
+      ...(input.xAxisScale === false
+        ? { showticklabels: false, ticks: "" as const }
+        : {
+            ticks: "outside" as const,
+            ticklen: 5,
+            tickcolor: theme.axis,
+            tickfont: tickFont,
+          }),
       ...(input.xAxisSpan == null && maxK <= MAX_TICKED_K
         ? { dtick: AXIS_STEP_K }
         : {}),
@@ -272,7 +304,7 @@ export function buildFigure(
     yaxis: {
       // An SI letter such as µ would read as part of the unit in the axis title.
       exponentformat: "e",
-      title: { text: input.yAxisTitle, font: titleFont },
+      title: { text: plotlySubscripts(input.yAxisTitle), font: titleFont },
       gridcolor: theme.grid,
       zeroline: false,
       tickfont: tickFont,
@@ -299,9 +331,9 @@ export function buildFigure(
       x: 1,
       y: line.value,
       xanchor: "right",
-      yanchor: "bottom",
+      yanchor: line.labelBelow === true ? "top" : "bottom",
       showarrow: false,
-      text: line.label,
+      text: plotlySubscripts(line.label),
       font: { size: 11, color: theme.titleText, family: theme.fontFamily },
     })),
   };
@@ -313,7 +345,7 @@ export function buildFigure(
             type: "scatter",
             mode: "markers",
             cliponaxis: false,
-            name: input.interpolated.label,
+            name: plotlySubscripts(input.interpolated.label),
             x: [...input.interpolated.temperatureK],
             y: [...input.interpolated.values],
             marker: { size: 5, color: theme.curves.orange },

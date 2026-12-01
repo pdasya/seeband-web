@@ -478,6 +478,21 @@
         "operationId": "get_models",
         "parameters": [
           {
+            "name": "parameterization",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "legacy_fermi",
+                "explicit_density_v1",
+                "explicit_fermi_v1"
+              ],
+              "type": "string",
+              "default": "legacy_fermi",
+              "title": "Parameterization"
+            }
+          },
+          {
             "name": "if-none-match",
             "in": "header",
             "required": false,
@@ -528,6 +543,7 @@
                                   "scattering": [
                                     "acPh",
                                     "dis",
+                                    "acPhDis",
                                     "ionized"
                                   ],
                                   "value_range": {
@@ -552,7 +568,12 @@
                                   "fit_scale": 0.01,
                                   "display_unit": "m_e",
                                   "display_factor": 1.0,
-                                  "bounds_editable": false
+                                  "bounds_editable": false,
+                                  "exploration_bounds": {
+                                    "lower": 0.005,
+                                    "upper": 100.0
+                                  },
+                                  "exploration_by_branch": true
                                 },
                                 {
                                   "name": "fermi_energy",
@@ -562,6 +583,7 @@
                                   "scattering": [
                                     "acPh",
                                     "dis",
+                                    "acPhDis",
                                     "ionized"
                                   ],
                                   "value_range": {
@@ -571,10 +593,10 @@
                                     "default": 100.0
                                   },
                                   "display_range": {
-                                    "minimum": -0.25851999786,
-                                    "maximum": 0.25851999786,
+                                    "minimum": -0.25851999786435537,
+                                    "maximum": 0.25851999786435537,
                                     "step": 0.01,
-                                    "default": 0.008617333262
+                                    "default": 0.008617333262145178
                                   },
                                   "core_range": {
                                     "minimum": -3000.0,
@@ -585,17 +607,24 @@
                                   "display_scale": 1.0,
                                   "fit_scale": 1.0,
                                   "display_unit": "eV",
-                                  "display_factor": 8.617333262e-05,
+                                  "display_factor": 8.617333262145179e-05,
                                   "fit_bounds": {
                                     "lower": -3000.0,
                                     "upper": 3000.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": -92836.14497240065,
+                                    "upper": 92836.14497240065
+                                  },
+                                  "exploration_by_branch": false
                                 }
                               ],
+                              "parameter_overrides": {},
                               "scattering": [
                                 "acPh",
                                 "dis",
+                                "acPhDis",
                                 "ionized"
                               ],
                               "default_scattering": "acPh",
@@ -715,6 +744,7 @@
                                   "scattering": [
                                     "acPh",
                                     "dis",
+                                    "acPhDis",
                                     "ionized"
                                   ],
                                   "value_range": {
@@ -739,7 +769,12 @@
                                   "fit_scale": 0.01,
                                   "display_unit": "m_e",
                                   "display_factor": 1.0,
-                                  "bounds_editable": false
+                                  "bounds_editable": false,
+                                  "exploration_bounds": {
+                                    "lower": 0.005,
+                                    "upper": 100.0
+                                  },
+                                  "exploration_by_branch": true
                                 },
                                 {
                                   "name": "fermi_energy",
@@ -749,6 +784,7 @@
                                   "scattering": [
                                     "acPh",
                                     "dis",
+                                    "acPhDis",
                                     "ionized"
                                   ],
                                   "value_range": {
@@ -758,10 +794,10 @@
                                     "default": -100.0
                                   },
                                   "display_range": {
-                                    "minimum": -0.25851999786,
-                                    "maximum": 0.25851999786,
+                                    "minimum": -0.25851999786435537,
+                                    "maximum": 0.25851999786435537,
                                     "step": 0.01,
-                                    "default": -0.008617333262
+                                    "default": -0.008617333262145178
                                   },
                                   "core_range": {
                                     "minimum": -3000.0,
@@ -772,12 +808,17 @@
                                   "display_scale": 1.0,
                                   "fit_scale": 1.0,
                                   "display_unit": "eV",
-                                  "display_factor": 8.617333262e-05,
+                                  "display_factor": 8.617333262145179e-05,
                                   "fit_bounds": {
                                     "lower": -3000.0,
                                     "upper": 3000.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": -92836.14497240065,
+                                    "upper": 92836.14497240065
+                                  },
+                                  "exploration_by_branch": false
                                 },
                                 {
                                   "name": "A",
@@ -786,6 +827,7 @@
                                   "role": "fitted",
                                   "scattering": [
                                     "acPh",
+                                    "acPhDis",
                                     "ionized"
                                   ],
                                   "value_range": {
@@ -814,7 +856,49 @@
                                     "lower": 1.0,
                                     "upper": 10000000.0
                                   },
-                                  "bounds_editable": false
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": 1e-06,
+                                    "upper": 10000000000.0
+                                  },
+                                  "exploration_by_branch": false
+                                },
+                                {
+                                  "name": "C",
+                                  "meaning": "tau_ph,1 / tau_dis,1 at 300 K",
+                                  "unit": "dimensionless",
+                                  "role": "fitted",
+                                  "scattering": [
+                                    "acPhDis"
+                                  ],
+                                  "value_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 300.0,
+                                    "step": 1.0,
+                                    "default": 100.0
+                                  },
+                                  "display_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 300.0,
+                                    "step": 1.0,
+                                    "default": 100.0
+                                  },
+                                  "core_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 300.0,
+                                    "step": 1.0,
+                                    "default": 100.0
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "dimensionless",
+                                  "display_factor": 1.0,
+                                  "fit_bounds": {
+                                    "lower": 0.001,
+                                    "upper": 1000.0
+                                  },
+                                  "bounds_editable": true,
+                                  "exploration_by_branch": false
                                 },
                                 {
                                   "name": "F",
@@ -850,12 +934,19 @@
                                     "lower": 1.0,
                                     "upper": 10000000.0
                                   },
-                                  "bounds_editable": false
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": 3.333333333333333e-09,
+                                    "upper": 33333333.333333332
+                                  },
+                                  "exploration_by_branch": false
                                 }
                               ],
+                              "parameter_overrides": {},
                               "scattering": [
                                 "acPh",
                                 "dis",
+                                "acPhDis",
                                 "ionized"
                               ],
                               "default_scattering": "acPh",
@@ -962,6 +1053,7 @@
                                   "quantity": "resistivity",
                                   "parameters": [
                                     "A",
+                                    "C",
                                     "F"
                                   ],
                                   "repeats": false
@@ -984,6 +1076,7 @@
                                   "scattering": [
                                     "acPh",
                                     "dis",
+                                    "acPhDis",
                                     "ionized"
                                   ],
                                   "value_range": {
@@ -1012,7 +1105,12 @@
                                     "lower": -3.0,
                                     "upper": 3.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": 0.005,
+                                    "upper": 100.0
+                                  },
+                                  "exploration_by_branch": true
                                 },
                                 {
                                   "name": "fermi_energy",
@@ -1022,6 +1120,7 @@
                                   "scattering": [
                                     "acPh",
                                     "dis",
+                                    "acPhDis",
                                     "ionized"
                                   ],
                                   "value_range": {
@@ -1031,10 +1130,10 @@
                                     "default": 100.0
                                   },
                                   "display_range": {
-                                    "minimum": -0.25851999786,
-                                    "maximum": 0.25851999786,
+                                    "minimum": -0.25851999786435537,
+                                    "maximum": 0.25851999786435537,
                                     "step": 0.01,
-                                    "default": 0.008617333262
+                                    "default": 0.008617333262145178
                                   },
                                   "core_range": {
                                     "minimum": -3000.0,
@@ -1045,12 +1144,17 @@
                                   "display_scale": 1.0,
                                   "fit_scale": 1.0,
                                   "display_unit": "eV",
-                                  "display_factor": 8.617333262e-05,
+                                  "display_factor": 8.617333262145179e-05,
                                   "fit_bounds": {
                                     "lower": -3000.0,
                                     "upper": 3000.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": -92836.14497240065,
+                                    "upper": 92836.14497240065
+                                  },
+                                  "exploration_by_branch": false
                                 },
                                 {
                                   "name": "A",
@@ -1059,6 +1163,7 @@
                                   "role": "fitted",
                                   "scattering": [
                                     "acPh",
+                                    "acPhDis",
                                     "ionized"
                                   ],
                                   "value_range": {
@@ -1087,7 +1192,49 @@
                                     "lower": 1.0,
                                     "upper": 10000000.0
                                   },
-                                  "bounds_editable": false
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": 1e-06,
+                                    "upper": 10000000000.0
+                                  },
+                                  "exploration_by_branch": false
+                                },
+                                {
+                                  "name": "C",
+                                  "meaning": "tau_ph,1 / tau_dis,1 at 300 K",
+                                  "unit": "dimensionless",
+                                  "role": "fitted",
+                                  "scattering": [
+                                    "acPhDis"
+                                  ],
+                                  "value_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 300.0,
+                                    "step": 1.0,
+                                    "default": 100.0
+                                  },
+                                  "display_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 300.0,
+                                    "step": 1.0,
+                                    "default": 100.0
+                                  },
+                                  "core_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 300.0,
+                                    "step": 1.0,
+                                    "default": 100.0
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "dimensionless",
+                                  "display_factor": 1.0,
+                                  "fit_bounds": {
+                                    "lower": 0.001,
+                                    "upper": 1000.0
+                                  },
+                                  "bounds_editable": true,
+                                  "exploration_by_branch": false
                                 },
                                 {
                                   "name": "F",
@@ -1123,12 +1270,19 @@
                                     "lower": 1.0,
                                     "upper": 10000000.0
                                   },
-                                  "bounds_editable": false
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": 3.333333333333333e-09,
+                                    "upper": 33333333.333333332
+                                  },
+                                  "exploration_by_branch": false
                                 }
                               ],
+                              "parameter_overrides": {},
                               "scattering": [
                                 "acPh",
                                 "dis",
+                                "acPhDis",
                                 "ionized"
                               ],
                               "default_scattering": "acPh",
@@ -1235,6 +1389,7 @@
                                   "quantity": "resistivity",
                                   "parameters": [
                                     "A",
+                                    "C",
                                     "F"
                                   ],
                                   "repeats": false
@@ -1266,12 +1421,13 @@
                               "parameters": [
                                 {
                                   "name": "m_eff",
-                                  "meaning": "band mass ratio m2/m1, the sign sets the type of band 2",
+                                  "meaning": "single-valley mass ratio m₂/m₁, the sign sets the type of band 2. S alone assumes equal scattering prefactors, so the ratio also sets band 2's conductivity weight N₂/(N₁|m₂/m₁|)",
                                   "unit": "dimensionless",
                                   "role": "fitted",
                                   "scattering": [
                                     "acPh",
                                     "dis",
+                                    "acPhDis",
                                     "ionized"
                                   ],
                                   "value_range": {
@@ -1300,7 +1456,12 @@
                                     "lower": -3.0,
                                     "upper": 3.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": 0.001,
+                                    "upper": 1000.0
+                                  },
+                                  "exploration_by_branch": true
                                 },
                                 {
                                   "name": "band_gap",
@@ -1310,6 +1471,7 @@
                                   "scattering": [
                                     "acPh",
                                     "dis",
+                                    "acPhDis",
                                     "ionized"
                                   ],
                                   "value_range": {
@@ -1319,10 +1481,10 @@
                                     "default": 1000.0
                                   },
                                   "display_range": {
-                                    "minimum": -0.25851999786,
-                                    "maximum": 0.25851999786,
+                                    "minimum": -0.25851999786435537,
+                                    "maximum": 0.25851999786435537,
                                     "step": 0.01,
-                                    "default": 0.08617333262
+                                    "default": 0.08617333262145178
                                   },
                                   "core_range": {
                                     "minimum": -3000.0,
@@ -1333,12 +1495,17 @@
                                   "display_scale": 1.0,
                                   "fit_scale": 1.0,
                                   "display_unit": "eV",
-                                  "display_factor": 8.617333262e-05,
+                                  "display_factor": 8.617333262145179e-05,
                                   "fit_bounds": {
                                     "lower": -3000.0,
                                     "upper": 3000.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": -58022.590607750404,
+                                    "upper": 58022.590607750404
+                                  },
+                                  "exploration_by_branch": false
                                 },
                                 {
                                   "name": "fermi_energy",
@@ -1348,6 +1515,7 @@
                                   "scattering": [
                                     "acPh",
                                     "dis",
+                                    "acPhDis",
                                     "ionized"
                                   ],
                                   "value_range": {
@@ -1357,10 +1525,10 @@
                                     "default": -100.0
                                   },
                                   "display_range": {
-                                    "minimum": -0.25851999786,
-                                    "maximum": 0.25851999786,
+                                    "minimum": -0.25851999786435537,
+                                    "maximum": 0.25851999786435537,
                                     "step": 0.01,
-                                    "default": -0.008617333262
+                                    "default": -0.008617333262145178
                                   },
                                   "core_range": {
                                     "minimum": -3000.0,
@@ -1371,17 +1539,24 @@
                                   "display_scale": 1.0,
                                   "fit_scale": 1.0,
                                   "display_unit": "eV",
-                                  "display_factor": 8.617333262e-05,
+                                  "display_factor": 8.617333262145179e-05,
                                   "fit_bounds": {
                                     "lower": -3000.0,
                                     "upper": 3000.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": -92836.14497240065,
+                                    "upper": 92836.14497240065
+                                  },
+                                  "exploration_by_branch": false
                                 }
                               ],
+                              "parameter_overrides": {},
                               "scattering": [
                                 "acPh",
                                 "dis",
+                                "acPhDis",
                                 "ionized"
                               ],
                               "default_scattering": "acPh",
@@ -1494,6 +1669,26 @@
                                   "condition": "fermi_energy_in_gap"
                                 },
                                 {
+                                  "id": "dpb_ionized_acoustic_weight",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.dpb_ionized_acoustic_weight",
+                                  "fixed_by": "#247",
+                                  "scattering": [
+                                    "ionized"
+                                  ],
+                                  "curve_kinds": [
+                                    "measured",
+                                    "seebeck",
+                                    "seebeck_by_band",
+                                    "electrical_conductivity",
+                                    "electrical_conductivity_by_band",
+                                    "thermal_conductivity",
+                                    "lorenz_number"
+                                  ],
+                                  "columns": [],
+                                  "affects_fit": true
+                                },
+                                {
                                   "id": "interpolation_extrapolates",
                                   "severity": "unreliable",
                                   "message_key": "known_issue.interpolation_extrapolates",
@@ -1527,12 +1722,13 @@
                               "parameters": [
                                 {
                                   "name": "m_eff",
-                                  "meaning": "band mass ratio m2/m1, the sign sets the type of band 2",
+                                  "meaning": "single-valley mass ratio m₂/m₁, the sign sets the type of band 2",
                                   "unit": "dimensionless",
                                   "role": "fitted",
                                   "scattering": [
                                     "acPh",
                                     "dis",
+                                    "acPhDis",
                                     "ionized"
                                   ],
                                   "value_range": {
@@ -1561,7 +1757,12 @@
                                     "lower": -3.0,
                                     "upper": 3.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": 0.001,
+                                    "upper": 1000.0
+                                  },
+                                  "exploration_by_branch": true
                                 },
                                 {
                                   "name": "band_gap",
@@ -1571,6 +1772,7 @@
                                   "scattering": [
                                     "acPh",
                                     "dis",
+                                    "acPhDis",
                                     "ionized"
                                   ],
                                   "value_range": {
@@ -1580,10 +1782,10 @@
                                     "default": 1000.0
                                   },
                                   "display_range": {
-                                    "minimum": -0.25851999786,
-                                    "maximum": 0.25851999786,
+                                    "minimum": -0.25851999786435537,
+                                    "maximum": 0.25851999786435537,
                                     "step": 0.01,
-                                    "default": 0.08617333262
+                                    "default": 0.08617333262145178
                                   },
                                   "core_range": {
                                     "minimum": -3000.0,
@@ -1594,12 +1796,17 @@
                                   "display_scale": 1.0,
                                   "fit_scale": 1.0,
                                   "display_unit": "eV",
-                                  "display_factor": 8.617333262e-05,
+                                  "display_factor": 8.617333262145179e-05,
                                   "fit_bounds": {
                                     "lower": -3000.0,
                                     "upper": 3000.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": -58022.590607750404,
+                                    "upper": 58022.590607750404
+                                  },
+                                  "exploration_by_branch": false
                                 },
                                 {
                                   "name": "fermi_energy",
@@ -1609,6 +1816,7 @@
                                   "scattering": [
                                     "acPh",
                                     "dis",
+                                    "acPhDis",
                                     "ionized"
                                   ],
                                   "value_range": {
@@ -1618,10 +1826,10 @@
                                     "default": -100.0
                                   },
                                   "display_range": {
-                                    "minimum": -0.25851999786,
-                                    "maximum": 0.25851999786,
+                                    "minimum": -0.25851999786435537,
+                                    "maximum": 0.25851999786435537,
                                     "step": 0.01,
-                                    "default": -0.008617333262
+                                    "default": -0.008617333262145178
                                   },
                                   "core_range": {
                                     "minimum": -3000.0,
@@ -1632,12 +1840,17 @@
                                   "display_scale": 1.0,
                                   "fit_scale": 1.0,
                                   "display_unit": "eV",
-                                  "display_factor": 8.617333262e-05,
+                                  "display_factor": 8.617333262145179e-05,
                                   "fit_bounds": {
                                     "lower": -3000.0,
                                     "upper": 3000.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": -92836.14497240065,
+                                    "upper": 92836.14497240065
+                                  },
+                                  "exploration_by_branch": false
                                 },
                                 {
                                   "name": "A",
@@ -1646,6 +1859,7 @@
                                   "role": "fitted",
                                   "scattering": [
                                     "acPh",
+                                    "acPhDis",
                                     "ionized"
                                   ],
                                   "value_range": {
@@ -1674,7 +1888,12 @@
                                     "lower": 0.0,
                                     "upper": 1000000.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": 1e-06,
+                                    "upper": 10000000000.0
+                                  },
+                                  "exploration_by_branch": false
                                 },
                                 {
                                   "name": "B",
@@ -1683,6 +1902,7 @@
                                   "role": "fitted",
                                   "scattering": [
                                     "acPh",
+                                    "acPhDis",
                                     "ionized"
                                   ],
                                   "value_range": {
@@ -1711,7 +1931,86 @@
                                     "lower": 0.9,
                                     "upper": 1.1
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": 0.0001,
+                                    "upper": 10000.0
+                                  },
+                                  "exploration_by_branch": false
+                                },
+                                {
+                                  "name": "C",
+                                  "meaning": "tau_ph,1 / tau_dis,1 at 300 K",
+                                  "unit": "dimensionless",
+                                  "role": "fitted",
+                                  "scattering": [
+                                    "acPhDis"
+                                  ],
+                                  "value_range": {
+                                    "minimum": 50.0,
+                                    "maximum": 200.0,
+                                    "step": 1.0,
+                                    "default": 100.0
+                                  },
+                                  "display_range": {
+                                    "minimum": 0.5,
+                                    "maximum": 2.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "core_range": {
+                                    "minimum": 0.5,
+                                    "maximum": 2.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_scale": 0.01,
+                                  "fit_scale": 0.01,
+                                  "display_unit": "dimensionless",
+                                  "display_factor": 1.0,
+                                  "fit_bounds": {
+                                    "lower": 0.5,
+                                    "upper": 2.0
+                                  },
+                                  "bounds_editable": true,
+                                  "exploration_by_branch": false
+                                },
+                                {
+                                  "name": "D",
+                                  "meaning": "tau_ph,2 / tau_dis,2 at 300 K",
+                                  "unit": "dimensionless",
+                                  "role": "fitted",
+                                  "scattering": [
+                                    "acPhDis"
+                                  ],
+                                  "value_range": {
+                                    "minimum": 50.0,
+                                    "maximum": 200.0,
+                                    "step": 1.0,
+                                    "default": 100.0
+                                  },
+                                  "display_range": {
+                                    "minimum": 0.5,
+                                    "maximum": 2.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "core_range": {
+                                    "minimum": 0.5,
+                                    "maximum": 2.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_scale": 0.01,
+                                  "fit_scale": 0.01,
+                                  "display_unit": "dimensionless",
+                                  "display_factor": 1.0,
+                                  "fit_bounds": {
+                                    "lower": 0.5,
+                                    "upper": 2.0
+                                  },
+                                  "bounds_editable": true,
+                                  "exploration_by_branch": false
                                 },
                                 {
                                   "name": "F",
@@ -1747,7 +2046,12 @@
                                     "lower": 0.0,
                                     "upper": 100000.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": 3.333333333333333e-09,
+                                    "upper": 33333333.333333332
+                                  },
+                                  "exploration_by_branch": false
                                 },
                                 {
                                   "name": "G",
@@ -1783,12 +2087,19 @@
                                     "lower": 0.5,
                                     "upper": 2.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": 0.0001,
+                                    "upper": 10000.0
+                                  },
+                                  "exploration_by_branch": false
                                 }
                               ],
+                              "parameter_overrides": {},
                               "scattering": [
                                 "acPh",
                                 "dis",
+                                "acPhDis",
                                 "ionized"
                               ],
                               "default_scattering": "acPh",
@@ -1914,6 +2225,26 @@
                                   "condition": "fermi_energy_in_gap"
                                 },
                                 {
+                                  "id": "dpb_ionized_acoustic_weight",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.dpb_ionized_acoustic_weight",
+                                  "fixed_by": "#247",
+                                  "scattering": [
+                                    "ionized"
+                                  ],
+                                  "curve_kinds": [
+                                    "measured",
+                                    "seebeck",
+                                    "seebeck_by_band",
+                                    "electrical_conductivity",
+                                    "electrical_conductivity_by_band",
+                                    "thermal_conductivity",
+                                    "lorenz_number"
+                                  ],
+                                  "columns": [],
+                                  "affects_fit": true
+                                },
+                                {
                                   "id": "interpolation_extrapolates",
                                   "severity": "unreliable",
                                   "message_key": "known_issue.interpolation_extrapolates",
@@ -1940,6 +2271,8 @@
                                   "parameters": [
                                     "A",
                                     "B",
+                                    "C",
+                                    "D",
                                     "F",
                                     "G"
                                   ],
@@ -1958,12 +2291,13 @@
                               "parameters": [
                                 {
                                   "name": "m_eff",
-                                  "meaning": "band mass ratio m2/m1, the sign sets the type of band 2",
+                                  "meaning": "single-valley mass ratio m₂/m₁, the sign sets the type of band 2",
                                   "unit": "dimensionless",
                                   "role": "fitted",
                                   "scattering": [
                                     "acPh",
                                     "dis",
+                                    "acPhDis",
                                     "ionized"
                                   ],
                                   "value_range": {
@@ -1992,7 +2326,12 @@
                                     "lower": -3.0,
                                     "upper": 3.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": 0.001,
+                                    "upper": 1000.0
+                                  },
+                                  "exploration_by_branch": true
                                 },
                                 {
                                   "name": "band_gap",
@@ -2002,6 +2341,7 @@
                                   "scattering": [
                                     "acPh",
                                     "dis",
+                                    "acPhDis",
                                     "ionized"
                                   ],
                                   "value_range": {
@@ -2011,10 +2351,10 @@
                                     "default": 1000.0
                                   },
                                   "display_range": {
-                                    "minimum": -0.25851999786,
-                                    "maximum": 0.25851999786,
+                                    "minimum": -0.25851999786435537,
+                                    "maximum": 0.25851999786435537,
                                     "step": 0.01,
-                                    "default": 0.08617333262
+                                    "default": 0.08617333262145178
                                   },
                                   "core_range": {
                                     "minimum": -3000.0,
@@ -2025,12 +2365,17 @@
                                   "display_scale": 1.0,
                                   "fit_scale": 1.0,
                                   "display_unit": "eV",
-                                  "display_factor": 8.617333262e-05,
+                                  "display_factor": 8.617333262145179e-05,
                                   "fit_bounds": {
                                     "lower": -3000.0,
                                     "upper": 3000.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": -58022.590607750404,
+                                    "upper": 58022.590607750404
+                                  },
+                                  "exploration_by_branch": false
                                 },
                                 {
                                   "name": "fermi_energy",
@@ -2040,6 +2385,7 @@
                                   "scattering": [
                                     "acPh",
                                     "dis",
+                                    "acPhDis",
                                     "ionized"
                                   ],
                                   "value_range": {
@@ -2049,10 +2395,10 @@
                                     "default": -100.0
                                   },
                                   "display_range": {
-                                    "minimum": -0.25851999786,
-                                    "maximum": 0.25851999786,
+                                    "minimum": -0.25851999786435537,
+                                    "maximum": 0.25851999786435537,
                                     "step": 0.01,
-                                    "default": -0.008617333262
+                                    "default": -0.008617333262145178
                                   },
                                   "core_range": {
                                     "minimum": -3000.0,
@@ -2063,12 +2409,17 @@
                                   "display_scale": 1.0,
                                   "fit_scale": 1.0,
                                   "display_unit": "eV",
-                                  "display_factor": 8.617333262e-05,
+                                  "display_factor": 8.617333262145179e-05,
                                   "fit_bounds": {
                                     "lower": -3000.0,
                                     "upper": 3000.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": -92836.14497240065,
+                                    "upper": 92836.14497240065
+                                  },
+                                  "exploration_by_branch": false
                                 },
                                 {
                                   "name": "A",
@@ -2077,6 +2428,7 @@
                                   "role": "fitted",
                                   "scattering": [
                                     "acPh",
+                                    "acPhDis",
                                     "ionized"
                                   ],
                                   "value_range": {
@@ -2105,7 +2457,12 @@
                                     "lower": 0.0,
                                     "upper": 1000000.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": 1e-06,
+                                    "upper": 10000000000.0
+                                  },
+                                  "exploration_by_branch": false
                                 },
                                 {
                                   "name": "B",
@@ -2114,6 +2471,7 @@
                                   "role": "fitted",
                                   "scattering": [
                                     "acPh",
+                                    "acPhDis",
                                     "ionized"
                                   ],
                                   "value_range": {
@@ -2142,7 +2500,86 @@
                                     "lower": 0.9,
                                     "upper": 1.1
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": 0.0001,
+                                    "upper": 10000.0
+                                  },
+                                  "exploration_by_branch": false
+                                },
+                                {
+                                  "name": "C",
+                                  "meaning": "tau_ph,1 / tau_dis,1 at 300 K",
+                                  "unit": "dimensionless",
+                                  "role": "fitted",
+                                  "scattering": [
+                                    "acPhDis"
+                                  ],
+                                  "value_range": {
+                                    "minimum": 50.0,
+                                    "maximum": 200.0,
+                                    "step": 1.0,
+                                    "default": 100.0
+                                  },
+                                  "display_range": {
+                                    "minimum": 0.5,
+                                    "maximum": 2.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "core_range": {
+                                    "minimum": 0.5,
+                                    "maximum": 2.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_scale": 0.01,
+                                  "fit_scale": 0.01,
+                                  "display_unit": "dimensionless",
+                                  "display_factor": 1.0,
+                                  "fit_bounds": {
+                                    "lower": 0.5,
+                                    "upper": 2.0
+                                  },
+                                  "bounds_editable": true,
+                                  "exploration_by_branch": false
+                                },
+                                {
+                                  "name": "D",
+                                  "meaning": "tau_ph,2 / tau_dis,2 at 300 K",
+                                  "unit": "dimensionless",
+                                  "role": "fitted",
+                                  "scattering": [
+                                    "acPhDis"
+                                  ],
+                                  "value_range": {
+                                    "minimum": 50.0,
+                                    "maximum": 200.0,
+                                    "step": 1.0,
+                                    "default": 100.0
+                                  },
+                                  "display_range": {
+                                    "minimum": 0.5,
+                                    "maximum": 2.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "core_range": {
+                                    "minimum": 0.5,
+                                    "maximum": 2.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_scale": 0.01,
+                                  "fit_scale": 0.01,
+                                  "display_unit": "dimensionless",
+                                  "display_factor": 1.0,
+                                  "fit_bounds": {
+                                    "lower": 0.5,
+                                    "upper": 2.0
+                                  },
+                                  "bounds_editable": true,
+                                  "exploration_by_branch": false
                                 },
                                 {
                                   "name": "F",
@@ -2178,7 +2615,12 @@
                                     "lower": 0.0,
                                     "upper": 100000.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": 3.333333333333333e-09,
+                                    "upper": 33333333.333333332
+                                  },
+                                  "exploration_by_branch": false
                                 },
                                 {
                                   "name": "G",
@@ -2214,16 +2656,22 @@
                                     "lower": 0.5,
                                     "upper": 2.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": 0.0001,
+                                    "upper": 10000.0
+                                  },
+                                  "exploration_by_branch": false
                                 },
                                 {
                                   "name": "m1",
-                                  "meaning": "absolute mass of band 1",
+                                  "meaning": "single-valley mass |m₁| of band 1, not its density-of-states mass N₁^(2/3)|m₁|",
                                   "unit": "m_e",
                                   "role": "fitted",
                                   "scattering": [
                                     "acPh",
                                     "dis",
+                                    "acPhDis",
                                     "ionized"
                                   ],
                                   "value_range": {
@@ -2252,12 +2700,19 @@
                                     "lower": 0.1,
                                     "upper": 10.0
                                   },
-                                  "bounds_editable": true
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": 0.005,
+                                    "upper": 100.0
+                                  },
+                                  "exploration_by_branch": false
                                 }
                               ],
+                              "parameter_overrides": {},
                               "scattering": [
                                 "acPh",
                                 "dis",
+                                "acPhDis",
                                 "ionized"
                               ],
                               "default_scattering": "acPh",
@@ -2395,6 +2850,26 @@
                                   "affects_fit": true
                                 },
                                 {
+                                  "id": "dpb_ionized_acoustic_weight",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.dpb_ionized_acoustic_weight",
+                                  "fixed_by": "#247",
+                                  "scattering": [
+                                    "ionized"
+                                  ],
+                                  "curve_kinds": [
+                                    "measured",
+                                    "seebeck",
+                                    "seebeck_by_band",
+                                    "electrical_conductivity",
+                                    "electrical_conductivity_by_band",
+                                    "thermal_conductivity",
+                                    "lorenz_number"
+                                  ],
+                                  "columns": [],
+                                  "affects_fit": true
+                                },
+                                {
                                   "id": "interpolation_extrapolates",
                                   "severity": "unreliable",
                                   "message_key": "known_issue.interpolation_extrapolates",
@@ -2421,6 +2896,8 @@
                                   "parameters": [
                                     "A",
                                     "B",
+                                    "C",
+                                    "D",
                                     "F",
                                     "G"
                                   ],
@@ -2441,7 +2918,7 @@
                       ],
                       "energy_display": {
                         "unit": "eV",
-                        "per_kelvin": 8.617333262e-05
+                        "per_kelvin": 8.617333262145179e-05
                       }
                     }
                   }
@@ -2459,7 +2936,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "example": "\"9cf4365e1a42a826ec11ec2a52e1a198\""
+                "example": "\"8534048ccd32cc3e56a5faef9cc0c560\""
               }
             }
           },
@@ -2674,6 +3151,601 @@
           },
           "304": {
             "description": "The descriptions have not changed since the given `If-None-Match`"
+          }
+        }
+      }
+    },
+    "/api/dpb/migrate": {
+      "post": {
+        "tags": [
+          "dpb"
+        ],
+        "summary": "Migrate Dpb",
+        "operationId": "migrate_dpb",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LegacyDpbPoint"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConvertedDpbPoint"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "internal_error": {
+                    "value": {
+                      "code": "internal_error",
+                      "message": "Internal server error",
+                      "details": []
+                    }
+                  },
+                  "not_found": {
+                    "value": {
+                      "code": "not_found",
+                      "message": "Not Found",
+                      "details": []
+                    }
+                  },
+                  "calculation_failed": {
+                    "value": {
+                      "code": "calculation_failed",
+                      "message": "The calculation has no result for these parameters and temperatures",
+                      "details": []
+                    }
+                  },
+                  "calculation_timeout": {
+                    "value": {
+                      "code": "calculation_timeout",
+                      "message": "The calculation took too long",
+                      "details": []
+                    }
+                  },
+                  "calculation_unavailable": {
+                    "value": {
+                      "code": "calculation_unavailable",
+                      "message": "The calculation stopped unexpectedly. Try again.",
+                      "details": []
+                    }
+                  },
+                  "fit_mode_disabled": {
+                    "value": {
+                      "code": "fit_mode_disabled",
+                      "message": "This fit mode is disabled until its known issue is fixed",
+                      "details": []
+                    }
+                  },
+                  "invalid_fit": {
+                    "value": {
+                      "code": "invalid_fit",
+                      "message": "Invalid fit",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "bounds",
+                            "m_eff"
+                          ],
+                          "code": "parameter_not_fitted",
+                          "message": "This fit does not fit it"
+                        }
+                      ]
+                    }
+                  },
+                  "fit_queue_full": {
+                    "value": {
+                      "code": "fit_queue_full",
+                      "message": "Too many fits are running. Try again shortly.",
+                      "details": []
+                    }
+                  },
+                  "rate_limited": {
+                    "value": {
+                      "code": "rate_limited",
+                      "message": "Too many requests",
+                      "details": []
+                    }
+                  },
+                  "request_too_large": {
+                    "value": {
+                      "code": "request_too_large",
+                      "message": "A request can hold at most 10000000 bytes",
+                      "details": []
+                    }
+                  },
+                  "calculation_busy": {
+                    "value": {
+                      "code": "calculation_busy",
+                      "message": "Too many calculations are waiting. Try again shortly.",
+                      "details": []
+                    }
+                  },
+                  "client_calc_limit": {
+                    "value": {
+                      "code": "client_calc_limit",
+                      "message": "At most 4 calculations of one client at once",
+                      "details": []
+                    }
+                  },
+                  "server_busy": {
+                    "value": {
+                      "code": "server_busy",
+                      "message": "Too many requests at once. Try again shortly.",
+                      "details": []
+                    }
+                  },
+                  "request_timeout": {
+                    "value": {
+                      "code": "request_timeout",
+                      "message": "A request's body must arrive within 60.0 s, with no pause over 10.0 s",
+                      "details": []
+                    }
+                  },
+                  "client_fit_limit": {
+                    "value": {
+                      "code": "client_fit_limit",
+                      "message": "This client has too many fits running or waiting",
+                      "details": []
+                    }
+                  },
+                  "invalid_parse_request": {
+                    "value": {
+                      "code": "invalid_parse_request",
+                      "message": "Invalid request",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "mapping"
+                          ],
+                          "code": "unknown_column",
+                          "message": "The text has no such column"
+                        }
+                      ]
+                    }
+                  },
+                  "invalid_guess": {
+                    "value": {
+                      "code": "invalid_guess",
+                      "message": "Invalid request",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "model"
+                          ],
+                          "code": "unknown_model",
+                          "message": "This model does not exist"
+                        }
+                      ]
+                    }
+                  },
+                  "guess_unavailable": {
+                    "value": {
+                      "code": "guess_unavailable",
+                      "message": "This model has no neural net guess",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "model"
+                          ],
+                          "code": "no_neural_net",
+                          "message": "See has_initial_guess in GET /api/models"
+                        }
+                      ]
+                    }
+                  },
+                  "invalid_calculation": {
+                    "value": {
+                      "code": "invalid_calculation",
+                      "message": "Invalid calculation",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "parameters",
+                            "m_eff"
+                          ],
+                          "code": "missing_parameter",
+                          "message": "This mode needs it"
+                        }
+                      ]
+                    }
+                  },
+                  "validation_error": {
+                    "value": {
+                      "code": "validation_error",
+                      "message": "Invalid request",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "seebeck_v_per_k",
+                            3
+                          ],
+                          "code": "float_parsing",
+                          "message": "Input should be a valid number, unable to parse string as a number"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this client, or for the server",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "example": 5
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "rate_limited": {
+                    "value": {
+                      "code": "rate_limited",
+                      "message": "Too many requests",
+                      "details": []
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dpb/parameter-domain": {
+      "get": {
+        "tags": [
+          "dpb"
+        ],
+        "summary": "Get Dpb Parameter Domain",
+        "operationId": "get_dpb_parameter_domain",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "fermi_energy",
+                "band_offset_k",
+                "mass_ratio"
+              ],
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "band_configuration",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "vb_vb",
+                "vb_cb",
+                "cb_cb"
+              ],
+              "type": "string",
+              "title": "Band Configuration"
+            }
+          },
+          {
+            "name": "fermi_energy",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "title": "Fermi Energy"
+            }
+          },
+          {
+            "name": "band_offset_k",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "title": "Band Offset K"
+            }
+          },
+          {
+            "name": "mass_ratio",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "title": "Mass Ratio"
+            }
+          },
+          {
+            "name": "band_1_degeneracy",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "title": "Band 1 Degeneracy"
+            }
+          },
+          {
+            "name": "band_2_degeneracy",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "title": "Band 2 Degeneracy"
+            }
+          },
+          {
+            "name": "carrier_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "p",
+                    "n"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Carrier Type"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParameterDomain"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "internal_error": {
+                    "value": {
+                      "code": "internal_error",
+                      "message": "Internal server error",
+                      "details": []
+                    }
+                  },
+                  "not_found": {
+                    "value": {
+                      "code": "not_found",
+                      "message": "Not Found",
+                      "details": []
+                    }
+                  },
+                  "calculation_failed": {
+                    "value": {
+                      "code": "calculation_failed",
+                      "message": "The calculation has no result for these parameters and temperatures",
+                      "details": []
+                    }
+                  },
+                  "calculation_timeout": {
+                    "value": {
+                      "code": "calculation_timeout",
+                      "message": "The calculation took too long",
+                      "details": []
+                    }
+                  },
+                  "calculation_unavailable": {
+                    "value": {
+                      "code": "calculation_unavailable",
+                      "message": "The calculation stopped unexpectedly. Try again.",
+                      "details": []
+                    }
+                  },
+                  "fit_mode_disabled": {
+                    "value": {
+                      "code": "fit_mode_disabled",
+                      "message": "This fit mode is disabled until its known issue is fixed",
+                      "details": []
+                    }
+                  },
+                  "invalid_fit": {
+                    "value": {
+                      "code": "invalid_fit",
+                      "message": "Invalid fit",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "bounds",
+                            "m_eff"
+                          ],
+                          "code": "parameter_not_fitted",
+                          "message": "This fit does not fit it"
+                        }
+                      ]
+                    }
+                  },
+                  "fit_queue_full": {
+                    "value": {
+                      "code": "fit_queue_full",
+                      "message": "Too many fits are running. Try again shortly.",
+                      "details": []
+                    }
+                  },
+                  "rate_limited": {
+                    "value": {
+                      "code": "rate_limited",
+                      "message": "Too many requests",
+                      "details": []
+                    }
+                  },
+                  "request_too_large": {
+                    "value": {
+                      "code": "request_too_large",
+                      "message": "A request can hold at most 10000000 bytes",
+                      "details": []
+                    }
+                  },
+                  "calculation_busy": {
+                    "value": {
+                      "code": "calculation_busy",
+                      "message": "Too many calculations are waiting. Try again shortly.",
+                      "details": []
+                    }
+                  },
+                  "client_calc_limit": {
+                    "value": {
+                      "code": "client_calc_limit",
+                      "message": "At most 4 calculations of one client at once",
+                      "details": []
+                    }
+                  },
+                  "server_busy": {
+                    "value": {
+                      "code": "server_busy",
+                      "message": "Too many requests at once. Try again shortly.",
+                      "details": []
+                    }
+                  },
+                  "request_timeout": {
+                    "value": {
+                      "code": "request_timeout",
+                      "message": "A request's body must arrive within 60.0 s, with no pause over 10.0 s",
+                      "details": []
+                    }
+                  },
+                  "client_fit_limit": {
+                    "value": {
+                      "code": "client_fit_limit",
+                      "message": "This client has too many fits running or waiting",
+                      "details": []
+                    }
+                  },
+                  "invalid_parse_request": {
+                    "value": {
+                      "code": "invalid_parse_request",
+                      "message": "Invalid request",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "mapping"
+                          ],
+                          "code": "unknown_column",
+                          "message": "The text has no such column"
+                        }
+                      ]
+                    }
+                  },
+                  "invalid_guess": {
+                    "value": {
+                      "code": "invalid_guess",
+                      "message": "Invalid request",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "model"
+                          ],
+                          "code": "unknown_model",
+                          "message": "This model does not exist"
+                        }
+                      ]
+                    }
+                  },
+                  "guess_unavailable": {
+                    "value": {
+                      "code": "guess_unavailable",
+                      "message": "This model has no neural net guess",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "model"
+                          ],
+                          "code": "no_neural_net",
+                          "message": "See has_initial_guess in GET /api/models"
+                        }
+                      ]
+                    }
+                  },
+                  "invalid_calculation": {
+                    "value": {
+                      "code": "invalid_calculation",
+                      "message": "Invalid calculation",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "parameters",
+                            "m_eff"
+                          ],
+                          "code": "missing_parameter",
+                          "message": "This mode needs it"
+                        }
+                      ]
+                    }
+                  },
+                  "validation_error": {
+                    "value": {
+                      "code": "validation_error",
+                      "message": "Invalid request",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "seebeck_v_per_k",
+                            3
+                          ],
+                          "code": "float_parsing",
+                          "message": "Input should be a valid number, unable to parse string as a number"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Default Response"
           }
         }
       }
@@ -4311,10 +5383,10 @@
               "text/event-stream": {
                 "examples": {
                   "single_pass": {
-                    "value": "data: {\"type\":\"started\"}\n\ndata: {\"type\":\"done\",\"result\":{\"parameters\":{\"m_eff\":0.57,\"band_gap\":910.0,\"fermi_energy\":-35.0},\"core_version\":\"0.3.3\",\"status\":\"converged\",\"parameter_errors\":{\"m_eff\":0.02,\"band_gap\":12.0,\"fermi_energy\":4.0},\"at_bounds\":[],\"known_issues\":[],\"held\":[],\"algorithm\":\"legacy-sequential-v1\",\"parameter_status\":{\"m_eff\":\"estimated\",\"band_gap\":\"estimated\",\"fermi_energy\":\"estimated\"},\"uncertainty\":\"not_assessed\",\"last_changes\":{}}}\n\n"
+                    "value": "data: {\"type\":\"started\"}\n\ndata: {\"type\":\"done\",\"result\":{\"parameters\":{\"m_eff\":0.57,\"band_gap\":910.0,\"fermi_energy\":-35.0},\"core_version\":\"0.4.2\",\"status\":\"converged\",\"parameter_errors\":{\"m_eff\":0.02,\"band_gap\":12.0,\"fermi_energy\":4.0},\"at_bounds\":[],\"known_issues\":[],\"held\":[],\"algorithm\":\"legacy-sequential-v1\",\"parameter_status\":{\"m_eff\":\"estimated\",\"band_gap\":\"estimated\",\"fermi_energy\":\"estimated\"},\"uncertainty\":\"not_assessed\",\"last_changes\":{}}}\n\n"
                   },
                   "iterative": {
-                    "value": "data: {\"type\":\"started\"}\n\ndata: {\"type\":\"iteration\",\"iteration\":1,\"parameters\":{\"m_eff\":0.8,\"band_gap\":950.0,\"fermi_energy\":-60.0}}\n\ndata: {\"type\":\"iteration\",\"iteration\":2,\"parameters\":{\"m_eff\":0.6,\"band_gap\":915.0,\"fermi_energy\":-38.0}}\n\ndata: {\"type\":\"done\",\"result\":{\"parameters\":{\"m_eff\":0.57,\"band_gap\":910.0,\"fermi_energy\":-35.0},\"core_version\":\"0.3.3\",\"status\":\"converged\",\"iterations\":2,\"parameter_errors\":{\"m_eff\":0.02,\"band_gap\":12.0,\"fermi_energy\":4.0},\"at_bounds\":[],\"known_issues\":[],\"held\":[],\"algorithm\":\"legacy-sequential-v1\",\"parameter_status\":{\"m_eff\":\"estimated\",\"band_gap\":\"estimated\",\"fermi_energy\":\"estimated\"},\"uncertainty\":\"not_assessed\",\"last_changes\":{}}}\n\n"
+                    "value": "data: {\"type\":\"started\"}\n\ndata: {\"type\":\"iteration\",\"iteration\":1,\"parameters\":{\"m_eff\":0.8,\"band_gap\":950.0,\"fermi_energy\":-60.0}}\n\ndata: {\"type\":\"iteration\",\"iteration\":2,\"parameters\":{\"m_eff\":0.6,\"band_gap\":915.0,\"fermi_energy\":-38.0}}\n\ndata: {\"type\":\"done\",\"result\":{\"parameters\":{\"m_eff\":0.57,\"band_gap\":910.0,\"fermi_energy\":-35.0},\"core_version\":\"0.4.2\",\"status\":\"converged\",\"iterations\":2,\"parameter_errors\":{\"m_eff\":0.02,\"band_gap\":12.0,\"fermi_energy\":4.0},\"at_bounds\":[],\"known_issues\":[],\"held\":[],\"algorithm\":\"legacy-sequential-v1\",\"parameter_status\":{\"m_eff\":\"estimated\",\"band_gap\":\"estimated\",\"fermi_energy\":\"estimated\"},\"uncertainty\":\"not_assessed\",\"last_changes\":{}}}\n\n"
                   },
                   "fit_timeout": {
                     "value": "data: {\"type\":\"started\"}\n\ndata: {\"type\":\"error\",\"error\":{\"code\":\"fit_timeout\",\"message\":\"The fit took too long\",\"details\":[]}}\n\n"
@@ -4630,6 +5702,333 @@
         }
       }
     },
+    "/api/fit/stability": {
+      "post": {
+        "tags": [
+          "fit"
+        ],
+        "summary": "Post Fit Stability",
+        "description": "Profiles of weakly determined parameters and refits on sub-ranges, around a converged fit.\n\nSee `seeband_core.fit_stability`. The ranges are not confidence intervals, and a consistent\nresult does not show that the model describes the sample. The values of the fit do not change.",
+        "operationId": "post_fit_stability",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FitStabilityRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Events of the run. The last is `done` or `error`",
+            "content": {
+              "text/event-stream": {
+                "itemSchema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "string",
+                      "contentMediaType": "application/json",
+                      "contentSchema": {
+                        "oneOf": [
+                          {
+                            "$ref": "#/components/schemas/FitStarted"
+                          },
+                          {
+                            "$ref": "#/components/schemas/FitStabilityProgress"
+                          },
+                          {
+                            "$ref": "#/components/schemas/FitStabilityDone"
+                          },
+                          {
+                            "$ref": "#/components/schemas/FitStabilityError"
+                          }
+                        ],
+                        "discriminator": {
+                          "propertyName": "type",
+                          "mapping": {
+                            "started": "#/components/schemas/FitStarted",
+                            "progress": "#/components/schemas/FitStabilityProgress",
+                            "done": "#/components/schemas/FitStabilityDone",
+                            "error": "#/components/schemas/FitStabilityError"
+                          }
+                        },
+                        "title": "Streamitem Post Fit Stability"
+                      }
+                    },
+                    "event": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "retry": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "internal_error": {
+                    "value": {
+                      "code": "internal_error",
+                      "message": "Internal server error",
+                      "details": []
+                    }
+                  },
+                  "not_found": {
+                    "value": {
+                      "code": "not_found",
+                      "message": "Not Found",
+                      "details": []
+                    }
+                  },
+                  "calculation_failed": {
+                    "value": {
+                      "code": "calculation_failed",
+                      "message": "The calculation has no result for these parameters and temperatures",
+                      "details": []
+                    }
+                  },
+                  "calculation_timeout": {
+                    "value": {
+                      "code": "calculation_timeout",
+                      "message": "The calculation took too long",
+                      "details": []
+                    }
+                  },
+                  "calculation_unavailable": {
+                    "value": {
+                      "code": "calculation_unavailable",
+                      "message": "The calculation stopped unexpectedly. Try again.",
+                      "details": []
+                    }
+                  },
+                  "fit_mode_disabled": {
+                    "value": {
+                      "code": "fit_mode_disabled",
+                      "message": "This fit mode is disabled until its known issue is fixed",
+                      "details": []
+                    }
+                  },
+                  "invalid_fit": {
+                    "value": {
+                      "code": "invalid_fit",
+                      "message": "Invalid fit",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "bounds",
+                            "m_eff"
+                          ],
+                          "code": "parameter_not_fitted",
+                          "message": "This fit does not fit it"
+                        }
+                      ]
+                    }
+                  },
+                  "fit_queue_full": {
+                    "value": {
+                      "code": "fit_queue_full",
+                      "message": "Too many fits are running. Try again shortly.",
+                      "details": []
+                    }
+                  },
+                  "rate_limited": {
+                    "value": {
+                      "code": "rate_limited",
+                      "message": "Too many requests",
+                      "details": []
+                    }
+                  },
+                  "request_too_large": {
+                    "value": {
+                      "code": "request_too_large",
+                      "message": "A request can hold at most 10000000 bytes",
+                      "details": []
+                    }
+                  },
+                  "calculation_busy": {
+                    "value": {
+                      "code": "calculation_busy",
+                      "message": "Too many calculations are waiting. Try again shortly.",
+                      "details": []
+                    }
+                  },
+                  "client_calc_limit": {
+                    "value": {
+                      "code": "client_calc_limit",
+                      "message": "At most 4 calculations of one client at once",
+                      "details": []
+                    }
+                  },
+                  "server_busy": {
+                    "value": {
+                      "code": "server_busy",
+                      "message": "Too many requests at once. Try again shortly.",
+                      "details": []
+                    }
+                  },
+                  "request_timeout": {
+                    "value": {
+                      "code": "request_timeout",
+                      "message": "A request's body must arrive within 60.0 s, with no pause over 10.0 s",
+                      "details": []
+                    }
+                  },
+                  "client_fit_limit": {
+                    "value": {
+                      "code": "client_fit_limit",
+                      "message": "This client has too many fits running or waiting",
+                      "details": []
+                    }
+                  },
+                  "invalid_parse_request": {
+                    "value": {
+                      "code": "invalid_parse_request",
+                      "message": "Invalid request",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "mapping"
+                          ],
+                          "code": "unknown_column",
+                          "message": "The text has no such column"
+                        }
+                      ]
+                    }
+                  },
+                  "invalid_guess": {
+                    "value": {
+                      "code": "invalid_guess",
+                      "message": "Invalid request",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "model"
+                          ],
+                          "code": "unknown_model",
+                          "message": "This model does not exist"
+                        }
+                      ]
+                    }
+                  },
+                  "guess_unavailable": {
+                    "value": {
+                      "code": "guess_unavailable",
+                      "message": "This model has no neural net guess",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "model"
+                          ],
+                          "code": "no_neural_net",
+                          "message": "See has_initial_guess in GET /api/models"
+                        }
+                      ]
+                    }
+                  },
+                  "invalid_calculation": {
+                    "value": {
+                      "code": "invalid_calculation",
+                      "message": "Invalid calculation",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "parameters",
+                            "m_eff"
+                          ],
+                          "code": "missing_parameter",
+                          "message": "This mode needs it"
+                        }
+                      ]
+                    }
+                  },
+                  "validation_error": {
+                    "value": {
+                      "code": "validation_error",
+                      "message": "Invalid request",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "seebeck_v_per_k",
+                            3
+                          ],
+                          "code": "float_parsing",
+                          "message": "Input should be a valid number, unable to parse string as a number"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this client, or for the server",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "example": 5
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "fit_queue_full": {
+                    "value": {
+                      "code": "fit_queue_full",
+                      "message": "Too many fits are running. Try again shortly.",
+                      "details": []
+                    }
+                  },
+                  "client_fit_limit": {
+                    "value": {
+                      "code": "client_fit_limit",
+                      "message": "This client has too many fits running or waiting",
+                      "details": []
+                    }
+                  },
+                  "rate_limited": {
+                    "value": {
+                      "code": "rate_limited",
+                      "message": "Too many requests",
+                      "details": []
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/demo": {
       "get": {
         "tags": [
@@ -4659,187 +6058,187 @@
                       "preview": [
                         [
                           50.0,
-                          9.268892627882655e-05,
-                          6.114959241413011e-06,
-                          5.959825026065723e-07
+                          9.268895877904845e-05,
+                          6.114959241413005e-06,
+                          5.9598219044126e-07
                         ],
                         [
                           75.0,
-                          0.0001306374275173049,
-                          9.902035988029256e-06,
-                          6.114733883005773e-07
+                          0.0001306374728514284,
+                          9.90203598802924e-06,
+                          6.114730680214073e-07
                         ],
                         [
                           100.0,
-                          0.00015817298503181712,
-                          1.4283696824857732e-05,
-                          6.243234377778799e-07
+                          0.0001581730406819467,
+                          1.4283696824857702e-05,
+                          6.243231107680764e-07
                         ],
                         [
                           125.0,
-                          0.00018508770990087803,
-                          1.893986392625545e-05,
-                          6.364995681375118e-07
+                          0.00018508777376371408,
+                          1.893986392625541e-05,
+                          6.364992347500626e-07
                         ],
                         [
                           150.0,
-                          0.00020089612944781973,
-                          2.417295031091891e-05,
-                          6.234965487232375e-07
+                          0.00020089619907000028,
+                          2.417295031091886e-05,
+                          6.23496222146545e-07
                         ],
                         [
                           175.0,
-                          0.0002065060324265783,
-                          2.8761491644419394e-05,
-                          5.942928058414453e-07
+                          0.00020650610432255823,
+                          2.876149164441933e-05,
+                          5.942924945611673e-07
                         ],
                         [
                           200.0,
-                          0.00020076334592709775,
-                          3.2338858307825964e-05,
-                          5.249569340634414e-07
+                          0.00020076341583347889,
+                          3.233885830782591e-05,
+                          5.249566591000933e-07
                         ],
                         [
                           225.0,
-                          0.00018535678419136017,
-                          3.4310335980701446e-05,
-                          4.386330877171462e-07
+                          0.00018535684852736907,
+                          3.431033598070139e-05,
+                          4.3863285796873326e-07
                         ],
                         [
                           250.0,
-                          0.0001640038791021678,
-                          3.454218537147746e-05,
-                          3.4273394842284136e-07
+                          0.0001640039362132557,
+                          3.454218537147742e-05,
+                          3.427337689047365e-07
                         ],
                         [
                           275.0,
-                          0.00014354013273584486,
-                          3.354400240873078e-05,
-                          2.6601184107699126e-07
+                          0.000143540182717936,
+                          3.354400240873076e-05,
+                          2.6601170174459735e-07
                         ]
                       ],
                       "preview_text": [
                         [
                           "50.0",
-                          "9.268892627882655e-05",
-                          "6.114959241413011e-06",
-                          "5.959825026065723e-07"
+                          "9.268895877904845e-05",
+                          "6.114959241413005e-06",
+                          "5.9598219044126e-07"
                         ],
                         [
                           "75.0",
-                          "0.0001306374275173049",
-                          "9.902035988029256e-06",
-                          "6.114733883005773e-07"
+                          "0.0001306374728514284",
+                          "9.90203598802924e-06",
+                          "6.114730680214073e-07"
                         ],
                         [
                           "100.0",
-                          "0.00015817298503181712",
-                          "1.4283696824857732e-05",
-                          "6.243234377778799e-07"
+                          "0.0001581730406819467",
+                          "1.4283696824857702e-05",
+                          "6.243231107680764e-07"
                         ],
                         [
                           "125.0",
-                          "0.00018508770990087803",
-                          "1.893986392625545e-05",
-                          "6.364995681375118e-07"
+                          "0.00018508777376371408",
+                          "1.893986392625541e-05",
+                          "6.364992347500626e-07"
                         ],
                         [
                           "150.0",
-                          "0.00020089612944781973",
-                          "2.417295031091891e-05",
-                          "6.234965487232375e-07"
+                          "0.00020089619907000028",
+                          "2.417295031091886e-05",
+                          "6.23496222146545e-07"
                         ],
                         [
                           "175.0",
-                          "0.0002065060324265783",
-                          "2.8761491644419394e-05",
-                          "5.942928058414453e-07"
+                          "0.00020650610432255823",
+                          "2.876149164441933e-05",
+                          "5.942924945611673e-07"
                         ],
                         [
                           "200.0",
-                          "0.00020076334592709775",
-                          "3.2338858307825964e-05",
-                          "5.249569340634414e-07"
+                          "0.00020076341583347889",
+                          "3.233885830782591e-05",
+                          "5.249566591000933e-07"
                         ],
                         [
                           "225.0",
-                          "0.00018535678419136017",
-                          "3.4310335980701446e-05",
-                          "4.386330877171462e-07"
+                          "0.00018535684852736907",
+                          "3.431033598070139e-05",
+                          "4.3863285796873326e-07"
                         ],
                         [
                           "250.0",
-                          "0.0001640038791021678",
-                          "3.454218537147746e-05",
-                          "3.4273394842284136e-07"
+                          "0.0001640039362132557",
+                          "3.454218537147742e-05",
+                          "3.427337689047365e-07"
                         ],
                         [
                           "275.0",
-                          "0.00014354013273584486",
-                          "3.354400240873078e-05",
-                          "2.6601184107699126e-07"
+                          "0.000143540182717936",
+                          "3.354400240873076e-05",
+                          "2.6601170174459735e-07"
                         ]
                       ],
                       "preview_si": [
                         [
                           50.0,
-                          9.268892627882655e-05,
-                          6.114959241413011e-06,
-                          5.959825026065723e-07
+                          9.268895877904845e-05,
+                          6.114959241413005e-06,
+                          5.9598219044126e-07
                         ],
                         [
                           75.0,
-                          0.0001306374275173049,
-                          9.902035988029256e-06,
-                          6.114733883005773e-07
+                          0.0001306374728514284,
+                          9.90203598802924e-06,
+                          6.114730680214073e-07
                         ],
                         [
                           100.0,
-                          0.00015817298503181712,
-                          1.4283696824857732e-05,
-                          6.243234377778799e-07
+                          0.0001581730406819467,
+                          1.4283696824857702e-05,
+                          6.243231107680764e-07
                         ],
                         [
                           125.0,
-                          0.00018508770990087803,
-                          1.893986392625545e-05,
-                          6.364995681375118e-07
+                          0.00018508777376371408,
+                          1.893986392625541e-05,
+                          6.364992347500626e-07
                         ],
                         [
                           150.0,
-                          0.00020089612944781973,
-                          2.417295031091891e-05,
-                          6.234965487232375e-07
+                          0.00020089619907000028,
+                          2.417295031091886e-05,
+                          6.23496222146545e-07
                         ],
                         [
                           175.0,
-                          0.0002065060324265783,
-                          2.8761491644419394e-05,
-                          5.942928058414453e-07
+                          0.00020650610432255823,
+                          2.876149164441933e-05,
+                          5.942924945611673e-07
                         ],
                         [
                           200.0,
-                          0.00020076334592709775,
-                          3.2338858307825964e-05,
-                          5.249569340634414e-07
+                          0.00020076341583347889,
+                          3.233885830782591e-05,
+                          5.249566591000933e-07
                         ],
                         [
                           225.0,
-                          0.00018535678419136017,
-                          3.4310335980701446e-05,
-                          4.386330877171462e-07
+                          0.00018535684852736907,
+                          3.431033598070139e-05,
+                          4.3863285796873326e-07
                         ],
                         [
                           250.0,
-                          0.0001640038791021678,
-                          3.454218537147746e-05,
-                          3.4273394842284136e-07
+                          0.0001640039362132557,
+                          3.454218537147742e-05,
+                          3.427337689047365e-07
                         ],
                         [
                           275.0,
-                          0.00014354013273584486,
-                          3.354400240873078e-05,
-                          2.6601184107699126e-07
+                          0.000143540182717936,
+                          3.354400240873076e-05,
+                          2.6601170174459735e-07
                         ]
                       ],
                       "mapping": [
@@ -4904,37 +6303,37 @@
                             800.0
                           ],
                           "values": [
-                            9.268892627882655e-05,
-                            0.0001306374275173049,
-                            0.00015817298503181712,
-                            0.00018508770990087803,
-                            0.00020089612944781973,
-                            0.0002065060324265783,
-                            0.00020076334592709775,
-                            0.00018535678419136017,
-                            0.0001640038791021678,
-                            0.00014354013273584486,
-                            0.0001267212610348809,
-                            0.00011200672851603435,
-                            9.983573611227673e-05,
-                            9.058407704392594e-05,
-                            8.343946321864152e-05,
-                            7.668896134246166e-05,
-                            7.201380703883913e-05,
-                            6.892579980659314e-05,
-                            6.486900712197202e-05,
-                            6.0770941842890946e-05,
-                            5.9233200977232896e-05,
-                            5.827127614980726e-05,
-                            5.556358273610984e-05,
-                            5.4056888056674725e-05,
-                            5.344745921054255e-05,
-                            5.338993618903858e-05,
-                            4.974695306946565e-05,
-                            5.081830738873347e-05,
-                            4.734883663660303e-05,
-                            4.79478697748053e-05,
-                            4.587147917965808e-05
+                            9.268895877904845e-05,
+                            0.0001306374728514284,
+                            0.0001581730406819467,
+                            0.00018508777376371408,
+                            0.00020089619907000028,
+                            0.00020650610432255823,
+                            0.00020076341583347889,
+                            0.00018535684852736907,
+                            0.0001640039362132557,
+                            0.000143540182717936,
+                            0.0001267213048407967,
+                            0.00011200676727765292,
+                            9.983577084373381e-05,
+                            9.058410856634833e-05,
+                            8.343949217148651e-05,
+                            7.668898821782477e-05,
+                            7.201383221572307e-05,
+                            6.892582357891358e-05,
+                            6.486902971987054e-05,
+                            6.07709634485177e-05,
+                            5.9233221736339854e-05,
+                            5.827129618027399e-05,
+                            5.5563602134251364e-05,
+                            5.4056906901947615e-05,
+                            5.3447477569088244e-05,
+                            5.33899541163793e-05,
+                            4.974697061257503e-05,
+                            5.081832458764249e-05,
+                            4.7348853525657285e-05,
+                            4.7947886383658265e-05,
+                            4.5871495534062373e-05
                           ],
                           "points": 31,
                           "min_temperature_k": 50.0,
@@ -4976,33 +6375,33 @@
                             800.0
                           ],
                           "values": [
-                            6.114959241413011e-06,
-                            9.902035988029256e-06,
-                            1.4283696824857732e-05,
-                            1.893986392625545e-05,
-                            2.417295031091891e-05,
-                            2.8761491644419394e-05,
-                            3.2338858307825964e-05,
-                            3.4310335980701446e-05,
-                            3.454218537147746e-05,
-                            3.354400240873078e-05,
-                            3.204892829203345e-05,
-                            3.054102506207299e-05,
-                            2.9448567025183287e-05,
-                            2.8011397023664057e-05,
-                            2.6854918635956157e-05,
-                            2.600423312651728e-05,
-                            2.4708637438734e-05,
-                            2.431010164365772e-05,
-                            2.3655080598780515e-05,
+                            6.114959241413005e-06,
+                            9.90203598802924e-06,
+                            1.4283696824857702e-05,
+                            1.893986392625541e-05,
+                            2.417295031091886e-05,
+                            2.876149164441933e-05,
+                            3.233885830782591e-05,
+                            3.431033598070139e-05,
+                            3.454218537147742e-05,
+                            3.354400240873076e-05,
+                            3.204892829203343e-05,
+                            3.054102506207297e-05,
+                            2.944856702518328e-05,
+                            2.8011397023664047e-05,
+                            2.6854918635956154e-05,
+                            2.6004233126517277e-05,
+                            2.4708637438733997e-05,
+                            2.4310101643657717e-05,
+                            2.3655080598780508e-05,
                             2.2835988021622183e-05,
-                            2.217657495222208e-05,
+                            2.2176574952222082e-05,
                             2.1504753727038647e-05,
                             2.1223057497269573e-05,
-                            2.0657711507905174e-05,
+                            2.065771150790517e-05,
                             2.0324948228686184e-05,
-                            1.9955060526579586e-05,
-                            1.9698180724124583e-05,
+                            1.9955060526579582e-05,
+                            1.969818072412458e-05,
                             1.9507071818424026e-05,
                             1.9063949459631857e-05,
                             1.8779183023279964e-05,
@@ -5048,37 +6447,37 @@
                             800.0
                           ],
                           "values": [
-                            5.959825026065723e-07,
-                            6.114733883005773e-07,
-                            6.243234377778799e-07,
-                            6.364995681375118e-07,
-                            6.234965487232375e-07,
-                            5.942928058414453e-07,
-                            5.249569340634414e-07,
-                            4.386330877171462e-07,
-                            3.4273394842284136e-07,
-                            2.6601184107699126e-07,
-                            2.086417964408535e-07,
-                            1.611273539927933e-07,
-                            1.296215698331746e-07,
-                            1.0503287932709858e-07,
-                            8.668004970162968e-08,
-                            7.274950263953593e-08,
-                            6.270631421537097e-08,
-                            5.381930801697732e-08,
-                            4.745326024713505e-08,
-                            4.142715992757593e-08,
-                            3.703412167391781e-08,
-                            3.3298217849710046e-08,
-                            3.006690243849978e-08,
-                            2.7106617660178822e-08,
-                            2.48396109640892e-08,
-                            2.2861100139540232e-08,
-                            2.10136962946523e-08,
-                            1.960614801929068e-08,
-                            1.821103051291503e-08,
-                            1.6763339351865955e-08,
-                            1.5688509819582474e-08
+                            5.9598219044126e-07,
+                            6.114730680214073e-07,
+                            6.243231107680764e-07,
+                            6.364992347500626e-07,
+                            6.23496222146545e-07,
+                            5.942924945611673e-07,
+                            5.249566591000933e-07,
+                            4.3863285796873326e-07,
+                            3.427337689047365e-07,
+                            2.6601170174459735e-07,
+                            2.0864168715789501e-07,
+                            1.6112726959707663e-07,
+                            1.2962150193964198e-07,
+                            1.0503282431269605e-07,
+                            8.668000430012133e-08,
+                            7.274946453460678e-08,
+                            6.270628137088999e-08,
+                            5.381927982735616e-08,
+                            4.745323539193942e-08,
+                            4.142713822874728e-08,
+                            3.7034102276086484e-08,
+                            3.32982004086804e-08,
+                            3.006688668997715e-08,
+                            2.7106603462202095e-08,
+                            2.48395979535313e-08,
+                            2.2861088165292048e-08,
+                            2.101368528804221e-08,
+                            1.9606137749929998e-08,
+                            1.821102097429276e-08,
+                            1.6763330571519224e-08,
+                            1.568850160221281e-08
                           ],
                           "points": 31,
                           "min_temperature_k": 50.0,
@@ -5333,11 +6732,102 @@
   },
   "components": {
     "schemas": {
+      "AcceptedAssumptions": {
+        "properties": {
+          "bounds": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/BoundsResponse"
+            },
+            "type": "object",
+            "title": "Bounds"
+          },
+          "band_1_degeneracy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Band 1 Degeneracy"
+          },
+          "band_2_degeneracy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Band 2 Degeneracy"
+          }
+        },
+        "type": "object",
+        "required": [
+          "bounds"
+        ],
+        "title": "AcceptedAssumptions",
+        "description": "The assumptions a fit ran on, as its request accepted them, in core units.\n\n`bounds` holds those of every parameter the fit found, and `band_1_degeneracy` and\n`band_2_degeneracy`, N1 and N2, are left out for a mode without valley multiplicities. They\nrecord what the result rests on. Neither they nor a converged fit show that the model\ndescribes the sample."
+      },
       "BandDiagramRequest": {
         "properties": {
           "model": {
             "type": "string",
             "title": "Model"
+          },
+          "parameterization": {
+            "type": "string",
+            "enum": [
+              "legacy_fermi",
+              "explicit_density_v1",
+              "explicit_fermi_v1"
+            ],
+            "title": "Parameterization",
+            "default": "legacy_fermi"
+          },
+          "band_configuration": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "vb_vb",
+                  "vb_cb",
+                  "cb_cb"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Band Configuration"
+          },
+          "net_electron_density_per_m3": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net Electron Density Per M3"
+          },
+          "carrier_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "p",
+                  "n"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carrier Type"
           },
           "fit_mode": {
             "type": "string",
@@ -5497,6 +6987,58 @@
             "type": "string",
             "title": "Model"
           },
+          "parameterization": {
+            "type": "string",
+            "enum": [
+              "legacy_fermi",
+              "explicit_density_v1",
+              "explicit_fermi_v1"
+            ],
+            "title": "Parameterization",
+            "default": "legacy_fermi"
+          },
+          "band_configuration": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "vb_vb",
+                  "vb_cb",
+                  "cb_cb"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Band Configuration"
+          },
+          "net_electron_density_per_m3": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net Electron Density Per M3"
+          },
+          "carrier_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "p",
+                  "n"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carrier Type"
+          },
           "fit_mode": {
             "type": "string",
             "title": "Fit Mode"
@@ -5610,7 +7152,7 @@
           "max_temperature_k"
         ],
         "title": "CalcRequest",
-        "description": "What to calculate.\n\n`parameters` holds every parameter of the mode in core units, including those of other\nscattering types. Values outside a control's range are allowed, as a fit can end there. `points`\ndefaults to the model's. `measurements` gives an RMSE for each quantity, and should hold only\npoints in the fit range. `extrapolated` says that interpolation made up some of these points.\n\n`kind` chooses the curves, and `GET /api/models` lists which a mode offers. `measurements` need\nthe `measured` kind, because the known issues of a response are those of its curves, and an RMSE\nof other curves would not carry its own.",
+        "description": "What to calculate.\n\n`parameters` holds every parameter of the mode in core units, including those of other\nscattering types. C and D are required only for mixed transport.\nValues outside a control's range are allowed, as a fit can end there. `points`\ndefaults to the model's. `measurements` gives an RMSE for each quantity, and should hold only\npoints in the fit range. `extrapolated` says that interpolation made up some of these points.\n\n`kind` chooses the curves, and `GET /api/models` lists which a mode offers. `measurements` need\nthe `measured` kind, because the known issues of a response are those of its curves, and an RMSE\nof other curves would not carry its own.",
         "examples": [
           {
             "fit_mode": "dpb_s_rho",
@@ -5658,7 +7200,7 @@
             "type": "string",
             "title": "Core Version",
             "description": "Core software version for provenance, not certification.",
-            "default": "0.3.3"
+            "default": "0.4.2"
           },
           "curves": {
             "additionalProperties": {
@@ -5683,6 +7225,13 @@
             },
             "type": "array",
             "title": "Known Issues"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/CalculationIssueResponse"
+            },
+            "type": "array",
+            "title": "Issues"
           },
           "rmse": {
             "additionalProperties": {
@@ -5717,7 +7266,7 @@
         "description": "Curves by name, where each name ends in its unit, and null marks a value that is not finite.\n\n`known_issues` names known errors that apply to this result, as in `GET /api/models`. `rmse` is\nempty without measurements. `measured_points` holds points made from the measurements sent,\nby name with its unit: `electrical_conductivity_s_per_m` is 1/rho, with null for a rho of 0 or\nbelow. They use no model, so they go with the data the request sent, interpolated or not.",
         "examples": [
           {
-            "core_version": "0.3.3",
+            "core_version": "0.4.2",
             "curves": {
               "resistivity_ohm_m": [
                 3.6627e-05,
@@ -5762,6 +7311,42 @@
             ]
           }
         ]
+      },
+      "CalculationIssueResponse": {
+        "properties": {
+          "scope": {
+            "type": "string",
+            "enum": [
+              "curve",
+              "rmse"
+            ],
+            "title": "Scope"
+          },
+          "quantity": {
+            "type": "string",
+            "title": "Quantity"
+          },
+          "temperature_k": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Temperature K"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "scope",
+          "quantity",
+          "temperature_k",
+          "code"
+        ],
+        "title": "CalculationIssueResponse",
+        "description": "A numerical failure isolated to one curve or one observable's RMSE."
       },
       "ColumnRead": {
         "properties": {
@@ -5886,6 +7471,55 @@
         ],
         "title": "ColumnRole",
         "description": "What a column holds, and the unit its values are written in. Columns count from 0.\n\nIn a request, `unit` is a user's choice, and without it the column's header unit, or SI,\napplies. In an answer it is the unit the column was read in. `input-data.md` of the core lists\nthe units of each quantity."
+      },
+      "ConvertedDpbPoint": {
+        "properties": {
+          "parameterization": {
+            "type": "string",
+            "const": "explicit_density_v1",
+            "title": "Parameterization",
+            "default": "explicit_density_v1"
+          },
+          "band_configuration": {
+            "type": "string",
+            "enum": [
+              "vb_vb",
+              "vb_cb",
+              "cb_cb"
+            ],
+            "title": "Band Configuration"
+          },
+          "net_electron_density_per_m3": {
+            "type": "number",
+            "title": "Net Electron Density Per M3"
+          },
+          "parameters": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Parameters"
+          }
+        },
+        "type": "object",
+        "required": [
+          "band_configuration",
+          "net_electron_density_per_m3",
+          "parameters"
+        ],
+        "title": "ConvertedDpbPoint",
+        "examples": [
+          {
+            "band_configuration": "vb_cb",
+            "net_electron_density_per_m3": 0.0,
+            "parameterization": "explicit_density_v1",
+            "parameters": {
+              "band_offset_k": 600.0,
+              "m1": 1.2,
+              "mass_ratio": 1.8
+            }
+          }
+        ]
       },
       "CurveAvailabilityResponse": {
         "properties": {
@@ -6288,6 +7922,58 @@
             "type": "string",
             "title": "Model"
           },
+          "parameterization": {
+            "type": "string",
+            "enum": [
+              "legacy_fermi",
+              "explicit_density_v1",
+              "explicit_fermi_v1"
+            ],
+            "title": "Parameterization",
+            "default": "legacy_fermi"
+          },
+          "band_configuration": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "vb_vb",
+                  "vb_cb",
+                  "cb_cb"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Band Configuration"
+          },
+          "net_electron_density_per_m3": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net Electron Density Per M3"
+          },
+          "carrier_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "p",
+                  "n"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carrier Type"
+          },
           "fit_mode": {
             "type": "string",
             "title": "Fit Mode"
@@ -6332,16 +8018,28 @@
             "title": "Max Temperature K"
           },
           "band_1_degeneracy": {
-            "type": "number",
-            "exclusiveMinimum": 0.0,
-            "title": "Band 1 Degeneracy",
-            "default": 1.0
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Band 1 Degeneracy"
           },
           "band_2_degeneracy": {
-            "type": "number",
-            "exclusiveMinimum": 0.0,
-            "title": "Band 2 Degeneracy",
-            "default": 1.0
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Band 2 Degeneracy"
           },
           "extrapolated": {
             "type": "boolean",
@@ -6392,13 +8090,23 @@
           "measurements"
         ],
         "title": "FitApiRequest",
-        "description": "What to fit.\n\n`start` holds every parameter of the mode in core units, including those of other scattering\ntypes. `bounds` overrides the description's bounds for fitted parameters, in core units.\n`measurements` holds each quantity of the mode, and only points from `min_temperature_k` to\n`max_temperature_k`, inclusive, enter the fit. `extrapolated` says that interpolation made up\nsome of these points, so that the result says so too.\n\n`held` names fitted parameters to keep at their start values: the fit finds only the others.\nA name the mode does not fit, for the scattering type, or every fitted parameter, is refused.",
+        "description": "What to fit.\n\n`start` holds every parameter of the mode in core units, including those of other scattering\ntypes. C and D are required only for mixed transport.\n`bounds` holds the bounds the researcher accepted for every fitted parameter that is not held,\nin core units. A request must name them all, even where they equal the description's\n`fit_bounds`, so that no fit runs on bounds nobody chose; a bound the description does not let\nchange must be sent as it stands there. `band_1_degeneracy` and `band_2_degeneracy`, the valley\nmultiplicities N1 and N2, are required by a mode with `degeneracy` for the same reason, and a\nmode without one takes only 1 or none. Accepting them says what the fit assumes, not that the\nmodel describes the sample.\n`measurements` holds each quantity of the mode, and only points from `min_temperature_k` to\n`max_temperature_k`, inclusive, enter the fit. `extrapolated` says that interpolation made up\nsome of these points, so that the result says so too.\n\n`held` names fitted parameters to keep at their start values: the fit finds only the others.\nA name the mode does not fit, for the scattering type, or every fitted parameter, is refused.",
         "examples": [
           {
+            "band_1_degeneracy": 1.0,
+            "band_2_degeneracy": 1.0,
             "bounds": {
               "band_gap": {
                 "lower": 0.0,
                 "upper": 4000.0
+              },
+              "fermi_energy": {
+                "lower": -3000.0,
+                "upper": 3000.0
+              },
+              "m_eff": {
+                "lower": -3.0,
+                "upper": 3.0
               }
             },
             "fit_mode": "dpb_s",
@@ -6495,6 +8203,24 @@
             "const": "not_assessed",
             "title": "Residual Adequacy",
             "default": "not_assessed"
+          },
+          "identifiability": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Identifiability"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bound_limited": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Bound Limited",
+            "default": []
           }
         },
         "type": "object",
@@ -6509,7 +8235,7 @@
           "unidentified"
         ],
         "title": "FitDiagnostics",
-        "description": "Numerical diagnostics, separate from physical adequacy and uncertainty.\n\n`optimality` is the normalized projected gradient at the returned parameters,\nin scaled stage coordinates. Conditional objective-reduction audits also have\nto pass before `stage_consistent` can be true."
+        "description": "Numerical diagnostics, separate from physical adequacy and uncertainty.\n\n`optimality` is the normalized projected gradient at the returned parameters,\nin scaled stage coordinates. Conditional objective-reduction audits also have\nto pass before `stage_consistent` can be true.\n\n`identifiability` is the local assessment of `seeband_core.identifiability` over every fitted\nquantity together, for a converged fit only; None otherwise.\n\n`bound_limited` names the parameters at a bound of a converged fit whose bound is active (#325):\nthe objective of the stage that fits each still falls past the bound, with the other parameters\nheld, by more than the stationarity tolerance. The fit stopped where the bound holds it, a\nconditional stage optimum, not necessarily the best fit inside the bounds. Other stages can\nget worse past the bound, and with noisy data noise alone can make a bound active."
       },
       "FitDone": {
         "properties": {
@@ -6608,6 +8334,16 @@
             },
             "type": "array",
             "title": "Parameters"
+          },
+          "parameter_overrides": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/ParameterResponse"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Parameter Overrides"
           },
           "scattering": {
             "items": {
@@ -6740,7 +8476,7 @@
           "stages"
         ],
         "title": "FitModeResponse",
-        "description": "One way of fitting a model.\n\nA client must not offer a mode with `disabled`. `disabled_by` names the `known_issues` that say\nwhy. `iterative` tells whether an iteration count means anything. `threshold`, a relative\nchange, and `max_iterations` are what an iterative fit uses, and a request cannot change them.\n`scattering` is empty when a mode has no choice of scattering. `stages` are the solver runs of\na fit, in their order. `band_2_edge` names the parameter whose core value is the edge of band 2\nabove that of band 1, in K, and is left out for a mode with one band."
+        "description": "One way of fitting a model.\n\nA client must not offer a mode with `disabled`. `disabled_by` names the `known_issues` that say\nwhy. `iterative` tells whether an iteration count means anything. `threshold`, a relative\nchange, and `max_iterations` are what an iterative fit uses, and a request cannot change them.\n`scattering` is empty when a mode has no choice of scattering. `stages` are the solver runs of\na fit, in their order. `band_2_edge` names the parameter whose core value is the edge of band 2\nabove that of band 1, in K, and is left out for a mode with one band.\n`parameter_overrides` replaces or appends parameters by name for the selected scattering\nbefore filtering applicability. Missing overrides preserve the base parameter metadata."
       },
       "FitResponse": {
         "properties": {
@@ -6762,7 +8498,7 @@
             "type": "string",
             "title": "Core Version",
             "description": "Core software version for provenance, not certification.",
-            "default": "0.3.3"
+            "default": "0.4.2"
           },
           "status": {
             "type": "string",
@@ -6853,6 +8589,7 @@
                 "estimated",
                 "at_bound",
                 "not_determined",
+                "weakly_identified",
                 "did_not_move",
                 "not_assessed"
               ]
@@ -6879,6 +8616,16 @@
             },
             "type": "object",
             "title": "Last Changes"
+          },
+          "accepted": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AcceptedAssumptions"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -6892,11 +8639,11 @@
           "parameter_status"
         ],
         "title": "FitResponse",
-        "description": "The outcome of a fit, in core units.\n\n`converged` means numerical termination, not physical adequacy or identification.\n`stalled` is a usable endpoint that did not converge. `iteration_limit`\nis not a converged result. `failed` returns the start values, with fixed text in `message`.\n`iterations` is left out for a single-pass mode. A value that is not finite is null.\n\nIn the legacy method, `parameter_errors` holds standard errors from the last solver run of\neach stage, holding other stages fixed. They can be far too small in a staged fit. The verified\nmethod leaves errors empty and reports uncertainty as `not_assessed`; it does not manufacture\nzero errors for profiled or unidentified parameters.\n`at_bounds` names fitted parameters that ended at a bound, which may be what set them.\n`known_issues` names known errors that apply, as in `GET /api/models`. `held` names the\nparameters the request held, which come back as sent, with no error and no at-bound mark; the\nerrors of the others hold the held values exact. A held value outside its bounds fails as a\nstart would. Holding m1, or the SPB Hall mass, skips the R_H stage.\n\n`parameter_status` says how the fit found each parameter in `parameters`, the first that\napplies of: `held`; `fixed`, not fitted in this mode or scattering; `not_assessed`, a failed\nfit or a stage it never reached; `at_bound`; `not_assessed`, a stage with no more points than\nparameters, or a legacy error that is not finite; `not_determined`, the data do not depend on\nit; `not_assessed`, any other of a fit that did not converge; `did_not_move`, within 1e-9\nrelative of its start; and `estimated`, which means only that no signal said otherwise. None\nsays that a value is right. `uncertainty` is `not_assessed` for every fit until confidence\nintervals exist (#182).\n\n`last_changes` holds, for an iterative legacy fit, the relative change of each parameter of\nits loop in the last iteration, as its stop rule compared it with the mode's `threshold`; the\nfirst iteration compares with the start values, and null is a change that is not finite. The\nloop stops by its rule only when every one is at most the threshold. With N2/N1 other than 1,\nthe first change of m_eff compares with its start divided by N2/N1, so it reads too large\n(#85). At `iteration_limit` the loop fits S once more after these changes, so m_eff, E_g and\nE_F are from that stage. Otherwise it is empty.",
+        "description": "The outcome of a fit, in core units.\n\n`converged` means numerical termination, not physical adequacy or identification.\n`stalled` is a usable endpoint that did not converge. `iteration_limit`\nis not a converged result. `failed` returns the start values, with fixed text in `message`.\n`iterations` is left out for a single-pass mode. A value that is not finite is null.\n\nIn the legacy method, `parameter_errors` holds standard errors from the last solver run of\neach stage, holding other stages fixed. They can be far too small in a staged fit. The verified\nmethod leaves errors empty and reports uncertainty as `not_assessed`; it does not manufacture\nzero errors for profiled or unidentified parameters.\n`at_bounds` names fitted parameters that ended at a bound, which may be what set them.\n`known_issues` names known errors that apply, as in `GET /api/models`. `held` names the\nparameters the request held, which come back as sent, with no error and no at-bound mark; the\nerrors of the others hold the held values exact. A held value outside its bounds fails as a\nstart would. Holding m1, or the SPB Hall mass, skips the R_H stage.\n\n`parameter_status` says how the fit found each parameter in `parameters`, the first that\napplies of: `held`; `fixed`, not fitted in this mode or scattering; `not_assessed`, a failed\nfit or a stage it never reached; `at_bound`; `not_assessed`, a stage with no more points than\nparameters, or a legacy error that is not finite; `not_determined`, the data do not depend on\nit, or a converged fit's identifiability assessment found a rank-deficient direction or a\nrelative standard error above 100 %; `not_assessed`, any other of a fit that did not converge;\n`did_not_move`, within 1e-9 relative of its start; `weakly_identified`, a relative standard\nerror above 10 %, one above half the bound width, or |correlation| above 0.99; and\n`estimated`, which means only that no signal said otherwise. None says that a value is right.\n`diagnostics.identifiability` holds that assessment for a converged verified fit: the joint\nJacobian's singular values, local Gauss–Newton standard errors under a noise level estimated\nfrom each quantity's residuals, and correlations, conditional on parameters at a bound or\nheld. These are not confidence intervals.\n`uncertainty` is `not_assessed` for every fit until confidence intervals exist (#182).\n\n`last_changes` holds, for an iterative legacy fit, the relative change of each parameter of\nits loop in the last iteration, as its stop rule compared it with the mode's `threshold`; the\nfirst iteration compares with the start values, and null is a change that is not finite. The\nloop stops by its rule only when every one is at most the threshold. With N2/N1 other than 1,\nthe first change of m_eff compares with its start divided by N2/N1, so it reads too large\n(#85). At `iteration_limit` the loop fits S once more after these changes, so m_eff, E_g and\nE_F are from that stage. Otherwise it is empty.\n\n`accepted` holds the bounds and valley multiplicities the request accepted.",
         "examples": [
           {
             "at_bounds": [],
-            "core_version": "0.3.3",
+            "core_version": "0.4.2",
             "held": [],
             "known_issues": [],
             "parameter_errors": {
@@ -6916,6 +8663,414 @@
             },
             "status": "converged",
             "uncertainty": "not_assessed"
+          }
+        ]
+      },
+      "FitStability": {
+        "properties": {
+          "centre_status": {
+            "type": "string",
+            "enum": [
+              "converged",
+              "iteration_limit",
+              "stopped",
+              "failed",
+              "stalled"
+            ],
+            "title": "Centre Status"
+          },
+          "centre": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Centre"
+          },
+          "noise_model": {
+            "type": "string",
+            "const": "residual_rms_per_quantity",
+            "title": "Noise Model"
+          },
+          "noise": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "propertyNames": {
+                  "enum": [
+                    "seebeck",
+                    "resistivity",
+                    "hall"
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Noise"
+          },
+          "profile_threshold": {
+            "type": "number",
+            "title": "Profile Threshold"
+          },
+          "range_dependent_ratio": {
+            "type": "number",
+            "title": "Range Dependent Ratio"
+          },
+          "profiles": {
+            "items": {
+              "$ref": "#/components/schemas/ParameterProfile"
+            },
+            "type": "array",
+            "title": "Profiles"
+          },
+          "sub_ranges": {
+            "items": {
+              "$ref": "#/components/schemas/SubRangeFit"
+            },
+            "type": "array",
+            "title": "Sub Ranges"
+          },
+          "range_dependent": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Range Dependent"
+          },
+          "complete": {
+            "type": "boolean",
+            "title": "Complete"
+          }
+        },
+        "type": "object",
+        "required": [
+          "centre_status",
+          "centre",
+          "noise_model",
+          "noise",
+          "profile_threshold",
+          "range_dependent_ratio",
+          "profiles",
+          "sub_ranges",
+          "range_dependent",
+          "complete"
+        ],
+        "title": "FitStability",
+        "description": "Profiles and fit-range stability around a converged fit; see the module docstring.\n\n`centre_status` is that of the refit from the given values, and `centre` its values; nothing\nelse is assessed unless it is `converged`. `noise` is each quantity's standard deviation, in\nits core unit, under `noise_model`; None when the centre fits exactly or did not converge, and\nthen no profile is drawn. `complete` is False when the time budget ended the work early."
+      },
+      "FitStabilityDone": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "done",
+            "title": "Type",
+            "default": "done"
+          },
+          "result": {
+            "$ref": "#/components/schemas/FitStability"
+          }
+        },
+        "type": "object",
+        "required": [
+          "result"
+        ],
+        "title": "FitStabilityDone",
+        "description": "The last event of a run that ended. `result.complete` is false when time ran out first."
+      },
+      "FitStabilityError": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "error",
+            "title": "Type",
+            "default": "error"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ErrorResponse"
+          }
+        },
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "title": "FitStabilityError",
+        "description": "The last event of a run with no result: `fit_timeout`, `fit_process_died` or `fit_failed`."
+      },
+      "FitStabilityProgress": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "progress",
+            "title": "Type",
+            "default": "progress"
+          },
+          "step": {
+            "type": "string",
+            "enum": [
+              "centre",
+              "sub_range",
+              "profile"
+            ],
+            "title": "Step"
+          },
+          "parameter": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parameter"
+          },
+          "done": {
+            "type": "integer",
+            "title": "Done"
+          }
+        },
+        "type": "object",
+        "required": [
+          "step",
+          "done"
+        ],
+        "title": "FitStabilityProgress",
+        "description": "Sent before each refit or profile solve. `done` counts those that have ended."
+      },
+      "FitStabilityRequest": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "parameterization": {
+            "type": "string",
+            "enum": [
+              "legacy_fermi",
+              "explicit_density_v1",
+              "explicit_fermi_v1"
+            ],
+            "title": "Parameterization",
+            "default": "legacy_fermi"
+          },
+          "band_configuration": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "vb_vb",
+                  "vb_cb",
+                  "cb_cb"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Band Configuration"
+          },
+          "net_electron_density_per_m3": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net Electron Density Per M3"
+          },
+          "carrier_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "p",
+                  "n"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carrier Type"
+          },
+          "fit_mode": {
+            "type": "string",
+            "title": "Fit Mode"
+          },
+          "scattering": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scattering"
+          },
+          "start": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "maxProperties": 64,
+            "minProperties": 0,
+            "title": "Start"
+          },
+          "bounds": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/BoundsInput"
+            },
+            "type": "object",
+            "maxProperties": 64,
+            "minProperties": 0,
+            "title": "Bounds"
+          },
+          "min_temperature_k": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Min Temperature K"
+          },
+          "max_temperature_k": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Max Temperature K"
+          },
+          "band_1_degeneracy": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Band 1 Degeneracy"
+          },
+          "band_2_degeneracy": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Band 2 Degeneracy"
+          },
+          "extrapolated": {
+            "type": "boolean",
+            "title": "Extrapolated",
+            "default": false
+          },
+          "held": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Held"
+          },
+          "measurements": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MeasurementInput"
+            },
+            "propertyNames": {
+              "enum": [
+                "seebeck",
+                "resistivity",
+                "hall"
+              ]
+            },
+            "type": "object",
+            "maxProperties": 3,
+            "minProperties": 0,
+            "title": "Measurements"
+          },
+          "algorithm": {
+            "type": "string",
+            "enum": [
+              "verified-sequential-v2",
+              "legacy-sequential-v1"
+            ],
+            "title": "Algorithm",
+            "default": "verified-sequential-v2"
+          },
+          "values": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "maxProperties": 64,
+            "minProperties": 0,
+            "title": "Values"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model",
+          "fit_mode",
+          "start",
+          "min_temperature_k",
+          "max_temperature_k",
+          "measurements",
+          "values"
+        ],
+        "title": "FitStabilityRequest",
+        "description": "A converged verified fit's request, as it was sent, and `values`, every parameter of the mode\nas that fit returned them, in core units.",
+        "examples": [
+          {
+            "band_1_degeneracy": 1.0,
+            "band_2_degeneracy": 1.0,
+            "bounds": {
+              "band_gap": {
+                "lower": 0.0,
+                "upper": 4000.0
+              },
+              "fermi_energy": {
+                "lower": -3000.0,
+                "upper": 3000.0
+              },
+              "m_eff": {
+                "lower": -3.0,
+                "upper": 3.0
+              }
+            },
+            "fit_mode": "dpb_s",
+            "max_temperature_k": 500.0,
+            "measurements": {
+              "seebeck": {
+                "temperature_k": [
+                  100.0,
+                  200.0,
+                  300.0,
+                  400.0,
+                  500.0
+                ],
+                "values": [
+                  0.0002,
+                  0.00023,
+                  8.9e-05,
+                  3.8e-05,
+                  2.1e-05
+                ]
+              }
+            },
+            "min_temperature_k": 100.0,
+            "model": "dpb",
+            "start": {
+              "band_gap": 1000.0,
+              "fermi_energy": -100.0,
+              "m_eff": 1.01
+            }
           }
         ]
       },
@@ -7107,6 +9262,58 @@
             "type": "string",
             "title": "Model"
           },
+          "parameterization": {
+            "type": "string",
+            "enum": [
+              "legacy_fermi",
+              "explicit_density_v1",
+              "explicit_fermi_v1"
+            ],
+            "title": "Parameterization",
+            "default": "legacy_fermi"
+          },
+          "band_configuration": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "vb_vb",
+                  "vb_cb",
+                  "cb_cb"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Band Configuration"
+          },
+          "net_electron_density_per_m3": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net Electron Density Per M3"
+          },
+          "carrier_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "p",
+                  "n"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carrier Type"
+          },
           "scattering": {
             "anyOf": [
               {
@@ -7244,7 +9451,7 @@
             "type": "string",
             "title": "Core Version",
             "description": "Core software version for provenance, not certification.",
-            "default": "0.3.3"
+            "default": "0.4.2"
           }
         },
         "type": "object",
@@ -7255,11 +9462,94 @@
         "title": "HealthResponse",
         "examples": [
           {
-            "core_version": "0.3.3",
+            "core_version": "0.4.2",
             "status": "ok",
             "version": "1.0.0"
           }
         ]
+      },
+      "Identifiability": {
+        "properties": {
+          "parameters": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Parameters"
+          },
+          "singular_values": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Singular Values"
+          },
+          "rank_deficient": {
+            "type": "boolean",
+            "title": "Rank Deficient"
+          },
+          "noise_model": {
+            "type": "string",
+            "const": "residual_rms_per_quantity",
+            "title": "Noise Model"
+          },
+          "noise": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "propertyNames": {
+              "enum": [
+                "seebeck",
+                "resistivity",
+                "hall"
+              ]
+            },
+            "type": "object",
+            "title": "Noise"
+          },
+          "errors_assessed": {
+            "type": "boolean",
+            "title": "Errors Assessed"
+          },
+          "assessed": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Assessed"
+          },
+          "correlations": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Correlations"
+          },
+          "by_parameter": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ParameterIdentifiability"
+            },
+            "type": "object",
+            "title": "By Parameter"
+          }
+        },
+        "type": "object",
+        "required": [
+          "parameters",
+          "singular_values",
+          "rank_deficient",
+          "noise_model",
+          "noise",
+          "errors_assessed",
+          "assessed",
+          "correlations",
+          "by_parameter"
+        ],
+        "title": "Identifiability",
+        "description": "Local identifiability at a fit result; see `seeband_core.identifiability`.\n\n`parameters` names the columns of the Jacobian, in order, after leaving out parameters at a\nbound. `singular_values` are those of the full column-scaled, standardised Jacobian, largest\nfirst. `correlations` is over the parameters left after the rank test, in `assessed` order, and\nis empty when there are fewer than two. `noise` is the standard deviation of each quantity, in\nits core unit."
       },
       "InterpolatedResponse": {
         "properties": {
@@ -7507,6 +9797,42 @@
         ],
         "title": "KnownIssueResponse",
         "description": "A known error of the calculations in this mode. Clients show `message_key` through i18n.\n\nEmpty `scattering` means every type. `curve_kinds` lists the curves it applies to, and empty\nmeans none. Empty `columns` means every curve of those kinds. `condition`, if present, limits it\nto some inputs. `fixed_by` is the issue in this repository that removes it."
+      },
+      "LegacyDpbPoint": {
+        "properties": {
+          "parameters": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "maxProperties": 64,
+            "minProperties": 0,
+            "title": "Parameters"
+          },
+          "m1": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "M1"
+          },
+          "band_1_degeneracy": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Band 1 Degeneracy"
+          },
+          "band_2_degeneracy": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Band 2 Degeneracy"
+          }
+        },
+        "type": "object",
+        "required": [
+          "parameters",
+          "m1",
+          "band_1_degeneracy",
+          "band_2_degeneracy"
+        ],
+        "title": "LegacyDpbPoint"
       },
       "MeasuredPointsResponse": {
         "properties": {
@@ -7761,6 +10087,217 @@
         "title": "NumericalGuessFound",
         "description": "Seebeck-only estimate; mass magnitude remains a reference value."
       },
+      "ParameterDomain": {
+        "properties": {
+          "lower": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lower"
+          },
+          "upper": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upper"
+          },
+          "inclusive": {
+            "type": "boolean",
+            "title": "Inclusive",
+            "default": true
+          },
+          "empty": {
+            "type": "boolean",
+            "title": "Empty",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "ParameterDomain",
+        "examples": [
+          {
+            "empty": false,
+            "inclusive": false,
+            "upper": 1000.0
+          }
+        ]
+      },
+      "ParameterIdentifiability": {
+        "properties": {
+          "identification": {
+            "type": "string",
+            "enum": [
+              "identified",
+              "weakly_identified",
+              "not_determined",
+              "not_assessed"
+            ],
+            "title": "Identification"
+          },
+          "reasons": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "rank_deficient",
+                "error_above_100_percent",
+                "error_above_10_percent",
+                "error_above_half_bound_width",
+                "correlation_above_0_99",
+                "no_derivative"
+              ]
+            },
+            "type": "array",
+            "title": "Reasons",
+            "default": []
+          },
+          "standard_error": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Standard Error"
+          },
+          "relative_error": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relative Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "identification"
+        ],
+        "title": "ParameterIdentifiability",
+        "description": "`standard_error` is in the parameter's core unit; `relative_error` is that over its scale.\n\nThe scale is |value|, or for an energy with an arbitrary origin at least the highest measured\ntemperature in K; see `seeband_core.identifiability`.\n\nBoth are local Gauss–Newton estimates under the stated noise model, conditional on the\nparameters left out, None where not assessed. They are not confidence intervals (#182)."
+      },
+      "ParameterProfile": {
+        "properties": {
+          "parameter": {
+            "type": "string",
+            "title": "Parameter"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/ProfilePoint"
+            },
+            "type": "array",
+            "title": "Points"
+          },
+          "lower": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lower"
+          },
+          "upper": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upper"
+          },
+          "lower_end": {
+            "type": "string",
+            "enum": [
+              "crossed",
+              "bound",
+              "not_reached",
+              "solve_not_converged",
+              "budget"
+            ],
+            "title": "Lower End"
+          },
+          "upper_end": {
+            "type": "string",
+            "enum": [
+              "crossed",
+              "bound",
+              "not_reached",
+              "solve_not_converged",
+              "budget"
+            ],
+            "title": "Upper End"
+          },
+          "lowest_delta_chi_square": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lowest Delta Chi Square"
+          },
+          "centre_excess": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Centre Excess"
+          },
+          "better_start": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Better Start"
+          }
+        },
+        "type": "object",
+        "required": [
+          "parameter",
+          "points",
+          "lower",
+          "upper",
+          "lower_end",
+          "upper_end",
+          "lowest_delta_chi_square",
+          "centre_excess"
+        ],
+        "title": "ParameterProfile",
+        "description": "The profile of one parameter. `points` are sorted by value and include the centre.\n\n`lower` and `upper` are where the increase passes the threshold, None unless that side ended\n`crossed`. See the module docstring for `lowest_delta_chi_square`, `centre_excess` and\n`better_start`; the first two are None when the solve at the centre did not converge."
+      },
       "ParameterResponse": {
         "properties": {
           "name": {
@@ -7828,6 +10365,21 @@
           "bounds_editable": {
             "type": "boolean",
             "title": "Bounds Editable"
+          },
+          "exploration_bounds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BoundsResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "exploration_by_branch": {
+            "type": "boolean",
+            "title": "Exploration By Branch",
+            "default": false
           }
         },
         "type": "object",
@@ -7847,7 +10399,7 @@
           "bounds_editable"
         ],
         "title": "ParameterResponse",
-        "description": "One parameter of a fit mode.\n\n`display_range` is the control's range as a user sees it, and `core_range` is the same range in\nthe core units of requests and results. Use these two, and do not calculate core values from the\nscales: `display_scale` and `fit_scale`, from control units in `value_range`, are there for\ninformation, as the desktop divides where a multiplication would change the last bit.\n\nIn each range, `step` is the desktop's keyboard increment, not a grid: values between steps are\nvalid, and the default or maximum need not lie on a step.\n\n`scattering` lists the types the parameter applies to, and empty means all of them. A mode with\nno choice of scattering uses all its parameters, whatever they list. A `fixed` parameter is set\nby the user, and a fit does not change it. Requests hold every parameter of a mode, including\nthose of other scattering types.\n\n`unit` is the unit of the scaled value, and can be `dimensionless` or `unknown`. `display_unit`\nis the one a user sees, and `display_factor` goes from the one to the other: an energy in K is\nshown in eV. `display_range` is already in `display_unit`. `fit_bounds` is in core units, and is\nleft out for a parameter that a fit does not change. `meaning` is English text, for a client\nwith no translation."
+        "description": "One parameter of a fit mode.\n\n`display_range` is the control's range as a user sees it, and `core_range` is the same range in\nthe core units of requests and results. Use these two, and do not calculate core values from the\nscales: `display_scale` and `fit_scale`, from control units in `value_range`, are there for\ninformation, as the desktop divides where a multiplication would change the last bit.\n\nIn each range, `step` is the desktop's keyboard increment, not a grid: values between steps are\nvalid, and the default or maximum need not lie on a step.\n\n`scattering` lists the types the parameter applies to, and empty means all of them. A mode with\nno choice of scattering uses all its parameters, whatever they list. A `fixed` parameter is set\nby the user, and a fit does not change it. Requests hold every parameter of a mode, including\nthose of other scattering types. C and D are required only for mixed transport.\n\n`unit` is the unit of the scaled value, and can be `dimensionless` or `unknown`. `display_unit`\nis the one a user sees, and `display_factor` goes from the one to the other: an energy in K is\nshown in eV. `display_range` is already in `display_unit`. `fit_bounds` is in core units, and is\nleft out for a parameter that a fit does not change. `meaning` is English text, for a client\nwith no translation.\n\n`exploration_bounds` is the wide exploration preset in core units (#261): numerical allowances a\nuser may choose as bounds, which say nothing of a sample, whether a parabolic band suits it, or\nits valley counts. With `exploration_by_branch`, it bounds the magnitude of a signed mass on the\nbranch of its start value's sign, as a fit keeps that branch: [lower, upper] for a positive\nstart and [-upper, -lower] for a negative one. For a `fixed` parameter, it is the range a typed\nvalue may take beyond `display_range`, of either sign with `exploration_by_branch`. Left out\nwhere there is no preset."
       },
       "ParseRequest": {
         "properties": {
@@ -8096,6 +10648,97 @@
         "title": "Prediction",
         "description": "The net's prediction as it is, in core units, before any rounding or limits."
       },
+      "ProfilePoint": {
+        "properties": {
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "delta_chi_square": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delta Chi Square"
+          }
+        },
+        "type": "object",
+        "required": [
+          "value",
+          "delta_chi_square"
+        ],
+        "title": "ProfilePoint",
+        "description": "The profiled parameter's `value`, in its core unit, and the chi^2 increase there.\n\n`delta_chi_square` is None where the solve did not converge."
+      },
+      "RangeComparison": {
+        "properties": {
+          "finding": {
+            "type": "string",
+            "enum": [
+              "consistent",
+              "range_dependent",
+              "at_bound",
+              "conditional",
+              "not_assessed"
+            ],
+            "title": "Finding"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "change": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change"
+          },
+          "standard_error": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Standard Error"
+          },
+          "ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ratio"
+          }
+        },
+        "type": "object",
+        "required": [
+          "finding"
+        ],
+        "title": "RangeComparison",
+        "description": "How one parameter changed on a sub-range, in its core unit.\n\n`ratio` is |change| over the sub-range fit's local standard error, None where that is not\nassessed."
+      },
       "ReadyResponse": {
         "properties": {
           "status": {
@@ -8170,6 +10813,93 @@
         ],
         "title": "RmseResponse",
         "description": "`value` is null where the result is not finite, as when the model has no finite value."
+      },
+      "SubRangeFit": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "enum": [
+              "lower",
+              "upper"
+            ],
+            "title": "Name"
+          },
+          "min_temperature_k": {
+            "type": "number",
+            "title": "Min Temperature K"
+          },
+          "max_temperature_k": {
+            "type": "number",
+            "title": "Max Temperature K"
+          },
+          "points": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "enum": [
+                "seebeck",
+                "resistivity",
+                "hall"
+              ]
+            },
+            "type": "object",
+            "title": "Points"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "converged",
+                  "iteration_limit",
+                  "stopped",
+                  "failed",
+                  "stalled"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "skipped": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "too_few_points",
+                  "not_converged",
+                  "budget"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skipped"
+          },
+          "by_parameter": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/RangeComparison"
+            },
+            "type": "object",
+            "title": "By Parameter"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "min_temperature_k",
+          "max_temperature_k",
+          "points",
+          "status",
+          "skipped",
+          "by_parameter"
+        ],
+        "title": "SubRangeFit",
+        "description": "A refit on `min_temperature_k` to `max_temperature_k`. `skipped` says why it has no fit.\n\n`points` is the number of points of each quantity in the sub-range."
       },
       "ValueRangeResponse": {
         "properties": {

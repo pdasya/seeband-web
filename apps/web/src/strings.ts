@@ -4,7 +4,75 @@
  * Add new text here rather than in a component, so that U3 can move it all at once.
  */
 export const STRINGS = {
+  explicitDpb: {
+    unoccupiedBands:
+      "For VB + VB, set E_F below the higher valence-band edge. For CB + CB, set E_F above the lower conduction-band edge.",
+    carrierMismatch:
+      "The chosen E_F gives the opposite carrier excess to the session's carrier type. Adjust E_F.",
+    fermiRepresentation: "Explicit bands · Fermi energy",
+    carrierType: "Carrier type",
+    fermiHint:
+      "Set E_F relative to Band 1 in Parameters. For VB + CB, E_F may lie inside the band gap.",
+    fermiIdentity: (configuration: string, carrier?: string) =>
+      `Parameterization: explicit_fermi_v1; configuration: ${configuration}${carrier === undefined ? "" : `; carrier type: ${carrier}`}`,
+
+    archivedDensity: "Archived fixed-density session",
+    representationLabel: "Representation",
+    densityMeaning: "Signed net electron density n − p",
+    densitySymbol: "n − p",
+    // As written in exported files, in plain ASCII.
+    densityUnit: "m^-3",
+    verifiedMethod: "Explicit bands use the verified joint method.",
+    configuration: "Band configuration",
+    bandLabel: (band: number, kind: string) => `Band ${band} (${kind})`,
+    configurations: { vb_vb: "VB + VB", vb_cb: "VB + CB", cb_cb: "CB + CB" },
+    density: "Net electron density n − p (m⁻³)",
+    densityRequired:
+      "The saved carrier balance is incompatible with the band configuration.",
+    migrationTitle: "Convert historical DPB session",
+    migrationHint:
+      "Confirm the positive single-valley mass and both valley multiplicities, excluding spin. Saved multiplicities may have been defaults. Original inputs and fit results are preserved; new fits use fresh bounds.",
+    mass: "Single-valley |m₁| (mₑ)",
+    hallMassConvention: "Saved Hall mass convention",
+    chooseHallMassConvention: "Choose the saved mass convention",
+    singleValleyMass: "Single-valley mass",
+    allValleyMass: "All-valley density-of-states mass",
+    savedHallMass: (mass: string, multiplicity: string) =>
+      `Saved Hall |m₁|: ${mass} mₑ; saved N₁: ${multiplicity}.`,
+    hallMassHint:
+      "Confirm the convention used when this mass was saved. Core version 0.3.0 alone does not identify it. An all-valley mass is divided by the saved N₁^(2/3); the single-valley value used for conversion is shown below. This converts the saved point and does not guarantee reproduction of older Hall curves.",
+    confirm: "Confirm scale and convert",
+    cancel: "Cancel",
+    migrationFailed:
+      "Conversion failed. Check the legacy mass ratio and absolute scale, then retry.",
+    legacyResult:
+      "Original historical session and fit (legacy parameterization)",
+    identity: (configuration: string, density: number) =>
+      `Parameterization: explicit_density_v1; configuration: ${configuration}; net electron density: ${density} m⁻³`,
+  },
   appName: "SeeBand",
+  calculation: {
+    affectedList: (temperatures: readonly string[]) =>
+      `${temperatures.join("; ")} K`,
+    affectedRange: (first: string, last: string, count: number) =>
+      `${first}–${last} K (${count} affected temperatures)`,
+    previous:
+      "Showing the previous calculation while the current values are unavailable.",
+    reasons: {
+      zero_measured_value:
+        "A measured value is zero, so the percentage RMSE is undefined.",
+      non_finite_result: "The calculation returned a non-finite value.",
+      no_carriers:
+        "Too few carriers at these temperatures for a representable resistivity or Hall coefficient.",
+      calculation_failed: "The calculation failed for these values.",
+    },
+    curveUnavailable: (quantity: string, temperatures: string) =>
+      `${quantity}: model curve unavailable at ${temperatures}. Gaps are left in the curve.`,
+    rmseUnavailable: (quantity: string, temperatures: string) =>
+      `RMSE, ${quantity}: unavailable at ${temperatures}. The model curve has its own availability.`,
+  },
+  // The link that the header's logo and name make, for a screen reader.
+  appHomeLabel: "SeeBand, overview",
   appStage: "web · prototype",
   skipToContent: "Skip to content",
   navigation: {
@@ -20,10 +88,21 @@ export const STRINGS = {
     fixed: "not fitted",
     held: "held",
     hold: (symbol: string) => `Hold ${symbol} at its value in a fit`,
+    carried: (symbols: string, model: string) =>
+      `${symbols} taken from ${model}, with any bounds and holds.`,
+    fermiReference:
+      "E_F counts from the band edge in SPB and from the top of band 1 in DPB, so check it.",
     about: (symbol: string) => `About ${symbol}`,
+    // The admissible E_F of two bands of one type, rounded inward to 4 digits, with its unit.
+    fermiBelow: (value: string) =>
+      `Transport needs E_F below ${value}. Above it both valence bands are full at T = 0, so the model has no holes.`,
+    fermiAbove: (value: string) =>
+      `Transport needs E_F above ${value}. Below it both conduction bands are empty at T = 0, so the model has no carriers.`,
     // How a parameter is written. Any other shows its name, so a new one needs no change here.
     symbols: {
       band_mass: "m",
+      mass_ratio: "m₂/m₁",
+      band_offset_k: "Δ",
       m_eff: "m₂/m₁",
       band_gap: "E_g",
       fermi_energy: "E_F",
@@ -41,6 +120,9 @@ export const STRINGS = {
     boundsDone: "Done",
     closeBounds: "Close",
     defaultBounds: "Default bounds",
+    explorationBounds: "Wide exploration bounds",
+    explorationHint:
+      "Wide exploration bounds are numerical allowances for a first look: band-edge separation ±5 eV, E_F ±8 eV, masses 0,005 to 100 mₑ on the sign of their start, |m₂/m₁| 0,001 to 1000, A 10⁻⁶ to 10¹⁰ S/m, F the same divided by 300 K, B and G 10⁻⁴ to 10⁴. They say nothing of your sample: whether a parabolic band applies, which bounds suit it and how many valleys it has stay your judgment. Far from the defaults, deep Fermi-integral tails and the chemical-potential solve can fail or be unreliable. Start values, holds and N₁, N₂ stay as they are, and Default bounds restores the historical ones.",
     boundsHint:
       "What a fit of this mode may reach. Values do not move with them, and each slider follows.",
     boundLowerTitle: "Lower",
@@ -62,13 +144,15 @@ export const STRINGS = {
     scatteringNames: {
       acPh: "Acoustic phonons (acPh)",
       dis: "Alloy disorder (dis)",
+      acPhDis: "Acoustic phonons + alloy disorder (acPhDis)",
       ionized: "Ionized impurities",
     },
     disabledReason: "not available until a known error is fixed.",
     disabledReasons: {},
-    degeneracyHint: "Band degeneracies are not fitted.",
+    degeneracyHint:
+      "Valley multiplicities are positive integers and are not fitted.",
     degeneracyInvalid:
-      "N₁ and N₂ must be above 0. The last valid value stays in use.",
+      "N₁ and N₂ must be positive integers. The last valid value stays in use.",
     range: "Fit range, K",
     rangeMin: "Lower bound, K",
     rangeMax: "Upper bound, K",
@@ -117,6 +201,8 @@ export const STRINGS = {
       "The curve of a run could not be calculated, so its RMSE and curve are missing.",
   },
   session: {
+    archivedDpb:
+      "Historical DPB settings are archived with the original session. Switching to DPB starts fresh explicit bands; the active SPB settings and result stay in use. To convert a historical DPB state, save that state with DPB selected in the original application, then open that file here.",
     open: "Open session",
     openHint:
       "Load a session file saved with Session to file, in place of this session",
@@ -129,6 +215,8 @@ export const STRINGS = {
       not_a_session: "This file is not a SeeBand session file.",
       newer_version:
         "This session file comes from a newer version of SeeBand Web. Open it there.",
+      unsupported_version:
+        "This session file holds a band composition session, which this version of SeeBand Web cannot open.",
       invalid:
         "This session file is damaged, or misses parts, so it was not opened.",
       checksum:
@@ -416,11 +504,15 @@ export const STRINGS = {
       band_1_energy_k: "Band 1",
       band_2_energy_k: "Band 2",
       fermi_energy_k: "E_F",
+      fermi_energy_lower_k: "E_F lower endpoint",
+      fermi_energy_upper_k: "E_F upper endpoint",
     },
+    wavevectorAxis: "k",
     diagramDescription: "Local parabolic band energies against wavevector",
+    diagramShape: "The diagram shows the shape of the bands; k has no scale.",
     diagramReferenceMass:
       "The curvature scale is illustrative. Without Hall data the size of band 1's mass is not set by the data, so it is assumed to be mₑ.",
-    wavevectorAxis: "k, nm⁻¹",
+    wavevectorWithUnit: (unit: string) => `k (${unit})`,
     axes: {
       seebeck: "S, µV/K",
       resistivity: "ρ, µΩ·m",
@@ -429,29 +521,20 @@ export const STRINGS = {
       energy: (unit: string) => `E, ${unit}`,
       conductivity: "σ, S/m",
       thermalConductivity: "κ_e, W/(m·K)",
-      lorenz: "L / L₀",
-      carrierConcentration: "n, cm⁻³",
+      lorenz: "L / (10⁻⁸ W·Ω/K²)",
+      carrierConcentration: "n (holes < 0), cm⁻³",
     },
     quantityTabs: {
       seebeck: {
         description: "Chart of S against temperature",
-        noDataTitle: "No data for this quantity",
-        noDataText:
-          "Load a file or assign a column in the single-file mapping.",
         notInMode: "The S model is not calculated in this fit mode.",
       },
       resistivity: {
         description: "Chart of ρ against temperature",
-        noDataTitle: "No data for this quantity",
-        noDataText:
-          "Load a file or assign a column in the single-file mapping.",
         notInMode: "The ρ model is not calculated in this fit mode.",
       },
       hall: {
         description: "Chart of R_H against temperature",
-        noDataTitle: "No R_H(T) data",
-        noDataText:
-          "Load a Hall coefficient file (m³/C). R_H sets the overall scale E = m₁^(3/2) and determines the absolute mass m₁.",
         notInMode: "The R_H model is not calculated in this fit mode.",
       },
     },
@@ -461,6 +544,8 @@ export const STRINGS = {
     bandEdge: "band edge",
     band1Top: "band 1 top",
     band2Bottom: "band 2 bottom (E_g)",
+    band1Edge: "band 1 edge",
+    band2Edge: "band 2 edge (Δ)",
     bandsDescription:
       "Chart of the total S and the contribution of each band against temperature",
     totalS: "Total S",
@@ -469,6 +554,14 @@ export const STRINGS = {
     notInThisMode: {
       title: "Not available in this mode",
       text: "This fit mode has no such curve.",
+    },
+    modelLoading: {
+      title: "Loading the model",
+      text: "The model curve appears once the model descriptions have loaded.",
+    },
+    noModelCurve: {
+      title: "No model curve",
+      text: "This fit mode is unavailable, or the temperature range is not set, so no curve is calculated.",
     },
     unavailable: {
       single_band: {
@@ -484,20 +577,23 @@ export const STRINGS = {
         text: "The desktop application has no such curve for this model.",
       },
     },
-    thermalConductivity: "κ_e",
-    thermalConductivityDescription: "Chart of κ_e against temperature",
+    thermalConductivity: "κ_e = LσT",
+    thermalConductivitySommerfeld: "κ_e = L₀σT, L₀ constant",
+    thermalConductivityDescription:
+      "Chart of κ_e against temperature, from the model L and from the constant L₀",
     lorenz: "L",
-    lorenzEffective: "Effective L = κ_e/(σT)",
+    lorenzDegenerate: "degenerate limit",
+    lorenzNondegenerate: "nondegenerate limit",
     lorenzDescription:
-      "Chart of the Lorenz number against temperature, in units of L₀",
+      "Chart of the Lorenz number against temperature, in 10⁻⁸ W·Ω/K²",
     lorenzNote:
-      "L = κ_e/(σT), in units of L₀ = π²/3 (k_B/e)² = 2,44 × 10⁻⁸ W·Ω/K². It tends to L₀ for a degenerate band, and for a nondegenerate one to 2 (k_B/e)² with acoustic phonons or alloy disorder and to 4 (k_B/e)² with ionized impurities.",
+      "L = κ_e/(σT). It tends to L₀ = π²/3 (k_B/e)² = 2.44 × 10⁻⁸ W·Ω/K² for a degenerate band, and for a nondegenerate one to 2 (k_B/e)² = 1.49 × 10⁻⁸ W·Ω/K² with acoustic phonons or alloy disorder and to 4 (k_B/e)² = 2.97 × 10⁻⁸ W·Ω/K² with ionized impurities.",
     lorenzTwoBandsNote:
-      "The solid line is the effective L = κ_e/(σT), with the bipolar part, which can rise far above either band's; the dashed lines are each band's own L. All in units of L₀ = π²/3 (k_B/e)² = 2,44 × 10⁻⁸ W·Ω/K².",
+      "The solid line is L = w₁L₁ + w₂L₂, each band's own L, the dashed lines, weighted by wᵢ = σᵢ/σ. It leaves out the bipolar heat current. The grey lines are one band's degenerate and nondegenerate limits.",
     thermalConductivityNote:
-      "The electronic part only, with the bipolar part in a two-band model. The lattice part is not modelled.",
+      "The electronic part only, without the bipolar part; the lattice part is not modelled. The dashed line uses the constant L₀ = 2.44 × 10⁻⁸ W·Ω/K² with the same σ, for comparison.",
     carrierConcentrationDescription:
-      "Chart of the carrier concentration of each band against temperature",
+      "Chart of the carrier concentration of each band against temperature. Electron densities are positive and hole densities negative.",
     carrierConcentrationRelative:
       "With no R_H data, n uses m₁ = 1, so its size is not measured. Compare the bands, not the values.",
     band1: "band 1",
@@ -533,6 +629,7 @@ export const STRINGS = {
   status: {
     running: "Fitting…",
     settled: "Numerically settled",
+    settledAtBound: "Settled at a bound",
     stalled: "Numerical fit stalled",
     converged: "Stopped by its rule",
     // A single-pass legacy fit: its solver returned, with no rule of the fit's own to name.
@@ -558,6 +655,8 @@ export const STRINGS = {
         cycle_or_stall: "Cycle or stall detected",
         derivative_search_stall:
           "A better trial could not pass derivative validation",
+        non_finite_prediction:
+          "A stage optimum left another quantity without a finite value, as when a band vanishes",
         callback: "Stopped by request",
         sweep_budget: "Iteration budget reached",
         evaluation_budget: "Evaluation budget reached",
@@ -579,12 +678,122 @@ export const STRINGS = {
         "Fit-input residuals (including interpolated points when used)",
       unavailable: "not defined for a zero signal",
       unidentified: (names: string) => `Not identified: ${names}`,
+      identifiability: {
+        title:
+          "Local identifiability, from the Jacobian of all fitted data at these values",
+        condition: (ratio: string) =>
+          `Smallest to largest singular value: ${ratio}`,
+        rankDeficient:
+          "Rank deficient: some combination of parameters has no effect on the data.",
+        noise:
+          "Noise level of each quantity estimated from its own residuals, so it includes any model error. Standard errors are local estimates, not confidence intervals, and hold any parameter at a bound or held where it is, so they can be too small.",
+        exact:
+          "A quantity fits exactly, so standard errors are not assessed; rank and correlations still are.",
+        parameter: (symbol: string, error: string | null, finding: string) =>
+          error === null
+            ? `${symbol}: ${finding}`
+            : `${symbol}: relative standard error ${error} %; ${finding}`,
+        identification: {
+          identified: "no sign of weak determination",
+          weakly_identified: "weakly determined",
+          not_determined: "not determined",
+          not_assessed: "not assessed",
+        },
+        reasons: {
+          rank_deficient: "no independent effect on the data",
+          error_above_100_percent: "error above 100 %",
+          error_above_10_percent: "error above 10 %",
+          error_above_half_bound_width: "error above half the bound width",
+          correlation_above_0_99: "|correlation| above 0.99",
+          no_derivative: "no derivative within the bounds",
+        },
+        correlated: (first: string, second: string, value: string) =>
+          `Correlation of ${first} and ${second}: ${value}`,
+      },
+      stability: {
+        run: "Check profiles and fit-range stability",
+        running: "Checking…",
+        hint: "Refits these data on a lower and an upper part of the temperature range, and profiles each weakly determined parameter. It runs as a fit does and takes up to a few minutes. The values of this fit do not change.",
+        failed: (message: string) => `The check failed: ${message}`,
+        progress: {
+          centre: "Refitting from these values…",
+          sub_range: "Refitting on a sub-range…",
+          profile: (symbol: string) => `Profiling ${symbol}…`,
+        },
+        centreNotConverged: (status: string) =>
+          `The refit from these values ended as “${status}”, so nothing else was assessed.`,
+        incomplete:
+          "Time ran out before every check ended; only what ended is shown.",
+        subRangesTitle: "Fit-range stability",
+        subRangeName: { lower: "Lower part", upper: "Upper part" },
+        subRange: (name: string, from: string, to: string, outcome: string) =>
+          `${name}, ${from} to ${to} K: ${outcome}`,
+        skipped: {
+          too_few_points: "too few points, not refitted",
+          not_converged: "the refit did not converge",
+          budget: "not refitted, time ran out",
+        },
+        converged: "converged",
+        change: (symbol: string, change: string, finding: string) =>
+          `${symbol}: changed by ${change}; ${finding}`,
+        ratio: (ratio: string) => `${ratio} standard errors`,
+        findings: {
+          consistent: "within 3 standard errors",
+          range_dependent: "depends on the fit range",
+          at_bound: "ended at a bound",
+          conditional:
+            "not judged, as another parameter ended at a bound on this part",
+          not_assessed: "no standard error to compare with",
+        },
+        rangeDependent: (symbols: string) =>
+          `Depends on the fit range: ${symbols}. These values describe the chosen range, not the sample as a whole.`,
+        noRangeDependence:
+          "No parameter moved by more than 3 standard errors on either part. This does not show that the model describes the sample.",
+        profilesTitle:
+          "Profiles: where all the data fit worse by Δχ² = 3.84 with the parameter held",
+        profilesNote:
+          "Each profile holds one parameter and refits all others to all the data together, with the noise level above fixed. These ranges show how far the data hold a parameter; they are not confidence intervals.",
+        noProfiles: "No parameter was flagged, so none was profiled.",
+        profile: (symbol: string, lower: string, upper: string) =>
+          `${symbol}: ${lower} to ${upper}`,
+        ends: {
+          bound: "the bound (bounded by the range)",
+          not_reached: "not reached in the steps taken",
+          solve_not_converged: "unknown, a refit did not converge",
+          budget: "unknown, time ran out",
+        },
+        betterStart: (symbol: string, value: string, delta: string) =>
+          `With ${symbol} held at ${value}, all the data fit better than at this result, by Δχ² = ${delta}. This result is not the best fit within the bounds.`,
+        useStart: "Use these values as the start",
+        useStartHint:
+          "Using them replaces the start values and clears this result; run the fit again to refit from them with the same method and bounds.",
+      },
       notAssessed:
         "Physical adequacy and parameter uncertainty have not been assessed.",
       stalled:
         "The numerical fit stalled. These are usable endpoint values, not a converged result.",
       settled:
         "The numerical stop criteria were met; physical adequacy and uncertainty have not been assessed.",
+      boundLimited: (names: string) =>
+        `The bounds of ${names} hold this fit: the stage that fits each of them would still improve past its bound, with the other parameters held where they are. The fit stopped there, so better values may exist inside or beyond the bounds. Widen these bounds if the physics allows it, or try other starts.`,
+      boundLimitedShort: (names: string) => `Limited by the bounds of ${names}`,
+    },
+    review: {
+      title: "Accept the fit assumptions",
+      hint: "A fit stays within these bounds and uses these valley multiplicities. The values shown are starting assumptions, not values for your sample: enter your own or accept them as they are.",
+      hintNoValleys:
+        "A fit stays within these bounds. The values shown are starting assumptions, not values for your sample: enter your own or accept them as they are.",
+      valleys: "Valley multiplicities, N₁ and N₂",
+      fixed: "fixed by this mode",
+      notEvidence:
+        "Accepting them records what the fit assumes. Neither valid inputs nor a converged fit show that the model describes the sample.",
+      again:
+        "The bounds or multiplicities changed since they were accepted, so Run fit asks again.",
+      accept: "Accept and run fit",
+      cancel: "Cancel",
+      close: "Close",
+      pending:
+        "Run fit first asks you to accept the bounds and multiplicities.",
     },
     pageTitle: "Model fit",
     data: "Data",
@@ -651,6 +860,12 @@ export const STRINGS = {
         "The model gave values that are not finite during the fit.",
       "The fit encountered band parameters with no finite chemical potential.":
         "The fit encountered band parameters with no finite chemical potential. Check the band parameters and their bounds.",
+      "The fit started from a zero band mass, which has no finite chemical potential.":
+        "The start band mass is 0, which has no finite chemical potential. Start from a nonzero mass.",
+      "The fit started from a Fermi energy outside the band selected by the mass sign, which has no finite chemical potential.":
+        "At T = 0 the band has no carriers with the start values. Start from E_F above 0 for m > 0, or below 0 for m < 0.",
+      "The fit started from a Fermi energy at or above the higher edge of two valence bands, which has no finite chemical potential.":
+        "At T = 0 neither valence band has hole carriers with the start values. Start from E_F below the higher band edge, max(0, E_g).",
       "The chemical-potential balance could not be verified during the fit.":
         "The fit could not verify the chemical-potential balance to numerical precision.",
       "The fit reached its limit of function evaluations.":
@@ -684,6 +899,8 @@ export const STRINGS = {
     rmse: "RMSE",
     degeneracySymbol: "N₁, N₂",
     degeneracyMeaning: "band degeneracies",
+    degeneracyOf: (band: 1 | 2) =>
+      `band degeneracies ${band === 1 ? "N₁" : "N₂"}`,
     noRmse: "The RMSE appears here once measurements are loaded.",
     rmseNotFinite: "not finite",
     rmseFailed: "The RMSE could not be calculated for the current values.",
@@ -715,6 +932,8 @@ export const STRINGS = {
         "When E_F is at the band edge or outside the band, SPB has zero carrier density at T = 0 and cannot calculate a curve.",
       "known_issue.hall_dis_no_reference":
         "This fit fails on the desktop, and runs here with other bounds of G, so there is no desktop result to compare with.",
+      "known_issue.dpb_ionized_acoustic_weight":
+        "Signed-mass DPB weighs band 2 for ionized impurities with the acoustic-phonon mass law, B·N₂/N₁·m₁/m₂, and B's default bounds keep it near 1. Equal impurity scattering in both bands needs B = (m₂/m₁)². Widen B's bounds, or use explicit band configurations, to fit that weight. S-only fixes B at 1.",
       "known_issue.interpolation_extrapolates":
         "Interpolation made up points beyond the data, and they count in the RMSE and in a fit.",
     },
@@ -812,21 +1031,25 @@ export const STRINGS = {
     curves: {
       electrical_conductivity_s_per_m: "Electrical conductivity [S/m]",
       thermal_conductivity_w_per_m_k:
-        "Electronic thermal conductivity [W/(m*K)]",
+        "Electronic thermal conductivity, without bipolar part [W/(m*K)]",
       lorenz_number_w_ohm_per_k2:
-        "Lorenz number L = kappa_e/(sigma*T) [W*Ohm/K^2]",
+        "Lorenz number L, without bipolar part [W*Ohm/K^2]",
       lorenz_number_band_1_w_ohm_per_k2: "Lorenz number of band 1 [W*Ohm/K^2]",
       lorenz_number_band_2_w_ohm_per_k2: "Lorenz number of band 2 [W*Ohm/K^2]",
+      lorenz_number_degenerate_limit_w_ohm_per_k2:
+        "Degenerate limit of one band's Lorenz number [W*Ohm/K^2]",
+      lorenz_number_nondegenerate_limit_w_ohm_per_k2:
+        "Nondegenerate limit of one band's Lorenz number [W*Ohm/K^2]",
+      thermal_conductivity_sommerfeld_w_per_m_k:
+        "Electronic thermal conductivity with constant L0 [W/(m*K)]",
       seebeck_v_per_k: "Total Seebeck coefficient [V/K]",
       seebeck_band_1_v_per_k: "Seebeck coefficient of band 1 [V/K]",
       seebeck_band_2_v_per_k: "Seebeck coefficient of band 2 [V/K]",
       carrier_concentration_band_1_per_cm3:
-        "Carrier concentration of band 1 [1/cm^3]",
+        "Carrier concentration of band 1, holes negative [1/cm^3]",
       carrier_concentration_band_2_per_cm3:
-        "Carrier concentration of band 2 [1/cm^3]",
+        "Carrier concentration of band 2, holes negative [1/cm^3]",
     },
-    relativeToL0: (column: string) =>
-      `${column.replace(/ \[W\*Ohm\/K\^2\]$/, "")} / L0, L0 = pi^2/3 (k_B/e)^2 = 2.44e-8 W*Ohm/K^2`,
     // Curves of an energy, which the API gives in K, in the unit the screen shows them in.
     energyCurves: {
       chemical_potential_k: (unit: string) => `Chemical potential [${unit}]`,
@@ -853,6 +1076,7 @@ export const STRINGS = {
         estimated: "estimated",
         at_bound: "at bound",
         not_determined: "not determined by the data",
+        weakly_identified: "weakly determined by the data",
         did_not_move: "did not move from its start",
         not_assessed: "not assessed",
       },
@@ -905,6 +1129,8 @@ export const STRINGS = {
       bound: (symbol: string, lower: string, upper: string, custom: boolean) =>
         `${symbol} ${lower} to ${upper}${custom ? " (set by the user)" : ""}`,
       bounds: (bounds: string) => `Bounds: ${bounds}`,
+      accepted: (valleys: boolean) =>
+        `Accepted by the user before the fit: these bounds${valleys ? " and the valley multiplicities N₁ and N₂" : ""}. This records what the fit assumes, not that the model describes the sample`,
       held: (symbols: string) => `Held at their values: ${symbols}`,
       massBranch:
         "The legacy loop also keeps m2/m1 on the sign of its start, and with N2/N1 other than 1 its bounds apply to m2/m1 divided by N2/N1",
@@ -1056,6 +1282,7 @@ export const STRINGS = {
         estimated: "estimated",
         at_bound: "at bound",
         not_determined: "not determined by the data",
+        weakly_identified: "weakly determined by the data",
         did_not_move: "did not move from its start",
         not_assessed: "not assessed",
       },

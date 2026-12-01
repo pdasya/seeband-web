@@ -23,14 +23,26 @@ BY_BAND_COLUMNS = {
 }
 MU = {"chemical_potential": ["chemical_potential_k"]}
 SIGMA = {"electrical_conductivity": ["electrical_conductivity_s_per_m"]}
-KAPPA = {"thermal_conductivity": ["thermal_conductivity_w_per_m_k"]}
-# R11: L = κ_e/(σT), not a window of the desktop, and for two bands each band's own L.
-L_ONE = {"lorenz_number": ["lorenz_number_w_ohm_per_k2"]}
+# κ_e = LσT, without a bipolar part, and κ_e = L₀σT with the constant L₀.
+KAPPA = {
+    "thermal_conductivity": [
+        "thermal_conductivity_w_per_m_k",
+        "thermal_conductivity_sommerfeld_w_per_m_k",
+    ]
+}
+# R11: L = κ_e/(σT), not a window of the desktop, for two bands each band's own L and the
+# not the bipolar part, and one band's degenerate and nondegenerate limits.
+L_LIMITS = [
+    "lorenz_number_degenerate_limit_w_ohm_per_k2",
+    "lorenz_number_nondegenerate_limit_w_ohm_per_k2",
+]
+L_ONE = {"lorenz_number": ["lorenz_number_w_ohm_per_k2", *L_LIMITS]}
 L_TWO = {
     "lorenz_number": [
         "lorenz_number_w_ohm_per_k2",
         "lorenz_number_band_1_w_ohm_per_k2",
         "lorenz_number_band_2_w_ohm_per_k2",
+        *L_LIMITS,
     ]
 }
 TOTAL_S = {"seebeck": ["seebeck_v_per_k"]}
@@ -102,11 +114,11 @@ REFUSED: dict[str, dict[str, str]] = {
 }
 SCATTERING: dict[str, tuple[str | None, ...]] = {
     "spb_s": (None,),
-    "spb_s_rho": ("acPh", "dis", "ionized"),
-    "spb_s_rho_rh": ("acPh", "dis", "ionized"),
+    "spb_s_rho": ("acPh", "dis", "acPhDis", "ionized"),
+    "spb_s_rho_rh": ("acPh", "dis", "acPhDis", "ionized"),
     "dpb_s": (None,),
-    "dpb_s_rho": ("acPh", "dis", "ionized"),
-    "dpb_s_rho_rh": ("acPh", "dis", "ionized"),
+    "dpb_s_rho": ("acPh", "dis", "acPhDis", "ionized"),
+    "dpb_s_rho_rh": ("acPh", "dis", "acPhDis", "ionized"),
 }
 
 
@@ -291,10 +303,10 @@ def test_bad_parameters_are_reported_before_an_unavailable_curve(client: TestCli
 @pytest.mark.parametrize(
     ("fit_mode_id", "scattering", "kind", "issue"),
     [
-        ("spb_s_rho", "ionized", "electrical_conductivity", "acphdis_curve_scale"),
-        ("spb_s_rho", "ionized", "thermal_conductivity", "acphdis_curve_scale"),
-        ("dpb_s_rho", "ionized", "seebeck_by_band", "acphdis_curve_scale"),
-        ("dpb_s_rho", "ionized", "electrical_conductivity_by_band", "acphdis_curve_scale"),
+        ("spb_s_rho", "acPhDis", "electrical_conductivity", "acphdis_curve_scale"),
+        ("spb_s_rho", "acPhDis", "thermal_conductivity", "acphdis_curve_scale"),
+        ("dpb_s_rho", "acPhDis", "seebeck_by_band", "acphdis_curve_scale"),
+        ("dpb_s_rho", "acPhDis", "electrical_conductivity_by_band", "acphdis_curve_scale"),
     ],
 )
 def test_corrected_scaling_curves_have_no_obsolete_flag(

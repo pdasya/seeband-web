@@ -5,6 +5,8 @@ import { MODELS } from "../../e2e/support/models";
 
 import {
   editableParameters,
+  entryRange,
+  explorationBounds,
   withCustomRange,
   coreToDisplay,
   isShownValue,
@@ -86,6 +88,7 @@ describe("parameterValues", () => {
       "band_mass",
       "fermi_energy",
       "A",
+      "C",
       "F",
     ]);
     expect(values.band_mass).toBe(-1);
@@ -209,7 +212,8 @@ describe("shortened", () => {
 });
 
 describe("typedDisplayValue", () => {
-  const mass = parameter("spb_s", "band_mass");
+  // Fitted, so typed within its control: a fixed SPB mass may go further, see entryRange.
+  const mass = parameter("spb_s_rho_rh", "band_mass");
 
   test("takes a number within the range, between steps too", () => {
     expect(typedDisplayValue(mass, "-3")).toBe(-3);
@@ -287,8 +291,9 @@ describe("editableParameters", () => {
     ]);
   });
 
-  test("leaves out fixed bounds, and what a fit does not change", () => {
-    expect(names("spb_s_rho", "acPh")).toEqual(["fermi_energy"]);
+  test("leaves out what a fit does not change", () => {
+    // SPB A and F take a researcher's bounds since #261.
+    expect(names("spb_s_rho", "acPh")).toEqual(["fermi_energy", "A"]);
     expect(names("spb_s", null)).toEqual(["fermi_energy"]);
   });
 
@@ -312,12 +317,12 @@ describe("withCustomRange", () => {
     const next = withCustomRange(parameter, { lower: 500, upper: 4000 });
     // In eV, as an energy is shown: 500 K and 4000 K.
     expect(next.display_range).toMatchObject({
-      minimum: 0.04308666631,
-      maximum: 0.34469333048,
+      minimum: 0.04308666631072589,
+      maximum: 0.34469333048580714,
     });
     expect(next.display_range.step).toBe(parameter.display_range.step);
     expect(next.core_range).toEqual(parameter.core_range);
-    expect(parameter.display_range.maximum).toBe(0.25851999786);
+    expect(parameter.display_range.maximum).toBe(0.25851999786435537);
   });
 });
 
@@ -333,3 +338,154 @@ function scaledParameter() {
     display_range: { minimum: 0, maximum: 3, step: 0.01, default: 1 },
   };
 }
+
+test("virgin Fermi starts follow configuration, offset and mode without becoming saved edits", () => {
+  const selection = {
+    parameterization: "explicit_fermi_v1" as const,
+    bandConfiguration: "vb_cb" as const,
+  };
+  for (const id of ["dpb_s", "dpb_s_rho", "dpb_s_rho_rh"]) {
+    const description = mode(id);
+    const saved = { band_gap: 700 };
+    expect(parameterValues(description, saved, selection).fermi_energy).toBe(
+      -100,
+    );
+    expect(
+      parameterValues(description, saved, {
+        ...selection,
+        bandConfiguration: "cb_cb",
+      }).fermi_energy,
+    ).toBe(100);
+    expect(
+      parameterValues(description, saved, {
+        ...selection,
+        bandConfiguration: "vb_vb",
+      }).fermi_energy,
+    ).toBe(600);
+    expect(saved).toEqual({ band_gap: 700 });
+  }
+  expect(
+    parameterValues(mode("dpb_s"), { band_gap: -700 }, selection).fermi_energy,
+  ).toBe(-800);
+  expect(
+    parameterValues(
+      mode("dpb_s"),
+      { band_gap: -700, fermi_energy: -40 },
+      selection,
+    ).fermi_energy,
+  ).toBe(-40);
+  expect(
+    parameterValues(mode("dpb_s"), undefined, {
+      ...selection,
+      parameterization: "explicit_density_v1",
+    }).fermi_energy,
+  ).toBe(-100);
+});
+
+test("scattering overrides add editable structural inputs without changing other laws", () => {
+  const base = mode("dpb_s_rho");
+  const b = parameter("dpb_s_rho", "B");
+  const structural = {
+    ...b,
+    role: "fixed" as const,
+    bounds_editable: false,
+    fit_bounds: null,
+  };
+  const description = {
+    ...base,
+    parameter_overrides: { ionized: [structural] },
+  };
+  expect(
+    visibleParameters(description, "ionized").find((p) => p.name === "B")?.role,
+  ).toBe("fixed");
+  expect(
+    editableParameters(description, "ionized").some(
+      ({ parameter }) => parameter.name === "B",
+    ),
+  ).toBe(false);
+  expect(
+    visibleParameters(description, "acPh").find((p) => p.name === "B")?.role,
+  ).toBe("fitted");
+  const sOnly = {
+    ...mode("dpb_s"),
+    parameter_overrides: { ionized: [structural] },
+  };
+  expect(visibleParameters(sOnly, "ionized").some((p) => p.name === "B")).toBe(
+    true,
+  );
+  expect(parameterValues(sOnly, { B: 4 }, { scattering: "ionized" }).B).toBe(4);
+});
+
+describe("explorationBounds (#261)", () => {
+  test("a 3 eV gap lies inside the preset, outside the historical bounds", () => {
+    const gap = parameter("dpb_s", "band_gap");
+    const preset = explorationBounds(gap, 1000);
+    expect(preset).not.toBeNull();
+    expect(coreToDisplay(gap, preset?.upper ?? 0)).toBeCloseTo(5, 10);
+    expect(coreToDisplay(gap, preset?.lower ?? 0)).toBeCloseTo(-5, 10);
+    const threeEv = displayToCore(gap, 3);
+    expect(threeEv).toBeGreaterThan(gap.fit_bounds?.upper ?? Infinity);
+    expect(threeEv).toBeLessThan(preset?.upper ?? 0);
+    // Its control follows the preset, so the typed 3 eV is taken as it stands.
+    expect(
+      typedDisplayValue(withCustomRange(gap, preset ?? undefined), "3"),
+    ).toBe(3);
+    expect(typedDisplayValue(gap, "3")).toBeNull();
+  });
+
+  test("a signed mass keeps the branch of its start", () => {
+    const ratio = parameter("dpb_s", "m_eff");
+    expect(explorationBounds(ratio, 1.01)).toEqual({
+      lower: 0.001,
+      upper: 1000,
+    });
+    expect(explorationBounds(ratio, -0.5)).toEqual({
+      lower: -1000,
+      upper: -0.001,
+    });
+    const mass = parameter("spb_s_rho_rh", "band_mass");
+    expect(explorationBounds(mass, -1)).toEqual({ lower: -100, upper: -0.005 });
+    expect(explorationBounds(parameter("dpb_s_rho_rh", "m1"), 1)).toEqual({
+      lower: 0.005,
+      upper: 100,
+    });
+  });
+
+  test("SPB amplitudes take bounds, and C has no preset", () => {
+    const rows = editableParameters(mode("spb_s_rho"), "acPhDis").map(
+      ({ parameter: p }) => [p.name, explorationBounds(p, 1)],
+    );
+    expect(Object.fromEntries(rows)).toEqual({
+      fermi_energy: expect.any(Object) as unknown,
+      A: { lower: 1e-6, upper: 1e10 },
+      C: null,
+    });
+    expect(explorationBounds(parameter("spb_s_rho", "F"), 1)).toEqual({
+      lower: 1e-6 / 300,
+      upper: 1e10 / 300,
+    });
+  });
+});
+
+describe("entryRange", () => {
+  test("a fixed SPB mass may be typed up to 100 mₑ of either sign", () => {
+    const mass = parameter("spb_s", "band_mass");
+    expect(mass.role).toBe("fixed");
+    expect(entryRange(mass)).toEqual({ minimum: -100, maximum: 100 });
+    expect(typedDisplayValue(mass, "-100")).toBe(-100);
+    expect(typedDisplayValue(mass, "42,5")).toBe(42.5);
+    expect(typedDisplayValue(mass, "101")).toBeNull();
+    // The slider keeps its own range, and a key steps from a typed value without dropping it.
+    expect(mass.display_range.maximum).toBe(3);
+    expect(steppedDisplayValue(mass, 50, 1)).toBe(50.01);
+    expect(steppedDisplayValue(mass, 100, 1)).toBe(100);
+  });
+
+  test("a fitted parameter is typed within its control", () => {
+    const gap = parameter("dpb_s", "band_gap");
+    expect(entryRange(gap)).toEqual({
+      minimum: gap.display_range.minimum,
+      maximum: gap.display_range.maximum,
+    });
+  });
+});

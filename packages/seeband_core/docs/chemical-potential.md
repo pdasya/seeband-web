@@ -31,6 +31,28 @@ a finite root exists only when E_F < max(0, E_g). Invalid domains are
 rejected. For example, r = 1.01, E_g = 1000 K, E_F = 0 and N = 1
 give a root close to the midpoint of the gap at 50 K.
 
+### Admissible domains and their edges (P15)
+
+The conserved target is the T = 0 density. Where it is zero for bands of
+one carrier type, every finite μ gives a positive population at T > 0, so no
+finite root exists. The edges belong to the no-root side.
+
+| Model and bands                     | Finite root exists | No-root code                          |
+| ----------------------------------- | ------------------ | ------------------------------------- |
+| SPB, any nonzero m                  | sign(m) E_F > 0    | `chemical_potential_spb_fermi_energy` |
+| DPB, r > 0 (valence and conduction) | always             | none                                  |
+| DPB, r < 0 (two valence bands)      | E_F < max(0, E_g)  | `chemical_potential_dpb_fermi_energy` |
+| SPB m = 0 or DPB r = 0              | never              | `chemical_potential_zero_mass`        |
+
+Explicit DPB bands use their own codes, listed in the
+[API README](../../../apps/api/README.md). `tests/test_no_root_domain.py` checks
+each edge, points 1e-9 K inside it against an independent mpmath density, and
+roots across the whole E_F range for r > 0. A Fermi energy inside a band but
+so close to its edge that the T = 0 density underflows, such as 1e-300 K,
+has a root analytically; it fails as a numerical `ChemicalPotentialError`,
+not as a no-root domain. These domains follow from the implemented
+parabolic-band balance; they still await physicist confirmation (#106).
+
 ## Numerical checks
 
 The solver uses `scipy.optimize.brentq` on the signed normalized balance,
@@ -51,6 +73,24 @@ the midpoint in units of T and certifies the final rounded μ. Other density
 balances still require a normal binary64 scale. Accept a root only with
 absolute normalized residual at most 1e-12. Bracketing failure, iteration
 failure, nonfinite values or an excessive residual raise an explicit error.
+
+A DPB balance with a nonzero target is solved as a shift from the band edge
+nearest E_F: from 0 for band 1, or from E_g for band 2 (P34, #264). μ and
+μ − E_g are each formed from that shift in one rounding, and the certificate
+is the residual of exactly those two values. A few kelvin from a distant
+edge, for example μ − E_g ≈ 2 K at E_g ≈ 5.7·10⁴ K and T ≈ 2.75 K, one float
+of absolute μ moves the density by about 2·10⁻¹² relative, so for some
+temperatures no absolute float meets 1e-12, while μ − E_g resolves the root to
+about 1e-16. `ChemicalPotentialResult.band_2_offset_k` returns μ − E_g, and
+`dpb_chemPot_vs_temp` returns an `EdgeReferencedPotential`: an array of
+absolute μ that also carries it. Transport reads band 2's reduced energy
+through `band_2_offset`, which uses the carried offset only for the gap it
+was solved with. Arithmetic, indexing and copies give a plain absolute μ, so
+a stale offset is never read. Explicit DPB does the same for its band 2
+edge: when the first root is nearer that edge, it is solved again as a shift
+from it, and transport reads each band's certified μ − edge. The tolerance
+is unchanged. When even the edge coordinate cannot meet it, the error says
+that no representable chemical potential meets the density tolerance.
 
 When the opposite-sign bands have equal density-of-states normalization
 and the target is zero, the representable midpoint is an exact root by
@@ -77,8 +117,9 @@ boundary may be moved outside the domain by SciPy's initial inward adjustment.
 That numerical initialization failure is reported explicitly; the wrapper
 does not change coordinates, solver or bounds to force an interior point.
 
-Invalid starts and numerical failures become fit status `failed` with the
-fixed safe message. A calculation with an uncertifiable density root fails
+Invalid starts and numerical failures become fit status `failed` with a
+fixed safe message. A start in a no-root domain gets a message naming that
+domain. A calculation with an uncertifiable density root fails
 the whole request with HTTP 422; there are no partial density-root arrays.
 This is an intentional contract change from legacy 200/null responses.
 Numeric values from exceptions are not copied into fit messages or logs.

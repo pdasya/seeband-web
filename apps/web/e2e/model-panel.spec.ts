@@ -72,24 +72,24 @@ test("starts as the design does, with options from the API", async ({
   await expect(page.getByLabel("Upper bound, K")).toHaveValue("800");
 });
 
-test("SPB S + ρ + R_H can be chosen after P4 and P12", async ({ page }) => {
+test("SPB S + ρ + RH can be chosen after P4 and P12", async ({ page }) => {
   await open(page);
 
   await page.getByRole("radio", { name: "SPB" }).click();
 
-  const hall = mode(page, "S + ρ + R_H");
+  const hall = mode(page, "S + ρ + RH");
   await expect(hall).toBeEnabled();
   await hall.click();
   await expect(hall).toBeChecked();
   await expect(page.getByText(/fails on the desktop/)).toHaveCount(0);
 });
 
-test("DPB's S + ρ + R_H can be chosen, with no such text", async ({ page }) => {
+test("DPB's S + ρ + RH can be chosen, with no such text", async ({ page }) => {
   await open(page);
 
-  await mode(page, "S + ρ + R_H").click();
+  await mode(page, "S + ρ + RH").click();
 
-  await expect(mode(page, "S + ρ + R_H")).toBeChecked();
+  await expect(mode(page, "S + ρ + RH")).toBeChecked();
   await expect(page.getByText(/known error/)).toHaveCount(0);
 });
 
@@ -110,7 +110,7 @@ test("S-only modes offer scattering and SPB has no degeneracy", async ({
 
 test("each model keeps its own choices", async ({ page }) => {
   await open(page);
-  await mode(page, "S + ρ + R_H").click();
+  await mode(page, "S + ρ + RH").click();
   await page.getByRole("combobox", { name: "Scattering" }).click();
   await page.getByRole("option", { name: /Ionized impurities/ }).click();
   await page.getByLabel("N₂").fill("3");
@@ -121,7 +121,7 @@ test("each model keeps its own choices", async ({ page }) => {
   await mode(page, "S + ρ").click();
 
   await page.getByRole("radio", { name: "DPB" }).click();
-  await expect(mode(page, "S + ρ + R_H")).toBeChecked();
+  await expect(mode(page, "S + ρ + RH")).toBeChecked();
   await expect(
     page.getByRole("combobox", { name: "Scattering" }),
   ).toContainText("Ionized impurities");
@@ -177,8 +177,8 @@ test("missing data are named for the mode, and go as data load", async ({
   await expect(page.getByRole("note")).toHaveCount(0);
   await expect(note).toHaveText("Missing data: S, ρ");
 
-  await mode(page, "S + ρ + R_H").click();
-  await expect(note).toHaveText("Missing data: S, ρ, R_H");
+  await mode(page, "S + ρ + RH").click();
+  await expect(note).toHaveText("Missing data: S, ρ, RH");
 
   await page
     .locator('input[type="file"]')
@@ -188,7 +188,7 @@ test("missing data are named for the mode, and go as data load", async ({
       mimeType: "text/plain",
       buffer: Buffer.from("T S\n100 1\n"),
     });
-  await expect(note).toHaveText("Missing data: ρ, R_H");
+  await expect(note).toHaveText("Missing data: ρ, RH");
 
   await mode(page, "S").click();
   await expect(note).toHaveCount(0);
@@ -229,7 +229,7 @@ test("a range that holds reaches interpolation, and one that does not says so", 
   await expect(page.getByText("Fit range 50–600 K")).toBeVisible();
 });
 
-for (const value of ["0.5", "2.5"]) {
+for (const value of ["1", "3"]) {
   test(`a degeneracy of ${value} is kept`, async ({ page }) => {
     await open(page);
 
@@ -248,7 +248,7 @@ for (const value of ["0.5", "2.5"]) {
   });
 }
 
-for (const value of ["0", "-1", "", "abc"]) {
+for (const value of ["0", "-1", "0.5", "2.5", "", "abc"]) {
   test(`a degeneracy of "${value}" says so and stays out of the session`, async ({
     page,
   }) => {
@@ -264,7 +264,9 @@ for (const value of ["0", "-1", "", "abc"]) {
       "aria-invalid",
       "false",
     );
-    await expect(page.getByRole("alert")).toContainText("must be above 0");
+    await expect(page.getByRole("alert")).toContainText(
+      "must be positive integers",
+    );
 
     await page.getByRole("link", { name: "Results", exact: true }).click();
     await page.getByRole("link", { name: "Model fit" }).click();
@@ -446,7 +448,7 @@ test("the choices stay when moving to another screen and back", async ({
 });
 
 test("descriptions that cannot load say so", async ({ page }) => {
-  await page.route("**/api/models", (route) =>
+  await page.route(/\/api\/models(?:\?.*)?$/, (route) =>
     route.fulfill({
       status: 400,
       json: { code: "x", message: "SECRET-VALUE", details: [] },
@@ -487,7 +489,7 @@ test("the choice of bands has no visible label, and keeps its name", async ({
   await expect(page.getByText("Fit mode", { exact: true })).toBeVisible();
 });
 
-test("ionized impurities are available in both models and S-only modes", async ({
+test("mixed scattering and ionized impurities are separate choices in both models and S-only modes", async ({
   page,
 }) => {
   await open(page);
@@ -495,7 +497,15 @@ test("ionized impurities are available in both models and S-only modes", async (
     await page.getByRole("radio", { name: model, exact: true }).click();
     await mode(page, "S").click();
     await page.getByRole("combobox", { name: "Scattering" }).click();
-    await expect(page.getByRole("option", { name: /acPhDis/ })).toHaveCount(0);
+    await page.getByRole("option", { name: /acPhDis/ }).click();
+    await expect(
+      page.getByRole("combobox", { name: "Scattering" }),
+    ).toContainText("acPhDis");
+    for (const name of ["A", "B", "C", "D"])
+      await expect(
+        page.getByRole("textbox", { name, exact: true }),
+      ).toHaveCount(0);
+    await page.getByRole("combobox", { name: "Scattering" }).click();
     await page.getByRole("option", { name: "Ionized impurities" }).click();
     await expect(
       page.getByRole("combobox", { name: "Scattering" }),

@@ -42,8 +42,10 @@ from seeband_api.fit_runner import (
     FitRunnerDep,
 )
 from seeband_api.fit_worker import run_fit
+from seeband_api.models import BoundsResponse
 from seeband_api.request_checks import (
     MAX_PARAMETERS,
+    BandInputs,
     FiniteFloat,
     MaxPointsDep,
     Measurements,
@@ -80,11 +82,18 @@ class BoundsInput(BaseModel):
         return self
 
 
-class FitApiRequest(BaseModel):
+class FitApiRequest(BandInputs):
     """What to fit.
 
     `start` holds every parameter of the mode in core units, including those of other scattering
-    types. `bounds` overrides the description's bounds for fitted parameters, in core units.
+    types. C and D are required only for mixed transport.
+    `bounds` holds the bounds the researcher accepted for every fitted parameter that is not held,
+    in core units. A request must name them all, even where they equal the description's
+    `fit_bounds`, so that no fit runs on bounds nobody chose; a bound the description does not let
+    change must be sent as it stands there. `band_1_degeneracy` and `band_2_degeneracy`, the valley
+    multiplicities N1 and N2, are required by a mode with `degeneracy` for the same reason, and a
+    mode without one takes only 1 or none. Accepting them says what the fit assumes, not that the
+    model describes the sample.
     `measurements` holds each quantity of the mode, and only points from `min_temperature_k` to
     `max_temperature_k`, inclusive, enter the fit. `extrapolated` says that interpolation made up
     some of these points, so that the result says so too.
@@ -100,9 +109,15 @@ class FitApiRequest(BaseModel):
                     "model": "dpb",
                     "fit_mode": "dpb_s",
                     "start": {"m_eff": 1.01, "band_gap": 1000.0, "fermi_energy": -100.0},
-                    "bounds": {"band_gap": {"lower": 0.0, "upper": 4000.0}},
+                    "bounds": {
+                        "m_eff": {"lower": -3.0, "upper": 3.0},
+                        "band_gap": {"lower": 0.0, "upper": 4000.0},
+                        "fermi_energy": {"lower": -3000.0, "upper": 3000.0},
+                    },
                     "min_temperature_k": 100.0,
                     "max_temperature_k": 500.0,
+                    "band_1_degeneracy": 1.0,
+                    "band_2_degeneracy": 1.0,
                     "measurements": {
                         "seebeck": {
                             "temperature_k": [100.0, 200.0, 300.0, 400.0, 500.0],
@@ -114,7 +129,6 @@ class FitApiRequest(BaseModel):
         }
     )
 
-    model: str
     fit_mode: str
     scattering: str | None = None
     start: ParameterValues
@@ -123,8 +137,8 @@ class FitApiRequest(BaseModel):
     )
     min_temperature_k: PositiveFloat
     max_temperature_k: PositiveFloat
-    band_1_degeneracy: PositiveFloat = 1.0
-    band_2_degeneracy: PositiveFloat = 1.0
+    band_1_degeneracy: PositiveFloat | None = None
+    band_2_degeneracy: PositiveFloat | None = None
     extrapolated: Annotated[bool, Field(strict=True)] = False
     held: list[str] = Field(default_factory=list, max_length=MAX_HELD)
     measurements: Measurements
@@ -135,6 +149,20 @@ class FitApiRequest(BaseModel):
         if self.min_temperature_k >= self.max_temperature_k:
             raise ValueError("min_temperature_k must be below max_temperature_k")
         return self
+
+
+class AcceptedAssumptions(BaseModel):
+    """The assumptions a fit ran on, as its request accepted them, in core units.
+
+    `bounds` holds those of every parameter the fit found, and `band_1_degeneracy` and
+    `band_2_degeneracy`, N1 and N2, are left out for a mode without valley multiplicities. They
+    record what the result rests on. Neither they nor a converged fit show that the model
+    describes the sample.
+    """
+
+    bounds: dict[str, BoundsResponse]
+    band_1_degeneracy: float | None = None
+    band_2_degeneracy: float | None = None
 
 
 class FitResponse(BaseModel):
@@ -159,10 +187,16 @@ class FitResponse(BaseModel):
     applies of: `held`; `fixed`, not fitted in this mode or scattering; `not_assessed`, a failed
     fit or a stage it never reached; `at_bound`; `not_assessed`, a stage with no more points than
     parameters, or a legacy error that is not finite; `not_determined`, the data do not depend on
-    it; `not_assessed`, any other of a fit that did not converge; `did_not_move`, within 1e-9
-    relative of its start; and `estimated`, which means only that no signal said otherwise. None
-    says that a value is right. `uncertainty` is `not_assessed` for every fit until confidence
-    intervals exist (#182).
+    it, or a converged fit's identifiability assessment found a rank-deficient direction or a
+    relative standard error above 100 %; `not_assessed`, any other of a fit that did not converge;
+    `did_not_move`, within 1e-9 relative of its start; `weakly_identified`, a relative standard
+    error above 10 %, one above half the bound width, or |correlation| above 0.99; and
+    `estimated`, which means only that no signal said otherwise. None says that a value is right.
+    `diagnostics.identifiability` holds that assessment for a converged verified fit: the joint
+    Jacobian's singular values, local Gauss–Newton standard errors under a noise level estimated
+    from each quantity's residuals, and correlations, conditional on parameters at a bound or
+    held. These are not confidence intervals.
+    `uncertainty` is `not_assessed` for every fit until confidence intervals exist (#182).
 
     `last_changes` holds, for an iterative legacy fit, the relative change of each parameter of
     its loop in the last iteration, as its stop rule compared it with the mode's `threshold`; the
@@ -171,6 +205,8 @@ class FitResponse(BaseModel):
     the first change of m_eff compares with its start divided by N2/N1, so it reads too large
     (#85). At `iteration_limit` the loop fits S once more after these changes, so m_eff, E_g and
     E_F are from that stage. Otherwise it is empty.
+
+    `accepted` holds the bounds and valley multiplicities the request accepted.
     """
 
     model_config = ConfigDict(
@@ -211,6 +247,7 @@ class FitResponse(BaseModel):
     parameter_status: dict[str, ParameterStatus]
     uncertainty: Literal["not_assessed"] = "not_assessed"
     last_changes: dict[str, float | None] = Field(default_factory=dict)
+    accepted: AcceptedAssumptions | None = None
 
 
 class FitStarted(BaseModel):
@@ -296,23 +333,87 @@ def _refuse(details: list[ErrorDetail]) -> ApiError:
 
 
 def _check_bounds(body: FitApiRequest, fit_mode: FitMode) -> list[ErrorDetail]:
-    specs = {spec.name: spec for spec in fit_mode.parameters}
-    in_scattering = {
-        spec.name
-        for spec in fit_mode.parameters_for(body.scattering if fit_mode.scattering else None)
-    }
+    # check_scattering has passed, so these are the parameters of the chosen scattering.
+    specs = {spec.name: spec for spec in fit_mode.parameters_for(body.scattering)}
     details = []
     for name in body.bounds:
         spec = specs.get(name)
-        if spec is None or spec.fit_bounds is None or name not in in_scattering:
+        if spec is None or spec.fit_bounds is None:
             details.append(
                 invalid("parameter_not_fitted", "This fit does not fit it", ["bounds", name])
             )
-        elif not spec.bounds_editable:
+        elif body.scattering == "acPhDis" and name in ("C", "D") and body.bounds[name].lower < 0:
+            details.append(
+                invalid(
+                    "negative_bound",
+                    "Use a nonnegative scattering ratio",
+                    ["bounds", name, "lower"],
+                )
+            )
+        elif not spec.bounds_editable and (
+            body.bounds[name].lower != spec.fit_bounds.lower
+            or body.bounds[name].upper != spec.fit_bounds.upper
+        ):
             details.append(
                 invalid("bounds_not_editable", "These bounds are fixed", ["bounds", name])
             )
+    # A fit runs only on bounds a researcher accepted, so the server supplies none of its own.
+    for spec in fit_mode.parameters_for(body.scattering):
+        if (
+            spec.role == "fitted"
+            and spec.fit_bounds is not None
+            and spec.name not in body.held
+            and spec.name not in body.bounds
+        ):
+            details.append(
+                invalid(
+                    "missing_bounds",
+                    "Choose or accept fit bounds for this parameter",
+                    ["bounds", spec.name],
+                )
+            )
+    # An amplitude is never negative, in any model; SPB A and F take bounds since #261.
+    magnitudes = (
+        ("mass_ratio", "m1", "A", "F", "B", "G")
+        if body.explicit_settings() is not None
+        else ("A", "F")
+    )
+    for name in magnitudes:
+        if name in body.bounds and body.bounds[name].lower < 0:
+            details.append(
+                invalid(
+                    "negative_bound",
+                    "Use nonnegative bounds for magnitudes",
+                    ["bounds", name, "lower"],
+                )
+            )
     return details
+
+
+def _degeneracies(body: FitApiRequest, fit_mode: FitMode) -> tuple[float, float]:
+    """N1 and N2 as the core takes them: 1 for a mode without valley multiplicities."""
+    if fit_mode.degeneracy is None:
+        return 1.0, 1.0
+    assert body.band_1_degeneracy is not None and body.band_2_degeneracy is not None
+    return body.band_1_degeneracy, body.band_2_degeneracy
+
+
+def _check_degeneracy(body: FitApiRequest, fit_mode: FitMode) -> list[ErrorDetail]:
+    if fit_mode.degeneracy is None:
+        return check_degeneracy(
+            1.0 if body.band_1_degeneracy is None else body.band_1_degeneracy,
+            1.0 if body.band_2_degeneracy is None else body.band_2_degeneracy,
+            fit_mode,
+        )
+    # As with bounds, a fit does not run on multiplicities that nobody chose.
+    return [
+        invalid("missing_degeneracy", "Choose or accept the valley multiplicity", [field])
+        for field, value in (
+            ("band_1_degeneracy", body.band_1_degeneracy),
+            ("band_2_degeneracy", body.band_2_degeneracy),
+        )
+        if value is None
+    ]
 
 
 def _check_held(body: FitApiRequest, fit_mode: FitMode) -> list[ErrorDetail]:
@@ -351,8 +452,21 @@ def _finite(parameters: Mapping[str, float]) -> dict[str, float | None]:
     }
 
 
-def _to_response(result: FitResult) -> FitResponse:
+def _accepted(request: FitRequest, multiplicities: bool) -> AcceptedAssumptions:
+    return AcceptedAssumptions(
+        bounds={
+            name: BoundsResponse(lower=bounds.lower, upper=bounds.upper)
+            for name, bounds in request.bounds.items()
+            if name not in request.held
+        },
+        band_1_degeneracy=request.band_1_degeneracy if multiplicities else None,
+        band_2_degeneracy=request.band_2_degeneracy if multiplicities else None,
+    )
+
+
+def _to_response(result: FitResult, accepted: AcceptedAssumptions | None = None) -> FitResponse:
     return FitResponse(
+        accepted=accepted,
         parameters=_finite(result.parameters),
         status=result.status,
         iterations=result.iterations,
@@ -369,16 +483,26 @@ def _to_response(result: FitResult) -> FitResponse:
 
 
 def _to_core_request(body: FitApiRequest, max_points: int) -> tuple[str, FitRequest]:
-    description, fit_mode = find_mode(body.model, body.fit_mode, "invalid_fit", "Invalid fit")
+    description, fit_mode = find_mode(
+        body.model, body.fit_mode, "invalid_fit", "Invalid fit", body.explicit_settings()
+    )
     scattering_details = check_scattering(body.scattering, fit_mode)
     details = [
         *scattering_details,
-        *check_degeneracy(body.band_1_degeneracy, body.band_2_degeneracy, fit_mode),
-        *check_parameter_names(list(body.start), "start", fit_mode),
+        *_check_degeneracy(body, fit_mode),
+        *check_parameter_names(list(body.start), "start", fit_mode, body.scattering),
         *_check_measurements(body, fit_mode),
         *check_point_counts(body.measurements, max_points),
     ]
-    if body.scattering == "ionized" and body.algorithm != "verified-sequential-v2":
+    if body.explicit_settings() is not None and body.algorithm != "verified-sequential-v2":
+        details.append(
+            invalid(
+                "unsupported_algorithm",
+                "Explicit bands require verified-sequential-v2",
+                ["algorithm"],
+            )
+        )
+    elif body.scattering == "ionized" and body.algorithm != "verified-sequential-v2":
         details.append(
             invalid(
                 "unsupported_algorithm",
@@ -408,14 +532,16 @@ def _to_core_request(body: FitApiRequest, max_points: int) -> tuple[str, FitRequ
             )
         measurements[quantity] = inside
 
+    band_1, band_2 = _degeneracies(body, fit_mode)
     return description.id, FitRequest(
         fit_mode=fit_mode.id,
         measurements=measurements,
         start=body.start,
         bounds={name: Bounds(b.lower, b.upper) for name, b in body.bounds.items()},
         scattering=body.scattering,
-        band_1_degeneracy=body.band_1_degeneracy,
-        band_2_degeneracy=body.band_2_degeneracy,
+        explicit_bands=body.explicit_settings(),
+        band_1_degeneracy=band_1,
+        band_2_degeneracy=band_2,
         extrapolated=body.extrapolated,
         held=frozenset(body.held),
         algorithm=body.algorithm,
@@ -436,6 +562,7 @@ class _FitEventStream(EventSourceResponse):
 class _AcceptedFit:
     task: asyncio.Task[FitResult]
     events: asyncio.Queue[FitEvent | None]
+    accepted: AcceptedAssumptions
 
 
 async def _accept_fit(
@@ -448,6 +575,10 @@ async def _accept_fit(
     cancelled, at a stop of the server, the task still ends its process.
     """
     model_id, core_request = _to_core_request(body, max_points)
+    _, fit_mode = find_mode(
+        body.model, body.fit_mode, "invalid_fit", "Invalid fit", body.explicit_settings()
+    )
+    accepted = _accepted(core_request, fit_mode.degeneracy is not None)
     events: asyncio.Queue[FitEvent | None] = asyncio.Queue()
 
     def on_iteration(update: IterationUpdate) -> None:
@@ -465,15 +596,17 @@ async def _accept_fit(
     )
     task.add_done_callback(lambda _: events.put_nowait(None))
     try:
-        yield _AcceptedFit(task, events)
+        yield _AcceptedFit(task, events, accepted)
     finally:
         task.cancel()
         await asyncio.wait([task])
 
 
-def _last_event(task: asyncio.Task[FitResult]) -> FitEvent:
+def _last_event(
+    task: asyncio.Task[FitResult], accepted: AcceptedAssumptions | None = None
+) -> FitEvent:
     try:
-        return FitDone(result=_to_response(task.result()))
+        return FitDone(result=_to_response(task.result(), accepted))
     except ApiError as error:
         return FitError(error=capped(error.code, error.message, error.details or []))
     except Exception as error:
@@ -501,4 +634,4 @@ def _last_event(task: asyncio.Task[FitResult]) -> FitEvent:
 async def post_fit(fit: Annotated[_AcceptedFit, Depends(_accept_fit)]) -> AsyncIterable[FitEvent]:
     while (event := await fit.events.get()) is not None:
         yield event
-    yield _last_event(fit.task)
+    yield _last_event(fit.task, fit.accepted)

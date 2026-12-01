@@ -78,7 +78,23 @@ test("has its pages in English, as static HTML", () => {
     /<h1>Parabolic band models for transport measurements<\/h1>/,
   );
   assert.match(page("index.html"), /<link rel="icon" href="\/favicon.svg"/);
-  assert.ok(statSync(join(outDir, "favicon.svg")).isFile());
+  assert.match(page("index.html"), /<link rel="icon" href="\/favicon.ico"/);
+  assert.match(
+    page("index.html"),
+    /<link rel="apple-touch-icon" href="\/apple-touch-icon.png"/,
+  );
+  for (const icon of ["favicon.svg", "favicon.ico", "apple-touch-icon.png"]) {
+    assert.ok(statSync(join(outDir, icon)).isFile(), icon);
+  }
+  // The header's link to the overview is named by what it shows, then where it goes (WCAG 2.5.3).
+  const label = /class="sb-header__home"[^>]*aria-label="([^"]*)"/.exec(
+    page("index.html"),
+  )?.[1];
+  const name = /<span class="sb-header__name"[^>]*>([^<]*)<\/span>/.exec(
+    page("index.html"),
+  )?.[1];
+  assert.ok(name, "the header shows a name");
+  assert.ok(label?.startsWith(name), `${String(label)} starts with ${name}`);
   assert.match(
     page("index.html"),
     /<a href="\/"[^>]*aria-current="page"[^>]*>Overview<\/a>/,
@@ -111,6 +127,33 @@ const mainOf = (html) => html.match(/<main[\s\S]*<\/main>/)?.[0] ?? "";
 // Visible text, with tags and Astro's attributes out of the way.
 const textOf = (html) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 
+test("a symbol's index is drawn lowered in text, and is plain in a name", () => {
+  // Text outside KaTeX's formulas, which draw their own indices.
+  const text = (html) =>
+    html
+      .replace(
+        /<span class="katex">[\s\S]*?<\/annotation><\/semantics><\/math><\/span>/g,
+        "",
+      )
+      .replace(/<script[\s\S]*?<\/script>/g, "");
+  const home = page("index.html");
+  assert.match(home, /R<sub>H<\/sub>\(T\)/);
+  assert.match(home, /aria-label="[^"]*starting at Eg, and EF between them"/);
+  for (const path of [
+    "index.html",
+    "guide/index.html",
+    "results-changed/index.html",
+    "examples/awi32/index.html",
+    "examples/si-p/index.html",
+  ]) {
+    assert.doesNotMatch(
+      text(page(path)),
+      /(?<![\w])(E_g|E_F|R_H|κ_e|k_B)(?![\w])/,
+      path,
+    );
+  }
+});
+
 test("the overview says where data go, and promises only what the app does", () => {
   const main = mainOf(page("index.html"));
   const text = textOf(main);
@@ -121,10 +164,10 @@ test("the overview says where data go, and promises only what the app does", () 
   );
   assert.match(text, /does not save them/);
   assert.match(text, /not your data/);
-  // Not delivered, or no longer offered: the browser, AI summaries, residual plots, acPhDis.
+  // Not delivered, or no longer offered: the browser, AI summaries, residual plots.
   assert.doesNotMatch(
     text,
-    /runs in the browser|\bAI\b|residuals|acPhDis|\[Repository/i,
+    /runs in the browser|\bAI\b|residuals|\[Repository/i,
   );
   // F8: the E(k) sketch, inline and labelled as one case, with no image file.
   assert.match(
@@ -220,8 +263,7 @@ test("Conventions renders its formulas, lists its sections and ties issues to th
     assert.match(conventions, new RegExp(`<code>${id}</code>`), id);
   }
   assert.match(conventions, /<h2 id="band-diagram">Band diagram<\/h2>/);
-  // No mixed scattering is offered any more; the page says so where it names it.
-  assert.match(textOfPage(conventions), /acPhDis[^.]*not offered/);
+  assert.match(textOfPage(conventions), /acPhDis[^.]*Matthiessen/);
 });
 
 test("the user guide is a page of the site, with its screenshots and corrections", () => {
@@ -496,4 +538,21 @@ test("renders formulas in MDX when built, with KaTeX's styles and no script", ()
     files(mathOutDir).filter((path) => path.endsWith(".js")).length,
     0,
   );
+  // Each size of a subscript or superscript has its rule: KaTeX renamed the class between
+  // versions, and with no rule an index is drawn at full size and clipped.
+  const sizes = new Set(
+    [
+      ...html.matchAll(/class="((?:katex-)?sizing) (reset-size\d+) (size\d+)/g),
+    ].map((m) => `.${m[1]}.${m[2]}.${m[3]}{`),
+  );
+  assert.ok(sizes.size > 0);
+  for (const rule of sizes) {
+    assert.ok(css.replaceAll(" ", "").includes(rule), rule);
+  }
+});
+
+test("KaTeX's styles come from the version that renders the formulas", () => {
+  const site = createRequire(join(SITE_DIR, "package.json"));
+  const renderer = createRequire(site.resolve("rehype-katex"));
+  assert.equal(site("katex").version, renderer("katex").version);
 });

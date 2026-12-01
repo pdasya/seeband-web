@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
@@ -364,10 +365,10 @@ describe("the parameters file", () => {
     );
     expect(lines[1]).toBe("Parameter\tValue\tStatus");
     expect(lines).toContain(
-      "E_g (position of band 2) [eV]\t0.077555999358\tat bound",
+      "E_g (position of band 2) [eV]\t0.07755599935930661\tat bound",
     );
     expect(lines.find((line) => line.startsWith("E_F"))).toMatch(
-      /\t-0.004308666631\tnot determined by the data$/,
+      /\t-0\.004308666631072589\tnot determined by the data$/,
     );
     expect(lines.at(-1)).toBe("N1, N2 (band degeneracies)\t1, 2\tfixed");
   });
@@ -381,7 +382,7 @@ describe("the parameters file", () => {
       { status: "idle" },
     ).split("\n");
     expect(lines).toContain(
-      "E_g (position of band 2) [eV]\t0.077555999358\tnot fitted yet",
+      "E_g (position of band 2) [eV]\t0.07755599935930661\tnot fitted yet",
     );
     expect(lines.some((line) => line.endsWith("\tfitted"))).toBe(false);
   });
@@ -395,7 +396,7 @@ describe("the parameters file", () => {
       { status: "done", result: { ...RESULT, status: "failed" } },
     ).split("\n");
     expect(lines).toContain(
-      "E_g (position of band 2) [eV]\t0.077555999358\tnot fitted: the fit failed",
+      "E_g (position of band 2) [eV]\t0.07755599935930661\tnot fitted: the fit failed",
     );
     expect(lines[0]).toBe("Parameter\tValue\tStatus");
   });
@@ -426,7 +427,7 @@ describe("the parameters file", () => {
       ["band_gap"],
     ).split("\n");
     expect(lines).toContain(
-      "E_g (position of band 2) [eV]\t0.077555999358\theld at its value",
+      "E_g (position of band 2) [eV]\t0.07755599935930661\theld at its value",
     );
     expect(
       parametersCsv(
@@ -476,21 +477,23 @@ describe("a graph file", () => {
   });
 });
 
-test("a graph file has L in W·Ω/K² and in units of L₀ beside it", () => {
-  const L0 = (Math.PI ** 2 / 3) * (1.380649e-23 / 1.602176634e-19) ** 2;
-  const lines = graphFile(
-    [],
-    [100],
-    [{ name: "lorenz_number_w_ohm_per_k2", values: [2 * L0] }],
-    { unit: "K", per_kelvin: 1 },
-  ).split("\n");
-  expect(lines[0]).toBe(
-    "Temperature [K]\tLorenz number L = kappa_e/(sigma*T) [W*Ohm/K^2]\t" +
-      "Lorenz number L = kappa_e/(sigma*T) / L0, L0 = pi^2/3 (k_B/e)^2 = 2.44e-8 W*Ohm/K^2",
+test("a graph file exports absolute L for total and bands in SI units only", () => {
+  expect(
+    graphFile(
+      [],
+      [100, 200],
+      [
+        { name: "lorenz_number_w_ohm_per_k2", values: [4.88e-8, null] },
+        { name: "lorenz_number_band_1_w_ohm_per_k2", values: [2e-8, 2.1e-8] },
+        { name: "lorenz_number_band_2_w_ohm_per_k2", values: [1.8e-8, 1.9e-8] },
+      ],
+      { unit: "K", per_kelvin: 1 },
+    ),
+  ).toBe(
+    "Temperature [K]\tLorenz number L, without bipolar part [W*Ohm/K^2]\t" +
+      "Lorenz number of band 1 [W*Ohm/K^2]\tLorenz number of band 2 [W*Ohm/K^2]\n" +
+      "100\t4.88e-8\t2e-8\t1.8e-8\n200\t\t2.1e-8\t1.9e-8\n",
   );
-  const [, value, relative] = (lines[1] ?? "").split("\t");
-  expect(Number(value)).toBeCloseTo(2 * L0, 20);
-  expect(Number(relative)).toBeCloseTo(2, 12);
 });
 
 describe("the other formats", () => {
@@ -622,10 +625,10 @@ describe("the parameters as CSV", () => {
     );
     expect(lines[2]).toBe("parameter,symbol,meaning,unit,value,status");
     expect(lines).toContain(
-      "band_gap,E_g,position of band 2,eV,0.077555999358,at bound",
+      "band_gap,E_g,position of band 2,eV,0.07755599935930661,at bound",
     );
     expect(lines.find((line) => line.startsWith("m_eff,"))).toMatch(
-      /^m_eff,m₂\/m₁,"band mass ratio m2\/m1, the sign sets the type of band 2",,/,
+      /^m_eff,m₂\/m₁,"single-valley mass ratio m₂\/m₁, the sign sets the type of band 2",,/,
     );
     expect(lines.slice(-2)).toEqual([
       "band_1_degeneracy,N1,band degeneracies,,1,fixed",
@@ -702,4 +705,262 @@ test("historical stopped state without provenance remains unknown", () => {
       fit: { status: "stopped", iteration: 1, lastParameters: { m_eff: 0.5 } },
     }),
   ).toContain("Fitting method: Unknown");
+});
+
+test("explicit parameter CSV carries typed density identity, and SPB exports omit DPB history", () => {
+  const base = modeOf("dpb_s_rho");
+  const explicitMode = {
+    ...base,
+    parameters: base.parameters
+      .filter((parameter) => parameter.name !== "fermi_energy")
+      .map((parameter) => ({
+        ...parameter,
+        name:
+          parameter.name === "m_eff"
+            ? "mass_ratio"
+            : parameter.name === "band_gap"
+              ? "band_offset_k"
+              : parameter.name,
+      })),
+  };
+  const selection = {
+    ...SELECTION,
+    parameterization: "explicit_density_v1" as const,
+    bandConfiguration: "cb_cb" as const,
+    netElectronDensityPerM3: 3e24,
+    legacySource: "historic DPB snapshot",
+  };
+  const csv = parametersCsv(
+    [],
+    explicitMode,
+    selection,
+    { mass_ratio: 2 },
+    { status: "idle" },
+  );
+  expect(csv).toContain(
+    "parameterization,parameterization,Representation,,explicit_density_v1,fixed",
+  );
+  expect(csv).toContain(
+    "band_configuration,band_configuration,Band configuration,,cb_cb,fixed",
+  );
+  expect(csv).toContain(
+    "net_electron_density_per_m3,n − p,Signed net electron density n − p,m^-3,3e+24,fixed",
+  );
+  expect(csv).toContain("mass_ratio,m₂/m₁");
+  expect(csv).toContain("band_1_degeneracy");
+  expect(
+    exportHeader({
+      ...CONTEXT,
+      selection: { ...selection, model: "spb" },
+    }).join("\n"),
+  ).not.toContain("historic DPB snapshot");
+});
+
+test("Fermi exports keep E_F without a carrier-sign constraint", () => {
+  const selection = {
+    ...SELECTION,
+    parameterization: "explicit_fermi_v1" as const,
+    bandConfiguration: "vb_cb" as const,
+  };
+  const csv = parametersCsv(
+    [],
+    modeOf("dpb_s_rho"),
+    selection,
+    { fermi_energy: -140 },
+    { status: "idle" },
+  );
+  expect(csv).toContain(
+    "parameterization,parameterization,Representation,,explicit_fermi_v1,fixed",
+  );
+  expect(csv).not.toContain("carrier_type");
+  expect(csv).toContain("fermi_energy,E_F");
+  expect(csv).not.toContain("net_electron_density_per_m3");
+  expect(exportHeader({ ...CONTEXT, selection }).join("\n")).toContain(
+    "Parameterization: explicit_fermi_v1; configuration: vb_cb",
+  );
+});
+
+test("Fermi parameter exports use the same virgin start as live curves", () => {
+  const selection = {
+    ...SELECTION,
+    parameterization: "explicit_fermi_v1" as const,
+    bandConfiguration: "vb_cb" as const,
+  };
+  const csv = parametersCsv([], modeOf("dpb_s_rho"), selection, undefined, {
+    status: "idle",
+  });
+  expect(csv).toMatch(/fermi_energy,E_F,[^\n]*,-0\.008617333262145178,/);
+});
+
+test("Fermi exports retain an explicitly stored legacy carrier sign", () => {
+  const selection = {
+    ...SELECTION,
+    parameterization: "explicit_fermi_v1" as const,
+    bandConfiguration: "vb_cb" as const,
+    carrierType: "n" as const,
+  };
+  expect(
+    parametersCsv([], modeOf("dpb_s_rho"), selection, undefined, {
+      status: "idle",
+    }),
+  ).toContain("carrier_type,carrier_type,Carrier type,,n,fixed");
+  expect(exportHeader({ ...CONTEXT, selection }).join("\n")).toContain(
+    "carrier type: n",
+  );
+});
+
+const ABSOLUTE_MASS_MODE: FitModeDescription = {
+  ...modeOf("dpb_s_rho"),
+  parameters: [
+    {
+      ...(modeOf("dpb_s_rho")
+        .parameters[0] as FitModeDescription["parameters"][number]),
+      name: "m1",
+      role: "fitted",
+    },
+  ],
+};
+
+test("explicit parameter files record the effective prefit absolute-mass hold", () => {
+  const selection = {
+    ...SELECTION,
+    parameterization: "explicit_fermi_v1" as const,
+  };
+  expect(
+    parametersCsv(
+      [],
+      ABSOLUTE_MASS_MODE,
+      selection,
+      { m1: 2 },
+      { status: "idle" },
+    ),
+  ).toMatch(/m1,m₁,[^\n]*,held at its value/);
+  expect(
+    parametersFile(
+      [],
+      ABSOLUTE_MASS_MODE,
+      selection,
+      { m1: 2 },
+      { status: "idle" },
+    ),
+  ).toMatch(/m₁[^\n]*\theld at its value/);
+});
+
+test("completed parameter exports use result holds and preserve a free absolute mass", () => {
+  const selection = {
+    ...SELECTION,
+    parameterization: "explicit_fermi_v1" as const,
+  };
+  expect(
+    parametersCsv([], ABSOLUTE_MASS_MODE, selection, { m1: 2 }, DONE, ["m1"]),
+  ).not.toMatch(/m1,m₁,[^\n]*,held at its value/);
+  expect(
+    parametersCsv(
+      [],
+      ABSOLUTE_MASS_MODE,
+      selection,
+      { m1: 2 },
+      { status: "done", result: { ...RESULT, held: ["m1"] } },
+    ),
+  ).toMatch(/m1,m₁,[^\n]*,held at its value/);
+});
+
+test("curve headers keep migration provenance without historical request measurements", () => {
+  const legacySource = JSON.stringify({
+    format: "seeband-session",
+    version: 1,
+    migration: { hallMassConvention: "single_valley", sourceValleyCount: 2 },
+    content: {
+      fit: {
+        result: RESULT,
+        request: {
+          held: ["m_eff"],
+          start: { m_eff: 2 },
+          measurements: { seebeck: { values: [123456789] } },
+        },
+      },
+    },
+  });
+  const header = exportHeader({
+    ...CONTEXT,
+    selection: { ...SELECTION, legacySource },
+  }).join("\n");
+  expect(header).toContain(
+    '"migration":{"hallMassConvention":"single_valley","sourceValleyCount":2}',
+  );
+  expect(header).toContain('"held":["m_eff"]');
+  expect(header).not.toContain('"measurements"');
+  expect(header).not.toContain("123456789");
+});
+
+test("a historical result without a held list can export the recorded holds", () => {
+  const legacy = { ...RESULT };
+  Reflect.deleteProperty(legacy, "held");
+  const csv = parametersCsv(
+    [],
+    ABSOLUTE_MASS_MODE,
+    SELECTION,
+    { m1: 2 },
+    { status: "done", result: legacy },
+    ["m1"],
+  );
+  expect(csv).toMatch(/m1,m₁,[^\n]*,held at its value/);
+});
+
+test("ionized structural B is exported as fixed with its user value", () => {
+  const mode = modeOf("dpb_s");
+  const b = modeOf("dpb_s_rho").parameters.find((p) => p.name === "B");
+  assert(b);
+  const described = {
+    ...mode,
+    parameter_overrides: {
+      ionized: [
+        {
+          ...b,
+          role: "fixed" as const,
+          bounds_editable: false,
+          fit_bounds: null,
+          scattering: ["ionized"],
+        },
+      ],
+    },
+  };
+  const csv = parametersCsv(
+    [],
+    described,
+    { ...SELECTION, scattering: "ionized" },
+    { B: 9 },
+    { status: "idle" },
+  );
+  expect(csv.split("\n").find((line) => line.startsWith("B,B,"))).toMatch(
+    /,9,fixed\r?$/,
+  );
+});
+
+test("mixed parameter exports use the same active controls as the screen", () => {
+  const selection = { ...SELECTION, scattering: "acPhDis" };
+  const saved = { A: 2000, B: 2, C: 3, D: 4 };
+  const rho = parametersCsv(
+    [],
+    modeOf("dpb_s_rho"),
+    selection,
+    saved,
+    { status: "idle" },
+    ["C"],
+  );
+  expect(rho).toContain("C,C,");
+  expect(rho).toContain("D,D,");
+  expect(rho).toContain(",3,held");
+  const s = parametersCsv(
+    [],
+    modeOf("dpb_s"),
+    selection,
+    saved,
+    { status: "idle" },
+    ["C"],
+  );
+  for (const name of ["A", "B", "C", "D"])
+    expect(s.split("\n").some((line) => line.startsWith(`${name},`))).toBe(
+      false,
+    );
 });

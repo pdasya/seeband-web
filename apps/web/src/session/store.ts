@@ -3,6 +3,8 @@ import { create } from "zustand";
 
 import type { FitEvent } from "@/api/fitStream";
 import type { UnitDoubtIssue } from "@/data/units";
+import type { FitModeDescription } from "@/model/selection";
+import { carriedNames, carryParameters } from "@/session/carry";
 
 type Schemas = components["schemas"];
 
@@ -170,6 +172,13 @@ export interface SingleFile {
 }
 
 export interface Selection {
+  parameterization?: "explicit_density_v1" | "explicit_fermi_v1";
+  carrierType?: "p" | "n" | undefined;
+  bandConfiguration?: "vb_vb" | "vb_cb" | "cb_cb";
+  netElectronDensityPerM3?: number | undefined;
+  fitAbsoluteMass?: boolean;
+  /** Original verified session, including its fit, holds, units and bounds. */
+  legacySource?: string | undefined;
   /** Absent in older in-memory state; new requests use the verified method. */
   algorithm?: Schemas["FitApiRequest"]["algorithm"];
   model: string | null;
@@ -206,7 +215,8 @@ export type FitState =
   | { status: "failed"; failure: FitFailure };
 
 function supportedSelection(selection: Selection): Selection {
-  return selection.scattering === "ionized"
+  return selection.scattering === "ionized" ||
+    (selection.model === "dpb" && selection.parameterization !== undefined)
     ? { ...selection, algorithm: "verified-sequential-v2" }
     : selection;
 }
@@ -301,15 +311,25 @@ interface GuessRecord {
   parameters: SessionState["parameters"];
 }
 
+/** Parameters a change of model took along from the other model, by name. */
+export interface CarryNotice {
+  fromModel: string;
+  names: readonly string[];
+}
+
 export interface SessionState {
   data: Partial<Record<Quantity, SessionData>>;
   selection: Selection;
   /**
-   * What was set, per fit mode, in core units as the API takes them. Modes have their own defaults
-   * and ranges, so a value of one does not carry to another. `parameterValues` adds the defaults.
+   * What was set, per fit mode, in core units as the API takes them. Modes have their own defaults;
+   * a change of mode or model carries the values they share (`carryParameters`).
+   * `parameterValues` adds the defaults.
    */
   parameters: Record<string, Record<string, number>>;
-  /** Last estimates, so automatic guesses can distinguish them from manual starts. */
+  /**
+   * Values an automatic guess may replace, unlike manual starts: its last estimates, and defaults
+   * that a change of mode carried from another.
+   */
   guessedParameters: Record<string, Record<string, number>>;
   fit: FitState;
   dataMode: DataMode;
@@ -328,10 +348,24 @@ export interface SessionState {
   fitStartValues: Record<string, number> | null;
   /** Counts resets, so that fields can start again even if the values do not change. */
   parameterResets: number;
+  /**
+   * Counts changes of values by the user, a guess, a fit or a session file, but not by a change
+   * of mode, so that a guess on its way can tell whether the values it read still stand.
+   */
+  parameterEdits: number;
+  /** What the last change of model took along, for the panel to say so, or null. */
+  carryNotice: CarryNotice | null;
   /** Bounds a fit of each mode uses in place of the description's, in core units. */
   customBounds: Record<string, Record<string, FitBounds>>;
   /** Fitted parameters a fit of each mode keeps at their values, as the design's fix toggle. */
   held: Record<string, readonly string[]>;
+  /**
+   * The fit assumptions, bounds and valley multiplicities, the user accepted for each mode, as the
+   * key `assumptionsKey` gives. A fit runs only while the key of what is on screen equals it, so a
+   * change of these asks again. It is the user's own choice, so no guess, session file or default
+   * sets it, and a session file does not keep it.
+   */
+  acceptedAssumptions: Record<string, string>;
   /** Slots with a file on its way or waiting for a choice, which is the user's though not in `data`. */
   slotsReading: readonly Quantity[];
   /** What each model had when another was chosen, as the design keeps them apart. */
@@ -346,8 +380,15 @@ export interface SessionState {
   runs: readonly FitRun[];
 
   setChartPanel: (index: number, tab: ChartTab) => void;
-  /** Keeps the current model's settings, and takes up these for the new one. */
-  chooseModel: (model: string, settings: ModelSettings) => void;
+  /**
+   * Keeps the current model's settings, and takes up these for the new one. With the fit modes it
+   * goes from and to, it takes along the parameters both have, as `chooseFitMode` does.
+   */
+  chooseModel: (
+    model: string,
+    settings: ModelSettings,
+    modes?: { from: FitModeDescription; to: FitModeDescription },
+  ) => void;
   setInterpolationEnabled: (enabled: boolean) => void;
   startInterpolation: () => void;
   stopInterpolation: () => void;
@@ -371,6 +412,12 @@ export interface SessionState {
   /** The user says the values of a quantity are right despite a doubt about their unit. */
   confirmUnit: (quantity: Quantity) => void;
   setSelection: (selection: Partial<Selection>) => void;
+  /** A change of fit mode within the model, which takes along the parameters both modes have. */
+  chooseFitMode: (
+    selection: Partial<Selection>,
+    from: FitModeDescription,
+    to: FitModeDescription,
+  ) => void;
   setParameters: (fitMode: string, values: Record<string, number>) => void;
   setParameter: (fitMode: string, name: string, value: number) => void;
   /** Back to the defaults of a fit mode, also for a number being typed. */
@@ -383,6 +430,7 @@ export interface SessionState {
   ) => void;
   clearCustomBounds: (fitMode: string) => void;
   setHeld: (fitMode: string, parameter: string, held: boolean) => void;
+  acceptAssumptions: (fitMode: string, key: string) => void;
   fileReadStarted: (quantity: Quantity) => void;
   fileReadEnded: (quantity: Quantity) => void;
   guessStarted: () => void;
@@ -506,6 +554,35 @@ export function isFitActive(fit: FitState): boolean {
 
 // A fit moves the values on screen as it goes, so a Stop keeps the last ones. A value that is not
 // finite has nothing to show, and the last one stays.
+const withoutOldResult = (fit: FitState): FitState =>
+  isFitActive(fit) ? fit : { status: "idle" };
+
+/** What a change of selection does, which a change of fit mode does too. */
+function selectionChange(
+  state: SessionState,
+  selection: Partial<Selection>,
+): Partial<SessionState> {
+  return {
+    selection: supportedSelection({ ...state.selection, ...selection }),
+    ...(selection.scattering !== undefined &&
+    selection.scattering !== state.selection.scattering
+      ? { guess: null }
+      : {}),
+    fit:
+      state.fit.status === "stopped" &&
+      Object.keys(selection).every((key) => key === "algorithm")
+        ? state.fit
+        : withoutOldResult(state.fit),
+  };
+}
+
+function noticeOf(
+  fromModel: string,
+  names: readonly string[],
+): CarryNotice | null {
+  return names.length === 0 ? null : { fromModel, names };
+}
+
 function withFitValues(
   parameters: SessionState["parameters"],
   fitMode: string | null,
@@ -618,8 +695,6 @@ export const createSessionStore = () =>
       "selection" | "start" | "customBounds" | "held" | "data" | "interpolation"
     > | null = null;
     let lastRequest = 0;
-    const withoutOldResult = (fit: FitState): FitState =>
-      isFitActive(fit) ? fit : { status: "idle" };
 
     return {
       data: {},
@@ -638,8 +713,11 @@ export const createSessionStore = () =>
       fitStartNumerical: false,
       fitStartValues: null,
       parameterResets: 0,
+      parameterEdits: 0,
+      carryNotice: null,
       customBounds: {},
       held: {},
+      acceptedAssumptions: {},
       slotsReading: [],
       savedModelSettings: {},
       restored: null,
@@ -682,6 +760,8 @@ export const createSessionStore = () =>
           guessedParameters: session.guessedParameters ?? {},
           customBounds: session.customBounds,
           held: session.held,
+          // The user accepts the assumptions of a session file as of any other, before a fit.
+          acceptedAssumptions: {},
           interpolation: {
             ...INITIAL_INTERPOLATION,
             enabled: session.interpolationEnabled,
@@ -699,6 +779,8 @@ export const createSessionStore = () =>
           savedModelSettings: session.savedModelSettings,
           // Fields being typed in start again from the restored values.
           parameterResets: state.parameterResets + 1,
+          parameterEdits: state.parameterEdits + 1,
+          carryNotice: null,
           restored: {
             ...from,
             result: session.result,
@@ -766,6 +848,7 @@ export const createSessionStore = () =>
           }
           return {
             parameters,
+            parameterEdits: state.parameterEdits + 1,
             guessedParameters,
             guessPending: false,
             guess: {
@@ -786,13 +869,23 @@ export const createSessionStore = () =>
           ),
         }));
       },
-      chooseModel: (model, settings) => {
+      chooseModel: (model, settings, modes) => {
         set((state) => {
           const { selection } = state;
           if (selection.model === model) {
             return state;
           }
           return {
+            ...(modes === undefined
+              ? {}
+              : carryParameters(state, modes.from, modes.to)),
+            carryNotice:
+              modes === undefined || selection.model === null
+                ? null
+                : noticeOf(
+                    selection.model,
+                    carriedNames(state, modes.from, modes.to),
+                  ),
             savedModelSettings:
               selection.model === null
                 ? state.savedModelSettings
@@ -933,22 +1026,19 @@ export const createSessionStore = () =>
         });
       },
       setSelection: (selection) => {
+        set((state) => selectionChange(state, selection));
+      },
+      chooseFitMode: (selection, from, to) => {
         set((state) => ({
-          selection: supportedSelection({ ...state.selection, ...selection }),
-          ...(selection.scattering !== undefined &&
-          selection.scattering !== state.selection.scattering
-            ? { guess: null }
-            : {}),
-          fit:
-            state.fit.status === "stopped" &&
-            Object.keys(selection).every((key) => key === "algorithm")
-              ? state.fit
-              : withoutOldResult(state.fit),
+          ...carryParameters(state, from, to),
+          ...selectionChange(state, selection),
+          carryNotice: null,
         }));
       },
       setParameters: (fitMode, values) => {
         set((state) => ({
           parameters: { ...state.parameters, [fitMode]: values },
+          parameterEdits: state.parameterEdits + 1,
           guessedParameters: withoutMode(state.guessedParameters, fitMode),
           fit: withoutOldResult(state.fit),
         }));
@@ -967,6 +1057,7 @@ export const createSessionStore = () =>
             ...state.parameters,
             [fitMode]: { ...state.parameters[fitMode], [name]: value },
           },
+          parameterEdits: state.parameterEdits + 1,
           fit: withoutOldResult(state.fit),
         }));
       },
@@ -1001,6 +1092,11 @@ export const createSessionStore = () =>
           };
         });
       },
+      acceptAssumptions: (fitMode, key) => {
+        set((state) => ({
+          acceptedAssumptions: { ...state.acceptedAssumptions, [fitMode]: key },
+        }));
+      },
       clearCustomBounds: (fitMode) => {
         set((state) => ({
           customBounds: withoutMode(state.customBounds, fitMode),
@@ -1020,6 +1116,8 @@ export const createSessionStore = () =>
             ),
           ),
           parameterResets: state.parameterResets + 1,
+          parameterEdits: state.parameterEdits + 1,
+          carryNotice: null,
           fit: withoutOldResult(state.fit),
         }));
       },
@@ -1092,7 +1190,15 @@ export const createSessionStore = () =>
                   },
                 ].slice(-MAX_RUNS)
               : state.runs;
-          return { fit, parameters, runs: kept };
+          return {
+            fit,
+            parameters,
+            parameterEdits:
+              parameters === state.parameters
+                ? state.parameterEdits
+                : state.parameterEdits + 1,
+            runs: kept,
+          };
         });
       },
       fitStopped: (run) => {

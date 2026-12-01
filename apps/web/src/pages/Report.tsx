@@ -1,11 +1,11 @@
-import { useQuery } from "@tanstack/react-query";
+import { rmseIssueText } from "@/model/calcIssues";
 import { useEffect, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 
 import { apiClient, type CalcResponse } from "@/api/client";
 import { APP_VERSION, withCommit } from "@/lib/version";
 import { coreVersionLines } from "@/model/exportFiles";
-import { modelsQuery } from "@/api/queries";
+import { useModels } from "@/api/queries";
 import { chartImage } from "@/charts/chartImage";
 import {
   bandGapForTab,
@@ -27,6 +27,7 @@ import {
   type ChartTab,
 } from "@/session/store";
 import { STRINGS } from "@/strings";
+import { plainSubscripts, Subscripted } from "@/lib/subscripts";
 
 const { report: text, chart: chartText, data: dataText } = STRINGS;
 
@@ -72,7 +73,7 @@ export function useReport({
   measured: LiveCalc;
   derived: Record<DerivedKind, LiveCalc>;
 }) {
-  const { data: models } = useQuery(modelsQuery);
+  const { data: models } = useModels();
   const energy = models?.energy_display ?? ENERGY_IN_K;
   const [charts, setCharts] = useState<readonly ReportChart[] | null>(null);
   const [apiVersion, setApiVersion] = useState<string | null>(null);
@@ -190,10 +191,11 @@ export function useReport({
   const ready =
     mode !== undefined &&
     measured.result !== null &&
+    measured.stale !== true &&
     DERIVED_KINDS_ASKED.every(
       (kind) =>
         !mode.curves.some((curve) => curve.kind === kind && curve.available) ||
-        derived[kind].result !== null,
+        (derived[kind].result !== null && derived[kind].stale !== true),
     );
 
   return {
@@ -235,13 +237,21 @@ export function ReportHeader({
       customBounds: state.customBounds,
       held: state.held,
       parameters: state.parameters,
+      runs: state.runs,
+      restored: state.restored,
     })),
   );
   const { fit, data } = session;
   const run =
     mode === undefined
       ? []
-      : runLines(session, mode, curve?.rmse ?? null, hasFittedValues(fit));
+      : [
+          ...runLines(session, mode, curve?.rmse ?? null, hasFittedValues(fit)),
+          ...mode.quantities.flatMap((quantity) => {
+            const issue = rmseIssueText(curve, quantity);
+            return issue === null ? [] : [issue];
+          }),
+        ];
   return (
     <div className="hidden print:block">
       {/* Not a heading, as the page's own h1 follows. */}
@@ -252,7 +262,7 @@ export function ReportHeader({
       {coreVersionLines(serverCoreVersion, fit, curveCoreVersions).map(
         (line) => (
           <p key={line} className="m-0 text-xs text-muted-foreground">
-            {line}
+            <Subscripted text={line} />
           </p>
         ),
       )}
@@ -266,13 +276,15 @@ export function ReportHeader({
           const { measurement, source } = entry;
           return [
             <li key={quantity}>
-              {text.file(
-                dataText.quantities[loadedAs(quantity, entry)].symbol,
-                source.kind === "file" ? source.name : dataText.demoSource,
-                measurement.points,
-                measurement.min_temperature_k,
-                measurement.max_temperature_k,
-              )}
+              <Subscripted
+                text={text.file(
+                  dataText.quantities[loadedAs(quantity, entry)].symbol,
+                  source.kind === "file" ? source.name : dataText.demoSource,
+                  measurement.points,
+                  measurement.min_temperature_k,
+                  measurement.max_temperature_k,
+                )}
+              />
             </li>,
           ];
         })}
@@ -282,7 +294,9 @@ export function ReportHeader({
           <h2 className="m-0 mt-3 text-sm font-semibold">{text.run}</h2>
           <ul className="m-0 mt-1 list-none p-0 text-xs">
             {run.map((line) => (
-              <li key={line}>{line}</li>
+              <li key={line}>
+                <Subscripted text={line} />
+              </li>
             ))}
           </ul>
         </>
@@ -311,26 +325,32 @@ export function ReportCharts({
         {charts.map((chart) =>
           chart.src === null ? (
             <p key={chart.tab} className="m-0 text-xs">
-              <span className="font-medium">{chart.title}</span>
+              <span className="font-medium">
+                <Subscripted text={chart.title} />
+              </span>
               {": "}
-              <span className="text-muted-foreground">{chart.missing}</span>
+              <span className="text-muted-foreground">
+                <Subscripted text={chart.missing} />
+              </span>
             </p>
           ) : (
             <figure key={chart.tab} className="m-0 break-inside-avoid">
               <figcaption className="text-xs">
-                <span className="font-medium">{chart.title}</span>
+                <span className="font-medium">
+                  <Subscripted text={chart.title} />
+                </span>
                 <span className="block text-[10px] text-muted-foreground">
-                  {chart.legend}
+                  <Subscripted text={chart.legend} />
                 </span>
               </figcaption>
               <img
                 src={chart.src}
-                alt={text.chartAlt(chart.title)}
+                alt={plainSubscripts(text.chartAlt(chart.title))}
                 className="w-full"
               />
               {chart.note !== null && (
                 <p className="m-0 text-[10px] text-muted-foreground">
-                  {chart.note}
+                  <Subscripted text={chart.note} />
                 </p>
               )}
             </figure>

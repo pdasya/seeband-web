@@ -168,6 +168,33 @@ test("verified log distinguishes numerical settlement and stalled endpoints", ()
   ).toBe("Numerical fit stalled");
 });
 
+test("the verified log names the bounds that limit a converged fit (#325)", () => {
+  const diagnostics = {
+    termination: "conditional_stage_optima",
+    stage_consistent: true,
+    evaluations: 40,
+    recoveries: 0,
+    objectives: {},
+    optimality: {},
+    residuals: {},
+    unidentified: [],
+    bound_limited: ["B", "D"],
+  };
+  expect(
+    fitLog(
+      modeOf("dpb_s_rho"),
+      "acPhDis",
+      done({ algorithm: "verified-sequential-v2", diagnostics }),
+      null,
+    ).at(-1),
+  ).toEqual({
+    title: "Settled at a bound",
+    text: expect.stringMatching(
+      /^The bounds of B, D hold this fit: the stage that fits each of them would still improve past its bound/,
+    ) as unknown,
+  });
+});
+
 test("historical results without method provenance do not claim a legacy threshold", () => {
   const result = { ...RESULT };
   delete result.algorithm;

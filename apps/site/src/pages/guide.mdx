@@ -27,6 +27,14 @@ The screenshots and numbers below come from runs of this version on them; a
 later version can give other numbers, and
 [Results that changed](/results-changed/) says why.
 
+## Preview model curves
+
+Open Fit and choose a model, scattering mechanism and temperature range. The fit mode
+selects the curves to calculate: S, S and ρ, or S, ρ and Hall. Changing a band parameter
+updates the curves even in an empty session. Load measurements to overlay points and
+see the RMSE for each available comparison. Removing the measurements leaves the
+model curves at the selected parameters. Run a fit once the required data are loaded.
+
 ## Load data
 
 The fit screen opens with the Data panel. Load each quantity from its own file
@@ -44,7 +52,7 @@ columns hold: choose the quantity of the second column, and the file loads.
       width="776"
       height="438"
       loading="lazy"
-      alt="The Data panel with three files loaded: S, ρ and R_H of Fe2VAl0.9Si0.1, each with its points, temperature range, units and first row."
+      alt="The Data panel with three files loaded: S, ρ and RH of Fe2VAl0.9Si0.1, each with its points, temperature range, units and first row."
     />
   </a>
   <figcaption>
@@ -88,7 +96,7 @@ the fit; the grey shading on the chart shows what is left out. Then press
       width="1440"
       height="964"
       loading="lazy"
-      alt="The fit screen after an SPB fit of S on 5 to 240 K: the model follows the measured S below 240 K, and the result gives m = 1.01 and E_F = 0.06 eV."
+      alt="The fit screen after an SPB fit of S on 5 to 240 K: the model follows the measured S below 240 K, and the result gives m = 1.01 and EF = 0.06 eV."
     />
   </a>
   <figcaption>
@@ -106,9 +114,32 @@ The field shows 0,06 eV, at its step of 0.01 eV; **Parameters to file** gives
 the full value. The desktop guide gave 0.059 eV for the same 641 K, which was
 a conversion error: 641 K × $k_B$ = 0.0552 eV.
 
+The first **Run fit** of a mode does not fit yet. It shows the bounds of every
+parameter the fit can find and, for two bands, $N_1$ and $N_2$. The values
+shown are starting assumptions, not values for your sample: change them there,
+or accept them as they stand with **Accept and run fit**. The request and the
+result then record what you accepted. A later change of a bound or of $N_1$ or
+$N_2$ asks again; editing a start value does not, and the model curves never
+wait for this. Accepting says what the fit assumes, not that the model
+describes the sample.
+
 **Edit bounds**, the gear beside Parameters, sets the range each parameter may
 take in a fit. To keep a parameter at its value, lock it with the padlock
 beside it instead of narrowing its bounds.
+
+**Wide exploration bounds**, in the same dialog, sets every bound it lists to
+a wide numerical allowance for a first look at a sample: band-edge separation
+±5 eV, $E_F$ ±8 eV, masses 0.005–100 $m_e$ on the sign of their start,
+$|m_2/m_1|$ 0.001–1000, A $10^{-6}$–$10^{10}$ S/m, F the same divided by
+300 K, B and G $10^{-4}$–$10^{4}$. Each slider follows, so a 3 eV gap can be
+entered. These ranges say nothing about your sample: whether a parabolic band
+applies, which bounds suit it and how many valleys it has remain your
+judgment. Far from the defaults, deep Fermi-integral tails and the
+chemical-potential solve can fail or give unreliable curves, and a fit there
+may converge to values that mean nothing physically. Start values, holds and
+$N_1$, $N_2$ stay as they are, and **Default bounds** or **Reset** restores
+the historical bounds. A fixed SPB mass can be typed up to 100 $m_e$ of
+either sign, beyond its slider.
 
 ## Two bands: Seebeck, resistivity and Hall
 
@@ -121,12 +152,23 @@ are:
 - $E_g$, the position of band 2, and $E_F$, the Fermi energy at T = 0;
 - for acoustic phonons or ionized impurities, A, the conductivity scale, and
   B, band 2's scale relative to band 1's; for alloy disorder, F and G instead;
+- for mixed acoustic phonons and alloy disorder, A and B plus dimensionless C
+  and D, the crossover temperatures divided by 300 K;
 - $m_1$, the density-of-states mass of band 1, which only $R_H$ sets; it is the single-valley mass when $N_1 = 1$.
 
 Choose the scattering mechanism under **Scattering**: acoustic phonons, alloy
-disorder or ionized impurities. One mechanism applies over the whole range.
-The desktop's combination of acoustic phonons and alloy disorder by
-Matthiessen's rule is not offered.
+disorder, their combination **Acoustic phonons + alloy disorder (acPhDis)**,
+or ionized impurities. One selection applies over the whole range.
+Mixed scattering combines the two rates by Matthiessen's rule. S-only hides
+and ignores A, B, C and D; their values, bounds and held settings remain
+available when you return to a mode with resistivity.
+
+In explicit DPB with ionized impurities, S-only shows a manual B with default
+
+1. Enter a different value to change the relative weight while fitting the band
+   parameters. The two modes with resistivity can fit B or hold it with the
+   padlock. The S-only value is remembered separately. The conditional benchmark
+   B = M² uses the positive single-valley mass ratio. [Physical assumptions](/conventions/#ionized-impurities-in-explicit-dpb).
 
 For acoustic phonons and alloy disorder, loading S fills eligible starting
 values from a neural net and preserves values you entered by hand. Choose
@@ -146,7 +188,7 @@ and 800 K, the range of the run below, and leave **Interpolation** off. The
       width="1440"
       height="1500"
       loading="lazy"
-      alt="The fit screen after a DPB fit of S, ρ and R_H with acoustic phonons: S is followed closely, ρ deviates at low temperatures, R_H is too large above 300 K, the badge says the iteration limit was reached, and the band diagram carries a caution."
+      alt="The fit screen after a DPB fit of S, ρ and RH with acoustic phonons: S is followed closely, ρ deviates at low temperatures, RH is too large above 300 K, the badge says the iteration limit was reached, and the band diagram carries a caution."
     />
   </a>
   <figcaption>
@@ -190,7 +232,7 @@ their order and how the fit stopped.
       width="1440"
       height="797"
       loading="lazy"
-      alt="The results page: the RMSE of S, ρ and R_H, the iterations, the fit parameters with their bounds and status, and the fit log."
+      alt="The results page: the RMSE of S, ρ and RH, the iterations, the fit parameters with their bounds and status, and the fit log."
     />
   </a>
   <figcaption>
@@ -201,10 +243,75 @@ their order and how the fit stopped.
 </figure>
 
 A parameter's status says what the fit can tell about it: estimated, at
-bound, not determined by the data, did not move from its start or not
-assessed; held, for a parameter you locked; fixed, as the degeneracies are;
-or not fitted yet, or not fitted because the fit failed. None of these says
-that a value is right.
+bound, not determined by the data, weakly determined by the data, did not move
+from its start or not assessed; held, for a parameter you locked; fixed, as the
+degeneracies are; or not fitted yet, or not fitted because the fit failed. None
+of these says that a value is right.
+
+After a converged fit, **Numerical diagnostics** also shows how well the data
+determine each fitted parameter near the result. It differentiates the
+residuals of all fitted data together and reports the smallest to largest
+singular value, a relative standard error for each parameter and any pair
+correlated above 0.99. A parameter is not determined when some combination of
+parameters has no effect on the data (smallest to largest singular value below
+10⁻⁸) or its relative standard error is above 100 %, and weakly determined
+when that error is above 10 %, above half its bound width, or it correlates
+above 0.99 with another. The noise of each quantity is estimated from its own
+residuals, so a poor model inflates it; these errors are local estimates under
+that assumption, not confidence intervals. $E_F$ and $E_g$ are measured against
+the highest measured temperature when they are closer to 0 K than that, as
+their origin is arbitrary. A parameter at a bound is left out, and every error
+and correlation then holds it, and any held parameter, where it is, so they can
+be too small: in the in-gap trap of the independent review (synthetic data),
+$E_g$ ends at its bound and m₂/m₁ shows a 2 % error in the wrong minimum. On the
+synthetic demo data with S and ρ under acoustic phonon scattering, m₂/m₁ and B
+correlate at 0.997, so both are weakly determined although each error is
+below 3 %. This is local: a fit that ends in the wrong minimum can still look
+well determined.
+
+To look further, **Check profiles and fit-range stability** under the same
+heading refits on request. It runs like a fit, in the same queue and time
+limit, and does not change the values of the fit. It first refits from the
+values the fit returned, then:
+
+- refits on a lower and an upper part of the temperatures, each with about two
+  thirds of them. A parameter that moves by more than 3 of that refit's own
+  standard errors depends on the fit range: its value describes the chosen
+  range, often because the model misses something that changes with
+  temperature. When another parameter ends at a bound on that part, the others
+  are not judged there, as their errors then hold it at the bound.
+- profiles each weakly determined or undetermined parameter: it holds the
+  parameter at steps away from the result and refits all the others to all the
+  data together, with the noise level above fixed, until the fit is worse by
+  Δχ² = 3.84. A side that reaches a bound first is bounded by the range. These
+  ranges show how far the data hold a parameter under that noise assumption;
+  they are not confidence intervals.
+
+If a profile finds values where all the data fit better than the result, the
+result is not the best fit within the bounds, and **Use these values as the
+start** puts them in as the start for you to fit again. In the independent
+review's in-gap trap (synthetic S data, $E_F$ = −50 K, $E_g$ = 1500 K), the fit
+stays with $E_F$ inside the gap and $E_g$ at its bound; the $E_F$ profile finds the
+way out in all 40 synthetic draws, and the fit from there returns all three
+values within 5 % in 39 of them; in the other, $E_F$ is 5.2 % off.
+
+A verified fit that converged with a parameter at a bound shows **Settled at a
+bound**, with a warning, when that bound holds the fit: at the bound, the
+objective of the stage that fits the parameter still falls past it, with the
+other parameters held, by more than the tolerance of the convergence test, so
+without the bound that stage would not count as settled. The fit stopped
+where the bound holds it. That is not necessarily the best fit inside the
+bounds: better values may lie inside or beyond them, and the other stages can
+get worse past the bound. The test does not compare the residuals with the
+noise of your data, which the fit does not know, and with noisy data noise
+alone can make a bound active. Widen the bound if the parameter's physics
+allows it, or try other starts. On the noise-free synthetic sample of #265
+with bounds at 60–140 % of the truth, an acPhDis fit of S and ρ from ±5 %
+starts ends this way, with B and D at their bounds and relative residuals of
+1.3–1.9 %, although the truth lies inside the bounds; with bounds at 20–300 %
+the same starts recover the truth. With the truth on B's bound and noise-free
+data, B rests on its bound without this warning.
+
 Uncertainties are not assessed. A fit that converges does not show that the
 model suits the sample: check the RMSE, the curves against the data, and any
 parameter at its bound.
@@ -225,18 +332,21 @@ allows: μ(T) in every mode, σ, $\kappa_e$ and the Lorenz number in modes with
     <img
       src="/guide/additional-graphs.png"
       width="1392"
-      height="1070"
+      height="1054"
       loading="lazy"
       alt="Six additional graphs: chemical potential, conductivity with 1/ρ of the data, electronic thermal conductivity, Lorenz number, band contributions to S and carrier concentration by band."
     />
   </a>
-  <figcaption>The additional graphs of the DPB fit.</figcaption>
+  <figcaption>
+    Additional graphs from the built-in synthetic DPB demo. The Lorenz panel
+    shows total L and both band values.
+  </figcaption>
 </figure>
 
-- **Chemical potential μ(T).** μ falls with temperature, from 0.11 eV to just
-  above the edge of the conduction band at 800 K. The gap, 0.055 eV, is smaller
-  than $k_BT$ at the upper temperatures, so holes form in the valence band. This
-  changes every transport coefficient.
+- **Chemical potential μ(T).** μ starts in the valence band, at $E_F$ = −0.013 eV,
+  and rises into the gap above about 150 K. The gap, 0.069 eV, is close to
+  $k_BT$ at the upper temperatures, so electrons are excited into the conduction
+  band. This changes every transport coefficient.
 - **Band contributions.** Each band's S is weighted by its conductivity, so
   the two contributions add up to S:
 
@@ -247,20 +357,23 @@ allows: μ(T) in every mode, σ, $\kappa_e$ and the Lorenz number in modes with
 - **Electronic thermal conductivity $\kappa_e$.** It is often estimated by the
   Wiedemann–Franz law, $\kappa_e = L\sigma T$, with the Lorenz number of
   degenerate metals, $L_0$ = 2.44 × 10⁻⁸ W·Ω/K², or with an estimate from the
-  Seebeck coefficient such as that of Kim et al. [[2]](#references). Here L follows from the band
-  parameters, and for two bands $\kappa_e$ includes the bipolar part. It arises
+  Seebeck coefficient such as that of Kim et al. [[2]](#references). Here the model computes $\kappa_e$ from the
+  transport moments of the bands, and L follows as $\kappa_e/(\sigma T)$. For two bands $\kappa_e$ includes the bipolar part. It arises
   when two bands with different S conduct in parallel; with a conduction and a
   valence band it is carried by electron–hole pairs that form at the hot side
   and recombine at the cold side, releasing the gap energy. It can raise
-  $\kappa_e$ markedly at high temperatures: here the effective L rises from
-  about 0.85 $L_0$ at 200 K to about 2.7 $L_0$ at 800 K. The bipolar part
+  $\kappa_e$ markedly at high temperatures. In this demo, total L is
+  1.95 × 10⁻⁸ W·Ω/K² at 50 K, peaks at 7.76 × 10⁻⁸ W·Ω/K² near 370 K, of which
+  6.21 × 10⁻⁸ is the bipolar part, and is 6.82 × 10⁻⁸ W·Ω/K² at 800 K, while each
+  band's own L stays between 1.49 and 1.95 × 10⁻⁸ W·Ω/K²
+  ([independent replay](https://github.com/pdasya/seeband-web/blob/main/docs/lorenz-evidence/synthetic/peak-results.txt)). The bipolar part
   cannot be measured on its own; a two-band fit gives a model-dependent
   estimate of it, only as good as the fit. The lattice part is not modelled.
-- **Lorenz number L(T)**, in units of $L_0$: the effective $\kappa_e/(\sigma T)$,
-  with the bipolar part, and each band's own L.
+- **Lorenz number L(T)** shows total L and each band’s own L in units of
+  10⁻⁸ W·Ω/K². The download gives absolute values in W·Ω/K².
 - **Carrier concentration by band.** Without $R_H$ data the size of $m_1$ is
   not measured, so these values are relative; compare the bands, not the values.
-  Here $m_1$ is near its bound, so treat them as relative too. Band 1's holes
+  Band 1's holes
   are drawn as negative, and the ratio of the bands depends on $N_2/N_1$.
 
 The formulas are in [Conventions](/conventions/#thermal-conductivity-and-lorenz-number).
@@ -286,8 +399,8 @@ the default bounds for Si:P, and a sample no mechanism describes.
 ## What differs from the desktop guide
 
 - Data can be loaded in other units, as one table or as σ instead of ρ.
-- Scattering offers ionized impurities, and no longer the combination of
-  acoustic phonons and alloy disorder.
+- Scattering also offers ionized impurities alongside acoustic phonons, alloy
+  disorder and their combination.
 - The default fitting method, Verified sequential, checks each step
   numerically; **Legacy sequential (reproduce earlier results)**, under
   **Fitting method**, reproduces the desktop's fitting.

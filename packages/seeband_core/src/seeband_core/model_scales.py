@@ -1,9 +1,9 @@
 """Conversion between control units, core units and displayed values. Convert only here."""
 
+# The Boltzmann constant in eV/K, k_B/e, with which an energy in K is shown in eV.
+from seeband_core.constants import BOLTZMANN_EV_PER_K as BOLTZMANN_EV_PER_K
 from seeband_core.model_interface import FitMode, ParameterSpec, ValueRange
 
-# The Boltzmann constant in eV/K (CODATA 2018), with which an energy in K is shown in eV.
-BOLTZMANN_EV_PER_K = 8.617333262e-5
 ENERGY_DISPLAY_UNIT = "eV"
 # A step of 0.01 eV, to which values show: the desktop's 1 K, about 0.086 meV, is too fine to read.
 ENERGY_DISPLAY_STEP_EV = 0.01

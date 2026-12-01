@@ -47,7 +47,7 @@ from its start of 0.70 mₑ to 1.96 mₑ, the value fit 1 reached from 1 mₑ.
       width="1440"
       height="1478"
       loading="lazy"
-      alt="The fit screen after a DPB fit of S, ρ and R_H of AWI32 with alloy disorder: the model follows S, but its peaks of ρ and R_H are lower and broader than the measured ones, and a caution says the desktop has no result for this fit."
+      alt="The fit screen after a DPB fit of S, ρ and RH of AWI32 with alloy disorder: the model follows S, but its peaks of ρ and RH are lower and broader than the measured ones, and a caution says the desktop has no result for this fit."
     />
   </a>
   <figcaption>
@@ -83,8 +83,11 @@ mixed scattering, or a range too wide for one mechanism.
   ([#71](https://github.com/pdasya/seeband-web/issues/71)): the desktop fails
   this fit, and the web app uses other bounds of G, 0.5–2, so there is no
   desktop result to compare with.
-- The ionized-impurity fit is provisional: whether band 2's weight should be
-  N/R or N·R for this mechanism is an open question
+- This ionized-impurity fit used signed-mass DPB, which weighs band 2 with
+  the acoustic-phonon law N/R, and B's default bounds 0.9–1.1 keep it near 1.
+  Equal impurity scattering in both bands gives N·R, that is B = R², which
+  wider bounds of B, or explicit DPB, can reach.
+  Signed-mass results now carry the caution `dpb_ionized_acoustic_weight`
   ([#247](https://github.com/pdasya/seeband-web/issues/247)). It also started
   from the acoustic-phonon result; another start may end elsewhere.
 - Uncertainties are not assessed, and a physicist has not confirmed these
@@ -92,7 +95,7 @@ mixed scattering, or a range too wide for one mechanism.
 
 ## Reproduce
 
-1. Open **Model fit**, choose **DPB**, then **S + ρ + R_H**.
+1. Open **Model fit**, choose **DPB**, then **S + ρ + R<sub>H</sub>**.
 2. Load `03_AWI32_SI_see.txt`, `_rho.txt` and `_hall.txt`, choosing S, ρ and
    $R_H$ for their second columns.
 3. With **Acoustic phonons** under **Scattering**, press **Initial guess**,

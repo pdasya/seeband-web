@@ -6,6 +6,7 @@ Values in requests and results are in core units: the values the calculations ta
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from math import isfinite
 from typing import Literal, Protocol, get_args, runtime_checkable
 
 import numpy as np
@@ -27,7 +28,14 @@ FitAlgorithm = Literal["verified-sequential-v2", "legacy-sequential-v1"]
 FitStatus = Literal["converged", "iteration_limit", "stopped", "failed", "stalled"]
 # How a fit found each parameter, see `parameter_status`. None of these says that a value is right.
 ParameterStatus = Literal[
-    "fixed", "held", "estimated", "at_bound", "not_determined", "did_not_move", "not_assessed"
+    "fixed",
+    "held",
+    "estimated",
+    "at_bound",
+    "not_determined",
+    "weakly_identified",
+    "did_not_move",
+    "not_assessed",
 ]
 IssueSeverity = Literal["disabled", "unreliable", "caution"]
 IssueCondition = Literal[
@@ -76,6 +84,12 @@ class ParameterSpec:
     `display_factor` from the one to the other, and `display_step` the step of a control in it: an
     energy in K is shown in eV. `fit_bounds` is in core units, before any factor or transform inside
     a fit, and is None for a parameter that a fit does not change.
+
+    `exploration_bounds` is the wide exploration preset (P31, #261), in core units: a numerical
+    allowance a user may choose for a first look, not a range for any sample. With
+    `exploration_by_branch`, it bounds the magnitude, on the branch of the start value's sign, as a
+    fit keeps a signed mass on that branch. For a fixed parameter it is the range a typed value may
+    take beyond the control's.
     """
 
     name: str
@@ -89,6 +103,8 @@ class ParameterSpec:
     calc_scale: float
     fit_bounds: Bounds | None = None
     bounds_editable: bool = False
+    exploration_bounds: Bounds | None = None
+    exploration_by_branch: bool = False
     display_unit: str | None = None
     display_factor: float = 1.0
     display_step: float | None = None
@@ -187,6 +203,7 @@ class FitMode:
     relative_curve_kinds: tuple[CurveKind, ...] = ()
     stages: tuple[FitStage, ...] = ()
     band_2_edge: str | None = None
+    parameter_overrides: tuple[tuple[str, tuple[ParameterSpec, ...]], ...] = ()
 
     def unavailable_reason(self, kind: CurveKind) -> str | None:
         """Return why this mode does not offer a kind of curve, or None if it does."""
@@ -203,13 +220,17 @@ class FitMode:
         return any(issue.severity == "disabled" for issue in self.known_issues)
 
     def parameters_for(self, scattering: str | None) -> tuple[ParameterSpec, ...]:
-        """Return the parameters that apply to a scattering type, or all of them for None."""
+        """Apply mechanism overrides, then select parameters; None returns the base metadata."""
         if scattering is None:
             return self.parameters
         if scattering not in self.scattering:
             raise ValueError(f"Fit mode {self.id} has no scattering type {scattering}")
+        specs = {spec.name: spec for spec in self.parameters}
+        for law, overrides in self.parameter_overrides:
+            if law == scattering:
+                specs.update((spec.name, spec) for spec in overrides)
         return tuple(
-            spec for spec in self.parameters if not spec.scattering or scattering in spec.scattering
+            spec for spec in specs.values() if not spec.scattering or scattering in spec.scattering
         )
 
 
@@ -252,6 +273,49 @@ class Measurement:
             raise ValueError(f"Measurement {quantity} needs temperatures above 0 K")
 
 
+BandConfiguration = Literal["vb_vb", "vb_cb", "cb_cb"]
+DpbParameterization = Literal["legacy_fermi", "explicit_density_v1", "explicit_fermi_v1"]
+CarrierType = Literal["p", "n"]
+
+
+@dataclass(frozen=True)
+class ExplicitBands:
+    band_configuration: BandConfiguration
+    net_electron_density_per_m3: float | None = None
+    carrier_type: CarrierType | None = None
+
+    @property
+    def uses_fermi_energy(self) -> bool:
+        return self.net_electron_density_per_m3 is None
+
+    def __post_init__(self) -> None:
+        d = self.net_electron_density_per_m3
+        if self.carrier_type is not None:
+            if (
+                self.band_configuration not in get_args(BandConfiguration)
+                or self.carrier_type not in get_args(CarrierType)
+                or d is not None
+            ):
+                raise ValueError("Fermi-energy bands require a carrier type and no fixed density")
+            if (self.band_configuration == "cb_cb" and self.carrier_type != "n") or (
+                self.band_configuration == "vb_vb" and self.carrier_type != "p"
+            ):
+                raise ValueError("Carrier type is incompatible with the band configuration")
+            return
+        if self.uses_fermi_energy and self.band_configuration in get_args(BandConfiguration):
+            return
+        if (
+            self.band_configuration not in get_args(BandConfiguration)
+            or d is None
+            or not isfinite(d)
+        ):
+            raise ValueError("The band configuration and finite carrier excess are required")
+        if self.band_configuration == "cb_cb" and d <= 0:
+            raise ValueError("Two conduction bands require n − p > 0")
+        if self.band_configuration == "vb_vb" and d >= 0:
+            raise ValueError("Two valence bands require n − p < 0")
+
+
 @dataclass(frozen=True, eq=False)
 class CurveRequest:
     """Ask for curves. `parameters` holds every parameter of the mode, in core units.
@@ -270,6 +334,7 @@ class CurveRequest:
     band_1_degeneracy: float = 1.0
     band_2_degeneracy: float = 1.0
     extrapolated: bool = False
+    explicit_bands: ExplicitBands | None = None
 
 
 @dataclass(frozen=True)
@@ -280,6 +345,7 @@ class BandDiagramRequest:
     parameters: Mapping[str, float]
     band_1_degeneracy: float = 1.0
     band_2_degeneracy: float = 1.0
+    explicit_bands: ExplicitBands | None = None
 
 
 @dataclass(frozen=True, eq=False)
@@ -326,6 +392,7 @@ class FitRequest:
     extrapolated: bool = False
     held: frozenset[str] = frozenset()
     algorithm: FitAlgorithm = "verified-sequential-v2"
+    explicit_bands: ExplicitBands | None = None
 
 
 @dataclass(frozen=True)
@@ -335,6 +402,72 @@ class ResidualDiagnostics:
     unit: str
 
 
+Identification = Literal["identified", "weakly_identified", "not_determined", "not_assessed"]
+IdentificationReason = Literal[
+    "rank_deficient",
+    "error_above_100_percent",
+    "error_above_10_percent",
+    "error_above_half_bound_width",
+    "correlation_above_0_99",
+    "no_derivative",
+]
+NoiseModel = Literal["residual_rms_per_quantity"]
+
+
+@dataclass(frozen=True)
+class ParameterIdentifiability:
+    """`standard_error` is in the parameter's core unit; `relative_error` is that over its scale.
+
+    The scale is |value|, or for an energy with an arbitrary origin at least the highest measured
+    temperature in K; see `seeband_core.identifiability`.
+
+    Both are local Gauss–Newton estimates under the stated noise model, conditional on the
+    parameters left out, None where not assessed. They are not confidence intervals (#182).
+    """
+
+    identification: Identification
+    reasons: tuple[IdentificationReason, ...] = ()
+    standard_error: float | None = None
+    relative_error: float | None = None
+
+
+@dataclass(frozen=True)
+class Identifiability:
+    """Local identifiability at a fit result; see `seeband_core.identifiability`.
+
+    `parameters` names the columns of the Jacobian, in order, after leaving out parameters at a
+    bound. `singular_values` are those of the full column-scaled, standardised Jacobian, largest
+    first. `correlations` is over the parameters left after the rank test, in `assessed` order, and
+    is empty when there are fewer than two. `noise` is the standard deviation of each quantity, in
+    its core unit.
+    """
+
+    parameters: tuple[str, ...]
+    singular_values: tuple[float, ...]
+    rank_deficient: bool
+    noise_model: NoiseModel
+    noise: Mapping[Quantity, float]
+    errors_assessed: bool
+    assessed: tuple[str, ...]
+    correlations: tuple[tuple[float, ...], ...]
+    by_parameter: Mapping[str, ParameterIdentifiability]
+
+    @property
+    def weakly_identified(self) -> tuple[str, ...]:
+        return self._with("weakly_identified")
+
+    @property
+    def not_determined(self) -> tuple[str, ...]:
+        return self._with("not_determined")
+
+    def _with(self, identification: Identification) -> tuple[str, ...]:
+        return tuple(
+            name
+            for name, found in self.by_parameter.items()
+            if found.identification == identification
+        )
+
+
 @dataclass(frozen=True)
 class FitDiagnostics:
     """Numerical diagnostics, separate from physical adequacy and uncertainty.
@@ -342,6 +475,15 @@ class FitDiagnostics:
     `optimality` is the normalized projected gradient at the returned parameters,
     in scaled stage coordinates. Conditional objective-reduction audits also have
     to pass before `stage_consistent` can be true.
+
+    `identifiability` is the local assessment of `seeband_core.identifiability` over every fitted
+    quantity together, for a converged fit only; None otherwise.
+
+    `bound_limited` names the parameters at a bound of a converged fit whose bound is active (#325):
+    the objective of the stage that fits each still falls past the bound, with the other parameters
+    held, by more than the stationarity tolerance. The fit stopped where the bound holds it, a
+    conditional stage optimum, not necessarily the best fit inside the bounds. Other stages can
+    get worse past the bound, and with noisy data noise alone can make a bound active.
     """
 
     termination: str
@@ -354,6 +496,8 @@ class FitDiagnostics:
     unidentified: tuple[str, ...]
     uncertainty: Literal["not_assessed"] = "not_assessed"
     residual_adequacy: Literal["not_assessed"] = "not_assessed"
+    identifiability: Identifiability | None = None
+    bound_limited: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

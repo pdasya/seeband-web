@@ -18,6 +18,7 @@ import numpy as np
 
 from seeband_core import fit_module
 from seeband_core import math_module as _CORE_MATH
+from seeband_core.fit_stability import FitStability, StabilityProgress, assess_stability
 from seeband_core.known_issues import (
     active_issue_ids,
     band_diagram_issue_ids,
@@ -34,6 +35,7 @@ from seeband_core.model_descriptions import (
     SPB_SCATTERING as _SPB_SCATTERING,
 )
 from seeband_core.model_descriptions import (
+    explicit_dpb_description,
     load_desktop_descriptions,
 )
 from seeband_core.model_interface import (
@@ -43,6 +45,7 @@ from seeband_core.model_interface import (
     CurveKind,
     CurveRequest,
     CurveResult,
+    ExplicitBands,
     FitMode,
     FitRequest,
     FitResult,
@@ -55,6 +58,7 @@ from seeband_core.model_interface import (
     Quantity,
 )
 from seeband_core.parameter_status import parameter_statuses
+from seeband_core.transport import SCATTERING_LAMBDA
 
 # Any, because calls here spread lists of mixed arguments that mypy cannot match to a signature.
 _CORE: Any = fit_module.PB_fit()
@@ -80,12 +84,45 @@ _CURVE_NAMES: dict[CurveKind, tuple[str, ...]] = {
         "carrier_concentration_band_2_per_cm3",
     ),
 }
-# L = κ_e/(σT), and for two bands each band's own L, which κ_e weighs by its σ.
+# L = κ_e/(σT), for two bands w₁L₁ + w₂L₂ without the bipolar part, and each band's own L.
 LORENZ_CURVE = "lorenz_number_w_ohm_per_k2"
 LORENZ_BAND_CURVES = (
     "lorenz_number_band_1_w_ohm_per_k2",
     "lorenz_number_band_2_w_ohm_per_k2",
 )
+# For two bands, w₁w₂(S₁ − S₂)², which the bipolar heat current carries. L leaves it out.
+LORENZ_BIPOLAR_CURVE = "lorenz_number_bipolar_w_ohm_per_k2"
+# The limits of one band's L: (π²/3)(k/e)² when degenerate, (λ + 2)(k/e)² when nondegenerate.
+LORENZ_LIMIT_CURVES = (
+    "lorenz_number_degenerate_limit_w_ohm_per_k2",
+    "lorenz_number_nondegenerate_limit_w_ohm_per_k2",
+)
+
+# κ_e = L₀σT with the Sommerfeld L₀, beside the model's κ_e = LσT.
+THERMAL_SOMMERFELD_CURVE = "thermal_conductivity_sommerfeld_w_per_m_k"
+# For two bands, κ_bip = L_bip σT, which κ_e = LσT leaves out. κ_e + κ_bip is the open-circuit
+# electronic thermal conductivity. Neither bipolar curve is reported for now.
+THERMAL_BIPOLAR_CURVE = "thermal_conductivity_bipolar_w_per_m_k"
+# Kept inside the core for checks, and left out of what `calculate` returns.
+BIPOLAR_CURVES = frozenset({LORENZ_BIPOLAR_CURVE, THERMAL_BIPOLAR_CURVE})
+# Curves for comparison that `calculate` adds, and the desktop never had.
+REFERENCE_CURVES = frozenset({*LORENZ_LIMIT_CURVES, THERMAL_SOMMERFELD_CURVE})
+
+
+def lorenz_limit_curves(temperature_k: np.ndarray, scattering: str | None) -> dict[str, np.ndarray]:
+    """Return one band's degenerate and nondegenerate L as constant curves in W Ω/K².
+
+    With σ(E) ∝ E^(λ+1), the transport window of a nondegenerate band is a Gamma(λ + 2)
+    distribution in E/(k_B T), whose variance is λ + 2. A degenerate band gives the Sommerfeld
+    value π²/3 for any λ. Mixed acPhDis shares λ = 0 between its two mechanisms.
+    """
+    lam = SCATTERING_LAMBDA["acPh" if scattering == "acPhDis" else scattering]
+    unit = (_CORE_MATH.kB / _CORE_MATH.e) ** 2
+    shape = np.shape(temperature_k)
+    return {
+        LORENZ_LIMIT_CURVES[0]: np.full(shape, np.pi**2 / 3 * unit),
+        LORENZ_LIMIT_CURVES[1]: np.full(shape, (lam + 2.0) * unit),
+    }
 
 
 def parabolic_band(
@@ -119,6 +156,20 @@ def _degeneracy_ratio(request: CurveRequest | FitRequest) -> float:
         if not 0 < degeneracy < math.inf:
             raise ValueError("Band degeneracies must be positive")
     return request.band_2_degeneracy / request.band_1_degeneracy
+
+
+def _mode_degeneracy_ratio(request: CurveRequest | FitRequest, fit_mode: FitMode) -> float:
+    """N₂/N₁ for a two-band mode, and 1 for one band."""
+    return _degeneracy_ratio(request) if fit_mode.degeneracy is not None else 1.0
+
+
+# The mechanisms whose band weights the Lorenz moments know.
+_MOMENT_SCATTERING = frozenset({None, "acPh", "dis", "acPhDis"})
+
+
+def _amplitude_name(scattering: str | None) -> str:
+    """The conductivity amplitude of a mechanism: F for alloy disorder, A otherwise."""
+    return "F" if scattering == "dis" else "A"
 
 
 def _measurement_arrays(
@@ -217,7 +268,8 @@ def _with_parameter_status[**P](method: Callable[P, FitResult]) -> Callable[P, F
     """Gives a result the status of each parameter, if its fit has not.
 
     The legacy fit does that itself, from its stage errors. A verified fit has its unidentified
-    parameters, and a failed fit of either kind leaves every fitted parameter not assessed.
+    parameters and, when it converged, its identifiability assessment (P23), and a failed fit
+    of either kind leaves every fitted parameter not assessed.
     """
 
     @functools.wraps(method)
@@ -227,8 +279,11 @@ def _with_parameter_status[**P](method: Callable[P, FitResult]) -> Callable[P, F
         assert isinstance(model, _BandModel) and isinstance(request, FitRequest)
         if result.parameter_status:
             return result
-        fit_mode = model.describe().fit_mode(request.fit_mode)
+        fit_mode = model._request_mode(request.fit_mode, request.explicit_bands)
         diagnostics = result.diagnostics
+        found = diagnostics.identifiability if diagnostics is not None else None
+        undetermined = set(diagnostics.unidentified if diagnostics is not None else ())
+        undetermined.update(found.not_determined if found is not None else ())
         return dataclasses.replace(
             result,
             parameter_status=parameter_statuses(
@@ -239,9 +294,10 @@ def _with_parameter_status[**P](method: Callable[P, FitResult]) -> Callable[P, F
                 status=result.status,
                 held=request.held,
                 at_bounds=result.at_bounds,
-                undetermined=diagnostics.unidentified if diagnostics is not None else (),
+                undetermined=undetermined,
                 reached=None,
                 points=_points(request),
+                weak=found.weakly_identified if found is not None else (),
             ),
         )
 
@@ -256,10 +312,28 @@ class _CallbackError(Exception):
         self.original = original
 
 
+_NO_ROOT_FAILURE = "The fit encountered band parameters with no finite chemical potential."
+# Optimizer trials in a no-root domain are rejected, so one reaching here is a stage start,
+# normally the supplied start values. Each text names the analytic domain it violates.
+_NO_ROOT_FAILURES = {
+    "chemical_potential_zero_mass": (
+        "The fit started from a zero band mass, which has no finite chemical potential."
+    ),
+    "chemical_potential_spb_fermi_energy": (
+        "The fit started from a Fermi energy outside the band selected by the mass sign, "
+        "which has no finite chemical potential."
+    ),
+    "chemical_potential_dpb_fermi_energy": (
+        "The fit started from a Fermi energy at or above the higher edge of two valence bands, "
+        "which has no finite chemical potential."
+    ),
+}
+
+
 def _failure_message(error: Exception) -> str:
     """Return fixed text for a failed fit, because solver messages are not written for users."""
     if isinstance(error, _CORE_MATH.NoFiniteChemicalPotentialError):
-        return "The fit encountered band parameters with no finite chemical potential."
+        return _NO_ROOT_FAILURES.get(error.code or "", _NO_ROOT_FAILURE)
     if isinstance(error, ChemicalPotentialError):
         return "The chemical-potential balance could not be verified during the fit."
     text = str(error)
@@ -299,14 +373,61 @@ class _BandModel:
     def describe(self) -> ModelDescription:
         return self._description
 
+    def _request_mode(self, mode_id: str, explicit: ExplicitBands | None) -> FitMode:
+        if explicit is not None:
+            if self._description.id != "dpb":
+                raise ValueError("Explicit band types require DPB")
+            return explicit_dpb_description(explicit.uses_fermi_energy).fit_mode(mode_id)
+        return self._description.fit_mode(mode_id)
+
     def _mode_and_scattering(
-        self, fit_mode_id: str, scattering: str | None
+        self, fit_mode_id: str, scattering: str | None, explicit: ExplicitBands | None = None
     ) -> tuple[FitMode, str | None]:
-        fit_mode = self._description.fit_mode(fit_mode_id)
+        fit_mode = self._request_mode(fit_mode_id, explicit)
         if scattering is None and fit_mode.scattering and not fit_mode.id.endswith("_s"):
             raise ValueError(f"Fit mode {fit_mode_id} needs a scattering type")
-        fit_mode.parameters_for(scattering)
-        return fit_mode, scattering
+        active = fit_mode.parameters_for(scattering)
+        specs = {p.name: p for p in fit_mode.parameters}
+        specs.update((p.name, p) for p in active)
+        # The parameters now hold the overrides of this scattering, so drop them: applied again,
+        # they would make `parameters` mean base or merged specs depending on the caller.
+        merged = dataclasses.replace(
+            fit_mode, parameters=tuple(specs.values()), parameter_overrides=()
+        )
+        return merged, scattering
+
+    def stability(
+        self,
+        request: FitRequest,
+        values: Mapping[str, float],
+        *,
+        time_budget_s: float,
+        on_progress: Callable[[StabilityProgress], None] | None = None,
+    ) -> FitStability:
+        """Profiles and fit-range stability around `values`, which `request` returned (P23).
+
+        See `seeband_core.fit_stability`. Refits run through `fit`, so they take its checks.
+        """
+        from seeband_core.verified_fit import (
+            NonFiniteModelError,
+            fitted_bounds,
+            fitted_predictor,
+        )
+
+        fit_mode, _ = self._mode_and_scattering(
+            request.fit_mode, request.scattering, request.explicit_bands
+        )
+        return assess_stability(
+            self.fit,  # type: ignore[attr-defined]
+            lambda refit: fitted_predictor(refit, fit_mode),
+            lambda refit: fitted_bounds(refit, fit_mode),
+            request,
+            fit_mode,
+            values,
+            time_budget_s=time_budget_s,
+            domain_errors=(ChemicalPotentialError, NonFiniteModelError),
+            on_progress=on_progress,
+        )
 
     def _check_fit(self, request: FitRequest, fit_mode: FitMode) -> None:
         specs = {spec.name: spec for spec in fit_mode.parameters}
@@ -317,13 +438,33 @@ class _BandModel:
             if not isinstance(value, Real) or not math.isfinite(value):
                 raise ValueError(f"Start value of {name} must be a finite number")
         for name, bounds in request.bounds.items():
-            if name in ("C", "D"):
-                continue  # Inert historical inputs retained for low-level reproductions.
+            if name in ("C", "D") and request.scattering != "acPhDis":
+                continue  # Inert historical inputs for other mechanisms.
             if name not in specs or specs[name].fit_bounds is None:
                 raise ValueError(f"Fit mode {fit_mode.id} does not fit a parameter {name}")
             if not bounds.lower < bounds.upper:
                 raise ValueError(f"The lower bound of {name} must be below its upper bound")
+            if name in ("C", "D") and (
+                not math.isfinite(bounds.lower)
+                or not math.isfinite(bounds.upper)
+                or bounds.lower < 0
+            ):
+                raise ValueError(
+                    f"Mixed scattering bounds for {name} must be finite and nonnegative"
+                )
+        if request.scattering == "acPhDis":
+            for name in ("C", "D"):
+                if name in specs and name not in request.start:
+                    raise ValueError(f"Mixed scattering needs its crossover ratio {name}")
+                if name in specs and request.start[name] < 0:
+                    raise ValueError(f"Mixed scattering ratio {name} must be nonnegative")
         fitted = _fitted_names(fit_mode, request.scattering)
+        if request.explicit_bands is not None:
+            missing = fitted - request.held - request.bounds.keys()
+            if missing:
+                raise ValueError(f"Choose fit bounds for {sorted(missing)}")
+            if any(request.start.get(n, 0.0) <= 0 for n in ("m1", "mass_ratio")):
+                raise ValueError("The single-valley masses must be positive")
         not_fitted = sorted(name for name in request.held if name not in fitted)
         if not_fitted:
             raise ValueError(f"Fit mode {fit_mode.id} does not fit parameters {not_fitted}")
@@ -399,7 +540,7 @@ class _BandModel:
         parameters: Mapping[str, float],
         status: FitStatus,
     ) -> FitResult:
-        ratio = _degeneracy_ratio(request) if fit_mode.degeneracy is not None else 1.0
+        ratio = _mode_degeneracy_ratio(request, fit_mode)
         # A held value comes back as sent, not through a solver's units, such as m1 from E^(2/3).
         parameters = dict(parameters) | {name: request.start[name] for name in request.held}
         parameters = {name: value for name, value in parameters.items() if name in request.start}
@@ -548,18 +689,110 @@ class _BandModel:
 
     @_reusing_chemical_potential
     def calculate(self, request: CurveRequest) -> CurveResult:
-        fit_mode, scattering = self._mode_and_scattering(request.fit_mode, request.scattering)
+        """The model's curves with the reference curves of L and κ_e, without bipolar parts.
+
+        L and κ_e leave the bipolar part out, and SeeBand does not report it for now.
+        """
+        result = self._calculate_with_bipolar(request)
+        if not BIPOLAR_CURVES & set(result.curves):
+            return result
+        curves = {k: v for k, v in result.curves.items() if k not in BIPOLAR_CURVES}
+        return dataclasses.replace(result, curves=curves)
+
+    def _calculate_with_bipolar(self, request: CurveRequest) -> CurveResult:
+        """As `calculate`, with the two-band L_bip and κ_bip = L_bip σT that it leaves out.
+
+        κ_e + κ_bip is the open-circuit electronic thermal conductivity, as in the desktop.
+        """
+        result = self._calculate(request)
+        if request.kind == "lorenz_number":
+            _, scattering = self._mode_and_scattering(
+                request.fit_mode, request.scattering, request.explicit_bands
+            )
+            limits = lorenz_limit_curves(result.temperature_k, scattering)
+            return dataclasses.replace(result, curves=dict(result.curves) | limits)
+        if request.kind == "thermal_conductivity":
+            sigma = np.asarray(
+                self._calculate(
+                    dataclasses.replace(request, kind="electrical_conductivity")
+                ).curves["electrical_conductivity_s_per_m"]
+            )
+            sigma_t = sigma * result.temperature_k
+            extra: dict[str, np.ndarray] = {}
+            # For two bands, κ_bip = L_bip σT beside κ_e = LσT, as L leaves the bipolar part
+            # out. L_bip does not depend on the amplitude, so a zero σ gives κ_bip = 0.
+            _, scattering = self._mode_and_scattering(
+                request.fit_mode, request.scattering, request.explicit_bands
+            )
+            unit = dict(request.parameters) | {_amplitude_name(scattering): 1.0}
+            lorenz = self._calculate(
+                dataclasses.replace(request, kind="lorenz_number", parameters=unit)
+            ).curves
+            if LORENZ_BIPOLAR_CURVE in lorenz:
+                extra[THERMAL_BIPOLAR_CURVE] = np.asarray(lorenz[LORENZ_BIPOLAR_CURVE]) * sigma_t
+            # κ_e as if L were the Sommerfeld L₀, from the same model σ, for comparison.
+            extra[THERMAL_SOMMERFELD_CURVE] = (
+                lorenz_limit_curves(result.temperature_k, None)[LORENZ_LIMIT_CURVES[0]] * sigma_t
+            )
+            return dataclasses.replace(result, curves=dict(result.curves) | extra)
+        return result
+
+    def _calculate(self, request: CurveRequest) -> CurveResult:
+        fit_mode, scattering = self._mode_and_scattering(
+            request.fit_mode, request.scattering, request.explicit_bands
+        )
+        if scattering == "acPhDis" and not fit_mode.id.endswith("_s"):
+            declared = {spec.name for spec in fit_mode.parameters}
+            for name in ("C", "D"):
+                if name not in declared:
+                    continue  # SPB has C only.
+                if name not in request.parameters:
+                    # Elsewhere a missing C or D reads as 0, which would be pure acoustic phonons.
+                    raise ValueError(f"Mixed scattering needs its crossover ratio {name}")
+                ratio = request.parameters[name]
+                if not math.isfinite(ratio) or ratio < 0:
+                    raise ValueError(
+                        f"Mixed scattering ratio {name} must be finite and nonnegative"
+                    )
         if request.kind not in fit_mode.curve_kinds:
             raise ValueError(f"Fit mode {fit_mode.id} has no curve {request.kind}")
+        if request.explicit_bands is not None:
+            from seeband_core.explicit_transport import explicit_curves
+
+            temperatures = np.linspace(
+                request.min_temperature_k, request.max_temperature_k, request.points
+            )
+            curves = explicit_curves(
+                request.explicit_bands,
+                fit_mode.id,
+                request.parameters,
+                temperatures,
+                scattering,
+                request.band_1_degeneracy,
+                request.band_2_degeneracy,
+                request.kind,
+            )
+            issues = active_issue_ids(
+                fit_mode,
+                scattering,
+                request.parameters,
+                _degeneracy_ratio(request),
+                request.kind,
+                extrapolated=request.extrapolated,
+                explicit_bands=request.explicit_bands,
+            )
+            return CurveResult(temperatures, curves, issues)
         if request.kind == "lorenz_number":
             return self._lorenz_number(request, fit_mode, scattering)
+        if request.kind == "thermal_conductivity" and scattering != "ionized":
+            return self._thermal_conductivity(request, fit_mode, scattering)
         if scattering == "ionized" and request.kind != "carrier_concentration_by_band":
             from seeband_core.transport import ionized_transport
 
             temperature_k = np.linspace(
                 request.min_temperature_k, request.max_temperature_k, request.points
             )
-            ratio = _degeneracy_ratio(request) if fit_mode.degeneracy is not None else 1.0
+            ratio = _mode_degeneracy_ratio(request, fit_mode)
             predictions = ionized_transport(
                 temperature_k,
                 request.parameters,
@@ -602,7 +835,7 @@ class _BandModel:
             if request.kind == "measured"
             else _CURVE_NAMES[request.kind]
         )
-        ratio = _degeneracy_ratio(request) if fit_mode.degeneracy is not None else 1.0
+        ratio = _mode_degeneracy_ratio(request, fit_mode)
         return CurveResult(
             temperature_k,
             dict(zip(names, curves, strict=True)),
@@ -611,86 +844,135 @@ class _BandModel:
             ),
         )
 
-    def _lorenz_number(
+    def _thermal_conductivity(
         self, request: CurveRequest, fit_mode: FitMode, scattering: str | None
     ) -> CurveResult:
-        """L(T) = κ_e/(σT) from the same κ_e and σ as their own curves, so it holds what they hold.
+        """κ_e = LσT in W/(m K), with L from the same moments as the Lorenz curve.
 
-        For two bands this is the effective L, with the bipolar part of κ_e, and each band's own L
-        goes with it, as κ_e weighs them by each band's σ. Neither depends on the prefactor of σ.
-        The known issues of κ_e and σ carry over, as L is of them.
+        One source for L keeps κ_e/(σT) equal to the Lorenz curve by construction. L does not
+        depend on the conductivity amplitude, so it is formed at unit amplitude; σ carries the
+        amplitude, and a zero amplitude gives κ_e = 0. Ionized impurities form κ_e the same way
+        in `transport.ionized_transport`.
         """
-        kappa = self.calculate(dataclasses.replace(request, kind="thermal_conductivity"))
-        sigma = self.calculate(dataclasses.replace(request, kind="electrical_conductivity"))
-        temperature_k = kappa.temperature_k
-        thermal = np.asarray(kappa.curves["thermal_conductivity_w_per_m_k"])
-        conductivity = np.asarray(sigma.curves["electrical_conductivity_s_per_m"])
-        with np.errstate(all="ignore"):
-            effective = thermal / (conductivity * temperature_k)
-        # The normalized ratio stays finite when the underlying curves lose
-        # precision in the subnormal range. Explicit zero amplitude is undefined.
-        amplitude = request.parameters.get("F" if scattering == "dis" else "A", 1.0)
-        tiny = np.finfo(float).tiny
-        underflowed = (
-            np.isfinite(thermal)
-            & np.isfinite(conductivity)
-            & (thermal >= 0)
-            & (conductivity >= 0)
-            & ((thermal < tiny) | (conductivity < tiny))
-            & (amplitude > 0)
-        )
-        if underflowed.any() and fit_mode.degeneracy is not None:
-            temperatures = temperature_k[underflowed]
-            parameters = request.parameters
-            ratio = _degeneracy_ratio(request)
-            if scattering == "ionized":
-                from seeband_core.transport import ionized_transport
-
-                effective[underflowed] = ionized_transport(
-                    temperatures, parameters, fit_mode.id, ratio
-                )["lorenz_number"]
-            elif scattering in ("acPh", "dis"):
-                # The dilute fallback takes band 2's amplitude relative to band 1 as one number,
-                # which holds for acPh and dis. A mixed mechanism such as acPhDis, B(C+T)/(D+T),
-                # varies with T and needs its own fallback before it may reach this branch.
-                effective[underflowed] = _CORE_MATH.dpb_effective_lorenz(
-                    temperatures,
-                    _value(parameters, "m_eff") / ratio,
-                    _value(parameters, "band_gap"),
-                    _value(parameters, "fermi_energy"),
-                    ratio,
-                    _value(parameters, "G" if scattering == "dis" else "B"),
-                )
-            else:
-                raise ValueError(f"No dilute Lorenz fallback for scattering {scattering!r}")
-        curves: dict[str, np.ndarray] = {LORENZ_CURVE: effective}
-        curves |= self._band_lorenz_numbers(request, fit_mode, scattering, temperature_k)
-        issues = active_issue_ids(
+        unit = dict(request.parameters) | {_amplitude_name(scattering): 1.0}
+        lorenz = self._lorenz_number(
+            dataclasses.replace(request, kind="lorenz_number", parameters=unit),
             fit_mode,
             scattering,
-            request.parameters,
-            _degeneracy_ratio(request) if fit_mode.degeneracy is not None else 1.0,
-            request.kind,
-            request.extrapolated,
+        )
+        sigma = self.calculate(dataclasses.replace(request, kind="electrical_conductivity"))
+        temperature_k = lorenz.temperature_k
+        thermal = (
+            np.asarray(lorenz.curves[LORENZ_CURVE])
+            * np.asarray(sigma.curves["electrical_conductivity_s_per_m"])
+            * temperature_k
         )
         return CurveResult(
             temperature_k,
-            curves,
-            tuple(dict.fromkeys((*issues, *kappa.known_issues, *sigma.known_issues))),
+            {"thermal_conductivity_w_per_m_k": thermal},
+            active_issue_ids(
+                fit_mode,
+                scattering,
+                request.parameters,
+                _mode_degeneracy_ratio(request, fit_mode),
+                request.kind,
+                request.extrapolated,
+            ),
         )
 
-    def _band_lorenz_numbers(
-        self,
-        request: CurveRequest,
-        fit_mode: FitMode,
-        scattering: str | None,
-        temperature_k: np.ndarray,
-    ) -> dict[str, np.ndarray]:
-        """Each band's own L, for a model with more than one band."""
-        return {}
+    def _lorenz_number(
+        self, request: CurveRequest, fit_mode: FitMode, scattering: str | None
+    ) -> CurveResult:
+        """Calculate absolute L in W Ω/K² from transport moments.
+
+        DPB gives the conductivity-weighted band moments w₁L₁ + w₂L₂, and the bipolar part
+        w₁w₂(S₁ − S₂)² as a separate curve that L leaves out. The shared conductivity
+        amplitude cancels; an explicit zero keeps the historical undefined effective L,
+        while each band's L remains defined.
+        """
+        temperature_k = np.linspace(
+            request.min_temperature_k, request.max_temperature_k, request.points
+        )
+        parameters = request.parameters
+        ratio = _mode_degeneracy_ratio(request, fit_mode)
+        bands: dict[str, np.ndarray] = {}
+        bipolar: np.ndarray | None = None
+        if scattering == "ionized":
+            from seeband_core.transport import ionized_transport
+
+            # Only normalized moments are needed. Do not let the absolute
+            # amplitude overflow or underflow the auxiliary transport outputs.
+            predictions = ionized_transport(
+                temperature_k, dict(parameters) | {"A": 1.0}, fit_mode.id, ratio
+            )
+            effective = predictions["lorenz_number"]
+            if fit_mode.degeneracy is not None:
+                bands = {
+                    LORENZ_BAND_CURVES[0]: predictions["lorenz_band_1"],
+                    LORENZ_BAND_CURVES[1]: predictions["lorenz_band_2"],
+                }
+                bipolar = predictions["lorenz_bipolar"]
+        elif scattering not in _MOMENT_SCATTERING:
+            # Each mechanism needs its own band weight before L may come from the moments.
+            raise ValueError(f"No Lorenz moments for scattering {scattering!r}")
+        elif fit_mode.degeneracy is not None:
+            relative: float | np.ndarray = _value(parameters, "G" if scattering == "dis" else "B")
+            if scattering == "acPhDis":
+                # As in the κ_e and σ of mixed scattering: band 2's weight varies with T.
+                relative = (
+                    relative
+                    * (300.0 * _value(parameters, "C") + temperature_k)
+                    / (300.0 * _value(parameters, "D") + temperature_k)
+                )
+            effective, band1, band2, bipolar = _CORE_MATH.dpb_lorenz_moments(
+                temperature_k,
+                _value(parameters, "m_eff") / ratio,
+                _value(parameters, "band_gap"),
+                _value(parameters, "fermi_energy"),
+                ratio,
+                relative,
+            )
+            bands = dict(zip(LORENZ_BAND_CURVES, (band1, band2), strict=True))
+        else:
+            # One band: its L does not depend on the amplitude, nor on C in acPhDis, as both
+            # mechanisms there share the energy exponent.
+            effective = _CORE_MATH.spb_lorNum_vs_temp(
+                temperature_k, _value(parameters, "fermi_energy"), _value(parameters, "band_mass")
+            )
+        amplitude = parameters.get(_amplitude_name(scattering), 1.0)
+        if not np.isfinite(amplitude) or amplitude == 0.0:
+            # σ and κ_e are zero, infinite or undefined, so their ratio is too; each band's L stays.
+            effective = np.full_like(effective, np.nan)
+            bipolar = None if bipolar is None else np.full_like(bipolar, np.nan)
+        curves = (
+            {LORENZ_CURVE: effective}
+            | bands
+            | ({} if bipolar is None else {LORENZ_BIPOLAR_CURVE: bipolar})
+        )
+        # L is κ_e/(σT), so it carries the known issues of both as well as its own.
+        issues = tuple(
+            dict.fromkeys(
+                issue
+                for kind in (request.kind, "thermal_conductivity", "electrical_conductivity")
+                for issue in active_issue_ids(
+                    fit_mode, scattering, parameters, ratio, kind, request.extrapolated
+                )
+            )
+        )
+        return CurveResult(temperature_k, curves, issues)
 
     def band_diagram(self, request: BandDiagramRequest) -> BandDiagramResult:
         """Return the local parabolic bands and constant Fermi energy."""
+        if request.explicit_bands is not None:
+            from seeband_core.explicit_transport import explicit_diagram
+
+            self._request_mode(request.fit_mode, request.explicit_bands)
+            return explicit_diagram(
+                request.explicit_bands,
+                request.parameters,
+                request.band_1_degeneracy,
+                request.band_2_degeneracy,
+            )
         fit_mode = self.describe().fit_mode(request.fit_mode)
         wavevector_nm_inv: np.ndarray | None = None
         curves: dict[str, np.ndarray] = {}
@@ -772,7 +1054,6 @@ class SpbModel(_BandModel):
             return _CORE.spb_see_calc, band
         function = {
             "electrical_conductivity": _CORE.spb_elecCond_calc,
-            "thermal_conductivity": _CORE.spb_thermCond_calc,
             "measured": (
                 _CORE.spb_see_res_calc
                 if fit_mode.id == "spb_s_rho"
@@ -784,7 +1065,9 @@ class SpbModel(_BandModel):
     @_with_parameter_status
     @_reusing_chemical_potential
     def fit(self, request: FitRequest, on_iteration: IterationCallback | None = None) -> FitResult:
-        fit_mode, scattering = self._mode_and_scattering(request.fit_mode, request.scattering)
+        fit_mode, scattering = self._mode_and_scattering(
+            request.fit_mode, request.scattering, request.explicit_bands
+        )
         self._check_fit(request, fit_mode)
         if request.algorithm == "verified-sequential-v2":
             from seeband_core.verified_fit import fit_verified
@@ -842,32 +1125,6 @@ class SpbModel(_BandModel):
 
 
 class DpbModel(_BandModel):
-    def _band_lorenz_numbers(
-        self,
-        request: CurveRequest,
-        fit_mode: FitMode,
-        scattering: str | None,
-        temperature_k: np.ndarray,
-    ) -> dict[str, np.ndarray]:
-        """L₁ and L₂ as κ_e takes them: from `transport` for ionized impurities, else the λ = 0
-        Fermi integrals of `math_module`, with m_eff divided by N₂/N₁ as its κ_e has it."""
-        parameters = request.parameters
-        ratio = _degeneracy_ratio(request)
-        if scattering == "ionized":
-            from seeband_core.transport import ionized_transport
-
-            predictions = ionized_transport(temperature_k, parameters, fit_mode.id, ratio)
-            bands = (predictions["lorenz_band_1"], predictions["lorenz_band_2"])
-        else:
-            bands = _CORE_MATH.dpb_lorNum_vs_temp(
-                temperature_k,
-                _value(parameters, "m_eff") / ratio,
-                _value(parameters, "band_gap"),
-                _value(parameters, "fermi_energy"),
-                ratio,
-            )
-        return dict(zip(LORENZ_BAND_CURVES, (np.asarray(band) for band in bands), strict=True))
-
     def __init__(self) -> None:
         super().__init__(load_desktop_descriptions()["dpb"])
 
@@ -950,14 +1207,23 @@ class DpbModel(_BandModel):
             "seebeck_by_band": _CORE.dpb_ind_see_calc,
             "electrical_conductivity": _CORE.dpb_elecCond_calc,
             "electrical_conductivity_by_band": _CORE.dpb_ind_elecCond_calc,
-            "thermal_conductivity": _CORE.dpb_thermCond_calc,
         }[str(kind)]
         return function, [bands, scattering_values, degeneracy, scattering]
 
     @_with_parameter_status
     @_reusing_chemical_potential
     def fit(self, request: FitRequest, on_iteration: IterationCallback | None = None) -> FitResult:
-        fit_mode, scattering = self._mode_and_scattering(request.fit_mode, request.scattering)
+        fit_mode, scattering = self._mode_and_scattering(
+            request.fit_mode, request.scattering, request.explicit_bands
+        )
+        if (
+            request.explicit_bands is not None
+            and scattering == "ionized"
+            and fit_mode.id == "dpb_s"
+        ):
+            request = dataclasses.replace(request, start={"B": 1.0} | dict(request.start))
+        if request.explicit_bands is not None and request.algorithm != "verified-sequential-v2":
+            raise ValueError("Explicit bands require the verified fitting algorithm")
         self._check_fit(request, fit_mode)
         if request.algorithm == "verified-sequential-v2":
             from seeband_core.verified_fit import fit_verified
@@ -966,6 +1232,11 @@ class DpbModel(_BandModel):
             _measurement_arrays(request.measurements, fit_mode.quantities)
             if fit_mode.degeneracy is not None:
                 _degeneracy_ratio(request)
+            if request.explicit_bands is not None:
+                from seeband_core.explicit_transport import reuse_explicit_potentials
+
+                with reuse_explicit_potentials():
+                    return fit_verified(request, fit_mode, on_iteration)
             return fit_verified(request, fit_mode, on_iteration)
         if scattering == "ionized":
             raise ValueError("Ionized scattering requires verified-sequential-v2")

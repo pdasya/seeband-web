@@ -1,6 +1,8 @@
 """Build the SPB and DPB descriptions from the table of desktop modes."""
 
 import json
+from dataclasses import replace
+from functools import cache
 from importlib import resources
 from typing import Any
 
@@ -93,21 +95,21 @@ STAGES: dict[str, tuple[FitStage, ...]] = {
     "spb_s": (FitStage("seebeck", ("fermi_energy",)),),
     "spb_s_rho": (
         FitStage("seebeck", ("fermi_energy",)),
-        FitStage("resistivity", ("A", "F")),
+        FitStage("resistivity", ("A", "C", "F")),
     ),
     "spb_s_rho_rh": (
         FitStage("seebeck", ("fermi_energy",)),
-        FitStage("resistivity", ("A", "F")),
+        FitStage("resistivity", ("A", "C", "F")),
         FitStage("hall", ("band_mass",)),
     ),
     "dpb_s": (FitStage("seebeck", DPB_BANDS),),
     "dpb_s_rho": (
         FitStage("seebeck", DPB_BANDS, repeats=True),
-        FitStage("resistivity", ("A", "B", "F", "G"), repeats=True),
+        FitStage("resistivity", ("A", "B", "C", "D", "F", "G"), repeats=True),
     ),
     "dpb_s_rho_rh": (
         FitStage("seebeck", DPB_BANDS, repeats=True),
-        FitStage("resistivity", ("A", "B", "F", "G"), repeats=True),
+        FitStage("resistivity", ("A", "B", "C", "D", "F", "G"), repeats=True),
         FitStage("hall", ("m1",)),
     ),
 }
@@ -126,29 +128,97 @@ _ENERGY_DISPLAY: dict[str, Any] = {
 }
 
 
-def _parameter(entry: dict[str, Any]) -> ParameterSpec:
+# P20 (#177): the desktop wording leaves out conventions that the web states. #252 made m₁ the
+# mass of one valley, not the total density-of-states mass N₁^(2/3)m₁ (PH-09). With S alone, the
+# relative scattering prefactor is fixed at 1, so m₂/m₁ also sets band 2's weight (PH-10).
+_MODE_MEANINGS = {
+    ("dpb_s", "m_eff"): (
+        "single-valley mass ratio m₂/m₁, the sign sets the type of band 2. S alone assumes equal "
+        "scattering prefactors, so the ratio also sets band 2's conductivity weight N₂/(N₁|m₂/m₁|)"
+    ),
+    ("dpb_s_rho", "m_eff"): "single-valley mass ratio m₂/m₁, the sign sets the type of band 2",
+    ("dpb_s_rho_rh", "m_eff"): "single-valley mass ratio m₂/m₁, the sign sets the type of band 2",
+    ("dpb_s_rho_rh", "m1"): (
+        "single-valley mass |m₁| of band 1, not its density-of-states mass N₁^(2/3)|m₁|"
+    ),
+}
+
+
+# P31 (#261): the wide exploration preset, in core units. These are numerical allowances for a first
+# look at a sample, not bounds for it: whether a parabolic band applies, what bounds suit the
+# sample and how many valleys it has stay the researcher's judgment. Energies are given in eV and
+# kept in K. The historical ±3000 K is ±0.25852 eV.
+_EV_IN_K = 1 / BOLTZMANN_EV_PER_K
+# Conductivity normalizations at 300 K, and the alloy term F, whose 1/T law gives A/300 K at 300 K.
+_CONDUCTIVITY_S_PER_M = Bounds(1e-6, 1e10)
+EXPLORATION_BOUNDS: dict[str, Bounds] = {
+    # Signed band-edge separation: negative is an overlap only for a valence and a conduction band.
+    "band_gap": Bounds(-5 * _EV_IN_K, 5 * _EV_IN_K),
+    "band_offset_k": Bounds(-5 * _EV_IN_K, 5 * _EV_IN_K),
+    "fermi_energy": Bounds(-8 * _EV_IN_K, 8 * _EV_IN_K),
+    # Magnitudes in m_e, on the branch of the start's sign for a signed mass.
+    "band_mass": Bounds(0.005, 100),
+    "m1": Bounds(0.005, 100),
+    # A practical range of the mass ratio |R| = |m₂/m₁|.
+    "m_eff": Bounds(0.001, 1000),
+    "mass_ratio": Bounds(0.001, 1000),
+    "A": _CONDUCTIVITY_S_PER_M,
+    "F": Bounds(_CONDUCTIVITY_S_PER_M.lower / 300, _CONDUCTIVITY_S_PER_M.upper / 300),
+    "B": Bounds(1e-4, 1e4),
+    "G": Bounds(1e-4, 1e4),
+}
+# Signed masses, whose preset bounds the magnitude on the start's branch.
+EXPLORATION_BY_BRANCH = frozenset({"band_mass", "m_eff"})
+
+
+def with_exploration(spec: ParameterSpec) -> ParameterSpec:
+    """The parameter with its exploration preset, where it has one.
+
+    A fitted parameter gets it where its bounds may change, and a fixed one only as the SPB mass,
+    whose typed value may then take either sign up to 100 mₑ.
+    """
+    bounds = EXPLORATION_BOUNDS.get(spec.name)
+    offered = (spec.role == "fitted" and spec.bounds_editable) or (
+        spec.role == "fixed" and spec.name == "band_mass"
+    )
+    return replace(
+        spec,
+        exploration_bounds=bounds if offered else None,
+        exploration_by_branch=offered and bounds is not None and spec.name in EXPLORATION_BY_BRANCH,
+    )
+
+
+def _parameter(entry: dict[str, Any], mode_id: str = "") -> ParameterSpec:
     slider = entry["slider"]
     # The web bounds replace the desktop's where the table records a deviation, such as D1.
     bounds = entry.get("web_fit_bounds") or entry.get("default_fit_bounds")
-    return ParameterSpec(
-        name=entry["name"],
-        meaning=(
-            {
-                "A": "conductivity normalization at 300 K",
-                "B": "relative band conductivity normalization",
-            }.get(entry["name"], entry["meaning"])
-        ),
-        unit="S/m" if entry["name"] == "A" else entry["unit"],
-        role=entry["role"],
-        scattering=tuple(x for x in entry["scattering"] if x != "acPhDis")
-        + (("ionized",) if "acPh" in entry["scattering"] else ()),
-        value_range=ValueRange(slider["min"], slider["max"], slider["step"], slider["default"]),
-        display_scale=entry["display_scale"],
-        fit_scale=entry.get("web_fit_scale", entry["fit_scale"]),
-        calc_scale=entry["calc_scale"],
-        fit_bounds=Bounds(bounds["lower"], bounds["upper"]) if bounds else None,
-        bounds_editable=entry.get("editable", False),
-        **(_ENERGY_DISPLAY if entry["unit"] == "K" else {}),
+    fit_scale = entry.get("web_fit_scale", entry["fit_scale"])
+    # P31 (#261): SPB A and F take a researcher's bounds as the other amplitudes do.
+    editable = entry.get("editable", False) or entry["name"] in ("C", "A", "F")
+    return with_exploration(
+        ParameterSpec(
+            name=entry["name"],
+            meaning=_MODE_MEANINGS.get(
+                (mode_id, entry["name"]),
+                {
+                    "A": "conductivity normalization at 300 K",
+                    "B": "relative band conductivity normalization",
+                }.get(entry["name"], entry["meaning"]),
+            ),
+            unit="S/m" if entry["name"] == "A" else entry["unit"],
+            role=entry["role"],
+            scattering=tuple(entry["scattering"])
+            + (("ionized",) if "acPh" in entry["scattering"] else ()),
+            value_range=ValueRange(slider["min"], slider["max"], slider["step"], slider["default"]),
+            # C is the actual dimensionless ratio, including SPB where the desktop
+            # display divided the core value by 100. Stored core values stay unchanged.
+            display_scale=fit_scale if entry["name"] == "C" else entry["display_scale"],
+            fit_scale=fit_scale,
+            calc_scale=entry["calc_scale"],
+            fit_bounds=Bounds(bounds["lower"], bounds["upper"]) if bounds else None,
+            bounds_editable=editable,
+            **(_ENERGY_DISPLAY if entry["unit"] == "K" else {}),
+        )
     )
 
 
@@ -159,12 +229,8 @@ def _fit_mode(entry: dict[str, Any]) -> FitMode:
     return FitMode(
         id=entry["id"],
         quantities=FIT_MODE_QUANTITIES[entry["fit_mode"]],
-        parameters=tuple(
-            _parameter(parameter)
-            for parameter in entry["parameters"]
-            if parameter["name"] not in ("C", "D")
-        ),
-        scattering=("acPh", "dis", "ionized"),
+        parameters=tuple(_parameter(parameter, entry["id"]) for parameter in entry["parameters"]),
+        scattering=("acPh", "dis", "acPhDis", "ionized"),
         default_scattering=scattering.get("default", "acPh"),
         iterative=iteration["kind"] == "iterative",
         threshold=iteration.get("threshold"),
@@ -202,3 +268,102 @@ def load_desktop_descriptions() -> dict[str, ModelDescription]:
         )
         for name, full_name in MODEL_NAMES.items()
     }
+
+
+@cache
+def explicit_dpb_description(fermi_energy: bool = False) -> ModelDescription:
+    """Controls for explicit band configurations with fixed density or a fitted Fermi energy."""
+    desktop = load_desktop_descriptions()["dpb"]
+    hall_mass = next(p for p in desktop.fit_mode("dpb_s_rho_rh").parameters if p.name == "m1")
+    modes = []
+    for mode in desktop.fit_modes:
+        parameters = []
+        for p in mode.parameters:
+            if p.name == "m_eff":
+                parameters.append(
+                    replace(
+                        p,
+                        name="mass_ratio",
+                        meaning="Single-valley mass magnitude ratio m₂/|m₁|",
+                        value_range=ValueRange(1, 10000, 1, 100),
+                        # m₂ divides the band-2 weight, so the fit starts at the slider's minimum.
+                        fit_bounds=Bounds(0.01, 100),
+                    )
+                )
+            elif p.name in ("A", "F"):
+                # Explicit curves need a positive amplitude: zero conductivity has no finite
+                # resistivity, so the slider starts at its first positive step. The fit bounds keep
+                # 0, where the fit profiles the amplitude before its first prediction.
+                parameters.append(
+                    replace(
+                        p,
+                        value_range=replace(
+                            p.value_range, minimum=max(p.value_range.minimum, p.value_range.step)
+                        ),
+                    )
+                )
+            elif p.name == "band_gap":
+                parameters.append(
+                    replace(
+                        p,
+                        name="band_offset_k",
+                        meaning="Band offset E₂ − E₁",
+                        value_range=ValueRange(-35000, 35000, 10, 1000),
+                        fit_bounds=Bounds(-35000, 35000),
+                    )
+                )
+            elif p.name == "fermi_energy":
+                if fermi_energy:
+                    parameters.append(
+                        replace(p, meaning="Zero-temperature Fermi energy relative to band 1")
+                    )
+            else:
+                parameters.append(p)
+        if "hall" not in mode.quantities:
+            parameters.append(
+                replace(hall_mass, role="fixed", fit_bounds=None, bounds_editable=False)
+            )
+        # Empirical NB/M weight; B=M² is a conditional equal-prefactor benchmark.
+        weight = next(p for p in desktop.fit_modes[1].parameters if p.name == "B")
+        ionized_weight = replace(
+            weight,
+            meaning="Empirical ionized band normalization B (equal-prefactor benchmark: M²)",
+            scattering=("ionized",),
+            role="fixed" if mode.id == "dpb_s" else "fitted",
+            value_range=ValueRange(0, 10000, 0.0001, 1),
+            display_scale=1,
+            fit_scale=1,
+            calc_scale=1,
+            fit_bounds=None if mode.id == "dpb_s" else Bounds(0, 10000),
+            bounds_editable=mode.id != "dpb_s",
+        )
+        modes.append(
+            replace(
+                mode,
+                # Renamed parameters take the preset of their own name and meaning.
+                parameters=tuple(with_exploration(p) for p in parameters),
+                parameter_overrides=(("ionized", (with_exploration(ionized_weight),)),),
+                band_2_edge="band_offset_k",
+                relative_curve_kinds=(),
+                known_issues=tuple(
+                    i
+                    for i in mode.known_issues
+                    if i.id
+                    in ("collapsed_m_eff", "hall_dis_no_reference", "interpolation_extrapolates")
+                    or (fermi_energy and i.id == "fermi_energy_in_gap")
+                ),
+                stages=tuple(
+                    replace(
+                        stage,
+                        parameters=("mass_ratio", "band_offset_k")
+                        + (("fermi_energy",) if fermi_energy else ()),
+                    )
+                    if stage.quantity == "seebeck"
+                    else replace(stage, repeats=mode.iterative)
+                    for stage in mode.stages
+                ),
+            )
+        )
+    return replace(
+        desktop, fit_modes=tuple(modes), has_initial_guess=False, initial_guess_method=None
+    )

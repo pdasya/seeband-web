@@ -1,8 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
+import { ExplicitDpbControls } from "@/model/ExplicitDpbControls";
 import { AlertCircleIcon } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 
-import { modelsQuery } from "@/api/queries";
+import { useModels } from "@/api/queries";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { formatNumber, parseNumber } from "@/lib/numbers";
@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/tooltip";
 import {
   firstModel,
+  offersExplicitDpb,
   fitModeOf,
   settingsFor,
   type FitModeDescription,
@@ -29,6 +30,7 @@ import {
 import { useSessionStore, type Quantity } from "@/session/store";
 import { Panel } from "@/shell/layout";
 import { STRINGS } from "@/strings";
+import { plainSubscripts, Subscripted } from "@/lib/subscripts";
 
 const { model: text, data: dataText } = STRINGS;
 
@@ -70,7 +72,11 @@ function Group({
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      {!hideLabel && <span className="text-[13px] font-medium">{label}</span>}
+      {!hideLabel && (
+        <span className="text-[13px] font-medium">
+          <Subscripted text={label} />
+        </span>
+      )}
       {children}
     </div>
   );
@@ -102,7 +108,7 @@ function ChoiceGroup({
         type="single"
         variant="outline"
         className="w-full"
-        aria-label={label}
+        aria-label={plainSubscripts(label)}
         value={value ?? ""}
         onValueChange={(next) => {
           // Pressing the chosen one would otherwise leave nothing chosen.
@@ -123,7 +129,7 @@ function ChoiceGroup({
               // A tooltip's trigger sets its own data-state, so being chosen shows from aria-checked.
               className="flex-auto aria-checked:bg-accent aria-checked:text-accent-foreground"
             >
-              {option.label}
+              <Subscripted text={option.label} />
             </ToggleGroupItem>
           );
           return option.hint === undefined ? (
@@ -131,7 +137,9 @@ function ChoiceGroup({
           ) : (
             <Tooltip key={option.id}>
               <TooltipTrigger asChild>{item}</TooltipTrigger>
-              <TooltipContent>{option.hint}</TooltipContent>
+              <TooltipContent>
+                <Subscripted text={option.hint} />
+              </TooltipContent>
             </Tooltip>
           );
         })}
@@ -170,7 +178,8 @@ function DegeneracyField({
   const id = useId();
   const [draft, setDraft] = useState(formatNumber(value));
   const commit = () => {
-    const number = positiveOrNull(draft);
+    const parsed = positiveOrNull(draft);
+    const number = parsed !== null && Number.isInteger(parsed) ? parsed : null;
     onInvalidChange(number === null);
     if (number !== null) {
       setDraft(formatNumber(number));
@@ -206,7 +215,7 @@ function DegeneracyField({
   );
 }
 
-function DegeneracyFields({
+export function DegeneracyFields({
   band1,
   band2,
   onBand1Commit,
@@ -326,6 +335,7 @@ function ModelControls({ models }: { models: readonly ModelDescription[] }) {
   const selection = useSessionStore((state) => state.selection);
   const saved = useSessionStore((state) => state.savedModelSettings);
   const setSelection = useSessionStore((state) => state.setSelection);
+  const chooseFitMode = useSessionStore((state) => state.chooseFitMode);
   const chooseModel = useSessionStore((state) => state.chooseModel);
 
   const model = models.find(({ id }) => id === selection.model);
@@ -348,7 +358,21 @@ function ModelControls({ models }: { models: readonly ModelDescription[] }) {
         onChange={(id) => {
           const next = models.find((candidate) => candidate.id === id);
           if (next !== undefined) {
-            chooseModel(id, settingsFor(next, saved[id]));
+            const settings = settingsFor(next, saved[id]);
+            const to = fitModeOf(next, settings.fitMode);
+            chooseModel(
+              id,
+              settings,
+              mode === undefined || to === undefined
+                ? undefined
+                : { from: mode, to },
+            );
+            if (offersExplicitDpb(next))
+              setSelection({
+                parameterization:
+                  selection.parameterization ?? "explicit_fermi_v1",
+                bandConfiguration: selection.bandConfiguration ?? "vb_cb",
+              });
           }
         }}
         options={models.map(({ id, name }) => ({
@@ -358,19 +382,25 @@ function ModelControls({ models }: { models: readonly ModelDescription[] }) {
         }))}
       />
 
+      {offersExplicitDpb(model) && <ExplicitDpbControls />}
+
       <div className="flex flex-col gap-1.5">
         <ChoiceGroup
           label={text.fitMode}
           value={mode?.id ?? null}
           onChange={(id) => {
-            setSelection(
-              settingsFor(model, {
-                fitMode: id,
-                scattering: selection.scattering,
-                band1Degeneracy: selection.band1Degeneracy,
-                band2Degeneracy: selection.band2Degeneracy,
-              }),
-            );
+            const next = settingsFor(model, {
+              fitMode: id,
+              scattering: selection.scattering,
+              band1Degeneracy: selection.band1Degeneracy,
+              band2Degeneracy: selection.band2Degeneracy,
+            });
+            const to = fitModeOf(model, next.fitMode);
+            if (mode === undefined || to === undefined) {
+              setSelection(next);
+            } else {
+              chooseFitMode(next, mode, to);
+            }
           }}
           options={model.fit_modes.map((candidate) => ({
             id: candidate.id,
@@ -435,7 +465,7 @@ function ModelControls({ models }: { models: readonly ModelDescription[] }) {
 
 /** Which fit can run: all of it comes from the model descriptions of the API. */
 export function ModelPanel() {
-  const { data, isPending, isError } = useQuery(modelsQuery);
+  const { data, isPending, isError } = useModels();
   const models = data?.models;
   const selected = useSessionStore((state) => state.selection.model);
   const setSelection = useSessionStore((state) => state.setSelection);
@@ -445,6 +475,12 @@ export function ModelPanel() {
     if (selected === null && model !== undefined) {
       setSelection({
         model: model.id,
+        ...(offersExplicitDpb(model)
+          ? {
+              parameterization: "explicit_fermi_v1" as const,
+              bandConfiguration: "vb_cb" as const,
+            }
+          : {}),
         ...settingsFor(model),
         minTemperatureK: model.default_min_temperature_k,
         maxTemperatureK: model.default_max_temperature_k,

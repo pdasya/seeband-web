@@ -1,3 +1,4 @@
+import { carrierValidationMessage } from "@/model/explicitDpb";
 import { formatNumber } from "@/lib/numbers";
 import type { FitBlocker } from "@/model/fitRequest";
 import { parameterSymbol } from "@/model/parameters";
@@ -60,7 +61,9 @@ export function fitBadge(
         return { status: "stopped" };
       }
       if (fit.result.algorithm === "verified-sequential-v2") {
-        return { status: "settled" };
+        return boundLimited(fit) === null
+          ? { status: "settled" }
+          : { status: "settledAtBound" };
       }
       if (!iterative) {
         return { status: "finished" };
@@ -85,6 +88,28 @@ export function fitBadge(
   }
 }
 
+/**
+ * The symbols of the parameters whose bound holds a converged verified fit (#325): the stage that
+ * fits each would still improve past it. Null when there are none.
+ */
+export function boundLimited(fit: FitState): string | null {
+  if (
+    fit.status !== "done" ||
+    fit.result.status !== "converged" ||
+    fit.result.algorithm !== "verified-sequential-v2"
+  ) {
+    return null;
+  }
+  const names = fit.result.diagnostics?.bound_limited ?? [];
+  return names.length === 0 ? null : names.map(parameterSymbol).join(", ");
+}
+
+/** The warning for a fit that its bounds limit, see `boundLimited`. */
+export function boundLimitedText(fit: FitState): string | null {
+  const names = boundLimited(fit);
+  return names === null ? null : text.diagnostics.boundLimited(names);
+}
+
 /** What went wrong, in our own words, as the server's text is for developers. */
 export function fitFailureText(fit: FitState): string | null {
   if (fit.status === "done") {
@@ -97,6 +122,8 @@ export function fitFailureText(fit: FitState): string | null {
   if (fit.status !== "failed") {
     return null;
   }
+  if (fit.failure.code === "validation_error")
+    return carrierValidationMessage(fit.failure.details) ?? text.failureOther;
   const known: Record<string, string> = text.failures;
   return known[fit.failure.code] ?? text.failureOther;
 }
@@ -119,6 +146,8 @@ export function fitBlockerText(blocker: FitBlocker): string {
   switch (blocker.reason) {
     case "no_mode":
       return text.blockers.noMode;
+    case "invalid_density":
+      return STRINGS.explicitDpb.densityRequired;
     case "interpolating":
       return text.blockers.interpolating;
     case "missing_data":

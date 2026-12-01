@@ -2,6 +2,7 @@
 import { describe, expect, test } from "vitest";
 
 import {
+  boundLimitedText,
   fitBadge,
   fitBlockerText,
   fitFailureText,
@@ -104,6 +105,18 @@ describe("fitFailureText", () => {
       "The chemical-potential balance could not be verified during the fit.",
       "could not verify the chemical-potential balance",
     ],
+    [
+      "The fit started from a zero band mass, which has no finite chemical potential.",
+      "Start from a nonzero mass",
+    ],
+    [
+      "The fit started from a Fermi energy outside the band selected by the mass sign, which has no finite chemical potential.",
+      "Start from E_F above 0 for m > 0, or below 0 for m < 0",
+    ],
+    [
+      "The fit started from a Fermi energy at or above the higher edge of two valence bands, which has no finite chemical potential.",
+      "Start from E_F below the higher band edge, max(0, E_g)",
+    ],
   ])("explains the fit failure %s", (message, explanation) => {
     expect(fitFailureText(done({ status: "failed", message }))).toContain(
       explanation,
@@ -122,6 +135,25 @@ describe("fitFailureText", () => {
       "The fit failed on the server. Try again.",
     );
     expect(fitFailureText(failed("anything"))).not.toContain("SECRET");
+  });
+
+  test("a rejected Fermi energy gives the carrier-specific reason for a failed fit", () => {
+    expect(
+      fitFailureText({
+        status: "failed",
+        failure: {
+          code: "validation_error",
+          message: "Invalid request",
+          details: [
+            {
+              location: ["body"],
+              code: "fermi_energy_carrier_mismatch",
+              message: "details from server",
+            },
+          ],
+        },
+      }),
+    ).toContain("Adjust E_F.");
   });
 
   test("a fit that ended with no result gives the API's fixed reason, and nothing else", () => {
@@ -187,6 +219,48 @@ test("verified numerical settlement and stalling remain distinct", () => {
       true,
     ),
   ).toEqual({ status: "stalled" });
+});
+
+test("a converged verified fit that its bounds limit is a warning, not a settled fit (#325)", () => {
+  const diagnostics = {
+    termination: "conditional_stage_optima",
+    stage_consistent: true,
+    evaluations: 40,
+    recoveries: 0,
+    objectives: {},
+    optimality: {},
+    residuals: {},
+    unidentified: [],
+    bound_limited: ["B", "D"],
+  };
+  expect(
+    fitBadge(done({ algorithm: "verified-sequential-v2", diagnostics }), true),
+  ).toEqual({ status: "settledAtBound" });
+  expect(
+    boundLimitedText(
+      done({ algorithm: "verified-sequential-v2", diagnostics }),
+    ),
+  ).toMatch(/^The bounds of B, D hold this fit/);
+  // Only a converged fit is limited: a stalled one says so already.
+  expect(
+    fitBadge(
+      done({
+        algorithm: "verified-sequential-v2",
+        status: "stalled",
+        diagnostics,
+      }),
+      true,
+    ),
+  ).toEqual({ status: "stalled" });
+  expect(
+    fitBadge(
+      done({
+        algorithm: "verified-sequential-v2",
+        diagnostics: { ...diagnostics, bound_limited: [] },
+      }),
+      true,
+    ),
+  ).toEqual({ status: "settled" });
 });
 
 test("a legacy fit that met its stop rule names the rule, not convergence", () => {

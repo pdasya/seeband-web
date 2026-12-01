@@ -11,11 +11,14 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
+  boundLimited,
+  boundLimitedText,
   fitBadge,
   fitBlockerText,
   fitFailureText,
   missingDataText,
 } from "@/model/fitStatus";
+import { FitReview } from "@/model/FitReview";
 import { guessBadge, guessMessages } from "@/model/guessStatus";
 import type { useFitControl } from "@/model/useFitControl";
 import type { useGuess } from "@/model/useGuess";
@@ -24,6 +27,9 @@ import { fitAlgorithm, type FitState, useSessionStore } from "@/session/store";
 import { parameterSymbol } from "@/model/parameters";
 import { formatNumber } from "@/lib/numbers";
 import { STRINGS } from "@/strings";
+import { Subscripted } from "@/lib/subscripts";
+import { FitStabilityCheck } from "@/model/FitStabilityCheck";
+import { IdentifiabilityDetails } from "@/model/IdentifiabilityDetails";
 
 const { fit: text } = STRINGS;
 
@@ -45,7 +51,11 @@ export function FitStatusBadge({
   return (
     <>
       {badge !== null && <StatusBadge {...badge} />}
-      {missing !== null && <Badge variant="warning">{missing}</Badge>}
+      {missing !== null && (
+        <Badge variant="warning">
+          <Subscripted text={missing} />
+        </Badge>
+      )}
       <span role="status" className="sr-only">
         {/* The detail of an ended fit, as its stop rule, but no running count, read at each step. */}
         {badge === null
@@ -60,11 +70,22 @@ export function FitStatusBadge({
 
 const BLOCKER_ID = "fit-blocker";
 
-/** Why Run fit cannot be pressed, in words; missing data show as a badge instead. */
+/**
+ * Why Run fit cannot be pressed, in words, or that it first asks to accept the assumptions;
+ * missing data show as a badge instead.
+ */
 function blockerMessage(control: Control): string | null {
-  return control.blocker !== null &&
-    control.blocker.reason !== "missing_data" &&
-    !control.active
+  if (control.active) {
+    return null;
+  }
+  if (control.blocker === null) {
+    return control.changedSinceAccepted
+      ? text.review.again
+      : control.unreviewed
+        ? text.review.pending
+        : null;
+  }
+  return control.blocker.reason !== "missing_data"
     ? fitBlockerText(control.blocker)
     : null;
 }
@@ -126,6 +147,11 @@ export function FitActions({
           {text.run}
         </Button>
       )}
+      <FitReview
+        review={control.review}
+        onAccept={control.acceptAndRun}
+        onCancel={control.cancelReview}
+      />
     </>
   );
 }
@@ -139,6 +165,7 @@ export function FitMessages({
   guess: ReturnType<typeof useGuess>;
 }) {
   const failure = fitFailureText(control.fit);
+  const limited = boundLimitedText(control.fit);
   return (
     <>
       {guessMessages(guess.outcome).map((message) => (
@@ -157,13 +184,23 @@ export function FitMessages({
         role="status"
         className="m-0 text-xs text-muted-foreground empty:hidden"
       >
-        {blockerMessage(control) ?? ""}
+        <Subscripted text={blockerMessage(control)} />
       </p>
+      {limited !== null && (
+        <Alert variant="warning">
+          <AlertCircleIcon aria-hidden="true" />
+          <AlertDescription>
+            <Subscripted text={limited} />
+          </AlertDescription>
+        </Alert>
+      )}
       <NumericalDiagnostics fit={control.fit} />
       {failure !== null && (
         <Alert variant="destructive">
           <AlertCircleIcon aria-hidden="true" />
-          <AlertDescription>{failure}</AlertDescription>
+          <AlertDescription>
+            <Subscripted text={failure} />
+          </AlertDescription>
         </Alert>
       )}
     </>
@@ -174,6 +211,11 @@ export function FitMessages({
 export function FitAlgorithmControl() {
   const ionized = useSessionStore(
     (state) => state.selection.scattering === "ionized",
+  );
+  const explicit = useSessionStore(
+    (state) =>
+      state.selection.model === "dpb" &&
+      state.selection.parameterization !== undefined,
   );
   const algorithm = useSessionStore(
     (state) => state.selection.algorithm ?? "verified-sequential-v2",
@@ -198,11 +240,15 @@ export function FitAlgorithmControl() {
         <option value="verified-sequential-v2">
           {text.algorithm.verified}
         </option>
-        <option value="legacy-sequential-v1" disabled={ionized}>
+        <option value="legacy-sequential-v1" disabled={ionized || explicit}>
           {text.algorithm.legacy}
         </option>
       </select>
-      {ionized && <span>{text.algorithm.ionizedVerified}</span>}
+      {explicit ? (
+        <span>{STRINGS.explicitDpb.verifiedMethod}</span>
+      ) : (
+        ionized && <span>{text.algorithm.ionizedVerified}</span>
+      )}
     </label>
   );
 }
@@ -211,6 +257,7 @@ export function NumericalDiagnostics({ fit }: { fit: FitState }) {
   const diagnostics = fit.status === "done" ? fit.result.diagnostics : null;
   const reasons: Record<string, string> = text.diagnostics.terminationReasons;
   const algorithm = fitAlgorithm(fit);
+  const limited = boundLimited(fit);
   return (
     <>
       {(fit.status === "done" ||
@@ -249,24 +296,41 @@ export function NumericalDiagnostics({ fit }: { fit: FitState }) {
           <p>{text.diagnostics.residualInputs}</p>
           {Object.entries(diagnostics.residuals).map(([quantity, residual]) => (
             <p key={quantity}>
-              {text.diagnostics.residual(
-                STRINGS.data.quantities[
-                  quantity as keyof typeof STRINGS.data.quantities
-                ].symbol,
-                formatNumber(residual.rmse),
-                residual.unit,
-                residual.relative_l2 == null
-                  ? text.diagnostics.unavailable
-                  : formatNumber(residual.relative_l2),
-              )}
+              <Subscripted
+                text={text.diagnostics.residual(
+                  STRINGS.data.quantities[
+                    quantity as keyof typeof STRINGS.data.quantities
+                  ].symbol,
+                  formatNumber(residual.rmse),
+                  residual.unit,
+                  residual.relative_l2 == null
+                    ? text.diagnostics.unavailable
+                    : formatNumber(residual.relative_l2),
+                )}
+              />
             </p>
           ))}
+          {limited !== null && (
+            <p>
+              <Subscripted text={text.diagnostics.boundLimitedShort(limited)} />
+            </p>
+          )}
           {diagnostics.unidentified.length > 0 && (
             <p>
-              {text.diagnostics.unidentified(
-                diagnostics.unidentified.map(parameterSymbol).join(", "),
-              )}
+              <Subscripted
+                text={text.diagnostics.unidentified(
+                  diagnostics.unidentified.map(parameterSymbol).join(", "),
+                )}
+              />
             </p>
+          )}
+          {diagnostics.identifiability != null && (
+            <>
+              <IdentifiabilityDetails found={diagnostics.identifiability} />
+              {fit.status === "done" && (
+                <FitStabilityCheck result={fit.result} />
+              )}
+            </>
           )}
           <p>{text.diagnostics.notAssessed}</p>
         </details>

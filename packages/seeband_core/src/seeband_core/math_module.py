@@ -9,6 +9,7 @@ import numpy as np
 from scipy.optimize import brentq
 from scipy.special import expit
 
+from seeband_core import constants
 from seeband_core.fermi_integrals import fermi_integral, scaled_fermi_integral
 from seeband_core.model_scales import BOLTZMANN_EV_PER_K
 
@@ -18,11 +19,12 @@ Constants
 #################################################
 """
 
-kB = 1.38064852e-23
-e = 1.602176634e-19
-h = 6.62607015e-34
+# CODATA 2022, from seeband_core.constants (P20, #177).
+kB = constants.BOLTZMANN_J_PER_K
+e = constants.ELEMENTARY_CHARGE_C
+h = constants.PLANCK_J_S
 hbar = h / (2 * np.pi)
-me = 9.1093837e-31
+me = constants.ELECTRON_MASS_KG
 # Historical kernels below retain lambda=0; generic exponents live in transport.py.
 
 
@@ -100,9 +102,10 @@ def dpb_fermiInt_vs_temp(
     fermiInt_1 = np.zeros(shape=len(T))
     fermiInt_2 = np.zeros(shape=len(T))
 
-    for i, (temp, mu) in enumerate(zip(T, potentials, strict=True)):
+    offsets = band_2_offset(potentials, gap)
+    for i, (temp, mu, offset) in enumerate(zip(T, potentials, offsets, strict=True)):
         fermiInt_1[i] = fdint(s, -mu, temp)
-        fermiInt_2[i] = fdint(s, np.sign(mass) * (mu - gap), temp)
+        fermiInt_2[i] = fdint(s, np.sign(mass) * offset, temp)
 
     return fermiInt_1, fermiInt_2
 
@@ -199,13 +202,86 @@ class NoFiniteChemicalPotentialError(ChemicalPotentialError):
         self.code = code
 
 
+class NoCarriersError(ChemicalPotentialError):
+    """The carrier density at this temperature underflows binary64, so resistivity and Hall have
+    no representable value. The chemical potential and Seebeck coefficient can still be defined."""
+
+    code = "no_carriers"
+
+
 @dataclass(frozen=True)
 class ChemicalPotentialResult:
-    """Checked roots in kelvin, absolute normalized residuals and per-point status."""
+    """Checked roots in kelvin, absolute normalized residuals and per-point status.
+
+    For two bands, `band_2_offset_k` is μ − E_g in kelvin as the density balance was certified.
+    Near a distant band edge it carries digits that the rounded absolute μ cannot (P34, #264).
+    """
 
     chemical_potential: np.ndarray
     normalized_residual: np.ndarray
     status: np.ndarray
+    band_2_offset_k: np.ndarray | None = None
+
+
+class EdgeReferencedPotential(np.ndarray):
+    """Absolute two-band μ in kelvin that also carries μ − E_g, unrounded by the absolute value.
+
+    The absolute μ is band 1's own coordinate, as its edge is at zero. Band 2's coordinate is
+    μ − E_g. When μ lies a few kelvin from a distant E_g, one float of μ moves μ − E_g by more than
+    the density tolerance allows, so the solver certifies μ − E_g itself and this array keeps it.
+    Only `band_2_offset` reads it, and only for the gap it was solved with. Any array derived from
+    this one, by arithmetic, indexing or a copy, is a plain absolute μ again, so a stale offset
+    can never be read; `copy_potentials` is the copy that keeps it. Do not write into its elements
+    in place: that would change μ without its offset.
+    """
+
+    band_2_offset_k: np.ndarray | None
+    gap_k: float | None
+
+    def __new__(
+        cls, absolute_k: np.ndarray, band_2_offset_k: np.ndarray, gap_k: float
+    ) -> "EdgeReferencedPotential":
+        array = np.asarray(absolute_k, dtype=float).view(cls)
+        array.band_2_offset_k = np.array(band_2_offset_k, dtype=float)
+        array.gap_k = float(gap_k)
+        return array
+
+    def __array_finalize__(self, obj: object) -> None:
+        self.band_2_offset_k = None
+        self.gap_k = None
+
+    def __array_ufunc__(self, ufunc: Any, method: str, *inputs: Any, **kwargs: Any) -> Any:
+        def plain(value: Any) -> Any:
+            return value.view(np.ndarray) if isinstance(value, EdgeReferencedPotential) else value
+
+        if "out" in kwargs:
+            kwargs["out"] = tuple(plain(value) for value in kwargs["out"])
+        return getattr(ufunc, method)(*(plain(value) for value in inputs), **kwargs)
+
+    def __reduce__(self) -> Any:
+        # Pickled copies, for example to a fit worker, are plain absolute μ.
+        return np.asarray(self).__reduce__()
+
+
+def copy_potentials(potentials: np.ndarray) -> np.ndarray:
+    """A copy of solved roots that keeps a certified band-2 offset, which `.copy()` drops."""
+    offset = getattr(potentials, "band_2_offset_k", None)
+    gap = getattr(potentials, "gap_k", None)
+    if offset is None or gap is None:
+        return np.array(potentials, dtype=float)
+    return EdgeReferencedPotential(np.array(potentials, dtype=float), offset, gap)
+
+
+def band_2_offset(potentials: np.ndarray, gap: float) -> np.ndarray:
+    """μ − E_g in kelvin, from the certified offset when `potentials` carries one for this gap."""
+    offset = getattr(potentials, "band_2_offset_k", None)
+    if (
+        offset is not None
+        and np.float64(getattr(potentials, "gap_k", np.nan)).tobytes() == np.float64(gap).tobytes()
+        and offset.shape == np.shape(potentials)
+    ):
+        return np.array(offset, dtype=float)
+    return np.asarray(potentials, dtype=float) - gap
 
 
 # Roots solved within the current `reuse_chemical_potential` scope, or None outside one.
@@ -214,6 +290,10 @@ class ChemicalPotentialResult:
 _REUSED_ROOTS: contextvars.ContextVar[
     dict[tuple[bytes, ...], tuple[np.ndarray, np.ndarray]] | None
 ] = contextvars.ContextVar("reused_chemical_potential", default=None)
+# Band-2 offsets of the kept two-band roots, under the same keys.
+_REUSED_OFFSETS: contextvars.ContextVar[dict[tuple[bytes, ...], np.ndarray] | None] = (
+    contextvars.ContextVar("reused_band_2_offsets", default=None)
+)
 # Within a fit each set of parameters differs, so only the last few are worth keeping.
 _REUSED_ROOTS_LIMIT = 32
 
@@ -230,9 +310,11 @@ def reuse_chemical_potential() -> Iterator[None]:
         yield
         return
     token = _REUSED_ROOTS.set({})
+    offsets = _REUSED_OFFSETS.set({})
     try:
         yield
     finally:
+        _REUSED_OFFSETS.reset(offsets)
         _REUSED_ROOTS.reset(token)
 
 
@@ -240,9 +322,11 @@ def reuse_chemical_potential() -> Iterator[None]:
 def independent_chemical_potential() -> Iterator[None]:
     """Temporarily bypass root reuse for an independent terminal fit audit."""
     token = _REUSED_ROOTS.set(None)
+    offsets = _REUSED_OFFSETS.set(None)
     try:
         yield
     finally:
+        _REUSED_OFFSETS.reset(offsets)
         _REUSED_ROOTS.reset(token)
 
 
@@ -268,9 +352,12 @@ def _key_bytes(value: object) -> bytes | None:
 
 
 def _converged(
-    roots: np.ndarray, residuals: np.ndarray, shape: tuple[int, ...]
+    roots: np.ndarray,
+    residuals: np.ndarray,
+    shape: tuple[int, ...],
+    band_2_offset_k: np.ndarray | None = None,
 ) -> ChemicalPotentialResult:
-    return ChemicalPotentialResult(roots, residuals, np.full(shape, "converged"))
+    return ChemicalPotentialResult(roots, residuals, np.full(shape, "converged"), band_2_offset_k)
 
 
 def _chemical_potential_diagnostics(
@@ -296,16 +383,28 @@ def _chemical_potential_diagnostics(
     # The solve converts the temperatures the same way first, so these bytes are what it gets.
     temperatures = np.asarray(temp_array, dtype=float)
     key = (str(temperatures.shape).encode(), temperatures.tobytes(), *parameters)
+    offsets = _REUSED_OFFSETS.get()
     found = reused.get(key)
     if found is None:
         solved = _solve_chemical_potential(temp_array, mass, fermi_energy, gap, degen)
         if len(reused) >= _REUSED_ROOTS_LIMIT:
-            del reused[next(iter(reused))]
+            oldest = next(iter(reused))
+            del reused[oldest]
+            if offsets is not None:
+                offsets.pop(oldest, None)
         found = (solved.chemical_potential, solved.normalized_residual)
         reused[key] = found
+        if offsets is not None and solved.band_2_offset_k is not None:
+            offsets[key] = solved.band_2_offset_k
     roots, residuals = found
+    offset = None if offsets is None else offsets.get(key)
     # Copies, so that a caller changing its array cannot change another's.
-    return _converged(roots.copy(), residuals.copy(), temperatures.shape)
+    return _converged(
+        roots.copy(),
+        residuals.copy(),
+        temperatures.shape,
+        None if offset is None else offset.copy(),
+    )
 
 
 def _solve_chemical_potential(
@@ -372,7 +471,16 @@ def _solve_chemical_potential(
     roots = np.empty_like(unique)
     residuals = np.empty_like(unique)
     intrinsic_gap = gap if mass > 0 and target == 0 else None
-    center = 0.0 if intrinsic_gap is None else intrinsic_gap / 2
+    offsets = np.empty_like(unique)
+    if intrinsic_gap is not None:
+        center = intrinsic_gap / 2
+    elif gap is not None and abs(fermi_energy - gap) < abs(fermi_energy):
+        # Solve in band 2's own coordinate μ − E_g when E_F is nearer its edge. A few kelvin from
+        # a distant edge one float of μ can move the density by more than the tolerance, while
+        # μ − E_g there resolves the root (P34, #264). E_F − E_g, and so the target, are the same.
+        center = gap
+    else:
+        center = 0.0
     if intrinsic_gap is not None and effective_mass == 1.0 and center - intrinsic_gap == -center:
         # The two density contributions are identical at the representable midpoint.
         # Using it directly also preserves exact cancellation of symmetric Hall channels.
@@ -395,13 +503,18 @@ def _solve_chemical_potential(
             # (n-p)/(n+p) = tanh(log(n/p)/2), including when n and p round to zero.
             return float(np.tanh(log_density_ratio / 2))
 
+        def edge_offsets(eta: float, temperature: float = float(temp)) -> tuple[float, float]:
+            """μ and μ − E_g, each formed from the solver's own coordinate in one rounding."""
+            shift = eta * temperature
+            return center + shift, (center - (0.0 if gap is None else gap)) + shift
+
         def balance(eta: float, temperature: float = float(temp)) -> float:
             with np.errstate(over="ignore", under="ignore", invalid="ignore"):
-                mu = center + eta * temperature
+                mu, offset = edge_offsets(eta, temperature)
                 if intrinsic_gap is not None and np.isfinite(mu):
                     return intrinsic_balance(mu, eta, temperature)
                 first = spb_carCon(mu, mass if gap is None else -1, temperature)
-                second = 0.0 if gap is None else spb_carCon(mu - gap, effective_mass, temperature)
+                second = 0.0 if gap is None else spb_carCon(offset, effective_mass, temperature)
                 density = first if gap is None else -first + np.sign(mass) * second
                 scale = max(abs(first) + abs(second), abs(target))
                 if not np.isfinite(scale) or scale <= 0 or not np.isfinite(mu):
@@ -431,12 +544,16 @@ def _solve_chemical_potential(
                 rtol=4 * np.finfo(float).eps,
                 maxiter=256,
             )
-            mu = float(center + eta * temp)
+            mu, offset = (float(value) for value in edge_offsets(eta))
             # Set when the root lies between two adjacent floats: no binary64 μ can meet the
             # tolerance, which is a limit of the representation, not a failed solve.
             unrepresentable = False
             if intrinsic_gap is None:
                 residual = abs(balance(eta))
+                if not residual <= 1e-12:
+                    unrepresentable = np.sign(balance(float(np.nextafter(eta, -np.inf)))) != (
+                        np.sign(balance(float(np.nextafter(eta, np.inf))))
+                    )
             else:
                 candidates = (mu, float(np.nextafter(mu, -np.inf)), float(np.nextafter(mu, np.inf)))
                 signed = [
@@ -448,6 +565,7 @@ def _solve_chemical_potential(
                     for value, candidate in zip(signed, candidates, strict=True)
                 )
                 unrepresentable = np.sign(signed[1]) != np.sign(signed[2])
+                offset = mu - intrinsic_gap
         except ChemicalPotentialError:
             raise
         except (ValueError, RuntimeError, OverflowError) as exc:
@@ -462,7 +580,13 @@ def _solve_chemical_potential(
             )
         roots[index] = mu
         residuals[index] = residual
-    return _converged(roots[inverse], residuals[inverse], temperatures.shape)
+        offsets[index] = offset
+    return _converged(
+        roots[inverse],
+        residuals[inverse],
+        temperatures.shape,
+        None if gap is None else offsets[inverse],
+    )
 
 
 def spb_chemPot_diagnostics(
@@ -514,7 +638,10 @@ def dpb_chemPot(
 def dpb_chemPot_vs_temp(
     temp_array: np.ndarray, gap: float, meff: float, fermi_energy: float, degen: float
 ) -> np.ndarray:
-    return dpb_chemPot_diagnostics(temp_array, gap, meff, fermi_energy, degen).chemical_potential
+    result = dpb_chemPot_diagnostics(temp_array, gap, meff, fermi_energy, degen)
+    if result.band_2_offset_k is None:
+        return result.chemical_potential
+    return EdgeReferencedPotential(result.chemical_potential, result.band_2_offset_k, gap)
 
 
 def _scaled_integrals(order: float, reduced: np.ndarray) -> np.ndarray:
@@ -556,7 +683,10 @@ def _dpb_reduced_potentials(
 ) -> tuple[np.ndarray, np.ndarray]:
     if potentials is None:
         potentials = dpb_chemPot_vs_temp(temperatures, gap, mass, fermi_energy, degen)
-    return -potentials / temperatures, np.sign(mass) * (potentials - gap) / temperatures
+    return (
+        -np.asarray(potentials, dtype=float) / temperatures,
+        np.sign(mass) * band_2_offset(potentials, gap) / temperatures,
+    )
 
 
 def _dpb_conductivity_weights(
@@ -597,22 +727,27 @@ def _dpb_seebeck_contributions(
     )
 
 
-def dpb_effective_lorenz(
+def dpb_lorenz_moments(
     temperatures: np.ndarray,
     mass: float,
     gap: float,
     fermi_energy: float,
     degen: float,
-    relative_amplitude: float,
-) -> np.ndarray:
-    # Equal temperature factors cancel in the acoustic and disorder weights.
+    relative_amplitude: float | np.ndarray,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Return L = w₁L₁ + w₂L₂, each band's own L, and the bipolar part w₁w₂(S₁ − S₂)².
+
+    L leaves the bipolar part out, as κ_e = LσT and κ_bip = L_bip σT are reported apart.
+    """
+    # Equal temperature factors cancel in the acoustic and disorder weights. Mixed scattering
+    # supplies its relative amplitude for each temperature.
     x1, x2 = _dpb_reduced_potentials(temperatures, mass, gap, fermi_energy, degen)
     weight1, weight2 = _dpb_conductivity_weights(x1, x2, relative_amplitude / abs(mass))
     difference = _band_seebeck(x1, -1) - _band_seebeck(x2, float(np.sign(mass)))
-    result: np.ndarray = (
-        weight1 * _band_lorenz(x1) + weight2 * _band_lorenz(x2) + weight1 * weight2 * difference**2
-    )
-    return result
+    band1, band2 = _band_lorenz(x1), _band_lorenz(x2)
+    bipolar = weight1 * weight2 * difference**2
+    effective = weight1 * band1 + weight2 * band2
+    return effective, band1, band2, bipolar
 
 
 def spb_lorNum_vs_temp(temp_array: np.ndarray, fermi_energy: float, band_mass: float) -> np.ndarray:
@@ -1410,9 +1545,15 @@ def dpb_thermCond_vs_temp_acPh(
     see1, see2 = dpb_ind_see_vs_temp(temp_array, meff, gap, fermi_energy, degen, scal_fac=1.0)
     lorNum_1, lorNum_2 = dpb_lorNum_vs_temp(temp_array, meff, gap, fermi_energy, degen)
 
-    result: np.ndarray = temp_array * (
-        scal_fac * (lorNum_1 * sig1 + lorNum_2 * sig2)
-        + _bipolar_conductivity(sig1, sig2) * (see1 - see2) ** 2
+    # The scale factor applies to the bipolar term too, so κ(s) = s·κ(1).
+    result: np.ndarray = (
+        scal_fac
+        * temp_array
+        * (
+            lorNum_1 * sig1
+            + lorNum_2 * sig2
+            + _bipolar_conductivity(sig1, sig2) * (see1 - see2) ** 2
+        )
     )
     return result
 
@@ -1470,9 +1611,15 @@ def dpb_thermCond_vs_temp_dis(
     see1, see2 = dpb_ind_see_vs_temp(temp_array, meff, gap, fermi_energy, degen, scal_fac=1.0)
     lorNum_1, lorNum_2 = dpb_lorNum_vs_temp(temp_array, meff, gap, fermi_energy, degen)
 
-    result: np.ndarray = temp_array * (
-        scal_fac * (lorNum_1 * sig1 + lorNum_2 * sig2)
-        + _bipolar_conductivity(sig1, sig2) * (see1 - see2) ** 2
+    # The scale factor applies to the bipolar term too, so κ(s) = s·κ(1).
+    result: np.ndarray = (
+        scal_fac
+        * temp_array
+        * (
+            lorNum_1 * sig1
+            + lorNum_2 * sig2
+            + _bipolar_conductivity(sig1, sig2) * (see1 - see2) ** 2
+        )
     )
     return result
 
@@ -1537,9 +1684,15 @@ def dpb_thermCond_vs_temp_acPh_dis(
     see1, see2 = dpb_ind_see_vs_temp(temp_array, meff, gap, fermi_energy, degen, scal_fac=1.0)
     lorNum_1, lorNum_2 = dpb_lorNum_vs_temp(temp_array, meff, gap, fermi_energy, degen)
 
-    result: np.ndarray = temp_array * (
-        scal_fac * (lorNum_1 * sig1 + lorNum_2 * sig2)
-        + _bipolar_conductivity(sig1, sig2) * (see1 - see2) ** 2
+    # The scale factor applies to the bipolar term too, so κ(s) = s·κ(1).
+    result: np.ndarray = (
+        scal_fac
+        * temp_array
+        * (
+            lorNum_1 * sig1
+            + lorNum_2 * sig2
+            + _bipolar_conductivity(sig1, sig2) * (see1 - see2) ** 2
+        )
     )
     return result
 
@@ -2090,14 +2243,13 @@ def dpb_ind_carCon_vs_temp(
 ) -> tuple[np.ndarray, np.ndarray]:
 
     chemPot_array = dpb_chemPot_vs_temp(temp_array, gap, meff, fermi_energy, degen)
+    offsets = band_2_offset(chemPot_array, gap)
     charCon1 = np.zeros(shape=len(temp_array))
     charCon2 = np.zeros(shape=len(temp_array))
 
     for i, temp in enumerate(temp_array):
         charCon1[i] = spb_carCon(chemPot_array[i], -1, temp) * (-1)
-        charCon2[i] = spb_carCon(chemPot_array[i] - gap, meff * degen ** (5 / 3), temp) * np.sign(
-            meff
-        )
+        charCon2[i] = spb_carCon(offsets[i], meff * degen ** (5 / 3), temp) * np.sign(meff)
     return charCon1, charCon2
 
 

@@ -47,6 +47,21 @@ _NODES.setflags(write=False)
 _WEIGHTS.setflags(write=False)
 
 
+def _quadrature(
+    lower: float | np.ndarray, upper: float | np.ndarray, *, smooth_edge: bool = False
+) -> tuple[np.ndarray, np.ndarray]:
+    x = lower + (upper - lower) * (_NODES + 1.0) / 2.0
+    weights = _WEIGHTS * (upper - lower) / 2.0
+    if smooth_edge:
+        # x=t^2 removes the sqrt(x) endpoint derivative singularity. Retain
+        # the centered x-window when its lower bound is above the band edge.
+        t_upper = np.sqrt(upper)
+        t = t_upper * (_NODES + 1.0) / 2.0
+        x = np.where(lower == 0.0, t**2, x)
+        weights = np.where(lower == 0.0, _WEIGHTS * t_upper * t, weights)
+    return x, weights
+
+
 def band_transport(
     temperature_k: np.ndarray,
     reduced_mu: np.ndarray,
@@ -88,11 +103,11 @@ def _scaled_band_transport(
         raise ValueError("The transport exponent must be finite and nonnegative")
     eta = np.asarray(reduced_mu, dtype=float)[:, None]
     lower, upper = np.maximum(0.0, eta - 48.0), np.maximum(0.0, eta) + 48.0
-    x = lower + (upper - lower) * (_NODES + 1.0) / 2.0
+    x, weights = _quadrature(lower, upper, smooth_edge=lam == 0.0)
     # For positive eta, expit products avoid overflow; for negative eta this
     # equivalent expression divides out exp(eta) before underflow can occur.
     window = np.where(eta <= 0.0, np.exp(-x) * expit(x - eta) ** 2, expit(x - eta) * expit(eta - x))
-    weight = _WEIGHTS * (upper - lower) / 2.0 * window
+    weight = weights * window
     longitudinal = weight * x ** (lam + 1.0)
     j0 = np.sum(longitudinal, axis=1)
     # Center at mu in the degenerate regime, at the edge otherwise. This
@@ -142,7 +157,7 @@ def ionized_transport(
     r, gap = p["m_eff"] / degen, p["band_gap"]
     mu = mm.dpb_chemPot_vs_temp(t, gap, r, ef, degen) if potentials is None else potentials
     m1 = p.get("m1", 1.0)
-    eta1, eta2 = -mu / t, np.sign(r) * (mu - gap) / t
+    eta1, eta2 = -np.asarray(mu, dtype=float) / t, np.sign(r) * mm.band_2_offset(mu, gap) / t
     f1, s1, l1, h1 = _scaled_band_transport(t, eta1, -m1, law.energy_lambda)
     f2, s2, l2, h2 = _scaled_band_transport(
         t, eta2, r * m1 * degen ** (5.0 / 3.0), law.energy_lambda
@@ -157,12 +172,18 @@ def ionized_transport(
     scale2 = np.sign(relative_amplitude) * np.exp(np.minimum(log_ratio, 0.0))
     f1, f2 = f1 * scale1, f2 * scale2
     total_f = f1 + f2
-    # The common Boltzmann factor cancels in the band weights. A zero
-    # normalization still leaves these weights undefined.
-    normalizer = np.where(np.isfinite(a) & (a != 0.0), total_f, np.nan)
+    # The common Boltzmann factor and the amplitude A cancel in the band weights, so S and the
+    # band weights are defined for A = 0 too, as in the acoustic and disorder laws. A non-finite
+    # A still leaves them undefined.
+    normalizer = np.where(np.isfinite(a), total_f, np.nan)
     w1, w2 = f1 / normalizer, f2 / normalizer
-    # Open-circuit thermal conductivity includes the parallel-channel bipolar term.
-    lorenz = w1 * l1 + w2 * l2 + w1 * w2 * (s1 - s2) ** 2
+    # L and κ_e leave out the bipolar part w₁w₂(S₁ − S₂)², which `calculate` reports as κ_bip.
+    bipolar = w1 * w2 * (s1 - s2) ** 2
+    lorenz = w1 * l1 + w2 * l2
+    # With no conduction, kappa_e/(sigma T) and its bipolar part stay undefined, as in the
+    # other laws.
+    lorenz = np.where(a != 0.0, lorenz, np.nan)
+    bipolar = np.where(a != 0.0, bipolar, np.nan)
     # Apply the common factor after forming the observable's coefficient.
     # Two half factors retain precision when the full exponential is subnormal.
     half_scale = np.exp(log_scale / 2.0)
@@ -195,4 +216,5 @@ def ionized_transport(
         # Each band's own L, which `thermal` weighs by its σ.
         "lorenz_band_1": l1,
         "lorenz_band_2": l2,
+        "lorenz_bipolar": bipolar,
     }

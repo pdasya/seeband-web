@@ -56,6 +56,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dpb/migrate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Migrate Dpb */
+        post: operations["migrate_dpb"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dpb/parameter-domain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Dpb Parameter Domain */
+        get: operations["get_dpb_parameter_domain"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/calc": {
         parameters: {
             query?: never;
@@ -141,6 +175,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fit/stability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Fit Stability
+         * @description Profiles of weakly determined parameters and refits on sub-ranges, around a converged fit.
+         *
+         *     See `seeband_core.fit_stability`. The ranges are not confidence intervals, and a consistent
+         *     result does not show that the model describes the sample. The values of the fit do not change.
+         */
+        post: operations["post_fit_stability"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/demo": {
         parameters: {
             query?: never;
@@ -163,6 +220,25 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * AcceptedAssumptions
+         * @description The assumptions a fit ran on, as its request accepted them, in core units.
+         *
+         *     `bounds` holds those of every parameter the fit found, and `band_1_degeneracy` and
+         *     `band_2_degeneracy`, N1 and N2, are left out for a mode without valley multiplicities. They
+         *     record what the result rests on. Neither they nor a converged fit show that the model
+         *     describes the sample.
+         */
+        AcceptedAssumptions: {
+            /** Bounds */
+            bounds: {
+                [key: string]: components["schemas"]["BoundsResponse"];
+            };
+            /** Band 1 Degeneracy */
+            band_1_degeneracy?: number | null;
+            /** Band 2 Degeneracy */
+            band_2_degeneracy?: number | null;
+        };
+        /**
          * BandDiagramRequest
          * @description What to draw. `parameters` holds every parameter of the mode in core units, as in a curve.
          * @example {
@@ -177,6 +253,18 @@ export interface components {
         BandDiagramRequest: {
             /** Model */
             model: string;
+            /**
+             * Parameterization
+             * @default legacy_fermi
+             * @enum {string}
+             */
+            parameterization?: "legacy_fermi" | "explicit_density_v1" | "explicit_fermi_v1";
+            /** Band Configuration */
+            band_configuration?: ("vb_vb" | "vb_cb" | "cb_cb") | null;
+            /** Net Electron Density Per M3 */
+            net_electron_density_per_m3?: number | null;
+            /** Carrier Type */
+            carrier_type?: ("p" | "n") | null;
             /** Fit Mode */
             fit_mode: string;
             /** Parameters */
@@ -254,7 +342,8 @@ export interface components {
          * @description What to calculate.
          *
          *     `parameters` holds every parameter of the mode in core units, including those of other
-         *     scattering types. Values outside a control's range are allowed, as a fit can end there. `points`
+         *     scattering types. C and D are required only for mixed transport.
+         *     Values outside a control's range are allowed, as a fit can end there. `points`
          *     defaults to the model's. `measurements` gives an RMSE for each quantity, and should hold only
          *     points in the fit range. `extrapolated` says that interpolation made up some of these points.
          *
@@ -296,6 +385,18 @@ export interface components {
         CalcRequest: {
             /** Model */
             model: string;
+            /**
+             * Parameterization
+             * @default legacy_fermi
+             * @enum {string}
+             */
+            parameterization?: "legacy_fermi" | "explicit_density_v1" | "explicit_fermi_v1";
+            /** Band Configuration */
+            band_configuration?: ("vb_vb" | "vb_cb" | "cb_cb") | null;
+            /** Net Electron Density Per M3 */
+            net_electron_density_per_m3?: number | null;
+            /** Carrier Type */
+            carrier_type?: ("p" | "n") | null;
             /** Fit Mode */
             fit_mode: string;
             /** Scattering */
@@ -350,7 +451,7 @@ export interface components {
          *     by name with its unit: `electrical_conductivity_s_per_m` is 1/rho, with null for a rho of 0 or
          *     below. They use no model, so they go with the data the request sent, interpolated or not.
          * @example {
-         *       "core_version": "0.3.3",
+         *       "core_version": "0.4.2",
          *       "curves": {
          *         "resistivity_ohm_m": [
          *           0.000036627,
@@ -401,7 +502,7 @@ export interface components {
             /**
              * Core Version
              * @description Core software version for provenance, not certification.
-             * @default 0.3.3
+             * @default 0.4.2
              */
             core_version?: string;
             /** Curves */
@@ -410,6 +511,8 @@ export interface components {
             };
             /** Known Issues */
             known_issues: string[];
+            /** Issues */
+            issues?: components["schemas"]["CalculationIssueResponse"][];
             /** Rmse */
             rmse: {
                 [key: string]: components["schemas"]["RmseResponse"];
@@ -418,6 +521,23 @@ export interface components {
             measured_points?: {
                 [key: string]: components["schemas"]["MeasuredPointsResponse"];
             };
+        };
+        /**
+         * CalculationIssueResponse
+         * @description A numerical failure isolated to one curve or one observable's RMSE.
+         */
+        CalculationIssueResponse: {
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "curve" | "rmse";
+            /** Quantity */
+            quantity: string;
+            /** Temperature K */
+            temperature_k: number[];
+            /** Code */
+            code: string;
         };
         /**
          * ColumnRead
@@ -456,6 +576,38 @@ export interface components {
             role: "temperature" | "seebeck" | "resistivity" | "conductivity" | "hall";
             /** Unit */
             unit?: ("K" | "C" | "V/K" | "uV/K" | "mV/K" | "Ohm*m" | "Ohm*cm" | "mOhm*cm" | "uOhm*m" | "uOhm*cm" | "S/m" | "S/cm" | "m^3/C" | "cm^3/C") | null;
+        };
+        /**
+         * ConvertedDpbPoint
+         * @example {
+         *       "band_configuration": "vb_cb",
+         *       "net_electron_density_per_m3": 0,
+         *       "parameterization": "explicit_density_v1",
+         *       "parameters": {
+         *         "band_offset_k": 600,
+         *         "m1": 1.2,
+         *         "mass_ratio": 1.8
+         *       }
+         *     }
+         */
+        ConvertedDpbPoint: {
+            /**
+             * Parameterization
+             * @default explicit_density_v1
+             * @constant
+             */
+            parameterization?: "explicit_density_v1";
+            /**
+             * Band Configuration
+             * @enum {string}
+             */
+            band_configuration: "vb_vb" | "vb_cb" | "cb_cb";
+            /** Net Electron Density Per M3 */
+            net_electron_density_per_m3: number;
+            /** Parameters */
+            parameters: {
+                [key: string]: number;
+            };
         };
         /**
          * CurveAvailabilityResponse
@@ -608,7 +760,14 @@ export interface components {
          * @description What to fit.
          *
          *     `start` holds every parameter of the mode in core units, including those of other scattering
-         *     types. `bounds` overrides the description's bounds for fitted parameters, in core units.
+         *     types. C and D are required only for mixed transport.
+         *     `bounds` holds the bounds the researcher accepted for every fitted parameter that is not held,
+         *     in core units. A request must name them all, even where they equal the description's
+         *     `fit_bounds`, so that no fit runs on bounds nobody chose; a bound the description does not let
+         *     change must be sent as it stands there. `band_1_degeneracy` and `band_2_degeneracy`, the valley
+         *     multiplicities N1 and N2, are required by a mode with `degeneracy` for the same reason, and a
+         *     mode without one takes only 1 or none. Accepting them says what the fit assumes, not that the
+         *     model describes the sample.
          *     `measurements` holds each quantity of the mode, and only points from `min_temperature_k` to
          *     `max_temperature_k`, inclusive, enter the fit. `extrapolated` says that interpolation made up
          *     some of these points, so that the result says so too.
@@ -616,10 +775,20 @@ export interface components {
          *     `held` names fitted parameters to keep at their start values: the fit finds only the others.
          *     A name the mode does not fit, for the scattering type, or every fitted parameter, is refused.
          * @example {
+         *       "band_1_degeneracy": 1,
+         *       "band_2_degeneracy": 1,
          *       "bounds": {
          *         "band_gap": {
          *           "lower": 0,
          *           "upper": 4000
+         *         },
+         *         "fermi_energy": {
+         *           "lower": -3000,
+         *           "upper": 3000
+         *         },
+         *         "m_eff": {
+         *           "lower": -3,
+         *           "upper": 3
          *         }
          *       },
          *       "fit_mode": "dpb_s",
@@ -654,6 +823,18 @@ export interface components {
         FitApiRequest: {
             /** Model */
             model: string;
+            /**
+             * Parameterization
+             * @default legacy_fermi
+             * @enum {string}
+             */
+            parameterization?: "legacy_fermi" | "explicit_density_v1" | "explicit_fermi_v1";
+            /** Band Configuration */
+            band_configuration?: ("vb_vb" | "vb_cb" | "cb_cb") | null;
+            /** Net Electron Density Per M3 */
+            net_electron_density_per_m3?: number | null;
+            /** Carrier Type */
+            carrier_type?: ("p" | "n") | null;
             /** Fit Mode */
             fit_mode: string;
             /** Scattering */
@@ -670,16 +851,10 @@ export interface components {
             min_temperature_k: number;
             /** Max Temperature K */
             max_temperature_k: number;
-            /**
-             * Band 1 Degeneracy
-             * @default 1
-             */
-            band_1_degeneracy?: number;
-            /**
-             * Band 2 Degeneracy
-             * @default 1
-             */
-            band_2_degeneracy?: number;
+            /** Band 1 Degeneracy */
+            band_1_degeneracy?: number | null;
+            /** Band 2 Degeneracy */
+            band_2_degeneracy?: number | null;
             /**
              * Extrapolated
              * @default false
@@ -705,6 +880,15 @@ export interface components {
          *     `optimality` is the normalized projected gradient at the returned parameters,
          *     in scaled stage coordinates. Conditional objective-reduction audits also have
          *     to pass before `stage_consistent` can be true.
+         *
+         *     `identifiability` is the local assessment of `seeband_core.identifiability` over every fitted
+         *     quantity together, for a converged fit only; None otherwise.
+         *
+         *     `bound_limited` names the parameters at a bound of a converged fit whose bound is active (#325):
+         *     the objective of the stage that fits each still falls past the bound, with the other parameters
+         *     held, by more than the stationarity tolerance. The fit stopped where the bound holds it, a
+         *     conditional stage optimum, not necessarily the best fit inside the bounds. Other stages can
+         *     get worse past the bound, and with noisy data noise alone can make a bound active.
          */
         FitDiagnostics: {
             /** Termination */
@@ -741,6 +925,12 @@ export interface components {
              * @constant
              */
             residual_adequacy?: "not_assessed";
+            identifiability?: components["schemas"]["Identifiability"] | null;
+            /**
+             * Bound Limited
+             * @default []
+             */
+            bound_limited?: string[];
         };
         /**
          * FitDone
@@ -796,6 +986,8 @@ export interface components {
          *     `scattering` is empty when a mode has no choice of scattering. `stages` are the solver runs of
          *     a fit, in their order. `band_2_edge` names the parameter whose core value is the edge of band 2
          *     above that of band 1, in K, and is left out for a mode with one band.
+         *     `parameter_overrides` replaces or appends parameters by name for the selected scattering
+         *     before filtering applicability. Missing overrides preserve the base parameter metadata.
          */
         FitModeResponse: {
             /** Id */
@@ -804,6 +996,10 @@ export interface components {
             quantities: ("seebeck" | "resistivity" | "hall")[];
             /** Parameters */
             parameters: components["schemas"]["ParameterResponse"][];
+            /** Parameter Overrides */
+            parameter_overrides?: {
+                [key: string]: components["schemas"]["ParameterResponse"][];
+            };
             /** Scattering */
             scattering: string[];
             /** Default Scattering */
@@ -853,10 +1049,16 @@ export interface components {
          *     applies of: `held`; `fixed`, not fitted in this mode or scattering; `not_assessed`, a failed
          *     fit or a stage it never reached; `at_bound`; `not_assessed`, a stage with no more points than
          *     parameters, or a legacy error that is not finite; `not_determined`, the data do not depend on
-         *     it; `not_assessed`, any other of a fit that did not converge; `did_not_move`, within 1e-9
-         *     relative of its start; and `estimated`, which means only that no signal said otherwise. None
-         *     says that a value is right. `uncertainty` is `not_assessed` for every fit until confidence
-         *     intervals exist (#182).
+         *     it, or a converged fit's identifiability assessment found a rank-deficient direction or a
+         *     relative standard error above 100 %; `not_assessed`, any other of a fit that did not converge;
+         *     `did_not_move`, within 1e-9 relative of its start; `weakly_identified`, a relative standard
+         *     error above 10 %, one above half the bound width, or |correlation| above 0.99; and
+         *     `estimated`, which means only that no signal said otherwise. None says that a value is right.
+         *     `diagnostics.identifiability` holds that assessment for a converged verified fit: the joint
+         *     Jacobian's singular values, local Gauss–Newton standard errors under a noise level estimated
+         *     from each quantity's residuals, and correlations, conditional on parameters at a bound or
+         *     held. These are not confidence intervals.
+         *     `uncertainty` is `not_assessed` for every fit until confidence intervals exist (#182).
          *
          *     `last_changes` holds, for an iterative legacy fit, the relative change of each parameter of
          *     its loop in the last iteration, as its stop rule compared it with the mode's `threshold`; the
@@ -865,9 +1067,11 @@ export interface components {
          *     the first change of m_eff compares with its start divided by N2/N1, so it reads too large
          *     (#85). At `iteration_limit` the loop fits S once more after these changes, so m_eff, E_g and
          *     E_F are from that stage. Otherwise it is empty.
+         *
+         *     `accepted` holds the bounds and valley multiplicities the request accepted.
          * @example {
          *       "at_bounds": [],
-         *       "core_version": "0.3.3",
+         *       "core_version": "0.4.2",
          *       "held": [],
          *       "known_issues": [],
          *       "parameter_errors": {
@@ -897,7 +1101,7 @@ export interface components {
             /**
              * Core Version
              * @description Core software version for provenance, not certification.
-             * @default 0.3.3
+             * @default 0.4.2
              */
             core_version?: string;
             /**
@@ -928,7 +1132,7 @@ export interface components {
             diagnostics?: components["schemas"]["FitDiagnostics"] | null;
             /** Parameter Status */
             parameter_status: {
-                [key: string]: "fixed" | "held" | "estimated" | "at_bound" | "not_determined" | "did_not_move" | "not_assessed";
+                [key: string]: "fixed" | "held" | "estimated" | "at_bound" | "not_determined" | "weakly_identified" | "did_not_move" | "not_assessed";
             };
             /**
              * Uncertainty
@@ -939,6 +1143,199 @@ export interface components {
             /** Last Changes */
             last_changes?: {
                 [key: string]: number | null;
+            };
+            accepted?: components["schemas"]["AcceptedAssumptions"] | null;
+        };
+        /**
+         * FitStability
+         * @description Profiles and fit-range stability around a converged fit; see the module docstring.
+         *
+         *     `centre_status` is that of the refit from the given values, and `centre` its values; nothing
+         *     else is assessed unless it is `converged`. `noise` is each quantity's standard deviation, in
+         *     its core unit, under `noise_model`; None when the centre fits exactly or did not converge, and
+         *     then no profile is drawn. `complete` is False when the time budget ended the work early.
+         */
+        FitStability: {
+            /**
+             * Centre Status
+             * @enum {string}
+             */
+            centre_status: "converged" | "iteration_limit" | "stopped" | "failed" | "stalled";
+            /** Centre */
+            centre: {
+                [key: string]: number;
+            };
+            /**
+             * Noise Model
+             * @constant
+             */
+            noise_model: "residual_rms_per_quantity";
+            /** Noise */
+            noise: {
+                [key: string]: number;
+            } | null;
+            /** Profile Threshold */
+            profile_threshold: number;
+            /** Range Dependent Ratio */
+            range_dependent_ratio: number;
+            /** Profiles */
+            profiles: components["schemas"]["ParameterProfile"][];
+            /** Sub Ranges */
+            sub_ranges: components["schemas"]["SubRangeFit"][];
+            /** Range Dependent */
+            range_dependent: string[];
+            /** Complete */
+            complete: boolean;
+        };
+        /**
+         * FitStabilityDone
+         * @description The last event of a run that ended. `result.complete` is false when time ran out first.
+         */
+        FitStabilityDone: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "done";
+            result: components["schemas"]["FitStability"];
+        };
+        /**
+         * FitStabilityError
+         * @description The last event of a run with no result: `fit_timeout`, `fit_process_died` or `fit_failed`.
+         */
+        FitStabilityError: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "error";
+            error: components["schemas"]["ErrorResponse"];
+        };
+        /**
+         * FitStabilityProgress
+         * @description Sent before each refit or profile solve. `done` counts those that have ended.
+         */
+        FitStabilityProgress: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "progress";
+            /**
+             * Step
+             * @enum {string}
+             */
+            step: "centre" | "sub_range" | "profile";
+            /** Parameter */
+            parameter?: string | null;
+            /** Done */
+            done: number;
+        };
+        /**
+         * FitStabilityRequest
+         * @description A converged verified fit's request, as it was sent, and `values`, every parameter of the mode
+         *     as that fit returned them, in core units.
+         * @example {
+         *       "band_1_degeneracy": 1,
+         *       "band_2_degeneracy": 1,
+         *       "bounds": {
+         *         "band_gap": {
+         *           "lower": 0,
+         *           "upper": 4000
+         *         },
+         *         "fermi_energy": {
+         *           "lower": -3000,
+         *           "upper": 3000
+         *         },
+         *         "m_eff": {
+         *           "lower": -3,
+         *           "upper": 3
+         *         }
+         *       },
+         *       "fit_mode": "dpb_s",
+         *       "max_temperature_k": 500,
+         *       "measurements": {
+         *         "seebeck": {
+         *           "temperature_k": [
+         *             100,
+         *             200,
+         *             300,
+         *             400,
+         *             500
+         *           ],
+         *           "values": [
+         *             0.0002,
+         *             0.00023,
+         *             0.000089,
+         *             0.000038,
+         *             0.000021
+         *           ]
+         *         }
+         *       },
+         *       "min_temperature_k": 100,
+         *       "model": "dpb",
+         *       "start": {
+         *         "band_gap": 1000,
+         *         "fermi_energy": -100,
+         *         "m_eff": 1.01
+         *       }
+         *     }
+         */
+        FitStabilityRequest: {
+            /** Model */
+            model: string;
+            /**
+             * Parameterization
+             * @default legacy_fermi
+             * @enum {string}
+             */
+            parameterization?: "legacy_fermi" | "explicit_density_v1" | "explicit_fermi_v1";
+            /** Band Configuration */
+            band_configuration?: ("vb_vb" | "vb_cb" | "cb_cb") | null;
+            /** Net Electron Density Per M3 */
+            net_electron_density_per_m3?: number | null;
+            /** Carrier Type */
+            carrier_type?: ("p" | "n") | null;
+            /** Fit Mode */
+            fit_mode: string;
+            /** Scattering */
+            scattering?: string | null;
+            /** Start */
+            start: {
+                [key: string]: number;
+            };
+            /** Bounds */
+            bounds?: {
+                [key: string]: components["schemas"]["BoundsInput"];
+            };
+            /** Min Temperature K */
+            min_temperature_k: number;
+            /** Max Temperature K */
+            max_temperature_k: number;
+            /** Band 1 Degeneracy */
+            band_1_degeneracy?: number | null;
+            /** Band 2 Degeneracy */
+            band_2_degeneracy?: number | null;
+            /**
+             * Extrapolated
+             * @default false
+             */
+            extrapolated?: boolean;
+            /** Held */
+            held?: string[];
+            /** Measurements */
+            measurements: {
+                [key: string]: components["schemas"]["MeasurementInput"];
+            };
+            /**
+             * Algorithm
+             * @default verified-sequential-v2
+             * @enum {string}
+             */
+            algorithm?: "verified-sequential-v2" | "legacy-sequential-v1";
+            /** Values */
+            values: {
+                [key: string]: number;
             };
         };
         /**
@@ -1075,6 +1472,18 @@ export interface components {
         GuessRequest: {
             /** Model */
             model: string;
+            /**
+             * Parameterization
+             * @default legacy_fermi
+             * @enum {string}
+             */
+            parameterization?: "legacy_fermi" | "explicit_density_v1" | "explicit_fermi_v1";
+            /** Band Configuration */
+            band_configuration?: ("vb_vb" | "vb_cb" | "cb_cb") | null;
+            /** Net Electron Density Per M3 */
+            net_electron_density_per_m3?: number | null;
+            /** Carrier Type */
+            carrier_type?: ("p" | "n") | null;
             /** Scattering */
             scattering?: string | null;
             /** Temperature K */
@@ -1100,7 +1509,7 @@ export interface components {
         /**
          * HealthResponse
          * @example {
-         *       "core_version": "0.3.3",
+         *       "core_version": "0.4.2",
          *       "status": "ok",
          *       "version": "1.0.0"
          *     }
@@ -1121,9 +1530,46 @@ export interface components {
             /**
              * Core Version
              * @description Core software version for provenance, not certification.
-             * @default 0.3.3
+             * @default 0.4.2
              */
             core_version?: string;
+        };
+        /**
+         * Identifiability
+         * @description Local identifiability at a fit result; see `seeband_core.identifiability`.
+         *
+         *     `parameters` names the columns of the Jacobian, in order, after leaving out parameters at a
+         *     bound. `singular_values` are those of the full column-scaled, standardised Jacobian, largest
+         *     first. `correlations` is over the parameters left after the rank test, in `assessed` order, and
+         *     is empty when there are fewer than two. `noise` is the standard deviation of each quantity, in
+         *     its core unit.
+         */
+        Identifiability: {
+            /** Parameters */
+            parameters: string[];
+            /** Singular Values */
+            singular_values: number[];
+            /** Rank Deficient */
+            rank_deficient: boolean;
+            /**
+             * Noise Model
+             * @constant
+             */
+            noise_model: "residual_rms_per_quantity";
+            /** Noise */
+            noise: {
+                [key: string]: number;
+            };
+            /** Errors Assessed */
+            errors_assessed: boolean;
+            /** Assessed */
+            assessed: string[];
+            /** Correlations */
+            correlations: number[][];
+            /** By Parameter */
+            by_parameter: {
+                [key: string]: components["schemas"]["ParameterIdentifiability"];
+            };
         };
         /**
          * InterpolatedResponse
@@ -1206,6 +1652,19 @@ export interface components {
             affects_fit: boolean;
             /** Condition */
             condition?: ("degeneracy_not_one" | "collapsed_m_eff" | "fermi_energy_in_gap" | "fermi_energy_outside_band" | "interpolation_extrapolated") | null;
+        };
+        /** LegacyDpbPoint */
+        LegacyDpbPoint: {
+            /** Parameters */
+            parameters: {
+                [key: string]: number;
+            };
+            /** M1 */
+            m1: number;
+            /** Band 1 Degeneracy */
+            band_1_degeneracy: number;
+            /** Band 2 Degeneracy */
+            band_2_degeneracy: number;
         };
         /**
          * MeasuredPointsResponse
@@ -1317,6 +1776,92 @@ export interface components {
             warnings: ("unsorted_temperature" | "underdetermined_fit" | "m_eff_rounds_to_zero" | "estimate_at_bound" | "large_estimate_residual" | "low_temperature_omitted")[];
         };
         /**
+         * ParameterDomain
+         * @example {
+         *       "empty": false,
+         *       "inclusive": false,
+         *       "upper": 1000
+         *     }
+         */
+        ParameterDomain: {
+            /** Lower */
+            lower?: number | null;
+            /** Upper */
+            upper?: number | null;
+            /**
+             * Inclusive
+             * @default true
+             */
+            inclusive?: boolean;
+            /**
+             * Empty
+             * @default false
+             */
+            empty?: boolean;
+        };
+        /**
+         * ParameterIdentifiability
+         * @description `standard_error` is in the parameter's core unit; `relative_error` is that over its scale.
+         *
+         *     The scale is |value|, or for an energy with an arbitrary origin at least the highest measured
+         *     temperature in K; see `seeband_core.identifiability`.
+         *
+         *     Both are local Gauss–Newton estimates under the stated noise model, conditional on the
+         *     parameters left out, None where not assessed. They are not confidence intervals (#182).
+         */
+        ParameterIdentifiability: {
+            /**
+             * Identification
+             * @enum {string}
+             */
+            identification: "identified" | "weakly_identified" | "not_determined" | "not_assessed";
+            /**
+             * Reasons
+             * @default []
+             */
+            reasons?: ("rank_deficient" | "error_above_100_percent" | "error_above_10_percent" | "error_above_half_bound_width" | "correlation_above_0_99" | "no_derivative")[];
+            /** Standard Error */
+            standard_error?: number | null;
+            /** Relative Error */
+            relative_error?: number | null;
+        };
+        /**
+         * ParameterProfile
+         * @description The profile of one parameter. `points` are sorted by value and include the centre.
+         *
+         *     `lower` and `upper` are where the increase passes the threshold, None unless that side ended
+         *     `crossed`. See the module docstring for `lowest_delta_chi_square`, `centre_excess` and
+         *     `better_start`; the first two are None when the solve at the centre did not converge.
+         */
+        ParameterProfile: {
+            /** Parameter */
+            parameter: string;
+            /** Points */
+            points: components["schemas"]["ProfilePoint"][];
+            /** Lower */
+            lower: number | null;
+            /** Upper */
+            upper: number | null;
+            /**
+             * Lower End
+             * @enum {string}
+             */
+            lower_end: "crossed" | "bound" | "not_reached" | "solve_not_converged" | "budget";
+            /**
+             * Upper End
+             * @enum {string}
+             */
+            upper_end: "crossed" | "bound" | "not_reached" | "solve_not_converged" | "budget";
+            /** Lowest Delta Chi Square */
+            lowest_delta_chi_square: number | null;
+            /** Centre Excess */
+            centre_excess: number | null;
+            /** Better Start */
+            better_start?: {
+                [key: string]: number;
+            } | null;
+        };
+        /**
          * ParameterResponse
          * @description One parameter of a fit mode.
          *
@@ -1331,13 +1876,21 @@ export interface components {
          *     `scattering` lists the types the parameter applies to, and empty means all of them. A mode with
          *     no choice of scattering uses all its parameters, whatever they list. A `fixed` parameter is set
          *     by the user, and a fit does not change it. Requests hold every parameter of a mode, including
-         *     those of other scattering types.
+         *     those of other scattering types. C and D are required only for mixed transport.
          *
          *     `unit` is the unit of the scaled value, and can be `dimensionless` or `unknown`. `display_unit`
          *     is the one a user sees, and `display_factor` goes from the one to the other: an energy in K is
          *     shown in eV. `display_range` is already in `display_unit`. `fit_bounds` is in core units, and is
          *     left out for a parameter that a fit does not change. `meaning` is English text, for a client
          *     with no translation.
+         *
+         *     `exploration_bounds` is the wide exploration preset in core units (#261): numerical allowances a
+         *     user may choose as bounds, which say nothing of a sample, whether a parabolic band suits it, or
+         *     its valley counts. With `exploration_by_branch`, it bounds the magnitude of a signed mass on the
+         *     branch of its start value's sign, as a fit keeps that branch: [lower, upper] for a positive
+         *     start and [-upper, -lower] for a negative one. For a `fixed` parameter, it is the range a typed
+         *     value may take beyond `display_range`, of either sign with `exploration_by_branch`. Left out
+         *     where there is no preset.
          */
         ParameterResponse: {
             /** Name */
@@ -1367,6 +1920,12 @@ export interface components {
             fit_bounds?: components["schemas"]["BoundsResponse"] | null;
             /** Bounds Editable */
             bounds_editable: boolean;
+            exploration_bounds?: components["schemas"]["BoundsResponse"] | null;
+            /**
+             * Exploration By Branch
+             * @default false
+             */
+            exploration_by_branch?: boolean;
         };
         /**
          * ParseRequest
@@ -1453,6 +2012,40 @@ export interface components {
             fermi_energy_k: number;
         };
         /**
+         * ProfilePoint
+         * @description The profiled parameter's `value`, in its core unit, and the chi^2 increase there.
+         *
+         *     `delta_chi_square` is None where the solve did not converge.
+         */
+        ProfilePoint: {
+            /** Value */
+            value: number;
+            /** Delta Chi Square */
+            delta_chi_square: number | null;
+        };
+        /**
+         * RangeComparison
+         * @description How one parameter changed on a sub-range, in its core unit.
+         *
+         *     `ratio` is |change| over the sub-range fit's local standard error, None where that is not
+         *     assessed.
+         */
+        RangeComparison: {
+            /**
+             * Finding
+             * @enum {string}
+             */
+            finding: "consistent" | "range_dependent" | "at_bound" | "conditional" | "not_assessed";
+            /** Value */
+            value?: number | null;
+            /** Change */
+            change?: number | null;
+            /** Standard Error */
+            standard_error?: number | null;
+            /** Ratio */
+            ratio?: number | null;
+        };
+        /**
          * ReadyResponse
          * @example {
          *       "status": "ready"
@@ -1483,6 +2076,35 @@ export interface components {
             value: number | null;
             /** Unit */
             unit: string;
+        };
+        /**
+         * SubRangeFit
+         * @description A refit on `min_temperature_k` to `max_temperature_k`. `skipped` says why it has no fit.
+         *
+         *     `points` is the number of points of each quantity in the sub-range.
+         */
+        SubRangeFit: {
+            /**
+             * Name
+             * @enum {string}
+             */
+            name: "lower" | "upper";
+            /** Min Temperature K */
+            min_temperature_k: number;
+            /** Max Temperature K */
+            max_temperature_k: number;
+            /** Points */
+            points: {
+                [key: string]: number;
+            };
+            /** Status */
+            status: ("converged" | "iteration_limit" | "stopped" | "failed" | "stalled") | null;
+            /** Skipped */
+            skipped: ("too_few_points" | "not_converged" | "budget") | null;
+            /** By Parameter */
+            by_parameter: {
+                [key: string]: components["schemas"]["RangeComparison"];
+            };
         };
         /** ValueRangeResponse */
         ValueRangeResponse: {
@@ -1571,7 +2193,9 @@ export interface operations {
     };
     get_models: {
         parameters: {
-            query?: never;
+            query?: {
+                parameterization?: "legacy_fermi" | "explicit_density_v1" | "explicit_fermi_v1";
+            };
             header?: {
                 "if-none-match"?: string | null;
             };
@@ -1585,7 +2209,7 @@ export interface operations {
                 headers: {
                     /** @example no-cache */
                     "Cache-Control"?: string;
-                    /** @example "9cf4365e1a42a826ec11ec2a52e1a198" */
+                    /** @example "8534048ccd32cc3e56a5faef9cc0c560" */
                     ETag?: string;
                     [name: string]: unknown;
                 };
@@ -1599,6 +2223,88 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    migrate_dpb: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LegacyDpbPoint"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConvertedDpbPoint"];
+                };
+            };
+            /** @description Too many requests from this client, or for the server */
+            429: {
+                headers: {
+                    /** @example 5 */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_dpb_parameter_domain: {
+        parameters: {
+            query: {
+                name: "fermi_energy" | "band_offset_k" | "mass_ratio";
+                band_configuration: "vb_vb" | "vb_cb" | "cb_cb";
+                fermi_energy: number;
+                band_offset_k: number;
+                mass_ratio: number;
+                band_1_degeneracy: number;
+                band_2_degeneracy: number;
+                carrier_type?: ("p" | "n") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParameterDomain"];
+                };
             };
             /** @description Default Response */
             default: {
@@ -1843,6 +2549,50 @@ export interface operations {
         };
         responses: {
             /** @description Events of the fit. The last is `done` or `error` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
+                };
+            };
+            /** @description Too many requests from this client, or for the server */
+            429: {
+                headers: {
+                    /** @example 5 */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    post_fit_stability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FitStabilityRequest"];
+            };
+        };
+        responses: {
+            /** @description Events of the run. The last is `done` or `error` */
             200: {
                 headers: {
                     [name: string]: unknown;

@@ -2,6 +2,297 @@
 
 ## Unreleased
 
+- P23 (#180): **Numerical diagnostics** now offers, after a converged verified
+  fit, a check of profiles and fit-range stability (`POST /api/fit/stability`).
+  It runs as a fit does, in the same queue and time limit, and stops early
+  enough to report what it finished. It refits from the returned values, then
+  refits on the lower and upper two thirds of the temperatures and marks a
+  parameter `range_dependent` when it moves by more than 3 of the sub-range
+  fit's own standard errors (not judged on a part where another parameter
+  ends at a bound). For each weakly determined or undetermined parameter it
+  draws a profile of the joint χ² of all fitted data, with the noise level of
+  the identifiability assessment fixed, out to Δχ² = 3.84 or a bound. These
+  are diagnostics, not confidence intervals (#182). When a profile finds a
+  point where all the data fit better than the result by more than 3.84, it
+  offers that point as a start for a new fit. On the review's s13b case
+  (synthetic, E_F = −50 K in band 1, start and result in the gap) the E_F
+  profile finds such a point in all 40 draws, and the verified fit from
+  there converges out of the gap every time, within 5 % of all three true
+  values in 39 (in the other, E_F = −52.6 K, 5.2 % off), which meets the
+  issue's 38 of 40. Fitted values, objectives, bounds and
+  tolerances of the fit itself do not change.
+
+- P35 follow-up (#325): a converged verified fit now says when a bound holds
+  it back. For each fitted parameter at a bound, the gradient of its stage's
+  objective is measured as the convergence test measures it, without the
+  projection onto the bounds; if it points outside the bounds and is above
+  the test's stationarity tolerance (ε^¼ ≈ 1.2 × 10⁻⁴), the parameter is
+  listed in the new `diagnostics.bound_limited`. The app then shows **Settled
+  at a bound** as a warning, with a note naming the bounds, in place of
+  **Numerically settled**. On #265's noise-free acPhDis sample from ±5 %
+  starts, B and D (D alone with the signs swapped) are listed, with gradients
+  of 0.019 and 0.15; a fit whose truth lies on B's bound lists nothing, with
+  gradients of about 10⁻¹¹ (noise-free data; with noise, noise alone can make
+  a bound active). The flagged endpoint is where the bound holds the fit, not
+  necessarily the best fit inside the bounds: there the truth lies inside
+  them, and bounds of 20–300 % recover it. The criterion does not use the residual size,
+  since the data's noise is not known (#179). The convergence certificate,
+  termination labels, parameter statuses and fitted values do not change.
+- P35 (#265): verified DPB fits with resistivity under ionized and acPhDis
+  scattering no longer drift away from their own solution where it can be
+  reached from their start. A fit alternates
+  an S stage and a ρ stage (and R_H), and its result is the point where every
+  stage is conditionally optimal. On #265's noise-free sample each plain sweep
+  enlarged the distance to that point by 1.046× under ionized and about 2.6×
+  under acPhDis, against 0.35× under acPh and 0.58× under dis. So ionized
+  fits ran out of budget, or stopped with B at a bound, and acPhDis stopped
+  with B and D or C and D at their bounds. When a sweep step grows, or two in
+  a row shrink by less than 0.9×, the next sweep now starts from an Anderson
+  combination of the recent sweeps. Objectives, bounds, tolerances, budgets
+  and the stage audits are unchanged, and a converged result is an audited
+  sweep output, as before. On the 48-run matrix of #265 (13 points,
+  100–850 K, starts ±0.1 % and ±5 %, bounds 60–140 % of truth or the wide
+  preset), all 8 displaced ionized fits now converge to truth within
+  5.5 × 10⁻⁷ (before: 8 budget stops, up to 36 % off), and 6 of 8 acPhDis fits
+  do (before: all 8 converged at bounds). From ±5 % with the narrow bounds,
+  acPhDis still returns `converged` with B and D at their bounds and relative
+  residuals of 1.7 % (S), 1.3 % (ρ) and 2.3 % (R_H); with the start signs
+  swapped it converges with D at its bound and a 1.9 % S residual. Such a
+  result is not a recovery. The step ratios were measured on this one
+  synthetic sample, not derived from the scattering laws. acPh and dis fits
+  give the same numbers as before where their sweeps contract, as on this
+  sample. Results of DPB ionized and acPhDis fits with resistivity
+  can change.
+- P31 follow-up (#261): tests now check the wide exploration envelope for
+  accuracy: Fermi integrals against 60-digit references for η ≤ 3·10⁵, μ(T) and
+  the band quadrature's S and L against their degenerate limits, and a band
+  5 eV away leaving the SPB S. Model limits records these and a study of
+  19,488 curves at the preset's corners, which found no failure outside the
+  known no-carrier domains. Near-compensated two-band μ, cancelling band
+  contributions and two-band κ and L were checked only for crashes and
+  non-finite values, so no η threshold is set. A Fermi energy beyond about 1 eV
+  is unphysical for a semiconductor in a parabolic band, which no check
+  reports. No calculated
+  values change.
+- P23 (#180): a converged verified fit now assesses how well the data determine
+  each fitted parameter at its result, under
+  `diagnostics.identifiability` of `POST /api/fit` and in **Numerical
+  diagnostics**. It takes the Jacobian of the residuals of all fitted
+  quantities together (central differences, relative step 10⁻⁷), each
+  quantity divided by a noise level estimated from its own residuals, and
+  reports singular values, local Gauss–Newton standard errors and correlations,
+  conditional on parameters at a bound or held. E_F and E_g are scaled by at
+  least the highest measured temperature, as their origin is arbitrary.
+  These are not confidence intervals (#182). A new parameter status,
+  `weakly_identified`, marks a relative standard error above 10 %, one above
+  half the bound width, or |correlation| above 0.99; `not_determined` now also
+  covers a rank-deficient direction (s_min/s_max < 10⁻⁸) or an error above
+  100 %. On the synthetic demo data, DPB S+ρ under acPh now shows m₂/m₁ and B as weakly
+  determined (correlation 0.997). Parameters at a bound, and fits that did not
+  converge, are not assessed. Fitted values do not change.
+- P32 (#262): the SPB/DPB transport and fit audit is now a maintained
+  regression check. Every registered mode and scattering law, 132 public curves
+  on 11 synthetic cases (hole and electron bands, gap, overlap, exact and near
+  compensation, two valence bands, unequal masses, N₁ = 2 and N₂ = 6), agrees
+  with an independent quadrature and charge-balance reference to 8.2 × 10⁻¹³
+  of the curve scale or better; the check allows 10⁻⁹. Tests also cover the
+  degenerate and nondegenerate limits of each law, parallel-channel and
+  cross-mode identities, sensitivity to every fitted parameter, the outcome of
+  known invalid and unrepresentable domains, and a one-parameter conditional
+  fit in each of the 24 combinations. Results are versioned in
+  `p32.json`; joint all-free recovery is recorded, not claimed (#265). No
+  calculated values change.
+- P31 (#261): **Edit bounds** offers **Wide exploration bounds** for every
+  public SPB and DPB fit mode, and `GET /api/models` describes them under each
+  parameter's `exploration_bounds`: band-edge separation ±5 eV (the historical
+  ±3000 K is ±0.25852 eV), E_F ±8 eV, |m| and m₁ 0.005–100 mₑ, |m₂/m₁|
+  0.001–1000, A 10⁻⁶–10¹⁰ S/m, F the same divided by 300 K, B and G
+  10⁻⁴–10⁴. These are numerical allowances, not bounds for a sample. A signed
+  mass takes them on the branch of its start (`exploration_by_branch`), and
+  start values, holds and N₁, N₂ stay as they are; Default bounds and Reset
+  restore the historical bounds. SPB A and F now take a researcher's bounds,
+  never below 0 (`negative_bound`), and a fixed SPB mass may be typed up to
+  100 mₑ of either sign, while its slider keeps ±3 mₑ. Default bounds and the
+  control ranges are unchanged, so the SPB estimate still keeps samples below
+  133 K and the DPB net its range. Deep Fermi-integral tails (#105) and the
+  μ(T) solve limit parts of this envelope, and it awaits a physicist's
+  confirmation before a scientific release. Fits on the default bounds give
+  the same numbers as before.
+- P26 (#249): the recorded `acPhDis` desktop calls are replayed against expected
+  values again, for the first time since #230 removed the option in core 0.3.0.
+  A new P26 overlay records the 90 calls with the current core and CODATA 2022
+  constants. Against their last expectations, curves move by at most
+  1.9 × 10⁻⁵ relative, at a zero crossing of R_H, and otherwise by at most
+  4.9 × 10⁻⁶. Fit parameters move by at most 2.2 × 10⁻⁵, in an SPB fit whose A
+  stops at its bound. On 03_AWI32_SI band 2 no longer underflows at
+  50 K, as P14 fixed for `acPh` and `dis`; those values match an independent
+  60-digit reference to 10⁻¹³. No calculated values change.
+- P30 (#260): a fit no longer runs on server-default bounds and N₁ = N₂ = 1
+  that nobody looked at. `POST /api/fit` now refuses a request that leaves out
+  the bounds of a fitted parameter that is not held (`missing_bounds`), or, in
+  a mode with valley multiplicities, `band_1_degeneracy` or
+  `band_2_degeneracy` (`missing_degeneracy`). A bound the mode fixes may be
+  sent as it stands. The result echoes the accepted bounds and N₁, N₂ under
+  `accepted`. In the app, the first Run fit of a mode shows them as starting
+  assumptions to change or accept, and asks again after a change of a bound or
+  of N₁ or N₂, not after a change of start values; the model curves do not
+  wait. Accepting is not recorded in session files. Fits that accept the
+  defaults give the same numbers as before.
+- P34 (#264): a two-band μ a few kelvin from a distant occupied band edge is now
+  solved and certified as μ − E_g in that band's own coordinate, and S, ρ and
+  R_H read that offset. One float of absolute μ there can move the density by
+  more than the 1e-12 tolerance, so legacy and explicit DPB failed at some low
+  temperatures, such as the VB+VB case in #264 at 2.75 K. The tolerance is
+  unchanged. The certified offset agrees with a 40-digit polylogarithm root to
+  1e-13. #264 quotes δ = 2.174044255934925 K from the interpolation table that
+  #243 retired; the current quadrature gives 2.1740440003 K. Elsewhere only
+  the last bits move: in 300 random legacy DPB curves with E_F near E_g the
+  largest change was 3 × 10⁻¹³ relative.
+- P33 (#263): the intrinsic VB+CB root at 2 K with both populations below
+  binary64, fixed in #243, now has regression tests at 2, 50 and 300 K, 3 and
+  5 eV and N₁ = 2, N₂ = 6. μ and S match the Boltzmann closed form for acPh,
+  dis and ionized, and ρ and R_H stay `no_carriers` at 2 K instead of a
+  clipped value. No calculated values change.
+- P20 (#177, PH-12): the core's constants come from one set, CODATA 2022.
+  k_B is now the exact SI 1.380649 × 10⁻²³ J/K instead of the CODATA 2014
+  value, and mₑ is 9.1093837139 × 10⁻³¹ kg. Calculated curves change by at most
+  7 × 10⁻⁷ relative and fitted parameters by at most 2.2 × 10⁻⁶ in the golden
+  replays, which a new P20 overlay records. The eV display constant is now
+  k_B/e from the same set, 1.7 × 10⁻¹¹ above the old literal. The synthetic
+  demo dataset was regenerated. `acPhDis`, no longer a public choice since
+  #230, had no recorded-value replay then; P26 added one (above).
+- A verified fit whose stage start, or searched start, has a derivative that
+  cannot be certified now stops as `stalled` with `derivative_search_stall` at
+  its last valid parameters, instead of failing. Near exactly compensated bands
+  whether this happens depends on the machine's last bits, so the same fit
+  failed on some CI runners and not on others. No tolerance changes.
+- #247: legacy signed-mass DPB results with ionized impurities now carry the
+  caution `dpb_ionized_acoustic_weight`. Their band-2 weight is the
+  acoustic-phonon law B·N/R, and B's default bounds 0.9–1.1 keep it near 1
+  (S-only fixes B at 1), while equal Coulomb scattering in both bands gives
+  N·R, that is B = R². Widen B's bounds or use explicit DPB to reach it. Explicit DPB keeps its weight N·B/M, where B = M² is
+  that benchmark, and a new test checks it against direct Boltzmann integrals.
+  No calculated values change.
+
+- P20 (#177, PH-13): the scale factor of the ported two-band thermal
+  conductivity now multiplies its bipolar term too, so κ(s) = s·κ(1). Every
+  caller passes 1, so no calculated value changes.
+- P20 (#177, PH-09, PH-10, PH-14): DPB mass parameters now say that they are
+  single-valley masses; the Hall m₁ is not the density-of-states mass
+  N₁^(2/3)|m₁|. In DPB S, m₂/m₁ is described as also setting band 2's
+  conductivity weight, because S alone assumes equal scattering prefactors.
+  The carrier-concentration graph and export say that hole densities are
+  negative. No calculated value changes.
+- P16 (#107): explicit DPB, the model the app uses, now flags a mass ratio
+  below 10⁻⁵ with `collapsed_m_eff`, as legacy DPB already did for \|m₂/m₁\|.
+  A fit whose data pull band 2 towards zero, or that started in the wrong band
+  configuration, ended there as `converged` with no caution. A calculation
+  retried point by point now keeps its explicit known issues; it lost the
+  in-gap Fermi-energy caution before. No calculated values change.
+  Conventions record the shared zero-mass and branch policy of both
+  parameterizations.
+
+- Fits of compensated two-band data no longer end as failed. In legacy DPB, an
+  S stage that removes band 2 (m₂/m₁ → 0, where R_H is not finite) now stops
+  the fit as `stalled` with the termination `non_finite_prediction`, keeping
+  the last parameters every quantity accepts. In explicit VB+CB, μ(T) of a
+  neutral pair is solved as log(n/p) = 0 around the gap midpoint at binary64
+  resolution, so it is continuous through mirrored bands and still exact at
+  the midpoint. A fit that cannot certify a derivative next to that point now
+  reports an uncertified stage instead of failing.
+- The explicit carrier balance is solved at binary64 resolution instead of a
+  fixed 10⁻¹¹ K. Degenerate bands a few kelvin deep now solve below 1 K, for
+  example CB+CB with n = 10²² m⁻³ at 0.05 K, which failed certification
+  before. Elsewhere explicit roots move by at most 1.5 × 10⁻¹¹ K on a grid of
+  the three configurations from 5 to 800 K.
+- Where the carrier density underflows binary64, as for a 3000 K intrinsic gap
+  at 2 K, resistivity and R_H are null with the reason `no_carriers` in both
+  parameterizations, and explicit S stays available. A partial explicit
+  calculation now also passes the band-2 valley count to its per-quantity
+  retry, which failed before.
+- Ionized-impurity S and band weights no longer depend on a zero amplitude A.
+  They were NaN at A = 0 and now equal the A > 0 values, as for acoustic
+  phonons and disorder. The total Lorenz number at A = 0 stays undefined.
+  The study behind these fixes is in
+  [packages/seeband_core/docs/model-limits.md](packages/seeband_core/docs/model-limits.md).
+
+- P15 (#106): a fit that starts with no finite chemical potential names the
+  domain in its message, as calculations already do: an SPB Fermi energy
+  outside the band, or a Fermi energy at or above the higher edge of two
+  valence bands. A zero start `m_eff` in the verified DPB fit now reports a
+  start outside its carrier branch instead of an internal error. For two
+  explicit bands of one type, the Parameters panel shows the admissible E_F
+  under its control: below max(0, Δ) for VB+VB and above min(0, Δ) for CB+CB.
+  No calculated value or fit result changes.
+
+- Two-band L and κ_e leave the bipolar part out (#292 follow-up). L is now
+  w₁L₁ + w₂L₂ and κ_e = LσT, and the bipolar part w₁w₂(S₁ − S₂)² is not
+  reported for now. The core keeps it for checks: κ_e + κ_bip equals the
+  former κ_e and the desktop's. The demo DPB fit's L now peaks near
+  1.6 × 10⁻⁸ W·Ω/K² instead of 7.8 × 10⁻⁸. The degenerate limit line is
+  labelled without L₀, and the nondegenerate label sits under its line.
+
+- L(T) and κ_e graphs (#292 follow-up): every L graph shows one band's degenerate limit (π²/3)(k_B/e)² and
+  nondegenerate limit (λ + 2)(k_B/e)² as lines. The κ_e graph adds
+  κ_e = L₀σT with the constant Sommerfeld L₀ for comparison. The values of L
+  and κ_e do not change; the new curves are also exported.
+
+- P39 (#292): show the absolute model Lorenz number on a 10⁻⁸ W·Ω/K² scale and
+  export the total and per-band values directly in W·Ω/K². SPB and DPB now
+  return L directly from the model moments, and κ_e = LσT from the same L, so
+  the two cannot drift apart.
+
+- A file chosen in a data slot from the keyboard leaves focus on the slot's
+  Remove button again when the page redraws for another reason before the
+  read starts; it fell to the page before. The e2e test that a quick live
+  curve shows no "Updating…" now holds the page's clock, so a slow CI runner
+  no longer fails it.
+
+- Symmetric compensated DPB models give exact zero Seebeck and Hall
+  coefficients when both bands also have equal transport weights. The core
+  uses the exact midpoint for the chemical potential, removing roundoff
+  that appeared as spikes on the Fit plots.
+
+- P29 (#259): the Fit page previews the selected model curves before data are
+  loaded. Adding or removing measurements updates their points and RMSE.
+
+- P27 (#257): Fit and Results show the finite points from a partial calculation.
+  Curve gaps and unavailable RMSE values identify the affected quantity,
+  temperatures and reason.
+
+- Core 0.4.2 restores combined acoustic-phonon and alloy-disorder scattering for parabolic bands (#249). S-only uses the desktop structural Seebeck curve. Fits with resistivity use the mixed lifetime for each band. [Model and independent evidence](docs/physics/acphdis.md).
+
+- Core 0.4.1 (#247): explicit DPB ionized fits accept a researcher-held relative B in S-only and permit fitting B across the conditional Coulomb benchmark in modes with resistivity.
+
+- U8 (#277): every page of the site and the app has the same favicon, as
+  SVG, ICO and an Apple touch icon, drawn from the header's logo by
+  `pnpm --filter @seeband/site icons`. The logo and the name in the header
+  are one link to the overview, named "SeeBand, overview" for screen readers.
+
+- I4 (#69): UptimeRobot watches `/api/ready` and the site every 5 minutes
+  and e-mails the owner on an outage and on recovery; a test outage reached
+  the owner. A log sample on the host showed no measurement data, client
+  address or user agent. `deploy/README.md` has a runbook for alerts, failed
+  deploys, rollback, updates, a full disk and restore.
+
+- I3 (#55): the prototype runs at `https://seeband.duckdns.org` on an Oracle
+  Cloud Always Free machine (arm64, 2 OCPUs, 12 GB) at no cost, in place of
+  the Hetzner CX23 while F6 is open. It stays out of search engines, takes
+  daily security updates with a reboot at 04:00 UTC when needed, refuses SSH
+  passwords and root, and backs up its disk weekly. `deploy/host-setup.sh`
+  sets up the updates and SSH, and saves the firewall without Docker's
+  chains. The steps are in `deploy/README.md`.
+
+- I2 (#54): each merge to main builds the images, pushes them to GHCR as
+  `sha-<commit>` and, once a host is configured, deploys them over SSH.
+  `deploy/deploy.sh` checks that the public health route answers with the
+  new commit and otherwise starts the previous tag again, with the previous
+  Compose file. It keeps the images of those two tags and removes the rest. A
+  run of the Deploy workflow with a tag rolls back by hand. Only main deploys.
+  Deploy secrets live only in the repository's `production` environment,
+  limited to main. The first host is a temporary Oracle Cloud Always Free
+  machine (arm64), so the images are built for amd64 and arm64.
+
 - P17 (#108), core `0.3.3`: draw local parabolic bands, E = ħ²k²/(2m),
   with k in nm⁻¹, signed single-valley masses and a flat Fermi level, in
   place of the desktop's sketch, and drop the `band_diagram_formula` flag.
@@ -28,6 +319,19 @@ deploy/compose.yaml up --build`. The API image installs exactly `uv.lock`
   stream unbuffered. New `GET /api/ready` answers once the calculation
   workers have started; the API's health check uses it. CI builds and
   starts the stack and checks it through Caddy.
+
+- Core `0.4.0` adds explicit VB+VB, VB+CB and CB+CB double parabolic bands
+  with carrier excess derived from a supplied or fitted Fermi energy. Band masses,
+  valley counts and the trial energy determine the conserved electron excess.
+  Model has no carrier polarity or density fields. Converting a signed-mass
+  session carries its saved Fermi energy into Parameters. Already-saved
+  fixed-density sessions replay with their archived carrier balance. Historical
+  signed-mass requests retain their versioned behavior. See [P18](docs/superpowers/specs/2026-11-20-p18-explicit-dpb-bands-design.md).
+
+- P18: correct the band-edge quadrature for the acoustic and alloy-disorder
+  Hall moments in explicit DPB curves. The previous rule biased the magnitude
+  of the CB+CB disorder Hall coefficient by 1.17 parts per million at 800 K
+  in the reference case.
 
 - Results ZIP exports calculate one curve at a time and retry temporary
   capacity errors. This lets an archive finish while the Results page is

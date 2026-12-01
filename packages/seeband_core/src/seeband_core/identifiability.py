@@ -1,0 +1,214 @@
+"""Whether the data determine each fitted parameter at a fit result (P23, #180).
+
+This looks only at the local shape of the fit's data around the returned values. It says nothing
+about whether the model describes the sample, and a converged fit at a poor local minimum can look
+well determined here.
+
+The joint residual vector holds every point of every quantity the fit mode fits, each divided by a
+noise level for its quantity. Until per-quantity uncertainties exist (#179), the stated noise model
+is: independent errors with one constant absolute standard deviation per quantity, estimated from
+the fit's own residuals of that quantity, with the degrees of freedom of the whole fit,
+sigma_q^2 = RSS_q / n_q * n / (n - p). The estimate therefore includes any model error, and the
+standard errors below are conditional on that model and on every other assumption of the fit.
+
+The Jacobian is taken in relative coordinates, d r / d(theta / s), by central differences with a
+relative step of `RELATIVE_STEP`, one-sided where a bound or the model's domain is in the way. The
+scale is s = |theta| (or 1 at 0), except that an energy measured from an arbitrary origin, such as
+a Fermi energy or a band offset in K, takes s = max(|theta|, floor) with a floor in the same unit,
+the highest measured temperature: otherwise an energy near its origin would get a step below
+roundoff, and an error of a few K would read as above 100 % of a value near 0 K. The relative
+error of the rules is the standard error over s.
+
+A parameter that ended at a bound is left out, because a bound and not the data set it; its status
+says so already. Every error and correlation is then conditional on the parameters left out (at a
+bound, held, or removed by the rank test) staying where they are, so it can be too small.
+
+Rules, in this order:
+
+- `rank_deficient` when s_min / s_max < `RANK_RATIO`. The parameter with the largest component in
+  the weakest direction is `not_determined` and left out, and the test repeats.
+- `not_determined` when the relative standard error is above `UNDETERMINED_RELATIVE_ERROR`.
+  The rank test catches an exactly flat direction; with this step, a nearly flat one can stay above
+  `RANK_RATIO` and is caught by the error and correlation rules instead.
+- `weakly_identified` when it is above `WEAK_RELATIVE_ERROR`, when the standard error is above half
+  the width of the bounds, or when |correlation| with another parameter is above
+  `WEAK_CORRELATION`.
+
+When a quantity fits exactly, its noise level is 0, so standard errors are not assessed. The rank
+and correlation rules still apply, with each quantity divided by the root mean square of its data.
+"""
+
+from collections.abc import Callable, Mapping, Sequence
+
+import numpy as np
+
+from seeband_core.model_interface import (
+    Bounds,
+    Identifiability,
+    Identification,
+    IdentificationReason,
+    ParameterIdentifiability,
+    Quantity,
+)
+
+RELATIVE_STEP = 1e-7
+RANK_RATIO = 1e-8
+WEAK_RELATIVE_ERROR = 0.10
+UNDETERMINED_RELATIVE_ERROR = 1.0
+WEAK_CORRELATION = 0.99
+
+
+class _NoDerivative(Exception):
+    pass
+
+
+def assess(
+    residuals: Callable[[Mapping[str, float]], Mapping[Quantity, np.ndarray]],
+    values: Mapping[str, float],
+    names: Sequence[str],
+    bounds: Mapping[str, Bounds],
+    data: Mapping[Quantity, np.ndarray],
+    *,
+    domain_errors: tuple[type[Exception], ...] = (),
+    scale_floors: Mapping[str, float] | None = None,
+) -> Identifiability:
+    """Assess `names` at `values`. `residuals` returns model minus data for each quantity.
+
+    `data` holds the measured values of each quantity, in the same order as its residuals, and
+    `bounds` the bounds of each name. `values` is not changed. An exception in `domain_errors`
+    marks a trial point outside the model's domain, so the difference goes the other way.
+    `scale_floors` gives the smallest scale of a parameter whose origin is arbitrary.
+    """
+    base = dict(values)
+    at_values = residuals(base)
+    quantities = tuple(at_values)
+    counts = {q: len(at_values[q]) for q in quantities}
+    total = sum(counts.values())
+    names = list(names)
+    dof = total - len(names)
+    noise: dict[Quantity, float] = {}
+    for q in quantities:
+        rss = float(np.dot(at_values[q], at_values[q]))
+        noise[q] = float(np.sqrt(rss / counts[q] * total / dof)) if dof > 0 else 0.0
+    errors_assessed = dof > 0 and all(noise[q] > 0 for q in quantities)
+    weights = {
+        q: noise[q]
+        if errors_assessed
+        else float(np.sqrt(np.mean(np.asarray(data[q], dtype=float) ** 2))) or 1.0
+        for q in quantities
+    }
+
+    def standardised(parameters: Mapping[str, float]) -> np.ndarray:
+        found = residuals(parameters)
+        return np.concatenate([np.asarray(found[q]) / weights[q] for q in quantities])
+
+    by_parameter: dict[str, ParameterIdentifiability] = {}
+    floors = scale_floors or {}
+    scales = {name: max(abs(float(base[name])), floors.get(name, 0.0)) or 1.0 for name in names}
+    columns: list[np.ndarray] = []
+    kept: list[str] = []
+    for name in names:
+        try:
+            columns.append(
+                _column(standardised, base, name, scales[name], bounds[name], domain_errors)
+            )
+            kept.append(name)
+        except _NoDerivative:
+            by_parameter[name] = ParameterIdentifiability("not_assessed", ("no_derivative",))
+    if not kept:
+        return Identifiability(
+            (), (), False, "residual_rms_per_quantity", noise, errors_assessed, (), (), by_parameter
+        )
+    jacobian = np.column_stack(columns)
+    singular = np.linalg.svd(jacobian, compute_uv=False)
+    rank_deficient = bool(singular[-1] <= RANK_RATIO * singular[0]) if singular[0] > 0 else True
+
+    assessed = list(kept)
+    while assessed:
+        matrix = jacobian[:, [kept.index(name) for name in assessed]]
+        _, s, vt = np.linalg.svd(matrix, full_matrices=False)
+        if s[0] > 0 and s[-1] > RANK_RATIO * s[0]:
+            break
+        weakest = assessed[int(np.argmax(np.abs(vt[-1])))]
+        by_parameter[weakest] = ParameterIdentifiability("not_determined", ("rank_deficient",))
+        assessed.remove(weakest)
+
+    correlations: tuple[tuple[float, ...], ...] = ()
+    if assessed:
+        matrix = jacobian[:, [kept.index(name) for name in assessed]]
+        _, s, vt = np.linalg.svd(matrix, full_matrices=False)
+        covariance = (vt.T / s**2) @ vt
+        spread = np.sqrt(np.diag(covariance))
+        correlation = covariance / np.outer(spread, spread)
+        if len(assessed) > 1:
+            correlations = tuple(tuple(float(v) for v in row) for row in correlation)
+        for i, name in enumerate(assessed):
+            reasons: list[IdentificationReason] = []
+            error = relative = None
+            if errors_assessed:
+                error = float(spread[i] * scales[name])
+                relative = error / scales[name]
+                width = bounds[name].upper - bounds[name].lower
+                if relative is not None and relative > UNDETERMINED_RELATIVE_ERROR:
+                    reasons.append("error_above_100_percent")
+                elif relative is not None and relative > WEAK_RELATIVE_ERROR:
+                    reasons.append("error_above_10_percent")
+                if np.isfinite(width) and error > width / 2:
+                    reasons.append("error_above_half_bound_width")
+            others = np.delete(np.abs(correlation[i]), i)
+            if others.size and float(np.max(others)) > WEAK_CORRELATION:
+                reasons.append("correlation_above_0_99")
+            identification: Identification = (
+                "not_determined"
+                if "error_above_100_percent" in reasons
+                else "weakly_identified"
+                if reasons
+                else "identified"
+            )
+            by_parameter[name] = ParameterIdentifiability(
+                identification, tuple(reasons), error, relative
+            )
+    order = {name: i for i, name in enumerate(names)}
+    return Identifiability(
+        tuple(kept),
+        tuple(float(v) for v in singular),
+        rank_deficient,
+        "residual_rms_per_quantity",
+        noise,
+        errors_assessed,
+        tuple(assessed),
+        correlations,
+        dict(sorted(by_parameter.items(), key=lambda item: order[item[0]])),
+    )
+
+
+def _column(
+    standardised: Callable[[Mapping[str, float]], np.ndarray],
+    base: Mapping[str, float],
+    name: str,
+    scale: float,
+    bound: Bounds,
+    domain_errors: tuple[type[Exception], ...],
+) -> np.ndarray:
+    """d r / d(theta / scale): central where both sides are admissible, else one-sided."""
+    step = RELATIVE_STEP * scale
+
+    def at(sign: float) -> np.ndarray | None:
+        trial = base[name] + sign * step
+        if not bound.lower <= trial <= bound.upper:
+            return None
+        try:
+            values = standardised(dict(base) | {name: trial})
+        except domain_errors:
+            return None
+        return values if np.all(np.isfinite(values)) else None
+
+    plus, minus = at(1.0), at(-1.0)
+    if plus is not None and minus is not None:
+        return np.asarray((plus - minus) / 2 / RELATIVE_STEP)
+    centre = standardised(base)
+    if plus is not None:
+        return np.asarray((plus - centre) / RELATIVE_STEP)
+    if minus is not None:
+        return np.asarray((centre - minus) / RELATIVE_STEP)
+    raise _NoDerivative

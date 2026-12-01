@@ -1,9 +1,13 @@
 # Ionized impurity power-law transport
 
-Core 0.3.0 offers `acPh`, `dis` and `ionized` in every SPB/DPB fit mode,
-including S-only. `acPhDis` is no longer a public model choice. Historical
-mixed-scattering functions and reference captures remain for reproduction;
-their inputs must not be relabelled as ionized impurity results.
+Core 0.4.2 offers `acPh`, `dis`, `acPhDis` and `ionized` in every SPB/DPB fit mode,
+including S-only. `acPhDis` retains the mixed acoustic/alloy mechanism; its inputs
+must not be relabelled as ionized impurity results. Its per-band conductivity
+factors are T/(T + 300 C) and B T/(T + 300 D), with dimensionless C/D at 300 K.
+S-only retains the desktop structural model, independent of A/B/C/D; ionized
+explicit DPB uses its separately declared empirical B override. SPB C displays
+the actual core ratio in both resistivity modes, matching DPB; historical session
+values and calculations are unchanged. See the [desktop display deviation](desktop-modes.md#how-to-read-the-scales).
 
 ## Approximation and conventions
 
@@ -61,6 +65,27 @@ kappa_e=T*(L_1*sigma_1+L_2*sigma_2)
 
 The plotted Seebeck contributions are w_i*S_i, rather than each band's
 standalone S_i. Carrier densities without Hall remain relative reference values.
+
+## Explicit DPB weight (#247)
+
+With explicit parabolic bands the same weight is NB/M, using positive
+single-valley mass ratio M and valley-count ratio N. B is an editable fixed
+input in S-only (default 1). With resistivity it is fitted or held. The
+default bounds [0, 10000] admit the conditional Coulomb benchmark B=M²
+throughout the default mass range. The signed-mass legacy path retains the
+acoustic weight B/|r| = BN/R. B's default fit bounds are 0.9-1.1 and editable,
+so widening them lets a fit reach B = R^2; S-only fixes B at 1. Its
+ionized results carry the caution `dpb_ionized_acoustic_weight`.
+
+The benchmark assumes isotropic parabolic valleys, the unscreened power law
+tau proportional to sqrt(m) E^(3/2), and the same impurity charge, density and
+permittivity in both bands. Then sigma_i is proportional to N_i m_i, so B = M^2.
+Brooks-Herring screening moves that benchmark by a factor of about 0.6-2 at
+10^19 cm^-3, so B remains a fitted, empirical normalization.
+`tests/test_ionized_band_weight.py` compares the core's band-2 conductivity
+ratio at B = M^2 with direct SI Boltzmann integrals of the Coulomb lifetime, at
+M from 0.25 to 4, N = 1 and 3/2 and two band offsets, and the acoustic weight
+with the deformation-potential lifetime as a control. See the [derivation and literature](../../../apps/site/src/pages/conventions.mdx#ionized-impurities-in-explicit-dpb).
 
 ## Fitting and starting estimates
 

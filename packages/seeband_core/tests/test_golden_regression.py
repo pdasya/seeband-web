@@ -2,7 +2,8 @@
 
 Golden results were captured on one Mac with Python 3.11, numpy 1.26 and scipy 1.17. The project
 uses newer versions, and CI runs on Linux, so this is the check across versions and machines.
-P8, P11, P13, P14 and P17 expectations are recorded separately; desktop recordings are kept.
+P8, P11, P13, P14, P17, P20 and P26 expectations are recorded separately; desktop recordings are
+kept.
 docs/golden-results.md gives the measured differences.
 
 CURVE_TOLERANCE is tight, because curves are direct calculations. FIT_TOLERANCE is looser, because
@@ -34,7 +35,7 @@ import numpy as np
 import pytest
 from seeband_core import fit_module
 from seeband_core import math_module as mm
-from seeband_core.band_models import parabolic_band
+from seeband_core.band_models import REFERENCE_CURVES, THERMAL_BIPOLAR_CURVE, parabolic_band
 from seeband_core.model_catalog import registry as default_registry
 from seeband_core.model_interface import (
     Bounds,
@@ -52,6 +53,24 @@ CURVE_TOLERANCE = 1e-9
 FIT_TOLERANCE = 1e-5
 P14_CURVE_DELTA_RTOL = 3e-5
 P14_FIT_DELTA_RTOL = 1e-4
+# P20 moved k_B from CODATA 2014 to the exact SI value (3.5e-7 relative) and m_e to CODATA 2022
+# (1.5e-9). Curves scale with k_B to a small power, so P20_CURVE_DELTA_RTOL bounds their change.
+# The largest measured change is 7.0e-7 in κ_e, which goes with k_B². Stable fits moved by at most
+# 2.2e-6, in E_F of the 02_SiP SPB S fit.
+P20_CURVE_DELTA_RTOL = 1e-6
+P20_FIT_DELTA_RTOL = 5e-6
+# acPhDis had no recorded-value replay from #230 (core 0.3.0) until P26, so its P26 overlay spans
+# the P14 numerical changes and the P20 constants together. The largest measured curve change is
+# 1.9e-5, in R_H of the 01_Fe2VAl09Si01 DPB S + ρ + R_H slider curve at 494 K, where R_H crosses
+# zero; elsewhere it is at most 4.9e-6. The largest fit change is 2.2e-5 in C of the 03_AWI32_SI
+# SPB S + ρ fit, where A stops at its upper bound.
+P26_CURVE_DELTA_RTOL = P14_CURVE_DELTA_RTOL + P20_CURVE_DELTA_RTOL
+P26_FIT_DELTA_RTOL = P14_FIT_DELTA_RTOL + P20_FIT_DELTA_RTOL
+# The desktop drew μ and band densities for acPhDis without C and D, which μ and n do not depend on.
+# The core asks for both in mixed scattering, so the replay supplies these; a test checks that
+# other values give the same curves.
+INERT_MIXED_RATIOS = {"C": 1.0, "D": 1.0}
+SCATTERING_FREE_KINDS = {"chemical_potential", "carrier_concentration_by_band"}
 # Number of leading arguments that are measurement arrays in each fit function.
 ARRAY_ARGUMENTS = {
     "spb_see_fit": 2,
@@ -193,11 +212,37 @@ def p14_document() -> dict[str, Any]:
     return json.loads((GOLDEN.parent / "physics" / "p14.json").read_text())
 
 
+@cache
+def p20_document() -> dict[str, Any]:
+    return json.loads((GOLDEN.parent / "physics" / "p20.json").read_text())
+
+
+def affected_by_p26(scattering: str | None, call: dict[str, Any]) -> bool:
+    return scattering == "acPhDis" and call["function"] != "get_parabolic_band"
+
+
+@cache
+def p26_document() -> dict[str, Any]:
+    return json.loads((GOLDEN.parent / "physics" / "p26.json").read_text())
+
+
+AWI32_DILUTE_FUNCTIONS = {
+    "dpb_ind_see_calc",
+    "dpb_ind_see_seeOnly_calc",
+    "dpb_ind_elecCond_calc",
+    "dpb_thermCond_calc",
+}
+
+
 def current_regression_expected(
     identifier: str, scattering: str | None, call: dict[str, Any]
 ) -> Any:
     if affected_by_p14(scattering, call):
-        return p14_document()["results"][p8_key(identifier, call)]
+        # P20 recorded the same calls again with the CODATA 2022 constants.
+        return p20_document()["results"][p8_key(identifier, call)]
+    if affected_by_p26(scattering, call):
+        # P26 recorded the acPhDis calls again once the mixed option was public again.
+        return p26_document()["results"][p8_key(identifier, call)]
     return regression_expected(identifier, scattering, call)
 
 
@@ -226,6 +271,11 @@ def assert_recorded_replay(
             assert identifier == D1_01_DIS_FIT
             budget = default_registry.get("dpb").describe().fit_mode("dpb_s_rho_rh").max_iterations
             assert budget is not None and result.iterations == budget, result
+        elif allow_d1_budget_exit and expected["status"] == "iteration_limit":
+            # P20 recorded this case at the sweep limit; a machine that converges before it, as
+            # CI does, passes the same collapse, bound and parameter checks.
+            assert result.status == "converged", result
+            assert_fit_iterations(identifier, mode, scattering, result, expected["iterations"])
         else:
             assert result.status == expected["status"], result
             assert_fit_iterations(identifier, mode, scattering, result, expected["iterations"])
@@ -363,17 +413,83 @@ def test_p14_preserves_prior_evidence_and_covers_affected_calls() -> None:
                 assert_close(list(new.values()), [old[n] for n in new], P14_FIT_DELTA_RTOL)
         elif "result" in current and "result" in previous:
             assert current["result"][0] == previous["result"][0]
-            if identifier.startswith("03_AWI32_SI-") and call["function"] in (
-                "dpb_ind_see_calc",
-                "dpb_ind_see_seeOnly_calc",
-                "dpb_ind_elecCond_calc",
-                "dpb_thermCond_calc",
-            ):
+            if identifier.startswith("03_AWI32_SI-") and call["function"] in AWI32_DILUTE_FUNCTIONS:
                 assert_p14_awi32_dilute_correction(
                     mode, scattering, call, current["result"], previous["result"]
                 )
             else:
                 assert_close(current["result"][1:], previous["result"][1:], P14_CURVE_DELTA_RTOL)
+        else:
+            assert current == previous
+
+
+def test_p20_changes_the_p14_results_only_by_the_constants() -> None:
+    document = p20_document()
+    assert document["constants"] == {"k_B": mm.kB, "e": mm.e, "h": mm.h, "m_e": mm.me}
+    assert document["constants"] == {
+        "k_B": 1.380649e-23,
+        "e": 1.602176634e-19,
+        "h": 6.62607015e-34,
+        "m_e": 9.1093837139e-31,
+    }
+    path = GOLDEN.parent / "physics" / "p14.json"
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == document["prior_sha256"]["p14.json"]
+    previous_results = p14_document()["results"]
+    assert document["results"].keys() == previous_results.keys()
+    for key, current in document["results"].items():
+        previous = previous_results[key]
+        if "result" in current and "result" in previous:
+            assert current["result"][0] == previous["result"][0]
+            assert_close(current["result"][1:], previous["result"][1:], P20_CURVE_DELTA_RTOL)
+        elif key.startswith(D1_01_DIS_FIT + "-"):
+            # The unreliable D1 case reaches the sweep limit on Linux and converges on the Mac
+            # that recorded P14; its stable parameters keep their prior tolerance.
+            assert {previous["status"], current["status"]} <= {"converged", "iteration_limit"}
+            names = sorted(current["parameters"].keys() - {"m_eff", "F", "G"})
+            old, new = previous["parameters"], current["parameters"]
+            assert_close([new[n] for n in names], [old[n] for n in names], D1_01_TOLERANCE)
+        elif current.get("status") == "converged":
+            assert previous["status"] == "converged"
+            old, new = previous["parameters"], current["parameters"]
+            assert new.keys() == old.keys()
+            assert_close(list(new.values()), [old[n] for n in new], P20_FIT_DELTA_RTOL)
+        else:
+            assert current == previous
+
+
+def test_p26_changes_the_last_acphdis_expectations_only_by_p14_and_p20() -> None:
+    """Bound the acPhDis replay against its last expectations, from before #230 removed it."""
+    document = p26_document()
+    assert document["constants"] == p20_document()["constants"]
+    assert set(document["prior_sha256"]) == {"p8.json", "p11.json", "p13.json", "p20.json"}
+    for name, sha in document["prior_sha256"].items():
+        assert hashlib.sha256((GOLDEN.parent / "physics" / name).read_bytes()).hexdigest() == sha
+    affected = {
+        p8_key(identifier, call): (identifier, mode, scattering, call)
+        for identifier, (_, mode, scattering, _, call) in zip(CALL_IDS, CALLS, strict=True)
+        if affected_by_p26(scattering, call)
+    }
+    assert document["results"].keys() == affected.keys()
+    for key, current in document["results"].items():
+        identifier, mode, scattering, call = affected[key]
+        previous = regression_expected(identifier, scattering, call)
+        if previous.get("status") == "failed":
+            assert current == previous
+        elif current.get("status") == "converged":
+            assert previous["status"] == "converged"
+            assert current["iterations"] == previous.get("iterations")
+            old, new = previous["parameters"], current["parameters"]
+            assert new.keys() == old.keys()
+            assert_close(list(new.values()), [old[n] for n in new], P26_FIT_DELTA_RTOL)
+        elif "result" in current and "result" in previous:
+            assert current["result"][0] == previous["result"][0]
+            if identifier.startswith("03_AWI32_SI-") and call["function"] in AWI32_DILUTE_FUNCTIONS:
+                # The dilute band underflowed before P14 (#105), as for acPh and dis.
+                assert_p14_awi32_dilute_correction(
+                    mode, scattering, call, current["result"], previous["result"]
+                )
+            else:
+                assert_close(current["result"][1:], previous["result"][1:], P26_CURVE_DELTA_RTOL)
         else:
             assert current == previous
 
@@ -435,19 +551,29 @@ def assert_p14_awi32_dilute_correction(
     temperatures = current[0]
     see2, sigma2, first_kappa = _awi32_transport_reference(tuple(temperatures))
     actual = replay(mode, scattering, call)
+    delta = P26_CURVE_DELTA_RTOL if scattering == "acPhDis" else P14_CURVE_DELTA_RTOL
+
+    a, _, c, d, f, _ = arguments.get("parameter_res", [40000, 1.0, 100, 100, 1000, 1.0])
+    assert c == d  # One crossover for both bands, so band 2 has the same factor as band 1.
+
+    def amplitude(t: float) -> float:
+        # A for acPh, F·T for dis. In acPhDis the crossover Θ = (300 K)·C leaves each band the
+        # fraction T/(T + Θ) of its acPh conductivity.
+        if scattering == "acPh":
+            return a
+        if scattering == "acPhDis":
+            return a * t / (t + 300.0 * c)
+        return f * t
+
     if call["function"] == "dpb_thermCond_calc":
         assert math.isnan(previous[1][0])
-        assert_close(current[1][1:], previous[1][1:], P14_CURVE_DELTA_RTOL)
-        factor = 40000.0 if scattering == "acPh" else 1000.0 * temperatures[0]
-        assert_close([actual[1][0]], [factor * first_kappa], 1e-10)
+        assert_close(current[1][1:], previous[1][1:], delta)
+        assert_close([actual[1][0]], [amplitude(temperatures[0]) * first_kappa], 1e-10)
         return
     # Only the dilute band's contribution is replaced by the independent reference.
-    assert_close(current[1], previous[1], P14_CURVE_DELTA_RTOL)
+    assert_close(current[1], previous[1], delta)
     if call["function"] == "dpb_ind_elecCond_calc":
-        expected = [
-            f * (40000.0 if scattering == "acPh" else 1000.0 * t)
-            for f, t in zip(sigma2, temperatures, strict=True)
-        ]
+        expected = [f * amplitude(t) for f, t in zip(sigma2, temperatures, strict=True)]
     else:
         expected = see2
     assert_close(actual[2], expected, 1e-10)
@@ -581,6 +707,10 @@ def curve_request(fit_mode: str, scattering: str | None, call: dict[str, Any]) -
         parameters |= named(names, a["parameter_res"])
     if "band_mass1" in a or "m1" in a:
         parameters["m1"] = a.get("band_mass1", a.get("m1"))
+    kind = CURVE_KINDS[call["function"]]
+    if scattering == "acPhDis" and kind in SCATTERING_FREE_KINDS and "parameter_res" not in a:
+        ratios = INERT_MIXED_RATIOS if fit_mode.startswith("dpb") else {"C": 1.0}
+        parameters |= ratios
     return CurveRequest(
         fit_mode,
         parameters,
@@ -588,7 +718,7 @@ def curve_request(fit_mode: str, scattering: str | None, call: dict[str, Any]) -
         a["Tmax"],
         a["Tnumb"],
         a.get("scatter_type", scattering),
-        CURVE_KINDS[call["function"]],
+        kind,
         band_2_degeneracy=a.get("degen", 1.0),
     )
 
@@ -616,8 +746,19 @@ def replay(mode: str, scattering: str | None, call: dict[str, Any]) -> Any:
         return [result.parameters[name] for name in FIT_RESULT_NAMES[function]]
     fit_mode = "dpb_s_rho_rh" if mode == "d1" else mode
     model = default_registry.get(fit_mode.partition("_")[0])
-    curve = model.calculate(curve_request(fit_mode, scattering, call))
-    return [curve.temperature_k, *curve.curves.values()]
+    curve = model._calculate_with_bipolar(curve_request(fit_mode, scattering, call))
+    curves = dict(curve.curves)
+    # The desktop's two-band κ_e includes the bipolar part, which the web reports apart.
+    if THERMAL_BIPOLAR_CURVE in curves:
+        bipolar = curves.pop(THERMAL_BIPOLAR_CURVE)
+        curves["thermal_conductivity_w_per_m_k"] = (
+            np.asarray(curves["thermal_conductivity_w_per_m_k"]) + bipolar
+        )
+    # The desktop has none of the web's comparison curves, such as κ_e with the constant L₀.
+    return [
+        curve.temperature_k,
+        *(values for name, values in curves.items() if name not in REFERENCE_CURVES),
+    ]
 
 
 def flat(value: Any) -> Iterator[float]:
@@ -745,10 +886,8 @@ def assert_fit_iterations(
 @pytest.mark.filterwarnings("ignore")
 @pytest.mark.parametrize(
     ("example", "mode", "scattering", "source", "call"),
-    [case for case in CALLS if case[2] != "acPhDis"],
-    ids=[
-        identifier for identifier, case in zip(CALL_IDS, CALLS, strict=True) if case[2] != "acPhDis"
-    ],
+    CALLS,
+    ids=CALL_IDS,
 )
 def test_replay_matches_current_expectations(
     example: str, mode: str, scattering: str | None, source: str, call: dict[str, Any]
@@ -767,6 +906,37 @@ def test_replay_matches_current_expectations(
         # P17 replaces the desktop's sketch with E = ħ²k²/(2m); the desktop recording keeps only
         # its wavevector grid, against an independent SI reference.
         assert_close(replay(mode, scattering, call), expected["result"], CURVE_TOLERANCE)
+
+
+MIXED_DENSITY_CALLS = [
+    case
+    for case in CALLS
+    if case[2] == "acPhDis" and CURVE_KINDS.get(case[4]["function"]) in SCATTERING_FREE_KINDS
+]
+
+
+@pytest.mark.filterwarnings("ignore")
+@pytest.mark.parametrize(
+    ("example", "mode", "scattering", "source", "call"),
+    [case for case in CALLS if case in MIXED_DENSITY_CALLS],
+    ids=[i for i, case in zip(CALL_IDS, CALLS, strict=True) if case in MIXED_DENSITY_CALLS],
+)
+def test_acphdis_density_curves_do_not_depend_on_the_supplied_ratios(
+    example: str, mode: str, scattering: str, source: str, call: dict[str, Any]
+) -> None:
+    request = curve_request(mode, scattering, call)
+    supplied = INERT_MIXED_RATIOS.keys() & request.parameters.keys()
+    assert supplied == ({"C", "D"} if mode.startswith("dpb") else {"C"})
+    model = default_registry.get(mode.partition("_")[0])
+    base = model.calculate(request)
+    # A crossover far above the range in band 1, and pure acoustic phonons in band 2.
+    other = {"C": 7.5, "D": 0.0}
+    changed = model.calculate(
+        replace(request, parameters=request.parameters | {n: other[n] for n in supplied})
+    )
+    assert base.curves.keys() == changed.curves.keys()
+    for name, values in base.curves.items():
+        np.testing.assert_array_equal(values, changed.curves[name])
 
 
 def same_value(first: Any, second: Any) -> bool:

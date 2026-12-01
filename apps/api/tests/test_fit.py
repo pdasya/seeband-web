@@ -2,11 +2,13 @@ import asyncio
 import json
 import math
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import pytest
 import seeband_core
+from accepted_fit import accepted
 from fastapi.testclient import TestClient
 from jsonschema import Draft202012Validator
 from running_server import read_events
@@ -15,6 +17,7 @@ from seeband_api.fit import (
     _STREAM_EXAMPLES,
     FitApiRequest,
     FitResponse,
+    _check_bounds,
     _last_event,
     _to_response,
 )
@@ -37,6 +40,16 @@ MODES = [
     for fit_mode in description.fit_modes
     if not fit_mode.disabled
     for scattering in fit_mode.scattering or (None,)
+]
+# The API passes a fit through to the core; the core's own tests fit every combination. So the
+# identity is checked for every SPB combination, and for each DPB mode once: two with the
+# cheaper "dis", and the demo's own dpb_s_rho_rh with acPh. A DPB fit takes up to a minute.
+RESULT_CASES = [
+    mode
+    for mode in MODES
+    if mode[0] != "dpb"
+    or mode
+    in {("dpb", "dpb_s", "dis"), ("dpb", "dpb_s_rho", "dis"), ("dpb", "dpb_s_rho_rh", "acPh")}
 ]
 DEMO = load_demo_dataset().measurements
 DEMO_INPUT = {
@@ -61,6 +74,11 @@ def _mode(model_id: str, fit_mode_id: str) -> Any:
 
 
 def _body(model_id: str = "dpb", fit_mode_id: str = "dpb_s", **changes: Any) -> dict[str, Any]:
+    """A body with the description's bounds and N1 = N2 = 1 accepted, unless `changes` name them."""
+    return accepted(_raw_body(model_id, fit_mode_id, **changes))
+
+
+def _raw_body(model_id: str = "dpb", fit_mode_id: str = "dpb_s", **changes: Any) -> dict[str, Any]:
     mode = _mode(model_id, fit_mode_id)
     return {
         "model": model_id,
@@ -108,7 +126,7 @@ def test_fit_result_identifies_the_core_version(client: TestClient) -> None:
     assert result["core_version"] == seeband_core.__version__
 
 
-@pytest.mark.parametrize(("model_id", "fit_mode_id", "scattering"), MODES)
+@pytest.mark.parametrize(("model_id", "fit_mode_id", "scattering"), RESULT_CASES)
 def test_result_equals_the_core(
     client: TestClient, model_id: str, fit_mode_id: str, scattering: str | None
 ) -> None:
@@ -219,24 +237,61 @@ def test_start_outside_the_bounds_is_a_failed_fit(client: TestClient) -> None:
     assert body["parameters"] == default_start(_mode("dpb", "dpb_s"))
 
 
+_SPB_NO_ROOT = (
+    "The fit started from a Fermi energy outside the band selected by the mass sign, "
+    "which has no finite chemical potential."
+)
+_DPB_NO_ROOT = (
+    "The fit started from a Fermi energy at or above the higher edge of two valence bands, "
+    "which has no finite chemical potential."
+)
+
+
 @pytest.mark.parametrize(
-    ("model", "mode", "start"),
+    ("model", "mode", "start", "message"),
     [
-        ("spb", "spb_s", {"band_mass": 1.0, "fermi_energy": 0.0}),
-        ("dpb", "dpb_s", {"m_eff": -1.0, "band_gap": 1000.0, "fermi_energy": 1000.0}),
+        ("spb", "spb_s", {"band_mass": 1.0, "fermi_energy": 0.0}, _SPB_NO_ROOT),
+        ("spb", "spb_s", {"band_mass": -1.0, "fermi_energy": 1.0}, _SPB_NO_ROOT),
+        (
+            "dpb",
+            "dpb_s",
+            {"m_eff": -1.0, "band_gap": 1000.0, "fermi_energy": 1000.0},
+            _DPB_NO_ROOT,
+        ),
+        ("dpb", "dpb_s", {"m_eff": -1.0, "band_gap": -500.0, "fermi_energy": 0.0}, _DPB_NO_ROOT),
     ],
 )
 def test_no_root_at_the_start_ends_with_a_failed_fit(
-    client: TestClient, model: str, mode: str, start: dict[str, float]
+    client: TestClient, model: str, mode: str, start: dict[str, float], message: str
 ) -> None:
     events = _events(client, _body(model, mode, start=start))
 
     assert [event["type"] for event in events] == ["started", "done"]
     result = events[-1]["result"]
     assert result["status"] == "failed"
-    assert (
-        result["message"]
-        == "The fit encountered band parameters with no finite chemical potential."
+    assert result["message"] == message
+    assert result["parameters"] == start
+
+
+@pytest.mark.parametrize("algorithm", ["verified-sequential-v2", "legacy-sequential-v1"])
+@pytest.mark.parametrize(
+    ("model", "mode", "start"),
+    [
+        ("spb", "spb_s", {"band_mass": 0.0, "fermi_energy": 100.0}),
+        ("dpb", "dpb_s", {"m_eff": 0.0, "band_gap": 1000.0, "fermi_energy": 100.0}),
+    ],
+)
+def test_zero_start_mass_selects_no_carrier_branch(
+    client: TestClient, algorithm: str, model: str, mode: str, start: dict[str, float]
+) -> None:
+    result = _result(client, _body(model, mode, start=start) | {"algorithm": algorithm})
+
+    assert result["status"] == "failed"
+    # The legacy Seebeck-only SPB fit has no branch check, so the solver reports the zero mass.
+    assert result["message"] == (
+        "The fit started from a zero band mass, which has no finite chemical potential."
+        if (model, algorithm) == ("spb", "legacy-sequential-v1")
+        else "The start values do not fit the bounds."
     )
     assert result["parameters"] == start
 
@@ -358,7 +413,7 @@ def test_spb_hall_mode_validates_measurements_instead_of_refusing_mode(client: T
     [
         ({"model": "nope"}, [(["body", "model"], "unknown_model")]),
         ({"fit_mode": "nope"}, [(["body", "fit_mode"], "unknown_fit_mode")]),
-        ({"scattering": "acPhDis"}, [(["body", "scattering"], "unknown_scattering")]),
+        ({"scattering": "nope"}, [(["body", "scattering"], "unknown_scattering")]),
         (
             {"start": {"m_eff": 1.0, "band_gap": 1.0}},
             [(["body", "start", "fermi_energy"], "missing_parameter")],
@@ -395,15 +450,24 @@ def test_invalid_fits_name_the_problem(
     assert _details(response) == expected
 
 
-def test_bounds_the_desktop_fixes_are_refused(client: TestClient) -> None:
-    response = client.post(
-        "/api/fit",
-        json=_body(
-            "spb", "spb_s_rho", scattering="acPh", bounds={"A": {"lower": 1.0, "upper": 2.0}}
+def test_bounds_a_description_fixes_are_refused() -> None:
+    # Every bound is editable since #261, so a description with one fixed stands in for one.
+    mode = _mode("spb", "spb_s_rho")
+    fixed = replace(
+        mode,
+        parameters=tuple(
+            replace(p, bounds_editable=False) if p.name == "A" else p for p in mode.parameters
         ),
     )
+    body = FitApiRequest.model_validate(
+        _body("spb", "spb_s_rho", scattering="acPh", bounds={"A": {"lower": 1.0, "upper": 2.0}})
+    )
 
-    assert _details(response) == [(["body", "bounds", "A"], "bounds_not_editable")]
+    details = _check_bounds(body, fixed)
+
+    assert [(d.location, d.code) for d in details] == [
+        (["body", "bounds", "A"], "bounds_not_editable")
+    ]
 
 
 def test_bounds_of_a_parameter_of_another_scattering_type_are_refused(client: TestClient) -> None:
@@ -465,6 +529,103 @@ def test_holding_what_the_fit_does_not_find_or_everything_is_refused(
 
     assert response.status_code == 422
     assert _details(response) == expected
+
+
+@pytest.mark.parametrize(
+    ("model_id", "fit_mode_id", "scattering"),
+    [("spb", "spb_s", None), ("spb", "spb_s_rho", "acPh"), ("dpb", "dpb_s_rho_rh", "dis")],
+)
+def test_a_fit_without_accepted_bounds_is_refused(
+    client: TestClient, model_id: str, fit_mode_id: str, scattering: str | None
+) -> None:
+    body = _raw_body(model_id, fit_mode_id, scattering=scattering) | {
+        "band_1_degeneracy": 1.0,
+        "band_2_degeneracy": 1.0,
+    }
+    if model_id == "spb":
+        del body["band_1_degeneracy"], body["band_2_degeneracy"]
+    fitted = [
+        spec.name
+        for spec in _mode(model_id, fit_mode_id).parameters_for(scattering)
+        if spec.role == "fitted"
+    ]
+
+    response = client.post("/api/fit", json=body)
+
+    assert response.status_code == 422
+    assert sorted(_details(response)) == sorted(
+        (["body", "bounds", name], "missing_bounds") for name in fitted
+    )
+
+
+def test_a_fit_with_one_bound_left_out_names_it(client: TestClient) -> None:
+    body = _body()
+    del body["bounds"]["fermi_energy"]
+
+    assert _details(client.post("/api/fit", json=body)) == [
+        (["body", "bounds", "fermi_energy"], "missing_bounds")
+    ]
+
+
+def test_a_held_parameter_needs_no_bounds(client: TestClient) -> None:
+    body = _body(held=["band_gap"])
+
+    assert "band_gap" not in body["bounds"]
+    assert _result(client, body)["accepted"]["bounds"].keys() == {"m_eff", "fermi_energy"}
+
+
+@pytest.mark.parametrize("missing", ["band_1_degeneracy", "band_2_degeneracy"])
+def test_a_dpb_fit_without_accepted_valley_multiplicities_is_refused(
+    client: TestClient, missing: str
+) -> None:
+    body = _body()
+    del body[missing]
+
+    assert _details(client.post("/api/fit", json=body)) == [
+        (["body", missing], "missing_degeneracy")
+    ]
+
+
+def test_bounds_the_desktop_fixes_may_be_sent_as_they_stand(client: TestClient) -> None:
+    fixed = _mode("spb", "spb_s_rho").parameters_for("acPh")
+    bound = next(spec.fit_bounds for spec in fixed if spec.name == "A")
+    assert bound is not None
+    body = _body(
+        "spb",
+        "spb_s_rho",
+        scattering="acPh",
+        bounds={"A": {"lower": bound.lower, "upper": bound.upper}},
+    )
+
+    assert _result(client, body)["accepted"]["bounds"]["A"] == {
+        "lower": bound.lower,
+        "upper": bound.upper,
+    }
+
+
+def test_the_result_records_the_accepted_bounds_and_multiplicities(client: TestClient) -> None:
+    body = _body(
+        "dpb",
+        "dpb_s_rho",
+        scattering="acPh",
+        band_1_degeneracy=2.0,
+        band_2_degeneracy=3.0,
+        bounds={"band_gap": {"lower": 500.0, "upper": 1500.0}},
+    )
+
+    accepted_now = _result(client, body)["accepted"]
+
+    assert accepted_now["bounds"] == body["bounds"]
+    assert accepted_now["band_1_degeneracy"] == 2.0
+    assert accepted_now["band_2_degeneracy"] == 3.0
+
+
+def test_a_mode_without_valley_multiplicities_records_none(client: TestClient) -> None:
+    accepted_now = _result(client, _body("spb", "spb_s"))["accepted"]
+
+    assert accepted_now["bounds"].keys() == {"fermi_energy"}
+    assert "band_1_degeneracy" not in accepted_now
+    assert "band_2_degeneracy" not in accepted_now
 
 
 def test_degeneracy_is_refused_on_a_mode_without_one(client: TestClient) -> None:

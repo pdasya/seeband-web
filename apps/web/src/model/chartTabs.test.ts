@@ -10,8 +10,6 @@ import {
   chartTabView,
   derivedKind,
   drawsMeasuredCurves,
-  LORENZ_L0,
-  needsMeasuredCurves,
 } from "@/model/chartTabs";
 import type { FitModeDescription, ModelDescription } from "@/model/selection";
 import type { Quantity, SessionData } from "@/session/store";
@@ -76,13 +74,13 @@ describe("what a tab asks for", () => {
     expect(derivedKind("bands", undefined)).toBeNull();
   });
 
-  test("the total of S goes with contributions, and only there", () => {
-    expect(needsMeasuredCurves("bands", mode("dpb_s"))).toBe(true);
-    expect(needsMeasuredCurves("bands", mode("spb_s"))).toBe(false);
-    expect(needsMeasuredCurves("chemical_potential", mode("dpb_s"))).toBe(
+  test("with no data, the total of S goes with contributions, and S previews", () => {
+    expect(drawsMeasuredCurves("bands", mode("dpb_s"), {})).toBe(true);
+    expect(drawsMeasuredCurves("bands", mode("spb_s"), {})).toBe(false);
+    expect(drawsMeasuredCurves("chemical_potential", mode("dpb_s"), {})).toBe(
       false,
     );
-    expect(needsMeasuredCurves("seebeck", mode("dpb_s"))).toBe(false);
+    expect(drawsMeasuredCurves("seebeck", mode("dpb_s"), {})).toBe(true);
   });
 });
 
@@ -93,9 +91,9 @@ describe("what a tab draws from the measured request", () => {
     expect(drawsMeasuredCurves("seebeck", mode("dpb_s"), data)).toBe(true);
   });
 
-  test("not with no data of its own, or outside the mode", () => {
+  test("supported model curves need no data; unsupported quantities do not draw", () => {
     expect(drawsMeasuredCurves("resistivity", mode("dpb_s_rho"), data)).toBe(
-      false,
+      true,
     );
     expect(
       drawsMeasuredCurves(
@@ -116,20 +114,34 @@ describe("what a tab draws from the measured request", () => {
 });
 
 describe("tabs of quantities", () => {
-  test("no data has an empty state of its own for R_H", () => {
-    const view = chartTabView(
-      "hall",
-      mode("dpb_s_rho_rh"),
-      loaded(),
-      null,
-      null,
-    );
+  test("supported quantities show model curves without measurements", () => {
+    const measured = answer({
+      seebeck_v_per_k: [1e-4],
+      resistivity_ohm_m: [2e-5],
+      hall_m3_per_c: [3e-9],
+    });
+    for (const tab of ["seebeck", "resistivity", "hall"] as const) {
+      const view = chartTabView(
+        tab,
+        mode("dpb_s_rho_rh"),
+        loaded(),
+        measured,
+        null,
+      );
+      expect(view.empty).toBeNull();
+      expect(view.curves).toHaveLength(1);
+      expect(view.measurements).toBeNull();
+      expect(view.interpolated).toBeNull();
+      expect(
+        chartTabView(tab, mode("dpb_s_rho_rh"), loaded(), null, null).empty,
+      ).toBeNull();
+    }
+  });
 
-    expect(view.empty?.title).toBe("No R_H(T) data");
+  test("unsupported quantities explain the fit mode without asking for data", () => {
+    const view = chartTabView("hall", mode("dpb_s"), loaded(), null, null);
+    expect(view.empty?.text).toContain("not calculated in this fit mode");
     expect(view.curves).toEqual([]);
-    expect(
-      chartTabView("seebeck", mode("dpb_s"), loaded(), null, null).empty?.title,
-    ).toBe("No data for this quantity");
   });
 
   test("units are those of the axis", () => {
@@ -428,10 +440,84 @@ describe("the band diagram", () => {
     ]);
     expect(curves.map(({ dashed }) => dashed)).toEqual([false, false, true]);
     expect(curves[0]?.temperatureK).toEqual([-2, 0, 2]);
-    expect(xAxis).toEqual({ title: "k, nm⁻¹", span: [-2, 2] });
+    expect(xAxis).toEqual({ title: "k", scale: false, span: [-2, 2] });
     expect(yAxisTitle).toBe("E, K");
     expect(measurements).toBeNull();
     expect(empty).toBeNull();
+  });
+
+  test("explicit diagram shows physical wavevector units and intrinsic Fermi endpoints", () => {
+    const { curves, xAxis } = chartTabView(
+      "band_diagram",
+      mode("dpb_s"),
+      {
+        data: {},
+        interpolation: NO_INTERPOLATION,
+        energy: KELVIN,
+        bandConfiguration: "vb_cb",
+      },
+      null,
+      null,
+      {
+        ...DIAGRAM,
+        curves: {
+          band_1_k: [0, 1, 0],
+          fermi_energy_lower_k: [0, 0, 0],
+          fermi_energy_upper_k: [100, 100, 100],
+        },
+      },
+    );
+    expect(xAxis).toEqual({
+      title: "k (nm⁻¹)",
+      scale: true,
+      span: [-2, 2],
+    });
+    expect(
+      curves.slice(1).map(({ label, dashed }) => ({ label, dashed })),
+    ).toEqual([
+      { label: "E_F lower endpoint", dashed: true },
+      { label: "E_F upper endpoint", dashed: true },
+    ]);
+  });
+
+  test("explicit Fermi diagram uses a shared schematic k axis and one supplied E_F line", () => {
+    const { curves, xAxis } = chartTabView(
+      "band_diagram",
+      mode("dpb_s"),
+      {
+        data: {},
+        interpolation: NO_INTERPOLATION,
+        energy: KELVIN,
+        bandConfiguration: "vb_cb",
+        parameterization: "explicit_fermi_v1",
+      },
+      null,
+      null,
+      {
+        ...DIAGRAM,
+        curves: {
+          band_1_energy_k: [-1, 0, -1],
+          band_2_energy_k: [101, 100, 101],
+          fermi_energy_k: [40, 40, 40],
+          fermi_energy_lower_k: [0, 0, 0],
+          fermi_energy_upper_k: [100, 100, 100],
+        },
+      },
+    );
+    expect(xAxis).toEqual({ title: "k", scale: false, span: [-2, 2] });
+    expect(curves.map(({ label }) => label)).toEqual([
+      "Band 1 (VB)",
+      "Band 2 (CB)",
+      "E_F",
+    ]);
+    expect(curves.map(({ temperatureK }) => temperatureK)).toEqual([
+      [-2, 0, 2],
+      [-2, 0, 2],
+      [-2, 0, 2],
+    ]);
+    expect(
+      curves.filter(({ dashed }) => dashed).map(({ values }) => values),
+    ).toEqual([[40, 40, 40]]);
   });
 
   test("explains the assumed mass alongside any known issue", () => {
@@ -442,24 +528,25 @@ describe("the band diagram", () => {
     expect(note).not.toContain("made_up");
   });
 
-  test("has no note when the mass is supplied and there are no flags", () => {
+  test("says only that k has no scale when the mass is supplied and there are no flags", () => {
     expect(
       view({ ...DIAGRAM, known_issues: [], reference_mass_assumed: false })
         .note,
-    ).toBeNull();
+    ).toBe("The diagram shows the shape of the bands; k has no scale.");
   });
 
   test("before an answer, shows the wavevector axis without any curves", () => {
     const { curves, xAxis, note } = view(null);
 
     expect(curves).toEqual([]);
-    expect(xAxis).toEqual({ title: "k, nm⁻¹", span: [-2, 2] });
-    expect(note).toBeNull();
+    expect(xAxis).toEqual({ title: "k", scale: false, span: [-2, 2] });
+    expect(note).toBe(
+      "The diagram shows the shape of the bands; k has no scale.",
+    );
   });
 
   test("asks for no curves of temperature", () => {
     expect(derivedKind("band_diagram", mode("dpb_s"))).toBeNull();
-    expect(needsMeasuredCurves("band_diagram", mode("dpb_s"))).toBe(false);
     expect(drawsMeasuredCurves("band_diagram", mode("dpb_s"), {})).toBe(false);
   });
 });
@@ -537,8 +624,34 @@ describe("the additional graphs", () => {
     expect(view.note).toMatch(/lattice part is not modelled/);
   });
 
+  test("κ_e from the model L sits beside κ_e from the constant L₀", () => {
+    const view = chartTabView(
+      "thermal_conductivity",
+      mode("dpb_s_rho"),
+      { data: {}, interpolation: NO_INTERPOLATION, energy: KELVIN },
+      null,
+      {
+        temperature_k: [100, 200],
+        curves: {
+          thermal_conductivity_w_per_m_k: [0.5, 1],
+          thermal_conductivity_sommerfeld_w_per_m_k: [0.4, 0.6],
+        },
+        known_issues: [],
+        rmse: {},
+      },
+    );
+    expect(view.curves.map(({ label }) => label)).toEqual([
+      "κ_e = LσT",
+      "κ_e = L₀σT, L₀ constant",
+    ]);
+    expect(view.curves.map(({ dashed }) => dashed === true)).toEqual([
+      false,
+      true,
+    ]);
+    expect(view.note).toContain("L₀");
+  });
+
   describe("L(T)", () => {
-    const L0 = LORENZ_L0;
     const at = (id: string, curves: Record<string, number[]>) =>
       chartTabView(
         "lorenz_number",
@@ -548,29 +661,25 @@ describe("the additional graphs", () => {
         { temperature_k: [100, 200], curves, known_issues: [], rmse: {} },
       );
 
-    test("L₀ is π²/3 (k_B/e)², 2,44 × 10⁻⁸ W·Ω/K²", () => {
-      expect(L0).toBeCloseTo(2.443e-8, 11);
-    });
-
-    test("one band draws L in units of L₀, and names its limits", () => {
+    test("one band draws absolute L on a readable SI scale", () => {
       const view = at("spb_s_rho", {
-        lorenz_number_w_ohm_per_k2: [L0, 0.5 * L0],
+        lorenz_number_w_ohm_per_k2: [2.44e-8, 1.22e-8],
       });
-      expect(view.yAxisTitle).toBe("L / L₀");
+      expect(view.yAxisTitle).toBe("L / (10⁻⁸ W·Ω/K²)");
       expect(view.curves.map(({ label }) => label)).toEqual(["L"]);
-      expect(view.curves[0]?.values[0]).toBeCloseTo(1, 12);
-      expect(view.curves[0]?.values[1]).toBeCloseTo(0.5, 12);
-      expect(view.note).toMatch(/2 \(k_B\/e\)²/);
+      expect(view.curves[0]?.values).toEqual([2.44, 1.22]);
+      expect(view.description).toContain("10⁻⁸ W·Ω/K²");
+      expect(view.note).toContain("L₀ = π²/3 (k_B/e)²");
     });
 
-    test("two bands say which line is the effective L and which each band's", () => {
+    test("two bands say which line is L and which each band's", () => {
       const view = at("dpb_s_rho", {
-        lorenz_number_w_ohm_per_k2: [3 * L0, 4 * L0],
-        lorenz_number_band_1_w_ohm_per_k2: [L0, L0],
-        lorenz_number_band_2_w_ohm_per_k2: [L0, L0],
+        lorenz_number_w_ohm_per_k2: [5e-8, 8e-8],
+        lorenz_number_band_1_w_ohm_per_k2: [2e-8, 2e-8],
+        lorenz_number_band_2_w_ohm_per_k2: [2e-8, 2e-8],
       });
       expect(view.curves.map(({ label }) => label)).toEqual([
-        "Effective L = κ_e/(σT)",
+        "L",
         "band 1",
         "band 2",
       ]);
@@ -579,7 +688,39 @@ describe("the additional graphs", () => {
         true,
         true,
       ]);
-      expect(view.note).toMatch(/bipolar part/);
+      expect(view.curves.map(({ values }) => values)).toEqual([
+        [5, 8],
+        [2, 2],
+        [2, 2],
+      ]);
+      // Where the bipolar part went needs saying on screen.
+      expect(view.note).toContain("leaves out the bipolar heat current");
+    });
+
+    test("two bands leave the bipolar part off L, and draw both limits", () => {
+      const view = at("dpb_s_rho", {
+        lorenz_number_w_ohm_per_k2: [5e-8, 8e-8],
+        lorenz_number_band_1_w_ohm_per_k2: [2e-8, 2e-8],
+        lorenz_number_band_2_w_ohm_per_k2: [2e-8, 2e-8],
+        lorenz_number_degenerate_limit_w_ohm_per_k2: [2.44e-8, 2.44e-8],
+        lorenz_number_nondegenerate_limit_w_ohm_per_k2: [1.49e-8, 1.49e-8],
+      });
+      expect(view.curves.map(({ label }) => label)).toEqual([
+        "L",
+        "band 1",
+        "band 2",
+      ]);
+      expect(view.referenceLines.map(({ label }) => label)).toEqual([
+        "degenerate limit",
+        "nondegenerate limit",
+      ]);
+      // Nondegenerate bands lie on the lower line, so its label sits under it.
+      expect(view.referenceLines.map(({ labelBelow }) => labelBelow)).toEqual([
+        undefined,
+        true,
+      ]);
+      expect(view.referenceLines[0]?.value).toBeCloseTo(2.44, 12);
+      expect(view.referenceLines[1]?.value).toBeCloseTo(1.49, 12);
     });
 
     test("is asked for where κ_e is, and says why not where it is not", () => {
@@ -801,5 +942,58 @@ describe("ρ from a σ file", () => {
     );
     expect(view.measurements?.label).toBe("σ data");
     expect(view.note).toMatch(/^Points are the loaded σ data in the fit range/);
+  });
+});
+
+test("a current response draws enabled quantities even when only another quantity has measurements", () => {
+  const view = chartTabView(
+    "seebeck",
+    mode("dpb_s_rho"),
+    loaded("resistivity"),
+    {
+      temperature_k: [100, 200, 300],
+      curves: { seebeck_v_per_k: [1e-5, null, 3e-5] },
+      known_issues: [],
+      rmse: {},
+      issues: [
+        {
+          scope: "curve",
+          quantity: "seebeck_v_per_k",
+          temperature_k: [200],
+          code: "non_finite_result",
+        },
+      ],
+    },
+    null,
+  );
+  expect(view.empty).toBeNull();
+  expect(view.measurements).toBeNull();
+  expect(view.curves[0]?.values).toEqual([10, null, 30]);
+  expect(view.note).toContain("unavailable at 200 K");
+  expect(view.note).toContain("non-finite value");
+});
+
+describe("a quantity tab with no data says why it has no curve", () => {
+  test("while the model descriptions load", () => {
+    const view = chartTabView("seebeck", undefined, loaded(), null, null);
+    expect(view.empty?.title).toBe("Loading the model");
+    expect(view.empty?.text).not.toContain("not calculated");
+  });
+
+  test("when no request can go out", () => {
+    const disabled = { ...mode("dpb_s"), disabled: true };
+    expect(
+      chartTabView("seebeck", disabled, loaded(), null, null).empty?.title,
+    ).toBe("No model curve");
+    const noRange = { ...loaded(), temperatureRangeSet: false };
+    expect(
+      chartTabView("seebeck", mode("dpb_s"), noRange, null, null).empty?.title,
+    ).toBe("No model curve");
+  });
+
+  test("and previews the curve otherwise", () => {
+    expect(
+      chartTabView("seebeck", mode("dpb_s"), loaded(), null, null).empty,
+    ).toBeNull();
   });
 });

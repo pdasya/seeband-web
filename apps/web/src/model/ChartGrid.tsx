@@ -1,10 +1,11 @@
-import { useQuery } from "@tanstack/react-query";
+import { rmseIssueText } from "@/model/calcIssues";
 import { AlertCircleIcon } from "lucide-react";
 import { useId, useMemo } from "react";
 
 import type { ApiError } from "@/api/errors";
+import { carrierValidationMessage } from "@/model/explicitDpb";
 import { NETWORK_ERROR } from "@/api/errors";
-import { modelsQuery } from "@/api/queries";
+import { useModels } from "@/api/queries";
 import { TransportChart } from "@/charts/TransportChart";
 import type { ChartFitRange } from "@/charts/figure";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -32,6 +33,7 @@ import { fitModeOf } from "@/model/selection";
 import type { LiveCalc, LiveCurves } from "@/model/useLiveCurves";
 import { useSessionStore, type ChartTab } from "@/session/store";
 import { STRINGS } from "@/strings";
+import { Subscripted } from "@/lib/subscripts";
 
 const { chart: text } = STRINGS;
 
@@ -40,6 +42,8 @@ const NOTHING: LiveCalc = { result: null, busy: false, error: null };
 /** What a chart says of a failed curve, in our own words. */
 export function failureText(error: ApiError): string {
   switch (error.code) {
+    case "validation_error":
+      return carrierValidationMessage(error.details) ?? text.calcFailed;
     case "calculation_failed": {
       const messages: Record<string, string> = text.calculationDetails;
       const detail = error.details.find(({ code }) =>
@@ -65,7 +69,7 @@ export function failureText(error: ApiError): string {
 function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
   const { measured, diagram } = live;
   const labelId = useId();
-  const { data: models } = useQuery(modelsQuery);
+  const { data: models } = useModels();
   const energy = models?.energy_display ?? ENERGY_IN_K;
   const tab = useSessionStore((state) => state.chartPanels[index] ?? "seebeck");
   const setPanel = useSessionStore((state) => state.setChartPanel);
@@ -95,7 +99,22 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
       chartTabView(
         tab,
         mode,
-        { data, interpolation, bandGapK, energy },
+        {
+          data,
+          interpolation,
+          bandGapK,
+          energy,
+          temperatureRangeSet:
+            selection.minTemperatureK !== null &&
+            selection.maxTemperatureK !== null,
+          ...(selection.parameterization !== undefined &&
+          selection.model === "dpb"
+            ? {
+                bandConfiguration: selection.bandConfiguration,
+                parameterization: selection.parameterization,
+              }
+            : {}),
+        },
         measuredCurves,
         derived.result,
         diagramResult,
@@ -107,9 +126,14 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
       interpolation,
       bandGapK,
       energy,
+      selection.minTemperatureK,
+      selection.maxTemperatureK,
       measuredCurves,
       derived.result,
       diagramResult,
+      selection.parameterization,
+      selection.model,
+      selection.bandConfiguration,
     ],
   );
   const fitRange = useMemo((): ChartFitRange | null => {
@@ -117,7 +141,9 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
   }, [minK, maxK]);
 
   // Only what this chart draws. An RMSE has its own note, and other curves end with their chart.
-  const usesMeasured = drawsMeasuredCurves(tab, mode, data);
+  const usesMeasured =
+    drawsMeasuredCurves(tab, mode, data) ||
+    (isQuantityTab(tab) && view.curves.length > 0);
   const onTab = tab === "band_diagram" ? diagram : derived;
   // Each request the chart draws from says when it fails, so one failure hides no other.
   const failures = [
@@ -144,16 +170,22 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
     ? null
     : Math.min(...drawnFrom.map(({ changedAtMs }) => changedAtMs ?? 0));
 
+  // The hook keeps only the RMSE of the measurements the current request sends.
   const rmse = isQuantityTab(tab) ? measured.result?.rmse?.[tab] : undefined;
   // Shown as its field shows it, to the same step.
   const gap =
     tab === "band_diagram" ? band2EdgeShown(mode, parameters) : undefined;
+  const rmseIssue = isQuantityTab(tab)
+    ? rmseIssueText(measured.result, tab)
+    : null;
   const metric =
-    rmse !== undefined
-      ? `${STRINGS.fit.rmse} ${rmseText(rmse)}`
-      : gap !== undefined
-        ? text.bandGapMetric(formatNumber(gap), energy.unit)
-        : "";
+    rmseIssue !== null
+      ? rmseIssue
+      : rmse !== undefined
+        ? `${STRINGS.fit.rmse} ${rmseText(rmse)}`
+        : gap !== undefined
+          ? text.bandGapMetric(formatNumber(gap), energy.unit)
+          : "";
 
   return (
     <section
@@ -180,7 +212,7 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
           <SelectContent>
             {CHART_TABS.map((option) => (
               <SelectItem key={option} value={option}>
-                {text.tabs[option]}
+                <Subscripted text={text.tabs[option]} />
               </SelectItem>
             ))}
           </SelectContent>
@@ -188,13 +220,24 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
         <div className="flex items-center gap-2 text-xs whitespace-nowrap text-muted-foreground">
           {/* In the head, so a chart keeps its height while it waits. */}
           <span role="status">{busy ? text.updating : ""}</span>
-          <span className="font-mono">{metric}</span>
+          <span className="font-mono whitespace-normal">
+            <Subscripted text={metric} />
+          </span>
         </div>
       </div>
+      {/* A failure alert below already says that the last curve stays. */}
+      {failures.length === 0 &&
+        drawnFrom.some(({ stale }) => stale === true) && (
+          <p className="m-0 text-xs text-muted-foreground">
+            {STRINGS.calculation.previous}
+          </p>
+        )}
       {failures.map((failure) => (
         <Alert key={failure} variant="destructive">
           <AlertCircleIcon aria-hidden="true" />
-          <AlertDescription>{failure}</AlertDescription>
+          <AlertDescription>
+            <Subscripted text={failure} />
+          </AlertDescription>
         </Alert>
       ))}
       <TransportChart
@@ -205,6 +248,7 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
         referenceLines={view.referenceLines}
         fitRange={view.xAxis === undefined ? fitRange : null}
         xAxisTitle={view.xAxis?.title ?? text.temperatureAxis}
+        xAxisScale={view.xAxis?.scale ?? true}
         xAxisSpan={view.xAxis?.span ?? null}
         yAxisTitle={view.yAxisTitle}
         description={view.description}
@@ -213,7 +257,9 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
         changedAtMs={drawnFrom.length === 0 ? null : changedAtMs}
       />
       {view.note !== null && (
-        <p className="m-0 text-xs text-muted-foreground">{view.note}</p>
+        <p className="m-0 text-xs text-muted-foreground">
+          <Subscripted text={view.note} />
+        </p>
       )}
     </section>
   );

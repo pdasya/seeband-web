@@ -1,0 +1,5966 @@
+{
+ "description": "P32 audit matrix: public measured curves of every registered model, mode and mechanism against an independent quadrature and charge-balance reference, domain outcomes of known failures, and one-parameter conditional fits. Inputs are synthetic and noise-free.",
+ "revision": {
+  "commit": "ee2e27f4e4c49b5613164907b9c4061ebb36acc4",
+  "core_source_modified": false
+ },
+ "core_version": "0.4.2",
+ "environment": {
+  "python": "3.13.18",
+  "numpy": "2.5.4",
+  "scipy": "1.18.1"
+ },
+ "units": {
+  "seebeck": "V/K",
+  "resistivity": "ohm m",
+  "hall": "m^3/C",
+  "temperature": "K"
+ },
+ "temperature_grid_k": {
+  "min": 50.0,
+  "max": 1000.0,
+  "points": 12
+ },
+ "tolerance": {
+  "relative": {
+   "seebeck": 1e-09,
+   "resistivity": 1e-09,
+   "hall": 1e-09
+  },
+  "absolute_over_curve_scale": {
+   "seebeck": 1e-10,
+   "resistivity": 0.0,
+   "hall": 1e-10
+  },
+  "absolute_floor": {
+   "seebeck": 1e-15,
+   "resistivity": 0.0,
+   "hall": 1e-21
+  }
+ },
+ "cases": [
+  {
+   "id": "spb_hole",
+   "model": "spb",
+   "regime": "valence band, holes",
+   "bands": {
+    "band_mass": -1.3,
+    "fermi_energy": -400.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "scattering": {
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3
+   }
+  },
+  {
+   "id": "spb_electron_dilute",
+   "model": "spb",
+   "regime": "conduction band, nondegenerate at high T",
+   "bands": {
+    "band_mass": 0.7,
+    "fermi_energy": 60.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "scattering": {
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3
+   }
+  },
+  {
+   "id": "spb_electron_degenerate",
+   "model": "spb",
+   "regime": "conduction band, degenerate",
+   "bands": {
+    "band_mass": 2.0,
+    "fermi_energy": 1500.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "scattering": {
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3
+   }
+  },
+  {
+   "id": "dpb_gap_hole",
+   "model": "dpb",
+   "regime": "VB+CB with a gap, hole doped, bipolar onset (band inputs of P35)",
+   "bands": {
+    "m_eff": 1.2,
+    "band_gap": 450.0,
+    "fermi_energy": -180.0,
+    "m1": 0.8
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "scattering": {
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3
+   }
+  },
+  {
+   "id": "dpb_gap_electron",
+   "model": "dpb",
+   "regime": "VB+CB with a gap, electron doped",
+   "bands": {
+    "m_eff": 0.6,
+    "band_gap": 1200.0,
+    "fermi_energy": 1300.0,
+    "m1": 1.1
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "scattering": {
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3
+   }
+  },
+  {
+   "id": "dpb_overlap",
+   "model": "dpb",
+   "regime": "VB+CB overlapping (semimetal)",
+   "bands": {
+    "m_eff": 1.0,
+    "band_gap": -300.0,
+    "fermi_energy": -100.0,
+    "m1": 0.5
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "scattering": {
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3
+   }
+  },
+  {
+   "id": "dpb_compensated",
+   "model": "dpb",
+   "regime": "VB+CB intrinsic, equal masses and weights: S and R_H vanish",
+   "bands": {
+    "m_eff": 1.0,
+    "band_gap": 600.0,
+    "fermi_energy": 300.0,
+    "m1": 1.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "scattering": {
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.0,
+    "D": 1.0,
+    "F": 150.0,
+    "G": 1.0
+   }
+  },
+  {
+   "id": "dpb_compensated_unequal",
+   "model": "dpb",
+   "regime": "VB+CB intrinsic, unequal masses: near-cancelling S and R_H",
+   "bands": {
+    "m_eff": 0.35,
+    "band_gap": 900.0,
+    "fermi_energy": 450.0,
+    "m1": 0.9
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "scattering": {
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3
+   }
+  },
+  {
+   "id": "dpb_two_valence_below",
+   "model": "dpb",
+   "regime": "VB+VB, band 2 below band 1, both occupied",
+   "bands": {
+    "m_eff": -2.0,
+    "band_gap": -250.0,
+    "fermi_energy": -400.0,
+    "m1": 0.7
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "scattering": {
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3
+   }
+  },
+  {
+   "id": "dpb_two_valence_above",
+   "model": "dpb",
+   "regime": "VB+VB, band 2 above band 1",
+   "bands": {
+    "m_eff": -0.5,
+    "band_gap": 150.0,
+    "fermi_energy": -100.0,
+    "m1": 1.4
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "scattering": {
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3
+   }
+  },
+  {
+   "id": "dpb_valleys",
+   "model": "dpb",
+   "regime": "VB+CB, N1 = 2 and N2 = 6 valleys, unequal masses",
+   "bands": {
+    "m_eff": 0.4,
+    "band_gap": 700.0,
+    "fermi_energy": -50.0,
+    "m1": 0.6
+   },
+   "n1": 2.0,
+   "n2": 6.0,
+   "scattering": {
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3
+   }
+  }
+ ],
+ "summary": {
+  "spb_s": {
+   "acPh": "3/3",
+   "dis": "3/3",
+   "acPhDis": "3/3",
+   "ionized": "3/3"
+  },
+  "spb_s_rho": {
+   "acPh": "3/3",
+   "dis": "3/3",
+   "acPhDis": "3/3",
+   "ionized": "3/3"
+  },
+  "spb_s_rho_rh": {
+   "acPh": "3/3",
+   "dis": "3/3",
+   "acPhDis": "3/3",
+   "ionized": "3/3"
+  },
+  "dpb_s": {
+   "acPh": "8/8",
+   "dis": "8/8",
+   "acPhDis": "8/8",
+   "ionized": "8/8"
+  },
+  "dpb_s_rho": {
+   "acPh": "8/8",
+   "dis": "8/8",
+   "acPhDis": "8/8",
+   "ionized": "8/8"
+  },
+  "dpb_s_rho_rh": {
+   "acPh": "8/8",
+   "dis": "8/8",
+   "acPhDis": "8/8",
+   "ionized": "8/8"
+  }
+ },
+ "forward": [
+  {
+   "model": "spb",
+   "mode": "spb_s",
+   "mechanism": "acPh",
+   "case": "spb_hole",
+   "parameters": {
+    "band_mass": -1.3,
+    "fermi_energy": -400.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 4.2694777524385805e-14,
+     "max_absolute": 6.5052130349130266e-18,
+     "max_over_scale": 2.047714212129402e-14,
+     "curve_scale": 0.0003176816860663533,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s",
+   "mechanism": "acPh",
+   "case": "spb_electron_dilute",
+   "parameters": {
+    "band_mass": 0.7,
+    "fermi_energy": 60.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 2.1464387675451598e-14,
+     "max_absolute": 1.2034644114589099e-17,
+     "max_over_scale": 2.1464387675451598e-14,
+     "curve_scale": 0.0005606795915428273,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s",
+   "mechanism": "acPh",
+   "case": "spb_electron_degenerate",
+   "parameters": {
+    "band_mass": 2.0,
+    "fermi_energy": 1500.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 6.796952470812997e-13,
+     "max_absolute": 6.572975670693371e-18,
+     "max_over_scale": 4.1030822911509774e-14,
+     "curve_scale": 0.00016019604785575845,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s",
+   "mechanism": "dis",
+   "case": "spb_hole",
+   "parameters": {
+    "band_mass": -1.3,
+    "fermi_energy": -400.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 4.2694777524385805e-14,
+     "max_absolute": 6.5052130349130266e-18,
+     "max_over_scale": 2.047714212129402e-14,
+     "curve_scale": 0.0003176816860663533,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s",
+   "mechanism": "dis",
+   "case": "spb_electron_dilute",
+   "parameters": {
+    "band_mass": 0.7,
+    "fermi_energy": 60.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 2.1464387675451598e-14,
+     "max_absolute": 1.2034644114589099e-17,
+     "max_over_scale": 2.1464387675451598e-14,
+     "curve_scale": 0.0005606795915428273,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s",
+   "mechanism": "dis",
+   "case": "spb_electron_degenerate",
+   "parameters": {
+    "band_mass": 2.0,
+    "fermi_energy": 1500.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 6.796952470812997e-13,
+     "max_absolute": 6.572975670693371e-18,
+     "max_over_scale": 4.1030822911509774e-14,
+     "curve_scale": 0.00016019604785575845,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s",
+   "mechanism": "acPhDis",
+   "case": "spb_hole",
+   "parameters": {
+    "band_mass": -1.3,
+    "fermi_energy": -400.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 4.2694777524385805e-14,
+     "max_absolute": 6.5052130349130266e-18,
+     "max_over_scale": 2.047714212129402e-14,
+     "curve_scale": 0.0003176816860663533,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s",
+   "mechanism": "acPhDis",
+   "case": "spb_electron_dilute",
+   "parameters": {
+    "band_mass": 0.7,
+    "fermi_energy": 60.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 2.1464387675451598e-14,
+     "max_absolute": 1.2034644114589099e-17,
+     "max_over_scale": 2.1464387675451598e-14,
+     "curve_scale": 0.0005606795915428273,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s",
+   "mechanism": "acPhDis",
+   "case": "spb_electron_degenerate",
+   "parameters": {
+    "band_mass": 2.0,
+    "fermi_energy": 1500.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 6.796952470812997e-13,
+     "max_absolute": 6.572975670693371e-18,
+     "max_over_scale": 4.1030822911509774e-14,
+     "curve_scale": 0.00016019604785575845,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s",
+   "mechanism": "ionized",
+   "case": "spb_hole",
+   "parameters": {
+    "band_mass": -1.3,
+    "fermi_energy": -400.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 1.3051786788073683e-14,
+     "max_absolute": 6.0173220572945496e-18,
+     "max_over_scale": 1.2380174153856252e-14,
+     "curve_scale": 0.0004860450250952437,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s",
+   "mechanism": "ionized",
+   "case": "spb_electron_dilute",
+   "parameters": {
+    "band_mass": 0.7,
+    "fermi_energy": 60.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 1.553534625136692e-14,
+     "max_absolute": 1.1384122811097797e-17,
+     "max_over_scale": 1.553534625136692e-14,
+     "curve_scale": 0.0007327884829149613,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s",
+   "mechanism": "ionized",
+   "case": "spb_electron_degenerate",
+   "parameters": {
+    "band_mass": 2.0,
+    "fermi_energy": 1500.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 1.8523934092267473e-14,
+     "max_absolute": 4.933119884809045e-18,
+     "max_over_scale": 1.6020877028656736e-14,
+     "curve_scale": 0.0003079182167109275,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s_rho",
+   "mechanism": "acPh",
+   "case": "spb_hole",
+   "parameters": {
+    "band_mass": -1.3,
+    "fermi_energy": -400.0,
+    "A": 30000.0,
+    "C": 1.2,
+    "F": 150.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 4.2694777524385805e-14,
+     "max_absolute": 6.451002926288751e-18,
+     "max_over_scale": 2.0306499270283237e-14,
+     "curve_scale": 0.0003176816860663533,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 7.602611434843687e-14,
+     "max_absolute": 1.0381235801548705e-17,
+     "max_over_scale": 5.769270850438524e-14,
+     "curve_scale": 0.00017994017044215604,
+     "within_tolerance": true,
+     "positive": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s_rho",
+   "mechanism": "acPh",
+   "case": "spb_electron_dilute",
+   "parameters": {
+    "band_mass": 0.7,
+    "fermi_energy": 60.0,
+    "A": 30000.0,
+    "C": 1.2,
+    "F": 150.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 2.1464387675451598e-14,
+     "max_absolute": 1.2034644114589099e-17,
+     "max_over_scale": 2.1464387675451598e-14,
+     "curve_scale": 0.0005606795915428273,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 1.4260333819005988e-13,
+     "max_absolute": 4.3064510291124236e-16,
+     "max_over_scale": 1.4260333819005988e-13,
+     "curve_scale": 0.003019880939514082,
+     "within_tolerance": true,
+     "positive": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s_rho",
+   "mechanism": "acPh",
+   "case": "spb_electron_degenerate",
+   "parameters": {
+    "band_mass": 2.0,
+    "fermi_energy": 1500.0,
+    "A": 30000.0,
+    "C": 1.2,
+    "F": 150.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 6.796952470812997e-13,
+     "max_absolute": 6.572975670693371e-18,
+     "max_over_scale": 4.1030822911509774e-14,
+     "curve_scale": 0.00016019604785575845,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 4.063681753538587e-14,
+     "max_absolute": 7.894347068410079e-19,
+     "max_over_scale": 2.7784913571674897e-14,
+     "curve_scale": 2.8412350637858045e-05,
+     "within_tolerance": true,
+     "positive": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s_rho",
+   "mechanism": "dis",
+   "case": "spb_hole",
+   "parameters": {
+    "band_mass": -1.3,
+    "fermi_energy": -400.0,
+    "A": 30000.0,
+    "C": 1.2,
+    "F": 150.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 4.2694777524385805e-14,
+     "max_absolute": 6.5052130349130266e-18,
+     "max_over_scale": 2.047714212129402e-14,
+     "curve_scale": 0.0003176816860663533,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 7.615468925105557e-14,
+     "max_absolute": 2.5139937874507634e-18,
+     "max_over_scale": 6.985638007547952e-14,
+     "curve_scale": 3.59880340884312e-05,
+     "within_tolerance": true,
+     "positive": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s_rho",
+   "mechanism": "dis",
+   "case": "spb_electron_dilute",
+   "parameters": {
+    "band_mass": 0.7,
+    "fermi_energy": 60.0,
+    "A": 30000.0,
+    "C": 1.2,
+    "F": 150.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 2.1464387675451598e-14,
+     "max_absolute": 1.2034644114589099e-17,
+     "max_over_scale": 2.1464387675451598e-14,
+     "curve_scale": 0.0005606795915428273,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 1.4253153389087054e-13,
+     "max_absolute": 8.608565249534905e-17,
+     "max_over_scale": 1.4253153389087054e-13,
+     "curve_scale": 0.0006039761879028163,
+     "within_tolerance": true,
+     "positive": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s_rho",
+   "mechanism": "dis",
+   "case": "spb_electron_degenerate",
+   "parameters": {
+    "band_mass": 2.0,
+    "fermi_energy": 1500.0,
+    "A": 30000.0,
+    "C": 1.2,
+    "F": 150.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 6.796952470812997e-13,
+     "max_absolute": 6.572975670693371e-18,
+     "max_over_scale": 4.1030822911509774e-14,
+     "curve_scale": 0.00016019604785575845,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 4.086572664703907e-14,
+     "max_absolute": 2.1429933565533799e-19,
+     "max_over_scale": 3.771235586713385e-14,
+     "curve_scale": 5.682470127571608e-06,
+     "within_tolerance": true,
+     "positive": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s_rho",
+   "mechanism": "acPhDis",
+   "case": "spb_hole",
+   "parameters": {
+    "band_mass": -1.3,
+    "fermi_energy": -400.0,
+    "A": 30000.0,
+    "C": 1.2,
+    "F": 150.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 4.2694777524385805e-14,
+     "max_absolute": 6.5052130349130266e-18,
+     "max_over_scale": 2.047714212129402e-14,
+     "curve_scale": 0.0003176816860663533,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 7.607201594447129e-14,
+     "max_absolute": 1.4907779871675686e-17,
+     "max_over_scale": 6.091804192407443e-14,
+     "curve_scale": 0.00024471863180133217,
+     "within_tolerance": true,
+     "positive": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s_rho",
+   "mechanism": "acPhDis",
+   "case": "spb_electron_dilute",
+   "parameters": {
+    "band_mass": 0.7,
+    "fermi_energy": 60.0,
+    "A": 30000.0,
+    "C": 1.2,
+    "F": 150.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 2.1464387675451598e-14,
+     "max_absolute": 1.2034644114589099e-17,
+     "max_over_scale": 2.1464387675451598e-14,
+     "curve_scale": 0.0005606795915428273,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 1.4234146368713402e-13,
+     "max_absolute": 5.84601811404184e-16,
+     "max_over_scale": 1.4234146368713402e-13,
+     "curve_scale": 0.0041070380777391505,
+     "within_tolerance": true,
+     "positive": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s_rho",
+   "mechanism": "acPhDis",
+   "case": "spb_electron_degenerate",
+   "parameters": {
+    "band_mass": 2.0,
+    "fermi_energy": 1500.0,
+    "A": 30000.0,
+    "C": 1.2,
+    "F": 150.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 6.796952470812997e-13,
+     "max_absolute": 6.5865281978494394e-18,
+     "max_over_scale": 4.111542254637887e-14,
+     "curve_scale": 0.00016019604785575845,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 4.072927769797883e-14,
+     "max_absolute": 1.1756817307889689e-18,
+     "max_over_scale": 3.042591835827819e-14,
+     "curve_scale": 3.864079686748693e-05,
+     "within_tolerance": true,
+     "positive": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s_rho",
+   "mechanism": "ionized",
+   "case": "spb_hole",
+   "parameters": {
+    "band_mass": -1.3,
+    "fermi_energy": -400.0,
+    "A": 30000.0,
+    "C": 1.2,
+    "F": 150.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 1.2934203123316264e-14,
+     "max_absolute": 5.9631119486702744e-18,
+     "max_over_scale": 1.2268641053371061e-14,
+     "curve_scale": 0.0004860450250952437,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 7.437660952399839e-14,
+     "max_absolute": 2.8189256484623115e-18,
+     "max_over_scale": 7.437660952399839e-14,
+     "curve_scale": 3.7900701127721554e-05,
+     "within_tolerance": true,
+     "positive": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s_rho",
+   "mechanism": "ionized",
+   "case": "spb_electron_dilute",
+   "parameters": {
+    "band_mass": 0.7,
+    "fermi_energy": 60.0,
+    "A": 30000.0,
+    "C": 1.2,
+    "F": 150.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 1.553534625136692e-14,
+     "max_absolute": 1.1384122811097797e-17,
+     "max_over_scale": 1.553534625136692e-14,
+     "curve_scale": 0.0007327884829149613,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 8.144878543653984e-14,
+     "max_absolute": 1.6176296413483726e-16,
+     "max_over_scale": 5.472231859550409e-14,
+     "curve_scale": 0.0029560692654592214,
+     "within_tolerance": true,
+     "positive": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s_rho",
+   "mechanism": "ionized",
+   "case": "spb_electron_degenerate",
+   "parameters": {
+    "band_mass": 2.0,
+    "fermi_energy": 1500.0,
+    "A": 30000.0,
+    "C": 1.2,
+    "F": 150.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 1.8523934092267473e-14,
+     "max_absolute": 4.933119884809045e-18,
+     "max_over_scale": 1.6020877028656736e-14,
+     "curve_scale": 0.0003079182167109275,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 1.230412283574861e-13,
+     "max_absolute": 4.2351647362715017e-20,
+     "max_over_scale": 5.337433045719027e-14,
+     "curve_scale": 7.934834404467861e-07,
+     "within_tolerance": true,
+     "positive": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s_rho_rh",
+   "mechanism": "acPh",
+   "case": "spb_hole",
+   "parameters": {
+    "band_mass": -1.3,
+    "fermi_energy": -400.0,
+    "A": 30000.0,
+    "C": 1.2,
+    "F": 150.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 4.2694777524385805e-14,
+     "max_absolute": 6.451002926288751e-18,
+     "max_over_scale": 2.0306499270283237e-14,
+     "curve_scale": 0.0003176816860663533,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 7.602611434843687e-14,
+     "max_absolute": 1.0381235801548705e-17,
+     "max_over_scale": 5.769270850438524e-14,
+     "curve_scale": 0.00017994017044215604,
+     "within_tolerance": true,
+     "positive": true
+    },
+    "hall": {
+     "max_relative": 8.053371623912315e-14,
+     "max_absolute": 1.3552527156068805e-20,
+     "max_over_scale": 8.02670438510566e-14,
+     "curve_scale": 1.6884298344432436e-07,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s_rho_rh",
+   "mechanism": "acPh",
+   "case": "spb_electron_dilute",
+   "parameters": {
+    "band_mass": 0.7,
+    "fermi_energy": 60.0,
+    "A": 30000.0,
+    "C": 1.2,
+    "F": 150.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 2.1464387675451598e-14,
+     "max_absolute": 1.2034644114589099e-17,
+     "max_over_scale": 2.1464387675451598e-14,
+     "curve_scale": 0.0005606795915428273,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 1.4260333819005988e-13,
+     "max_absolute": 4.3064510291124236e-16,
+     "max_over_scale": 1.4260333819005988e-13,
+     "curve_scale": 0.003019880939514082,
+     "within_tolerance": true,
+     "positive": true
+    },
+    "hall": {
+     "max_relative": 1.4726860673668582e-13,
+     "max_absolute": 1.094366567852556e-18,
+     "max_over_scale": 1.4726860673668582e-13,
+     "curve_scale": 7.431092016842856e-06,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s_rho_rh",
+   "mechanism": "acPh",
+   "case": "spb_electron_degenerate",
+   "parameters": {
+    "band_mass": 2.0,
+    "fermi_energy": 1500.0,
+    "A": 30000.0,
+    "C": 1.2,
+    "F": 150.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 6.796952470812997e-13,
+     "max_absolute": 6.572975670693371e-18,
+     "max_over_scale": 4.1030822911509774e-14,
+     "curve_scale": 0.00016019604785575845,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 4.063681753538587e-14,
+     "max_absolute": 7.894347068410079e-19,
+     "max_over_scale": 2.7784913571674897e-14,
+     "curve_scale": 2.8412350637858045e-05,
+     "within_tolerance": true,
+     "positive": true
+    },
+    "hall": {
+     "max_relative": 5.240237095543046e-14,
+     "max_absolute": 5.97224402263286e-22,
+     "max_over_scale": 5.1392554904665014e-14,
+     "curve_scale": 1.1620835028948417e-08,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s_rho_rh",
+   "mechanism": "dis",
+   "case": "spb_hole",
+   "parameters": {
+    "band_mass": -1.3,
+    "fermi_energy": -400.0,
+    "A": 30000.0,
+    "C": 1.2,
+    "F": 150.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 4.2694777524385805e-14,
+     "max_absolute": 6.5052130349130266e-18,
+     "max_over_scale": 2.047714212129402e-14,
+     "curve_scale": 0.0003176816860663533,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 7.615468925105557e-14,
+     "max_absolute": 2.5139937874507634e-18,
+     "max_over_scale": 6.985638007547952e-14,
+     "curve_scale": 3.59880340884312e-05,
+     "within_tolerance": true,
+     "positive": true
+    },
+    "hall": {
+     "max_relative": 8.037642382459363e-14,
+     "max_absolute": 1.3526057376467109e-20,
+     "max_over_scale": 8.011027228103502e-14,
+     "curve_scale": 1.688429834443243e-07,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s_rho_rh",
+   "mechanism": "dis",
+   "case": "spb_electron_dilute",
+   "parameters": {
+    "band_mass": 0.7,
+    "fermi_energy": 60.0,
+    "A": 30000.0,
+    "C": 1.2,
+    "F": 150.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 2.1464387675451598e-14,
+     "max_absolute": 1.2034644114589099e-17,
+     "max_over_scale": 2.1464387675451598e-14,
+     "curve_scale": 0.0005606795915428273,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 1.4253153389087054e-13,
+     "max_absolute": 8.608565249534905e-17,
+     "max_over_scale": 1.4253153389087054e-13,
+     "curve_scale": 0.0006039761879028163,
+     "within_tolerance": true,
+     "positive": true
+    },
+    "hall": {
+     "max_relative": 1.4692665176748304e-13,
+     "max_absolute": 1.0918254690107931e-18,
+     "max_over_scale": 1.4692665176748304e-13,
+     "curve_scale": 7.431092016842853e-06,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s_rho_rh",
+   "mechanism": "dis",
+   "case": "spb_electron_degenerate",
+   "parameters": {
+    "band_mass": 2.0,
+    "fermi_energy": 1500.0,
+    "A": 30000.0,
+    "C": 1.2,
+    "F": 150.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 6.796952470812997e-13,
+     "max_absolute": 6.572975670693371e-18,
+     "max_over_scale": 4.1030822911509774e-14,
+     "curve_scale": 0.00016019604785575845,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 4.086572664703907e-14,
+     "max_absolute": 2.1429933565533799e-19,
+     "max_over_scale": 3.771235586713385e-14,
+     "curve_scale": 5.682470127571608e-06,
+     "within_tolerance": true,
+     "positive": true
+    },
+    "hall": {
+     "max_relative": 5.254752987774468e-14,
+     "max_absolute": 5.98878763488392e-22,
+     "max_over_scale": 5.153491655260038e-14,
+     "curve_scale": 1.1620835028948417e-08,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s_rho_rh",
+   "mechanism": "acPhDis",
+   "case": "spb_hole",
+   "parameters": {
+    "band_mass": -1.3,
+    "fermi_energy": -400.0,
+    "A": 30000.0,
+    "C": 1.2,
+    "F": 150.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 4.2694777524385805e-14,
+     "max_absolute": 6.5052130349130266e-18,
+     "max_over_scale": 2.047714212129402e-14,
+     "curve_scale": 0.0003176816860663533,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 7.607201594447129e-14,
+     "max_absolute": 1.4907779871675686e-17,
+     "max_over_scale": 6.091804192407443e-14,
+     "curve_scale": 0.00024471863180133217,
+     "within_tolerance": true,
+     "positive": true
+    },
+    "hall": {
+     "max_relative": 8.053371623912315e-14,
+     "max_absolute": 1.3552527156068805e-20,
+     "max_over_scale": 8.026704385105663e-14,
+     "curve_scale": 1.6884298344432428e-07,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s_rho_rh",
+   "mechanism": "acPhDis",
+   "case": "spb_electron_dilute",
+   "parameters": {
+    "band_mass": 0.7,
+    "fermi_energy": 60.0,
+    "A": 30000.0,
+    "C": 1.2,
+    "F": 150.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 2.1464387675451598e-14,
+     "max_absolute": 1.2034644114589099e-17,
+     "max_over_scale": 2.1464387675451598e-14,
+     "curve_scale": 0.0005606795915428273,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 1.4234146368713402e-13,
+     "max_absolute": 5.84601811404184e-16,
+     "max_over_scale": 1.4234146368713402e-13,
+     "curve_scale": 0.0041070380777391505,
+     "within_tolerance": true,
+     "positive": true
+    },
+    "hall": {
+     "max_relative": 1.4692665176748304e-13,
+     "max_absolute": 1.0918254690107931e-18,
+     "max_over_scale": 1.4692665176748304e-13,
+     "curve_scale": 7.431092016842853e-06,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s_rho_rh",
+   "mechanism": "acPhDis",
+   "case": "spb_electron_degenerate",
+   "parameters": {
+    "band_mass": 2.0,
+    "fermi_energy": 1500.0,
+    "A": 30000.0,
+    "C": 1.2,
+    "F": 150.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 6.796952470812997e-13,
+     "max_absolute": 6.5865281978494394e-18,
+     "max_over_scale": 4.111542254637887e-14,
+     "curve_scale": 0.00016019604785575845,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 4.072927769797883e-14,
+     "max_absolute": 1.1756817307889689e-18,
+     "max_over_scale": 3.042591835827819e-14,
+     "curve_scale": 3.864079686748693e-05,
+     "within_tolerance": true,
+     "positive": true
+    },
+    "hall": {
+     "max_relative": 5.26926888000589e-14,
+     "max_absolute": 6.005331247134981e-22,
+     "max_over_scale": 5.167727820053575e-14,
+     "curve_scale": 1.1620835028948414e-08,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s_rho_rh",
+   "mechanism": "ionized",
+   "case": "spb_hole",
+   "parameters": {
+    "band_mass": -1.3,
+    "fermi_energy": -400.0,
+    "A": 30000.0,
+    "C": 1.2,
+    "F": 150.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 1.2934203123316264e-14,
+     "max_absolute": 5.9631119486702744e-18,
+     "max_over_scale": 1.2268641053371061e-14,
+     "curve_scale": 0.0004860450250952437,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 7.437660952399839e-14,
+     "max_absolute": 2.8189256484623115e-18,
+     "max_over_scale": 7.437660952399839e-14,
+     "curve_scale": 3.7900701127721554e-05,
+     "within_tolerance": true,
+     "positive": true
+    },
+    "hall": {
+     "max_relative": 6.73801596166733e-14,
+     "max_absolute": 1.598774687942492e-20,
+     "max_over_scale": 5.866624535724234e-14,
+     "curve_scale": 2.7252036979815403e-07,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s_rho_rh",
+   "mechanism": "ionized",
+   "case": "spb_electron_dilute",
+   "parameters": {
+    "band_mass": 0.7,
+    "fermi_energy": 60.0,
+    "A": 30000.0,
+    "C": 1.2,
+    "F": 150.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 1.553534625136692e-14,
+     "max_absolute": 1.1384122811097797e-17,
+     "max_over_scale": 1.553534625136692e-14,
+     "curve_scale": 0.0007327884829149613,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 8.144878543653984e-14,
+     "max_absolute": 1.6176296413483726e-16,
+     "max_over_scale": 5.472231859550409e-14,
+     "curve_scale": 0.0029560692654592214,
+     "within_tolerance": true,
+     "positive": true
+    },
+    "hall": {
+     "max_relative": 7.747138968275056e-14,
+     "max_absolute": 9.435947032412906e-19,
+     "max_over_scale": 7.747138968275056e-14,
+     "curve_scale": 1.2179911927556234e-05,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s_rho_rh",
+   "mechanism": "ionized",
+   "case": "spb_electron_degenerate",
+   "parameters": {
+    "band_mass": 2.0,
+    "fermi_energy": 1500.0,
+    "A": 30000.0,
+    "C": 1.2,
+    "F": 150.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 1.8523934092267473e-14,
+     "max_absolute": 4.933119884809045e-18,
+     "max_over_scale": 1.6020877028656736e-14,
+     "curve_scale": 0.0003079182167109275,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 1.230412283574861e-13,
+     "max_absolute": 4.2351647362715017e-20,
+     "max_over_scale": 5.337433045719027e-14,
+     "curve_scale": 7.934834404467861e-07,
+     "within_tolerance": true,
+     "positive": true
+    },
+    "hall": {
+     "max_relative": 1.1458600384115725e-13,
+     "max_absolute": 1.8396496823179335e-21,
+     "max_over_scale": 1.0724356855556012e-13,
+     "curve_scale": 1.7153939458522016e-08,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s",
+   "mechanism": "acPh",
+   "case": "dpb_gap_hole",
+   "parameters": {
+    "m_eff": 1.2,
+    "band_gap": 450.0,
+    "fermi_energy": -180.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 2.633909303533316e-13,
+     "max_absolute": 1.0679391398982219e-17,
+     "max_over_scale": 6.632556542319675e-14,
+     "curve_scale": 0.0001610147057298542,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s",
+   "mechanism": "acPh",
+   "case": "dpb_gap_electron",
+   "parameters": {
+    "m_eff": 0.6,
+    "band_gap": 1200.0,
+    "fermi_energy": 1300.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 3.78304922775999e-14,
+     "max_absolute": 4.933119884809045e-18,
+     "max_over_scale": 1.8867197717096432e-14,
+     "curve_scale": 0.00026146542580294895,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s",
+   "mechanism": "acPh",
+   "case": "dpb_overlap",
+   "parameters": {
+    "m_eff": 1.0,
+    "band_gap": -300.0,
+    "fermi_energy": -100.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 1.2148950418158423e-12,
+     "max_absolute": 1.133160676836803e-17,
+     "max_over_scale": 8.175981876936517e-13,
+     "curve_scale": 1.3859628040924553e-05,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s",
+   "mechanism": "acPh",
+   "case": "dpb_compensated",
+   "parameters": {
+    "m_eff": 1.0,
+    "band_gap": 600.0,
+    "fermi_energy": 300.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": null,
+     "max_absolute": 0.0,
+     "max_over_scale": null,
+     "curve_scale": 0.0,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s",
+   "mechanism": "acPh",
+   "case": "dpb_compensated_unequal",
+   "parameters": {
+    "m_eff": 0.35,
+    "band_gap": 900.0,
+    "fermi_energy": 450.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 2.164860757557435e-15,
+     "max_absolute": 5.149960319306146e-19,
+     "max_over_scale": 6.848794799835447e-16,
+     "curve_scale": 0.0007519513242577922,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s",
+   "mechanism": "acPh",
+   "case": "dpb_two_valence_below",
+   "parameters": {
+    "m_eff": -2.0,
+    "band_gap": -250.0,
+    "fermi_energy": -400.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 2.896063102318481e-14,
+     "max_absolute": 1.100465205072787e-17,
+     "max_over_scale": 2.896063102318481e-14,
+     "curve_scale": 0.0003799866115457896,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s",
+   "mechanism": "acPh",
+   "case": "dpb_two_valence_above",
+   "parameters": {
+    "m_eff": -0.5,
+    "band_gap": 150.0,
+    "fermi_energy": -100.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 2.7814039390241704e-14,
+     "max_absolute": 3.415236843329339e-18,
+     "max_over_scale": 7.754338239740369e-15,
+     "curve_scale": 0.0004404291814131245,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s",
+   "mechanism": "acPh",
+   "case": "dpb_valleys",
+   "parameters": {
+    "m_eff": 0.4,
+    "band_gap": 700.0,
+    "fermi_energy": -50.0
+   },
+   "n1": 2.0,
+   "n2": 6.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 9.350828298308625e-15,
+     "max_absolute": 1.9244588561617704e-18,
+     "max_over_scale": 8.135293139779383e-15,
+     "curve_scale": 0.00023655679311071004,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s",
+   "mechanism": "dis",
+   "case": "dpb_gap_hole",
+   "parameters": {
+    "m_eff": 1.2,
+    "band_gap": 450.0,
+    "fermi_energy": -180.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 2.6305667790364456e-13,
+     "max_absolute": 1.066583887182615e-17,
+     "max_over_scale": 6.624139592392873e-14,
+     "curve_scale": 0.0001610147057298542,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s",
+   "mechanism": "dis",
+   "case": "dpb_gap_electron",
+   "parameters": {
+    "m_eff": 0.6,
+    "band_gap": 1200.0,
+    "fermi_energy": 1300.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 3.78304922775999e-14,
+     "max_absolute": 4.933119884809045e-18,
+     "max_over_scale": 1.8867197717096436e-14,
+     "curve_scale": 0.0002614654258029489,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s",
+   "mechanism": "dis",
+   "case": "dpb_overlap",
+   "parameters": {
+    "m_eff": 1.0,
+    "band_gap": -300.0,
+    "fermi_energy": -100.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 1.2141685385766035e-12,
+     "max_absolute": 1.1324830504789996e-17,
+     "max_over_scale": 8.17109266666476e-13,
+     "curve_scale": 1.385962804092456e-05,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s",
+   "mechanism": "dis",
+   "case": "dpb_compensated",
+   "parameters": {
+    "m_eff": 1.0,
+    "band_gap": 600.0,
+    "fermi_energy": 300.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": null,
+     "max_absolute": 0.0,
+     "max_over_scale": null,
+     "curve_scale": 0.0,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s",
+   "mechanism": "dis",
+   "case": "dpb_compensated_unequal",
+   "parameters": {
+    "m_eff": 0.35,
+    "band_gap": 900.0,
+    "fermi_energy": 450.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 2.164860757557435e-15,
+     "max_absolute": 5.149960319306146e-19,
+     "max_over_scale": 6.848794799835447e-16,
+     "curve_scale": 0.0007519513242577922,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s",
+   "mechanism": "dis",
+   "case": "dpb_two_valence_below",
+   "parameters": {
+    "m_eff": -2.0,
+    "band_gap": -250.0,
+    "fermi_energy": -400.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 2.910329423019557e-14,
+     "max_absolute": 1.1058862159352145e-17,
+     "max_over_scale": 2.910329423019557e-14,
+     "curve_scale": 0.00037998661154578967,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s",
+   "mechanism": "dis",
+   "case": "dpb_two_valence_above",
+   "parameters": {
+    "m_eff": -0.5,
+    "band_gap": 150.0,
+    "fermi_energy": -100.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 2.8005860351553722e-14,
+     "max_absolute": 3.469446951953614e-18,
+     "max_over_scale": 7.877422973704502e-15,
+     "curve_scale": 0.0004404291814131244,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s",
+   "mechanism": "dis",
+   "case": "dpb_valleys",
+   "parameters": {
+    "m_eff": 0.4,
+    "band_gap": 700.0,
+    "fermi_energy": -50.0
+   },
+   "n1": 2.0,
+   "n2": 6.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 9.350828298308625e-15,
+     "max_absolute": 1.9244588561617704e-18,
+     "max_over_scale": 8.135293139779383e-15,
+     "curve_scale": 0.00023655679311071007,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s",
+   "mechanism": "acPhDis",
+   "case": "dpb_gap_hole",
+   "parameters": {
+    "m_eff": 1.2,
+    "band_gap": 450.0,
+    "fermi_energy": -180.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 2.633909303533316e-13,
+     "max_absolute": 1.0679391398982219e-17,
+     "max_over_scale": 6.632556542319675e-14,
+     "curve_scale": 0.0001610147057298542,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s",
+   "mechanism": "acPhDis",
+   "case": "dpb_gap_electron",
+   "parameters": {
+    "m_eff": 0.6,
+    "band_gap": 1200.0,
+    "fermi_energy": 1300.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 3.78304922775999e-14,
+     "max_absolute": 4.933119884809045e-18,
+     "max_over_scale": 1.8867197717096432e-14,
+     "curve_scale": 0.00026146542580294895,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s",
+   "mechanism": "acPhDis",
+   "case": "dpb_overlap",
+   "parameters": {
+    "m_eff": 1.0,
+    "band_gap": -300.0,
+    "fermi_energy": -100.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 1.2148950418158423e-12,
+     "max_absolute": 1.133160676836803e-17,
+     "max_over_scale": 8.175981876936517e-13,
+     "curve_scale": 1.3859628040924553e-05,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s",
+   "mechanism": "acPhDis",
+   "case": "dpb_compensated",
+   "parameters": {
+    "m_eff": 1.0,
+    "band_gap": 600.0,
+    "fermi_energy": 300.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": null,
+     "max_absolute": 0.0,
+     "max_over_scale": null,
+     "curve_scale": 0.0,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s",
+   "mechanism": "acPhDis",
+   "case": "dpb_compensated_unequal",
+   "parameters": {
+    "m_eff": 0.35,
+    "band_gap": 900.0,
+    "fermi_energy": 450.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 2.164860757557435e-15,
+     "max_absolute": 5.149960319306146e-19,
+     "max_over_scale": 6.848794799835447e-16,
+     "curve_scale": 0.0007519513242577922,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s",
+   "mechanism": "acPhDis",
+   "case": "dpb_two_valence_below",
+   "parameters": {
+    "m_eff": -2.0,
+    "band_gap": -250.0,
+    "fermi_energy": -400.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 2.896063102318481e-14,
+     "max_absolute": 1.100465205072787e-17,
+     "max_over_scale": 2.896063102318481e-14,
+     "curve_scale": 0.0003799866115457896,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s",
+   "mechanism": "acPhDis",
+   "case": "dpb_two_valence_above",
+   "parameters": {
+    "m_eff": -0.5,
+    "band_gap": 150.0,
+    "fermi_energy": -100.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 2.7814039390241704e-14,
+     "max_absolute": 3.415236843329339e-18,
+     "max_over_scale": 7.754338239740369e-15,
+     "curve_scale": 0.0004404291814131245,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s",
+   "mechanism": "acPhDis",
+   "case": "dpb_valleys",
+   "parameters": {
+    "m_eff": 0.4,
+    "band_gap": 700.0,
+    "fermi_energy": -50.0
+   },
+   "n1": 2.0,
+   "n2": 6.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 9.350828298308625e-15,
+     "max_absolute": 1.9244588561617704e-18,
+     "max_over_scale": 8.135293139779383e-15,
+     "curve_scale": 0.00023655679311071004,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s",
+   "mechanism": "ionized",
+   "case": "dpb_gap_hole",
+   "parameters": {
+    "m_eff": 1.2,
+    "band_gap": 450.0,
+    "fermi_energy": -180.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 3.2042126816269837e-13,
+     "max_absolute": 2.917859096701614e-17,
+     "max_over_scale": 9.358633303939068e-14,
+     "curve_scale": 0.0003117826077738809,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s",
+   "mechanism": "ionized",
+   "case": "dpb_gap_electron",
+   "parameters": {
+    "m_eff": 0.6,
+    "band_gap": 1200.0,
+    "fermi_energy": 1300.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 2.771166989228454e-14,
+     "max_absolute": 7.426784881525705e-18,
+     "max_over_scale": 1.7703643183141162e-14,
+     "curve_scale": 0.0004195060194501711,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s",
+   "mechanism": "ionized",
+   "case": "dpb_overlap",
+   "parameters": {
+    "m_eff": 1.0,
+    "band_gap": -300.0,
+    "fermi_energy": -100.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 1.2129199576243317e-12,
+     "max_absolute": 4.2134806928217916e-17,
+     "max_over_scale": 5.078755349873356e-13,
+     "curve_scale": 8.29628600426059e-05,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s",
+   "mechanism": "ionized",
+   "case": "dpb_compensated",
+   "parameters": {
+    "m_eff": 1.0,
+    "band_gap": 600.0,
+    "fermi_energy": 300.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": null,
+     "max_absolute": 0.0,
+     "max_over_scale": null,
+     "curve_scale": 0.0,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s",
+   "mechanism": "ionized",
+   "case": "dpb_compensated_unequal",
+   "parameters": {
+    "m_eff": 0.35,
+    "band_gap": 900.0,
+    "fermi_energy": 450.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 5.4742399066682385e-15,
+     "max_absolute": 2.1141942363467336e-18,
+     "max_over_scale": 2.3464694308707393e-15,
+     "curve_scale": 0.0009010107732629562,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s",
+   "mechanism": "ionized",
+   "case": "dpb_two_valence_below",
+   "parameters": {
+    "m_eff": -2.0,
+    "band_gap": -250.0,
+    "fermi_energy": -400.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 1.8715045493892226e-14,
+     "max_absolute": 1.0299920638612292e-17,
+     "max_over_scale": 1.8715045493892226e-14,
+     "curve_scale": 0.0005503550948873588,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s",
+   "mechanism": "ionized",
+   "case": "dpb_two_valence_above",
+   "parameters": {
+    "m_eff": -0.5,
+    "band_gap": 150.0,
+    "fermi_energy": -100.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 5.283038900398615e-15,
+     "max_absolute": 2.5478751053409354e-18,
+     "max_over_scale": 4.16450325720094e-15,
+     "curve_scale": 0.000611807687011733,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s",
+   "mechanism": "ionized",
+   "case": "dpb_valleys",
+   "parameters": {
+    "m_eff": 0.4,
+    "band_gap": 700.0,
+    "fermi_energy": -50.0
+   },
+   "n1": 2.0,
+   "n2": 6.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 1.0930990314189439e-14,
+     "max_absolute": 1.6805133673525319e-18,
+     "max_over_scale": 4.621679006008182e-15,
+     "curve_scale": 0.00036361533658392644,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho",
+   "mechanism": "acPh",
+   "case": "dpb_gap_hole",
+   "parameters": {
+    "m_eff": 1.2,
+    "band_gap": 450.0,
+    "fermi_energy": -180.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 2.6355805657817515e-13,
+     "max_absolute": 1.0686167662560253e-17,
+     "max_over_scale": 6.636765017283077e-14,
+     "curve_scale": 0.00016101470572985418,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 1.0332182422996228e-13,
+     "max_absolute": 4.472333961502706e-18,
+     "max_over_scale": 1.0332182422996228e-13,
+     "curve_scale": 4.3285472307851246e-05,
+     "within_tolerance": true,
+     "positive": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho",
+   "mechanism": "acPh",
+   "case": "dpb_gap_electron",
+   "parameters": {
+    "m_eff": 0.6,
+    "band_gap": 1200.0,
+    "fermi_energy": 1300.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 3.78304922775999e-14,
+     "max_absolute": 4.933119884809045e-18,
+     "max_over_scale": 1.8867197717096432e-14,
+     "curve_scale": 0.00026146542580294895,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 6.370732094719895e-14,
+     "max_absolute": 7.538593230563273e-19,
+     "max_over_scale": 9.828922213676515e-15,
+     "curve_scale": 7.669806583751014e-05,
+     "within_tolerance": true,
+     "positive": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho",
+   "mechanism": "acPh",
+   "case": "dpb_overlap",
+   "parameters": {
+    "m_eff": 1.0,
+    "band_gap": -300.0,
+    "fermi_energy": -100.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 1.2159847966747008e-12,
+     "max_absolute": 1.1341771163735082e-17,
+     "max_over_scale": 8.183315692344144e-13,
+     "curve_scale": 1.3859628040924551e-05,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 7.280088501354236e-15,
+     "max_absolute": 1.2536087619363645e-19,
+     "max_over_scale": 5.799876313878354e-15,
+     "curve_scale": 2.1614405102685396e-05,
+     "within_tolerance": true,
+     "positive": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho",
+   "mechanism": "acPh",
+   "case": "dpb_compensated",
+   "parameters": {
+    "m_eff": 1.0,
+    "band_gap": 600.0,
+    "fermi_energy": 300.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.0,
+    "D": 1.0,
+    "F": 150.0,
+    "G": 1.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": null,
+     "max_absolute": 0.0,
+     "max_over_scale": null,
+     "curve_scale": 0.0,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 2.14744173526078e-16,
+     "max_absolute": 6.776263578034403e-21,
+     "max_over_scale": 1.0065537017690357e-18,
+     "curve_scale": 0.0067321431197610235,
+     "within_tolerance": true,
+     "positive": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho",
+   "mechanism": "acPh",
+   "case": "dpb_compensated_unequal",
+   "parameters": {
+    "m_eff": 0.35,
+    "band_gap": 900.0,
+    "fermi_energy": 450.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 2.164860757557435e-15,
+     "max_absolute": 5.149960319306146e-19,
+     "max_over_scale": 6.848794799835447e-16,
+     "curve_scale": 0.0007519513242577922,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 5.448639128734604e-14,
+     "max_absolute": 2.236166980751353e-18,
+     "max_over_scale": 5.574431327258184e-17,
+     "curve_scale": 0.04011471035290741,
+     "within_tolerance": true,
+     "positive": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho",
+   "mechanism": "acPh",
+   "case": "dpb_two_valence_below",
+   "parameters": {
+    "m_eff": -2.0,
+    "band_gap": -250.0,
+    "fermi_energy": -400.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 2.896063102318481e-14,
+     "max_absolute": 1.100465205072787e-17,
+     "max_over_scale": 2.896063102318481e-14,
+     "curve_scale": 0.0003799866115457896,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 1.2900123855323476e-13,
+     "max_absolute": 3.209238430557093e-17,
+     "max_over_scale": 1.2900123855323476e-13,
+     "curve_scale": 0.00024877578436836026,
+     "within_tolerance": true,
+     "positive": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho",
+   "mechanism": "acPh",
+   "case": "dpb_two_valence_above",
+   "parameters": {
+    "m_eff": -0.5,
+    "band_gap": 150.0,
+    "fermi_energy": -100.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 2.7814039390241704e-14,
+     "max_absolute": 3.469446951953614e-18,
+     "max_over_scale": 7.877422973704502e-15,
+     "curve_scale": 0.0004404291814131244,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 4.1341762038107796e-14,
+     "max_absolute": 2.4123498337802474e-18,
+     "max_over_scale": 9.651932105264265e-15,
+     "curve_scale": 0.0002499343973280258,
+     "within_tolerance": true,
+     "positive": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho",
+   "mechanism": "acPh",
+   "case": "dpb_valleys",
+   "parameters": {
+    "m_eff": 0.4,
+    "band_gap": 700.0,
+    "fermi_energy": -50.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3
+   },
+   "n1": 2.0,
+   "n2": 6.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 9.219126491290195e-15,
+     "max_absolute": 1.8973538018496328e-18,
+     "max_over_scale": 8.020711546261364e-15,
+     "curve_scale": 0.00023655679311071004,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 2.247591093097157e-14,
+     "max_absolute": 1.0977546996415732e-18,
+     "max_over_scale": 1.3166507962497745e-14,
+     "curve_scale": 8.337477961265929e-05,
+     "within_tolerance": true,
+     "positive": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho",
+   "mechanism": "dis",
+   "case": "dpb_gap_hole",
+   "parameters": {
+    "m_eff": 1.2,
+    "band_gap": 450.0,
+    "fermi_energy": -180.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 8.959021944547544e-13,
+     "max_absolute": 1.4840017235895342e-17,
+     "max_over_scale": 9.412409370277217e-14,
+     "curve_scale": 0.0001576643838160884,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 9.092699768200703e-14,
+     "max_absolute": 3.3881317890172014e-18,
+     "max_over_scale": 7.177611893922715e-14,
+     "curve_scale": 4.720416538383655e-05,
+     "within_tolerance": true,
+     "positive": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho",
+   "mechanism": "dis",
+   "case": "dpb_gap_electron",
+   "parameters": {
+    "m_eff": 0.6,
+    "band_gap": 1200.0,
+    "fermi_energy": 1300.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 3.783049227709268e-14,
+     "max_absolute": 4.933119884809045e-18,
+     "max_over_scale": 1.8394059956653373e-14,
+     "curve_scale": 0.00026819092122316754,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 6.383616721423853e-14,
+     "max_absolute": 2.3242584072658e-18,
+     "max_over_scale": 4.3501957910502656e-14,
+     "curve_scale": 5.342882295200455e-05,
+     "within_tolerance": true,
+     "positive": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho",
+   "mechanism": "dis",
+   "case": "dpb_overlap",
+   "parameters": {
+    "m_eff": 1.0,
+    "band_gap": -300.0,
+    "fermi_energy": -100.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 3.306622806179647e-13,
+     "max_absolute": 1.0530313600265462e-17,
+     "max_over_scale": 3.213947079933766e-13,
+     "curve_scale": 3.276442747303255e-05,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 2.2852187949566806e-14,
+     "max_absolute": 2.185345003916095e-19,
+     "max_over_scale": 1.2083916181449443e-14,
+     "curve_scale": 1.808474149523575e-05,
+     "within_tolerance": true,
+     "positive": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho",
+   "mechanism": "dis",
+   "case": "dpb_compensated",
+   "parameters": {
+    "m_eff": 1.0,
+    "band_gap": 600.0,
+    "fermi_energy": 300.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.0,
+    "D": 1.0,
+    "F": 150.0,
+    "G": 1.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": null,
+     "max_absolute": 0.0,
+     "max_over_scale": null,
+     "curve_scale": 0.0,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 2.220649976235579e-16,
+     "max_absolute": 1.6940658945086007e-21,
+     "max_over_scale": 6.290960636056473e-20,
+     "curve_scale": 0.026928572479044094,
+     "within_tolerance": true,
+     "positive": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho",
+   "mechanism": "dis",
+   "case": "dpb_compensated_unequal",
+   "parameters": {
+    "m_eff": 0.35,
+    "band_gap": 900.0,
+    "fermi_energy": 450.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 2.834655865813268e-15,
+     "max_absolute": 7.047314121155779e-19,
+     "max_over_scale": 9.035541091119794e-16,
+     "curve_scale": 0.0007799548527405778,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 5.656585608204614e-14,
+     "max_absolute": 2.7755575615628914e-17,
+     "max_over_scale": 2.2136243174562984e-16,
+     "curve_scale": 0.12538521282384163,
+     "within_tolerance": true,
+     "positive": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho",
+   "mechanism": "dis",
+   "case": "dpb_two_valence_below",
+   "parameters": {
+    "m_eff": -2.0,
+    "band_gap": -250.0,
+    "fermi_energy": -400.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 2.8730492347548803e-14,
+     "max_absolute": 1.0950441942103595e-17,
+     "max_over_scale": 2.8730492347548803e-14,
+     "curve_scale": 0.00038114355332437776,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 1.2911513586972362e-13,
+     "max_absolute": 5.922454367202068e-18,
+     "max_over_scale": 1.2911513586972362e-13,
+     "curve_scale": 4.586955919078138e-05,
+     "within_tolerance": true,
+     "positive": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho",
+   "mechanism": "dis",
+   "case": "dpb_two_valence_above",
+   "parameters": {
+    "m_eff": -0.5,
+    "band_gap": 150.0,
+    "fermi_energy": -100.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 3.0263195326412613e-14,
+     "max_absolute": 3.415236843329339e-18,
+     "max_over_scale": 7.765989790015808e-15,
+     "curve_scale": 0.00043976839213979795,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 4.109634595223068e-14,
+     "max_absolute": 9.9272261418204e-19,
+     "max_over_scale": 2.40209795141566e-14,
+     "curve_scale": 4.1327316132008096e-05,
+     "within_tolerance": true,
+     "positive": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho",
+   "mechanism": "dis",
+   "case": "dpb_valleys",
+   "parameters": {
+    "m_eff": 0.4,
+    "band_gap": 700.0,
+    "fermi_energy": -50.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3
+   },
+   "n1": 2.0,
+   "n2": 6.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 9.351029714911109e-15,
+     "max_absolute": 1.9244588561617704e-18,
+     "max_over_scale": 7.560095644342903e-15,
+     "curve_scale": 0.0002545548292899987,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 2.3523630793329613e-14,
+     "max_absolute": 4.4181238528784306e-18,
+     "max_over_scale": 2.26147144619758e-14,
+     "curve_scale": 0.00019536500716412,
+     "within_tolerance": true,
+     "positive": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho",
+   "mechanism": "acPhDis",
+   "case": "dpb_gap_hole",
+   "parameters": {
+    "m_eff": 1.2,
+    "band_gap": 450.0,
+    "fermi_energy": -180.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 3.9078073603960526e-13,
+     "max_absolute": 1.5490538539386645e-17,
+     "max_over_scale": 9.917814438299132e-14,
+     "curve_scale": 0.00015618903374081694,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 8.907284438769829e-14,
+     "max_absolute": 9.608741753652783e-18,
+     "max_over_scale": 8.220205775392955e-14,
+     "curve_scale": 0.00011689174232616399,
+     "within_tolerance": true,
+     "positive": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho",
+   "mechanism": "acPhDis",
+   "case": "dpb_gap_electron",
+   "parameters": {
+    "m_eff": 0.6,
+    "band_gap": 1200.0,
+    "fermi_energy": 1300.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 3.7830492276795774e-14,
+     "max_absolute": 4.933119884809045e-18,
+     "max_over_scale": 1.8340459477300518e-14,
+     "curve_scale": 0.000268974716304934,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 6.365225843982739e-14,
+     "max_absolute": 3.916680348103885e-18,
+     "max_over_scale": 2.603684070058285e-14,
+     "curve_scale": 0.0001504284023221069,
+     "within_tolerance": true,
+     "positive": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho",
+   "mechanism": "acPhDis",
+   "case": "dpb_overlap",
+   "parameters": {
+    "m_eff": 1.0,
+    "band_gap": -300.0,
+    "fermi_energy": -100.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 3.397753186670019e-13,
+     "max_absolute": 1.0577747445311703e-17,
+     "max_over_scale": 2.7837955651312787e-13,
+     "curve_scale": 3.7997572730571094e-05,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 2.2756055749651072e-14,
+     "max_absolute": 7.318364664277155e-19,
+     "max_over_scale": 2.1369644436712128e-14,
+     "curve_scale": 3.42465439046076e-05,
+     "within_tolerance": true,
+     "positive": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho",
+   "mechanism": "acPhDis",
+   "case": "dpb_compensated",
+   "parameters": {
+    "m_eff": 1.0,
+    "band_gap": 600.0,
+    "fermi_energy": 300.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.0,
+    "D": 1.0,
+    "F": 150.0,
+    "G": 1.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": null,
+     "max_absolute": 0.0,
+     "max_over_scale": null,
+     "curve_scale": 0.0,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 2.1524643737252762e-16,
+     "max_absolute": 6.938893903907228e-18,
+     "max_over_scale": 1.4724442723021321e-16,
+     "curve_scale": 0.047125001838327164,
+     "within_tolerance": true,
+     "positive": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho",
+   "mechanism": "acPhDis",
+   "case": "dpb_compensated_unequal",
+   "parameters": {
+    "m_eff": 0.35,
+    "band_gap": 900.0,
+    "fermi_energy": 450.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 3.254256320510186e-15,
+     "max_absolute": 8.131516293641283e-19,
+     "max_over_scale": 1.0205693911087003e-15,
+     "curve_scale": 0.0007967627056507714,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 5.658787581610079e-14,
+     "max_absolute": 4.594306705907325e-18,
+     "max_over_scale": 2.1480326715555227e-17,
+     "curve_scale": 0.21388439602179352,
+     "within_tolerance": true,
+     "positive": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho",
+   "mechanism": "acPhDis",
+   "case": "dpb_two_valence_below",
+   "parameters": {
+    "m_eff": -2.0,
+    "band_gap": -250.0,
+    "fermi_energy": -400.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 2.9064970371920104e-14,
+     "max_absolute": 1.1058862159352145e-17,
+     "max_over_scale": 2.9064970371920104e-14,
+     "curve_scale": 0.0003804876460509383,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 1.2901936429630865e-13,
+     "max_absolute": 4.217546450968612e-17,
+     "max_over_scale": 1.2901936429630865e-13,
+     "curve_scale": 0.00032689251524154963,
+     "within_tolerance": true,
+     "positive": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho",
+   "mechanism": "acPhDis",
+   "case": "dpb_two_valence_above",
+   "parameters": {
+    "m_eff": -0.5,
+    "band_gap": 150.0,
+    "fermi_energy": -100.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 3.166867339650611e-14,
+     "max_absolute": 3.415236843329339e-18,
+     "max_over_scale": 7.75969338370186e-15,
+     "curve_scale": 0.00044012523104360816,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 4.128111248446735e-14,
+     "max_absolute": 3.889575293791747e-18,
+     "max_over_scale": 1.2433717924232469e-14,
+     "curve_scale": 0.0003128247976585692,
+     "within_tolerance": true,
+     "positive": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho",
+   "mechanism": "acPhDis",
+   "case": "dpb_valleys",
+   "parameters": {
+    "m_eff": 0.4,
+    "band_gap": 700.0,
+    "fermi_energy": -50.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3
+   },
+   "n1": 2.0,
+   "n2": 6.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 9.351215644628953e-15,
+     "max_absolute": 1.9244588561617704e-18,
+     "max_over_scale": 7.496640601256214e-15,
+     "curve_scale": 0.0002567094994308902,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 2.3176628967922662e-14,
+     "max_absolute": 8.998878031629687e-18,
+     "max_over_scale": 2.2469264140870793e-14,
+     "curve_scale": 0.0004004972292466422,
+     "within_tolerance": true,
+     "positive": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho",
+   "mechanism": "ionized",
+   "case": "dpb_gap_hole",
+   "parameters": {
+    "m_eff": 1.2,
+    "band_gap": 450.0,
+    "fermi_energy": -180.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 3.2086774461624615e-13,
+     "max_absolute": 2.9219248548484344e-17,
+     "max_over_scale": 9.371673666183293e-14,
+     "curve_scale": 0.00031178260777388095,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 8.680041382308567e-14,
+     "max_absolute": 2.6617163334519134e-17,
+     "max_over_scale": 8.680041382308567e-14,
+     "curve_scale": 0.00030664788521365277,
+     "within_tolerance": true,
+     "positive": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho",
+   "mechanism": "ionized",
+   "case": "dpb_gap_electron",
+   "parameters": {
+    "m_eff": 0.6,
+    "band_gap": 1200.0,
+    "fermi_energy": 1300.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 2.771166989228454e-14,
+     "max_absolute": 7.426784881525705e-18,
+     "max_over_scale": 1.7703643183141162e-14,
+     "curve_scale": 0.00041950601945017107,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 1.6090768510970927e-13,
+     "max_absolute": 1.0820337681405334e-16,
+     "max_over_scale": 1.6090768510970927e-13,
+     "curve_scale": 0.0006724562393665577,
+     "within_tolerance": true,
+     "positive": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho",
+   "mechanism": "ionized",
+   "case": "dpb_overlap",
+   "parameters": {
+    "m_eff": 1.0,
+    "band_gap": -300.0,
+    "fermi_energy": -100.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 1.2133100894859032e-12,
+     "max_absolute": 4.2148359455373985e-17,
+     "max_over_scale": 5.080388915441021e-13,
+     "curve_scale": 8.296286004260591e-05,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 7.140992851670062e-14,
+     "max_absolute": 7.399679827213568e-18,
+     "max_over_scale": 4.598051396067518e-14,
+     "curve_scale": 0.0001609307767534339,
+     "within_tolerance": true,
+     "positive": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho",
+   "mechanism": "ionized",
+   "case": "dpb_compensated",
+   "parameters": {
+    "m_eff": 1.0,
+    "band_gap": 600.0,
+    "fermi_energy": 300.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.0,
+    "D": 1.0,
+    "F": 150.0,
+    "G": 1.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": null,
+     "max_absolute": 0.0,
+     "max_over_scale": null,
+     "curve_scale": 0.0,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 6.067738480193635e-14,
+     "max_absolute": 4.4075854077618715e-14,
+     "max_over_scale": 6.067738480193635e-14,
+     "curve_scale": 0.726396732843571,
+     "within_tolerance": true,
+     "positive": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho",
+   "mechanism": "ionized",
+   "case": "dpb_compensated_unequal",
+   "parameters": {
+    "m_eff": 0.35,
+    "band_gap": 900.0,
+    "fermi_energy": 450.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 5.6146050324802434e-15,
+     "max_absolute": 2.168404344971009e-18,
+     "max_over_scale": 2.406635313713578e-15,
+     "curve_scale": 0.0009010107732629565,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 1.2104314444828582e-13,
+     "max_absolute": 2.611244553918368e-13,
+     "max_over_scale": 6.027842957624132e-14,
+     "curve_scale": 4.3319717721172815,
+     "within_tolerance": true,
+     "positive": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho",
+   "mechanism": "ionized",
+   "case": "dpb_two_valence_below",
+   "parameters": {
+    "m_eff": -2.0,
+    "band_gap": -250.0,
+    "fermi_energy": -400.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 1.8715045493892226e-14,
+     "max_absolute": 1.0299920638612292e-17,
+     "max_over_scale": 1.8715045493892226e-14,
+     "curve_scale": 0.0005503550948873588,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 1.491013236782065e-13,
+     "max_absolute": 2.1074179727686992e-18,
+     "max_over_scale": 5.546867839124744e-14,
+     "curve_scale": 3.7992936444312954e-05,
+     "within_tolerance": true,
+     "positive": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho",
+   "mechanism": "ionized",
+   "case": "dpb_two_valence_above",
+   "parameters": {
+    "m_eff": -0.5,
+    "band_gap": 150.0,
+    "fermi_energy": -100.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 5.395443983385819e-15,
+     "max_absolute": 2.6020852139652106e-18,
+     "max_over_scale": 4.253109709481811e-15,
+     "curve_scale": 0.000611807687011733,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 5.865004243963858e-14,
+     "max_absolute": 3.5914196963582334e-18,
+     "max_over_scale": 5.1554101204821005e-14,
+     "curve_scale": 6.966312305765476e-05,
+     "within_tolerance": true,
+     "positive": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho",
+   "mechanism": "ionized",
+   "case": "dpb_valleys",
+   "parameters": {
+    "m_eff": 0.4,
+    "band_gap": 700.0,
+    "fermi_energy": -50.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3
+   },
+   "n1": 2.0,
+   "n2": 6.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 1.1176630545968975e-14,
+     "max_absolute": 1.6805133673525319e-18,
+     "max_over_scale": 4.621679006008183e-15,
+     "curve_scale": 0.0003636153365839264,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 8.530968094287416e-14,
+     "max_absolute": 1.249000902703301e-16,
+     "max_over_scale": 3.067192181365355e-14,
+     "curve_scale": 0.004072131215942624,
+     "within_tolerance": true,
+     "positive": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho_rh",
+   "mechanism": "acPh",
+   "case": "dpb_gap_hole",
+   "parameters": {
+    "m_eff": 1.2,
+    "band_gap": 450.0,
+    "fermi_energy": -180.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3,
+    "m1": 0.8
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 2.6355805657817515e-13,
+     "max_absolute": 1.0686167662560253e-17,
+     "max_over_scale": 6.636765017283077e-14,
+     "curve_scale": 0.00016101470572985418,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 1.0332182422996228e-13,
+     "max_absolute": 4.472333961502706e-18,
+     "max_over_scale": 1.0332182422996228e-13,
+     "curve_scale": 4.3285472307851246e-05,
+     "within_tolerance": true,
+     "positive": true
+    },
+    "hall": {
+     "max_relative": 1.3848945240302898e-13,
+     "max_absolute": 1.257843926672636e-19,
+     "max_over_scale": 1.2068469660505135e-13,
+     "curve_scale": 1.0422563606295613e-06,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho_rh",
+   "mechanism": "acPh",
+   "case": "dpb_gap_electron",
+   "parameters": {
+    "m_eff": 0.6,
+    "band_gap": 1200.0,
+    "fermi_energy": 1300.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3,
+    "m1": 1.1
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 3.78304922775999e-14,
+     "max_absolute": 4.933119884809045e-18,
+     "max_over_scale": 1.8867197717096432e-14,
+     "curve_scale": 0.00026146542580294895,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 6.370732094719895e-14,
+     "max_absolute": 7.538593230563273e-19,
+     "max_over_scale": 9.828922213676515e-15,
+     "curve_scale": 7.669806583751014e-05,
+     "within_tolerance": true,
+     "positive": true
+    },
+    "hall": {
+     "max_relative": 7.899580855984328e-14,
+     "max_absolute": 2.761327408049019e-19,
+     "max_over_scale": 7.515421662913376e-14,
+     "curve_scale": 3.674214876958191e-06,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho_rh",
+   "mechanism": "acPh",
+   "case": "dpb_overlap",
+   "parameters": {
+    "m_eff": 1.0,
+    "band_gap": -300.0,
+    "fermi_energy": -100.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3,
+    "m1": 0.5
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 1.2159847966747008e-12,
+     "max_absolute": 1.1341771163735082e-17,
+     "max_over_scale": 8.183315692344144e-13,
+     "curve_scale": 1.3859628040924551e-05,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 7.280088501354236e-15,
+     "max_absolute": 1.2536087619363645e-19,
+     "max_over_scale": 5.799876313878354e-15,
+     "curve_scale": 2.1614405102685396e-05,
+     "within_tolerance": true,
+     "positive": true
+    },
+    "hall": {
+     "max_relative": 1.2097655582618172e-12,
+     "max_absolute": 3.436108264545277e-20,
+     "max_over_scale": 1.400841788264869e-13,
+     "curve_scale": 2.452888180043058e-07,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho_rh",
+   "mechanism": "acPh",
+   "case": "dpb_compensated",
+   "parameters": {
+    "m_eff": 1.0,
+    "band_gap": 600.0,
+    "fermi_energy": 300.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.0,
+    "D": 1.0,
+    "F": 150.0,
+    "G": 1.0,
+    "m1": 1.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": null,
+     "max_absolute": 0.0,
+     "max_over_scale": null,
+     "curve_scale": 0.0,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 2.14744173526078e-16,
+     "max_absolute": 6.776263578034403e-21,
+     "max_over_scale": 1.0065537017690357e-18,
+     "curve_scale": 0.0067321431197610235,
+     "within_tolerance": true,
+     "positive": true
+    },
+    "hall": {
+     "max_relative": null,
+     "max_absolute": 0.0,
+     "max_over_scale": null,
+     "curve_scale": 0.0,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho_rh",
+   "mechanism": "acPh",
+   "case": "dpb_compensated_unequal",
+   "parameters": {
+    "m_eff": 0.35,
+    "band_gap": 900.0,
+    "fermi_energy": 450.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3,
+    "m1": 0.9
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 2.164860757557435e-15,
+     "max_absolute": 5.149960319306146e-19,
+     "max_over_scale": 6.848794799835447e-16,
+     "curve_scale": 0.0007519513242577922,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 5.448639128734604e-14,
+     "max_absolute": 2.236166980751353e-18,
+     "max_over_scale": 5.574431327258184e-17,
+     "curve_scale": 0.04011471035290741,
+     "within_tolerance": true,
+     "positive": true
+    },
+    "hall": {
+     "max_relative": 4.5361126059972274e-14,
+     "max_absolute": 1.942890293094024e-16,
+     "max_over_scale": 2.501094354557046e-15,
+     "curve_scale": 0.07768160723541026,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho_rh",
+   "mechanism": "acPh",
+   "case": "dpb_two_valence_below",
+   "parameters": {
+    "m_eff": -2.0,
+    "band_gap": -250.0,
+    "fermi_energy": -400.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3,
+    "m1": 0.7
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 2.896063102318481e-14,
+     "max_absolute": 1.100465205072787e-17,
+     "max_over_scale": 2.896063102318481e-14,
+     "curve_scale": 0.0003799866115457896,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 1.2900123855323476e-13,
+     "max_absolute": 3.209238430557093e-17,
+     "max_over_scale": 1.2900123855323476e-13,
+     "curve_scale": 0.00024877578436836026,
+     "within_tolerance": true,
+     "positive": true
+    },
+    "hall": {
+     "max_relative": 1.3434036462891964e-13,
+     "max_absolute": 6.20451633863775e-20,
+     "max_over_scale": 1.3434036462891964e-13,
+     "curve_scale": 4.618504911592368e-07,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho_rh",
+   "mechanism": "acPh",
+   "case": "dpb_two_valence_above",
+   "parameters": {
+    "m_eff": -0.5,
+    "band_gap": 150.0,
+    "fermi_energy": -100.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3,
+    "m1": 1.4
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 2.7814039390241704e-14,
+     "max_absolute": 3.469446951953614e-18,
+     "max_over_scale": 7.877422973704502e-15,
+     "curve_scale": 0.0004404291814131244,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 4.1341762038107796e-14,
+     "max_absolute": 2.4123498337802474e-18,
+     "max_over_scale": 9.651932105264265e-15,
+     "curve_scale": 0.0002499343973280258,
+     "within_tolerance": true,
+     "positive": true
+    },
+    "hall": {
+     "max_relative": 4.5824584493220686e-14,
+     "max_absolute": 3.9916427639358903e-20,
+     "max_over_scale": 4.348065106970235e-14,
+     "curve_scale": 9.18027367515041e-07,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho_rh",
+   "mechanism": "acPh",
+   "case": "dpb_valleys",
+   "parameters": {
+    "m_eff": 0.4,
+    "band_gap": 700.0,
+    "fermi_energy": -50.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3,
+    "m1": 0.6
+   },
+   "n1": 2.0,
+   "n2": 6.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 9.219126491290195e-15,
+     "max_absolute": 1.8973538018496328e-18,
+     "max_over_scale": 8.020711546261364e-15,
+     "curve_scale": 0.00023655679311071004,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 2.247591093097157e-14,
+     "max_absolute": 1.0977546996415732e-18,
+     "max_over_scale": 1.3166507962497745e-14,
+     "curve_scale": 8.337477961265929e-05,
+     "within_tolerance": true,
+     "positive": true
+    },
+    "hall": {
+     "max_relative": 2.682936107954964e-14,
+     "max_absolute": 1.5924219408380846e-19,
+     "max_over_scale": 1.2734328164468673e-14,
+     "curve_scale": 1.250495448422054e-05,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho_rh",
+   "mechanism": "dis",
+   "case": "dpb_gap_hole",
+   "parameters": {
+    "m_eff": 1.2,
+    "band_gap": 450.0,
+    "fermi_energy": -180.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3,
+    "m1": 0.8
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 8.959021944547544e-13,
+     "max_absolute": 1.4840017235895342e-17,
+     "max_over_scale": 9.412409370277217e-14,
+     "curve_scale": 0.0001576643838160884,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 9.092699768200703e-14,
+     "max_absolute": 3.3881317890172014e-18,
+     "max_over_scale": 7.177611893922715e-14,
+     "curve_scale": 4.720416538383655e-05,
+     "within_tolerance": true,
+     "positive": true
+    },
+    "hall": {
+     "max_relative": 3.7484008603355786e-13,
+     "max_absolute": 1.257843926672636e-19,
+     "max_over_scale": 1.2068487232121538e-13,
+     "curve_scale": 1.0422548431130234e-06,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho_rh",
+   "mechanism": "dis",
+   "case": "dpb_gap_electron",
+   "parameters": {
+    "m_eff": 0.6,
+    "band_gap": 1200.0,
+    "fermi_energy": 1300.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3,
+    "m1": 1.1
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 3.783049227709268e-14,
+     "max_absolute": 4.933119884809045e-18,
+     "max_over_scale": 1.8394059956653373e-14,
+     "curve_scale": 0.00026819092122316754,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 6.383616721423853e-14,
+     "max_absolute": 2.3242584072658e-18,
+     "max_over_scale": 4.3501957910502656e-14,
+     "curve_scale": 5.342882295200455e-05,
+     "within_tolerance": true,
+     "positive": true
+    },
+    "hall": {
+     "max_relative": 7.863233091294859e-14,
+     "max_absolute": 2.7486219138402046e-19,
+     "max_over_scale": 7.479242391127765e-14,
+     "curve_scale": 3.6750004480410357e-06,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho_rh",
+   "mechanism": "dis",
+   "case": "dpb_overlap",
+   "parameters": {
+    "m_eff": 1.0,
+    "band_gap": -300.0,
+    "fermi_energy": -100.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3,
+    "m1": 0.5
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 3.306622806179647e-13,
+     "max_absolute": 1.0530313600265462e-17,
+     "max_over_scale": 3.213947079933766e-13,
+     "curve_scale": 3.276442747303255e-05,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 2.2852187949566806e-14,
+     "max_absolute": 2.185345003916095e-19,
+     "max_over_scale": 1.2083916181449443e-14,
+     "curve_scale": 1.808474149523575e-05,
+     "within_tolerance": true,
+     "positive": true
+    },
+    "hall": {
+     "max_relative": 2.562853686540502e-13,
+     "max_absolute": 3.049318610115481e-20,
+     "max_over_scale": 5.963443304257435e-14,
+     "curve_scale": 5.113352227124394e-07,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho_rh",
+   "mechanism": "dis",
+   "case": "dpb_compensated",
+   "parameters": {
+    "m_eff": 1.0,
+    "band_gap": 600.0,
+    "fermi_energy": 300.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.0,
+    "D": 1.0,
+    "F": 150.0,
+    "G": 1.0,
+    "m1": 1.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": null,
+     "max_absolute": 0.0,
+     "max_over_scale": null,
+     "curve_scale": 0.0,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 2.220649976235579e-16,
+     "max_absolute": 1.6940658945086007e-21,
+     "max_over_scale": 6.290960636056473e-20,
+     "curve_scale": 0.026928572479044094,
+     "within_tolerance": true,
+     "positive": true
+    },
+    "hall": {
+     "max_relative": null,
+     "max_absolute": 0.0,
+     "max_over_scale": null,
+     "curve_scale": 0.0,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho_rh",
+   "mechanism": "dis",
+   "case": "dpb_compensated_unequal",
+   "parameters": {
+    "m_eff": 0.35,
+    "band_gap": 900.0,
+    "fermi_energy": 450.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3,
+    "m1": 0.9
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 2.834655865813268e-15,
+     "max_absolute": 7.047314121155779e-19,
+     "max_over_scale": 9.035541091119794e-16,
+     "curve_scale": 0.0007799548527405778,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 5.656585608204614e-14,
+     "max_absolute": 2.7755575615628914e-17,
+     "max_over_scale": 2.2136243174562984e-16,
+     "curve_scale": 0.12538521282384163,
+     "within_tolerance": true,
+     "positive": true
+    },
+    "hall": {
+     "max_relative": 5.036820698631608e-14,
+     "max_absolute": 2.220446049250313e-16,
+     "max_over_scale": 2.763978779427034e-15,
+     "curve_scale": 0.08033513374913125,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho_rh",
+   "mechanism": "dis",
+   "case": "dpb_two_valence_below",
+   "parameters": {
+    "m_eff": -2.0,
+    "band_gap": -250.0,
+    "fermi_energy": -400.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3,
+    "m1": 0.7
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 2.8730492347548803e-14,
+     "max_absolute": 1.0950441942103595e-17,
+     "max_over_scale": 2.8730492347548803e-14,
+     "curve_scale": 0.00038114355332437776,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 1.2911513586972362e-13,
+     "max_absolute": 5.922454367202068e-18,
+     "max_over_scale": 1.2911513586972362e-13,
+     "curve_scale": 4.586955919078138e-05,
+     "within_tolerance": true,
+     "positive": true
+    },
+    "hall": {
+     "max_relative": 1.3421556456566211e-13,
+     "max_absolute": 5.505714157152952e-20,
+     "max_over_scale": 1.3421556456566211e-13,
+     "curve_scale": 4.1021428289409747e-07,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho_rh",
+   "mechanism": "dis",
+   "case": "dpb_two_valence_above",
+   "parameters": {
+    "m_eff": -0.5,
+    "band_gap": 150.0,
+    "fermi_energy": -100.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3,
+    "m1": 1.4
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 3.0263195326412613e-14,
+     "max_absolute": 3.415236843329339e-18,
+     "max_over_scale": 7.765989790015808e-15,
+     "curve_scale": 0.00043976839213979795,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 4.109634595223068e-14,
+     "max_absolute": 9.9272261418204e-19,
+     "max_over_scale": 2.40209795141566e-14,
+     "curve_scale": 4.1327316132008096e-05,
+     "within_tolerance": true,
+     "positive": true
+    },
+    "hall": {
+     "max_relative": 4.510760751849833e-14,
+     "max_absolute": 4.341043854678289e-20,
+     "max_over_scale": 4.215645252582594e-14,
+     "curve_scale": 1.0297460043676287e-06,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho_rh",
+   "mechanism": "dis",
+   "case": "dpb_valleys",
+   "parameters": {
+    "m_eff": 0.4,
+    "band_gap": 700.0,
+    "fermi_energy": -50.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3,
+    "m1": 0.6
+   },
+   "n1": 2.0,
+   "n2": 6.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 9.351029714911109e-15,
+     "max_absolute": 1.9244588561617704e-18,
+     "max_over_scale": 7.560095644342903e-15,
+     "curve_scale": 0.0002545548292899987,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 2.3523630793329613e-14,
+     "max_absolute": 4.4181238528784306e-18,
+     "max_over_scale": 2.26147144619758e-14,
+     "curve_scale": 0.00019536500716412,
+     "within_tolerance": true,
+     "positive": true
+    },
+    "hall": {
+     "max_relative": 2.683146499348651e-14,
+     "max_absolute": 1.5924219408380846e-19,
+     "max_over_scale": 9.8083406377217e-15,
+     "curve_scale": 1.623538577681347e-05,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho_rh",
+   "mechanism": "acPhDis",
+   "case": "dpb_gap_hole",
+   "parameters": {
+    "m_eff": 1.2,
+    "band_gap": 450.0,
+    "fermi_energy": -180.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3,
+    "m1": 0.8
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 3.9078073603960526e-13,
+     "max_absolute": 1.5490538539386645e-17,
+     "max_over_scale": 9.917814438299132e-14,
+     "curve_scale": 0.00015618903374081694,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 8.907284438769829e-14,
+     "max_absolute": 9.608741753652783e-18,
+     "max_over_scale": 8.220205775392955e-14,
+     "curve_scale": 0.00011689174232616399,
+     "within_tolerance": true,
+     "positive": true
+    },
+    "hall": {
+     "max_relative": 2.024243522088888e-13,
+     "max_absolute": 1.2620790914089075e-19,
+     "max_over_scale": 1.210914040967182e-13,
+     "curve_scale": 1.042253247308008e-06,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho_rh",
+   "mechanism": "acPhDis",
+   "case": "dpb_gap_electron",
+   "parameters": {
+    "m_eff": 0.6,
+    "band_gap": 1200.0,
+    "fermi_energy": 1300.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3,
+    "m1": 1.1
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 3.7830492276795774e-14,
+     "max_absolute": 4.933119884809045e-18,
+     "max_over_scale": 1.8340459477300518e-14,
+     "curve_scale": 0.000268974716304934,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 6.365225843982739e-14,
+     "max_absolute": 3.916680348103885e-18,
+     "max_over_scale": 2.603684070058285e-14,
+     "curve_scale": 0.0001504284023221069,
+     "within_tolerance": true,
+     "positive": true
+    },
+    "hall": {
+     "max_relative": 7.88746493440315e-14,
+     "max_absolute": 2.7570922433127476e-19,
+     "max_over_scale": 7.501812476412321e-14,
+     "curve_scale": 3.6752348208939815e-06,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho_rh",
+   "mechanism": "acPhDis",
+   "case": "dpb_overlap",
+   "parameters": {
+    "m_eff": 1.0,
+    "band_gap": -300.0,
+    "fermi_energy": -100.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3,
+    "m1": 0.5
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 3.397753186670019e-13,
+     "max_absolute": 1.0577747445311703e-17,
+     "max_over_scale": 2.7837955651312787e-13,
+     "curve_scale": 3.7997572730571094e-05,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 2.2756055749651072e-14,
+     "max_absolute": 7.318364664277155e-19,
+     "max_over_scale": 2.1369644436712128e-14,
+     "curve_scale": 3.42465439046076e-05,
+     "within_tolerance": true,
+     "positive": true
+    },
+    "hall": {
+     "max_relative": 2.639219770352016e-13,
+     "max_absolute": 3.6845933205562065e-20,
+     "max_over_scale": 5.4146113543146246e-14,
+     "curve_scale": 6.80490820014283e-07,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho_rh",
+   "mechanism": "acPhDis",
+   "case": "dpb_compensated",
+   "parameters": {
+    "m_eff": 1.0,
+    "band_gap": 600.0,
+    "fermi_energy": 300.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.0,
+    "D": 1.0,
+    "F": 150.0,
+    "G": 1.0,
+    "m1": 1.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": null,
+     "max_absolute": 0.0,
+     "max_over_scale": null,
+     "curve_scale": 0.0,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 2.1524643737252762e-16,
+     "max_absolute": 6.938893903907228e-18,
+     "max_over_scale": 1.4724442723021321e-16,
+     "curve_scale": 0.047125001838327164,
+     "within_tolerance": true,
+     "positive": true
+    },
+    "hall": {
+     "max_relative": null,
+     "max_absolute": 0.0,
+     "max_over_scale": null,
+     "curve_scale": 0.0,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho_rh",
+   "mechanism": "acPhDis",
+   "case": "dpb_compensated_unequal",
+   "parameters": {
+    "m_eff": 0.35,
+    "band_gap": 900.0,
+    "fermi_energy": 450.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3,
+    "m1": 0.9
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 3.254256320510186e-15,
+     "max_absolute": 8.131516293641283e-19,
+     "max_over_scale": 1.0205693911087003e-15,
+     "curve_scale": 0.0007967627056507714,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 5.658787581610079e-14,
+     "max_absolute": 4.594306705907325e-18,
+     "max_over_scale": 2.1480326715555227e-17,
+     "curve_scale": 0.21388439602179352,
+     "within_tolerance": true,
+     "positive": true
+    },
+    "hall": {
+     "max_relative": 5.057525436595249e-14,
+     "max_absolute": 1.942890293094024e-16,
+     "max_over_scale": 2.3714666584341593e-15,
+     "curve_scale": 0.08192779292022105,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho_rh",
+   "mechanism": "acPhDis",
+   "case": "dpb_two_valence_below",
+   "parameters": {
+    "m_eff": -2.0,
+    "band_gap": -250.0,
+    "fermi_energy": -400.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3,
+    "m1": 0.7
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 2.9064970371920104e-14,
+     "max_absolute": 1.1058862159352145e-17,
+     "max_over_scale": 2.9064970371920104e-14,
+     "curve_scale": 0.0003804876460509383,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 1.2901936429630865e-13,
+     "max_absolute": 4.217546450968612e-17,
+     "max_over_scale": 1.2901936429630865e-13,
+     "curve_scale": 0.00032689251524154963,
+     "within_tolerance": true,
+     "positive": true
+    },
+    "hall": {
+     "max_relative": 1.3447635961195154e-13,
+     "max_absolute": 5.897466895258066e-20,
+     "max_over_scale": 1.3447635961195154e-13,
+     "curve_scale": 4.385504569186695e-07,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho_rh",
+   "mechanism": "acPhDis",
+   "case": "dpb_two_valence_above",
+   "parameters": {
+    "m_eff": -0.5,
+    "band_gap": 150.0,
+    "fermi_energy": -100.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3,
+    "m1": 1.4
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 3.166867339650611e-14,
+     "max_absolute": 3.415236843329339e-18,
+     "max_over_scale": 7.75969338370186e-15,
+     "curve_scale": 0.00044012523104360816,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 4.128111248446735e-14,
+     "max_absolute": 3.889575293791747e-18,
+     "max_over_scale": 1.2433717924232469e-14,
+     "curve_scale": 0.0003128247976585692,
+     "within_tolerance": true,
+     "positive": true
+    },
+    "hall": {
+     "max_relative": 4.4884081334516155e-14,
+     "max_absolute": 4.256340559952859e-20,
+     "max_over_scale": 4.397025358806326e-14,
+     "curve_scale": 9.680045514016187e-07,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho_rh",
+   "mechanism": "acPhDis",
+   "case": "dpb_valleys",
+   "parameters": {
+    "m_eff": 0.4,
+    "band_gap": 700.0,
+    "fermi_energy": -50.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3,
+    "m1": 0.6
+   },
+   "n1": 2.0,
+   "n2": 6.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 9.351215644628953e-15,
+     "max_absolute": 1.9244588561617704e-18,
+     "max_over_scale": 7.496640601256214e-15,
+     "curve_scale": 0.0002567094994308902,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 2.3176628967922662e-14,
+     "max_absolute": 8.998878031629687e-18,
+     "max_over_scale": 2.2469264140870793e-14,
+     "curve_scale": 0.0004004972292466422,
+     "within_tolerance": true,
+     "positive": true
+    },
+    "hall": {
+     "max_relative": 2.654839319461359e-14,
+     "max_absolute": 1.5754812818929986e-19,
+     "max_over_scale": 8.921268080343915e-15,
+     "curve_scale": 1.7659835661302802e-05,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho_rh",
+   "mechanism": "ionized",
+   "case": "dpb_gap_hole",
+   "parameters": {
+    "m_eff": 1.2,
+    "band_gap": 450.0,
+    "fermi_energy": -180.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3,
+    "m1": 0.8
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 3.2086774461624615e-13,
+     "max_absolute": 2.9219248548484344e-17,
+     "max_over_scale": 9.371673666183293e-14,
+     "curve_scale": 0.00031178260777388095,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 8.680041382308567e-14,
+     "max_absolute": 2.6617163334519134e-17,
+     "max_over_scale": 8.680041382308567e-14,
+     "curve_scale": 0.00030664788521365277,
+     "within_tolerance": true,
+     "positive": true
+    },
+    "hall": {
+     "max_relative": 2.363039817272172e-13,
+     "max_absolute": 8.830318475126081e-20,
+     "max_over_scale": 5.595032647013783e-14,
+     "curve_scale": 1.578242529083196e-06,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho_rh",
+   "mechanism": "ionized",
+   "case": "dpb_gap_electron",
+   "parameters": {
+    "m_eff": 0.6,
+    "band_gap": 1200.0,
+    "fermi_energy": 1300.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3,
+    "m1": 1.1
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 2.771166989228454e-14,
+     "max_absolute": 7.426784881525705e-18,
+     "max_over_scale": 1.7703643183141162e-14,
+     "curve_scale": 0.00041950601945017107,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 1.6090768510970927e-13,
+     "max_absolute": 1.0820337681405334e-16,
+     "max_over_scale": 1.6090768510970927e-13,
+     "curve_scale": 0.0006724562393665577,
+     "within_tolerance": true,
+     "positive": true
+    },
+    "hall": {
+     "max_relative": 1.4727485249663565e-13,
+     "max_absolute": 7.267542687441897e-19,
+     "max_over_scale": 1.254163726518761e-13,
+     "curve_scale": 5.794732006493876e-06,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho_rh",
+   "mechanism": "ionized",
+   "case": "dpb_overlap",
+   "parameters": {
+    "m_eff": 1.0,
+    "band_gap": -300.0,
+    "fermi_energy": -100.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3,
+    "m1": 0.5
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 1.2133100894859032e-12,
+     "max_absolute": 4.2148359455373985e-17,
+     "max_over_scale": 5.080388915441021e-13,
+     "curve_scale": 8.296286004260591e-05,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 7.140992851670062e-14,
+     "max_absolute": 7.399679827213568e-18,
+     "max_over_scale": 4.598051396067518e-14,
+     "curve_scale": 0.0001609307767534339,
+     "within_tolerance": true,
+     "positive": true
+    },
+    "hall": {
+     "max_relative": 1.2547337133950296e-12,
+     "max_absolute": 9.501327388029097e-20,
+     "max_over_scale": 9.431274742636115e-14,
+     "curve_scale": 1.0074276963936056e-06,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho_rh",
+   "mechanism": "ionized",
+   "case": "dpb_compensated",
+   "parameters": {
+    "m_eff": 1.0,
+    "band_gap": 600.0,
+    "fermi_energy": 300.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.0,
+    "D": 1.0,
+    "F": 150.0,
+    "G": 1.0,
+    "m1": 1.0
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": null,
+     "max_absolute": 0.0,
+     "max_over_scale": null,
+     "curve_scale": 0.0,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 6.067738480193635e-14,
+     "max_absolute": 4.4075854077618715e-14,
+     "max_over_scale": 6.067738480193635e-14,
+     "curve_scale": 0.726396732843571,
+     "within_tolerance": true,
+     "positive": true
+    },
+    "hall": {
+     "max_relative": null,
+     "max_absolute": 0.0,
+     "max_over_scale": null,
+     "curve_scale": 0.0,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho_rh",
+   "mechanism": "ionized",
+   "case": "dpb_compensated_unequal",
+   "parameters": {
+    "m_eff": 0.35,
+    "band_gap": 900.0,
+    "fermi_energy": 450.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3,
+    "m1": 0.9
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 5.6146050324802434e-15,
+     "max_absolute": 2.168404344971009e-18,
+     "max_over_scale": 2.406635313713578e-15,
+     "curve_scale": 0.0009010107732629565,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 1.2104314444828582e-13,
+     "max_absolute": 2.611244553918368e-13,
+     "max_over_scale": 6.027842957624132e-14,
+     "curve_scale": 4.3319717721172815,
+     "within_tolerance": true,
+     "positive": true
+    },
+    "hall": {
+     "max_relative": 1.1220993808457001e-13,
+     "max_absolute": 8.049116928532385e-15,
+     "max_over_scale": 6.315764177915269e-14,
+     "curve_scale": 0.12744486180592746,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho_rh",
+   "mechanism": "ionized",
+   "case": "dpb_two_valence_below",
+   "parameters": {
+    "m_eff": -2.0,
+    "band_gap": -250.0,
+    "fermi_energy": -400.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3,
+    "m1": 0.7
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 1.8715045493892226e-14,
+     "max_absolute": 1.0299920638612292e-17,
+     "max_over_scale": 1.8715045493892226e-14,
+     "curve_scale": 0.0005503550948873588,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 1.491013236782065e-13,
+     "max_absolute": 2.1074179727686992e-18,
+     "max_over_scale": 5.546867839124744e-14,
+     "curve_scale": 3.7992936444312954e-05,
+     "within_tolerance": true,
+     "positive": true
+    },
+    "hall": {
+     "max_relative": 1.5025105755027806e-13,
+     "max_absolute": 1.0778494253810972e-19,
+     "max_over_scale": 1.4295737924778427e-13,
+     "curve_scale": 7.539655742519518e-07,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho_rh",
+   "mechanism": "ionized",
+   "case": "dpb_two_valence_above",
+   "parameters": {
+    "m_eff": -0.5,
+    "band_gap": 150.0,
+    "fermi_energy": -100.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3,
+    "m1": 1.4
+   },
+   "n1": 1.0,
+   "n2": 1.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 5.395443983385819e-15,
+     "max_absolute": 2.6020852139652106e-18,
+     "max_over_scale": 4.253109709481811e-15,
+     "curve_scale": 0.000611807687011733,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 5.865004243963858e-14,
+     "max_absolute": 3.5914196963582334e-18,
+     "max_over_scale": 5.1554101204821005e-14,
+     "curve_scale": 6.966312305765476e-05,
+     "within_tolerance": true,
+     "positive": true
+    },
+    "hall": {
+     "max_relative": 6.17716541610945e-14,
+     "max_absolute": 9.105604182983729e-20,
+     "max_over_scale": 6.063397137284463e-14,
+     "curve_scale": 1.501733100573673e-06,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho_rh",
+   "mechanism": "ionized",
+   "case": "dpb_valleys",
+   "parameters": {
+    "m_eff": 0.4,
+    "band_gap": 700.0,
+    "fermi_energy": -50.0,
+    "A": 30000.0,
+    "B": 1.0,
+    "C": 1.2,
+    "D": 0.7,
+    "F": 150.0,
+    "G": 1.3,
+    "m1": 0.6
+   },
+   "n1": 2.0,
+   "n2": 6.0,
+   "errors": {
+    "seebeck": {
+     "max_relative": 1.1176630545968975e-14,
+     "max_absolute": 1.6805133673525319e-18,
+     "max_over_scale": 4.621679006008183e-15,
+     "curve_scale": 0.0003636153365839264,
+     "within_tolerance": true
+    },
+    "resistivity": {
+     "max_relative": 8.530968094287416e-14,
+     "max_absolute": 1.249000902703301e-16,
+     "max_over_scale": 3.067192181365355e-14,
+     "curve_scale": 0.004072131215942624,
+     "within_tolerance": true,
+     "positive": true
+    },
+    "hall": {
+     "max_relative": 7.839727684346705e-14,
+     "max_absolute": 1.1418004128987969e-18,
+     "max_over_scale": 5.951775304202414e-14,
+     "curve_scale": 1.9184198907720818e-05,
+     "within_tolerance": true
+    }
+   },
+   "outcome": "agrees"
+  }
+ ],
+ "domain": [
+  {
+   "id": "spb_electron_negative_fermi",
+   "expected": "invalid_domain",
+   "outcome": "invalid_domain",
+   "codes": [
+    "chemical_potential_spb_fermi_energy"
+   ]
+  },
+  {
+   "id": "spb_zero_mass",
+   "expected": "invalid_domain",
+   "outcome": "invalid_domain",
+   "codes": [
+    "chemical_potential_zero_mass"
+   ]
+  },
+  {
+   "id": "dpb_two_valence_fermi_above",
+   "expected": "invalid_domain",
+   "outcome": "invalid_domain",
+   "codes": [
+    "chemical_potential_dpb_fermi_energy"
+   ]
+  },
+  {
+   "id": "dpb_wide_gap_low_t",
+   "expected": "not_representable",
+   "outcome": "not_representable",
+   "codes": [
+    "no_carriers"
+   ],
+   "seebeck_finite": true
+  },
+  {
+   "id": "spb_zero_amplitude",
+   "expected": "not_representable",
+   "outcome": "not_representable",
+   "codes": [
+    "non_finite_result"
+   ],
+   "seebeck_finite": true
+  },
+  {
+   "id": "dpb_ionized_zero_amplitude",
+   "expected": "not_representable",
+   "outcome": "not_representable",
+   "codes": [
+    "non_finite_result"
+   ],
+   "seebeck_finite": true
+  },
+  {
+   "id": "spb_hole_healthy",
+   "expected": "success",
+   "outcome": "success",
+   "codes": [],
+   "seebeck_finite": true
+  },
+  {
+   "id": "dpb_gap_healthy",
+   "expected": "success",
+   "outcome": "success",
+   "codes": [],
+   "seebeck_finite": true
+  }
+ ],
+ "conditional_fits": [
+  {
+   "model": "spb",
+   "mode": "spb_s",
+   "mechanism": "acPh",
+   "case": "spb_hole",
+   "parameter": "fermi_energy",
+   "truth": -400.0,
+   "start": -420.0,
+   "fitted": -400.0000000000001,
+   "relative_error": 2.220446049250313e-16,
+   "status": "converged",
+   "algorithm": "verified-sequential-v2",
+   "at_bounds": [],
+   "termination": "conditional_stage_optima",
+   "evaluations": 53,
+   "relative_l2": {
+    "seebeck": 1.3590603694416177e-16
+   }
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s",
+   "mechanism": "dis",
+   "case": "spb_hole",
+   "parameter": "fermi_energy",
+   "truth": -400.0,
+   "start": -420.0,
+   "fitted": -400.0000000000001,
+   "relative_error": 2.220446049250313e-16,
+   "status": "converged",
+   "algorithm": "verified-sequential-v2",
+   "at_bounds": [],
+   "termination": "conditional_stage_optima",
+   "evaluations": 53,
+   "relative_l2": {
+    "seebeck": 1.3590603694416177e-16
+   }
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s",
+   "mechanism": "acPhDis",
+   "case": "spb_hole",
+   "parameter": "fermi_energy",
+   "truth": -400.0,
+   "start": -420.0,
+   "fitted": -400.0000000000001,
+   "relative_error": 2.220446049250313e-16,
+   "status": "converged",
+   "algorithm": "verified-sequential-v2",
+   "at_bounds": [],
+   "termination": "conditional_stage_optima",
+   "evaluations": 53,
+   "relative_l2": {
+    "seebeck": 1.3590603694416177e-16
+   }
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s",
+   "mechanism": "ionized",
+   "case": "spb_hole",
+   "parameter": "fermi_energy",
+   "truth": -400.0,
+   "start": -420.0,
+   "fitted": -400.0000000000001,
+   "relative_error": 2.220446049250313e-16,
+   "status": "converged",
+   "algorithm": "verified-sequential-v2",
+   "at_bounds": [],
+   "termination": "conditional_stage_optima",
+   "evaluations": 53,
+   "relative_l2": {
+    "seebeck": 6.141126300737627e-17
+   }
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s_rho",
+   "mechanism": "acPh",
+   "case": "spb_hole",
+   "parameter": "fermi_energy",
+   "truth": -400.0,
+   "start": -420.0,
+   "fitted": -400.0000000000001,
+   "relative_error": 2.220446049250313e-16,
+   "status": "converged",
+   "algorithm": "verified-sequential-v2",
+   "at_bounds": [],
+   "termination": "conditional_stage_optima",
+   "evaluations": 59,
+   "relative_l2": {
+    "seebeck": 1.3590603694416177e-16,
+    "resistivity": 2.1102860549254299e-16
+   }
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s_rho",
+   "mechanism": "dis",
+   "case": "spb_hole",
+   "parameter": "fermi_energy",
+   "truth": -400.0,
+   "start": -420.0,
+   "fitted": -400.0000000000001,
+   "relative_error": 2.220446049250313e-16,
+   "status": "converged",
+   "algorithm": "verified-sequential-v2",
+   "at_bounds": [],
+   "termination": "conditional_stage_optima",
+   "evaluations": 59,
+   "relative_l2": {
+    "seebeck": 1.3590603694416177e-16,
+    "resistivity": 3.085068815923811e-16
+   }
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s_rho",
+   "mechanism": "acPhDis",
+   "case": "spb_hole",
+   "parameter": "fermi_energy",
+   "truth": -400.0,
+   "start": -420.0,
+   "fitted": -400.0000000000001,
+   "relative_error": 2.220446049250313e-16,
+   "status": "converged",
+   "algorithm": "verified-sequential-v2",
+   "at_bounds": [],
+   "termination": "conditional_stage_optima",
+   "evaluations": 59,
+   "relative_l2": {
+    "seebeck": 1.3590603694416177e-16,
+    "resistivity": 3.559936131176458e-16
+   }
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s_rho",
+   "mechanism": "ionized",
+   "case": "spb_hole",
+   "parameter": "fermi_energy",
+   "truth": -400.0,
+   "start": -420.0,
+   "fitted": -400.0000000000001,
+   "relative_error": 2.220446049250313e-16,
+   "status": "converged",
+   "algorithm": "verified-sequential-v2",
+   "at_bounds": [],
+   "termination": "conditional_stage_optima",
+   "evaluations": 59,
+   "relative_l2": {
+    "seebeck": 6.141126300737627e-17,
+    "resistivity": 4.251435019578885e-16
+   }
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s_rho_rh",
+   "mechanism": "acPh",
+   "case": "spb_hole",
+   "parameter": "band_mass",
+   "truth": -1.3,
+   "start": -1.3650000000000002,
+   "fitted": -1.3000000000000003,
+   "relative_error": 2.220446049250313e-16,
+   "status": "converged",
+   "algorithm": "verified-sequential-v2",
+   "at_bounds": [],
+   "termination": "conditional_stage_optima",
+   "evaluations": 19,
+   "relative_l2": {
+    "seebeck": 1.6516487260521577e-16,
+    "resistivity": 0.0,
+    "hall": 0.0
+   }
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s_rho_rh",
+   "mechanism": "dis",
+   "case": "spb_hole",
+   "parameter": "band_mass",
+   "truth": -1.3,
+   "start": -1.3650000000000002,
+   "fitted": -1.3000000000000003,
+   "relative_error": 2.220446049250313e-16,
+   "status": "converged",
+   "algorithm": "verified-sequential-v2",
+   "at_bounds": [],
+   "termination": "conditional_stage_optima",
+   "evaluations": 19,
+   "relative_l2": {
+    "seebeck": 1.6516487260521577e-16,
+    "resistivity": 0.0,
+    "hall": 0.0
+   }
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s_rho_rh",
+   "mechanism": "acPhDis",
+   "case": "spb_hole",
+   "parameter": "band_mass",
+   "truth": -1.3,
+   "start": -1.3650000000000002,
+   "fitted": -1.3000000000000003,
+   "relative_error": 2.220446049250313e-16,
+   "status": "converged",
+   "algorithm": "verified-sequential-v2",
+   "at_bounds": [],
+   "termination": "conditional_stage_optima",
+   "evaluations": 19,
+   "relative_l2": {
+    "seebeck": 1.6516487260521577e-16,
+    "resistivity": 0.0,
+    "hall": 0.0
+   }
+  },
+  {
+   "model": "spb",
+   "mode": "spb_s_rho_rh",
+   "mechanism": "ionized",
+   "case": "spb_hole",
+   "parameter": "band_mass",
+   "truth": -1.3,
+   "start": -1.3650000000000002,
+   "fitted": -1.3000000000000003,
+   "relative_error": 2.220446049250313e-16,
+   "status": "converged",
+   "algorithm": "verified-sequential-v2",
+   "at_bounds": [],
+   "termination": "conditional_stage_optima",
+   "evaluations": 19,
+   "relative_l2": {
+    "seebeck": 1.2282252601475254e-16,
+    "resistivity": 2.982950236982674e-16,
+    "hall": 2.9293648753446506e-16
+   }
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s",
+   "mechanism": "acPh",
+   "case": "dpb_gap_hole",
+   "parameter": "fermi_energy",
+   "truth": -180.0,
+   "start": -189.0,
+   "fitted": -180.00000000000017,
+   "relative_error": 8.881784197001252e-16,
+   "status": "converged",
+   "algorithm": "verified-sequential-v2",
+   "at_bounds": [],
+   "termination": "conditional_stage_optima",
+   "evaluations": 53,
+   "relative_l2": {
+    "seebeck": 7.325914859473222e-16
+   }
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s",
+   "mechanism": "dis",
+   "case": "dpb_gap_hole",
+   "parameter": "fermi_energy",
+   "truth": -180.0,
+   "start": -189.0,
+   "fitted": -180.00000000000017,
+   "relative_error": 8.881784197001252e-16,
+   "status": "converged",
+   "algorithm": "verified-sequential-v2",
+   "at_bounds": [],
+   "termination": "conditional_stage_optima",
+   "evaluations": 53,
+   "relative_l2": {
+    "seebeck": 7.325914859473222e-16
+   }
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s",
+   "mechanism": "acPhDis",
+   "case": "dpb_gap_hole",
+   "parameter": "fermi_energy",
+   "truth": -180.0,
+   "start": -189.0,
+   "fitted": -180.00000000000017,
+   "relative_error": 8.881784197001252e-16,
+   "status": "converged",
+   "algorithm": "verified-sequential-v2",
+   "at_bounds": [],
+   "termination": "conditional_stage_optima",
+   "evaluations": 53,
+   "relative_l2": {
+    "seebeck": 7.325914859473222e-16
+   }
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s",
+   "mechanism": "ionized",
+   "case": "dpb_gap_hole",
+   "parameter": "fermi_energy",
+   "truth": -180.0,
+   "start": -189.0,
+   "fitted": -180.0,
+   "relative_error": 0.0,
+   "status": "converged",
+   "algorithm": "verified-sequential-v2",
+   "at_bounds": [],
+   "termination": "conditional_stage_optima",
+   "evaluations": 53,
+   "relative_l2": {
+    "seebeck": 0.0
+   }
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho",
+   "mechanism": "acPh",
+   "case": "dpb_gap_hole",
+   "parameter": "band_gap",
+   "truth": 450.0,
+   "start": 472.5,
+   "fitted": 450.0000000000002,
+   "relative_error": 4.440892098500626e-16,
+   "status": "converged",
+   "algorithm": "verified-sequential-v2",
+   "at_bounds": [],
+   "termination": "conditional_stage_optima",
+   "evaluations": 52,
+   "relative_l2": {
+    "seebeck": 4.967712689749773e-16,
+    "resistivity": 2.335877286946932e-16
+   }
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho",
+   "mechanism": "dis",
+   "case": "dpb_gap_hole",
+   "parameter": "band_gap",
+   "truth": 450.0,
+   "start": 472.5,
+   "fitted": 450.00000000000006,
+   "relative_error": 2.220446049250313e-16,
+   "status": "converged",
+   "algorithm": "verified-sequential-v2",
+   "at_bounds": [],
+   "termination": "conditional_stage_optima",
+   "evaluations": 52,
+   "relative_l2": {
+    "seebeck": 1.6964337074529184e-16,
+    "resistivity": 2.0784227061921715e-17
+   }
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho",
+   "mechanism": "acPhDis",
+   "case": "dpb_gap_hole",
+   "parameter": "band_gap",
+   "truth": 450.0,
+   "start": 472.5,
+   "fitted": 450.00000000000017,
+   "relative_error": 4.440892098500626e-16,
+   "status": "converged",
+   "algorithm": "verified-sequential-v2",
+   "at_bounds": [],
+   "termination": "conditional_stage_optima",
+   "evaluations": 52,
+   "relative_l2": {
+    "seebeck": 4.822968224311531e-16,
+    "resistivity": 2.6263251822879243e-16
+   }
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho",
+   "mechanism": "ionized",
+   "case": "dpb_gap_hole",
+   "parameter": "band_gap",
+   "truth": 450.0,
+   "start": 472.5,
+   "fitted": 449.9999999999999,
+   "relative_error": 2.220446049250313e-16,
+   "status": "converged",
+   "algorithm": "verified-sequential-v2",
+   "at_bounds": [],
+   "termination": "conditional_stage_optima",
+   "evaluations": 52,
+   "relative_l2": {
+    "seebeck": 2.392105139526601e-16,
+    "resistivity": 9.1515678336203e-17
+   }
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho_rh",
+   "mechanism": "acPh",
+   "case": "dpb_gap_hole",
+   "parameter": "m1",
+   "truth": 0.8,
+   "start": 0.8400000000000001,
+   "fitted": 0.7999999999999999,
+   "relative_error": 1.1102230246251565e-16,
+   "status": "converged",
+   "algorithm": "verified-sequential-v2",
+   "at_bounds": [],
+   "termination": "conditional_stage_optima",
+   "evaluations": 19,
+   "relative_l2": {
+    "seebeck": 0.0,
+    "resistivity": 0.0,
+    "hall": 3.2913190790266013e-16
+   }
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho_rh",
+   "mechanism": "dis",
+   "case": "dpb_gap_hole",
+   "parameter": "m1",
+   "truth": 0.8,
+   "start": 0.8400000000000001,
+   "fitted": 0.8000000000000003,
+   "relative_error": 2.220446049250313e-16,
+   "status": "converged",
+   "algorithm": "verified-sequential-v2",
+   "at_bounds": [],
+   "termination": "conditional_stage_optima",
+   "evaluations": 19,
+   "relative_l2": {
+    "seebeck": 0.0,
+    "resistivity": 0.0,
+    "hall": 3.923634175520492e-16
+   }
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho_rh",
+   "mechanism": "acPhDis",
+   "case": "dpb_gap_hole",
+   "parameter": "m1",
+   "truth": 0.8,
+   "start": 0.8400000000000001,
+   "fitted": 0.8,
+   "relative_error": 0.0,
+   "status": "converged",
+   "algorithm": "verified-sequential-v2",
+   "at_bounds": [],
+   "termination": "conditional_stage_optima",
+   "evaluations": 19,
+   "relative_l2": {
+    "seebeck": 0.0,
+    "resistivity": 0.0,
+    "hall": 0.0
+   }
+  },
+  {
+   "model": "dpb",
+   "mode": "dpb_s_rho_rh",
+   "mechanism": "ionized",
+   "case": "dpb_gap_hole",
+   "parameter": "m1",
+   "truth": 0.8,
+   "start": 0.8400000000000001,
+   "fitted": 0.8000000000000004,
+   "relative_error": 4.440892098500626e-16,
+   "status": "converged",
+   "algorithm": "verified-sequential-v2",
+   "at_bounds": [],
+   "termination": "conditional_stage_optima",
+   "evaluations": 19,
+   "relative_l2": {
+    "seebeck": 0.0,
+    "resistivity": 0.0,
+    "hall": 5.538848936334807e-16
+   }
+  }
+ ],
+ "joint_recovery": {
+  "decision": "Not claimed. One-parameter fits with the others held test conditional recovery only. The all-free fits below are recorded, not asserted. #265 (P35) found the ionized and acPhDis sweeps repelling and starts them from an Anderson combination; identifiability is #180 (P23).",
+  "fits": [
+   {
+    "model": "spb",
+    "mode": "spb_s",
+    "mechanism": "acPh",
+    "case": "spb_hole",
+    "free": [
+     "fermi_energy"
+    ],
+    "status": "converged",
+    "termination": "conditional_stage_optima",
+    "evaluations": 53,
+    "at_bounds": [],
+    "relative_parameter_errors": {
+     "fermi_energy": 2.220446049250313e-16
+    },
+    "relative_l2": {
+     "seebeck": 1.3590603694416177e-16
+    }
+   },
+   {
+    "model": "spb",
+    "mode": "spb_s",
+    "mechanism": "dis",
+    "case": "spb_hole",
+    "free": [
+     "fermi_energy"
+    ],
+    "status": "converged",
+    "termination": "conditional_stage_optima",
+    "evaluations": 53,
+    "at_bounds": [],
+    "relative_parameter_errors": {
+     "fermi_energy": 2.220446049250313e-16
+    },
+    "relative_l2": {
+     "seebeck": 1.3590603694416177e-16
+    }
+   },
+   {
+    "model": "spb",
+    "mode": "spb_s",
+    "mechanism": "acPhDis",
+    "case": "spb_hole",
+    "free": [
+     "fermi_energy"
+    ],
+    "status": "converged",
+    "termination": "conditional_stage_optima",
+    "evaluations": 53,
+    "at_bounds": [],
+    "relative_parameter_errors": {
+     "fermi_energy": 2.220446049250313e-16
+    },
+    "relative_l2": {
+     "seebeck": 1.3590603694416177e-16
+    }
+   },
+   {
+    "model": "spb",
+    "mode": "spb_s",
+    "mechanism": "ionized",
+    "case": "spb_hole",
+    "free": [
+     "fermi_energy"
+    ],
+    "status": "converged",
+    "termination": "conditional_stage_optima",
+    "evaluations": 53,
+    "at_bounds": [],
+    "relative_parameter_errors": {
+     "fermi_energy": 2.220446049250313e-16
+    },
+    "relative_l2": {
+     "seebeck": 6.141126300737627e-17
+    }
+   },
+   {
+    "model": "spb",
+    "mode": "spb_s_rho",
+    "mechanism": "acPh",
+    "case": "spb_hole",
+    "free": [
+     "fermi_energy",
+     "A"
+    ],
+    "status": "converged",
+    "termination": "conditional_stage_optima",
+    "evaluations": 68,
+    "at_bounds": [],
+    "relative_parameter_errors": {
+     "fermi_energy": 2.220446049250313e-16,
+     "A": 2.220446049250313e-16
+    },
+    "relative_l2": {
+     "seebeck": 1.3590603694416177e-16,
+     "resistivity": 9.235015533213138e-17
+    }
+   },
+   {
+    "model": "spb",
+    "mode": "spb_s_rho",
+    "mechanism": "dis",
+    "case": "spb_hole",
+    "free": [
+     "fermi_energy",
+     "F"
+    ],
+    "status": "converged",
+    "termination": "conditional_stage_optima",
+    "evaluations": 68,
+    "at_bounds": [],
+    "relative_parameter_errors": {
+     "fermi_energy": 2.220446049250313e-16,
+     "F": 0.0
+    },
+    "relative_l2": {
+     "seebeck": 1.3590603694416177e-16,
+     "resistivity": 3.085068815923811e-16
+    }
+   },
+   {
+    "model": "spb",
+    "mode": "spb_s_rho",
+    "mechanism": "acPhDis",
+    "case": "spb_hole",
+    "free": [
+     "fermi_energy",
+     "A",
+     "C"
+    ],
+    "status": "converged",
+    "termination": "conditional_stage_optima",
+    "evaluations": 175,
+    "at_bounds": [],
+    "relative_parameter_errors": {
+     "fermi_energy": 2.220446049250313e-16,
+     "A": 4.440892098500626e-16,
+     "C": 1.3322676295501878e-15
+    },
+    "relative_l2": {
+     "seebeck": 1.3590603694416177e-16,
+     "resistivity": 3.1567967427920428e-16
+    }
+   },
+   {
+    "model": "spb",
+    "mode": "spb_s_rho",
+    "mechanism": "ionized",
+    "case": "spb_hole",
+    "free": [
+     "fermi_energy",
+     "A"
+    ],
+    "status": "converged",
+    "termination": "conditional_stage_optima",
+    "evaluations": 68,
+    "at_bounds": [],
+    "relative_parameter_errors": {
+     "fermi_energy": 2.220446049250313e-16,
+     "A": 8.881784197001252e-16
+    },
+    "relative_l2": {
+     "seebeck": 6.141126300737627e-17,
+     "resistivity": 5.983394110792282e-16
+    }
+   },
+   {
+    "model": "spb",
+    "mode": "spb_s_rho_rh",
+    "mechanism": "acPh",
+    "case": "spb_hole",
+    "free": [
+     "band_mass",
+     "fermi_energy",
+     "A"
+    ],
+    "status": "converged",
+    "termination": "conditional_stage_optima",
+    "evaluations": 87,
+    "at_bounds": [],
+    "relative_parameter_errors": {
+     "band_mass": 2.220446049250313e-16,
+     "fermi_energy": 2.220446049250313e-16,
+     "A": 2.220446049250313e-16
+    },
+    "relative_l2": {
+     "seebeck": 1.479201820939422e-16,
+     "resistivity": 9.235015533213138e-17,
+     "hall": 1.42232419877206e-15
+    }
+   },
+   {
+    "model": "spb",
+    "mode": "spb_s_rho_rh",
+    "mechanism": "dis",
+    "case": "spb_hole",
+    "free": [
+     "band_mass",
+     "fermi_energy",
+     "F"
+    ],
+    "status": "converged",
+    "termination": "conditional_stage_optima",
+    "evaluations": 87,
+    "at_bounds": [],
+    "relative_parameter_errors": {
+     "band_mass": 2.220446049250313e-16,
+     "fermi_energy": 2.220446049250313e-16,
+     "F": 0.0
+    },
+    "relative_l2": {
+     "seebeck": 1.479201820939422e-16,
+     "resistivity": 3.085068815923811e-16,
+     "hall": 1.42232419877206e-15
+    }
+   },
+   {
+    "model": "spb",
+    "mode": "spb_s_rho_rh",
+    "mechanism": "acPhDis",
+    "case": "spb_hole",
+    "free": [
+     "band_mass",
+     "fermi_energy",
+     "A",
+     "C"
+    ],
+    "status": "converged",
+    "termination": "conditional_stage_optima",
+    "evaluations": 199,
+    "at_bounds": [],
+    "relative_parameter_errors": {
+     "band_mass": 2.220446049250313e-16,
+     "fermi_energy": 2.220446049250313e-16,
+     "A": 2.220446049250313e-16,
+     "C": 6.661338147750939e-16
+    },
+    "relative_l2": {
+     "seebeck": 1.479201820939422e-16,
+     "resistivity": 3.142175095208779e-16,
+     "hall": 1.42232419877206e-15
+    }
+   },
+   {
+    "model": "spb",
+    "mode": "spb_s_rho_rh",
+    "mechanism": "ionized",
+    "case": "spb_hole",
+    "free": [
+     "band_mass",
+     "fermi_energy",
+     "A"
+    ],
+    "status": "converged",
+    "termination": "conditional_stage_optima",
+    "evaluations": 88,
+    "at_bounds": [],
+    "relative_parameter_errors": {
+     "band_mass": 2.220446049250313e-16,
+     "fermi_energy": 2.220446049250313e-16,
+     "A": 2.220446049250313e-16
+    },
+    "relative_l2": {
+     "seebeck": 4.094084200491751e-17,
+     "resistivity": 6.328068304552414e-16,
+     "hall": 2.338658292035242e-16
+    }
+   },
+   {
+    "model": "dpb",
+    "mode": "dpb_s",
+    "mechanism": "acPh",
+    "case": "dpb_gap_hole",
+    "free": [
+     "m_eff",
+     "band_gap",
+     "fermi_energy"
+    ],
+    "status": "converged",
+    "termination": "conditional_stage_optima",
+    "evaluations": 132,
+    "at_bounds": [],
+    "relative_parameter_errors": {
+     "m_eff": 0.0,
+     "band_gap": 0.0,
+     "fermi_energy": 2.220446049250313e-16
+    },
+    "relative_l2": {
+     "seebeck": 0.0
+    }
+   },
+   {
+    "model": "dpb",
+    "mode": "dpb_s",
+    "mechanism": "dis",
+    "case": "dpb_gap_hole",
+    "free": [
+     "m_eff",
+     "band_gap",
+     "fermi_energy"
+    ],
+    "status": "converged",
+    "termination": "conditional_stage_optima",
+    "evaluations": 132,
+    "at_bounds": [],
+    "relative_parameter_errors": {
+     "m_eff": 0.0,
+     "band_gap": 0.0,
+     "fermi_energy": 2.220446049250313e-16
+    },
+    "relative_l2": {
+     "seebeck": 0.0
+    }
+   },
+   {
+    "model": "dpb",
+    "mode": "dpb_s",
+    "mechanism": "acPhDis",
+    "case": "dpb_gap_hole",
+    "free": [
+     "m_eff",
+     "band_gap",
+     "fermi_energy"
+    ],
+    "status": "converged",
+    "termination": "conditional_stage_optima",
+    "evaluations": 132,
+    "at_bounds": [],
+    "relative_parameter_errors": {
+     "m_eff": 0.0,
+     "band_gap": 0.0,
+     "fermi_energy": 2.220446049250313e-16
+    },
+    "relative_l2": {
+     "seebeck": 0.0
+    }
+   },
+   {
+    "model": "dpb",
+    "mode": "dpb_s",
+    "mechanism": "ionized",
+    "case": "dpb_gap_hole",
+    "free": [
+     "m_eff",
+     "band_gap",
+     "fermi_energy"
+    ],
+    "status": "converged",
+    "termination": "conditional_stage_optima",
+    "evaluations": 133,
+    "at_bounds": [],
+    "relative_parameter_errors": {
+     "m_eff": 2.220446049250313e-16,
+     "band_gap": 8.881784197001252e-16,
+     "fermi_energy": 2.220446049250313e-16
+    },
+    "relative_l2": {
+     "seebeck": 4.008252021163144e-16
+    }
+   },
+   {
+    "model": "dpb",
+    "mode": "dpb_s_rho",
+    "mechanism": "acPh",
+    "case": "dpb_gap_hole",
+    "free": [
+     "m_eff",
+     "band_gap",
+     "fermi_energy",
+     "A",
+     "B"
+    ],
+    "status": "converged",
+    "termination": "conditional_stage_optima",
+    "evaluations": 2570,
+    "at_bounds": [],
+    "relative_parameter_errors": {
+     "m_eff": 3.042382679119271e-07,
+     "band_gap": 1.3041647162204129e-07,
+     "fermi_energy": 1.1610776340376106e-08,
+     "A": 5.55084223030633e-09,
+     "B": 2.577130833181229e-07
+    },
+    "relative_l2": {
+     "seebeck": 3.3264848155898293e-07,
+     "resistivity": 6.591819687142126e-09
+    }
+   },
+   {
+    "model": "dpb",
+    "mode": "dpb_s_rho",
+    "mechanism": "dis",
+    "case": "dpb_gap_hole",
+    "free": [
+     "m_eff",
+     "band_gap",
+     "fermi_energy",
+     "F",
+     "G"
+    ],
+    "status": "converged",
+    "termination": "conditional_stage_optima",
+    "evaluations": 4845,
+    "at_bounds": [],
+    "relative_parameter_errors": {
+     "m_eff": 5.043493329637272e-07,
+     "band_gap": 2.0754405616330018e-07,
+     "fermi_energy": 2.2974343316661816e-08,
+     "F": 1.6950648551450342e-08,
+     "G": 6.394187632707826e-07
+    },
+    "relative_l2": {
+     "seebeck": 4.192567486691014e-07,
+     "resistivity": 1.043855212201957e-08
+    }
+   },
+   {
+    "model": "dpb",
+    "mode": "dpb_s_rho",
+    "mechanism": "acPhDis",
+    "case": "dpb_gap_hole",
+    "free": [
+     "m_eff",
+     "band_gap",
+     "fermi_energy",
+     "A",
+     "B",
+     "C",
+     "D"
+    ],
+    "status": "converged",
+    "termination": "conditional_stage_optima",
+    "evaluations": 6243,
+    "at_bounds": [],
+    "relative_parameter_errors": {
+     "m_eff": 1.286287965029942e-09,
+     "band_gap": 2.040307478523573e-09,
+     "fermi_energy": 6.774523164665425e-10,
+     "A": 5.98039728849642e-10,
+     "B": 4.727740199328423e-09,
+     "C": 1.6289972704086608e-09,
+     "D": 1.866371013292678e-08
+    },
+    "relative_l2": {
+     "seebeck": 4.222283904575567e-09,
+     "resistivity": 1.252503560697663e-10
+    }
+   },
+   {
+    "model": "dpb",
+    "mode": "dpb_s_rho",
+    "mechanism": "ionized",
+    "case": "dpb_gap_hole",
+    "free": [
+     "m_eff",
+     "band_gap",
+     "fermi_energy",
+     "A",
+     "B"
+    ],
+    "status": "converged",
+    "termination": "conditional_stage_optima",
+    "evaluations": 2423,
+    "at_bounds": [],
+    "relative_parameter_errors": {
+     "m_eff": 1.1611081873752482e-08,
+     "band_gap": 7.812687718988798e-09,
+     "fermi_energy": 8.0882422981432e-10,
+     "A": 1.8278545343974884e-09,
+     "B": 3.206349208362269e-08
+    },
+    "relative_l2": {
+     "seebeck": 5.238745951807506e-09,
+     "resistivity": 3.1129174399669246e-10
+    }
+   },
+   {
+    "model": "dpb",
+    "mode": "dpb_s_rho_rh",
+    "mechanism": "acPh",
+    "case": "dpb_gap_hole",
+    "free": [
+     "m_eff",
+     "band_gap",
+     "fermi_energy",
+     "A",
+     "B",
+     "m1"
+    ],
+    "status": "converged",
+    "termination": "conditional_stage_optima",
+    "evaluations": 2704,
+    "at_bounds": [],
+    "relative_parameter_errors": {
+     "m_eff": 3.042382679119271e-07,
+     "band_gap": 1.3041647162204129e-07,
+     "fermi_energy": 1.1610776340376106e-08,
+     "A": 5.55084223030633e-09,
+     "B": 2.577130833181229e-07,
+     "m1": 2.357241424277845e-08
+    },
+    "relative_l2": {
+     "seebeck": 3.3264848155898293e-07,
+     "resistivity": 6.591819687142126e-09,
+     "hall": 1.0122665450645766e-07
+    }
+   },
+   {
+    "model": "dpb",
+    "mode": "dpb_s_rho_rh",
+    "mechanism": "dis",
+    "case": "dpb_gap_hole",
+    "free": [
+     "m_eff",
+     "band_gap",
+     "fermi_energy",
+     "F",
+     "G",
+     "m1"
+    ],
+    "status": "iteration_limit",
+    "termination": "sweep_budget",
+    "evaluations": 3627,
+    "at_bounds": [],
+    "relative_parameter_errors": {
+     "m_eff": 2.704155380839346e-05,
+     "band_gap": 1.1127684159228934e-05,
+     "fermi_energy": 1.2317778088632991e-06,
+     "F": 9.088119117262039e-07,
+     "G": 3.4283451966876655e-05,
+     "m1": 1.3111369483453927e-06
+    },
+    "relative_l2": {
+     "seebeck": 2.247915547039647e-05,
+     "resistivity": 5.596684156474179e-07,
+     "hall": 8.471477332322825e-06
+    }
+   },
+   {
+    "model": "dpb",
+    "mode": "dpb_s_rho_rh",
+    "mechanism": "acPhDis",
+    "case": "dpb_gap_hole",
+    "free": [
+     "m_eff",
+     "band_gap",
+     "fermi_energy",
+     "A",
+     "B",
+     "C",
+     "D",
+     "m1"
+    ],
+    "status": "converged",
+    "termination": "conditional_stage_optima",
+    "evaluations": 6544,
+    "at_bounds": [],
+    "relative_parameter_errors": {
+     "m_eff": 3.0946838203149696e-08,
+     "band_gap": 1.7112566585986144e-08,
+     "fermi_energy": 7.064758777985958e-09,
+     "A": 6.310822642241476e-09,
+     "B": 6.45516937680668e-08,
+     "C": 1.7141037256251934e-08,
+     "D": 1.9288359931479704e-07,
+     "m1": 1.2388335468571654e-08
+    },
+    "relative_l2": {
+     "seebeck": 6.466090444760125e-08,
+     "resistivity": 1.4065078229703267e-09,
+     "hall": 2.0719850848088193e-08
+    }
+   },
+   {
+    "model": "dpb",
+    "mode": "dpb_s_rho_rh",
+    "mechanism": "ionized",
+    "case": "dpb_gap_hole",
+    "free": [
+     "m_eff",
+     "band_gap",
+     "fermi_energy",
+     "A",
+     "B",
+     "m1"
+    ],
+    "status": "converged",
+    "termination": "conditional_stage_optima",
+    "evaluations": 2314,
+    "at_bounds": [],
+    "relative_parameter_errors": {
+     "m_eff": 4.06158973120796e-09,
+     "band_gap": 2.7329005725107436e-09,
+     "fermi_energy": 2.8292912457317243e-10,
+     "A": 6.393896523348985e-10,
+     "B": 1.1215910533657336e-08,
+     "m1": 3.689932803752072e-10
+    },
+    "relative_l2": {
+     "seebeck": 1.8325360172569082e-09,
+     "resistivity": 1.0889083120915023e-10,
+     "hall": 4.680258919531725e-10
+    }
+   }
+  ]
+ }
+}
