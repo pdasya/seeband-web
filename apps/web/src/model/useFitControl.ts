@@ -83,7 +83,6 @@ export function useFitControl() {
     fit,
     active,
     iterative: mode?.iterative === true,
-    threshold: mode?.threshold ?? null,
     blocker,
     /** Whether Run asks first to review the bounds and multiplicities, as they are unaccepted. */
     unreviewed,

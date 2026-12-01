@@ -415,20 +415,10 @@ describe("fitInputsKey", () => {
   });
 });
 
-test("algorithm defaults for older state and separates request identities", () => {
+test("every fit asks for the verified method", () => {
   const verified = fitRequest(STATE, models);
-  const legacy = fitRequest(
-    {
-      ...STATE,
-      selection: { ...STATE.selection, algorithm: "legacy-sequential-v1" },
-    },
-    models,
-  );
-  if (!("request" in verified) || !("request" in legacy))
-    throw new Error("blocked");
+  if (!("request" in verified)) throw new Error("blocked");
   expect(verified.request.algorithm).toBe("verified-sequential-v2");
-  expect(legacy.request.algorithm).toBe("legacy-sequential-v1");
-  expect(fitInputsKey(verified.request)).not.toBe(fitInputsKey(legacy.request));
 });
 
 test("explicit fit, calculation and diagram agree on band identity, SI density and absolute mass", () => {

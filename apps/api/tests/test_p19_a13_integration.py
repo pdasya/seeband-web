@@ -12,7 +12,7 @@ from seeband_api.request_checks import MAX_PARAMETERS
 from seeband_core.model_catalog import registry
 from seeband_core.model_interface import CurveRequest
 
-ALGORITHMS = (None, "verified-sequential-v2", "legacy-sequential-v1")
+ALGORITHMS = (None, "verified-sequential-v2")
 
 
 @pytest.fixture(scope="module")
@@ -53,14 +53,10 @@ def test_valid_fit_keeps_selected_method_and_diagnostics(
     last = list(read_events(iter(response.text.splitlines())))[-1]
     assert last["type"] == "done"
     result = last["result"]
-    selected = algorithm or "verified-sequential-v2"
-    assert result["algorithm"] == selected
+    assert result["algorithm"] == "verified-sequential-v2"
     assert result["status"] == "converged"
-    if selected == "verified-sequential-v2":
-        assert result["diagnostics"]["stage_consistent"] is True
-        assert result["diagnostics"]["uncertainty"] == "not_assessed"
-    else:
-        assert "diagnostics" not in result
+    assert result["diagnostics"]["stage_consistent"] is True
+    assert result["diagnostics"]["uncertainty"] == "not_assessed"
 
 
 @pytest.fixture

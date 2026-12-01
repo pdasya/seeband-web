@@ -12,7 +12,8 @@ test("conversion keeps historical bounds and results as provenance, with fresh e
     selection: {
       ...store.getState().selection,
       model: "dpb",
-      algorithm: "legacy-sequential-v1",
+      // As an older file kept it.
+      ...({ algorithm: "legacy-sequential-v1" } as object),
       fitMode: "dpb_s_rho_rh",
       band1Degeneracy: 2,
       band2Degeneracy: 6,
@@ -117,7 +118,7 @@ test("conversion keeps historical bounds and results as provenance, with fresh e
     80,
     "single_valley",
   );
-  expect(converted.selection.algorithm).toBe("verified-sequential-v2");
+  expect("algorithm" in converted.selection).toBe(false);
   expect(converted.parameters.spb_s).toEqual({ band_mass: 3 });
   expect(converted.customBounds).toEqual({
     dpb_s_rho: { B: { lower: 0.9, upper: 1.1 } },

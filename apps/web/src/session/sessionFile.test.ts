@@ -46,7 +46,7 @@ const RESULT: FitResult = {
   parameters: { m_eff: 0.5, band_gap: 900, fermi_energy: -50 },
   status: "converged",
   core_version: "0.3.0",
-  algorithm: "legacy-sequential-v1",
+  algorithm: "verified-sequential-v2",
   parameter_errors: {},
   parameter_status: { m_eff: "estimated" },
   at_bounds: [],
@@ -80,7 +80,6 @@ function session(): SessionState {
     },
     selection: {
       ...store.getState().selection,
-      algorithm: "legacy-sequential-v1",
       model: "dpb",
       fitMode: "dpb_s",
       scattering: null,
@@ -578,3 +577,26 @@ test.each([undefined, "explicit_fermi_v1"] as const)(
     expect(restored.held).toEqual(state.held);
   },
 );
+
+test("a file from the removed legacy method opens with its values and without its fit", async () => {
+  const file = await sessionFile(session(), VERSIONS, () => REQUEST);
+  const content = {
+    ...file.content,
+    selection: {
+      ...file.content.selection,
+      ...({ algorithm: "legacy-sequential-v1" } as object),
+    },
+    fit: {
+      request: REQUEST,
+      result: {
+        ...RESULT,
+        ...({ algorithm: "legacy-sequential-v1" } as object),
+      },
+    },
+  };
+  const restored = restoredSession(content);
+  expect(restored.result).toBeNull();
+  expect(restored.request).toBeNull();
+  expect("algorithm" in restored.selection).toBe(false);
+  expect(restored.parameters).toEqual(file.content.parameters);
+});

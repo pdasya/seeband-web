@@ -179,8 +179,6 @@ export interface Selection {
   fitAbsoluteMass?: boolean;
   /** Original verified session, including its fit, holds, units and bounds. */
   legacySource?: string | undefined;
-  /** Absent in older in-memory state; new requests use the verified method. */
-  algorithm?: Schemas["FitApiRequest"]["algorithm"];
   model: string | null;
   fitMode: string | null;
   scattering: string | null;
@@ -198,31 +196,21 @@ export type IterationParameters = Record<string, number | null>;
  */
 export type FitState =
   | { status: "idle" }
-  | { status: "waiting"; algorithm?: Selection["algorithm"] }
+  | { status: "waiting" }
   | {
       status: "running";
-      algorithm?: Selection["algorithm"];
       iteration: number | null;
       lastParameters: IterationParameters | null;
     }
   | {
       status: "stopped";
-      algorithm?: Selection["algorithm"];
       iteration: number | null;
       lastParameters: IterationParameters | null;
     }
   | { status: "done"; result: FitResult }
   | { status: "failed"; failure: FitFailure };
 
-function supportedSelection(selection: Selection): Selection {
-  return selection.scattering === "ionized" ||
-    (selection.model === "dpb" && selection.parameterization !== undefined)
-    ? { ...selection, algorithm: "verified-sequential-v2" }
-    : selection;
-}
-
 const INITIAL_SELECTION: Selection = {
-  algorithm: "verified-sequential-v2",
   model: null,
   fitMode: null,
   scattering: null,
@@ -448,11 +436,7 @@ export interface SessionState {
     measurement: Measurement,
   ) => void;
   /** Starts a new run, which replaces any other, and returns its id for the calls below. */
-  fitRequested: (
-    fitMode?: string,
-    start?: Record<string, number>,
-    algorithm?: Selection["algorithm"],
-  ) => number;
+  fitRequested: (fitMode?: string, start?: Record<string, number>) => number;
   fitEvent: (run: number, event: FitEvent) => void;
   fitStopped: (run: number) => void;
   fitFailed: (run: number, failure: FitFailure) => void;
@@ -563,16 +547,12 @@ function selectionChange(
   selection: Partial<Selection>,
 ): Partial<SessionState> {
   return {
-    selection: supportedSelection({ ...state.selection, ...selection }),
+    selection: { ...state.selection, ...selection },
     ...(selection.scattering !== undefined &&
     selection.scattering !== state.selection.scattering
       ? { guess: null }
       : {}),
-    fit:
-      state.fit.status === "stopped" &&
-      Object.keys(selection).every((key) => key === "algorithm")
-        ? state.fit
-        : withoutOldResult(state.fit),
+    fit: withoutOldResult(state.fit),
   };
 }
 
@@ -607,20 +587,16 @@ function withFitValues(
 }
 
 function afterEvent(fit: FitState, event: FitEvent): FitState {
-  const algorithm = fitAlgorithm(fit);
-  const provenance = algorithm === undefined ? {} : { algorithm };
   switch (event.type) {
     case "started":
       return {
         status: "running",
-        ...provenance,
         iteration: null,
         lastParameters: null,
       };
     case "iteration":
       return {
         status: "running",
-        ...provenance,
         iteration: event.iteration,
         lastParameters: event.parameters,
       };
@@ -755,7 +731,7 @@ export const createSessionStore = () =>
                         },
                 },
           chartPanels: session.chartPanels,
-          selection: supportedSelection(session.selection),
+          selection: session.selection,
           parameters: session.parameters,
           guessedParameters: session.guessedParameters ?? {},
           customBounds: session.customBounds,
@@ -898,7 +874,7 @@ export const createSessionStore = () =>
                       band2Degeneracy: selection.band2Degeneracy,
                     },
                   },
-            selection: supportedSelection({ ...selection, ...settings, model }),
+            selection: { ...selection, ...settings, model },
             fit: withoutOldResult(state.fit),
           };
         });
@@ -1121,7 +1097,7 @@ export const createSessionStore = () =>
           fit: withoutOldResult(state.fit),
         }));
       },
-      fitRequested: (fitMode, start, algorithm) => {
+      fitRequested: (fitMode, start) => {
         currentRun += 1;
         currentFitMode = fitMode ?? null;
         // A guess wrote the values of its own model only, so a fit of another did not start from it.
@@ -1141,10 +1117,7 @@ export const createSessionStore = () =>
           return {
             // The fit restored from a file is replaced, and with it what the file said of it.
             restored: null,
-            fit: {
-              status: "waiting",
-              ...(algorithm === undefined ? {} : { algorithm }),
-            },
+            fit: { status: "waiting" },
             fitStartValues: start ?? null,
             fitStartNumerical:
               guess?.kind === "applied" &&
@@ -1265,15 +1238,3 @@ export function fitData(
 }
 
 export const useSessionStore = createSessionStore();
-
-/** Provenance belongs to the submitted run; old snapshots without it remain unknown. */
-export function fitAlgorithm(fit: FitState): Selection["algorithm"] {
-  if (fit.status === "done") return fit.result.algorithm;
-  if (
-    fit.status === "waiting" ||
-    fit.status === "running" ||
-    fit.status === "stopped"
-  )
-    return fit.algorithm;
-  return undefined;
-}

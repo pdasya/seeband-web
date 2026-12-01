@@ -23,7 +23,7 @@ import { guessBadge, guessMessages } from "@/model/guessStatus";
 import type { useFitControl } from "@/model/useFitControl";
 import type { useGuess } from "@/model/useGuess";
 import { StatusBadge } from "@/shell/StatusBadge";
-import { fitAlgorithm, type FitState, useSessionStore } from "@/session/store";
+import type { FitState } from "@/session/store";
 import { parameterSymbol } from "@/model/parameters";
 import { formatNumber } from "@/lib/numbers";
 import { STRINGS } from "@/strings";
@@ -45,7 +45,7 @@ export function FitStatusBadge({
 }) {
   const badge =
     guessBadge(guess.outcome, control.fit) ??
-    fitBadge(control.fit, control.iterative, control.threshold);
+    fitBadge(control.fit, control.iterative);
   // Before any fit there is no status to show, only what keeps one from running.
   const missing = badge === null ? missingDataText(control.blocker) : null;
   return (
@@ -207,72 +207,12 @@ export function FitMessages({
   );
 }
 
-/**
- * Explicit method choice is retained with the session and request identity.
- * Explicit bands have only the verified method, so they show no choice at all.
- */
-export function FitAlgorithmControl() {
-  const ionized = useSessionStore(
-    (state) => state.selection.scattering === "ionized",
-  );
-  const explicit = useSessionStore(
-    (state) =>
-      state.selection.model === "dpb" &&
-      state.selection.parameterization !== undefined,
-  );
-  const algorithm = useSessionStore(
-    (state) => state.selection.algorithm ?? "verified-sequential-v2",
-  );
-  const setSelection = useSessionStore((state) => state.setSelection);
-  if (explicit) return null;
-  return (
-    <label className="flex items-center gap-2 text-xs text-muted-foreground">
-      {text.algorithm.label}
-      <select
-        aria-label={text.algorithm.label}
-        value={algorithm}
-        className="rounded-md border bg-background px-2 py-1"
-        onChange={(event) =>
-          setSelection({
-            algorithm:
-              event.target.value === "legacy-sequential-v1"
-                ? "legacy-sequential-v1"
-                : "verified-sequential-v2",
-          })
-        }
-      >
-        <option value="verified-sequential-v2">
-          {text.algorithm.verified}
-        </option>
-        <option value="legacy-sequential-v1" disabled={ionized}>
-          {text.algorithm.legacy}
-        </option>
-      </select>
-      {ionized && <span>{text.algorithm.ionizedVerified}</span>}
-    </label>
-  );
-}
-
 export function NumericalDiagnostics({ fit }: { fit: FitState }) {
   const diagnostics = fit.status === "done" ? fit.result.diagnostics : null;
   const reasons: Record<string, string> = text.diagnostics.terminationReasons;
-  const algorithm = fitAlgorithm(fit);
   const limited = boundLimited(fit);
   return (
     <>
-      {(fit.status === "done" ||
-        fit.status === "running" ||
-        fit.status === "stopped") && (
-        <p className="m-0 text-xs text-muted-foreground">
-          {text.algorithm.provenance(
-            algorithm === "verified-sequential-v2"
-              ? text.algorithm.verified
-              : algorithm === "legacy-sequential-v1"
-                ? text.algorithm.legacy
-                : text.algorithm.unknown,
-          )}
-        </p>
-      )}
       {diagnostics != null && (
         <details className="text-xs text-muted-foreground">
           <summary>{text.diagnostics.title}</summary>

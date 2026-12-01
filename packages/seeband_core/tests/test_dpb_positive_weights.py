@@ -2,7 +2,6 @@
 
 import numpy as np
 import pytest
-from seeband_core import fit_module as fit
 from seeband_core import math_module as te
 
 T = np.array([100.0, 300.0, 800.0])
@@ -84,52 +83,6 @@ def test_positive_channels_reconstruct_transport_and_convex_seebeck(scatter, mas
     assert np.all(np.sign(signed_density[1]) == np.sign(mass))
 
 
-def run_fit(mode, start, bounds, progress=None):
-    data = [T, np.ones(3)] * (3 if mode == "hall" else 2)
-    if mode == "see":
-        return fit.PB_fit().dpb_see_fit(T, np.ones(3), start, bounds, 1.0, progress)
-    args = [*data, start, bounds, [2.0, 0.4, 0.5, 2.0, 2.0, 0.4], ([0.1] * 6, [10.0] * 6)]
-    if mode == "hall":
-        args += [1.0, [[0.1], [10.0]]]
-    function = fit.PB_fit().dpb_see_res_hall_fit if mode == "hall" else fit.PB_fit().dpb_see_res_fit
-    return function(*args, 1.0, "acPh", 0.01, 2, progress=progress)
-
-
-@pytest.mark.parametrize("mode", ["see", "rho", "hall"])
-@pytest.mark.parametrize(
-    "mass,bounds",
-    [
-        (0.0, ([-3, -1000, -1000], [3, 1000, 1000])),
-        (-1.0, ([0, -1000, -1000], [3, 1000, 1000])),
-        (1.0, ([-3, -1000, -1000], [0, 1000, 1000])),
-        (float("nan"), ([-3, -1000, -1000], [3, 1000, 1000])),
-    ],
-)
-def test_invalid_branch_starts_are_explicit(mode, mass, bounds):
-    with pytest.raises(ValueError, match="carrier branch"):
-        run_fit(mode, [mass, 300.0, -200.0], bounds)
-
-
-@pytest.mark.parametrize("mode", ["see", "rho", "hall"])
-@pytest.mark.parametrize("mass", [-1.0, 1.0])
-def test_actual_solver_never_evaluates_the_other_branch(monkeypatch, mode, mass):
-    # A linear surrogate drives real SciPy toward an optimum on the forbidden branch.
-    # Intercept the observable seam, leaving bounds, solver and iterative stages real.
-    seen = []
-
-    def observable(t, value, gap, ef, *args, **kwargs):
-        seen.append(value)
-        assert value * mass > 0
-        return np.full_like(t, value)
-
-    monkeypatch.setattr(te, "dpb_see_vs_temp", observable)
-    monkeypatch.setattr(te, "dpb_see_vs_temp_single_scatter", observable)
-    progress = fit.FitProgress(held={"res": frozenset({0, 1}), "hall": frozenset({0})})
-    result = run_fit(mode, [mass, 300.0, -200.0], ([-3, 0, -500], [3, 500, -100]), progress)
-    assert result[0] * mass > 0
-    assert len(seen) > 1
-
-
 @pytest.mark.parametrize("mass", [-2.0, 2.0])
 def test_seebeck_only_positive_weights_reconstruct_for_nonunit_degeneracy(mass):
     args = (T, mass, 300.0, -200.0, 3.0)
@@ -156,17 +109,9 @@ def test_band_removal_recovers_first_channel_transport(scatter, mass):
     np.testing.assert_allclose(total, band1, rtol=1e-12)
 
 
-@pytest.mark.parametrize("mass", [-1e-30, 1e-30])
-def test_tiny_nonzero_start_is_accepted_without_a_mass_scale_floor(monkeypatch, mass):
-    monkeypatch.setattr(te, "dpb_see_vs_temp", lambda t, *args, **kwargs: np.ones_like(t))
-    progress = fit.FitProgress(held={"see": frozenset({0, 1, 2})})
-    result = run_fit("see", [mass, 300.0, -200.0], ([-3, 0, -500], [3, 500, -100]), progress)
-    assert result[0] == mass
-
-
 @pytest.mark.parametrize("mode_id", ["dpb_s", "dpb_s_rho", "dpb_s_rho_rh"])
 @pytest.mark.parametrize("mass", [-1.7, 1.7])
-@pytest.mark.parametrize("algorithm", ["legacy-sequential-v1", "verified-sequential-v2"])
+@pytest.mark.parametrize("algorithm", ["verified-sequential-v2"])
 def test_physical_synthetic_fit_recovers_mass_and_curve(mode_id, mass, algorithm):
     from seeband_core.model_catalog import registry
     from seeband_core.model_interface import Bounds, CurveRequest, FitRequest, Measurement

@@ -318,6 +318,7 @@ const isSelection = shape({
   netElectronDensityPerM3: optional(isNumber),
   fitAbsoluteMass: optional(isBoolean),
   legacySource: optional(isString),
+  // Files saved before the legacy method was removed may name either method.
   algorithm: optional(oneOf("verified-sequential-v2", "legacy-sequential-v1")),
   model: orNull(isString),
   fitMode: orNull(isString),
@@ -472,6 +473,12 @@ export async function readSessionFile(
 /** What a checked file gives the store to restore. */
 export function restoredSession(content: SessionContent): RestoredSession {
   const compatible = historicalIonizedControls(content);
+  // A fit by the removed legacy method, or by a server too old to name its method, cannot be
+  // run again, so the session opens with its values and without that result.
+  const fit =
+    content.fit?.result.algorithm === "verified-sequential-v2"
+      ? content.fit
+      : null;
   return {
     dataMode: content.dataMode,
     data: content.data,
@@ -479,16 +486,23 @@ export function restoredSession(content: SessionContent): RestoredSession {
     otherSource: content.otherSource,
     chartPanels: content.chartPanels,
     savedModelSettings: content.savedModelSettings,
-    selection: content.selection,
+    selection: currentSelection(content.selection),
     parameters: compatible.parameters,
     guessedParameters: content.guessedParameters ?? {},
     customBounds: compatible.customBounds,
     held: content.held,
     interpolationEnabled: content.interpolation.enabled,
     fitStart: content.fitStart,
-    result: content.fit?.result ?? null,
-    request: content.fit?.request ?? null,
+    result: fit?.result ?? null,
+    request: fit?.request ?? null,
   };
+}
+
+/** A file's selection without the fitting method an older file kept with it. */
+export function currentSelection(selection: Selection): Selection {
+  const current: Selection & { algorithm?: string } = { ...selection };
+  delete current.algorithm;
+  return current;
 }
 
 /** Restore controls without rewriting the saved fit or its original submitted inputs. */

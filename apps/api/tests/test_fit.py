@@ -156,7 +156,6 @@ def test_result_equals_the_core(
     assert body["parameter_status"] == dict(expected.parameter_status)
     assert set(body["parameter_status"]) == set(body["parameters"])
     assert body["uncertainty"] == "not_assessed"
-    assert body["last_changes"] == dict(expected.last_changes)
 
     if mode.iterative:
         assert updates
@@ -171,7 +170,7 @@ def test_result_equals_the_core(
         ]
 
 
-def test_a_fermi_energy_inside_the_gap_is_not_determined(client: TestClient) -> None:
+def test_a_fermi_energy_inside_the_gap_is_flagged(client: TestClient) -> None:
     """R7, the review's s13 cases: E_F in the DPB gap with m_eff > 0 has no effect on S."""
     start = default_start(_mode("dpb", "dpb_s")) | {
         "m_eff": 1.2,
@@ -183,11 +182,9 @@ def test_a_fermi_energy_inside_the_gap_is_not_determined(client: TestClient) -> 
         _body(
             start=start,
             held=["m_eff", "band_gap"],
-            algorithm="legacy-sequential-v1",
         ),
     )
 
-    assert result["parameter_status"]["fermi_energy"] == "not_determined"
     assert result["parameter_status"]["m_eff"] == "held"
     assert "fermi_energy_in_gap" in result["known_issues"]
 
@@ -275,7 +272,6 @@ def test_no_root_at_the_start_ends_with_a_failed_fit(
     assert result["parameters"] == start
 
 
-@pytest.mark.parametrize("algorithm", ["verified-sequential-v2", "legacy-sequential-v1"])
 @pytest.mark.parametrize(
     ("model", "mode", "start"),
     [
@@ -284,17 +280,12 @@ def test_no_root_at_the_start_ends_with_a_failed_fit(
     ],
 )
 def test_zero_start_mass_selects_no_carrier_branch(
-    client: TestClient, algorithm: str, model: str, mode: str, start: dict[str, float]
+    client: TestClient, model: str, mode: str, start: dict[str, float]
 ) -> None:
-    result = _result(client, _body(model, mode, start=start) | {"algorithm": algorithm})
+    result = _result(client, _body(model, mode, start=start))
 
     assert result["status"] == "failed"
-    # The legacy Seebeck-only SPB fit has no branch check, so the solver reports the zero mass.
-    assert result["message"] == (
-        "The fit started from a zero band mass, which has no finite chemical potential."
-        if (model, algorithm) == ("spb", "legacy-sequential-v1")
-        else "The start values do not fit the bounds."
-    )
+    assert result["message"] == "The start values do not fit the bounds."
     assert result["parameters"] == start
 
 
@@ -787,22 +778,19 @@ def test_example_request_is_a_fit_the_api_accepts(client: TestClient) -> None:
 def test_algorithm_defaults_to_verified_and_rejects_unknown() -> None:
     body = _body("spb", "spb_s")
     assert FitApiRequest.model_validate(body).algorithm == "verified-sequential-v2"
-    assert (
-        FitApiRequest.model_validate(body | {"algorithm": "legacy-sequential-v1"}).algorithm
-        == "legacy-sequential-v1"
-    )
-    with pytest.raises(ValueError):
-        FitApiRequest.model_validate(body | {"algorithm": "unknown"})
+    for algorithm in ("legacy-sequential-v1", "unknown"):
+        with pytest.raises(ValueError):
+            FitApiRequest.model_validate(body | {"algorithm": algorithm})
 
 
 def test_algorithm_reaches_core_request() -> None:
     from seeband_api.fit import _to_core_request
 
-    for algorithm in ("verified-sequential-v2", "legacy-sequential-v1"):
-        _, request = _to_core_request(
-            FitApiRequest.model_validate(_body("spb", "spb_s", algorithm=algorithm)), 10000
-        )
-        assert request.algorithm == algorithm
+    _, request = _to_core_request(
+        FitApiRequest.model_validate(_body("spb", "spb_s", algorithm="verified-sequential-v2")),
+        10000,
+    )
+    assert request.algorithm == "verified-sequential-v2"
 
 
 def test_verified_metadata_survives_the_done_event() -> None:
@@ -848,26 +836,10 @@ def test_unknown_algorithm_is_refused_before_the_stream(client: TestClient) -> N
     assert response.headers["content-type"].startswith("application/json")
 
 
-@pytest.mark.parametrize("algorithm", ["verified-sequential-v2", "legacy-sequential-v1"])
-def test_stream_reports_selected_algorithm(client: TestClient, algorithm: str) -> None:
-    result = _result(client, _body("spb", "spb_s", algorithm=algorithm))
-    assert result["algorithm"] == algorithm
-    if algorithm == "verified-sequential-v2":
-        assert result["diagnostics"]["uncertainty"] == "not_assessed"
-    else:
-        assert "diagnostics" not in result
-
-
-def test_legacy_response_retains_the_historical_degeneracy_flag() -> None:
-    result = FitResult(
-        {"m_eff": 3.0},
-        "converged",
-        known_issues=("dpb_loop_degeneracy",),
-        algorithm="legacy-sequential-v1",
-    )
-    response = _to_response(result)
-    assert response.algorithm == "legacy-sequential-v1"
-    assert "dpb_loop_degeneracy" in response.known_issues
+def test_stream_reports_the_algorithm(client: TestClient) -> None:
+    result = _result(client, _body("spb", "spb_s"))
+    assert result["algorithm"] == "verified-sequential-v2"
+    assert result["diagnostics"]["uncertainty"] == "not_assessed"
 
 
 def test_a_fit_error_event_gives_at_most_50_details() -> None:

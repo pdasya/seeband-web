@@ -439,7 +439,7 @@ test("a fit whose values read past the bounds goes on, and only the next is stop
   await expect(
     page
       .locator('[data-slot="badge"]')
-      .filter({ hasText: /^Stopped by its rule/ }),
+      .filter({ hasText: /^Numerically settled/ }),
   ).toBeVisible();
   await expect(run(page)).toBeDisabled();
   await expect(

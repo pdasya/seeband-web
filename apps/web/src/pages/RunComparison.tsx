@@ -47,7 +47,7 @@ import { STRINGS } from "@/strings";
 import { Subscripted } from "@/lib/subscripts";
 
 const text = STRINGS.runs;
-const { data: dataText, model: modelText, fit: fitText } = STRINGS;
+const { data: dataText, model: modelText } = STRINGS;
 
 function scatteringName(id: string | null): string {
   if (id === null) {
@@ -136,24 +136,12 @@ function statusText(run: FitRun, mode: FitModeDescription | undefined) {
   const badge = fitBadge(
     { status: "done", result: run.result },
     mode?.iterative === true,
-    mode?.threshold ?? null,
   );
   if (badge === null) {
     return text.none;
   }
   const words = STRINGS.status[badge.status];
   return badge.detail === undefined ? words : `${words} ${badge.detail}`;
-}
-
-function methodText(run: FitRun): string {
-  switch (run.result.algorithm) {
-    case "verified-sequential-v2":
-      return fitText.algorithm.verified;
-    case "legacy-sequential-v1":
-      return fitText.algorithm.legacy;
-    default:
-      return fitText.algorithm.unknown;
-  }
 }
 
 function rangeText(run: FitRun): string {
@@ -394,7 +382,6 @@ export function RunComparison() {
       a: a.interpolation.enabled ? text.on : text.off,
       b: b.interpolation.enabled ? text.on : text.off,
     },
-    { label: text.method, a: methodText(a), b: methodText(b) },
     {
       label: text.coreVersion,
       a: a.result.core_version ?? text.none,

@@ -328,11 +328,7 @@ export function ResultsPage() {
   const exporter = useExport();
   const report = useReport({ mode, measured, derived });
   const reportStatusId = useId();
-  const badge = fitBadge(
-    fit,
-    mode?.iterative === true,
-    mode?.threshold ?? null,
-  );
+  const badge = fitBadge(fit, mode?.iterative === true);
   const title = <title>{`${text.pageTitle} · ${STRINGS.appName}`}</title>;
 
   if (!summed || model === undefined || mode === undefined) {

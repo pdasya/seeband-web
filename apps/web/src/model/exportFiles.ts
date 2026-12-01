@@ -14,7 +14,6 @@ import {
 } from "@/model/resultSummary";
 import type { FitModeDescription } from "@/model/selection";
 import {
-  fitAlgorithm,
   type FitState,
   type Quantity,
   type Selection,
@@ -196,15 +195,16 @@ export function exportHeader(context: ExportContext): string[] {
         ]
       : []),
     fitLine(context.fit),
-    // Only with no fit is the method chosen what a fit would run with. A fit that ran without
-    // saying its method stays unknown rather than taking the one chosen since.
-    context.fit.status === "idle"
-      ? text.header.algorithmChosen(
-          context.selection.algorithm ?? fitText.algorithm.unknown,
-        )
-      : fitText.algorithm.provenance(
-          fitAlgorithm(context.fit) ?? fitText.algorithm.unknown,
-        ),
+    // The method of a fit that ran, which the app always asks for.
+    ...(context.fit.status === "idle"
+      ? []
+      : [
+          fitText.algorithm.provenance(
+            context.fit.status === "done"
+              ? (context.fit.result.algorithm ?? fitText.algorithm.unknown)
+              : "verified-sequential-v2",
+          ),
+        ]),
     ...(context.fit.status === "done" && context.fit.result.diagnostics != null
       ? [
           fitText.diagnostics.termination(

@@ -165,6 +165,7 @@ test.each(["legacy", "plain-spb", "values", "bounds-only", "settings-only"])(
     }
     const result = {
       status: "converged" as const,
+      algorithm: "verified-sequential-v2" as const,
       parameters: { fermi_energy: 30 },
       parameter_errors: {},
       at_bounds: [],

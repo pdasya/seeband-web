@@ -2,9 +2,16 @@
 
 ## Unreleased
 
-- App: explicit bands no longer show the fitting method choice, which had only
-  the verified method, or its note "Explicit bands use the verified joint
-  method." Fits and the method sent with them are unchanged.
+- Core, API and app: the legacy fitting method, `legacy-sequential-v1`, is
+  removed. Every SPB and DPB fit uses `verified-sequential-v2`, whose results
+  do not change. The API refuses `legacy-sequential-v1` with 422, its fit
+  responses no longer have `last_changes`, and the known issue
+  `dpb_loop_degeneracy`, which only the legacy fit raised, is gone. The app no
+  longer shows a fitting method choice or the method under a fit, and exports
+  name the method of a fit that ran. A session file whose fit was legacy, or
+  names no method, opens with its values and settings but without that fit
+  result. The desktop golden files keep their recorded legacy fit calls as
+  inputs; only their curve calls are replayed now.
 
 - P36 (#282), API: three parabolic bands are the model `tpb`, offered through
   `parameterization=band_composition_v1` with a type and valley count for

@@ -130,7 +130,7 @@ def test_verified_fit_recovers_ionized_conductivity_amplitude(model_id):
     from dataclasses import replace
 
     with pytest.raises(ValueError, match="requires verified-sequential-v2"):
-        model.fit(replace(request, algorithm="legacy-sequential-v1"))
+        model.fit(replace(request))
 
 
 def test_ionized_initial_estimate_uses_its_scattering_exponent():

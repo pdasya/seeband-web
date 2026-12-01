@@ -637,74 +637,34 @@ describe("the parameters as CSV", () => {
   });
 });
 
-test("export retains the result algorithm independently of current settings", () => {
+test("export names the method of the fit that ran", () => {
   const lines = exportHeader({
     ...CONTEXT,
-    selection: { ...SELECTION, algorithm: "verified-sequential-v2" },
     fit: {
       status: "done",
-      result: { ...RESULT, algorithm: "legacy-sequential-v1" },
+      result: { ...RESULT, algorithm: "verified-sequential-v2" },
     },
   });
-  expect(lines).toContain("Fitting method: legacy-sequential-v1");
+  expect(lines).toContain("Fitting method: verified-sequential-v2");
   expect(exportHeader(CONTEXT)).toContain("Fitting method: Unknown");
 });
 
-test.each(["legacy-sequential-v1", "verified-sequential-v2"] as const)(
-  "stopped %s endpoint keeps submitted provenance when the method selector changes",
-  (algorithm) => {
-    const store = createSessionStore();
-    const run = store.getState().fitRequested("dpb_s", { m_eff: 1 }, algorithm);
-    expect(exportHeader({ ...CONTEXT, fit: store.getState().fit })).toContain(
-      `Fitting method: ${algorithm}`,
-    );
-    store.getState().fitEvent(run, { type: "started" });
-    store.getState().fitEvent(run, {
-      type: "iteration",
-      iteration: 1,
-      parameters: { m_eff: 0.5 },
-    });
-    expect(exportHeader({ ...CONTEXT, fit: store.getState().fit })).toContain(
-      `Fitting method: ${algorithm}`,
-    );
-    store.getState().fitStopped(run);
-    store.getState().setSelection({
-      algorithm:
-        algorithm === "legacy-sequential-v1"
-          ? "verified-sequential-v2"
-          : "legacy-sequential-v1",
-    });
-    expect(store.getState().fit.status).toBe("stopped");
-    expect(
-      exportHeader({
-        ...CONTEXT,
-        selection: store.getState().selection,
-        fit: store.getState().fit,
-      }),
-    ).toContain(`Fitting method: ${algorithm}`);
-  },
-);
-
-test("with no fit, the header names the method chosen, as not yet run", () => {
-  expect(
-    exportHeader({
-      ...CONTEXT,
-      selection: { ...SELECTION, algorithm: "legacy-sequential-v1" },
-      fit: { status: "idle" },
-    }),
-  ).toContain(
-    "Fitting method chosen, no fit ran with it: legacy-sequential-v1",
+test("a stopped fit names the method the app asked for", () => {
+  const store = createSessionStore();
+  const run = store.getState().fitRequested("dpb_s", { m_eff: 1 });
+  store.getState().fitEvent(run, { type: "started" });
+  store.getState().fitStopped(run);
+  expect(exportHeader({ ...CONTEXT, fit: store.getState().fit })).toContain(
+    "Fitting method: verified-sequential-v2",
   );
 });
 
-test("historical stopped state without provenance remains unknown", () => {
+test("with no fit, the header names no method", () => {
   expect(
-    exportHeader({
-      ...CONTEXT,
-      selection: { ...SELECTION, algorithm: "verified-sequential-v2" },
-      fit: { status: "stopped", iteration: 1, lastParameters: { m_eff: 0.5 } },
-    }),
-  ).toContain("Fitting method: Unknown");
+    exportHeader({ ...CONTEXT, fit: { status: "idle" } }).some((line) =>
+      line.startsWith("Fitting method"),
+    ),
+  ).toBe(false);
 });
 
 test("explicit parameter CSV carries typed density identity, and SPB exports omit DPB history", () => {

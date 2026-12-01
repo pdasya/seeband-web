@@ -180,7 +180,6 @@ export const STRINGS = {
     interpolation: "Interpolation",
     on: "on",
     off: "off",
-    method: "Fitting method",
     coreVersion: "Core version",
     status: "Status",
     iterations: "Iterations",
@@ -631,9 +630,6 @@ export const STRINGS = {
     settledAtBound: "Settled at a bound",
     stalled: "Numerical fit stalled",
     notDetermined: "Parameters not uniquely determined",
-    converged: "Stopped by its rule",
-    // A single-pass legacy fit: its solver returned, with no rule of the fit's own to name.
-    finished: "Solver finished",
     iterationLimit: "Iteration limit reached",
     stopped: "Stopped",
     failed: "Failed",
@@ -641,10 +637,6 @@ export const STRINGS = {
   },
   fit: {
     algorithm: {
-      label: "Fitting method",
-      ionizedVerified: "Ionized impurity fitting uses the verified method.",
-      verified: "Verified sequential",
-      legacy: "Legacy sequential (reproduce earlier results)",
       unknown: "Unknown",
       provenance: (algorithm: string) => `Fitting method: ${algorithm}`,
     },
@@ -848,9 +840,6 @@ export const STRINGS = {
     queued: "waiting in the queue",
     atIteration: (iteration: number) => `iteration ${String(iteration)}`,
     stoppedAt: (iteration: number) => `at iteration ${String(iteration)}`,
-    convergedIn: (iterations: number) => `in ${String(iterations)} iter.`,
-    stopRule: (percent: string) =>
-      `(each parameter changed by at most ${percent} % in the last iteration)`,
     resultFailed: "The fit could not finish. Change the values, and try again.",
     // The API's fixed text for a fit that ends without a result.
     resultFailures: {
@@ -922,8 +911,6 @@ export const STRINGS = {
     },
     knownIssueOther: "A known error applies to this result.",
     knownIssueTexts: {
-      "known_issue.dpb_loop_degeneracy":
-        "In the legacy method with N₂/N₁ other than 1, the fit returns m₂/m₁ times N₂/N₁, so the value shown can leave its bounds. The bounds and the at-bound mark apply before that factor.",
       "known_issue.collapsed_m_eff":
         "With m₂/m₁ near 0, the fit can be poorly conditioned. The data may not determine the band parameters separately, and results can differ between machines.",
       "known_issue.fermi_energy_in_gap":
@@ -989,8 +976,6 @@ export const STRINGS = {
         api === null
           ? `SeeBand Web ${app}`
           : `SeeBand Web ${app}, API ${api} when exported`,
-      algorithmChosen: (algorithm: string) =>
-        `Fitting method chosen, no fit ran with it: ${algorithm}`,
       date: (date: string) => `Exported ${date}`,
       demo: "Demo data: synthetic, made with the DPB model and noise. Not a measurement.",
       model: (model: string, mode: string) =>
@@ -1136,21 +1121,11 @@ export const STRINGS = {
       accepted: (valleys: boolean) =>
         `Accepted by the user before the fit: these bounds${valleys ? " and the valley multiplicities N₁ and N₂" : ""}. This records what the fit assumes, not that the model describes the sample`,
       held: (symbols: string) => `Held at their values: ${symbols}`,
-      massBranch:
-        "The legacy loop also keeps m2/m1 on the sign of its start, and with N2/N1 other than 1 its bounds apply to m2/m1 divided by N2/N1",
       rmse: (quantity: string, value: string, unit: string, fitted: boolean) =>
         `RMSE ${quantity} of the ${fitted ? "fitted curve" : "curve of the values in use"}: ${value} ${unit}`,
       notFinite: "not finite",
       rmseFailed:
         "RMSE not given: the server could not calculate the curve for it when this file was made",
-      stopRule: (percent: string, limit: number | null) =>
-        limit === null
-          ? `Stop rule: each parameter of the loop changed by at most ${percent} % in an iteration`
-          : `Stop rule: each parameter of the loop changed by at most ${percent} % in an iteration, within ${String(limit)} iterations`,
-      lastChanges: (changes: string) =>
-        `Relative changes the stop rule compared in the last iteration: ${changes}`,
-      limitBands:
-        "At the iteration limit the loop fits S once more after these changes, so m2/m1, E_g and E_F are from that last Seebeck stage",
       summary: (
         symbol: string,
         unit: string,
@@ -1317,17 +1292,6 @@ export const STRINGS = {
         `Finds ${symbols}, in each of ${String(iterations)} ${iterations === 1 ? "iteration" : "iterations"}`,
       converged: "Stopped by its rule",
       convergedText: "The fit met its stop rule.",
-      convergedBelow: (percent: string, iterations: number | null) =>
-        iterations === null
-          ? `The legacy fit met its stop rule: each parameter of its loop changed by at most ${percent} %.`
-          : `The legacy fit met its stop rule: each parameter of its loop changed by at most ${percent} % in iteration ${String(iterations)}.`,
-      changes: (listed: string) =>
-        `The changes in its last iteration: ${listed}.`,
-      limitBands:
-        "At the limit it fitted S once more after these, so m₂/m₁, E_g and E_F are from that last stage.",
-      above: (percent: string, symbols: string) =>
-        `Above ${percent} %: ${symbols}.`,
-      notFinite: "not finite",
       done: "Done",
       singlePass: "One pass: this fit mode does not iterate.",
       limit: "Iteration limit",

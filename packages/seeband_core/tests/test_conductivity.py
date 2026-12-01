@@ -168,7 +168,6 @@ def _fit(resistivity: Any) -> dict[str, float]:
             {"seebeck": seebeck.measurements["seebeck"], "resistivity": resistivity},
             default_start(mode),
             scattering="acPh",
-            algorithm="legacy-sequential-v1",
         ),
         lambda *_: None,
     )

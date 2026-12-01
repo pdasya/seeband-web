@@ -18,7 +18,6 @@ To remove a flag once its error is fixed, delete its entry and its row here, and
 
 | Id                            | Severity   | Where                                                                                                                    | Fixed by |
 | ----------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------ | -------- |
-| `dpb_loop_degeneracy`         | caution    | explicit legacy iterative DPB fits, when N2/N1 is not 1                                                                  | #85      |
 | `collapsed_m_eff`             | unreliable | DPB, legacy and explicit, when \|m₂/m₁\| is below 1e-5, as on `02_SiP` (D19)                                             | #107     |
 | `fermi_energy_in_gap`         | caution    | DPB with a positive valence–conduction gap, when E_F is in the gap or at either edge                                     | #107     |
 | `no_chemical_potential`       | unreliable | SPB, when the Fermi energy is outside the band                                                                           | #106     |
@@ -41,7 +40,7 @@ The DPB Hall-prefactor flag was removed by [P2](dpb-hall-prefactor.md), which co
 
 P3 (#82) removes the acPhDis curve-scale flag: derived curves now convert the dimensionless 300 K ratios C and D to temperature scales consistently with resistivity. P11 separately repairs the grid-dependent total-Seebeck weight (#102).
 
-P6 fixes the S-only part of #85: fitting and drawing now pass the same internal mass R/N to the numerical model. The S-only mismatch flag is removed. P19 completes the iterative-mode coordinate correction for `verified-sequential-v2`; `dpb_loop_degeneracy` remains a caution for explicit legacy fits. See [the mass convention and validation](dpb-s-degeneracy.md).
+P6 fixes the S-only part of #85: fitting and drawing now pass the same internal mass R/N to the numerical model. The S-only mismatch flag is removed. P19 completes the iterative-mode coordinate correction for `verified-sequential-v2`. The legacy fit and its caution `dpb_loop_degeneracy` were removed later. See [the mass convention and validation](dpb-s-degeneracy.md).
 
 P13 removes `negative_m_eff_weight` and corrects the longitudinal DPB mass
 weights to use |r| in every scattering mode. Signed carrier density and Hall
@@ -83,8 +82,8 @@ final-stage fit consistency and physical acceptance remain separate. See
 [P13 positive-weight correction](dpb-positive-weights.md).
 
 Core0.2.0's verified-sequential-v2 completes the P6 public-coordinate correction
-and omits dpb_loop_degeneracy on its fit results. The registry entry remains
-for explicit legacy-sequential-v1 reproduction. Small-mass warnings remain
+and omits dpb_loop_degeneracy on its fit results. That entry was removed with
+legacy-sequential-v1. Small-mass warnings remain
 heuristic inference cautions, not a mass floor or proof that a channel vanished.
 Verified diagnostics separately report numerical checks and detected structural
 nonidentifiability; absence of a structural warning is not a full P23 analysis.

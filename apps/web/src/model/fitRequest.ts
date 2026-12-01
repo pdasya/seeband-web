@@ -140,9 +140,7 @@ export function fitRequest(
 
   return {
     request: {
-      algorithm: isExplicitDpb(selection)
-        ? "verified-sequential-v2"
-        : (selection.algorithm ?? "verified-sequential-v2"),
+      algorithm: "verified-sequential-v2",
       model: model.id,
       ...explicitDpbInputs(selection),
       fit_mode: mode.id,

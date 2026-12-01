@@ -6,16 +6,13 @@ P8, P11, P13, P14, P17, P20 and P26 expectations are recorded separately; deskto
 kept.
 docs/golden-results.md gives the measured differences.
 
-CURVE_TOLERANCE is tight, because curves are direct calculations. FIT_TOLERANCE is looser, because
-fits depend on the solver. A small change can stay within FIT_TOLERANCE, but the curves catch it.
-
-Some fits are not reproducible across versions: see UNSTABLE_02 and deviation D19.
+CURVE_TOLERANCE is tight, because curves are direct calculations. The recorded desktop fits were of
+the legacy method, which the port no longer has, so their calls are inputs here and not replayed.
 
 The replay goes through the model interface, so it also checks SPB and DPB in band_models. Recorded
 calls name their arguments through the core's signatures, in recorded_arguments. When a refactor
 renames a function or drops an argument, update these and leave the pinned fixtures unchanged. The
-input tests call the core directly, through core_arguments and invoke_core. The test of
-spb_see_res_hall_fit has no recorded call, so it names the function and its argument order itself.
+input tests call the core directly, through core_arguments and invoke_core.
 """
 
 import contextlib
@@ -42,7 +39,6 @@ from seeband_core.model_interface import (
     CurveKind,
     CurveRequest,
     FitRequest,
-    FitResult,
     Measurement,
     Quantity,
 )
@@ -50,7 +46,6 @@ from seeband_core.model_interface import (
 GOLDEN = Path(__file__).parent / "fixtures" / "golden"
 EXAMPLES = ["01_Fe2VAl09Si01", "02_SiP", "03_AWI32_SI"]
 CURVE_TOLERANCE = 1e-9
-FIT_TOLERANCE = 1e-5
 P14_CURVE_DELTA_RTOL = 3e-5
 P14_FIT_DELTA_RTOL = 1e-4
 # P20 moved k_B from CODATA 2014 to the exact SI value (3.5e-7 relative) and m_e to CODATA 2022
@@ -82,26 +77,12 @@ ARRAY_ARGUMENTS = {
 }
 # Fits that the desktop called with print_info as a further positional argument.
 POSITIONAL_ARGUMENTS = {"dpb_see_res_fit": 12, "dpb_see_res_hall_fit": 16}
-# These fits are not stable across versions or machines (D19).
-UNSTABLE_02 = {
-    ("dpb_s", None),
-    ("dpb_s_rho", "acPh"),
-    ("dpb_s_rho", "dis"),
-    ("dpb_s_rho", "acPhDis"),
-    ("dpb_s_rho_rh", "acPh"),
-    ("dpb_s_rho_rh", "acPhDis"),
-    ("d1", "dis"),
-}
 COLLAPSED_M_EFF = 1e-5
 # The G minimum case on 01 is not credible either, and differs by about 1e-4.
 D1_01_TOLERANCE = 1e-3
 D1_01_DIS_FIT = "01_Fe2VAl09Si01-d1-dis-thread-dpb_see_res_hall_fit"
-# E_F on 02_SiP with SPB S falls from 100 to 3.76 with solver warnings. It differed by 3.4e-6 on a
-# Mac, and by 1.8e-5 and 2.8e-5 in two Linux CI runs, so it varies between runs of the same code.
-SPB_S_02_TOLERANCE = 1e-4
-# Public methods with no recorded call. The fit is unreachable on the desktop because of D2, and
-# is_accuracy_reached is covered through the fits that call it.
-NOT_COVERED = {"spb_see_res_hall_fit", "is_accuracy_reached"}
+# Public methods with no recorded call.
+NOT_COVERED: set[str] = set()
 
 
 def recorded_calls() -> Iterator[tuple[str, str, str | None, str, dict[str, Any]]]:
@@ -120,6 +101,8 @@ def recorded_calls() -> Iterator[tuple[str, str, str | None, str, dict[str, Any]
 
 
 CALLS = list(recorded_calls())
+# The legacy fits these files record were removed from the port, so only the curve calls replay.
+CURVE_CALLS = [case for case in CALLS if not case[4]["function"].endswith("_fit")]
 CALL_IDS = [
     f"{example}-{mode}-{scattering}-{source}-{call['function']}"
     for example, mode, scattering, source, call in CALLS
@@ -259,49 +242,11 @@ def assert_recorded_replay(
     call: dict[str, Any],
     *,
     expected: Any = None,
-    allow_d1_budget_exit: bool = False,
 ) -> None:
     """Compare original inputs with a model replay baseline, including failures."""
     if expected is None:
         expected = regression_expected(identifier, scattering, call)
-    if call["function"].endswith("_fit"):
-        result = replay_fit(mode, call)
-        budget_exit = allow_d1_budget_exit and result.status == "iteration_limit"
-        if budget_exit:
-            assert identifier == D1_01_DIS_FIT
-            budget = default_registry.get("dpb").describe().fit_mode("dpb_s_rho_rh").max_iterations
-            assert budget is not None and result.iterations == budget, result
-        elif allow_d1_budget_exit and expected["status"] == "iteration_limit":
-            # P20 recorded this case at the sweep limit; a machine that converges before it, as
-            # CI does, passes the same collapse, bound and parameter checks.
-            assert result.status == "converged", result
-            assert_fit_iterations(identifier, mode, scattering, result, expected["iterations"])
-        else:
-            assert result.status == expected["status"], result
-            assert_fit_iterations(identifier, mode, scattering, result, expected["iterations"])
-        assert result.message == expected["message"]
-        assert result.parameters.keys() == expected["parameters"].keys()
-        if result.status == "converged" or budget_exit:
-            expected_values = [
-                expected["parameters"][name] for name in FIT_RESULT_NAMES[call["function"]]
-            ]
-            named_case = assert_named_fit_case(
-                identifier, mode, scattering, call, result, expected_values
-            )
-        else:
-            named_case = False
-        if not named_case:
-            assert result.parameters == pytest.approx(
-                expected["parameters"], rel=FIT_TOLERANCE, abs=1e-9
-            )
-        else:
-            # Parameters outside the recorded fitted vector (such as band_mass)
-            # retain their original P8 comparison contract.
-            for name in result.parameters.keys() - FIT_RESULT_NAMES[call["function"]]:
-                assert result.parameters[name] == pytest.approx(
-                    expected["parameters"][name], rel=FIT_TOLERANCE, abs=1e-9
-                )
-    elif "error_type" in expected:
+    if "error_type" in expected:
         with pytest.raises(ValueError) as caught:
             replay(mode, scattering, call)
         assert type(caught.value).__name__ == expected["error_type"]
@@ -617,24 +562,77 @@ CURVE_KINDS: dict[str, CurveKind] = {
 SPB_SCATTERING = ("A", "C", "F")
 DPB_BANDS = ("m_eff", "band_gap", "fermi_energy")
 DPB_SCATTERING = ("A", "B", "C", "D", "F", "G")
-# The order of each fit's recorded result.
-FIT_RESULT_NAMES = {
-    "spb_see_fit": ("fermi_energy",),
-    "spb_see_res_fit": ("fermi_energy", *SPB_SCATTERING),
-    "dpb_see_fit": DPB_BANDS,
-    "dpb_see_res_fit": (*DPB_BANDS, *DPB_SCATTERING),
-    "dpb_see_res_hall_fit": (*DPB_BANDS, *DPB_SCATTERING, "m1"),
+
+
+# The arguments of the desktop's legacy fits, which the core no longer has, so that a recorded fit
+# can still give the inputs of a verified fit.
+LEGACY_FIT_ARGUMENTS = {
+    "spb_see_fit": (
+        "temp_list",
+        "see_list",
+        "band_mass",
+        "initial_fermi_energy",
+        "limits_fermi_energy",
+    ),
+    "dpb_see_fit": ("temp_list", "see_list", "initial_parameter", "limits", "degen"),
+    "spb_see_res_fit": (
+        "temp_see_list",
+        "see_list",
+        "temp_res_list",
+        "res_list",
+        "band_mass",
+        "initial_fermi_energy",
+        "limits_fermi_energy",
+        "initial_parameter_res",
+        "limits_res",
+        "scatter_type",
+    ),
+    "dpb_see_res_fit": (
+        "temp_see_list",
+        "see_list",
+        "temp_res_list",
+        "res_list",
+        "initial_parameter_see",
+        "limits_see",
+        "initial_parameter_res",
+        "limits_res",
+        "degen",
+        "scatter_type",
+        "threshold",
+        "max_num_iterations",
+    ),
+    "dpb_see_res_hall_fit": (
+        "temp_see_list",
+        "see_list",
+        "temp_res_list",
+        "res_list",
+        "temp_hall_list",
+        "hall_list",
+        "initial_parameter_see",
+        "limits_see",
+        "initial_parameter_res",
+        "limits_res",
+        "initial_mass1",
+        "limits_mass1",
+        "degen",
+        "scatter_type",
+        "threshold",
+        "max_num_iterations",
+    ),
 }
 
 
 def recorded_arguments(call: dict[str, Any]) -> dict[str, Any]:
     """Name a recorded call's arguments from the core's signature, without print_info."""
-    function = getattr(fit_module.PB_fit, call["function"])
     args, kwargs = core_arguments(
         call["function"],
         json.loads(json.dumps(call["args"])),
         json.loads(json.dumps(call["kwargs"])),
     )
+    if call["function"] in LEGACY_FIT_ARGUMENTS:
+        names = LEGACY_FIT_ARGUMENTS[call["function"]]
+        return dict(zip(names, args, strict=False)) | kwargs
+    function = getattr(fit_module.PB_fit, call["function"])
     return dict(inspect.signature(function).bind(None, *args, **kwargs).arguments)
 
 
@@ -690,7 +688,6 @@ def fit_request(fit_mode: str, call: dict[str, Any]) -> FitRequest:
         bounds,
         a.get("scatter_type"),
         band_2_degeneracy=a.get("degen", 1.0),
-        algorithm="legacy-sequential-v1",
     )
 
 
@@ -723,27 +720,11 @@ def curve_request(fit_mode: str, scattering: str | None, call: dict[str, Any]) -
     )
 
 
-@cache
-def _recorded_fit(mode: str, serialized_call: str) -> FitResult:
-    # Multiple assertions inspect each deterministic replay; execute that fit once.
-    fit_mode = "dpb_s_rho_rh" if mode == "d1" else mode
-    model = default_registry.get(fit_mode.partition("_")[0])
-    return model.fit(fit_request(fit_mode, json.loads(serialized_call)))
-
-
-def replay_fit(mode: str, call: dict[str, Any]) -> FitResult:
-    return copy.deepcopy(_recorded_fit(mode, json.dumps(call, sort_keys=True)))
-
-
 def replay(mode: str, scattering: str | None, call: dict[str, Any]) -> Any:
     """Run a recorded desktop call through the model interface, and return it in recorded order."""
     function = call["function"]
     if function == "get_parabolic_band":
         return list(parabolic_band(*call["args"]))
-    if function.endswith("_fit"):
-        result = replay_fit(mode, call)
-        assert result.status == "converged"
-        return [result.parameters[name] for name in FIT_RESULT_NAMES[function]]
     fit_mode = "dpb_s_rho_rh" if mode == "d1" else mode
     model = default_registry.get(fit_mode.partition("_")[0])
     curve = model._calculate_with_bipolar(curve_request(fit_mode, scattering, call))
@@ -781,113 +762,11 @@ def assert_close(actual: Any, expected: Any, tolerance: float) -> None:
             assert x == y or (math.isnan(x) and math.isnan(y)), f"value {index}: {x} vs {y}"
 
 
-def bounds_received(function: str, args: list[Any]) -> list[tuple[float, float]]:
-    """Return the bounds of each parameter in result order, from a recorded DPB fit call."""
-    arrays = ARRAY_ARGUMENTS[function]
-    see = args[arrays + 1]
-    pairs = list(zip(see[0], see[1], strict=True))
-    if function != "dpb_see_fit":
-        res = args[arrays + 3]
-        pairs += list(zip(res[0], res[1], strict=True))
-    if function == "dpb_see_res_hall_fit":
-        pairs.append((args[arrays + 5][0][0], args[arrays + 5][1][0]))
-    return pairs
-
-
-def assert_named_fit_case(
-    identifier: str,
-    mode: str,
-    scattering: str | None,
-    call: dict[str, Any],
-    result: FitResult,
-    expected: Any,
-) -> bool:
-    """Apply the existing machine-dependent fit policies to either reference source."""
-    values = [result.parameters[name] for name in FIT_RESULT_NAMES[call["function"]]]
-    if identifier.startswith("02_SiP-") and (mode, scattering) in UNSTABLE_02:
-        recorded = list(flat(expected))
-        assert len(values) == len(recorded)
-        assert all(math.isfinite(value) for value in values[:3])
-        assert "collapsed_m_eff" in result.known_issues
-        assert abs(values[0]) < COLLAPSED_M_EFF
-        assert_close(values[1:3], recorded[1:3], FIT_TOLERANCE)
-        bounds = bounds_received(call["function"], call["args"])
-        for value, (lower, upper) in zip(values[:3], bounds[:3], strict=True):
-            assert lower <= value <= upper
-    elif identifier.startswith("01_Fe2VAl09Si01-") and mode == "d1":
-        try:
-            recorded = list(flat(expected))
-            if scattering == "dis" and abs(recorded[0]) < COLLAPSED_M_EFF:
-                # Owner-approved unsupported-case contract: Mac and Linux
-                # disagree in scattering AND rho, so neither is a numeric oracle.
-                # Preserve all other comparisons and expose the unreliable state.
-                # The collapsed mass is about 1e-10, where the solver stops by
-                # rounding: 9.995e-11 on a Mac, 9.89e-11 on some Linux runners. It
-                # is checked as collapsed and at its bound below, not by value.
-                names = FIT_RESULT_NAMES[call["function"]]
-                stable = [
-                    index for index, name in enumerate(names) if name not in {"F", "G", "m_eff"}
-                ]
-                assert_close(
-                    [values[index] for index in stable],
-                    [recorded[index] for index in stable],
-                    D1_01_TOLERANCE,
-                )
-                assert all(math.isfinite(value) for value in values)
-                assert 0 < result.parameters["m_eff"] < COLLAPSED_M_EFF
-                assert "collapsed_m_eff" in result.known_issues
-                assert "hall_dis_no_reference" in result.known_issues
-                assert "m_eff" in result.at_bounds
-                bounds = bounds_received(call["function"], call["args"])
-                for value, (lower, upper) in zip(values, bounds, strict=True):
-                    assert lower <= value <= upper
-            else:
-                assert_close(values, expected, D1_01_TOLERANCE)
-        except AssertionError as error:
-            error.add_note(f"D1 fitted parameters: {dict(result.parameters)!r}")
-            raise
-    elif identifier.startswith("02_SiP-") and mode == "spb_s":
-        assert_close(values, expected, SPB_S_02_TOLERANCE)
-    else:
-        return False
-    return True
-
-
-def assert_fit_iterations(
-    identifier: str,
-    mode: str,
-    scattering: str | None,
-    result: FitResult,
-    expected: int | None,
-) -> None:
-    if result.status == "converged" and (
-        (identifier.startswith("02_SiP-") and (mode, scattering) in UNSTABLE_02)
-        or (
-            identifier.startswith("01_Fe2VAl09Si01-")
-            and mode == "d1"
-            and scattering == "dis"
-            and 0 < result.parameters.get("m_eff", math.inf) < COLLAPSED_M_EFF
-            and "collapsed_m_eff" in result.known_issues
-            and "m_eff" in result.at_bounds
-        )
-    ):
-        fit_mode = "dpb_s_rho_rh" if mode == "d1" else mode
-        description = default_registry.get("dpb").describe().fit_mode(fit_mode)
-        if description.iterative:
-            assert type(result.iterations) is int
-            assert description.max_iterations is not None
-            assert 1 <= result.iterations <= description.max_iterations
-        else:
-            assert result.iterations is None
-    else:
-        assert result.iterations == expected
-
-
 @pytest.mark.filterwarnings("ignore")
 @pytest.mark.parametrize(
     ("example", "mode", "scattering", "source", "call"),
-    CALLS,
-    ids=CALL_IDS,
+    CURVE_CALLS,
+    ids=[i for i, case in zip(CALL_IDS, CALLS, strict=True) if case in CURVE_CALLS],
 )
 def test_replay_matches_current_expectations(
     example: str, mode: str, scattering: str | None, source: str, call: dict[str, Any]
@@ -900,7 +779,6 @@ def test_replay_matches_current_expectations(
         scattering,
         call,
         expected=expected,
-        allow_d1_budget_exit=identifier == D1_01_DIS_FIT,
     )
     if call["function"] == "get_parabolic_band":
         # P17 replaces the desktop's sketch with E = ħ²k²/(2m); the desktop recording keeps only
@@ -953,7 +831,8 @@ def same_value(first: Any, second: Any) -> bool:
 
 def calls_with_distinct_inputs() -> list[dict[str, Any]]:
     distinct = {
-        json.dumps([call["function"], call["args"], call["kwargs"]]): call for *_, call in CALLS
+        json.dumps([call["function"], call["args"], call["kwargs"]]): call
+        for *_, call in CURVE_CALLS
     }
     return list(distinct.values())
 
@@ -974,23 +853,6 @@ def test_recorded_calls_leave_their_inputs_unchanged(call: dict[str, Any]) -> No
 def first_call(document: dict[str, Any], function: str) -> dict[str, Any]:
     calls = (call for run in document["runs"] for call in run["calls"])
     return next(call for call in calls if call["function"] == function and "error" not in call)
-
-
-@pytest.mark.filterwarnings("ignore")
-@pytest.mark.parametrize("scatter_type", ["acPh", "dis", "acPhDis"])
-def test_spb_hall_fit_leaves_its_inputs_unchanged(scatter_type: str) -> None:
-    # This fit has no recorded call (D2), so its arguments are built from other recorded fits. A
-    # signed physical mass and bounds stay on the valence-band branch.
-    document = json.loads((GOLDEN / "03_AWI32_SI.json").read_text(encoding="utf-8"))
-    data = first_call(document, "dpb_see_res_hall_fit")["args"][:6]
-    start = first_call(document, "spb_see_res_fit")["args"][5:9]
-    args, kwargs = core_arguments(
-        "spb_see_res_hall_fit", [*data, *start, [-1.5], ([-10.0], [-0.1]), scatter_type], {}
-    )
-    args_before = copy.deepcopy(args)
-    result = invoke_core("spb_see_res_hall_fit", args, kwargs)
-    assert len(result) == 5
-    assert same_value(args, args_before)
 
 
 def count_function_entries(node: Any) -> int:
@@ -1015,11 +877,6 @@ def test_coverage_of_public_methods_is_as_documented() -> None:
     }
     called = {call["function"] for *_, call in CALLS}
     assert public - called == NOT_COVERED
-
-
-def test_unstable_list_only_holds_cases_that_exist() -> None:
-    found = {(mode, scattering) for example, mode, scattering, *_ in CALLS if example == "02_SiP"}
-    assert UNSTABLE_02 <= found
 
 
 @pytest.mark.parametrize(
@@ -1047,215 +904,3 @@ def test_verified_sip_reports_a_collapsed_band_and_large_resistivity_error(
     assert residuals["resistivity"].relative_l2 == pytest.approx(resistivity_error, abs=5e-5)
     for name, bound in request.bounds.items():
         assert bound.lower <= result.parameters[name] <= bound.upper
-
-
-@pytest.mark.parametrize(
-    ("energy", "accepted"),
-    [(3.7588615470073488, True), (3.758784715324298 * 1.001, False)],
-)
-def test_p8_spb_sip_uses_the_existing_cross_platform_fit_contract(
-    monkeypatch: pytest.MonkeyPatch, energy: float, accepted: bool
-) -> None:
-    identifier = "02_SiP-spb_s-None-thread-spb_see_fit"
-    call = CALLS[CALL_IDS.index(identifier)][-1]
-    expected = p8_results()[p8_key(identifier, call)]
-    result = FitResult(
-        expected["parameters"] | {"fermi_energy": energy},
-        "converged",
-        iterations=expected["iterations"],
-        message=expected["message"],
-    )
-    monkeypatch.setattr(f"{__name__}.replay_fit", lambda *args: result)
-    if accepted:
-        assert_recorded_replay(identifier, "spb_s", None, call)
-    else:
-        with pytest.raises(AssertionError):
-            assert_recorded_replay(identifier, "spb_s", None, call)
-
-
-@pytest.mark.parametrize(
-    "change", ["allowed", "mass", "gap", "fermi", "warning", "status", "message"]
-)
-def test_p8_d19_keeps_the_existing_physical_and_failure_checks(
-    monkeypatch: pytest.MonkeyPatch, change: str
-) -> None:
-    identifier = "02_SiP-dpb_s_rho-acPh-thread-dpb_see_res_fit"
-    call = CALLS[CALL_IDS.index(identifier)][-1]
-    expected = p8_results()[p8_key(identifier, call)]
-    parameters = dict(expected["parameters"])
-    # D19 already permits machine-dependent scattering after the mass collapses.
-    parameters["A"] = 40000.0
-    if change == "mass":
-        parameters["m_eff"] = COLLAPSED_M_EFF
-    elif change == "gap":
-        parameters["band_gap"] *= 1.001
-    elif change == "fermi":
-        parameters["fermi_energy"] *= 1.001
-    result = FitResult(
-        parameters,
-        "failed" if change == "status" else "converged",
-        iterations=1,
-        message="unexpected failure" if change == "message" else expected["message"],
-        known_issues=() if change == "warning" else ("collapsed_m_eff",),
-    )
-    monkeypatch.setattr(f"{__name__}.replay_fit", lambda *args: result)
-    if change == "allowed":
-        assert_recorded_replay(identifier, "dpb_s_rho", "acPh", call, expected=expected)
-    else:
-        with pytest.raises(AssertionError):
-            assert_recorded_replay(identifier, "dpb_s_rho", "acPh", call, expected=expected)
-
-
-@pytest.mark.parametrize("iterations", [0, 1, 1000, 1001, None, 1.5])
-def test_d19_iterations_stay_within_the_existing_mode_budget(iterations: Any) -> None:
-    result = FitResult({}, "converged", iterations=iterations)
-    if type(iterations) is int and 1 <= iterations <= 1000:
-        assert_fit_iterations("02_SiP-dpb_s_rho-acPh-thread", "dpb_s_rho", "acPh", result, 3)
-    else:
-        with pytest.raises(AssertionError):
-            assert_fit_iterations("02_SiP-dpb_s_rho-acPh-thread", "dpb_s_rho", "acPh", result, 3)
-
-
-def test_stable_iterations_remain_exact_and_noniterative_d19_remains_none() -> None:
-    with pytest.raises(AssertionError):
-        assert_fit_iterations(
-            "01_Fe2VAl09Si01-dpb_s_rho-acPh-thread",
-            "dpb_s_rho",
-            "acPh",
-            FitResult({}, "converged", iterations=2),
-            3,
-        )
-    with pytest.raises(AssertionError):
-        assert_fit_iterations(
-            "02_SiP-dpb_s-None-thread",
-            "dpb_s",
-            None,
-            FitResult({}, "converged", iterations=1),
-            None,
-        )
-
-
-@pytest.mark.parametrize("iterations", [0, 1, 4, 5, 20, 21, 1000, None, 1.5])
-def test_collapsed_d1_iterations_respect_the_existing_budget(iterations: Any) -> None:
-    result = FitResult(
-        {"m_eff": 1e-10},
-        "converged",
-        iterations=iterations,
-        at_bounds=("m_eff",),
-        known_issues=("collapsed_m_eff", "hall_dis_no_reference"),
-    )
-    budget = default_registry.get("dpb").describe().fit_mode("dpb_s_rho_rh").max_iterations
-    assert budget is not None
-    if type(iterations) is int and 1 <= iterations <= budget:
-        assert_fit_iterations("01_Fe2VAl09Si01-d1-dis-thread", "d1", "dis", result, 4)
-    else:
-        with pytest.raises(AssertionError):
-            assert_fit_iterations("01_Fe2VAl09Si01-d1-dis-thread", "d1", "dis", result, 4)
-
-
-@pytest.mark.parametrize("missing", ["collapse", "reference", "bound"])
-def test_collapsed_d1_requires_its_diagnostics(missing: str) -> None:
-    identifier = D1_01_DIS_FIT
-    call = CALLS[CALL_IDS.index(identifier)][-1]
-    expected = p13_results()[p8_key(identifier, call)]
-    result = FitResult(
-        expected["parameters"],
-        "converged",
-        iterations=5,
-        at_bounds=() if missing == "bound" else ("m_eff",),
-        known_issues=tuple(
-            flag
-            for flag in ("collapsed_m_eff", "hall_dis_no_reference")
-            if flag
-            != {"collapse": "collapsed_m_eff", "reference": "hall_dis_no_reference"}.get(missing)
-        ),
-    )
-    with pytest.raises(AssertionError):
-        assert_named_fit_case(
-            identifier,
-            "d1",
-            "dis",
-            call,
-            result,
-            [expected["parameters"][name] for name in FIT_RESULT_NAMES[call["function"]]],
-        )
-
-
-@pytest.mark.parametrize(
-    "change",
-    [
-        "allowed",
-        "mass",
-        "gap",
-        "fermi",
-        "inactive",
-        "F_nan",
-        "F_bound",
-        "G_bound",
-        "status",
-        "message",
-    ],
-)
-def test_collapsed_d1_diagnostic_contract_preserves_its_remaining_checks(
-    monkeypatch: pytest.MonkeyPatch, change: str
-) -> None:
-    identifier = D1_01_DIS_FIT
-    call = CALLS[CALL_IDS.index(identifier)][-1]
-    expected = p13_results()[p8_key(identifier, call)]
-    # Complete endpoint from Linux CI run 43693830497. Its rho differs from
-    # the Mac capture; the owner approved diagnostic, not numeric, compatibility.
-    parameters = expected["parameters"] | {
-        "m_eff": 9.990967570731526e-11,
-        "band_gap": -525.9005993887968,
-        "fermi_energy": -165.18934125746262,
-        "F": 7.99175119920054e-08,
-        "G": 1.0005501718892844,
-    }
-    if change == "mass":
-        parameters["m_eff"] = -parameters["m_eff"]
-    elif change == "gap":
-        parameters["band_gap"] *= 1.01
-    elif change == "fermi":
-        parameters["fermi_energy"] *= 1.01
-    elif change == "inactive":
-        parameters["A"] *= 2
-    elif change == "F_nan":
-        parameters["F"] = float("nan")
-    elif change == "F_bound":
-        parameters["F"] = -1.0
-    elif change == "G_bound":
-        parameters["G"] = 201.0
-    result = FitResult(
-        parameters,
-        "failed" if change == "status" else "converged",
-        iterations=5,
-        message="unexpected failure" if change == "message" else None,
-        at_bounds=("m_eff", "F", "m1"),
-        known_issues=("collapsed_m_eff", "hall_dis_no_reference"),
-    )
-    monkeypatch.setattr(f"{__name__}.replay_fit", lambda *args: result)
-    if change == "allowed":
-        assert_recorded_replay(identifier, "d1", "dis", call)
-    else:
-        with pytest.raises(AssertionError):
-            assert_recorded_replay(identifier, "d1", "dis", call)
-
-
-@pytest.mark.parametrize("remaining_sweeps", [0, 1])
-def test_p14_d1_budget_exit_requires_the_full_budget(monkeypatch, remaining_sweeps):
-    call = CALLS[CALL_IDS.index(D1_01_DIS_FIT)][-1]
-    expected = current_regression_expected(D1_01_DIS_FIT, "dis", call)
-    budget = default_registry.get("dpb").describe().fit_mode("dpb_s_rho_rh").max_iterations
-    assert budget is not None
-    result = FitResult(
-        expected["parameters"],
-        "iteration_limit",
-        iterations=budget - remaining_sweeps,
-        known_issues=("collapsed_m_eff", "hall_dis_no_reference"),
-        at_bounds=("m_eff",),
-    )
-    monkeypatch.setattr(f"{__name__}.replay_fit", lambda *args: result)
-    with pytest.raises(AssertionError) if remaining_sweeps else contextlib.nullcontext():
-        assert_recorded_replay(
-            D1_01_DIS_FIT, "d1", "dis", call, expected=expected, allow_d1_budget_exit=True
-        )

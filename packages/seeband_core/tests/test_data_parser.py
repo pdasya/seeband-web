@@ -390,7 +390,6 @@ def test_a_fit_from_lab_units_equals_the_fit_from_si(
                 {quantity: table.measurements[quantity] for quantity, table in tables.items()},  # type: ignore[index]
                 default_start(mode),
                 scattering="acPh",
-                algorithm="legacy-sequential-v1",
             ),
             lambda *_: None,
         )

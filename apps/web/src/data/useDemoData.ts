@@ -133,7 +133,6 @@ export async function applyDemo(
             band1Degeneracy: band1,
             band2Degeneracy: band2,
             fitAbsoluteMass: false,
-            algorithm: "verified-sequential-v2" as const,
           }
         : {}),
     });
