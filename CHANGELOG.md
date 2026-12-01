@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- P36 (#282), API: three parabolic bands are the model `tpb`, offered through
+  `parameterization=band_composition_v1` with a type and valley count for
+  each band. Calculations, curves of each band, the band diagram, RMSE at the
+  measured temperatures and a new fit, `joint-least-squares-v1`: one bounded
+  least-squares problem over every fitted quantity with the fixed SI residual
+  scales of the verified fit. A fit whose identifiability assessment finds a
+  parameter not determined now ends with the new status `not_determined`
+  ("Parameters not uniquely determined") rather than as converged. On
+  synthetic three-band data with Hall it recovers every free parameter to
+  10⁻⁸ relative; on an exactly flat case (three CB bands at one edge with
+  m₁, M₂ and b₂ free) it reports `not_determined` with the near-coincident
+  caution. Ionized impurities answer 422 `three_band_ionized_unavailable`.
+  `GET /api/models` without that parameterization is unchanged, and the app
+  does not list three bands yet, so no existing result changes.
+
 - P36 (#282), core only: `seeband_core.band_composition` computes one to
   three explicit parabolic bands from one zero-temperature Fermi energy, with
   one μ(T), the channel weight $(N_i/N_1)(b_i/M_i)$, and S, ρ, R_H and the

@@ -223,12 +223,12 @@ a different definition from B.
 [Majdi et al.](https://doi.org/10.1002/adts.202000103) ·
 [Chasapis et al.](https://doi.org/10.1103/PhysRevB.91.085207).
 
-## Three parabolic bands (core only)
+## Three parabolic bands (API only)
 
 The calculation core can compute one to three explicit parabolic bands from
 one zero-temperature Fermi energy
-([#282](https://github.com/pdasya/seeband-web/issues/282)). The app does not
-offer it yet, and a physicist has not yet confirmed its equations or the
+([#282](https://github.com/pdasya/seeband-web/issues/282)). The API offers
+three bands as the model `tpb`; the app does not offer it yet, and a physicist has not yet confirmed its equations or the
 meaning of $b_i$. Each band has a type (VB or CB), a signed edge offset from
 band 1, a single-valley mass $m_i=m_1M_i$ and a positive integer valley count
 $N_i$ excluding spin. One chemical potential μ(T) keeps the carrier excess
@@ -275,6 +275,18 @@ summed density of states and weight. Near coincident edges these directions
 can be close to flat. When all bands are of one type and their edges lie
 within a given energy scale, the core lists them so that a result can carry a
 caution. A coincident pair next to a band at another edge is not flagged.
+
+**How three bands are fitted.** The fit, `joint-least-squares-v1`, is one
+bounded least-squares problem over every measured quantity of the mode, from
+the researcher's start values and bounds, with no initial guess. Each residual
+is in SI units times a fixed scale: $10^6$ for S in V/K, $10^8$ for ρ in Ω·m
+and $10^{10}$ for $R_H$ in m³/C, the scales of the verified two-band fit.
+$m_1$ is fitted only with Hall data, and $b_2$, $b_3$ only with resistivity.
+At the result, the local identifiability assessment looks at the same
+residuals. When it finds a parameter the data do not determine, the fit
+reports _Parameters not uniquely determined_ instead of a settled result:
+the values are then one point of a set that fits as well. Its other
+parameters keep their own statuses, which are conditional on that one.
 
 ## Band diagram
 

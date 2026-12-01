@@ -221,6 +221,15 @@ test("verified numerical settlement and stalling remain distinct", () => {
   ).toEqual({ status: "stalled" });
 });
 
+test("a joint fit with undetermined parameters never reads as settled (#282)", () => {
+  expect(
+    fitBadge(
+      done({ algorithm: "joint-least-squares-v1", status: "not_determined" }),
+      false,
+    ),
+  ).toEqual({ status: "notDetermined" });
+});
+
 test("a converged verified fit that its bounds limit is a warning, not a settled fit (#325)", () => {
   const diagnostics = {
     termination: "conditional_stage_optima",

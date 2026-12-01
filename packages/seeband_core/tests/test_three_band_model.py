@@ -1,0 +1,274 @@
+"""P36 (#282): three parabolic bands behind the model interface, and the joint fit."""
+
+import numpy as np
+import pytest
+from seeband_core.band_composition import UnsupportedCompositionError, composition_curves
+from seeband_core.model_interface import (
+    BandDiagramRequest,
+    BandStructure,
+    Bounds,
+    CurveRequest,
+    FitRequest,
+    Measurement,
+)
+from seeband_core.model_registry import _check
+from seeband_core.three_band_model import (
+    NEAR_COINCIDENT_EDGES,
+    ThreeBandModel,
+    composition_from,
+)
+
+MODEL = ThreeBandModel()
+MIXED = BandStructure(("vb", "cb", "vb"), (2, 6, 3))
+TRUE = {
+    "fermi_energy": -200.0,
+    "b2.edge_offset_k": 600.0,
+    "b3.edge_offset_k": -400.0,
+    "b1.mass_me": 1.2,
+    "b2.mass_ratio": 0.7,
+    "b3.mass_ratio": 1.5,
+    "b2.weight": 1.0,
+    "b3.weight": 1.0,
+    "A": 5e4,
+    "F": 200.0,
+    "b1.crossover_ratio": 0.8,
+    "b2.crossover_ratio": 1.2,
+    "b3.crossover_ratio": 1.0,
+}
+QUANTITY_KEYS = {
+    "seebeck": "seebeck_v_per_k",
+    "resistivity": "resistivity_ohm_m",
+    "hall": "hall_m3_per_c",
+}
+T = np.linspace(100.0, 800.0, 15)
+
+
+def curves(fit_mode, kind="measured", scattering="acPh", parameters=TRUE, structure=MIXED):
+    request = CurveRequest(
+        fit_mode, parameters, 100.0, 800.0, 15, scattering, kind, band_structure=structure
+    )
+    return MODEL.calculate(request)
+
+
+def measurements(fit_mode, parameters=TRUE, structure=MIXED, noise=0.0):
+    found = curves(fit_mode, parameters=parameters, structure=structure).curves
+    rng = np.random.default_rng(3)
+    return {
+        q: Measurement(T, found[k] * (1 + noise * rng.standard_normal(len(T))))
+        for q, k in QUANTITY_KEYS.items()
+        if k in found
+    }
+
+
+def test_the_description_passes_the_registry_checks_and_has_no_ionized():
+    description = MODEL.describe()
+    _check(description)
+    assert [m.id for m in description.fit_modes] == ["tpb_s", "tpb_s_rho", "tpb_s_rho_rh"]
+    for mode in description.fit_modes:
+        assert "ionized" not in mode.scattering
+    roles = {m.id: {p.name: p.role for p in m.parameters} for m in description.fit_modes}
+    assert roles["tpb_s"]["b2.weight"] == "fixed"
+    assert roles["tpb_s_rho"]["b2.weight"] == "fitted"
+    assert roles["tpb_s_rho"]["b1.mass_me"] == "fixed"
+    assert roles["tpb_s_rho_rh"]["b1.mass_me"] == "fitted"
+    # acPh + dis S-only ignores bᵢ, so it is not a parameter there.
+    s_only = description.fit_mode("tpb_s")
+    assert "b2.weight" not in {p.name for p in s_only.parameters_for("acPhDis")}
+
+
+def test_ionized_is_refused_for_three_bands():
+    with pytest.raises(UnsupportedCompositionError) as refused:
+        curves("tpb_s_rho", scattering="ionized")
+    assert refused.value.code == "three_band_ionized_unavailable"
+
+
+def test_a_band_structure_with_three_bands_is_required():
+    with pytest.raises(ValueError, match="three bands"):
+        curves("tpb_s", structure=None)
+    with pytest.raises(ValueError, match="three bands"):
+        curves("tpb_s", structure=BandStructure(("vb", "cb"), (1, 1)))
+
+
+@pytest.mark.parametrize("scattering", ["acPh", "dis", "acPhDis"])
+def test_every_curve_kind_comes_from_one_forward_calculation(scattering):
+    fit_mode = MODEL.describe().fit_mode("tpb_s_rho_rh")
+    composition = composition_from(MIXED, TRUE)
+    amplitude = TRUE["F"] if scattering == "dis" else TRUE["A"]
+    direct = composition_curves(composition, T, scattering, "s_rho_hall", amplitude)
+    measured = curves("tpb_s_rho_rh", scattering=scattering).curves
+    for q, key in QUANTITY_KEYS.items():
+        np.testing.assert_array_equal(measured[key], direct[key], err_msg=q)
+    by_band = curves("tpb_s_rho_rh", "seebeck_by_band", scattering).curves
+    np.testing.assert_allclose(sum(by_band.values()), direct["seebeck_v_per_k"], rtol=1e-14)
+    sigma = curves("tpb_s_rho_rh", "electrical_conductivity_by_band", scattering).curves
+    np.testing.assert_allclose(
+        sum(sigma.values()), direct["electrical_conductivity_s_per_m"], rtol=1e-14
+    )
+    carriers = curves("tpb_s_rho_rh", "carrier_concentration_by_band", scattering).curves
+    signs = np.sign([np.mean(v) for v in carriers.values()])
+    np.testing.assert_array_equal(signs, [-1, 1, -1])
+    kappa = curves("tpb_s_rho_rh", "thermal_conductivity", scattering).curves
+    lorenz = curves("tpb_s_rho_rh", "lorenz_number", scattering).curves
+    np.testing.assert_allclose(
+        kappa["thermal_conductivity_w_per_m_k"],
+        direct["electrical_conductivity_s_per_m"] * lorenz["lorenz_number_w_ohm_per_k2"] * T,
+        rtol=1e-14,
+    )
+    for kind in fit_mode.curve_kinds:
+        assert all(
+            np.isfinite(v).all() for v in curves("tpb_s_rho_rh", kind, scattering).curves.values()
+        )
+
+
+def test_s_only_offers_its_curves_and_refuses_the_others():
+    measured = curves("tpb_s").curves
+    assert list(measured) == ["seebeck_v_per_k"]
+    with pytest.raises(ValueError, match="has no curve"):
+        curves("tpb_s", "electrical_conductivity")
+
+
+def test_the_band_diagram_draws_three_bands_and_the_fermi_energy():
+    result = MODEL.band_diagram(BandDiagramRequest("tpb_s", TRUE, band_structure=MIXED))
+    assert set(result.curves) == {
+        "band_1_energy_k",
+        "band_2_energy_k",
+        "band_3_energy_k",
+        "fermi_energy_k",
+    }
+    middle = len(result.wavevector_nm_inv) // 2
+    assert result.curves["band_2_energy_k"][middle] == pytest.approx(600.0)
+    assert result.curves["band_3_energy_k"][middle] == pytest.approx(-400.0)
+    # VB curves down, CB up.
+    assert result.curves["band_1_energy_k"][0] < 0 < result.curves["band_2_energy_k"][0] - 600
+    assert result.reference_mass_assumed
+
+
+FREE_BOUNDS = {
+    "fermi_energy": Bounds(-1000, 1000),
+    "b2.edge_offset_k": Bounds(-3000, 3000),
+    "b3.edge_offset_k": Bounds(-3000, 3000),
+    "b1.mass_me": Bounds(0.1, 10),
+    "b2.mass_ratio": Bounds(0.05, 20),
+    "b3.mass_ratio": Bounds(0.05, 20),
+    "A": Bounds(1e3, 1e6),
+}
+
+
+def test_the_joint_fit_recovers_synthetic_parameters_with_hall():
+    start = TRUE | {
+        "fermi_energy": -150.0,
+        "b2.edge_offset_k": 500.0,
+        "b3.edge_offset_k": -300.0,
+        "b1.mass_me": 1.0,
+        "b2.mass_ratio": 1.0,
+        "b3.mass_ratio": 1.0,
+        "A": 3e4,
+    }
+    request = FitRequest(
+        "tpb_s_rho_rh",
+        measurements("tpb_s_rho_rh"),
+        {k: v for k, v in start.items() if not k.endswith("crossover_ratio") and k != "F"},
+        FREE_BOUNDS,
+        "acPh",
+        held=frozenset({"b2.weight", "b3.weight"}),
+        band_structure=MIXED,
+    )
+    result = MODEL.fit(request)
+    assert result.status == "converged"
+    assert result.algorithm == "joint-least-squares-v1"
+    for name in FREE_BOUNDS:
+        assert result.parameters[name] == pytest.approx(TRUE[name], rel=1e-8, abs=1e-6), name
+        assert result.parameter_status[name] == "estimated"
+    assert result.parameter_status["b2.weight"] == "held"
+    assert result.diagnostics is not None
+    assert result.diagnostics.identifiability is not None
+    assert not result.diagnostics.identifiability.rank_deficient
+
+
+def test_a_fit_on_an_exact_flat_direction_is_not_reported_as_converged():
+    """CB×3 at one edge, Hall, with m₁, M₂ and b₂ free: the direction of TDD §6.1 is exact."""
+    structure = BandStructure(("cb", "cb", "cb"), (2, 3, 1))
+    truth = TRUE | {
+        "fermi_energy": 700.0,
+        "b2.edge_offset_k": 0.0,
+        "b3.edge_offset_k": 0.0,
+        "b1.mass_me": 1.0,
+        "b2.mass_ratio": 1.4,
+        "b3.mass_ratio": 2.0,
+        "A": 1e5,
+    }
+    truth = {k: v for k, v in truth.items() if not k.endswith("crossover_ratio") and k != "F"}
+    data = measurements("tpb_s_rho_rh", truth, structure, noise=1e-3)
+    free = {
+        "b1.mass_me": Bounds(0.1, 10),
+        "b2.mass_ratio": Bounds(0.05, 20),
+        "b2.weight": Bounds(0.5, 2),
+    }
+    request = FitRequest(
+        "tpb_s_rho_rh",
+        data,
+        truth | {"b1.mass_me": 0.9, "b2.mass_ratio": 1.2, "b2.weight": 1.05},
+        free,
+        "acPh",
+        held=frozenset(set(truth) - set(free)),
+        band_structure=structure,
+    )
+    result = MODEL.fit(request)
+    assert result.status == "not_determined"
+    assert result.message == "Parameters not uniquely determined"
+    assert "not_determined" in {result.parameter_status[n] for n in free}
+    assert NEAR_COINCIDENT_EDGES in result.known_issues
+
+
+@pytest.mark.parametrize(
+    "change, message",
+    [
+        ({"bounds": {}}, "Choose fit bounds"),
+        ({"held": frozenset({"b1.mass_me"})}, "does not fit"),
+        ({"algorithm": "legacy-sequential-v1"}, "legacy"),
+        ({"measurements": {}}, "needs seebeck"),
+        ({"start": TRUE | {"b2.mass_ratio": 50.0}}, "within its bounds"),
+        ({"scattering": "ionized"}, "not available"),
+    ],
+)
+def test_invalid_fit_requests_are_refused(change, message):
+    base = dict(
+        fit_mode="tpb_s_rho",
+        measurements=measurements("tpb_s_rho"),
+        start={k: v for k, v in TRUE.items() if not k.endswith("crossover_ratio") and k != "F"},
+        bounds={
+            "fermi_energy": Bounds(-1000, 1000),
+            "b2.edge_offset_k": Bounds(-3000, 3000),
+            "b3.edge_offset_k": Bounds(-3000, 3000),
+            "b2.mass_ratio": Bounds(0.05, 20),
+            "b3.mass_ratio": Bounds(0.05, 20),
+            "b2.weight": Bounds(0.5, 2),
+            "b3.weight": Bounds(0.5, 2),
+            "A": Bounds(1e3, 1e6),
+        },
+        scattering="acPh",
+        band_structure=MIXED,
+    )
+    base |= change
+    with pytest.raises(ValueError, match=message):
+        MODEL.fit(FitRequest(**base))
+
+
+def test_a_start_outside_the_model_fails_without_values_from_the_fit():
+    structure = BandStructure(("cb", "cb", "cb"), (1, 1, 1))
+    start = {k: v for k, v in TRUE.items() if not k.endswith("crossover_ratio") and k != "F"}
+    start |= {"fermi_energy": -900.0, "b2.edge_offset_k": 100.0, "b3.edge_offset_k": 200.0}
+    del start["A"]
+    data = measurements("tpb_s", TRUE | {"fermi_energy": 300.0}, structure)
+    request = FitRequest(
+        "tpb_s",
+        data,
+        start,
+        {"fermi_energy": Bounds(-1000, 1000), "b2.mass_ratio": Bounds(0.05, 20)},
+        "acPh",
+        held=frozenset({"b2.edge_offset_k", "b3.edge_offset_k", "b3.mass_ratio"}),
+        band_structure=structure,
+    )
+    result = MODEL.fit(request)
+    assert result.status == "failed"
+    assert result.parameters == start

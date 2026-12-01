@@ -10,6 +10,7 @@ const VARIANTS = {
   settled: "neutral",
   settledAtBound: "warning",
   stalled: "warning",
+  notDetermined: "warning",
   iterationLimit: "warning",
   stopped: "neutral",
   failed: "destructive",

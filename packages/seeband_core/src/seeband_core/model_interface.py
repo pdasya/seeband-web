@@ -24,8 +24,13 @@ CurveKind = Literal[
     "carrier_concentration_by_band",
     "lorenz_number",
 ]
-FitAlgorithm = Literal["verified-sequential-v2", "legacy-sequential-v1"]
-FitStatus = Literal["converged", "iteration_limit", "stopped", "failed", "stalled"]
+FitAlgorithm = Literal["verified-sequential-v2", "legacy-sequential-v1", "joint-least-squares-v1"]
+# `not_determined`: the solver converged, but the identifiability assessment at the result (#180)
+# found a parameter the data do not determine ("Parameters not uniquely determined"). Only the
+# three-band joint fit returns it so far (#282).
+FitStatus = Literal[
+    "converged", "iteration_limit", "stopped", "failed", "stalled", "not_determined"
+]
 # How a fit found each parameter, see `parameter_status`. None of these says that a value is right.
 ParameterStatus = Literal[
     "fixed",
@@ -316,6 +321,26 @@ class ExplicitBands:
             raise ValueError("Two valence bands require n − p < 0")
 
 
+@dataclass(frozen=True)
+class BandStructure:
+    """The fixed structure of an explicit multiband model: one type and valley count per band.
+
+    Band i of the model's parameters is entry i here. Types are "vb" or "cb"; valley counts are
+    positive integers excluding spin. A fit never changes either.
+    """
+
+    types: tuple[str, ...]
+    valleys: tuple[int, ...]
+
+    def __post_init__(self) -> None:
+        if len(self.types) != len(self.valleys):
+            raise ValueError("Band structure needs one type and one valley count per band")
+        if any(t not in ("vb", "cb") for t in self.types):
+            raise ValueError("Band types are vb or cb")
+        if any(isinstance(n, bool) or not isinstance(n, int) or n < 1 for n in self.valleys):
+            raise ValueError("Valley counts are positive integers")
+
+
 @dataclass(frozen=True, eq=False)
 class CurveRequest:
     """Ask for curves. `parameters` holds every parameter of the mode, in core units.
@@ -335,6 +360,7 @@ class CurveRequest:
     band_2_degeneracy: float = 1.0
     extrapolated: bool = False
     explicit_bands: ExplicitBands | None = None
+    band_structure: BandStructure | None = None
 
 
 @dataclass(frozen=True)
@@ -346,6 +372,7 @@ class BandDiagramRequest:
     band_1_degeneracy: float = 1.0
     band_2_degeneracy: float = 1.0
     explicit_bands: ExplicitBands | None = None
+    band_structure: BandStructure | None = None
 
 
 @dataclass(frozen=True, eq=False)
@@ -393,6 +420,7 @@ class FitRequest:
     held: frozenset[str] = frozenset()
     algorithm: FitAlgorithm = "verified-sequential-v2"
     explicit_bands: ExplicitBands | None = None
+    band_structure: BandStructure | None = None
 
 
 @dataclass(frozen=True)

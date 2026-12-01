@@ -485,7 +485,8 @@
               "enum": [
                 "legacy_fermi",
                 "explicit_density_v1",
-                "explicit_fermi_v1"
+                "explicit_fermi_v1",
+                "band_composition_v1"
               ],
               "type": "string",
               "default": "legacy_fermi",
@@ -6782,7 +6783,8 @@
             "enum": [
               "legacy_fermi",
               "explicit_density_v1",
-              "explicit_fermi_v1"
+              "explicit_fermi_v1",
+              "band_composition_v1"
             ],
             "title": "Parameterization",
             "default": "legacy_fermi"
@@ -6828,6 +6830,22 @@
               }
             ],
             "title": "Carrier Type"
+          },
+          "bands": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/BandInput"
+                },
+                "type": "array",
+                "maxItems": 3,
+                "minItems": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bands"
           },
           "fit_mode": {
             "type": "string",
@@ -6945,6 +6963,31 @@
           }
         ]
       },
+      "BandInput": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "vb",
+              "cb"
+            ],
+            "title": "Type"
+          },
+          "valleys": {
+            "type": "integer",
+            "maximum": 64.0,
+            "minimum": 1.0,
+            "title": "Valleys"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "valleys"
+        ],
+        "title": "BandInput",
+        "description": "One band of a composition: its type, `vb` or `cb`, and its valley count without spin."
+      },
       "BoundsInput": {
         "properties": {
           "lower": {
@@ -6992,7 +7035,8 @@
             "enum": [
               "legacy_fermi",
               "explicit_density_v1",
-              "explicit_fermi_v1"
+              "explicit_fermi_v1",
+              "band_composition_v1"
             ],
             "title": "Parameterization",
             "default": "legacy_fermi"
@@ -7038,6 +7082,22 @@
               }
             ],
             "title": "Carrier Type"
+          },
+          "bands": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/BandInput"
+                },
+                "type": "array",
+                "maxItems": 3,
+                "minItems": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bands"
           },
           "fit_mode": {
             "type": "string",
@@ -7927,7 +7987,8 @@
             "enum": [
               "legacy_fermi",
               "explicit_density_v1",
-              "explicit_fermi_v1"
+              "explicit_fermi_v1",
+              "band_composition_v1"
             ],
             "title": "Parameterization",
             "default": "legacy_fermi"
@@ -7973,6 +8034,22 @@
               }
             ],
             "title": "Carrier Type"
+          },
+          "bands": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/BandInput"
+                },
+                "type": "array",
+                "maxItems": 3,
+                "minItems": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bands"
           },
           "fit_mode": {
             "type": "string",
@@ -8074,7 +8151,8 @@
             "type": "string",
             "enum": [
               "verified-sequential-v2",
-              "legacy-sequential-v1"
+              "legacy-sequential-v1",
+              "joint-least-squares-v1"
             ],
             "title": "Algorithm",
             "default": "verified-sequential-v2"
@@ -8090,7 +8168,7 @@
           "measurements"
         ],
         "title": "FitApiRequest",
-        "description": "What to fit.\n\n`start` holds every parameter of the mode in core units, including those of other scattering\ntypes. C and D are required only for mixed transport.\n`bounds` holds the bounds the researcher accepted for every fitted parameter that is not held,\nin core units. A request must name them all, even where they equal the description's\n`fit_bounds`, so that no fit runs on bounds nobody chose; a bound the description does not let\nchange must be sent as it stands there. `band_1_degeneracy` and `band_2_degeneracy`, the valley\nmultiplicities N1 and N2, are required by a mode with `degeneracy` for the same reason, and a\nmode without one takes only 1 or none. Accepting them says what the fit assumes, not that the\nmodel describes the sample.\n`measurements` holds each quantity of the mode, and only points from `min_temperature_k` to\n`max_temperature_k`, inclusive, enter the fit. `extrapolated` says that interpolation made up\nsome of these points, so that the result says so too.\n\n`held` names fitted parameters to keep at their start values: the fit finds only the others.\nA name the mode does not fit, for the scattering type, or every fitted parameter, is refused.",
+        "description": "What to fit.\n\n`start` holds every parameter of the mode in core units, including those of other scattering\ntypes. C and D are required only for mixed transport.\n`bounds` holds the bounds the researcher accepted for every fitted parameter that is not held,\nin core units. A request must name them all, even where they equal the description's\n`fit_bounds`, so that no fit runs on bounds nobody chose; a bound the description does not let\nchange must be sent as it stands there. `band_1_degeneracy` and `band_2_degeneracy`, the valley\nmultiplicities N1 and N2, are required by a mode with `degeneracy` for the same reason, and a\nmode without one takes only 1 or none. Accepting them says what the fit assumes, not that the\nmodel describes the sample.\n`measurements` holds each quantity of the mode, and only points from `min_temperature_k` to\n`max_temperature_k`, inclusive, enter the fit. `extrapolated` says that interpolation made up\nsome of these points, so that the result says so too.\n\n`held` names fitted parameters to keep at their start values: the fit finds only the others.\nA name the mode does not fit, for the scattering type, or every fitted parameter, is refused.\n\nThree bands, `model` `tpb` with `band_composition_v1`, fit with `joint-least-squares-v1` only:\none bounded least-squares problem over every quantity of the mode, each residual in SI units\ntimes a fixed scale (S 1e6, rho 1e8, R_H 1e10). They have no ionized scattering, refused with\n`three_band_ionized_unavailable`, and no stability diagnostics.",
         "examples": [
           {
             "band_1_degeneracy": 1.0,
@@ -8507,7 +8585,8 @@
               "iteration_limit",
               "stopped",
               "failed",
-              "stalled"
+              "stalled",
+              "not_determined"
             ],
             "title": "Status"
           },
@@ -8565,7 +8644,8 @@
             "type": "string",
             "enum": [
               "verified-sequential-v2",
-              "legacy-sequential-v1"
+              "legacy-sequential-v1",
+              "joint-least-squares-v1"
             ],
             "title": "Algorithm",
             "default": "legacy-sequential-v1"
@@ -8639,7 +8719,7 @@
           "parameter_status"
         ],
         "title": "FitResponse",
-        "description": "The outcome of a fit, in core units.\n\n`converged` means numerical termination, not physical adequacy or identification.\n`stalled` is a usable endpoint that did not converge. `iteration_limit`\nis not a converged result. `failed` returns the start values, with fixed text in `message`.\n`iterations` is left out for a single-pass mode. A value that is not finite is null.\n\nIn the legacy method, `parameter_errors` holds standard errors from the last solver run of\neach stage, holding other stages fixed. They can be far too small in a staged fit. The verified\nmethod leaves errors empty and reports uncertainty as `not_assessed`; it does not manufacture\nzero errors for profiled or unidentified parameters.\n`at_bounds` names fitted parameters that ended at a bound, which may be what set them.\n`known_issues` names known errors that apply, as in `GET /api/models`. `held` names the\nparameters the request held, which come back as sent, with no error and no at-bound mark; the\nerrors of the others hold the held values exact. A held value outside its bounds fails as a\nstart would. Holding m1, or the SPB Hall mass, skips the R_H stage.\n\n`parameter_status` says how the fit found each parameter in `parameters`, the first that\napplies of: `held`; `fixed`, not fitted in this mode or scattering; `not_assessed`, a failed\nfit or a stage it never reached; `at_bound`; `not_assessed`, a stage with no more points than\nparameters, or a legacy error that is not finite; `not_determined`, the data do not depend on\nit, or a converged fit's identifiability assessment found a rank-deficient direction or a\nrelative standard error above 100 %; `not_assessed`, any other of a fit that did not converge;\n`did_not_move`, within 1e-9 relative of its start; `weakly_identified`, a relative standard\nerror above 10 %, one above half the bound width, or |correlation| above 0.99; and\n`estimated`, which means only that no signal said otherwise. None says that a value is right.\n`diagnostics.identifiability` holds that assessment for a converged verified fit: the joint\nJacobian's singular values, local Gauss–Newton standard errors under a noise level estimated\nfrom each quantity's residuals, and correlations, conditional on parameters at a bound or\nheld. These are not confidence intervals.\n`uncertainty` is `not_assessed` for every fit until confidence intervals exist (#182).\n\n`last_changes` holds, for an iterative legacy fit, the relative change of each parameter of\nits loop in the last iteration, as its stop rule compared it with the mode's `threshold`; the\nfirst iteration compares with the start values, and null is a change that is not finite. The\nloop stops by its rule only when every one is at most the threshold. With N2/N1 other than 1,\nthe first change of m_eff compares with its start divided by N2/N1, so it reads too large\n(#85). At `iteration_limit` the loop fits S once more after these changes, so m_eff, E_g and\nE_F are from that stage. Otherwise it is empty.\n\n`accepted` holds the bounds and valley multiplicities the request accepted.",
+        "description": "The outcome of a fit, in core units.\n\n`converged` means numerical termination, not physical adequacy or identification.\n`stalled` is a usable endpoint that did not converge. `iteration_limit`\nis not a converged result. `not_determined` comes only from the three-band joint fit,\n`joint-least-squares-v1`: the solver ended, but the identifiability assessment found a\nparameter the data do not determine, so the values are one point of a set that fits as well,\nwith message \"Parameters not uniquely determined\". `failed` returns the start values, with\nfixed text in `message`.\n`iterations` is left out for a single-pass mode. A value that is not finite is null.\n\nIn the legacy method, `parameter_errors` holds standard errors from the last solver run of\neach stage, holding other stages fixed. They can be far too small in a staged fit. The verified\nmethod leaves errors empty and reports uncertainty as `not_assessed`; it does not manufacture\nzero errors for profiled or unidentified parameters.\n`at_bounds` names fitted parameters that ended at a bound, which may be what set them.\n`known_issues` names known errors that apply, as in `GET /api/models`. `held` names the\nparameters the request held, which come back as sent, with no error and no at-bound mark; the\nerrors of the others hold the held values exact. A held value outside its bounds fails as a\nstart would. Holding m1, or the SPB Hall mass, skips the R_H stage.\n\n`parameter_status` says how the fit found each parameter in `parameters`, the first that\napplies of: `held`; `fixed`, not fitted in this mode or scattering; `not_assessed`, a failed\nfit or a stage it never reached; `at_bound`; `not_assessed`, a stage with no more points than\nparameters, or a legacy error that is not finite; `not_determined`, the data do not depend on\nit, or a converged fit's identifiability assessment found a rank-deficient direction or a\nrelative standard error above 100 %; `not_assessed`, any other of a fit that did not converge;\n`did_not_move`, within 1e-9 relative of its start; `weakly_identified`, a relative standard\nerror above 10 %, one above half the bound width, or |correlation| above 0.99; and\n`estimated`, which means only that no signal said otherwise. None says that a value is right.\n`diagnostics.identifiability` holds that assessment for a converged verified fit: the joint\nJacobian's singular values, local Gauss–Newton standard errors under a noise level estimated\nfrom each quantity's residuals, and correlations, conditional on parameters at a bound or\nheld. These are not confidence intervals.\n`uncertainty` is `not_assessed` for every fit until confidence intervals exist (#182).\n\n`last_changes` holds, for an iterative legacy fit, the relative change of each parameter of\nits loop in the last iteration, as its stop rule compared it with the mode's `threshold`; the\nfirst iteration compares with the start values, and null is a change that is not finite. The\nloop stops by its rule only when every one is at most the threshold. With N2/N1 other than 1,\nthe first change of m_eff compares with its start divided by N2/N1, so it reads too large\n(#85). At `iteration_limit` the loop fits S once more after these changes, so m_eff, E_g and\nE_F are from that stage. Otherwise it is empty.\n\n`accepted` holds the bounds and valley multiplicities the request accepted.",
         "examples": [
           {
             "at_bounds": [],
@@ -8675,7 +8755,8 @@
               "iteration_limit",
               "stopped",
               "failed",
-              "stalled"
+              "stalled",
+              "not_determined"
             ],
             "title": "Centre Status"
           },
@@ -8852,7 +8933,8 @@
             "enum": [
               "legacy_fermi",
               "explicit_density_v1",
-              "explicit_fermi_v1"
+              "explicit_fermi_v1",
+              "band_composition_v1"
             ],
             "title": "Parameterization",
             "default": "legacy_fermi"
@@ -8898,6 +8980,22 @@
               }
             ],
             "title": "Carrier Type"
+          },
+          "bands": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/BandInput"
+                },
+                "type": "array",
+                "maxItems": 3,
+                "minItems": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bands"
           },
           "fit_mode": {
             "type": "string",
@@ -8999,7 +9097,8 @@
             "type": "string",
             "enum": [
               "verified-sequential-v2",
-              "legacy-sequential-v1"
+              "legacy-sequential-v1",
+              "joint-least-squares-v1"
             ],
             "title": "Algorithm",
             "default": "verified-sequential-v2"
@@ -9267,7 +9366,8 @@
             "enum": [
               "legacy_fermi",
               "explicit_density_v1",
-              "explicit_fermi_v1"
+              "explicit_fermi_v1",
+              "band_composition_v1"
             ],
             "title": "Parameterization",
             "default": "legacy_fermi"
@@ -9313,6 +9413,22 @@
               }
             ],
             "title": "Carrier Type"
+          },
+          "bands": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/BandInput"
+                },
+                "type": "array",
+                "maxItems": 3,
+                "minItems": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bands"
           },
           "scattering": {
             "anyOf": [
@@ -10855,7 +10971,8 @@
                   "iteration_limit",
                   "stopped",
                   "failed",
-                  "stalled"
+                  "stalled",
+                  "not_determined"
                 ]
               },
               {

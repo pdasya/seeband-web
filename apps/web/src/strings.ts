@@ -631,6 +631,7 @@ export const STRINGS = {
     settled: "Numerically settled",
     settledAtBound: "Settled at a bound",
     stalled: "Numerical fit stalled",
+    notDetermined: "Parameters not uniquely determined",
     converged: "Stopped by its rule",
     // A single-pass legacy fit: its solver returned, with no rule of the fit's own to name.
     finished: "Solver finished",
@@ -936,6 +937,8 @@ export const STRINGS = {
         "Signed-mass DPB weighs band 2 for ionized impurities with the acoustic-phonon mass law, B·N₂/N₁·m₁/m₂, and B's default bounds keep it near 1. Equal impurity scattering in both bands needs B = (m₂/m₁)². Widen B's bounds, or use explicit band configurations, to fit that weight. S-only fixes B at 1.",
       "known_issue.interpolation_extrapolates":
         "Interpolation made up points beyond the data, and they count in the RMSE and in a fit.",
+      "known_issue.three_band_near_coincident_edges":
+        "All three bands are of one type, with edges closer than the energy of the highest temperature. Their masses, weights and the amplitude can trade off almost freely, so the data may not set them separately.",
     },
     iterations: "Iterations",
     noIterations: "—",
@@ -952,6 +955,8 @@ export const STRINGS = {
         "The fit was stopped, so these are its last values, not a converged result.",
       stoppedAtStart:
         "The fit was stopped before its first result, so these are the values it started from.",
+      notDetermined:
+        "The data do not determine every fitted parameter, so these values are one of a set that fits as well, not a unique result.",
       failed:
         "The fit failed, so these are not a fitted result: they are its start values or those of its last iteration.",
     },

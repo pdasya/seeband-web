@@ -61,6 +61,8 @@ def fit_modes() -> list[tuple[str, FitMode]]:
     return [
         (description.id, fit_mode)
         for description in registry.descriptions()
+        # Three bands have their own tests, in test_three_band_model.py.
+        if description.id in ("spb", "dpb")
         for fit_mode in description.fit_modes
     ]
 
@@ -97,7 +99,7 @@ def recorded_measurements(fit_mode: FitMode) -> dict[Quantity, Measurement]:
 
 
 def test_both_models_are_registered_in_order() -> None:
-    assert [description.id for description in registry.descriptions()] == ["spb", "dpb"]
+    assert [description.id for description in registry.descriptions()] == ["spb", "dpb", "tpb"]
 
 
 def test_a_new_process_gets_the_models_from_its_imports(tmp_path: Path) -> None:
@@ -112,7 +114,7 @@ def test_a_new_process_gets_the_models_from_its_imports(tmp_path: Path) -> None:
         text=True,
         check=True,
     )
-    assert result.stdout.strip() == "['spb', 'dpb']"
+    assert result.stdout.strip() == "['spb', 'dpb', 'tpb']"
 
 
 def test_every_combination_is_covered() -> None:
@@ -269,6 +271,8 @@ def test_each_stage_finds_the_parameters_of_its_description(
 
 def test_stages_cover_the_quantities_and_find_parameters_of_the_mode() -> None:
     for description in registry.descriptions():
+        if description.id == "tpb":
+            continue  # A joint fit has no stages.
         for fit_mode in description.fit_modes:
             names = {spec.name for spec in fit_mode.parameters}
             assert tuple(stage.quantity for stage in fit_mode.stages) == fit_mode.quantities

@@ -507,6 +507,7 @@ async function runVerifiedFit(page: Page) {
     converged: "Numerically settled",
     stalled: "Numerical fit stalled",
     iteration_limit: "Iteration limit reached",
+    not_determined: "Parameters not uniquely determined",
   };
   if (result.status === "failed" || result.status === "stopped") {
     throw new Error(`Fit ended with ${result.status}: ${result.message ?? ""}`);

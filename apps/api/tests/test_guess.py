@@ -416,7 +416,7 @@ def test_which_models_have_a_guess_is_in_their_descriptions(client: TestClient) 
 
 def test_unknown_model_is_refused(client: TestClient) -> None:
     response = client.post(
-        "/api/guess", json={"model": "tpb", "temperature_k": [100.0], "seebeck_v_per_k": [1e-4]}
+        "/api/guess", json={"model": "nosuch", "temperature_k": [100.0], "seebeck_v_per_k": [1e-4]}
     )
 
     assert response.status_code == 422

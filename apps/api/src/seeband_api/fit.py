@@ -45,6 +45,7 @@ from seeband_api.fit_worker import run_fit
 from seeband_api.models import BoundsResponse
 from seeband_api.request_checks import (
     MAX_PARAMETERS,
+    THREE_BAND_MODEL,
     BandInputs,
     FiniteFloat,
     MaxPointsDep,
@@ -69,6 +70,7 @@ router = api_router("fit")
 
 # More names than any mode has parameters.
 MAX_HELD = 20
+_THREE_BAND_ENERGIES = frozenset({"fermi_energy", "b2.edge_offset_k", "b3.edge_offset_k"})
 
 
 class BoundsInput(BaseModel):
@@ -100,6 +102,11 @@ class FitApiRequest(BandInputs):
 
     `held` names fitted parameters to keep at their start values: the fit finds only the others.
     A name the mode does not fit, for the scattering type, or every fitted parameter, is refused.
+
+    Three bands, `model` `tpb` with `band_composition_v1`, fit with `joint-least-squares-v1` only:
+    one bounded least-squares problem over every quantity of the mode, each residual in SI units
+    times a fixed scale (S 1e6, rho 1e8, R_H 1e10). They have no ionized scattering, refused with
+    `three_band_ionized_unavailable`, and no stability diagnostics.
     """
 
     model_config = ConfigDict(
@@ -170,7 +177,11 @@ class FitResponse(BaseModel):
 
     `converged` means numerical termination, not physical adequacy or identification.
     `stalled` is a usable endpoint that did not converge. `iteration_limit`
-    is not a converged result. `failed` returns the start values, with fixed text in `message`.
+    is not a converged result. `not_determined` comes only from the three-band joint fit,
+    `joint-least-squares-v1`: the solver ended, but the identifiability assessment found a
+    parameter the data do not determine, so the values are one point of a set that fits as well,
+    with message "Parameters not uniquely determined". `failed` returns the start values, with
+    fixed text in `message`.
     `iterations` is left out for a single-pass mode. A value that is not finite is null.
 
     In the legacy method, `parameter_errors` holds standard errors from the last solver run of
@@ -373,11 +384,12 @@ def _check_bounds(body: FitApiRequest, fit_mode: FitMode) -> list[ErrorDetail]:
                 )
             )
     # An amplitude is never negative, in any model; SPB A and F take bounds since #261.
-    magnitudes = (
-        ("mass_ratio", "m1", "A", "F", "B", "G")
-        if body.explicit_settings() is not None
-        else ("A", "F")
-    )
+    magnitudes: tuple[str, ...] = ("A", "F")
+    if body.explicit_settings() is not None:
+        magnitudes = ("mass_ratio", "m1", "A", "F", "B", "G")
+    elif body.model == THREE_BAND_MODEL:
+        # Every three-band parameter but the energies is a magnitude.
+        magnitudes = tuple(name for name in body.bounds if name not in _THREE_BAND_ENERGIES)
     for name in magnitudes:
         if name in body.bounds and body.bounds[name].lower < 0:
             details.append(
@@ -494,7 +506,15 @@ def _to_core_request(body: FitApiRequest, max_points: int) -> tuple[str, FitRequ
         *_check_measurements(body, fit_mode),
         *check_point_counts(body.measurements, max_points),
     ]
-    if body.explicit_settings() is not None and body.algorithm != "verified-sequential-v2":
+    if (body.model == THREE_BAND_MODEL) != (body.algorithm == "joint-least-squares-v1"):
+        details.append(
+            invalid(
+                "unsupported_algorithm",
+                "Three bands, and only they, use joint-least-squares-v1",
+                ["algorithm"],
+            )
+        )
+    elif body.explicit_settings() is not None and body.algorithm != "verified-sequential-v2":
         details.append(
             invalid(
                 "unsupported_algorithm",
@@ -540,6 +560,7 @@ def _to_core_request(body: FitApiRequest, max_points: int) -> tuple[str, FitRequ
         bounds={name: Bounds(b.lower, b.upper) for name, b in body.bounds.items()},
         scattering=body.scattering,
         explicit_bands=body.explicit_settings(),
+        band_structure=body.band_structure(),
         band_1_degeneracy=band_1,
         band_2_degeneracy=band_2,
         extrapolated=body.extrapolated,

@@ -434,6 +434,24 @@ Fit requests supply bounds for each active free parameter. The explicit
 model uses verified sequential fitting with manual starts. Direct requests
 omitting the discriminator use the historical Fermi-energy parameterization.
 
+Three parabolic bands (#282) are the model `tpb`, listed only by
+`GET /api/models?parameterization=band_composition_v1`. Calculation, fit and
+diagram requests send `model: "tpb"`, `parameterization: "band_composition_v1"`
+and `bands`: three entries of `type` (`vb` or `cb`) and `valleys`, a positive
+integer valley count without spin, in the order of the parameters b1, b2 and
+b3. Energies are in K from the edge of band 1. Scattering is `acPh`, `dis` or
+`acPhDis`; `ionized` answers 422 with the detail code
+`three_band_ionized_unavailable`. Fits must send
+`algorithm: "joint-least-squares-v1"`, which no other model takes, and bounds
+for every fitted parameter that is not held. Masses, weights, crossover ratios
+and amplitudes need nonnegative bounds; edges and the Fermi energy are signed.
+A fit whose identifiability assessment finds a parameter not determined ends
+with status `not_determined` and the message "Parameters not uniquely
+determined". There is no initial guess and no stability diagnostic for three
+bands yet. A result may carry `three_band_near_coincident_edges`, a caution
+when all bands are of one type and their edges lie within the highest
+temperature's energy scale.
+
 `POST /api/dpb/migrate` converts one legacy parameter vector. Supply
 `parameters`, the absolute `m1` and both multiplicities; the reply supplies
 the explicit vector, configuration and carrier excess. Old fit bounds must

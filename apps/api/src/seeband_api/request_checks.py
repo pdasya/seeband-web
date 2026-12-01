@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Sized
 from http import HTTPStatus
-from typing import Annotated, Any, ClassVar, Self, get_args
+from typing import Annotated, Any, ClassVar, Literal, Self, get_args
 
 import numpy as np
 from fastapi import Depends, Request
@@ -12,6 +12,7 @@ from seeband_core.model_catalog import registry
 from seeband_core.model_descriptions import explicit_dpb_description
 from seeband_core.model_interface import (
     BandConfiguration,
+    BandStructure,
     CarrierType,
     DpbParameterization,
     ExplicitBands,
@@ -64,16 +65,62 @@ ValueList = Annotated[list[FiniteFloat], *bounded(MAX_LISTED_POINTS, min_length=
 ParameterValues = Annotated[dict[str, FiniteFloat], *bounded(MAX_PARAMETERS)]
 
 
+# The parameterizations of a request: DPB's three, and explicit bands of a composition (#282).
+Parameterization = Literal[
+    "legacy_fermi", "explicit_density_v1", "explicit_fermi_v1", "band_composition_v1"
+]
+assert set(get_args(DpbParameterization)) < set(get_args(Parameterization))
+# The model that takes `band_composition_v1`, and how many bands it has.
+THREE_BAND_MODEL = "tpb"
+THREE_BANDS = 3
+
+
+class BandInput(BaseModel):
+    """One band of a composition: its type, `vb` or `cb`, and its valley count without spin."""
+
+    type: Literal["vb", "cb"]
+    valleys: Annotated[int, Field(ge=1, le=64, strict=True)]
+
+
 class BandInputs(BaseModel):
+    """`bands` gives the type and valley count of each band of `band_composition_v1`, which only
+    the three-band model takes, in the order of its parameters b1, b2 and b3. A fit never changes a
+    type or a valley count."""
+
     requires_transport_fermi: ClassVar[bool] = True
 
     model: str
-    parameterization: DpbParameterization = "legacy_fermi"
+    parameterization: Parameterization = "legacy_fermi"
     band_configuration: BandConfiguration | None = None
     net_electron_density_per_m3: FiniteFloat | None = None
     carrier_type: CarrierType | None = None
+    bands: Annotated[list[BandInput], *bounded(THREE_BANDS)] | None = None
+
+    def band_structure(self) -> BandStructure | None:
+        if self.bands is None:
+            return None
+        return BandStructure(
+            tuple(band.type for band in self.bands), tuple(band.valleys for band in self.bands)
+        )
 
     def explicit_settings(self) -> ExplicitBands | None:
+        if self.parameterization == "band_composition_v1" or self.model == THREE_BAND_MODEL:
+            if self.parameterization != "band_composition_v1" or self.model != THREE_BAND_MODEL:
+                raise ValueError("Three bands, and only they, use band_composition_v1")
+            if self.bands is None or len(self.bands) != THREE_BANDS:
+                raise ValueError("Three bands need a type and valley count for each of 3 bands")
+            if any(
+                value is not None
+                for value in (
+                    self.band_configuration,
+                    self.net_electron_density_per_m3,
+                    self.carrier_type,
+                )
+            ):
+                raise ValueError("Three bands take bands, not DPB band or carrier inputs")
+            return None
+        if self.bands is not None:
+            raise ValueError("Bands require band_composition_v1")
         if self.parameterization == "legacy_fermi":
             if any(
                 value is not None
@@ -219,6 +266,14 @@ def find_mode(
 
 
 def check_scattering(scattering: str | None, fit_mode: FitMode) -> list[ErrorDetail]:
+    if scattering == "ionized" and fit_mode.id.startswith(f"{THREE_BAND_MODEL}_"):
+        return [
+            invalid(
+                "three_band_ionized_unavailable",
+                "Ionized impurities are not available for three bands",
+                ["scattering"],
+            )
+        ]
     if scattering is None:
         if fit_mode.scattering and fit_mode.id not in ("spb_s", "dpb_s"):
             return [invalid("missing_scattering", "This mode needs one", ["scattering"])]
