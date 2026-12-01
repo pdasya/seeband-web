@@ -195,6 +195,7 @@ def test_every_route_that_takes_a_body_has_a_rate_limit() -> None:
         "/api/parse",
         "/api/guess",
         "/api/fit",
+        "/api/fit/stability",
     }
 
 
