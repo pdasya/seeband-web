@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- App: explicit bands no longer show the fitting method choice, which had only
+  the verified method, or its note "Explicit bands use the verified joint
+  method." Fits and the method sent with them are unchanged.
+
 - P36 (#282), API: three parabolic bands are the model `tpb`, offered through
   `parameterization=band_composition_v1` with a type and valley count for
   each band. Calculations, curves of each band, the band diagram, RMSE at the

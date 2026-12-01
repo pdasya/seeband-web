@@ -207,7 +207,10 @@ export function FitMessages({
   );
 }
 
-/** Explicit method choice is retained with the session and request identity. */
+/**
+ * Explicit method choice is retained with the session and request identity.
+ * Explicit bands have only the verified method, so they show no choice at all.
+ */
 export function FitAlgorithmControl() {
   const ionized = useSessionStore(
     (state) => state.selection.scattering === "ionized",
@@ -221,6 +224,7 @@ export function FitAlgorithmControl() {
     (state) => state.selection.algorithm ?? "verified-sequential-v2",
   );
   const setSelection = useSessionStore((state) => state.setSelection);
+  if (explicit) return null;
   return (
     <label className="flex items-center gap-2 text-xs text-muted-foreground">
       {text.algorithm.label}
@@ -240,15 +244,11 @@ export function FitAlgorithmControl() {
         <option value="verified-sequential-v2">
           {text.algorithm.verified}
         </option>
-        <option value="legacy-sequential-v1" disabled={ionized || explicit}>
+        <option value="legacy-sequential-v1" disabled={ionized}>
           {text.algorithm.legacy}
         </option>
       </select>
-      {explicit ? (
-        <span>{STRINGS.explicitDpb.verifiedMethod}</span>
-      ) : (
-        ionized && <span>{text.algorithm.ionizedVerified}</span>
-      )}
+      {ionized && <span>{text.algorithm.ionizedVerified}</span>}
     </label>
   );
 }

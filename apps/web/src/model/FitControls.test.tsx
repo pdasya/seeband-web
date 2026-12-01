@@ -93,3 +93,18 @@ test("ionized scattering cannot select the legacy estimator", () => {
   }) as HTMLOptionElement;
   expect(legacy.disabled).toBe(true);
 });
+
+test("explicit bands show no fitting method choice", () => {
+  useSessionStore.setState({
+    selection: {
+      ...useSessionStore.getState().selection,
+      model: "dpb",
+      parameterization: "explicit_fermi_v1",
+      scattering: "acPh",
+      algorithm: "verified-sequential-v2",
+    },
+  });
+  render(<FitAlgorithmControl />);
+  expect(screen.queryByRole("combobox", { name: "Fitting method" })).toBeNull();
+  expect(screen.queryByText(/verified joint method/)).toBeNull();
+});

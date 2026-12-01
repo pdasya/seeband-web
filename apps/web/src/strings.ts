@@ -22,7 +22,6 @@ export const STRINGS = {
     densitySymbol: "n − p",
     // As written in exported files, in plain ASCII.
     densityUnit: "m^-3",
-    verifiedMethod: "Explicit bands use the verified joint method.",
     configuration: "Band configuration",
     bandLabel: (band: number, kind: string) => `Band ${band} (${kind})`,
     configurations: { vb_vb: "VB + VB", vb_cb: "VB + CB", cb_cb: "CB + CB" },
