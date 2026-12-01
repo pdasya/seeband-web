@@ -5702,6 +5702,333 @@
         }
       }
     },
+    "/api/fit/stability": {
+      "post": {
+        "tags": [
+          "fit"
+        ],
+        "summary": "Post Fit Stability",
+        "description": "Profiles of weakly determined parameters and refits on sub-ranges, around a converged fit.\n\nSee `seeband_core.fit_stability`. The ranges are not confidence intervals, and a consistent\nresult does not show that the model describes the sample. The values of the fit do not change.",
+        "operationId": "post_fit_stability",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FitStabilityRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Events of the run. The last is `done` or `error`",
+            "content": {
+              "text/event-stream": {
+                "itemSchema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "string",
+                      "contentMediaType": "application/json",
+                      "contentSchema": {
+                        "oneOf": [
+                          {
+                            "$ref": "#/components/schemas/FitStarted"
+                          },
+                          {
+                            "$ref": "#/components/schemas/FitStabilityProgress"
+                          },
+                          {
+                            "$ref": "#/components/schemas/FitStabilityDone"
+                          },
+                          {
+                            "$ref": "#/components/schemas/FitStabilityError"
+                          }
+                        ],
+                        "discriminator": {
+                          "propertyName": "type",
+                          "mapping": {
+                            "started": "#/components/schemas/FitStarted",
+                            "progress": "#/components/schemas/FitStabilityProgress",
+                            "done": "#/components/schemas/FitStabilityDone",
+                            "error": "#/components/schemas/FitStabilityError"
+                          }
+                        },
+                        "title": "Streamitem Post Fit Stability"
+                      }
+                    },
+                    "event": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "retry": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "internal_error": {
+                    "value": {
+                      "code": "internal_error",
+                      "message": "Internal server error",
+                      "details": []
+                    }
+                  },
+                  "not_found": {
+                    "value": {
+                      "code": "not_found",
+                      "message": "Not Found",
+                      "details": []
+                    }
+                  },
+                  "calculation_failed": {
+                    "value": {
+                      "code": "calculation_failed",
+                      "message": "The calculation has no result for these parameters and temperatures",
+                      "details": []
+                    }
+                  },
+                  "calculation_timeout": {
+                    "value": {
+                      "code": "calculation_timeout",
+                      "message": "The calculation took too long",
+                      "details": []
+                    }
+                  },
+                  "calculation_unavailable": {
+                    "value": {
+                      "code": "calculation_unavailable",
+                      "message": "The calculation stopped unexpectedly. Try again.",
+                      "details": []
+                    }
+                  },
+                  "fit_mode_disabled": {
+                    "value": {
+                      "code": "fit_mode_disabled",
+                      "message": "This fit mode is disabled until its known issue is fixed",
+                      "details": []
+                    }
+                  },
+                  "invalid_fit": {
+                    "value": {
+                      "code": "invalid_fit",
+                      "message": "Invalid fit",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "bounds",
+                            "m_eff"
+                          ],
+                          "code": "parameter_not_fitted",
+                          "message": "This fit does not fit it"
+                        }
+                      ]
+                    }
+                  },
+                  "fit_queue_full": {
+                    "value": {
+                      "code": "fit_queue_full",
+                      "message": "Too many fits are running. Try again shortly.",
+                      "details": []
+                    }
+                  },
+                  "rate_limited": {
+                    "value": {
+                      "code": "rate_limited",
+                      "message": "Too many requests",
+                      "details": []
+                    }
+                  },
+                  "request_too_large": {
+                    "value": {
+                      "code": "request_too_large",
+                      "message": "A request can hold at most 10000000 bytes",
+                      "details": []
+                    }
+                  },
+                  "calculation_busy": {
+                    "value": {
+                      "code": "calculation_busy",
+                      "message": "Too many calculations are waiting. Try again shortly.",
+                      "details": []
+                    }
+                  },
+                  "client_calc_limit": {
+                    "value": {
+                      "code": "client_calc_limit",
+                      "message": "At most 4 calculations of one client at once",
+                      "details": []
+                    }
+                  },
+                  "server_busy": {
+                    "value": {
+                      "code": "server_busy",
+                      "message": "Too many requests at once. Try again shortly.",
+                      "details": []
+                    }
+                  },
+                  "request_timeout": {
+                    "value": {
+                      "code": "request_timeout",
+                      "message": "A request's body must arrive within 60.0 s, with no pause over 10.0 s",
+                      "details": []
+                    }
+                  },
+                  "client_fit_limit": {
+                    "value": {
+                      "code": "client_fit_limit",
+                      "message": "This client has too many fits running or waiting",
+                      "details": []
+                    }
+                  },
+                  "invalid_parse_request": {
+                    "value": {
+                      "code": "invalid_parse_request",
+                      "message": "Invalid request",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "mapping"
+                          ],
+                          "code": "unknown_column",
+                          "message": "The text has no such column"
+                        }
+                      ]
+                    }
+                  },
+                  "invalid_guess": {
+                    "value": {
+                      "code": "invalid_guess",
+                      "message": "Invalid request",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "model"
+                          ],
+                          "code": "unknown_model",
+                          "message": "This model does not exist"
+                        }
+                      ]
+                    }
+                  },
+                  "guess_unavailable": {
+                    "value": {
+                      "code": "guess_unavailable",
+                      "message": "This model has no neural net guess",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "model"
+                          ],
+                          "code": "no_neural_net",
+                          "message": "See has_initial_guess in GET /api/models"
+                        }
+                      ]
+                    }
+                  },
+                  "invalid_calculation": {
+                    "value": {
+                      "code": "invalid_calculation",
+                      "message": "Invalid calculation",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "parameters",
+                            "m_eff"
+                          ],
+                          "code": "missing_parameter",
+                          "message": "This mode needs it"
+                        }
+                      ]
+                    }
+                  },
+                  "validation_error": {
+                    "value": {
+                      "code": "validation_error",
+                      "message": "Invalid request",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "seebeck_v_per_k",
+                            3
+                          ],
+                          "code": "float_parsing",
+                          "message": "Input should be a valid number, unable to parse string as a number"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this client, or for the server",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "example": 5
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "fit_queue_full": {
+                    "value": {
+                      "code": "fit_queue_full",
+                      "message": "Too many fits are running. Try again shortly.",
+                      "details": []
+                    }
+                  },
+                  "client_fit_limit": {
+                    "value": {
+                      "code": "client_fit_limit",
+                      "message": "This client has too many fits running or waiting",
+                      "details": []
+                    }
+                  },
+                  "rate_limited": {
+                    "value": {
+                      "code": "rate_limited",
+                      "message": "Too many requests",
+                      "details": []
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/demo": {
       "get": {
         "tags": [
@@ -8339,6 +8666,414 @@
           }
         ]
       },
+      "FitStability": {
+        "properties": {
+          "centre_status": {
+            "type": "string",
+            "enum": [
+              "converged",
+              "iteration_limit",
+              "stopped",
+              "failed",
+              "stalled"
+            ],
+            "title": "Centre Status"
+          },
+          "centre": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Centre"
+          },
+          "noise_model": {
+            "type": "string",
+            "const": "residual_rms_per_quantity",
+            "title": "Noise Model"
+          },
+          "noise": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "propertyNames": {
+                  "enum": [
+                    "seebeck",
+                    "resistivity",
+                    "hall"
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Noise"
+          },
+          "profile_threshold": {
+            "type": "number",
+            "title": "Profile Threshold"
+          },
+          "range_dependent_ratio": {
+            "type": "number",
+            "title": "Range Dependent Ratio"
+          },
+          "profiles": {
+            "items": {
+              "$ref": "#/components/schemas/ParameterProfile"
+            },
+            "type": "array",
+            "title": "Profiles"
+          },
+          "sub_ranges": {
+            "items": {
+              "$ref": "#/components/schemas/SubRangeFit"
+            },
+            "type": "array",
+            "title": "Sub Ranges"
+          },
+          "range_dependent": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Range Dependent"
+          },
+          "complete": {
+            "type": "boolean",
+            "title": "Complete"
+          }
+        },
+        "type": "object",
+        "required": [
+          "centre_status",
+          "centre",
+          "noise_model",
+          "noise",
+          "profile_threshold",
+          "range_dependent_ratio",
+          "profiles",
+          "sub_ranges",
+          "range_dependent",
+          "complete"
+        ],
+        "title": "FitStability",
+        "description": "Profiles and fit-range stability around a converged fit; see the module docstring.\n\n`centre_status` is that of the refit from the given values, and `centre` its values; nothing\nelse is assessed unless it is `converged`. `noise` is each quantity's standard deviation, in\nits core unit, under `noise_model`; None when the centre fits exactly or did not converge, and\nthen no profile is drawn. `complete` is False when the time budget ended the work early."
+      },
+      "FitStabilityDone": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "done",
+            "title": "Type",
+            "default": "done"
+          },
+          "result": {
+            "$ref": "#/components/schemas/FitStability"
+          }
+        },
+        "type": "object",
+        "required": [
+          "result"
+        ],
+        "title": "FitStabilityDone",
+        "description": "The last event of a run that ended. `result.complete` is false when time ran out first."
+      },
+      "FitStabilityError": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "error",
+            "title": "Type",
+            "default": "error"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ErrorResponse"
+          }
+        },
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "title": "FitStabilityError",
+        "description": "The last event of a run with no result: `fit_timeout`, `fit_process_died` or `fit_failed`."
+      },
+      "FitStabilityProgress": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "progress",
+            "title": "Type",
+            "default": "progress"
+          },
+          "step": {
+            "type": "string",
+            "enum": [
+              "centre",
+              "sub_range",
+              "profile"
+            ],
+            "title": "Step"
+          },
+          "parameter": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parameter"
+          },
+          "done": {
+            "type": "integer",
+            "title": "Done"
+          }
+        },
+        "type": "object",
+        "required": [
+          "step",
+          "done"
+        ],
+        "title": "FitStabilityProgress",
+        "description": "Sent before each refit or profile solve. `done` counts those that have ended."
+      },
+      "FitStabilityRequest": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "parameterization": {
+            "type": "string",
+            "enum": [
+              "legacy_fermi",
+              "explicit_density_v1",
+              "explicit_fermi_v1"
+            ],
+            "title": "Parameterization",
+            "default": "legacy_fermi"
+          },
+          "band_configuration": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "vb_vb",
+                  "vb_cb",
+                  "cb_cb"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Band Configuration"
+          },
+          "net_electron_density_per_m3": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net Electron Density Per M3"
+          },
+          "carrier_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "p",
+                  "n"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carrier Type"
+          },
+          "fit_mode": {
+            "type": "string",
+            "title": "Fit Mode"
+          },
+          "scattering": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scattering"
+          },
+          "start": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "maxProperties": 64,
+            "minProperties": 0,
+            "title": "Start"
+          },
+          "bounds": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/BoundsInput"
+            },
+            "type": "object",
+            "maxProperties": 64,
+            "minProperties": 0,
+            "title": "Bounds"
+          },
+          "min_temperature_k": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Min Temperature K"
+          },
+          "max_temperature_k": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Max Temperature K"
+          },
+          "band_1_degeneracy": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Band 1 Degeneracy"
+          },
+          "band_2_degeneracy": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Band 2 Degeneracy"
+          },
+          "extrapolated": {
+            "type": "boolean",
+            "title": "Extrapolated",
+            "default": false
+          },
+          "held": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Held"
+          },
+          "measurements": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MeasurementInput"
+            },
+            "propertyNames": {
+              "enum": [
+                "seebeck",
+                "resistivity",
+                "hall"
+              ]
+            },
+            "type": "object",
+            "maxProperties": 3,
+            "minProperties": 0,
+            "title": "Measurements"
+          },
+          "algorithm": {
+            "type": "string",
+            "enum": [
+              "verified-sequential-v2",
+              "legacy-sequential-v1"
+            ],
+            "title": "Algorithm",
+            "default": "verified-sequential-v2"
+          },
+          "values": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "maxProperties": 64,
+            "minProperties": 0,
+            "title": "Values"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model",
+          "fit_mode",
+          "start",
+          "min_temperature_k",
+          "max_temperature_k",
+          "measurements",
+          "values"
+        ],
+        "title": "FitStabilityRequest",
+        "description": "A converged verified fit's request, as it was sent, and `values`, every parameter of the mode\nas that fit returned them, in core units.",
+        "examples": [
+          {
+            "band_1_degeneracy": 1.0,
+            "band_2_degeneracy": 1.0,
+            "bounds": {
+              "band_gap": {
+                "lower": 0.0,
+                "upper": 4000.0
+              },
+              "fermi_energy": {
+                "lower": -3000.0,
+                "upper": 3000.0
+              },
+              "m_eff": {
+                "lower": -3.0,
+                "upper": 3.0
+              }
+            },
+            "fit_mode": "dpb_s",
+            "max_temperature_k": 500.0,
+            "measurements": {
+              "seebeck": {
+                "temperature_k": [
+                  100.0,
+                  200.0,
+                  300.0,
+                  400.0,
+                  500.0
+                ],
+                "values": [
+                  0.0002,
+                  0.00023,
+                  8.9e-05,
+                  3.8e-05,
+                  2.1e-05
+                ]
+              }
+            },
+            "min_temperature_k": 100.0,
+            "model": "dpb",
+            "start": {
+              "band_gap": 1000.0,
+              "fermi_energy": -100.0,
+              "m_eff": 1.01
+            }
+          }
+        ]
+      },
       "FitStageResponse": {
         "properties": {
           "quantity": {
@@ -9455,6 +10190,114 @@
         "title": "ParameterIdentifiability",
         "description": "`standard_error` is in the parameter's core unit; `relative_error` is that over its scale.\n\nThe scale is |value|, or for an energy with an arbitrary origin at least the highest measured\ntemperature in K; see `seeband_core.identifiability`.\n\nBoth are local Gauss–Newton estimates under the stated noise model, conditional on the\nparameters left out, None where not assessed. They are not confidence intervals (#182)."
       },
+      "ParameterProfile": {
+        "properties": {
+          "parameter": {
+            "type": "string",
+            "title": "Parameter"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/ProfilePoint"
+            },
+            "type": "array",
+            "title": "Points"
+          },
+          "lower": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lower"
+          },
+          "upper": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upper"
+          },
+          "lower_end": {
+            "type": "string",
+            "enum": [
+              "crossed",
+              "bound",
+              "not_reached",
+              "solve_not_converged",
+              "budget"
+            ],
+            "title": "Lower End"
+          },
+          "upper_end": {
+            "type": "string",
+            "enum": [
+              "crossed",
+              "bound",
+              "not_reached",
+              "solve_not_converged",
+              "budget"
+            ],
+            "title": "Upper End"
+          },
+          "lowest_delta_chi_square": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lowest Delta Chi Square"
+          },
+          "centre_excess": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Centre Excess"
+          },
+          "better_start": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Better Start"
+          }
+        },
+        "type": "object",
+        "required": [
+          "parameter",
+          "points",
+          "lower",
+          "upper",
+          "lower_end",
+          "upper_end",
+          "lowest_delta_chi_square",
+          "centre_excess"
+        ],
+        "title": "ParameterProfile",
+        "description": "The profile of one parameter. `points` are sorted by value and include the centre.\n\n`lower` and `upper` are where the increase passes the threshold, None unless that side ended\n`crossed`. See the module docstring for `lowest_delta_chi_square`, `centre_excess` and\n`better_start`; the first two are None when the solve at the centre did not converge."
+      },
       "ParameterResponse": {
         "properties": {
           "name": {
@@ -9805,6 +10648,97 @@
         "title": "Prediction",
         "description": "The net's prediction as it is, in core units, before any rounding or limits."
       },
+      "ProfilePoint": {
+        "properties": {
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "delta_chi_square": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delta Chi Square"
+          }
+        },
+        "type": "object",
+        "required": [
+          "value",
+          "delta_chi_square"
+        ],
+        "title": "ProfilePoint",
+        "description": "The profiled parameter's `value`, in its core unit, and the chi^2 increase there.\n\n`delta_chi_square` is None where the solve did not converge."
+      },
+      "RangeComparison": {
+        "properties": {
+          "finding": {
+            "type": "string",
+            "enum": [
+              "consistent",
+              "range_dependent",
+              "at_bound",
+              "conditional",
+              "not_assessed"
+            ],
+            "title": "Finding"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "change": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change"
+          },
+          "standard_error": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Standard Error"
+          },
+          "ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ratio"
+          }
+        },
+        "type": "object",
+        "required": [
+          "finding"
+        ],
+        "title": "RangeComparison",
+        "description": "How one parameter changed on a sub-range, in its core unit.\n\n`ratio` is |change| over the sub-range fit's local standard error, None where that is not\nassessed."
+      },
       "ReadyResponse": {
         "properties": {
           "status": {
@@ -9879,6 +10813,93 @@
         ],
         "title": "RmseResponse",
         "description": "`value` is null where the result is not finite, as when the model has no finite value."
+      },
+      "SubRangeFit": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "enum": [
+              "lower",
+              "upper"
+            ],
+            "title": "Name"
+          },
+          "min_temperature_k": {
+            "type": "number",
+            "title": "Min Temperature K"
+          },
+          "max_temperature_k": {
+            "type": "number",
+            "title": "Max Temperature K"
+          },
+          "points": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "enum": [
+                "seebeck",
+                "resistivity",
+                "hall"
+              ]
+            },
+            "type": "object",
+            "title": "Points"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "converged",
+                  "iteration_limit",
+                  "stopped",
+                  "failed",
+                  "stalled"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "skipped": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "too_few_points",
+                  "not_converged",
+                  "budget"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skipped"
+          },
+          "by_parameter": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/RangeComparison"
+            },
+            "type": "object",
+            "title": "By Parameter"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "min_temperature_k",
+          "max_temperature_k",
+          "points",
+          "status",
+          "skipped",
+          "by_parameter"
+        ],
+        "title": "SubRangeFit",
+        "description": "A refit on `min_temperature_k` to `max_temperature_k`. `skipped` says why it has no fit.\n\n`points` is the number of points of each quantity in the sub-range."
       },
       "ValueRangeResponse": {
         "properties": {

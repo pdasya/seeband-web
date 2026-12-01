@@ -269,6 +269,32 @@ correlate at 0.997, so both are weakly determined although each error is
 below 3 %. This is local: a fit that ends in the wrong minimum can still look
 well determined.
 
+To look further, **Check profiles and fit-range stability** under the same
+heading refits on request. It runs like a fit, in the same queue and time
+limit, and does not change the values of the fit. It first refits from the
+values the fit returned, then:
+
+- refits on a lower and an upper part of the temperatures, each with about two
+  thirds of them. A parameter that moves by more than 3 of that refit's own
+  standard errors depends on the fit range: its value describes the chosen
+  range, often because the model misses something that changes with
+  temperature. When another parameter ends at a bound on that part, the others
+  are not judged there, as their errors then hold it at the bound.
+- profiles each weakly determined or undetermined parameter: it holds the
+  parameter at steps away from the result and refits all the others to all the
+  data together, with the noise level above fixed, until the fit is worse by
+  Δχ² = 3.84. A side that reaches a bound first is bounded by the range. These
+  ranges show how far the data hold a parameter under that noise assumption;
+  they are not confidence intervals.
+
+If a profile finds values where all the data fit better than the result, the
+result is not the best fit within the bounds, and **Use these values as the
+start** puts them in as the start for you to fit again. In the independent
+review's in-gap trap (synthetic S data, $E_F$ = −50 K, $E_g$ = 1500 K), the fit
+stays with $E_F$ inside the gap and $E_g$ at its bound; the $E_F$ profile finds the
+way out in all 40 synthetic draws, and the fit from there returns all three
+values within 5 % in 39 of them; in the other, $E_F$ is 5.2 % off.
+
 A verified fit that converged with a parameter at a bound shows **Settled at a
 bound**, with a warning, when that bound holds the fit: at the bound, the
 objective of the stage that fits the parameter still falls past it, with the
@@ -285,6 +311,7 @@ starts ends this way, with B and D at their bounds and relative residuals of
 1.3–1.9 %, although the truth lies inside the bounds; with bounds at 20–300 %
 the same starts recover the truth. With the truth on B's bound and noise-free
 data, B rests on its bound without this warning.
+
 Uncertainties are not assessed. A fit that converges does not show that the
 model suits the sample: check the RMSE, the curves against the data, and any
 parameter at its bound.

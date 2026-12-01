@@ -133,6 +133,11 @@ class FitRunner:
         self._admitted = 0
         self._running: set[_FitProcess] = set()
 
+    @property
+    def timeout_s(self) -> float:
+        """How long a fit may run once it has left the queue."""
+        return self._timeout_s
+
     def submit[T](
         self,
         function: Callable[..., T],

@@ -17,6 +17,7 @@ from seeband_api.dpb_migration import router as migration_router
 from seeband_api.errors import add_error_handlers
 from seeband_api.fit import router as fit_router
 from seeband_api.fit_runner import FitRunner
+from seeband_api.fit_stability import router as fit_stability_router
 from seeband_api.guess import router as guess_router
 from seeband_api.health import router as health_router
 from seeband_api.models import router as models_router
@@ -93,13 +94,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         "/api/parse": settings.parse_per_minute,
         "/api/guess": settings.guess_per_minute,
         "/api/fit": settings.fit_per_minute,
+        "/api/fit/stability": settings.fit_per_minute,
     }
     app.add_middleware(
         RequestLimitsMiddleware,
         limiter=RateLimiter(per_minute),
         max_body_bytes=settings.max_body_bytes,
         max_body_bytes_by_path=dict.fromkeys(
-            ("/api/calc", "/api/fit", "/api/guess", "/api/band-diagram", "/api/dpb/migrate"),
+            (
+                "/api/calc",
+                "/api/fit",
+                "/api/fit/stability",
+                "/api/guess",
+                "/api/band-diagram",
+                "/api/dpb/migrate",
+            ),
             settings.json_body_bytes,
         ),
         body_timeout_s=settings.body_timeout_s,
@@ -123,5 +132,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(parse_router)
     app.include_router(guess_router)
     app.include_router(fit_router)
+    app.include_router(fit_stability_router)
     app.include_router(demo_router)
     return app

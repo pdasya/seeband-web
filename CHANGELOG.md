@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+- P23 (#180): **Numerical diagnostics** now offers, after a converged verified
+  fit, a check of profiles and fit-range stability (`POST /api/fit/stability`).
+  It runs as a fit does, in the same queue and time limit, and stops early
+  enough to report what it finished. It refits from the returned values, then
+  refits on the lower and upper two thirds of the temperatures and marks a
+  parameter `range_dependent` when it moves by more than 3 of the sub-range
+  fit's own standard errors (not judged on a part where another parameter
+  ends at a bound). For each weakly determined or undetermined parameter it
+  draws a profile of the joint χ² of all fitted data, with the noise level of
+  the identifiability assessment fixed, out to Δχ² = 3.84 or a bound. These
+  are diagnostics, not confidence intervals (#182). When a profile finds a
+  point where all the data fit better than the result by more than 3.84, it
+  offers that point as a start for a new fit. On the review's s13b case
+  (synthetic, E_F = −50 K in band 1, start and result in the gap) the E_F
+  profile finds such a point in all 40 draws, and the verified fit from
+  there converges out of the gap every time, within 5 % of all three true
+  values in 39 (in the other, E_F = −52.6 K, 5.2 % off), which meets the
+  issue's 38 of 40. Fitted values, objectives, bounds and
+  tolerances of the fit itself do not change.
+
 - P35 follow-up (#325): a converged verified fit now says when a bound holds
   it back. For each fitted parameter at a bound, the gradient of its stage's
   objective is measured as the convergence test measures it, without the
