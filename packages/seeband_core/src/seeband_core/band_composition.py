@@ -190,7 +190,7 @@ def zero_temperature_excess(composition: BandComposition) -> float:
         # At exact compensation the logarithmic DOS prefactors have already rounded before the
         # subtraction. Treat only a difference at their arithmetic resolution as zero.
         precision = np.spacing(max(1.0, float(np.abs(log_prefactors).max())))
-        if abs(result) <= 4 * precision * len(signs) * populations.max():
+        if abs(result) <= 4 * precision * populations.max():
             return 0.0
     return result
 
@@ -398,7 +398,13 @@ def composition_curves(
     log_total = logsumexp(log_channels, axis=1)
     fraction = np.exp(log_channels - log_total[:, None])
     sb, lb = np.asarray(s_bands).T, np.asarray(l_bands).T
+    if not (np.isfinite(fraction).all() and np.isfinite(sb).all() and np.isfinite(lb).all()):
+        # Reached only far outside the physical domain, such as T near 1e-20 K, where η overflows.
+        raise mm.ChemicalPotentialError(None, "composition transport moments are not finite")
     seebeck = np.sum(fraction * sb, axis=1)
+    # acPh + dis S-only weighs S by the structural sum, which is not the conductivity fraction of
+    # the modes with ρ: it leaves out bᵢ and the crossovers. Name it for what it is.
+    weight_key = "seebeck_weight" if only_s and scattering == "acPhDis" else "conductivity_fraction"
     output: dict[str, np.ndarray] = {
         "chemical_potential_k": potentials.mu_k,
         "seebeck_v_per_k": seebeck,
@@ -409,7 +415,7 @@ def composition_curves(
         output[f"{band.id}.carrier_concentration_per_m3"] = potentials.populations_per_m3[:, i]
         output[f"{band.id}.seebeck_v_per_k"] = sb[:, i]
         output[f"{band.id}.lorenz_number_w_ohm_per_k2"] = lb[:, i]
-        output[f"{band.id}.conductivity_fraction"] = fraction[:, i]
+        output[f"{band.id}.{weight_key}"] = fraction[:, i]
     if only_s:
         return output
     with np.errstate(over="ignore", under="ignore"):
@@ -443,11 +449,15 @@ def near_coincident_edges(
 ) -> tuple[tuple[str, str, float], ...]:
     """Pairs of bands of one type whose edges lie closer than `energy_scale_k`, with |ΔE| in K.
 
-    With coincident edges of one type every band has the same η, so S cannot tell their masses
-    and weights apart at all, and with Hall a common mass rescale removes what (Mⱼ, bⱼ) changes
-    (TDD §6.1). Near coincidence these directions are close to flat. A caller passes the scale it
-    resolves energies on, such as the highest measured temperature, which identifiability also
-    uses as its energy floor. Bands of opposite type never pair.
+    When all bands are of one type and share one edge, with one mechanism (or equal crossover
+    ratios), every band has the same η: S then cannot tell their masses and weights apart, and with
+    Hall, a common mass rescale and the amplitude remove what (Mⱼ, bⱼ) changes (TDD §6.1). That
+    exactness does not carry over to a coincident pair beside a band at another edge or of the
+    other type: there the pair still enters μ(T) through its summed DOS and weight. Near
+    coincidence the directions can still be close to flat, so a pair here is a caution, not a
+    finding. A caller passes the scale it resolves energies on, such as the highest measured
+    temperature, which identifiability also uses as its energy floor. Bands of opposite type never
+    pair.
     """
     if not (isfinite(energy_scale_k) and energy_scale_k > 0):
         raise ValueError("The energy scale must be finite and positive")

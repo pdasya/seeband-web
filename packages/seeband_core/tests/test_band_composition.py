@@ -256,7 +256,10 @@ def test_removing_the_third_band_recovers_two_bands(types, scattering, fit_mode)
     b = composition_curves(two, T, scattering, fit_mode, 1e5)
     for name in b:
         np.testing.assert_allclose(a[name], b[name], rtol=1e-13, atol=1e-300, err_msg=name)
-    assert np.all(a["b3.conductivity_fraction"] < 1e-50)
+    weight = (
+        "seebeck_weight" if (scattering, fit_mode) == ("acPhDis", "s") else "conductivity_fraction"
+    )
+    assert np.all(a[f"b3.{weight}"] < 1e-50)
 
 
 @pytest.mark.parametrize("band_type", ["cb", "vb"])
@@ -478,7 +481,9 @@ def _jacobian_status(composition_of, values, names, fit_mode, temperatures):
         "resistivity": "resistivity_ohm_m",
         "hall": "hall_m3_per_c",
     }
-    data_curves = composition_curves(composition_of(values), temperatures, "acPh", fit_mode, 1e5)
+    data_curves = composition_curves(
+        composition_of(values), temperatures, "acPh", fit_mode, values.get("A", 1e5)
+    )
     # Synthetic data: the model at `values` plus a small fixed perturbation, so that the noise
     # level is finite and the standard errors are assessed.
     rng = np.random.default_rng(7)
@@ -488,50 +493,132 @@ def _jacobian_status(composition_of, values, names, fit_mode, temperatures):
     }
 
     def residuals(trial):
-        curves = composition_curves(composition_of(trial), temperatures, "acPh", fit_mode, 1e5)
+        curves = composition_curves(
+            composition_of(trial), temperatures, "acPh", fit_mode, trial.get("A", 1e5)
+        )
         return {q: curves[keys[q]] - data[q] for q in quantities}
 
-    bounds = dict.fromkeys(names, Bounds(1e-3, 1e3))
+    bounds = dict.fromkeys(names, Bounds(1e-3, 1e3)) | {"A": Bounds(1.0, 1e9)}
     return assess(residuals, values, names, bounds, data)
 
 
 def test_the_jacobian_finds_the_s_only_coincident_flat_direction():
+    """S does not depend on M₂, M₃, b₂, b₃ at all: every column is rounding noise.
+
+    No direction stands out for the rank test, so each relative error is far above 100 % and
+    every parameter is not determined. A control with separated edges shows the columns are
+    rounding noise, not a weak dependence.
+    """
     temperatures = np.linspace(100.0, 800.0, 15)
     names = ["M2", "M3", "b2", "b3"]
+    values = dict(M2=1.4, M3=2.0, b2=1.0, b3=1.0)
     found = _jacobian_status(
-        lambda v: _coincident(v["M2"], v["M3"], v["b2"], v["b3"]),
-        dict(M2=1.4, M3=2.0, b2=1.0, b3=1.0),
+        lambda v: _coincident(v["M2"], v["M3"], v["b2"], v["b3"]), values, names, "s", temperatures
+    )
+    assert set(found.not_determined) == set(names)
+    control = _jacobian_status(
+        lambda v: _coincident(v["M2"], v["M3"], v["b2"], v["b3"], edges=(450.0, -400.0)),
+        values,
         names,
         "s",
         temperatures,
     )
-    # Every column is rounding noise, so no direction stands out for the rank test; each error
-    # is far above 100 % instead, and every parameter is not determined.
-    assert set(found.not_determined) == set(names)
-    assert all("error_above_100_percent" in found.by_parameter[name].reasons for name in names)
+    assert max(found.singular_values) < 1e-6 * max(control.singular_values)
+
+
+def _relative_jacobian(composition_of, values, names, temperatures, step=1e-6):
+    """Central differences of S, ρ and R_H in d(curve)/d ln(θ), each curve divided by its norm."""
+
+    def curves(trial):
+        c = composition_curves(
+            composition_of(trial), temperatures, "acPh", "s_rho_hall", trial.get("A", 1e5)
+        )
+        return [c["seebeck_v_per_k"], c["resistivity_ohm_m"], c["hall_m3_per_c"]]
+
+    base = curves(values)
+    columns = []
+    for name in names:
+        plus, minus = dict(values), dict(values)
+        plus[name] *= np.exp(step)
+        minus[name] *= np.exp(-step)
+        columns.append(
+            np.concatenate(
+                [
+                    (p - m) / (2 * step) / np.linalg.norm(b)
+                    for p, m, b in zip(curves(plus), curves(minus), base, strict=True)
+                ]
+            )
+        )
+    return np.column_stack(columns)
 
 
 def test_the_jacobian_finds_the_hall_flat_direction_with_m1_free():
+    """With Hall and m₁ free, (m₁, M₂, b₂) has one exact flat direction (TDD §6.1).
+
+    The direction is known in closed form: d ln m₁/d ln t = (2/3)·κ' with κ' = d ln R_H/d ln t,
+    and R_H ∝ Σᵢ wᵢ²/(Nᵢ mᵢ^1.5) with the wᵢ fixed along it. The status check needs only
+    `not_determined`; the direction itself is checked against the closed form, which is robust
+    where the rank ratio sits near the numerical noise floor.
+    """
     temperatures = np.linspace(100.0, 800.0, 15)
     names = ["m1", "M2", "b2"]
-    found = _jacobian_status(
-        lambda v: _coincident(m2=v["M2"], b2=v["b2"], m1=v["m1"]),
-        dict(m1=1.0, M2=1.4, b2=1.0),
-        names,
-        "s_rho_hall",
-        temperatures,
-    )
-    assert found.rank_deficient
+    values = dict(m1=1.0, M2=1.4, b2=1.0)
+
+    def composition_of(v):
+        return _coincident(m2=v["M2"], b2=v["b2"], m1=v["m1"])
+
+    found = _jacobian_status(composition_of, values, names, "s_rho_hall", temperatures)
     assert found.not_determined
-    # With m₁ held, Hall separates bⱼ from Mⱼ (TDD §6.1).
-    held = _jacobian_status(
-        lambda v: _coincident(m2=v["M2"], b2=v["b2"]),
-        dict(M2=1.4, b2=1.0),
-        ["M2", "b2"],
-        "s_rho_hall",
-        temperatures,
-    )
-    assert not held.rank_deficient
+    curves = composition_curves(composition_of(values), temperatures[:1], "acPh", "s_rho_hall", 1e5)
+    w = np.array([curves[f"b{i}.conductivity_fraction"][0] for i in (1, 2, 3)])
+    valleys, masses = np.array([2.0, 3.0, 1.0]), np.array([1.0, 1.4, 2.0])
+    terms = w**2 / (valleys * masses**1.5)
+    expected = np.array([(2 / 3) * -1.5 * terms[1] / terms.sum(), 1.0, 1.0])
+    expected /= np.linalg.norm(expected)
+    jacobian = _relative_jacobian(composition_of, values, names, temperatures)
+    weakest = np.linalg.svd(jacobian)[2][-1]
+    assert abs(weakest @ expected) > 0.999
+    assert np.linalg.norm(jacobian @ expected) < 1e-6 * np.linalg.norm(jacobian, 2)
+
+
+def test_with_m1_held_the_free_amplitude_still_leaves_a_flat_direction():
+    """With m₁ held, Hall alone would separate bⱼ from Mⱼ, but S + ρ + Hall fits A too.
+
+    (M₂, b₂, A) = (1.4, 1, 1e5) and (4.1657…, 2, 1.17829e5) give the same S, ρ and R_H, so the
+    shared amplitude restores an exact flat direction even with m₁ held.
+    """
+    temperatures = np.linspace(100.0, 800.0, 15)
+    values = dict(M2=1.4, b2=1.0, A=1e5)
+
+    def composition_of(v):
+        return _coincident(m2=v["M2"], b2=v["b2"])
+
+    found = _jacobian_status(composition_of, values, ["M2", "b2", "A"], "s_rho_hall", temperatures)
+    assert found.not_determined
+    jacobian = _relative_jacobian(composition_of, values, ["M2", "b2", "A"], temperatures)
+    singular = np.linalg.svd(jacobian, compute_uv=False)
+    assert singular[-1] < 1e-6 * singular[0]
+    # Held A: the same pair is separated.
+    held = _relative_jacobian(composition_of, dict(M2=1.4, b2=1.0), ["M2", "b2"], temperatures)
+    singular = np.linalg.svd(held, compute_uv=False)
+    assert singular[-1] > 1e-3 * singular[0]
+
+
+@pytest.mark.filterwarnings("ignore:invalid value:RuntimeWarning")
+def test_extreme_temperatures_raise_instead_of_returning_nan():
+    composition = BandComposition(bands(("cb",), ("vb", 1, -100.0)), 50.0, 1.0)
+    with pytest.raises(mm.ChemicalPotentialError):
+        composition_curves(composition, [1e-20], "acPh", "s")
+
+
+def test_a_wide_intrinsic_gap_at_1_k_fails_loudly():
+    """One float of μ − Eᵢ ≈ 17 400 K moves the 1 K balance by more than the 1e-12 tolerance.
+
+    The two-band explicit solver fails the same way; neither returns an uncertified root.
+    """
+    composition = BandComposition(bands(("vb",), ("cb", 1, 3 * EV_K, 1.3)), 100.0, 1.0)
+    with pytest.raises(mm.ChemicalPotentialError):
+        chemical_potentials(composition, [1.0])
 
 
 def test_near_coincident_edges_of_one_type_get_a_caution():

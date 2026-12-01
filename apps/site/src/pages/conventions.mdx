@@ -237,17 +237,20 @@ contributes, filled at $E_F$ or not. With two bands the core gives the explicit
 double-band results above to rounding; with one band, the single-band results.
 
 Band $i$ conducts $\sigma_i=a(T)\,(N_i/N_1)(b_i/M_i)\,F_\lambda(\eta_i)$, with
-$b_1=M_1=1$ and $a(T)=A$ for acoustic phonons, $F\cdot T$ for alloy disorder.
+$b_1=M_1=1$ and $a(T)=A$ for acoustic phonons, $F\cdot T$ for alloy disorder
+and $A(T/300\,\mathrm{K})^3$ for ionized impurities (one or two bands only).
 The total is $S=\sum_i w_iS_i$, $\rho=1/\sum_i\sigma_i$ and
 $R_H=\sum_i w_i^2R_{H,i}$ with $w_i=\sigma_i/\sum_j\sigma_j$.
 
 **What $b_i$ means.** $b_i$ is an empirical relative channel factor, not a
 measured conductivity ratio. For acoustic deformation-potential scattering it
-is $b_i=(C_l/E_d^2)_i/(C_l/E_d^2)_1$, the ratio of elastic constant over
-squared deformation potential. For alloy disorder it is $b_i=(U_1/U_i)^2$,
-the inverse ratio of squared alloy scattering potentials. Both readings
-assume intravalley scattering only, isotropic valleys and no interband
-scattering. In S-only, $b_2$ and $b_3$ default to 1, can be edited before a
+corresponds to $b_i=(C_l/E_d^2)_i/(C_l/E_d^2)_1$, the ratio of elastic
+constant over squared deformation potential. For alloy disorder it
+corresponds to $b_i=(U_1/U_i)^2$, the inverse ratio of squared alloy
+scattering potentials. These readings hold only with intravalley scattering,
+isotropic valleys and no interband scattering. A fitted $b_i$ also absorbs
+every departure from them, so it is not a measured deformation-potential or
+alloy-potential ratio. In S-only, $b_2$ and $b_3$ default to 1, can be edited before a
 fit and stay fixed during it. With resistivity they can be held or fitted.
 
 **Acoustic phonons + alloy disorder.** With resistivity, band $i$ also carries
@@ -261,12 +264,16 @@ use the two-band law.
 
 **What a fit cannot separate.** Multiplying every mass by $c$ leaves μ, S
 and ρ unchanged and scales $R_H$ by $c^{-3/2}$, so only Hall can set $m_1$.
-When bands of one type share an edge, every band has the same η. S is then
-exactly the same for any $M_j$ and $b_j$, and with Hall and a free $m_1$ the
-change $(M_j,b_j)\to t(M_j,b_j)$ can be undone by rescaling $m_1$. Near such
-edges these directions are close to flat. The core lists bands of one type
-whose edges are closer than a given energy scale, so that a result can carry
-a caution.
+When all bands are of one type and share one edge, with one mechanism, every
+band has the same η. S is then exactly the same for any $M_j$ and $b_j$. With
+Hall and a free $m_1$, the change $(M_j,b_j)\to t(M_j,b_j)$ is undone by
+rescaling $m_1$. With $m_1$ held, the fitted amplitude A still leaves one exact
+flat direction in $(M_j,b_j,A)$, because A absorbs the change in total
+conductivity. A coincident pair next to a band at another edge or
+of the other type is not exactly flat: the pair still moves μ(T) through its
+summed density of states and weight. Near coincident edges these directions
+can be close to flat. The core lists bands of one type whose edges are closer
+than a given energy scale, so that a result can carry a caution.
 
 ## Band diagram
 
