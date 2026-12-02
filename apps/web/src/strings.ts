@@ -119,6 +119,22 @@ export const STRINGS = {
       "b2.crossover_ratio": "r₂",
       "b3.crossover_ratio": "r₃",
     },
+    // A longer name for the control, where the symbol alone hides what the value is.
+    labels: {
+      band_mass: "m*/mₑ",
+    } as Record<string, string>,
+    // Hints that say more than the description's meaning.
+    hints: {
+      band_mass:
+        "Effective mass ratio m*/mₑ. Its sign sets the band: m* > 0 is a conduction band (electrons), m* < 0 a valence band (holes).",
+    } as Record<string, string>,
+    // The band that the sign of the SPB mass selects.
+    bandType: {
+      conduction: "CB",
+      valence: "VB",
+      conductionName: "Conduction band",
+      valenceName: "Valence band",
+    },
     units: {
       m_e: "in mₑ",
       K: "in K",

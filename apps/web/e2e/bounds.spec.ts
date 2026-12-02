@@ -717,16 +717,19 @@ test("a fixed SPB mass may be typed up to 100 mₑ of either sign (#261)", async
   await page.getByRole("radio", { name: "SPB", exact: true }).click();
   await page.getByRole("radio", { name: "S", exact: true }).click();
 
-  await value(page, "m").fill("-100");
-  await value(page, "m").blur();
-  await expect(value(page, "m")).toHaveValue("-100");
-  await expect(value(page, "m")).not.toHaveAttribute("aria-invalid", "true");
+  await value(page, "m*/mₑ").fill("-100");
+  await value(page, "m*/mₑ").blur();
+  await expect(value(page, "m*/mₑ")).toHaveValue("-100");
+  await expect(value(page, "m*/mₑ")).not.toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
   // The slider keeps its range of ±3 mₑ.
-  await expect(slider(page, "m")).toHaveAttribute("aria-valuemax", "3");
+  await expect(slider(page, "m*/mₑ")).toHaveAttribute("aria-valuemax", "3");
 
-  await value(page, "m").fill("101");
-  await value(page, "m").blur();
-  await expect(value(page, "m")).toHaveAttribute("aria-invalid", "true");
+  await value(page, "m*/mₑ").fill("101");
+  await value(page, "m*/mₑ").blur();
+  await expect(value(page, "m*/mₑ")).toHaveAttribute("aria-invalid", "true");
   await expect(page.getByText(/enter a number from -100 to 100/)).toBeVisible();
 });
 
