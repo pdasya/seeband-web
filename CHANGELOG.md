@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Core: μ(T) is solved at all temperatures of a curve at once. Each
+  temperature keeps its own bracket, and the new `lane_roots.brentq_lanes`
+  takes the steps of `scipy.optimize.brentq` in the same floating-point
+  operations, with the Fermi integrals of all open temperatures evaluated
+  together (`scaled_fermi_integrals`). Every root, residual, curve and fit is
+  the same to the last bit; a DPB fit of the Fe₂VAl example takes about 26 s
+  instead of 71 s, and SPB fits about half their time.
+
 - Core and tests: the desktop's total and lattice thermal-conductivity chain
   (`PB_fit.spb_thermCond_calc`, `PB_fit.dpb_thermCond_calc` and their six
   `math_module` kernels) is removed; the app never called it. The app's κ_e =

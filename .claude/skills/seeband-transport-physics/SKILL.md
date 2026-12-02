@@ -71,7 +71,7 @@ Fermi energy is a T = 0 parameter, so the non-degenerate limit may be unreachabl
 
 ## mu(T)
 
-`math_module._solve_chemical_potential` solves the signed carrier balance against the T = 0 density with `brentq` and certifies the residual; failure raises `ChemicalPotentialError` instead of returning a plausible number (`docs/chemical-potential.md`). SPB has a root only when sign(m) E_F > 0. Each temperature is solved alone, so adding or reordering temperatures must not move mu by more than 1e-9 K.
+`math_module._solve_chemical_potential` solves the signed carrier balance against the T = 0 density with Brent's method (`lane_roots.brentq_lanes`, all temperatures at once, the roots of `brentq` to the bit) and certifies the residual; failure raises `ChemicalPotentialError` instead of returning a plausible number (`docs/chemical-potential.md`). SPB has a root only when sign(m) E_F > 0. Each temperature is solved alone, so adding or reordering temperatures must not move mu by more than 1e-9 K.
 
 ## Interpreting a fit
 
