@@ -350,9 +350,9 @@ def _registry_etag(parameterization: Parameterization = "legacy_fermi") -> str:
     return f'"{sha256(body.encode()).hexdigest()[:32]}"'
 
 
-def _registry_example() -> dict[str, Any]:
+def _registry_example(parameterization: Parameterization = "legacy_fermi") -> dict[str, Any]:
     """The real descriptions, so that the mock can drive a client's forms."""
-    return _registry_response().model_dump(mode="json", exclude_none=True)
+    return _registry_response(parameterization).model_dump(mode="json", exclude_none=True)
 
 
 @router.get(
@@ -366,7 +366,16 @@ def _registry_example() -> dict[str, Any]:
                 "ETag": {"schema": {"type": "string"}, "example": _registry_etag()},
             },
             "content": {
-                "application/json": {"examples": {"registry": {"value": _registry_example()}}}
+                "application/json": {
+                    "examples": {
+                        "registry": {"value": _registry_example()},
+                        # The first stays the default; three bands come with their own list.
+                        "band_composition": {
+                            "summary": "parameterization=band_composition_v1",
+                            "value": _registry_example("band_composition_v1"),
+                        },
+                    }
+                }
             },
         },
         304: {"description": "The descriptions have not changed since the given `If-None-Match`"},

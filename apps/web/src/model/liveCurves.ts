@@ -1,4 +1,9 @@
-import { explicitDpbInputs, isValidCarrierDensity } from "@/model/explicitDpb";
+import { isValidCarrierDensity } from "@/model/explicitDpb";
+import {
+  bandInputs,
+  hasValidValleys,
+  twoBandDegeneracy,
+} from "@/model/composition";
 import type { BandDiagramRequest, CalcRequest } from "@/api/client";
 import { parameterValues } from "@/model/parameters";
 import { fitModeOf, type ModelDescription } from "@/model/selection";
@@ -58,6 +63,7 @@ export function calcRequest(
     mode === undefined ||
     mode.disabled ||
     !isValidCarrierDensity(selection) ||
+    !hasValidValleys(selection) ||
     minK === null ||
     maxK === null
   ) {
@@ -81,14 +87,13 @@ export function calcRequest(
 
   return {
     model: model.id,
-    ...explicitDpbInputs(selection),
+    ...bandInputs(selection),
     fit_mode: mode.id,
     scattering: selection.scattering,
     parameters: parameterValues(mode, state.parameters[mode.id], selection),
     min_temperature_k: minK,
     max_temperature_k: maxK,
-    band_1_degeneracy: selection.band1Degeneracy,
-    band_2_degeneracy: selection.band2Degeneracy,
+    ...twoBandDegeneracy(selection),
     extrapolated,
     measurements,
   };
@@ -119,15 +124,15 @@ export function bandDiagramRequest(
   return model === undefined ||
     mode === undefined ||
     mode.disabled ||
-    !isValidCarrierDensity(selection)
+    !isValidCarrierDensity(selection) ||
+    !hasValidValleys(selection)
     ? null
     : {
         model: model.id,
-        ...explicitDpbInputs(selection),
+        ...bandInputs(selection),
         fit_mode: mode.id,
         parameters: parameterValues(mode, state.parameters[mode.id], selection),
-        band_1_degeneracy: selection.band1Degeneracy,
-        band_2_degeneracy: selection.band2Degeneracy,
+        ...twoBandDegeneracy(selection),
       };
 }
 
@@ -223,6 +228,11 @@ function explicitDpbInputsFromRequest(
         : { carrier_type: request.carrier_type }),
       band_1_degeneracy: request.band_1_degeneracy,
       band_2_degeneracy: request.band_2_degeneracy,
+    };
+  if (request.parameterization === "band_composition_v1")
+    return {
+      parameterization: request.parameterization,
+      bands: JSON.stringify(request.bands ?? []),
     };
   if (request.parameterization !== "explicit_density_v1") return {};
   return {

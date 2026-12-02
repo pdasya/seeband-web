@@ -121,6 +121,8 @@ export function fitBlockerText(blocker: FitBlocker): string {
       return text.blockers.noMode;
     case "invalid_density":
       return STRINGS.explicitDpb.densityRequired;
+    case "invalid_valleys":
+      return STRINGS.composition.valleysRequired;
     case "interpolating":
       return text.blockers.interpolating;
     case "missing_data":

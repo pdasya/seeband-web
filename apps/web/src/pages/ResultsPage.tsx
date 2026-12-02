@@ -39,7 +39,11 @@ import {
 } from "@/model/resultSummary";
 import { ParameterStatusBadge } from "@/model/ParameterStatusBadge";
 import { unitSummary } from "@/model/runRecord";
-import { fitModeOf, type FitModeDescription } from "@/model/selection";
+import {
+  fitModeOf,
+  modelLabel,
+  type FitModeDescription,
+} from "@/model/selection";
 import { ExportButtons } from "@/model/ExportButtons";
 import { useExport } from "@/model/useExport";
 import { ReportCharts, ReportHeader, useReport } from "@/pages/Report";
@@ -368,7 +372,7 @@ export function ResultsPage() {
   const subtitle = text.summary(
     [
       demo.length > 0 ? dataText.demoSource : null,
-      model.id.toUpperCase(),
+      modelLabel(model.id),
       scattering,
       text.modeLabel(
         mode.quantities.map((quantity) => dataText.quantities[quantity].symbol),
@@ -478,7 +482,7 @@ export function ResultsPage() {
       <dl className="m-0 flex flex-wrap gap-3">
         <Kpi
           label={text.model}
-          value={model.id.toUpperCase()}
+          value={modelLabel(model.id)}
           detail={model.name}
         />
         {scattering !== null && (

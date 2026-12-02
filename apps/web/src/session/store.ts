@@ -4,6 +4,7 @@ import { create } from "zustand";
 import type { FitEvent } from "@/api/fitStream";
 import type { UnitDoubtIssue } from "@/data/units";
 import type { FitModeDescription } from "@/model/selection";
+import { type CompositionBand } from "@/model/composition";
 import { carriedNames, carryParameters } from "@/session/carry";
 
 type Schemas = components["schemas"];
@@ -172,7 +173,10 @@ export interface SingleFile {
 }
 
 export interface Selection {
+  /** Explicit DPB's. Three bands are the model `tpb` alone, and leave it as DPB had it. */
   parameterization?: "explicit_density_v1" | "explicit_fermi_v1";
+  /** The type and valley count of each of three bands, in the order b1, b2, b3. */
+  bands?: CompositionBand[];
   carrierType?: "p" | "n" | undefined;
   bandConfiguration?: "vb_vb" | "vb_cb" | "cb_cb";
   netElectronDensityPerM3?: number | undefined;

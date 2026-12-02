@@ -1,6 +1,11 @@
 import type { FitRequest } from "@/api/client";
 import { sha256Hex } from "@/session/sha256";
 import {
+  hasValidValleys,
+  isThreeBand,
+  THREE_BAND_MODEL,
+} from "@/model/composition";
+import {
   QUANTITIES,
   type ChartTab,
   type DataMode,
@@ -67,10 +72,10 @@ export interface SessionContent {
   fit: { request: FitRequest | null; result: FitResult } | null;
 }
 
-/** Version 3 is reserved for composition; versions 2 and 4 require explicit DPB identity. */
+/** Version 3 holds three bands by composition; versions 2 and 4 require explicit DPB identity. */
 export interface SessionFile {
   format: typeof SESSION_FORMAT;
-  version: 1 | 2 | 4;
+  version: 1 | 2 | 3 | 4;
   /** When it was saved, as ISO 8601. */
   saved: string;
   /** The app's and the API's versions with their commits, as exports name them. */
@@ -90,7 +95,6 @@ export type SessionFileProblem =
   | "not_json"
   | "not_a_session"
   | "newer_version"
-  | "unsupported_version"
   | "invalid"
   | "checksum";
 
@@ -154,7 +158,9 @@ export async function sessionFile(
             },
           });
   const content: SessionContent = {
-    ...(state.selection.parameterization === undefined
+    // Three bands come from this build, so DPB inputs they keep for a way back are of it too.
+    ...(state.selection.parameterization === undefined &&
+    !isThreeBand(state.selection)
       ? {}
       : { ionizedBInputs: true }),
     dataMode: state.dataMode,
@@ -184,7 +190,11 @@ export async function sessionFile(
   };
   return {
     format: SESSION_FORMAT,
-    version: state.selection.parameterization !== undefined ? 4 : 1,
+    version: isThreeBand(state.selection)
+      ? 3
+      : state.selection.parameterization !== undefined
+        ? 4
+        : 1,
     saved: versions.saved,
     appVersion: versions.appVersion,
     apiVersion: versions.apiVersion,
@@ -313,13 +323,22 @@ const isSingleFile = orNull(
 
 const isSelection = shape({
   parameterization: optional(oneOf("explicit_density_v1", "explicit_fermi_v1")),
+  bands: optional(
+    arrayOf(shape({ type: oneOf("vb", "cb"), valleys: isNumber })),
+  ),
   carrierType: optional(oneOf("p", "n")),
   bandConfiguration: optional(oneOf("vb_vb", "vb_cb", "cb_cb")),
   netElectronDensityPerM3: optional(isNumber),
   fitAbsoluteMass: optional(isBoolean),
   legacySource: optional(isString),
-  // Files saved before the legacy method was removed may name either method.
-  algorithm: optional(oneOf("verified-sequential-v2", "legacy-sequential-v1")),
+  // Files saved before the legacy method was removed may name a method.
+  algorithm: optional(
+    oneOf(
+      "verified-sequential-v2",
+      "legacy-sequential-v1",
+      "joint-least-squares-v1",
+    ),
+  ),
   model: orNull(isString),
   fitMode: orNull(isString),
   scattering: orNull(isString),
@@ -347,7 +366,13 @@ const isResult = shape({
   known_issues: arrayOf(isString),
   // The app reads neither, or not without a fallback, and an older server sent neither.
   held: optional(arrayOf(isString)),
-  algorithm: optional(oneOf("verified-sequential-v2", "legacy-sequential-v1")),
+  algorithm: optional(
+    oneOf(
+      "verified-sequential-v2",
+      "legacy-sequential-v1",
+      "joint-least-squares-v1",
+    ),
+  ),
   diagnostics: optional(orNull(isObject)),
   parameter_status: optional(recordOf(isString)),
   uncertainty: optional(oneOf("not_assessed")),
@@ -434,17 +459,19 @@ export async function readSessionFile(
   if ((file.version as number) > SESSION_VERSION) {
     return { problem: "newer_version" };
   }
-  // Version 3 belongs to composition sessions, which this build does not read.
-  if (file.version === 3) return { problem: "unsupported_version" };
-  if (![1, 2, 4].includes(file.version as number))
+  if (![1, 2, 3, 4].includes(file.version as number))
     return { problem: "invalid" };
   if (!isSessionFile(file)) {
     return { problem: "invalid" };
   }
   const session = file as unknown as SessionFile;
-  if ((session.version === 4) !== (session.content.ionizedBInputs === true))
+  if (
+    (session.version === 3 || session.version === 4) !==
+    (session.content.ionizedBInputs === true)
+  )
     return { problem: "invalid" };
   const selected = session.content.selection;
+  if (!threeBandsAgree(session)) return { problem: "invalid" };
   const explicit = selected.parameterization !== undefined;
   if (
     (session.version === 1 && explicit) ||
@@ -470,13 +497,42 @@ export async function readSessionFile(
   return { session };
 }
 
+/**
+ * Version 3, and only it, holds three bands: three, each with a valid valley count, fit by the
+ * joint method, and a saved fit of those same bands.
+ */
+function threeBandsAgree(session: SessionFile): boolean {
+  const { selection, fit } = session.content;
+  // Older files name the method with the selection.
+  const { algorithm } = selection as { algorithm?: string };
+  const threeBand = isThreeBand(selection);
+  if ((session.version === 3) !== threeBand) return false;
+  if (!threeBand) return algorithm !== "joint-least-squares-v1";
+  const request = fit?.request;
+  return (
+    selection.bands?.length === 3 &&
+    hasValidValleys(selection) &&
+    (algorithm ?? "joint-least-squares-v1") === "joint-least-squares-v1" &&
+    (fit == null ||
+      (fit.result.algorithm ?? "joint-least-squares-v1") ===
+        "joint-least-squares-v1") &&
+    (request == null ||
+      (request.model === THREE_BAND_MODEL &&
+        request.parameterization === "band_composition_v1" &&
+        JSON.stringify(request.bands) === JSON.stringify(selection.bands)))
+  );
+}
+
 /** What a checked file gives the store to restore. */
 export function restoredSession(content: SessionContent): RestoredSession {
   const compatible = historicalIonizedControls(content);
   // A fit by the removed legacy method, or by a server too old to name its method, cannot be
-  // run again, so the session opens with its values and without that result.
+  // run again, so the session opens with its values and without that result. Three bands are
+  // checked to have the joint method when the file is read.
+  const algorithm = content.fit?.result.algorithm;
   const fit =
-    content.fit?.result.algorithm === "verified-sequential-v2"
+    algorithm === "verified-sequential-v2" ||
+    algorithm === "joint-least-squares-v1"
       ? content.fit
       : null;
   return {

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
-import { MODELS } from "../../e2e/support/models";
+import { MODELS, THREE_BAND_MODELS } from "../../e2e/support/models";
 
 import {
   bandType,
@@ -14,6 +14,7 @@ import {
   displayToCore,
   parameterValues,
   shortened,
+  sliderStep,
   steppedDisplayValue,
   tidy,
   typedDisplayValue,
@@ -513,5 +514,40 @@ describe("bandType", () => {
   test("other parameters have no band label", () => {
     expect(bandType(parameter("spb_s", "fermi_energy"), 1)).toBeNull();
     expect(bandType(parameter("dpb_s", "band_gap"), 1)).toBeNull();
+  });
+});
+
+describe("sliderStep", () => {
+  const all = [
+    ...(MODELS.models as ModelDescription[]),
+    ...(THREE_BAND_MODELS.models as ModelDescription[]),
+  ].flatMap((model) =>
+    model.fit_modes.flatMap((mode) => [
+      ...mode.parameters,
+      ...Object.values(mode.parameter_overrides ?? {}).flat(),
+    ]),
+  );
+
+  test("every mass and mass ratio slides by 0.01, three bands' too", () => {
+    const masses = all.filter(
+      ({ name }) =>
+        ["band_mass", "m_eff", "mass_ratio", "m1"].includes(name) ||
+        name.endsWith(".mass_me") ||
+        name.endsWith(".mass_ratio"),
+    );
+    expect(masses.map(({ name }) => name)).toEqual(
+      expect.arrayContaining([
+        "band_mass",
+        "m_eff",
+        "b1.mass_me",
+        "b2.mass_ratio",
+      ]),
+    );
+    for (const mass of masses) expect(sliderStep(mass)).toBe(0.01);
+  });
+
+  test("a step of whole control units stays where it is no coarser", () => {
+    const amplitude = all.find(({ name }) => name === "A");
+    expect(amplitude && sliderStep(amplitude)).toBe(1);
   });
 });
