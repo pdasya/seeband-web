@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import type { ModelDescription } from "../src/model/selection";
 
 import { show } from "./support/fitScreen";
 import { fakeFit, clickRun } from "./support/fakeFit";
@@ -35,6 +36,7 @@ const PARSED = (quantity: string) => ({
 });
 
 const RESULT = {
+  algorithm: "verified-sequential-v2",
   parameters: { m_eff: 0.5, band_gap: 900, fermi_energy: -50 },
   status: "converged",
   iterations: 5,
@@ -196,16 +198,20 @@ test("an edit ends what was said about the fit", async ({ page }) => {
   await open(page);
   await finishWith(page, {
     at_bounds: ["band_gap"],
-    known_issues: ["dpb_loop_degeneracy"],
+    known_issues: ["fermi_energy_in_gap"],
     iterations: 5,
   });
-  await expect(page.getByText(/returns m₂\/m₁ times N₂\/N₁/)).toBeVisible();
+  await expect(
+    page.getByText(/The 0 K Fermi energy is in the DPB gap/),
+  ).toBeVisible();
 
   await page.getByRole("slider", { name: "Eg" }).press("ArrowRight");
 
   await expect(table(page).getByText("at bound")).toHaveCount(0);
   await expect(page.getByText(/may have been set/)).toHaveCount(0);
-  await expect(page.getByText(/returns m₂\/m₁ times N₂\/N₁/)).toHaveCount(0);
+  await expect(
+    page.getByText(/The 0 K Fermi energy is in the DPB gap/),
+  ).toHaveCount(0);
   await expect(iterations(page)).toContainText("—");
 });
 
@@ -319,31 +325,6 @@ test("a fit that fails after iterations does not call its values start values", 
   ).toBeVisible();
 });
 
-test("a value past its bounds from N₂/N₁ says what its mark is about", async ({
-  page,
-}) => {
-  await open(page);
-  await page
-    .getByRole("combobox", { name: "Fitting method" })
-    .selectOption("legacy-sequential-v1");
-
-  await finishWith(page, {
-    algorithm: "legacy-sequential-v1",
-    parameters: { ...RESULT.parameters, m_eff: 6 },
-    at_bounds: ["m_eff"],
-    known_issues: ["dpb_loop_degeneracy"],
-  });
-
-  await expect(row(page, "m₂/m₁")).toContainText("6");
-  await expect(row(page, "m₂/m₁")).toContainText("-3 … 3");
-  await expect(row(page, "m₂/m₁").getByText("at bound")).toBeVisible();
-  await expect(
-    page.getByText(
-      /^Caution: In the legacy method .*The bounds and the at-bound mark apply before that factor\.$/,
-    ),
-  ).toBeVisible();
-});
-
 test("a fit the server ended early keeps its marks and flags", async ({
   page,
 }) => {
@@ -352,12 +333,14 @@ test("a fit the server ended early keeps its marks and flags", async ({
   await finishWith(page, {
     status: "stopped",
     at_bounds: ["band_gap"],
-    known_issues: ["dpb_loop_degeneracy"],
+    known_issues: ["fermi_energy_in_gap"],
   });
 
   await expect(page.getByText(/these are its last values/)).toBeVisible();
   await expect(row(page, "Eg").getByText("at bound")).toBeVisible();
-  await expect(page.getByText(/returns m₂\/m₁ times N₂\/N₁/)).toBeVisible();
+  await expect(
+    page.getByText(/The 0 K Fermi energy is in the DPB gap/),
+  ).toBeVisible();
 });
 
 for (const [name, change] of [
@@ -378,13 +361,17 @@ for (const [name, change] of [
     await open(page);
     await finishWith(page, {
       at_bounds: ["band_gap"],
-      known_issues: ["dpb_loop_degeneracy"],
+      known_issues: ["fermi_energy_in_gap"],
     });
-    await expect(page.getByText(/returns m₂\/m₁ times N₂\/N₁/)).toBeVisible();
+    await expect(
+      page.getByText(/The 0 K Fermi energy is in the DPB gap/),
+    ).toBeVisible();
 
     await change(page);
 
-    await expect(page.getByText(/returns m₂\/m₁ times N₂\/N₁/)).toHaveCount(0);
+    await expect(
+      page.getByText(/The 0 K Fermi energy is in the DPB gap/),
+    ).toHaveCount(0);
     await expect(table(page).getByText("at bound")).toHaveCount(0);
     await expect(page.getByText(/may have been set/)).toHaveCount(0);
   });
@@ -452,14 +439,27 @@ test("an error with every measured curve marks each RMSE", async ({ page }) => {
 test("an error of the fit alone goes under the fitted values, once", async ({
   page,
 }) => {
-  await open(page, {
-    ...CALC,
-    rmse: RMSE,
-    known_issues: ["dpb_loop_degeneracy"],
-  });
-  await finishWith(page, { known_issues: ["dpb_loop_degeneracy"] });
+  const fitOnly = {
+    ...SYNTHETIC_SEEBECK_ISSUE,
+    id: "fit_only",
+    curve_kinds: [],
+  };
+  const models = {
+    ...MODELS,
+    models: (MODELS.models as ModelDescription[]).map((model) => ({
+      ...model,
+      fit_modes: model.fit_modes.map((mode) => ({
+        ...mode,
+        known_issues: [...mode.known_issues, fitOnly],
+      })),
+    })),
+  };
+  await open(page, { ...CALC, rmse: RMSE, known_issues: [fitOnly.id] }, models);
+  await finishWith(page, { known_issues: [fitOnly.id] });
 
-  const text = page.getByText(/returns m₂\/m₁ times N₂\/N₁/);
+  const text = page.getByText(
+    "Unreliable: A known error applies to this result.",
+  );
   await expect(text).toHaveCount(1);
   await expect(page.locator("dl").getByText("unreliable")).toHaveCount(0);
 

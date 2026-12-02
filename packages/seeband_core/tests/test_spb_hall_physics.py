@@ -105,7 +105,9 @@ def test_synthetic_hall_fit_recovers_physical_parameters(
     before = copy.deepcopy(request)
     result = model.fit(request)
     assert result.status == "converged", result.message
-    golden = json.loads((Path(__file__).parent / "fixtures" / "physics" / "p20.json").read_text())
+    golden = json.loads(
+        (Path(__file__).parent / "fixtures" / "physics" / "spb_hall_synthetic.json").read_text()
+    )
     reference = golden["synthetic"][f"{mass}:{scattering}"]
     assert reference["known_parameters"] == known
     assert result.parameters == pytest.approx(reference["fitted_parameters"], rel=2e-5)
@@ -289,21 +291,6 @@ def test_a_start_the_hall_fit_cannot_use_fails_with_its_reason(
 
     assert result.status == "failed"
     assert result.message == message
-
-
-def test_a_mass_at_the_branch_bound_of_0_is_at_a_bound() -> None:
-    from seeband_core.model_catalog import registry
-    from seeband_core.model_interface import FitRequest
-
-    known, measurements = _synthetic_hole_data()
-    model = registry.get("spb")
-    mode = model.describe().fit_mode("spb_s_rho_rh")
-    request = FitRequest("spb_s_rho_rh", measurements, known, scattering="acPh")
-    parameters = known | {"band_mass": 0.0}
-
-    at_bounds = model._at_bounds(request, mode, parameters, 1.0, {"hall": ()})
-
-    assert "band_mass" in at_bounds
 
 
 @pytest.mark.parametrize("sign", [-1, 1])

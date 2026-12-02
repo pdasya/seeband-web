@@ -22,7 +22,6 @@ from seeband_core.fit_stability import FitStability, StabilityProgress, assess_s
 from seeband_core.known_issues import (
     active_issue_ids,
     band_diagram_issue_ids,
-    disabled_issue_ids,
 )
 from seeband_core.math_module import ChemicalPotentialError, reuse_chemical_potential
 from seeband_core.model_descriptions import (
@@ -41,7 +40,6 @@ from seeband_core.model_descriptions import (
 from seeband_core.model_interface import (
     BandDiagramRequest,
     BandDiagramResult,
-    Bounds,
     CurveKind,
     CurveRequest,
     CurveResult,
@@ -49,10 +47,7 @@ from seeband_core.model_interface import (
     FitMode,
     FitRequest,
     FitResult,
-    FitStatus,
-    FitStopped,
     IterationCallback,
-    IterationUpdate,
     Measurement,
     ModelDescription,
     Quantity,
@@ -64,11 +59,6 @@ from seeband_core.transport import SCATTERING_LAMBDA
 _CORE: Any = fit_module.PB_fit()
 logger = logging.getLogger(__name__)
 _MEASURED_CURVES = ("seebeck_v_per_k", "resistivity_ohm_m", "hall_m3_per_c")
-# A parameter this close to a bound, as a share of the bound, counts as being at it. A share of the
-# range would flag well-fitted values on the ranges here that span many decades.
-AT_BOUND_TOLERANCE = 1e-6
-# The key of each stage in `fit_module.FitProgress`.
-_STAGE_KEYS: dict[Quantity, str] = {"seebeck": "see", "resistivity": "res", "hall": "hall"}
 _CURVE_NAMES: dict[CurveKind, tuple[str, ...]] = {
     "seebeck": ("seebeck_v_per_k",),
     "seebeck_by_band": ("seebeck_band_1_v_per_k", "seebeck_band_2_v_per_k"),
@@ -195,62 +185,12 @@ def _measurement_arrays(
     return arrays
 
 
-def _standard_errors(covariance: np.ndarray) -> list[float]:
-    """Return the standard error of each value, with NaN where the covariance gives none."""
-    with np.errstate(invalid="ignore"):
-        errors = np.sqrt(np.diag(covariance))
-    return [float(error) if np.isfinite(error) else math.nan for error in errors]
-
-
-def _named_errors(names: Iterable[str], errors: Iterable[float]) -> dict[str, float]:
-    """Each stage parameter's error, usable or not, see `_usable_error`."""
-    return dict(zip(names, errors, strict=True))
-
-
-def _last_changes(
-    fit_mode: FitMode, scattering: str | None, progress: fit_module.FitProgress
-) -> dict[str, float]:
-    """Each loop parameter's change in the last iteration, as the legacy stop rule compared it.
-
-    The loop orders its changes as the Seebeck and then the resistivity stage order their
-    parameters, so they are named from those stages.
-    """
-    if not fit_mode.iterative or not progress.last_changes:
-        return {}
-    active = {spec.name for spec in fit_mode.parameters_for(scattering)}
-    names = [
-        name
-        for stage in fit_mode.stages
-        if stage.quantity in ("seebeck", "resistivity")
-        for name in stage.parameters
-        if name in active
-    ]
-    if len(names) != len(progress.last_changes):
-        return {}
-    return dict(zip(names, progress.last_changes, strict=True))
-
-
 def _points(request: FitRequest) -> dict[Quantity, int]:
     """The points of each quantity the fit was given, for the stages that fit to it."""
     return {
         quantity: int(np.size(measurement.values))
         for quantity, measurement in request.measurements.items()
     }
-
-
-def _usable_error(error: float) -> bool:
-    """Exactly 0, or not finite, means the solver saw no effect of the parameter on the data."""
-    return math.isfinite(error) and error > 0
-
-
-def _is_at_bound(value: float, bound: float) -> bool:
-    return math.isfinite(bound) and abs(value - bound) <= AT_BOUND_TOLERANCE * max(abs(bound), 1.0)
-
-
-def _mass_error(energy: float, energy_error: float) -> float:
-    """Carry an error on E = m^(3/2) over to m, so dm = (2/3) E^(-1/3) dE."""
-    with np.errstate(all="ignore"):
-        return float((2 / 3) * np.abs(energy) ** (-1 / 3) * energy_error)
 
 
 def _reusing_chemical_potential[**P, R](method: Callable[P, R]) -> Callable[P, R]:
@@ -302,14 +242,6 @@ def _with_parameter_status[**P](method: Callable[P, FitResult]) -> Callable[P, F
         )
 
     return with_status
-
-
-class _CallbackError(Exception):
-    """Carries an error of the caller's callback through the fit, which is not its failure."""
-
-    def __init__(self, original: Exception) -> None:
-        super().__init__()
-        self.original = original
 
 
 _NO_ROOT_FAILURE = "The fit encountered band parameters with no finite chemical potential."
@@ -430,6 +362,8 @@ class _BandModel:
         )
 
     def _check_fit(self, request: FitRequest, fit_mode: FitMode) -> None:
+        if request.algorithm != "verified-sequential-v2":
+            raise ValueError("Unknown fitting algorithm")
         specs = {spec.name: spec for spec in fit_mode.parameters}
         unknown = [name for name in request.start if name not in specs and name not in ("C", "D")]
         if unknown:
@@ -473,219 +407,10 @@ class _BandModel:
         for quantity in fit_mode.quantities:
             if quantity in request.measurements:
                 request.measurements[quantity].check(quantity)
-
-    def _limits(self, request: FitRequest, fit_mode: FitMode, names: Iterable[str]) -> list[Any]:
-        """Return [[lower, ...], [upper, ...]], from the request or else the description."""
-        specs = {spec.name: spec for spec in fit_mode.parameters}
-        chosen: list[Bounds] = []
-        for name in names:
-            bounds = request.bounds.get(name) or (
-                specs[name].fit_bounds if name in specs else Bounds(0, 1e4)
-            )
-            if bounds is None:
-                raise ValueError(f"Parameter {name} has no bounds")
-            chosen.append(bounds)
-        return [[bounds.lower for bounds in chosen], [bounds.upper for bounds in chosen]]
-
-    def _stage_errors(
-        self, fit_mode: FitMode, scattering: str | None, ratio: float, progress: Any
-    ) -> dict[str, float]:
-        raise NotImplementedError
-
-    def _at_bounds(
-        self,
-        request: FitRequest,
-        fit_mode: FitMode,
-        parameters: Mapping[str, float],
-        ratio: float,
-        stages: Mapping[str, Any],
-    ) -> tuple[str, ...]:
-        found = []
-        for spec in fit_mode.parameters_for(request.scattering):
-            bounds = request.bounds.get(spec.name) or spec.fit_bounds
-            if spec.role != "fitted" or bounds is None:
-                continue
-            # A stopped Hall fit never reached its last stage.
-            if spec.name in ("m1", "band_mass") and "hall" not in stages:
-                continue
-            value = parameters[spec.name]
-            # With N2/N1 other than 1, the loop fits m_eff / N, and its bounds apply to that (D12).
-            if fit_mode.iterative and spec.name == "m_eff":
-                value = value / ratio
-            if spec.name == "m_eff":
-                # Report the same effective branch bounds used by every DPB solver.
-                lower, upper = fit_module._dpb_branch_bounds(
-                    request.start["m_eff"], ([bounds.lower], [bounds.upper])
-                )
-                bounds = Bounds(lower[0], upper[0])
-            if value <= bounds.lower or value >= bounds.upper:
-                found.append(spec.name)
-            elif _is_at_bound(value, bounds.lower) or _is_at_bound(value, bounds.upper):
-                found.append(spec.name)
-            # The SPB Hall fit keeps the mass on the branch of its start, so 0 bounds it too.
-            elif (
-                spec.name == "band_mass"
-                and "hall" in stages
-                and bounds.lower < 0 < bounds.upper
-                and _is_at_bound(value, 0.0)
-            ):
-                found.append(spec.name)
-        return tuple(found)
-
-    def _ended_fit(
-        self,
-        request: FitRequest,
-        fit_mode: FitMode,
-        progress: fit_module.FitProgress,
-        parameters: Mapping[str, float],
-        status: FitStatus,
-    ) -> FitResult:
-        ratio = _mode_degeneracy_ratio(request, fit_mode)
-        # A held value comes back as sent, not through a solver's units, such as m1 from E^(2/3).
-        parameters = dict(parameters) | {name: request.start[name] for name in request.held}
-        parameters = {name: value for name, value in parameters.items() if name in request.start}
-        errors = self._stage_errors(fit_mode, request.scattering, ratio, progress)
-        at_bounds = tuple(
-            name
-            for name in self._at_bounds(request, fit_mode, parameters, ratio, progress.stage_fits)
-            if name not in request.held
-        )
-        reached = {
-            name
-            for stage in fit_mode.stages
-            if _STAGE_KEYS[stage.quantity] in progress.stage_fits
-            for name in stage.parameters
-        }
-        return FitResult(
-            parameters,
-            status,
-            progress.iterations if fit_mode.iterative else None,
-            parameter_errors={
-                name: error
-                for name, error in errors.items()
-                if name not in request.held and _usable_error(error)
-            },
-            at_bounds=at_bounds,
-            known_issues=active_issue_ids(
-                fit_mode, request.scattering, parameters, ratio, extrapolated=request.extrapolated
-            ),
-            held=tuple(sorted(request.held)),
-            last_changes=_last_changes(fit_mode, request.scattering, progress),
-            parameter_status=parameter_statuses(
-                fit_mode,
-                request.scattering,
-                request.start,
-                parameters,
-                status=status,
-                held=request.held,
-                at_bounds=at_bounds,
-                # Exactly 0 is a Jacobian column of zeros; not finite is no covariance at all.
-                undetermined={name for name, error in errors.items() if error == 0},
-                unassessed={name for name, error in errors.items() if not math.isfinite(error)},
-                reached=reached,
-                points=_points(request),
-            ),
-        )
-
-    def _progress(self, request: FitRequest, fit_mode: FitMode) -> fit_module.FitProgress:
-        """A progress that holds, in each stage, the positions of the parameters held."""
-        progress = fit_module.FitProgress()
-        if not request.held:
-            return progress
-        fitted = _fitted_names(fit_mode, request.scattering)
-        for stage in fit_mode.stages:
-            # A stage's vector holds the parameters of the scattering type, in the stage's order.
-            vector = [name for name in stage.parameters if name in fitted]
-            positions = frozenset(
-                index for index, name in enumerate(vector) if name in request.held
-            )
-            if positions:
-                progress.held[_STAGE_KEYS[stage.quantity]] = positions
-        return progress
-
-    def _run_fit(
-        self,
-        request: FitRequest,
-        fit_mode: FitMode,
-        function: Callable[..., Any],
-        arguments: list[Any],
-        keywords: dict[str, Any],
-        names: tuple[str, ...],
-    ) -> FitResult:
-        """Run a single-pass fit, and turn its errors into a status."""
-        progress = self._progress(request, fit_mode)
-        try:
-            fitted = function(*arguments, progress=progress, **keywords)
-        except MemoryError:
-            raise
-        except Exception as error:
-            _log_failure(error)
-            return FitResult(
-                dict(request.start),
-                "failed",
-                message=_failure_message(error),
-                known_issues=disabled_issue_ids(fit_mode),
-                held=tuple(sorted(request.held)),
-            )
-        parameters = dict(request.start) | dict(zip(names, fitted, strict=True))
-        return self._ended_fit(request, fit_mode, progress, parameters, "converged")
-
-    def _run_iterative_fit(
-        self,
-        request: FitRequest,
-        fit_mode: FitMode,
-        function: Callable[..., Any],
-        arguments: list[Any],
-        names: tuple[str, ...],
-        on_iteration: IterationCallback | None,
-    ) -> FitResult:
-        """Run a fit with a loop, and turn how it ended into a status."""
-        latest = dict(request.start)
-        callback_error: Exception | None = None
-        progress = self._progress(request, fit_mode)
-        if on_iteration is not None:
-            callback = on_iteration
-
-            def report(iteration: int, values: list[float]) -> None:
-                # A parameter fitted after the loop is not in `values`, so it keeps its start. A
-                # held one goes back as sent, not through the loop's units, such as m_eff / N * N.
-                latest.update(
-                    (name, value)
-                    for name, value in zip(names, values, strict=False)
-                    if name in request.start
-                )
-                latest.update({name: request.start[name] for name in request.held})
-                try:
-                    callback(IterationUpdate(iteration, dict(latest)))
-                except FitStopped:
-                    raise
-                except Exception as error:
-                    raise _CallbackError(error) from error
-
-            progress.on_iteration = report
-        try:
-            fitted = function(*arguments, progress=progress)
-        except FitStopped:
-            return self._ended_fit(request, fit_mode, progress, latest, "stopped")
-        except _CallbackError as error:
-            callback_error = error.original
-        except MemoryError:
-            raise
-        except Exception as error:
-            _log_failure(error)
-            return FitResult(
-                dict(request.start),
-                "failed",
-                progress.iterations,
-                _failure_message(error),
-                known_issues=disabled_issue_ids(fit_mode),
-                held=tuple(sorted(request.held)),
-            )
-        if callback_error is not None:
-            raise callback_error
-        status: FitStatus = "iteration_limit" if progress.reached_iteration_limit else "converged"
-        result = dict(request.start) | dict(zip(names, fitted, strict=True))
-        return self._ended_fit(request, fit_mode, progress, result, status)
+        _values(request.start, (spec.name for spec in fit_mode.parameters))
+        _measurement_arrays(request.measurements, fit_mode.quantities)
+        if fit_mode.degeneracy is not None:
+            _degeneracy_ratio(request)
 
     @_reusing_chemical_potential
     def calculate(self, request: CurveRequest) -> CurveResult:
@@ -1022,27 +747,6 @@ class SpbModel(_BandModel):
             mass = float(np.sign(mass))
         return [("band_1_energy_k", mass, 0.0)]
 
-    def _stage_errors(
-        self, fit_mode: FitMode, scattering: str | None, ratio: float, progress: Any
-    ) -> dict[str, float]:
-        stages = progress.stage_fits
-        errors: dict[str, float] = {}
-        if "see" in stages:
-            errors |= _named_errors(["fermi_energy"], _standard_errors(stages["see"][1]))
-        if "res" in stages:
-            res = _standard_errors(stages["res"][1])
-            if scattering == "dis":
-                errors |= _named_errors(["F"], res)
-            elif scattering == "acPh":
-                errors |= _named_errors(["A"], res)
-            else:
-                errors |= _named_errors(["A", "C"], [res[0], res[1] / 300.0])
-        if "hall" in stages:
-            energy, covariance = stages["hall"]
-            error = _standard_errors(covariance)[0]
-            errors |= _named_errors(["band_mass"], [_mass_error(energy[0], error)])
-        return errors
-
     def _curve_call(
         self, request: CurveRequest, fit_mode: FitMode, scattering: str | None
     ) -> tuple[Callable[..., Any], list[Any]]:
@@ -1069,59 +773,9 @@ class SpbModel(_BandModel):
             request.fit_mode, request.scattering, request.explicit_bands
         )
         self._check_fit(request, fit_mode)
-        if request.algorithm == "verified-sequential-v2":
-            from seeband_core.verified_fit import fit_verified
+        from seeband_core.verified_fit import fit_verified
 
-            _values(request.start, (spec.name for spec in fit_mode.parameters))
-            _measurement_arrays(request.measurements, fit_mode.quantities)
-            if fit_mode.degeneracy is not None:
-                _degeneracy_ratio(request)
-            return fit_verified(request, fit_mode, on_iteration)
-        if scattering == "ionized":
-            raise ValueError("Ionized scattering requires verified-sequential-v2")
-        if request.algorithm != "legacy-sequential-v1":
-            raise ValueError("Unknown fitting algorithm")
-        start = request.start
-        data = _measurement_arrays(request.measurements, fit_mode.quantities)
-        fermi: list[Any] = [
-            [_value(start, "fermi_energy")],
-            self._limits(request, fit_mode, ["fermi_energy"]),
-        ]
-        if fit_mode.id == "spb_s":
-            arguments = [*data, _value(start, "band_mass"), *fermi]
-            return self._run_fit(
-                request, fit_mode, _CORE.spb_see_fit, arguments, {}, ("fermi_energy",)
-            )
-        scattering_start: list[Any] = [
-            _values(start, _SPB_SCATTERING),
-            self._limits(request, fit_mode, _SPB_SCATTERING),
-        ]
-        if fit_mode.id == "spb_s_rho":
-            arguments = [*data, _value(start, "band_mass"), *fermi, *scattering_start]
-            return self._run_fit(
-                request,
-                fit_mode,
-                _CORE.spb_see_res_fit,
-                arguments,
-                {"scatter_type": scattering},
-                ("fermi_energy", *_SPB_SCATTERING),
-            )
-        arguments = [
-            *data,
-            *fermi,
-            *scattering_start,
-            [_value(start, "band_mass")],
-            self._limits(request, fit_mode, ["band_mass"]),
-            scattering,
-        ]
-        return self._run_fit(
-            request,
-            fit_mode,
-            _CORE.spb_see_res_hall_fit,
-            arguments,
-            {},
-            ("fermi_energy", *_SPB_SCATTERING, "band_mass"),
-        )
+        return fit_verified(request, fit_mode, on_iteration)
 
 
 class DpbModel(_BandModel):
@@ -1140,33 +794,6 @@ class DpbModel(_BandModel):
             ("band_1_energy_k", mass_1, 0.0),
             ("band_2_energy_k", mass_2, _value(request.parameters, "band_gap")),
         ]
-
-    def _stage_errors(
-        self, fit_mode: FitMode, scattering: str | None, ratio: float, progress: Any
-    ) -> dict[str, float]:
-        stages = progress.stage_fits
-        errors: dict[str, float] = {}
-        if "see" in stages:
-            see = _standard_errors(stages["see"][1])
-            # The loop returns m_eff multiplied by N (D12).
-            scale = ratio if fit_mode.iterative else 1.0
-            errors |= _named_errors(_DPB_BANDS, [see[0] * scale, see[1], see[2]])
-        if "res" in stages:
-            res = _standard_errors(stages["res"][1])
-            if scattering == "dis":
-                errors |= _named_errors(["F", "G"], res)
-            elif scattering == "acPh":
-                errors |= _named_errors(["A", "B"], res)
-            else:
-                # The fit works on C and D multiplied by 300.
-                errors |= _named_errors(
-                    ["A", "B", "C", "D"], [res[0], res[1], res[2] / 300.0, res[3] / 300.0]
-                )
-        if "hall" in stages:
-            energy, covariance = stages["hall"]
-            error = _standard_errors(covariance)[0]
-            errors |= _named_errors(["m1"], [_mass_error(energy[0], error)])
-        return errors
 
     def _curve_call(
         self, request: CurveRequest, fit_mode: FitMode, scattering: str | None
@@ -1222,70 +849,12 @@ class DpbModel(_BandModel):
             and fit_mode.id == "dpb_s"
         ):
             request = dataclasses.replace(request, start={"B": 1.0} | dict(request.start))
-        if request.explicit_bands is not None and request.algorithm != "verified-sequential-v2":
-            raise ValueError("Explicit bands require the verified fitting algorithm")
         self._check_fit(request, fit_mode)
-        if request.algorithm == "verified-sequential-v2":
-            from seeband_core.verified_fit import fit_verified
+        from seeband_core.verified_fit import fit_verified
 
-            _values(request.start, (spec.name for spec in fit_mode.parameters))
-            _measurement_arrays(request.measurements, fit_mode.quantities)
-            if fit_mode.degeneracy is not None:
-                _degeneracy_ratio(request)
-            if request.explicit_bands is not None:
-                from seeband_core.explicit_transport import reuse_explicit_potentials
+        if request.explicit_bands is not None:
+            from seeband_core.explicit_transport import reuse_explicit_potentials
 
-                with reuse_explicit_potentials():
-                    return fit_verified(request, fit_mode, on_iteration)
-            return fit_verified(request, fit_mode, on_iteration)
-        if scattering == "ionized":
-            raise ValueError("Ionized scattering requires verified-sequential-v2")
-        if request.algorithm != "legacy-sequential-v1":
-            raise ValueError("Unknown fitting algorithm")
-        start = request.start
-        data = _measurement_arrays(request.measurements, fit_mode.quantities)
-        degeneracy = _degeneracy_ratio(request)
-        bands: list[Any] = [
-            _values(start, _DPB_BANDS),
-            self._limits(request, fit_mode, _DPB_BANDS),
-        ]
-        if fit_mode.id == "dpb_s":
-            arguments = [*data, *bands, degeneracy]
-            return self._run_fit(request, fit_mode, _CORE.dpb_see_fit, arguments, {}, _DPB_BANDS)
-        if "m_eff" in request.held:
-            # The loop fits m_eff / N and returns it times N (D12), so a held m_eff goes in divided,
-            # and the bands keep the mass sent.
-            bands[0][0] = bands[0][0] / degeneracy
-        scattering_start: list[Any] = [
-            _values(start, _DPB_SCATTERING),
-            self._limits(request, fit_mode, _DPB_SCATTERING),
-        ]
-        loop = [degeneracy, scattering, fit_mode.threshold, fit_mode.max_iterations]
-        names = (*_DPB_BANDS, *_DPB_SCATTERING)
-        if fit_mode.id == "dpb_s_rho":
-            return self._run_iterative_fit(
-                request,
-                fit_mode,
-                _CORE.dpb_see_res_fit,
-                [*data, *bands, *scattering_start, *loop],
-                names,
-                on_iteration,
-            )
-        arguments = [
-            *data,
-            *bands,
-            *scattering_start,
-            _value(start, "m1"),
-            self._limits(request, fit_mode, ["m1"]),
-            *loop,
-        ]
-        return self._run_iterative_fit(
-            request,
-            fit_mode,
-            functools.partial(
-                _CORE.dpb_see_res_hall_fit, band_1_degeneracy=request.band_1_degeneracy
-            ),
-            arguments,
-            (*names, "m1"),
-            on_iteration,
-        )
+            with reuse_explicit_potentials():
+                return fit_verified(request, fit_mode, on_iteration)
+        return fit_verified(request, fit_mode, on_iteration)

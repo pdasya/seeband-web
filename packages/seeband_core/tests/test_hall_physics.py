@@ -119,7 +119,6 @@ def test_dpb_calculation_uses_absolute_degeneracy_for_hall_and_density(scatterin
         ("acPh", "verified-sequential-v2"),
         ("dis", "verified-sequential-v2"),
         ("ionized", "verified-sequential-v2"),
-        ("acPh", "legacy-sequential-v1"),
     ],
 )
 def test_dpb_hall_fit_recovers_per_valley_mass(scattering, algorithm):

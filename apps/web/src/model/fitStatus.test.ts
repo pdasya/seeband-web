@@ -9,7 +9,6 @@ import {
   missingDataText,
 } from "@/model/fitStatus";
 import type { FitResult, FitState } from "@/session/store";
-import { STRINGS } from "@/strings";
 
 const done = (result: Partial<FitResult>): FitState => ({
   status: "done",
@@ -50,12 +49,8 @@ describe("fitBadge", () => {
       true,
       { status: "stopped" },
     ],
-    [
-      done({ iterations: 5 }),
-      true,
-      { status: "converged", detail: "in 5 iter." },
-    ],
-    [done({ iterations: null }), true, { status: "converged" }],
+    [done({ iterations: 5 }), true, { status: "settled" }],
+    [done({ iterations: null }), true, { status: "settled" }],
     [done({ status: "iteration_limit" }), true, { status: "iterationLimit" }],
     [done({ status: "failed" }), true, { status: "failed" }],
     [
@@ -79,7 +74,7 @@ describe("fitBadge", () => {
       ),
     ).toEqual({ status: "stopped" });
     expect(fitBadge(done({ iterations: 1 }), false)).toEqual({
-      status: "finished",
+      status: "settled",
     });
   });
 });
@@ -270,17 +265,4 @@ test("a converged verified fit that its bounds limit is a warning, not a settled
       true,
     ),
   ).toEqual({ status: "settled" });
-});
-
-test("a legacy fit that met its stop rule names the rule, not convergence", () => {
-  expect(fitBadge(done({ iterations: 3 }), true, 0.1)).toEqual({
-    status: "converged",
-    detail:
-      "(each parameter changed by at most 10 % in the last iteration) in 3 iter.",
-  });
-  // A single-pass fit has no rule of its own: its solver returned.
-  expect(fitBadge(done({ iterations: 1 }), false, 0.1)).toEqual({
-    status: "finished",
-  });
-  expect(STRINGS.status.converged).toBe("Stopped by its rule");
 });

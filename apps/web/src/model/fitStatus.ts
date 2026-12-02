@@ -1,5 +1,4 @@
 import { carrierValidationMessage } from "@/model/explicitDpb";
-import { formatNumber } from "@/lib/numbers";
 import type { FitBlocker } from "@/model/fitRequest";
 import { parameterSymbol } from "@/model/parameters";
 import type { FitState, Quantity } from "@/session/store";
@@ -19,14 +18,8 @@ function atIteration(iterative: boolean, iteration: number | null) {
 
 /**
  * A single-pass mode has no iterations, so it never shows a counter. Before a fit there is no status.
- * `threshold` is the stop rule of an iterative legacy fit, a relative change, which its badge names:
- * a fit that met it has only stopped by its rule, which is not a sign that the result is sound.
  */
-export function fitBadge(
-  fit: FitState,
-  iterative: boolean,
-  threshold: number | null = null,
-): FitBadge | null {
+export function fitBadge(fit: FitState, iterative: boolean): FitBadge | null {
   switch (fit.status) {
     case "idle":
       return null;
@@ -47,7 +40,7 @@ export function fitBadge(
     case "failed":
       return { status: "failed" };
     case "done": {
-      const { status, iterations } = fit.result;
+      const { status } = fit.result;
       if (status === "stalled") {
         return { status: "stalled" };
       }
@@ -63,28 +56,9 @@ export function fitBadge(
       if (status === "stopped") {
         return { status: "stopped" };
       }
-      if (fit.result.algorithm === "verified-sequential-v2") {
-        return boundLimited(fit) === null
-          ? { status: "settled" }
-          : { status: "settledAtBound" };
-      }
-      if (!iterative) {
-        return { status: "finished" };
-      }
-      const count = atIteration(iterative, iterations ?? null);
-      const rule =
-        iterative && threshold !== null
-          ? text.stopRule(
-              // As a percent, without the rounding error of the product.
-              formatNumber(Number((threshold * 100).toPrecision(12))),
-            )
-          : null;
-      const detail = [rule, count === null ? null : text.convergedIn(count)]
-        .filter((part) => part !== null)
-        .join(" ");
-      return detail === ""
-        ? { status: "converged" }
-        : { status: "converged", detail };
+      return boundLimited(fit) === null
+        ? { status: "settled" }
+        : { status: "settledAtBound" };
     }
     default:
       return null;
@@ -96,11 +70,7 @@ export function fitBadge(
  * fits each would still improve past it. Null when there are none.
  */
 export function boundLimited(fit: FitState): string | null {
-  if (
-    fit.status !== "done" ||
-    fit.result.status !== "converged" ||
-    fit.result.algorithm !== "verified-sequential-v2"
-  ) {
+  if (fit.status !== "done" || fit.result.status !== "converged") {
     return null;
   }
   const names = fit.result.diagnostics?.bound_limited ?? [];

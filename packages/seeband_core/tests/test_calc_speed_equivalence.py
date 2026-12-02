@@ -172,7 +172,7 @@ def test_a_curve_is_the_same_to_the_bit(
 
 
 def _fit_request(
-    mode_id: str, scattering: str | None, algorithm: str = "legacy-sequential-v1"
+    mode_id: str, scattering: str | None, algorithm: str = "verified-sequential-v2"
 ) -> tuple[Any, FitRequest]:
     model = registry.get(mode_id.partition("_")[0])
     fit_mode = model.describe().fit_mode(mode_id)
@@ -232,13 +232,9 @@ def _fit_outcome(model: Any, request: FitRequest) -> Any:
     )
 
 
-# Both fit algorithms: the legacy one of the desktop, and the verified one, the default. A verified
-# dpb_s_rho fit is expensive: the routine run compares it with a short evaluation budget, and the
-# full-budget failure comparison is opt-in extended coverage.
+# A verified dpb_s_rho fit is expensive: the routine run compares it with a short evaluation
+# budget, and the full-budget failure comparison is opt-in extended coverage.
 _FITS = [
-    ("dpb_s", None, "legacy-sequential-v1"),
-    ("dpb_s_rho", "acPh", "legacy-sequential-v1"),
-    ("spb_s_rho", "acPh", "legacy-sequential-v1"),
     ("dpb_s", None, "verified-sequential-v2"),
     ("dpb_s_rho", "acPh", "verified-sequential-v2"),
     ("spb_s_rho", "acPh", "verified-sequential-v2"),
@@ -327,9 +323,7 @@ def test_a_fit_whose_solves_fail_on_the_way_is_the_same_to_the_bit(
 
     assert failed_before > 0
     assert failures > 0
-    if algorithm == "legacy-sequential-v1":
-        assert before[0][0] == "converged"
-    elif mode_id == "dpb_s_rho" and scattering == "acPh":
+    if mode_id == "dpb_s_rho" and scattering == "acPh":
         assert before[0][0] == "iteration_limit"
         assert before[0][-1] == "evaluation_budget"
     assert now == before

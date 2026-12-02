@@ -38,6 +38,7 @@ const PARSED = (quantity: string) => ({
 });
 
 const RESULT = {
+  algorithm: "verified-sequential-v2",
   parameters: { m_eff: 0.5, band_gap: 900, fermi_energy: -50 },
   status: "converged",
   iterations: 5,
@@ -163,10 +164,8 @@ test("a fit sums up: status, KPIs and each parameter with its status", async ({
   await expect(
     page
       .locator('[data-slot="badge"]')
-      .filter({ hasText: /^Stopped by its rule/ }),
-  ).toHaveText(
-    "Stopped by its rule (each parameter changed by at most 10 % in the last iteration) in 5 iter.",
-  );
+      .filter({ hasText: /^Numerically settled/ }),
+  ).toHaveText("Numerically settled");
   await expect(
     page.getByText("DPB · acPh · S + ρ · range 50–800 K", { exact: true }),
   ).toBeVisible();
@@ -194,33 +193,6 @@ test("a fit sums up: status, KPIs and each parameter with its status", async ({
   // The design's stand-ins are gone.
   await expect(page.getByText("[N]")).toHaveCount(0);
   await expect(page.getByText(/synthetic/i)).toHaveCount(0);
-});
-
-test("known issues and bounds reached are named", async ({ page }) => {
-  await openFit(page);
-  await page
-    .getByRole("combobox", { name: "Fitting method" })
-    .selectOption("legacy-sequential-v1");
-  await finishWith(page, {
-    algorithm: "legacy-sequential-v1",
-    known_issues: ["dpb_loop_degeneracy"],
-    at_bounds: ["band_gap"],
-    parameter_status: { ...RESULT.parameter_status, band_gap: "at_bound" },
-  });
-  await toResults(page);
-
-  // In the notes, and on each additional graph, as the issue is one of the fit's values.
-  const caution = page.getByText(
-    /^Caution: In the legacy method with N₂\/N₁ other than 1/,
-  );
-  await expect(caution).toHaveCount(7);
-  await expect(
-    page
-      .getByRole("region", { name: "Additional graphs" })
-      .getByText(/^Caution: In the legacy method with N₂\/N₁ other than 1/),
-  ).toHaveCount(6);
-  await expect(statusOf(page, "Eg")).toHaveText("at bound");
-  await expect(row(page, "EF")).not.toContainText("at bound");
 });
 
 test("a fit under way, or one that gave no values, has no summary", async ({
@@ -379,13 +351,11 @@ test("each parameter shows how the fit found it, and none in green", async ({
   await expect(
     page.getByText(/The uncertainty of the values is not assessed\./),
   ).toBeVisible();
-  // The stop rule, not "Converged", and not in green.
+  // Not "Converged", and not in green.
   const status = page
     .locator('[data-slot="badge"]')
-    .filter({ hasText: /^Stopped by its rule/ });
-  await expect(status).toHaveText(
-    "Stopped by its rule (each parameter changed by at most 10 % in the last iteration) in 5 iter.",
-  );
+    .filter({ hasText: /^Numerically settled/ });
+  await expect(status).toHaveText("Numerically settled");
   await expect(status).not.toHaveAttribute("data-variant", "success");
 });
 
@@ -503,7 +473,7 @@ test("the run on screen is marked as the current result, and runs read in words"
   const status = runs.getByRole("row").filter({
     has: page.getByRole("cell", { name: "Status", exact: true }),
   });
-  await expect(status).toContainText("Stopped by its rule");
+  await expect(status).toContainText("Numerically settled");
   await expect(status).not.toContainText("converged");
   // Not on paper: the report is of the current result.
   await page.emulateMedia({ media: "print" });
@@ -541,17 +511,14 @@ test("the fit log follows the stages of the mode and how the fit ended", async (
   page,
 }) => {
   await openFit(page);
-  await page
-    .getByRole("combobox", { name: "Fitting method" })
-    .selectOption("legacy-sequential-v1");
-  await finishWith(page, { iterations: 3, algorithm: "legacy-sequential-v1" });
+  await finishWith(page, { iterations: 3 });
   await toResults(page);
 
   await expect(logSteps(page)).toHaveText([
     /^\dStart values\s*The values on the fit screen$/,
     /^\dFit to S\s*Finds m₂\/m₁, Eg, EF, in each of 3 iterations$/,
     /^\dFit to ρ\s*Finds A, B, in each of 3 iterations$/,
-    /^\dStopped by its rule\s*The legacy fit met its stop rule: each parameter of its loop changed by at most 10 % in iteration 3\.$/,
+    /^\dNumerically settled\s*The numerical stop criteria were met; physical adequacy and uncertainty have not been assessed\.$/,
   ]);
 });
 
@@ -1072,7 +1039,7 @@ test("a session saved to file opens in a new tab as it was, and fits again with 
   await expect(
     other
       .locator('[data-slot="badge"]')
-      .filter({ hasText: /^Stopped by its rule/ }),
+      .filter({ hasText: /^Numerically settled/ }),
   ).toBeVisible();
   for (const name of ["m₂/m₁", "Eg", "EF"]) {
     await expect(other.getByRole("textbox", { name, exact: true })).toHaveValue(

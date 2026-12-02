@@ -1,5 +1,9 @@
 # DPB convergence correction (P5)
 
+This page is historical. The legacy fitting method and its relative-change
+stop rule were removed; the verified fit stops by its own checks, described in
+[P19](verified-sequential-fit.md).
+
 DPB S + ρ and S + ρ + R_H with `acPhDis` must satisfy the convergence check
 for both groups: `(m_eff, band_gap, E_F, A, B)` and `(C, D)`. Previously either
 group could end the loop independently. A stable C/D pair therefore hid

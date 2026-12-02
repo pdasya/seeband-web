@@ -54,19 +54,12 @@ const RESULT: FitResult = {
   parameters: { m_eff: 0.5, band_gap: 900, fermi_energy: -50, A: 4e4, B: 1 },
   status: "converged",
   iterations: 3,
-  algorithm: "legacy-sequential-v1",
+  algorithm: "verified-sequential-v2",
   parameter_errors: {},
   parameter_status: {},
   at_bounds: [],
   known_issues: [],
   held: ["B"],
-  last_changes: {
-    m_eff: 0.0213,
-    band_gap: 0.0006,
-    fermi_energy: 0,
-    A: 0.08,
-    B: null,
-  },
 };
 
 function session(): SessionState {
@@ -127,21 +120,6 @@ test("a run names its start and its source, its bounds, the held and the RMSE", 
   expect(lines).toContain("Held at their values: B");
   expect(lines).toContain("RMSE S of the fitted curve: 0.0000011 V/K");
   expect(lines).toContain("RMSE ρ of the fitted curve: 22 %");
-});
-
-test("a legacy loop names its stop rule, its limit and its last changes", () => {
-  const lines = runLines(session(), MODE, null, true);
-
-  expect(lines).toContain(
-    "Stop rule: each parameter of the loop changed by at most 10 % in an iteration, within 1000 iterations",
-  );
-  expect(lines).toContain(
-    "Relative changes the stop rule compared in the last iteration: m₂/m₁ 2.13 %, E_g 0.06 %, E_F 0 %, A 8 %, B not finite",
-  );
-  // The legacy loop narrows m₂/m₁ to the sign of its start, which its bounds alone do not say.
-  expect(
-    lines.some((line) => line.startsWith("The legacy loop also keeps m2/m1")),
-  ).toBe(true);
 });
 
 test("with interpolation on, a quantity it failed for is named", () => {
@@ -245,9 +223,7 @@ test("completed records use the submitted constraints even after settings change
     customBounds: initial.customBounds,
     held: initial.held,
   });
-  const run = store
-    .getState()
-    .fitRequested(MODE.id, {}, "legacy-sequential-v1");
+  const run = store.getState().fitRequested(MODE.id, {});
   store.getState().fitEvent(run, { type: "done", result: RESULT });
   const state = store.getState();
   const lines = runLines(

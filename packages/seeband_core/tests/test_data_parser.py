@@ -21,9 +21,6 @@ from seeband_core.data_parser import (
     to_si,
     with_mapping,
 )
-from seeband_core.model_catalog import registry
-from seeband_core.model_interface import FitRequest
-from seeband_core.model_scales import default_start
 
 FIXTURES = Path(__file__).parent / "fixtures"
 EXAMPLES = sorted((FIXTURES / "examples").glob("*.txt"))
@@ -360,10 +357,10 @@ def _in_lab_units(path: Path, exponent: int) -> str:
         ("mV/K", 3, "uOhm*cm", 8),
     ],
 )
-def test_a_fit_from_lab_units_equals_the_fit_from_si(
+def test_lab_units_of_an_example_read_as_its_si_values(
     seebeck_unit: Any, seebeck_exponent: int, resistivity_unit: Any, resistivity_exponent: int
 ) -> None:
-    """Historical estimator parity is preserved after converting lab units to SI."""
+    """Converting an example written in lab units gives back its SI values."""
     example = FIXTURES / "examples" / "01_Fe2VAl09Si01"
     si = {
         "seebeck": parse_table(Path(f"{example}_see.txt").read_text(), "seebeck"),
@@ -381,24 +378,11 @@ def test_a_fit_from_lab_units_equals_the_fit_from_si(
             units={1: resistivity_unit},
         ),
     }
-    model = registry.get("dpb")
-    mode = next(m for m in model.describe().fit_modes if m.id == "dpb_s_rho")
-    results = [
-        model.fit(
-            FitRequest(
-                "dpb_s_rho",
-                {quantity: table.measurements[quantity] for quantity, table in tables.items()},  # type: ignore[index]
-                default_start(mode),
-                scattering="acPh",
-                algorithm="legacy-sequential-v1",
-            ),
-            lambda *_: None,
-        )
-        for tables in (si, lab)
-    ]
-    assert results[0].status == results[1].status == "converged"
-    for name, value in results[0].parameters.items():
-        assert results[1].parameters[name] == pytest.approx(value, rel=1e-12, abs=0), name
+    # A fit sees only these arrays, so equal arrays give the same fit.
+    for quantity in ("seebeck", "resistivity"):
+        expected, got = si[quantity].measurements[quantity], lab[quantity].measurements[quantity]  # type: ignore[index]
+        assert got.temperature_k.tolist() == expected.temperature_k.tolist()
+        np.testing.assert_allclose(got.values, expected.values, rtol=1e-15, atol=0)
 
 
 def test_celsius_is_kelvin_less_273_15_to_the_last_bit() -> None:

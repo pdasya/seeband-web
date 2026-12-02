@@ -905,7 +905,7 @@ export interface components {
              * @default verified-sequential-v2
              * @enum {string}
              */
-            algorithm?: "verified-sequential-v2" | "legacy-sequential-v1" | "joint-least-squares-v1";
+            algorithm?: "verified-sequential-v2" | "joint-least-squares-v1";
             /** Error Scales */
             error_scales?: {
                 [key: string]: number;
@@ -1019,8 +1019,8 @@ export interface components {
          * @description One way of fitting a model.
          *
          *     A client must not offer a mode with `disabled`. `disabled_by` names the `known_issues` that say
-         *     why. `iterative` tells whether an iteration count means anything. `threshold`, a relative
-         *     change, and `max_iterations` are what an iterative fit uses, and a request cannot change them.
+         *     why. `iterative` tells whether an iteration count means anything. `max_iterations` is the most
+         *     sweeps an iterative fit takes, and a request cannot change it.
          *     `scattering` is empty when a mode has no choice of scattering. `stages` are the solver runs of
          *     a fit, in their order. `band_2_edge` names the parameter whose core value is the edge of band 2
          *     above that of band 1, in K, and is left out for a mode with one band.
@@ -1044,8 +1044,6 @@ export interface components {
             default_scattering?: string | null;
             /** Iterative */
             iterative: boolean;
-            /** Threshold */
-            threshold?: number | null;
             /** Max Iterations */
             max_iterations?: number | null;
             degeneracy?: components["schemas"]["DegeneracyResponse"] | null;
@@ -1077,10 +1075,8 @@ export interface components {
          *     values, with fixed text in `message`.
          *     `iterations` is left out for a single-pass mode. A value that is not finite is null.
          *
-         *     In the legacy method, `parameter_errors` holds standard errors from the last solver run of
-         *     each stage, holding other stages fixed. They can be far too small in a staged fit. The verified
-         *     method leaves errors empty and reports uncertainty as `not_assessed`; it does not manufacture
-         *     zero errors for profiled or unidentified parameters.
+         *     `parameter_errors` is empty: the fit reports uncertainty as `not_assessed`, and does not
+         *     manufacture zero errors for profiled or unidentified parameters.
          *     `at_bounds` names fitted parameters that ended at a bound, which may be what set them.
          *     `known_issues` names known errors that apply, as in `GET /api/models`. `held` names the
          *     parameters the request held, which come back as sent, with no error and no at-bound mark; the
@@ -1090,7 +1086,7 @@ export interface components {
          *     `parameter_status` says how the fit found each parameter in `parameters`, the first that
          *     applies of: `held`; `fixed`, not fitted in this mode or scattering; `not_assessed`, a failed
          *     fit or a stage it never reached; `at_bound`; `not_assessed`, a stage with no more points than
-         *     parameters, or a legacy error that is not finite; `not_determined`, the data do not depend on
+         *     parameters; `not_determined`, the data do not depend on
          *     it, or a converged fit's identifiability assessment found a rank-deficient direction or a
          *     relative standard error above 100 %; `not_assessed`, any other of a fit that did not converge;
          *     `did_not_move`, within 1e-9 relative of its start; `weakly_identified`, a relative standard
@@ -1102,25 +1098,13 @@ export interface components {
          *     held. These are not confidence intervals.
          *     `uncertainty` is `not_assessed` for every fit until confidence intervals exist (#182).
          *
-         *     `last_changes` holds, for an iterative legacy fit, the relative change of each parameter of
-         *     its loop in the last iteration, as its stop rule compared it with the mode's `threshold`; the
-         *     first iteration compares with the start values, and null is a change that is not finite. The
-         *     loop stops by its rule only when every one is at most the threshold. With N2/N1 other than 1,
-         *     the first change of m_eff compares with its start divided by N2/N1, so it reads too large
-         *     (#85). At `iteration_limit` the loop fits S once more after these changes, so m_eff, E_g and
-         *     E_F are from that stage. Otherwise it is empty.
-         *
          *     `accepted` holds the bounds and valley multiplicities the request accepted.
          * @example {
          *       "at_bounds": [],
          *       "core_version": "0.4.2",
          *       "held": [],
          *       "known_issues": [],
-         *       "parameter_errors": {
-         *         "band_gap": 12,
-         *         "fermi_energy": 4,
-         *         "m_eff": 0.02
-         *       },
+         *       "parameter_errors": {},
          *       "parameter_status": {
          *         "band_gap": "estimated",
          *         "fermi_energy": "estimated",
@@ -1167,10 +1151,10 @@ export interface components {
             held: string[];
             /**
              * Algorithm
-             * @default legacy-sequential-v1
+             * @default verified-sequential-v2
              * @enum {string}
              */
-            algorithm?: "verified-sequential-v2" | "legacy-sequential-v1" | "joint-least-squares-v1";
+            algorithm?: "verified-sequential-v2" | "joint-least-squares-v1";
             diagnostics?: components["schemas"]["FitDiagnostics"] | null;
             /** Parameter Status */
             parameter_status: {
@@ -1182,10 +1166,6 @@ export interface components {
              * @constant
              */
             uncertainty?: "not_assessed";
-            /** Last Changes */
-            last_changes?: {
-                [key: string]: number | null;
-            };
             accepted?: components["schemas"]["AcceptedAssumptions"] | null;
         };
         /**
@@ -1376,7 +1356,7 @@ export interface components {
              * @default verified-sequential-v2
              * @enum {string}
              */
-            algorithm?: "verified-sequential-v2" | "legacy-sequential-v1" | "joint-least-squares-v1";
+            algorithm?: "verified-sequential-v2" | "joint-least-squares-v1";
             /** Error Scales */
             error_scales?: {
                 [key: string]: number;
@@ -1701,7 +1681,7 @@ export interface components {
             /** Affects Fit */
             affects_fit: boolean;
             /** Condition */
-            condition?: ("degeneracy_not_one" | "collapsed_m_eff" | "fermi_energy_in_gap" | "fermi_energy_outside_band" | "interpolation_extrapolated") | null;
+            condition?: ("collapsed_m_eff" | "fermi_energy_in_gap" | "fermi_energy_outside_band" | "interpolation_extrapolated") | null;
         };
         /** LegacyDpbPoint */
         LegacyDpbPoint: {
@@ -2259,7 +2239,7 @@ export interface operations {
                 headers: {
                     /** @example no-cache */
                     "Cache-Control"?: string;
-                    /** @example "8534048ccd32cc3e56a5faef9cc0c560" */
+                    /** @example "a8543854973d54f129712deccbd37b8a" */
                     ETag?: string;
                     [name: string]: unknown;
                 };

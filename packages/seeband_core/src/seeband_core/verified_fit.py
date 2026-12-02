@@ -1253,7 +1253,7 @@ class _Engine:
             self.iterations if self.mode.iterative else None,
             parameter_errors={},
             at_bounds=tuple(at_bounds),
-            known_issues=tuple(i for i in issues if i != "dpb_loop_degeneracy"),
+            known_issues=tuple(issues),
             held=tuple(sorted(self.request.held)),
             algorithm="verified-sequential-v2",
             diagnostics=FitDiagnostics(

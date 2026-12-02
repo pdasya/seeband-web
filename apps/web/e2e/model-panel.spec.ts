@@ -510,8 +510,5 @@ test("mixed scattering and ionized impurities are separate choices in both model
     await expect(
       page.getByRole("combobox", { name: "Scattering" }),
     ).toContainText("Ionized impurities");
-    await expect(
-      page.getByText("Ionized impurity fitting uses the verified method."),
-    ).toBeVisible();
   }
 });

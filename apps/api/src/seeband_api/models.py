@@ -160,8 +160,8 @@ class FitModeResponse(BaseModel):
     """One way of fitting a model.
 
     A client must not offer a mode with `disabled`. `disabled_by` names the `known_issues` that say
-    why. `iterative` tells whether an iteration count means anything. `threshold`, a relative
-    change, and `max_iterations` are what an iterative fit uses, and a request cannot change them.
+    why. `iterative` tells whether an iteration count means anything. `max_iterations` is the most
+    sweeps an iterative fit takes, and a request cannot change it.
     `scattering` is empty when a mode has no choice of scattering. `stages` are the solver runs of
     a fit, in their order. `band_2_edge` names the parameter whose core value is the edge of band 2
     above that of band 1, in K, and is left out for a mode with one band.
@@ -176,7 +176,6 @@ class FitModeResponse(BaseModel):
     scattering: list[str]
     default_scattering: str | None = None
     iterative: bool
-    threshold: float | None = None
     max_iterations: int | None = None
     degeneracy: DegeneracyResponse | None = None
     curve_kinds: list[CurveKind]
@@ -285,7 +284,6 @@ def _fit_mode(fit_mode: FitMode) -> FitModeResponse:
         scattering=list(fit_mode.scattering),
         default_scattering=fit_mode.default_scattering,
         iterative=fit_mode.iterative,
-        threshold=fit_mode.threshold,
         max_iterations=fit_mode.max_iterations,
         degeneracy=(
             DegeneracyResponse(

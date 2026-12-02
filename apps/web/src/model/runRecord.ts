@@ -10,7 +10,7 @@ import {
   visibleParameters,
 } from "@/model/parameters";
 import type { FitModeDescription } from "@/model/selection";
-import { fitAlgorithm, type SessionState } from "@/session/store";
+import type { SessionState } from "@/session/store";
 import { STRINGS } from "@/strings";
 
 const { export: exportText, data: dataText } = STRINGS;
@@ -231,12 +231,6 @@ function boundLines(state: RunState, mode: FitModeDescription): string[] {
         ),
       ];
     });
-  const legacyMass =
-    mode.id.startsWith("dpb") &&
-    (fitAlgorithm(state.fit) ?? state.selection.algorithm) ===
-      "legacy-sequential-v1" &&
-    fitted.some(({ name }) => name === "m_eff") &&
-    !held.includes("m_eff");
   // The API echoes what the request accepted; a result of a server before #260 has none.
   const accepted = result?.accepted;
   return [
@@ -244,7 +238,6 @@ function boundLines(state: RunState, mode: FitModeDescription): string[] {
     ...(accepted == null
       ? []
       : [text.accepted(accepted.band_1_degeneracy != null)]),
-    ...(legacyMass ? [text.massBranch] : []),
     ...(held.length > 0
       ? [text.held(held.map((name) => parameterSymbol(name)).join(", "))]
       : []),
@@ -272,47 +265,9 @@ function rmseLines(
   );
 }
 
-/** The stop rule of a legacy loop, its limit, and how much each parameter changed last. */
-function stopLines(state: RunState, mode: FitModeDescription): string[] {
-  if (!mode.iterative || fitAlgorithm(state.fit) !== "legacy-sequential-v1") {
-    return [];
-  }
-  const threshold = mode.threshold ?? null;
-  const changes =
-    state.fit.status === "done"
-      ? Object.entries(state.fit.result.last_changes ?? {})
-      : [];
-  return [
-    ...(threshold === null
-      ? []
-      : [
-          text.stopRule(
-            numberText(Number((threshold * 100).toPrecision(12))),
-            mode.max_iterations ?? null,
-          ),
-        ]),
-    ...(changes.length === 0
-      ? []
-      : [
-          text.lastChanges(
-            changes
-              .map(
-                ([name, change]) =>
-                  `${parameterSymbol(name)} ${change === null ? text.notFinite : `${numberText(Number((change * 100).toPrecision(12)))} %`}`,
-              )
-              .join(", "),
-          ),
-          ...(state.fit.status === "done" &&
-          state.fit.result.status === "iteration_limit"
-            ? [text.limitBands]
-            : []),
-        ]),
-  ];
-}
-
 /**
  * What a run used, so that it can be made again: the data and how they were read, interpolation,
- * where the fit started, its bounds, the RMSE of the curve in the file, and its stop rule.
+ * where the fit started, its bounds and the RMSE of the curve in the file.
  * `rmse` is that of the fitted curve if `fitted`, else of the values in use, "failed" if its
  * curve could not be calculated, which the file then says, or null if none was asked for.
  */
@@ -329,7 +284,6 @@ export function runLines(
     ...startLines(state, mode),
     ...boundLines(state, mode),
     ...rmseLines(rmse, fitted),
-    ...stopLines(state, mode),
   ];
 }
 

@@ -4,13 +4,18 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Nightly, so the extended core regressions run without holding up pull requests.
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+# A newer push replaces a pull request's run; on main, pushes and the nightly run keep their own.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   python-checks:
@@ -114,8 +119,6 @@ jobs:
       pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
       # Reads the description now, not from the event, so ticking the box and re-running works.
       - name: Decide whether to run the extended regressions
         id: decide
@@ -123,20 +126,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         # Whole outputs into variables first: `grep -q` in a pipe can end the writer early, which
         # under pipefail would read as "not requested".
         run: |
           reason=""
           if [ "$EVENT" = push ]; then
             reason="a push to main"
+          elif [ "$EVENT" = schedule ] || [ "$EVENT" = workflow_dispatch ]; then
+            reason="the nightly or manual run"
           else
             body=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json body --jq .body)
-            changed=$(git diff --name-only "$BASE_SHA" HEAD)
             if grep -qiF '[x] Run extended core regressions' <<< "$body"; then
               reason="the pull request asks for them"
-            elif grep -q '^packages/seeband_core/src/' <<< "$changed"; then
-              reason="the pull request changes packages/seeband_core/src"
             fi
           fi
           if [ -n "$reason" ]; then
@@ -144,7 +145,7 @@ jobs:
             echo "Extended regressions run: $reason." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
-            echo "Extended regressions skipped: the core is unchanged and they were not requested." >> "$GITHUB_STEP_SUMMARY"
+            echo "Extended regressions skipped: they run nightly and on main, or when the pull request asks for them." >> "$GITHUB_STEP_SUMMARY"
           fi
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         if: steps.decide.outputs.run == 'true'

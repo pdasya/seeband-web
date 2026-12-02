@@ -233,7 +233,6 @@ def _fit_mode(entry: dict[str, Any]) -> FitMode:
         scattering=("acPh", "dis", "acPhDis", "ionized"),
         default_scattering=scattering.get("default", "acPh"),
         iterative=iteration["kind"] == "iterative",
-        threshold=iteration.get("threshold"),
         max_iterations=iteration.get("max_iterations"),
         degeneracy=(
             Degeneracy(degeneracy["n1_default"], degeneracy["n2_default"]) if degeneracy else None

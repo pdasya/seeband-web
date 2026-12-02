@@ -201,7 +201,11 @@ describe("resultIssues", () => {
   const original = modeOf("dpb_s_rho_rh");
   const mode = {
     ...original,
-    known_issues: [...original.known_issues, SYNTHETIC_SEEBECK_ISSUE],
+    known_issues: [
+      ...original.known_issues,
+      SYNTHETIC_SEEBECK_ISSUE,
+      { ...SYNTHETIC_SEEBECK_ISSUE, id: "fit_only", curve_kinds: [] },
+    ],
   };
 
   test("every known error of every mode has its own text", () => {
@@ -271,7 +275,7 @@ describe("resultIssues", () => {
   test("with no measured curve, a fit's flag goes with the fitted values", () => {
     const [issue] = resultIssues(mode, {
       ...NO_FLAGS,
-      fit: ["dpb_loop_degeneracy"],
+      fit: ["fit_only"],
     });
     expect(issue?.quantities).toEqual([]);
     expect(issue?.place).toBe("fit");

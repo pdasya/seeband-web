@@ -2,7 +2,7 @@
 
 import numpy as np
 import pytest
-from seeband_core import fit_module, math_module
+from seeband_core import math_module
 from seeband_core.model_catalog import registry
 from seeband_core.model_interface import CurveRequest
 from seeband_core.model_scales import default_start
@@ -83,23 +83,6 @@ def test_equal_c_and_d_reduce_to_constant_single_scattering_weight(meff, degen):
     )
     expected = math_module.dpb_see_vs_temp_single_scatter(temperature_k, *parameters, scal_fac=7.25)
     np.testing.assert_allclose(actual, expected, rtol=ROUND_OFF_RTOL, atol=0)
-
-
-def test_fit_objective_uses_the_same_pointwise_kernel():
-    temperature_k = np.array([100.0, 300.0, 800.0])
-    parameters = (1.0, 300.0, -100.0)
-    objective = fit_module._dpb_see_model_double_scatter(temperature_k, 1.0, 1.0, 150.0, 600.0)
-    expected = np.array(
-        [
-            math_module.dpb_see_vs_temp_double_scatter(
-                np.array([temp]), *parameters, 1.0, 1.0, 150.0, 600.0, scal_fac=1e6
-            )[0]
-            for temp in temperature_k
-        ]
-    )
-    np.testing.assert_allclose(
-        objective(temperature_k, *parameters), expected, rtol=ROUND_OFF_RTOL, atol=0
-    )
 
 
 @pytest.mark.parametrize("mode_id", ["dpb_s_rho", "dpb_s_rho_rh"])

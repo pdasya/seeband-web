@@ -14,7 +14,7 @@ from seeband_core.known_issues import (
     issues_for_mode,
 )
 from seeband_core.model_catalog import registry
-from seeband_core.model_interface import CurveKind, CurveRequest, FitMode, FitRequest, Measurement
+from seeband_core.model_interface import CurveKind, CurveRequest, FitMode, Measurement
 from seeband_core.model_scales import default_start
 
 DOC = Path(__file__).parents[1] / "docs" / "known-issues.md"
@@ -22,7 +22,6 @@ DOC = Path(__file__).parents[1] / "docs" / "known-issues.md"
 CONVENTIONS = Path(__file__).parents[3] / "apps" / "site" / "src" / "pages" / "conventions.mdx"
 SPB = ("spb_s", "spb_s_rho", "spb_s_rho_rh")
 DPB = ("dpb_s", "dpb_s_rho", "dpb_s_rho_rh")
-LOOP = ("dpb_s_rho", "dpb_s_rho_rh")
 DPB_FIT_CURVES = (
     "measured",
     "seebeck",
@@ -36,7 +35,6 @@ ALL_CURVES = (*DPB_FIT_CURVES, "chemical_potential", "carrier_concentration_by_b
 # Written here so that a change of scope, severity or fix fails.
 # id: severity, fixed by, modes, scattering, curve kinds, affects fit, condition.
 EXPECTED: dict[str, tuple[Any, ...]] = {
-    "dpb_loop_degeneracy": ("caution", "#85", LOOP, (), (), True, "degeneracy_not_one"),
     "collapsed_m_eff": ("unreliable", "#107", DPB, (), ALL_CURVES, True, "collapsed_m_eff"),
     "fermi_energy_in_gap": ("caution", "#107", DPB, (), ALL_CURVES, True, "fermi_energy_in_gap"),
     "no_chemical_potential": (
@@ -204,8 +202,6 @@ def test_dpb_s_has_no_degeneracy_flag_at_any_ratio(ratio: float, kind: CurveKind
 @pytest.mark.parametrize(
     ("condition_kwargs", "mode", "scattering", "kind", "issue", "active"),
     [
-        ({"ratio": 2.0}, "dpb_s_rho", "acPh", None, "dpb_loop_degeneracy", True),
-        ({"ratio": 2.0}, "dpb_s_rho", "acPh", "measured", "dpb_loop_degeneracy", False),
         ({"parameters": {"m_eff": 1.0}}, "dpb_s", None, None, "collapsed_m_eff", False),
         (
             {"parameters": {"m_eff": 1.0, "band_gap": 0.0, "fermi_energy": 0.0}},
@@ -324,88 +320,6 @@ def test_curves_carry_their_issues_through_the_model() -> None:
     assert curve_ids("spb_s", extrapolated=True) == {"interpolation_extrapolates"}
     # A degeneracy means nothing in SPB, so it is neither read nor checked.
     assert curve_ids("spb_s", band_2_degeneracy=0.0) == set()
-
-
-class FixedFit:
-    """Stands in for the core, returning the given values."""
-
-    def __init__(self, returned: list[float]) -> None:
-        self.returned = returned
-
-    def __getattr__(self, name: str) -> Any:
-        return lambda *args, **kwargs: self.returned
-
-
-def fit_ids(
-    monkeypatch: pytest.MonkeyPatch, fit_mode_id: str, returned: list[float], **kw: Any
-) -> set[str]:
-    from seeband_core import band_models
-
-    monkeypatch.setattr(band_models, "_CORE", FixedFit(returned))
-    model = registry.get(fit_mode_id.partition("_")[0])
-    values = default_start(fit_mode(fit_mode_id)) | kw.pop("values", {})
-    request = FitRequest(
-        fit_mode_id, synthetic(fit_mode_id), values, **kw, algorithm="legacy-sequential-v1"
-    )
-    return set(model.fit(request).known_issues)
-
-
-def test_a_fit_reads_conditions_from_its_result_not_its_start(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    negative = fit_ids(monkeypatch, "dpb_s", [-1.0, 500.0, 500.0], values={"m_eff": 1.0})
-    assert negative == set()
-    positive = fit_ids(monkeypatch, "dpb_s", [1.0, 500.0, 500.0], values={"m_eff": -1.0})
-    assert positive == {"fermi_energy_in_gap"}
-    collapsed = fit_ids(monkeypatch, "dpb_s", [1e-7, 500.0, 500.0])
-    assert collapsed == {"collapsed_m_eff", "fermi_energy_in_gap"}
-    outside = fit_ids(monkeypatch, "spb_s", [-100.0], values={"band_mass": 1.0})
-    assert outside == {"no_chemical_potential"}
-
-
-def test_a_fit_passes_its_degeneracy_and_scattering_on(monkeypatch: pytest.MonkeyPatch) -> None:
-    loop = [1.0, 500.0, -100.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
-    with_n = fit_ids(monkeypatch, "dpb_s", [1.0, 500.0, -100.0], band_2_degeneracy=2.0)
-    assert with_n == set()
-    dis = fit_ids(monkeypatch, "dpb_s_rho", loop, scattering="dis")
-    assert dis == set()
-    acph = fit_ids(monkeypatch, "dpb_s_rho", loop, scattering="acPh", band_2_degeneracy=2.0)
-    assert acph == {"dpb_loop_degeneracy"}
-    made_up = fit_ids(monkeypatch, "spb_s", [100.0], extrapolated=True)
-    assert made_up == {"interpolation_extrapolates"}
-
-
-def test_a_failed_fit_lists_only_a_disabled_mode(monkeypatch: pytest.MonkeyPatch) -> None:
-    from seeband_core import band_models
-
-    class Failing:
-        def __getattr__(self, name: str) -> Any:
-            def fail(*args: Any, **kwargs: Any) -> Any:
-                raise ValueError("Residuals are not finite")
-
-            return fail
-
-    monkeypatch.setattr(band_models, "_CORE", Failing())
-    dpb = registry.get("dpb").fit(
-        FitRequest(
-            "dpb_s_rho",
-            synthetic("dpb_s_rho"),
-            default_start(fit_mode("dpb_s_rho")),
-            scattering="acPh",
-            algorithm="legacy-sequential-v1",
-        )
-    )
-    assert (dpb.status, dpb.known_issues) == ("failed", ())
-    spb = registry.get("spb").fit(
-        FitRequest(
-            "spb_s_rho_rh",
-            synthetic("spb_s_rho_rh"),
-            default_start(fit_mode("spb_s_rho_rh")),
-            scattering="acPh",
-            algorithm="legacy-sequential-v1",
-        )
-    )
-    assert (spb.status, spb.known_issues) == ("failed", ())
 
 
 def curves(mode: str, scattering: str, kind: CurveKind, values: dict[str, float]) -> Any:

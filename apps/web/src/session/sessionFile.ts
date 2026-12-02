@@ -331,6 +331,7 @@ const isSelection = shape({
   netElectronDensityPerM3: optional(isNumber),
   fitAbsoluteMass: optional(isBoolean),
   legacySource: optional(isString),
+  // Files saved before the legacy method was removed may name a method.
   algorithm: optional(
     oneOf(
       "verified-sequential-v2",
@@ -502,14 +503,21 @@ export async function readSessionFile(
  */
 function threeBandsAgree(session: SessionFile): boolean {
   const { selection, fit } = session.content;
+  // Older files name the method with the selection.
+  const { algorithm } = selection as { algorithm?: string };
   const threeBand = isThreeBand(selection);
   if ((session.version === 3) !== threeBand) return false;
-  if (!threeBand) return selection.algorithm !== "joint-least-squares-v1";
+  if (!threeBand) {
+    return (
+      algorithm !== "joint-least-squares-v1" &&
+      fit?.result.algorithm !== "joint-least-squares-v1"
+    );
+  }
   const request = fit?.request;
   return (
     selection.bands?.length === 3 &&
     hasValidValleys(selection) &&
-    selection.algorithm === "joint-least-squares-v1" &&
+    (algorithm ?? "joint-least-squares-v1") === "joint-least-squares-v1" &&
     (fit == null ||
       (fit.result.algorithm ?? "joint-least-squares-v1") ===
         "joint-least-squares-v1") &&
@@ -523,6 +531,15 @@ function threeBandsAgree(session: SessionFile): boolean {
 /** What a checked file gives the store to restore. */
 export function restoredSession(content: SessionContent): RestoredSession {
   const compatible = historicalIonizedControls(content);
+  // A fit by the removed legacy method, or by a server too old to name its method, cannot be
+  // run again, so the session opens with its values and without that result. Three bands are
+  // checked to have the joint method when the file is read.
+  const algorithm = content.fit?.result.algorithm;
+  const fit =
+    algorithm === "verified-sequential-v2" ||
+    algorithm === "joint-least-squares-v1"
+      ? content.fit
+      : null;
   return {
     dataMode: content.dataMode,
     data: content.data,
@@ -530,16 +547,23 @@ export function restoredSession(content: SessionContent): RestoredSession {
     otherSource: content.otherSource,
     chartPanels: content.chartPanels,
     savedModelSettings: content.savedModelSettings,
-    selection: content.selection,
+    selection: currentSelection(content.selection),
     parameters: compatible.parameters,
     guessedParameters: content.guessedParameters ?? {},
     customBounds: compatible.customBounds,
     held: content.held,
     interpolationEnabled: content.interpolation.enabled,
     fitStart: content.fitStart,
-    result: content.fit?.result ?? null,
-    request: content.fit?.request ?? null,
+    result: fit?.result ?? null,
+    request: fit?.request ?? null,
   };
+}
+
+/** A file's selection without the fitting method an older file kept with it. */
+export function currentSelection(selection: Selection): Selection {
+  const current: Selection & { algorithm?: string } = { ...selection };
+  delete current.algorithm;
+  return current;
 }
 
 /** Restore controls without rewriting the saved fit or its original submitted inputs. */

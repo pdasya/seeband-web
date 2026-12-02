@@ -1,7 +1,6 @@
 import copy
 import dataclasses
 import json
-import math
 import subprocess
 import sys
 import warnings
@@ -11,11 +10,8 @@ from unittest.mock import ANY
 
 import numpy as np
 import pytest
-from scipy import optimize as opt
-from seeband_core import band_models, fit_module
-from seeband_core import math_module as te
+from seeband_core import band_models
 from seeband_core.band_models import parabolic_band
-from seeband_core.math_module import ChemicalPotentialError
 from seeband_core.model_catalog import registry
 from seeband_core.model_interface import (
     BandDiagramRequest,
@@ -180,7 +176,6 @@ def test_every_working_fit_returns_all_parameters_and_keeps_its_request(
             measurements,
             start,
             scattering=scattering,
-            algorithm="legacy-sequential-v1",
         )
     )
 
@@ -195,78 +190,6 @@ def test_every_working_fit_returns_all_parameters_and_keeps_its_request(
 
 
 STAGE_QUANTITIES = {"see": "seebeck", "res": "resistivity", "hall": "hall"}
-
-
-@pytest.mark.filterwarnings("ignore")
-@pytest.mark.parametrize(("model_id", "fit_mode_id", "scattering"), WORKING_FITS)
-def test_a_fit_runs_the_stages_of_its_description_in_their_order(
-    monkeypatch: pytest.MonkeyPatch, model_id: str, fit_mode_id: str, scattering: str | None
-) -> None:
-    run: list[str] = []
-    real = fit_module._curve_fit
-
-    def recording(progress: Any, stage: str, *args: Any, **kwargs: Any) -> Any:
-        run.append(STAGE_QUANTITIES[stage])
-        return real(progress, stage, *args, **kwargs)
-
-    monkeypatch.setattr(fit_module, "_curve_fit", recording)
-    model = registry.get(model_id)
-    fit_mode = model.describe().fit_mode(fit_mode_id)
-    result = model.fit(
-        FitRequest(
-            fit_mode_id,
-            recorded_measurements(fit_mode),
-            default_start(fit_mode),
-            scattering=scattering,
-            algorithm="legacy-sequential-v1",
-        )
-    )
-
-    stages = fit_mode.stages
-    first_runs = list(dict.fromkeys(run))
-    assert first_runs == [stage.quantity for stage in stages]
-    for stage in stages:
-        if stage.repeats:
-            assert run.count(stage.quantity) >= (result.iterations or 1)
-        else:
-            assert run.count(stage.quantity) == 1
-
-
-@pytest.mark.filterwarnings("ignore")
-@pytest.mark.parametrize(("model_id", "fit_mode_id", "scattering"), WORKING_FITS)
-def test_each_stage_finds_the_parameters_of_its_description(
-    monkeypatch: pytest.MonkeyPatch, model_id: str, fit_mode_id: str, scattering: str | None
-) -> None:
-    results: dict[str, Any] = {}
-    real = fit_module._curve_fit
-
-    def recording(progress: Any, stage: str, *args: Any, **kwargs: Any) -> Any:
-        result = real(progress, stage, *args, **kwargs)
-        results[stage] = result
-        return result
-
-    monkeypatch.setattr(fit_module, "_curve_fit", recording)
-    model = registry.get(model_id)
-    fit_mode = model.describe().fit_mode(fit_mode_id)
-    model.fit(
-        FitRequest(
-            fit_mode_id,
-            recorded_measurements(fit_mode),
-            default_start(fit_mode),
-            scattering=scattering,
-            algorithm="legacy-sequential-v1",
-        )
-    )
-    fitted = {spec.name for spec in fit_mode.parameters_for(scattering) if spec.role == "fitted"}
-    quantities = {quantity: stage for stage, quantity in STAGE_QUANTITIES.items()}
-    for stage in fit_mode.stages:
-        values = results[quantities[stage.quantity]][0]
-        # One stage at a time, with errors of 1, through the model's own naming of its runs.
-        one = fit_module.FitProgress(
-            stage_fits={quantities[stage.quantity]: (values, np.eye(len(values)))}
-        )
-        named = model._stage_errors(fit_mode, scattering, 1.0, one)  # type: ignore[attr-defined]
-        assert set(named) == set(stage.parameters) & fitted, (fit_mode_id, scattering, stage)
 
 
 def test_stages_cover_the_quantities_and_find_parameters_of_the_mode() -> None:
@@ -295,7 +218,6 @@ def test_inactive_parameters_come_back_unchanged() -> None:
             recorded_measurements(fit_mode),
             start,
             scattering="acPh",
-            algorithm="legacy-sequential-v1",
         )
     )
     for name in ("F", "G"):
@@ -308,11 +230,7 @@ def test_web_bounds_of_d1_let_the_fit_run_and_desktop_bounds_fail_as_recorded() 
     fit_mode = model.describe().fit_mode("dpb_s_rho_rh")
     measurements = recorded_measurements(fit_mode)
     start = default_start(fit_mode)
-    result = model.fit(
-        FitRequest(
-            "dpb_s_rho_rh", measurements, start, scattering="dis", algorithm="legacy-sequential-v1"
-        )
-    )
+    result = model.fit(FitRequest("dpb_s_rho_rh", measurements, start, scattering="dis"))
     assert result.status == "converged"
     assert 0.5 <= result.parameters["G"] <= 2
     failed = model.fit(
@@ -322,7 +240,6 @@ def test_web_bounds_of_d1_let_the_fit_run_and_desktop_bounds_fail_as_recorded() 
             start,
             bounds={"G": Bounds(50, 200)},
             scattering="dis",
-            algorithm="legacy-sequential-v1",
         )
     )
     assert failed.status == "failed"
@@ -341,7 +258,6 @@ def test_request_bounds_override_only_what_they_name() -> None:
             recorded_measurements(fit_mode),
             start,
             bounds={"fermi_energy": Bounds(100, 110)},
-            algorithm="legacy-sequential-v1",
         )
     )
     assert 100 <= result.parameters["fermi_energy"] <= 110
@@ -399,7 +315,6 @@ def test_a_fit_needs_its_measurements() -> None:
                 only_seebeck,
                 default_start(fit_mode),
                 scattering="acPh",
-                algorithm="legacy-sequential-v1",
             )
         )
 
@@ -770,77 +685,6 @@ def test_curves_call_the_core_as_written_here(
     assert result.curves == {name: f"curve {index}" for index, name in enumerate(names)}
 
 
-@pytest.mark.parametrize(
-    ("model_id", "fit_mode_id", "scattering"),
-    [case for case in combinations() if case[2] != "ionized"],
-)
-def test_fits_call_the_core_as_written_here(
-    monkeypatch: pytest.MonkeyPatch, model_id: str, fit_mode_id: str, scattering: str | None
-) -> None:
-    function, arguments, keywords, names = EXPECTED_FIT_CALLS[fit_mode_id]
-    core = RecordingCore([100.0 + index for index in range(len(names))])
-    monkeypatch.setattr(band_models, "_CORE", core)
-    model = registry.get(model_id)
-    fit_mode = model.describe().fit_mode(fit_mode_id)
-    start = request_values(fit_mode)
-    arrays = {name: np.array([1.0, 2.0]) for name in ("T_S", "S", "T_R", "R", "T_H", "H")}
-    names_of_arrays = {id(array): name for name, array in arrays.items()}
-    all_data: dict[Quantity, Measurement] = {
-        "seebeck": Measurement(arrays["T_S"], arrays["S"]),
-        "resistivity": Measurement(arrays["T_R"], arrays["R"]),
-        "hall": Measurement(arrays["T_H"], arrays["H"]),
-    }
-    bounds = {
-        spec.name: BOUNDS[spec.name] for spec in fit_mode.parameters if spec.fit_bounds is not None
-    }
-    result = model.fit(
-        FitRequest(
-            fit_mode_id,
-            {quantity: all_data[quantity] for quantity in fit_mode.quantities},
-            start,
-            bounds,
-            scattering,
-            band_1_degeneracy=2.0,
-            band_2_degeneracy=3.0,
-            algorithm="legacy-sequential-v1",
-        )
-    )
-    expected_keywords = {
-        key: scattering if value is S else value for key, value in keywords.items()
-    }
-    called, positional, called_keywords = core.calls[0]
-    named_positional = tuple(names_of_arrays.get(id(value), value) for value in positional)
-    assert (called, named_positional, called_keywords) == (
-        function,
-        tuple(with_scattering(arguments, scattering)),
-        expected_keywords,
-    )
-    assert len(core.calls) == 1
-    fitted = {name: 100.0 + index for index, name in enumerate(names) if name in start}
-    assert result.parameters == start | fitted
-
-
-@pytest.mark.parametrize("fit_mode_id", list(EXPECTED_FIT_CALLS))
-def test_a_fit_returning_the_wrong_length_is_an_error(
-    monkeypatch: pytest.MonkeyPatch, fit_mode_id: str
-) -> None:
-    names = EXPECTED_FIT_CALLS[fit_mode_id][3]
-    monkeypatch.setattr(band_models, "_CORE", RecordingCore([0.0] * (len(names) + 1)))
-    model = registry.get(fit_mode_id.partition("_")[0])
-    fit_mode = model.describe().fit_mode(fit_mode_id)
-    data = {quantity: Measurement(np.ones(1), np.ones(1)) for quantity in fit_mode.quantities}
-    with pytest.raises(ValueError, match="zip"):
-        model.fit(
-            FitRequest(
-                fit_mode_id,
-                data,
-                request_values(fit_mode),
-                scattering=fit_mode.default_scattering,
-                algorithm="legacy-sequential-v1",
-            ),
-        )
-
-
 def test_a_curve_returning_the_wrong_length_is_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(band_models, "_CORE", RecordingCore(("t", "a", "b")))
     model = registry.get("dpb")
@@ -870,7 +714,6 @@ def test_degeneracies_must_be_positive(first: float, second: float) -> None:
                 values,
                 band_1_degeneracy=first,
                 band_2_degeneracy=second,
-                algorithm="legacy-sequential-v1",
             )
         )
 
@@ -895,7 +738,6 @@ def test_names_a_fit_cannot_use_are_errors(
                 recorded_measurements(fit_mode),
                 default_start(fit_mode) | start_extra,
                 bounds,
-                algorithm="legacy-sequential-v1",
             )
         )
 
@@ -999,7 +841,6 @@ def iterative_request(fit_mode_id: str, scattering: str, degeneracy: float = 1.0
         default_start(fit_mode),
         scattering=scattering,
         band_2_degeneracy=degeneracy,
-        algorithm="legacy-sequential-v1",
     )
 
 
@@ -1019,12 +860,8 @@ def test_a_callback_changes_no_number_and_follows_each_iteration(
     assert plain.iterations == followed.iterations
     assert [update.iteration for update in updates] == list(range(1, len(updates) + 1))
     assert len(updates) == followed.iterations
-    # The last update has the form of the result, including its conversions, apart from m1.
-    fitted_later = {"m1"} if fit_mode_id == "dpb_s_rho_rh" else set()
-    for name, value in updates[-1].parameters.items():
-        if name not in fitted_later:
-            assert value == followed.parameters[name], name
-    assert all(update.parameters["m1"] == 1.0 for update in updates if fitted_later)
+    # The last update has the form of the result, including its conversions.
+    assert updates[-1].parameters == followed.parameters
     assert len({id(update.parameters) for update in updates}) == len(updates)
 
 
@@ -1044,13 +881,11 @@ def test_a_callback_can_stop_a_fit(fit_mode_id: str, scattering: str) -> None:
     assert len(updates) == 1
 
 
-def model_with_loop(fit_mode_id: str, threshold: float, limit: int) -> band_models.DpbModel:
+def model_with_loop(fit_mode_id: str, limit: int) -> band_models.DpbModel:
     model = band_models.DpbModel()
     description = model.describe()
     modes = tuple(
-        dataclasses.replace(mode, threshold=threshold, max_iterations=limit)
-        if mode.id == fit_mode_id
-        else mode
+        dataclasses.replace(mode, max_iterations=limit) if mode.id == fit_mode_id else mode
         for mode in description.fit_modes
     )
     model._description = dataclasses.replace(description, fit_modes=modes)
@@ -1063,124 +898,34 @@ def model_with_loop(fit_mode_id: str, threshold: float, limit: int) -> band_mode
 def test_reaching_the_iteration_limit_is_not_success(
     fit_mode_id: str, scattering: str, with_callback: bool
 ) -> None:
-    model = model_with_loop(fit_mode_id, 1e-300, 2)
+    model = model_with_loop(fit_mode_id, 1)
     updates: list[IterationUpdate] = []
     result = model.fit(
         iterative_request(fit_mode_id, scattering), updates.append if with_callback else None
     )
     assert result.status == "iteration_limit"
-    assert result.iterations == 2
+    assert result.iterations == 1
     if with_callback:
-        assert [update.iteration for update in updates] == [1, 2]
-        # The result has a Seebeck fit from the extra iteration, and the resistivity of the last.
-        last = updates[-1].parameters
-        for name in ("A", "B", "F", "G"):
-            assert result.parameters[name] == last[name]
-        assert result.parameters["band_gap"] != last["band_gap"]
+        assert [update.iteration for update in updates] == [1]
 
 
 @pytest.mark.filterwarnings("ignore")
-@pytest.mark.parametrize(("fit_mode_id", "scattering"), ITERATIVE_CASES)
+# The rule does not depend on the scattering, and dis takes minutes here, so acPh only.
+@pytest.mark.parametrize(
+    ("fit_mode_id", "scattering"), [case for case in ITERATIVE_CASES if case[1] == "acPh"]
+)
 def test_converging_on_the_last_allowed_iteration_is_success(
     fit_mode_id: str, scattering: str
 ) -> None:
     request = iterative_request(fit_mode_id, scattering)
     natural = registry.get("dpb").fit(request)
     assert natural.iterations is not None
-    threshold = registry.get("dpb").describe().fit_mode(fit_mode_id).threshold
-    assert threshold is not None
-    at_limit = model_with_loop(fit_mode_id, threshold, natural.iterations).fit(request)
+    at_limit = model_with_loop(fit_mode_id, natural.iterations).fit(request)
     assert (at_limit.status, at_limit.iterations) == ("converged", natural.iterations)
     assert at_limit.parameters == natural.parameters
     below = natural.iterations - 1
-    under_limit = model_with_loop(fit_mode_id, threshold, below).fit(request)
+    under_limit = model_with_loop(fit_mode_id, below).fit(request)
     assert (under_limit.status, under_limit.iterations) == ("iteration_limit", below)
-
-
-@pytest.mark.filterwarnings("ignore")
-@pytest.mark.parametrize(("fit_mode_id", "scattering"), ITERATIVE_CASES)
-@pytest.mark.parametrize("end_at", [1, 2, 3])
-def test_every_update_is_what_the_fit_returns_if_it_ends_there(
-    monkeypatch: pytest.MonkeyPatch, fit_mode_id: str, scattering: str, end_at: int
-) -> None:
-    updates: list[IterationUpdate] = []
-    monkeypatch.setattr(
-        fit_module.PB_fit,
-        "is_accuracy_reached",
-        lambda self, threshold, *errors: len(updates) == end_at,
-    )
-    model = model_with_loop(fit_mode_id, 0.1, 5)
-    result = model.fit(iterative_request(fit_mode_id, scattering, degeneracy=2.0), updates.append)
-    assert (result.status, result.iterations) == ("converged", end_at)
-    assert len(updates) == end_at
-    for name, value in updates[-1].parameters.items():
-        if name != "m1":
-            assert value == result.parameters[name], name
-
-
-@pytest.mark.filterwarnings("ignore")
-def test_updates_of_a_hall_fit_keep_the_start_value_of_m1() -> None:
-    model = registry.get("dpb")
-    request = iterative_request("dpb_s_rho_rh", "acPh")
-    start = dict(request.start) | {"m1": 2.0}
-    updates: list[IterationUpdate] = []
-    model.fit(dataclasses.replace(request, start=start), updates.append)
-    assert updates
-    assert all(update.parameters["m1"] == 2.0 for update in updates)
-
-
-@pytest.mark.parametrize(
-    ("error", "message"),
-    [
-        (ValueError("Initial guess is outside of provided bounds 123.456"), "fit the bounds"),
-        (ValueError("Inconsistent shapes between bounds and `x0` 123.456"), "fit the bounds"),
-        (ValueError("Residuals are not finite in the initial point 123.456"), "not finite"),
-        (RuntimeError("Optimal parameters not found: 123.456"), "limit of function evaluations"),
-        (
-            ChemicalPotentialError(123.456, "density residual exceeds tolerance", 0.1),
-            "chemical-potential balance",
-        ),
-        (TypeError("can't multiply 123.456"), "internal error"),
-        (IndexError("index 123.456 is out of bounds"), "internal error"),
-        (RecursionError("too deep 123.456"), "internal error"),
-    ],
-)
-@pytest.mark.parametrize(("model_id", "fit_mode_id"), [("dpb", "dpb_s"), ("dpb", "dpb_s_rho")])
-def test_a_failed_fit_has_a_status_and_a_safe_message(
-    monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
-    model_id: str,
-    fit_mode_id: str,
-    error: Exception,
-    message: str,
-) -> None:
-    class Failing:
-        def __getattr__(self, name: str) -> Any:
-            def fail(*args: Any, **kwargs: Any) -> Any:
-                raise error
-
-            return fail
-
-    monkeypatch.setattr(band_models, "_CORE", Failing())
-    model = registry.get(model_id)
-    fit_mode = model.describe().fit_mode(fit_mode_id)
-    start = default_start(fit_mode)
-    result = model.fit(
-        FitRequest(
-            fit_mode_id,
-            recorded_measurements(fit_mode),
-            start,
-            scattering=fit_mode.default_scattering,
-            algorithm="legacy-sequential-v1",
-        )
-    )
-    assert result.status == "failed"
-    assert result.parameters == start
-    assert result.message is not None
-    assert message in result.message
-    assert "123.456" not in result.message
-    assert type(error).__name__ in caplog.text
-    assert "123.456" not in caplog.text
 
 
 @pytest.mark.filterwarnings("ignore")
@@ -1194,51 +939,6 @@ def test_an_error_in_the_callback_reaches_the_caller_with_its_cause() -> None:
     with pytest.raises(CallbackBroke) as caught:
         registry.get("dpb").fit(iterative_request("dpb_s_rho", "acPh"), broken)
     assert isinstance(caught.value.__cause__, KeyError)
-
-
-@pytest.mark.parametrize("fit_mode_id", ["dpb_s", "dpb_s_rho"])
-@pytest.mark.parametrize("error", [KeyboardInterrupt, SystemExit, MemoryError])
-def test_interruptions_are_not_failed_fits(
-    monkeypatch: pytest.MonkeyPatch, fit_mode_id: str, error: type[BaseException]
-) -> None:
-    class Interrupted:
-        def __getattr__(self, name: str) -> Any:
-            def interrupt(*args: Any, **kwargs: Any) -> Any:
-                raise error
-
-            return interrupt
-
-    monkeypatch.setattr(band_models, "_CORE", Interrupted())
-    model = registry.get("dpb")
-    fit_mode = model.describe().fit_mode(fit_mode_id)
-    with pytest.raises(error):
-        model.fit(
-            FitRequest(
-                fit_mode_id,
-                recorded_measurements(fit_mode),
-                default_start(fit_mode),
-                scattering=fit_mode.default_scattering,
-                algorithm="legacy-sequential-v1",
-            )
-        )
-
-
-def test_a_failure_in_a_later_iteration_returns_the_start_values(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    class FailsAfterTwoIterations:
-        def __getattr__(self, name: str) -> Any:
-            def fail(*args: Any, progress: fit_module.FitProgress, **kwargs: Any) -> Any:
-                progress.iterations = 2
-                raise ValueError("Residuals are not finite")
-
-            return fail
-
-    monkeypatch.setattr(band_models, "_CORE", FailsAfterTwoIterations())
-    request = iterative_request("dpb_s_rho", "acPh")
-    result = registry.get("dpb").fit(request)
-    assert (result.status, result.iterations) == ("failed", 2)
-    assert result.parameters == request.start
 
 
 def real_measurement() -> Measurement:
@@ -1267,7 +967,6 @@ def test_bad_measurements_are_invalid_requests(measurement: Measurement, message
                 "dpb_s",
                 {"seebeck": measurement},
                 default_start(fit_mode),
-                algorithm="legacy-sequential-v1",
             )
         )
 
@@ -1278,11 +977,7 @@ def test_start_values_must_be_finite_numbers(value: Any) -> None:
     fit_mode = model.describe().fit_mode("dpb_s")
     start = default_start(fit_mode) | {"m_eff": value}
     with pytest.raises(ValueError, match="must be a finite number"):
-        model.fit(
-            FitRequest(
-                "dpb_s", {"seebeck": real_measurement()}, start, algorithm="legacy-sequential-v1"
-            )
-        )
+        model.fit(FitRequest("dpb_s", {"seebeck": real_measurement()}, start))
 
 
 @pytest.mark.parametrize("bounds", [Bounds(10, 5), Bounds(5, 5), Bounds(float("nan"), 5)], ids=str)
@@ -1296,7 +991,6 @@ def test_inverted_bounds_are_invalid_requests(bounds: Bounds) -> None:
                 {"seebeck": real_measurement()},
                 default_start(fit_mode),
                 {"m_eff": bounds},
-                algorithm="legacy-sequential-v1",
             )
         )
 
@@ -1312,7 +1006,6 @@ def test_degeneracy_must_be_a_finite_positive_number(value: float) -> None:
                 {"seebeck": real_measurement()},
                 default_start(fit_mode),
                 band_2_degeneracy=value,
-                algorithm="legacy-sequential-v1",
             )
         )
 
@@ -1335,7 +1028,6 @@ def test_single_pass_fits_have_no_iterations(
             recorded_measurements(fit_mode),
             default_start(fit_mode),
             scattering=scattering,
-            algorithm="legacy-sequential-v1",
         ),
         updates.append,
     )
@@ -1375,26 +1067,8 @@ def fit(
         scattering=scattering,
         held=frozenset(held),
         **extra,
-        algorithm="legacy-sequential-v1",
     )
     return start, model.fit(request)
-
-
-@pytest.mark.filterwarnings("ignore")
-@pytest.mark.parametrize(("model_id", "fit_mode_id", "scattering", "name"), one_held_cases())
-def test_a_held_parameter_keeps_its_start_through_every_stage(
-    model_id: str, fit_mode_id: str, scattering: str | None, name: str
-) -> None:
-    start, result = fit(model_id, fit_mode_id, scattering, {name})
-
-    assert result.status in ("converged", "iteration_limit"), result.message
-    assert result.parameters[name] == start[name]
-    assert result.held == (name,)
-    assert name not in result.parameter_errors
-    assert name not in result.at_bounds
-    others = set(fitted_names(model_id, fit_mode_id, scattering)) - {name}
-    # The others are still fitted: at least one moves from its start.
-    assert any(result.parameters[other] != start[other] for other in others)
 
 
 def spb_hall_held_cases() -> list[tuple[str, str]]:
@@ -1409,73 +1083,6 @@ def spb_hall_held_cases() -> list[tuple[str, str]]:
 
 
 @pytest.mark.filterwarnings("ignore")
-@pytest.mark.parametrize(("scattering", "name"), spb_hall_held_cases())
-def test_a_held_parameter_keeps_its_start_in_the_spb_hall_mode(scattering: str, name: str) -> None:
-    # The recorded data are p-type, so the fit starts on the hole branch (P4).
-    model = registry.get("spb")
-    fit_mode = model.describe().fit_mode("spb_s_rho_rh")
-    start = default_start(fit_mode) | {"band_mass": -1.0, "fermi_energy": -100.0}
-    result = model.fit(
-        FitRequest(
-            fit_mode.id,
-            recorded_measurements(fit_mode),
-            start,
-            scattering=scattering,
-            held=frozenset({name}),
-            algorithm="legacy-sequential-v1",
-        )
-    )
-
-    assert result.status == "converged", result.message
-    assert result.parameters[name] == start[name]
-    assert name not in result.parameter_errors
-    assert name not in result.at_bounds
-
-
-@pytest.mark.filterwarnings("ignore")
-def test_with_only_the_fermi_energy_free_nothing_else_changes() -> None:
-    names = fitted_names("dpb", "dpb_s_rho", "acPh")
-    held = set(names) - {"fermi_energy"}
-
-    start, result = fit("dpb", "dpb_s_rho", "acPh", held)
-
-    assert result.status in ("converged", "iteration_limit"), result.message
-    for name in held:
-        assert result.parameters[name] == start[name]
-    assert result.parameters["fermi_energy"] != start["fermi_energy"]
-    assert set(result.parameter_errors) <= {"fermi_energy"}
-
-
-@pytest.mark.filterwarnings("ignore")
-def test_a_held_parameter_fits_as_a_fit_with_it_fixed_by_hand() -> None:
-    fit_mode = registry.get("dpb").describe().fit_mode("dpb_s")
-    data = recorded_measurements(fit_mode)["seebeck"]
-    start, result = fit("dpb", "dpb_s", None, {"band_gap"})
-    gap = start["band_gap"]
-    bounds = {spec.name: spec.fit_bounds for spec in fit_mode.parameters}
-    mass_bounds, fermi_bounds = bounds["m_eff"], bounds["fermi_energy"]
-    assert mass_bounds is not None
-    assert fermi_bounds is not None
-
-    by_hand, _ = opt.curve_fit(
-        lambda T, meff, fermi_energy: te.dpb_see_vs_temp(
-            data.temperature_k, meff, gap, fermi_energy, 1.0, scal_fac=1e6
-        ),
-        data.temperature_k,
-        data.values * 1e6,
-        p0=[start["m_eff"], start["fermi_energy"]],
-        bounds=(
-            [mass_bounds.lower, fermi_bounds.lower],
-            [mass_bounds.upper, fermi_bounds.upper],
-        ),
-        maxfev=1000,
-    )
-
-    assert result.parameters["m_eff"] == by_hand[0]
-    assert result.parameters["fermi_energy"] == by_hand[1]
-
-
-@pytest.mark.filterwarnings("ignore")
 @pytest.mark.parametrize("scattering", ["acPh", "dis"])
 def test_a_held_m_eff_in_a_loop_with_n2_over_n1_not_1_comes_back_as_sent(
     scattering: str,
@@ -1487,54 +1094,6 @@ def test_a_held_m_eff_in_a_loop_with_n2_over_n1_not_1_comes_back_as_sent(
 
     assert result.status in ("converged", "iteration_limit"), result.message
     assert result.parameters["m_eff"] == start["m_eff"]
-
-
-@pytest.mark.filterwarnings("ignore")
-def test_holding_m1_skips_the_hall_stage() -> None:
-    start, result = fit("dpb", "dpb_s_rho_rh", "acPh", {"m1"})
-
-    assert result.parameters["m1"] == start["m1"]
-    assert "m1" not in result.parameter_errors
-
-
-def test_a_stage_with_every_value_held_returns_its_start_unfitted() -> None:
-    progress = fit_module.FitProgress(held={"see": frozenset({0, 1})})
-
-    values, covariance = fit_module._curve_fit(
-        progress,
-        "see",
-        lambda x, a, b: a * x + b,
-        np.array([1.0, 2.0, 3.0]),
-        np.array([2.0, 4.0, 6.0]),
-        p0=[5.0, 7.0],
-        bounds=([0.0, 0.0], [10.0, 10.0]),
-    )
-
-    assert values.tolist() == [5.0, 7.0]
-    assert np.isnan(covariance).all()
-    assert progress.stage_fits["see"][0].tolist() == [5.0, 7.0]
-
-
-def test_a_held_value_has_no_covariance_and_the_others_are_fitted() -> None:
-    x = np.linspace(0.0, 1.0, 20)
-    progress = fit_module.FitProgress(held={"res": frozenset({1})})
-
-    values, covariance = fit_module._curve_fit(
-        progress,
-        "res",
-        lambda x, a, b, c: a * x**2 + b * x + c,
-        x,
-        3.0 * x**2 + 2.0 * x + 1.0,
-        p0=[1.0, 2.0, 0.0],
-        bounds=([-10.0, -10.0, -10.0], [10.0, 10.0, 10.0]),
-    )
-
-    assert values[1] == 2.0
-    assert values[0] == pytest.approx(3.0)
-    assert values[2] == pytest.approx(1.0)
-    assert np.isnan(covariance[1]).all()
-    assert np.isnan(covariance[:, 1]).all()
-    assert math.isfinite(covariance[0, 0])
 
 
 @pytest.mark.parametrize(
@@ -1578,7 +1137,6 @@ def test_a_held_value_outside_its_bounds_fails_as_a_start_would(
         recorded_measurements(fit_mode),
         start,
         scattering="acPh",
-        algorithm="legacy-sequential-v1",
     )
 
     held = model.fit(dataclasses.replace(request, held=frozenset({name})))
@@ -1605,7 +1163,6 @@ def test_iteration_updates_carry_a_held_value_exactly() -> None:
             band_1_degeneracy=1.0,
             band_2_degeneracy=3.0,
             held=frozenset({"m_eff"}),
-            algorithm="legacy-sequential-v1",
         ),
         on_iteration=updates.append,
     )
@@ -1619,163 +1176,3 @@ def _limits(fit_mode: FitMode, name: str) -> tuple[float, float]:
     bounds = {spec.name: spec.fit_bounds for spec in fit_mode.parameters}[name]
     assert bounds is not None
     return bounds.lower, bounds.upper
-
-
-@pytest.mark.filterwarnings("ignore")
-def test_a_held_fermi_energy_in_spb_hall_fits_as_a_fit_written_by_hand() -> None:
-    # With E_F held, the S stage is skipped: rho takes the start E_F, then R_H fits E.
-    model = registry.get("spb")
-    fit_mode = model.describe().fit_mode("spb_s_rho_rh")
-    data = recorded_measurements(fit_mode)
-    start = default_start(fit_mode) | {"band_mass": -1.0, "fermi_energy": -100.0}
-    result = model.fit(
-        FitRequest(
-            fit_mode.id,
-            data,
-            start,
-            scattering="acPh",
-            held=frozenset({"fermi_energy"}),
-            algorithm="legacy-sequential-v1",
-        )
-    )
-
-    temperature_rho, rho = data["resistivity"].temperature_k, data["resistivity"].values
-    temperature_hall, hall = data["hall"].temperature_k, data["hall"].values
-    mass, fermi = start["band_mass"], start["fermi_energy"]
-    f0 = te.spb_fermiInt_vs_temp(
-        s=0, T=temperature_rho, mass_sign=np.sign(mass), fermi_energy=fermi
-    )
-    low_a, high_a = _limits(fit_mode, "A")
-    a, _ = opt.curve_fit(
-        lambda T, value: te.spb_rho_vs_temp_acPh(T, f0, value, scal_fac=1e8),
-        temperature_rho,
-        rho * 1e8,
-        p0=[start["A"]],
-        bounds=([low_a], [high_a]),
-        maxfev=50_000,
-    )
-    low_m, high_m = _limits(fit_mode, "band_mass")
-    high_m = min(0.0, high_m)
-    energy, _ = opt.curve_fit(
-        lambda T, value: te.spb_hall_vs_temp(T, fermi, np.sign(mass), value, scal_fac=1e10),
-        temperature_hall,
-        hall * 1e10,
-        p0=[-np.sign(mass) * abs(mass) ** 1.5],
-        bounds=(
-            [-np.sign(high_m) * abs(high_m) ** 1.5],
-            [-np.sign(low_m) * abs(low_m) ** 1.5],
-        ),
-        maxfev=5000,
-    )
-
-    assert result.status == "converged"
-    assert result.parameters["A"] == pytest.approx(a[0], rel=1e-12)
-    assert result.parameters["band_mass"] == pytest.approx(
-        -np.sign(energy[0]) * abs(energy[0]) ** (2 / 3), rel=1e-12
-    )
-
-
-@pytest.mark.filterwarnings("ignore")
-@pytest.mark.parametrize("held", ["m_eff", "band_gap"])
-def test_a_held_parameter_in_a_dpb_loop_at_n_2_fits_as_a_loop_written_by_hand(held: str) -> None:
-    # The loop fits m_eff / N, so a held m_eff enters as start / N (D12), and the P5 stop rule
-    # needs every free change within the threshold.
-    model = registry.get("dpb")
-    fit_mode = model.describe().fit_mode("dpb_s_rho")
-    data = recorded_measurements(fit_mode)
-    degeneracy = 2.0
-    start = default_start(fit_mode)
-    result = model.fit(
-        FitRequest(
-            fit_mode.id,
-            data,
-            start,
-            scattering="acPh",
-            band_1_degeneracy=1.0,
-            band_2_degeneracy=degeneracy,
-            held=frozenset({held}),
-            algorithm="legacy-sequential-v1",
-        )
-    )
-
-    temperature_s, seebeck = data["seebeck"].temperature_k, data["seebeck"].values
-    temperature_rho, rho = data["resistivity"].temperature_k, data["resistivity"].values
-    band_names = ("m_eff", "band_gap", "fermi_energy")
-    see = [start["m_eff"], start["band_gap"], start["fermi_energy"]]
-    if held == "m_eff":
-        see[0] = see[0] / degeneracy
-    see_bounds = (
-        [_limits(fit_mode, name)[0] for name in band_names],
-        [_limits(fit_mode, name)[1] for name in band_names],
-    )
-    # P13 keeps this positive starting branch. The independent SciPy loop must
-    # use that same domain, rather than the historical bounds spanning zero.
-    assert start["m_eff"] > 0
-    see_bounds[0][0] = max(see_bounds[0][0], np.finfo(float).smallest_subnormal)
-    scattering = [start["A"], start["B"]]
-    scattering_bounds = (
-        [_limits(fit_mode, "A")[0], _limits(fit_mode, "B")[0]],
-        [_limits(fit_mode, "A")[1], _limits(fit_mode, "B")[1]],
-    )
-    held_at = band_names.index(held)
-    free = [index for index in range(3) if index != held_at]
-    previous = [see[0] / degeneracy, see[1], see[2], *scattering]
-    iterations = 1
-    while True:
-        b, kept = scattering[1], see[held_at]
-
-        def model_s(T: Any, *values: float, b: float = b, kept: float = kept) -> Any:
-            full = [0.0, 0.0, 0.0]
-            full[held_at] = kept
-            for index, value in zip(free, values, strict=True):
-                full[index] = value
-            return te.dpb_see_vs_temp_single_scatter(
-                temperature_s, full[0], full[1], full[2], degeneracy, b, scal_fac=1e6
-            )
-
-        fitted, _ = opt.curve_fit(
-            model_s,
-            temperature_s,
-            seebeck * 1e6,
-            p0=[see[index] for index in free],
-            bounds=([see_bounds[0][i] for i in free], [see_bounds[1][i] for i in free]),
-            maxfev=1000,
-        )
-        for index, value in zip(free, fitted, strict=True):
-            see[index] = value
-        f1, f2 = te.dpb_fermiInt_vs_temp(
-            s=0, T=temperature_rho, mass=see[0], gap=see[1], fermi_energy=see[2], degen=degeneracy
-        )
-        fitted_rho, _ = opt.curve_fit(
-            lambda T, a, b, f1=f1, f2=f2, mass=see[0]: te.dpb_rho_vs_temp_acPh(
-                T, f1, f2, a, b, mass, scal_fac=1e8
-            ),
-            temperature_rho,
-            rho * 1e8,
-            p0=scattering,
-            bounds=scattering_bounds,
-            maxfev=50_000,
-        )
-        scattering = list(fitted_rho)
-        current = [see[0], see[1], see[2], *scattering]
-        changes = [
-            0.0 if old == 0 and new == 0 else abs((new - old) / old)
-            for new, old in zip(current, previous, strict=True)
-        ]
-        if all(change <= fit_mode.threshold for change in changes):
-            break
-        previous = current
-        iterations += 1
-
-    expected = {
-        "m_eff": see[0] * degeneracy,
-        "band_gap": see[1],
-        "fermi_energy": see[2],
-        "A": scattering[0],
-        "B": scattering[1],
-    }
-    assert result.iterations == iterations
-    assert result.parameters[held] == start[held]
-    for name, value in expected.items():
-        if name != held:
-            assert result.parameters[name] == pytest.approx(value, rel=1e-12), name

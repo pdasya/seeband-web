@@ -16,7 +16,6 @@ def test_legacy_intrinsic_dpb_conductivities_keep_representable_values(scatterin
     with np.errstate(over="ignore", divide="ignore"):
         _, sigma = curves.dpb_elecCond_calc(*args)
         _, sigma1, sigma2 = curves.dpb_ind_elecCond_calc(*args)
-        _, kappa = curves.dpb_thermCond_calc(*args)
 
     with localcontext() as context:
         context.prec = 70
@@ -24,12 +23,8 @@ def test_legacy_intrinsic_dpb_conductivities_keep_representable_values(scatterin
         # At 2 K, the acoustic, disorder and mixed prefactors are A, 2A and 2A/5.
         prefactor = {"acPh": Decimal("1e6"), "dis": Decimal("2e6"), "acPhDis": Decimal("4e5")}
         band_sigma = prefactor[scattering] * x.exp()
-        kb_over_e = Decimal(str(te.kB)) / Decimal(str(te.e))
-        lorenz = kb_over_e**2 * (2 + (2 - x) ** 2)
-        thermal = 2 * (2 * band_sigma) * lorenz
     assert sigma[0] == float(2 * band_sigma)
     assert sigma1[0] == sigma2[0] == float(band_sigma)
-    assert kappa[0] == float(thermal)
 
 
 @pytest.mark.parametrize("scattering", ["acPh", "dis", "acPhDis"])

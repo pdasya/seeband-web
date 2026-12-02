@@ -505,11 +505,8 @@ checks the separate stage objectives at the returned vector.
 For SPB and historical DPB the default method, `verified-sequential-v2`, fits each stage by least squares
 in the order above, solves the conductivity or Hall amplitude exactly for the
 other parameters, works in public R throughout, and checks at the end that no
-stage refit improves the result. `legacy-sequential-v1` reproduces the
-desktop's fitting loop, with a threshold of 0.1 on the relative change of every
-loop parameter and at most 1000 iterations in DPB S + ρ, or 20 with $R_H$; it
-keeps the desktop's degeneracy limitation (`dpb_loop_degeneracy`). Ionized
-impurities need the verified method. See
+stage refit improves the result. It is the only method: the desktop's legacy
+fitting loop, `legacy-sequential-v1`, was removed. See
 [verified sequential fitting](https://github.com/pdasya/seeband-web/blob/main/packages/seeband_core/docs/verified-sequential-fit.md).
 
 Results name the core version, the fitting method and how the fit stopped. A
@@ -556,7 +553,6 @@ and exports name them. The core's registry holds these:
 
 | Issue                         | Severity   | Where it applies                                          | What it means                                                                                                                                                        | Tracked in                                               |
 | ----------------------------- | ---------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| `dpb_loop_degeneracy`         | caution    | Legacy DPB S + ρ and S + ρ + $R_H$, N₂/N₁ ≠ 1             | The legacy fit returns m₂/m₁ times N₂/N₁, so the value can leave its bounds.                                                                                         | [#85](https://github.com/pdasya/seeband-web/issues/85)   |
 | `collapsed_m_eff`             | unreliable | DPB, with \|m₂/m₁\| below 10⁻⁵                            | The fit can be poorly conditioned, and the band parameters may not be determined separately.                                                                         | [#107](https://github.com/pdasya/seeband-web/issues/107) |
 | `fermi_energy_in_gap`         | caution    | DPB, positive valence–conduction gap, $0 \le E_F \le E_g$ | The same carrier target throughout the interval makes the Fermi energy unidentifiable from transport.                                                                | [#107](https://github.com/pdasya/seeband-web/issues/107) |
 | `no_chemical_potential`       | unreliable | SPB, with $E_F$ outside the band                          | There are no carriers at T = 0, so no μ(T) exists, and the calculation fails explicitly.                                                                             | [#106](https://github.com/pdasya/seeband-web/issues/106) |

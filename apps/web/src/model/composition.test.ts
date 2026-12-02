@@ -46,7 +46,6 @@ const SELECTION: Selection = {
     { type: "cb", valleys: 1 },
     { type: "vb", valleys: 6 },
   ],
-  algorithm: "joint-least-squares-v1",
   fitMode: "tpb_s_rho",
   scattering: "acPh",
   // A two-band choice left behind, which three bands must not send.
@@ -181,9 +180,7 @@ describe("three-band requests", () => {
   });
 
   test("a fit uses the joint method, with the bands", () => {
-    const selection: Selection = { ...SELECTION };
-    delete selection.algorithm;
-    const answer = fitRequest({ ...STATE, selection }, models);
+    const answer = fitRequest({ ...STATE, selection: SELECTION }, models);
     if (!("request" in answer)) throw new Error("blocked");
     expect(answer.request).toMatchObject({
       algorithm: "joint-least-squares-v1",
