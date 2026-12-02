@@ -453,3 +453,24 @@ def test_a_joint_fit_with_no_spare_points_assesses_nothing():
 
     assert {statuses(3)[n] for n in free} == {"not_assessed"}
     assert {statuses(4)[n] for n in free} == {"estimated"}
+
+
+def test_an_in_gap_fermi_energy_is_not_determined_whatever_the_fit_status():
+    """As DPB's: the plateau is exact, so even a stalled fit can say that E_F is not determined."""
+    mode = MODEL.describe().fit_mode("tpb_s_rho")
+    start = {s.name: s.value_range.default for s in mode.parameters}
+    found = parameter_statuses(
+        mode,
+        "acPh",
+        start,
+        start | {"fermi_energy": 300.0, "A": 5e4},
+        status="stalled",
+        held=(),
+        at_bounds=(),
+        undetermined=(),
+        reached=None,
+        points={"seebeck": 20, "resistivity": 20},
+        fermi_energy_in_gap_of_bands=True,
+    )
+    assert found["fermi_energy"] == "not_determined"
+    assert found["A"] == "not_assessed"

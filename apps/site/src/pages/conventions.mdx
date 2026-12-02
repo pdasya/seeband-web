@@ -287,7 +287,8 @@ With bands of both types and a 0 K Fermi energy that fills none of them,
 $s_i(E_F-E_i)\le 0$ for every band, edges included, the excess is zero for
 every such $E_F$, so μ(T) and every curve are the same throughout that gap, as
 for DPB. The result then carries `three_band_fermi_energy_in_gap`, and a
-converged fit with $E_F$ free there reports $E_F$ as not determined.
+fit with $E_F$ free there reports $E_F$ as not determined, whatever its
+status, as DPB does; a converged one also ends `not_determined`.
 
 **How three bands are fitted.** The fit, `joint-least-squares-v1`, minimises
 $\chi^2=\sum_q\sum_k\left[(y^{\rm model}_{qk}-y^{\rm meas}_{qk})/u_q\right]^2$

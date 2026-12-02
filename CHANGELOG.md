@@ -5,8 +5,8 @@
 - P36 (#282), review fixes: three bands of both types with a 0 K Fermi energy
   that fills none of them, edges included, give the caution
   `three_band_fermi_energy_in_gap`. Every such E_F gives the same curves, so a
-  converged fit with E_F free there reports `not_determined` and E_F
-  `not_determined`, as DPB's in-gap caution does. The joint fit now marks every
+  fit with E_F free there marks E_F `not_determined`, whatever its status, as
+  DPB does, and a converged one also ends `not_determined`. The joint fit now marks every
   free parameter `not_assessed` when its points, all quantities together, are
   no more than its free parameters. The 3 SPB Lorenz note gives
   L = w₁L₁ + w₂L₂ + w₃L₃, and the relative carrier note says n uses the m₁ you

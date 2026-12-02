@@ -460,8 +460,9 @@ bands yet. A result may carry `three_band_near_coincident_edges`, a caution
 when all bands are of one type and their edges lie within the highest
 temperature's energy scale. It may also carry `three_band_fermi_energy_in_gap`,
 a caution when the bands are of both types and the 0 K Fermi energy fills none
-of them, edges included: every such E_F gives the same curves, so a converged
-fit with E_F free there ends `not_determined`, with E_F `not_determined`. A
+of them, edges included: every such E_F gives the same curves, so a fit with
+E_F free there marks E_F `not_determined` whatever its status, as DPB does,
+and a converged one also ends `not_determined`. A
 joint fit whose points, all quantities together, are no more than its free
 parameters marks every free parameter `not_assessed`.
 

@@ -691,6 +691,8 @@ class _JointFit:
             for n, u in zip(self.free, solution.x, strict=True)
             if u <= _AT_BOUND_UNIT or u >= 1.0 - _AT_BOUND_UNIT
         )
+        # As DPB's: whatever the fit's status, every curve is the same throughout the gap.
+        in_gap = fermi_energy_in_gap(composition_from(self.request.band_structure, values))
         identifiability: Identifiability | None = None
         undetermined: tuple[str, ...] = ()
         weak: tuple[str, ...] = ()
@@ -714,9 +716,7 @@ class _JointFit:
                 # at the noise floor of the difference Jacobian, so the error rule backs it up.
             # A free E_F in the gap of mixed bands sits on an exact plateau of every curve, which a
             # local assessment at the plateau's noise floor need not see.
-            if "fermi_energy" in self.free and fermi_energy_in_gap(
-                composition_from(self.request.band_structure, values)
-            ):
+            if "fermi_energy" in self.free and in_gap:
                 undetermined = tuple(dict.fromkeys((*undetermined, "fermi_energy")))
             if undetermined:
                 status = "not_determined"
@@ -743,6 +743,7 @@ class _JointFit:
             reached=None,
             points=points,
             weak=weak,
+            fermi_energy_in_gap_of_bands=in_gap,
         )
         composition = composition_from(self.request.band_structure, values)
         temperatures = np.concatenate([t for t, _ in self.data.values()])

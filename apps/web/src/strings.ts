@@ -642,6 +642,9 @@ export const STRINGS = {
     band3: "band 3",
     // A band of three, named by its type, as "band 2 (CB)".
     compositionBand: (band: number, kind: string) => `band ${band} (${kind})`,
+    // The weighted share wᵢSᵢ of band i of three in S, as "band 2 (CB) contribution".
+    compositionContribution: (band: number, kind: string) =>
+      `band ${band} (${kind}) contribution`,
     // The edge of band i of three on μ: a valence band's top, a conduction band's bottom.
     compositionEdge: (band: number, kind: string, valence: boolean) =>
       `band ${band} ${valence ? "top" : "bottom"} (${kind})`,

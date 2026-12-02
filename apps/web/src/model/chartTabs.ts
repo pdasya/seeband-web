@@ -579,11 +579,12 @@ function bandName(
   bands: readonly CompositionBand[] | undefined,
   index: number,
   otherwise: string,
+  name: (band: number, kind: string) => string = text.compositionBand,
 ): string {
   const band = bands?.[index - 1];
   return band === undefined
     ? otherwise
-    : text.compositionBand(index, STRINGS.composition.types[band.type]);
+    : name(index, STRINGS.composition.types[band.type]);
 }
 
 function lorenzView(
@@ -697,7 +698,12 @@ function bandsView(
         derived,
         SEEBECK_BAND_1,
         factor,
-        bandName(bandsOf, 1, text.band1Contribution),
+        bandName(
+          bandsOf,
+          1,
+          text.band1Contribution,
+          text.compositionContribution,
+        ),
         {
           color: "orange",
           dashed: true,
@@ -707,7 +713,12 @@ function bandsView(
         derived,
         SEEBECK_BAND_2,
         factor,
-        bandName(bandsOf, 2, text.band2Contribution),
+        bandName(
+          bandsOf,
+          2,
+          text.band2Contribution,
+          text.compositionContribution,
+        ),
         {
           color: "teal",
           dashed: true,
@@ -717,7 +728,12 @@ function bandsView(
         derived,
         SEEBECK_BAND_3,
         factor,
-        bandName(bandsOf, 3, text.band3Contribution),
+        bandName(
+          bandsOf,
+          3,
+          text.band3Contribution,
+          text.compositionContribution,
+        ),
         {
           color: "purple",
           dashed: true,

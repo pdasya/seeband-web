@@ -16,7 +16,9 @@ statuses say what the fit can tell, and no more:
   data (a legacy stage error of exactly 0, from a Jacobian column of zeros, or an unidentified
   parameter of the verified method), or it is the DPB Fermi energy in a positive gap,
   0 <= E_F <= E_g with m_eff > 0. The carrier populations at 0 K vanish throughout that interval,
-  so with the other parameters fixed, transport cannot distinguish these energies. A converged fit
+  so with the other parameters fixed, transport cannot distinguish these energies. The same holds
+  for three bands of both types whose 0 K Fermi energy fills none of them, edges included, which
+  the caller passes as `fermi_energy_in_gap_of_bands`. A converged fit
   also says `not_determined` where its local identifiability assessment (P23,
   `seeband_core.identifiability`) found a rank-deficient direction or a relative standard error
   above 100 %.
@@ -54,6 +56,7 @@ def parameter_statuses(
     points: Mapping[Quantity, int],
     unassessed: Collection[str] = (),
     weak: Collection[str] = (),
+    fermi_energy_in_gap_of_bands: bool = False,
 ) -> dict[str, ParameterStatus]:
     """The status of each parameter in `parameters`. `reached` None means every fitted one.
 
@@ -63,7 +66,9 @@ def parameter_statuses(
     """
     active = {spec.name for spec in fit_mode.parameters_for(scattering)}
     unassessed = set(unassessed) | _without_spare_points(fit_mode, active, held, points)
-    in_gap = fit_mode.id.startswith("dpb_") and fermi_energy_in_gap(parameters)
+    in_gap = fermi_energy_in_gap_of_bands or (
+        fit_mode.id.startswith("dpb_") and fermi_energy_in_gap(parameters)
+    )
     statuses: dict[str, ParameterStatus] = {}
     specs = {spec.name: spec for spec in fit_mode.parameters}
     specs.update((spec.name, spec) for spec in fit_mode.parameters_for(scattering))
