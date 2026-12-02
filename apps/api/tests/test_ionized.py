@@ -121,28 +121,3 @@ def test_spb_numerical_guess_uses_ionized_scattering() -> None:
     assert result["status"] == "numerical_guess"
     assert result["start_values"]["fermi_energy"] == -700.0
     assert result["rmse_v_per_k"] < 1e-10
-
-
-@pytest.mark.parametrize("model_id", ["spb", "dpb"])
-def test_ionized_legacy_is_rejected_before_starting_a_fit(model_id: str) -> None:
-    mode_id = f"{model_id}_s"
-    mode = registry.get(model_id).describe().fit_mode(mode_id)
-    with TestClient(create_app()) as client:
-        response = client.post(
-            "/api/fit",
-            json={
-                "model": model_id,
-                "fit_mode": mode_id,
-                "scattering": "ionized",
-                "algorithm": "legacy-sequential-v1",
-                "start": default_start(mode),
-                "min_temperature_k": 200.0,
-                "max_temperature_k": 500.0,
-                "measurements": {
-                    "seebeck": {"temperature_k": [200.0, 500.0], "values": [1e-4, 2e-4]}
-                },
-            },
-        )
-    assert response.status_code == 422
-    assert response.json()["code"] == "invalid_fit"
-    assert any(d["code"] == "unsupported_algorithm" for d in response.json()["details"])

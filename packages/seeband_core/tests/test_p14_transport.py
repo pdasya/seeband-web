@@ -3,19 +3,8 @@
 import numpy as np
 import pytest
 from seeband_core import math_module as te
-from seeband_core.fit_module import PB_fit
 
 SCATTERING = [2.0, 1.0] * 3
-
-
-@pytest.mark.parametrize("scattering", ["acPh", "dis", "acPhDis"])
-@pytest.mark.parametrize("temperature", [2.0, 50.0, 800.0])
-def test_electronic_thermal_conductivity_survives_a_dilute_dpb_band(scattering, temperature):
-    _, thermal = PB_fit().dpb_thermCond_calc(
-        temperature, temperature, 1, [1.0, 2000.0, -100.0], SCATTERING, 1.0, scattering
-    )
-    assert np.isfinite(thermal[0])
-    assert thermal[0] > 0.0
 
 
 def test_dilute_single_band_seebeck_has_its_boltzmann_limit():
@@ -40,13 +29,6 @@ def test_intrinsic_dpb_seebeck_retains_relative_weights_after_both_bands_underfl
 def test_dpb_lorenz_has_a_finite_boltzmann_limit_for_the_empty_band():
     _, lorenz = te.dpb_lorNum_vs_temp(np.array([2.0]), 1.0, 2000.0, -100.0, 1.0)
     np.testing.assert_allclose(lorenz, 2 * (te.kB / te.e) ** 2, rtol=1e-12)
-
-
-def test_dpb_intrinsic_heat_conductivity_can_round_to_zero():
-    _, thermal = PB_fit().dpb_thermCond_calc(
-        2.0, 2.0, 1, [1.0, 4000.0, 0.0], SCATTERING, 1.0, "acPh"
-    )
-    np.testing.assert_array_equal(thermal, [0.0])
 
 
 @pytest.mark.parametrize("scattering", ["acPh", "dis", "ionized"])

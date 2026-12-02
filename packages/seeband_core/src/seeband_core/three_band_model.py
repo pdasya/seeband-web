@@ -464,8 +464,6 @@ class ThreeBandModel:
         """One joint bounded least-squares fit; `on_iteration` never runs, as it is single-pass."""
         del on_iteration
         fit_mode, scattering = self._mode(request.fit_mode, request.scattering)
-        if request.algorithm == "legacy-sequential-v1":
-            raise ValueError("Three bands have no legacy sequential fit")
         active = {spec.name: spec for spec in fit_mode.parameters_for(scattering)}
         start = dict(request.start)
         missing = [name for name in active if name not in start]

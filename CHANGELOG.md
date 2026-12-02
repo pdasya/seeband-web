@@ -16,6 +16,30 @@
   "band 2 bottom (CB)" and "band 3 top (VB)", instead of DPB's two. No
   calculated curve changes.
 
+- Core and tests: the desktop's total and lattice thermal-conductivity chain
+  (`PB_fit.spb_thermCond_calc`, `PB_fit.dpb_thermCond_calc` and their six
+  `math_module` kernels) is removed; the app never called it. The app's κ_e =
+  L·σ·T and the separate bipolar curve are unchanged. The golden regression
+  now replays every desktop curve call against one frozen file,
+  `golden_expectations.json`, taken unchanged from the reviewed P8 to P26
+  expectations, instead of a chain of twelve per-correction fixtures, and the
+  scripts that captured them are removed. Unit-conversion tests compare the
+  parsed arrays instead of running full fits, and the extended core
+  regressions run nightly and on main instead of on every core pull request.
+  No calculated number changes.
+
+- Core, API and app: the legacy fitting method, `legacy-sequential-v1`, is
+  removed. Every SPB and DPB fit uses `verified-sequential-v2`, whose results
+  do not change. The API refuses `legacy-sequential-v1` with 422, its fit
+  responses no longer have `last_changes`, fit modes no longer describe the
+  legacy stop `threshold`, which no fit used, and the known issue
+  `dpb_loop_degeneracy`, which only the legacy fit raised, is gone. The app no
+  longer shows a fitting method choice or the method under a fit, and exports
+  name the method of a fit that ran. A session file whose fit was legacy, or
+  names no method, opens with its values and settings but without that fit
+  result. The desktop golden files keep their recorded legacy fit calls as
+  inputs; only their curve calls are replayed now.
+
 - Web: the sliders of 3 SPB's masses, mass ratios, weights bᵢ and crossover
   ratios rᵢ move by 0.01, as SPB and DPB masses already do, instead of by 1.
   A slider now never moves by more than its parameter's step. No other slider

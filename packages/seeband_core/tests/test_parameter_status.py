@@ -17,7 +17,7 @@ from seeband_core.model_scales import default_start
 from seeband_core.parameter_status import DID_NOT_MOVE_TOLERANCE, parameter_statuses
 
 DEMO = load_demo_dataset().measurements
-ALGORITHMS = ("legacy-sequential-v1", "verified-sequential-v2")
+ALGORITHMS = ("verified-sequential-v2",)
 
 
 def _fit(model_id: str, mode_id: str, **fields: object) -> object:
@@ -182,7 +182,6 @@ def test_a_stopped_hall_fit_does_not_assess_m1() -> None:
         "dpb",
         "dpb_s_rho_rh",
         scattering="acPh",
-        algorithm="legacy-sequential-v1",
         on_iteration=stop,
     )
 
@@ -280,7 +279,6 @@ def test_the_status_is_given_also_for_a_request_passed_by_name() -> None:
         "dpb_s",
         {"seebeck": DEMO["seebeck"]},
         default_start(fit_mode),
-        algorithm="legacy-sequential-v1",
     )
     assert model.fit(request=request).parameter_status == model.fit(request).parameter_status
 

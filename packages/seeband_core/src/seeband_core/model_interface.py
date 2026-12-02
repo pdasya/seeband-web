@@ -24,7 +24,7 @@ CurveKind = Literal[
     "carrier_concentration_by_band",
     "lorenz_number",
 ]
-FitAlgorithm = Literal["verified-sequential-v2", "legacy-sequential-v1", "joint-least-squares-v1"]
+FitAlgorithm = Literal["verified-sequential-v2", "joint-least-squares-v1"]
 # `not_determined`: the solver converged, but the identifiability assessment at the result (#180)
 # found a parameter the data do not determine ("Parameters not uniquely determined"). Only the
 # three-band joint fit returns it so far (#282).
@@ -44,7 +44,6 @@ ParameterStatus = Literal[
 ]
 IssueSeverity = Literal["disabled", "unreliable", "caution"]
 IssueCondition = Literal[
-    "degeneracy_not_one",
     "collapsed_m_eff",
     "fermi_energy_in_gap",
     "fermi_energy_outside_band",
@@ -199,7 +198,6 @@ class FitMode:
     scattering: tuple[str, ...] = ()
     default_scattering: str | None = None
     iterative: bool = False
-    threshold: float | None = None
     max_iterations: int | None = None
     degeneracy: Degeneracy | None = None
     curve_kinds: tuple[CurveKind, ...] = ("measured",)
@@ -405,8 +403,7 @@ class FitRequest:
 
     `held` names fitted parameters that keep their start values: each solver run fits only the
     others, and a run with none left is skipped. Naming a parameter the mode does not fit, or every
-    one it fits, is an error. The default algorithm verifies conditional stage optima;
-    legacy-sequential-v1 explicitly selects the historical desktop estimator.
+    one it fits, is an error. The algorithm verifies conditional stage optima.
 
     `error_scales` is for `joint-least-squares-v1` only: the absolute error, in the SI unit of each
     quantity (V/K, Ω·m, m³/C), that one residual is divided by before squaring. None takes that
@@ -542,32 +539,20 @@ class FitResult:
     the last iteration, with m1 still at its start, and `iteration_limit` holds what the fit ended
     with, which is not a converged result.
 
-    For legacy-sequential-v1, `converged` means that the historical stop rule was met.
-    For verified-sequential-v2 it requires conditional stage optimality at the same returned
-    vector. `stalled` retains a usable endpoint without that certificate. Neither status is
+    For verified-sequential-v2, `converged` requires conditional stage optimality at the same
+    returned vector. `stalled` retains a usable endpoint without that certificate. Neither status is
     evidence of physical adequacy or identifiability; consult typed diagnostics.
 
     `iterations` counts completed iterations, and is None for a single-pass mode. A fitted value can
     lie outside the range of its control. `message` holds fixed text with no measured values.
 
-    `parameter_errors` holds standard errors from the last solver run of each stage. It leaves out a
-    parameter with an error that is not finite, or is exactly 0, which means the data do not
-    determine it. Each error holds every other stage fixed, so in a staged fit it can be far too
-    small, and it is not a plain uncertainty to show as a value with a +/-.
+    `parameter_errors` is empty: no fit reports uncertainty yet (#182).
 
     `at_bounds` names fitted parameters that ended at a bound, so the bound may be what set them. A
     parameter a fit never reached, such as m1 in a stopped fit, is not named.
 
     `held` names the parameters the request held at their start values, which are in `parameters`
     exactly as sent, and in neither `parameter_errors` nor `at_bounds`.
-
-    `last_changes` holds, for an iterative legacy fit, the relative change of each parameter of
-    its loop in the last iteration, as its stop rule compared it with `FitMode.threshold`: the
-    first iteration compares with the start values, and a change that is not finite is inf. The
-    rule stops the loop only when every one is at most the threshold. With N2/N1 other than 1, the
-    first change of m_eff compares with its start divided by N2/N1, so it reads too large (D12,
-    #85). At the iteration limit the loop fits S once more after these changes, so m_eff, E_g and
-    E_F are from that stage. It is empty otherwise.
 
     `parameter_status` says, for each parameter in `parameters`, how the fit found it, from the
     signals the fit has. See `seeband_core.parameter_status`. `estimated` means only that no signal
@@ -583,10 +568,9 @@ class FitResult:
     at_bounds: tuple[str, ...] = ()
     known_issues: tuple[str, ...] = ()
     held: tuple[str, ...] = ()
-    algorithm: FitAlgorithm = "legacy-sequential-v1"
+    algorithm: FitAlgorithm = "verified-sequential-v2"
     diagnostics: FitDiagnostics | None = None
     parameter_status: Mapping[str, ParameterStatus] = field(default_factory=dict)
-    last_changes: Mapping[str, float] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

@@ -1,7 +1,6 @@
 import logging
 import re
 from collections.abc import Callable, Sequence
-from typing import Any
 
 import numpy as np
 from numpy.polynomial import Chebyshev
@@ -112,46 +111,3 @@ def interpolate_data(
     raise Exception(
         "Error in 'interpolate_data()': xdata oder x_min, x_max, delta_x muss übergeben werden"
     )
-
-
-def save_data(
-    path: str,
-    data: Sequence[Sequence[float] | np.ndarray],
-    x_legend: str = "",
-    y_legends: Sequence[str] = (),
-) -> None:
-    # Check if saving was aborted
-    if path == "":
-        return
-
-    x_array = data[0]
-    y_arrays = data[1:]
-    with open(path, "w") as file:
-        legend = x_legend
-        if legend != "":
-            legend += "\t"
-        for y_legend in y_legends:
-            legend += f"{y_legend}\t"
-        legend = legend.strip()
-        legend += "\n"
-        file.write(legend)
-
-        for i in range(max([max([len(col) for col in data]), len(x_array)])):
-            if len(x_array) > i:
-                file.write(f"{x_array[i]}")
-            for y_array in y_arrays:
-                if len(y_array) > i:
-                    file.write(f"\t{y_array[i]}")
-                else:
-                    file.write("\t")
-            file.write("\n")
-
-
-def save_params(path: str, para_dict: dict[str, Any]) -> None:
-    # Check if saving was aborted
-    if path == "":
-        return
-
-    with open(path, "w") as file:
-        for key in para_dict:
-            file.write(f"{key}\t{para_dict[key]}\n")

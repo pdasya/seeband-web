@@ -231,7 +231,6 @@ def test_a_fit_on_an_exact_flat_direction_is_not_reported_as_converged():
     [
         ({"bounds": {}}, "Choose fit bounds"),
         ({"held": frozenset({"b1.mass_me"})}, "does not fit"),
-        ({"algorithm": "legacy-sequential-v1"}, "legacy"),
         ({"measurements": {}}, "needs seebeck"),
         ({"start": TRUE | {"b2.mass_ratio": 50.0}}, "within its bounds"),
         ({"scattering": "ionized"}, "not available"),

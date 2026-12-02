@@ -51,8 +51,8 @@ are not equivalent to the new mechanism. See [the formulas and limitations](http
 
 Core `0.2.0` changes the default fitting algorithm to `verified-sequential-v2`.
 It preserves staged absolute objectives and physical kernels while correcting
-numerical stage solution, consistency and iterative DPB coordinates. Explicit
-`legacy-sequential-v1` remains available for reproduction. New and historical
+numerical stage solution, consistency and iterative DPB coordinates. The
+earlier method, `legacy-sequential-v1`, was later removed. New and historical
 parameter vectors need not agree; numerical convergence, residual adequacy and
 parameter identification remain distinct. See [P19/P6](https://github.com/pdasya/seeband-web/blob/main/packages/seeband_core/docs/verified-sequential-fit.md).
 

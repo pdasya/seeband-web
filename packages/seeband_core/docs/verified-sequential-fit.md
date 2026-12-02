@@ -1,10 +1,9 @@
 # Verified sequential fitting (P19/P6)
 
-Core `0.2.0` defaults to `verified-sequential-v2`. Requests may explicitly select
-`legacy-sequential-v1` to reproduce the core 0.1.4 fitting path. A failed or
-stalled verified fit never silently falls back to legacy. The result records
-the algorithm that actually ran; historical results without this information
-remain unknown.
+Core `0.2.0` made `verified-sequential-v2` the default, and it is now the only
+SPB and DPB method: `legacy-sequential-v1`, the core 0.1.4 fitting path, was
+removed. The result records the algorithm that ran. The app opens a historical
+session whose fit was legacy, or names no method, without that fit result.
 
 ## Preserved scientific contract
 
@@ -306,7 +305,7 @@ Implementation-generated P19 regression evidence must be kept separate from
 desktop/P8/P11/P13 captures. Real-data residuals are reported honestly; the
 algorithm contains no sample-name conditions or data-specific fit terms.
 
-The separate [P19 capture](../tests/fixtures/physics/p19.json), reproduced with
+The separate P19 capture, `tests/fixtures/physics/p19.json` (removed on 2026-12-02, see [golden results](golden-results.md#current-expectations)), reproduced with
 `scripts/capture_p19_results.py`, records the following aggregate observations
 on the environment named in that file. They are generated observations rather
 than portable parameter goldens or physical acceptance targets.

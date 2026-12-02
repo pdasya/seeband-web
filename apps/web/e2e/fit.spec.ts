@@ -87,6 +87,7 @@ const badge = (page: Page, text: string) =>
   });
 
 const RESULT = {
+  algorithm: "verified-sequential-v2",
   parameters: { m_eff: 0.5, band_gap: 900, fermi_energy: -50 },
   status: "converged",
   iterations: 5,
@@ -342,11 +343,7 @@ test("the curves follow the fit, and end on its values", async ({ page }) => {
   await send(page, { type: "done", result: RESULT });
 
   await expect(
-    page
-      .locator('[data-slot="badge"]')
-      .getByText(
-        "Stopped by its rule (each parameter changed by at most 10 % in the last iteration) in 5 iter.",
-      ),
+    page.locator('[data-slot="badge"]').getByText("Numerically settled"),
   ).toBeVisible();
   await expect.poll(() => bodies.at(-1)?.parameters.m_eff).toBe(0.5);
   await expect(field(page, "EF")).toHaveValue("0");
@@ -364,7 +361,7 @@ test("a single-pass mode shows no counter", async ({ page }) => {
     result: { ...RESULT, iterations: null },
   });
 
-  await expect(badge(page, "Solver finished")).toBeVisible();
+  await expect(badge(page, "Numerically settled")).toBeVisible();
   await expect(page.getByText(/iter/)).toHaveCount(0);
 });
 
@@ -429,11 +426,7 @@ test("a long value shows short, and stays exact", async ({ page }) => {
   await page.waitForTimeout(1000);
   expect(bodies).toHaveLength(count);
   await expect(
-    page
-      .locator('[data-slot="badge"]')
-      .getByText(
-        "Stopped by its rule (each parameter changed by at most 10 % in the last iteration) in 5 iter.",
-      ),
+    page.locator('[data-slot="badge"]').getByText("Numerically settled"),
   ).toBeVisible();
 });
 
@@ -677,11 +670,7 @@ test("a fit goes on while another screen is open", async ({ page }) => {
 
   await send(page, { type: "done", result: RESULT });
   await expect(
-    page
-      .locator('[data-slot="badge"]')
-      .getByText(
-        "Stopped by its rule (each parameter changed by at most 10 % in the last iteration) in 5 iter.",
-      ),
+    page.locator('[data-slot="badge"]').getByText("Numerically settled"),
   ).toBeVisible();
 });
 
@@ -692,11 +681,7 @@ test("a move of a slider after a result goes back to manual", async ({
   await startFit(page);
   await send(page, { type: "done", result: RESULT });
   await expect(
-    page
-      .locator('[data-slot="badge"]')
-      .getByText(
-        "Stopped by its rule (each parameter changed by at most 10 % in the last iteration) in 5 iter.",
-      ),
+    page.locator('[data-slot="badge"]').getByText("Numerically settled"),
   ).toBeVisible();
 
   await slider(page, "Eg").press("ArrowRight");
@@ -723,21 +708,17 @@ test("a screen reader hears the status, and not each iteration", async ({
   await expect(heading(page)).toBeVisible();
 });
 
-test("method choice is explicit in browser requests", async ({ page }) => {
+test("every fit asks for the verified method, with no choice shown", async ({
+  page,
+}) => {
   await openWithData(page);
-  const method = page.getByRole("combobox", { name: "Fitting method" });
-  await expect(method).toHaveValue("verified-sequential-v2");
+  await expect(
+    page.getByRole("combobox", { name: "Fitting method" }),
+  ).toHaveCount(0);
   await clickRun(page);
   await expect.poll(async () => (await fitBodies(page)).length).toBe(1);
   expect((await fitBodies(page))[0]).toMatchObject({
     algorithm: "verified-sequential-v2",
-  });
-  await stop(page).click();
-  await method.selectOption("legacy-sequential-v1");
-  await clickRun(page);
-  await expect.poll(async () => (await fitBodies(page)).length).toBe(2);
-  expect((await fitBodies(page))[1]).toMatchObject({
-    algorithm: "legacy-sequential-v1",
   });
   await stop(page).click();
 });

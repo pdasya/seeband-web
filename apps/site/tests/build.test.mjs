@@ -253,7 +253,6 @@ test("Conventions renders its formulas, lists its sections and ties issues to th
   }
   // The registry's issues, each with its tracking issue; a core test checks they match it.
   for (const id of [
-    "dpb_loop_degeneracy",
     "collapsed_m_eff",
     "fermi_energy_in_gap",
     "no_chemical_potential",

@@ -21,7 +21,7 @@ from seeband_core.model_interface import (
 from seeband_core.model_scales import default_start
 
 MODEL = registry.get("dpb")
-ALGORITHMS = ("legacy-sequential-v1", "verified-sequential-v2")
+ALGORITHMS = ("verified-sequential-v2",)
 # #107's reproduction: gap 600 K, E_F = -150 K, band 2 a valence band of the same mass.
 LEGACY = {"m_eff": -1.0, "band_gap": 600.0, "fermi_energy": -150.0}
 CONFIGURATIONS = [("vb_vb", -2e25), ("vb_cb", 2e25), ("cb_cb", 2e25)]

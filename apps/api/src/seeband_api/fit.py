@@ -196,10 +196,8 @@ class FitResponse(BaseModel):
     values, with fixed text in `message`.
     `iterations` is left out for a single-pass mode. A value that is not finite is null.
 
-    In the legacy method, `parameter_errors` holds standard errors from the last solver run of
-    each stage, holding other stages fixed. They can be far too small in a staged fit. The verified
-    method leaves errors empty and reports uncertainty as `not_assessed`; it does not manufacture
-    zero errors for profiled or unidentified parameters.
+    `parameter_errors` is empty: the fit reports uncertainty as `not_assessed`, and does not
+    manufacture zero errors for profiled or unidentified parameters.
     `at_bounds` names fitted parameters that ended at a bound, which may be what set them.
     `known_issues` names known errors that apply, as in `GET /api/models`. `held` names the
     parameters the request held, which come back as sent, with no error and no at-bound mark; the
@@ -209,7 +207,7 @@ class FitResponse(BaseModel):
     `parameter_status` says how the fit found each parameter in `parameters`, the first that
     applies of: `held`; `fixed`, not fitted in this mode or scattering; `not_assessed`, a failed
     fit or a stage it never reached; `at_bound`; `not_assessed`, a stage with no more points than
-    parameters, or a legacy error that is not finite; `not_determined`, the data do not depend on
+    parameters; `not_determined`, the data do not depend on
     it, or a converged fit's identifiability assessment found a rank-deficient direction or a
     relative standard error above 100 %; `not_assessed`, any other of a fit that did not converge;
     `did_not_move`, within 1e-9 relative of its start; `weakly_identified`, a relative standard
@@ -221,14 +219,6 @@ class FitResponse(BaseModel):
     held. These are not confidence intervals.
     `uncertainty` is `not_assessed` for every fit until confidence intervals exist (#182).
 
-    `last_changes` holds, for an iterative legacy fit, the relative change of each parameter of
-    its loop in the last iteration, as its stop rule compared it with the mode's `threshold`; the
-    first iteration compares with the start values, and null is a change that is not finite. The
-    loop stops by its rule only when every one is at most the threshold. With N2/N1 other than 1,
-    the first change of m_eff compares with its start divided by N2/N1, so it reads too large
-    (#85). At `iteration_limit` the loop fits S once more after these changes, so m_eff, E_g and
-    E_F are from that stage. Otherwise it is empty.
-
     `accepted` holds the bounds and valley multiplicities the request accepted.
     """
 
@@ -239,7 +229,7 @@ class FitResponse(BaseModel):
                     "parameters": {"m_eff": 0.57, "band_gap": 910.0, "fermi_energy": -35.0},
                     "core_version": CORE_VERSION,
                     "status": "converged",
-                    "parameter_errors": {"m_eff": 0.02, "band_gap": 12.0, "fermi_energy": 4.0},
+                    "parameter_errors": {},
                     "at_bounds": [],
                     "known_issues": [],
                     "held": [],
@@ -265,11 +255,10 @@ class FitResponse(BaseModel):
     at_bounds: list[str]
     known_issues: list[str]
     held: list[str]
-    algorithm: FitAlgorithm = "legacy-sequential-v1"
+    algorithm: FitAlgorithm = "verified-sequential-v2"
     diagnostics: FitDiagnostics | None = None
     parameter_status: dict[str, ParameterStatus]
     uncertainty: Literal["not_assessed"] = "not_assessed"
-    last_changes: dict[str, float | None] = Field(default_factory=dict)
     accepted: AcceptedAssumptions | None = None
 
 
@@ -320,7 +309,7 @@ def _failure_example(code: str, message: str) -> dict[str, Any]:
 _EXAMPLE_RESULT = FitResponse(
     parameters={"m_eff": 0.57, "band_gap": 910.0, "fermi_energy": -35.0},
     status="converged",
-    parameter_errors={"m_eff": 0.02, "band_gap": 12.0, "fermi_energy": 4.0},
+    parameter_errors={},
     at_bounds=[],
     known_issues=[],
     held=[],
@@ -525,7 +514,6 @@ def _to_response(result: FitResult, accepted: AcceptedAssumptions | None = None)
         algorithm=result.algorithm,
         diagnostics=result.diagnostics,
         parameter_status=dict(result.parameter_status),
-        last_changes=_finite(result.last_changes),
     )
 
 
@@ -555,22 +543,6 @@ def _to_core_request(body: FitApiRequest, max_points: int) -> tuple[str, FitRequ
                 "error_scales_not_in_algorithm",
                 "Only joint-least-squares-v1 takes error scales",
                 ["error_scales"],
-            )
-        )
-    elif body.explicit_settings() is not None and body.algorithm != "verified-sequential-v2":
-        details.append(
-            invalid(
-                "unsupported_algorithm",
-                "Explicit bands require verified-sequential-v2",
-                ["algorithm"],
-            )
-        )
-    elif body.scattering == "ionized" and body.algorithm != "verified-sequential-v2":
-        details.append(
-            invalid(
-                "unsupported_algorithm",
-                "Ionized impurities require verified-sequential-v2",
-                ["algorithm"],
             )
         )
     # The bounds depend on the scattering type, so this needs a valid one.

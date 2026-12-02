@@ -4,20 +4,22 @@
 
 **They record the desktop's behaviour, not correct physics.** Known errors are included on purpose, and many fits are doubtful. The physics fixes change these results later, with a physicist's confirmation. [The summary](golden-results-summary.md), generated from the files, lists every run.
 
-## P6 DPB S-only degeneracy
+## Current expectations
 
-P6 adds `tests/fixtures/physics/p6.json`: explicitly synthetic nonunit-N
-S-only fit/recovery references. Historical desktop N = 1 captures remain
-unchanged, and their S-only replay still passes. The independent quadrature
-checks in `test_dpb_degeneracy.py` validate the density and transport weights
-separately from these model-generated regression expectations. See
-[the mass convention and residual investigation](dpb-s-degeneracy.md).
+`tests/fixtures/golden_expectations.json` holds what each recorded desktop curve call gives today,
+keyed by call. It was frozen on 2026-12-02 from the reviewed expectations of P8, P11, P13, P14,
+P20 and P26, without recomputing any value, and `test_golden_regression.py` replays every curve
+call against it to 1e-9. The parabolic band diagram is checked against the analytic P17 reference
+instead, and the dilute band of `03_AWI32_SI` also against an independent mpmath calculation.
 
-Regenerate from the repository root:
+The desktop's fit calls and its thermal-conductivity calls are inputs only. The legacy fit and the
+desktop's κ chain were removed from the port; the app's κ_e = L·σ·T has its own tests.
 
-```sh
-PYTHONPATH=packages/seeband_core/src uv run python packages/seeband_core/scripts/capture_p6_results.py
-```
+The sections below and the other P notes are history. They name per-correction fixtures
+(`p2.json` to `p26.json` under `tests/fixtures/physics/`) and capture scripts
+(`scripts/capture_pN_results.py`, `check_p11_fixed_point.py`) that were removed on 2026-12-02.
+They remain in git history before that change. A reviewed change to a curve now updates
+`golden_expectations.json` itself, with the reason in this file.
 
 ## How they were captured
 
@@ -279,11 +281,12 @@ that amplitude direction. Neither result establishes physical fit validity.
 The general numerical defect remains P19 (#176); this diagnostic exception
 does not repair it, change the estimator or supply a physical acceptance gate.
 
-## Explicit legacy and verified fitting (P19)
+## Legacy and verified fitting (P19)
 
-Since core 0.2.0, historical estimator replays in `test_golden_regression.py`
-request `legacy-sequential-v1` explicitly. The Desktop/P8/P11/P13 artifacts
-are preserved. The P14 section below defines how changed outputs are compared
+From core 0.2.0 the historical estimator replays in `test_golden_regression.py`
+requested `legacy-sequential-v1` explicitly. That method was removed later, so
+the recorded fit calls are now only inputs, and only curve calls replay. The
+Desktop/P8/P11/P13 artifacts are preserved. The P14 section below defines how changed outputs are compared
 with that evidence. The Verified estimator has its own numerical checks.
 New verified-sequential-v2 tests independently check profiling, final conditional
 consistency, public-R bounds/held values and physical limits. New implementation

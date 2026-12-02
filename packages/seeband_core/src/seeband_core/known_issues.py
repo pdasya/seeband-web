@@ -25,21 +25,10 @@ _ALL_CURVES: tuple[CurveKind, ...] = (
 )
 _SPB_MODES = ("spb_s", "spb_s_rho", "spb_s_rho_rh")
 _DPB_MODES = ("dpb_s", "dpb_s_rho", "dpb_s_rho_rh")
-_DPB_LOOP = ("dpb_s_rho", "dpb_s_rho_rh")
 # Heuristic warning for a small mass ratio, not a physical mass floor or proof of band removal.
 COLLAPSED_M_EFF = 1e-5
 
 KNOWN_ISSUES: tuple[KnownIssue, ...] = (
-    KnownIssue(
-        id="dpb_loop_degeneracy",
-        severity="caution",
-        fixed_by="#85",
-        fit_modes=_DPB_LOOP,
-        affects_fit=True,
-        condition="degeneracy_not_one",
-        explanation="The legacy-sequential-v1 iterative fit returns m_eff times N at nonunit "
-        "degeneracy, which can leave its bounds (D12). Verified fitting uses public R.",
-    ),
     KnownIssue(
         id="collapsed_m_eff",
         severity="unreliable",
@@ -150,8 +139,6 @@ def _condition_holds(
     extrapolated: bool,
     explicit_bands: ExplicitBands | None,
 ) -> bool:
-    if issue.condition == "degeneracy_not_one":
-        return degeneracy_ratio != 1
     if issue.condition == "collapsed_m_eff":
         return collapsed_mass_ratio(parameters, explicit_bands)
     if issue.condition == "fermi_energy_in_gap":

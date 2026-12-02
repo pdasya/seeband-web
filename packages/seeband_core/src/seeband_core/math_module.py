@@ -603,35 +603,11 @@ def dpb_chemPot_diagnostics(
     return _chemical_potential_diagnostics(temp_array, meff, fermi_energy, gap, degen)
 
 
-# Calculates the signed density imbalance of a single band at a temperature T
-def spb_chemPot(eta_here: np.ndarray, temp: float, band_mass: float, fermi_energy: float) -> float:
-    """Signed SPB density residual; compatibility helper for external callers."""
-    result = spb_carCon(eta_here[0], band_mass, temp) - spb_carCon(fermi_energy, band_mass, 0)
-    return float(result)
-
-
 # Calculates the temperature-dependent chemical potential of a single band
 def spb_chemPot_vs_temp(
     temp_array: np.ndarray, band_mass: float, fermi_energy: float
 ) -> np.ndarray:
     return spb_chemPot_diagnostics(temp_array, band_mass, fermi_energy).chemical_potential
-
-
-# Calculates the chemical potential of two bands at a temperature T with variable degeneracy ratio
-# degen
-def dpb_chemPot(
-    eta_here: np.ndarray, temp: float, gap: float, meff: float, fermi_energy: float, degen: float
-) -> float:
-    """Signed DPB density residual; compatibility helper for external callers."""
-    result = (
-        (-1) * spb_carCon(eta_here[0], -1, temp)
-        + np.sign(meff) * spb_carCon(eta_here[0] - gap, meff * degen ** (5 / 3), temp)
-        - (
-            (-1) * spb_carCon(fermi_energy, -1, 0)
-            + np.sign(meff) * spb_carCon(fermi_energy - gap, meff * degen ** (5 / 3), 0)
-        )
-    )
-    return float(result)
 
 
 # Calculates the temperature-dependent chemical potential of two bands
@@ -865,44 +841,6 @@ def spb_elecCond_vs_temp_acPh(
     return scal_fac * para_A * sig
 
 
-# Calculates the electron thermal conductivity of a single band for acoustic-phonon scattering
-def spb_thermCond_vs_temp_acPh(
-    temp_array: np.ndarray,
-    sig: np.ndarray,
-    fermi_energy: float,
-    band_mass: float,
-    para_A: float,
-    scal_fac: float = 1.0,
-) -> np.ndarray:
-    """Calculates the electron thermal conductivity of a single band at various temperatures for a
-    given acoustic-phonon scattering parameter.
-
-    Parameters
-    ----------
-    temp_array : numpy.ndarray
-        Numpy array containing all temperatures
-    sig : numpy.ndarray
-        'Pristine' conductivity of the band, calculated with mass = mass_sign, K = 1 and beta = 0 at
-        the temperatures given by temp_array
-    para_A : float
-        Fitting parameter, representing the prefactor of acoustic-phonon scattering
-    scal_fac : float
-        Scaling factor, by which the function is multiplied
-
-    Returns
-    -------
-    out : numpy.ndarray
-        Numpy array of electron thermal conductivity values
-    """
-
-    result: np.ndarray = (
-        spb_elecCond_vs_temp_acPh(temp_array, sig, para_A, scal_fac)
-        * spb_lorNum_vs_temp(temp_array, fermi_energy, band_mass)
-        * temp_array
-    )
-    return result
-
-
 # Calculates the electrical resistivity of a single band for alloy-disorder scattering
 def spb_rho_vs_temp_dis(
     temp_array: np.ndarray, sig: np.ndarray, para_A: float, scal_fac: float = 1.0
@@ -958,44 +896,6 @@ def spb_elecCond_vs_temp_dis(
     """
 
     result: np.ndarray = scal_fac * para_A * temp_array * sig
-    return result
-
-
-# Calculates the electron thermal conductivity of a single band for alloy-disorder scattering
-def spb_thermCond_vs_temp_dis(
-    temp_array: np.ndarray,
-    sig: np.ndarray,
-    fermi_energy: float,
-    band_mass: float,
-    para_A: float,
-    scal_fac: float = 1.0,
-) -> np.ndarray:
-    """Calculates the electron thermal conductivity of a single band at various temperatures for a
-    given alloy-disorder scattering parameter.
-
-    Parameters
-    ----------
-    temp_array : numpy.ndarray
-        Numpy array containing all temperatures
-    sig : numpy.ndarray
-        'Pristine' conductivity of the band, calculated with mass = mass_sign, K = 1 and beta = 0 at
-        the temperatures given by temp_array
-    para_A : float
-        Fitting parameter, representing the prefactor of alloy-disorder scattering
-    scal_fac : float
-        Scaling factor, by which the function is multiplied
-
-    Returns
-    -------
-    out : numpy.ndarray
-        Numpy array of electron thermal conductivity values
-    """
-
-    result: np.ndarray = (
-        spb_elecCond_vs_temp_dis(temp_array, sig, para_A, scal_fac)
-        * spb_lorNum_vs_temp(temp_array, fermi_energy, band_mass)
-        * temp_array
-    )
     return result
 
 
@@ -1062,49 +962,6 @@ def spb_elecCond_vs_temp_acPh_dis(
     """
 
     result: np.ndarray = scal_fac * para_A * temp_array / (para_B + temp_array) * sig
-    return result
-
-
-# Calculates the electron thermal conductivity of a single band for acoustic-phonon and
-# alloy-disorder scattering
-def spb_thermCond_vs_temp_acPh_dis(
-    temp_array: np.ndarray,
-    sig: np.ndarray,
-    fermi_energy: float,
-    band_mass: float,
-    para_A: float,
-    para_B: float,
-    scal_fac: float = 1.0,
-) -> np.ndarray:
-    """Calculates the electron thermal conductivity of a single band at various temperatures for a
-    given set of acoustic-phonon and alloy-disorder scattering parameters.
-
-    Parameters
-    ----------
-    temp_array : numpy.ndarray
-        Numpy array containing all temperatures
-    sig : numpy.ndarray
-        'Pristine' conductivity of the band, calculated with mass = mass_sign, K = 1 and beta = 0 at
-        the temperatures given by temp_array
-    para_A : float
-        First fitting parameter, representing the prefactor of acoustic-phonon scattering
-    para_B : float
-        Second fitting parameter, representing the ratio of the prefactors of acoustic-phonon
-        scattering to alloy-disorder scattering
-    scal_fac : float
-        Scaling factor, by which the function is multiplied
-
-    Returns
-    -------
-    out : numpy.ndarray
-        Numpy array of electron thermal conductivity values
-    """
-
-    result: np.ndarray = (
-        spb_elecCond_vs_temp_acPh_dis(temp_array, sig, para_A, para_B, scal_fac)
-        * spb_lorNum_vs_temp(temp_array, fermi_energy, band_mass)
-        * temp_array
-    )
     return result
 
 
@@ -1479,222 +1336,6 @@ def dpb_rho_vs_temp_acPh_dis(
     return scal_fac / (
         para_A * T * (f0_1 / (para_C + T) + 1 / abs(meff) * para_B * f0_2 / (para_D + T))
     )
-
-
-def _bipolar_conductivity(sig1: np.ndarray, sig2: np.ndarray) -> np.ndarray:
-    # sigma1*sigma2/(sigma1+sigma2), without multiplying two dilute band
-    # conductivities. If both are zero, their bipolar conductivity is zero.
-    total = sig1 + sig2
-    fraction = np.divide(
-        np.maximum(sig1, sig2), total, out=np.zeros_like(total), where=(sig1 != 0) | (sig2 != 0)
-    )
-    result: np.ndarray = np.minimum(sig1, sig2) * fraction
-    return result
-
-
-# Calculates the electron thermal conductivity of two bands for acoustic-phonon scattering
-def dpb_thermCond_vs_temp_acPh(
-    temp_array: np.ndarray,
-    f0_1: np.ndarray,
-    f0_2: np.ndarray,
-    para_A: float,
-    para_B: float,
-    meff: float,
-    gap: float,
-    fermi_energy: float,
-    degen: float,
-    scal_fac: float = 1.0,
-) -> np.ndarray:
-    """Calculates the electron thermal conductivity of two bands at various temperatures for a given
-    set of scattering parameters.
-
-    Parameters
-    ----------
-    temp_array : numpy.ndarray
-        Numpy array containing all temperatures
-    sig1 : numpy.ndarray
-        'Pristine' conductivity of band 1, calculated with mass = -1, K = 1 and beta = 0 at the
-        temperatures given by temp_array
-    sig2 : numpy.ndarray
-        'Pristine' conductivity of band 2, calculated with mass = numpy.sign(meff), K = 1 and beta =
-        0 at the temperatures given by temp_array
-    para_A : float
-        Prefactor of alloy-disorder scattering of band 1
-    para_B : float
-        Ratio of the prefactors of alloy-disorder scattering of band 2 to band 1
-    meff : float
-        Ratio of the band mass of band 2 to band 1, weighted by the inverse degeneracies
-    gap : numpy.ndarray
-        Band gap, i.e. the distance between the minima/maxima of the parabolas
-    fermi_energy : float
-        Position of the Fermi energy with respect to the maximum of band 1
-    degen : float
-        Ratio of the degeneracy of band 2 to band 1
-    scal_fac : float
-        Scaling factor, by which the function is multiplied
-
-    Returns
-    -------
-    out : numpy.ndarray
-        Numpy array of electron thermal conductivity values
-    """
-
-    sig1, sig2 = dpb_ind_elecCond_vs_temp_acPh(
-        temp_array, f0_1, f0_2, para_A, para_B, meff, scal_fac=1.0
-    )
-    see1, see2 = dpb_ind_see_vs_temp(temp_array, meff, gap, fermi_energy, degen, scal_fac=1.0)
-    lorNum_1, lorNum_2 = dpb_lorNum_vs_temp(temp_array, meff, gap, fermi_energy, degen)
-
-    # The scale factor applies to the bipolar term too, so κ(s) = s·κ(1).
-    result: np.ndarray = (
-        scal_fac
-        * temp_array
-        * (
-            lorNum_1 * sig1
-            + lorNum_2 * sig2
-            + _bipolar_conductivity(sig1, sig2) * (see1 - see2) ** 2
-        )
-    )
-    return result
-
-
-# Calculates the electron thermal conductivity of two bands for alloy-disorder scattering
-def dpb_thermCond_vs_temp_dis(
-    temp_array: np.ndarray,
-    f0_1: np.ndarray,
-    f0_2: np.ndarray,
-    para_A: float,
-    para_B: float,
-    meff: float,
-    gap: float,
-    fermi_energy: float,
-    degen: float,
-    scal_fac: float = 1.0,
-) -> np.ndarray:
-    """Calculates the electron thermal conductivity of two bands at various temperatures for a given
-    set of scattering parameters.
-
-    Parameters
-    ----------
-    temp_array : numpy.ndarray
-        Numpy array containing all temperatures
-    sig1 : numpy.ndarray
-        'Pristine' conductivity of band 1, calculated with mass = -1, K = 1 and beta = 0 at the
-        temperatures given by temp_array
-    sig2 : numpy.ndarray
-        'Pristine' conductivity of band 2, calculated with mass = numpy.sign(meff), K = 1 and beta =
-        0 at the temperatures given by temp_array
-    para_A : float
-        Prefactor of alloy-disorder scattering of band 1
-    para_B : float
-        Ratio of the prefactors of alloy-disorder scattering of band 2 to band 1
-    meff : float
-        Ratio of the band mass of band 2 to band 1, weighted by the inverse degeneracies
-    gap : numpy.ndarray
-        Band gap, i.e. the distance between the minima/maxima of the parabolas
-    fermi_energy : float
-        Position of the Fermi energy with respect to the maximum of band 1
-    degen : float
-        Ratio of the degeneracy of band 2 to band 1
-    scal_fac : float
-        Scaling factor, by which the function is multiplied
-
-    Returns
-    -------
-    out : numpy.ndarray
-        Numpy array of electron thermal conductivity values
-    """
-
-    sig1, sig2 = dpb_ind_elecCond_vs_temp_dis(
-        temp_array, f0_1, f0_2, para_A, para_B, meff, scal_fac=1.0
-    )
-    see1, see2 = dpb_ind_see_vs_temp(temp_array, meff, gap, fermi_energy, degen, scal_fac=1.0)
-    lorNum_1, lorNum_2 = dpb_lorNum_vs_temp(temp_array, meff, gap, fermi_energy, degen)
-
-    # The scale factor applies to the bipolar term too, so κ(s) = s·κ(1).
-    result: np.ndarray = (
-        scal_fac
-        * temp_array
-        * (
-            lorNum_1 * sig1
-            + lorNum_2 * sig2
-            + _bipolar_conductivity(sig1, sig2) * (see1 - see2) ** 2
-        )
-    )
-    return result
-
-
-# Calculates the electron thermal conductivity of two bands for acoustic-phonon and alloy-disorder
-# scattering
-def dpb_thermCond_vs_temp_acPh_dis(
-    temp_array: np.ndarray,
-    f0_1: np.ndarray,
-    f0_2: np.ndarray,
-    para_A: float,
-    para_B: float,
-    para_C: float,
-    para_D: float,
-    meff: float,
-    gap: float,
-    fermi_energy: float,
-    degen: float,
-    scal_fac: float = 1.0,
-) -> np.ndarray:
-    """Calculates the electron thermal conductivity of two bands at various temperatures for a given
-    set of scattering parameters.
-
-    Parameters
-    ----------
-    temp_array : numpy.ndarray
-        Numpy array containing all temperatures
-    sig1 : numpy.ndarray
-        'Pristine' conductivity of band 1, calculated with mass = -1, K = 1 and beta = 0 at the
-        temperatures given by temp_array
-    sig2 : numpy.ndarray
-        'Pristine' conductivity of band 2, calculated with mass = numpy.sign(meff), K = 1 and beta =
-        0 at the temperatures given by temp_array
-    para_A : float
-        Prefactor of alloy-disorder scattering of band 1
-    para_B : float
-        Ratio of the prefactors of alloy-disorder scattering of band 2 to band 1
-    para_C : float
-        Ratio of the prefactors of acoustic-phonon scattering to alloy-disorder scattering of band 1
-    para_D : float
-        Ratio of the prefactors of acoustic-phonon scattering to alloy-disorder scattering of band 2
-    meff : float
-        Ratio of the band mass of band 2 to band 1, weighted by the inverse degeneracies
-    gap : numpy.ndarray
-        Band gap, i.e. the distance between the minima/maxima of the parabolas
-    fermi_energy : float
-        Position of the Fermi energy with respect to the maximum of band 1
-    degen : float
-        Ratio of the degeneracy of band 2 to band 1
-    scal_fac : float
-        Scaling factor, by which the function is multiplied
-
-    Returns
-    -------
-    out : numpy.ndarray
-        Numpy array of electron thermal conductivity values
-    """
-
-    sig1, sig2 = dpb_ind_elecCond_vs_temp_acPh_dis(
-        temp_array, f0_1, f0_2, para_A, para_B, para_C, para_D, meff, scal_fac=1.0
-    )
-    see1, see2 = dpb_ind_see_vs_temp(temp_array, meff, gap, fermi_energy, degen, scal_fac=1.0)
-    lorNum_1, lorNum_2 = dpb_lorNum_vs_temp(temp_array, meff, gap, fermi_energy, degen)
-
-    # The scale factor applies to the bipolar term too, so κ(s) = s·κ(1).
-    result: np.ndarray = (
-        scal_fac
-        * temp_array
-        * (
-            lorNum_1 * sig1
-            + lorNum_2 * sig2
-            + _bipolar_conductivity(sig1, sig2) * (see1 - see2) ** 2
-        )
-    )
-    return result
 
 
 # Calculates the Hall coefficient of two bands for acoustic-phonon scattering

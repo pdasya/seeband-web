@@ -3,6 +3,7 @@ import { parameterValues } from "@/model/parameters";
 import type { FitModeDescription } from "@/model/selection";
 import { archivedDpbControls } from "@/session/carry";
 import {
+  currentSelection,
   historicalIonizedControls,
   type SessionContent,
   type SessionFile,
@@ -50,7 +51,7 @@ export function convertedSession(
   const controls = historicalIonizedControls(content, true);
   // These transport controls keep their units when the band representation changes.
   const parameters = legacyControls(controls.parameters);
-  const selection = { ...content.selection };
+  const selection = currentSelection(content.selection);
   delete selection.netElectronDensityPerM3;
   delete selection.carrierType;
   return {
@@ -58,7 +59,6 @@ export function convertedSession(
     ...content,
     selection: {
       ...selection,
-      algorithm: "verified-sequential-v2",
       parameterization: "explicit_fermi_v1",
       bandConfiguration: point.band_configuration,
       band1Degeneracy: band1,

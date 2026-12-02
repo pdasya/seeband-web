@@ -17,7 +17,7 @@ S-only retains the desktop structural model without A/B/C/D. Scattering exponent
 are explicit and immutable; all four transport coefficients share the selected mechanism.
 
 Core `0.2.0` makes [verified sequential fitting](docs/verified-sequential-fit.md)
-the default and retains the previous method as explicit `legacy-sequential-v1`.
+the default. The previous method, `legacy-sequential-v1`, was removed later.
 Results identify the actual algorithm and separate numerical checks from physical
 adequacy. The physical curve kernels retain the P13 model.
 

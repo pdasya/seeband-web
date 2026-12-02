@@ -42,6 +42,7 @@ const PARSED = (quantity: string) => ({
 });
 
 const RESULT = {
+  algorithm: "verified-sequential-v2",
   parameters: { band_gap: 900 },
   status: "converged",
   iterations: 5,
@@ -439,7 +440,7 @@ test("a fit whose values read past the bounds goes on, and only the next is stop
   await expect(
     page
       .locator('[data-slot="badge"]')
-      .filter({ hasText: /^Stopped by its rule/ }),
+      .filter({ hasText: /^Numerically settled/ }),
   ).toBeVisible();
   await expect(run(page)).toBeDisabled();
   await expect(
