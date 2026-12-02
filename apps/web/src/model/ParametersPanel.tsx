@@ -23,6 +23,7 @@ import {
   parameterValues,
   isShownValue,
   shownValue,
+  sliderStep,
   steppedDisplayValue,
   tidy,
   typedDisplayValue,
@@ -226,13 +227,7 @@ function ParameterControl({
         disabled={disabled}
         min={minimum}
         max={maximum}
-        // By whole control units, as on the desktop. The description's step is for the keyboard.
-        // A value shown in another unit, as an energy in eV, moves by the step of that unit.
-        step={
-          parameter.display_factor === 1
-            ? parameter.display_scale
-            : parameter.display_range.step
-        }
+        step={sliderStep(parameter)}
         // A fit can end outside the control's range, and the number shows where.
         value={[Math.min(maximum, Math.max(minimum, displayed))]}
         onValueChange={([next]) => {
