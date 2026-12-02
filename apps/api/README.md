@@ -456,8 +456,12 @@ otherwise), and both at once is `error_model_conflict`. The engine refines
 the start and `starts` Latin-hypercube points (default 8, up to 64, seed
 `seed`, default 1) on a coarse subset of points first, then the best three
 minima on every point, within one `budget_s` (default 150 s, at most 170 s).
-When the budget runs out the status is `budget_reached`, with the best point
-reached. `accepted` records `error_model`, `errors`, `budget_s`, `starts` and
+When the budget cuts the best solution itself the status is `budget_reached`,
+with the best point reached. When it only leaves starts or refinements out, the
+status is the best solution's own and `message` says a better minimum may
+exist; `starts_not_reached` and `refinements_not_reached` count them.
+`diagnostics.bound_limited` lists the active bounds whose descent direction
+points out of the box (#325). `accepted` records `error_model`, `errors`, `budget_s`, `starts` and
 `seed`; `diagnostics.engine` holds χ², dof, χ²/dof, each quantity's χ² and
 residual sign runs, the start counts, whether the result was relabelled, and
 alternative minima within the stated Δχ²; `diagnostics.objectives` gives the

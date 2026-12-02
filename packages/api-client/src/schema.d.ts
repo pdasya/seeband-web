@@ -773,6 +773,9 @@ export interface components {
          *     `alternatives` lists other minima within `delta_chi2` of the best, and `varies_between_minima`
          *     the free parameters that differ between the best and an alternative by more than twice their
          *     standard error, or by more than 10 % where none is known.
+         *     `starts_requested` = `starts_outside_domain` + `starts_refined` + `starts_not_reached`;
+         *     `refinements_not_reached` counts the fine refinements of first-pass minima that the budget cut
+         *     short or left out, so a better minimum may exist when it or `starts_not_reached` is above 0.
          */
         EngineReport: {
             /**
@@ -810,6 +813,8 @@ export interface components {
             starts_refined: number;
             /** Starts Not Reached */
             starts_not_reached: number;
+            /** Refinements Not Reached */
+            refinements_not_reached: number;
             /** Best Start */
             best_start: string;
             /** Relabelled */

@@ -315,8 +315,10 @@ The engine starts from the researcher's values and from 8 Latin-hypercube
 points in the solver's coordinates, with a fixed seed it records. Each start is
 screened and refined first on 8 evenly spread points of each quantity, and the
 three best distinct minima are then refined on every point, all within one
-time budget of 150 s. A fit that runs out of time returns the best point it
-reached as _Time budget reached_, never a converged result. Bands of the same
+time budget of 150 s. A fit whose best solution runs out of time returns the
+best point it reached as _Time budget reached_, never a converged result. When
+the budget only leaves other starts unrefined, the result says that a better
+minimum may exist. Bands of the same
 type and valley count can be relabelled exactly: the Fermi energy and edges
 shift with the new band 1, masses and $b_i$ rescale to it, and the amplitude
 keeps each band's conductivity prefactor. Every solution is therefore put in

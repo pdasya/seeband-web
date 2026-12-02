@@ -711,9 +711,9 @@ class _EngineFit:
         if best is None:
             return self._failed()
         values = dict(best.values)
+        # The best solution's own status: `budget_reached` only when the budget cut it. Starts the
+        # budget left out are reported below, not as the fit's status.
         status: FitStatus = best.status
-        if outcome.budget_reached:
-            status = "budget_reached"
         active = tuple(n for n in self.free if n in best.active)
         sigma = outcome.sigma
 
@@ -803,6 +803,7 @@ class _EngineFit:
             starts_outside_domain=outcome.starts.outside_domain,
             starts_refined=outcome.starts.refined,
             starts_not_reached=outcome.starts.not_reached,
+            refinements_not_reached=outcome.starts.refinements_not_reached,
             best_start=best.start,
             relabelled=best.relabelled,
             delta_chi2=ALTERNATIVE_DELTA_CHI2 * max(1.0, best.chi2 / max(dof, 1)),
@@ -819,10 +820,14 @@ class _EngineFit:
             "not_determined": "Parameters not uniquely determined",
             "budget_reached": "The time budget ran out; this is the best point reached",
         }
+        message = messages.get(status)
+        if outcome.budget_reached and status != "budget_reached":
+            cut = "Some starts were not refined within the time budget; a better minimum may exist"
+            message = f"{message}. {cut}" if message else cut
         return FitResult(
             parameters=values,
             status=status,
-            message=messages.get(status),
+            message=message,
             parameter_errors=errors,
             at_bounds=active,
             known_issues=issues,
@@ -839,7 +844,7 @@ class _EngineFit:
                 residuals=residuals,
                 unidentified=undetermined,
                 identifiability=identifiability,
-                bound_limited=active,
+                bound_limited=tuple(n for n in active if n in outcome.bound_limited),
                 engine=report,
             ),
             parameter_status=statuses,

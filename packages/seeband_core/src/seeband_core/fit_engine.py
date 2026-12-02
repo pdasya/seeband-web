@@ -21,13 +21,16 @@ screened χ². The best few distinct coarse minima are then refined on every poi
 **Solver and budget.** Each start is refined by bounded trust-region least squares on the whitened
 residuals, in unit coordinates (logarithmic for a positive interval over more than a decade). One
 time budget is shared by all starts. A refinement the budget interrupts returns the best point it
-had reached, and the fit reports `budget_reached`; starts not reached are counted, never silently
-dropped.
+had reached. The fit's status is `budget_reached` only when the budget cut the best solution
+itself; starts and refinements the budget did not reach are counted, never silently dropped, and
+`budget_reached` on the outcome says that some were.
 
 **Choosing the result.** The lowest χ² wins. Other distinct minima within
 Δχ² = `ALTERNATIVE_DELTA_CHI2`·max(1, χ²/dof) are kept as alternatives. Each solution is first
 mapped to the model's canonical labelling, so an exact twin is one solution, not an alternative.
-Active bounds come from the solver's active set.
+Active bounds come from the solver's active set. A converged best solution's bound is limiting
+(#325) when its descent direction points through that bound by more than the stationarity
+tolerance, measured as in `verified_fit`, by one-sided differences on every point.
 """
 
 import time
@@ -41,7 +44,7 @@ from scipy.optimize import least_squares
 from scipy.stats import qmc
 
 from seeband_core.model_interface import Bounds, Quantity
-from seeband_core.verified_fit import _STATIONARITY_TOL, _projected_optimality
+from seeband_core.verified_fit import _STATIONARITY_TOL, _bound_binds, _projected_optimality
 
 ENGINE = "fit-engine-v1"
 DEFAULT_RELATIVE_ERRORS: Mapping[Quantity, float] = {
@@ -64,6 +67,7 @@ FINE_REFINEMENTS = 3
 _SAME_MINIMUM_UNIT = 1e-3
 # A coordinate this close to 0 or 1 is at its bound, where the solver gives no active set.
 _AT_BOUND_UNIT = 1e-6
+_BOUND_STEP = 1e-7
 # Solver evaluations of one refinement, besides the finite-difference Jacobian's.
 _LOCAL_EVALUATIONS = 400
 # A trial outside the domain gets a residual whose cost is this many times the start's at least.
@@ -169,16 +173,25 @@ class Solution:
 
 @dataclass(frozen=True)
 class StartCount:
-    """`refined` counts starts refined in the first pass; `not_reached` those the budget cut."""
+    """Counts of starts: `requested` = `outside_domain` + `refined` + `not_reached`.
+
+    `refined` counts starts refined in the first pass, `not_reached` the starts the budget left
+    unrefined, and `refinements_not_reached` the fine refinements of first-pass minima it cut or
+    left out.
+    """
 
     requested: int
     outside_domain: int
     refined: int
     not_reached: int
+    refinements_not_reached: int = 0
 
 
 @dataclass(frozen=True)
 class EngineOutcome:
+    """`budget_reached`: the budget cut some work, the best solution's own status says if it was
+    cut. `bound_limited`: the limiting bounds of a converged best solution."""
+
     best: Solution | None
     alternatives: tuple[Solution, ...]
     solutions: tuple[Solution, ...]
@@ -188,6 +201,7 @@ class EngineOutcome:
     points: int
     free: int
     sigma: Mapping[Quantity, np.ndarray] = field(default_factory=dict)
+    bound_limited: tuple[str, ...] = ()
 
     @property
     def dof(self) -> int:
@@ -295,6 +309,7 @@ def run(problem: FitProblem, options: EngineOptions) -> EngineOutcome:
 
     budget_reached = False
     not_reached = 0
+    cut_refinements = 0
     if coarse is None:
         # Too few points to thin: every start is refined on every point.
         candidates = [(label, x0) for label, x0, _ in queue]
@@ -318,7 +333,7 @@ def run(problem: FitProblem, options: EngineOptions) -> EngineOutcome:
     for index, (label, x0) in enumerate(candidates):
         if time.monotonic() >= deadline:
             budget_reached = True
-            not_reached += len(candidates) - index
+            cut_refinements += len(candidates) - index
             break
         try:
             r0 = fine_whitened(full(x0))
@@ -328,7 +343,7 @@ def run(problem: FitProblem, options: EngineOptions) -> EngineOutcome:
         solutions.append(_canonical(solution, problem, coordinates, fine_whitened))
         if solution.status == "budget_reached":
             budget_reached = True
-            not_reached += len(candidates) - index - 1
+            cut_refinements += len(candidates) - index - 1
             break
 
     if not solutions and screened:
@@ -352,6 +367,10 @@ def run(problem: FitProblem, options: EngineOptions) -> EngineOutcome:
             )
             budget_reached = True
             break
+    if coarse is None:
+        # Without a first pass the fine refinements are the starts themselves.
+        refined = len(candidates) - cut_refinements
+        not_reached, cut_refinements = cut_refinements, 0
     distinct = _distinct(sorted(solutions, key=lambda s: s.chi2), coordinates)
     best = distinct[0] if distinct else None
     alternatives: tuple[Solution, ...] = ()
@@ -359,16 +378,22 @@ def run(problem: FitProblem, options: EngineOptions) -> EngineOutcome:
         dof = max(points - len(problem.free), 1)
         window = ALTERNATIVE_DELTA_CHI2 * max(1.0, best.chi2 / dof)
         alternatives = tuple(s for s in distinct[1:] if s.chi2 - best.chi2 <= window)
+    bound_limited: tuple[str, ...] = ()
+    if best is not None and best.status == "converged" and best.active:
+        bound_limited = _bound_limited(best, fine_whitened, full, coordinates)
     return EngineOutcome(
         best=best,
         alternatives=alternatives,
         solutions=tuple(solutions),
-        starts=StartCount(len(named) + len(sampled), outside, refined, not_reached),
+        starts=StartCount(
+            len(named) + len(sampled), outside, refined, not_reached, cut_refinements
+        ),
         budget_reached=budget_reached,
         elapsed_s=time.monotonic() - began,
         points=points,
         free=len(problem.free),
         sigma=sigma,
+        bound_limited=bound_limited,
     )
 
 
@@ -460,6 +485,39 @@ def _refine(
         active,
         evaluations[0],
         label,
+    )
+
+
+def _bound_limited(
+    solution: Solution,
+    whitened: Callable[[Mapping[str, float]], np.ndarray],
+    full: Callable[[np.ndarray], dict[str, float]],
+    coordinates: _Coordinates,
+) -> tuple[str, ...]:
+    """The active bounds of `solution` that hold it away from a lower χ² (#325).
+
+    The Jacobian in unit coordinates is taken by one-sided differences into the box, which is the
+    only side a coordinate at its bound has.
+    """
+    x = coordinates.to_unit(solution.values)
+    try:
+        r = whitened(full(x))
+    except OutsideDomain:
+        return ()
+    columns = []
+    for i in range(x.size):
+        step = _BOUND_STEP if x[i] < 0.5 else -_BOUND_STEP
+        trial = x.copy()
+        trial[i] += step
+        try:
+            columns.append((whitened(full(trial)) - r) / step)
+        except OutsideDomain:
+            columns.append(np.zeros_like(r))
+    binds = _bound_binds(np.column_stack(columns), r, x, np.zeros_like(x), np.ones_like(x))
+    return tuple(
+        name
+        for name, flag in zip(coordinates.free, binds, strict=True)
+        if flag and name in solution.active
     )
 
 

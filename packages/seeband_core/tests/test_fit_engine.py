@@ -85,3 +85,34 @@ def test_a_budget_spent_before_any_refinement_returns_the_best_screened_start():
     assert outcome.budget_reached
     assert outcome.best is not None and outcome.best.status == "budget_reached"
     assert outcome.starts.not_reached == 9
+
+
+def test_a_bound_that_holds_the_fit_is_limiting_and_one_that_does_not_is_not():
+    """S = (a + b)·T with a ≤ 1 and b ≤ 1, data from a + b = 3: both bounds hold the fit."""
+
+    def predict(v):
+        return (v["a"] + v["b"]) * T * 1e-6
+
+    bounds = {"a": Bounds(0.0, 1.0), "b": Bounds(0.0, 1.0)}
+    problem = _problem(predict, {"a": 0.5, "b": 0.5}, bounds, predict({"a": 1.5, "b": 1.5}))
+    outcome = run(problem, EngineOptions(error_model(("seebeck",)), budget_s=60, starts=2))
+    assert outcome.best is not None and outcome.best.status == "converged"
+    assert set(outcome.best.active) == {"a", "b"}
+    assert set(outcome.bound_limited) == {"a", "b"}
+
+    # The same box around data at a + b = 1: an exact fit at the upper corner binds nothing.
+    problem = _problem(predict, {"a": 0.5, "b": 0.6}, bounds, predict({"a": 1.0, "b": 0.0}))
+    outcome = run(problem, EngineOptions(error_model(("seebeck",)), budget_s=60, starts=2))
+    assert outcome.best is not None and outcome.best.chi2 < 1e-12
+    assert outcome.bound_limited == ()
+
+
+def test_start_counts_add_up():
+    def predict(v):
+        return v["a"] * T * 1e-6
+
+    problem = _problem(predict, {"a": 0.5}, {"a": Bounds(-3.0, 3.0)}, predict({"a": 2.0}))
+    outcome = run(problem, EngineOptions(error_model(("seebeck",)), budget_s=60, starts=8))
+    count = outcome.starts
+    assert count.requested == count.outside_domain + count.refined + count.not_reached
+    assert count.refinements_not_reached == 0 and not outcome.budget_reached

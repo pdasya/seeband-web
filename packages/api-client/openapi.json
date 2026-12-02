@@ -9745,6 +9745,10 @@
             "type": "integer",
             "title": "Starts Not Reached"
           },
+          "refinements_not_reached": {
+            "type": "integer",
+            "title": "Refinements Not Reached"
+          },
           "best_start": {
             "type": "string",
             "title": "Best Start"
@@ -9788,6 +9792,7 @@
           "starts_outside_domain",
           "starts_refined",
           "starts_not_reached",
+          "refinements_not_reached",
           "best_start",
           "relabelled",
           "delta_chi2",
@@ -9795,7 +9800,7 @@
           "varies_between_minima"
         ],
         "title": "EngineReport",
-        "description": "What `fit-engine-v1` did, so that a run can be repeated exactly and judged.\n\n`errors` holds ε (relative) or σ in SI units (absolute) for each quantity. `chi2`, `dof` and\n`reduced_chi2` (χ²/dof, None without degrees of freedom) are under that error model.\n`relabelled` says the best solution was mapped to the model's canonical labelling.\n`alternatives` lists other minima within `delta_chi2` of the best, and `varies_between_minima`\nthe free parameters that differ between the best and an alternative by more than twice their\nstandard error, or by more than 10 % where none is known."
+        "description": "What `fit-engine-v1` did, so that a run can be repeated exactly and judged.\n\n`errors` holds ε (relative) or σ in SI units (absolute) for each quantity. `chi2`, `dof` and\n`reduced_chi2` (χ²/dof, None without degrees of freedom) are under that error model.\n`relabelled` says the best solution was mapped to the model's canonical labelling.\n`alternatives` lists other minima within `delta_chi2` of the best, and `varies_between_minima`\nthe free parameters that differ between the best and an alternative by more than twice their\nstandard error, or by more than 10 % where none is known.\n`starts_requested` = `starts_outside_domain` + `starts_refined` + `starts_not_reached`;\n`refinements_not_reached` counts the fine refinements of first-pass minima that the budget cut\nshort or left out, so a better minimum may exist when it or `starts_not_reached` is above 0."
       },
       "ErrorDetail": {
         "properties": {

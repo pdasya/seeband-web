@@ -345,7 +345,8 @@ def test_a_parameter_at_a_bound_of_zero_is_reported_at_its_bound():
     result = MODEL.fit(request)
     assert result.status == "converged"
     assert result.at_bounds == ("b3.weight",)
-    assert result.diagnostics.bound_limited == ("b3.weight",)
+    # The data are fitted exactly on the bound, so it holds the fit from nothing better (#325).
+    assert result.diagnostics.bound_limited == ()
     assert result.parameter_status["b3.weight"] == "at_bound"
 
 
