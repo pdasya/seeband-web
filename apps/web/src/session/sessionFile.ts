@@ -1,6 +1,10 @@
 import type { FitRequest } from "@/api/client";
 import { sha256Hex } from "@/session/sha256";
-import { hasValidValleys, isThreeBand } from "@/model/composition";
+import {
+  hasValidValleys,
+  isThreeBand,
+  THREE_BAND_MODEL,
+} from "@/model/composition";
 import {
   QUANTITIES,
   type ChartTab,
@@ -154,8 +158,9 @@ export async function sessionFile(
             },
           });
   const content: SessionContent = {
-    ...(state.selection.parameterization === undefined ||
-    isThreeBand(state.selection)
+    // Three bands come from this build, so DPB inputs they keep for a way back are of it too.
+    ...(state.selection.parameterization === undefined &&
+    !isThreeBand(state.selection)
       ? {}
       : { ionizedBInputs: true }),
     dataMode: state.dataMode,
@@ -317,9 +322,7 @@ const isSingleFile = orNull(
 );
 
 const isSelection = shape({
-  parameterization: optional(
-    oneOf("explicit_density_v1", "explicit_fermi_v1", "band_composition_v1"),
-  ),
+  parameterization: optional(oneOf("explicit_density_v1", "explicit_fermi_v1")),
   bands: optional(
     arrayOf(shape({ type: oneOf("vb", "cb"), valleys: isNumber })),
   ),
@@ -461,23 +464,14 @@ export async function readSessionFile(
     return { problem: "invalid" };
   }
   const session = file as unknown as SessionFile;
-  if ((session.version === 4) !== (session.content.ionizedBInputs === true))
-    return { problem: "invalid" };
-  const selected = session.content.selection;
-  // Version 3, and only it, holds three bands, each with a positive integer valley count.
-  const composition = selected.parameterization === "band_composition_v1";
   if (
-    (session.version === 3) !== composition ||
-    (composition &&
-      (!isThreeBand(selected) ||
-        selected.bands?.length !== 3 ||
-        !hasValidValleys(selected) ||
-        selected.algorithm !== "joint-least-squares-v1"))
+    (session.version === 3 || session.version === 4) !==
+    (session.content.ionizedBInputs === true)
   )
     return { problem: "invalid" };
-  if (!composition && selected.algorithm === "joint-least-squares-v1")
-    return { problem: "invalid" };
-  const explicit = selected.parameterization !== undefined && !composition;
+  const selected = session.content.selection;
+  if (!threeBandsAgree(session)) return { problem: "invalid" };
+  const explicit = selected.parameterization !== undefined;
   if (
     (session.version === 1 && explicit) ||
     ((session.version === 2 || session.version === 4) &&
@@ -500,6 +494,30 @@ export async function readSessionFile(
     return { problem: "checksum" };
   }
   return { session };
+}
+
+/**
+ * Version 3, and only it, holds three bands: three, each with a valid valley count, fit by the
+ * joint method, and a saved fit of those same bands.
+ */
+function threeBandsAgree(session: SessionFile): boolean {
+  const { selection, fit } = session.content;
+  const threeBand = isThreeBand(selection);
+  if ((session.version === 3) !== threeBand) return false;
+  if (!threeBand) return selection.algorithm !== "joint-least-squares-v1";
+  const request = fit?.request;
+  return (
+    selection.bands?.length === 3 &&
+    hasValidValleys(selection) &&
+    selection.algorithm === "joint-least-squares-v1" &&
+    (fit == null ||
+      (fit.result.algorithm ?? "joint-least-squares-v1") ===
+        "joint-least-squares-v1") &&
+    (request == null ||
+      (request.model === THREE_BAND_MODEL &&
+        request.parameterization === "band_composition_v1" &&
+        JSON.stringify(request.bands) === JSON.stringify(selection.bands)))
+  );
 }
 
 /** What a checked file gives the store to restore. */
@@ -527,8 +545,7 @@ export function restoredSession(content: SessionContent): RestoredSession {
 /** Restore controls without rewriting the saved fit or its original submitted inputs. */
 export function historicalIonizedControls(
   content: SessionContent,
-  explicitDpb = content.selection.parameterization !== undefined &&
-    content.selection.parameterization !== "band_composition_v1",
+  explicitDpb = content.selection.parameterization !== undefined,
 ) {
   const scattering =
     content.selection.model === "dpb"

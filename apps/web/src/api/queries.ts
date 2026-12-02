@@ -1,3 +1,4 @@
+import { isThreeBand } from "@/model/composition";
 import { useSessionStore } from "@/session/store";
 import { QueryClient, queryOptions, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
@@ -44,26 +45,36 @@ export const demoQuery = queryOptions({
 /**
  * Historical density sessions retain their own metadata and parameter meanings. Three bands are
  * listed only with `band_composition_v1`, so their list is asked for too and joins the end of the
- * other: a choice of three bands keeps the DPB list of the session as it was.
+ * other. A selection of three bands has the models only once both lists have answered, so it
+ * never meets a list without them. If only that list fails, the others stay offered, and a session that
+ * chose three bands reports the failure.
  */
 export function useModels() {
-  const parameterization = useSessionStore((state) =>
-    state.selection.parameterization === undefined ||
-    state.selection.parameterization === "band_composition_v1"
-      ? "explicit_fermi_v1"
-      : state.selection.parameterization,
+  const parameterization = useSessionStore(
+    (state) => state.selection.parameterization ?? "explicit_fermi_v1",
   );
+  const threeBand = useSessionStore((state) => isThreeBand(state.selection));
   const listed = useQuery({
     ...modelsQuery,
     queryKey: ["models", parameterization],
     queryFn: ({ signal }) => apiClient.getModels(signal, parameterization),
   });
   const composition = useQuery(compositionModelsQuery);
+  // Only a selection of three bands waits for their list; the others add it when it comes.
+  const settled = !threeBand || !composition.isPending;
+  const failed = threeBand && composition.isError;
   const data = useMemo(
-    () => joinModels(listed.data, composition.data),
-    [listed.data, composition.data],
+    () =>
+      settled && !failed
+        ? joinModels(listed.data, composition.data)
+        : undefined,
+    [settled, failed, listed.data, composition.data],
   );
-  return { ...listed, data };
+  return {
+    data,
+    isPending: listed.isPending || (!failed && !settled),
+    isError: listed.isError || failed,
+  };
 }
 
 export const compositionModelsQuery = queryOptions({

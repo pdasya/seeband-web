@@ -173,9 +173,9 @@ export interface SingleFile {
 }
 
 export interface Selection {
-  parameterization?:
-    "explicit_density_v1" | "explicit_fermi_v1" | "band_composition_v1";
-  /** The type and valley count of each band of `band_composition_v1`, in the order b1, b2, b3. */
+  /** Explicit DPB's. Three bands are the model `tpb` alone, and leave it as DPB had it. */
+  parameterization?: "explicit_density_v1" | "explicit_fermi_v1";
+  /** The type and valley count of each of three bands, in the order b1, b2, b3. */
   bands?: CompositionBand[];
   carrierType?: "p" | "n" | undefined;
   bandConfiguration?: "vb_vb" | "vb_cb" | "cb_cb";

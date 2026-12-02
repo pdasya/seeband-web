@@ -242,7 +242,8 @@ type ViewState = Pick<SessionState, "data" | "interpolation"> & {
   temperatureRangeSet?: boolean;
   bandGapK?: number | undefined;
   bandConfiguration?: SessionState["selection"]["bandConfiguration"];
-  parameterization?: SessionState["selection"]["parameterization"];
+  parameterization?:
+    SessionState["selection"]["parameterization"] | "band_composition_v1";
   /** The bands of a three-band selection, which name the bands of its diagram. */
   bands?: readonly CompositionBand[];
   energy: EnergyDisplay;
@@ -678,7 +679,7 @@ function bandDiagramView(
   diagram: BandDiagramResponse | null,
   energy: EnergyDisplay,
   configuration?: SessionState["selection"]["bandConfiguration"],
-  parameterization?: SessionState["selection"]["parameterization"],
+  parameterization?: ViewState["parameterization"],
   bands?: readonly CompositionBand[],
 ): ChartTabView {
   const { fit } = STRINGS;

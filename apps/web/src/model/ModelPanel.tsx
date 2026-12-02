@@ -444,22 +444,15 @@ function ModelControls({ models }: { models: readonly ModelDescription[] }) {
                 ? undefined
                 : { from: mode, to },
             );
+            // Three bands are the model alone, so the DPB settings stay for a way back.
             if (next.id === THREE_BAND_MODEL)
-              setSelection({
-                parameterization: "band_composition_v1",
-                bands: compositionBands(selection),
-              });
+              setSelection({ bands: compositionBands(selection) });
             else if (offersExplicitDpb(next))
               setSelection({
                 parameterization:
-                  selection.parameterization === undefined ||
-                  selection.parameterization === "band_composition_v1"
-                    ? "explicit_fermi_v1"
-                    : selection.parameterization,
+                  selection.parameterization ?? "explicit_fermi_v1",
                 bandConfiguration: selection.bandConfiguration ?? "vb_cb",
               });
-            else if (selection.parameterization === "band_composition_v1")
-              setSelection({ parameterization: "explicit_fermi_v1" });
           }
         }}
         options={models.map(({ id, name }) => ({
@@ -470,7 +463,10 @@ function ModelControls({ models }: { models: readonly ModelDescription[] }) {
       />
 
       {offersExplicitDpb(model) && <ExplicitDpbControls />}
-      {model.id === THREE_BAND_MODEL && <CompositionControls />}
+      {model.id === THREE_BAND_MODEL && (
+        // A new set of bands, from a session too, starts its fields from its own values.
+        <CompositionControls key={JSON.stringify(selection.bands ?? null)} />
+      )}
 
       <div className="flex flex-col gap-1.5">
         <ChoiceGroup

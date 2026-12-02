@@ -6,6 +6,9 @@ export const THREE_BAND_MODEL = "tpb";
 
 export type BandType = "vb" | "cb";
 
+/** The API's largest valley count of a band. */
+export const MAX_VALLEYS = 64;
+
 /** One band of a composition: its type and its valley count Nᵢ without spin. */
 export interface CompositionBand {
   type: BandType;
@@ -36,7 +39,8 @@ export function compositionBands(
  */
 export function hasValidValleys(selection: Pick<Selection, "bands">): boolean {
   return compositionBands(selection).every(
-    ({ valleys }) => Number.isInteger(valleys) && valleys >= 1,
+    ({ valleys }) =>
+      Number.isInteger(valleys) && valleys >= 1 && valleys <= MAX_VALLEYS,
   );
 }
 

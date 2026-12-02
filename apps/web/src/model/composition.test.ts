@@ -38,7 +38,9 @@ const entry = (temperature_k: number[]) =>
 
 const SELECTION: Selection = {
   model: "tpb",
-  parameterization: "band_composition_v1",
+  // DPB's own settings, which three bands keep for a way back and do not send.
+  parameterization: "explicit_fermi_v1",
+  bandConfiguration: "vb_cb",
   bands: [
     { type: "vb", valleys: 2 },
     { type: "cb", valleys: 1 },
