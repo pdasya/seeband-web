@@ -289,6 +289,10 @@ every such $E_F$, so μ(T) and every curve are the same throughout that gap, as
 for DPB. The result then carries `three_band_fermi_energy_in_gap`, and a
 fit with $E_F$ free there reports $E_F$ as not determined, whatever its
 status, as DPB does; a converged one also ends `not_determined`.
+When the highest valence edge and the lowest conduction edge coincide, that
+gap is a single point. There the excess grows only as $\delta^{3/2}$ with the
+distance $\delta$ of $E_F$ from the edge, so the curves are locally flat in
+$E_F$ but change on either side, and the caution is raised only at that point.
 
 **How three bands are fitted.** The fit, `joint-least-squares-v1`, minimises
 $\chi^2=\sum_q\sum_k\left[(y^{\rm model}_{qk}-y^{\rm meas}_{qk})/u_q\right]^2$
