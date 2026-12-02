@@ -2,7 +2,7 @@ import type { Config, Data, Layout, Shape } from "plotly.js";
 
 import { plotlySubscripts } from "@/lib/subscripts";
 
-export type CurveColor = "blue" | "orange" | "teal";
+export type CurveColor = "blue" | "orange" | "teal" | "purple";
 
 /** Values come from the server, and null marks one that is not finite, which leaves a gap. */
 export interface ChartCurve {
@@ -87,6 +87,7 @@ export function readChartTheme(root: Element): ChartTheme {
       blue: token("--accent-blue"),
       orange: token("--accent-orange"),
       teal: token("--accent-teal"),
+      purple: token("--accent-purple"),
     },
     fontFamily: token("--font-family-sans"),
   };

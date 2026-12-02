@@ -10,7 +10,11 @@
   free parameter `not_assessed` when its points, all quantities together, are
   no more than its free parameters. The 3 SPB Lorenz note gives
   L = w₁L₁ + w₂L₂ + w₃L₃, and the relative carrier note says n uses the m₁ you
-  set. No calculated curve changes.
+  set. In the app, 3 SPB's band 3 is drawn in its own purple, not the blue of
+  the total, the legends of S by band, L and n name each band's type, as
+  "band 2 (CB)", and μ(T) has a line at each band's edge, "band 1 top (VB)",
+  "band 2 bottom (CB)" and "band 3 top (VB)", instead of DPB's two. No
+  calculated curve changes.
 
 - Web: the sliders of 3 SPB's masses, mass ratios, weights bᵢ and crossover
   ratios rᵢ move by 0.01, as SPB and DPB masses already do, instead of by 1.

@@ -180,6 +180,24 @@ export function band2EdgeShown(
     : shownValue(edge, coreToDisplay(edge, value));
 }
 
+/**
+ * The edges of three bands relative to band 1, in K, for the lines on μ and for that tab only:
+ * band 1 at 0, bands 2 and 3 at their offsets, from the current values or their defaults.
+ */
+export function compositionEdgesForTab(
+  tab: ChartTab,
+  mode: FitModeDescription | undefined,
+  parameters: SessionState["parameters"],
+): number[] | undefined {
+  if (tab !== "chemical_potential" || mode === undefined) return undefined;
+  const values = parameterValues(mode, parameters[mode.id]);
+  const second = values["b2.edge_offset_k"];
+  const third = values["b3.edge_offset_k"];
+  return second === undefined || third === undefined
+    ? undefined
+    : [0, second, third];
+}
+
 /** E_g for the line on μ, and for that tab only, so that other tabs do not follow its value. */
 export function bandGapForTab(
   tab: ChartTab,
@@ -244,8 +262,10 @@ type ViewState = Pick<SessionState, "data" | "interpolation"> & {
   bandConfiguration?: SessionState["selection"]["bandConfiguration"];
   parameterization?:
     SessionState["selection"]["parameterization"] | "band_composition_v1";
-  /** The bands of a three-band selection, which name the bands of its diagram. */
+  /** The bands of a three-band selection, which name the bands of its diagram and curves. */
   bands?: readonly CompositionBand[];
+  /** The edges of three bands relative to band 1, in K, for the lines on μ. */
+  bandEdgesK?: readonly number[];
   energy: EnergyDisplay;
 };
 
@@ -384,17 +404,26 @@ function chemicalPotentialView(
       text.chemicalPotential,
     ),
     referenceLines:
-      bandGapK === undefined
-        ? [{ value: 0, label: text.bandEdge }]
-        : [
-            { value: 0, label: text.band1Top },
-            {
-              value: bandGapK * state.energy.per_kelvin,
-              label: state.bandConfiguration
-                ? text.band2Edge
-                : text.band2Bottom,
-            },
-          ],
+      state.bands !== undefined && state.bandEdgesK !== undefined
+        ? state.bands.map((band, index) => ({
+            value: (state.bandEdgesK?.[index] ?? 0) * state.energy.per_kelvin,
+            label: text.compositionEdge(
+              index + 1,
+              STRINGS.composition.types[band.type],
+              band.type === "vb",
+            ),
+          }))
+        : bandGapK === undefined
+          ? [{ value: 0, label: text.bandEdge }]
+          : [
+              { value: 0, label: text.band1Top },
+              {
+                value: bandGapK * state.energy.per_kelvin,
+                label: state.bandConfiguration
+                  ? text.band2Edge
+                  : text.band2Bottom,
+              },
+            ],
   };
 }
 
@@ -545,9 +574,22 @@ function thermalConductivityView(
   });
 }
 
+/** The legend of band i: its type for three bands, else the given text. */
+function bandName(
+  bands: readonly CompositionBand[] | undefined,
+  index: number,
+  otherwise: string,
+): string {
+  const band = bands?.[index - 1];
+  return band === undefined
+    ? otherwise
+    : text.compositionBand(index, STRINGS.composition.types[band.type]);
+}
+
 function lorenzView(
   mode: FitModeDescription | undefined,
   derived: CalcResponse | null,
+  bandsOf?: readonly CompositionBand[],
 ): ChartTabView {
   const bands = derived?.curves[LORENZ_BAND_1] !== undefined;
   return derivedView("lorenz_number", mode, derived, {
@@ -555,17 +597,16 @@ function lorenzView(
       ...curveOf(result, LORENZ, 1e8, text.lorenz, {
         color: "blue",
       }),
-      ...curveOf(result, LORENZ_BAND_1, 1e8, text.band1, {
+      ...curveOf(result, LORENZ_BAND_1, 1e8, bandName(bandsOf, 1, text.band1), {
         color: "orange",
         dashed: true,
       }),
-      ...curveOf(result, LORENZ_BAND_2, 1e8, text.band2, {
+      ...curveOf(result, LORENZ_BAND_2, 1e8, bandName(bandsOf, 2, text.band2), {
         color: "teal",
         dashed: true,
       }),
-      // Three colours, so band 3 is the total's, dashed.
-      ...curveOf(result, LORENZ_BAND_3, 1e8, text.band3, {
-        color: "blue",
+      ...curveOf(result, LORENZ_BAND_3, 1e8, bandName(bandsOf, 3, text.band3), {
+        color: "purple",
         dashed: true,
       }),
     ],
@@ -596,22 +637,23 @@ function lorenzView(
 function carrierConcentrationView(
   mode: FitModeDescription | undefined,
   derived: CalcResponse | null,
+  bandsOf?: readonly CompositionBand[],
 ): ChartTabView {
   const relative =
     mode !== undefined &&
     availabilityOf(mode, "carrier_concentration_by_band")?.relative === true;
   return derivedView("carrier_concentration", mode, derived, {
     curves: (result) => [
-      ...curveOf(result, CARRIERS_BAND_1, 1, text.band1, {
+      ...curveOf(result, CARRIERS_BAND_1, 1, bandName(bandsOf, 1, text.band1), {
         color: "orange",
         dashed: true,
       }),
-      ...curveOf(result, CARRIERS_BAND_2, 1, text.band2, {
+      ...curveOf(result, CARRIERS_BAND_2, 1, bandName(bandsOf, 2, text.band2), {
         color: "teal",
         dashed: true,
       }),
-      ...curveOf(result, CARRIERS_BAND_3, 1, text.band3, {
-        color: "blue",
+      ...curveOf(result, CARRIERS_BAND_3, 1, bandName(bandsOf, 3, text.band3), {
+        color: "purple",
         dashed: true,
       }),
     ],
@@ -629,6 +671,7 @@ function bandsView(
   mode: FitModeDescription | undefined,
   measured: CalcResponse | null,
   derived: CalcResponse | null,
+  bandsOf?: readonly CompositionBand[],
 ): ChartTabView {
   const base = {
     yAxisTitle: text.axes.seebeck,
@@ -650,18 +693,36 @@ function bandsView(
       ...curveOf(measured, SEEBECK_TOTAL, factor, text.totalS, {
         color: "blue",
       }),
-      ...curveOf(derived, SEEBECK_BAND_1, factor, text.band1Contribution, {
-        color: "orange",
-        dashed: true,
-      }),
-      ...curveOf(derived, SEEBECK_BAND_2, factor, text.band2Contribution, {
-        color: "teal",
-        dashed: true,
-      }),
-      ...curveOf(derived, SEEBECK_BAND_3, factor, text.band3Contribution, {
-        color: "blue",
-        dashed: true,
-      }),
+      ...curveOf(
+        derived,
+        SEEBECK_BAND_1,
+        factor,
+        bandName(bandsOf, 1, text.band1Contribution),
+        {
+          color: "orange",
+          dashed: true,
+        },
+      ),
+      ...curveOf(
+        derived,
+        SEEBECK_BAND_2,
+        factor,
+        bandName(bandsOf, 2, text.band2Contribution),
+        {
+          color: "teal",
+          dashed: true,
+        },
+      ),
+      ...curveOf(
+        derived,
+        SEEBECK_BAND_3,
+        factor,
+        bandName(bandsOf, 3, text.band3Contribution),
+        {
+          color: "purple",
+          dashed: true,
+        },
+      ),
     ],
   };
 }
@@ -775,13 +836,13 @@ function baseChartTabView(
     case "thermal_conductivity":
       return thermalConductivityView(mode, derived);
     case "lorenz_number":
-      return lorenzView(mode, derived);
+      return lorenzView(mode, derived, state.bands);
     case "carrier_concentration":
-      return carrierConcentrationView(mode, derived);
+      return carrierConcentrationView(mode, derived, state.bands);
     case "chemical_potential":
       return chemicalPotentialView(mode, state, derived);
     case "bands":
-      return bandsView(mode, measured, derived);
+      return bandsView(mode, measured, derived, state.bands);
     case "seebeck":
     case "resistivity":
     case "hall":

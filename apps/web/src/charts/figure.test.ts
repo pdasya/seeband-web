@@ -17,7 +17,7 @@ const THEME: ChartTheme = {
   outsideRange: "outside",
   measurement: "in",
   measurementOutside: "out",
-  curves: { blue: "b", orange: "o", teal: "t" },
+  curves: { blue: "b", orange: "o", teal: "t", purple: "p" },
   fontFamily: "font",
 };
 const INPUT: FigureInput = {

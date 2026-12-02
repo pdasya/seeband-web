@@ -644,6 +644,11 @@ export const STRINGS = {
     band1: "band 1",
     band2: "band 2",
     band3: "band 3",
+    // A band of three, named by its type, as "band 2 (CB)".
+    compositionBand: (band: number, kind: string) => `band ${band} (${kind})`,
+    // The edge of band i of three on μ: a valence band's top, a conduction band's bottom.
+    compositionEdge: (band: number, kind: string, valence: boolean) =>
+      `band ${band} ${valence ? "top" : "bottom"} (${kind})`,
     model: "Model",
     measurements: "Measurements",
     measurementsDemo: "Measurements (demo)",
