@@ -74,3 +74,14 @@ def test_starts_outside_the_domain_are_counted_and_skipped():
     assert outcome.starts.requested == 9
     assert 0 < outcome.starts.outside_domain < 9
     assert outcome.starts.refined + outcome.starts.outside_domain == 9
+
+
+def test_a_budget_spent_before_any_refinement_returns_the_best_screened_start():
+    def predict(v):
+        return v["a"] * T * 1e-6
+
+    problem = _problem(predict, {"a": 0.5}, {"a": Bounds(-3.0, 3.0)}, predict({"a": 2.0}))
+    outcome = run(problem, EngineOptions(error_model(("seebeck",)), budget_s=1e-9, starts=8))
+    assert outcome.budget_reached
+    assert outcome.best is not None and outcome.best.status == "budget_reached"
+    assert outcome.starts.not_reached == 9

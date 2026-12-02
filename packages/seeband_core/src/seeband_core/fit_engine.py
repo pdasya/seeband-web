@@ -331,6 +331,27 @@ def run(problem: FitProblem, options: EngineOptions) -> EngineOutcome:
             not_reached += len(candidates) - index - 1
             break
 
+    if not solutions and screened:
+        # The budget ran out before any refinement ended: the best screened start, on every point,
+        # is the best point reached.
+        for label, x0, _ in sorted(screened, key=lambda item: item[2]):
+            try:
+                r0 = fine_whitened(full(x0))
+            except OutsideDomain:
+                continue
+            solutions.append(
+                Solution(
+                    full(x0),
+                    float(r0 @ r0),
+                    "budget_reached",
+                    None,
+                    _near_bounds(x0, coordinates),
+                    0,
+                    label,
+                )
+            )
+            budget_reached = True
+            break
     distinct = _distinct(sorted(solutions, key=lambda s: s.chi2), coordinates)
     best = distinct[0] if distinct else None
     alternatives: tuple[Solution, ...] = ()
