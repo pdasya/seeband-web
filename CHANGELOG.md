@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Core and tests: the desktop's total and lattice thermal-conductivity chain
+  (`PB_fit.spb_thermCond_calc`, `PB_fit.dpb_thermCond_calc` and their six
+  `math_module` kernels) is removed; the app never called it. The app's κ_e =
+  L·σ·T and the separate bipolar curve are unchanged. The golden regression
+  now replays every desktop curve call against one frozen file,
+  `golden_expectations.json`, taken unchanged from the reviewed P8 to P26
+  expectations, instead of a chain of twelve per-correction fixtures, and the
+  scripts that captured them are removed. Unit-conversion tests compare the
+  parsed arrays instead of running full fits, and the extended core
+  regressions run nightly and on main instead of on every core pull request.
+  No calculated number changes.
+
 - Core, API and app: the legacy fitting method, `legacy-sequential-v1`, is
   removed. Every SPB and DPB fit uses `verified-sequential-v2`, whose results
   do not change. The API refuses `legacy-sequential-v1` with 422, its fit

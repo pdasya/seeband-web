@@ -7,13 +7,8 @@ import numpy as np
 import pytest
 from seeband_core.data_parser import ParseIssue, header_unit, parse_table, with_mapping
 from seeband_core.measured_points import resistivity_from_conductivity
-from seeband_core.model_catalog import registry
-from seeband_core.model_interface import FitRequest
-from seeband_core.model_scales import default_start
 
 EXAMPLE = Path(__file__).parent / "fixtures" / "examples" / "01_Fe2VAl09Si01"
-# As in the golden regression, which fits must meet across environments.
-FIT_TOLERANCE = 1e-5
 
 
 def codes(issues: tuple[ParseIssue, ...]) -> list[str]:
@@ -158,25 +153,8 @@ def test_an_implausible_conductivity_is_a_warning_on_its_column() -> None:
     assert table.errors == ()
 
 
-def _fit(resistivity: Any) -> dict[str, float]:
-    model = registry.get("dpb")
-    mode = next(m for m in model.describe().fit_modes if m.id == "dpb_s_rho")
-    seebeck = parse_table(Path(f"{EXAMPLE}_see.txt").read_text(), "seebeck")
-    result = model.fit(
-        FitRequest(
-            "dpb_s_rho",
-            {"seebeck": seebeck.measurements["seebeck"], "resistivity": resistivity},
-            default_start(mode),
-            scattering="acPh",
-        ),
-        lambda *_: None,
-    )
-    assert result.status == "converged"
-    return dict(result.parameters)
-
-
-def test_a_fit_from_sigma_is_the_fit_from_one_over_sigma_given_as_rho() -> None:
-    """Historical fit parity after loading 1/rho in S/cm uses the legacy estimator."""
+def test_sigma_reads_as_one_over_sigma_given_as_rho() -> None:
+    """Loading sigma in S/cm gives the resistivity of 1/sigma written as rho."""
     rows = [line.split() for line in Path(f"{EXAMPLE}_rho.txt").read_text().strip().splitlines()]
     sigma_s_per_cm = [f"{1 / float(rho) / 100:.6e}" for _, rho in rows]
     by_hand = "".join(
@@ -192,14 +170,11 @@ def test_a_fit_from_sigma_is_the_fit_from_one_over_sigma_given_as_rho() -> None:
     original = parse_table(Path(f"{EXAMPLE}_rho.txt").read_text(), "resistivity")
     assert loaded.errors == inverted.errors == ()
 
-    from_sigma = _fit(loaded.measurements["resistivity"])
-    from_rho = _fit(inverted.measurements["resistivity"])
-    from_original = _fit(original.measurements["resistivity"])
-
-    assert from_sigma.keys() == from_rho.keys()
-    for name, value in from_rho.items():
-        assert abs(from_sigma[name] - value) <= FIT_TOLERANCE * abs(value), name
-        # Seven digits of sigma move the fit no further than the golden tolerance either.
-        assert abs(from_sigma[name] - from_original[name]) <= FIT_TOLERANCE * abs(
-            from_original[name]
-        ), name
+    # A fit sees only these arrays, so equal arrays give the same fit.
+    from_sigma = loaded.measurements["resistivity"]
+    from_rho = inverted.measurements["resistivity"]
+    from_original = original.measurements["resistivity"]
+    assert from_sigma.temperature_k.tolist() == from_rho.temperature_k.tolist()
+    np.testing.assert_allclose(from_sigma.values, from_rho.values, rtol=1e-15, atol=0)
+    # Seven significant digits of sigma move rho by at most half a unit in the last digit.
+    np.testing.assert_allclose(from_sigma.values, from_original.values, rtol=5e-7, atol=0)

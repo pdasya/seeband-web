@@ -13,14 +13,11 @@ def transport(scatter, mass, gap=0.0, degen=1.0, b=1.0):
     scattering = [2.0, b] + ([150.0, 600.0] if scatter == "acPh_dis" else [])
     sigma = getattr(te, f"dpb_ind_elecCond_vs_temp_{scatter}")(T, *f0, *scattering, mass)
     rho = getattr(te, f"dpb_rho_vs_temp_{scatter}")(T, *f0, *scattering, mass)
-    kappa = getattr(te, f"dpb_thermCond_vs_temp_{scatter}")(
-        T, *f0, *scattering, mass, gap, -200.0, degen
-    )
     hall_scattering = [2.0, b] + ([150.0, 600.0] if scatter == "acPh_dis" else [])
     hall = getattr(te, f"dpb_hall_vs_temp_{scatter}")(
         T, rho, *fm, mass, degen, *hall_scattering, 1.0
     )
-    return sigma, rho, kappa, hall
+    return sigma, rho, hall
 
 
 @pytest.mark.parametrize("scatter", ["acPh", "dis", "acPh_dis"])
@@ -38,13 +35,8 @@ def test_identical_valence_channels_add(scatter):
     single_hall = getattr(te, f"dpb_hall_vs_temp_{scatter}")(
         T, single_rho, *fm, -1.0, 1.0, *only_first, 1.0
     )
-    kappa = getattr(te, f"dpb_thermCond_vs_temp_{scatter}")(
-        T, *f0, *scattering, -1.0, 0.0, -200.0, 1.0
-    )
-    lorentz = te.dpb_lorNum_vs_temp(T, -1.0, 0.0, -200.0, 1.0)[0]
     np.testing.assert_allclose(sigma[1], sigma[0], rtol=1e-12)
     np.testing.assert_allclose(1 / rho, 2 * sigma[0], rtol=1e-12)
-    np.testing.assert_allclose(kappa, 2 * T * lorentz * sigma[0], rtol=1e-12)
     np.testing.assert_allclose(hall, single_hall / 2, rtol=1e-12)
     assert np.all(hall > 0)
     band = te.dpb_ind_see_vs_temp(T, -1.0, 0.0, -200.0, 1.0)[0]
@@ -61,10 +53,9 @@ def test_identical_valence_channels_add(scatter):
 @pytest.mark.parametrize("mass", [-2.0, 2.0])
 @pytest.mark.parametrize("degen", [1.0, 3.0])
 def test_positive_channels_reconstruct_transport_and_convex_seebeck(scatter, mass, degen):
-    sigma, rho, kappa, _ = transport(scatter, mass, 300.0, degen, 0.4)
+    sigma, rho, _ = transport(scatter, mass, 300.0, degen, 0.4)
     assert np.all(np.array(sigma) > 0)
     assert np.all(rho > 0)
-    assert np.all(kappa > 0)
     np.testing.assert_allclose(sum(sigma) * rho, 1.0, rtol=1e-12)
     parameters = (T, mass, 300.0, -200.0, degen, 0.4)
     if scatter == "acPh_dis":
@@ -94,11 +85,9 @@ def test_seebeck_only_positive_weights_reconstruct_for_nonunit_degeneracy(mass):
 @pytest.mark.parametrize("scatter", ["acPh", "dis", "acPh_dis"])
 @pytest.mark.parametrize("mass", [-2.0, 2.0])
 def test_band_removal_recovers_first_channel_transport(scatter, mass):
-    sigma, rho, kappa, _ = transport(scatter, mass, 300.0, 3.0, 0.0)
+    sigma, rho, _ = transport(scatter, mass, 300.0, 3.0, 0.0)
     np.testing.assert_array_equal(sigma[1], 0.0)
     np.testing.assert_allclose(rho, 1 / sigma[0], rtol=1e-12)
-    lorentz = te.dpb_lorNum_vs_temp(T, mass, 300.0, -200.0, 3.0)[0]
-    np.testing.assert_allclose(kappa, T * lorentz * sigma[0], rtol=1e-12)
     band1 = te.dpb_ind_see_vs_temp(T, mass, 300.0, -200.0, 3.0)[0]
     parameters = (T, mass, 300.0, -200.0, 3.0, 0.0)
     total = (
@@ -159,21 +148,3 @@ def test_physical_synthetic_fit_recovers_mass_and_curve(mode_id, mass, algorithm
     redrawn = model.calculate(CurveRequest(mode_id, result.parameters, 100, 800, 12, scattering))
     for name, values in reference.curves.items():
         np.testing.assert_allclose(redrawn.curves[name], values, rtol=1e-6, atol=1e-14)
-
-
-@pytest.mark.parametrize("scatter", ["acPh", "dis", "acPh_dis"])
-def test_thermal_conductivity_scale_factor_scales_every_term(scatter):
-    # P20/PH-13: the scale factor multiplies the bipolar term as well as the band terms.
-    # Acoustic case from the issue triage: R = 1.2, N = 3, E_g = 700 K, E_F = -100 K, A = 4e4.
-    temps = np.array([300.0])
-    mass, gap, fermi, degen = 1.2 / 3, 700.0, -100.0, 3.0
-    f0 = te.dpb_fermiInt_vs_temp(0, temps, mass, gap, fermi, degen)
-    scattering = [40000.0, 1.0] + ([150.0, 600.0] if scatter == "acPh_dis" else [])
-    kappa = getattr(te, f"dpb_thermCond_vs_temp_{scatter}")
-    one = kappa(temps, *f0, *scattering, mass, gap, fermi, degen, scal_fac=1.0)
-    two = kappa(temps, *f0, *scattering, mass, gap, fermi, degen, scal_fac=2.0)
-    np.testing.assert_allclose(two, 2 * one, rtol=1e-14)
-    if scatter == "acPh":
-        # The 2026-11-20 triage reported 0.9424295361 with the CODATA 2014 k_B; P20 moved to
-        # CODATA 2022, which raises κ_e by 6.9e-7 relative.
-        np.testing.assert_allclose(one, 0.9424301862, rtol=1e-9)

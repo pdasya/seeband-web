@@ -910,7 +910,10 @@ def test_reaching_the_iteration_limit_is_not_success(
 
 
 @pytest.mark.filterwarnings("ignore")
-@pytest.mark.parametrize(("fit_mode_id", "scattering"), ITERATIVE_CASES)
+# The rule does not depend on the scattering, and dis takes minutes here, so acPh only.
+@pytest.mark.parametrize(
+    ("fit_mode_id", "scattering"), [case for case in ITERATIVE_CASES if case[1] == "acPh"]
+)
 def test_converging_on_the_last_allowed_iteration_is_success(
     fit_mode_id: str, scattering: str
 ) -> None:

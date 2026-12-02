@@ -305,7 +305,7 @@ Implementation-generated P19 regression evidence must be kept separate from
 desktop/P8/P11/P13 captures. Real-data residuals are reported honestly; the
 algorithm contains no sample-name conditions or data-specific fit terms.
 
-The separate [P19 capture](../tests/fixtures/physics/p19.json), reproduced with
+The separate P19 capture, `tests/fixtures/physics/p19.json` (removed on 2026-12-02, see [golden results](golden-results.md#current-expectations)), reproduced with
 `scripts/capture_p19_results.py`, records the following aggregate observations
 on the environment named in that file. They are generated observations rather
 than portable parameter goldens or physical acceptance targets.
