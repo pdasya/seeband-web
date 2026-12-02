@@ -683,11 +683,10 @@ class _DensityBalance:
             rtol=4 * np.finfo(float).eps,
             maxiter=256,
         )
-        for lane, failure in zip(solvable, found.failure, strict=True):
-            if failure:
-                # As from brentq: NaN raises a ValueError, running out of steps a RuntimeError.
-                kind = RuntimeError if failure == "maxiter" else ValueError
-                self._fail(np.array([lane]), partial(_caused_by, kind(_BRENT_FAILURES[failure])))
+        for index, lane in enumerate(solvable):
+            cause = found.error(index)
+            if cause is not None:
+                self._fail(np.array([lane]), partial(_caused_by, cause))
         eta = np.full(size, np.nan)
         eta[solvable] = found.root
         solved = self._open(solvable)
@@ -751,13 +750,6 @@ class _DensityBalance:
                 ),
             )
         return mu, residual, offset
-
-
-_BRENT_FAILURES = {
-    "nan": "the density balance is NaN; solver cannot continue",
-    "sign": "the density balance has one sign at both ends of the bracket",
-    "maxiter": "the density solve did not converge in 256 iterations",
-}
 
 
 def _caused_by(cause: Exception, temperature: float) -> ChemicalPotentialError:
