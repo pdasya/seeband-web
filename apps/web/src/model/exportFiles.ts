@@ -1,4 +1,5 @@
 import type { CalcResponse } from "@/api/client";
+import { isThreeBand } from "@/model/composition";
 import { heldForFit } from "@/model/explicitDpb";
 import { quantityCurve, type EnergyDisplay } from "@/model/chartTabs";
 import {
@@ -202,7 +203,9 @@ export function exportHeader(context: ExportContext): string[] {
           fitText.algorithm.provenance(
             context.fit.status === "done"
               ? (context.fit.result.algorithm ?? fitText.algorithm.unknown)
-              : "verified-sequential-v2",
+              : isThreeBand(selection)
+                ? "joint-least-squares-v1"
+                : "verified-sequential-v2",
           ),
         ]),
     ...(context.fit.status === "done" && context.fit.result.diagnostics != null

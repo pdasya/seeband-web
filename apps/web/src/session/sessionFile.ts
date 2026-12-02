@@ -507,7 +507,12 @@ function threeBandsAgree(session: SessionFile): boolean {
   const { algorithm } = selection as { algorithm?: string };
   const threeBand = isThreeBand(selection);
   if ((session.version === 3) !== threeBand) return false;
-  if (!threeBand) return algorithm !== "joint-least-squares-v1";
+  if (!threeBand) {
+    return (
+      algorithm !== "joint-least-squares-v1" &&
+      fit?.result.algorithm !== "joint-least-squares-v1"
+    );
+  }
   const request = fit?.request;
   return (
     selection.bands?.length === 3 &&

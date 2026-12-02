@@ -12,9 +12,10 @@ on:
 permissions:
   contents: read
 
+# A newer push replaces a pull request's run; on main, pushes and the nightly run keep their own.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   python-checks:

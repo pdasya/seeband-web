@@ -692,3 +692,16 @@ test("a file from the removed legacy method opens with its values and without it
   expect("algorithm" in restored.selection).toBe(false);
   expect(restored.parameters).toEqual(file.content.parameters);
 });
+
+test("a two-band file whose fit used the three-band method is refused", async () => {
+  const file = await sessionFile(session(), VERSIONS, () => REQUEST);
+  const copy = structuredClone(file);
+  copy.content.fit = {
+    request: REQUEST,
+    result: { ...RESULT, algorithm: "joint-least-squares-v1" },
+  };
+  copy.checksum = await checksum(copy.content);
+  expect(await readSessionFile(JSON.stringify(copy))).toEqual({
+    problem: "invalid",
+  });
+});

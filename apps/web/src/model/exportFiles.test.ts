@@ -659,6 +659,17 @@ test("a stopped fit names the method the app asked for", () => {
   );
 });
 
+test("a stopped three-band fit names the joint method", () => {
+  const store = createSessionStore();
+  const run = store.getState().fitRequested("tpb_s", {});
+  store.getState().fitEvent(run, { type: "started" });
+  store.getState().fitStopped(run);
+  const selection = { ...CONTEXT.selection, model: "tpb" };
+  expect(
+    exportHeader({ ...CONTEXT, selection, fit: store.getState().fit }),
+  ).toContain("Fitting method: joint-least-squares-v1");
+});
+
 test("with no fit, the header names no method", () => {
   expect(
     exportHeader({ ...CONTEXT, fit: { status: "idle" } }).some((line) =>
