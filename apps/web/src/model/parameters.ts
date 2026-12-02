@@ -273,6 +273,18 @@ export function typedDisplayValue(
     : null;
 }
 
+/**
+ * How far the slider moves, in displayed units: by whole control units, as on the desktop, but
+ * never by more than the description's step, so a mass or a ratio moves by 0.01 in every model.
+ * A value shown in another unit, as an energy in eV, moves by the step of that unit.
+ */
+export function sliderStep(parameter: ParameterDescription): number {
+  const { step } = parameter.display_range;
+  return parameter.display_factor === 1
+    ? Math.min(parameter.display_scale, step)
+    : step;
+}
+
 /** One keyboard step from a displayed value. A step is an increment, not a grid. */
 export function steppedDisplayValue(
   parameter: ParameterDescription,

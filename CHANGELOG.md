@@ -12,6 +12,11 @@
   L = w₁L₁ + w₂L₂ + w₃L₃, and the relative carrier note says n uses the m₁ you
   set. No calculated curve changes.
 
+- Web: the sliders of 3 SPB's masses, mass ratios, weights bᵢ and crossover
+  ratios rᵢ move by 0.01, as SPB and DPB masses already do, instead of by 1.
+  A slider now never moves by more than its parameter's step. No other slider
+  and no calculated number changes.
+
 - P36 (#282), app: Model offers **3 SPB**, three parabolic bands, with a row
   per band for its type (VB or CB) and valley count Nᵢ, by default VB, CB,
   VB with one valley each. Live curves, per-band S, n and L, the band diagram
