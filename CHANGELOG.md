@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- App, Guide and Conventions: three parabolic bands are now called TPB
+  (triple parabolic band) instead of 3 SPB, and the model `tpb` is named
+  "Triple parabolic band" next to "Single parabolic band" and "Double
+  parabolic band". The model id `tpb`, sessions and exports are unchanged. No
+  calculated number changes.
+
 - P36 (#282), review fixes: three bands of both types with a 0 K Fermi energy
   that fills none of them, edges included, give the caution
   `three_band_fermi_energy_in_gap`. Every such E_F gives the same curves, so a

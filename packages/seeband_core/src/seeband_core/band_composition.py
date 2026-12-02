@@ -1,7 +1,7 @@
 """One to three explicit parabolic bands from a zero-temperature Fermi energy (P36, #282).
 
 This is the forward model of the band-composition design (TDD v0.7, #272) for parabolic bands:
-SPB, the explicit two-band core and three parabolic bands ("3 SPB") in one calculation. No model,
+SPB, the explicit two-band core and three parabolic bands (TPB) in one calculation. No model,
 fit or API uses it yet.
 
 Conventions, all in core units (energies E/k_B in K, masses in m_e, SI elsewhere):
