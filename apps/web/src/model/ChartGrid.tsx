@@ -21,6 +21,7 @@ import { formatNumber } from "@/lib/numbers";
 import {
   band2EdgeShown,
   bandGapForTab,
+  compositionEdgesForTab,
   CHART_TABS,
   chartTabView,
   derivedKind,
@@ -96,6 +97,11 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
       : null;
   const diagramResult = tab === "band_diagram" ? diagram.result : null;
   const threeBand = isThreeBand(selection);
+  const bandEdgesK = useMemo(
+    () =>
+      threeBand ? compositionEdgesForTab(tab, mode, parameters) : undefined,
+    [threeBand, tab, mode, parameters],
+  );
   const view = useMemo(
     () =>
       chartTabView(
@@ -113,6 +119,7 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
             ? {
                 parameterization: "band_composition_v1" as const,
                 bands: selection.bands ?? DEFAULT_BANDS,
+                ...(bandEdgesK !== undefined ? { bandEdgesK } : {}),
               }
             : {}),
           ...(selection.parameterization !== undefined &&
@@ -144,6 +151,7 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
       selection.bandConfiguration,
       threeBand,
       selection.bands,
+      bandEdgesK,
     ],
   );
   const fitRange = useMemo((): ChartFitRange | null => {

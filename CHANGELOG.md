@@ -10,6 +10,20 @@
   the same to the last bit; a DPB fit of the Fe₂VAl example takes about 26 s
   instead of 71 s, and SPB fits about half their time.
 
+- P36 (#282), review fixes: three bands of both types with a 0 K Fermi energy
+  that fills none of them, edges included, give the caution
+  `three_band_fermi_energy_in_gap`. Every such E_F gives the same curves, so a
+  fit with E_F free there marks E_F `not_determined`, whatever its status, as
+  DPB does, and a converged one also ends `not_determined`. The joint fit now marks every
+  free parameter `not_assessed` when its points, all quantities together, are
+  no more than its free parameters. The 3 SPB Lorenz note gives
+  L = w₁L₁ + w₂L₂ + w₃L₃, and the relative carrier note says n uses the m₁ you
+  set. In the app, 3 SPB's band 3 is drawn in its own purple, not the blue of
+  the total, the legends of S by band, L and n name each band's type, as
+  "band 2 (CB)", and μ(T) has a line at each band's edge, "band 1 top (VB)",
+  "band 2 bottom (CB)" and "band 3 top (VB)", instead of DPB's two. No
+  calculated curve changes.
+
 - Core and tests: the desktop's total and lattice thermal-conductivity chain
   (`PB_fit.spb_thermCond_calc`, `PB_fit.dpb_thermCond_calc` and their six
   `math_module` kernels) is removed; the app never called it. The app's κ_e =
@@ -63,7 +77,7 @@
   scattering, rᵢ = 0, is inside them. Fits take `error_scales`, the absolute
   error of one point of each quantity in SI units, by default the former fixed
   scales (1 µV/K, 0.01 µΩ·m, 10⁻¹⁰ m³/C); the result records them and reports
-  each quantity's share of χ².
+  each quantity's own χ² sum, Σ (residual / error scale)², beside the joint χ².
 
 - P36 (#282), API: three parabolic bands are the model `tpb`, offered through
   `parameterization=band_composition_v1` with a type and valley count for

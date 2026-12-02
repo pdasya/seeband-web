@@ -449,6 +449,18 @@ def composition_curves(
     return output
 
 
+def fermi_energy_in_gap(composition: BandComposition) -> bool:
+    """Whether a mixed composition's E_F fills no band at T = 0, edges included.
+
+    Every such E_F gives the same zero excess D, so μ(T) and every curve are the same throughout
+    the gap (as DPB's `fermi_energy_in_gap`): with the other parameters fixed, transport cannot
+    tell these Fermi energies apart. A one-type composition always fills a band, or has no
+    carriers and no result.
+    """
+    filling = composition.signs * (composition.fermi_energy_k - composition.edges_k)
+    return bool(composition.mixed and np.all(filling <= 0.0))
+
+
 def near_coincident_edges(
     composition: BandComposition, energy_scale_k: float
 ) -> tuple[tuple[str, str, float], ...]:
