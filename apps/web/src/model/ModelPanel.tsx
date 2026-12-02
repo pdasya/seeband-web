@@ -1,4 +1,10 @@
 import { ExplicitDpbControls } from "@/model/ExplicitDpbControls";
+import {
+  compositionBands,
+  THREE_BAND_MODEL,
+  type BandType,
+  type CompositionBand,
+} from "@/model/composition";
 import { AlertCircleIcon } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 
@@ -21,6 +27,7 @@ import {
 } from "@/components/ui/tooltip";
 import {
   firstModel,
+  modelLabel,
   offersExplicitDpb,
   fitModeOf,
   settingsFor,
@@ -32,7 +39,7 @@ import { Panel } from "@/shell/layout";
 import { STRINGS } from "@/strings";
 import { plainSubscripts, Subscripted } from "@/lib/subscripts";
 
-const { model: text, data: dataText } = STRINGS;
+const { model: text, data: dataText, composition: compositionText } = STRINGS;
 
 function quantitySymbol(quantity: Quantity): string {
   return dataText.quantities[quantity].symbol;
@@ -262,6 +269,76 @@ export function DegeneracyFields({
   );
 }
 
+const SUBSCRIPT_DIGITS = ["₁", "₂", "₃"];
+
+/**
+ * The three bands of `band_composition_v1`, each a VB or CB with its valley count Nᵢ. Energies,
+ * masses and weights are parameters, so they stay in Parameters.
+ */
+function CompositionControls() {
+  const selection = useSessionStore((state) => state.selection);
+  const setSelection = useSessionStore((state) => state.setSelection);
+  const errorId = useId();
+  const [invalid, setInvalid] = useState<readonly boolean[]>([
+    false,
+    false,
+    false,
+  ]);
+  const bands = compositionBands(selection);
+  const change = (index: number, band: Partial<CompositionBand>) => {
+    setSelection({
+      bands: bands.map((current, at) =>
+        at === index ? { ...current, ...band } : current,
+      ),
+    });
+  };
+  return (
+    <div className="flex flex-col gap-3">
+      <span className="text-xs text-muted-foreground">
+        {compositionText.hint}
+      </span>
+      {bands.map((band, index) => (
+        <div key={index} className="grid grid-cols-[1fr_5rem] items-end gap-3">
+          <ChoiceGroup
+            label={compositionText.band(index + 1)}
+            value={band.type}
+            onChange={(type) => {
+              change(index, { type: type as BandType });
+            }}
+            options={[
+              { id: "vb", label: compositionText.types.vb },
+              { id: "cb", label: compositionText.types.cb },
+            ]}
+          />
+          <DegeneracyField
+            label={`N${SUBSCRIPT_DIGITS[index] ?? String(index + 1)}`}
+            value={band.valleys}
+            invalid={invalid[index] === true}
+            errorId={errorId}
+            onInvalidChange={(next) => {
+              setInvalid((current) =>
+                current.map((value, at) => (at === index ? next : value)),
+              );
+            }}
+            onCommit={(valleys) => {
+              change(index, { valleys });
+            }}
+          />
+        </div>
+      ))}
+      {invalid.some(Boolean) ? (
+        <span id={errorId} role="alert" className="text-xs text-destructive">
+          {compositionText.valleysInvalid}
+        </span>
+      ) : (
+        <span className="text-xs text-muted-foreground">
+          {compositionText.valleysHint}
+        </span>
+      )}
+    </div>
+  );
+}
+
 function FitRangeFields({
   minK,
   maxK,
@@ -367,7 +444,10 @@ function ModelControls({ models }: { models: readonly ModelDescription[] }) {
                 ? undefined
                 : { from: mode, to },
             );
-            if (offersExplicitDpb(next))
+            // Three bands are the model alone, so the DPB settings stay for a way back.
+            if (next.id === THREE_BAND_MODEL)
+              setSelection({ bands: compositionBands(selection) });
+            else if (offersExplicitDpb(next))
               setSelection({
                 parameterization:
                   selection.parameterization ?? "explicit_fermi_v1",
@@ -377,12 +457,16 @@ function ModelControls({ models }: { models: readonly ModelDescription[] }) {
         }}
         options={models.map(({ id, name }) => ({
           id,
-          label: id.toUpperCase(),
+          label: modelLabel(id),
           hint: name,
         }))}
       />
 
       {offersExplicitDpb(model) && <ExplicitDpbControls />}
+      {model.id === THREE_BAND_MODEL && (
+        // A new set of bands, from a session too, starts its fields from its own values.
+        <CompositionControls key={JSON.stringify(selection.bands ?? null)} />
+      )}
 
       <div className="flex flex-col gap-1.5">
         <ChoiceGroup

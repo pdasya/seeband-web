@@ -46,7 +46,11 @@ test("new sessions request Fermi metadata and restored density sessions request 
     </QueryClientProvider>,
   );
   await waitFor(() => expect(screen.getByText("Fermi energy")).toBeTruthy());
-  expect(requests).toEqual(["/api/models?parameterization=explicit_fermi_v1"]);
+  // Three bands are listed only with their own parameterization, so their list comes too.
+  expect(requests.sort()).toEqual([
+    "/api/models?parameterization=band_composition_v1",
+    "/api/models?parameterization=explicit_fermi_v1",
+  ]);
   act(() =>
     useSessionStore.getState().setSelection({
       model: "dpb",
@@ -64,5 +68,47 @@ test("new sessions request Fermi metadata and restored density sessions request 
   expect(useSessionStore.getState().selection.netElectronDensityPerM3).toBe(
     2e24,
   );
+  client.clear();
+});
+
+test("a selection of three bands waits for their list, so it never meets one without them", async () => {
+  let answer: (() => void) | undefined;
+  const composition = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      const three = url.includes("band_composition_v1");
+      if (three) await composition;
+      return new Response(
+        JSON.stringify({
+          models: [
+            { id: three ? "tpb" : "dpb", name: three ? "Three" : "Two" },
+          ],
+        }),
+        { headers: { "content-type": "application/json" } },
+      );
+    }),
+  );
+  act(() => useSessionStore.getState().setSelection({ model: "tpb" }));
+  function Names() {
+    const { data, isPending } = useModels();
+    return (
+      <output>
+        {isPending ? "pending" : data?.models.map(({ id }) => id).join(",")}
+      </output>
+    );
+  }
+  const client = createQueryClient();
+  render(
+    <QueryClientProvider client={client}>
+      <Names />
+    </QueryClientProvider>,
+  );
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(screen.getByText("pending")).toBeTruthy();
+  answer?.();
+  await waitFor(() => expect(screen.getByText("dpb,tpb")).toBeTruthy());
   client.clear();
 });

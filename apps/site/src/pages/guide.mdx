@@ -218,6 +218,27 @@ curves do not follow E = ħ²k²/(2m) in stated units, which
 [#108](https://github.com/pdasya/seeband-web/issues/108) is to fix. Only $E_F$
 and the band edges are exact.
 
+## Three bands
+
+Choose **3 SPB** for three parabolic bands. Each band has a row under Model:
+its type, **VB** or **CB**, and its valley count $N_i$ excluding spin, a
+positive integer that is not fitted. A new choice starts from VB, CB and VB
+with one valley each. The parameters, relative to band 1, are:
+
+- $E_F$, the Fermi energy at T = 0, from the edge of band 1;
+- $E_2 - E_1$ and $E_3 - E_1$, the edges of bands 2 and 3;
+- $m_1$, band 1's single-valley mass, which only $R_H$ sets, and $m_2/m_1$,
+  $m_3/m_1$;
+- $b_2$ and $b_3$, the scales of bands 2 and 3 relative to band 1;
+- A for acoustic phonons or F for alloy disorder; for both together, also
+  $r_1$, $r_2$ and $r_3$, the crossover ratio of each band.
+
+Three bands fit every quantity of the mode at once, by joint least squares,
+and have no ionized impurity scattering. Their equations and the meaning of
+$b_i$ wait for a physicist's confirmation
+([#282](https://github.com/pdasya/seeband-web/issues/282)); see
+[Conventions](/conventions#three-parabolic-bands).
+
 ## Results
 
 **Open results**, or **Results** in the header, gives the fit on one page:

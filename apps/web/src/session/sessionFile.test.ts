@@ -207,10 +207,6 @@ test.each([
     JSON.stringify({ format: "seeband-session", version: SESSION_VERSION + 1 }),
   ],
   [
-    "unsupported_version",
-    JSON.stringify({ format: "seeband-session", version: 3 }),
-  ],
-  [
     "invalid",
     JSON.stringify({ format: "seeband-session", version: SESSION_VERSION }),
   ],
@@ -473,9 +469,104 @@ test("new explicit sessions retain user S-only B and wide rho defaults on reopen
   const restored = restoredSession(loaded.session.content);
   expect(restored.parameters.dpb_s?.B).toBe(9);
   expect(restored.customBounds).toEqual({});
+  // Version 3 is that of three bands, which an explicit DPB session is not.
   expect(
     await readSessionFile(JSON.stringify({ ...file, version: 3 })),
-  ).toEqual({ problem: "unsupported_version" });
+  ).toEqual({ problem: "invalid" });
+});
+
+test("three bands save as version 3, with their bands, and reopen", async () => {
+  const state = session();
+  state.selection = {
+    ...state.selection,
+    model: "tpb",
+    // DPB's own settings, kept for a way back.
+    parameterization: "explicit_fermi_v1",
+    bandConfiguration: "vb_cb",
+    bands: [
+      { type: "vb", valleys: 2 },
+      { type: "cb", valleys: 1 },
+      { type: "vb", valleys: 6 },
+    ],
+    algorithm: "joint-least-squares-v1",
+    fitMode: "tpb_s",
+    scattering: "acPh",
+  };
+  state.parameters = { dpb_s: { B: 9 } };
+  state.savedModelSettings = {
+    ...state.savedModelSettings,
+    dpb: {
+      fitMode: "dpb_s",
+      scattering: "ionized",
+      band1Degeneracy: 1,
+      band2Degeneracy: 1,
+    },
+  };
+  state.customBounds = {};
+  // The fit of another model ends with a change of model.
+  state.fit = { status: "idle" };
+  const file = await sessionFile(
+    state,
+    { appVersion: "new", apiVersion: "new", saved: "2026-12-01" },
+    () => null,
+  );
+  expect(file.version).toBe(3);
+  expect(file.content.ionizedBInputs).toBe(true);
+  const loaded = await readSessionFile(JSON.stringify(file));
+  if (!("session" in loaded)) throw new Error(loaded.problem);
+  const restored = restoredSession(loaded.session.content);
+  expect(restored.selection.bands).toEqual(state.selection.bands);
+  // The DPB inputs it keeps are this build's, so they come back as they were.
+  expect(restored.parameters.dpb_s?.B).toBe(9);
+  expect(restored.customBounds).toEqual({});
+
+  const refused = async (edit: (copy: typeof file) => void) => {
+    const copy = structuredClone(file);
+    edit(copy);
+    copy.checksum = await checksum(copy.content);
+    return readSessionFile(JSON.stringify(copy));
+  };
+  // Another version, three bands not three, a band with no valid count, or a fit of other bands.
+  for (const edit of [
+    (copy: typeof file) => {
+      copy.version = 4;
+    },
+    (copy: typeof file) => {
+      copy.version = 1;
+      delete copy.content.ionizedBInputs;
+      delete copy.content.selection.parameterization;
+      delete copy.content.selection.bandConfiguration;
+    },
+    (copy: typeof file) => {
+      copy.content.selection.bands = [{ type: "vb", valleys: 1 }];
+    },
+    (copy: typeof file) => {
+      copy.content.selection.bands = [
+        { type: "vb", valleys: 0 },
+        { type: "cb", valleys: 1 },
+        { type: "vb", valleys: 1 },
+      ];
+    },
+    (copy: typeof file) => {
+      copy.content.selection.algorithm = "verified-sequential-v2";
+    },
+    (copy: typeof file) => {
+      copy.content.fit = {
+        request: {
+          model: "tpb",
+          parameterization: "band_composition_v1",
+          bands: [
+            { type: "cb", valleys: 2 },
+            { type: "cb", valleys: 1 },
+            { type: "vb", valleys: 6 },
+          ],
+        } as unknown as FitRequest,
+        result: { algorithm: "joint-least-squares-v1" } as never,
+      };
+    },
+  ]) {
+    expect(await refused(edit)).toEqual({ problem: "invalid" });
+  }
 });
 
 test.each([

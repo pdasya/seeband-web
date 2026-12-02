@@ -151,6 +151,8 @@ function methodText(run: FitRun): string {
       return fitText.algorithm.verified;
     case "legacy-sequential-v1":
       return fitText.algorithm.legacy;
+    case "joint-least-squares-v1":
+      return fitText.algorithm.joint;
     default:
       return fitText.algorithm.unknown;
   }

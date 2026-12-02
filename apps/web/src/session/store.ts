@@ -4,6 +4,7 @@ import { create } from "zustand";
 import type { FitEvent } from "@/api/fitStream";
 import type { UnitDoubtIssue } from "@/data/units";
 import type { FitModeDescription } from "@/model/selection";
+import { isThreeBand, type CompositionBand } from "@/model/composition";
 import { carriedNames, carryParameters } from "@/session/carry";
 
 type Schemas = components["schemas"];
@@ -172,7 +173,10 @@ export interface SingleFile {
 }
 
 export interface Selection {
+  /** Explicit DPB's. Three bands are the model `tpb` alone, and leave it as DPB had it. */
   parameterization?: "explicit_density_v1" | "explicit_fermi_v1";
+  /** The type and valley count of each of three bands, in the order b1, b2, b3. */
+  bands?: CompositionBand[];
   carrierType?: "p" | "n" | undefined;
   bandConfiguration?: "vb_vb" | "vb_cb" | "cb_cb";
   netElectronDensityPerM3?: number | undefined;
@@ -215,8 +219,14 @@ export type FitState =
   | { status: "failed"; failure: FitFailure };
 
 function supportedSelection(selection: Selection): Selection {
+  // Three bands fit only with the joint method.
+  if (isThreeBand(selection)) {
+    return { ...selection, algorithm: "joint-least-squares-v1" };
+  }
+  // The joint method is only theirs, so a choice that leaves them takes the verified one.
   return selection.scattering === "ionized" ||
-    (selection.model === "dpb" && selection.parameterization !== undefined)
+    (selection.model === "dpb" && selection.parameterization !== undefined) ||
+    selection.algorithm === "joint-least-squares-v1"
     ? { ...selection, algorithm: "verified-sequential-v2" }
     : selection;
 }

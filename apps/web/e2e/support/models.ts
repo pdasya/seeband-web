@@ -49,6 +49,13 @@ export const MODELS = Object.values(
     .examples,
 )[0]?.value as { models: object[] };
 
+/** Three bands, which `parameterization=band_composition_v1` lists, as the contract's example holds them. */
+export const THREE_BAND_MODELS = contract.paths["/api/models"].get.responses[
+  "200"
+].content["application/json"].examples.band_composition?.value as {
+  models: object[];
+};
+
 /** Synthetic S-only warning for generic UI scope tests, independent of fixed physics issues. */
 export const SYNTHETIC_SEEBECK_ISSUE = {
   id: "synthetic_seebeck_issue",

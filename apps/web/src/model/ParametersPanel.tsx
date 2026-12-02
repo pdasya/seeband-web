@@ -31,7 +31,11 @@ import {
   type ParameterDescription,
 } from "@/model/parameters";
 import { BoundsEditor } from "@/model/BoundsEditor";
-import { fitModeOf, type FitModeDescription } from "@/model/selection";
+import {
+  fitModeOf,
+  modelLabel,
+  type FitModeDescription,
+} from "@/model/selection";
 import { isFitActive, useSessionStore, type Selection } from "@/session/store";
 import { Panel } from "@/shell/layout";
 import { STRINGS } from "@/strings";
@@ -348,7 +352,7 @@ export function ParametersPanel() {
       : [
           text.carried(
             carried.names.map(parameterSymbol).join(", "),
-            carried.fromModel.toUpperCase(),
+            modelLabel(carried.fromModel),
           ),
           ...(carried.names.includes("fermi_energy")
             ? [text.fermiReference]

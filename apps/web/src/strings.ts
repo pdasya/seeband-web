@@ -107,6 +107,17 @@ export const STRINGS = {
       band_gap: "E_g",
       fermi_energy: "E_F",
       m1: "m₁",
+      // Three bands (#282): edges, masses and weights relative to band 1.
+      "b2.edge_offset_k": "E₂ − E₁",
+      "b3.edge_offset_k": "E₃ − E₁",
+      "b1.mass_me": "m₁",
+      "b2.mass_ratio": "m₂/m₁",
+      "b3.mass_ratio": "m₃/m₁",
+      "b2.weight": "b₂",
+      "b3.weight": "b₃",
+      "b1.crossover_ratio": "r₁",
+      "b2.crossover_ratio": "r₂",
+      "b3.crossover_ratio": "r₃",
     },
     // A longer name for the control, where the symbol alone hides what the value is.
     labels: {
@@ -150,8 +161,22 @@ export const STRINGS = {
     outOfRange: (minimum: string, maximum: string) =>
       `enter a number from ${minimum} to ${maximum}. The last valid value stays in use.`,
   },
+  composition: {
+    hint: "Three parabolic bands. Choose each band's type and its valley count; edges, masses and weights are parameters.",
+    band: (band: number) => `Band ${String(band)}`,
+    types: { vb: "VB", cb: "CB" },
+    valleysHint:
+      "Valley counts Nᵢ exclude spin, are positive integers and are not fitted.",
+    valleysInvalid:
+      "Each Nᵢ must be a positive integer. The last valid value stays in use.",
+    valleysRequired:
+      "Each band needs a valley count that is a positive integer.",
+    jointMethod:
+      "Three bands fit by joint least squares: every quantity of the mode at once, with no stages.",
+  },
   model: {
     title: "Model",
+    modelLabels: { spb: "SPB", dpb: "DPB", tpb: "3 SPB" },
     loading: "Loading the models…",
     loadFailed: "The models could not be loaded. Reload the page to try again.",
     bands: "Number of bands",
@@ -231,8 +256,6 @@ export const STRINGS = {
       not_a_session: "This file is not a SeeBand session file.",
       newer_version:
         "This session file comes from a newer version of SeeBand Web. Open it there.",
-      unsupported_version:
-        "This session file holds a band composition session, which this version of SeeBand Web cannot open.",
       invalid:
         "This session file is damaged, or misses parts, so it was not opened.",
       checksum:
@@ -519,6 +542,7 @@ export const STRINGS = {
     diagramCurves: {
       band_1_energy_k: "Band 1",
       band_2_energy_k: "Band 2",
+      band_3_energy_k: "Band 3",
       fermi_energy_k: "E_F",
       fermi_energy_lower_k: "E_F lower endpoint",
       fermi_energy_upper_k: "E_F upper endpoint",
@@ -567,6 +591,7 @@ export const STRINGS = {
     totalS: "Total S",
     band1Contribution: "band 1 contribution",
     band2Contribution: "band 2 contribution",
+    band3Contribution: "band 3 contribution",
     notInThisMode: {
       title: "Not available in this mode",
       text: "This fit mode has no such curve.",
@@ -614,6 +639,7 @@ export const STRINGS = {
       "With no R_H data, n uses m₁ = 1, so its size is not measured. Compare the bands, not the values.",
     band1: "band 1",
     band2: "band 2",
+    band3: "band 3",
     model: "Model",
     measurements: "Measurements",
     measurementsDemo: "Measurements (demo)",
@@ -662,6 +688,7 @@ export const STRINGS = {
       ionizedVerified: "Ionized impurity fitting uses the verified method.",
       verified: "Verified sequential",
       legacy: "Legacy sequential (reproduce earlier results)",
+      joint: "Joint least squares",
       unknown: "Unknown",
       provenance: (algorithm: string) => `Fitting method: ${algorithm}`,
     },

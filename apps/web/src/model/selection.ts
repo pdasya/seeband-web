@@ -1,10 +1,17 @@
 import type { components } from "@seeband/api-client";
 
 import type { ModelSettings } from "@/session/store";
+import { STRINGS } from "@/strings";
 
 type Schemas = components["schemas"];
 export type ModelDescription = Schemas["ModelResponse"];
 export type FitModeDescription = Schemas["FitModeResponse"];
+
+/** The short name the app shows for a model, such as SPB or 3 SPB. */
+export function modelLabel(id: string): string {
+  const known: Record<string, string> = STRINGS.model.modelLabels;
+  return known[id] ?? id.toUpperCase();
+}
 
 // The design's first state. If a model goes, the first of the descriptions takes over.
 const FIRST_MODEL = "dpb";
