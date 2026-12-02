@@ -1,0 +1,530 @@
+"""One fit engine for every band model, `fit-engine-v1` (fit redesign, phase 1).
+
+A model describes only its physics through a `FitProblem`: its free parameters and bounds, a
+forward calculation that raises `OutsideDomain` where the model has no result, optional start
+hints, and optional exact relabellings. The engine owns every fitting decision.
+
+**Error model.** Each point gets an uncertainty σ. With a relative model,
+σ = ε_q·max(|y|, f·max|y_q|) for quantity q, where f = `RELATIVE_FLOOR_FRACTION`; the floor
+keeps a value near zero, such as R_H at a sign change, from weighing like a point with no error.
+The defaults ε are 5 % for S and ρ and 10 % for R_H: the ranges of round-robin measurements
+(Naithani et al., Phys. Rev. Applied 24, 044085, 2025), not values from any sample here.
+An absolute model takes σ_q as given. χ² is then Σ((model − data)/σ)², and χ²/dof near 1
+means the residuals match the stated errors.
+
+**Starts.** The researcher's start, then the model's hints, then `starts` Latin-hypercube points in
+the solver's unit coordinates with a fixed, recorded seed. Every start is screened with one forward
+calculation on a coarse subset of the points; starts where the model has no result are counted and
+skipped, and the others are refined on that subset in order, the Latin-hypercube points by their
+screened χ². The best few distinct coarse minima are then refined on every point.
+
+**Solver and budget.** Each start is refined by bounded trust-region least squares on the whitened
+residuals, in unit coordinates (logarithmic for a positive interval over more than a decade). One
+time budget is shared by all starts. A refinement the budget interrupts returns the best point it
+had reached, and the fit reports `budget_reached`; starts not reached are counted, never silently
+dropped.
+
+**Choosing the result.** The lowest χ² wins. Other distinct minima within
+Δχ² = `ALTERNATIVE_DELTA_CHI2`·max(1, χ²/dof) are kept as alternatives. Each solution is first
+mapped to the model's canonical labelling, so an exact twin is one solution, not an alternative.
+Active bounds come from the solver's active set.
+"""
+
+import time
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
+from math import isfinite
+from typing import Literal
+
+import numpy as np
+from scipy.optimize import least_squares
+from scipy.stats import qmc
+
+from seeband_core.model_interface import Bounds, Quantity
+from seeband_core.verified_fit import _STATIONARITY_TOL, _projected_optimality
+
+ENGINE = "fit-engine-v1"
+DEFAULT_RELATIVE_ERRORS: Mapping[Quantity, float] = {
+    "seebeck": 0.05,
+    "resistivity": 0.05,
+    "hall": 0.10,
+}
+# The relative error of a point is taken of at least this fraction of the quantity's largest |y|.
+RELATIVE_FLOOR_FRACTION = 0.01
+DEFAULT_BUDGET_S = 150.0
+DEFAULT_STARTS = 8
+DEFAULT_SEED = 1
+ALTERNATIVE_DELTA_CHI2 = 4.0
+# The coarse pass uses this many points of each quantity (at least the free parameters + 2), takes
+# at most this share of the budget, and hands this many distinct minima to the fine pass.
+COARSE_POINTS = 8
+COARSE_BUDGET_SHARE = 0.6
+FINE_REFINEMENTS = 3
+# Two solutions closer than this in every unit coordinate are one minimum.
+_SAME_MINIMUM_UNIT = 1e-3
+# A coordinate this close to 0 or 1 is at its bound, where the solver gives no active set.
+_AT_BOUND_UNIT = 1e-6
+# Solver evaluations of one refinement, besides the finite-difference Jacobian's.
+_LOCAL_EVALUATIONS = 400
+# A trial outside the domain gets a residual whose cost is this many times the start's at least.
+_OUTSIDE_DOMAIN_COST_FACTOR = 100.0
+_OUTSIDE_DOMAIN_FLOOR = 1e6
+
+ErrorKind = Literal["relative", "absolute"]
+SolutionStatus = Literal["converged", "stalled", "iteration_limit", "budget_reached"]
+
+
+class OutsideDomain(Exception):
+    """The forward model has no result at these parameters."""
+
+
+class _Deadline(Exception):
+    pass
+
+
+@dataclass(frozen=True)
+class ErrorModel:
+    """`values` holds ε_q (relative) or σ_q in the SI unit of q (absolute)."""
+
+    kind: ErrorKind
+    values: Mapping[Quantity, float]
+
+    def sigma(self, quantity: Quantity, y: np.ndarray) -> np.ndarray:
+        value = float(self.values[quantity])
+        if self.kind == "absolute":
+            return np.full(y.shape, value)
+        magnitude = np.abs(y)
+        floor = RELATIVE_FLOOR_FRACTION * float(np.max(magnitude)) if magnitude.size else 0.0
+        return value * np.maximum(magnitude, floor)
+
+
+def error_model(
+    quantities: Sequence[Quantity],
+    relative: Mapping[Quantity, float] | None = None,
+    absolute: Mapping[Quantity, float] | None = None,
+) -> ErrorModel:
+    """The request's error model: absolute when it gives absolute errors, else relative."""
+    if relative and absolute:
+        raise ValueError("Give relative or absolute errors, not both")
+    given = absolute or relative or {}
+    for quantity, value in given.items():
+        if quantity not in quantities:
+            raise ValueError(f"This mode does not fit {quantity}")
+        if not (isfinite(value) and value > 0):
+            raise ValueError(f"The error of {quantity} must be finite and positive")
+    if absolute:
+        missing = [q for q in quantities if q not in absolute]
+        if missing:
+            raise ValueError(f"Give an absolute error for {missing}")
+        return ErrorModel("absolute", {q: float(absolute[q]) for q in quantities})
+    return ErrorModel(
+        "relative", {q: float({**DEFAULT_RELATIVE_ERRORS, **given}[q]) for q in quantities}
+    )
+
+
+@dataclass(frozen=True)
+class FitProblem:
+    """What a model gives the engine. `start` holds every parameter, free or not.
+
+    `predict(values, subset)` returns each quantity at its own measured temperatures, only at the
+    indices in `subset` where that is given, or raises `OutsideDomain`. `canonical(values)`
+    returns the same parameters in the model's canonical labelling, or `values` unchanged where
+    there is none.
+    """
+
+    free: tuple[str, ...]
+    bounds: Mapping[str, Bounds]
+    start: Mapping[str, float]
+    data: Mapping[Quantity, np.ndarray]
+    temperatures: Mapping[Quantity, np.ndarray]
+    predict: Callable[
+        [Mapping[str, float], Mapping[Quantity, np.ndarray] | None],
+        Mapping[Quantity, np.ndarray],
+    ]
+    hints: tuple[Mapping[str, float], ...] = ()
+    canonical: Callable[[Mapping[str, float]], Mapping[str, float]] | None = None
+
+
+@dataclass(frozen=True)
+class EngineOptions:
+    error_model: ErrorModel
+    budget_s: float = DEFAULT_BUDGET_S
+    starts: int = DEFAULT_STARTS
+    seed: int = DEFAULT_SEED
+
+
+@dataclass(frozen=True)
+class Solution:
+    """One refined start. `chi2` is under the error model; `active` names the bounds holding it."""
+
+    values: Mapping[str, float]
+    chi2: float
+    status: SolutionStatus
+    stationarity: float | None
+    active: tuple[str, ...]
+    evaluations: int
+    start: str
+    relabelled: bool = False
+
+
+@dataclass(frozen=True)
+class StartCount:
+    """`refined` counts starts refined in the first pass; `not_reached` those the budget cut."""
+
+    requested: int
+    outside_domain: int
+    refined: int
+    not_reached: int
+
+
+@dataclass(frozen=True)
+class EngineOutcome:
+    best: Solution | None
+    alternatives: tuple[Solution, ...]
+    solutions: tuple[Solution, ...]
+    starts: StartCount
+    budget_reached: bool
+    elapsed_s: float
+    points: int
+    free: int
+    sigma: Mapping[Quantity, np.ndarray] = field(default_factory=dict)
+
+    @property
+    def dof(self) -> int:
+        return self.points - self.free
+
+
+class _Coordinates:
+    """Each free parameter on [0, 1], in its logarithm for a positive interval over a decade."""
+
+    def __init__(self, free: Sequence[str], bounds: Mapping[str, Bounds]) -> None:
+        self.free, self.bounds = tuple(free), bounds
+        self.log = {n: bounds[n].lower > 0 and bounds[n].upper / bounds[n].lower > 10 for n in free}
+
+    def to_unit(self, values: Mapping[str, float]) -> np.ndarray:
+        out: list[float] = []
+        for name in self.free:
+            lo, hi, v = self.bounds[name].lower, self.bounds[name].upper, float(values[name])
+            if self.log[name]:
+                out.append(float((np.log(v) - np.log(lo)) / (np.log(hi) - np.log(lo))))
+            else:
+                out.append((v - lo) / (hi - lo))
+        unit: np.ndarray = np.clip(np.array(out, dtype=float), 0.0, 1.0)
+        return unit
+
+    def from_unit(self, x: np.ndarray) -> dict[str, float]:
+        out = {}
+        for name, unit in zip(self.free, np.clip(x, 0.0, 1.0), strict=True):
+            lo, hi = self.bounds[name].lower, self.bounds[name].upper
+            if self.log[name]:
+                value = float(np.exp(np.log(lo) + unit * (np.log(hi) - np.log(lo))))
+            else:
+                value = float(lo + unit * (hi - lo))
+            out[name] = min(max(value, lo), hi)
+        return out
+
+    def inside(self, values: Mapping[str, float]) -> bool:
+        return all(
+            self.bounds[n].lower <= float(values[n]) <= self.bounds[n].upper for n in self.free
+        )
+
+
+def run(problem: FitProblem, options: EngineOptions) -> EngineOutcome:
+    """Fit `problem`. Never raises for the model's domain; an invalid problem raises ValueError.
+
+    Two passes share the budget. The coarse pass screens and refines every start on a subset of
+    each quantity's points, spread evenly over temperature; the fine pass refines the best
+    `FINE_REFINEMENTS` distinct coarse minima on every point. Only fine solutions are results.
+    """
+    began = time.monotonic()
+    deadline = began + options.budget_s
+    coarse_deadline = began + COARSE_BUDGET_SHARE * options.budget_s
+    coordinates = _Coordinates(problem.free, problem.bounds)
+    quantities = tuple(problem.data)
+    sigma = {q: options.error_model.sigma(q, np.asarray(problem.data[q])) for q in quantities}
+    points = sum(len(v) for v in problem.data.values())
+    every = {q: np.arange(len(problem.data[q])) for q in quantities}
+    coarse = _coarse_subset(problem, len(problem.free))
+
+    def whitened_on(
+        subset: Mapping[Quantity, np.ndarray],
+    ) -> Callable[[Mapping[str, float]], np.ndarray]:
+        partial = subset is not every
+
+        def whitened(values: Mapping[str, float]) -> np.ndarray:
+            predicted = problem.predict(values, subset if partial else None)
+            parts = []
+            for q in quantities:
+                index = subset[q]
+                r = (np.asarray(predicted[q], dtype=float) - problem.data[q][index]) / sigma[q][
+                    index
+                ]
+                if not np.isfinite(r).all():
+                    raise OutsideDomain
+                parts.append(r)
+            return np.concatenate(parts)
+
+        return whitened
+
+    fine_whitened = whitened_on(every)
+    coarse_whitened = whitened_on(coarse) if coarse is not None else fine_whitened
+
+    def full(x: np.ndarray) -> dict[str, float]:
+        return dict(problem.start) | coordinates.from_unit(x)
+
+    # Starts, in order: the researcher's, the hints, then Latin-hypercube points by screened χ².
+    named: list[tuple[str, np.ndarray]] = [("start", coordinates.to_unit(problem.start))]
+    for i, hint in enumerate(problem.hints):
+        named.append((f"hint[{i}]", coordinates.to_unit(dict(problem.start) | dict(hint))))
+    sampled: list[tuple[str, np.ndarray]] = []
+    if options.starts > 0 and problem.free:
+        sampler = qmc.LatinHypercube(d=len(problem.free), seed=options.seed)
+        sampled = [(f"lhs[{i}]", x) for i, x in enumerate(sampler.random(options.starts))]
+    screened: list[tuple[str, np.ndarray, float]] = []
+    outside = 0
+    for label, x in named + sampled:
+        try:
+            r = coarse_whitened(full(x))
+        except OutsideDomain:
+            outside += 1
+            continue
+        screened.append((label, x, float(r @ r)))
+    fixed = [s for s in screened if not s[0].startswith("lhs")]
+    ranked = sorted((s for s in screened if s[0].startswith("lhs")), key=lambda s: s[2])
+    queue = fixed + ranked
+
+    budget_reached = False
+    not_reached = 0
+    if coarse is None:
+        # Too few points to thin: every start is refined on every point.
+        candidates = [(label, x0) for label, x0, _ in queue]
+        refined = len(candidates)
+    else:
+        first_pass: list[Solution] = []
+        for index, (label, x0, cost0) in enumerate(queue):
+            if time.monotonic() >= coarse_deadline:
+                not_reached = len(queue) - index
+                break
+            first_pass.append(
+                _refine(label, x0, cost0, coarse_whitened, full, coordinates, coarse_deadline)
+            )
+        first_pass = [_canonical(s, problem, coordinates, coarse_whitened) for s in first_pass]
+        distinct = _distinct(sorted(first_pass, key=lambda s: s.chi2), coordinates)
+        candidates = [(s.start, coordinates.to_unit(s.values)) for s in distinct[:FINE_REFINEMENTS]]
+        refined = len(first_pass)
+        if not_reached:
+            budget_reached = True
+    solutions: list[Solution] = []
+    for index, (label, x0) in enumerate(candidates):
+        if time.monotonic() >= deadline:
+            budget_reached = True
+            not_reached += len(candidates) - index
+            break
+        try:
+            r0 = fine_whitened(full(x0))
+        except OutsideDomain:
+            continue
+        solution = _refine(label, x0, float(r0 @ r0), fine_whitened, full, coordinates, deadline)
+        solutions.append(_canonical(solution, problem, coordinates, fine_whitened))
+        if solution.status == "budget_reached":
+            budget_reached = True
+            not_reached += len(candidates) - index - 1
+            break
+
+    distinct = _distinct(sorted(solutions, key=lambda s: s.chi2), coordinates)
+    best = distinct[0] if distinct else None
+    alternatives: tuple[Solution, ...] = ()
+    if best is not None:
+        dof = max(points - len(problem.free), 1)
+        window = ALTERNATIVE_DELTA_CHI2 * max(1.0, best.chi2 / dof)
+        alternatives = tuple(s for s in distinct[1:] if s.chi2 - best.chi2 <= window)
+    return EngineOutcome(
+        best=best,
+        alternatives=alternatives,
+        solutions=tuple(solutions),
+        starts=StartCount(len(named) + len(sampled), outside, refined, not_reached),
+        budget_reached=budget_reached,
+        elapsed_s=time.monotonic() - began,
+        points=points,
+        free=len(problem.free),
+        sigma=sigma,
+    )
+
+
+def _coarse_subset(problem: FitProblem, free: int) -> dict[Quantity, np.ndarray] | None:
+    """Evenly spread points of each quantity, enough for the free parameters, or None."""
+    subset: dict[Quantity, np.ndarray] = {}
+    for q, y in problem.data.items():
+        n = len(y)
+        k = min(n, max(COARSE_POINTS, free + 2))
+        order = np.argsort(problem.temperatures[q], kind="stable")
+        subset[q] = np.sort(order[np.unique(np.round(np.linspace(0, n - 1, k)).astype(int))])
+    if all(len(subset[q]) == len(problem.data[q]) for q in subset):
+        return None
+    return subset
+
+
+def _refine(
+    label: str,
+    x0: np.ndarray,
+    cost0: float,
+    whitened: Callable[[Mapping[str, float]], np.ndarray],
+    full: Callable[[np.ndarray], dict[str, float]],
+    coordinates: _Coordinates,
+    deadline: float,
+) -> Solution:
+    size = None
+    penalty = max(_OUTSIDE_DOMAIN_FLOOR, 0.0)
+    best: list[tuple[float, np.ndarray]] = [(cost0, x0.copy())]
+    evaluations = [0]
+
+    def residual(x: np.ndarray) -> np.ndarray:
+        if time.monotonic() >= deadline:
+            raise _Deadline
+        evaluations[0] += 1
+        try:
+            r = whitened(full(x))
+        except OutsideDomain:
+            assert size is not None
+            return np.full(size, penalty)
+        cost = float(r @ r)
+        if cost < best[0][0]:
+            best[0] = (cost, x.copy())
+        return r
+
+    first = whitened(full(x0))
+    size = first.size
+    penalty = max(
+        _OUTSIDE_DOMAIN_FLOOR,
+        float(np.sqrt(_OUTSIDE_DOMAIN_COST_FACTOR / size) * np.linalg.norm(first)),
+    )
+    try:
+        result = least_squares(
+            residual,
+            x0,
+            bounds=(0.0, 1.0),
+            method="trf",
+            x_scale=1.0,
+            ftol=1e-12,
+            xtol=1e-12,
+            gtol=1e-12,
+            max_nfev=_LOCAL_EVALUATIONS,
+        )
+    except _Deadline:
+        cost, x = best[0]
+        return Solution(
+            full(x),
+            cost,
+            "budget_reached",
+            None,
+            _near_bounds(x, coordinates),
+            evaluations[0],
+            label,
+        )
+    status: SolutionStatus = "converged" if result.status > 0 else "iteration_limit"
+    zeros, ones = np.zeros_like(result.x), np.ones_like(result.x)
+    stationarity = _projected_optimality(result.jac, result.fun, result.x, zeros, ones)
+    if status == "converged" and not stationarity <= _STATIONARITY_TOL:
+        status = "stalled"
+    active = tuple(
+        name
+        for name, flag, x in zip(coordinates.free, result.active_mask, result.x, strict=True)
+        if flag != 0 or x <= _AT_BOUND_UNIT or x >= 1.0 - _AT_BOUND_UNIT
+    )
+    return Solution(
+        full(result.x),
+        float(result.fun @ result.fun),
+        status,
+        stationarity,
+        active,
+        evaluations[0],
+        label,
+    )
+
+
+def _near_bounds(x: np.ndarray, coordinates: _Coordinates) -> tuple[str, ...]:
+    return tuple(
+        name
+        for name, u in zip(coordinates.free, x, strict=True)
+        if u <= _AT_BOUND_UNIT or u >= 1.0 - _AT_BOUND_UNIT
+    )
+
+
+def _canonical(
+    solution: Solution,
+    problem: FitProblem,
+    coordinates: _Coordinates,
+    whitened: Callable[[Mapping[str, float]], np.ndarray],
+) -> Solution:
+    """The solution in the model's canonical labelling, if that is inside the bounds."""
+    if problem.canonical is None:
+        return solution
+    mapped = dict(problem.canonical(solution.values))
+    if mapped == dict(solution.values) or not coordinates.inside(mapped):
+        return solution
+    try:
+        r = whitened(mapped)
+    except OutsideDomain:
+        return solution
+    return Solution(
+        mapped,
+        float(r @ r),
+        solution.status,
+        solution.stationarity,
+        _near_bounds(coordinates.to_unit(mapped), coordinates),
+        solution.evaluations,
+        solution.start,
+        relabelled=True,
+    )
+
+
+def _distinct(ordered: Sequence[Solution], coordinates: _Coordinates) -> list[Solution]:
+    kept: list[Solution] = []
+    units: list[np.ndarray] = []
+    for solution in ordered:
+        if not isfinite(solution.chi2):
+            continue
+        x = coordinates.to_unit(solution.values)
+        if any(np.max(np.abs(x - u)) < _SAME_MINIMUM_UNIT for u in units):
+            continue
+        kept.append(solution)
+        units.append(x)
+    return kept
+
+
+def runs_test(residuals: np.ndarray) -> tuple[int, float, float | None]:
+    """Sign runs of residuals in temperature order: (runs, expected runs, z-score)."""
+    signs = np.sign(residuals[residuals != 0])
+    n = signs.size
+    if n < 2:
+        return int(n), float(n), None
+    positive = int(np.sum(signs > 0))
+    negative = n - positive
+    runs = 1 + int(np.sum(signs[1:] != signs[:-1]))
+    if positive == 0 or negative == 0:
+        return runs, 1.0, None
+    expected = 1 + 2 * positive * negative / n
+    variance = (expected - 1) * (expected - 2) / (n - 1)
+    z = (runs - expected) / np.sqrt(variance) if variance > 0 else None
+    return runs, float(expected), None if z is None else float(z)
+
+
+__all__ = [
+    "ALTERNATIVE_DELTA_CHI2",
+    "DEFAULT_BUDGET_S",
+    "DEFAULT_RELATIVE_ERRORS",
+    "DEFAULT_SEED",
+    "DEFAULT_STARTS",
+    "ENGINE",
+    "EngineOptions",
+    "EngineOutcome",
+    "ErrorModel",
+    "FitProblem",
+    "OutsideDomain",
+    "RELATIVE_FLOOR_FRACTION",
+    "Solution",
+    "StartCount",
+    "error_model",
+    "run",
+    "runs_test",
+]

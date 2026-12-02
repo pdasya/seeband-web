@@ -143,9 +143,9 @@ export function fitRequest(
 
   return {
     request: {
-      // Three bands fit only by joint least squares, SPB and DPB by the verified method.
+      // Three bands fit only by the shared engine, SPB and DPB by the verified method.
       algorithm: isThreeBand(selection)
-        ? "joint-least-squares-v1"
+        ? "fit-engine-v1"
         : "verified-sequential-v2",
       model: model.id,
       ...bandInputs(selection),

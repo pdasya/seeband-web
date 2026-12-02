@@ -62,6 +62,8 @@ export function fitEndNote(
       return text.endNotes.iterationLimit(maxIterations);
     case "not_determined":
       return text.endNotes.notDetermined;
+    case "budget_reached":
+      return text.endNotes.budgetReached;
     case "stopped":
       return text.endNotes.stopped;
     case "failed":

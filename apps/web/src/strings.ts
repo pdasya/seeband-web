@@ -683,6 +683,7 @@ export const STRINGS = {
     stalled: "Numerical fit stalled",
     notDetermined: "Parameters not uniquely determined",
     iterationLimit: "Iteration limit reached",
+    budgetReached: "Time budget reached",
     stopped: "Stopped",
     failed: "Failed",
     suggested: "Initial guess",
@@ -996,7 +997,9 @@ export const STRINGS = {
       stoppedAtStart:
         "The fit was stopped before its first result, so these are the values it started from.",
       notDetermined:
-        "The data do not determine every fitted parameter: they fit about as well along some direction near these values, so they are not a unique result.",
+        "The data do not determine every fitted parameter: they fit about as well along some direction near these values, or at another minimum, so they are not a unique result.",
+      budgetReached:
+        "The fit ran out of its time budget, so these are the best values it reached, not a converged result.",
       failed:
         "The fit failed, so these are not a fitted result: they are its start values or those of its last iteration.",
     },

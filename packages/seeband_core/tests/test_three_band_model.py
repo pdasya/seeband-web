@@ -1,4 +1,4 @@
-"""P36 (#282): three parabolic bands behind the model interface, and the joint fit."""
+"""P36 (#282): three parabolic bands behind the model interface, and their fit on the engine."""
 
 import numpy as np
 import pytest
@@ -17,6 +17,7 @@ from seeband_core.three_band_model import (
     FERMI_ENERGY_IN_GAP,
     NEAR_COINCIDENT_EDGES,
     ThreeBandModel,
+    _EngineFit,
     composition_from,
 )
 
@@ -43,6 +44,9 @@ QUANTITY_KEYS = {
     "hall": "hall_m3_per_c",
 }
 T = np.linspace(100.0, 800.0, 15)
+# One start and precise stated errors: a test of one refinement, not of the multistart.
+ONE_START = {"starts": 0, "budget_s": 120.0}
+PRECISE = {"seebeck": 1e-3, "resistivity": 1e-3, "hall": 1e-3}
 
 
 def curves(fit_mode, kind="measured", scattering="acPh", parameters=TRUE, structure=MIXED):
@@ -178,13 +182,19 @@ def test_the_joint_fit_recovers_synthetic_parameters_with_hall():
         "acPh",
         held=frozenset({"b2.weight", "b3.weight"}),
         band_structure=MIXED,
+        relative_errors=PRECISE,
+        **ONE_START,
     )
     result = MODEL.fit(request)
     assert result.status == "converged"
-    assert result.algorithm == "joint-least-squares-v1"
+    assert result.algorithm == "fit-engine-v1"
     for name in FREE_BOUNDS:
         assert result.parameters[name] == pytest.approx(TRUE[name], rel=1e-8, abs=1e-6), name
         assert result.parameter_status[name] == "estimated"
+        assert result.parameter_errors[name] > 0
+    engine = result.diagnostics.engine
+    assert engine.error_model == "relative" and engine.errors == PRECISE
+    assert engine.chi2 < 1e-12 and engine.dof == 45 - len(FREE_BOUNDS)
     assert result.parameter_status["b2.weight"] == "held"
     assert result.diagnostics is not None
     assert result.diagnostics.identifiability is not None
@@ -218,6 +228,8 @@ def test_a_fit_on_an_exact_flat_direction_is_not_reported_as_converged():
         "acPh",
         held=frozenset(set(truth) - set(free)),
         band_structure=structure,
+        relative_errors=PRECISE,
+        **ONE_START,
     )
     result = MODEL.fit(request)
     assert result.status == "not_determined"
@@ -273,6 +285,7 @@ def test_a_start_outside_the_model_fails_without_values_from_the_fit():
         "acPh",
         held=frozenset({"b2.edge_offset_k", "b3.edge_offset_k", "b3.mass_ratio"}),
         band_structure=structure,
+        **ONE_START,
     )
     result = MODEL.fit(request)
     assert result.status == "failed"
@@ -298,6 +311,7 @@ def test_a_trial_outside_the_model_never_wins_over_large_residuals():
         "acPh",
         held=frozenset(set(truth) - set(free)),
         band_structure=structure,
+        **ONE_START,
     )
     result = MODEL.fit(request)
     assert result.status != "failed"
@@ -326,10 +340,12 @@ def test_a_parameter_at_a_bound_of_zero_is_reported_at_its_bound():
             }
         ),
         band_structure=MIXED,
+        **ONE_START,
     )
     result = MODEL.fit(request)
     assert result.status == "converged"
     assert result.at_bounds == ("b3.weight",)
+    assert result.diagnostics.bound_limited == ("b3.weight",)
     assert result.parameter_status["b3.weight"] == "at_bound"
 
 
@@ -353,14 +369,14 @@ def test_a_crossover_ratio_of_zero_is_pure_acoustic_scattering():
         np.testing.assert_allclose(mixed[key], pure[key], rtol=1e-13, atol=0)
 
 
-def test_error_scales_weigh_the_quantities_and_are_reported():
+def test_the_error_model_weighs_the_quantities_and_is_reported():
     data = measurements("tpb_s_rho", noise=1e-2)
     start = {k: v for k, v in TRUE.items() if not k.endswith("crossover_ratio") and k != "F"}
     free = {"fermi_energy": Bounds(-1000, 1000), "A": Bounds(1e3, 1e6)}
     held = frozenset({"b2.edge_offset_k", "b3.edge_offset_k", "b2.mass_ratio", "b3.mass_ratio"})
     held |= {"b2.weight", "b3.weight"}
 
-    def fit(scales):
+    def fit(**errors):
         request = FitRequest(
             "tpb_s_rho",
             data,
@@ -369,21 +385,98 @@ def test_error_scales_weigh_the_quantities_and_are_reported():
             "acPh",
             held=held,
             band_structure=MIXED,
-            error_scales=scales,
+            **ONE_START,
+            **errors,
         )
         return MODEL.fit(request)
 
-    default, explicit = fit(None), fit({"seebeck": 1e-6, "resistivity": 1e-8})
+    default = fit()
+    explicit = fit(relative_errors={"seebeck": 0.05, "resistivity": 0.05})
     assert default.parameters == explicit.parameters
+    engine = default.diagnostics.engine
+    assert engine.error_model == "relative"
+    assert engine.errors == {"seebeck": 0.05, "resistivity": 0.05}
     objectives = default.diagnostics.objectives
     assert objectives["joint"] == pytest.approx(objectives["seebeck"] + objectives["resistivity"])
+    assert engine.chi2 == pytest.approx(objectives["joint"])
+    assert set(engine.adequacy) == {"seebeck", "resistivity"}
     # Trusting ρ 100 times less moves the fit towards S.
-    loose = fit({"resistivity": 1e-6})
+    loose = fit(relative_errors={"resistivity": 5.0})
     assert loose.parameters != default.parameters
     loose_s = loose.diagnostics.residuals["seebeck"].rmse
     assert loose_s <= default.diagnostics.residuals["seebeck"].rmse
+    absolute = fit(error_scales={"seebeck": 1e-6, "resistivity": 1e-8})
+    assert absolute.diagnostics.engine.error_model == "absolute"
     with pytest.raises(ValueError, match="finite and positive"):
-        fit({"seebeck": 0.0})
+        fit(relative_errors={"seebeck": 0.0})
+    with pytest.raises(ValueError, match="absolute error for"):
+        fit(error_scales={"seebeck": 1e-6})
+    with pytest.raises(ValueError, match="not both"):
+        fit(error_scales={"seebeck": 1e-6, "resistivity": 1e-8}, relative_errors={"seebeck": 0.1})
+
+
+def _engine_fit(structure, fit_mode="tpb_s_rho_rh", scattering="acPh"):
+    data = measurements(fit_mode, structure=structure)
+    mode = MODEL.describe().fit_mode(fit_mode)
+    start = {s.name: s.value_range.default for s in mode.parameters} | TRUE
+    free = [s.name for s in mode.parameters_for(scattering) if s.role == "fitted"]
+    request = FitRequest(fit_mode, data, start, {}, scattering, band_structure=structure)
+    return _EngineFit(
+        request,
+        mode,
+        scattering,
+        start,
+        free,
+        {s.name: s.fit_bounds for s in mode.parameters_for(scattering) if s.role == "fitted"},
+        {q: (m.temperature_k, m.values) for q, m in data.items()},
+    )
+
+
+@pytest.mark.parametrize("scattering", ["acPh", "dis", "acPhDis"])
+def test_bands_of_one_class_are_relabelled_exactly_with_the_one_nearest_the_gap_first(scattering):
+    """D5: VB₁ and VB₃ of the same valley count are exact twins; the canonical order puts the
+    higher valence edge first, so a fit that finds the twin reports one labelling."""
+    structure = BandStructure(("vb", "cb", "vb"), (2, 6, 2))
+    fit = _engine_fit(structure, scattering=scattering)
+    twin = TRUE | {"b3.edge_offset_k": 350.0, "b3.mass_ratio": 1.8, "b3.weight": 0.6}
+    mapped = fit.canonical(twin)
+    assert mapped is not twin
+    assert mapped["b3.edge_offset_k"] == pytest.approx(-350.0)
+    assert mapped["fermi_energy"] == pytest.approx(TRUE["fermi_energy"] - 350.0)
+    assert mapped["b1.mass_me"] == pytest.approx(TRUE["b1.mass_me"] * 1.8)
+    assert mapped["b3.mass_ratio"] == pytest.approx(1 / 1.8)
+    for q, y in fit.predict(twin).items():
+        np.testing.assert_allclose(fit.predict(mapped)[q], y, rtol=1e-9, atol=0)
+    # Already canonical: unchanged.
+    assert fit.canonical(TRUE) is TRUE
+
+
+def test_bands_of_different_valley_counts_are_never_relabelled():
+    fit = _engine_fit(MIXED)
+    twin = TRUE | {"b3.edge_offset_k": 350.0}
+    assert fit.canonical(twin) is twin
+
+
+def test_a_fit_that_runs_out_of_budget_returns_its_best_point_and_says_so():
+    start = {k: v for k, v in TRUE.items() if not k.endswith("crossover_ratio") and k != "F"}
+    request = FitRequest(
+        "tpb_s_rho_rh",
+        measurements("tpb_s_rho_rh"),
+        start | {"fermi_energy": -150.0, "A": 3e4},
+        FREE_BOUNDS,
+        "acPh",
+        held=frozenset({"b2.weight", "b3.weight"}),
+        band_structure=MIXED,
+        budget_s=1.0,
+    )
+    result = MODEL.fit(request)
+    assert result.status == "budget_reached"
+    assert result.message == "The time budget ran out; this is the best point reached"
+    engine = result.diagnostics.engine
+    assert engine.budget_s == 1.0 and engine.elapsed_s < 30
+    assert engine.starts_requested == 9
+    assert engine.starts_not_reached > 0
+    assert {result.parameter_status[n] for n in FREE_BOUNDS} <= {"not_assessed", "at_bound"}
 
 
 # MIXED's VB edges are 0 and −400 K and its CB edge +600 K: E_F in [0, 600] K fills no band.
@@ -422,6 +515,7 @@ def test_a_fitted_fermi_energy_in_the_gap_is_not_determined():
         "acPh",
         held=frozenset(set(IN_GAP) - {"fermi_energy", "A", "b1.mass_me"}),
         band_structure=MIXED,
+        **ONE_START,
     )
     result = MODEL.fit(request)
     assert result.status == "not_determined"

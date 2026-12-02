@@ -667,7 +667,7 @@ test("a stopped three-band fit names the joint method", () => {
   const selection = { ...CONTEXT.selection, model: "tpb" };
   expect(
     exportHeader({ ...CONTEXT, selection, fit: store.getState().fit }),
-  ).toContain("Fitting method: joint-least-squares-v1");
+  ).toContain("Fitting method: fit-engine-v1");
 });
 
 test("with no fit, the header names no method", () => {

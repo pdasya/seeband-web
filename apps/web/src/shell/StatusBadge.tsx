@@ -10,6 +10,7 @@ const VARIANTS = {
   stalled: "warning",
   notDetermined: "warning",
   iterationLimit: "warning",
+  budgetReached: "warning",
   stopped: "neutral",
   failed: "destructive",
   suggested: "suggestion",

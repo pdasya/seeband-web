@@ -8439,6 +8439,75 @@
               }
             ],
             "title": "Error Scales"
+          },
+          "error_model": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "relative",
+                  "absolute"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Model"
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "propertyNames": {
+                  "enum": [
+                    "seebeck",
+                    "resistivity",
+                    "hall"
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "budget_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget S"
+          },
+          "starts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed"
           }
         },
         "type": "object",
@@ -8446,7 +8515,7 @@
           "bounds"
         ],
         "title": "AcceptedAssumptions",
-        "description": "The assumptions a fit ran on, as its request accepted them, in core units.\n\n`bounds` holds those of every parameter the fit found, and `band_1_degeneracy` and\n`band_2_degeneracy`, N1 and N2, are left out for a mode without valley multiplicities.\n`error_scales`, for `joint-least-squares-v1` only, holds the absolute error of one point of each\nfitted quantity in its SI unit, as the fit used it, defaults included. They\nrecord what the result rests on. Neither they nor a converged fit show that the model\ndescribes the sample."
+        "description": "The assumptions a fit ran on, as its request accepted them, in core units.\n\n`bounds` holds those of every parameter the fit found, and `band_1_degeneracy` and\n`band_2_degeneracy`, N1 and N2, are left out for a mode without valley multiplicities.\nFor `fit-engine-v1`, `error_model` is `relative` or `absolute`, and `errors` holds ε or the\nSI error of each fitted quantity, defaults included; `error_scales` repeats an absolute one.\n`budget_s`, `starts` and `seed` are those the fit ran with. They record what the result rests\non. Neither they nor a converged fit show that the model describes the sample. Results of the\nretired `joint-least-squares-v1` carry its absolute `error_scales` only."
       },
       "BandDiagramRequest": {
         "properties": {
@@ -9580,6 +9649,154 @@
         "title": "EnergyDisplayResponse",
         "description": "How a client shows an energy that comes in K, such as a curve of μ or E(k): in `unit`, at\n`per_kelvin` of it for each kelvin. Temperatures stay in K."
       },
+      "EngineReport": {
+        "properties": {
+          "error_model": {
+            "type": "string",
+            "enum": [
+              "relative",
+              "absolute"
+            ],
+            "title": "Error Model"
+          },
+          "errors": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "propertyNames": {
+              "enum": [
+                "seebeck",
+                "resistivity",
+                "hall"
+              ]
+            },
+            "type": "object",
+            "title": "Errors"
+          },
+          "relative_floor_fraction": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relative Floor Fraction"
+          },
+          "chi2": {
+            "type": "number",
+            "title": "Chi2"
+          },
+          "dof": {
+            "type": "integer",
+            "title": "Dof"
+          },
+          "reduced_chi2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reduced Chi2"
+          },
+          "adequacy": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/QuantityAdequacy"
+            },
+            "propertyNames": {
+              "enum": [
+                "seebeck",
+                "resistivity",
+                "hall"
+              ]
+            },
+            "type": "object",
+            "title": "Adequacy"
+          },
+          "seed": {
+            "type": "integer",
+            "title": "Seed"
+          },
+          "budget_s": {
+            "type": "number",
+            "title": "Budget S"
+          },
+          "elapsed_s": {
+            "type": "number",
+            "title": "Elapsed S"
+          },
+          "starts_requested": {
+            "type": "integer",
+            "title": "Starts Requested"
+          },
+          "starts_outside_domain": {
+            "type": "integer",
+            "title": "Starts Outside Domain"
+          },
+          "starts_refined": {
+            "type": "integer",
+            "title": "Starts Refined"
+          },
+          "starts_not_reached": {
+            "type": "integer",
+            "title": "Starts Not Reached"
+          },
+          "best_start": {
+            "type": "string",
+            "title": "Best Start"
+          },
+          "relabelled": {
+            "type": "boolean",
+            "title": "Relabelled"
+          },
+          "delta_chi2": {
+            "type": "number",
+            "title": "Delta Chi2"
+          },
+          "alternatives": {
+            "items": {
+              "$ref": "#/components/schemas/FitAlternative"
+            },
+            "type": "array",
+            "title": "Alternatives"
+          },
+          "varies_between_minima": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Varies Between Minima"
+          }
+        },
+        "type": "object",
+        "required": [
+          "error_model",
+          "errors",
+          "relative_floor_fraction",
+          "chi2",
+          "dof",
+          "reduced_chi2",
+          "adequacy",
+          "seed",
+          "budget_s",
+          "elapsed_s",
+          "starts_requested",
+          "starts_outside_domain",
+          "starts_refined",
+          "starts_not_reached",
+          "best_start",
+          "relabelled",
+          "delta_chi2",
+          "alternatives",
+          "varies_between_minima"
+        ],
+        "title": "EngineReport",
+        "description": "What `fit-engine-v1` did, so that a run can be repeated exactly and judged.\n\n`errors` holds ε (relative) or σ in SI units (absolute) for each quantity. `chi2`, `dof` and\n`reduced_chi2` (χ²/dof, None without degrees of freedom) are under that error model.\n`relabelled` says the best solution was mapped to the model's canonical labelling.\n`alternatives` lists other minima within `delta_chi2` of the best, and `varies_between_minima`\nthe free parameters that differ between the best and an alternative by more than twice their\nstandard error, or by more than 10 % where none is known."
+      },
       "ErrorDetail": {
         "properties": {
           "location": {
@@ -9651,6 +9868,38 @@
         ],
         "title": "ErrorResponse",
         "description": "The body of every error response.\n\n`details` holds at most 50 problems, and `details_omitted` counts any more, left out."
+      },
+      "FitAlternative": {
+        "properties": {
+          "parameters": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Parameters"
+          },
+          "chi2": {
+            "type": "number",
+            "title": "Chi2"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "start": {
+            "type": "string",
+            "title": "Start"
+          }
+        },
+        "type": "object",
+        "required": [
+          "parameters",
+          "chi2",
+          "status",
+          "start"
+        ],
+        "title": "FitAlternative",
+        "description": "Another distinct minimum, within the stated Δχ² of the best, in core units."
       },
       "FitApiRequest": {
         "properties": {
@@ -9827,7 +10076,8 @@
             "type": "string",
             "enum": [
               "verified-sequential-v2",
-              "joint-least-squares-v1"
+              "joint-least-squares-v1",
+              "fit-engine-v1"
             ],
             "title": "Algorithm",
             "default": "verified-sequential-v2"
@@ -9855,6 +10105,69 @@
               }
             ],
             "title": "Error Scales"
+          },
+          "relative_errors": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number",
+                  "exclusiveMinimum": 0.0
+                },
+                "propertyNames": {
+                  "enum": [
+                    "seebeck",
+                    "resistivity",
+                    "hall"
+                  ]
+                },
+                "type": "object",
+                "maxProperties": 3,
+                "minProperties": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relative Errors"
+          },
+          "budget_s": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 170.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget S"
+          },
+          "starts": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 64.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 4294967295.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed"
           }
         },
         "type": "object",
@@ -9867,7 +10180,7 @@
           "measurements"
         ],
         "title": "FitApiRequest",
-        "description": "What to fit.\n\n`start` holds every parameter of the mode in core units, including those of other scattering\ntypes. C and D are required only for mixed transport.\n`bounds` holds the bounds the researcher accepted for every fitted parameter that is not held,\nin core units. A request must name them all, even where they equal the description's\n`fit_bounds`, so that no fit runs on bounds nobody chose; a bound the description does not let\nchange must be sent as it stands there. `band_1_degeneracy` and `band_2_degeneracy`, the valley\nmultiplicities N1 and N2, are required by a mode with `degeneracy` for the same reason, and a\nmode without one takes only 1 or none. Accepting them says what the fit assumes, not that the\nmodel describes the sample.\n`measurements` holds each quantity of the mode, and only points from `min_temperature_k` to\n`max_temperature_k`, inclusive, enter the fit. `extrapolated` says that interpolation made up\nsome of these points, so that the result says so too.\n\n`held` names fitted parameters to keep at their start values: the fit finds only the others.\nA name the mode does not fit, for the scattering type, or every fitted parameter, is refused.\n\nThree bands, `model` `tpb` with `band_composition_v1`, fit with `joint-least-squares-v1` only:\none bounded least-squares problem over every quantity of the mode, each residual divided by\nthe absolute error of one point of its quantity, in SI units, from `error_scales`. A quantity\nit leaves out takes the default: S 1e-6 V/K, rho 1e-8 ohm m, R_H 1e-10 m^3/C. The scales\nweigh the quantities against each other, and `accepted.error_scales` records those used;\n`diagnostics.objectives` holds the joint chi-squared and each quantity's share. Other\nalgorithms take no `error_scales`. Three bands have no ionized scattering, refused with\n`three_band_ionized_unavailable`, and no stability diagnostics.",
+        "description": "What to fit.\n\n`start` holds every parameter of the mode in core units, including those of other scattering\ntypes. C and D are required only for mixed transport.\n`bounds` holds the bounds the researcher accepted for every fitted parameter that is not held,\nin core units. A request must name them all, even where they equal the description's\n`fit_bounds`, so that no fit runs on bounds nobody chose; a bound the description does not let\nchange must be sent as it stands there. `band_1_degeneracy` and `band_2_degeneracy`, the valley\nmultiplicities N1 and N2, are required by a mode with `degeneracy` for the same reason, and a\nmode without one takes only 1 or none. Accepting them says what the fit assumes, not that the\nmodel describes the sample.\n`measurements` holds each quantity of the mode, and only points from `min_temperature_k` to\n`max_temperature_k`, inclusive, enter the fit. `extrapolated` says that interpolation made up\nsome of these points, so that the result says so too.\n\n`held` names fitted parameters to keep at their start values: the fit finds only the others.\nA name the mode does not fit, for the scattering type, or every fitted parameter, is refused.\n\nThree bands, `model` `tpb` with `band_composition_v1`, fit with `fit-engine-v1` only: one\nbounded least-squares problem over every quantity of the mode, each residual divided by the\nstated error of its point. The error is relative by default, `relative_errors` (S 0.05,\nrho 0.05, R_H 0.10 of each value, with a floor of 1 % of the quantity's largest magnitude); a\nquantity left out takes its default. `error_scales` instead gives absolute errors in SI units,\nfor every quantity of the mode. The engine refines the researcher's start and `starts`\nLatin-hypercube points (default 8, seed `seed`, default 1) within one time budget of `budget_s`\nseconds (default 150), and reports `budget_reached` with the best point reached when it runs\nout. `accepted` records the error model, budget, starts and seed; `diagnostics.engine` holds\nχ², χ²/dof, residual runs per quantity, the start counts, and other minima within the stated\nΔχ². Other algorithms take none of these. Three bands have no ionized scattering, refused\nwith `three_band_ionized_unavailable`, and no stability diagnostics.",
         "examples": [
           {
             "band_1_degeneracy": 1.0,
@@ -9998,6 +10311,16 @@
             "type": "array",
             "title": "Bound Limited",
             "default": []
+          },
+          "engine": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EngineReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -10274,7 +10597,8 @@
               "stopped",
               "failed",
               "stalled",
-              "not_determined"
+              "not_determined",
+              "budget_reached"
             ],
             "title": "Status"
           },
@@ -10332,7 +10656,8 @@
             "type": "string",
             "enum": [
               "verified-sequential-v2",
-              "joint-least-squares-v1"
+              "joint-least-squares-v1",
+              "fit-engine-v1"
             ],
             "title": "Algorithm",
             "default": "verified-sequential-v2"
@@ -10392,7 +10717,7 @@
           "parameter_status"
         ],
         "title": "FitResponse",
-        "description": "The outcome of a fit, in core units.\n\n`converged` means numerical termination, not physical adequacy or identification.\n`stalled` is a usable endpoint that did not converge. `iteration_limit`\nis not a converged result. `not_determined` comes only from the three-band joint fit,\n`joint-least-squares-v1`: the solver ended, but the identifiability assessment found a\nparameter the data do not determine: the data fit about as well along some direction near\nthis result, with message \"Parameters not uniquely determined\". `failed` returns the start\nvalues, with fixed text in `message`.\n`iterations` is left out for a single-pass mode. A value that is not finite is null.\n\n`parameter_errors` is empty: the fit reports uncertainty as `not_assessed`, and does not\nmanufacture zero errors for profiled or unidentified parameters.\n`at_bounds` names fitted parameters that ended at a bound, which may be what set them.\n`known_issues` names known errors that apply, as in `GET /api/models`. `held` names the\nparameters the request held, which come back as sent, with no error and no at-bound mark; the\nerrors of the others hold the held values exact. A held value outside its bounds fails as a\nstart would. Holding m1, or the SPB Hall mass, skips the R_H stage.\n\n`parameter_status` says how the fit found each parameter in `parameters`, the first that\napplies of: `held`; `fixed`, not fitted in this mode or scattering; `not_assessed`, a failed\nfit or a stage it never reached; `at_bound`; `not_assessed`, a stage with no more points than\nparameters; `not_determined`, the data do not depend on\nit, or a converged fit's identifiability assessment found a rank-deficient direction or a\nrelative standard error above 100 %; `not_assessed`, any other of a fit that did not converge;\n`did_not_move`, within 1e-9 relative of its start; `weakly_identified`, a relative standard\nerror above 10 %, one above half the bound width, or |correlation| above 0.99; and\n`estimated`, which means only that no signal said otherwise. None says that a value is right.\n`diagnostics.identifiability` holds that assessment for a converged verified fit: the joint\nJacobian's singular values, local Gauss–Newton standard errors under a noise level estimated\nfrom each quantity's residuals, and correlations, conditional on parameters at a bound or\nheld. These are not confidence intervals.\n`uncertainty` is `not_assessed` for every fit until confidence intervals exist (#182).\n\n`accepted` holds the bounds and valley multiplicities the request accepted.",
+        "description": "The outcome of a fit, in core units.\n\n`converged` means numerical termination, not physical adequacy or identification.\n`stalled` is a usable endpoint that did not converge. `iteration_limit`\nis not a converged result. `not_determined` comes only from `fit-engine-v1` (three bands): the\nsolver converged, but a parameter is not determined (a flat direction near the result, a\nrelative error above 100 %, another minimum within Δχ² that puts it elsewhere, or E_F in a\ngap), with message \"Parameters not uniquely determined\". `budget_reached`, also only from\n`fit-engine-v1`, returns the best point reached when the time budget ran out. `failed` returns\nthe start values, with fixed text in `message`.\n`iterations` is left out for a single-pass mode. A value that is not finite is null.\n\n`parameter_errors` is empty for `verified-sequential-v2`: it reports uncertainty as\n`not_assessed`, and does not manufacture zero errors for profiled or unidentified parameters.\nFor `fit-engine-v1` it holds the local standard error of each assessed parameter of a\nconverged fit, under the stated errors scaled up by the residuals where those are larger.\n`at_bounds` names fitted parameters that ended at a bound, which may be what set them.\n`known_issues` names known errors that apply, as in `GET /api/models`. `held` names the\nparameters the request held, which come back as sent, with no error and no at-bound mark; the\nerrors of the others hold the held values exact. A held value outside its bounds fails as a\nstart would. Holding m1, or the SPB Hall mass, skips the R_H stage.\n\n`parameter_status` says how the fit found each parameter in `parameters`, the first that\napplies of: `held`; `fixed`, not fitted in this mode or scattering; `not_assessed`, a failed\nfit or a stage it never reached; `at_bound`; `not_assessed`, a stage with no more points than\nparameters; `not_determined`, the data do not depend on\nit, or a converged fit's identifiability assessment found a rank-deficient direction or a\nrelative standard error above 100 %; `not_assessed`, any other of a fit that did not converge;\n`did_not_move`, within 1e-9 relative of its start; `weakly_identified`, a relative standard\nerror above 10 %, one above half the bound width, or |correlation| above 0.99; and\n`estimated`, which means only that no signal said otherwise. None says that a value is right.\n`diagnostics.identifiability` holds that assessment for a converged verified fit: the joint\nJacobian's singular values, local Gauss–Newton standard errors under a noise level estimated\nfrom each quantity's residuals, and correlations, conditional on parameters at a bound or\nheld. These are not confidence intervals.\n`uncertainty` is `not_assessed` for every fit until confidence intervals exist (#182).\n\n`accepted` holds the bounds and valley multiplicities the request accepted.",
         "examples": [
           {
             "at_bounds": [],
@@ -10425,7 +10750,8 @@
               "stopped",
               "failed",
               "stalled",
-              "not_determined"
+              "not_determined",
+              "budget_reached"
             ],
             "title": "Centre Status"
           },
@@ -10438,7 +10764,10 @@
           },
           "noise_model": {
             "type": "string",
-            "const": "residual_rms_per_quantity",
+            "enum": [
+              "residual_rms_per_quantity",
+              "stated_errors_scaled_by_residuals"
+            ],
             "title": "Noise Model"
           },
           "noise": {
@@ -10766,7 +11095,8 @@
             "type": "string",
             "enum": [
               "verified-sequential-v2",
-              "joint-least-squares-v1"
+              "joint-least-squares-v1",
+              "fit-engine-v1"
             ],
             "title": "Algorithm",
             "default": "verified-sequential-v2"
@@ -10794,6 +11124,69 @@
               }
             ],
             "title": "Error Scales"
+          },
+          "relative_errors": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number",
+                  "exclusiveMinimum": 0.0
+                },
+                "propertyNames": {
+                  "enum": [
+                    "seebeck",
+                    "resistivity",
+                    "hall"
+                  ]
+                },
+                "type": "object",
+                "maxProperties": 3,
+                "minProperties": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relative Errors"
+          },
+          "budget_s": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 170.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget S"
+          },
+          "starts": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 64.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 4294967295.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed"
           },
           "values": {
             "additionalProperties": {
@@ -11298,7 +11691,10 @@
           },
           "noise_model": {
             "type": "string",
-            "const": "residual_rms_per_quantity",
+            "enum": [
+              "residual_rms_per_quantity",
+              "stated_errors_scaled_by_residuals"
+            ],
             "title": "Noise Model"
           },
           "noise": {
@@ -12481,6 +12877,47 @@
         "title": "ProfilePoint",
         "description": "The profiled parameter's `value`, in its core unit, and the chi^2 increase there.\n\n`delta_chi_square` is None where the solve did not converge."
       },
+      "QuantityAdequacy": {
+        "properties": {
+          "chi2": {
+            "type": "number",
+            "title": "Chi2"
+          },
+          "points": {
+            "type": "integer",
+            "title": "Points"
+          },
+          "runs": {
+            "type": "integer",
+            "title": "Runs"
+          },
+          "expected_runs": {
+            "type": "number",
+            "title": "Expected Runs"
+          },
+          "runs_z": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runs Z"
+          }
+        },
+        "type": "object",
+        "required": [
+          "chi2",
+          "points",
+          "runs",
+          "expected_runs",
+          "runs_z"
+        ],
+        "title": "QuantityAdequacy",
+        "description": "How one quantity's residuals compare with its stated errors at the result.\n\n`chi2` is Σ((model − data)/σ)² over its `points`. `runs` counts runs of one residual sign in\ntemperature order, `expected_runs` the mean for independent signs, and `runs_z` the normal\nscore of the difference; a large negative score means the residuals follow a trend the model\nmisses. None where the test is not defined."
+      },
       "RangeComparison": {
         "properties": {
           "finding": {
@@ -12663,7 +13100,8 @@
                   "stopped",
                   "failed",
                   "stalled",
-                  "not_determined"
+                  "not_determined",
+                  "budget_reached"
                 ]
               },
               {

@@ -693,15 +693,56 @@ test("a file from the removed legacy method opens with its values and without it
   expect(restored.parameters).toEqual(file.content.parameters);
 });
 
-test("a two-band file whose fit used the three-band method is refused", async () => {
-  const file = await sessionFile(session(), VERSIONS, () => REQUEST);
-  const copy = structuredClone(file);
-  copy.content.fit = {
-    request: REQUEST,
-    result: { ...RESULT, algorithm: "joint-least-squares-v1" },
-  };
-  copy.checksum = await checksum(copy.content);
-  expect(await readSessionFile(JSON.stringify(copy))).toEqual({
-    problem: "invalid",
-  });
-});
+test.each([
+  ["joint-least-squares-v1", "converged"],
+  ["fit-engine-v1", "budget_reached"],
+] as const)(
+  "a three-band fit by %s reopens with its result (%s)",
+  async (algorithm, status) => {
+    const state = session();
+    const bands = [
+      { type: "vb", valleys: 2 },
+      { type: "cb", valleys: 1 },
+      { type: "vb", valleys: 6 },
+    ] as const;
+    state.selection = {
+      ...state.selection,
+      model: "tpb",
+      bands: [...bands],
+      fitMode: "tpb_s",
+      scattering: "acPh",
+    };
+    state.fit = { status: "idle" };
+    const file = await sessionFile(state, VERSIONS, () => null);
+    const copy = structuredClone(file);
+    copy.content.fit = {
+      request: {
+        ...REQUEST,
+        model: "tpb",
+        parameterization: "band_composition_v1",
+        bands: [...bands],
+      } as unknown as FitRequest,
+      result: { ...RESULT, algorithm, status },
+    };
+    copy.checksum = await checksum(copy.content);
+    const loaded = await readSessionFile(JSON.stringify(copy));
+    if (!("session" in loaded)) throw new Error(loaded.problem);
+    expect(restoredSession(loaded.session.content).result?.status).toBe(status);
+  },
+);
+
+test.each(["joint-least-squares-v1", "fit-engine-v1"] as const)(
+  "a two-band file whose fit used the three-band method %s is refused",
+  async (algorithm) => {
+    const file = await sessionFile(session(), VERSIONS, () => REQUEST);
+    const copy = structuredClone(file);
+    copy.content.fit = {
+      request: REQUEST,
+      result: { ...RESULT, algorithm },
+    };
+    copy.checksum = await checksum(copy.content);
+    expect(await readSessionFile(JSON.stringify(copy))).toEqual({
+      problem: "invalid",
+    });
+  },
+);

@@ -294,17 +294,37 @@ gap is a single point. There the excess grows only as $\delta^{3/2}$ with the
 distance $\delta$ of $E_F$ from the edge, so the curves are locally flat in
 $E_F$ but change on either side, and the caution is raised only at that point.
 
-**How three bands are fitted.** The fit, `joint-least-squares-v1`, minimises
-$\chi^2=\sum_q\sum_k\left[(y^{\rm model}_{qk}-y^{\rm meas}_{qk})/u_q\right]^2$
-over every measured quantity $q$ of the mode, within the researcher's bounds,
-from their start values, with no initial guess. The error scales $u_q$ are
-absolute, in the SI unit of each quantity, and the request may set them. By
-default they are 1 µV/K for S, 0.01 µΩ·m for ρ and $10^{-10}$ m³/C for $R_H$,
-the inverse of the verified two-band fit's fixed scales. They weigh S, ρ and
-$R_H$ against each other, so the result rests on them: this is a scaled
-least-squares fit, not one weighted by measured uncertainties, which the data
-do not carry yet. The fit records the scales it used and reports each
-quantity's own sum in $\chi^2$ with its RMSE.
+**How three bands are fitted.** The fit, `fit-engine-v1`, is the shared fit
+engine that every band model will move to (fit redesign, phase 1). It
+minimises
+$\chi^2=\sum_q\sum_k\left[(y^{\rm model}_{qk}-y^{\rm meas}_{qk})/\sigma_{qk}\right]^2$
+over every measured quantity $q$ of the mode, within the researcher's bounds.
+By default the error of a point is relative,
+$\sigma_{qk}=\varepsilon_q\max(|y_{qk}|, 0.01\max_k|y_{qk}|)$, with
+$\varepsilon$ = 5 % for S, 5 % for ρ and 10 % for $R_H$: the ranges that
+round-robin measurements found (Naithani et al., Phys. Rev. Applied 24, 044085,
+2025), not values from any sample here. The floor keeps an $R_H$ near its sign
+change from weighing like an exact point. A request may set its own
+$\varepsilon_q$, or absolute errors in SI units for every quantity instead; the
+fit records the error model it used. $\chi^2/\text{dof}$ near 1 then means
+that the residuals are as large as the stated errors, and the fit reports it
+with each quantity's own sum and a count of residual sign runs, which flags a
+trend the model misses.
+
+The engine starts from the researcher's values and from 8 Latin-hypercube
+points in the solver's coordinates, with a fixed seed it records. Each start is
+screened and refined first on 8 evenly spread points of each quantity, and the
+three best distinct minima are then refined on every point, all within one
+time budget of 150 s. A fit that runs out of time returns the best point it
+reached as _Time budget reached_, never a converged result. Bands of the same
+type and valley count can be relabelled exactly: the Fermi energy and edges
+shift with the new band 1, masses and $b_i$ rescale to it, and the amplitude
+keeps each band's conductivity prefactor. Every solution is therefore put in
+one order before solutions are compared, with the band nearest the gap first
+within a class (the highest valence edge, the lowest conduction edge), and only
+where the curves agree to $10^{-9}$. Other minima within
+$\Delta\chi^2=4\max(1,\chi^2/\text{dof})$ are reported as alternatives.
+
 $m_1$ is fitted only with Hall data, and $b_2$, $b_3$ and $r_i$ only with
 resistivity. Their default bounds, $b_i$ from 0.1 to 10 (in its logarithm)
 and $r_i$ from 0 to 10 ($T_\times$ up to 3000 K), are numerical search
@@ -315,12 +335,15 @@ the values chosen.
 A solver exit counts as settled only when the projected gradient at the
 result passes the same stationarity check as the verified fit; otherwise the
 fit is reported as stalled. At a settled result, the local identifiability
-assessment looks at the same residuals, but weighs each quantity by the noise
-estimated from its own residuals, which includes any misfit of the model.
-When it finds a parameter the data do not determine, the fit reports
-_Parameters not uniquely determined_ instead of a settled result: the data
-then fit about as well along some direction near this result. Its other
-parameters keep their own statuses, which are conditional on that one.
+assessment uses the same whitened residuals, with the errors at least the
+stated ones and scaled up by each quantity's $\chi^2/n$ where that is above 1,
+so noise-free data still get the stated errors. Its standard errors are
+reported with the values; they are local Gauss–Newton estimates, not
+confidence intervals. When a parameter is rank-deficient, has a relative error
+above 100 %, or sits elsewhere at an alternative minimum by more than twice its
+standard error, the fit reports _Parameters not uniquely determined_ instead
+of a settled result. Its other parameters keep their own statuses, which are
+conditional on that one.
 The electronic thermal conductivity $\kappa_e = L\sigma T$ leaves out the
 bipolar term, as for two bands
 ([#312](https://github.com/pdasya/seeband-web/issues/312)); with bands of both

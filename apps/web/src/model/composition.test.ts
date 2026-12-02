@@ -183,7 +183,7 @@ describe("three-band requests", () => {
     const answer = fitRequest({ ...STATE, selection: SELECTION }, models);
     if (!("request" in answer)) throw new Error("blocked");
     expect(answer.request).toMatchObject({
-      algorithm: "joint-least-squares-v1",
+      algorithm: "fit-engine-v1",
       model: "tpb",
       parameterization: "band_composition_v1",
       bands: SELECTION.bands,

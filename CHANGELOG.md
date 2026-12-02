@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- Fit redesign, phase 1: three bands are fit by `fit-engine-v1`, the shared
+  fit engine (`seeband_core.fit_engine`) that SPB, DPB and SKB will move to.
+  It replaces `joint-least-squares-v1`, which the API now refuses; saved
+  results of it stay readable. Each point's error is relative by default,
+  5 % for S and ρ and 10 % for R_H with a floor at 1 % of the quantity's
+  largest value, from round-robin ranges, not from a sample; absolute errors
+  stay available. The fit refines the researcher's start and 8 Latin-hypercube
+  starts (fixed seed), first on a coarse subset of points and then the best
+  three on every point, within a 150 s budget, and reports `budget_reached`
+  with its best point when time runs out. Bands of the same type and valley
+  count are put in one canonical order, so twin solutions are one result;
+  other minima within Δχ² are reported, and parameters that differ between
+  them are not determined. Results report χ²/dof, residual sign runs and
+  local standard errors. The app shows "Time budget reached" as a warning.
+  No forward formula or calculated curve changes.
+
 - Core: μ(T) is solved at all temperatures of a curve at once. Each
   temperature keeps its own bracket, and the new `lane_roots.brentq_lanes`
   takes the steps of `scipy.optimize.brentq` in the same floating-point

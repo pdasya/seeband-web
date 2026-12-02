@@ -222,9 +222,10 @@ export function NumericalDiagnostics({ fit }: { fit: FitState }) {
                 text.diagnostics.otherTermination,
             )}
           </p>
-          {/* The joint method has no stages to agree. */}
+          {/* The joint methods have no stages to agree. */}
           {fit.status === "done" &&
-            fit.result.algorithm !== "joint-least-squares-v1" && (
+            fit.result.algorithm !== "joint-least-squares-v1" &&
+            fit.result.algorithm !== "fit-engine-v1" && (
               <p>
                 {diagnostics.stage_consistent
                   ? text.diagnostics.consistent

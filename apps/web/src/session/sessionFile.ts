@@ -337,6 +337,7 @@ const isSelection = shape({
       "verified-sequential-v2",
       "legacy-sequential-v1",
       "joint-least-squares-v1",
+      "fit-engine-v1",
     ),
   ),
   model: orNull(isString),
@@ -357,6 +358,7 @@ const isResult = shape({
     "failed",
     "stalled",
     "not_determined",
+    "budget_reached",
   ),
   core_version: optional(isString),
   iterations: optional(orNull(isInteger)),
@@ -371,6 +373,7 @@ const isResult = shape({
       "verified-sequential-v2",
       "legacy-sequential-v1",
       "joint-least-squares-v1",
+      "fit-engine-v1",
     ),
   ),
   diagnostics: optional(orNull(isObject)),
@@ -509,22 +512,29 @@ function threeBandsAgree(session: SessionFile): boolean {
   if ((session.version === 3) !== threeBand) return false;
   if (!threeBand) {
     return (
-      algorithm !== "joint-least-squares-v1" &&
-      fit?.result.algorithm !== "joint-least-squares-v1"
+      !isThreeBandAlgorithm(algorithm) &&
+      !isThreeBandAlgorithm(fit?.result.algorithm)
     );
   }
   const request = fit?.request;
   return (
     selection.bands?.length === 3 &&
     hasValidValleys(selection) &&
-    (algorithm ?? "joint-least-squares-v1") === "joint-least-squares-v1" &&
+    (algorithm == null || isThreeBandAlgorithm(algorithm)) &&
     (fit == null ||
-      (fit.result.algorithm ?? "joint-least-squares-v1") ===
-        "joint-least-squares-v1") &&
+      fit.result.algorithm == null ||
+      isThreeBandAlgorithm(fit.result.algorithm)) &&
     (request == null ||
       (request.model === THREE_BAND_MODEL &&
         request.parameterization === "band_composition_v1" &&
         JSON.stringify(request.bands) === JSON.stringify(selection.bands)))
+  );
+}
+
+/** Three bands were fit by joint least squares before the shared engine replaced it. */
+function isThreeBandAlgorithm(algorithm: string | null | undefined): boolean {
+  return (
+    algorithm === "joint-least-squares-v1" || algorithm === "fit-engine-v1"
   );
 }
 
@@ -536,8 +546,7 @@ export function restoredSession(content: SessionContent): RestoredSession {
   // checked to have the joint method when the file is read.
   const algorithm = content.fit?.result.algorithm;
   const fit =
-    algorithm === "verified-sequential-v2" ||
-    algorithm === "joint-least-squares-v1"
+    algorithm === "verified-sequential-v2" || isThreeBandAlgorithm(algorithm)
       ? content.fit
       : null;
   return {
