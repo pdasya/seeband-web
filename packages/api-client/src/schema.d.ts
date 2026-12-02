@@ -775,7 +775,13 @@ export interface components {
          *     standard error, or by more than 10 % where none is known.
          *     `starts_requested` = `starts_outside_domain` + `starts_refined` + `starts_not_reached`;
          *     `refinements_not_reached` counts the fine refinements of first-pass minima that the budget cut
-         *     short or left out, so a better minimum may exist when it or `starts_not_reached` is above 0.
+         *     short or left out, so a better minimum may exist when it or `starts_not_reached` is above 0;
+         *     `multistart_incomplete` is then true, and no parameter is better than weakly identified.
+         *     `refinements_outside_domain` counts first-pass minima the model has no result for on every
+         *     point. An alternative with status `not_refined` is a coarse minimum evaluated on every point but
+         *     not refined there; refining could only lower its χ². `span_between_minima` gives, for each
+         *     parameter in `varies_between_minima`, the range over the best and the alternatives, in place of
+         *     its standard error, which `parameter_errors` then leaves out.
          */
         EngineReport: {
             /**
@@ -825,6 +831,23 @@ export interface components {
             alternatives: components["schemas"]["FitAlternative"][];
             /** Varies Between Minima */
             varies_between_minima: string[];
+            /** Span Between Minima */
+            span_between_minima?: {
+                [key: string]: [
+                    number,
+                    number
+                ];
+            };
+            /**
+             * Multistart Incomplete
+             * @default false
+             */
+            multistart_incomplete?: boolean;
+            /**
+             * Refinements Outside Domain
+             * @default 0
+             */
+            refinements_outside_domain?: number;
         };
         /**
          * ErrorDetail

@@ -12,7 +12,9 @@
   starts (fixed seed), first on a coarse subset of points and then the best
   three on every point, within a 150 s budget, and reports `budget_reached`
   with its best point when time cuts the best solution; starts it leaves out
-  are counted and named in the message. `bound_limited` is the #325 test. Bands of the same type and valley
+  are counted and named in the message, and then no parameter is better than
+  weakly identified. A parameter that differs between minima reports their
+  range instead of a standard error. `bound_limited` is the #325 test. Bands of the same type and valley
   count are put in one canonical order, so twin solutions are one result;
   other minima within Δχ² are reported, and parameters that differ between
   them are not determined. Results report χ²/dof, residual sign runs and

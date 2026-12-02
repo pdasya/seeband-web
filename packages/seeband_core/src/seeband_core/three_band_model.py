@@ -100,6 +100,8 @@ _TWIN_RTOL = 1e-9
 _MAX_STARTS = 64
 # Without a standard error, a parameter differs between minima above this fraction of its scale.
 _VARIES_RELATIVE = 0.10
+_VARIES_UNIT = 0.10
+_EXACT_CHI2_PER_POINT = 1e-12
 _ENERGIES = ("fermi_energy", "b2.edge_offset_k", "b3.edge_offset_k")
 _AMPLITUDE = {"acPh": "A", "acPhDis": "A", "dis": "F"}
 
@@ -363,6 +365,15 @@ def _issues(
     if extrapolated:
         issues.append("interpolation_extrapolates")
     return tuple(issues)
+
+
+def _unit(bound: Bounds, value: float) -> float:
+    """`value` on [0, 1] over `bound`, logarithmic for a positive interval over a decade, as the
+    engine's coordinates."""
+    lo, hi = bound.lower, bound.upper
+    if lo > 0 and hi / lo > 10:
+        return float((np.log(value) - np.log(lo)) / (np.log(hi) - np.log(lo)))
+    return float((value - lo) / (hi - lo))
 
 
 def _amplitude(scattering: str, parameters: Mapping[str, float]) -> float:
@@ -713,7 +724,8 @@ class _EngineFit:
         values = dict(best.values)
         # The best solution's own status: `budget_reached` only when the budget cut it. Starts the
         # budget left out are reported below, not as the fit's status.
-        status: FitStatus = best.status
+        # The best is always a refined solution; a witness is never chosen as best.
+        status: FitStatus = "stalled" if best.status == "not_refined" else best.status
         active = tuple(n for n in self.free if n in best.active)
         sigma = outcome.sigma
 
@@ -746,6 +758,24 @@ class _EngineFit:
             }
         varies = self._varies(values, outcome.alternatives, errors)
         undetermined = tuple(dict.fromkeys((*undetermined, *varies)))
+        # Where minima disagree, a local standard error understates what the data leave open: the
+        # span between minima is reported instead.
+        span = {
+            n: (
+                min(float(values[n]), *(float(a.values[n]) for a in outcome.alternatives)),
+                max(float(values[n]), *(float(a.values[n]) for a in outcome.alternatives)),
+            )
+            for n in varies
+        }
+        errors = {n: e for n, e in errors.items() if n not in varies}
+        incomplete = bool(outcome.starts.not_reached or outcome.starts.refinements_not_reached)
+        if incomplete:
+            # Starts the budget left out may hold another minimum: no parameter is fully identified.
+            weak = tuple(
+                dict.fromkeys(
+                    (*weak, *(n for n in errors if n not in undetermined and n not in active))
+                )
+            )
         in_gap = fermi_energy_in_gap(composition_from(self.structure, values))
         if "fermi_energy" in self.free and in_gap:
             # A free E_F in the gap of mixed bands sits on an exact plateau of every curve, which a
@@ -784,6 +814,8 @@ class _EngineFit:
         for q, d in final.items():
             order = np.argsort(self.data[q][0], kind="stable")
             runs, expected, z = runs_test(np.asarray(d)[order])
+            if chi2_by_quantity[q] <= _EXACT_CHI2_PER_POINT * len(d):
+                z = None  # the signs of round-off carry no information
             adequacy[q] = QuantityAdequacy(chi2_by_quantity[q], len(d), runs, expected, z)
         dof = outcome.dof
         report = EngineReport(
@@ -812,6 +844,9 @@ class _EngineFit:
                 for s in outcome.alternatives
             ),
             varies_between_minima=varies,
+            span_between_minima=span,
+            multistart_incomplete=incomplete,
+            refinements_outside_domain=outcome.starts.refinements_outside_domain,
         )
         composition = composition_from(self.structure, values)
         temperatures = np.concatenate([t for t, _ in self.data.values()])
@@ -864,9 +899,26 @@ class _EngineFit:
         or 10 % of the value's scale where there is none."""
         found: list[str] = []
         for name in self.free:
-            scale = max(abs(float(values[name])), self.energy_floor if name in _ENERGIES else 0.0)
-            limit = 2 * errors[name] if name in errors else _VARIES_RELATIVE * (scale or 1.0)
-            if any(abs(float(a.values[name]) - float(values[name])) > limit for a in alternatives):
+            if name in errors:
+                limit = 2 * errors[name]
+                apart = any(
+                    abs(float(a.values[name]) - float(values[name])) > limit for a in alternatives
+                )
+            else:
+                # Without an error, the change must also be a tenth of the bound interval, in the
+                # solver's coordinate, so that round-off at a bound of 0 is not a difference.
+                scale = max(
+                    abs(float(values[name])), self.energy_floor if name in _ENERGIES else 0.0
+                )
+                b = self.bounds[name]
+                apart = any(
+                    abs(float(a.values[name]) - float(values[name]))
+                    > _VARIES_RELATIVE * (scale or 1.0)
+                    and abs(_unit(b, float(a.values[name])) - _unit(b, float(values[name])))
+                    > _VARIES_UNIT
+                    for a in alternatives
+                )
+            if apart:
                 found.append(name)
         return tuple(found)
 

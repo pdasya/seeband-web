@@ -588,7 +588,13 @@ class EngineReport:
     standard error, or by more than 10 % where none is known.
     `starts_requested` = `starts_outside_domain` + `starts_refined` + `starts_not_reached`;
     `refinements_not_reached` counts the fine refinements of first-pass minima that the budget cut
-    short or left out, so a better minimum may exist when it or `starts_not_reached` is above 0.
+    short or left out, so a better minimum may exist when it or `starts_not_reached` is above 0;
+    `multistart_incomplete` is then true, and no parameter is better than weakly identified.
+    `refinements_outside_domain` counts first-pass minima the model has no result for on every
+    point. An alternative with status `not_refined` is a coarse minimum evaluated on every point but
+    not refined there; refining could only lower its χ². `span_between_minima` gives, for each
+    parameter in `varies_between_minima`, the range over the best and the alternatives, in place of
+    its standard error, which `parameter_errors` then leaves out.
     """
 
     error_model: Literal["relative", "absolute"]
@@ -611,6 +617,9 @@ class EngineReport:
     delta_chi2: float
     alternatives: tuple[FitAlternative, ...]
     varies_between_minima: tuple[str, ...]
+    span_between_minima: Mapping[str, tuple[float, float]] = field(default_factory=dict)
+    multistart_incomplete: bool = False
+    refinements_outside_domain: int = 0
 
 
 @dataclass(frozen=True)
@@ -629,7 +638,9 @@ class FitResult:
     `iterations` counts completed iterations, and is None for a single-pass mode. A fitted value can
     lie outside the range of its control. `message` holds fixed text with no measured values.
 
-    `parameter_errors` is empty: no fit reports uncertainty yet (#182).
+    `parameter_errors` is empty for verified-sequential-v2 (#182). For fit-engine-v1 it holds local
+    standard errors under the stated error model, conditional on the parameters at bounds or held,
+    for the parameters assessed at a converged best solution.
 
     `at_bounds` names fitted parameters that ended at a bound, so the bound may be what set them. A
     parameter a fit never reached, such as m1 in a stopped fit, is not named.

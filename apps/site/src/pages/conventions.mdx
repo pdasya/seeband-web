@@ -338,14 +338,21 @@ A solver exit counts as settled only when the projected gradient at the
 result passes the same stationarity check as the verified fit; otherwise the
 fit is reported as stalled. At a settled result, the local identifiability
 assessment uses the same whitened residuals, with the errors at least the
-stated ones and scaled up by each quantity's $\chi^2/n$ where that is above 1,
-so noise-free data still get the stated errors. Its standard errors are
+stated ones and scaled up by $\sqrt{\chi^2_q/n_q \cdot n/(n-p)}$ for each
+quantity $q$ where that is above 1, so noise-free data still get the stated
+errors. These errors treat the stated 5/5/10 % as independent on every point,
+so they shrink as $1/\sqrt{n}$ with more points, including interpolated ones,
+while a systematic error between laboratories would not. Its standard errors are
 reported with the values; they are local Gauss–Newton estimates, not
 confidence intervals. When a parameter is rank-deficient, has a relative error
 above 100 %, or sits elsewhere at an alternative minimum by more than twice its
 standard error, the fit reports _Parameters not uniquely determined_ instead
 of a settled result. Its other parameters keep their own statuses, which are
-conditional on that one.
+conditional on that one. A parameter that differs between minima gets the
+range over them instead of a standard error, which would understate it. A
+minimum found on the coarse points but not refined still counts, since
+refining could only improve it. When the budget leaves starts unrefined, no
+parameter is reported better than weakly identified.
 The electronic thermal conductivity $\kappa_e = L\sigma T$ leaves out the
 bipolar term, as for two bands
 ([#312](https://github.com/pdasya/seeband-web/issues/312)); with bands of both

@@ -9774,6 +9774,33 @@
             },
             "type": "array",
             "title": "Varies Between Minima"
+          },
+          "span_between_minima": {
+            "additionalProperties": {
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "object",
+            "title": "Span Between Minima"
+          },
+          "multistart_incomplete": {
+            "type": "boolean",
+            "title": "Multistart Incomplete",
+            "default": false
+          },
+          "refinements_outside_domain": {
+            "type": "integer",
+            "title": "Refinements Outside Domain",
+            "default": 0
           }
         },
         "type": "object",
@@ -9800,7 +9827,7 @@
           "varies_between_minima"
         ],
         "title": "EngineReport",
-        "description": "What `fit-engine-v1` did, so that a run can be repeated exactly and judged.\n\n`errors` holds ε (relative) or σ in SI units (absolute) for each quantity. `chi2`, `dof` and\n`reduced_chi2` (χ²/dof, None without degrees of freedom) are under that error model.\n`relabelled` says the best solution was mapped to the model's canonical labelling.\n`alternatives` lists other minima within `delta_chi2` of the best, and `varies_between_minima`\nthe free parameters that differ between the best and an alternative by more than twice their\nstandard error, or by more than 10 % where none is known.\n`starts_requested` = `starts_outside_domain` + `starts_refined` + `starts_not_reached`;\n`refinements_not_reached` counts the fine refinements of first-pass minima that the budget cut\nshort or left out, so a better minimum may exist when it or `starts_not_reached` is above 0."
+        "description": "What `fit-engine-v1` did, so that a run can be repeated exactly and judged.\n\n`errors` holds ε (relative) or σ in SI units (absolute) for each quantity. `chi2`, `dof` and\n`reduced_chi2` (χ²/dof, None without degrees of freedom) are under that error model.\n`relabelled` says the best solution was mapped to the model's canonical labelling.\n`alternatives` lists other minima within `delta_chi2` of the best, and `varies_between_minima`\nthe free parameters that differ between the best and an alternative by more than twice their\nstandard error, or by more than 10 % where none is known.\n`starts_requested` = `starts_outside_domain` + `starts_refined` + `starts_not_reached`;\n`refinements_not_reached` counts the fine refinements of first-pass minima that the budget cut\nshort or left out, so a better minimum may exist when it or `starts_not_reached` is above 0;\n`multistart_incomplete` is then true, and no parameter is better than weakly identified.\n`refinements_outside_domain` counts first-pass minima the model has no result for on every\npoint. An alternative with status `not_refined` is a coarse minimum evaluated on every point but\nnot refined there; refining could only lower its χ². `span_between_minima` gives, for each\nparameter in `varies_between_minima`, the range over the best and the alternatives, in place of\nits standard error, which `parameter_errors` then leaves out."
       },
       "ErrorDetail": {
         "properties": {
