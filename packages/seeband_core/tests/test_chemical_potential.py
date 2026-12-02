@@ -3,6 +3,7 @@
 import numpy as np
 import pytest
 from seeband_core import math_module as mm
+from seeband_core.lane_roots import LaneRoots
 
 
 def test_dpb_zero_net_density_conserves_signed_density():
@@ -123,7 +124,11 @@ def test_intrinsic_equal_bands_have_exact_gap_midpoint_potential(gap):
 
 def test_finite_wrong_root_is_rejected_with_its_density_residual(monkeypatch):
     # A solver returning a finite value still has to satisfy the physical equation.
-    monkeypatch.setattr(mm, "brentq", lambda *args, **kwargs: 0.0)
+    monkeypatch.setattr(
+        mm,
+        "brentq_lanes",
+        lambda f, a, *args, **kwargs: LaneRoots(np.zeros(len(a)), np.full(len(a), "")),
+    )
     with pytest.raises(mm.ChemicalPotentialError) as caught:
         mm.spb_chemPot_vs_temp(np.array([300.0]), 1.0, 100.0)
     assert caught.value.temperature == 300.0
@@ -132,10 +137,10 @@ def test_finite_wrong_root_is_rejected_with_its_density_residual(monkeypatch):
 
 
 def test_iteration_failure_is_a_chemical_potential_error(monkeypatch):
-    def fail_solver(*args, **kwargs):
-        raise RuntimeError("iteration limit")
+    def fail_solver(f, a, *args, **kwargs):
+        return LaneRoots(np.full(len(a), np.nan), np.full(len(a), "maxiter"))
 
-    monkeypatch.setattr(mm, "brentq", fail_solver)
+    monkeypatch.setattr(mm, "brentq_lanes", fail_solver)
     with pytest.raises(mm.ChemicalPotentialError) as caught:
         mm.dpb_chemPot_vs_temp(np.array([300.0]), 1000.0, 1.01, 0.0, 1.0)
     assert caught.value.temperature == 300.0
@@ -288,3 +293,28 @@ def test_an_intrinsic_root_between_two_floats_is_reported_as_unrepresentable(
         mm.dpb_chemPot_diagnostics(np.array([temperature]), gap, mass, gap / 2, 1.0)
     mu = gap / 2
     assert np.spacing(mu) / temperature > 1e-12
+
+
+@pytest.mark.parametrize(
+    "parameters",
+    [
+        ("spb", -2.0, -100.0),
+        ("spb", 0.3, 2500.0),
+        ("dpb", 1000.0, 1.01, 0.0, 1.0),
+        ("dpb", 300.0, -0.5, 150.0, 2.0),
+        ("dpb", 2860.0, 3.0, 2900.0, 6.0),
+        ("dpb", 40.0, 1.0, 0.0, 0.5),
+    ],
+)
+def test_solving_temperatures_together_gives_each_alone_to_the_bit(parameters):
+    # All temperatures are solved at once; each must keep the root of a solve on its own.
+    model, *values = parameters
+    solve = mm.spb_chemPot_diagnostics if model == "spb" else mm.dpb_chemPot_diagnostics
+    temperatures = np.array([800.0, 2.0, 50.0, 300.0, 2.0, 0.5, 1200.0, 77.0])
+    together = solve(temperatures, *values)
+    for index, temperature in enumerate(temperatures):
+        alone = solve(np.array([temperature]), *values)
+        assert alone.chemical_potential.tobytes() == together.chemical_potential[[index]].tobytes()
+        assert (
+            alone.normalized_residual.tobytes() == together.normalized_residual[[index]].tobytes()
+        )

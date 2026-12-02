@@ -2,15 +2,21 @@ import contextlib
 import contextvars
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
+from functools import partial
 from importlib import resources
+from math import exp
 from typing import Any
 
 import numpy as np
-from scipy.optimize import brentq
 from scipy.special import expit
 
 from seeband_core import constants
-from seeband_core.fermi_integrals import fermi_integral, scaled_fermi_integral
+from seeband_core.fermi_integrals import (
+    fermi_integral,
+    scaled_fermi_integral,
+    scaled_fermi_integrals,
+)
+from seeband_core.lane_roots import brentq_lanes
 from seeband_core.model_scales import BOLTZMANN_EV_PER_K
 
 """
@@ -468,10 +474,7 @@ def _solve_chemical_potential(
         raise ChemicalPotentialError(None, "nonfinite density parameters")
 
     unique, inverse = np.unique(temperatures, return_inverse=True)
-    roots = np.empty_like(unique)
-    residuals = np.empty_like(unique)
     intrinsic_gap = gap if mass > 0 and target == 0 else None
-    offsets = np.empty_like(unique)
     if intrinsic_gap is not None:
         center = intrinsic_gap / 2
     elif gap is not None and abs(fermi_energy - gap) < abs(fermi_energy):
@@ -487,106 +490,285 @@ def _solve_chemical_potential(
         return _converged(
             np.full_like(temperatures, center), np.zeros_like(temperatures), temperatures.shape
         )
-    for index, temp in enumerate(unique):
-
-        def intrinsic_balance(mu: float, offset: float, temperature: float) -> float:
-            assert intrinsic_gap is not None
-            x1, x2 = -mu / temperature, (mu - intrinsic_gap) / temperature
-            # In the doubly dilute regime the two large reduced potentials
-            # differ by just twice the displacement from the center.
-            log_scale_ratio = 2 * offset if x1 <= 0 and x2 <= 0 else min(x2, 0.0) - min(x1, 0.0)
-            log_density_ratio = (
-                1.5 * np.log(effective_mass)
-                + log_scale_ratio
-                + np.log(scaled_fermi_integral(0.5, x2) / scaled_fermi_integral(0.5, x1))
-            )
-            # (n-p)/(n+p) = tanh(log(n/p)/2), including when n and p round to zero.
-            return float(np.tanh(log_density_ratio / 2))
-
-        def edge_offsets(eta: float, temperature: float = float(temp)) -> tuple[float, float]:
-            """μ and μ − E_g, each formed from the solver's own coordinate in one rounding."""
-            shift = eta * temperature
-            return center + shift, (center - (0.0 if gap is None else gap)) + shift
-
-        def balance(eta: float, temperature: float = float(temp)) -> float:
-            with np.errstate(over="ignore", under="ignore", invalid="ignore"):
-                mu, offset = edge_offsets(eta, temperature)
-                if intrinsic_gap is not None and np.isfinite(mu):
-                    return intrinsic_balance(mu, eta, temperature)
-                first = spb_carCon(mu, mass if gap is None else -1, temperature)
-                second = 0.0 if gap is None else spb_carCon(offset, effective_mass, temperature)
-                density = first if gap is None else -first + np.sign(mass) * second
-                scale = max(abs(first) + abs(second), abs(target))
-                if not np.isfinite(scale) or scale <= 0 or not np.isfinite(mu):
-                    raise ChemicalPotentialError(
-                        temperature, "density scale is not finite and positive"
-                    )
-                if scale < np.finfo(float).tiny:
-                    raise ChemicalPotentialError(
-                        temperature, "subnormal density scale cannot certify relative precision"
-                    )
-                return float((density - target) / scale)
-
-        width = max(1.0, abs(fermi_energy / temp), 0.0 if gap is None else abs(gap / temp))
-        try:
-            for _ in range(128):
-                left, right = balance(-width), balance(width)
-                if left == 0 or right == 0 or np.sign(left) != np.sign(right):
-                    break
-                width *= 2
-            else:
-                raise ChemicalPotentialError(float(temp), "could not bracket density balance")
-            eta = brentq(
-                balance,
-                -width,
-                width,
-                xtol=np.nextafter(0.0, 1.0),
-                rtol=4 * np.finfo(float).eps,
-                maxiter=256,
-            )
-            mu, offset = (float(value) for value in edge_offsets(eta))
-            # Set when the root lies between two adjacent floats: no binary64 μ can meet the
-            # tolerance, which is a limit of the representation, not a failed solve.
-            unrepresentable = False
-            if intrinsic_gap is None:
-                residual = abs(balance(eta))
-                if not residual <= 1e-12:
-                    unrepresentable = np.sign(balance(float(np.nextafter(eta, -np.inf)))) != (
-                        np.sign(balance(float(np.nextafter(eta, np.inf))))
-                    )
-            else:
-                candidates = (mu, float(np.nextafter(mu, -np.inf)), float(np.nextafter(mu, np.inf)))
-                signed = [
-                    intrinsic_balance(candidate, (candidate - center) / temp, temp)
-                    for candidate in candidates
-                ]
-                residual, mu = min(
-                    (abs(value), candidate)
-                    for value, candidate in zip(signed, candidates, strict=True)
-                )
-                unrepresentable = np.sign(signed[1]) != np.sign(signed[2])
-                offset = mu - intrinsic_gap
-        except ChemicalPotentialError:
-            raise
-        except (ValueError, RuntimeError, OverflowError) as exc:
-            raise ChemicalPotentialError(float(temp), "bracketed density solve failed") from exc
-        if not np.isfinite(residual) or residual > 1e-12:
-            raise ChemicalPotentialError(
-                float(temp),
-                "no representable chemical potential meets the density tolerance"
-                if unrepresentable and np.isfinite(residual)
-                else "density residual exceeds tolerance",
-                residual,
-            )
-        roots[index] = mu
-        residuals[index] = residual
-        offsets[index] = offset
+    balance = _DensityBalance(
+        unique, mass, fermi_energy, gap, effective_mass, target, center, intrinsic_gap
+    )
+    roots, residuals, offsets = balance.solve()
     return _converged(
         roots[inverse],
         residuals[inverse],
         temperatures.shape,
         None if gap is None else offsets[inverse],
     )
+
+
+def _band_density(
+    potential: np.ndarray, mass_sign: float, prefactor: np.ndarray, temperature: np.ndarray
+) -> np.ndarray:
+    """`spb_carCon` at each temperature, to the last bit, with its prefactor already computed."""
+    reduced = np.asarray(mass_sign * potential / temperature, dtype=float)
+    density = np.empty_like(reduced)
+    dilute = reduced < -700.0
+    if dilute.any():
+        # Restore occupation after applying the physical density prefactor.
+        x = reduced[dilute]
+        half = np.exp(x / 2)
+        density[dilute] = (prefactor[dilute] * 1e-6 * scaled_fermi_integrals(0.5, x) * half) * half
+    rest = ~dilute
+    x = reduced[rest]
+    integral = scaled_fermi_integrals(0.5, x)
+    occupied = np.array([1.0 if value >= 0.0 else exp(value) for value in x])
+    integral = np.where(x >= 0.0, integral, occupied * integral)
+    density[rest] = prefactor[rest] * integral * 1e-6
+    return density
+
+
+class _DensityBalance:
+    """The signed density balance at many temperatures, solved for μ at each at once.
+
+    Each temperature keeps its own bracket and its own Brent iteration, as a solve of that
+    temperature alone would, and gets the same root to the last bit. Only the loop over the
+    temperatures runs in numpy. A temperature that fails keeps its first error, and the lowest
+    such temperature's error is raised, as a solve in increasing temperature would raise it.
+    """
+
+    def __init__(
+        self,
+        temperatures: np.ndarray,
+        mass: float,
+        fermi_energy: float,
+        gap: float | None,
+        effective_mass: float,
+        target: float,
+        center: float,
+        intrinsic_gap: float | None,
+    ) -> None:
+        self.temperatures = temperatures
+        self.mass = mass
+        self.fermi_energy = fermi_energy
+        self.gap = gap
+        self.effective_mass = effective_mass
+        self.target = target
+        self.center = center
+        self.intrinsic_gap = intrinsic_gap
+        self.first_mass = mass if gap is None else -1
+        self.first_prefactor = self._prefactor(self.first_mass)
+        self.second_prefactor = None if gap is None else self._prefactor(effective_mass)
+        self.failures: dict[int, ChemicalPotentialError] = {}
+
+    def _prefactor(self, mass: float) -> np.ndarray:
+        # Each power on its own scalar, as `spb_carCon` takes it: numpy's array power can differ
+        # from the scalar one in the last bit.
+        base = 2 * np.abs(mass) * me * kB * self.temperatures / h**2
+        return 4 * np.pi * np.array([np.float64(value) ** 1.5 for value in base])
+
+    def _fail(self, lanes: np.ndarray, error: Callable[[float], ChemicalPotentialError]) -> None:
+        for lane in lanes:
+            self.failures.setdefault(int(lane), error(float(self.temperatures[lane])))
+
+    def edge_offsets(self, eta: np.ndarray, lanes: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """μ and μ − E_g, each formed from the solver's own coordinate in one rounding."""
+        shift = eta * self.temperatures[lanes]
+        return self.center + shift, (self.center - (0.0 if self.gap is None else self.gap)) + shift
+
+    def intrinsic(self, mu: np.ndarray, offset: np.ndarray, temperature: np.ndarray) -> np.ndarray:
+        assert self.intrinsic_gap is not None
+        x1, x2 = -mu / temperature, (mu - self.intrinsic_gap) / temperature
+        # In the doubly dilute regime the two large reduced potentials
+        # differ by just twice the displacement from the center.
+        log_scale_ratio = np.where((x1 <= 0) & (x2 <= 0), 2 * offset, _min_zero(x2) - _min_zero(x1))
+        log_density_ratio = (
+            1.5 * np.log(self.effective_mass)
+            + log_scale_ratio
+            + np.log(scaled_fermi_integrals(0.5, x2) / scaled_fermi_integrals(0.5, x1))
+        )
+        # (n-p)/(n+p) = tanh(log(n/p)/2), including when n and p round to zero.
+        return np.asarray(np.tanh(log_density_ratio / 2), dtype=float)
+
+    def __call__(self, eta: np.ndarray, lanes: np.ndarray) -> np.ndarray:
+        """The normalized balance at η = (μ − center)/T; NaN where a temperature failed."""
+        temperature = self.temperatures[lanes]
+        values = np.full(len(lanes), np.nan)
+        with np.errstate(over="ignore", under="ignore", invalid="ignore", divide="ignore"):
+            mu, offset = self.edge_offsets(eta, lanes)
+            density_lanes = np.ones(len(lanes), dtype=bool)
+            if self.intrinsic_gap is not None:
+                finite = np.isfinite(mu)
+                values[finite] = self.intrinsic(mu[finite], eta[finite], temperature[finite])
+                density_lanes = ~finite
+            if not density_lanes.any():
+                return values
+            mu, offset, temperature = (
+                mu[density_lanes],
+                offset[density_lanes],
+                temperature[density_lanes],
+            )
+            numbers = lanes[density_lanes]
+            first = _band_density(
+                mu, np.sign(self.first_mass), self.first_prefactor[numbers], temperature
+            )
+            if self.second_prefactor is None:
+                second = np.zeros_like(first)
+                density = first
+            else:
+                second = _band_density(
+                    offset,
+                    np.sign(self.effective_mass),
+                    self.second_prefactor[numbers],
+                    temperature,
+                )
+                density = -first + np.sign(self.mass) * second
+            total = np.abs(first) + np.abs(second)
+            scale = np.where(abs(self.target) > total, abs(self.target), total)
+            balance = (density - self.target) / scale
+        unscaled = ~np.isfinite(scale) | (scale <= 0) | ~np.isfinite(mu)
+        subnormal = ~unscaled & (scale < np.finfo(float).tiny)
+        self._fail(
+            numbers[unscaled],
+            lambda t: ChemicalPotentialError(t, "density scale is not finite and positive"),
+        )
+        self._fail(
+            numbers[subnormal],
+            lambda t: ChemicalPotentialError(
+                t, "subnormal density scale cannot certify relative precision"
+            ),
+        )
+        values[density_lanes] = np.where(unscaled | subnormal, np.nan, balance)
+        return values
+
+    def _kept(self, lanes: np.ndarray) -> np.ndarray:
+        """Which of these temperatures have not failed."""
+        return np.array([int(lane) not in self.failures for lane in lanes], dtype=bool)
+
+    def _open(self, lanes: np.ndarray) -> np.ndarray:
+        return np.asarray(lanes[self._kept(lanes)])
+
+    def solve(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        size = len(self.temperatures)
+        temperatures = self.temperatures
+        width = np.maximum(1.0, np.abs(self.fermi_energy / temperatures))
+        if self.gap is not None:
+            width = np.maximum(width, np.abs(self.gap / temperatures))
+        lower, upper = np.full(size, np.nan), np.full(size, np.nan)
+        lower_value, upper_value = np.full(size, np.nan), np.full(size, np.nan)
+        pending = np.arange(size)
+        for _ in range(128):
+            left = self(-width[pending], pending)
+            kept = self._kept(pending)
+            pending, left = pending[kept], left[kept]
+            right = self(width[pending], pending)
+            kept = self._kept(pending)
+            pending, left, right = pending[kept], left[kept], right[kept]
+            bracketed = (left == 0) | (right == 0) | (np.sign(left) != np.sign(right))
+            found = pending[bracketed]
+            lower[found], upper[found] = -width[found], width[found]
+            lower_value[found], upper_value[found] = left[bracketed], right[bracketed]
+            pending = pending[~bracketed]
+            width[pending] *= 2
+            if pending.size == 0:
+                break
+        self._fail(
+            pending, lambda t: ChemicalPotentialError(t, "could not bracket density balance")
+        )
+
+        solvable = self._open(np.arange(size))
+        found = brentq_lanes(
+            self,
+            lower[solvable],
+            upper[solvable],
+            lower_value[solvable],
+            upper_value[solvable],
+            lanes=solvable,
+            xtol=np.nextafter(0.0, 1.0),
+            rtol=4 * np.finfo(float).eps,
+            maxiter=256,
+        )
+        for lane, failure in zip(solvable, found.failure, strict=True):
+            if failure:
+                # As from brentq: NaN raises a ValueError, running out of steps a RuntimeError.
+                kind = RuntimeError if failure == "maxiter" else ValueError
+                self._fail(np.array([lane]), partial(_caused_by, kind(_BRENT_FAILURES[failure])))
+        eta = np.full(size, np.nan)
+        eta[solvable] = found.root
+        solved = self._open(solvable)
+        roots, residuals, offsets = self._certify(eta[solved], solved)
+
+        if self.failures:
+            raise self.failures[min(self.failures)]
+        result_roots = np.empty(size)
+        result_residuals = np.empty(size)
+        result_offsets = np.empty(size)
+        result_roots[solved], result_residuals[solved], result_offsets[solved] = (
+            roots,
+            residuals,
+            offsets,
+        )
+        return result_roots, result_residuals, result_offsets
+
+    def _certify(
+        self, eta: np.ndarray, lanes: np.ndarray
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Check each root against the unchanged density equation, as a fresh solve does."""
+        mu, offset = self.edge_offsets(eta, lanes)
+        temperature = self.temperatures[lanes]
+        if self.intrinsic_gap is None:
+            residual = np.abs(self(eta, lanes))
+            unrepresentable = np.zeros(len(lanes), dtype=bool)
+            loose = ~(residual <= 1e-12) & self._kept(lanes)
+            if loose.any():
+                # A root between two adjacent floats: no binary64 μ can meet the tolerance, a
+                # limit of the representation, not a failed solve.
+                below = self(np.nextafter(eta[loose], -np.inf), lanes[loose])
+                above = self(np.nextafter(eta[loose], np.inf), lanes[loose])
+                unrepresentable[loose] = np.sign(below) != np.sign(above)
+        else:
+            candidates = (mu, np.nextafter(mu, -np.inf), np.nextafter(mu, np.inf))
+            signed = [
+                self.intrinsic(candidate, (candidate - self.center) / temperature, temperature)
+                for candidate in candidates
+            ]
+            residual, mu = np.abs(signed[0]), candidates[0]
+            for value, candidate in zip(signed[1:], candidates[1:], strict=True):
+                # The smallest residual, and of equal ones the lowest μ, as `min` of the tuples.
+                magnitude = np.abs(value)
+                better = (magnitude < residual) | ((magnitude == residual) & (candidate < mu))
+                residual = np.where(better, magnitude, residual)
+                mu = np.where(better, candidate, mu)
+            unrepresentable = np.sign(signed[1]) != np.sign(signed[2])
+            offset = mu - self.intrinsic_gap
+        loose = ~np.isfinite(residual) | (residual > 1e-12)
+        for index in np.flatnonzero(loose):
+            lane = int(lanes[index])
+            lane_residual = float(residual[index])
+            self.failures.setdefault(
+                lane,
+                ChemicalPotentialError(
+                    float(self.temperatures[lane]),
+                    "no representable chemical potential meets the density tolerance"
+                    if unrepresentable[index] and np.isfinite(lane_residual)
+                    else "density residual exceeds tolerance",
+                    lane_residual,
+                ),
+            )
+        return mu, residual, offset
+
+
+_BRENT_FAILURES = {
+    "nan": "the density balance is NaN; solver cannot continue",
+    "sign": "the density balance has one sign at both ends of the bracket",
+    "maxiter": "the density solve did not converge in 256 iterations",
+}
+
+
+def _caused_by(cause: Exception, temperature: float) -> ChemicalPotentialError:
+    error = ChemicalPotentialError(temperature, "bracketed density solve failed")
+    error.__cause__ = cause
+    return error
+
+
+def _min_zero(values: np.ndarray) -> np.ndarray:
+    """min(value, 0.0) for each value, as Python's `min` takes it, NaN and -0.0 included."""
+    return np.where(0.0 < values, 0.0, values)
 
 
 def spb_chemPot_diagnostics(
@@ -621,9 +803,7 @@ def dpb_chemPot_vs_temp(
 
 
 def _scaled_integrals(order: float, reduced: np.ndarray) -> np.ndarray:
-    return np.fromiter(
-        (scaled_fermi_integral(order, float(x)) for x in reduced), dtype=float, count=len(reduced)
-    )
+    return scaled_fermi_integrals(order, np.asarray(reduced, dtype=float))
 
 
 def _band_seebeck(reduced: np.ndarray, mass_sign: float) -> np.ndarray:

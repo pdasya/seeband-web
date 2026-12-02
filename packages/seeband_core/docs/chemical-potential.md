@@ -55,11 +55,17 @@ parabolic-band balance; they still await physicist confirmation (#106).
 
 ## Numerical checks
 
-The solver uses `scipy.optimize.brentq` on the signed normalized balance,
+The solver uses Brent's method on the signed normalized balance,
 starting with a symmetric reduced-energy bracket spanning the temperature,
 Fermi energy and band-offset scales, and expanding until signs differ.
 Each unique temperature is solved independently. Temperatures are sorted
 and deduplicated, then roots and diagnostics return in the caller's order.
+All temperatures step together: `lane_roots.brentq_lanes` takes the steps of
+`scipy.optimize.brentq` for each bracket in the same floating-point
+operations, and `fermi_integrals.scaled_fermi_integrals` evaluates the
+balance at every open temperature at once, so each root is the one a
+`brentq` solve of that temperature alone finds, to the last bit. Where
+several temperatures fail, the error of the lowest one is raised.
 Changing temperature order or solving a point alone must change μ by no
 more than 1e-9 K.
 

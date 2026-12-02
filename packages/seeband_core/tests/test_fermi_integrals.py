@@ -1,8 +1,13 @@
 import math
 
 import mpmath
+import numpy as np
 import pytest
-from seeband_core.fermi_integrals import fermi_integral, scaled_fermi_integral
+from seeband_core.fermi_integrals import (
+    fermi_integral,
+    scaled_fermi_integral,
+    scaled_fermi_integrals,
+)
 
 
 @pytest.mark.parametrize("order", [-0.5, 0.0, 0.25, 0.5, 1.0, 2.0, 3.5])
@@ -84,3 +89,17 @@ def test_half_order_derivative_is_smooth(eta: float) -> None:
         2 * half_step
     )
     assert derivative == pytest.approx(0.5 * fermi_integral(-0.5, eta), rel=1e-8, abs=0.0)
+
+
+@pytest.mark.parametrize("order", [-0.5, 0.0, 0.5, 1.0, 2.0, 3.5, 4.0])
+def test_array_integrals_are_the_scalar_ones_to_the_bit(order: float) -> None:
+    rng = np.random.default_rng(5)
+    reduced = np.concatenate(
+        [
+            rng.uniform(-80.0, 150.0, 4000),
+            rng.normal(0.0, 4.0, 4000),
+            [0.0, -0.0, 48.0, -38.0, 8.0, np.inf, -np.inf, 1e-310, -1e-310, 700.0, -700.0],
+        ]
+    )
+    scalar = np.array([scaled_fermi_integral(order, float(value)) for value in reduced])
+    assert scaled_fermi_integrals(order, reduced).tobytes() == scalar.tobytes()
