@@ -9,8 +9,9 @@ statuses say what the fit can tell, and no more:
   never reaches m1.
 - `at_bound`: it ended at a bound, which may be what set it.
 - `not_assessed` also when the fit cannot tell: its stage had no more points than parameters to
-  fit, or a legacy stage error is not finite, which scipy gives when it cannot estimate a
-  covariance at all. The values may then fit the data exactly.
+  fit (for a joint fit without stages, all its points against all its free parameters), or a
+  legacy stage error is not finite, which scipy gives when it cannot estimate a covariance at
+  all. The values may then fit the data exactly.
 - `not_determined`: the data do not depend on it. Either the solver saw no effect of it on its
   data (a legacy stage error of exactly 0, from a Jacobian column of zeros, or an unidentified
   parameter of the verified method), or it is the DPB Fermi energy in a positive gap,
@@ -105,6 +106,16 @@ def _without_spare_points(
     and nothing in it can tell how well the data determine them.
     """
     found: set[str] = set()
+    if not fit_mode.stages:
+        # A joint fit (three bands) has no stages: all its points fit all its free parameters.
+        free = [
+            spec.name
+            for spec in fit_mode.parameters
+            if spec.role == "fitted" and spec.name in active and spec.name not in held
+        ]
+        if free and sum(points.values()) <= len(free):
+            found.update(free)
+        return found
     for stage in fit_mode.stages:
         free = [name for name in stage.parameters if name in active and name not in held]
         if free and points.get(stage.quantity, 0) <= len(free):

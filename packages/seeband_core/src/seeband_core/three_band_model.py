@@ -35,6 +35,7 @@ from seeband_core.band_composition import (
     ParabolicBand,
     UnsupportedCompositionError,
     composition_curves,
+    fermi_energy_in_gap,
     near_coincident_edges,
 )
 from seeband_core.band_models import LORENZ_CURVE, lorenz_limit_curves
@@ -106,6 +107,7 @@ class _OutsideDomain(Exception):
 _DOMAIN_ERRORS: tuple[type[Exception], ...] = (_OutsideDomain,)
 
 NEAR_COINCIDENT_EDGES = "three_band_near_coincident_edges"
+FERMI_ENERGY_IN_GAP = "three_band_fermi_energy_in_gap"
 _ALL_KINDS: tuple[CurveKind, ...] = (
     "measured",
     "seebeck",
@@ -256,6 +258,20 @@ def _near_coincident_issue(mode_ids: tuple[str, ...]) -> KnownIssue:
     )
 
 
+def _in_gap_issue(mode_ids: tuple[str, ...]) -> KnownIssue:
+    return KnownIssue(
+        id=FERMI_ENERGY_IN_GAP,
+        severity="caution",
+        fixed_by="#282",
+        fit_modes=mode_ids,
+        curve_kinds=_ALL_KINDS,
+        affects_fit=True,
+        explanation="The bands are of both types and the 0 K Fermi energy fills none of them, "
+        "edges included. The excess is then zero at every such Fermi energy, so with the other "
+        "parameters fixed, transport cannot tell them apart.",
+    )
+
+
 def describe_three_bands() -> ModelDescription:
     modes = []
     quantities: dict[str, tuple[Quantity, ...]] = {
@@ -263,7 +279,7 @@ def describe_three_bands() -> ModelDescription:
         "tpb_s_rho": ("seebeck", "resistivity"),
         "tpb_s_rho_rh": ("seebeck", "resistivity", "hall"),
     }
-    issue = _near_coincident_issue(tuple(quantities))
+    issues = (_near_coincident_issue(tuple(quantities)), _in_gap_issue(tuple(quantities)))
     for mode_id, observed in quantities.items():
         only_s = mode_id == "tpb_s"
         kinds = _S_ONLY_KINDS if only_s else _ALL_KINDS
@@ -286,7 +302,7 @@ def describe_three_bands() -> ModelDescription:
                 scattering=SCATTERING,
                 default_scattering="acPh",
                 curve_kinds=kinds,
-                known_issues=(issue,),
+                known_issues=issues,
                 unavailable_curves=unavailable,
                 # No Hall data, no absolute mass: carrier concentrations follow the assumed m₁.
                 relative_curve_kinds=()
@@ -339,10 +355,13 @@ def composition_from(
 def _issues(
     composition: BandComposition, temperature_k: np.ndarray, extrapolated: bool = False
 ) -> tuple[str, ...]:
-    """The near-coincident caution at the highest temperature's energy scale, and extrapolation."""
+    """The near-coincident caution at the highest temperature's energy scale, the in-gap Fermi
+    energy, and extrapolation."""
     issues = []
     if near_coincident_edges(composition, float(np.max(temperature_k))):
         issues.append(NEAR_COINCIDENT_EDGES)
+    if fermi_energy_in_gap(composition):
+        issues.append(FERMI_ENERGY_IN_GAP)
     if extrapolated:
         issues.append("interpolation_extrapolates")
     return tuple(issues)
@@ -695,8 +714,14 @@ class _JointFit:
                 # A rank-deficient direction or a relative error above 100 %: both mean the data
                 # do not determine a parameter. The rank ratio of an exact flat direction can sit
                 # at the noise floor of the difference Jacobian, so the error rule backs it up.
-                if undetermined:
-                    status = "not_determined"
+            # A free E_F in the gap of mixed bands sits on an exact plateau of every curve, which a
+            # local assessment at the plateau's noise floor need not see.
+            if "fermi_energy" in self.free and fermi_energy_in_gap(
+                composition_from(self.request.band_structure, values)
+            ):
+                undetermined = tuple(dict.fromkeys((*undetermined, "fermi_energy")))
+            if undetermined:
+                status = "not_determined"
         residuals = {
             q: ResidualDiagnostics(
                 float(np.linalg.norm(d) / np.sqrt(len(d))),
@@ -775,6 +800,7 @@ class _JointFit:
 __all__ = [
     "ALGORITHM",
     "MODEL_ID",
+    "FERMI_ENERGY_IN_GAP",
     "NEAR_COINCIDENT_EDGES",
     "DEFAULT_ERROR_SCALES",
     "ThreeBandModel",

@@ -631,12 +631,16 @@ export const STRINGS = {
       "L = κ_e/(σT). It tends to L₀ = π²/3 (k_B/e)² = 2.44 × 10⁻⁸ W·Ω/K² for a degenerate band, and for a nondegenerate one to 2 (k_B/e)² = 1.49 × 10⁻⁸ W·Ω/K² with acoustic phonons or alloy disorder and to 4 (k_B/e)² = 2.97 × 10⁻⁸ W·Ω/K² with ionized impurities.",
     lorenzTwoBandsNote:
       "The solid line is L = w₁L₁ + w₂L₂, each band's own L, the dashed lines, weighted by wᵢ = σᵢ/σ. It leaves out the bipolar heat current. The grey lines are one band's degenerate and nondegenerate limits.",
+    lorenzThreeBandsNote:
+      "The solid line is L = w₁L₁ + w₂L₂ + w₃L₃, each band's own L, the dashed lines, weighted by wᵢ = σᵢ/σ. It leaves out the bipolar heat current. The grey lines are one band's degenerate and nondegenerate limits.",
     thermalConductivityNote:
       "The electronic part only, without the bipolar part; the lattice part is not modelled. The dashed line uses the constant L₀ = 2.44 × 10⁻⁸ W·Ω/K² with the same σ, for comparison.",
     carrierConcentrationDescription:
       "Chart of the carrier concentration of each band against temperature. Electron densities are positive and hole densities negative.",
     carrierConcentrationRelative:
       "With no R_H data, n uses m₁ = 1, so its size is not measured. Compare the bands, not the values.",
+    carrierConcentrationRelativeThreeBands:
+      "With no R_H data, n uses the m₁ you set, so its size is not measured. Compare the bands, not the values.",
     band1: "band 1",
     band2: "band 2",
     band3: "band 3",
@@ -980,6 +984,8 @@ export const STRINGS = {
         "Signed-mass DPB weighs band 2 for ionized impurities with the acoustic-phonon mass law, B·N₂/N₁·m₁/m₂, and B's default bounds keep it near 1. Equal impurity scattering in both bands needs B = (m₂/m₁)². Widen B's bounds, or use explicit band configurations, to fit that weight. S-only fixes B at 1.",
       "known_issue.interpolation_extrapolates":
         "Interpolation made up points beyond the data, and they count in the RMSE and in a fit.",
+      "known_issue.three_band_fermi_energy_in_gap":
+        "The bands are of both types and the 0 K Fermi energy fills none of them. The transport data cannot determine where E_F is in this gap: with the other parameters fixed, every value in it gives the same S, ρ and R_H.",
       "known_issue.three_band_near_coincident_edges":
         "All three bands are of one type, with edges closer than the energy of the highest temperature. Their masses, weights and any amplitude can trade off almost freely, so the data may not set them separately.",
     },

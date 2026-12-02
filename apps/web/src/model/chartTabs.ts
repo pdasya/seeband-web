@@ -583,7 +583,12 @@ function lorenzView(
     yAxisTitle: text.axes.lorenz,
     description: text.lorenzDescription,
     // Why the total can lie above both bands, and what one band tends to.
-    note: bands ? text.lorenzTwoBandsNote : text.lorenzNote,
+    note:
+      derived?.curves[LORENZ_BAND_3] !== undefined
+        ? text.lorenzThreeBandsNote
+        : bands
+          ? text.lorenzTwoBandsNote
+          : text.lorenzNote,
   });
 }
 
@@ -612,7 +617,11 @@ function carrierConcentrationView(
     ],
     yAxisTitle: text.axes.carrierConcentration,
     description: text.carrierConcentrationDescription,
-    note: relative ? text.carrierConcentrationRelative : null,
+    note: relative
+      ? derived?.curves[CARRIERS_BAND_3] !== undefined
+        ? text.carrierConcentrationRelativeThreeBands
+        : text.carrierConcentrationRelative
+      : null,
   });
 }
 

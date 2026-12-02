@@ -3397,6 +3397,26 @@
                                   ],
                                   "columns": [],
                                   "affects_fit": true
+                                },
+                                {
+                                  "id": "three_band_fermi_energy_in_gap",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.three_band_fermi_energy_in_gap",
+                                  "fixed_by": "#282",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured",
+                                    "seebeck",
+                                    "seebeck_by_band",
+                                    "chemical_potential",
+                                    "electrical_conductivity",
+                                    "electrical_conductivity_by_band",
+                                    "thermal_conductivity",
+                                    "carrier_concentration_by_band",
+                                    "lorenz_number"
+                                  ],
+                                  "columns": [],
+                                  "affects_fit": true
                                 }
                               ],
                               "stages": [],
@@ -3945,6 +3965,26 @@
                                   "id": "three_band_near_coincident_edges",
                                   "severity": "caution",
                                   "message_key": "known_issue.three_band_near_coincident_edges",
+                                  "fixed_by": "#282",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured",
+                                    "seebeck",
+                                    "seebeck_by_band",
+                                    "chemical_potential",
+                                    "electrical_conductivity",
+                                    "electrical_conductivity_by_band",
+                                    "thermal_conductivity",
+                                    "carrier_concentration_by_band",
+                                    "lorenz_number"
+                                  ],
+                                  "columns": [],
+                                  "affects_fit": true
+                                },
+                                {
+                                  "id": "three_band_fermi_energy_in_gap",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.three_band_fermi_energy_in_gap",
                                   "fixed_by": "#282",
                                   "scattering": [],
                                   "curve_kinds": [
@@ -4513,6 +4553,26 @@
                                   "id": "three_band_near_coincident_edges",
                                   "severity": "caution",
                                   "message_key": "known_issue.three_band_near_coincident_edges",
+                                  "fixed_by": "#282",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured",
+                                    "seebeck",
+                                    "seebeck_by_band",
+                                    "chemical_potential",
+                                    "electrical_conductivity",
+                                    "electrical_conductivity_by_band",
+                                    "thermal_conductivity",
+                                    "carrier_concentration_by_band",
+                                    "lorenz_number"
+                                  ],
+                                  "columns": [],
+                                  "affects_fit": true
+                                },
+                                {
+                                  "id": "three_band_fermi_energy_in_gap",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.three_band_fermi_energy_in_gap",
                                   "fixed_by": "#282",
                                   "scattering": [],
                                   "curve_kinds": [

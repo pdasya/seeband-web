@@ -283,6 +283,11 @@ summed density of states and weight. Near coincident edges these directions
 can be close to flat. When all bands are of one type and their edges lie
 within a given energy scale, the core lists them so that a result can carry a
 caution. A coincident pair next to a band at another edge is not flagged.
+With bands of both types and a 0 K Fermi energy that fills none of them,
+$s_i(E_F-E_i)\le 0$ for every band, edges included, the excess is zero for
+every such $E_F$, so μ(T) and every curve are the same throughout that gap, as
+for DPB. The result then carries `three_band_fermi_energy_in_gap`, and a
+converged fit with $E_F$ free there reports $E_F$ as not determined.
 
 **How three bands are fitted.** The fit, `joint-least-squares-v1`, minimises
 $\chi^2=\sum_q\sum_k\left[(y^{\rm model}_{qk}-y^{\rm meas}_{qk})/u_q\right]^2$
@@ -294,7 +299,7 @@ the inverse of the verified two-band fit's fixed scales. They weigh S, ρ and
 $R_H$ against each other, so the result rests on them: this is a scaled
 least-squares fit, not one weighted by measured uncertainties, which the data
 do not carry yet. The fit records the scales it used and reports each
-quantity's share of $\chi^2$ with its RMSE.
+quantity's own sum in $\chi^2$ with its RMSE.
 $m_1$ is fitted only with Hall data, and $b_2$, $b_3$ and $r_i$ only with
 resistivity. Their default bounds, $b_i$ from 0.1 to 10 (in its logarithm)
 and $r_i$ from 0 to 10 ($T_\times$ up to 3000 K), are numerical search

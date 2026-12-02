@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- P36 (#282), review fixes: three bands of both types with a 0 K Fermi energy
+  that fills none of them, edges included, give the caution
+  `three_band_fermi_energy_in_gap`. Every such E_F gives the same curves, so a
+  converged fit with E_F free there reports `not_determined` and E_F
+  `not_determined`, as DPB's in-gap caution does. The joint fit now marks every
+  free parameter `not_assessed` when its points, all quantities together, are
+  no more than its free parameters. The 3 SPB Lorenz note gives
+  L = w₁L₁ + w₂L₂ + w₃L₃, and the relative carrier note says n uses the m₁ you
+  set. No calculated curve changes.
+
 - P36 (#282), app: Model offers **3 SPB**, three parabolic bands, with a row
   per band for its type (VB or CB) and valley count Nᵢ, by default VB, CB,
   VB with one valley each. Live curves, per-band S, n and L, the band diagram
@@ -26,7 +36,7 @@
   scattering, rᵢ = 0, is inside them. Fits take `error_scales`, the absolute
   error of one point of each quantity in SI units, by default the former fixed
   scales (1 µV/K, 0.01 µΩ·m, 10⁻¹⁰ m³/C); the result records them and reports
-  each quantity's share of χ².
+  each quantity's own χ² sum, Σ (residual / error scale)², beside the joint χ².
 
 - P36 (#282), API: three parabolic bands are the model `tpb`, offered through
   `parameterization=band_composition_v1` with a type and valley count for

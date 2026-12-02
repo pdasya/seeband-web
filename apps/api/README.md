@@ -451,14 +451,19 @@ absolute error scale per quantity before squaring, which `error_scales` sets in
 SI units (V/K, Ω·m, m³/C) and which defaults to 1e-6, 1e-8 and 1e-10. The
 scales weigh S, ρ and R_H against each other, so the result rests on them:
 `accepted.error_scales` records them, and `diagnostics.objectives` gives the
-joint χ² and each quantity's share. In S-only, bᵢ and the crossover ratios are
+joint χ² and each quantity's own sum. In S-only, bᵢ and the crossover ratios are
 held parameters that still set the band weights, as in the modes with ρ.
 A fit whose identifiability assessment finds a parameter not determined ends
 with status `not_determined` and the message "Parameters not uniquely
 determined". There is no initial guess and no stability diagnostic for three
 bands yet. A result may carry `three_band_near_coincident_edges`, a caution
 when all bands are of one type and their edges lie within the highest
-temperature's energy scale.
+temperature's energy scale. It may also carry `three_band_fermi_energy_in_gap`,
+a caution when the bands are of both types and the 0 K Fermi energy fills none
+of them, edges included: every such E_F gives the same curves, so a converged
+fit with E_F free there ends `not_determined`, with E_F `not_determined`. A
+joint fit whose points, all quantities together, are no more than its free
+parameters marks every free parameter `not_assessed`.
 
 `POST /api/dpb/migrate` converts one legacy parameter vector. Supply
 `parameters`, the absolute `m1` and both multiplicities; the reply supplies
