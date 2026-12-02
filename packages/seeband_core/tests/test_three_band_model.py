@@ -12,7 +12,9 @@ from seeband_core.model_interface import (
     Measurement,
 )
 from seeband_core.model_registry import _check
+from seeband_core.parameter_status import parameter_statuses
 from seeband_core.three_band_model import (
+    FERMI_ENERGY_IN_GAP,
     NEAR_COINCIDENT_EDGES,
     ThreeBandModel,
     composition_from,
@@ -382,3 +384,93 @@ def test_error_scales_weigh_the_quantities_and_are_reported():
     assert loose_s <= default.diagnostics.residuals["seebeck"].rmse
     with pytest.raises(ValueError, match="finite and positive"):
         fit({"seebeck": 0.0})
+
+
+# MIXED's VB edges are 0 and −400 K and its CB edge +600 K: E_F in [0, 600] K fills no band.
+IN_GAP = {k: v for k, v in TRUE.items() if not k.endswith("crossover_ratio") and k != "F"}
+IN_GAP = IN_GAP | {"fermi_energy": 100.0}
+
+
+@pytest.mark.parametrize(
+    "energy, flagged", [(0.0, True), (300.0, True), (600.0, True), (-1.0, False), (601.0, False)]
+)
+def test_a_fermi_energy_that_fills_no_band_is_flagged(energy, flagged):
+    result = curves("tpb_s_rho", parameters=TRUE | {"fermi_energy": energy})
+    assert (FERMI_ENERGY_IN_GAP in result.known_issues) is flagged
+
+
+def test_curves_do_not_depend_on_a_fermi_energy_in_the_gap():
+    low = curves("tpb_s_rho_rh", parameters=TRUE | {"fermi_energy": 1.0}).curves
+    high = curves("tpb_s_rho_rh", parameters=TRUE | {"fermi_energy": 599.0}).curves
+    for key in QUANTITY_KEYS.values():
+        np.testing.assert_allclose(low[key], high[key], rtol=1e-12, atol=0)
+
+
+def test_one_type_of_band_never_has_a_fermi_energy_in_a_gap():
+    structure = BandStructure(("vb", "vb", "vb"), (1, 1, 1))
+    parameters = TRUE | {"fermi_energy": -100.0, "b2.edge_offset_k": -300.0}
+    result = curves("tpb_s_rho", parameters=parameters, structure=structure)
+    assert FERMI_ENERGY_IN_GAP not in result.known_issues
+
+
+def test_a_fitted_fermi_energy_in_the_gap_is_not_determined():
+    request = FitRequest(
+        "tpb_s_rho",
+        measurements("tpb_s_rho", IN_GAP),
+        IN_GAP | {"fermi_energy": 250.0, "A": 4e4},
+        {"fermi_energy": Bounds(50, 550), "A": Bounds(1e3, 1e6)},
+        "acPh",
+        held=frozenset(set(IN_GAP) - {"fermi_energy", "A", "b1.mass_me"}),
+        band_structure=MIXED,
+    )
+    result = MODEL.fit(request)
+    assert result.status == "not_determined"
+    assert result.parameter_status["fermi_energy"] == "not_determined"
+    assert FERMI_ENERGY_IN_GAP in result.known_issues
+    assert result.parameters["A"] == pytest.approx(IN_GAP["A"], rel=1e-6)
+
+
+def test_a_joint_fit_with_no_spare_points_assesses_nothing():
+    """The joint fit has no stages, so all its points are weighed against all its free ones."""
+    mode = MODEL.describe().fit_mode("tpb_s")
+    start = {s.name: s.value_range.default for s in mode.parameters}
+    free = {"fermi_energy", "b2.edge_offset_k", "b3.edge_offset_k"}
+    held = {s.name for s in mode.parameters if s.role == "fitted"} - free
+
+    def statuses(points):
+        return parameter_statuses(
+            mode,
+            "acPh",
+            start,
+            start | {n: start[n] + 7.0 for n in free},
+            status="converged",
+            held=held,
+            at_bounds=(),
+            undetermined=(),
+            reached=None,
+            points={"seebeck": points},
+        )
+
+    assert {statuses(3)[n] for n in free} == {"not_assessed"}
+    assert {statuses(4)[n] for n in free} == {"estimated"}
+
+
+def test_an_in_gap_fermi_energy_is_not_determined_whatever_the_fit_status():
+    """As DPB's: the plateau is exact, so even a stalled fit can say that E_F is not determined."""
+    mode = MODEL.describe().fit_mode("tpb_s_rho")
+    start = {s.name: s.value_range.default for s in mode.parameters}
+    found = parameter_statuses(
+        mode,
+        "acPh",
+        start,
+        start | {"fermi_energy": 300.0, "A": 5e4},
+        status="stalled",
+        held=(),
+        at_bounds=(),
+        undetermined=(),
+        reached=None,
+        points={"seebeck": 20, "resistivity": 20},
+        fermi_energy_in_gap_of_bands=True,
+    )
+    assert found["fermi_energy"] == "not_determined"
+    assert found["A"] == "not_assessed"

@@ -1,22 +1,24 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
-import { MODELS } from "../../e2e/support/models";
+import { MODELS, THREE_BAND_MODELS } from "../../e2e/support/models";
 
 import type { BandDiagramResponse, CalcResponse } from "@/api/client";
 import {
   band2EdgeShown,
   bandGapForTab,
   chartTabView,
+  compositionEdgesForTab,
   derivedKind,
   drawsMeasuredCurves,
 } from "@/model/chartTabs";
 import type { FitModeDescription, ModelDescription } from "@/model/selection";
 import type { Quantity, SessionData } from "@/session/store";
 
-const modes = (MODELS.models as ModelDescription[]).flatMap(
-  ({ fit_modes }) => fit_modes,
-);
+const modes = [
+  ...(MODELS.models as ModelDescription[]),
+  ...(THREE_BAND_MODELS.models as ModelDescription[]),
+].flatMap(({ fit_modes }) => fit_modes);
 
 function mode(id: string): FitModeDescription {
   const found = modes.find((candidate) => candidate.id === id);
@@ -995,5 +997,80 @@ describe("a quantity tab with no data says why it has no curve", () => {
     expect(
       chartTabView("seebeck", mode("dpb_s"), loaded(), null, null).empty,
     ).toBeNull();
+  });
+});
+
+describe("three bands", () => {
+  const bands = [
+    { type: "vb", valleys: 1 },
+    { type: "cb", valleys: 1 },
+    { type: "vb", valleys: 1 },
+  ] as const;
+  const state = {
+    data: {},
+    interpolation: NO_INTERPOLATION,
+    energy: KELVIN,
+    parameterization: "band_composition_v1" as const,
+    bands,
+  };
+  const result = (curves: Record<string, number[]>): CalcResponse => ({
+    temperature_k: [100, 200],
+    curves,
+    known_issues: [],
+    rmse: {},
+  });
+
+  test("name each band by its type, and draw band 3 apart from the total", () => {
+    const view = chartTabView(
+      "lorenz_number",
+      mode("tpb_s_rho"),
+      state,
+      null,
+      result({
+        lorenz_number_w_ohm_per_k2: [2e-8, 2e-8],
+        lorenz_number_band_1_w_ohm_per_k2: [2e-8, 2e-8],
+        lorenz_number_band_2_w_ohm_per_k2: [2e-8, 2e-8],
+        lorenz_number_band_3_w_ohm_per_k2: [2e-8, 2e-8],
+      }),
+    );
+    expect(view.curves.map(({ label }) => label)).toEqual([
+      "L",
+      "band 1 (VB)",
+      "band 2 (CB)",
+      "band 3 (VB)",
+    ]);
+    expect(view.curves.map(({ color }) => color)).toEqual([
+      "blue",
+      "orange",
+      "teal",
+      "purple",
+    ]);
+    expect(view.note).toContain("w₃L₃");
+  });
+
+  test("μ has a line at each band's edge, named by its type", () => {
+    const view = chartTabView(
+      "chemical_potential",
+      mode("tpb_s_rho"),
+      { ...state, bandGapK: 500, bandEdgesK: [0, 500, -400] },
+      null,
+      answer({ chemical_potential_k: [-90] }),
+    );
+    expect(view.referenceLines).toEqual([
+      { value: 0, label: "band 1 top (VB)" },
+      { value: 500, label: "band 2 bottom (CB)" },
+      { value: -400, label: "band 3 top (VB)" },
+    ]);
+  });
+
+  test("μ's edges come from the current offsets, for that tab only", () => {
+    const tpb = mode("tpb_s_rho");
+    const parameters = {
+      tpb_s_rho: { "b2.edge_offset_k": 700, "b3.edge_offset_k": -250 },
+    };
+    expect(
+      compositionEdgesForTab("chemical_potential", tpb, parameters),
+    ).toEqual([0, 700, -250]);
+    expect(compositionEdgesForTab("seebeck", tpb, parameters)).toBeUndefined();
   });
 });
