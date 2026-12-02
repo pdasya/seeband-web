@@ -17,8 +17,8 @@ class LaneRoots:
     """Each bracket's root, and why a bracket has none.
 
     `failure` is "" where a root was found, "nan" where the function gave NaN, as for a lane it
-    failed itself, and "maxiter" where the iterations ran out: where `brentq` raises a ValueError
-    or a RuntimeError.
+    failed itself, "sign" where the ends' values have one sign, and "maxiter" where the iterations
+    ran out: where `brentq` raises a ValueError, or for "maxiter" a RuntimeError.
     """
 
     root: np.ndarray
@@ -60,6 +60,9 @@ def brentq_lanes(
         zero = ~done & (ends_value == 0)
         root[zero] = ends[zero]
         done |= zero
+    same_sign = ~done & (np.signbit(fpre) == np.signbit(fcur))
+    failure[same_sign] = "sign"
+    done |= same_sign
 
     for _ in range(maxiter):
         open_ = np.flatnonzero(~done)

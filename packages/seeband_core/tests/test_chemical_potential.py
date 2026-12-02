@@ -293,3 +293,28 @@ def test_an_intrinsic_root_between_two_floats_is_reported_as_unrepresentable(
         mm.dpb_chemPot_diagnostics(np.array([temperature]), gap, mass, gap / 2, 1.0)
     mu = gap / 2
     assert np.spacing(mu) / temperature > 1e-12
+
+
+@pytest.mark.parametrize(
+    "parameters",
+    [
+        ("spb", -2.0, -100.0),
+        ("spb", 0.3, 2500.0),
+        ("dpb", 1000.0, 1.01, 0.0, 1.0),
+        ("dpb", 300.0, -0.5, 150.0, 2.0),
+        ("dpb", 2860.0, 3.0, 2900.0, 6.0),
+        ("dpb", 40.0, 1.0, 0.0, 0.5),
+    ],
+)
+def test_solving_temperatures_together_gives_each_alone_to_the_bit(parameters):
+    # All temperatures are solved at once; each must keep the root of a solve on its own.
+    model, *values = parameters
+    solve = mm.spb_chemPot_diagnostics if model == "spb" else mm.dpb_chemPot_diagnostics
+    temperatures = np.array([800.0, 2.0, 50.0, 300.0, 2.0, 0.5, 1200.0, 77.0])
+    together = solve(temperatures, *values)
+    for index, temperature in enumerate(temperatures):
+        alone = solve(np.array([temperature]), *values)
+        assert alone.chemical_potential.tobytes() == together.chemical_potential[[index]].tobytes()
+        assert (
+            alone.normalized_residual.tobytes() == together.normalized_residual[[index]].tobytes()
+        )

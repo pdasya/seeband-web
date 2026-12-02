@@ -106,3 +106,19 @@ def test_an_end_at_a_root_is_the_root():
     )
     assert list(found.root) == [0.0, 0.0]
     assert list(found.failure) == ["", ""]
+
+
+def test_nan_at_an_end_and_one_sign_fail_as_brentq_raises():
+    found = brentq_lanes(
+        lambda x, lanes: x,
+        np.array([-1.0, 1.0, -0.0]),
+        np.array([1.0, 2.0, 1.0]),
+        np.array([np.nan, 1.0, -0.0]),
+        np.array([1.0, 2.0, 1.0]),
+        lanes=np.arange(3),
+        xtol=1e-12,
+        rtol=4 * np.finfo(float).eps,
+        maxiter=100,
+    )
+    assert list(found.failure) == ["nan", "sign", ""]
+    assert found.root[2].tobytes() == np.float64(-0.0).tobytes()
