@@ -26,7 +26,7 @@ test("shows each solution beside the best and marks the parameters that differ",
   const varying = table.querySelectorAll("tr[data-varies]");
   expect(varying).toHaveLength(3);
   expect(screen.getAllByRole("note")[0]?.textContent).toContain(
-    "2 other solutions fit about as well",
+    "2 other solutions are within Δχ² of the best",
   );
   // The note on exact twins appears because one column is one.
   expect(document.body.textContent).toContain("swapping their valley counts");

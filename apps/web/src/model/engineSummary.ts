@@ -7,11 +7,17 @@ import {
   visibleParameters,
 } from "@/model/parameters";
 import type { FitModeDescription } from "@/model/selection";
-import type { FitState, Quantity } from "@/session/store";
+import type { FitState } from "@/session/store";
 import { STRINGS } from "@/strings";
 
 export type EngineReport = components["schemas"]["EngineReport"];
-type AlternativeStatus = "refined" | "not_refined" | "exact_twin";
+type AlternativeStatus =
+  "refined" | "stalled" | "cut_short" | "not_refined" | "exact_twin";
+
+// χ²/dof this far from 1 reads as smaller or larger than the stated errors. A reading, not a test:
+// the errors are stated, not this sample's noise.
+const CHI2_LOW = 0.5;
+const CHI2_HIGH = 2;
 
 const text = STRINGS.results.engine;
 
@@ -46,9 +52,9 @@ export function reducedChi2(report: EngineReport): {
   }
   const reduced = report.reduced_chi2;
   const reading =
-    reduced < 0.5
+    reduced < CHI2_LOW
       ? text.chi2Below
-      : reduced > 2
+      : reduced > CHI2_HIGH
         ? text.chi2Above
         : text.chi2Near;
   return {
@@ -76,14 +82,12 @@ export function uncertainties(
   for (const parameter of visibleParameters(mode, scattering)) {
     const span = spans[parameter.name];
     const error = errors[parameter.name];
-    if (span !== undefined) {
-      const [low, high] = span.map((v) => coreToDisplay(parameter, v));
+    const ends = span?.map((v) => coreToDisplay(parameter, v));
+    if (ends?.length === 2 && ends.every(Number.isFinite)) {
+      const [low, high] = ends as [number, number];
       found.set(parameter.name, {
         text: withUnit(
-          text.span(
-            shown(Math.min(low ?? 0, high ?? 0)),
-            shown(Math.max(low ?? 0, high ?? 0)),
-          ),
+          text.span(shown(Math.min(low, high)), shown(Math.max(low, high))),
           parameter.display_unit,
         ),
         varies: true,
@@ -117,10 +121,36 @@ export interface SolutionRow {
   varies: boolean;
 }
 
+/** Only a converged refinement is "refined": one the budget or the solver stopped is not. */
 function alternativeStatus(status: string): AlternativeStatus {
-  return status === "not_refined" || status === "exact_twin"
-    ? status
-    : "refined";
+  switch (status) {
+    case "converged":
+      return "refined";
+    case "stalled":
+    case "not_refined":
+    case "exact_twin":
+      return status;
+    default:
+      return "cut_short";
+  }
+}
+
+/** How far the best solution got, from the status of the whole fit. */
+function bestStatus(status: string): AlternativeStatus {
+  switch (status) {
+    case "stalled":
+      return "stalled";
+    case "budget_reached":
+    case "iteration_limit":
+      return "cut_short";
+    default:
+      return "refined";
+  }
+}
+
+/** A difference with its sign, so that one below the best is not shown as one above it. */
+function signed(value: number): string {
+  return value < 0 ? shown(value) : `+${shown(value)}`;
 }
 
 /** Where a start came from: the user's values or one of the Latin-hypercube points. */
@@ -161,16 +191,18 @@ export function solutionTable(
     {
       label: text.best,
       chi2: text.chi2Of(shown(report.chi2)),
-      status: "refined",
+      status: bestStatus(fit.result.status),
       start: startText(report.best_start, report.starts_requested),
     },
     ...report.alternatives.map((alternative, at) => ({
       label: text.solution(at + 2),
-      chi2: text.deltaChi2Of(
-        shown(Math.max(alternative.chi2 - report.chi2, 0)),
-      ),
+      chi2: text.deltaChi2Of(signed(alternative.chi2 - report.chi2)),
       status: alternativeStatus(alternative.status),
-      start: startText(alternative.start, report.starts_requested),
+      // A twin is the best relabelled, so its start says nothing of its own.
+      start:
+        alternative.status === "exact_twin"
+          ? text.twinOfBest
+          : startText(alternative.start, report.starts_requested),
     })),
   ];
   const rows = fitted.map((parameter) => ({
@@ -196,9 +228,9 @@ export function solutionTable(
 /** How the search went, the errors it used and how well each quantity fits, one line each. */
 export function searchFacts(
   report: EngineReport,
-  symbol: (quantity: Quantity) => string,
+  symbol: (quantity: string) => string,
 ): { label: string; value: string }[] {
-  const quantities = Object.keys(report.errors) as Quantity[];
+  const quantities = Object.keys(report.errors);
   const percent = (value: number) =>
     `${formatNumber(Number((value * 100).toPrecision(3)))} %`;
   const errors =
@@ -210,10 +242,7 @@ export function searchFacts(
           report.sigma_from === "model",
         )
       : text.absoluteErrors(quantities.map(symbol));
-  const adequacy = Object.entries(report.adequacy) as [
-    Quantity,
-    EngineReport["adequacy"][string],
-  ][];
+  const adequacy = Object.entries(report.adequacy);
   return [
     {
       label: text.search,

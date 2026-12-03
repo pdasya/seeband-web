@@ -614,7 +614,9 @@ export function ResultsPage() {
               <p className="m-0 mt-3 text-xs text-muted-foreground">
                 {engine === null
                   ? text.uncertaintyNote
-                  : text.engineUncertaintyNote}
+                  : engine.multistart_incomplete === true
+                    ? `${text.engineUncertaintyNote} ${text.engineIncompleteNote}`
+                    : text.engineUncertaintyNote}
               </p>
             )}
           </Panel>

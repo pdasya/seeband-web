@@ -309,7 +309,9 @@ test("an engine fit shows χ²/dof, an error or span per value, and the other so
   await expect(solutions).toContainText("not refined · start 3 of 8");
   await expect(solutions.locator("tr[data-varies]")).toHaveCount(2);
   await expect(
-    page.getByText("2 other solutions fit about as well.", { exact: false }),
+    page.getByText("2 other solutions are within Δχ² of the best.", {
+      exact: false,
+    }),
   ).toBeVisible();
   await expect(
     page.getByText("9 of 9 starts refined", { exact: false }),

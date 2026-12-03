@@ -10,7 +10,7 @@ import {
   uncertainties,
 } from "@/model/engineSummary";
 import { done, ENGINE, mode, RESULT } from "@/model/engineE7.fixture";
-import type { FitResult } from "@/session/store";
+import type { FitResult, FitState } from "@/session/store";
 
 describe("engineReport", () => {
   test("is the engine's report of a finished fit, and nothing for any other", () => {
@@ -36,10 +36,10 @@ describe("reducedChi2", () => {
     expect(detail).toContain("66 degrees of freedom");
     expect(detail).toContain("smaller than the stated errors");
     expect(reducedChi2({ ...ENGINE, reduced_chi2: 1.1 }).detail).toContain(
-      "matches",
+      "about the size of the stated errors",
     );
     expect(reducedChi2({ ...ENGINE, reduced_chi2: 5 }).detail).toContain(
-      "misses the data",
+      "do not describe these data",
     );
   });
 
@@ -83,7 +83,8 @@ describe("solutionTable", () => {
     ]);
     expect(table?.columns[1]?.chi2).toBe("Δχ² +0,0658");
     expect(table?.columns[1]?.start).toBe("from your start");
-    expect(table?.columns[2]?.start).toBe("start 3 of 8");
+    // A twin is the best relabelled, so it names the best, not a start.
+    expect(table?.columns[2]?.start).toBe("twin of Best");
     const names = table?.rows.map(({ name }) => name);
     expect(names).toContain("A");
     expect(names).not.toContain("F");
@@ -92,6 +93,33 @@ describe("solutionTable", () => {
     expect(energy?.varies).toBe(true);
     expect(energy?.values).toEqual(["-0,1237", "-0,07173", "0,0805"]);
     expect(table?.rows.find(({ name }) => name === "A")?.varies).toBe(false);
+  });
+
+  test("calls only a converged refinement refined, and keeps the sign of Δχ²", () => {
+    const [first, second] = ENGINE.alternatives;
+    const fit = {
+      status: "done",
+      result: {
+        ...RESULT,
+        status: "budget_reached",
+        diagnostics: {
+          engine: {
+            ...ENGINE,
+            alternatives: [
+              { ...first, status: "budget_reached", chi2: 12.0 },
+              { ...second, status: "stalled" },
+            ],
+          },
+        },
+      },
+    } as unknown as FitState;
+    const columns = solutionTable(fit, mode, "acPh")?.columns;
+    expect(columns?.map(({ status }) => status)).toEqual([
+      "cut_short",
+      "cut_short",
+      "stalled",
+    ]);
+    expect(columns?.[1]?.chi2).toBe("Δχ² -0,6434");
   });
 
   test("is nothing for a result that is not the engine's", () => {

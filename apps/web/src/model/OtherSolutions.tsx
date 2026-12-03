@@ -58,8 +58,10 @@ export function OtherSolutions({
   if (report === null || table === null) {
     return null;
   }
-  const symbol = (quantity: keyof typeof STRINGS.data.quantities) =>
-    STRINGS.data.quantities[quantity].symbol;
+  // A quantity the app does not know shows by its name, so that the page still renders.
+  const known: Record<string, { symbol: string } | undefined> =
+    STRINGS.data.quantities;
+  const symbol = (quantity: string) => known[quantity]?.symbol ?? quantity;
   const deltaChi2 = formatNumber(report.delta_chi2);
   const others = table.columns.length - 1;
   const varying = table.rows.filter(({ varies }) => varies);
@@ -96,7 +98,11 @@ export function OtherSolutions({
                         </span>
                         <Badge
                           variant={
-                            column.status === "exact_twin" ? "info" : "neutral"
+                            column.status === "exact_twin"
+                              ? "info"
+                              : column.status === "refined"
+                                ? "neutral"
+                                : "warning"
                           }
                         >
                           {`${text.statuses[column.status]} · ${column.start}`}
@@ -131,11 +137,7 @@ export function OtherSolutions({
                     {row.values.map((value, at) => (
                       <TableCell
                         key={table.columns[at]?.label ?? at}
-                        className={
-                          at > 0 && !row.varies
-                            ? "text-right font-mono text-muted-foreground"
-                            : "text-right font-mono"
-                        }
+                        className="text-right font-mono"
                       >
                         {value}
                       </TableCell>
@@ -157,6 +159,11 @@ export function OtherSolutions({
             {statuses.has("exact_twin") && (
               <p className="m-0">
                 <Subscripted text={text.exactTwinNote} />
+              </p>
+            )}
+            {(statuses.has("stalled") || statuses.has("cut_short")) && (
+              <p className="m-0">
+                <Subscripted text={text.cutShortNote} />
               </p>
             )}
             {statuses.has("not_refined") && (
