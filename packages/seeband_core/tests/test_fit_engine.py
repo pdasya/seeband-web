@@ -225,3 +225,24 @@ def test_interpolated_points_count_as_the_measured_ones():
     assert counted.point_weight["seebeck"] == pytest.approx(np.sqrt(6 / T.size))
     assert counted.best.values["a"] == pytest.approx(full.best.values["a"], rel=1e-6)
     assert counted.best.chi2 == pytest.approx(full.best.chi2 * 6 / T.size, rel=1e-6)
+
+
+def test_a_best_the_budget_leaves_unrefined_after_reweighting_is_not_converged(monkeypatch):
+    import seeband_core.fit_engine as engine
+
+    def predict(v):
+        return (v["a"] + v["b"] * T / 800.0) * 1e-4
+
+    y = predict({"a": 1.0, "b": 0.5}) * (1 + 0.05 * np.sin(np.arange(T.size)))
+    problem = _problem(predict, {"a": 0.5, "b": 0.2}, {"a": Bounds(0.1, 5), "b": Bounds(0, 2)}, y)
+    original = engine._reweight
+    clock = engine.time.monotonic
+
+    def late(*args, **kwargs):
+        monkeypatch.setattr(engine.time, "monotonic", lambda: clock() + 1e6)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(engine, "_reweight", late)
+    outcome = run(problem, EngineOptions(error_model(("seebeck",)), budget_s=60, starts=2))
+    assert outcome.best is not None and outcome.best.status == "budget_reached"
+    assert outcome.best.stationarity is None and outcome.budget_reached

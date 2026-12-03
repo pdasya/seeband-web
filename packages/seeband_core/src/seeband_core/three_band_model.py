@@ -26,6 +26,7 @@ Ionized impurities are not offered for three bands (TDD §11).
 
 from collections import OrderedDict
 from collections.abc import Mapping
+from itertools import permutations
 from math import isfinite, sqrt
 
 import numpy as np
@@ -519,7 +520,12 @@ class ThreeBandModel:
         if request.starts is not None and not 0 <= request.starts <= _MAX_STARTS:
             raise ValueError(f"The number of starts must be between 0 and {_MAX_STARTS}")
         for quantity, count in (request.measured_points or {}).items():
-            if quantity not in fit_mode.quantities or not count >= 1:
+            if (
+                quantity not in fit_mode.quantities
+                or not isinstance(count, int)
+                or isinstance(count, bool)
+                or count < 1
+            ):
                 raise ValueError(f"Measured points of {quantity} must be a positive count")
         data = {
             q: (
@@ -700,16 +706,23 @@ class _EngineFit:
         """
         assert self.structure is not None
         types, valleys = self.structure.types, self.structure.valleys
-        twins = []
-        for i in range(BANDS):
-            for j in range(i + 1, BANDS):
-                if types[i] != types[j] or valleys[i] == valleys[j]:
-                    continue
-                order = list(range(BANDS))
-                order[i], order[j] = j, i
-                twin = self._relabel(values, order)
-                if twin is not None:
-                    twins.append(twin)
+        twins: list[dict[str, float]] = []
+        seen: set[tuple[float, ...]] = set()
+        for order in permutations(range(BANDS)):
+            # Every band keeps its type, and at least one position changes its valley count; a
+            # swap within one (type, valleys) class is the canonical relabel, not a twin.
+            if any(types[p] != types[b] for p, b in enumerate(order)):
+                continue
+            if all(valleys[p] == valleys[b] for p, b in enumerate(order)):
+                continue
+            twin = self._relabel(values, list(order))
+            if twin is None:
+                continue
+            twin = dict(self.canonical(twin))
+            key = tuple(round(float(twin[n]), 12) for n in sorted(self.free))
+            if key not in seen:
+                seen.add(key)
+                twins.append(twin)
         return twins
 
     def _relabel(self, values: Mapping[str, float], order: list[int]) -> dict[str, float] | None:
@@ -892,6 +905,8 @@ class _EngineFit:
         for q, d in final.items():
             order = np.argsort(self.data[q][0], kind="stable")
             runs, expected, z = runs_test(np.asarray(d)[order])
+            if (self.request.measured_points or {}).get(q, len(d)) < len(d):
+                z = None  # interpolated residuals are not independent signs
             if chi2_by_quantity[q] <= _EXACT_CHI2_PER_POINT * len(d):
                 z = None  # the signs of round-off carry no information
             counted = min(len(d), (self.request.measured_points or {}).get(q, len(d)))

@@ -451,7 +451,7 @@ def run(problem: FitProblem, options: EngineOptions) -> EngineOutcome:
             budget_reached = True
             break
     if solutions and options.error_model.kind == "relative":
-        solutions, witnesses = _reweight(
+        solutions, witnesses, cut = _reweight(
             solutions,
             witnesses,
             problem,
@@ -462,6 +462,7 @@ def run(problem: FitProblem, options: EngineOptions) -> EngineOutcome:
             coordinates,
             deadline,
         )
+        budget_reached = budget_reached or cut
     if coarse is None:
         # Without a first pass the fine refinements are the starts themselves.
         refined = len(candidates) - cut_refinements
@@ -684,14 +685,20 @@ def _reweight(
     full: Callable[[np.ndarray], dict[str, float]],
     coordinates: _Coordinates,
     deadline: float,
-) -> tuple[list[Solution], list[Solution]]:
+) -> tuple[list[Solution], list[Solution], bool]:
     """σ from the best solution's curves, in place in `sigma`; every solution rescored with it, and
-    the best refined again from where it was, while the budget lasts."""
+    the best refined again from where it was, while the budget lasts.
+
+    Only the best is certified under the new σ. The others keep the status their refinement under
+    the search's σ ended with; they serve as alternatives by their rescored χ². When the budget
+    leaves no time to refine the best again, or cuts that refinement, the best is `budget_reached`
+    and the third value is True.
+    """
     lead = min(solutions, key=lambda s: s.chi2)
     try:
         predicted = problem.predict(lead.values, None)
     except OutsideDomain:
-        return solutions, witnesses
+        return solutions, witnesses, False
     for q in sigma:
         sigma[q] = model.sigma(q, np.asarray(predicted[q], dtype=float), problem.data[q])
 
@@ -707,10 +714,12 @@ def _reweight(
 
     solutions, witnesses = rescored(solutions), rescored(witnesses)
     if not solutions:
-        return solutions, witnesses
+        return solutions, witnesses, False
     lead = min(solutions, key=lambda s: s.chi2)
     if lead.status == "budget_reached" or time.monotonic() >= deadline:
-        return solutions, witnesses
+        # Not certified under the σ it is now scored with.
+        cut = replace(lead, status="budget_reached", stationarity=None)
+        return [cut if s is lead else s for s in solutions], witnesses, True
     again = _refine(
         lead.start,
         coordinates.to_unit(lead.values),
@@ -727,7 +736,11 @@ def _reweight(
     )
     if again.chi2 <= lead.chi2:
         solutions = [again if s is lead else s for s in solutions]
-    return solutions, witnesses
+    else:
+        # Refining starts from the lead and keeps the best point, so this is only a guard.
+        again = replace(lead, status="stalled", stationarity=None)
+        solutions = [again if s is lead else s for s in solutions]
+    return solutions, witnesses, again.status == "budget_reached"
 
 
 def _same_basin(

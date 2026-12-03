@@ -608,3 +608,18 @@ def test_two_valence_bands_of_different_valley_counts_have_an_exact_twin(scatter
     before, after = fit.predict(point), fit.predict(twin)
     for q in before:
         np.testing.assert_allclose(after[q], before[q], rtol=1e-12)
+
+
+def test_three_valence_bands_of_three_valley_counts_have_every_permutation_as_a_twin():
+    """With valleys (1, 2, 3) every one of the 5 non-identity orders, the two 3-cycles included,
+    changes which edge carries which valley count, and each gives the same curves."""
+    structure = BandStructure(("vb", "vb", "vb"), (1, 2, 3))
+    fit = _engine_fit(structure, fit_mode="tpb_s_rho", scattering="dis")
+    point = dict(fit.start) | {"b2.edge_offset_k": -250.0, "b3.edge_offset_k": -500.0}
+    twins = fit.valley_twins(point)
+    assert len(twins) == 5
+    before = fit.predict(point)
+    for twin in twins:
+        after = fit.predict(twin)
+        for q in before:
+            np.testing.assert_allclose(after[q], before[q], rtol=1e-12)

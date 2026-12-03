@@ -110,12 +110,9 @@ export function fitRequest(
       const measured = state.data[quantity]?.measurement.temperature_k.filter(
         (t) => t >= minK && t <= maxK,
       ).length;
-      if (
-        state.interpolation.enabled &&
-        measured !== undefined &&
-        measured > 0
-      ) {
-        measuredPoints[quantity] = measured;
+      if (state.interpolation.enabled && measured !== undefined) {
+        // Interpolation can fill a range with no measured point; count it as one.
+        measuredPoints[quantity] = Math.max(1, measured);
       }
     }
   }
