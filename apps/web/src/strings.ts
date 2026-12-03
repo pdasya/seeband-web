@@ -1330,6 +1330,75 @@ export const STRINGS = {
     },
     uncertaintyNote:
       "The uncertainty of the values is not assessed. “Estimated” means only that the fit gave no sign of a problem with a value, not that the data determine it.",
+    engineUncertaintyNote:
+      "± is one local standard error under the stated errors, conditional on the model and on the other parameters. Where solutions disagree, the range across them is shown instead, since one standard error would understate it. Neither is a confidence interval.",
+    // What the shared fit engine reports: the quality of the fit and the other solutions it found.
+    engine: {
+      uncertaintyColumn: "± or range",
+      differs: "differs between solutions",
+      reducedChi2: "χ²/dof",
+      chi2Detail: (chi2: string, dof: number, reading: string) =>
+        `χ² ${chi2} on ${String(dof)} degrees of freedom. ${reading}`,
+      noDof: (chi2: string) => `χ² ${chi2}, with no degrees of freedom left.`,
+      chi2Below: "Below 1: the scatter is smaller than the stated errors.",
+      chi2Near: "Near 1: the scatter matches the stated errors.",
+      chi2Above:
+        "Above 1: the model misses the data by more than the stated errors.",
+      span: (low: string, high: string) => `${low} to ${high}`,
+      plusMinus: (error: string) => `± ${error}`,
+      title: "Other solutions",
+      subtitle: (deltaChi2: string) =>
+        `Minima the search found within Δχ² = ${deltaChi2} of the best. Each one fits the data about as well.`,
+      table: "The best solution and the others",
+      parameter: "Parameter",
+      best: "Best",
+      solution: (n: number) => `Solution ${String(n)}`,
+      chi2Of: (chi2: string) => `χ² ${chi2}`,
+      deltaChi2Of: (delta: string) => `Δχ² +${delta}`,
+      statuses: {
+        refined: "refined",
+        not_refined: "not refined",
+        exact_twin: "exact twin · same curves",
+      },
+      fromYourStart: "from your start",
+      fromLhs: (n: number, of: number) => `start ${String(n)} of ${String(of)}`,
+      varies: (count: number, symbols: string) =>
+        `${String(count)} other ${count === 1 ? "solution fits" : "solutions fit"} about as well. ${symbols} differ between them, so the data cannot tell these values apart.`,
+      agree: (count: number) =>
+        `${String(count)} other ${count === 1 ? "solution fits" : "solutions fit"} about as well, and every fitted value agrees with the best within its errors.`,
+      none: (deltaChi2: string, refined: number) =>
+        `No other solution within Δχ² = ${deltaChi2} of the best among ${String(refined)} refined starts. The search found none, which does not show that none exists.`,
+      incomplete:
+        "The time budget left some starts unrefined, so a better solution may exist. No parameter is shown as better than weakly determined. Run again with a longer budget to finish the search.",
+      legendVaries: "shaded row",
+      legendVariesText:
+        "differs between solutions by more than twice its standard error",
+      exactTwinNote:
+        "An exact twin has the same curves, with two bands of one type swapping their valley counts. The data cannot say which band has more valleys, and the twin may lie outside the bounds.",
+      notRefinedNote:
+        "A solution that is not refined was found by the first pass and checked on every point. Refining it could only lower its χ².",
+      search: "Search",
+      searchText: (
+        refined: number,
+        requested: number,
+        elapsed: string,
+        budget: string,
+        seed: number,
+      ) =>
+        `${String(refined)} of ${String(requested)} starts refined, ${elapsed} s of the ${budget} s budget, seed ${String(seed)}`,
+      errors: "Errors per point",
+      relativeErrors: (parts: readonly string[], fromModel: boolean) =>
+        `${parts.join(", ")}, ${fromModel ? "of the model curve" : "of the measured values"}, each with an absolute floor`,
+      absoluteErrors: (symbols: readonly string[]) =>
+        `stated absolute errors for ${symbols.join(", ")}`,
+      chi2PerQuantity: "χ²/n per quantity",
+      chi2Points: (symbol: string, chi2: string, points: number) =>
+        `${symbol} ${chi2}/${String(points)}`,
+      runs: "Residual sign runs",
+      runsOf: (symbol: string, runs: number, expected: string) =>
+        `${symbol} ${String(runs)} (${expected} expected)`,
+      noRuns: (symbol: string) => `${symbol} not tested`,
+    },
     notes: "Notes",
     graphs: {
       title: "Additional graphs",

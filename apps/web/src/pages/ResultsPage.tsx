@@ -38,6 +38,12 @@ import {
   rmseText,
 } from "@/model/resultSummary";
 import { ParameterStatusBadge } from "@/model/ParameterStatusBadge";
+import { OtherSolutions } from "@/model/OtherSolutions";
+import {
+  engineReport,
+  reducedChi2,
+  uncertainties,
+} from "@/model/engineSummary";
 import { unitSummary } from "@/model/runRecord";
 import {
   fitModeOf,
@@ -407,6 +413,9 @@ export function ResultsPage() {
     derived: [],
   });
   const iterations = fitIterations(fit);
+  const engine = engineReport(fit);
+  const chi2 = engine === null ? null : reducedChi2(engine);
+  const spread = uncertainties(fit, mode, scattering);
   const endNote = fitEndNote(fit, mode.max_iterations ?? null);
   // Keyed by where each comes from, as two unknown issues can read the same.
   const notes = [
@@ -526,6 +535,13 @@ export function ResultsPage() {
             }
           />
         )}
+        {chi2 !== null && (
+          <Kpi
+            label={text.engine.reducedChi2}
+            value={chi2.value}
+            detail={chi2.detail}
+          />
+        )}
       </dl>
       <div className="flex flex-wrap items-stretch gap-4">
         <div className="min-w-0 flex-[999_1_520px]">
@@ -542,6 +558,11 @@ export function ResultsPage() {
                     <TableHead className="text-right">
                       {text.columns.value}
                     </TableHead>
+                    {engine !== null && (
+                      <TableHead className="text-right">
+                        {text.engine.uncertaintyColumn}
+                      </TableHead>
+                    )}
                     <TableHead className="text-right">
                       {text.columns.bounds}
                     </TableHead>
@@ -564,6 +585,19 @@ export function ResultsPage() {
                       <TableCell className="text-right font-mono">
                         {row.value === "" ? text.noValue : row.value}
                       </TableCell>
+                      {engine !== null && (
+                        <TableCell className="text-right font-mono">
+                          {spread.get(row.name)?.text ?? text.noValue}
+                          {spread.get(row.name)?.varies === true && (
+                            <>
+                              <br />
+                              <Badge variant="warning">
+                                {text.engine.differs}
+                              </Badge>
+                            </>
+                          )}
+                        </TableCell>
+                      )}
                       <TableCell className="text-right font-mono text-muted-foreground">
                         {row.bounds === "" ? text.noValue : row.bounds}
                       </TableCell>
@@ -578,7 +612,9 @@ export function ResultsPage() {
             {/* Beside the statuses it qualifies, rather than after the graphs. */}
             {hasFittedValues(fit) && (
               <p className="m-0 mt-3 text-xs text-muted-foreground">
-                {text.uncertaintyNote}
+                {engine === null
+                  ? text.uncertaintyNote
+                  : text.engineUncertaintyNote}
               </p>
             )}
           </Panel>
@@ -599,6 +635,7 @@ export function ResultsPage() {
           </Panel>
         </div>
       </div>
+      <OtherSolutions fit={fit} mode={mode} scattering={scattering} />
       {/* On paper, pictures of fixed size take the place of live charts, which do not resize. */}
       <ReportCharts charts={report.charts} />
       <RunComparison />

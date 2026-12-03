@@ -276,6 +276,21 @@ from its start or not assessed; held, for a parameter you locked; fixed, as the
 degeneracies are; or not fitted yet, or not fitted because the fit failed. None
 of these says that a value is right.
 
+A TPB fit, which uses the shared fit engine, adds three things. A **χ²/dof**
+tile gives χ² under the stated errors over its degrees of freedom: below 1 the
+scatter is smaller than those errors, above 1 the model misses the data by
+more than them. The parameters table gains a **± or range** column: one local
+standard error, or, where solutions disagree, the range of the value across
+them, marked "differs between solutions". **Other solutions** puts the best
+solution beside every other minimum the search found within its Δχ², with the
+parameters that differ between them shaded; each is marked refined, not
+refined (found by the first pass, so refining could only lower its χ²) or an
+exact twin (the same curves, with two bands of one type swapping their valley
+counts). Below it are the starts refined, the time used, the error model, χ²
+per point of each quantity and its residual sign runs. A search the time
+budget cut short says that a better solution may exist, and an empty list
+means only that the search found no other, not that none exists.
+
 After a converged fit, **Numerical diagnostics** also shows how well the data
 determine each fitted parameter near the result. It differentiates the
 residuals of all fitted data together and reports the smallest to largest

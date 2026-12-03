@@ -195,6 +195,146 @@ test("a fit sums up: status, KPIs and each parameter with its status", async ({
   await expect(page.getByText(/synthetic/i)).toHaveCount(0);
 });
 
+// The shared fit engine's report: χ²/dof, an error or a span per value, and other minima.
+const ENGINE = {
+  error_model: "relative",
+  errors: { seebeck: 0.05, resistivity: 0.05 },
+  relative_floor_fraction: 0.01,
+  chi2: 12.64,
+  dof: 45,
+  reduced_chi2: 0.281,
+  adequacy: {
+    seebeck: {
+      chi2: 7.1,
+      points: 25,
+      runs: 13,
+      expected_runs: 13.5,
+      runs_z: -0.2,
+    },
+    resistivity: {
+      chi2: 5.5,
+      points: 25,
+      runs: 11,
+      expected_runs: 13.5,
+      runs_z: null,
+    },
+  },
+  seed: 1,
+  budget_s: 150,
+  elapsed_s: 37.04,
+  starts_requested: 9,
+  starts_outside_domain: 0,
+  starts_refined: 9,
+  starts_not_reached: 0,
+  refinements_not_reached: 0,
+  best_start: "lhs[6]",
+  relabelled: false,
+  delta_chi2: 4,
+  alternatives: [
+    {
+      parameters: {
+        m_eff: 0.9,
+        band_gap: 900,
+        fermi_energy: 120,
+        A: 3e4,
+        B: 2e4,
+      },
+      chi2: 12.71,
+      status: "converged",
+      start: "start",
+    },
+    {
+      parameters: {
+        m_eff: 0.51,
+        band_gap: 903,
+        fermi_energy: -48,
+        A: 3.1e4,
+        B: 2e4,
+      },
+      chi2: 12.76,
+      status: "not_refined",
+      start: "lhs[2]",
+    },
+  ],
+  varies_between_minima: ["m_eff", "fermi_energy"],
+  span_between_minima: { m_eff: [0.5, 0.9], fermi_energy: [-50, 120] },
+  error_floors: { seebeck: 1e-6 },
+  sigma_from: "model",
+  multistart_incomplete: false,
+  refinements_outside_domain: 0,
+};
+const ENGINE_RESULT = {
+  algorithm: "fit-engine-v1",
+  status: "not_determined",
+  parameters: { m_eff: 0.5, band_gap: 900, fermi_energy: -50, A: 3e4, B: 2e4 },
+  parameter_errors: { band_gap: 12.5, A: 1500 },
+  parameter_status: {
+    m_eff: "not_determined",
+    band_gap: "weakly_identified",
+    fermi_energy: "not_determined",
+    A: "weakly_identified",
+    B: "not_determined",
+  },
+  diagnostics: {
+    termination: "converged",
+    stage_consistent: true,
+    objectives: {},
+    optimality: {},
+    evaluations: 812,
+    recoveries: 0,
+    residuals: {},
+    unidentified: [],
+    engine: ENGINE,
+  },
+};
+
+test("an engine fit shows χ²/dof, an error or span per value, and the other solutions", async ({
+  page,
+}) => {
+  await openFit(page);
+  await finishWith(page, ENGINE_RESULT);
+  await toResults(page);
+
+  await expect(kpi(page, "χ²/dof")).toContainText("0,28");
+  await expect(kpi(page, "χ²/dof")).toContainText("45 degrees of freedom");
+  await expect(row(page, "Eg")).toContainText("± 0,001077 eV");
+  await expect(row(page, "m₂/m₁")).toContainText("0,5 to 0,9");
+  await expect(row(page, "m₂/m₁")).toContainText("differs between solutions");
+  await expect(page.getByText(/^± is one local standard error/)).toBeVisible();
+
+  const solutions = page.getByRole("table", {
+    name: "The best solution and the others",
+  });
+  await expect(solutions.getByRole("columnheader")).toHaveCount(4);
+  await expect(solutions).toContainText("not refined · start 3 of 8");
+  await expect(solutions.locator("tr[data-varies]")).toHaveCount(2);
+  await expect(
+    page.getByText("2 other solutions fit about as well.", { exact: false }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("9 of 9 starts refined", { exact: false }),
+  ).toBeVisible();
+  if (process.env.ENGINE_SCREENSHOT !== undefined) {
+    await page.screenshot({
+      path: process.env.ENGINE_SCREENSHOT,
+      fullPage: true,
+    });
+  }
+});
+
+test("a fit of another method has no engine summary", async ({ page }) => {
+  await openFit(page);
+  await finishWith(page);
+  await toResults(page);
+  await expect(kpi(page, "χ²/dof")).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: "Other solutions" }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByText(/^The uncertainty of the values is not assessed/),
+  ).toBeVisible();
+});
+
 test("a fit under way, or one that gave no values, has no summary", async ({
   page,
 }) => {

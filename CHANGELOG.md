@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- App: the results of a TPB fit from `fit-engine-v1` show χ²/dof with what it
+  says about the stated errors, a "± or range" column with each parameter's
+  local standard error or its range across solutions where they disagree, and
+  an "Other solutions" panel that puts the best beside every other minimum
+  within Δχ², marks the parameters that differ and whether each is refined,
+  not refined or an exact twin, and says how the search went. Other fit
+  methods show what they did before. No calculated number changes.
+
 - Fit redesign, phase 1: three bands are fit by `fit-engine-v1`, the shared
   fit engine (`seeband_core.fit_engine`) that SPB, DPB and SKB will move to.
   It replaces `joint-least-squares-v1`, which the API now refuses; saved
