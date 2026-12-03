@@ -122,3 +122,29 @@ def test_nan_at_an_end_and_one_sign_fail_as_brentq_raises():
     )
     assert list(found.failure) == ["nan", "sign", ""]
     assert found.root[2].tobytes() == np.float64(-0.0).tobytes()
+
+
+def test_failures_carry_brentqs_exceptions():
+    def step(x: float) -> float:
+        return math.nan if x > 0.5 else x - 0.7
+
+    def cusp(x: float) -> float:
+        return math.copysign(abs(x - 0.3) ** 0.2, x - 0.3)
+
+    for scalar_f, maxiter in ((step, 100), (cusp, 3), (lambda x: x * x + 1, 100)):
+        with pytest.raises((ValueError, RuntimeError)) as caught:
+            brentq(scalar_f, 0.0, 1.0, maxiter=maxiter)
+        found = brentq_lanes(
+            lambda x, lanes, f=scalar_f: np.array([f(float(value)) for value in x]),
+            np.array([0.0]),
+            np.array([1.0]),
+            np.array([scalar_f(0.0)]),
+            np.array([scalar_f(1.0)]),
+            lanes=np.arange(1),
+            xtol=2e-12,
+            rtol=8.881784197001252e-16,
+            maxiter=maxiter,
+        )
+        error = found.error(0)
+        assert type(error) is type(caught.value)
+        assert str(error) == str(caught.value)
