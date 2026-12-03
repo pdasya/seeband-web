@@ -92,11 +92,10 @@ def test_band_ids_must_be_unique():
         BandComposition((band, replace(band, edge_offset_k=1.0)), 100.0, 1.0)
 
 
-def test_three_band_ionized_is_refused_before_any_calculation():
-    with pytest.raises(UnsupportedCompositionError) as refused:
-        composition_curves(three(), T, "ionized", "s_rho_hall", 1e5)
-    assert refused.value.code == "three_band_ionized_unavailable"
-    # The two-band law approved in #247 stays available.
+def test_three_band_ionized_is_calculated_with_the_two_band_law():
+    # The independent three-channel check is in test_three_band_ionized.py.
+    found = composition_curves(three(), T, "ionized", "s_rho_hall", 1e5)
+    assert np.isfinite(found["hall_m3_per_c"]).all()
     two = BandComposition(three().bands[:2], 150.0, 1.7)
     assert np.isfinite(
         composition_curves(two, T, "ionized", "s_rho_hall", 1e5)["hall_m3_per_c"]

@@ -230,11 +230,18 @@ with one valley each. The parameters, relative to band 1, are:
 - $m_1$, band 1's single-valley mass, which only $R_H$ sets, and $m_2/m_1$,
   $m_3/m_1$;
 - $b_2$ and $b_3$, the scales of bands 2 and 3 relative to band 1;
-- A for acoustic phonons or F for alloy disorder; for both together, also
+- A for acoustic phonons and ionized impurities, or F for alloy disorder; for
+  acoustic phonons and alloy disorder together, also
   $r_1$, $r_2$ and $r_3$, the crossover ratio of each band.
 
-Three bands fit every quantity of the mode at once, by joint least squares,
-and have no ionized impurity scattering. Their equations and the meaning of
+Three bands fit every quantity of the mode at once, by joint least squares.
+With ionized impurities, $b_2$ and $b_3$ search 10⁻⁴ to 10⁴ by default, so
+that they can reach $M_i^2$, the value for equal, unscreened impurities in
+isotropic valleys. That range lets $b_i$ and the mass ratio trade off, so
+without Hall a fitted mass ratio depends on the bounds of $b_i$; hold $b_i$ or
+narrow it when you have a reason to. The fit starts once, from your values, so
+start $b_i$ near the value you expect and compare fits from different starts.
+Their equations and the meaning of
 $b_i$ wait for a physicist's confirmation
 ([#282](https://github.com/pdasya/seeband-web/issues/282)); see
 [Conventions](/conventions#three-parabolic-bands).

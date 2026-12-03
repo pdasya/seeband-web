@@ -804,8 +804,7 @@ export interface components {
          *     it leaves out takes the default: S 1e-6 V/K, rho 1e-8 ohm m, R_H 1e-10 m^3/C. The scales
          *     weigh the quantities against each other, and `accepted.error_scales` records those used;
          *     `diagnostics.objectives` holds the joint chi-squared and each quantity's share. Other
-         *     algorithms take no `error_scales`. Three bands have no ionized scattering, refused with
-         *     `three_band_ionized_unavailable`, and no stability diagnostics.
+         *     algorithms take no `error_scales`. Three bands have no stability diagnostics.
          * @example {
          *       "band_1_degeneracy": 1,
          *       "band_2_degeneracy": 1,
