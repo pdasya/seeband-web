@@ -30,6 +30,13 @@
   local standard errors. The app shows "Time budget reached" as a warning.
   No forward formula or calculated curve changes.
 - Core: the three-band (3 SPB) μ(T) solve, `band_composition.chemical_potentials`,
+- App, Guide and Conventions: three parabolic bands are now called TPB
+  (triple parabolic band) instead of 3 SPB, and the model `tpb` is named
+  "Triple parabolic band" next to "Single parabolic band" and "Double
+  parabolic band". The model id `tpb`, sessions and exports are unchanged. No
+  calculated number changes.
+
+- Core: the three-band (TPB) μ(T) solve, `band_composition.chemical_potentials`,
   also solves all temperatures at once with `lane_roots.brentq_lanes`, and
   sums its populations with a row form of SciPy's `logsumexp` that gives the
   same bits without its per-call overhead. Roots, offsets, populations and

@@ -173,7 +173,7 @@ export const STRINGS = {
   },
   model: {
     title: "Model",
-    modelLabels: { spb: "SPB", dpb: "DPB", tpb: "3 SPB" },
+    modelLabels: { spb: "SPB", dpb: "DPB", tpb: "TPB" },
     loading: "Loading the models…",
     loadFailed: "The models could not be loaded. Reload the page to try again.",
     bands: "Number of bands",

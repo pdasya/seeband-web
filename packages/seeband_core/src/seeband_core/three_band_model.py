@@ -1,4 +1,4 @@
-"""Three parabolic bands ("3 SPB") behind the model interface (P36, #282).
+"""Triple parabolic band (TPB): three parabolic bands behind the model interface (P36, #282).
 
 The forward model is `band_composition`; this module gives it a description, curves, a band
 diagram and a fit. The band structure (VB or CB and the valley count of each band) comes with each
@@ -318,7 +318,7 @@ def describe_three_bands() -> ModelDescription:
         )
     return ModelDescription(
         id=MODEL_ID,
-        name="Three parabolic bands",
+        name="Triple parabolic band",
         fit_modes=tuple(modes),
         default_min_temperature_k=50,
         default_max_temperature_k=800,

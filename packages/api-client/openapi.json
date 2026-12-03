@@ -2905,7 +2905,7 @@
                       "models": [
                         {
                           "id": "tpb",
-                          "name": "Three parabolic bands",
+                          "name": "Triple parabolic band",
                           "default_min_temperature_k": 50.0,
                           "default_max_temperature_k": 800.0,
                           "default_curve_points": 50,
