@@ -88,6 +88,9 @@ export function fitRequest(
   }
 
   const measurements: FitRequest["measurements"] = {};
+  // Interpolated points are not independent measurements: the shared engine counts each quantity
+  // as its measured points in the range.
+  const measuredPoints: Partial<Record<Quantity, number>> = {};
   const notInterpolated: Quantity[] = [];
   const noPoints: Quantity[] = [];
   let extrapolated = false;
@@ -104,6 +107,13 @@ export function fitRequest(
         values: [...data.values],
       };
       extrapolated ||= data.extrapolated;
+      const measured = state.data[quantity]?.measurement.temperature_k.filter(
+        (t) => t >= minK && t <= maxK,
+      ).length;
+      if (state.interpolation.enabled && measured !== undefined) {
+        // Interpolation can fill a range with no measured point; count it as one.
+        measuredPoints[quantity] = Math.max(1, measured);
+      }
     }
   }
   if (notInterpolated.length > 0) {
@@ -143,9 +153,9 @@ export function fitRequest(
 
   return {
     request: {
-      // Three bands fit only by joint least squares, SPB and DPB by the verified method.
+      // Three bands fit only by the shared engine, SPB and DPB by the verified method.
       algorithm: isThreeBand(selection)
-        ? "joint-least-squares-v1"
+        ? "fit-engine-v1"
         : "verified-sequential-v2",
       model: model.id,
       ...bandInputs(selection),
@@ -165,6 +175,9 @@ export function fitRequest(
           }),
       extrapolated,
       measurements,
+      ...(isThreeBand(selection) && Object.keys(measuredPoints).length > 0
+        ? { measured_points: measuredPoints }
+        : {}),
     },
   };
 }

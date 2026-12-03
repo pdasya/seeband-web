@@ -47,6 +47,7 @@ from seeband_core.model_interface import (
     Identifiability,
     Identification,
     IdentificationReason,
+    NoiseModel,
     ParameterIdentifiability,
     Quantity,
 )
@@ -71,6 +72,8 @@ def assess(
     *,
     domain_errors: tuple[type[Exception], ...] = (),
     scale_floors: Mapping[str, float] | None = None,
+    noise_floor: float | None = None,
+    counts: Mapping[Quantity, int] | None = None,
 ) -> Identifiability:
     """Assess `names` at `values`. `residuals` returns model minus data for each quantity.
 
@@ -78,11 +81,20 @@ def assess(
     `bounds` the bounds of each name. `values` is not changed. An exception in `domain_errors`
     marks a trial point outside the model's domain, so the difference goes the other way.
     `scale_floors` gives the smallest scale of a parameter whose origin is arbitrary.
+
+    `noise_floor` is for residuals already divided by their stated errors (`fit_engine`): each
+    quantity's noise is then at least that floor, so the errors are the stated ones scaled up by
+    the residuals where those are larger, never scaled down, and noise-free data still get them.
+
+    `counts` gives the number of points each quantity counts as, where that is fewer than its
+    residuals (interpolated data, weighted by the caller to that count).
     """
     base = dict(values)
     at_values = residuals(base)
     quantities = tuple(at_values)
-    counts = {q: len(at_values[q]) for q in quantities}
+    counts = {
+        q: min(len(at_values[q]), (counts or {}).get(q, len(at_values[q]))) for q in quantities
+    }
     total = sum(counts.values())
     names = list(names)
     dof = total - len(names)
@@ -91,6 +103,11 @@ def assess(
         rss = float(np.dot(at_values[q], at_values[q]))
         noise[q] = float(np.sqrt(rss / counts[q] * total / dof)) if dof > 0 else 0.0
     errors_assessed = dof > 0 and all(noise[q] > 0 for q in quantities)
+    noise_model: NoiseModel = "residual_rms_per_quantity"
+    if noise_floor is not None:
+        noise = {q: max(noise[q], noise_floor) for q in quantities}
+        errors_assessed = dof > 0
+        noise_model = "stated_errors_scaled_by_residuals"
     weights = {
         q: noise[q]
         if errors_assessed
@@ -117,7 +134,7 @@ def assess(
             by_parameter[name] = ParameterIdentifiability("not_assessed", ("no_derivative",))
     if not kept:
         return Identifiability(
-            (), (), False, "residual_rms_per_quantity", noise, errors_assessed, (), (), by_parameter
+            (), (), False, noise_model, noise, errors_assessed, (), (), by_parameter
         )
     jacobian = np.column_stack(columns)
     singular = np.linalg.svd(jacobian, compute_uv=False)
@@ -173,7 +190,7 @@ def assess(
         tuple(kept),
         tuple(float(v) for v in singular),
         rank_deficient,
-        "residual_rms_per_quantity",
+        noise_model,
         noise,
         errors_assessed,
         tuple(assessed),

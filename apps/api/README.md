@@ -112,9 +112,9 @@ The contract holds the real response as its example, so `pnpm mock` serves real 
 
 `POST /api/fit` runs a fit in a new process, and answers with a stream of Server-Sent Events.
 
-- **Algorithm:** `algorithm` is `verified-sequential-v2` for SPB and DPB, its default, and `joint-least-squares-v1` for three bands. The legacy method, `legacy-sequential-v1`, was removed, and a request for it gets 422. The response records the method that ran.
-- **Status:** verified `converged` requires final-vector conditional-stage checks; it does not establish physical adequacy or identifiability. `stalled` retains an endpoint without a convergence certificate; `iteration_limit` reports a budget limit. `failed` is a 200, including invalid starts or unresolved numerical failures. Check `message`, `diagnostics`, `at_bounds` and `known_issues`. Diagnostics include per-quantity input-grid residuals, numerical consistency and detected unidentified parameters; residual adequacy and uncertainty remain `not_assessed`. Fits do not supply parameter error bars. See [the numerical contract](../../packages/seeband_core/docs/verified-sequential-fit.md).
-- **Parameter status:** `parameter_status` says how the fit found each parameter, the first that applies of `held`, `fixed`, `not_assessed` (a failed fit, or a stage never reached, as m1 in a stopped Hall fit), `at_bound`, `not_assessed` (a stage with no more points than parameters to fit), `not_determined`, `not_assessed` (any other parameter of a fit that is stopped, at its iteration limit or stalled), `did_not_move` (within 1e-9 relative of its start) and `estimated`. `not_determined` comes from an unidentified parameter of the verified method, or the DPB E_F in the gap, 0 ≤ E_F ≤ E_g, with m_eff > 0: both bands are then empty at 0 K for every such E_F, so the curves are the same to the bit, and the data say only that E_F lies in the gap. `estimated` means only that no signal said otherwise. `uncertainty` is `not_assessed` for every fit until #182. A verified fit with E_F inside the gap fails its derivative check, so E_F is `not_assessed` there.
+- **Algorithm:** `algorithm` is `verified-sequential-v2` for SPB and DPB, its default, and `fit-engine-v1`, the shared fit engine, for three bands. The legacy method, `legacy-sequential-v1`, was removed, and so was `joint-least-squares-v1`, which three bands used until the engine replaced it: a request for either gets 422. The response records the method that ran, and saved results of a retired method stay readable.
+- **Status:** verified `converged` requires final-vector conditional-stage checks; it does not establish physical adequacy or identifiability. `stalled` retains an endpoint without a convergence certificate; `iteration_limit` reports a budget limit. `failed` is a 200, including invalid starts or unresolved numerical failures. Check `message`, `diagnostics`, `at_bounds` and `known_issues`. Diagnostics include per-quantity input-grid residuals, numerical consistency and detected unidentified parameters; for the verified method, residual adequacy and uncertainty remain `not_assessed` and fits supply no parameter error bars; `fit-engine-v1` (three bands) returns local standard errors in `parameter_errors` and `diagnostics.engine`. See [the numerical contract](../../packages/seeband_core/docs/verified-sequential-fit.md).
+- **Parameter status:** `parameter_status` says how the fit found each parameter, the first that applies of `held`, `fixed`, `not_assessed` (a failed fit, or a stage never reached, as m1 in a stopped Hall fit), `at_bound`, `not_assessed` (a stage with no more points than parameters to fit), `not_determined`, `not_assessed` (any other parameter of a fit that is stopped, at its iteration limit, stalled or `budget_reached`), `did_not_move` (within 1e-9 relative of its start) and `estimated`. `not_determined` comes from an unidentified parameter of the verified method, or the DPB E_F in the gap, 0 ≤ E_F ≤ E_g, with m_eff > 0: both bands are then empty at 0 K for every such E_F, so the curves are the same to the bit, and the data say only that E_F lies in the gap. `estimated` means only that no signal said otherwise. `uncertainty` is `not_assessed` for every verified fit until #182. A verified fit with E_F inside the gap fails its derivative check, so E_F is `not_assessed` there.
 - **Data:** send each quantity of the mode. Only points inside the fit range enter the fit, and a quantity with none gets a 422 `no_points_in_range`.
 - **Bounds** are in core units, and the request must name those of every fitted parameter it does not hold (P30, #260), even where they equal the description's: the server supplies none of its own, so no fit runs on bounds nobody chose, and a missing one is `missing_bounds`. A parameter with `bounds_editable: false` takes only its description's bounds, as on the desktop, and other bounds are `bounds_not_editable`; one that this scattering type does not use is `parameter_not_fitted`. Each parameter's `exploration_bounds` in `GET /api/models` is a wide preset a client may offer as bounds (#261), a numerical allowance that says nothing of a sample; with `exploration_by_branch` it bounds the magnitude of a signed mass on its start's branch. SPB A and F take bounds since #261, and a negative lower bound of theirs is `negative_bound`.
 - **Valley multiplicities:** a mode with `degeneracy` requires `band_1_degeneracy` and `band_2_degeneracy`, N1 and N2, for the same reason (`missing_degeneracy`). A mode without one takes only 1 or none. The result echoes the bounds and multiplicities the fit ran on under `accepted`, so that its record says what it assumed. Accepting them says nothing about whether the model describes the sample.
@@ -442,19 +442,45 @@ integer valley count without spin, in the order of the parameters b1, b2 and
 b3. Energies are in K from the edge of band 1. Scattering is `acPh`, `dis`,
 `acPhDis` or `ionized`; with ρ, ionized impurities give b2 and b3 the fit
 bounds 1e-4 to 1e4 through `parameter_overrides`. Fits must send
-`algorithm: "joint-least-squares-v1"`, which no other model takes, and bounds
+`algorithm: "fit-engine-v1"`, which no other model takes yet, and bounds
 for every fitted parameter that is not held. Masses and amplitudes need
 positive bounds, weights and crossover ratios nonnegative ones; edges and the
 Fermi energy are signed. A solver exit that fails the stationarity check of
-the verified fit ends as `stalled`. The objective divides each residual by an
-absolute error scale per quantity before squaring, which `error_scales` sets in
-SI units (V/K, Ω·m, m³/C) and which defaults to 1e-6, 1e-8 and 1e-10. The
-scales weigh S, ρ and R_H against each other, so the result rests on them:
-`accepted.error_scales` records them, and `diagnostics.objectives` gives the
-joint χ² and each quantity's own sum. In S-only, bᵢ and the crossover ratios are
-held parameters that still set the band weights, as in the modes with ρ.
-A fit whose identifiability assessment finds a parameter not determined ends
-with status `not_determined` and the message "Parameters not uniquely
+the verified fit ends as `stalled`. The objective divides each residual by the
+stated error of its point. By default that is relative, `relative_errors`
+(S 0.05, ρ 0.05, R_H 0.10 of the model's value, added in quadrature to an
+absolute floor: 1 µV/K for S, 2 % of the largest |R_H|, and at least 1 % of
+the largest magnitude times ε; `diagnostics.engine.error_floors`), from
+round-robin ranges, not from a sample; a quantity left out takes its default.
+The errors are treated as independent on every point. With interpolated data,
+`measured_points` gives each quantity's measured point count in the range,
+and the quantity counts as that many points. `error_scales` instead gives absolute
+errors in SI units for every quantity of the mode (`missing_error_scale`
+otherwise), and both at once is `error_model_conflict`. The engine refines
+the start and `starts` Latin-hypercube points (default 8, up to 64, seed
+`seed`, default 1) on a coarse subset of points first, then the best three
+minima on every point, within one `budget_s` (default 150 s, at most 170 s).
+When the budget cuts the best solution itself the status is `budget_reached`,
+with the best point reached. When it only leaves starts or refinements out, the
+status is the best solution's own and `message` says a better minimum may
+exist; `starts_not_reached` and `refinements_not_reached` count them.
+`diagnostics.bound_limited` lists the active bounds whose descent direction
+points out of the box and past which χ² would fall by at least 1 (#325). Two
+bands of one type and different valley counts are an exact twin, listed among
+the alternatives as `exact_twin`. `accepted` records `error_model`, `errors`, `budget_s`, `starts` and
+`seed`; `diagnostics.engine` holds χ², dof, χ²/dof, each quantity's χ² and
+residual sign runs, the start counts, whether the result was relabelled, and
+alternative minima within the stated Δχ²; `diagnostics.objectives` gives the
+joint χ² and each quantity's own sum; `parameter_errors` holds local standard
+errors of a converged fit. Other algorithms refuse these fields
+(`error_scales_not_in_algorithm`, `engine_option_not_in_algorithm`). Bands of
+the same type and valley count are relabelled to one canonical order, the
+band nearest the gap first within a class. In S-only, bᵢ and the crossover
+ratios are held parameters that still set the band weights, as in the modes
+with ρ.
+A converged fit with a parameter not determined, by the identifiability
+assessment or because an alternative minimum puts it elsewhere, ends with
+status `not_determined` and the message "Parameters not uniquely
 determined". There is no initial guess and no stability diagnostic for three
 bands yet. A result may carry `three_band_near_coincident_edges`, a caution
 when all bands are of one type and their edges lie within the highest

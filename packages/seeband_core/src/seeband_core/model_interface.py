@@ -24,12 +24,20 @@ CurveKind = Literal[
     "carrier_concentration_by_band",
     "lorenz_number",
 ]
-FitAlgorithm = Literal["verified-sequential-v2", "joint-least-squares-v1"]
+FitAlgorithm = Literal["verified-sequential-v2", "joint-least-squares-v1", "fit-engine-v1"]
 # `not_determined`: the solver converged, but the identifiability assessment at the result (#180)
 # found a parameter the data do not determine ("Parameters not uniquely determined"). Only the
 # three-band joint fit returns it so far (#282).
+# `budget_reached` (`fit-engine-v1`): the shared time budget ran out; the result is the best point
+# reached so far, not a converged one.
 FitStatus = Literal[
-    "converged", "iteration_limit", "stopped", "failed", "stalled", "not_determined"
+    "converged",
+    "iteration_limit",
+    "stopped",
+    "failed",
+    "stalled",
+    "not_determined",
+    "budget_reached",
 ]
 # How a fit found each parameter, see `parameter_status`. None of these says that a value is right.
 ParameterStatus = Literal[
@@ -405,9 +413,17 @@ class FitRequest:
     others, and a run with none left is skipped. Naming a parameter the mode does not fit, or every
     one it fits, is an error. The algorithm verifies conditional stage optima.
 
-    `error_scales` is for `joint-least-squares-v1` only: the absolute error, in the SI unit of each
-    quantity (V/K, Ω·m, m³/C), that one residual is divided by before squaring. None takes that
-    fit's defaults; a quantity left out takes its default.
+    `error_scales` is the absolute error of one point, in the SI unit of each quantity (V/K, Ω·m,
+    m³/C), that a residual is divided by before squaring: for `joint-least-squares-v1` a quantity
+    left out takes that fit's default; for `fit-engine-v1` it chooses the absolute error model
+    and must name every quantity of the mode.
+
+    `relative_errors`, `budget_s`, `starts` and `seed` are for `fit-engine-v1` only: the relative
+    error ε of each quantity (a quantity left out takes its default, see `fit_engine`), the time
+    budget shared by all starts in seconds, the number of Latin-hypercube starts and their seed.
+    None takes the engine's defaults. `measured_points` gives, for interpolated data, how many
+    measured points each quantity has in the fit range: the fit then counts that quantity as that
+    many points, not as the interpolated ones, which are not independent measurements.
     """
 
     fit_mode: str
@@ -423,6 +439,11 @@ class FitRequest:
     explicit_bands: ExplicitBands | None = None
     band_structure: BandStructure | None = None
     error_scales: Mapping[Quantity, float] | None = None
+    relative_errors: Mapping[Quantity, float] | None = None
+    budget_s: float | None = None
+    starts: int | None = None
+    seed: int | None = None
+    measured_points: Mapping[Quantity, int] | None = None
 
 
 @dataclass(frozen=True)
@@ -441,7 +462,7 @@ IdentificationReason = Literal[
     "correlation_above_0_99",
     "no_derivative",
 ]
-NoiseModel = Literal["residual_rms_per_quantity"]
+NoiseModel = Literal["residual_rms_per_quantity", "stated_errors_scaled_by_residuals"]
 
 
 @dataclass(frozen=True)
@@ -528,6 +549,85 @@ class FitDiagnostics:
     residual_adequacy: Literal["not_assessed"] = "not_assessed"
     identifiability: Identifiability | None = None
     bound_limited: tuple[str, ...] = ()
+    engine: "EngineReport | None" = None
+
+
+@dataclass(frozen=True)
+class QuantityAdequacy:
+    """How one quantity's residuals compare with its stated errors at the result.
+
+    `chi2` is Σ((model − data)/σ)² over its `points`. `runs` counts runs of one residual sign in
+    temperature order, `expected_runs` the mean for independent signs, and `runs_z` the normal
+    score of the difference; a large negative score means the residuals follow a trend the model
+    misses. None where the test is not defined.
+    """
+
+    chi2: float
+    points: int
+    runs: int
+    expected_runs: float
+    runs_z: float | None
+
+
+@dataclass(frozen=True)
+class FitAlternative:
+    """Another distinct minimum, within the stated Δχ² of the best, in core units."""
+
+    parameters: Mapping[str, float]
+    chi2: float
+    status: str
+    start: str
+
+
+@dataclass(frozen=True)
+class EngineReport:
+    """What `fit-engine-v1` did, so that a run can be repeated exactly and judged.
+
+    `errors` holds ε (relative) or σ in SI units (absolute) for each quantity. A relative model
+    takes σ² = (ε·ŷ)² + a² with `error_floors` a in SI units and ŷ the best solution's curve
+    (`sigma_from` "model"); the errors are treated as independent on every point, not as a
+    systematic error between laboratories. `chi2`, `dof` and
+    `reduced_chi2` (χ²/dof, None without degrees of freedom) are under that error model.
+    `relabelled` says the best solution was mapped to the model's canonical labelling.
+    `alternatives` lists other minima within `delta_chi2` of the best, and `varies_between_minima`
+    the free parameters that differ between the best and an alternative by more than twice their
+    standard error, or by more than 10 % where none is known.
+    `starts_requested` = `starts_outside_domain` + `starts_refined` + `starts_not_reached`;
+    `refinements_not_reached` counts the fine refinements of first-pass minima that the budget cut
+    short or left out, so a better minimum may exist when it or `starts_not_reached` is above 0;
+    `multistart_incomplete` is then true, and no parameter is better than weakly identified.
+    `refinements_outside_domain` counts first-pass minima the model has no result for on every
+    point. An alternative with status `not_refined` is a coarse minimum evaluated on every point but
+    not refined there; refining could only lower its χ². `span_between_minima` gives, for each
+    parameter in `varies_between_minima`, the range over the best and the alternatives, in place of
+    its standard error, which `parameter_errors` then leaves out.
+    """
+
+    error_model: Literal["relative", "absolute"]
+    errors: Mapping[Quantity, float]
+    relative_floor_fraction: float | None
+    chi2: float
+    dof: int
+    reduced_chi2: float | None
+    adequacy: Mapping[Quantity, QuantityAdequacy]
+    seed: int
+    budget_s: float
+    elapsed_s: float
+    starts_requested: int
+    starts_outside_domain: int
+    starts_refined: int
+    starts_not_reached: int
+    refinements_not_reached: int
+    best_start: str
+    relabelled: bool
+    delta_chi2: float
+    alternatives: tuple[FitAlternative, ...]
+    varies_between_minima: tuple[str, ...]
+    span_between_minima: Mapping[str, tuple[float, float]] = field(default_factory=dict)
+    error_floors: Mapping[Quantity, float] = field(default_factory=dict)
+    sigma_from: Literal["model", "stated"] = "stated"
+    multistart_incomplete: bool = False
+    refinements_outside_domain: int = 0
 
 
 @dataclass(frozen=True)
@@ -546,7 +646,9 @@ class FitResult:
     `iterations` counts completed iterations, and is None for a single-pass mode. A fitted value can
     lie outside the range of its control. `message` holds fixed text with no measured values.
 
-    `parameter_errors` is empty: no fit reports uncertainty yet (#182).
+    `parameter_errors` is empty for verified-sequential-v2 (#182). For fit-engine-v1 it holds local
+    standard errors under the stated error model, conditional on the parameters at bounds or held,
+    for the parameters assessed at a converged best solution.
 
     `at_bounds` names fitted parameters that ended at a bound, so the bound may be what set them. A
     parameter a fit never reached, such as m1 in a stopped fit, is not named.

@@ -50,6 +50,9 @@ export function fitBadge(fit: FitState, iterative: boolean): FitBadge | null {
       if (status === "not_determined") {
         return { status: "notDetermined" };
       }
+      if (status === "budget_reached") {
+        return { status: "budgetReached" };
+      }
       if (status === "failed") {
         return { status: "failed" };
       }

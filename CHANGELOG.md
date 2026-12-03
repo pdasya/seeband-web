@@ -2,6 +2,33 @@
 
 ## Unreleased
 
+- Fit redesign, phase 1: three bands are fit by `fit-engine-v1`, the shared
+  fit engine (`seeband_core.fit_engine`) that SPB, DPB and SKB will move to.
+  It replaces `joint-least-squares-v1`, which the API now refuses; saved
+  results of it stay readable. Each point's error is relative by default,
+  5 % for S and ρ and 10 % for R_H with a floor at 1 % of the quantity's
+  largest value, from round-robin ranges, not from a sample; absolute errors
+  stay available. The fit refines the researcher's start and 8 Latin-hypercube
+  starts (fixed seed), first on a coarse subset of points and then the best
+  three on every point, within a 150 s budget, and reports `budget_reached`
+  with its best point when time cuts the best solution; starts it leaves out
+  are counted and named in the message, and then no parameter is better than
+  weakly identified. A parameter that differs between minima reports their
+  range instead of a standard error. `bound_limited` is the #325 test. The first
+  pass is a short screening (40 evaluations, tolerance 1e-6), and μ(T) is
+  reused when only weights, crossovers or A change, so all 9 starts of the
+  blind sets are refined in 45–115 s. After review: σ² = (ε·ŷ)² + a², with
+  ŷ the model's value (one reweighting of the best result) and an absolute
+  floor a of 1 µV/K for S and 2 % of the largest |R_H|; interpolated data
+  count as their measured points (`measured_points`, sent by the app); two
+  bands of one type and different valley counts are reported as an exact
+  twin, so which carries the extra valleys is not determined; and a bound is
+  limiting only when lifting it would lower χ² by at least 1. Bands of the same type and valley
+  count are put in one canonical order, so twin solutions are one result;
+  other minima within Δχ² are reported, and parameters that differ between
+  them are not determined. Results report χ²/dof, residual sign runs and
+  local standard errors. The app shows "Time budget reached" as a warning.
+  No forward formula or calculated curve changes.
 - Core, API and app: TPB offers ionized impurities, with the weight
   $(N_i/N_1)(b_i/M_i)$ of explicit DPB (#247) for every band. With ρ, $b_2$ and
   $b_3$ have the default fit bounds 10⁻⁴ to 10⁴, searched in log space, which
@@ -12,9 +39,9 @@
   relabelling with another reference band, and the reduction to two bands. The
   API no longer answers `three_band_ionized_unavailable`. The Guide and
   Conventions say that the wide bᵢ range lets bᵢ and the mass ratio trade off
-  without Hall, and that the single-start joint fit can end in a local minimum
-  marked `converged` when bᵢ starts far from its value. Existing results do
-  not change.
+  without Hall. The fit engine starts bᵢ from the researcher's value and from
+  Latin-hypercube points spread in log space over the bounds. Existing results
+  do not change.
 
 - App, Guide and Conventions: three parabolic bands are now called TPB
   (triple parabolic band) instead of 3 SPB, and the model `tpb` is named

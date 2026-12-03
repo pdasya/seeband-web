@@ -145,6 +145,19 @@ class ChemicalPotentials:
     excess_per_m3: float
 
 
+def potential_key(composition: BandComposition) -> tuple[object, ...]:
+    """What μ(T) depends on: each band's type, valleys, edge and mass, E_F and m₁.
+
+    The relative weights and crossovers set only the transport sums, so compositions with the same
+    key have the same `chemical_potentials` to the bit, at the same temperatures.
+    """
+    return (
+        tuple((b.type, b.valleys, b.edge_offset_k, b.mass_ratio) for b in composition.bands),
+        composition.fermi_energy_k,
+        composition.reference_mass_me,
+    )
+
+
 def check_supported(composition: BandComposition, scattering: str, fit_mode: str) -> None:
     """Refuse what the core does not support: unknown fit modes and scattering names."""
     if fit_mode not in COMPOSITION_FIT_MODES:
@@ -497,6 +510,7 @@ def composition_curves(
     amplitude: float = 1.0,
     *,
     structural_s_only: bool = True,
+    potentials: ChemicalPotentials | None = None,
 ) -> dict[str, np.ndarray]:
     """Every curve of the composition at once, from one μ(T) and one set of channel weights.
 
@@ -505,13 +519,18 @@ def composition_curves(
     crossovers. False weighs S-only by the same conductivity fractions as the modes with ρ.
     Keys carry their units; per-band keys use the band IDs. ρ is returned in the modes with ρ and
     R_H in S + ρ + Hall.
+
+    `potentials`, when given, must be `chemical_potentials` of a composition with the same
+    `potential_key` at the same temperatures; it saves the μ(T) solve when only weights, crossovers
+    or the amplitude change.
     """
     check_supported(composition, scattering, fit_mode)
     only_s = fit_mode == "s"
     if not only_s and not (isfinite(amplitude) and amplitude > 0):
         raise ValueError("The conductivity amplitude must be finite and positive")
     t = np.asarray(temperatures_k, dtype=float)
-    potentials = chemical_potentials(composition, t)
+    if potentials is None:
+        potentials = chemical_potentials(composition, t)
     bands = composition.bands
     signs, masses, valleys = composition.signs, composition.masses_me, composition.valleys
     law = SCATTERING_LAWS["acPh" if scattering == "acPhDis" else scattering]

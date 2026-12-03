@@ -57,6 +57,12 @@ function endOf(
       text: STRINGS.fit.endNotes.notDetermined,
     };
   }
+  if (status === "budget_reached") {
+    return {
+      title: STRINGS.status.budgetReached,
+      text: STRINGS.fit.endNotes.budgetReached,
+    };
+  }
   if (status !== "converged") {
     return mode.iterative
       ? { title: log.converged, text: log.convergedText }

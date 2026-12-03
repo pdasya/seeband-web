@@ -225,10 +225,11 @@ export interface components {
          *
          *     `bounds` holds those of every parameter the fit found, and `band_1_degeneracy` and
          *     `band_2_degeneracy`, N1 and N2, are left out for a mode without valley multiplicities.
-         *     `error_scales`, for `joint-least-squares-v1` only, holds the absolute error of one point of each
-         *     fitted quantity in its SI unit, as the fit used it, defaults included. They
-         *     record what the result rests on. Neither they nor a converged fit show that the model
-         *     describes the sample.
+         *     For `fit-engine-v1`, `error_model` is `relative` or `absolute`, and `errors` holds ε or the
+         *     SI error of each fitted quantity, defaults included; `error_scales` repeats an absolute one.
+         *     `budget_s`, `starts` and `seed` are those the fit ran with. They record what the result rests
+         *     on. Neither they nor a converged fit show that the model describes the sample. Results of the
+         *     retired `joint-least-squares-v1` carry its absolute `error_scales` only.
          */
         AcceptedAssumptions: {
             /** Bounds */
@@ -243,6 +244,18 @@ export interface components {
             error_scales?: {
                 [key: string]: number;
             } | null;
+            /** Error Model */
+            error_model?: ("relative" | "absolute") | null;
+            /** Errors */
+            errors?: {
+                [key: string]: number;
+            } | null;
+            /** Budget S */
+            budget_s?: number | null;
+            /** Starts */
+            starts?: number | null;
+            /** Seed */
+            seed?: number | null;
         };
         /**
          * BandDiagramRequest
@@ -751,6 +764,105 @@ export interface components {
             per_kelvin: number;
         };
         /**
+         * EngineReport
+         * @description What `fit-engine-v1` did, so that a run can be repeated exactly and judged.
+         *
+         *     `errors` holds ε (relative) or σ in SI units (absolute) for each quantity. A relative model
+         *     takes σ² = (ε·ŷ)² + a² with `error_floors` a in SI units and ŷ the best solution's curve
+         *     (`sigma_from` "model"); the errors are treated as independent on every point, not as a
+         *     systematic error between laboratories. `chi2`, `dof` and
+         *     `reduced_chi2` (χ²/dof, None without degrees of freedom) are under that error model.
+         *     `relabelled` says the best solution was mapped to the model's canonical labelling.
+         *     `alternatives` lists other minima within `delta_chi2` of the best, and `varies_between_minima`
+         *     the free parameters that differ between the best and an alternative by more than twice their
+         *     standard error, or by more than 10 % where none is known.
+         *     `starts_requested` = `starts_outside_domain` + `starts_refined` + `starts_not_reached`;
+         *     `refinements_not_reached` counts the fine refinements of first-pass minima that the budget cut
+         *     short or left out, so a better minimum may exist when it or `starts_not_reached` is above 0;
+         *     `multistart_incomplete` is then true, and no parameter is better than weakly identified.
+         *     `refinements_outside_domain` counts first-pass minima the model has no result for on every
+         *     point. An alternative with status `not_refined` is a coarse minimum evaluated on every point but
+         *     not refined there; refining could only lower its χ². `span_between_minima` gives, for each
+         *     parameter in `varies_between_minima`, the range over the best and the alternatives, in place of
+         *     its standard error, which `parameter_errors` then leaves out.
+         */
+        EngineReport: {
+            /**
+             * Error Model
+             * @enum {string}
+             */
+            error_model: "relative" | "absolute";
+            /** Errors */
+            errors: {
+                [key: string]: number;
+            };
+            /** Relative Floor Fraction */
+            relative_floor_fraction: number | null;
+            /** Chi2 */
+            chi2: number;
+            /** Dof */
+            dof: number;
+            /** Reduced Chi2 */
+            reduced_chi2: number | null;
+            /** Adequacy */
+            adequacy: {
+                [key: string]: components["schemas"]["QuantityAdequacy"];
+            };
+            /** Seed */
+            seed: number;
+            /** Budget S */
+            budget_s: number;
+            /** Elapsed S */
+            elapsed_s: number;
+            /** Starts Requested */
+            starts_requested: number;
+            /** Starts Outside Domain */
+            starts_outside_domain: number;
+            /** Starts Refined */
+            starts_refined: number;
+            /** Starts Not Reached */
+            starts_not_reached: number;
+            /** Refinements Not Reached */
+            refinements_not_reached: number;
+            /** Best Start */
+            best_start: string;
+            /** Relabelled */
+            relabelled: boolean;
+            /** Delta Chi2 */
+            delta_chi2: number;
+            /** Alternatives */
+            alternatives: components["schemas"]["FitAlternative"][];
+            /** Varies Between Minima */
+            varies_between_minima: string[];
+            /** Span Between Minima */
+            span_between_minima?: {
+                [key: string]: [
+                    number,
+                    number
+                ];
+            };
+            /** Error Floors */
+            error_floors?: {
+                [key: string]: number;
+            };
+            /**
+             * Sigma From
+             * @default stated
+             * @enum {string}
+             */
+            sigma_from?: "model" | "stated";
+            /**
+             * Multistart Incomplete
+             * @default false
+             */
+            multistart_incomplete?: boolean;
+            /**
+             * Refinements Outside Domain
+             * @default 0
+             */
+            refinements_outside_domain?: number;
+        };
+        /**
          * ErrorDetail
          * @description One problem in a request. `location` is the path to it, such as `["body", "points", 3]`.
          */
@@ -779,6 +891,22 @@ export interface components {
             details_omitted?: number | null;
         };
         /**
+         * FitAlternative
+         * @description Another distinct minimum, within the stated Δχ² of the best, in core units.
+         */
+        FitAlternative: {
+            /** Parameters */
+            parameters: {
+                [key: string]: number;
+            };
+            /** Chi2 */
+            chi2: number;
+            /** Status */
+            status: string;
+            /** Start */
+            start: string;
+        };
+        /**
          * FitApiRequest
          * @description What to fit.
          *
@@ -798,13 +926,20 @@ export interface components {
          *     `held` names fitted parameters to keep at their start values: the fit finds only the others.
          *     A name the mode does not fit, for the scattering type, or every fitted parameter, is refused.
          *
-         *     Three bands, `model` `tpb` with `band_composition_v1`, fit with `joint-least-squares-v1` only:
-         *     one bounded least-squares problem over every quantity of the mode, each residual divided by
-         *     the absolute error of one point of its quantity, in SI units, from `error_scales`. A quantity
-         *     it leaves out takes the default: S 1e-6 V/K, rho 1e-8 ohm m, R_H 1e-10 m^3/C. The scales
-         *     weigh the quantities against each other, and `accepted.error_scales` records those used;
-         *     `diagnostics.objectives` holds the joint chi-squared and each quantity's share. Other
-         *     algorithms take no `error_scales`. Three bands have no stability diagnostics.
+         *     Three bands, `model` `tpb` with `band_composition_v1`, fit with `fit-engine-v1` only: one
+         *     bounded least-squares problem over every quantity of the mode, each residual divided by the
+         *     stated error of its point. The error is relative by default, `relative_errors` (S 0.05,
+         *     rho 0.05, R_H 0.10 of the model's value, added in quadrature to an absolute floor: 1 µV/K for
+         *     S, 2 % of the largest |R_H|, and 1 % of the largest magnitude times ε); a quantity left out
+         *     takes its default. These errors are treated as independent on every point. With interpolated
+         *     data, `measured_points` gives each quantity's measured point count in the range, and the fit
+         *     counts the quantity as that many points. `error_scales` instead gives absolute errors in SI
+         *     units, for every quantity of the mode. The engine refines the researcher's start and `starts`
+         *     Latin-hypercube points (default 8, seed `seed`, default 1) within one time budget of `budget_s`
+         *     seconds (default 150), and reports `budget_reached` with the best point reached when it runs
+         *     out. `accepted` records the error model, budget, starts and seed; `diagnostics.engine` holds
+         *     χ², χ²/dof, residual runs per quantity, the start counts, and other minima within the stated
+         *     Δχ². Other algorithms take none of these. Three bands have no stability diagnostics.
          * @example {
          *       "band_1_degeneracy": 1,
          *       "band_2_degeneracy": 1,
@@ -904,9 +1039,23 @@ export interface components {
              * @default verified-sequential-v2
              * @enum {string}
              */
-            algorithm?: "verified-sequential-v2" | "joint-least-squares-v1";
+            algorithm?: "verified-sequential-v2" | "joint-least-squares-v1" | "fit-engine-v1";
             /** Error Scales */
             error_scales?: {
+                [key: string]: number;
+            } | null;
+            /** Relative Errors */
+            relative_errors?: {
+                [key: string]: number;
+            } | null;
+            /** Budget S */
+            budget_s?: number | null;
+            /** Starts */
+            starts?: number | null;
+            /** Seed */
+            seed?: number | null;
+            /** Measured Points */
+            measured_points?: {
                 [key: string]: number;
             } | null;
         };
@@ -968,6 +1117,7 @@ export interface components {
              * @default []
              */
             bound_limited?: string[];
+            engine?: components["schemas"]["EngineReport"] | null;
         };
         /**
          * FitDone
@@ -1067,15 +1217,18 @@ export interface components {
          *
          *     `converged` means numerical termination, not physical adequacy or identification.
          *     `stalled` is a usable endpoint that did not converge. `iteration_limit`
-         *     is not a converged result. `not_determined` comes only from the three-band joint fit,
-         *     `joint-least-squares-v1`: the solver ended, but the identifiability assessment found a
-         *     parameter the data do not determine: the data fit about as well along some direction near
-         *     this result, with message "Parameters not uniquely determined". `failed` returns the start
-         *     values, with fixed text in `message`.
+         *     is not a converged result. `not_determined` comes only from `fit-engine-v1` (three bands): the
+         *     solver converged, but a parameter is not determined (a flat direction near the result, a
+         *     relative error above 100 %, another minimum within Δχ² that puts it elsewhere, or E_F in a
+         *     gap), with message "Parameters not uniquely determined". `budget_reached`, also only from
+         *     `fit-engine-v1`, returns the best point reached when the time budget ran out. `failed` returns
+         *     the start values, with fixed text in `message`.
          *     `iterations` is left out for a single-pass mode. A value that is not finite is null.
          *
-         *     `parameter_errors` is empty: the fit reports uncertainty as `not_assessed`, and does not
-         *     manufacture zero errors for profiled or unidentified parameters.
+         *     `parameter_errors` is empty for `verified-sequential-v2`: it reports uncertainty as
+         *     `not_assessed`, and does not manufacture zero errors for profiled or unidentified parameters.
+         *     For `fit-engine-v1` it holds the local standard error of each assessed parameter of a
+         *     converged fit, under the stated errors scaled up by the residuals where those are larger.
          *     `at_bounds` names fitted parameters that ended at a bound, which may be what set them.
          *     `known_issues` names known errors that apply, as in `GET /api/models`. `held` names the
          *     parameters the request held, which come back as sent, with no error and no at-bound mark; the
@@ -1133,7 +1286,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "converged" | "iteration_limit" | "stopped" | "failed" | "stalled" | "not_determined";
+            status: "converged" | "iteration_limit" | "stopped" | "failed" | "stalled" | "not_determined" | "budget_reached";
             /** Iterations */
             iterations?: number | null;
             /** Message */
@@ -1153,7 +1306,7 @@ export interface components {
              * @default verified-sequential-v2
              * @enum {string}
              */
-            algorithm?: "verified-sequential-v2" | "joint-least-squares-v1";
+            algorithm?: "verified-sequential-v2" | "joint-least-squares-v1" | "fit-engine-v1";
             diagnostics?: components["schemas"]["FitDiagnostics"] | null;
             /** Parameter Status */
             parameter_status: {
@@ -1181,16 +1334,16 @@ export interface components {
              * Centre Status
              * @enum {string}
              */
-            centre_status: "converged" | "iteration_limit" | "stopped" | "failed" | "stalled" | "not_determined";
+            centre_status: "converged" | "iteration_limit" | "stopped" | "failed" | "stalled" | "not_determined" | "budget_reached";
             /** Centre */
             centre: {
                 [key: string]: number;
             };
             /**
              * Noise Model
-             * @constant
+             * @enum {string}
              */
-            noise_model: "residual_rms_per_quantity";
+            noise_model: "residual_rms_per_quantity" | "stated_errors_scaled_by_residuals";
             /** Noise */
             noise: {
                 [key: string]: number;
@@ -1355,9 +1508,23 @@ export interface components {
              * @default verified-sequential-v2
              * @enum {string}
              */
-            algorithm?: "verified-sequential-v2" | "joint-least-squares-v1";
+            algorithm?: "verified-sequential-v2" | "joint-least-squares-v1" | "fit-engine-v1";
             /** Error Scales */
             error_scales?: {
+                [key: string]: number;
+            } | null;
+            /** Relative Errors */
+            relative_errors?: {
+                [key: string]: number;
+            } | null;
+            /** Budget S */
+            budget_s?: number | null;
+            /** Starts */
+            starts?: number | null;
+            /** Seed */
+            seed?: number | null;
+            /** Measured Points */
+            measured_points?: {
                 [key: string]: number;
             } | null;
             /** Values */
@@ -1582,9 +1749,9 @@ export interface components {
             rank_deficient: boolean;
             /**
              * Noise Model
-             * @constant
+             * @enum {string}
              */
-            noise_model: "residual_rms_per_quantity";
+            noise_model: "residual_rms_per_quantity" | "stated_errors_scaled_by_residuals";
             /** Noise */
             noise: {
                 [key: string]: number;
@@ -2053,6 +2220,27 @@ export interface components {
             delta_chi_square: number | null;
         };
         /**
+         * QuantityAdequacy
+         * @description How one quantity's residuals compare with its stated errors at the result.
+         *
+         *     `chi2` is Σ((model − data)/σ)² over its `points`. `runs` counts runs of one residual sign in
+         *     temperature order, `expected_runs` the mean for independent signs, and `runs_z` the normal
+         *     score of the difference; a large negative score means the residuals follow a trend the model
+         *     misses. None where the test is not defined.
+         */
+        QuantityAdequacy: {
+            /** Chi2 */
+            chi2: number;
+            /** Points */
+            points: number;
+            /** Runs */
+            runs: number;
+            /** Expected Runs */
+            expected_runs: number;
+            /** Runs Z */
+            runs_z: number | null;
+        };
+        /**
          * RangeComparison
          * @description How one parameter changed on a sub-range, in its core unit.
          *
@@ -2127,7 +2315,7 @@ export interface components {
                 [key: string]: number;
             };
             /** Status */
-            status: ("converged" | "iteration_limit" | "stopped" | "failed" | "stalled" | "not_determined") | null;
+            status: ("converged" | "iteration_limit" | "stopped" | "failed" | "stalled" | "not_determined" | "budget_reached") | null;
             /** Skipped */
             skipped: ("too_few_points" | "not_converged" | "budget") | null;
             /** By Parameter */

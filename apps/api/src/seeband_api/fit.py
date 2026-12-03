@@ -15,6 +15,7 @@ from fastapi import Depends, Request
 from fastapi.sse import EventSourceResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from seeband_core import __version__ as CORE_VERSION
+from seeband_core.fit_engine import DEFAULT_BUDGET_S, DEFAULT_SEED, DEFAULT_STARTS, error_model
 from seeband_core.interpolation import in_fit_range
 from seeband_core.model_interface import (
     Bounds,
@@ -28,7 +29,6 @@ from seeband_core.model_interface import (
     ParameterStatus,
     Quantity,
 )
-from seeband_core.three_band_model import DEFAULT_ERROR_SCALES
 
 from seeband_api.errors import (
     INTERNAL_ERROR_CODE,
@@ -72,6 +72,10 @@ router = api_router("fit")
 
 # More names than any mode has parameters.
 MAX_HELD = 20
+# fit-engine-v1: the budget stays below the default 180 s fit timeout with room for the final
+# assessment, and the starts stay a number one budget can refine.
+MAX_BUDGET_S = 170.0
+MAX_STARTS = 64
 _THREE_BAND_ENERGIES = frozenset({"fermi_energy", "b2.edge_offset_k", "b3.edge_offset_k"})
 
 
@@ -105,13 +109,20 @@ class FitApiRequest(BandInputs):
     `held` names fitted parameters to keep at their start values: the fit finds only the others.
     A name the mode does not fit, for the scattering type, or every fitted parameter, is refused.
 
-    Three bands, `model` `tpb` with `band_composition_v1`, fit with `joint-least-squares-v1` only:
-    one bounded least-squares problem over every quantity of the mode, each residual divided by
-    the absolute error of one point of its quantity, in SI units, from `error_scales`. A quantity
-    it leaves out takes the default: S 1e-6 V/K, rho 1e-8 ohm m, R_H 1e-10 m^3/C. The scales
-    weigh the quantities against each other, and `accepted.error_scales` records those used;
-    `diagnostics.objectives` holds the joint chi-squared and each quantity's share. Other
-    algorithms take no `error_scales`. Three bands have no stability diagnostics.
+    Three bands, `model` `tpb` with `band_composition_v1`, fit with `fit-engine-v1` only: one
+    bounded least-squares problem over every quantity of the mode, each residual divided by the
+    stated error of its point. The error is relative by default, `relative_errors` (S 0.05,
+    rho 0.05, R_H 0.10 of the model's value, added in quadrature to an absolute floor: 1 µV/K for
+    S, 2 % of the largest |R_H|, and 1 % of the largest magnitude times ε); a quantity left out
+    takes its default. These errors are treated as independent on every point. With interpolated
+    data, `measured_points` gives each quantity's measured point count in the range, and the fit
+    counts the quantity as that many points. `error_scales` instead gives absolute errors in SI
+    units, for every quantity of the mode. The engine refines the researcher's start and `starts`
+    Latin-hypercube points (default 8, seed `seed`, default 1) within one time budget of `budget_s`
+    seconds (default 150), and reports `budget_reached` with the best point reached when it runs
+    out. `accepted` records the error model, budget, starts and seed; `diagnostics.engine` holds
+    χ², χ²/dof, residual runs per quantity, the start counts, and other minima within the stated
+    Δχ². Other algorithms take none of these. Three bands have no stability diagnostics.
     """
 
     model_config = ConfigDict(
@@ -158,6 +169,16 @@ class FitApiRequest(BandInputs):
     error_scales: (
         Annotated[dict[Quantity, PositiveFloat], *bounded(len(get_args(Quantity)))] | None
     ) = None
+    relative_errors: (
+        Annotated[dict[Quantity, PositiveFloat], *bounded(len(get_args(Quantity)))] | None
+    ) = None
+    budget_s: Annotated[float, Field(gt=0, le=MAX_BUDGET_S)] | None = None
+    starts: Annotated[int, Field(ge=0, le=MAX_STARTS)] | None = None
+    seed: Annotated[int, Field(ge=0, le=2**32 - 1)] | None = None
+    measured_points: (
+        Annotated[dict[Quantity, Annotated[int, Field(ge=1)]], *bounded(len(get_args(Quantity)))]
+        | None
+    ) = None
 
     @model_validator(mode="after")
     def _range_is_ordered(self) -> Self:
@@ -171,16 +192,22 @@ class AcceptedAssumptions(BaseModel):
 
     `bounds` holds those of every parameter the fit found, and `band_1_degeneracy` and
     `band_2_degeneracy`, N1 and N2, are left out for a mode without valley multiplicities.
-    `error_scales`, for `joint-least-squares-v1` only, holds the absolute error of one point of each
-    fitted quantity in its SI unit, as the fit used it, defaults included. They
-    record what the result rests on. Neither they nor a converged fit show that the model
-    describes the sample.
+    For `fit-engine-v1`, `error_model` is `relative` or `absolute`, and `errors` holds ε or the
+    SI error of each fitted quantity, defaults included; `error_scales` repeats an absolute one.
+    `budget_s`, `starts` and `seed` are those the fit ran with. They record what the result rests
+    on. Neither they nor a converged fit show that the model describes the sample. Results of the
+    retired `joint-least-squares-v1` carry its absolute `error_scales` only.
     """
 
     bounds: dict[str, BoundsResponse]
     band_1_degeneracy: float | None = None
     band_2_degeneracy: float | None = None
     error_scales: dict[Quantity, float] | None = None
+    error_model: Literal["relative", "absolute"] | None = None
+    errors: dict[Quantity, float] | None = None
+    budget_s: float | None = None
+    starts: int | None = None
+    seed: int | None = None
 
 
 class FitResponse(BaseModel):
@@ -188,15 +215,18 @@ class FitResponse(BaseModel):
 
     `converged` means numerical termination, not physical adequacy or identification.
     `stalled` is a usable endpoint that did not converge. `iteration_limit`
-    is not a converged result. `not_determined` comes only from the three-band joint fit,
-    `joint-least-squares-v1`: the solver ended, but the identifiability assessment found a
-    parameter the data do not determine: the data fit about as well along some direction near
-    this result, with message "Parameters not uniquely determined". `failed` returns the start
-    values, with fixed text in `message`.
+    is not a converged result. `not_determined` comes only from `fit-engine-v1` (three bands): the
+    solver converged, but a parameter is not determined (a flat direction near the result, a
+    relative error above 100 %, another minimum within Δχ² that puts it elsewhere, or E_F in a
+    gap), with message "Parameters not uniquely determined". `budget_reached`, also only from
+    `fit-engine-v1`, returns the best point reached when the time budget ran out. `failed` returns
+    the start values, with fixed text in `message`.
     `iterations` is left out for a single-pass mode. A value that is not finite is null.
 
-    `parameter_errors` is empty: the fit reports uncertainty as `not_assessed`, and does not
-    manufacture zero errors for profiled or unidentified parameters.
+    `parameter_errors` is empty for `verified-sequential-v2`: it reports uncertainty as
+    `not_assessed`, and does not manufacture zero errors for profiled or unidentified parameters.
+    For `fit-engine-v1` it holds the local standard error of each assessed parameter of a
+    converged fit, under the stated errors scaled up by the residuals where those are larger.
     `at_bounds` names fitted parameters that ended at a bound, which may be what set them.
     `known_issues` names known errors that apply, as in `GET /api/models`. `held` names the
     parameters the request held, which come back as sent, with no error and no at-bound mark; the
@@ -466,8 +496,9 @@ def _check_measurements(body: FitApiRequest, fit_mode: FitMode) -> list[ErrorDet
         if quantity not in fit_mode.quantities
     ]
     details += [
-        invalid("quantity_not_in_mode", "This mode does not use it", ["error_scales", quantity])
-        for quantity in body.error_scales or {}
+        invalid("quantity_not_in_mode", "This mode does not use it", [field, quantity])
+        for field in ("error_scales", "relative_errors")
+        for quantity in getattr(body, field) or {}
         if quantity not in fit_mode.quantities
     ]
     return details
@@ -488,15 +519,22 @@ def _accepted(request: FitRequest, multiplicities: bool) -> AcceptedAssumptions:
         },
         band_1_degeneracy=request.band_1_degeneracy if multiplicities else None,
         band_2_degeneracy=request.band_2_degeneracy if multiplicities else None,
-        error_scales=(
-            {
-                q: (request.error_scales or {}).get(q, DEFAULT_ERROR_SCALES[q])
-                for q in request.measurements
-            }
-            if request.algorithm == "joint-least-squares-v1"
-            else None
-        ),
+        **_engine_assumptions(request),
     )
+
+
+def _engine_assumptions(request: FitRequest) -> dict[str, Any]:
+    if request.algorithm != "fit-engine-v1":
+        return {}
+    model = error_model(tuple(request.measurements), request.relative_errors, request.error_scales)
+    return {
+        "error_model": model.kind,
+        "errors": dict(model.values),
+        "error_scales": dict(model.values) if model.kind == "absolute" else None,
+        "budget_s": DEFAULT_BUDGET_S if request.budget_s is None else request.budget_s,
+        "starts": DEFAULT_STARTS if request.starts is None else request.starts,
+        "seed": DEFAULT_SEED if request.seed is None else request.seed,
+    }
 
 
 def _to_response(result: FitResult, accepted: AcceptedAssumptions | None = None) -> FitResponse:
@@ -528,22 +566,60 @@ def _to_core_request(body: FitApiRequest, max_points: int) -> tuple[str, FitRequ
         *_check_measurements(body, fit_mode),
         *check_point_counts(body.measurements, max_points),
     ]
-    if (body.model == THREE_BAND_MODEL) != (body.algorithm == "joint-least-squares-v1"):
+    if body.algorithm == "joint-least-squares-v1":
         details.append(
             invalid(
                 "unsupported_algorithm",
-                "Three bands, and only they, use joint-least-squares-v1",
+                "joint-least-squares-v1 is retired: three bands use fit-engine-v1",
                 ["algorithm"],
             )
         )
-    elif body.error_scales is not None and body.algorithm != "joint-least-squares-v1":
+    elif (body.model == THREE_BAND_MODEL) != (body.algorithm == "fit-engine-v1"):
         details.append(
             invalid(
-                "error_scales_not_in_algorithm",
-                "Only joint-least-squares-v1 takes error scales",
-                ["error_scales"],
+                "unsupported_algorithm",
+                "Three bands, and only they, use fit-engine-v1",
+                ["algorithm"],
             )
         )
+    elif body.algorithm != "fit-engine-v1":
+        details += [
+            invalid(
+                "error_scales_not_in_algorithm"
+                if name == "error_scales"
+                else "engine_option_not_in_algorithm",
+                "Only fit-engine-v1 takes it",
+                [name],
+            )
+            for name in (
+                "error_scales",
+                "relative_errors",
+                "budget_s",
+                "starts",
+                "seed",
+                "measured_points",
+            )
+            if getattr(body, name) is not None
+        ]
+    else:
+        if body.error_scales is not None and body.relative_errors is not None:
+            details.append(
+                invalid(
+                    "error_model_conflict",
+                    "Give relative or absolute errors, not both",
+                    ["error_scales"],
+                )
+            )
+        elif body.error_scales is not None:
+            details += [
+                invalid(
+                    "missing_error_scale",
+                    "Absolute errors need every quantity",
+                    ["error_scales", q],
+                )
+                for q in fit_mode.quantities
+                if q not in body.error_scales
+            ]
     # The bounds depend on the scattering type, so this needs a valid one.
     if not scattering_details:
         details += _check_bounds(body, fit_mode)
@@ -581,6 +657,11 @@ def _to_core_request(body: FitApiRequest, max_points: int) -> tuple[str, FitRequ
         held=frozenset(body.held),
         algorithm=body.algorithm,
         error_scales=body.error_scales,
+        relative_errors=body.relative_errors,
+        budget_s=body.budget_s,
+        starts=body.starts,
+        seed=body.seed,
+        measured_points=body.measured_points,
     )
 
 

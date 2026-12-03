@@ -204,7 +204,7 @@ export function exportHeader(context: ExportContext): string[] {
             context.fit.status === "done"
               ? (context.fit.result.algorithm ?? fitText.algorithm.unknown)
               : isThreeBand(selection)
-                ? "joint-least-squares-v1"
+                ? "fit-engine-v1"
                 : "verified-sequential-v2",
           ),
         ]),

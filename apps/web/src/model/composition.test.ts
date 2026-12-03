@@ -183,11 +183,40 @@ describe("three-band requests", () => {
     const answer = fitRequest({ ...STATE, selection: SELECTION }, models);
     if (!("request" in answer)) throw new Error("blocked");
     expect(answer.request).toMatchObject({
-      algorithm: "joint-least-squares-v1",
+      algorithm: "fit-engine-v1",
       model: "tpb",
       parameterization: "band_composition_v1",
       bands: SELECTION.bands,
     });
     expect(answer.request).not.toHaveProperty("band_1_degeneracy");
+    expect(answer.request).not.toHaveProperty("measured_points");
+  });
+
+  test("with interpolation, a fit counts each quantity as its measured points", () => {
+    const grid = {
+      temperature_k: [100, 150, 200, 250, 300],
+      extrapolated: false,
+    };
+    const answer = fitRequest(
+      {
+        ...STATE,
+        selection: SELECTION,
+        interpolation: {
+          ...STATE.interpolation,
+          enabled: true,
+          values: {
+            seebeck: { ...grid, values: [1, 2, 3, 4, 5] },
+            resistivity: { ...grid, values: [1, 2, 3, 4, 5] },
+          },
+        },
+      } as never,
+      models,
+    );
+    if (!("request" in answer)) throw new Error("blocked");
+    expect(answer.request.measurements.seebeck?.values).toHaveLength(5);
+    expect(answer.request.measured_points).toEqual({
+      seebeck: 2,
+      resistivity: 2,
+    });
   });
 });

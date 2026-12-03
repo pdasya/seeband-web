@@ -225,6 +225,15 @@ test("a joint fit with undetermined parameters never reads as settled (#282)", (
   ).toEqual({ status: "notDetermined" });
 });
 
+test("an engine fit that ran out of its budget never reads as settled", () => {
+  expect(
+    fitBadge(
+      done({ algorithm: "fit-engine-v1", status: "budget_reached" }),
+      false,
+    ),
+  ).toEqual({ status: "budgetReached" });
+});
+
 test("a converged verified fit that its bounds limit is a warning, not a settled fit (#325)", () => {
   const diagnostics = {
     termination: "conditional_stage_optima",

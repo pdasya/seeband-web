@@ -194,7 +194,10 @@ def fit(**changes: Any) -> dict[str, Any]:
         "min_temperature_k": 100.0,
         "max_temperature_k": 800.0,
         "measurements": measured(),
-        "algorithm": "joint-least-squares-v1",
+        "algorithm": "fit-engine-v1",
+        # One start and precise errors: these tests are of the contract, not of the multistart.
+        "starts": 0,
+        "relative_errors": {"seebeck": 1e-3, "resistivity": 1e-3, "hall": 1e-3},
     } | changes
 
 
@@ -206,24 +209,37 @@ def events(response: Any) -> list[dict[str, Any]]:
     ]
 
 
-def test_a_fit_runs_the_joint_fit_and_reports_its_algorithm(client: TestClient) -> None:
+def test_a_fit_runs_the_engine_and_reports_its_algorithm(client: TestClient) -> None:
     response = client.post("/api/fit", json=fit())
     assert response.status_code == 200, response.text
     last = events(response)[-1]
     assert last["type"] == "done", last
     result = last["result"]
     assert result["status"] == "converged"
-    assert result["algorithm"] == "joint-least-squares-v1"
+    assert result["algorithm"] == "fit-engine-v1"
     for name in FIT_BOUNDS:
         assert result["parameters"][name] == pytest.approx(TRUE[name], rel=1e-8, abs=1e-6), name
+        assert result["parameter_errors"][name] > 0
     assert result["parameter_status"]["b2.weight"] == "held"
-    assert set(result["accepted"]["bounds"]) == set(FIT_BOUNDS)
+    accepted = result["accepted"]
+    assert set(accepted["bounds"]) == set(FIT_BOUNDS)
+    assert accepted["error_model"] == "relative"
+    assert accepted["errors"] == {"seebeck": 1e-3, "resistivity": 1e-3, "hall": 1e-3}
+    assert (accepted["budget_s"], accepted["starts"], accepted["seed"]) == (150.0, 0, 1)
+    engine = result["diagnostics"]["engine"]
+    assert engine["dof"] > 0 and engine["chi2"] < 1e-9
+    assert set(engine["adequacy"]) == {"seebeck", "resistivity", "hall"}
+    assert engine["alternatives"] == []
 
 
 @pytest.mark.parametrize(
     "changes, code",
     [
         ({"algorithm": "verified-sequential-v2"}, "unsupported_algorithm"),
+        ({"algorithm": "joint-least-squares-v1"}, "unsupported_algorithm"),
+        ({"budget_s": 500.0}, "less_than_equal"),
+        ({"starts": -1}, "greater_than_equal"),
+        ({"measured_points": {"seebeck": 0}}, "greater_than_equal"),
         ({"bounds": FIT_BOUNDS | {"b2.mass_ratio": {"lower": -1.0, "upper": 20.0}}}, None),
         ({"bounds": {k: v for k, v in FIT_BOUNDS.items() if k != "A"}}, "missing_bounds"),
         ({"bounds": FIT_BOUNDS | {"A": {"lower": 0.0, "upper": 1e6}}}, "nonpositive_bound"),
@@ -246,7 +262,7 @@ def test_a_negative_edge_bound_is_allowed(client: TestClient) -> None:
     assert response.status_code == 200, response.text
 
 
-def test_other_models_refuse_the_joint_fit(client: TestClient) -> None:
+def test_other_models_refuse_the_engine(client: TestClient) -> None:
     response = client.post(
         "/api/fit",
         json={
@@ -258,39 +274,62 @@ def test_other_models_refuse_the_joint_fit(client: TestClient) -> None:
             "min_temperature_k": 100.0,
             "max_temperature_k": 800.0,
             "measurements": {"seebeck": measured()["seebeck"]},
-            "algorithm": "joint-least-squares-v1",
+            "algorithm": "fit-engine-v1",
         },
     )
     assert response.status_code == 422
     assert "unsupported_algorithm" in {d["code"] for d in response.json()["details"]}
 
 
-def test_error_scales_are_recorded_with_the_fit(client: TestClient) -> None:
-    response = client.post("/api/fit", json=fit(error_scales={"hall": 1e-9}))
+def test_absolute_error_scales_are_recorded_with_the_fit(client: TestClient) -> None:
+    scales = {"seebeck": 1e-6, "resistivity": 1e-8, "hall": 1e-9}
+    body = fit(error_scales=scales)
+    del body["relative_errors"]
+    response = client.post("/api/fit", json=body)
     assert response.status_code == 200, response.text
     result = events(response)[-1]["result"]
-    assert result["accepted"]["error_scales"] == {
-        "seebeck": 1e-6,
-        "resistivity": 1e-8,
-        "hall": 1e-9,
-    }
+    assert result["accepted"]["error_model"] == "absolute"
+    assert result["accepted"]["error_scales"] == scales
     objectives = result["diagnostics"]["objectives"]
     assert set(objectives) == {"joint", "seebeck", "resistivity", "hall"}
 
 
+def test_absolute_errors_need_every_quantity_and_exclude_relative_ones(client: TestClient) -> None:
+    body = fit(error_scales={"hall": 1e-9})
+    del body["relative_errors"]
+    response = client.post("/api/fit", json=body)
+    assert response.status_code == 422
+    assert "missing_error_scale" in {d["code"] for d in response.json()["details"]}
+    response = client.post(
+        "/api/fit", json=fit(error_scales={"seebeck": 1e-6, "resistivity": 1e-8, "hall": 1e-9})
+    )
+    assert response.status_code == 422
+    assert "error_model_conflict" in {d["code"] for d in response.json()["details"]}
+
+
+def test_a_short_budget_returns_the_best_point_reached(client: TestClient) -> None:
+    response = client.post("/api/fit", json=fit(starts=8, budget_s=0.5))
+    assert response.status_code == 200, response.text
+    result = events(response)[-1]["result"]
+    assert result["status"] == "budget_reached"
+    assert result["diagnostics"]["engine"]["starts_not_reached"] > 0
+
+
 @pytest.mark.parametrize("scales", [{"hall": 0.0}, {"hall": -1.0}])
-def test_error_scales_must_be_positive(client: TestClient, scales: dict[str, float]) -> None:
-    response = client.post("/api/fit", json=fit(error_scales=scales))
+def test_errors_must_be_positive(client: TestClient, scales: dict[str, float]) -> None:
+    response = client.post("/api/fit", json=fit(relative_errors=scales))
     assert response.status_code == 422
 
 
-def test_error_scales_belong_to_the_mode_and_the_joint_fit(client: TestClient) -> None:
-    body = fit(fit_mode="tpb_s_rho", error_scales={"hall": 1e-9})
+def test_errors_belong_to_the_mode_and_the_engine(client: TestClient) -> None:
+    body = fit(fit_mode="tpb_s_rho", relative_errors={"hall": 0.1})
     body["measurements"] = {k: v for k, v in body["measurements"].items() if k != "hall"}
     body["bounds"] = {k: v for k, v in FIT_BOUNDS.items() if k != "b1.mass_me"}
     response = client.post("/api/fit", json=body)
     assert response.status_code == 422
-    assert ["body", "error_scales", "hall"] in [d["location"] for d in response.json()["details"]]
+    assert ["body", "relative_errors", "hall"] in [
+        d["location"] for d in response.json()["details"]
+    ]
     response = client.post(
         "/api/fit",
         json={
@@ -306,3 +345,11 @@ def test_error_scales_belong_to_the_mode_and_the_joint_fit(client: TestClient) -
     )
     assert response.status_code == 422
     assert "error_scales_not_in_algorithm" in {d["code"] for d in response.json()["details"]}
+
+
+def test_interpolated_data_count_as_their_measured_points(client: TestClient) -> None:
+    response = client.post("/api/fit", json=fit(measured_points={"seebeck": 5, "resistivity": 5}))
+    assert response.status_code == 200, response.text
+    engine = events(response)[-1]["result"]["diagnostics"]["engine"]
+    assert engine["adequacy"]["seebeck"]["points"] == 5
+    assert engine["adequacy"]["hall"]["points"] == len(measured()["hall"]["values"])
