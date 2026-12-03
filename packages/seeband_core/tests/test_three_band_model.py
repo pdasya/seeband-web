@@ -468,13 +468,14 @@ def test_a_fit_that_runs_out_of_budget_returns_its_best_point_and_says_so():
         "acPh",
         held=frozenset({"b2.weight", "b3.weight"}),
         band_structure=MIXED,
-        budget_s=1.0,
+        # Short enough that the first refinement is cut even with the vectorised μ(T).
+        budget_s=0.1,
     )
     result = MODEL.fit(request)
     assert result.status == "budget_reached"
     assert result.message == "The time budget ran out; this is the best point reached"
     engine = result.diagnostics.engine
-    assert engine.budget_s == 1.0 and engine.elapsed_s < 30
+    assert engine.budget_s == 0.1 and engine.elapsed_s < 30
     assert engine.starts_requested == 9
     assert engine.starts_not_reached > 0
     assert {result.parameter_status[n] for n in FREE_BOUNDS} <= {"not_assessed", "at_bound"}
