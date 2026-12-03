@@ -8,9 +8,8 @@
   transport moments from piecewise Chebyshev tables of the scaled Fermi
   integrals (within 1e-13 of the quadrature; tested). The fit's forward model
   agrees with the exact one to about 1e-10, so the final refinement stops at a
-  relative change of 1e-9 instead of 1e-12; this stop applies to SPB and DPB
-  engine fits too, whose values can move within that tolerance, mostly along
-  directions the data do not determine. Reported curves, standard errors
+  relative change of 1e-9 instead of 1e-12; SPB and DPB engine fits, whose
+  fit model is exact, keep 1e-12. Reported curves, standard errors
   and the post-fit check keep the exact model. On the eight TPB blind sets
   (this container, 4 cores) fits took 5–25 s instead of 33–107 s; seven reach
   the same χ² as before to 6 digits or, on exact synthetic data, below 1e-23.

@@ -86,3 +86,27 @@ def test_fast_curves_match_the_exact_ones(types, ef_k, scattering):
     for name in ("seebeck_v_per_k", "resistivity_ohm_m", "hall_m3_per_c"):
         scale = np.max(np.abs(exact[name]))
         assert np.max(np.abs(fast[name] - exact[name])) <= CURVE_RELATIVE_ERROR * scale, name
+
+
+@pytest.mark.parametrize("types, ef_k", CASES)
+def test_finite_difference_slopes_of_the_warm_started_model_match_the_exact_ones(types, ef_k):
+    # The fit differentiates the fast model by forward differences, each μ(T) warm-started from
+    # the last. The step is the engine's, about 1.5e-8 of a 6000 K bound width on E_F. The
+    # stationarity test allows ε^(1/4) ≈ 1.2e-4 in the projected gradient, so the slope error,
+    # relative to the slope's largest value, must stay well below that.
+    step = 1.5e-8 * 6000.0
+    composition = three(types, ef_k)
+    moved = BandComposition(composition.bands, ef_k + step, composition.reference_mass_me)
+
+    def seebeck(c, *, fast, guess=None):
+        potentials = chemical_potentials(c, TEMPERATURES, fast=fast, guess_k=guess)
+        curves = composition_curves(
+            c, TEMPERATURES, "acPh", "s_rho_hall", 1e5, potentials=potentials, fast=fast
+        )
+        return curves["seebeck_v_per_k"], potentials.mu_k
+
+    base_exact, mu = seebeck(composition, fast=False)
+    exact = (seebeck(moved, fast=False)[0] - base_exact) / step
+    base_fast, mu_fast = seebeck(composition, fast=True, guess=mu + 0.1 * TEMPERATURES)
+    fast = (seebeck(moved, fast=True, guess=mu_fast)[0] - base_fast) / step
+    assert np.max(np.abs(fast - exact)) <= 3e-5 * np.max(np.abs(exact))
