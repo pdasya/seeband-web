@@ -891,7 +891,11 @@ test("current partial curves replace an earlier snapshot and keep isolated point
   ).toBeVisible();
   await expect(page.getByText("108,4 µV/K", { exact: true })).toHaveCount(0);
   // Two adjacent finite values make a line; the isolated value has its own visible marker.
-  const trace = chart(page).locator(".scatterlayer .trace").first();
+  // The model curve is the trace with a line; the measured points come before it.
+  const trace = chart(page)
+    .locator(".scatterlayer .trace")
+    .filter({ has: page.locator("path.js-line") })
+    .first();
   await expect(trace.locator("path.point")).toHaveCount(3);
   await expect(trace.locator("path.point").first()).toBeVisible();
   expect(

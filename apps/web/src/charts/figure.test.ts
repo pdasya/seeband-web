@@ -96,7 +96,7 @@ describe("measurements", () => {
     });
   });
 
-  test("are all dark with no fit range, and come above the curves", () => {
+  test("are all dark with no fit range, and lie below the curves", () => {
     const { data } = buildFigure(
       {
         ...INPUT,
@@ -107,11 +107,11 @@ describe("measurements", () => {
     );
 
     expect(data).toMatchObject([
-      { mode: "lines+markers" },
       {
         mode: "markers",
         marker: { line: { color: ["in", "in", "in", "in"] } },
       },
+      { mode: "lines+markers" },
     ]);
   });
 });
@@ -266,6 +266,21 @@ describe("interpolated points", () => {
       mode: "markers",
       marker: { color: THEME.curves.orange },
     });
+  });
+
+  test("lie below the model lines, as do the measured points", () => {
+    const { data } = buildFigure(
+      {
+        ...INPUT,
+        curves: [{ id: "a", label: "A", temperatureK: [100], values: [10] }],
+        measurements,
+        interpolated,
+      },
+      THEME,
+    );
+
+    // Plotly draws later series on top.
+    expect(data.map(({ name }) => name)).toEqual(["I", "M", "A"]);
   });
 
   test("count towards both axes", () => {

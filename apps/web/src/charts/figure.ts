@@ -352,8 +352,8 @@ export function buildFigure(
             marker: { size: 5, color: theme.curves.orange },
           },
         ];
-  // Measured points last, so that they stay in view above the rest.
-  return { data: [...lines, ...interpolated, ...points], layout };
+  // Model lines last, so that the hollow markers, filled with the background, do not cut them.
+  return { data: [...interpolated, ...points, ...lines], layout };
 }
 
 export const PLOT_CONFIG: Partial<Config> = {
