@@ -577,6 +577,9 @@ class _EngineFit(EngineFit):
     """The three-band model as a `fit_engine.FitProblem`; `EngineFit` makes the result."""
 
     energies = _ENERGIES
+    # The fit's fast forward model (tabulated Fermi integrals, Newton μ(T) to the charge tolerance)
+    # agrees with the exact one to about 1e-10, so a tighter stop would only chase its rounding.
+    fine_tolerance = 1e-9
 
     def __init__(
         self,

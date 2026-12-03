@@ -88,10 +88,10 @@ _LOCAL_EVALUATIONS = 400
 # The first pass only ranks basins for the second, which refines and certifies on every point.
 _COARSE_EVALUATIONS = 40
 _COARSE_TOLERANCE = 1e-6
-# The refinement on every point stops at this relative change. The fit's forward model agrees with
-# the exact one to about 1e-10 (tabulated Fermi integrals, μ to the charge tolerance), so a
-# tighter stop would only chase that rounding.
-_FINE_TOLERANCE = 1e-9
+# The refinement on every point stops at this relative change, unless the problem sets its own
+# (`FitProblem.fine_tolerance`): a problem whose forward model is only accurate to some 1e-10
+# stops above that rounding instead of chasing it.
+_FINE_TOLERANCE = 1e-12
 # A trial outside the domain gets a residual whose cost is this many times the start's at least.
 _OUTSIDE_DOMAIN_COST_FACTOR = 100.0
 _OUTSIDE_DOMAIN_FLOOR = 1e6
@@ -189,6 +189,8 @@ class FitProblem:
     canonical: Callable[[Mapping[str, float]], Mapping[str, float]] | None = None
     # Interpolated data: the measured point count of a quantity, which it then counts as.
     measured: Mapping[Quantity, int] | None = None
+    # The fine refinements' relative stop; the forward model must be accurate well below it.
+    fine_tolerance: float = _FINE_TOLERANCE
 
 
 @dataclass(frozen=True)
@@ -431,7 +433,16 @@ def run(problem: FitProblem, options: EngineOptions) -> EngineOutcome:
         except OutsideDomain:
             outside_fine += 1
             continue
-        solution = _refine(label, x0, float(r0 @ r0), fine_whitened, full, coordinates, deadline)
+        solution = _refine(
+            label,
+            x0,
+            float(r0 @ r0),
+            fine_whitened,
+            full,
+            coordinates,
+            deadline,
+            tolerance=problem.fine_tolerance,
+        )
         solutions.append(_canonical(solution, problem, coordinates, fine_whitened))
         if solution.status == "budget_reached":
             budget_reached = True
@@ -535,6 +546,7 @@ def _refine(
     deadline: float,
     *,
     screening: bool = False,
+    tolerance: float = _FINE_TOLERANCE,
 ) -> Solution:
     size = None
     penalty = max(_OUTSIDE_DOMAIN_FLOOR, 0.0)
@@ -568,9 +580,9 @@ def _refine(
             bounds=(0.0, 1.0),
             method="trf",
             x_scale=1.0,
-            ftol=_COARSE_TOLERANCE if screening else _FINE_TOLERANCE,
-            xtol=_COARSE_TOLERANCE if screening else _FINE_TOLERANCE,
-            gtol=_COARSE_TOLERANCE if screening else _FINE_TOLERANCE,
+            ftol=_COARSE_TOLERANCE if screening else tolerance,
+            xtol=_COARSE_TOLERANCE if screening else tolerance,
+            gtol=_COARSE_TOLERANCE if screening else tolerance,
             max_nfev=_COARSE_EVALUATIONS if screening else _LOCAL_EVALUATIONS,
         )
     except _Deadline:
@@ -736,6 +748,7 @@ def _reweight(
         full,
         coordinates,
         deadline,
+        tolerance=problem.fine_tolerance,
     )
     again = replace(
         _canonical(again, problem, coordinates, whitened),
@@ -743,8 +756,11 @@ def _reweight(
         relabelled=again.relabelled or lead.relabelled,
     )
     # Refining starts from the lead and keeps the best point, so it can come out higher only by
-    # the fit model's rounding (see `_FINE_TOLERANCE`), far below a statistically meaningful Δχ².
-    if again.chi2 <= lead.chi2 + _FINE_TOLERANCE * (1.0 + lead.chi2):
+    # the forward model's rounding: re-evaluating the lead need not repeat its χ² to the bit (the
+    # TPB fit model warm-starts μ(T) from its last solve). Allow the fine tolerance, relative, and
+    # as much again absolute, so an exact fit (χ² near 0) is never stalled by that rounding; both
+    # are far below a statistically meaningful Δχ².
+    if again.chi2 <= lead.chi2 + problem.fine_tolerance * (1.0 + lead.chi2):
         solutions = [again if s is lead else s for s in solutions]
     else:
         # Only a guard: a higher refinement than that is not the lead's certificate.
