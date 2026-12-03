@@ -5,6 +5,7 @@ import {
   isThreeBand,
   THREE_BAND_MODEL,
 } from "@/model/composition";
+import { isExplicitDpb } from "@/model/explicitDpb";
 import {
   QUANTITIES,
   type ChartTab,
@@ -511,10 +512,12 @@ function threeBandsAgree(session: SessionFile): boolean {
   const threeBand = isThreeBand(selection);
   if ((session.version === 3) !== threeBand) return false;
   if (!threeBand) {
-    return (
-      !isThreeBandAlgorithm(algorithm) &&
-      !isThreeBandAlgorithm(fit?.result.algorithm)
-    );
+    // SPB and explicit DPB may also be fit by the shared engine; the joint method was TPB's only.
+    const engine = selection.model === "spb" || isExplicitDpb(selection);
+    const allowed = (method: string | null | undefined) =>
+      method !== "joint-least-squares-v1" &&
+      (engine || method !== "fit-engine-v1");
+    return allowed(algorithm) && allowed(fit?.result.algorithm);
   }
   const request = fit?.request;
   return (

@@ -13,6 +13,7 @@ import { MODELS } from "../../e2e/support/models";
 import {
   fitInputsKey,
   fitRequest,
+  fitAlgorithm,
   startsOutsideBounds,
 } from "@/model/fitRequest";
 import type { ModelDescription } from "@/model/selection";
@@ -415,10 +416,45 @@ describe("fitInputsKey", () => {
   });
 });
 
-test("every fit asks for the verified method", () => {
+test("DPB asks for the verified method, SPB and three bands for the engine", () => {
   const verified = fitRequest(STATE, models);
   if (!("request" in verified)) throw new Error("blocked");
   expect(verified.request.algorithm).toBe("verified-sequential-v2");
+  expect(fitAlgorithm({ model: "spb" })).toBe("fit-engine-v1");
+  expect(fitAlgorithm({ model: "tpb" })).toBe("fit-engine-v1");
+  expect(fitAlgorithm({ model: "dpb" })).toBe("verified-sequential-v2");
+});
+
+test("an SPB fit goes to the engine with the measured points of interpolated data", () => {
+  const state = {
+    ...STATE,
+    selection: { ...STATE.selection, model: "spb", fitMode: "spb_s_rho" },
+    interpolation: {
+      ...STATE.interpolation,
+      enabled: true,
+      values: Object.fromEntries(
+        (["seebeck", "resistivity"] as const).map((quantity) => [
+          quantity,
+          {
+            temperature_k: [100, 200, 300],
+            values: [1e-4, 1e-4, 1e-4],
+            extrapolated: false,
+          },
+        ]),
+      ),
+    },
+  };
+  const built = fitRequest(state as typeof STATE, models);
+  if (!("request" in built)) throw new Error("blocked");
+  expect(built.request.algorithm).toBe("fit-engine-v1");
+  expect(built.request.measured_points).toEqual({ seebeck: 1, resistivity: 1 });
+  // Without interpolation every point sent is measured, so none are named.
+  const plain = fitRequest(
+    { ...state, interpolation: STATE.interpolation } as typeof STATE,
+    models,
+  );
+  if (!("request" in plain)) throw new Error("blocked");
+  expect(plain.request.measured_points).toBeUndefined();
 });
 
 test("explicit fit, calculation and diagram agree on band identity, SI density and absolute mass", () => {
