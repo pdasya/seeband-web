@@ -570,3 +570,21 @@ def test_an_in_gap_fermi_energy_is_not_determined_whatever_the_fit_status():
     )
     assert found["fermi_energy"] == "not_determined"
     assert found["A"] == "not_assessed"
+
+
+def test_reusing_mu_for_a_change_of_weight_or_amplitude_gives_the_same_curves_to_the_bit():
+    cached = _engine_fit(MIXED, scattering="acPhDis")
+    point = TRUE | {"b1.crossover_ratio": 0.4, "b2.crossover_ratio": 1.1, "b3.crossover_ratio": 0.2}
+    cached.predict(point)
+    for change in (
+        {"b2.weight": TRUE["b2.weight"] * 1.3},
+        {"A": TRUE["A"] * 0.7},
+        {"b3.crossover_ratio": 0.9},
+    ):
+        moved = point | change
+        reused = cached.predict(moved)
+        fresh = _engine_fit(MIXED, scattering="acPhDis").predict(moved)
+        assert reused.keys() == fresh.keys()
+        for q in fresh:
+            np.testing.assert_array_equal(reused[q], fresh[q])
+    assert len(cached._potentials) == 1

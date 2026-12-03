@@ -24,6 +24,7 @@ different value at another minimum, or E_F in the gap of mixed bands) reports `n
 Ionized impurities are not offered for three bands (TDD §11).
 """
 
+from collections import OrderedDict
 from collections.abc import Mapping
 from math import isfinite, sqrt
 
@@ -32,11 +33,14 @@ import numpy as np
 from seeband_core import math_module as mm
 from seeband_core.band_composition import (
     BandComposition,
+    ChemicalPotentials,
     ParabolicBand,
     UnsupportedCompositionError,
+    chemical_potentials,
     composition_curves,
     fermi_energy_in_gap,
     near_coincident_edges,
+    potential_key,
 )
 from seeband_core.band_models import LORENZ_CURVE, lorenz_limit_curves
 from seeband_core.fit_engine import (
@@ -99,6 +103,7 @@ _QUANTITY_KEYS: dict[Quantity, str] = {
 _TWIN_RTOL = 1e-9
 _MAX_STARTS = 64
 # Without a standard error, a parameter differs between minima above this fraction of its scale.
+_POTENTIALS_KEPT = 8
 _VARIES_RELATIVE = 0.10
 _VARIES_UNIT = 0.10
 _EXACT_CHI2_PER_POINT = 1e-12
@@ -613,6 +618,9 @@ class _EngineFit:
             DEFAULT_SEED if request.seed is None else int(request.seed),
         )
         self.energy_floor = float(max(np.max(t) for t, _ in data.values()))
+        # Recent μ(T) solves by `potential_key` and grid: a finite-difference step in a weight, a
+        # crossover or A leaves μ(T) unchanged, so it reuses the solve, to the bit.
+        self._potentials: OrderedDict[tuple[object, ...], ChemicalPotentials] = OrderedDict()
 
     def predict(
         self,
@@ -629,6 +637,15 @@ class _EngineFit:
             # The checks of the start and bounds have passed, so a ValueError here is the model's
             # domain at these values, such as a density overflow.
             composition = composition_from(self.structure, values)
+            key = (potential_key(composition), grid.tobytes())
+            potentials = self._potentials.get(key)
+            if potentials is None:
+                potentials = chemical_potentials(composition, grid)
+                self._potentials[key] = potentials
+                if len(self._potentials) > _POTENTIALS_KEPT:
+                    self._potentials.popitem(last=False)
+            else:
+                self._potentials.move_to_end(key)
             curves = composition_curves(
                 composition,
                 grid,
@@ -636,6 +653,7 @@ class _EngineFit:
                 _MODE_KEYS[self.mode.id],
                 _amplitude(self.scattering, values),
                 structural_s_only=False,
+                potentials=potentials,
             )
         except (mm.ChemicalPotentialError, ValueError) as error:
             raise OutsideDomain from error

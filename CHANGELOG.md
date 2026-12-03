@@ -14,7 +14,10 @@
   with its best point when time cuts the best solution; starts it leaves out
   are counted and named in the message, and then no parameter is better than
   weakly identified. A parameter that differs between minima reports their
-  range instead of a standard error. `bound_limited` is the #325 test. Bands of the same type and valley
+  range instead of a standard error. `bound_limited` is the #325 test. The first
+  pass is a short screening (40 evaluations, tolerance 1e-6), and μ(T) is
+  reused when only weights, crossovers or A change, so all 9 starts of the
+  blind sets are refined in 45–115 s. Bands of the same type and valley
   count are put in one canonical order, so twin solutions are one result;
   other minima within Δχ² are reported, and parameters that differ between
   them are not determined. Results report χ²/dof, residual sign runs and

@@ -16,9 +16,10 @@ means the residuals match the stated errors.
 the solver's unit coordinates with a fixed, recorded seed. Every start is screened with one forward
 calculation on a coarse subset of the points; starts where the model has no result are counted and
 skipped, and the others are refined on that subset in order, the Latin-hypercube points by their
-screened χ². Each distinct coarse minimum is then evaluated once on every point, and the best few
-by that χ², one per basin (a midpoint no higher than the higher end is one basin), are refined on
-every point.
+screened χ², with loose tolerances and at most `_COARSE_EVALUATIONS` evaluations: this pass only
+ranks basins, so every start gets one within its share of the budget. Each distinct coarse
+minimum is then evaluated once on every point, and the best few by that χ², one per basin (a
+midpoint no higher than the higher end is one basin), are refined on every point.
 
 **Solver and budget.** Each start is refined by bounded trust-region least squares on the whitened
 residuals, in unit coordinates (logarithmic for a positive interval over more than a decade). One
@@ -75,6 +76,9 @@ _AT_BOUND_UNIT = 1e-6
 _BOUND_STEP = 1e-7
 # Solver evaluations of one refinement, besides the finite-difference Jacobian's.
 _LOCAL_EVALUATIONS = 400
+# The first pass only ranks basins for the second, which refines and certifies on every point.
+_COARSE_EVALUATIONS = 40
+_COARSE_TOLERANCE = 1e-6
 # A trial outside the domain gets a residual whose cost is this many times the start's at least.
 _OUTSIDE_DOMAIN_COST_FACTOR = 100.0
 _OUTSIDE_DOMAIN_FLOOR = 1e6
@@ -330,7 +334,16 @@ def run(problem: FitProblem, options: EngineOptions) -> EngineOutcome:
                 not_reached = len(queue) - index
                 break
             first_pass.append(
-                _refine(label, x0, cost0, coarse_whitened, full, coordinates, coarse_deadline)
+                _refine(
+                    label,
+                    x0,
+                    cost0,
+                    coarse_whitened,
+                    full,
+                    coordinates,
+                    coarse_deadline,
+                    screening=True,
+                )
             )
         if any(s.status == "budget_reached" for s in first_pass):
             budget_reached = True
@@ -461,6 +474,8 @@ def _refine(
     full: Callable[[np.ndarray], dict[str, float]],
     coordinates: _Coordinates,
     deadline: float,
+    *,
+    screening: bool = False,
 ) -> Solution:
     size = None
     penalty = max(_OUTSIDE_DOMAIN_FLOOR, 0.0)
@@ -494,10 +509,10 @@ def _refine(
             bounds=(0.0, 1.0),
             method="trf",
             x_scale=1.0,
-            ftol=1e-12,
-            xtol=1e-12,
-            gtol=1e-12,
-            max_nfev=_LOCAL_EVALUATIONS,
+            ftol=_COARSE_TOLERANCE if screening else 1e-12,
+            xtol=_COARSE_TOLERANCE if screening else 1e-12,
+            gtol=_COARSE_TOLERANCE if screening else 1e-12,
+            max_nfev=_COARSE_EVALUATIONS if screening else _LOCAL_EVALUATIONS,
         )
     except _Deadline:
         cost, x = best[0]
