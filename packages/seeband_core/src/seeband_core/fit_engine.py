@@ -27,7 +27,9 @@ minimum is then evaluated once on every point, and the best few by that χ², on
 midpoint no higher than the higher end is one basin), are refined on every point.
 
 **Solver and budget.** Each start is refined by bounded trust-region least squares on the whitened
-residuals, in unit coordinates (logarithmic for a positive interval over more than a decade). One
+residuals, in unit coordinates: logarithmic for a positive interval over more than a decade, and
+for an interval with one end at 0 about logarithmic over its top `ZERO_END_DECADES` decades and
+linear down to 0 (`unit_coordinate`); linear otherwise. One
 time budget is shared by all starts. A refinement the budget interrupts returns the best point it
 had reached. The fit's status is `budget_reached` only when the budget cut the best solution
 itself; starts and refinements the budget did not reach are counted, never silently dropped, and
@@ -78,6 +80,11 @@ BOUND_LIMITED_DELTA_CHI2 = 1.0
 COARSE_POINTS = 8
 COARSE_BUDGET_SHARE = 0.6
 FINE_REFINEMENTS = 3
+# An interval with one end at 0 is spread over this many decades from its other end (see
+# `unit_coordinate`).
+ZERO_END_DECADES = 6
+_ZERO_END_RATIO_M1 = 10.0**ZERO_END_DECADES - 1.0
+_LOG_ZERO_END_RATIO = ZERO_END_DECADES * float(np.log(10.0))
 # Two solutions closer than this in every unit coordinate are one minimum.
 _SAME_MINIMUM_UNIT = 1e-3
 # A coordinate this close to 0 or 1 is at its bound, where the solver gives no active set.
@@ -247,34 +254,88 @@ class EngineOutcome:
         return self.points - self.free
 
 
+def _scale(bound: Bounds) -> Literal["linear", "log", "from_zero"]:
+    """How a parameter maps onto [0, 1]: logarithmic for a positive interval over a decade,
+    geometric from zero for an interval with one end at 0, linear otherwise."""
+    lo, hi = bound.lower, bound.upper
+    if lo > 0 and hi / lo > 10:
+        return "log"
+    if (lo == 0) != (hi == 0):
+        return "from_zero"
+    return "linear"
+
+
+def unit_coordinate(bound: Bounds, value: float) -> float:
+    """`value` on [0, 1] over `bound`, in the engine's coordinate for it.
+
+    An interval with one end at 0, such as a conductivity amplitude on [0, A_max] or a mass on
+    one carrier branch, is a scale parameter whose size may lie anywhere over several decades.
+    Linear in it, almost the whole interval is its top decade: every Latin-hypercube start lands
+    there and a trust-region step cannot reach a small value. Its coordinate is the distance d from
+    the zero end, w = log1p((R − 1)·d/|end|)/log R with R = `ZERO_END_DECADES` decades: about
+    logarithmic over the top decades and linear down to 0 itself, so the interval, 0 included, is
+    unchanged.
+    """
+    lo, hi, v = bound.lower, bound.upper, float(value)
+    scale = _scale(bound)
+    if scale == "log":
+        return float((np.log(v) - np.log(lo)) / (np.log(hi) - np.log(lo)))
+    if scale == "from_zero":
+        end = hi if lo == 0 else lo
+        w = float(np.log1p(_ZERO_END_RATIO_M1 * (v / end)) / _LOG_ZERO_END_RATIO)
+        return w if lo == 0 else 1.0 - w
+    return float((v - lo) / (hi - lo))
+
+
+def from_unit_coordinate(bound: Bounds, unit: float) -> float:
+    """The value at `unit` on [0, 1], the inverse of `unit_coordinate`, within `bound`."""
+    lo, hi, u = bound.lower, bound.upper, float(unit)
+    scale = _scale(bound)
+    if scale == "log":
+        value = float(np.exp(np.log(lo) + u * (np.log(hi) - np.log(lo))))
+    elif scale == "from_zero":
+        end = hi if lo == 0 else lo
+        w = u if lo == 0 else 1.0 - u
+        value = float(end * (np.expm1(w * _LOG_ZERO_END_RATIO) / _ZERO_END_RATIO_M1))
+    else:
+        value = float(lo + u * (hi - lo))
+    return min(max(value, lo), hi)
+
+
 class _Coordinates:
-    """Each free parameter on [0, 1], in its logarithm for a positive interval over a decade."""
+    """Each free parameter on [0, 1], in `unit_coordinate`."""
 
     def __init__(self, free: Sequence[str], bounds: Mapping[str, Bounds]) -> None:
         self.free, self.bounds = tuple(free), bounds
-        self.log = {n: bounds[n].lower > 0 and bounds[n].upper / bounds[n].lower > 10 for n in free}
 
     def to_unit(self, values: Mapping[str, float]) -> np.ndarray:
-        out: list[float] = []
-        for name in self.free:
-            lo, hi, v = self.bounds[name].lower, self.bounds[name].upper, float(values[name])
-            if self.log[name]:
-                out.append(float((np.log(v) - np.log(lo)) / (np.log(hi) - np.log(lo))))
-            else:
-                out.append((v - lo) / (hi - lo))
+        out = [unit_coordinate(self.bounds[name], float(values[name])) for name in self.free]
         unit: np.ndarray = np.clip(np.array(out, dtype=float), 0.0, 1.0)
         return unit
 
     def from_unit(self, x: np.ndarray) -> dict[str, float]:
-        out = {}
-        for name, unit in zip(self.free, np.clip(x, 0.0, 1.0), strict=True):
-            lo, hi = self.bounds[name].lower, self.bounds[name].upper
-            if self.log[name]:
-                value = float(np.exp(np.log(lo) + unit * (np.log(hi) - np.log(lo))))
+        return {
+            name: from_unit_coordinate(self.bounds[name], unit)
+            for name, unit in zip(self.free, np.clip(x, 0.0, 1.0), strict=True)
+        }
+
+    def at_bounds(self, x: np.ndarray) -> tuple[str, ...]:
+        """The parameters within `_AT_BOUND_UNIT` of a bound: of the unit coordinate, or for an
+        interval with one end at 0 of the interval itself, as where that coordinate was linear.
+        Its coordinate compresses the values near 0 by many decades, so that a fit that ends a
+        hundred-millionth of the interval from 0 is at 0, as it was."""
+        out = []
+        for name, u in zip(self.free, x, strict=True):
+            bound = self.bounds[name]
+            if _scale(bound) == "from_zero":
+                value = from_unit_coordinate(bound, float(u))
+                width = bound.upper - bound.lower
+                near = min(value - bound.lower, bound.upper - value) <= _AT_BOUND_UNIT * width
             else:
-                value = float(lo + unit * (hi - lo))
-            out[name] = min(max(value, lo), hi)
-        return out
+                near = u <= _AT_BOUND_UNIT or u >= 1.0 - _AT_BOUND_UNIT
+            if near:
+                out.append(name)
+        return tuple(out)
 
     def inside(self, values: Mapping[str, float]) -> bool:
         return all(
@@ -581,10 +642,11 @@ def _refine(
     stationarity = _projected_optimality(result.jac, result.fun, result.x, zeros, ones)
     if status == "converged" and not stationarity <= _STATIONARITY_TOL:
         status = "stalled"
+    near = coordinates.at_bounds(result.x)
     active = tuple(
         name
-        for name, flag, x in zip(coordinates.free, result.active_mask, result.x, strict=True)
-        if flag != 0 or x <= _AT_BOUND_UNIT or x >= 1.0 - _AT_BOUND_UNIT
+        for name, flag in zip(coordinates.free, result.active_mask, strict=True)
+        if flag != 0 or name in near
     )
     return Solution(
         full(result.x),
@@ -638,11 +700,7 @@ def _bound_limited(
 
 
 def _near_bounds(x: np.ndarray, coordinates: _Coordinates) -> tuple[str, ...]:
-    return tuple(
-        name
-        for name, u in zip(coordinates.free, x, strict=True)
-        if u <= _AT_BOUND_UNIT or u >= 1.0 - _AT_BOUND_UNIT
-    )
+    return coordinates.at_bounds(x)
 
 
 def _canonical(
