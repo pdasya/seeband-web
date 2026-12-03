@@ -276,6 +276,28 @@ from its start or not assessed; held, for a parameter you locked; fixed, as the
 degeneracies are; or not fitted yet, or not fitted because the fit failed. None
 of these says that a value is right.
 
+A TPB fit, which uses the shared fit engine, adds three things. A **χ²/dof**
+tile gives χ² under the stated errors over its degrees of freedom. Well below 1
+(under 0.5), the residuals are smaller than those errors, which are typical
+spreads, not this sample's noise; well above 1 (over 2), the model or those
+errors do not describe the data; in between, the residuals are about the size
+of the errors, which alone does not test the model. The parameters table gains
+a **± or range** column: one local standard error, conditional on the model,
+the stated errors and any held or bound parameters, or, where solutions
+disagree, the range of the value across them, marked "differs between
+solutions". **Other solutions** puts the best solution beside every other
+minimum the search found within its Δχ², which χ² alone does not rule out. A
+parameter is shaded where it differs from the best by more than twice its
+standard error, or by more than 10 % where none is known. Each solution is
+marked refined; stalled or cut short, which could still lower its χ²; not
+refined, found by the first pass, which refining could only lower; or an exact
+twin, the same curves with two bands of one type swapping their valley counts.
+Below it are the starts refined, the time used, the error model, χ² per point
+of each quantity and its residual sign runs. When the time budget leaves
+starts or minima unrefined, the panel and the table say that a better solution
+may exist, and no value is shown as better than weakly determined. An empty
+list means only that the search found no other solution, not that none exists.
+
 After a converged fit, **Numerical diagnostics** also shows how well the data
 determine each fitted parameter near the result. It differentiates the
 residuals of all fitted data together and reports the smallest to largest
