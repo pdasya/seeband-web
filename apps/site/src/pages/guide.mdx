@@ -251,7 +251,8 @@ $b_i$ wait for a physicist's confirmation
 **Open results**, or **Results** in the header, gives the fit on one page:
 the model, scattering and RMSE of each quantity, the parameters with what each
 means and how it was found, and the fit log, which lists the solver runs in
-their order and how the fit stopped.
+their order and how the fit stopped. For a fit on the engine, the log shows
+the start, the one fit of all quantities together and how it ended.
 
 <figure>
   <a href="/guide/results.png">
@@ -276,7 +277,9 @@ from its start or not assessed; held, for a parameter you locked; fixed, as the
 degeneracies are; or not fitted yet, or not fitted because the fit failed. None
 of these says that a value is right.
 
-A TPB fit, which uses the shared fit engine, adds three things. A **χ²/dof**
+TPB and SPB fits run on the shared fit engine, and their results add three
+things. DPB fits keep the verified method until the engine can fit them within
+its time budget. A **χ²/dof**
 tile gives χ² under the stated errors over its degrees of freedom. Well below 1
 (under 0.5), the residuals are smaller than those errors, which are typical
 spreads, not this sample's noise; well above 1 (over 2), the model or those
@@ -319,8 +322,13 @@ correlate at 0.997, so both are weakly determined although each error is
 below 3 %. This is local: a fit that ends in the wrong minimum can still look
 well determined.
 
-To look further, **Check profiles and fit-range stability** under the same
-heading refits on request. It runs like a fit, in the same queue and time
+For a fit on the shared engine (SPB and TPB), the noise level is the stated
+errors, scaled up by the residuals where they are larger and never down, so
+the errors cannot fall below what the stated errors allow.
+
+To look further, a DPB fit, which uses the verified method, offers **Check
+profiles and fit-range stability** under the same heading. It refits on
+request, stage by stage, so fits on the engine do not offer it. It runs like a fit, in the same queue and time
 limit, and does not change the values of the fit. It first refits from the
 values the fit returned, then:
 
@@ -345,8 +353,9 @@ stays with $E_F$ inside the gap and $E_g$ at its bound; the $E_F$ profile finds 
 way out in all 40 synthetic draws, and the fit from there returns all three
 values within 5 % in 39 of them; in the other, $E_F$ is 5.2 % off.
 
-A verified fit that converged with a parameter at a bound shows **Settled at a
-bound**, with a warning, when that bound holds the fit: at the bound, the
+A fit on the engine shows **Settled at a bound** when lifting a bound would
+lower χ² by at least 1. A verified fit that converged with a parameter at a
+bound shows **Settled at a bound**, with a warning, when that bound holds the fit: at the bound, the
 objective of the stage that fits the parameter still falls past it, with the
 other parameters held, by more than the tolerance of the convergence test, so
 without the bound that stage would not count as settled. The fit stopped

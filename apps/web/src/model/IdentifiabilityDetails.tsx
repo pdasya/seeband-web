@@ -36,7 +36,13 @@ export function IdentifiabilityDetails({ found }: { found: Identifiability }) {
         <p>{text.condition(rounded(smallest / largest))}</p>
       )}
       {found.rank_deficient && <p>{text.rankDeficient}</p>}
-      <p>{found.errors_assessed ? text.noise : text.exact}</p>
+      <p>
+        {!found.errors_assessed
+          ? text.exact
+          : found.noise_model === "stated_errors_scaled_by_residuals"
+            ? text.scaledNoise
+            : text.noise}
+      </p>
       {Object.entries(found.by_parameter).map(([name, parameter]) => {
         const finding = [
           text.identification[parameter.identification],

@@ -707,12 +707,16 @@ export const STRINGS = {
         evaluation_budget: "Evaluation budget reached",
         numerical_failure: "Numerical failure",
       },
+      // The shared engine names the start its best solution came from.
+      engineTermination: (start: string) => `Converged, best solution ${start}`,
       otherTermination: "Other numerical stop",
       consistent: "Stages consistent at the returned parameters",
       inconsistent: "Stages are not consistent at the returned parameters",
       termination: (reason: string) => `Termination: ${reason}`,
       effort: (evaluations: number, recoveries: number) =>
         `${String(evaluations)} evaluations; ${String(recoveries)} recoveries`,
+      engineEffort: (evaluations: number, outside: number) =>
+        `${String(evaluations)} evaluations; ${String(outside)} ${outside === 1 ? "start" : "starts"} outside the model's domain, not refined`,
       residual: (
         quantity: string,
         rmse: string,
@@ -732,6 +736,8 @@ export const STRINGS = {
           "Rank deficient: some combination of parameters has no effect on the data.",
         noise:
           "Noise level of each quantity estimated from its own residuals, so it includes any model error. Standard errors are local estimates, not confidence intervals, and hold any parameter at a bound or held where it is, so they can be too small.",
+        scaledNoise:
+          "Noise of each quantity from the stated errors, scaled up by the residuals where they are larger and never down. Standard errors are local estimates, not confidence intervals, and hold any parameter at a bound or held where it is, so they can be too small.",
         exact:
           "A quantity fits exactly, so standard errors are not assessed; rank and correlations still are.",
         parameter: (symbol: string, error: string | null, finding: string) =>
@@ -821,6 +827,8 @@ export const STRINGS = {
         "The numerical stop criteria were met; physical adequacy and uncertainty have not been assessed.",
       boundLimited: (names: string) =>
         `The bounds of ${names} hold this fit: the stage that fits each of them would still improve past its bound, with the other parameters held where they are. The fit stopped there, so better values may exist inside or beyond the bounds. Widen these bounds if the physics allows it, or try other starts.`,
+      engineBoundLimited: (names: string) =>
+        `The bounds of ${names} hold this fit: lifting each one would lower χ² by at least 1. The fit stopped there, so better values may exist beyond the bounds. Widen these bounds if the physics allows it.`,
       boundLimitedShort: (names: string) => `Limited by the bounds of ${names}`,
     },
     review: {
@@ -1423,6 +1431,9 @@ export const STRINGS = {
       fromValues: "The values on the fit screen",
       stage: (symbol: string) => `Fit to ${symbol}`,
       finds: (symbols: string) => `Finds ${symbols}`,
+      joint: (symbols: string) => `Fit to ${symbols} together`,
+      search: (starts: number) =>
+        `From these values and ${String(starts)} spread starts, the shared engine refines each and keeps the lowest χ²`,
       findsEach: (symbols: string, iterations: number) =>
         `Finds ${symbols}, in each of ${String(iterations)} ${iterations === 1 ? "iteration" : "iterations"}`,
       converged: "Stopped by its rule",

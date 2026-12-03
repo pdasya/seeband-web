@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+- The app sends SPB fits to the shared fit engine, `fit-engine-v1`, so their
+  results show the χ²/dof tile, the ± or range column and Other solutions, as
+  TPB results do. With interpolation on, an SPB request names the measured
+  points of each quantity, as TPB's does. DPB fits stay on
+  `verified-sequential-v2` until the explicit DPB μ(T) solve is fast enough for
+  the 150 s budget. Session files with an SPB or explicit DPB fit by the engine
+  open with their result; a legacy DPB file naming the engine is still
+  refused. No curve changes, but SPB fitted values and their standard errors
+  do: the engine fits all quantities together under the stated errors (5 % S,
+  5 % ρ, 10 % R_H, with floors), and those errors are scaled up by the
+  residuals, never down. On blind set P02 (synthetic SPB, S, ρ and R_H, 2 %,
+  2 % and 5 % noise, core of #346) m goes from 0.3901 ± 0.0042 to
+  0.3908 ± 0.0107, E_F from 253.0 ± 2.1 K to 252.6 ± 5.9 K and A from
+  19 590 ± 260 to 19 680 ± 690. Engine fits now show their own diagnostics: the
+  fit log has one joint step instead of the stages, the termination names the
+  start of the best solution, the effort line counts starts outside the
+  model's domain instead of recoveries, the noise note says the stated errors
+  are scaled by the residuals, and "Settled at a bound" means lifting the bound
+  lowers χ² by at least 1. The profile and fit-range stability check, which
+  refits stage by stage, is offered only on verified fits.
 - Fit redesign, phase 2: SPB and explicit DPB can be fitted with
   `fit-engine-v1`, the engine three bands use, by sending
   `algorithm: "fit-engine-v1"`; `verified-sequential-v2` stays the default and
