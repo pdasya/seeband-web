@@ -203,8 +203,9 @@ On the example, with acoustic phonons on 50–800 K, the shared engine refines
 the start and 8 spread starts in about 30 s and keeps the lowest χ². The fit
 follows S closely, with an RMSE of 5.68 µV/K, and ends **Settled at a bound**:
 B ends at its upper bound of 1.1 and $m_1$ at its upper bound of 10 $m_e$, and
-lifting either would lower χ² by at least 1. Those two values may be set by
-their bounds, not by the data, and $m_1$ near 10 $m_e$ is not a measured mass.
+lifting either would lower χ² by at least 1. Those two values are set by their
+bounds, not by the data, so the other values hold only for B = 1.1, and $m_1$
+near 10 $m_e$ is not a measured mass.
 χ²/dof is 6.9: the residuals are larger than the stated errors, so this model
 does not describe these data within them.
 
@@ -215,8 +216,10 @@ phonons alone, ρ goes to 0 as T → 0, while the data keep a residual ρ of abo
 the points near 250 K and above, where $R_H$ is small. As the engine fits S, ρ
 and $R_H$ together, $R_H$ pulls on every parameter, not only on $m_1$. A fit of
 $R_H$ tests the temperature dependence that S and ρ set, and this one does not
-confirm it. With $m_1$ held at 1 $m_e$ instead, $R_H$ cannot change its size,
-and the same data give a much worse fit of S.
+confirm it. Here $m_1$ scales $R_H$ without moving S or ρ. With $m_1$ held at
+1 $m_e$ instead, the fit can change the size of $R_H$ only through the other
+parameters, which also set S, and the same data give a much worse fit of S
+(RMSE 32 µV/K).
 
 The band diagram is a sketch, as on the desktop: its caution says that its
 curves do not follow E = ħ²k²/(2m) in stated units, which
@@ -272,7 +275,7 @@ the start, the one fit of all quantities together and how it ended.
   <figcaption>
     The results of the DPB fit. Each parameter's status says how far the fit can
     vouch for it; here B and $m_1$ are at a bound, the other fitted ones are
-    estimated, and the degeneracies are fixed.
+    estimated given B at its bound, and the degeneracies are fixed.
   </figcaption>
 </figure>
 
