@@ -4,8 +4,10 @@
 
 - Charts draw the model curves above the measured and interpolated points, so
   the hollow markers, filled with the background, no longer cut the curve
-  where the data are dense. This applies to every chart and to the exported
-  PNG; no value changes.
+  where the data are dense. Marker and line styles are unchanged, so the
+  points now lie under the curves, Run B's own points under its dashed orange
+  curve in a run comparison included. This applies to every chart and to the
+  exported PNG; no value changes.
 
 - The app sends explicit DPB fits to the shared fit engine, `fit-engine-v1`,
   as it does SPB and TPB, now that the explicit μ(T) solve fits the 150 s
