@@ -7,6 +7,7 @@ Only the explicit parameterization uses this module; legacy predictions stay int
 """
 
 import contextvars
+import warnings
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from math import exp, isfinite, lgamma, log, pi, sqrt
@@ -16,7 +17,9 @@ from scipy.optimize import brentq
 from scipy.special import logsumexp
 
 from seeband_core import math_module as mm
+from seeband_core.band_composition import _less, _log_fhalf_array, _logsumexp_rows
 from seeband_core.fermi_integrals import scaled_fermi_integral
+from seeband_core.lane_roots import brentq_lanes
 from seeband_core.model_interface import BandDiagramResult, CurveKind, ExplicitBands
 from seeband_core.transport import SCATTERING_LAWS, band_transport
 
@@ -85,14 +88,18 @@ def _log_fhalf(eta: float) -> float:
     return min(eta, 0.0) + log(scaled_fermi_integral(0.5, eta))
 
 
-def _solve_potentials(
+def _solve_potentials_one(
     settings: ExplicitBands,
     masses: np.ndarray,
     valleys: np.ndarray,
     edges: np.ndarray,
     temperatures: np.ndarray,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Roots μ in kelvin, each band's certified μ − edge in kelvin, and populations in m^-3."""
+    """Roots μ in kelvin, each band's certified μ − edge in kelvin, and populations in m^-3.
+
+    One temperature after another: the reference for `_solve_potentials`, which solves them all
+    at once to the same bits, and its fallback.
+    """
     signs = np.asarray(_SIGNS[settings.band_configuration])
     doping = settings.net_electron_density_per_m3
     assert doping is not None
@@ -223,6 +230,245 @@ def _solve_potentials(
         np.asarray(offsets).reshape(-1, 2),
         np.asarray(populations).reshape(-1, 2),
     )
+
+
+def _solve_potentials(
+    settings: ExplicitBands,
+    masses: np.ndarray,
+    valleys: np.ndarray,
+    edges: np.ndarray,
+    temperatures: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Roots μ in kelvin, each band's certified μ − edge in kelvin, and populations in m^-3.
+
+    Every temperature is solved at once, each with its own brackets and Brent steps, as
+    `_solve_potentials_one` solves it alone, and gets the same roots, offsets, populations and
+    errors to the last bit. Where anything else would stop the lanes, the one-at-a-time solve runs
+    instead, so that it raises exactly what it raises.
+    """
+    t = np.asarray(temperatures, dtype=float)
+    # A caller that raises on floating-point errors, or turns their warnings into errors, gets
+    # them where the one-at-a-time solve meets them: the lanes evaluate both branches of their
+    # selections, and silence what they meet.
+    trapping = any(mode in ("raise", "call") for mode in np.geterr().values()) or any(
+        action == "error" and issubclass(RuntimeWarning, category)
+        for action, _, category, _, _ in warnings.filters
+    )
+    if t.ndim != 1 or t.size == 0 or trapping or not np.array_equal(t, temperatures):
+        return _solve_potentials_one(settings, masses, valleys, edges, temperatures)
+    signs = np.asarray(_SIGNS[settings.band_configuration])
+    doping = settings.net_electron_density_per_m3
+    assert doping is not None
+    if not isfinite(doping) or (np.all(signs == signs[0]) and signs[0] * doping <= 0):
+        raise mm.NoFiniteChemicalPotentialError(
+            None,
+            "density sign is incompatible with bands",
+            code="chemical_potential_explicit_density",
+        )
+    try:
+        with np.errstate(all="ignore"):
+            solved = _LaneBalance(settings, masses, valleys, edges, t, signs, doping).solve()
+    except (_Fallback, ArithmeticError, ValueError, RuntimeError):
+        solved = None
+    if solved is None:
+        return _solve_potentials_one(settings, masses, valleys, edges, temperatures)
+    return solved
+
+
+class _Fallback(Exception):
+    """A lane met an error the one-temperature solve raises: let that solve raise it."""
+
+
+class _LaneBalance:
+    """The fixed-D balance at every temperature, in the operations of `_solve_potentials_one`."""
+
+    def __init__(
+        self,
+        settings: ExplicitBands,
+        masses: np.ndarray,
+        valleys: np.ndarray,
+        edges: np.ndarray,
+        temperatures: np.ndarray,
+        signs: np.ndarray,
+        doping: float,
+    ) -> None:
+        self.edges = edges
+        self.t = temperatures
+        self.signs = signs
+        self.doping = doping
+        self.prefactors = _log_prefactors(masses, valleys)
+        self.log_temperature = 1.5 * np.array([log(float(value)) for value in temperatures])
+        self.target_log = log(abs(doping)) if doping else -np.inf
+        self.intrinsic = settings.band_configuration == "vb_cb" and doping == 0
+        self.midpoint = float(edges[1] / 2) if self.intrinsic else 0.0
+
+    def log_populations(self, offsets: np.ndarray, lanes: np.ndarray) -> np.ndarray:
+        eta = self.signs * offsets / self.t[lanes, None]
+        return np.asarray(
+            (self.prefactors + self.log_temperature[lanes, None]) + _log_fhalf_array(eta),
+            dtype=float,
+        )
+
+    def balance(self, offsets: np.ndarray, lanes: np.ndarray) -> np.ndarray:
+        logs = self.log_populations(offsets, lanes)
+        if self.intrinsic:
+            return np.asarray(np.tanh((logs[:, 1] - logs[:, 0]) / 2), dtype=float)
+        total = _logsumexp_rows(logs)
+        # Python's max(total, target): the first unless the second is greater.
+        scale = np.where(self.target_log > total, self.target_log, total)
+        target = np.array([exp(self.target_log - value) for value in scale])
+        return np.asarray(
+            np.vecdot(np.exp(logs - scale[:, None]), self.signs) - np.sign(self.doping) * target,
+            dtype=float,
+        )
+
+    def solve_about(
+        self, lanes: np.ndarray, origin: np.ndarray, width: np.ndarray, guess: np.ndarray
+    ) -> tuple[np.ndarray, ...]:
+        """`solve_about` at each lane. Returns the solved lanes' positions, residuals, offsets,
+        roots and unrepresentable flags; a lane that fails raises `_Fallback`."""
+        edges = self.edges
+
+        def offsets_at(shift: np.ndarray, index: np.ndarray) -> np.ndarray:
+            return np.asarray((origin[index, None] - edges) + shift[:, None], dtype=float)
+
+        def shifted(shift: np.ndarray, index: np.ndarray) -> np.ndarray:
+            return self.balance(offsets_at(shift, index), lanes[index])
+
+        count = len(lanes)
+        width = np.array(width, dtype=float)
+        lower, upper = np.full(count, np.nan), np.full(count, np.nan)
+        lower_value, upper_value = np.full(count, np.nan), np.full(count, np.nan)
+        pending = np.arange(count)
+        for _ in range(128):
+            left = shifted(guess[pending] - width[pending], pending)
+            # The upper end is evaluated only where the lower one is at most 0, as `a <= 0 <= b`.
+            below = pending[left <= 0]
+            right = shifted(guess[below] + width[below], below)
+            found = below[0 <= right]
+            lower[found], upper[found] = guess[found] - width[found], guess[found] + width[found]
+            lower_value[found] = left[left <= 0][0 <= right]
+            upper_value[found] = right[0 <= right]
+            pending = np.setdiff1d(pending, found, assume_unique=True)
+            if pending.size == 0:
+                break
+            width[pending] *= 2
+        if pending.size:
+            raise _Fallback
+        index = np.arange(count)
+        roots = brentq_lanes(
+            shifted,
+            lower,
+            upper,
+            lower_value,
+            upper_value,
+            lanes=index,
+            xtol=np.nextafter(0.0, 1.0),
+            rtol=4 * np.finfo(float).eps,
+            maxiter=256,
+        )
+        if (roots.failure != "").any():
+            raise _Fallback
+        shift = roots.root
+        below, above = np.nextafter(shift, -np.inf), np.nextafter(shift, np.inf)
+        candidates = [shift, below, above]
+        if self.intrinsic:
+            candidates.append(self.midpoint - origin)
+        values = [shifted(candidate, index) for candidate in candidates]
+        keys = [
+            (np.abs(value), np.abs(origin + candidate - self.midpoint), candidate)
+            for value, candidate in zip(values, candidates, strict=True)
+        ]
+        best_key = keys[0]
+        for key in keys[1:]:
+            better = _less(key, best_key)
+            best_key = tuple(
+                np.where(better, new, old) for new, old in zip(key, best_key, strict=True)
+            )
+        residual, _, best = best_key
+        unrepresentable = (residual > 1e-12) & (np.sign(values[1]) != np.sign(values[2]))
+        return residual, offsets_at(best, index), origin + best, unrepresentable
+
+    def solve(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        t, edge = self.t, float(self.edges[1])
+        count = len(t)
+        lanes = np.arange(count)
+        width = np.maximum(np.maximum(1.0, t), abs(edge))
+        residual, offsets, root, unrepresentable = self.solve_about(
+            lanes, np.full(count, self.midpoint), width, np.zeros(count)
+        )
+        if not self.intrinsic:
+            closer = np.flatnonzero(np.abs(root - edge) < np.abs(root))
+            if closer.size:
+                # Near band 2's edge, solve in μ − E₂ (P34, #264), as `_solve_potentials_one`
+                # does; a lane that cannot bracket or solve there keeps its first root.
+                for position, near in self._near(closer, root, edge):
+                    if near[0] <= residual[position]:
+                        residual[position] = near[0]
+                        offsets[position] = near[1]
+                        root[position] = near[2]
+                        unrepresentable[position] = near[3]
+        logs = self.log_populations(offsets, lanes)
+        underflow = (
+            np.zeros(count, dtype=bool) if self.intrinsic else _logsumexp_rows(logs) < _LOG_TINY
+        )
+        populations = np.exp(logs)
+        bad = (residual > 1e-12) | ~np.isfinite(root) | underflow
+        bad |= ~np.isfinite(populations).all(axis=1)
+        if bad.any():
+            raise _Fallback
+        return np.asarray(root, dtype=float), offsets.reshape(-1, 2), populations.reshape(-1, 2)
+
+    def _near(
+        self, closer: np.ndarray, root: np.ndarray, edge: float
+    ) -> list[tuple[int, tuple[float, np.ndarray, float, bool]]]:
+        """The near-edge solve of each lane in `closer` that brackets and solves there."""
+        origin = np.full(len(self.t), edge)
+        width = np.full(len(self.t), np.nan)
+        guess = np.full(len(self.t), np.nan)
+        width[closer] = 4 * np.spacing(np.maximum(np.abs(root[closer]), abs(edge)))
+        guess[closer] = root[closer] - edge
+        try:
+            sub = _LaneSubset(self, closer)
+            residual, offsets, near_root, unrepresentable = sub.solve_about(
+                np.arange(len(closer)), origin[closer], width[closer], guess[closer]
+            )
+        except _Fallback:
+            # Some lane cannot solve there: take each lane alone, as the scalar solve does.
+            results = []
+            for position in closer:
+                try:
+                    one = _LaneSubset(self, np.array([position])).solve_about(
+                        np.zeros(1, dtype=int),
+                        origin[[position]],
+                        width[[position]],
+                        guess[[position]],
+                    )
+                except _Fallback:
+                    continue
+                results.append(
+                    (
+                        int(position),
+                        (float(one[0][0]), one[1][0], float(one[2][0]), bool(one[3][0])),
+                    )
+                )
+            return results
+        return [
+            (
+                int(position),
+                (float(residual[k]), offsets[k], float(near_root[k]), bool(unrepresentable[k])),
+            )
+            for k, position in enumerate(closer)
+        ]
+
+
+class _LaneSubset(_LaneBalance):
+    """The same balance on a subset of the temperatures, indexed from 0."""
+
+    def __init__(self, parent: _LaneBalance, lanes: np.ndarray) -> None:
+        self.__dict__.update(parent.__dict__)
+        self.t = parent.t[lanes]
+        self.log_temperature = parent.log_temperature[lanes]
 
 
 def _potentials(
