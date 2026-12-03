@@ -35,8 +35,9 @@ from scipy.special import logsumexp
 
 from seeband_core import math_module as mm
 from seeband_core.fermi_integrals import scaled_fermi_integrals
+from seeband_core.fermi_tables import fast_scaled_fermi_integrals
 from seeband_core.lane_roots import brentq_lanes
-from seeband_core.transport import SCATTERING_LAWS, band_transport
+from seeband_core.transport import SCATTERING_LAWS, band_transport, fast_band_transport
 
 BandType = Literal["vb", "cb"]
 CompositionFitMode = Literal["s", "s_rho", "s_rho_hall"]
@@ -457,8 +458,8 @@ class _ChargeBalance:
             offsets = mu[:, None] - edges
             eta = signs * offsets / t[:, None]
             flat = eta.ravel()
-            half = scaled_fermi_integrals(0.5, flat)
-            ratio = (scaled_fermi_integrals(-0.5, flat) / half).reshape(eta.shape)
+            half = fast_scaled_fermi_integrals(0.5, flat)
+            ratio = (fast_scaled_fermi_integrals(-0.5, flat) / half).reshape(eta.shape)
             # log F½ as `_log_fhalf_array` takes it, from the same integrals.
             log_half = np.where(
                 flat < -36, flat + lgamma(1.5), np.minimum(flat, 0.0) + np.log(half)
@@ -472,7 +473,9 @@ class _ChargeBalance:
                 value = np.tanh(h / 2)
                 wn = np.exp(logs[:, positive] - log_n[:, None])
                 wp = np.exp(logs[:, negative] - log_p[:, None])
-                dh = np.sum(wn * slope[:, positive], axis=1) + np.sum(wp * slope[:, negative], axis=1)
+                dh = np.sum(wn * slope[:, positive], axis=1) + np.sum(
+                    wp * slope[:, negative], axis=1
+                )
                 step = -h / dh
             else:
                 total = _logsumexp_rows(logs)
@@ -492,7 +495,9 @@ class _ChargeBalance:
             new = mu + step
             outside = ~((new > lower) & (new < upper))
             both = np.isfinite(lower) & np.isfinite(upper)
-            new = np.where(outside & both, 0.5 * (lower + upper), new)
+            with np.errstate(invalid="ignore"):
+                middle = 0.5 * (lower + upper)
+            new = np.where(outside & both, middle, new)
             stuck = both & (upper - lower <= 4 * np.spacing(np.abs(mu) + t))
             if (stuck & ~done).any():
                 return None
@@ -595,6 +600,7 @@ def composition_curves(
     *,
     structural_s_only: bool = True,
     potentials: ChemicalPotentials | None = None,
+    fast: bool = False,
 ) -> dict[str, np.ndarray]:
     """Every curve of the composition at once, from one μ(T) and one set of channel weights.
 
@@ -637,9 +643,12 @@ def composition_curves(
         eta = signs[i] * potentials.offsets_k[:, i] / t
         # The valley count enters the Hall mass once, through |m|^1.5 N.
         hall_mass = signs[i] * masses[i] * valleys[i] ** (2 / 3)
-        f, seebeck, lorenz, hall_weighted = band_transport(
-            t, eta, hall_mass, lam, weighted_hall=True
-        )
+        if fast:
+            f, seebeck, lorenz, hall_weighted = fast_band_transport(t, eta, hall_mass, lam)
+        else:
+            f, seebeck, lorenz, hall_weighted = band_transport(
+                t, eta, hall_mass, lam, weighted_hall=True
+            )
         tail = eta < -36
         log_integral = np.full_like(t, -np.inf)
         np.log(f, out=log_integral, where=f > 0)

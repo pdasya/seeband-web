@@ -632,6 +632,7 @@ class _EngineFit(EngineFit):
                 _amplitude(self.scattering, values),
                 structural_s_only=False,
                 potentials=potentials,
+                fast=True,
             )
         except (mm.ChemicalPotentialError, ValueError) as error:
             raise OutsideDomain from error

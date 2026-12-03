@@ -88,9 +88,15 @@ _LOCAL_EVALUATIONS = 400
 # The first pass only ranks basins for the second, which refines and certifies on every point.
 _COARSE_EVALUATIONS = 40
 _COARSE_TOLERANCE = 1e-6
+# The refinement on every point stops at this relative change. The fit's forward model agrees with
+# the exact one to about 1e-10 (tabulated Fermi integrals, μ to the charge tolerance), so a
+# tighter stop would only chase that rounding.
+_FINE_TOLERANCE = 1e-9
 # A trial outside the domain gets a residual whose cost is this many times the start's at least.
 _OUTSIDE_DOMAIN_COST_FACTOR = 100.0
 _OUTSIDE_DOMAIN_FLOOR = 1e6
+# Whitened residuals at or above this are treated as outside the domain (see `whitened_on`).
+_RESIDUAL_LIMIT = 1e100
 
 ErrorKind = Literal["relative", "absolute"]
 SolutionStatus = Literal[
@@ -321,7 +327,9 @@ def run(problem: FitProblem, options: EngineOptions) -> EngineOutcome:
                     / sigma[q][index]
                     * point_weight[q]
                 )
-                if not np.isfinite(r).all():
+                # A residual near the float limit would overflow the finite-difference Jacobian
+                # into inf, which the solver cannot take: there the model is outside its domain.
+                if not (np.isfinite(r).all() and np.max(np.abs(r), initial=0.0) < _RESIDUAL_LIMIT):
                     raise OutsideDomain
                 parts.append(r)
             return np.concatenate(parts)
@@ -560,9 +568,9 @@ def _refine(
             bounds=(0.0, 1.0),
             method="trf",
             x_scale=1.0,
-            ftol=_COARSE_TOLERANCE if screening else 1e-12,
-            xtol=_COARSE_TOLERANCE if screening else 1e-12,
-            gtol=_COARSE_TOLERANCE if screening else 1e-12,
+            ftol=_COARSE_TOLERANCE if screening else _FINE_TOLERANCE,
+            xtol=_COARSE_TOLERANCE if screening else _FINE_TOLERANCE,
+            gtol=_COARSE_TOLERANCE if screening else _FINE_TOLERANCE,
             max_nfev=_COARSE_EVALUATIONS if screening else _LOCAL_EVALUATIONS,
         )
     except _Deadline:
@@ -734,10 +742,12 @@ def _reweight(
         evaluations=again.evaluations + lead.evaluations,
         relabelled=again.relabelled or lead.relabelled,
     )
-    if again.chi2 <= lead.chi2:
+    # Refining starts from the lead and keeps the best point, so it can come out higher only by
+    # the fit model's rounding (see `_FINE_TOLERANCE`), far below a statistically meaningful Δχ².
+    if again.chi2 <= lead.chi2 + _FINE_TOLERANCE * (1.0 + lead.chi2):
         solutions = [again if s is lead else s for s in solutions]
     else:
-        # Refining starts from the lead and keeps the best point, so this is only a guard.
+        # Only a guard: a higher refinement than that is not the lead's certificate.
         again = replace(lead, status="stalled", stationarity=None)
         solutions = [again if s is lead else s for s in solutions]
     return solutions, witnesses, again.status == "budget_reached"
