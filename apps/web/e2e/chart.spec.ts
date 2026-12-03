@@ -20,9 +20,12 @@ async function openChart(page: Page) {
   return problems;
 }
 
-// The measured points come first, so that the curves are drawn above them.
+// The curves are the traces with a line; the points, markers only, come before them.
 const curveTrace = (page: Page, index: number) =>
-  page.locator(".scatterlayer .trace").nth(index + 1);
+  page
+    .locator(".scatterlayer .trace")
+    .filter({ has: page.locator("path.js-line") })
+    .nth(index);
 
 const modelPath = (page: Page) =>
   curveTrace(page, 0).locator("path.js-line").first();
