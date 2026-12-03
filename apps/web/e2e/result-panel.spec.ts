@@ -397,11 +397,22 @@ test("an error of one quantity marks that RMSE, with its text beside it", async 
   );
   await expect(text).toBeVisible();
 
-  const note = await text.boundingBox();
-  const cards = await metric(page, "RMSE, S").boundingBox();
-  const parameters = await table(page).boundingBox();
-  expect(note?.y).toBeGreaterThan(cards?.y ?? Infinity);
-  expect(note?.y).toBeLessThan(parameters?.y ?? 0);
+  // The parameters table can still move while the result panel settles, so the order is
+  // read until it holds rather than from one snapshot.
+  await expect
+    .poll(async () => {
+      const note = await text.boundingBox();
+      const cards = await metric(page, "RMSE, S").boundingBox();
+      const parameters = await table(page).boundingBox();
+      return (
+        note !== null &&
+        cards !== null &&
+        parameters !== null &&
+        note.y > cards.y &&
+        note.y < parameters.y
+      );
+    })
+    .toBe(true);
 });
 
 test("an error with every measured curve marks each RMSE", async ({ page }) => {
