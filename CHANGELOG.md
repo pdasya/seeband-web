@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+- Fit redesign, phase 2: SPB and explicit DPB can be fitted with
+  `fit-engine-v1`, the engine three bands use, by sending
+  `algorithm: "fit-engine-v1"`; `verified-sequential-v2` stays the default and
+  the app still sends it. The engine gets the same forward curves (each
+  quantity from the verified fit's own kernels, to the bit), the same bounds,
+  limited to the start's carrier branch, and the same start checks, so no
+  calculated curve changes. Two explicit bands of one type are exact twins
+  under a swap: with equal valley counts each solution is put in one order
+  (band 1 the edge nearest the gap), and with different counts the twin is an
+  alternative, so which band has the extra valleys is not determined. Legacy
+  DPB is refused on the engine (422 `unsupported_algorithm`), as its
+  relabelling is not derived. The part of the result the engine reports, from
+  status and identifiability to χ²/dof and alternatives, moved from TPB to
+  `seeband_core.engine_fit` and is shared; TPB results are the same to the bit.
+  On the 20 blind sets of phase 0 (synthetic, 25 points, 2 %/2 %/5 % noise on
+  the noisy ones): SPB is exact on clean data and within 1–2 s; the four clean
+  DPB sets the default verified fit missed (χ²_rel 2.6 to 3 632) are fitted
+  exactly; every DPB fit returns within the 150 s budget (the verified fit took
+  up to 595 s); in-gap noisy data (Q10) give a result with E_F not determined
+  instead of an internal error; and no parameter is reported as determined
+  more than 2 standard errors from the truth. Six of 11 DPB fits end
+  `budget_reached`, because the explicit μ(T) solve takes about 0.1 s per
+  curve; their parameters are then not assessed.
+
 - Fit redesign, phase 1: three bands are fit by `fit-engine-v1`, the shared
   fit engine (`seeband_core.fit_engine`) that SPB, DPB and SKB will move to.
   It replaces `joint-least-squares-v1`, which the API now refuses; saved

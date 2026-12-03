@@ -362,7 +362,7 @@ class _BandModel:
         )
 
     def _check_fit(self, request: FitRequest, fit_mode: FitMode) -> None:
-        if request.algorithm != "verified-sequential-v2":
+        if request.algorithm not in ("verified-sequential-v2", "fit-engine-v1"):
             raise ValueError("Unknown fitting algorithm")
         specs = {spec.name: spec for spec in fit_mode.parameters}
         unknown = [name for name in request.start if name not in specs and name not in ("C", "D")]
@@ -773,6 +773,10 @@ class SpbModel(_BandModel):
             request.fit_mode, request.scattering, request.explicit_bands
         )
         self._check_fit(request, fit_mode)
+        if request.algorithm == "fit-engine-v1":
+            from seeband_core.band_engine_fit import fit_on_engine
+
+            return fit_on_engine(request, fit_mode)
         from seeband_core.verified_fit import fit_verified
 
         return fit_verified(request, fit_mode, on_iteration)
@@ -852,6 +856,12 @@ class DpbModel(_BandModel):
         self._check_fit(request, fit_mode)
         from seeband_core.verified_fit import fit_verified
 
+        if request.algorithm == "fit-engine-v1":
+            from seeband_core.band_engine_fit import fit_on_engine
+            from seeband_core.explicit_transport import reuse_explicit_potentials
+
+            with reuse_explicit_potentials():
+                return fit_on_engine(request, fit_mode)
         if request.explicit_bands is not None:
             from seeband_core.explicit_transport import reuse_explicit_potentials
 

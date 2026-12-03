@@ -329,7 +329,8 @@ distance $\delta$ of $E_F$ from the edge, so the curves are locally flat in
 $E_F$ but change on either side, and the caution is raised only at that point.
 
 **How three bands are fitted.** The fit, `fit-engine-v1`, is the shared fit
-engine that every band model will move to (fit redesign, phase 1). It
+engine of the band models (fit redesign, phase 1; SPB and explicit DPB can use
+it too, see Fitting methods). It
 minimises
 $\chi^2=\sum_q\sum_k\left[(y^{\rm model}_{qk}-y^{\rm meas}_{qk})/\sigma_{qk}\right]^2$
 over every measured quantity $q$ of the mode, within the researcher's bounds.
@@ -592,6 +593,23 @@ other parameters, works in public R throughout, and checks at the end that no
 stage refit improves the result. It is the only method: the desktop's legacy
 fitting loop, `legacy-sequential-v1`, was removed. See
 [verified sequential fitting](https://github.com/pdasya/seeband-web/blob/main/packages/seeband_core/docs/verified-sequential-fit.md).
+
+SPB and explicit DPB can also be fitted with `fit-engine-v1`, the engine
+described for three bands above (fit redesign, phase 2): one χ² over every
+quantity of the mode under the stated errors, the researcher's start and 8
+Latin-hypercube starts, one time budget. It uses the same forward curves, the
+same bounds, limited to the start's carrier branch as the verified fit limits
+them, and the same start checks, so it changes no calculated curve. Two
+explicit bands of the same type are exact twins when they swap: band 1 takes
+band 2's edge, $N^{2/3}m$ and conductivity prefactor $A(N/N_1)b\,m_1/m$, and the
+energies shift with it. With equal valley counts every solution is put in one
+order, band 1 the edge nearest the gap ($\Delta \le 0$ for two valence bands,
+$\Delta \ge 0$ for two conduction bands); with different counts the twin is
+reported as an alternative, and which band has the extra valleys is not
+determined. In S-only the weight of band 2 is fixed at $N_2/(N_1M)$, so
+different valley counts have no twin there. Legacy DPB stays on the verified
+method: its relabelling is not derived, and a request for the engine is
+refused. A fit on the engine has no stability diagnostics.
 
 Results name the core version, the fitting method and how the fit stopped. A
 missing version is unknown and is not inferred.

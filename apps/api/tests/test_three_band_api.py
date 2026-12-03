@@ -262,21 +262,42 @@ def test_a_negative_edge_bound_is_allowed(client: TestClient) -> None:
     assert response.status_code == 200, response.text
 
 
-def test_other_models_refuse_the_engine(client: TestClient) -> None:
-    response = client.post(
-        "/api/fit",
-        json={
-            "model": "spb",
-            "fit_mode": "spb_s",
-            "start": {"band_mass": 1.0, "fermi_energy": 100.0},
-            "bounds": {"fermi_energy": {"lower": -3000.0, "upper": 3000.0}},
-            "held": [],
-            "min_temperature_k": 100.0,
-            "max_temperature_k": 800.0,
-            "measurements": {"seebeck": measured()["seebeck"]},
-            "algorithm": "fit-engine-v1",
-        },
-    )
+def _spb_engine_fit() -> dict[str, Any]:
+    return {
+        "model": "spb",
+        "fit_mode": "spb_s",
+        "start": {"band_mass": 1.0, "fermi_energy": 100.0},
+        "bounds": {"fermi_energy": {"lower": -3000.0, "upper": 3000.0}},
+        "held": [],
+        "min_temperature_k": 100.0,
+        "max_temperature_k": 800.0,
+        "measurements": {"seebeck": measured()["seebeck"]},
+        "algorithm": "fit-engine-v1",
+        "starts": 2,
+        "budget_s": 30.0,
+    }
+
+
+def test_spb_fits_on_the_engine_and_records_its_options(client: TestClient) -> None:
+    response = client.post("/api/fit", json=_spb_engine_fit())
+    assert response.status_code == 200, response.text
+    result = events(response)[-1]["result"]
+    assert result["algorithm"] == "fit-engine-v1"
+    assert result["accepted"]["error_model"] == "relative"
+    assert result["accepted"]["starts"] == 2 and result["accepted"]["budget_s"] == 30.0
+    assert result["diagnostics"]["engine"]["starts_requested"] == 3
+
+
+def test_legacy_dpb_refuses_the_engine(client: TestClient) -> None:
+    body = _spb_engine_fit() | {
+        "model": "dpb",
+        "fit_mode": "dpb_s",
+        "start": {"m_eff": 1.0, "band_gap": 1000.0, "fermi_energy": -100.0},
+        "held": ["m_eff", "band_gap"],
+        "band_1_degeneracy": 1.0,
+        "band_2_degeneracy": 1.0,
+    }
+    response = client.post("/api/fit", json=body)
     assert response.status_code == 422
     assert "unsupported_algorithm" in {d["code"] for d in response.json()["details"]}
 

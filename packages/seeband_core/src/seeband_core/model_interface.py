@@ -26,8 +26,8 @@ CurveKind = Literal[
 ]
 FitAlgorithm = Literal["verified-sequential-v2", "joint-least-squares-v1", "fit-engine-v1"]
 # `not_determined`: the solver converged, but the identifiability assessment at the result (#180)
-# found a parameter the data do not determine ("Parameters not uniquely determined"). Only the
-# three-band joint fit returns it so far (#282).
+# found a parameter the data do not determine ("Parameters not uniquely determined"). Only
+# `fit-engine-v1` returns it: TPB (#282), and SPB and explicit DPB when a request asks for it.
 # `budget_reached` (`fit-engine-v1`): the shared time budget ran out; the result is the best point
 # reached so far, not a converged one.
 FitStatus = Literal[
