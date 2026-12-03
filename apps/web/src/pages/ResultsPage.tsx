@@ -2,6 +2,7 @@ import { rmseIssueText } from "@/model/calcIssues";
 import { DownloadIcon, InfoIcon, PrinterIcon } from "lucide-react";
 import { useId, useMemo, type ReactNode } from "react";
 import { Link } from "react-router";
+import { countsIterations } from "@/model/fitRequest";
 import { limitedRanges } from "@/model/interpolatedRanges";
 
 import { useModels } from "@/api/queries";
@@ -26,6 +27,7 @@ import {
   ENERGY_IN_K,
 } from "@/model/chartTabs";
 import { NumericalDiagnostics } from "@/model/FitControls";
+import { heldForFit } from "@/model/explicitDpb";
 import { fitLog, type LogStep } from "@/model/fitLog";
 import { fitBadge } from "@/model/fitStatus";
 import {
@@ -524,7 +526,7 @@ export function ResultsPage() {
             />
           );
         })}
-        {mode.iterative && (
+        {mode.iterative && countsIterations(fit, selection) && (
           <Kpi
             label={text.iterations}
             value={iterations ?? fitText.noIterations}
@@ -631,7 +633,8 @@ export function ResultsPage() {
                 fit,
                 startNet,
                 numericalStart,
-                held[mode.id],
+                // Explicit DPB holds m₁ for itself in a fit without R_H, so no step finds it.
+                heldForFit(selection, held[mode.id] ?? []),
               )}
             />
           </Panel>

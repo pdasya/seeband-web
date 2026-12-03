@@ -19,6 +19,7 @@ import {
 import {
   fitData,
   hasOpenUnitDoubt,
+  type FitState,
   type Quantity,
   type Selection,
   type SessionState,
@@ -62,6 +63,19 @@ export function fitAlgorithm(
     isExplicitDpb(selection)
     ? "fit-engine-v1"
     : "verified-sequential-v2";
+}
+
+/**
+ * Whether the fit on screen counts iterations. The shared engine refines several starts and has
+ * no iteration count or limit, so only a fit by another method shows them.
+ */
+export function countsIterations(
+  fit: FitState,
+  selection: Pick<Selection, "model" | "parameterization">,
+): boolean {
+  const algorithm =
+    fit.status === "done" ? fit.result.algorithm : fitAlgorithm(selection);
+  return algorithm !== "fit-engine-v1";
 }
 
 /** A request for the current values, or why there can be none. */

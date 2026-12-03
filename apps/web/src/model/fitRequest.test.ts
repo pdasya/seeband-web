@@ -13,6 +13,7 @@ import { MODELS } from "../../e2e/support/models";
 import {
   fitInputsKey,
   fitRequest,
+  countsIterations,
   fitAlgorithm,
   startsOutsideBounds,
 } from "@/model/fitRequest";
@@ -754,4 +755,19 @@ test("mixed S-only requests ignore dormant transport drafts and controls", () =>
   );
   expect(built.request.held).toBeUndefined();
   expect(calcRequest(state, models)?.parameters).toEqual(built.request.start);
+});
+
+test("only a fit by the verified method counts iterations", () => {
+  const explicit = {
+    model: "dpb",
+    parameterization: "explicit_fermi_v1",
+  } as const;
+  const legacy = { model: "dpb" } as const;
+  const idle = { status: "idle" } as const;
+  const done = (algorithm: string) =>
+    ({ status: "done", result: { algorithm } }) as never;
+  expect(countsIterations(idle, explicit)).toBe(false);
+  expect(countsIterations(idle, legacy)).toBe(true);
+  expect(countsIterations(done("fit-engine-v1"), legacy)).toBe(false);
+  expect(countsIterations(done("verified-sequential-v2"), explicit)).toBe(true);
 });

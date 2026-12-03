@@ -60,3 +60,15 @@ test("shows nothing for a fit that is not the engine's", () => {
   );
   expect(container.textContent).toBe("");
 });
+
+test("rounds a Δχ² that χ²/dof scaled", () => {
+  render(
+    <OtherSolutions
+      fit={withEngine({ alternatives: [], delta_chi2: 27.487660503309396 })}
+      mode={mode}
+      scattering="acPh"
+    />,
+  );
+  expect(document.body.textContent).toContain("Δχ² = 27,5 of the best");
+  expect(document.body.textContent).not.toContain("27,4876");
+});

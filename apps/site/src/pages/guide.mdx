@@ -178,40 +178,45 @@ fit, the badge beside **Fit** names the net's temperature range; afterwards
 the fit log's first step does, here 400–700 K. The fit of S is the most
 delicate step, as its parameters set the electronic structure, so a good start
 matters. The fit range stays as you set it for one band, so set it back to 50
-and 800 K, the range of the run below, and leave **Interpolation** off. The
-**Fitting method** is Verified sequential, the default. Press **Run fit**.
+and 800 K, the range of the run below, and leave **Interpolation** off. With
+explicit bands, $m_1$ is held unless you release its padlock; the run below
+releases it, so that $R_H$ can set it. Press **Run fit**, and accept the bounds
+and multiplicities the first fit asks about.
 
 <figure>
   <a href="/guide/dpb-fit.png">
     <img
       src="/guide/dpb-fit.png"
       width="1440"
-      height="1500"
+      height="1514"
       loading="lazy"
-      alt="The fit screen after a DPB fit of S, ρ and RH with acoustic phonons: S is followed closely, ρ deviates at low temperatures, RH is too large above 300 K, the badge says the iteration limit was reached, and the band diagram carries a caution."
+      alt="The fit screen after a DPB fit of S, ρ and RH with acoustic phonons: S is followed closely, ρ deviates at low temperatures, RH rises too slowly above about 150 K, and the badge and note say the fit settled at the bounds of B and m₁."
     />
   </a>
   <figcaption>
-    DPB fit of S, ρ and $R_H$ with acoustic phonons, from the neural net's
-    start.
+    DPB fit of S, ρ and $R_H$ with acoustic phonons, from the values on the fit
+    screen.
   </figcaption>
 </figure>
 
-On the example, with acoustic phonons on 50–800 K, the fit follows S closely,
-with an RMSE of 2.68 µV/K. It ends at its limit of 20 iterations, so these values are not a
-converged result, as the badge and the notes say. The same fit of S and ρ
-alone, whose limit is 1000 iterations, settles at the same S and ρ.
+On the example, with acoustic phonons on 50–800 K, the shared engine refines
+the start and 8 spread starts in about 30 s and keeps the lowest χ². The fit
+follows S closely, with an RMSE of 5.68 µV/K, and ends **Settled at a bound**:
+B ends at its upper bound of 1.1 and $m_1$ at its upper bound of 10 $m_e$, and
+lifting either would lower χ² by at least 1. Those two values may be set by
+their bounds, not by the data, and $m_1$ near 10 $m_e$ is not a measured mass.
+χ²/dof is 6.9: the residuals are larger than the stated errors, so this model
+does not describe these data within them.
 
-The resistivity deviates at low temperatures (RMSE 9.8 %): with acoustic
+The resistivity deviates at low temperatures (RMSE 10 %): with acoustic
 phonons alone, ρ goes to 0 as T → 0, while the data keep a residual ρ of about
-5 × 10⁻⁷ Ω·m. The fit of $R_H$ changes only $m_1$, which sets the size of
-$R_H$; here it ends at 9.0 $m_e$, near its upper bound of 10, so the data do
-not set it as a mass. The model has the right sign and size of $R_H$ below
-about 300 K but falls too slowly above it, and the RMSE of 104 % comes mostly
-from the high-temperature points, where $R_H$ is small; its relative L2,
-under **Numerical diagnostics**, is 22 %. A fit of $R_H$ tests the temperature
-dependence that S and ρ set, and this one does not confirm it. B ends at
-1.096, against its upper bound of 1.1.
+5 × 10⁻⁷ Ω·m. The model has the right sign and size of $R_H$ below about
+150 K but rises too slowly above it, and the RMSE of 84 % comes mostly from
+the points near 250 K and above, where $R_H$ is small. As the engine fits S, ρ
+and $R_H$ together, $R_H$ pulls on every parameter, not only on $m_1$. A fit of
+$R_H$ tests the temperature dependence that S and ρ set, and this one does not
+confirm it. With $m_1$ held at 1 $m_e$ instead, $R_H$ cannot change its size,
+and the same data give a much worse fit of S.
 
 The band diagram is a sketch, as on the desktop: its caution says that its
 curves do not follow E = ħ²k²/(2m) in stated units, which
@@ -234,7 +239,7 @@ with one valley each. The parameters, relative to band 1, are:
   acoustic phonons and alloy disorder together, also
   $r_1$, $r_2$ and $r_3$, the crossover ratio of each band.
 
-Three bands fit every quantity of the mode at once, by joint least squares.
+Three bands fit every quantity of the mode at once, on the shared fit engine.
 With ionized impurities, $b_2$ and $b_3$ search 10⁻⁴ to 10⁴ by default, so
 that they can reach $M_i^2$, the value for equal, unscreened impurities in
 isotropic valleys. That range lets $b_i$ and the mass ratio trade off, so
@@ -259,15 +264,15 @@ the start, the one fit of all quantities together and how it ended.
     <img
       src="/guide/results.png"
       width="1440"
-      height="797"
+      height="794"
       loading="lazy"
-      alt="The results page: the RMSE of S, ρ and RH, the iterations, the fit parameters with their bounds and status, and the fit log."
+      alt="The results page: the RMSE of S, ρ and RH, χ²/dof, the fit parameters with their ± or range, bounds and status, and the fit log."
     />
   </a>
   <figcaption>
     The results of the DPB fit. Each parameter's status says how far the fit can
-    vouch for it; here every fitted one is not assessed, as the fit did not
-    converge, and the degeneracies are fixed.
+    vouch for it; here B and $m_1$ are at a bound, the other fitted ones are
+    estimated, and the degeneracies are fixed.
   </figcaption>
 </figure>
 
@@ -392,7 +397,7 @@ allows: μ(T) in every mode, σ, $\kappa_e$ and the Lorenz number in modes with
     <img
       src="/guide/additional-graphs.png"
       width="1392"
-      height="1054"
+      height="1086"
       loading="lazy"
       alt="Six additional graphs: chemical potential, conductivity with 1/ρ of the data, electronic thermal conductivity, Lorenz number, band contributions to S and carrier concentration by band."
     />

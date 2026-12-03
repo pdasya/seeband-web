@@ -472,8 +472,11 @@ test("the real API draws physical explicit bands and follows the signed offset",
   expect(cb[0]).toBeGreaterThan(Math.min(...cb));
 });
 
-/** Compare the visible result with the terminal event of the same real fit. */
-async function runVerifiedFit(page: Page) {
+/**
+ * Compare the visible result with the terminal event of the same real fit. Explicit DPB and SPB
+ * fit on the shared engine.
+ */
+async function runEngineFit(page: Page, atBound = false) {
   // Chromium does not retain fetch-event-stream bodies for response.text(). Read a
   // clone in the page so the application still consumes its original stream live.
   const capture = await page.evaluateHandle(() => {
@@ -502,7 +505,7 @@ async function runVerifiedFit(page: Page) {
   if (event?.type !== "done")
     throw new Error(`Expected a completed fit, received ${last}`);
   const { result } = event;
-  expect(result.algorithm).toBe("verified-sequential-v2");
+  expect(result.algorithm).toBe("fit-engine-v1");
   const labels = {
     converged: "Numerically settled",
     stalled: "Numerical fit stalled",
@@ -513,7 +516,12 @@ async function runVerifiedFit(page: Page) {
   if (result.status === "failed" || result.status === "stopped") {
     throw new Error(`Fit ended with ${result.status}: ${result.message ?? ""}`);
   }
-  await expect(fitBadges(page)).toHaveText(labels[result.status]);
+  // A converged engine fit that a bound holds says so instead.
+  await expect(fitBadges(page)).toHaveText(
+    atBound && result.status === "converged"
+      ? "Settled at a bound"
+      : labels[result.status],
+  );
   return result;
 }
 
@@ -521,7 +529,7 @@ async function runVerifiedFit(page: Page) {
 test.describe("real fits", () => {
   test.describe.configure({ mode: "serial" });
 
-  test("a real fit can be stopped, shows the verified outcome and resets", async ({
+  test("a real fit can be stopped, shows the engine's outcome and resets", async ({
     page,
   }) => {
     // Allow the two independently bounded real fits to finish in sequence.
@@ -531,7 +539,6 @@ test.describe("real fits", () => {
     await expect(page.getByText(/^\d+ points/)).toBeVisible();
     await loadExample(page, "01_Fe2VAl09Si01_rho.txt");
     await expect(page.getByText(/^\d+ points/)).toHaveCount(2);
-    const run = page.getByRole("button", { name: "Run fit" });
     const gap = page.getByRole("textbox", { name: "Δ", exact: true });
 
     const badge = (text: RegExp) =>
@@ -541,7 +548,7 @@ test.describe("real fits", () => {
     await expect(gap).toHaveValue("0,09");
 
     // Stop before the first iteration updates the initial values.
-    await run.click();
+    await clickRun(page);
     await page.getByRole("button", { name: "Stop" }).click();
     await expect(badge(/^Stopped/)).toBeVisible();
     await expect(gap).toHaveValue("0,09");
@@ -551,18 +558,17 @@ test.describe("real fits", () => {
       const displayedEv = Number((await gap.inputValue()).replace(",", "."));
       expect(displayedEv).toBeCloseTo(gapK * 8.617333262e-5, 2);
     }
-    const joint = await runVerifiedFit(page);
+    const joint = await runEngineFit(page);
     await expectFittedGap(joint.parameters.band_offset_k);
     await expect(page.getByRole("alert")).toHaveCount(0);
-    // The result panel counts them, and shows the values the fit reached.
+    // The engine refines several starts and counts no iterations, so the result panel shows no
+    // iteration count, only the values the fit reached.
     const iterations = page
       .locator("dl > div")
       .filter({ hasText: "Iterations" });
     const parameters = page.getByRole("table", { name: "Parameters in use" });
-    expect(joint.iterations).toBeGreaterThan(0);
-    await expect(iterations).toHaveText(
-      `Iterations${String(joint.iterations)}limit 1000`,
-    );
+    expect(joint.iterations ?? null).toBeNull();
+    await expect(iterations).toHaveCount(0);
     await expect(
       parameters.getByRole("row").filter({ hasText: /^Δ/ }),
     ).toContainText("-3,02 … 3,02");
@@ -570,10 +576,10 @@ test.describe("real fits", () => {
     await page.getByRole("button", { name: "Reset" }).click();
     await expect(gap).toHaveValue("0,09");
 
-    // The S-only mode has no outer iteration counter.
+    // Nor does the S-only fit.
     await page.getByRole("radio", { name: "S", exact: true }).click();
     await expect(gap).toHaveValue("0,09");
-    const single = await runVerifiedFit(page);
+    const single = await runEngineFit(page);
     await expectFittedGap(single.parameters.band_offset_k);
     await expect(page.getByRole("alert")).toHaveCount(0);
     await expect(iterations).toHaveCount(0);
@@ -602,7 +608,7 @@ test.describe("real fits", () => {
     await expect(page.getByRole("alert")).toHaveCount(0);
     await page.getByRole("switch", { name: /Interpolation/ }).click();
 
-    await runVerifiedFit(page);
+    await runEngineFit(page);
     await expect(page.getByRole("alert")).toHaveCount(0);
     await expect(page.getByText(/^Unreliable:/)).toHaveCount(0);
     await expect(page.getByText(/^Synthetic data/)).toBeVisible();
@@ -615,7 +621,7 @@ test.describe("real fits", () => {
     await page.goto("/fit?demo=1");
     await expect(page.getByText(/^Synthetic data/)).toBeVisible();
     await page.getByRole("radio", { name: "S + ρ", exact: true }).click();
-    await runVerifiedFit(page);
+    await runEngineFit(page);
     await page.getByRole("link", { name: "Results", exact: true }).click();
     // The fit screen has its own Data to file, so the results page must be open first.
     await expect(
@@ -719,7 +725,7 @@ test.describe("real fits", () => {
     await page.getByRole("textbox", { name: "Δ, lower bound" }).fill("0,08");
     await page.getByRole("textbox", { name: "Δ, upper bound" }).fill("0,1");
     await page.getByRole("button", { name: "Done" }).click();
-    await runVerifiedFit(page);
+    await runEngineFit(page, true);
 
     await expect(gap).toHaveValue("0,08");
     const row = page
