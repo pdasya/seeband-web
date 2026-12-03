@@ -233,8 +233,25 @@ def test_an_ionized_joint_fit_recovers_synthetic_parameters_with_wide_weights():
     for q, k in QUANTITY_KEYS.items():
         np.testing.assert_allclose(predicted[k], found[k], rtol=1e-6, err_msg=q)
     assert result.at_bounds == ()
+    # MIXED's valence bands have 2 and 3 valleys, so the truth has an exact valley twin, which the
+    # data cannot tell from it; which one wins depends on which starts the budget refines.
+    mode = MODEL.describe().fit_mode("tpb_s_rho_rh")
+    fit = _EngineFit(
+        request,
+        mode,
+        "ionized",
+        dict(start),
+        list(bounds),
+        bounds,
+        {q: (m.temperature_k, m.values) for q, m in data.items()},
+    )
+    point = dict(start) | {k: v for k, v in truth.items() if k in start}
+    labellings = [point, *fit.valley_twins(point)]
+    nearest = min(
+        labellings, key=lambda p: abs(p["fermi_energy"] - result.parameters["fermi_energy"])
+    )
     for name in bounds:
-        assert result.parameters[name] == pytest.approx(truth[name], rel=1e-6), name
+        assert result.parameters[name] == pytest.approx(nearest[name], rel=1e-6), name
 
 
 def test_a_fit_on_an_exact_flat_direction_is_not_reported_as_converged():
