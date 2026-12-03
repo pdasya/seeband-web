@@ -31,7 +31,6 @@ from seeband_core.fit_engine import (
     Solution,
     error_model,
     runs_test,
-    unit_coordinate,
 )
 from seeband_core.fit_engine import run as run_engine
 from seeband_core.identifiability import assess
@@ -79,6 +78,15 @@ def check_engine_options(request: FitRequest, quantities: Sequence[Quantity]) ->
             or count < 1
         ):
             raise ValueError(f"Measured points of {quantity} must be a positive count")
+
+
+def unit_coordinate(bound: Bounds, value: float) -> float:
+    """`value` on [0, 1] over `bound`, logarithmic for a positive interval over a decade, as the
+    engine's coordinates."""
+    lo, hi = bound.lower, bound.upper
+    if lo > 0 and hi / lo > 10:
+        return float((np.log(value) - np.log(lo)) / (np.log(hi) - np.log(lo)))
+    return float((value - lo) / (hi - lo))
 
 
 class EngineFit:

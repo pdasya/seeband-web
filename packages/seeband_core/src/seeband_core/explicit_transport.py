@@ -7,6 +7,7 @@ Only the explicit parameterization uses this module; legacy predictions stay int
 """
 
 import contextvars
+import warnings
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from math import exp, isfinite, lgamma, log, pi, sqrt
@@ -246,10 +247,14 @@ def _solve_potentials(
     instead, so that it raises exactly what it raises.
     """
     t = np.asarray(temperatures, dtype=float)
-    # A caller that raises on floating-point errors gets them where the one-at-a-time solve
-    # meets them; the lanes evaluate both branches of their selections.
-    trapping = any(mode in ("raise", "call") for mode in np.geterr().values())
-    if t.size == 0 or trapping or not np.array_equal(t, temperatures):
+    # A caller that raises on floating-point errors, or turns their warnings into errors, gets
+    # them where the one-at-a-time solve meets them: the lanes evaluate both branches of their
+    # selections, and silence what they meet.
+    trapping = any(mode in ("raise", "call") for mode in np.geterr().values()) or any(
+        action == "error" and issubclass(RuntimeWarning, category)
+        for action, _, category, _, _ in warnings.filters
+    )
+    if t.ndim != 1 or t.size == 0 or trapping or not np.array_equal(t, temperatures):
         return _solve_potentials_one(settings, masses, valleys, edges, temperatures)
     signs = np.asarray(_SIGNS[settings.band_configuration])
     doping = settings.net_electron_density_per_m3

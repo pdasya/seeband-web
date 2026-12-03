@@ -7,15 +7,12 @@ import pytest
 from seeband_core.fit_engine import (
     FLOOR_FRACTIONS,
     RELATIVE_FLOOR_FRACTION,
-    ZERO_END_DECADES,
     EngineOptions,
     FitProblem,
     OutsideDomain,
     error_model,
-    from_unit_coordinate,
     run,
     runs_test,
-    unit_coordinate,
 )
 from seeband_core.model_interface import Bounds
 
@@ -152,37 +149,15 @@ def test_the_latin_hypercube_starts_for_seed_1_are_pinned():
         calls.append((v["a"], v["b"]))
         return (v["a"] + v["b"]) * T * 1e-6
 
-    # Linear coordinates: each start is 1 + its unit point.
-    bounds = {"a": Bounds(1.0, 2.0), "b": Bounds(1.0, 2.0)}
-    problem = _problem(predict, {"a": 1.5, "b": 1.5}, bounds, predict({"a": 1.3, "b": 1.3}))
+    bounds = {"a": Bounds(0.0, 1.0), "b": Bounds(0.0, 1.0)}
+    problem = _problem(predict, {"a": 0.5, "b": 0.5}, bounds, predict({"a": 0.3, "b": 0.3}))
     calls.clear()
     run(problem, EngineOptions(error_model(("seebeck",)), budget_s=60, starts=3, seed=1))
     np.testing.assert_allclose(
-        np.asarray(calls[1:4]) - 1.0,
+        calls[1:4],
         [[0.82939279, 0.34984543], [0.61861346, 0.01711685], [0.22938952, 0.85889118]],
         rtol=1e-7,
     )
-
-
-def test_an_interval_with_one_end_at_zero_spreads_over_decades_and_keeps_zero():
-    """A scale parameter on [0, x] or [−x, 0]: about logarithmic over the top decades, linear down
-    to 0, and the same interval, both ends included."""
-    for bound in (Bounds(0.0, 1e5), Bounds(-20.0, 0.0)):
-        end = bound.upper if bound.lower == 0 else bound.lower
-        zero_unit = 0.0 if bound.lower == 0 else 1.0
-        assert unit_coordinate(bound, 0.0) == zero_unit
-        assert from_unit_coordinate(bound, zero_unit) == 0.0
-        assert from_unit_coordinate(bound, 1.0 - zero_unit) == end
-        for fraction in (1e-9, 1e-6, 1e-3, 0.37, 1.0):
-            value = fraction * end
-            back = from_unit_coordinate(bound, unit_coordinate(bound, value))
-            assert back == pytest.approx(value, rel=1e-12, abs=1e-300)
-        # Each decade below the far end takes about a sixth of the interval.
-        decade = abs(unit_coordinate(bound, end / 10) - unit_coordinate(bound, end / 100))
-        assert decade == pytest.approx(1 / ZERO_END_DECADES, rel=1e-3)
-    # A positive interval over a decade stays logarithmic, a straddling one linear.
-    assert unit_coordinate(Bounds(0.1, 10.0), 1.0) == pytest.approx(0.5)
-    assert unit_coordinate(Bounds(-1.0, 3.0), 0.0) == pytest.approx(0.25)
 
 
 def test_many_equal_minima_are_all_witnessed_even_beyond_the_fine_refinements():

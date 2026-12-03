@@ -1,5 +1,7 @@
 """Explicit DPB μ(T) solved at every temperature at once gives the one-at-a-time bits."""
 
+import warnings
+
 import numpy as np
 import pytest
 from seeband_core import explicit_transport as et
@@ -75,3 +77,19 @@ def test_a_caller_that_traps_floating_point_errors_gets_the_one_at_a_time_solve(
     with np.errstate(over="raise"):
         _outcome(et._solve_potentials, *case)
     assert calls
+    calls.clear()
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        _outcome(et._solve_potentials, *case)
+    assert calls
+    calls.clear()
+    _outcome(et._solve_potentials, *case)
+    assert not calls
+
+
+def test_an_overflowing_bracket_raises_what_the_one_at_a_time_solve_raises():
+    case = (ExplicitBands("vb_cb", 1e20), np.array([1.0, 1.0]), np.ones(2), np.array([0.0, 1e300]))
+    temperatures = np.array([10.0, 300.0])
+    alone = _outcome(et._solve_potentials_one, *case, temperatures)
+    together = _outcome(et._solve_potentials, *case, temperatures)
+    assert _same(alone, together)

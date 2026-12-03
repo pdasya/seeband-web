@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Faster explicit DPB: μ(T) is solved at every temperature at once, each with
+  its own brackets and Brent steps, and gives the per-temperature solve's
+  roots, offsets, populations and errors to the last bit; where a temperature
+  would fail, or the caller traps floating-point errors or their warnings, the
+  per-temperature solve runs instead. A 25-point explicit DPB curve takes about
+  16 ms instead of 71 ms, so no calculated number changes, and on the engine
+  fewer DPB fits run out of their 150 s budget. The known limitation of the
+  engine's linear coordinates for bounds that start at 0 stays open.
+
 - Fit redesign, phase 2: SPB and explicit DPB can be fitted with
   `fit-engine-v1`, the engine three bands use, by sending
   `algorithm: "fit-engine-v1"`; `verified-sequential-v2` stays the default and
