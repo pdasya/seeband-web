@@ -24,7 +24,16 @@
   instead of an internal error; and no parameter is reported as determined
   more than 2 standard errors from the truth. Six of 11 DPB fits end
   `budget_reached`, because the explicit μ(T) solve takes about 0.1 s per
-  curve; their parameters are then not assessed.
+  curve; their parameters are then not assessed. Known limitation, from the
+  numerics review: the engine's unit coordinates are linear for bounds that
+  start at 0 (DPB A, F and ionized B, the SPB band-mass branch), so a value
+  near such a bound is screened by few starts and its stationarity is barely
+  tested; a converged result there is not yet certified for that parameter.
+  This is to be fixed before the app moves SPB and DPB to the engine. After
+  review: a non-domain error during the fit (such as a μ(T) that cannot be
+  certified) now fails it, as in the verified fit, instead of being skipped;
+  and every parameter an exact twin moves is not determined, also when there
+  are no standard errors, for TPB as well.
 
 - Fit redesign, phase 1: three bands are fit by `fit-engine-v1`, the shared
   fit engine (`seeband_core.fit_engine`) that SPB, DPB and SKB will move to.

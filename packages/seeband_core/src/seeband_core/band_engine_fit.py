@@ -17,11 +17,13 @@ What the verified fit does, the engine keeps:
 
 Two bands of the same type (explicit `vb_vb` or `cb_cb`) give the same curves when they swap:
 band 1 takes band 2's edge, N^(2/3)·m and conductivity prefactor A·(N/N₁)·b·m₁/m, and the energies
-shift with the new band 1. With equal valley counts the swap is a relabelling, and every solution is
+shift with the new band 1. With equal valley counts the swap is a relabelling, and a solution is
 mapped to the canonical order, band 1 the edge nearest the gap (the higher valence edge, the lower
-conduction edge), so that a twin is one solution. With different valley counts the swap is an exact
-twin the data cannot tell apart, reported as an alternative: which band has the extra valleys is
-not determined. A swap is used only where the curves agree to `_TWIN_RTOL` with every parameter the
+conduction edge), so that a twin is one solution; it keeps its labels where its image lies outside
+the bounds, where it is held by a bound, or where a held parameter rules the swap out. With
+different valley counts the swap is an exact twin the data cannot tell apart, reported as an
+alternative, and every parameter it moves is not determined: which band has the extra valleys is
+open. A swap is used only where the curves agree to `_TWIN_RTOL` with every parameter the
 fit holds unchanged.
 
 The legacy DPB parameterization (m_eff, band_gap) stays on `verified-sequential-v2`: its two-band
@@ -51,6 +53,23 @@ from seeband_core.verified_fit import (
     fitted_bounds,
 )
 
+# Where the model has no result: no finite μ(T) (a zero mass, a Fermi energy outside the bands),
+# carriers too few to represent, or values that are not finite. A base `ChemicalPotentialError`
+# (a root that cannot be certified) is not among them.
+_DOMAIN_ERRORS = (
+    mm.NoFiniteChemicalPotentialError,
+    mm.NoCarriersError,
+    NonFiniteModelError,
+    OverflowError,
+    ZeroDivisionError,
+    FloatingPointError,
+)
+_DOMAIN_MESSAGES = (
+    "Conductivity amplitude must be positive",
+    "Zero-temperature density overflow",
+    "Explicit bands require finite positive masses",
+    "Mixed scattering ratios must be finite and nonnegative",
+)
 # A relabelled solution must give the same curves to this relative tolerance.
 _TWIN_RTOL = 1e-9
 ENERGIES = ("fermi_energy", "band_gap", "band_offset_k")
@@ -73,16 +92,7 @@ def fit_on_engine(request: FitRequest, fit_mode: FitMode) -> FitResult:
     try:
         branch = fitted_bounds(request, fit_mode)
     except ValueError as error:
-        from seeband_core.band_models import _failure_message, _log_failure
-
-        _log_failure(error)
-        return FitResult(
-            dict(request.start),
-            "failed",
-            message=_failure_message(error),
-            held=tuple(sorted(request.held)),
-            algorithm=ALGORITHM,
-        )
+        return _failed(request, error)
     fitted = sorted(branch)
     free = [name for name in _in_mode_order(fit_mode, fitted) if name not in request.held]
     bounds = {name: branch[name] for name in free}
@@ -97,9 +107,29 @@ def fit_on_engine(request: FitRequest, fit_mode: FitMode) -> FitResult:
             np.asarray(m.temperature_k, dtype=float)[order],
             np.asarray(m.values, dtype=float)[order],
         )
-    return _BandEngineFit(
+    fit = _BandEngineFit(
         request, fit_mode, request.scattering, dict(request.start), free, bounds, data
-    ).run()
+    )
+    try:
+        return fit.run()
+    except ValueError as error:
+        # Outside the model's domain trials are skipped; anything else, such as a μ(T) that cannot
+        # be certified, ends the fit as the verified fit ends it.
+        return _failed(request, error)
+
+
+def _failed(request: FitRequest, error: ValueError) -> FitResult:
+    """A failed fit with the verified fit's fixed text for `error`, and the start values."""
+    from seeband_core.band_models import _failure_message, _log_failure
+
+    _log_failure(error)
+    return FitResult(
+        dict(request.start),
+        "failed",
+        message=_failure_message(error),
+        held=tuple(sorted(request.held)),
+        algorithm=ALGORITHM,
+    )
 
 
 def _in_mode_order(fit_mode: FitMode, names: list[str]) -> list[str]:
@@ -125,7 +155,8 @@ class _BandEngineFit(EngineFit):
         super().__init__(request, fit_mode, scattering, start, free, bounds, data)
         self.explicit: ExplicitBands | None = request.explicit_bands
         self.ratio = request.band_2_degeneracy / request.band_1_degeneracy
-        # Exact reuse of successful μ(T) roots, keyed by every input, as in the verified fit.
+        # Exact reuse of successful SPB and legacy μ(T) roots, keyed by every input, as in the
+        # verified fit; explicit DPB reuses its roots through `reuse_explicit_potentials`.
         self._roots = _CheckedRootProvider()
         self._swappable = (
             self.explicit is not None
@@ -155,16 +186,17 @@ class _BandEngineFit(EngineFit):
                         band_2_degeneracy=self.request.band_2_degeneracy,
                         explicit_bands=self.explicit,
                     )
-            # The start and bounds have passed their checks, so a ValueError here is the model's
-            # domain at these values, as a zero mass or a density overflow.
-            except (
-                mm.ChemicalPotentialError,
-                NonFiniteModelError,
-                ValueError,
-                OverflowError,
-                ZeroDivisionError,
-                FloatingPointError,
-            ) as error:
+            except _DOMAIN_ERRORS as error:
+                raise OutsideDomain from error
+            except ValueError as error:
+                # A plain ValueError is the model's domain only where an explicit band check says
+                # so, as an amplitude of 0 at its lower bound or a density overflow. Anything else,
+                # and a μ(T) the solver cannot certify inside the domain, fails the fit, as in the
+                # verified fit, instead of becoming a silent hole in parameter space.
+                if isinstance(error, mm.ChemicalPotentialError) or not str(error).startswith(
+                    _DOMAIN_MESSAGES
+                ):
+                    raise
                 raise OutsideDomain from error
             prediction = np.asarray(prediction, dtype=float)
             if prediction.shape != temperatures.shape or not np.isfinite(prediction).all():

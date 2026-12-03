@@ -602,11 +602,14 @@ same bounds, limited to the start's carrier branch as the verified fit limits
 them, and the same start checks, so it changes no calculated curve. Two
 explicit bands of the same type are exact twins when they swap: band 1 takes
 band 2's edge, $N^{2/3}m$ and conductivity prefactor $A(N/N_1)b\,m_1/m$, and the
-energies shift with it. With equal valley counts every solution is put in one
+energies shift with it. With equal valley counts a solution is put in one
 order, band 1 the edge nearest the gap ($\Delta \le 0$ for two valence bands,
-$\Delta \ge 0$ for two conduction bands); with different counts the twin is
-reported as an alternative, and which band has the extra valleys is not
-determined. In S-only the weight of band 2 is fixed at $N_2/(N_1M)$, so
+$\Delta \ge 0$ for two conduction bands), unless its image lies outside the
+bounds, it is held by a bound, or a held parameter rules the swap out; the other
+labelling may then appear as an alternative. With different counts the twin is
+reported as an alternative, and every parameter it moves is not determined:
+which band has the extra valleys is open. In S-only the weight of band 2 is
+fixed at $N_2B/(N_1M)$ with B held (1 except for ionized impurities), so
 different valley counts have no twin there. Legacy DPB stays on the verified
 method: its relabelling is not derived, and a request for the engine is
 refused. A fit on the engine has no stability diagnostics.

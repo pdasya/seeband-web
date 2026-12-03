@@ -2,6 +2,7 @@
 
 import numpy as np
 import pytest
+from seeband_core import math_module as mm
 from seeband_core.band_engine_fit import _BandEngineFit
 from seeband_core.fit_quality import CURVE_NAMES
 from seeband_core.model_catalog import registry
@@ -300,3 +301,58 @@ def test_two_valence_bands_of_different_valleys_report_their_twin():
     _, data = _explicit_data("dpb_s_rho", truth, ExplicitBands("vb_vb"), "acPh", 1, 2)
     for q, measured in data.items():
         np.testing.assert_allclose(curves[CURVE_NAMES[q]], measured.values, rtol=1e-6)
+
+
+@pytest.mark.parametrize(
+    "error,message",
+    [
+        (ValueError("operands could not be broadcast together"), "internal error"),
+        (
+            mm.ChemicalPotentialError(300.0, "explicit density precision cannot be certified"),
+            "chemical-potential balance could not be verified",
+        ),
+    ],
+)
+def test_an_error_inside_the_domain_fails_the_fit_instead_of_a_silent_penalty(
+    monkeypatch, error, message
+):
+    import seeband_core.band_engine_fit as adapter
+
+    calls = [0]
+    real = adapter._evaluate_quantity
+
+    def flaky(*args, **kwargs):
+        calls[0] += 1
+        if calls[0] > 3:
+            raise error
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(adapter, "_evaluate_quantity", flaky)
+    model = registry.get("spb")
+    mode = load_desktop_descriptions()["spb"].fit_mode("spb_s_rho_rh")
+    truth = default_start(mode) | {"band_mass": -1.4, "fermi_energy": -900.0, "A": 6e4}
+    found = evaluate("spb", "spb_s_rho_rh", truth, T, "acPh")
+    data = {q: Measurement(T, values) for q, values in found.items()}
+    bounds = {
+        "band_mass": Bounds(-3.0, 3.0),
+        "fermi_energy": Bounds(-3000.0, 3000.0),
+        "A": Bounds(1.0, 1e7),
+    }
+    result = model.fit(FitRequest("spb_s_rho_rh", data, truth, bounds, "acPh", **ONE_START))
+    assert result.status == "failed"
+    assert message in result.message
+
+
+def test_a_twin_marks_what_it_moves_even_without_standard_errors():
+    # The budget ends before any refinement, so there are no standard errors; the twin's Δ → -Δ
+    # is still far below a tenth of the offset bounds, and must still count.
+    _, result = _two_vb_fit(
+        2,
+        {"mass_ratio": 1.8, "band_offset_k": -230.0, "fermi_energy": -380.0, "A": 4e4, "B": 1.0},
+        "dpb_s_rho",
+        budget=0.05,
+    )
+    engine = result.diagnostics.engine
+    assert result.status == "budget_reached"
+    assert any(a.status == "exact_twin" for a in engine.alternatives)
+    assert {"band_offset_k", "fermi_energy"} <= set(engine.varies_between_minima)

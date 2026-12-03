@@ -58,6 +58,8 @@ MAX_STARTS = 64
 _VARIES_RELATIVE = 0.10
 _VARIES_UNIT = 0.10
 _EXACT_CHI2_PER_POINT = 1e-12
+# A twin moves a parameter when it changes it by more than this, relative.
+_TWIN_MOVES = 1e-9
 
 
 def check_engine_options(request: FitRequest, quantities: Sequence[Quantity]) -> None:
@@ -220,6 +222,24 @@ class EngineFit:
         )
         alternatives = (*outcome.alternatives, *twins)
         varies = self._varies(values, alternatives, errors)
+        # An exact twin has the same curves, so any parameter it moves is not determined, however
+        # small the move next to the bounds: the data cannot choose between the two.
+        varies = tuple(
+            dict.fromkeys(
+                (
+                    *varies,
+                    *(
+                        n
+                        for n in self.free
+                        if any(
+                            abs(float(t.values[n]) - float(values[n]))
+                            > _TWIN_MOVES * max(abs(float(values[n])), 1.0)
+                            for t in twins
+                        )
+                    ),
+                )
+            )
+        )
         undetermined = tuple(dict.fromkeys((*undetermined, *varies)))
         # Where minima disagree, a local standard error understates what the data leave open: the
         # span between minima is reported instead.
