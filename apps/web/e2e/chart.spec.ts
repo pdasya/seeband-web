@@ -20,8 +20,12 @@ async function openChart(page: Page) {
   return problems;
 }
 
+// The measured points come first, so that the curves are drawn above them.
+const curveTrace = (page: Page, index: number) =>
+  page.locator(".scatterlayer .trace").nth(index + 1);
+
 const modelPath = (page: Page) =>
-  page.locator(".scatterlayer .trace").nth(0).locator("path.js-line").first();
+  curveTrace(page, 0).locator("path.js-line").first();
 
 test("draws curves, hollow markers, shading, a reference line and axes", async ({
   page,
@@ -72,20 +76,14 @@ test("a value that is not finite leaves a gap in its curve", async ({
   await openChart(page);
 
   // The curve has 9 points, with null as the fourth, so it is drawn in two pieces.
-  await expect(
-    page.locator(".scatterlayer .trace").nth(0).locator("path.js-line"),
-  ).toHaveCount(2);
-  await expect(
-    page.locator(".scatterlayer .trace").nth(1).locator("path.js-line"),
-  ).toHaveCount(1);
+  await expect(curveTrace(page, 0).locator("path.js-line")).toHaveCount(2);
+  await expect(curveTrace(page, 1).locator("path.js-line")).toHaveCount(1);
 });
 
 test("the second curve is dashed, with its own colour", async ({ page }) => {
   await openChart(page);
 
-  const look = await page
-    .locator(".scatterlayer .trace")
-    .nth(1)
+  const look = await curveTrace(page, 1)
     .locator("path.js-line")
     .first()
     .evaluate((element) => {

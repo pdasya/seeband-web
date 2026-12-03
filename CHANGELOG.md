@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Charts draw the model curves above the measured and interpolated points, so
+  the hollow markers, filled with the background, no longer cut the curve
+  where the data are dense. This applies to every chart and to the exported
+  PNG; no value changes.
+
 - The app sends explicit DPB fits to the shared fit engine, `fit-engine-v1`,
   as it does SPB and TPB, now that the explicit μ(T) solve fits the 150 s
   budget (in #348's rerun of the 11 DPB blind sets of phase 0, every engine fit
