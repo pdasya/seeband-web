@@ -212,9 +212,7 @@ def test_an_ionized_joint_fit_recovers_synthetic_parameters_with_wide_weights():
     bounds = FREE_BOUNDS | {"b2.weight": Bounds(1e-4, 1e4), "b3.weight": Bounds(1e-4, 1e4)}
     start = {k: v for k, v in truth.items() if not k.endswith("crossover_ratio") and k != "F"}
     start |= {"fermi_energy": -180.0, "b2.mass_ratio": 0.8, "b2.weight": 1.0, "b3.weight": 1.0}
-    request = FitRequest(
-        "tpb_s_rho_rh", data, start, bounds, "ionized", band_structure=MIXED
-    )
+    request = FitRequest("tpb_s_rho_rh", data, start, bounds, "ionized", band_structure=MIXED)
     result = MODEL.fit(request)
     assert result.status in ("converged", "not_determined"), result.message
     predicted = MODEL.calculate(
