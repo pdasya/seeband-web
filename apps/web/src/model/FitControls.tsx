@@ -30,6 +30,7 @@ import { STRINGS } from "@/strings";
 import { Subscripted } from "@/lib/subscripts";
 import { FitStabilityCheck } from "@/model/FitStabilityCheck";
 import { IdentifiabilityDetails } from "@/model/IdentifiabilityDetails";
+import { engineReport, startText } from "@/model/engineSummary";
 
 const { fit: text } = STRINGS;
 
@@ -207,10 +208,21 @@ export function FitMessages({
   );
 }
 
+/** The engine's termination, "converged from start" or "converged from lhs[k]", in words. */
+function engineTermination(termination: string, starts: number): string {
+  const from = /^converged from (.+)$/.exec(termination)?.[1];
+  if (from === undefined) return text.diagnostics.otherTermination;
+  const start = startText(from, starts);
+  return text.diagnostics.engineTermination(
+    from === "start" ? start : `from ${start}`,
+  );
+}
+
 export function NumericalDiagnostics({ fit }: { fit: FitState }) {
   const diagnostics = fit.status === "done" ? fit.result.diagnostics : null;
   const reasons: Record<string, string> = text.diagnostics.terminationReasons;
   const limited = boundLimited(fit);
+  const engine = engineReport(fit);
   return (
     <>
       {diagnostics != null && (
@@ -219,7 +231,12 @@ export function NumericalDiagnostics({ fit }: { fit: FitState }) {
           <p>
             {text.diagnostics.termination(
               reasons[diagnostics.termination] ??
-                text.diagnostics.otherTermination,
+                (engine === null
+                  ? text.diagnostics.otherTermination
+                  : engineTermination(
+                      diagnostics.termination,
+                      engine.starts_requested,
+                    )),
             )}
           </p>
           {/* The joint methods have no stages to agree. */}
@@ -233,10 +250,16 @@ export function NumericalDiagnostics({ fit }: { fit: FitState }) {
               </p>
             )}
           <p>
-            {text.diagnostics.effort(
-              diagnostics.evaluations,
-              diagnostics.recoveries,
-            )}
+            {/* The engine counts its starts outside the model's domain where recoveries go. */}
+            {engine === null
+              ? text.diagnostics.effort(
+                  diagnostics.evaluations,
+                  diagnostics.recoveries,
+                )
+              : text.diagnostics.engineEffort(
+                  diagnostics.evaluations,
+                  engine.starts_outside_domain,
+                )}
           </p>
           <p>{text.diagnostics.residualInputs}</p>
           {Object.entries(diagnostics.residuals).map(([quantity, residual]) => (
@@ -272,9 +295,11 @@ export function NumericalDiagnostics({ fit }: { fit: FitState }) {
           {diagnostics.identifiability != null && (
             <>
               <IdentifiabilityDetails found={diagnostics.identifiability} />
-              {fit.status === "done" && (
-                <FitStabilityCheck result={fit.result} />
-              )}
+              {/* The check refits stage by stage, so the API takes only verified fits. */}
+              {fit.status === "done" &&
+                fit.result.algorithm === "verified-sequential-v2" && (
+                  <FitStabilityCheck result={fit.result} />
+                )}
             </>
           )}
           <p>{text.diagnostics.notAssessed}</p>

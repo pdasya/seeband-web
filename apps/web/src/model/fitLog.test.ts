@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 
 import { MODELS } from "../../e2e/support/models";
 
+import { ENGINE } from "@/model/engineE7.fixture";
 import { fitLog } from "@/model/fitLog";
 import type { FitModeDescription, ModelDescription } from "@/model/selection";
 import type { FitResult, FitState } from "@/session/store";
@@ -189,4 +190,28 @@ test("the verified log names the bounds that limit a converged fit (#325)", () =
       /^The bounds of B, D hold this fit: the stage that fits each of them would still improve past its bound/,
     ) as unknown,
   });
+});
+
+test("an engine fit logs its starts and one joint fit, not the stages", () => {
+  const steps = fitLog(
+    modeOf("spb_s_rho"),
+    "acPh",
+    done({
+      algorithm: "fit-engine-v1",
+      iterations: null,
+      diagnostics: {
+        engine: { ...ENGINE, errors: { seebeck: 0.05, resistivity: 0.05 } },
+      } as unknown as NonNullable<FitResult["diagnostics"]>,
+    }),
+    null,
+  );
+  expect(steps.some(({ title }) => title === "Fit to S")).toBe(false);
+  expect(steps[0]?.text).toBe(
+    "The values on the fit screen. From these values and 8 spread starts, the shared engine refines each and keeps the lowest χ²",
+  );
+  expect(steps[1]).toEqual({
+    title: "Fit to S, ρ together",
+    text: "Finds E_F, A",
+  });
+  expect(steps).toHaveLength(3);
 });

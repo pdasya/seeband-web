@@ -3,6 +3,7 @@ import { boundLimitedText } from "@/model/fitStatus";
 import { parameterSymbol, visibleParameters } from "@/model/parameters";
 import type { FitModeDescription } from "@/model/selection";
 import type { FitState, NetRange } from "@/session/store";
+import { engineReport } from "@/model/engineSummary";
 import { STRINGS } from "@/strings";
 
 const { results: text, data: dataText } = STRINGS;
@@ -110,6 +111,26 @@ export function fitLog(
             formatNumber(startNet.max_temperature_k),
           ),
   };
+  // The shared engine fits every quantity at once from several starts; it has no stages.
+  const engine = engineReport(fit);
+  if (engine !== null) {
+    const symbols = [...fitted].map(parameterSymbol).join(", ");
+    const quantities = Object.keys(engine.errors)
+      .map(
+        (quantity) =>
+          dataText.quantities[quantity as keyof typeof dataText.quantities]
+            ?.symbol ?? quantity,
+      )
+      .join(", ");
+    return [
+      {
+        ...start,
+        text: `${start.text}. ${log.search(Math.max(engine.starts_requested - 1, 0))}`,
+      },
+      { title: log.joint(quantities), text: log.finds(symbols) },
+      endOf(mode, fit, iterations),
+    ];
+  }
   const stages = mode.stages.flatMap((stage): LogStep[] => {
     const found = stage.parameters.filter((name) => fitted.has(name));
     if (found.length === 0 || (!ended && !stage.repeats)) {

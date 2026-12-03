@@ -83,7 +83,11 @@ export function boundLimited(fit: FitState): string | null {
 /** The warning for a fit that its bounds limit, see `boundLimited`. */
 export function boundLimitedText(fit: FitState): string | null {
   const names = boundLimited(fit);
-  return names === null ? null : text.diagnostics.boundLimited(names);
+  if (names === null) return null;
+  // The engine tests a bound on the joint χ², the verified method on one stage.
+  return fit.status === "done" && fit.result.algorithm === "fit-engine-v1"
+    ? text.diagnostics.engineBoundLimited(names)
+    : text.diagnostics.boundLimited(names);
 }
 
 /** What went wrong, in our own words, as the server's text is for developers. */
