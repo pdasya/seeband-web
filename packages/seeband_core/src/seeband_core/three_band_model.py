@@ -21,7 +21,11 @@ At a converged result, the local identifiability assessment (#180) uses the same
 residuals, with errors at least the stated ones, scaled up by χ²/n of each quantity. A converged
 fit in which a parameter is not determined (rank-deficient, a relative error above 100 %, a
 different value at another minimum, or E_F in the gap of mixed bands) reports `not_determined`.
-Ionized impurities are not offered for three bands (TDD §11).
+Ionized impurities use the same weight (Nᵢ/N₁)bᵢ/Mᵢ as DPB (#247): bᵢ is an empirical relative
+channel factor, and equal impurities in isotropic valleys correspond to bᵢ = Mᵢ². With ρ its
+default fit bounds are 10⁻⁴–10⁴ (log), which hold Mᵢ² over the whole mass-ratio range; S-only
+holds it at the researcher's value, default 1. An independent three-channel Boltzmann check
+(TDD §11) is in `tests/test_three_band_ionized.py`.
 """
 
 from collections import OrderedDict
@@ -36,7 +40,6 @@ from seeband_core.band_composition import (
     BandComposition,
     ChemicalPotentials,
     ParabolicBand,
-    UnsupportedCompositionError,
     chemical_potentials,
     composition_curves,
     fermi_energy_in_gap,
@@ -93,7 +96,7 @@ from seeband_core.parameter_status import parameter_statuses
 MODEL_ID = "tpb"
 ALGORITHM: FitAlgorithm = "fit-engine-v1"
 BANDS = 3
-SCATTERING = ("acPh", "dis", "acPhDis")
+SCATTERING = ("acPh", "dis", "acPhDis", "ionized")
 _MODE_KEYS = {"tpb_s": "s", "tpb_s_rho": "s_rho", "tpb_s_rho_rh": "s_rho_hall"}
 _QUANTITY_KEYS: dict[Quantity, str] = {
     "seebeck": "seebeck_v_per_k",
@@ -109,7 +112,7 @@ _VARIES_RELATIVE = 0.10
 _VARIES_UNIT = 0.10
 _EXACT_CHI2_PER_POINT = 1e-12
 _ENERGIES = ("fermi_energy", "b2.edge_offset_k", "b3.edge_offset_k")
-_AMPLITUDE = {"acPh": "A", "acPhDis": "A", "dis": "F"}
+_AMPLITUDE = {"acPh": "A", "acPhDis": "A", "dis": "F", "ionized": "A"}
 
 
 NEAR_COINCIDENT_EDGES = "three_band_near_coincident_edges"
@@ -224,7 +227,7 @@ def _parameters(mode_id: str) -> tuple[ParameterSpec, ...]:
                 "S/m",
                 ValueRange(1000, 1000000, 1000, 40000),
                 Bounds(1e-6, 1e10),
-                ("acPh", "acPhDis"),
+                ("acPh", "acPhDis", "ionized"),
             ),
             _plain(
                 "F",
@@ -249,6 +252,31 @@ def _parameters(mode_id: str) -> tuple[ParameterSpec, ...]:
         for band in (1, 2, 3)
     ]
     return tuple(specs)
+
+
+# With ρ, ionized impurities widen bᵢ's fit bounds so that they hold the equal-impurity benchmark
+# bᵢ = Mᵢ² over the whole mass-ratio range 0.01–100 (TDD §11, #247). Log space, start 1.
+IONIZED_WEIGHT_BOUNDS = Bounds(1e-4, 1e4)
+
+
+def _ionized_overrides(mode_id: str) -> tuple[tuple[str, tuple[ParameterSpec, ...]], ...]:
+    if mode_id == "tpb_s":
+        return ()
+    return (
+        (
+            "ionized",
+            tuple(
+                _plain(
+                    f"b{band}.weight",
+                    f"Relative channel factor b{band} of band {band}",
+                    "dimensionless",
+                    ValueRange(0, 10000, 0.0001, 1),
+                    IONIZED_WEIGHT_BOUNDS,
+                )
+                for band in (2, 3)
+            ),
+        ),
+    )
 
 
 def _near_coincident_issue(mode_ids: tuple[str, ...]) -> KnownIssue:
@@ -305,6 +333,7 @@ def describe_three_bands() -> ModelDescription:
                 id=mode_id,
                 quantities=observed,
                 parameters=_parameters(mode_id),
+                parameter_overrides=_ionized_overrides(mode_id),
                 scattering=SCATTERING,
                 default_scattering="acPh",
                 curve_kinds=kinds,
@@ -397,11 +426,6 @@ class ThreeBandModel:
         fit_mode = self._description.fit_mode(mode_id)
         if scattering is None:
             scattering = fit_mode.default_scattering
-        if scattering == "ionized":
-            raise UnsupportedCompositionError(
-                "Ionized impurities are not available for three bands",
-                code="three_band_ionized_unavailable",
-            )
         if scattering not in fit_mode.scattering:
             raise ValueError(f"Fit mode {mode_id} has no scattering type {scattering}")
         assert scattering is not None

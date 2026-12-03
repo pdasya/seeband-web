@@ -73,7 +73,7 @@ def test_three_bands_are_listed_only_for_band_composition(client: TestClient) ->
     assert [m["id"] for m in listed.json()["models"]] == ["tpb"]
     modes = listed.json()["models"][0]["fit_modes"]
     assert [m["id"] for m in modes] == ["tpb_s", "tpb_s_rho", "tpb_s_rho_rh"]
-    assert all(m["scattering"] == ["acPh", "dis", "acPhDis"] for m in modes)
+    assert all(m["scattering"] == ["acPh", "dis", "acPhDis", "ionized"] for m in modes)
     assert listed.headers["ETag"] != client.get("/api/models").headers["ETag"]
 
 
@@ -108,11 +108,19 @@ def test_the_band_diagram_draws_three_bands(client: TestClient) -> None:
     }
 
 
-def test_ionized_is_refused_with_its_own_code(client: TestClient) -> None:
+def test_ionized_is_calculated_and_widens_the_weight_bounds(client: TestClient) -> None:
     response = client.post("/api/calc", json=calc(scattering="ionized"))
-    assert response.status_code == 422
-    assert response.json()["details"][0]["code"] == "three_band_ionized_unavailable"
-    assert response.json()["details"][0]["location"] == ["body", "scattering"]
+    assert response.status_code == 200, response.text
+    models = client.get("/api/models", params={"parameterization": "band_composition_v1"})
+    (tpb,) = models.json()["models"]
+    for mode in tpb["fit_modes"]:
+        assert "ionized" in mode["scattering"]
+        overrides = {p["name"]: p for p in mode["parameter_overrides"].get("ionized", [])}
+        if mode["id"] == "tpb_s":
+            assert overrides == {}
+        else:
+            assert overrides["b2.weight"]["fit_bounds"] == {"lower": 1e-4, "upper": 1e4}
+            assert overrides["b3.weight"]["fit_bounds"] == {"lower": 1e-4, "upper": 1e4}
 
 
 @pytest.mark.parametrize(
@@ -232,7 +240,6 @@ def test_a_fit_runs_the_engine_and_reports_its_algorithm(client: TestClient) -> 
         ({"budget_s": 500.0}, "less_than_equal"),
         ({"starts": -1}, "greater_than_equal"),
         ({"measured_points": {"seebeck": 0}}, "greater_than_equal"),
-        ({"scattering": "ionized"}, "three_band_ionized_unavailable"),
         ({"bounds": FIT_BOUNDS | {"b2.mass_ratio": {"lower": -1.0, "upper": 20.0}}}, None),
         ({"bounds": {k: v for k, v in FIT_BOUNDS.items() if k != "A"}}, "missing_bounds"),
         ({"bounds": FIT_BOUNDS | {"A": {"lower": 0.0, "upper": 1e6}}}, "nonpositive_bound"),

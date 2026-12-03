@@ -238,7 +238,7 @@ double-band results above to rounding; with one band, the single-band results.
 
 Band $i$ conducts $\sigma_i=a(T)\,(N_i/N_1)(b_i/M_i)\,F_\lambda(\eta_i)$, with
 $b_1=M_1=1$ and $a(T)=A$ for acoustic phonons, $F\cdot T$ for alloy disorder
-and $A(T/300\,\mathrm{K})^3$ for ionized impurities (one or two bands only).
+and $A(T/300\,\mathrm{K})^3$ for ionized impurities.
 The total is $S=\sum_i w_iS_i$, $\rho=1/\sum_i\sigma_i$ and
 $R_H=\sum_i w_i^2R_{H,i}$ with $w_i=\sigma_i/\sum_j\sigma_j$.
 
@@ -252,6 +252,40 @@ isotropic valleys and no interband scattering. A fitted $b_i$ also absorbs
 every departure from them, so it is not a measured deformation-potential or
 alloy-potential ratio. In S-only, $b_2$ and $b_3$ default to 1, can be edited before a
 fit and stay fixed during it. With resistivity they can be held or fitted.
+
+**Ionized impurities with three bands.** The weight is the one of explicit DPB
+([#247](https://github.com/pdasya/seeband-web/issues/247)) for every band. For
+isotropic parabolic valleys, the unscreened power law
+$\tau\propto\sqrt{m}\,E^{3/2}$, the same impurity charge, density and
+permittivity in all bands and a Coulomb logarithm taken as one common constant,
+$\sigma_i\propto N_im_i$, which this weight gives at $b_i=M_i^2$. Screening, and
+the mass dependence of the Brooks–Herring logarithm, move that benchmark, so
+$b_i$ stays an empirical fitted normalization. With resistivity its default fit
+bounds are $10^{-4}$ to $10^{4}$, searched in log space, which hold $M_i^2$ over
+the whole mass-ratio range 0.01 to 100 (explicit DPB uses 0 to $10^4$; the log
+search needs a positive lower bound). In S-only it stays at the value you set,
+1 by default.
+
+These wide bounds leave $b_i$ and $M_i$ trading off: S and ρ mainly fix
+$b_i/M_i$ (§6.1 of the design), so without Hall, or with weak Hall, a fitted
+mass ratio depends on the bounds you accept for $b_i$. Hold $b_i$, or narrow
+its bounds, when you have a reason to. The fit engine starts from your values
+and from Latin-hypercube points spread in log space over those eight decades,
+and reports other minima within its Δχ²; a minimum none of its starts reaches
+can still be missed, and its errors are local and conditional, not confidence
+intervals. Start $b_i$ near the value you expect, for example $M_i^2$.
+
+An independent Boltzmann calculation in SI units, with an explicit
+$\tau_i(E)$ per band and its own μ(T), agrees with the core for μ, S, $R_H$, L,
+each band's share and the shape of σ(T) (to about $10^{-13}$; the tests require
+$10^{-10}$), with unequal masses and valley counts and both band types. Its
+first branch sets $\tau_{0i}/\tau_{01}=b_i/M_i^{3/2}$, which checks the code
+against the stated weight; its second sets $\tau_{0i}\propto\sqrt{m_i}$, which
+checks independently that equal impurities correspond to $b_i=M_i^2$.
+Relabelling the bands with another reference band gives the same curves, and
+the result reduces to two bands, and through them to explicit DPB, when band 3
+holds no carriers. Setting $b_3=0$ alone does not: band 3 still holds carriers
+in the charge balance.
 
 **Acoustic phonons + alloy disorder.** Band $i$ also carries
 $T/(T+300\,\mathrm{K}\cdot r_i)$, where $r_i$ is $\tau_{ac}/\tau_{dis}$ at

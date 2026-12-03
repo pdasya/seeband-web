@@ -29,7 +29,20 @@
   them are not determined. Results report χ²/dof, residual sign runs and
   local standard errors. The app shows "Time budget reached" as a warning.
   No forward formula or calculated curve changes.
-- Core: the three-band (3 SPB) μ(T) solve, `band_composition.chemical_potentials`,
+- Core, API and app: TPB offers ionized impurities, with the weight
+  $(N_i/N_1)(b_i/M_i)$ of explicit DPB (#247) for every band. With ρ, $b_2$ and
+  $b_3$ have the default fit bounds 10⁻⁴ to 10⁴, searched in log space, which
+  hold the equal-impurity benchmark $b_i = M_i^2$ over the mass-ratio range
+  0.01 to 100; S-only holds them at the researcher's value, 1 by default, and A
+  is the amplitude. The new test `test_three_band_ionized.py` checks the core
+  against an independent SI Boltzmann calculation with its own μ(T) (TDD §11),
+  relabelling with another reference band, and the reduction to two bands. The
+  API no longer answers `three_band_ionized_unavailable`. The Guide and
+  Conventions say that the wide bᵢ range lets bᵢ and the mass ratio trade off
+  without Hall. The fit engine starts bᵢ from the researcher's value and from
+  Latin-hypercube points spread in log space over the bounds. Existing results
+  do not change.
+
 - App, Guide and Conventions: three parabolic bands are now called TPB
   (triple parabolic band) instead of 3 SPB, and the model `tpb` is named
   "Triple parabolic band" next to "Single parabolic band" and "Double

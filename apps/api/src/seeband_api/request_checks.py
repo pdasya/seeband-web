@@ -266,14 +266,6 @@ def find_mode(
 
 
 def check_scattering(scattering: str | None, fit_mode: FitMode) -> list[ErrorDetail]:
-    if scattering == "ionized" and fit_mode.id.startswith(f"{THREE_BAND_MODEL}_"):
-        return [
-            invalid(
-                "three_band_ionized_unavailable",
-                "Ionized impurities are not available for three bands",
-                ["scattering"],
-            )
-        ]
     if scattering is None:
         if fit_mode.scattering and fit_mode.id not in ("spb_s", "dpb_s"):
             return [invalid("missing_scattering", "This mode needs one", ["scattering"])]

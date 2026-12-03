@@ -939,8 +939,7 @@ export interface components {
          *     seconds (default 150), and reports `budget_reached` with the best point reached when it runs
          *     out. `accepted` records the error model, budget, starts and seed; `diagnostics.engine` holds
          *     χ², χ²/dof, residual runs per quantity, the start counts, and other minima within the stated
-         *     Δχ². Other algorithms take none of these. Three bands have no ionized scattering, refused
-         *     with `three_band_ionized_unavailable`, and no stability diagnostics.
+         *     Δχ². Other algorithms take none of these. Three bands have no stability diagnostics.
          * @example {
          *       "band_1_degeneracy": 1,
          *       "band_2_degeneracy": 1,

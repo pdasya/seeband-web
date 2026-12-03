@@ -3289,7 +3289,8 @@
                               "scattering": [
                                 "acPh",
                                 "dis",
-                                "acPhDis"
+                                "acPhDis",
+                                "ionized"
                               ],
                               "default_scattering": "acPh",
                               "iterative": false,
@@ -3688,7 +3689,8 @@
                                   "role": "fitted",
                                   "scattering": [
                                     "acPh",
-                                    "acPhDis"
+                                    "acPhDis",
+                                    "ionized"
                                   ],
                                   "value_range": {
                                     "minimum": 1000.0,
@@ -3868,11 +3870,85 @@
                                   "exploration_by_branch": false
                                 }
                               ],
-                              "parameter_overrides": {},
+                              "parameter_overrides": {
+                                "ionized": [
+                                  {
+                                    "name": "b2.weight",
+                                    "meaning": "Relative channel factor b2 of band 2",
+                                    "unit": "dimensionless",
+                                    "role": "fitted",
+                                    "scattering": [],
+                                    "value_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 10000.0,
+                                      "step": 0.0001,
+                                      "default": 1.0
+                                    },
+                                    "display_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 10000.0,
+                                      "step": 0.0001,
+                                      "default": 1.0
+                                    },
+                                    "core_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 10000.0,
+                                      "step": 0.0001,
+                                      "default": 1.0
+                                    },
+                                    "display_scale": 1.0,
+                                    "fit_scale": 1.0,
+                                    "display_unit": "dimensionless",
+                                    "display_factor": 1.0,
+                                    "fit_bounds": {
+                                      "lower": 0.0001,
+                                      "upper": 10000.0
+                                    },
+                                    "bounds_editable": true,
+                                    "exploration_by_branch": false
+                                  },
+                                  {
+                                    "name": "b3.weight",
+                                    "meaning": "Relative channel factor b3 of band 3",
+                                    "unit": "dimensionless",
+                                    "role": "fitted",
+                                    "scattering": [],
+                                    "value_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 10000.0,
+                                      "step": 0.0001,
+                                      "default": 1.0
+                                    },
+                                    "display_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 10000.0,
+                                      "step": 0.0001,
+                                      "default": 1.0
+                                    },
+                                    "core_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 10000.0,
+                                      "step": 0.0001,
+                                      "default": 1.0
+                                    },
+                                    "display_scale": 1.0,
+                                    "fit_scale": 1.0,
+                                    "display_unit": "dimensionless",
+                                    "display_factor": 1.0,
+                                    "fit_bounds": {
+                                      "lower": 0.0001,
+                                      "upper": 10000.0
+                                    },
+                                    "bounds_editable": true,
+                                    "exploration_by_branch": false
+                                  }
+                                ]
+                              },
                               "scattering": [
                                 "acPh",
                                 "dis",
-                                "acPhDis"
+                                "acPhDis",
+                                "ionized"
                               ],
                               "default_scattering": "acPh",
                               "iterative": false,
@@ -4276,7 +4352,8 @@
                                   "role": "fitted",
                                   "scattering": [
                                     "acPh",
-                                    "acPhDis"
+                                    "acPhDis",
+                                    "ionized"
                                   ],
                                   "value_range": {
                                     "minimum": 1000.0,
@@ -4456,11 +4533,85 @@
                                   "exploration_by_branch": false
                                 }
                               ],
-                              "parameter_overrides": {},
+                              "parameter_overrides": {
+                                "ionized": [
+                                  {
+                                    "name": "b2.weight",
+                                    "meaning": "Relative channel factor b2 of band 2",
+                                    "unit": "dimensionless",
+                                    "role": "fitted",
+                                    "scattering": [],
+                                    "value_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 10000.0,
+                                      "step": 0.0001,
+                                      "default": 1.0
+                                    },
+                                    "display_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 10000.0,
+                                      "step": 0.0001,
+                                      "default": 1.0
+                                    },
+                                    "core_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 10000.0,
+                                      "step": 0.0001,
+                                      "default": 1.0
+                                    },
+                                    "display_scale": 1.0,
+                                    "fit_scale": 1.0,
+                                    "display_unit": "dimensionless",
+                                    "display_factor": 1.0,
+                                    "fit_bounds": {
+                                      "lower": 0.0001,
+                                      "upper": 10000.0
+                                    },
+                                    "bounds_editable": true,
+                                    "exploration_by_branch": false
+                                  },
+                                  {
+                                    "name": "b3.weight",
+                                    "meaning": "Relative channel factor b3 of band 3",
+                                    "unit": "dimensionless",
+                                    "role": "fitted",
+                                    "scattering": [],
+                                    "value_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 10000.0,
+                                      "step": 0.0001,
+                                      "default": 1.0
+                                    },
+                                    "display_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 10000.0,
+                                      "step": 0.0001,
+                                      "default": 1.0
+                                    },
+                                    "core_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 10000.0,
+                                      "step": 0.0001,
+                                      "default": 1.0
+                                    },
+                                    "display_scale": 1.0,
+                                    "fit_scale": 1.0,
+                                    "display_unit": "dimensionless",
+                                    "display_factor": 1.0,
+                                    "fit_bounds": {
+                                      "lower": 0.0001,
+                                      "upper": 10000.0
+                                    },
+                                    "bounds_editable": true,
+                                    "exploration_by_branch": false
+                                  }
+                                ]
+                              },
                               "scattering": [
                                 "acPh",
                                 "dis",
-                                "acPhDis"
+                                "acPhDis",
+                                "ionized"
                               ],
                               "default_scattering": "acPh",
                               "iterative": false,
@@ -10259,7 +10410,7 @@
           "measurements"
         ],
         "title": "FitApiRequest",
-        "description": "What to fit.\n\n`start` holds every parameter of the mode in core units, including those of other scattering\ntypes. C and D are required only for mixed transport.\n`bounds` holds the bounds the researcher accepted for every fitted parameter that is not held,\nin core units. A request must name them all, even where they equal the description's\n`fit_bounds`, so that no fit runs on bounds nobody chose; a bound the description does not let\nchange must be sent as it stands there. `band_1_degeneracy` and `band_2_degeneracy`, the valley\nmultiplicities N1 and N2, are required by a mode with `degeneracy` for the same reason, and a\nmode without one takes only 1 or none. Accepting them says what the fit assumes, not that the\nmodel describes the sample.\n`measurements` holds each quantity of the mode, and only points from `min_temperature_k` to\n`max_temperature_k`, inclusive, enter the fit. `extrapolated` says that interpolation made up\nsome of these points, so that the result says so too.\n\n`held` names fitted parameters to keep at their start values: the fit finds only the others.\nA name the mode does not fit, for the scattering type, or every fitted parameter, is refused.\n\nThree bands, `model` `tpb` with `band_composition_v1`, fit with `fit-engine-v1` only: one\nbounded least-squares problem over every quantity of the mode, each residual divided by the\nstated error of its point. The error is relative by default, `relative_errors` (S 0.05,\nrho 0.05, R_H 0.10 of the model's value, added in quadrature to an absolute floor: 1 µV/K for\nS, 2 % of the largest |R_H|, and 1 % of the largest magnitude times ε); a quantity left out\ntakes its default. These errors are treated as independent on every point. With interpolated\ndata, `measured_points` gives each quantity's measured point count in the range, and the fit\ncounts the quantity as that many points. `error_scales` instead gives absolute errors in SI\nunits, for every quantity of the mode. The engine refines the researcher's start and `starts`\nLatin-hypercube points (default 8, seed `seed`, default 1) within one time budget of `budget_s`\nseconds (default 150), and reports `budget_reached` with the best point reached when it runs\nout. `accepted` records the error model, budget, starts and seed; `diagnostics.engine` holds\nχ², χ²/dof, residual runs per quantity, the start counts, and other minima within the stated\nΔχ². Other algorithms take none of these. Three bands have no ionized scattering, refused\nwith `three_band_ionized_unavailable`, and no stability diagnostics.",
+        "description": "What to fit.\n\n`start` holds every parameter of the mode in core units, including those of other scattering\ntypes. C and D are required only for mixed transport.\n`bounds` holds the bounds the researcher accepted for every fitted parameter that is not held,\nin core units. A request must name them all, even where they equal the description's\n`fit_bounds`, so that no fit runs on bounds nobody chose; a bound the description does not let\nchange must be sent as it stands there. `band_1_degeneracy` and `band_2_degeneracy`, the valley\nmultiplicities N1 and N2, are required by a mode with `degeneracy` for the same reason, and a\nmode without one takes only 1 or none. Accepting them says what the fit assumes, not that the\nmodel describes the sample.\n`measurements` holds each quantity of the mode, and only points from `min_temperature_k` to\n`max_temperature_k`, inclusive, enter the fit. `extrapolated` says that interpolation made up\nsome of these points, so that the result says so too.\n\n`held` names fitted parameters to keep at their start values: the fit finds only the others.\nA name the mode does not fit, for the scattering type, or every fitted parameter, is refused.\n\nThree bands, `model` `tpb` with `band_composition_v1`, fit with `fit-engine-v1` only: one\nbounded least-squares problem over every quantity of the mode, each residual divided by the\nstated error of its point. The error is relative by default, `relative_errors` (S 0.05,\nrho 0.05, R_H 0.10 of the model's value, added in quadrature to an absolute floor: 1 µV/K for\nS, 2 % of the largest |R_H|, and 1 % of the largest magnitude times ε); a quantity left out\ntakes its default. These errors are treated as independent on every point. With interpolated\ndata, `measured_points` gives each quantity's measured point count in the range, and the fit\ncounts the quantity as that many points. `error_scales` instead gives absolute errors in SI\nunits, for every quantity of the mode. The engine refines the researcher's start and `starts`\nLatin-hypercube points (default 8, seed `seed`, default 1) within one time budget of `budget_s`\nseconds (default 150), and reports `budget_reached` with the best point reached when it runs\nout. `accepted` records the error model, budget, starts and seed; `diagnostics.engine` holds\nχ², χ²/dof, residual runs per quantity, the start counts, and other minima within the stated\nΔχ². Other algorithms take none of these. Three bands have no stability diagnostics.",
         "examples": [
           {
             "band_1_degeneracy": 1.0,

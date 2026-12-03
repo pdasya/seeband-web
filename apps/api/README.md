@@ -439,9 +439,9 @@ Three parabolic bands (#282) are the model `tpb`, listed only by
 diagram requests send `model: "tpb"`, `parameterization: "band_composition_v1"`
 and `bands`: three entries of `type` (`vb` or `cb`) and `valleys`, a positive
 integer valley count without spin, in the order of the parameters b1, b2 and
-b3. Energies are in K from the edge of band 1. Scattering is `acPh`, `dis` or
-`acPhDis`; `ionized` answers 422 with the detail code
-`three_band_ionized_unavailable`. Fits must send
+b3. Energies are in K from the edge of band 1. Scattering is `acPh`, `dis`,
+`acPhDis` or `ionized`; with ρ, ionized impurities give b2 and b3 the fit
+bounds 1e-4 to 1e4 through `parameter_overrides`. Fits must send
 `algorithm: "fit-engine-v1"`, which no other model takes yet, and bounds
 for every fitted parameter that is not held. Masses and amplitudes need
 positive bounds, weights and crossover ratios nonnegative ones; edges and the
