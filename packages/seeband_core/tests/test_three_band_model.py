@@ -2,7 +2,7 @@
 
 import numpy as np
 import pytest
-from seeband_core.band_composition import UnsupportedCompositionError, composition_curves
+from seeband_core.band_composition import composition_curves
 from seeband_core.model_interface import (
     BandDiagramRequest,
     BandStructure,
@@ -62,12 +62,12 @@ def measurements(fit_mode, parameters=TRUE, structure=MIXED, noise=0.0):
     }
 
 
-def test_the_description_passes_the_registry_checks_and_has_no_ionized():
+def test_the_description_passes_the_registry_checks_and_offers_ionized():
     description = MODEL.describe()
     _check(description)
     assert [m.id for m in description.fit_modes] == ["tpb_s", "tpb_s_rho", "tpb_s_rho_rh"]
     for mode in description.fit_modes:
-        assert "ionized" not in mode.scattering
+        assert "ionized" in mode.scattering
     roles = {m.id: {p.name: p.role for p in m.parameters} for m in description.fit_modes}
     assert roles["tpb_s"]["b2.weight"] == "fixed"
     assert roles["tpb_s_rho"]["b2.weight"] == "fitted"
@@ -80,12 +80,23 @@ def test_the_description_passes_the_registry_checks_and_has_no_ionized():
     with_rho = {p.name: p for p in description.fit_mode("tpb_s_rho").parameters_for("acPhDis")}
     assert with_rho["b2.weight"].fit_bounds == Bounds(0.1, 10)
     assert with_rho["b1.crossover_ratio"].fit_bounds == Bounds(0, 10)
+    # Ionized impurities widen bᵢ so that it can reach Mᵢ² over the whole mass-ratio range.
+    for mode_id in ("tpb_s_rho", "tpb_s_rho_rh"):
+        ionized = {p.name: p for p in description.fit_mode(mode_id).parameters_for("ionized")}
+        for name in ("b2.weight", "b3.weight"):
+            assert ionized[name].role == "fitted"
+            assert ionized[name].fit_bounds == Bounds(1e-4, 1e4)
+            assert ionized[name].value_range.default == 1
+        assert "A" in ionized and "F" not in ionized
+    s_ionized = {p.name: p for p in description.fit_mode("tpb_s").parameters_for("ionized")}
+    assert s_ionized["b2.weight"].role == "fixed"
 
 
-def test_ionized_is_refused_for_three_bands():
-    with pytest.raises(UnsupportedCompositionError) as refused:
-        curves("tpb_s_rho", scattering="ionized")
-    assert refused.value.code == "three_band_ionized_unavailable"
+def test_ionized_three_band_curves_are_finite_and_s_only_matches():
+    with_rho = curves("tpb_s_rho", scattering="ionized").curves
+    s_only = curves("tpb_s", scattering="ionized").curves
+    assert np.isfinite(with_rho["resistivity_ohm_m"]).all()
+    np.testing.assert_array_equal(s_only["seebeck_v_per_k"], with_rho["seebeck_v_per_k"])
 
 
 def test_a_band_structure_with_three_bands_is_required():
@@ -191,6 +202,30 @@ def test_the_joint_fit_recovers_synthetic_parameters_with_hall():
     assert not result.diagnostics.identifiability.rank_deficient
 
 
+def test_an_ionized_joint_fit_recovers_synthetic_parameters_with_wide_weights():
+    # Equal impurities: bᵢ = Mᵢ². The weights are free within the ionized default bounds.
+    truth = TRUE | {"b2.weight": 0.7**2, "b3.weight": 1.5**2}
+    found = MODEL.calculate(
+        CurveRequest("tpb_s_rho_rh", truth, 100.0, 800.0, 15, "ionized", band_structure=MIXED)
+    ).curves
+    data = {q: Measurement(T, found[k]) for q, k in QUANTITY_KEYS.items()}
+    bounds = FREE_BOUNDS | {"b2.weight": Bounds(1e-4, 1e4), "b3.weight": Bounds(1e-4, 1e4)}
+    start = {k: v for k, v in truth.items() if not k.endswith("crossover_ratio") and k != "F"}
+    start |= {"fermi_energy": -180.0, "b2.mass_ratio": 0.8, "b2.weight": 1.0, "b3.weight": 1.0}
+    request = FitRequest(
+        "tpb_s_rho_rh", data, start, bounds, "ionized", band_structure=MIXED
+    )
+    result = MODEL.fit(request)
+    assert result.status in ("converged", "not_determined"), result.message
+    predicted = MODEL.calculate(
+        CurveRequest(
+            "tpb_s_rho_rh", result.parameters, 100.0, 800.0, 15, "ionized", band_structure=MIXED
+        )
+    ).curves
+    for q, k in QUANTITY_KEYS.items():
+        np.testing.assert_allclose(predicted[k], found[k], rtol=1e-6, err_msg=q)
+
+
 def test_a_fit_on_an_exact_flat_direction_is_not_reported_as_converged():
     """CB×3 at one edge, Hall, with m₁, M₂ and b₂ free: the direction of TDD §6.1 is exact."""
     structure = BandStructure(("cb", "cb", "cb"), (2, 3, 1))
@@ -233,7 +268,6 @@ def test_a_fit_on_an_exact_flat_direction_is_not_reported_as_converged():
         ({"held": frozenset({"b1.mass_me"})}, "does not fit"),
         ({"measurements": {}}, "needs seebeck"),
         ({"start": TRUE | {"b2.mass_ratio": 50.0}}, "within its bounds"),
-        ({"scattering": "ionized"}, "not available"),
     ],
 )
 def test_invalid_fit_requests_are_refused(change, message):

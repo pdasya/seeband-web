@@ -21,8 +21,8 @@ Conventions, all in core units (energies E/k_B in K, masses in m_e, SI elsewhere
 - S = ΣwᵢSᵢ, R_H = Σwᵢ²R_H,ᵢ and L = ΣwᵢLᵢ with wᵢ = σᵢ/Σσⱼ. The bipolar part Σwᵢ(Sᵢ − S)² is
   reported separately, as in the two-band core.
 
-Ionized impurities are refused for three bands until an independent three-channel check
-validates the extension of the #247 weight (TDD §11). One and two bands use the approved law.
+Ionized impurities use the #247 weight for every band. For three bands it was checked against an
+independent three-channel Boltzmann calculation (TDD §11, `tests/test_three_band_ionized.py`).
 """
 
 from collections.abc import Sequence
@@ -146,18 +146,12 @@ class ChemicalPotentials:
 
 
 def check_supported(composition: BandComposition, scattering: str, fit_mode: str) -> None:
-    """Refuse what the core does not support: unknown names and three-band ionized impurities."""
+    """Refuse what the core does not support: unknown fit modes and scattering names."""
     if fit_mode not in COMPOSITION_FIT_MODES:
         raise UnsupportedCompositionError(f"Unknown fit mode {fit_mode!r}", code="fit_mode")
     if scattering not in COMPOSITION_SCATTERING:
         raise UnsupportedCompositionError(
             f"Unknown scattering {scattering!r}", code="scattering_unknown"
-        )
-    if scattering == "ionized" and len(composition.bands) == MAX_BANDS:
-        raise UnsupportedCompositionError(
-            "Ionized impurities are not available for three bands: the extension of the "
-            "two-band weight (#247) to a third channel has no independent check yet",
-            code="three_band_ionized_unavailable",
         )
 
 

@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Core, API and app: TPB offers ionized impurities, with the weight
+  $(N_i/N_1)(b_i/M_i)$ of explicit DPB (#247) for every band. With ρ, $b_2$ and
+  $b_3$ have the default fit bounds 10⁻⁴ to 10⁴, searched in log space, which
+  hold the equal-impurity benchmark $b_i = M_i^2$ over the mass-ratio range
+  0.01 to 100; S-only holds them at the researcher's value, 1 by default, and A
+  is the amplitude. The new test `test_three_band_ionized.py` checks the core
+  against an independent SI Boltzmann calculation with its own μ(T) (TDD §11),
+  relabelling with another reference band, and the reduction to two bands. The
+  API no longer answers `three_band_ionized_unavailable`. Existing results do
+  not change.
+
 - App, Guide and Conventions: three parabolic bands are now called TPB
   (triple parabolic band) instead of 3 SPB, and the model `tpb` is named
   "Triple parabolic band" next to "Single parabolic band" and "Double
