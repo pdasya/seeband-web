@@ -596,6 +596,7 @@ class _EngineFit(EngineFit):
         # Recent μ(T) solves by `potential_key` and grid: a finite-difference step in a weight, a
         # crossover or A leaves μ(T) unchanged, so it reuses the solve, to the bit.
         self._potentials: OrderedDict[tuple[object, ...], ChemicalPotentials] = OrderedDict()
+        self._last_mu: dict[bytes, np.ndarray] = {}
 
     def predict(
         self,
@@ -615,7 +616,9 @@ class _EngineFit(EngineFit):
             key = (potential_key(composition), grid.tobytes())
             potentials = self._potentials.get(key)
             if potentials is None:
-                potentials = chemical_potentials(composition, grid)
+                previous = self._last_mu.get(grid.tobytes())
+                potentials = chemical_potentials(composition, grid, fast=True, guess_k=previous)
+                self._last_mu[grid.tobytes()] = potentials.mu_k
                 self._potentials[key] = potentials
                 if len(self._potentials) > _POTENTIALS_KEPT:
                     self._potentials.popitem(last=False)
