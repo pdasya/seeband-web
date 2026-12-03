@@ -7,7 +7,7 @@ type Schemas = components["schemas"];
 export type ModelDescription = Schemas["ModelResponse"];
 export type FitModeDescription = Schemas["FitModeResponse"];
 
-/** The short name the app shows for a model, such as SPB or 3 SPB. */
+/** The short name the app shows for a model, such as SPB or TPB. */
 export function modelLabel(id: string): string {
   const known: Record<string, string> = STRINGS.model.modelLabels;
   return known[id] ?? id.toUpperCase();
