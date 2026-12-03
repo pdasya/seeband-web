@@ -47,23 +47,10 @@ from seeband_core.band_composition import (
     potential_key,
 )
 from seeband_core.band_models import LORENZ_CURVE, lorenz_limit_curves
-from seeband_core.fit_engine import (
-    ALTERNATIVE_DELTA_CHI2,
-    DEFAULT_BUDGET_S,
-    DEFAULT_SEED,
-    DEFAULT_STARTS,
-    RELATIVE_FLOOR_FRACTION,
-    EngineOptions,
-    FitProblem,
-    OutsideDomain,
-    Solution,
-    error_model,
-    runs_test,
-)
-from seeband_core.fit_engine import run as run_engine
-from seeband_core.identifiability import assess
+from seeband_core.engine_fit import ALGORITHM as ENGINE_ALGORITHM
+from seeband_core.engine_fit import EngineFit, check_engine_options
+from seeband_core.fit_engine import OutsideDomain
 from seeband_core.model_interface import (
-    QUANTITY_UNITS,
     BandDiagramRequest,
     BandDiagramResult,
     BandStructure,
@@ -71,30 +58,22 @@ from seeband_core.model_interface import (
     CurveKind,
     CurveRequest,
     CurveResult,
-    EngineReport,
     FitAlgorithm,
-    FitAlternative,
-    FitDiagnostics,
     FitMode,
     FitRequest,
     FitResult,
-    FitStatus,
-    Identifiability,
     IterationCallback,
     KnownIssue,
     ModelDescription,
     ParameterSpec,
     Quantity,
-    QuantityAdequacy,
-    ResidualDiagnostics,
     UnavailableCurve,
     ValueRange,
 )
 from seeband_core.model_scales import BOLTZMANN_EV_PER_K, ENERGY_DISPLAY_UNIT
-from seeband_core.parameter_status import parameter_statuses
 
 MODEL_ID = "tpb"
-ALGORITHM: FitAlgorithm = "fit-engine-v1"
+ALGORITHM: FitAlgorithm = ENGINE_ALGORITHM
 BANDS = 3
 SCATTERING = ("acPh", "dis", "acPhDis", "ionized")
 _MODE_KEYS = {"tpb_s": "s", "tpb_s_rho": "s_rho", "tpb_s_rho_rh": "s_rho_hall"}
@@ -105,12 +84,7 @@ _QUANTITY_KEYS: dict[Quantity, str] = {
 }
 # A relabelled solution must give the same curves to this relative tolerance.
 _TWIN_RTOL = 1e-9
-_MAX_STARTS = 64
-# Without a standard error, a parameter differs between minima above this fraction of its scale.
 _POTENTIALS_KEPT = 8
-_VARIES_RELATIVE = 0.10
-_VARIES_UNIT = 0.10
-_EXACT_CHI2_PER_POINT = 1e-12
 _ENERGIES = ("fermi_energy", "b2.edge_offset_k", "b3.edge_offset_k")
 _AMPLITUDE = {"acPh": "A", "acPhDis": "A", "dis": "F", "ionized": "A"}
 
@@ -402,15 +376,6 @@ def _issues(
     return tuple(issues)
 
 
-def _unit(bound: Bounds, value: float) -> float:
-    """`value` on [0, 1] over `bound`, logarithmic for a positive interval over a decade, as the
-    engine's coordinates."""
-    lo, hi = bound.lower, bound.upper
-    if lo > 0 and hi / lo > 10:
-        return float((np.log(value) - np.log(lo)) / (np.log(hi) - np.log(lo)))
-    return float((value - lo) / (hi - lo))
-
-
 def _amplitude(scattering: str, parameters: Mapping[str, float]) -> float:
     return float(parameters.get(_AMPLITUDE[scattering], 1.0))
 
@@ -535,22 +500,7 @@ class ThreeBandModel:
         for quantity in fit_mode.quantities:
             if quantity not in request.measurements:
                 raise ValueError(f"Fit mode {fit_mode.id} needs {quantity} measurements")
-        # The error model checks its own values; this raises before any solve.
-        error_model(fit_mode.quantities, request.relative_errors, request.error_scales)
-        if request.budget_s is not None and not (
-            isfinite(request.budget_s) and request.budget_s > 0
-        ):
-            raise ValueError("The time budget must be finite and positive")
-        if request.starts is not None and not 0 <= request.starts <= _MAX_STARTS:
-            raise ValueError(f"The number of starts must be between 0 and {_MAX_STARTS}")
-        for quantity, count in (request.measured_points or {}).items():
-            if (
-                quantity not in fit_mode.quantities
-                or not isinstance(count, int)
-                or isinstance(count, bool)
-                or count < 1
-            ):
-                raise ValueError(f"Measured points of {quantity} must be a positive count")
+        check_engine_options(request, fit_mode.quantities)
         data = {
             q: (
                 np.asarray(request.measurements[q].temperature_k, dtype=float),
@@ -623,8 +573,10 @@ def _select(
     raise ValueError(f"Unknown curve kind {kind}")
 
 
-class _EngineFit:
-    """The three-band model as a `fit_engine.FitProblem`, and the engine's outcome as a result."""
+class _EngineFit(EngineFit):
+    """The three-band model as a `fit_engine.FitProblem`; `EngineFit` makes the result."""
+
+    energies = _ENERGIES
 
     def __init__(
         self,
@@ -636,21 +588,11 @@ class _EngineFit:
         bounds: Mapping[str, Bounds],
         data: Mapping[Quantity, tuple[np.ndarray, np.ndarray]],
     ) -> None:
-        self.request, self.mode, self.scattering = request, fit_mode, scattering
-        self.start, self.free, self.bounds, self.data = start, free, bounds, data
+        super().__init__(request, fit_mode, scattering, start, free, bounds, data)
+        self.scattering: str = scattering
         self.structure = request.band_structure
         self.grid = np.unique(np.concatenate([t for t, _ in data.values()]))
         self.index = {q: np.searchsorted(self.grid, t) for q, (t, _) in data.items()}
-        self.errors = error_model(
-            fit_mode.quantities, request.relative_errors, request.error_scales
-        )
-        self.options = EngineOptions(
-            self.errors,
-            DEFAULT_BUDGET_S if request.budget_s is None else float(request.budget_s),
-            DEFAULT_STARTS if request.starts is None else int(request.starts),
-            DEFAULT_SEED if request.seed is None else int(request.seed),
-        )
-        self.energy_floor = float(max(np.max(t) for t, _ in data.values()))
         # Recent μ(T) solves by `potential_key` and grid: a finite-difference step in a weight, a
         # crossover or A leaves μ(T) unchanged, so it reuses the solve, to the bit.
         self._potentials: OrderedDict[tuple[object, ...], ChemicalPotentials] = OrderedDict()
@@ -698,6 +640,9 @@ class _EngineFit:
             out[q] = prediction
         return out
 
+    def canonical_labelling(self) -> bool:
+        return True
+
     def canonical(self, values: Mapping[str, float]) -> Mapping[str, float]:
         """The same curves with the bands of each (type, valleys) class ordered by edge.
 
@@ -720,6 +665,9 @@ class _EngineFit:
             return values
         mapped = self._relabel(values, order)
         return values if mapped is None else mapped
+
+    def exact_twins(self, values: Mapping[str, float]) -> list[dict[str, float]]:
+        return self.valley_twins(values)
 
     def valley_twins(self, values: Mapping[str, float]) -> list[dict[str, float]]:
         """Exact twins that swap two bands of one type and different valley counts.
@@ -803,265 +751,13 @@ class _EngineFit:
                 return None
         return mapped
 
-    def run(self) -> FitResult:
-        problem = FitProblem(
-            free=tuple(self.free),
-            bounds=self.bounds,
-            start=self.start,
-            data={q: y for q, (_, y) in self.data.items()},
-            temperatures={q: t for q, (t, _) in self.data.items()},
-            predict=self.predict,
-            canonical=self.canonical,
-            measured=self.request.measured_points,
-        )
-        outcome = run_engine(problem, self.options)
-        best = outcome.best
-        if best is None:
-            return self._failed()
-        values = dict(best.values)
-        # The best solution's own status: `budget_reached` only when the budget cut it. Starts the
-        # budget left out are reported below, not as the fit's status.
-        # The best is always a refined solution; a witness is never chosen as best.
-        status: FitStatus = (
-            "stalled"
-            if best.status == "not_refined" or best.status == "exact_twin"
-            else best.status
-        )
-        active = tuple(n for n in self.free if n in best.active)
-        sigma = outcome.sigma
-        weight = outcome.point_weight
+    def fermi_energy_in_gap(self, values: Mapping[str, float]) -> bool:
+        return fermi_energy_in_gap(composition_from(self.structure, values))
 
-        def whitened(parameters: Mapping[str, float]) -> dict[Quantity, np.ndarray]:
-            predicted = self.predict(parameters)
-            return {
-                q: (predicted[q] - self.data[q][1]) / sigma[q] * weight.get(q, 1.0)
-                for q in self.data
-            }
-
-        identifiability: Identifiability | None = None
-        undetermined: tuple[str, ...] = ()
-        weak: tuple[str, ...] = ()
-        errors: dict[str, float] = {}
-        assessed = [n for n in self.free if n not in active]
-        if best.status == "converged" and assessed:
-            identifiability = assess(
-                whitened,
-                values,
-                assessed,
-                self.bounds,
-                {q: y / sigma[q] * weight.get(q, 1.0) for q, (_, y) in self.data.items()},
-                domain_errors=(OutsideDomain,),
-                scale_floors={n: self.energy_floor for n in _ENERGIES if n in assessed},
-                noise_floor=1.0,
-                counts=self.request.measured_points,
-            )
-            undetermined = identifiability.not_determined
-            weak = identifiability.weakly_identified
-            errors = {
-                n: p.standard_error
-                for n, p in identifiability.by_parameter.items()
-                if p.standard_error is not None
-            }
-        # Valley-count twins have the same curves exactly, so they are alternatives the search
-        # need not find: the data cannot say which band has the extra valleys.
-        twins = tuple(
-            Solution(t, best.chi2, "exact_twin", None, (), 0, best.start)
-            for t in self.valley_twins(values)
-        )
-        alternatives = (*outcome.alternatives, *twins)
-        varies = self._varies(values, alternatives, errors)
-        undetermined = tuple(dict.fromkeys((*undetermined, *varies)))
-        # Where minima disagree, a local standard error understates what the data leave open: the
-        # span between minima is reported instead.
-        span = {
-            n: (
-                min(float(values[n]), *(float(a.values[n]) for a in alternatives)),
-                max(float(values[n]), *(float(a.values[n]) for a in alternatives)),
-            )
-            for n in varies
-        }
-        errors = {n: e for n, e in errors.items() if n not in varies}
-        incomplete = bool(outcome.starts.not_reached or outcome.starts.refinements_not_reached)
-        if incomplete:
-            # Starts the budget left out may hold another minimum: no parameter is fully identified.
-            weak = tuple(
-                dict.fromkeys(
-                    (*weak, *(n for n in errors if n not in undetermined and n not in active))
-                )
-            )
-        in_gap = fermi_energy_in_gap(composition_from(self.structure, values))
-        if "fermi_energy" in self.free and in_gap:
-            # A free E_F in the gap of mixed bands sits on an exact plateau of every curve, which a
-            # local assessment at the plateau's noise floor need not see.
-            undetermined = tuple(dict.fromkeys((*undetermined, "fermi_energy")))
-        if status == "converged" and undetermined:
-            status = "not_determined"
-        final = self.residuals(values)
-        residuals = {
-            q: ResidualDiagnostics(
-                float(np.linalg.norm(d) / np.sqrt(len(d))),
-                float(np.linalg.norm(d) / np.linalg.norm(self.data[q][1]))
-                if np.linalg.norm(self.data[q][1])
-                else None,
-                QUANTITY_UNITS[q],
-            )
-            for q, d in final.items()
-        }
-        points = {q: len(v) for q, (_, v) in self.data.items()}
-        statuses = parameter_statuses(
-            self.mode,
-            self.scattering,
-            self.start,
-            values,
-            status="converged" if status == "not_determined" else status,
-            held=self.request.held,
-            at_bounds=active,
-            undetermined=undetermined,
-            reached=None,
-            points=points,
-            weak=weak,
-            fermi_energy_in_gap_of_bands=in_gap,
-        )
-        chi2_by_quantity = {
-            q: float(np.sum((d / sigma[q] * weight.get(q, 1.0)) ** 2)) for q, d in final.items()
-        }
-        adequacy = {}
-        for q, d in final.items():
-            order = np.argsort(self.data[q][0], kind="stable")
-            runs, expected, z = runs_test(np.asarray(d)[order])
-            if (self.request.measured_points or {}).get(q, len(d)) < len(d):
-                z = None  # interpolated residuals are not independent signs
-            if chi2_by_quantity[q] <= _EXACT_CHI2_PER_POINT * len(d):
-                z = None  # the signs of round-off carry no information
-            counted = min(len(d), (self.request.measured_points or {}).get(q, len(d)))
-            adequacy[q] = QuantityAdequacy(chi2_by_quantity[q], counted, runs, expected, z)
-        dof = outcome.dof
-        report = EngineReport(
-            error_model=self.errors.kind,
-            errors=dict(self.errors.values),
-            relative_floor_fraction=RELATIVE_FLOOR_FRACTION
-            if self.errors.kind == "relative"
-            else None,
-            error_floors={q: self.errors.floor(q, y) for q, (_, y) in self.data.items()},
-            sigma_from="model" if self.errors.kind == "relative" else "stated",
-            chi2=best.chi2,
-            dof=dof,
-            reduced_chi2=best.chi2 / dof if dof > 0 else None,
-            adequacy=adequacy,
-            seed=self.options.seed,
-            budget_s=self.options.budget_s,
-            elapsed_s=outcome.elapsed_s,
-            starts_requested=outcome.starts.requested,
-            starts_outside_domain=outcome.starts.outside_domain,
-            starts_refined=outcome.starts.refined,
-            starts_not_reached=outcome.starts.not_reached,
-            refinements_not_reached=outcome.starts.refinements_not_reached,
-            best_start=best.start,
-            relabelled=best.relabelled,
-            delta_chi2=ALTERNATIVE_DELTA_CHI2 * max(1.0, best.chi2 / max(dof, 1)),
-            alternatives=tuple(
-                FitAlternative(dict(s.values), s.chi2, s.status, s.start) for s in alternatives
-            ),
-            varies_between_minima=varies,
-            span_between_minima=span,
-            multistart_incomplete=incomplete,
-            refinements_outside_domain=outcome.starts.refinements_outside_domain,
-        )
-        composition = composition_from(self.structure, values)
+    def issues(self, values: Mapping[str, float]) -> tuple[str, ...]:
         temperatures = np.concatenate([t for t, _ in self.data.values()])
-        issues = _issues(composition, temperatures, self.request.extrapolated)
-        messages: dict[str, str] = {
-            "not_determined": "Parameters not uniquely determined",
-            "budget_reached": "The time budget ran out; this is the best point reached",
-        }
-        message = messages.get(status)
-        if outcome.budget_reached and status != "budget_reached":
-            cut = "Some starts were not refined within the time budget; a better minimum may exist"
-            message = f"{message}. {cut}" if message else cut
-        return FitResult(
-            parameters=values,
-            status=status,
-            message=message,
-            parameter_errors=errors,
-            at_bounds=active,
-            known_issues=issues,
-            held=tuple(sorted(self.request.held)),
-            algorithm=ALGORITHM,
-            diagnostics=FitDiagnostics(
-                termination=f"{best.status} from {best.start}",
-                stage_consistent=status not in ("iteration_limit", "budget_reached", "stalled"),
-                # χ² under the stated error model, and each quantity's own sum.
-                objectives={"joint": best.chi2} | chi2_by_quantity,
-                optimality={} if best.stationarity is None else {"joint": best.stationarity},
-                evaluations=sum(s.evaluations for s in outcome.solutions),
-                recoveries=outcome.starts.outside_domain,
-                residuals=residuals,
-                unidentified=undetermined,
-                identifiability=identifiability,
-                bound_limited=tuple(n for n in active if n in outcome.bound_limited),
-                engine=report,
-            ),
-            parameter_status=statuses,
-        )
-
-    def residuals(self, values: Mapping[str, float]) -> dict[Quantity, np.ndarray]:
-        predicted = self.predict(values)
-        return {q: predicted[q] - self.data[q][1] for q in self.data}
-
-    def _varies(
-        self,
-        values: Mapping[str, float],
-        alternatives: tuple[Solution, ...],
-        errors: Mapping[str, float],
-    ) -> tuple[str, ...]:
-        """Free parameters another minimum within Δχ² puts elsewhere: twice the standard error,
-        or 10 % of the value's scale where there is none."""
-        found: list[str] = []
-        for name in self.free:
-            if name in errors:
-                limit = 2 * errors[name]
-                apart = any(
-                    abs(float(a.values[name]) - float(values[name])) > limit for a in alternatives
-                )
-            else:
-                # Without an error, the change must also be a tenth of the bound interval, in the
-                # solver's coordinate, so that round-off at a bound of 0 is not a difference.
-                scale = max(
-                    abs(float(values[name])), self.energy_floor if name in _ENERGIES else 0.0
-                )
-                b = self.bounds[name]
-                apart = any(
-                    abs(float(a.values[name]) - float(values[name]))
-                    > _VARIES_RELATIVE * (scale or 1.0)
-                    and abs(_unit(b, float(a.values[name])) - _unit(b, float(values[name])))
-                    > _VARIES_UNIT
-                    for a in alternatives
-                )
-            if apart:
-                found.append(name)
-        return tuple(found)
-
-    def _failed(self) -> FitResult:
-        # The message holds fixed text only, with no measured values.
-        statuses = parameter_statuses(
-            self.mode,
-            self.scattering,
-            self.start,
-            self.start,
-            status="failed",
-            held=self.request.held,
-            at_bounds=(),
-            undetermined=(),
-            reached=None,
-            points={q: len(v) for q, (_, v) in self.data.items()},
-        )
-        return FitResult(
-            parameters=self.start,
-            status="failed",
-            message="The model has no result at any start",
-            held=tuple(sorted(self.request.held)),
-            algorithm=ALGORITHM,
-            parameter_status=statuses,
+        return _issues(
+            composition_from(self.structure, values), temperatures, self.request.extrapolated
         )
 
 

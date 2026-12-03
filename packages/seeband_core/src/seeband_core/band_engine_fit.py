@@ -1,0 +1,287 @@
+"""SPB and DPB on `fit-engine-v1` (fit redesign, phase 2).
+
+The engine (`seeband_core.fit_engine`) fits every quantity of the mode at once under the stated
+error model, from the researcher's start and a fixed-seed multistart, within one time budget;
+`seeband_core.engine_fit` turns its outcome into a result as it does for TPB. This module gives the
+engine the physics only, unchanged: each quantity comes from `verified_fit._evaluate_quantity`, the
+same kernels and μ(T) solves as `verified-sequential-v2` and `POST /api/calc`, at each quantity's
+measured temperatures in ascending order. No formula, bound or default changes.
+
+What the verified fit does, the engine keeps:
+- The bounds are those the request accepted, limited to the start's carrier branch as in
+  `verified_fit.fitted_bounds`: a signed SPB band mass, and the legacy DPB m_eff, keep the sign of
+  their start. The same start checks refuse the same requests, such as an SPB start mass whose
+  carrier type contradicts the sign of R_H.
+- Where the model has no result (no finite μ(T), a Fermi energy outside the bands, values that are
+  not finite), a trial is outside the domain, which the engine skips or steps back from.
+
+Two bands of the same type (explicit `vb_vb` or `cb_cb`) give the same curves when they swap:
+band 1 takes band 2's edge, N^(2/3)·m and conductivity prefactor A·(N/N₁)·b·m₁/m, and the energies
+shift with the new band 1. With equal valley counts the swap is a relabelling, and a solution is
+mapped to the canonical order, band 1 the edge nearest the gap (the higher valence edge, the lower
+conduction edge), so that a twin is one solution; it keeps its labels where its image lies outside
+the bounds, where it is held by a bound, or where a held parameter rules the swap out. With
+different valley counts the swap is an exact twin the data cannot tell apart, reported as an
+alternative, and every parameter it moves is not determined: which band has the extra valleys is
+open. A swap is used only where the curves agree to `_TWIN_RTOL` with every parameter the
+fit holds unchanged.
+
+The legacy DPB parameterization (m_eff, band_gap) stays on `verified-sequential-v2`: its two-band
+relabelling is not derived here, so the engine refuses it rather than report a twin as determined.
+"""
+
+from collections.abc import Mapping
+
+import numpy as np
+
+from seeband_core import math_module as mm
+from seeband_core.engine_fit import ALGORITHM, EngineFit, check_engine_options
+from seeband_core.fit_engine import OutsideDomain
+from seeband_core.known_issues import active_issue_ids, fermi_energy_in_gap
+from seeband_core.model_interface import (
+    Bounds,
+    ExplicitBands,
+    FitMode,
+    FitRequest,
+    FitResult,
+    Quantity,
+)
+from seeband_core.verified_fit import (
+    NonFiniteModelError,
+    _CheckedRootProvider,
+    _evaluate_quantity,
+    fitted_bounds,
+)
+
+# Where the model has no result: no finite μ(T) (a zero mass, a Fermi energy outside the bands),
+# carriers too few to represent, or values that are not finite. A base `ChemicalPotentialError`
+# (a root that cannot be certified) is not among them.
+_DOMAIN_ERRORS = (
+    mm.NoFiniteChemicalPotentialError,
+    mm.NoCarriersError,
+    NonFiniteModelError,
+    OverflowError,
+    ZeroDivisionError,
+    FloatingPointError,
+)
+_DOMAIN_MESSAGES = (
+    "Conductivity amplitude must be positive",
+    "Zero-temperature density overflow",
+    "Explicit bands require finite positive masses",
+    "Mixed scattering ratios must be finite and nonnegative",
+)
+# A relabelled solution must give the same curves to this relative tolerance.
+_TWIN_RTOL = 1e-9
+ENERGIES = ("fermi_energy", "band_gap", "band_offset_k")
+
+
+def fit_on_engine(request: FitRequest, fit_mode: FitMode) -> FitResult:
+    """Fit `request` with `fit-engine-v1`. `fit_mode` holds this scattering's parameters, as
+    `fit_verified` takes it, and `_BandModel._check_fit` has passed."""
+    dpb = fit_mode.id.startswith("dpb")
+    if dpb and request.explicit_bands is None:
+        raise ValueError("fit-engine-v1 fits DPB in the explicit parameterization only")
+    check_engine_options(request, fit_mode.quantities)
+    for name, limits in request.bounds.items():
+        if name in ("C", "D") and request.scattering != "acPhDis":
+            continue
+        if not (np.isfinite(limits.lower) and np.isfinite(limits.upper)):
+            raise ValueError(f"The bounds of {name} must be finite")
+    # The verified fit's own checks of the start and its carrier-branch bounds, which it reports
+    # as a failed fit with the same fixed text.
+    try:
+        branch = fitted_bounds(request, fit_mode)
+    except ValueError as error:
+        return _failed(request, error)
+    fitted = sorted(branch)
+    free = [name for name in _in_mode_order(fit_mode, fitted) if name not in request.held]
+    bounds = {name: branch[name] for name in free}
+    for name, limits in bounds.items():
+        if not (np.isfinite(limits.lower) and np.isfinite(limits.upper)):
+            raise ValueError(f"The bounds of {name} must be finite")
+    data: dict[Quantity, tuple[np.ndarray, np.ndarray]] = {}
+    for q in fit_mode.quantities:
+        m = request.measurements[q]
+        order = np.argsort(m.temperature_k, kind="stable")
+        data[q] = (
+            np.asarray(m.temperature_k, dtype=float)[order],
+            np.asarray(m.values, dtype=float)[order],
+        )
+    fit = _BandEngineFit(
+        request, fit_mode, request.scattering, dict(request.start), free, bounds, data
+    )
+    try:
+        return fit.run()
+    except ValueError as error:
+        # Outside the model's domain trials are skipped; anything else, such as a μ(T) that cannot
+        # be certified, ends the fit as the verified fit ends it.
+        return _failed(request, error)
+
+
+def _failed(request: FitRequest, error: ValueError) -> FitResult:
+    """A failed fit with the verified fit's fixed text for `error`, and the start values."""
+    from seeband_core.band_models import _failure_message, _log_failure
+
+    _log_failure(error)
+    return FitResult(
+        dict(request.start),
+        "failed",
+        message=_failure_message(error),
+        held=tuple(sorted(request.held)),
+        algorithm=ALGORITHM,
+    )
+
+
+def _in_mode_order(fit_mode: FitMode, names: list[str]) -> list[str]:
+    order = [spec.name for spec in fit_mode.parameters]
+    return sorted(names, key=lambda n: order.index(n) if n in order else len(order))
+
+
+class _BandEngineFit(EngineFit):
+    """SPB or DPB as a `fit_engine.FitProblem`; `EngineFit` makes the result."""
+
+    energies = ENERGIES
+
+    def __init__(
+        self,
+        request: FitRequest,
+        fit_mode: FitMode,
+        scattering: str | None,
+        start: dict[str, float],
+        free: list[str],
+        bounds: Mapping[str, Bounds],
+        data: Mapping[Quantity, tuple[np.ndarray, np.ndarray]],
+    ) -> None:
+        super().__init__(request, fit_mode, scattering, start, free, bounds, data)
+        self.explicit: ExplicitBands | None = request.explicit_bands
+        self.ratio = request.band_2_degeneracy / request.band_1_degeneracy
+        # Exact reuse of successful SPB and legacy μ(T) roots, keyed by every input, as in the
+        # verified fit; explicit DPB reuses its roots through `reuse_explicit_potentials`.
+        self._roots = _CheckedRootProvider()
+        self._swappable = (
+            self.explicit is not None
+            and self.explicit.band_configuration in ("vb_vb", "cb_cb")
+            and fit_mode.id.startswith("dpb")
+        )
+
+    def predict(
+        self,
+        values: Mapping[str, float],
+        subset: Mapping[Quantity, np.ndarray] | None = None,
+    ) -> dict[Quantity, np.ndarray]:
+        out: dict[Quantity, np.ndarray] = {}
+        for q, (t, _) in self.data.items():
+            temperatures = t if subset is None else t[subset[q]]
+            try:
+                with np.errstate(all="ignore"):
+                    prediction = _evaluate_quantity(
+                        q,
+                        temperatures,
+                        values,
+                        self.mode.id,
+                        self.scattering,
+                        self.ratio,
+                        root_provider=self._roots,
+                        band_1_degeneracy=self.request.band_1_degeneracy,
+                        band_2_degeneracy=self.request.band_2_degeneracy,
+                        explicit_bands=self.explicit,
+                    )
+            except _DOMAIN_ERRORS as error:
+                raise OutsideDomain from error
+            except ValueError as error:
+                # A plain ValueError is the model's domain only where an explicit band check says
+                # so, as an amplitude of 0 at its lower bound or a density overflow. Anything else,
+                # and a μ(T) the solver cannot certify inside the domain, fails the fit, as in the
+                # verified fit, instead of becoming a silent hole in parameter space.
+                if isinstance(error, mm.ChemicalPotentialError) or not str(error).startswith(
+                    _DOMAIN_MESSAGES
+                ):
+                    raise
+                raise OutsideDomain from error
+            prediction = np.asarray(prediction, dtype=float)
+            if prediction.shape != temperatures.shape or not np.isfinite(prediction).all():
+                raise OutsideDomain
+            out[q] = prediction
+        return out
+
+    def canonical_labelling(self) -> bool:
+        return self._swappable and self.request.band_1_degeneracy == self.request.band_2_degeneracy
+
+    def canonical(self, values: Mapping[str, float]) -> Mapping[str, float]:
+        """Equal valley counts: band 1 is the edge nearest the gap, so `band_offset_k` ≤ 0 for two
+        valence bands and ≥ 0 for two conduction bands."""
+        if not self.canonical_labelling():
+            return values
+        assert self.explicit is not None
+        offset = float(values["band_offset_k"])
+        inverted = offset > 0 if self.explicit.band_configuration == "vb_vb" else offset < 0
+        if not inverted:
+            return values
+        mapped = self._swap(values)
+        return values if mapped is None else mapped
+
+    def exact_twins(self, values: Mapping[str, float]) -> list[dict[str, float]]:
+        """Different valley counts: the swap, which may lie outside the bounds."""
+        if not self._swappable or self.canonical_labelling():
+            return []
+        twin = self._swap(values)
+        return [] if twin is None else [twin]
+
+    def _swap(self, values: Mapping[str, float]) -> dict[str, float] | None:
+        """Bands 1 and 2 exchanged, or None where the curves differ by more than `_TWIN_RTOL`."""
+        n = (float(self.request.band_1_degeneracy), float(self.request.band_2_degeneracy))
+        m1 = float(values["m1"])
+        masses = (m1, m1 * float(values["mass_ratio"]))
+        dos = [n[i] ** (2 / 3) * masses[i] for i in range(2)]
+        dis = self.scattering == "dis"
+        amplitude_name, weight_name = ("F", "G") if dis else ("A", "B")
+        amplitude = float(values.get(amplitude_name, 1.0))
+        weights = (1.0, float(values.get(weight_name, 1.0)))
+        prefactor = [amplitude * n[i] / n[0] * weights[i] * m1 / masses[i] for i in range(2)]
+        new_masses = (dos[1] / n[0] ** (2 / 3), dos[0] / n[1] ** (2 / 3))
+        new_amplitude = prefactor[1]
+        offset = float(values["band_offset_k"])
+        mapped = dict(values)
+        mapped["m1"] = new_masses[0]
+        mapped["mass_ratio"] = new_masses[1] / new_masses[0]
+        mapped["band_offset_k"] = -offset
+        if "fermi_energy" in values:
+            mapped["fermi_energy"] = float(values["fermi_energy"]) - offset
+        if amplitude_name in values:
+            mapped[amplitude_name] = new_amplitude
+        if weight_name in values:
+            mapped[weight_name] = (
+                prefactor[0] * new_masses[1] / (new_amplitude * n[1] / n[0] * new_masses[0])
+            )
+        if "C" in values and "D" in values:
+            mapped["C"], mapped["D"] = float(values["D"]), float(values["C"])
+        for name in values:
+            if name not in self.free:
+                mapped[name] = values[name]
+        try:
+            before, after = self.predict(values), self.predict(mapped)
+        except OutsideDomain:
+            return None
+        for q in before:
+            scale = float(np.max(np.abs(before[q]))) or 1.0
+            if not float(np.max(np.abs(after[q] - before[q]))) <= _TWIN_RTOL * scale:
+                return None
+        return mapped
+
+    def fermi_energy_in_gap(self, values: Mapping[str, float]) -> bool:
+        if not self.mode.id.startswith("dpb"):
+            return False
+        return fermi_energy_in_gap(values, self.explicit)
+
+    def issues(self, values: Mapping[str, float]) -> tuple[str, ...]:
+        return active_issue_ids(
+            self.mode,
+            self.scattering,
+            values,
+            self.ratio,
+            extrapolated=self.request.extrapolated,
+            explicit_bands=self.explicit,
+        )
+
+
+__all__ = ["ENERGIES", "fit_on_engine"]

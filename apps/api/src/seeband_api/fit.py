@@ -109,7 +109,9 @@ class FitApiRequest(BandInputs):
     `held` names fitted parameters to keep at their start values: the fit finds only the others.
     A name the mode does not fit, for the scattering type, or every fitted parameter, is refused.
 
-    Three bands, `model` `tpb` with `band_composition_v1`, fit with `fit-engine-v1` only: one
+    SPB and explicit DPB fit with `verified-sequential-v2`, the default, or `fit-engine-v1`;
+    legacy DPB with the first only. Three bands, `model` `tpb` with `band_composition_v1`, fit
+    with `fit-engine-v1` only. The engine solves one
     bounded least-squares problem over every quantity of the mode, each residual divided by the
     stated error of its point. The error is relative by default, `relative_errors` (S 0.05,
     rho 0.05, R_H 0.10 of the model's value, added in quadrature to an absolute floor: 1 µV/K for
@@ -122,7 +124,7 @@ class FitApiRequest(BandInputs):
     seconds (default 150), and reports `budget_reached` with the best point reached when it runs
     out. `accepted` records the error model, budget, starts and seed; `diagnostics.engine` holds
     χ², χ²/dof, residual runs per quantity, the start counts, and other minima within the stated
-    Δχ². Other algorithms take none of these. Three bands have no stability diagnostics.
+    Δχ². Other algorithms take none of these. A fit on the engine has no stability diagnostics.
     """
 
     model_config = ConfigDict(
@@ -215,7 +217,7 @@ class FitResponse(BaseModel):
 
     `converged` means numerical termination, not physical adequacy or identification.
     `stalled` is a usable endpoint that did not converge. `iteration_limit`
-    is not a converged result. `not_determined` comes only from `fit-engine-v1` (three bands): the
+    is not a converged result. `not_determined` comes only from `fit-engine-v1`: the
     solver converged, but a parameter is not determined (a flat direction near the result, a
     relative error above 100 %, another minimum within Δχ² that puts it elsewhere, or E_F in a
     gap), with message "Parameters not uniquely determined". `budget_reached`, also only from
@@ -574,11 +576,19 @@ def _to_core_request(body: FitApiRequest, max_points: int) -> tuple[str, FitRequ
                 ["algorithm"],
             )
         )
-    elif (body.model == THREE_BAND_MODEL) != (body.algorithm == "fit-engine-v1"):
+    elif body.model == THREE_BAND_MODEL and body.algorithm != "fit-engine-v1":
+        details.append(
+            invalid("unsupported_algorithm", "Three bands use fit-engine-v1", ["algorithm"])
+        )
+    elif (
+        body.algorithm == "fit-engine-v1"
+        and body.model == "dpb"
+        and body.explicit_settings() is None
+    ):
         details.append(
             invalid(
                 "unsupported_algorithm",
-                "Three bands, and only they, use fit-engine-v1",
+                "fit-engine-v1 fits DPB in the explicit parameterization only",
                 ["algorithm"],
             )
         )
