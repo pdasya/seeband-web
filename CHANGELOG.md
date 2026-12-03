@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- The app sends explicit DPB fits to the shared fit engine, `fit-engine-v1`,
+  as it does SPB and TPB, now that the explicit μ(T) solve fits the 150 s
+  budget (on the 11 DPB blind sets of phase 0 every engine fit finished in
+  21–68 s). Their results show the χ²/dof tile, the ± or range column and Other
+  solutions, and with interpolation on the request names the measured points of
+  each quantity. DPB in the legacy parameters (m_eff, band gap) stays on
+  `verified-sequential-v2`, which the engine refuses, and so keeps the profile
+  and fit-range stability check. No curve changes, but explicit DPB fitted
+  values and their standard errors do, for the same reason as SPB's below:
+  one joint χ² under the stated errors, scaled up by the residuals and never
+  down. The engine's linear coordinates for bounds that start at 0 (DPB A, F
+  and ionized B) are still open, so a result near such a bound is not yet
+  certified for that parameter.
+
 - Faster explicit DPB: μ(T) is solved at every temperature at once, each with
   its own brackets and Brent steps, and gives the per-temperature solve's
   roots, offsets, populations and errors to the last bit; where a temperature
@@ -14,8 +28,8 @@
 - The app sends SPB fits to the shared fit engine, `fit-engine-v1`, so their
   results show the χ²/dof tile, the ± or range column and Other solutions, as
   TPB results do. With interpolation on, an SPB request names the measured
-  points of each quantity, as TPB's does. DPB fits stay on
-  `verified-sequential-v2` until the explicit DPB μ(T) solve is fast enough for
+  points of each quantity, as TPB's does. DPB fits stayed on
+  `verified-sequential-v2` until the explicit DPB μ(T) solve was fast enough for
   the 150 s budget. Session files with an SPB or explicit DPB fit by the engine
   open with their result; a legacy DPB file naming the engine is still
   refused. No curve changes, but SPB fitted values and their standard errors

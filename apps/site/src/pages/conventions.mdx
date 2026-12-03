@@ -587,15 +587,15 @@ checks the separate stage objectives at the returned vector.
 
 ## Fitting methods
 
-The app fits SPB and TPB with `fit-engine-v1`, and DPB with
-`verified-sequential-v2`, the API's default. The verified method fits each stage by least squares
+The app fits SPB, explicit DPB and TPB with `fit-engine-v1`, and legacy DPB
+(m_eff, band gap), which the engine refuses, with `verified-sequential-v2`, the
+API's default. The verified method fits each stage by least squares
 in the order above, solves the conductivity or Hall amplitude exactly for the
 other parameters, works in public R throughout, and checks at the end that no
 stage refit improves the result. The desktop's legacy fitting loop,
 `legacy-sequential-v1`, was removed. See
 [verified sequential fitting](https://github.com/pdasya/seeband-web/blob/main/packages/seeband_core/docs/verified-sequential-fit.md).
 
-DPB moves to the engine once its explicit μ(T) solve fits the time budget.
 SPB and explicit DPB can both be fitted with `fit-engine-v1`, the engine
 described for three bands above (fit redesign, phase 2): one χ² over every
 quantity of the mode under the stated errors, the researcher's start and 8

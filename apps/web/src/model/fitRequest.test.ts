@@ -416,13 +416,19 @@ describe("fitInputsKey", () => {
   });
 });
 
-test("DPB asks for the verified method, SPB and three bands for the engine", () => {
+test("legacy DPB asks for the verified method, the rest for the engine", () => {
   const verified = fitRequest(STATE, models);
   if (!("request" in verified)) throw new Error("blocked");
   expect(verified.request.algorithm).toBe("verified-sequential-v2");
   expect(fitAlgorithm({ model: "spb" })).toBe("fit-engine-v1");
   expect(fitAlgorithm({ model: "tpb" })).toBe("fit-engine-v1");
   expect(fitAlgorithm({ model: "dpb" })).toBe("verified-sequential-v2");
+  expect(
+    fitAlgorithm({ model: "dpb", parameterization: "explicit_fermi_v1" }),
+  ).toBe("fit-engine-v1");
+  expect(
+    fitAlgorithm({ model: "dpb", parameterization: "explicit_density_v1" }),
+  ).toBe("fit-engine-v1");
 });
 
 test("an SPB fit goes to the engine with the measured points of interpolated data", () => {
@@ -503,7 +509,7 @@ test("explicit fit, calculation and diagram agree on band identity, SI density a
     band_2_degeneracy: 3,
   };
   expect(built.request).toMatchObject(identity);
-  expect(built.request.algorithm).toBe("verified-sequential-v2");
+  expect(built.request.algorithm).toBe("fit-engine-v1");
   expect(built.request.held).toContain("m1");
   expect(built.request.start).toMatchObject({
     mass_ratio: 2,
