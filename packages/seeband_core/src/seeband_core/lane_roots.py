@@ -23,6 +23,21 @@ class LaneRoots:
 
     root: np.ndarray
     failure: np.ndarray
+    # Where a "nan" lane met NaN, for brentq's message.
+    nan_at: np.ndarray
+    maxiter: int
+
+    def error(self, index: int) -> ValueError | RuntimeError | None:
+        """The exception `brentq` raises for this bracket, with its message, or None."""
+        failure = self.failure[index]
+        if failure == "nan":
+            x = float(self.nan_at[index])
+            return ValueError(f"The function value at x={x} is NaN; solver cannot continue.")
+        if failure == "sign":
+            return ValueError("f(a) and f(b) must have different signs")
+        if failure == "maxiter":
+            return RuntimeError(f"Failed to converge after {self.maxiter} iterations.")
+        return None
 
 
 def brentq_lanes(
@@ -53,6 +68,7 @@ def brentq_lanes(
     xblk, fblk = np.zeros(size), np.zeros(size)
     spre, scur = np.zeros(size), np.zeros(size)
 
+    nan_at = np.where(np.isnan(fpre), xpre, xcur)
     nan = np.isnan(fpre) | np.isnan(fcur)
     failure[nan] = "nan"
     done = nan.copy()
@@ -116,8 +132,9 @@ def brentq_lanes(
             fcur[step_lanes] = values
             stopped = np.isnan(values)
             failure[step_lanes[stopped]] = "nan"
+            nan_at[step_lanes[stopped]] = xnext[moving][stopped]
             done[step_lanes[stopped]] = True
     left = ~done
     failure[left] = "maxiter"
     root[left] = xcur[left]
-    return LaneRoots(root, failure)
+    return LaneRoots(root, failure, nan_at, maxiter)

@@ -31,11 +31,11 @@ from math import exp, isfinite, lgamma, log, pi
 from typing import Literal
 
 import numpy as np
-from scipy.optimize import brentq
 from scipy.special import logsumexp
 
 from seeband_core import math_module as mm
-from seeband_core.fermi_integrals import scaled_fermi_integral
+from seeband_core.fermi_integrals import scaled_fermi_integrals
+from seeband_core.lane_roots import brentq_lanes
 from seeband_core.transport import SCATTERING_LAWS, band_transport
 
 BandType = Literal["vb", "cb"]
@@ -169,13 +169,6 @@ def _log_prefactors(composition: BandComposition) -> np.ndarray:
     )
 
 
-def _log_fhalf(eta: float) -> float:
-    if eta < -36:
-        # The omitted Fermi-Dirac correction is below exp(-36)/2^1.5 < 1e-16, relative.
-        return eta + lgamma(1.5)
-    return min(eta, 0.0) + log(scaled_fermi_integral(0.5, eta))
-
-
 def zero_temperature_excess(composition: BandComposition) -> float:
     """The signed excess D = n − p in m⁻³ of the filled states at E_F and T = 0."""
     signs, edges = composition.signs, composition.edges_k
@@ -225,105 +218,274 @@ def chemical_potentials(
         center = float((edges[signs < 0].max() + edges[signs > 0].min()) / 2)
     else:
         center = composition.fermi_energy_k
-    roots, offsets, populations = [], [], []
-    for temperature in t:
-        temperature = float(temperature)
+    solver = _ChargeBalance(composition, t, prefactors, excess, target_log, intrinsic, center)
+    return solver.solve()
 
-        def log_populations(offset: np.ndarray, temperature: float = temperature) -> np.ndarray:
-            eta = signs * offset / temperature
-            return np.asarray(
-                prefactors + 1.5 * log(temperature) + np.array([_log_fhalf(x) for x in eta])
+
+def _min_zero(values: np.ndarray) -> np.ndarray:
+    """min(value, 0.0) for each value, as Python's `min` takes it, NaN and -0.0 included."""
+    return np.where(0.0 < values, 0.0, values)
+
+
+def _log_fhalf_array(eta: np.ndarray) -> np.ndarray:
+    """log F_1/2(η) at each η: min(η, 0) + log of the scaled integral, or η + lgamma(1.5).
+
+    Below −36 the omitted Fermi-Dirac correction is under exp(−36)/2^1.5 < 1e-16, relative.
+    """
+    flat = eta.ravel()
+    result = flat + lgamma(1.5)
+    rest = ~(flat < -36)
+    if rest.any():
+        values = flat[rest]
+        integrals = scaled_fermi_integrals(0.5, values)
+        # math.log, not numpy's, whose log can differ in the last bit from the scalar solve's.
+        result[rest] = _min_zero(values) + np.array([log(value) for value in integrals])
+    return result.reshape(eta.shape)
+
+
+def _logsumexp_rows(a: np.ndarray) -> np.ndarray:
+    """`scipy.special.logsumexp(a, axis=1)` to the last bit, without its per-call overhead.
+
+    The same operations as SciPy's real, unweighted path: the largest term is taken out of the
+    sum, and a non-finite result falls back to log Σ exp. Most of the solve's time went into the
+    generic wrapper on rows of two or three terms.
+    """
+    with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+        direct = np.log(np.sum(np.exp(a), axis=1, keepdims=True))
+        largest = np.max(a, axis=1, keepdims=True)
+        at_largest = a == largest
+        count = np.sum(at_largest.astype(float), axis=1, keepdims=True, dtype=float)
+        rest = np.sum(np.exp(np.where(at_largest, -np.inf, a) - largest), axis=1, keepdims=True)
+        rest = np.where(rest == 0, rest, rest / count)
+        sign = np.sign(rest + 1) * np.sign(count)
+        rest = np.where(rest < -1, -rest - 2, rest)
+        out = np.log1p(rest) + np.log(np.abs(count)) + largest
+        out[sign < 0] = np.nan
+    return np.asarray(np.where(np.isfinite(out), out, direct)[:, 0], dtype=float)
+
+
+def _less(first: tuple[np.ndarray, ...], second: tuple[np.ndarray, ...]) -> np.ndarray:
+    """Where the tuple `first` is less than `second`, as Python compares tuples of floats."""
+    result = np.zeros(first[0].shape, dtype=bool)
+    equal = np.ones(first[0].shape, dtype=bool)
+    for a, b in zip(first, second, strict=True):
+        result |= equal & (a < b)
+        equal &= a == b
+    return result
+
+
+@dataclass
+class _Solved:
+    """Each solved temperature's residual, μ − Eᵢ, μ and whether its root is unrepresentable."""
+
+    lanes: np.ndarray
+    residual: np.ndarray
+    offsets: np.ndarray
+    root: np.ndarray
+    unrepresentable: np.ndarray
+
+
+class _ChargeBalance:
+    """The charge balance at many temperatures, solved for μ at each at once.
+
+    Each temperature keeps its own brackets and Brent iterations, as a solve of that temperature
+    alone does, and gets the same root to the last bit. Only the loop over the temperatures runs
+    in numpy. The error of the first failing temperature, in the caller's order, is raised.
+    """
+
+    def __init__(
+        self,
+        composition: BandComposition,
+        temperatures: np.ndarray,
+        prefactors: np.ndarray,
+        excess: float,
+        target_log: float,
+        intrinsic: bool,
+        center: float,
+    ) -> None:
+        self.composition = composition
+        self.temperatures = temperatures
+        self.signs, self.edges = composition.signs, composition.edges_k
+        self.prefactors = prefactors
+        self.log_temperature = 1.5 * np.array([log(float(value)) for value in temperatures])
+        self.excess = excess
+        self.target_log = target_log
+        self.intrinsic = intrinsic
+        self.center = center
+        self.failures: dict[int, Exception] = {}
+
+    def log_populations(self, offsets: np.ndarray, lanes: np.ndarray) -> np.ndarray:
+        eta = self.signs * offsets / self.temperatures[lanes, None]
+        logs = (self.prefactors + self.log_temperature[lanes, None]) + _log_fhalf_array(eta)
+        return np.asarray(logs, dtype=float)
+
+    def balance(self, offsets: np.ndarray, lanes: np.ndarray) -> np.ndarray:
+        logs = self.log_populations(offsets, lanes)
+        signs = self.signs
+        if self.intrinsic:
+            # (n − p)/(n + p) = tanh(log(n/p)/2), defined even where n and p underflow.
+            log_n = _logsumexp_rows(logs[:, signs > 0])
+            log_p = _logsumexp_rows(logs[:, signs < 0])
+            return np.asarray(np.tanh((log_n - log_p) / 2), dtype=float)
+        total = _logsumexp_rows(logs)
+        scale = np.where(self.target_log > total, self.target_log, total)
+        target = np.array([exp(self.target_log - value) for value in scale])
+        return np.asarray(
+            np.vecdot(np.exp(logs - scale[:, None]), signs) - np.sign(self.excess) * target,
+            dtype=float,
+        )
+
+    def solve_about(
+        self, lanes: np.ndarray, origin: np.ndarray, width: np.ndarray, guess: np.ndarray
+    ) -> tuple[_Solved, dict[int, Exception]]:
+        """Solve for μ − origin at each temperature, so that every μ − Eᵢ comes from one rounding.
+
+        Returns the solved temperatures and the error of each that failed, as `solve_about`
+        of one temperature raises it.
+        """
+        edges = self.edges
+        errors: dict[int, Exception] = {}
+
+        def offsets_at(shift: np.ndarray, index: np.ndarray) -> np.ndarray:
+            return np.asarray((origin[index, None] - edges) + shift[:, None], dtype=float)
+
+        def shifted(shift: np.ndarray, index: np.ndarray) -> np.ndarray:
+            return self.balance(offsets_at(shift, index), lanes[index])
+
+        count = len(lanes)
+        width = np.array(width, dtype=float)
+        lower, upper = np.full(count, np.nan), np.full(count, np.nan)
+        lower_value, upper_value = np.full(count, np.nan), np.full(count, np.nan)
+        pending = np.arange(count)
+        for _ in range(128):
+            left = shifted(guess[pending] - width[pending], pending)
+            # The upper end is evaluated only where the lower one is at most 0, as `a <= 0 <= b`.
+            below = pending[left <= 0]
+            right = shifted(guess[below] + width[below], below)
+            found = below[0 <= right]
+            lower[found], upper[found] = guess[found] - width[found], guess[found] + width[found]
+            lower_value[found] = left[left <= 0][0 <= right]
+            upper_value[found] = right[0 <= right]
+            pending = np.setdiff1d(pending, found, assume_unique=True)
+            if pending.size == 0:
+                break
+            width[pending] *= 2
+        for index in pending:
+            errors[int(index)] = mm.ChemicalPotentialError(
+                float(self.temperatures[lanes[index]]), "composition density bracket failed"
             )
 
-        def balance(offset: np.ndarray) -> float:
-            logs = log_populations(offset)
-            if intrinsic:
-                # (n − p)/(n + p) = tanh(log(n/p)/2), defined even where n and p underflow.
-                log_n = float(logsumexp(logs[signs > 0]))
-                log_p = float(logsumexp(logs[signs < 0]))
-                return float(np.tanh((log_n - log_p) / 2))
-            scale = max(float(logsumexp(logs)), target_log)
-            return float(
-                np.dot(signs, np.exp(logs - scale)) - np.sign(excess) * exp(target_log - scale)
+        bracketed = np.setdiff1d(np.arange(count), pending, assume_unique=True)
+        roots = brentq_lanes(
+            shifted,
+            lower[bracketed],
+            upper[bracketed],
+            lower_value[bracketed],
+            upper_value[bracketed],
+            lanes=bracketed,
+            xtol=np.nextafter(0.0, 1.0),
+            rtol=4 * np.finfo(float).eps,
+            maxiter=256,
+        )
+        for position, index in enumerate(bracketed):
+            error = roots.error(position)
+            if error is not None:
+                errors[int(index)] = error
+        solved = np.array([index not in errors for index in bracketed], dtype=bool)
+        index = bracketed[solved]
+        shift = roots.root[solved]
+        below, above = np.nextafter(shift, -np.inf), np.nextafter(shift, np.inf)
+        candidates = [shift, below, above]
+        if self.intrinsic:
+            candidates.append(self.center - origin[index])
+        values = [shifted(candidate, index) for candidate in candidates]
+        keys = [
+            (np.abs(value), np.abs(origin[index] + candidate - self.center), candidate)
+            for value, candidate in zip(values, candidates, strict=True)
+        ]
+        best_key = keys[0]
+        for key in keys[1:]:
+            better = _less(key, best_key)
+            best_key = tuple(
+                np.where(better, new, old) for new, old in zip(key, best_key, strict=True)
             )
+        residual, _, best = best_key
+        unrepresentable = (residual > CHARGE_TOLERANCE) & (np.sign(values[1]) != np.sign(values[2]))
+        return (
+            _Solved(
+                index, residual, offsets_at(best, index), origin[index] + best, unrepresentable
+            ),
+            errors,
+        )
 
-        def solve_about(
-            origin: float, width: float, guess: float = 0.0, temperature: float = temperature
-        ) -> tuple[float, np.ndarray, float, bool]:
-            """Solve for μ − origin, so that every μ − Eᵢ comes from one rounding."""
-
-            def offsets_at(shift: float) -> np.ndarray:
-                return (origin - edges) + shift
-
-            def shifted(shift: float) -> float:
-                return balance(offsets_at(shift))
-
-            for _ in range(128):
-                if shifted(guess - width) <= 0 <= shifted(guess + width):
-                    break
-                width *= 2
-            else:
-                raise mm.ChemicalPotentialError(temperature, "composition density bracket failed")
-            shift = brentq(
-                shifted,
-                guess - width,
-                guess + width,
-                xtol=np.nextafter(0.0, 1.0),
-                rtol=4 * np.finfo(float).eps,
-                maxiter=256,
+    def solve(self) -> ChemicalPotentials:
+        t, edges, center = self.temperatures, self.edges, self.center
+        count, bands = len(t), len(self.edges)
+        if count == 0:
+            return ChemicalPotentials(
+                np.zeros(0), np.zeros((0, bands)), np.zeros((0, bands)), self.excess
             )
-            below, above = float(np.nextafter(shift, -np.inf)), float(np.nextafter(shift, np.inf))
-            candidates = [shift, below, above]
-            if intrinsic:
-                candidates.append(center - origin)
-            residual, _, best = min(
-                (abs(shifted(value)), abs(origin + value - center), value) for value in candidates
-            )
-            unrepresentable = residual > CHARGE_TOLERANCE and bool(
-                np.sign(shifted(below)) != np.sign(shifted(above))
-            )
-            return residual, offsets_at(best), origin + best, unrepresentable
+        lanes = np.arange(count)
+        span = float(np.ptp(np.append(edges, center)))
+        width = np.maximum(np.maximum(1.0, t), span)
+        first, errors = self.solve_about(lanes, np.full(count, center), width, np.zeros(count))
+        self.failures.update(errors)
+        residual, root = first.residual, first.root
+        offsets, unrepresentable = first.offsets, first.unrepresentable
+        solved = first.lanes
 
-        width = max(1.0, temperature, float(np.ptp(np.append(edges, center))))
-        residual, offset, root, unrepresentable = solve_about(center, width)
-        nearest = int(np.argmin(np.abs(root - edges)))
-        if not intrinsic and abs(root - edges[nearest]) < abs(root - center):
-            # A few kelvin from a distant edge, one float of absolute μ can move a population by
-            # more than the tolerance; μ − Eⱼ resolves it there (P34, #264).
-            try:
-                near = solve_about(
-                    float(edges[nearest]),
-                    4 * float(np.spacing(max(abs(root), abs(float(edges[nearest]))))),
-                    guess=root - float(edges[nearest]),
+        edge = edges[np.argmin(np.abs(root[:, None] - edges), axis=1)]
+        if not self.intrinsic:
+            closer = np.flatnonzero(np.abs(root - edge) < np.abs(root - center))
+            if closer.size:
+                # A few kelvin from a distant edge, one float of absolute μ can move a population
+                # by more than the tolerance; μ − Eⱼ resolves it there (P34, #264).
+                near, _ = self.solve_about(
+                    solved[closer],
+                    edge[closer],
+                    4 * np.spacing(np.maximum(np.abs(root[closer]), np.abs(edge[closer]))),
+                    root[closer] - edge[closer],
                 )
-            except (mm.ChemicalPotentialError, ValueError, RuntimeError):
-                near = None
-            if near is not None and near[0] <= residual:
-                residual, offset, root, unrepresentable = near
-        logs = log_populations(offset)
-        underflow = not intrinsic and float(logsumexp(logs)) < _LOG_TINY
-        if residual > CHARGE_TOLERANCE or not isfinite(root) or underflow:
-            raise mm.ChemicalPotentialError(
-                temperature,
-                "no representable chemical potential meets the density tolerance"
-                if unrepresentable and isfinite(residual)
-                else "composition density precision cannot be certified",
-                residual,
-            )
+                for k, local in enumerate(near.lanes):
+                    target = closer[local]
+                    if near.residual[k] <= residual[target]:
+                        residual[target] = near.residual[k]
+                        offsets[target] = near.offsets[k]
+                        root[target] = near.root[k]
+                        unrepresentable[target] = near.unrepresentable[k]
+
+        logs = self.log_populations(offsets, solved)
         with np.errstate(over="ignore", under="ignore"):
-            pop = np.exp(logs)
-        if not np.isfinite(pop).all():
-            raise mm.ChemicalPotentialError(temperature, "composition density overflow", residual)
-        roots.append(root)
-        offsets.append(offset)
-        populations.append(pop)
-    n = len(composition.bands)
-    return ChemicalPotentials(
-        np.asarray(roots),
-        np.asarray(offsets).reshape(-1, n),
-        np.asarray(populations).reshape(-1, n),
-        excess,
-    )
+            populations = np.exp(logs)
+        underflow = (
+            np.zeros(len(solved), dtype=bool)
+            if self.intrinsic
+            else _logsumexp_rows(logs) < _LOG_TINY
+        )
+        for k, lane in enumerate(solved):
+            temperature = float(t[lane])
+            value = float(residual[k])
+            if value > CHARGE_TOLERANCE or not isfinite(root[k]) or underflow[k]:
+                self.failures[int(lane)] = mm.ChemicalPotentialError(
+                    temperature,
+                    "no representable chemical potential meets the density tolerance"
+                    if unrepresentable[k] and isfinite(value)
+                    else "composition density precision cannot be certified",
+                    value,
+                )
+            elif not np.isfinite(populations[k]).all():
+                self.failures[int(lane)] = mm.ChemicalPotentialError(
+                    temperature, "composition density overflow", value
+                )
+        if self.failures:
+            raise self.failures[min(self.failures)]
+        order = np.argsort(solved)
+        return ChemicalPotentials(
+            np.asarray(root[order], dtype=float),
+            offsets[order].reshape(-1, bands),
+            populations[order].reshape(-1, bands),
+            self.excess,
+        )
 
 
 def _amplitude_factor(scattering: str, temperatures_k: np.ndarray) -> np.ndarray:

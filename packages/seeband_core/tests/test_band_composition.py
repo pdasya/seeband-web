@@ -12,12 +12,14 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from scipy.special import logsumexp
 from seeband_core import math_module as mm
 from seeband_core.band_composition import (
     CHARGE_TOLERANCE,
     BandComposition,
     ParabolicBand,
     UnsupportedCompositionError,
+    _logsumexp_rows,
     chemical_potentials,
     composition_curves,
     near_coincident_edges,
@@ -138,6 +140,44 @@ def test_charge_balance_is_conserved_at_every_temperature(types, ef_k):
     )
     assert np.max(residual) <= CHARGE_TOLERANCE
     assert np.all(potentials.populations_per_m3 >= 0)
+
+
+@pytest.mark.parametrize(
+    "types, ef_k",
+    [
+        (("vb", "cb", "vb"), 150.0),
+        (("vb", "cb", "vb"), 900.0),
+        (("cb", "cb", "cb"), 700.0),
+        (("cb", "vb", "cb"), 30.0),
+        (("vb", "cb", "vb"), 600.0 - 1e-9),
+    ],
+)
+def test_temperatures_solved_together_give_each_alone_to_the_bit(types, ef_k):
+    # All temperatures are solved at once; each must keep the root of a solve on its own.
+    composition = three(types, ef_k)
+    temperatures = np.array([800.0, 2.0, 50.0, 300.0, 2.0, 0.5, 1200.0, 77.0])
+    together = chemical_potentials(composition, temperatures)
+    for index, temperature in enumerate(temperatures):
+        alone = chemical_potentials(composition, np.array([temperature]))
+        assert alone.mu_k.tobytes() == together.mu_k[[index]].tobytes()
+        assert alone.offsets_k.tobytes() == together.offsets_k[[index]].tobytes()
+        assert alone.populations_per_m3.tobytes() == together.populations_per_m3[[index]].tobytes()
+
+
+@pytest.mark.parametrize("terms", [1, 2, 3])
+def test_row_logsumexp_is_scipys_to_the_bit(terms):
+    rng = np.random.default_rng(terms)
+    values = rng.normal(0.0, 300.0, (4000, terms))
+    values[rng.random(values.shape) < 0.05] = -np.inf
+    values[rng.random(values.shape) < 0.02] = np.inf
+    values[rng.random(values.shape) < 0.02] = np.nan
+    values = np.vstack([values, np.repeat(rng.normal(size=(200, 1)), terms, axis=1)])
+    with np.errstate(all="ignore"):
+        expected = logsumexp(values, axis=1)
+    found = _logsumexp_rows(values)
+    same = (found == expected) | (np.isnan(found) & np.isnan(expected))
+    assert same.all()
+    assert found[~np.isnan(found)].tobytes() == expected[~np.isnan(expected)].tobytes()
 
 
 def test_zero_temperature_excess_counts_filled_states():
