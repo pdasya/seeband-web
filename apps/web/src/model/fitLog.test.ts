@@ -215,3 +215,26 @@ test("an engine fit logs its starts and one joint fit, not the stages", () => {
   });
   expect(steps).toHaveLength(3);
 });
+
+test("an engine log leaves out the m₁ that explicit DPB holds for itself", () => {
+  const base = modeOf("dpb_s_rho");
+  const mass = base.parameters.find(({ name }) => name === "m_eff");
+  if (mass === undefined) throw new Error("no mass");
+  const mode = {
+    ...base,
+    parameters: [...base.parameters, { ...mass, name: "m1" }],
+  };
+  const result = done({
+    algorithm: "fit-engine-v1",
+    iterations: null,
+    diagnostics: {
+      engine: { ...ENGINE, errors: { seebeck: 0.05, resistivity: 0.05 } },
+    } as unknown as NonNullable<FitResult["diagnostics"]>,
+  });
+  const finds = (held: string[]) =>
+    fitLog(mode, "acPh", result, null, false, held)[1]
+      ?.text.replace("Finds ", "")
+      .split(", ");
+  expect(finds([])).toContain("m₁");
+  expect(finds(["m1"])).not.toContain("m₁");
+});

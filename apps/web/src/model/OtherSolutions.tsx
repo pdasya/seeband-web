@@ -62,7 +62,8 @@ export function OtherSolutions({
   const known: Record<string, { symbol: string } | undefined> =
     STRINGS.data.quantities;
   const symbol = (quantity: string) => known[quantity]?.symbol ?? quantity;
-  const deltaChi2 = formatNumber(report.delta_chi2);
+  // Scaled by χ²/dof when the residuals exceed the stated errors, so it is rarely a round number.
+  const deltaChi2 = formatNumber(Number(report.delta_chi2.toPrecision(3)));
   const others = table.columns.length - 1;
   const varying = table.rows.filter(({ varies }) => varies);
   const statuses = new Set(table.columns.map(({ status }) => status));

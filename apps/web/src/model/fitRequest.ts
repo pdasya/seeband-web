@@ -19,6 +19,7 @@ import {
 import {
   fitData,
   hasOpenUnitDoubt,
+  type FitState,
   type Quantity,
   type Selection,
   type SessionState,
@@ -51,15 +52,30 @@ export type FitBlocker =
 type InputBlocker = Exclude<FitBlocker, { reason: "start_outside_bounds" }>;
 
 /**
- * The method the app asks for. Three bands and SPB fit by the shared engine. DPB stays on the
- * verified method until its explicit μ(T) solve is fast enough for the engine's time budget.
+ * The method the app asks for. Three bands, SPB and explicit DPB fit by the shared engine. DPB in
+ * the legacy parameters (m_eff, band gap) stays on the verified method, which the engine refuses.
  */
 export function fitAlgorithm(
-  selection: Pick<Selection, "model">,
+  selection: Pick<Selection, "model" | "parameterization">,
 ): "fit-engine-v1" | "verified-sequential-v2" {
-  return isThreeBand(selection) || selection.model === "spb"
+  return isThreeBand(selection) ||
+    selection.model === "spb" ||
+    isExplicitDpb(selection)
     ? "fit-engine-v1"
     : "verified-sequential-v2";
+}
+
+/**
+ * Whether the fit on screen counts iterations. The shared engine refines several starts and has
+ * no iteration count or limit, so only a fit by another method shows them.
+ */
+export function countsIterations(
+  fit: FitState,
+  selection: Pick<Selection, "model" | "parameterization">,
+): boolean {
+  const algorithm =
+    fit.status === "done" ? fit.result.algorithm : fitAlgorithm(selection);
+  return algorithm !== "fit-engine-v1";
 }
 
 /** A request for the current values, or why there can be none. */

@@ -756,6 +756,30 @@ test.each([
   },
 );
 
+test("an explicit DPB file whose fit used the engine opens", async () => {
+  const state = session();
+  state.selection = {
+    ...state.selection,
+    model: "dpb",
+    fitMode: "dpb_s_rho",
+    parameterization: "explicit_density_v1",
+    bandConfiguration: "vb_cb",
+    netElectronDensityPerM3: 1e24,
+  };
+  const file = await sessionFile(state, VERSIONS, () => REQUEST);
+  const copy = structuredClone(file);
+  copy.content.fit = {
+    request: REQUEST,
+    result: { ...RESULT, algorithm: "fit-engine-v1" },
+  };
+  copy.checksum = await checksum(copy.content);
+  const loaded = await readSessionFile(JSON.stringify(copy));
+  if (!("session" in loaded)) throw new Error(loaded.problem);
+  expect(restoredSession(loaded.session.content).result?.algorithm).toBe(
+    "fit-engine-v1",
+  );
+});
+
 test.each(["joint-least-squares-v1", "fit-engine-v1"] as const)(
   "a legacy two-band file whose fit used %s is refused",
   async (algorithm) => {

@@ -1,6 +1,7 @@
 import { rmseIssueText } from "@/model/calcIssues";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
+import { countsIterations } from "@/model/fitRequest";
 import { limitedRanges } from "@/model/interpolatedRanges";
 
 import { useModels } from "@/api/queries";
@@ -120,7 +121,8 @@ export function ResultPanel({ live }: { live: LiveCurves }) {
   });
   const explained =
     gaps.noPointsInRange.length > 0 || gaps.notInterpolated.length > 0;
-  const iterative = mode?.iterative === true;
+  const iterative =
+    mode?.iterative === true && countsIterations(fitState, selection);
   const iterations = fitIterations(fitState);
   const endNote = fitEndNote(fitState, mode?.max_iterations ?? null);
   const table =
