@@ -5,8 +5,13 @@ forward calculation that raises `OutsideDomain` where the model has no result, o
 hints, and optional exact relabellings. The engine owns every fitting decision.
 
 **Error model.** Each point gets an uncertainty σ. With a relative model,
-σ = ε_q·max(|y|, f·max|y_q|) for quantity q, where f = `RELATIVE_FLOOR_FRACTION`; the floor
-keeps a value near zero, such as R_H at a sign change, from weighing like a point with no error.
+σ² = (ε_q·ŷ)² + a_q² for quantity q, where ŷ is the model's value and a_q an absolute floor:
+the largest of ε_q·f·max|y_q| (f = `RELATIVE_FLOOR_FRACTION`), `ABSOLUTE_FLOORS` (1 µV/K for S,
+of the order of thermocouple offsets) and `FLOOR_FRACTIONS`·max|y_q| (2 % for R_H, of the order of
+a Hall misalignment voltage). The floor keeps a value near zero, such as S or R_H at a sign change,
+from weighing like a point with almost no error. σ is taken from the model rather than the data,
+which would favour low measured values: the search runs with ŷ = y, and the best solution is then
+reweighted once with σ from its own curves, every solution rescored and the best refined again.
 The defaults ε are 5 % for S and ρ and 10 % for R_H: the ranges of round-robin measurements
 (Naithani et al., Phys. Rev. Applied 24, 044085, 2025), not values from any sample here.
 An absolute model takes σ_q as given. χ² is then Σ((model − data)/σ)², and χ²/dof near 1
@@ -36,7 +41,8 @@ the original labels. A coarse minimum not refined is still a witness, `not_refin
 refining only lowers χ²: within the window it is an alternative.
 Active bounds come from the solver's active set. A converged best solution's bound is limiting
 (#325) when its descent direction points through that bound by more than the stationarity
-tolerance, measured as in `verified_fit`, by one-sided differences on every point.
+tolerance, measured as in `verified_fit`, by one-sided differences on every point, and a step past
+it would lower χ² by at least `BOUND_LIMITED_DELTA_CHI2` to first order.
 """
 
 import time
@@ -60,10 +66,13 @@ DEFAULT_RELATIVE_ERRORS: Mapping[Quantity, float] = {
 }
 # The relative error of a point is taken of at least this fraction of the quantity's largest |y|.
 RELATIVE_FLOOR_FRACTION = 0.01
+ABSOLUTE_FLOORS: Mapping[Quantity, float] = {"seebeck": 1e-6}
+FLOOR_FRACTIONS: Mapping[Quantity, float] = {"hall": 0.02}
 DEFAULT_BUDGET_S = 150.0
 DEFAULT_STARTS = 8
 DEFAULT_SEED = 1
 ALTERNATIVE_DELTA_CHI2 = 4.0
+BOUND_LIMITED_DELTA_CHI2 = 1.0
 # The coarse pass uses this many points of each quantity (at least the free parameters + 2), takes
 # at most this share of the budget, and hands this many distinct minima to the fine pass.
 COARSE_POINTS = 8
@@ -84,7 +93,9 @@ _OUTSIDE_DOMAIN_COST_FACTOR = 100.0
 _OUTSIDE_DOMAIN_FLOOR = 1e6
 
 ErrorKind = Literal["relative", "absolute"]
-SolutionStatus = Literal["converged", "stalled", "iteration_limit", "budget_reached", "not_refined"]
+SolutionStatus = Literal[
+    "converged", "stalled", "iteration_limit", "budget_reached", "not_refined", "exact_twin"
+]
 
 
 class OutsideDomain(Exception):
@@ -102,13 +113,27 @@ class ErrorModel:
     kind: ErrorKind
     values: Mapping[Quantity, float]
 
-    def sigma(self, quantity: Quantity, y: np.ndarray) -> np.ndarray:
+    def sigma(
+        self, quantity: Quantity, reference: np.ndarray, data: np.ndarray | None = None
+    ) -> np.ndarray:
+        """σ at each point for values `reference` (the model's, or the data's), with the floor
+        from the measured `data` (the reference itself when not given)."""
         value = float(self.values[quantity])
         if self.kind == "absolute":
-            return np.full(y.shape, value)
-        magnitude = np.abs(y)
-        floor = RELATIVE_FLOOR_FRACTION * float(np.max(magnitude)) if magnitude.size else 0.0
-        return value * np.maximum(magnitude, floor)
+            return np.full(reference.shape, value)
+        floor = self.floor(quantity, reference if data is None else data)
+        return np.sqrt((value * reference) ** 2 + floor**2)
+
+    def floor(self, quantity: Quantity, data: np.ndarray) -> float:
+        """The absolute floor a_q of a relative model, in the SI unit of q; 0 for absolute."""
+        if self.kind == "absolute":
+            return 0.0
+        scale = float(np.max(np.abs(data))) if np.size(data) else 0.0
+        return max(
+            float(self.values[quantity]) * RELATIVE_FLOOR_FRACTION * scale,
+            ABSOLUTE_FLOORS.get(quantity, 0.0),
+            FLOOR_FRACTIONS.get(quantity, 0.0) * scale,
+        )
 
 
 def error_model(
@@ -156,6 +181,8 @@ class FitProblem:
     ]
     hints: tuple[Mapping[str, float], ...] = ()
     canonical: Callable[[Mapping[str, float]], Mapping[str, float]] | None = None
+    # Interpolated data: the measured point count of a quantity, which it then counts as.
+    measured: Mapping[Quantity, int] | None = None
 
 
 @dataclass(frozen=True)
@@ -213,6 +240,7 @@ class EngineOutcome:
     free: int
     sigma: Mapping[Quantity, np.ndarray] = field(default_factory=dict)
     bound_limited: tuple[str, ...] = ()
+    point_weight: Mapping[Quantity, float] = field(default_factory=dict)
 
     @property
     def dof(self) -> int:
@@ -267,7 +295,14 @@ def run(problem: FitProblem, options: EngineOptions) -> EngineOutcome:
     coordinates = _Coordinates(problem.free, problem.bounds)
     quantities = tuple(problem.data)
     sigma = {q: options.error_model.sigma(q, np.asarray(problem.data[q])) for q in quantities}
-    points = sum(len(v) for v in problem.data.values())
+    counts = {
+        q: min(len(problem.data[q]), int((problem.measured or {}).get(q, len(problem.data[q]))))
+        for q in quantities
+    }
+    # A quantity of n interpolated points from m measured ones counts as m points: each residual
+    # weighs m/n in χ², so neither χ²/dof nor the standard errors gain from interpolating.
+    point_weight = {q: float(np.sqrt(counts[q] / len(problem.data[q]))) for q in quantities}
+    points = sum(counts.values())
     every = {q: np.arange(len(problem.data[q])) for q in quantities}
     coarse = _coarse_subset(problem, len(problem.free))
 
@@ -281,9 +316,11 @@ def run(problem: FitProblem, options: EngineOptions) -> EngineOutcome:
             parts = []
             for q in quantities:
                 index = subset[q]
-                r = (np.asarray(predicted[q], dtype=float) - problem.data[q][index]) / sigma[q][
-                    index
-                ]
+                r = (
+                    (np.asarray(predicted[q], dtype=float) - problem.data[q][index])
+                    / sigma[q][index]
+                    * point_weight[q]
+                )
                 if not np.isfinite(r).all():
                     raise OutsideDomain
                 parts.append(r)
@@ -413,6 +450,18 @@ def run(problem: FitProblem, options: EngineOptions) -> EngineOutcome:
             solutions.append(_canonical(screened_best, problem, coordinates, fine_whitened))
             budget_reached = True
             break
+    if solutions and options.error_model.kind == "relative":
+        solutions, witnesses = _reweight(
+            solutions,
+            witnesses,
+            problem,
+            options.error_model,
+            sigma,
+            fine_whitened,
+            full,
+            coordinates,
+            deadline,
+        )
     if coarse is None:
         # Without a first pass the fine refinements are the starts themselves.
         refined = len(candidates) - cut_refinements
@@ -450,6 +499,7 @@ def run(problem: FitProblem, options: EngineOptions) -> EngineOutcome:
         free=len(problem.free),
         sigma=sigma,
         bound_limited=bound_limited,
+        point_weight=point_weight,
     )
 
 
@@ -552,7 +602,8 @@ def _bound_limited(
     full: Callable[[np.ndarray], dict[str, float]],
     coordinates: _Coordinates,
 ) -> tuple[str, ...]:
-    """The active bounds of `solution` that hold it away from a lower χ² (#325).
+    """The active bounds of `solution` that hold it away from a χ² lower by at least
+    `BOUND_LIMITED_DELTA_CHI2` (#325).
 
     The Jacobian in unit coordinates is taken by one-sided differences into the box, which is the
     only side a coordinate at its bound has.
@@ -571,11 +622,17 @@ def _bound_limited(
             columns.append((whitened(full(trial)) - r) / step)
         except OutsideDomain:
             columns.append(np.zeros_like(r))
-    binds = _bound_binds(np.column_stack(columns), r, x, np.zeros_like(x), np.ones_like(x))
+    jac = np.column_stack(columns)
+    binds = _bound_binds(jac, r, x, np.zeros_like(x), np.ones_like(x))
+    gradient = jac.T @ r
+    norms = np.sum(jac**2, axis=0)
+    # The χ² a step along this column alone would gain past the bound, to first order; freeing the
+    # others too can only gain more.
+    gain = np.divide(gradient**2, norms, out=np.zeros_like(gradient), where=norms > 0)
     return tuple(
         name
-        for name, flag in zip(coordinates.free, binds, strict=True)
-        if flag and name in solution.active
+        for name, flag, g in zip(coordinates.free, binds, gain, strict=True)
+        if flag and g >= BOUND_LIMITED_DELTA_CHI2 and name in solution.active
     )
 
 
@@ -615,6 +672,62 @@ def _canonical(
         solution.start,
         relabelled=True,
     )
+
+
+def _reweight(
+    solutions: list[Solution],
+    witnesses: list[Solution],
+    problem: FitProblem,
+    model: ErrorModel,
+    sigma: dict[Quantity, np.ndarray],
+    whitened: Callable[[Mapping[str, float]], np.ndarray],
+    full: Callable[[np.ndarray], dict[str, float]],
+    coordinates: _Coordinates,
+    deadline: float,
+) -> tuple[list[Solution], list[Solution]]:
+    """σ from the best solution's curves, in place in `sigma`; every solution rescored with it, and
+    the best refined again from where it was, while the budget lasts."""
+    lead = min(solutions, key=lambda s: s.chi2)
+    try:
+        predicted = problem.predict(lead.values, None)
+    except OutsideDomain:
+        return solutions, witnesses
+    for q in sigma:
+        sigma[q] = model.sigma(q, np.asarray(predicted[q], dtype=float), problem.data[q])
+
+    def rescored(items: list[Solution]) -> list[Solution]:
+        kept = []
+        for s in items:
+            try:
+                r = whitened(s.values)
+            except OutsideDomain:
+                continue
+            kept.append(replace(s, chi2=float(r @ r)))
+        return kept
+
+    solutions, witnesses = rescored(solutions), rescored(witnesses)
+    if not solutions:
+        return solutions, witnesses
+    lead = min(solutions, key=lambda s: s.chi2)
+    if lead.status == "budget_reached" or time.monotonic() >= deadline:
+        return solutions, witnesses
+    again = _refine(
+        lead.start,
+        coordinates.to_unit(lead.values),
+        lead.chi2,
+        whitened,
+        full,
+        coordinates,
+        deadline,
+    )
+    again = replace(
+        _canonical(again, problem, coordinates, whitened),
+        evaluations=again.evaluations + lead.evaluations,
+        relabelled=again.relabelled or lead.relabelled,
+    )
+    if again.chi2 <= lead.chi2:
+        solutions = [again if s is lead else s for s in solutions]
+    return solutions, witnesses
 
 
 def _same_basin(
@@ -665,6 +778,7 @@ def runs_test(residuals: np.ndarray) -> tuple[int, float, float | None]:
 
 __all__ = [
     "ALTERNATIVE_DELTA_CHI2",
+    "BOUND_LIMITED_DELTA_CHI2",
     "DEFAULT_BUDGET_S",
     "DEFAULT_RELATIVE_ERRORS",
     "DEFAULT_SEED",
@@ -675,6 +789,8 @@ __all__ = [
     "ErrorModel",
     "FitProblem",
     "OutsideDomain",
+    "ABSOLUTE_FLOORS",
+    "FLOOR_FRACTIONS",
     "RELATIVE_FLOOR_FRACTION",
     "Solution",
     "StartCount",

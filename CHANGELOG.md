@@ -17,7 +17,13 @@
   range instead of a standard error. `bound_limited` is the #325 test. The first
   pass is a short screening (40 evaluations, tolerance 1e-6), and μ(T) is
   reused when only weights, crossovers or A change, so all 9 starts of the
-  blind sets are refined in 45–115 s. Bands of the same type and valley
+  blind sets are refined in 45–115 s. After review: σ² = (ε·ŷ)² + a², with
+  ŷ the model's value (one reweighting of the best result) and an absolute
+  floor a of 1 µV/K for S and 2 % of the largest |R_H|; interpolated data
+  count as their measured points (`measured_points`, sent by the app); two
+  bands of one type and different valley counts are reported as an exact
+  twin, so which carries the extra valleys is not determined; and a bound is
+  limiting only when lifting it would lower χ² by at least 1. Bands of the same type and valley
   count are put in one canonical order, so twin solutions are one result;
   other minima within Δχ² are reported, and parameters that differ between
   them are not determined. Results report χ²/dof, residual sign runs and

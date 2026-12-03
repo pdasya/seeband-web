@@ -588,3 +588,23 @@ def test_reusing_mu_for_a_change_of_weight_or_amplitude_gives_the_same_curves_to
         for q in fresh:
             np.testing.assert_array_equal(reused[q], fresh[q])
     assert len(cached._potentials) == 1
+
+
+@pytest.mark.parametrize("scattering", ["acPh", "dis", "acPhDis"])
+def test_two_valence_bands_of_different_valley_counts_have_an_exact_twin(scattering):
+    """MIXED's VBs have 2 and 3 valleys: only N^(2/3)·m and the prefactor enter, so swapping
+    which edge carries the 3 valleys gives the same curves."""
+    fit = _engine_fit(MIXED, scattering=scattering)
+    point = {k: v for k, v in TRUE.items() if k in fit.start} | {
+        k: v for k, v in TRUE.items() if k.endswith("crossover_ratio") and scattering == "acPhDis"
+    }
+    point = dict(fit.start) | point
+    (twin,) = fit.valley_twins(point)
+    assert twin["b3.edge_offset_k"] == pytest.approx(-point["b3.edge_offset_k"])
+    assert twin["fermi_energy"] == pytest.approx(point["fermi_energy"] - point["b3.edge_offset_k"])
+    assert twin["b1.mass_me"] == pytest.approx(
+        point["b1.mass_me"] * point["b3.mass_ratio"] * (3 / 2) ** (2 / 3)
+    )
+    before, after = fit.predict(point), fit.predict(twin)
+    for q in before:
+        np.testing.assert_allclose(after[q], before[q], rtol=1e-12)

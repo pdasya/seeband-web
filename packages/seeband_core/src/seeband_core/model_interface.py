@@ -421,7 +421,9 @@ class FitRequest:
     `relative_errors`, `budget_s`, `starts` and `seed` are for `fit-engine-v1` only: the relative
     error ε of each quantity (a quantity left out takes its default, see `fit_engine`), the time
     budget shared by all starts in seconds, the number of Latin-hypercube starts and their seed.
-    None takes the engine's defaults.
+    None takes the engine's defaults. `measured_points` gives, for interpolated data, how many
+    measured points each quantity has in the fit range: the fit then counts that quantity as that
+    many points, not as the interpolated ones, which are not independent measurements.
     """
 
     fit_mode: str
@@ -441,6 +443,7 @@ class FitRequest:
     budget_s: float | None = None
     starts: int | None = None
     seed: int | None = None
+    measured_points: Mapping[Quantity, int] | None = None
 
 
 @dataclass(frozen=True)
@@ -580,7 +583,10 @@ class FitAlternative:
 class EngineReport:
     """What `fit-engine-v1` did, so that a run can be repeated exactly and judged.
 
-    `errors` holds ε (relative) or σ in SI units (absolute) for each quantity. `chi2`, `dof` and
+    `errors` holds ε (relative) or σ in SI units (absolute) for each quantity. A relative model
+    takes σ² = (ε·ŷ)² + a² with `error_floors` a in SI units and ŷ the best solution's curve
+    (`sigma_from` "model"); the errors are treated as independent on every point, not as a
+    systematic error between laboratories. `chi2`, `dof` and
     `reduced_chi2` (χ²/dof, None without degrees of freedom) are under that error model.
     `relabelled` says the best solution was mapped to the model's canonical labelling.
     `alternatives` lists other minima within `delta_chi2` of the best, and `varies_between_minima`
@@ -618,6 +624,8 @@ class EngineReport:
     alternatives: tuple[FitAlternative, ...]
     varies_between_minima: tuple[str, ...]
     span_between_minima: Mapping[str, tuple[float, float]] = field(default_factory=dict)
+    error_floors: Mapping[Quantity, float] = field(default_factory=dict)
+    sigma_from: Literal["model", "stated"] = "stated"
     multistart_incomplete: bool = False
     refinements_outside_domain: int = 0
 

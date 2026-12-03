@@ -88,6 +88,9 @@ export function fitRequest(
   }
 
   const measurements: FitRequest["measurements"] = {};
+  // Interpolated points are not independent measurements: the shared engine counts each quantity
+  // as its measured points in the range.
+  const measuredPoints: Partial<Record<Quantity, number>> = {};
   const notInterpolated: Quantity[] = [];
   const noPoints: Quantity[] = [];
   let extrapolated = false;
@@ -104,6 +107,16 @@ export function fitRequest(
         values: [...data.values],
       };
       extrapolated ||= data.extrapolated;
+      const measured = state.data[quantity]?.measurement.temperature_k.filter(
+        (t) => t >= minK && t <= maxK,
+      ).length;
+      if (
+        state.interpolation.enabled &&
+        measured !== undefined &&
+        measured > 0
+      ) {
+        measuredPoints[quantity] = measured;
+      }
     }
   }
   if (notInterpolated.length > 0) {
@@ -165,6 +178,9 @@ export function fitRequest(
           }),
       extrapolated,
       measurements,
+      ...(isThreeBand(selection) && Object.keys(measuredPoints).length > 0
+        ? { measured_points: measuredPoints }
+        : {}),
     },
   };
 }

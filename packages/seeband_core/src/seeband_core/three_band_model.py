@@ -518,6 +518,9 @@ class ThreeBandModel:
             raise ValueError("The time budget must be finite and positive")
         if request.starts is not None and not 0 <= request.starts <= _MAX_STARTS:
             raise ValueError(f"The number of starts must be between 0 and {_MAX_STARTS}")
+        for quantity, count in (request.measured_points or {}).items():
+            if quantity not in fit_mode.quantities or not count >= 1:
+                raise ValueError(f"Measured points of {quantity} must be a positive count")
         data = {
             q: (
                 np.asarray(request.measurements[q].temperature_k, dtype=float),
@@ -669,10 +672,9 @@ class _EngineFit:
         """The same curves with the bands of each (type, valleys) class ordered by edge.
 
         Within a class, the band whose edge lies nearest the gap comes first: the highest valence
-        edge, the lowest conduction edge. Reordering is an exact reparametrisation: the Fermi
-        energy and edges shift with the new band 1, masses and weights rescale to it, and the
-        amplitude keeps each band's conductivity prefactor. It is used only where the curves
-        agree to `_TWIN_RTOL` with every parameter the fit holds unchanged.
+        edge, the lowest conduction edge. Reordering is an exact reparametrisation (`_relabel`). It
+        is used only where the curves agree to `_TWIN_RTOL` with every parameter the fit holds
+        unchanged.
         """
         assert self.structure is not None
         types, valleys = self.structure.types, self.structure.valleys
@@ -686,27 +688,66 @@ class _EngineFit:
                 order[position] = band
         if order == list(range(BANDS)):
             return values
+        mapped = self._relabel(values, order)
+        return values if mapped is None else mapped
+
+    def valley_twins(self, values: Mapping[str, float]) -> list[dict[str, float]]:
+        """Exact twins that swap two bands of one type and different valley counts.
+
+        A band enters the curves only through N^(2/3)·m and its conductivity prefactor, so the data
+        cannot tell which of two such bands has the extra valleys. Each twin has the same curves
+        to `_TWIN_RTOL`; it may lie outside the bounds, which say nothing about which is right.
+        """
+        assert self.structure is not None
+        types, valleys = self.structure.types, self.structure.valleys
+        twins = []
+        for i in range(BANDS):
+            for j in range(i + 1, BANDS):
+                if types[i] != types[j] or valleys[i] == valleys[j]:
+                    continue
+                order = list(range(BANDS))
+                order[i], order[j] = j, i
+                twin = self._relabel(values, order)
+                if twin is not None:
+                    twins.append(twin)
+        return twins
+
+    def _relabel(self, values: Mapping[str, float], order: list[int]) -> dict[str, float] | None:
+        """Position p takes band order[p]'s edge, N^(2/3)·m and conductivity prefactor.
+
+        The Fermi energy and edges shift with the new band 1, the masses keep N^(2/3)·m of the band
+        they take, and the amplitude and weights keep each band's prefactor A·(N/N₁)·b·m₁/m.
+        None when the curves differ by more than `_TWIN_RTOL`, as when the fit holds a parameter
+        the map would change, or when there are no curves there.
+        """
+        assert self.structure is not None
+        n = [float(v) for v in self.structure.valleys]
+        edges = [0.0, float(values["b2.edge_offset_k"]), float(values["b3.edge_offset_k"])]
         m1 = float(values["b1.mass_me"])
         masses = [m1, m1 * float(values["b2.mass_ratio"]), m1 * float(values["b3.mass_ratio"])]
         weights = [1.0, float(values.get("b2.weight", 1.0)), float(values.get("b3.weight", 1.0))]
         amplitude_name = _AMPLITUDE[self.scattering]
         amplitude = float(values.get(amplitude_name, 1.0))
-        prefactor = [amplitude * weights[i] * m1 / masses[i] for i in range(BANDS)]
+        dos = [n[i] ** (2 / 3) * masses[i] for i in range(BANDS)]
+        prefactor = [amplitude * n[i] / n[0] * weights[i] * m1 / masses[i] for i in range(BANDS)]
+        new_masses = [dos[order[p]] / n[p] ** (2 / 3) for p in range(BANDS)]
         first = order[0]
         new_amplitude = prefactor[first]
         mapped = dict(values)
         mapped["fermi_energy"] = float(values["fermi_energy"]) - edges[first]
-        mapped["b1.mass_me"] = masses[first]
+        mapped["b1.mass_me"] = new_masses[0]
         if amplitude_name in values:
             mapped[amplitude_name] = new_amplitude
         for position in (1, 2):
             band = order[position]
             prefix = f"b{position + 1}."
             mapped[prefix + "edge_offset_k"] = edges[band] - edges[first]
-            mapped[prefix + "mass_ratio"] = masses[band] / masses[first]
+            mapped[prefix + "mass_ratio"] = new_masses[position] / new_masses[0]
             if prefix + "weight" in values:
                 mapped[prefix + "weight"] = (
-                    prefactor[band] * masses[band] / (new_amplitude * masses[first])
+                    prefactor[band]
+                    * new_masses[position]
+                    / (new_amplitude * n[position] / n[0] * new_masses[0])
                 )
         for position in range(BANDS):
             name = f"b{position + 1}.crossover_ratio"
@@ -718,11 +759,11 @@ class _EngineFit:
         try:
             before, after = self.predict(values), self.predict(mapped)
         except OutsideDomain:
-            return values
+            return None
         for q in before:
             scale = float(np.max(np.abs(before[q]))) or 1.0
             if not float(np.max(np.abs(after[q] - before[q]))) <= _TWIN_RTOL * scale:
-                return values
+                return None
         return mapped
 
     def run(self) -> FitResult:
@@ -734,6 +775,7 @@ class _EngineFit:
             temperatures={q: t for q, (t, _) in self.data.items()},
             predict=self.predict,
             canonical=self.canonical,
+            measured=self.request.measured_points,
         )
         outcome = run_engine(problem, self.options)
         best = outcome.best
@@ -743,13 +785,21 @@ class _EngineFit:
         # The best solution's own status: `budget_reached` only when the budget cut it. Starts the
         # budget left out are reported below, not as the fit's status.
         # The best is always a refined solution; a witness is never chosen as best.
-        status: FitStatus = "stalled" if best.status == "not_refined" else best.status
+        status: FitStatus = (
+            "stalled"
+            if best.status == "not_refined" or best.status == "exact_twin"
+            else best.status
+        )
         active = tuple(n for n in self.free if n in best.active)
         sigma = outcome.sigma
+        weight = outcome.point_weight
 
         def whitened(parameters: Mapping[str, float]) -> dict[Quantity, np.ndarray]:
             predicted = self.predict(parameters)
-            return {q: (predicted[q] - self.data[q][1]) / sigma[q] for q in self.data}
+            return {
+                q: (predicted[q] - self.data[q][1]) / sigma[q] * weight.get(q, 1.0)
+                for q in self.data
+            }
 
         identifiability: Identifiability | None = None
         undetermined: tuple[str, ...] = ()
@@ -762,10 +812,11 @@ class _EngineFit:
                 values,
                 assessed,
                 self.bounds,
-                {q: y / sigma[q] for q, (_, y) in self.data.items()},
+                {q: y / sigma[q] * weight.get(q, 1.0) for q, (_, y) in self.data.items()},
                 domain_errors=(OutsideDomain,),
                 scale_floors={n: self.energy_floor for n in _ENERGIES if n in assessed},
                 noise_floor=1.0,
+                counts=self.request.measured_points,
             )
             undetermined = identifiability.not_determined
             weak = identifiability.weakly_identified
@@ -774,14 +825,21 @@ class _EngineFit:
                 for n, p in identifiability.by_parameter.items()
                 if p.standard_error is not None
             }
-        varies = self._varies(values, outcome.alternatives, errors)
+        # Valley-count twins have the same curves exactly, so they are alternatives the search
+        # need not find: the data cannot say which band has the extra valleys.
+        twins = tuple(
+            Solution(t, best.chi2, "exact_twin", None, (), 0, best.start)
+            for t in self.valley_twins(values)
+        )
+        alternatives = (*outcome.alternatives, *twins)
+        varies = self._varies(values, alternatives, errors)
         undetermined = tuple(dict.fromkeys((*undetermined, *varies)))
         # Where minima disagree, a local standard error understates what the data leave open: the
         # span between minima is reported instead.
         span = {
             n: (
-                min(float(values[n]), *(float(a.values[n]) for a in outcome.alternatives)),
-                max(float(values[n]), *(float(a.values[n]) for a in outcome.alternatives)),
+                min(float(values[n]), *(float(a.values[n]) for a in alternatives)),
+                max(float(values[n]), *(float(a.values[n]) for a in alternatives)),
             )
             for n in varies
         }
@@ -827,14 +885,17 @@ class _EngineFit:
             weak=weak,
             fermi_energy_in_gap_of_bands=in_gap,
         )
-        chi2_by_quantity = {q: float(np.sum((d / sigma[q]) ** 2)) for q, d in final.items()}
+        chi2_by_quantity = {
+            q: float(np.sum((d / sigma[q] * weight.get(q, 1.0)) ** 2)) for q, d in final.items()
+        }
         adequacy = {}
         for q, d in final.items():
             order = np.argsort(self.data[q][0], kind="stable")
             runs, expected, z = runs_test(np.asarray(d)[order])
             if chi2_by_quantity[q] <= _EXACT_CHI2_PER_POINT * len(d):
                 z = None  # the signs of round-off carry no information
-            adequacy[q] = QuantityAdequacy(chi2_by_quantity[q], len(d), runs, expected, z)
+            counted = min(len(d), (self.request.measured_points or {}).get(q, len(d)))
+            adequacy[q] = QuantityAdequacy(chi2_by_quantity[q], counted, runs, expected, z)
         dof = outcome.dof
         report = EngineReport(
             error_model=self.errors.kind,
@@ -842,6 +903,8 @@ class _EngineFit:
             relative_floor_fraction=RELATIVE_FLOOR_FRACTION
             if self.errors.kind == "relative"
             else None,
+            error_floors={q: self.errors.floor(q, y) for q, (_, y) in self.data.items()},
+            sigma_from="model" if self.errors.kind == "relative" else "stated",
             chi2=best.chi2,
             dof=dof,
             reduced_chi2=best.chi2 / dof if dof > 0 else None,
@@ -858,8 +921,7 @@ class _EngineFit:
             relabelled=best.relabelled,
             delta_chi2=ALTERNATIVE_DELTA_CHI2 * max(1.0, best.chi2 / max(dof, 1)),
             alternatives=tuple(
-                FitAlternative(dict(s.values), s.chi2, s.status, s.start)
-                for s in outcome.alternatives
+                FitAlternative(dict(s.values), s.chi2, s.status, s.start) for s in alternatives
             ),
             varies_between_minima=varies,
             span_between_minima=span,

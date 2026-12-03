@@ -448,9 +448,13 @@ positive bounds, weights and crossover ratios nonnegative ones; edges and the
 Fermi energy are signed. A solver exit that fails the stationarity check of
 the verified fit ends as `stalled`. The objective divides each residual by the
 stated error of its point. By default that is relative, `relative_errors`
-(S 0.05, ρ 0.05, R_H 0.10 of each value, with a floor of 1 % of the
-quantity's largest magnitude), from round-robin ranges, not from a sample; a
-quantity left out takes its default. `error_scales` instead gives absolute
+(S 0.05, ρ 0.05, R_H 0.10 of the model's value, added in quadrature to an
+absolute floor: 1 µV/K for S, 2 % of the largest |R_H|, and at least 1 % of
+the largest magnitude times ε; `diagnostics.engine.error_floors`), from
+round-robin ranges, not from a sample; a quantity left out takes its default.
+The errors are treated as independent on every point. With interpolated data,
+`measured_points` gives each quantity's measured point count in the range,
+and the quantity counts as that many points. `error_scales` instead gives absolute
 errors in SI units for every quantity of the mode (`missing_error_scale`
 otherwise), and both at once is `error_model_conflict`. The engine refines
 the start and `starts` Latin-hypercube points (default 8, up to 64, seed
@@ -461,7 +465,9 @@ with the best point reached. When it only leaves starts or refinements out, the
 status is the best solution's own and `message` says a better minimum may
 exist; `starts_not_reached` and `refinements_not_reached` count them.
 `diagnostics.bound_limited` lists the active bounds whose descent direction
-points out of the box (#325). `accepted` records `error_model`, `errors`, `budget_s`, `starts` and
+points out of the box and past which χ² would fall by at least 1 (#325). Two
+bands of one type and different valley counts are an exact twin, listed among
+the alternatives as `exact_twin`. `accepted` records `error_model`, `errors`, `budget_s`, `starts` and
 `seed`; `diagnostics.engine` holds χ², dof, χ²/dof, each quantity's χ² and
 residual sign runs, the start counts, whether the result was relabelled, and
 alternative minima within the stated Δχ²; `diagnostics.objectives` gives the

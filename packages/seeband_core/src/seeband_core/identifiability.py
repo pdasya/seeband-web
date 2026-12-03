@@ -73,6 +73,7 @@ def assess(
     domain_errors: tuple[type[Exception], ...] = (),
     scale_floors: Mapping[str, float] | None = None,
     noise_floor: float | None = None,
+    counts: Mapping[Quantity, int] | None = None,
 ) -> Identifiability:
     """Assess `names` at `values`. `residuals` returns model minus data for each quantity.
 
@@ -84,11 +85,16 @@ def assess(
     `noise_floor` is for residuals already divided by their stated errors (`fit_engine`): each
     quantity's noise is then at least that floor, so the errors are the stated ones scaled up by
     the residuals where those are larger, never scaled down, and noise-free data still get them.
+
+    `counts` gives the number of points each quantity counts as, where that is fewer than its
+    residuals (interpolated data, weighted by the caller to that count).
     """
     base = dict(values)
     at_values = residuals(base)
     quantities = tuple(at_values)
-    counts = {q: len(at_values[q]) for q in quantities}
+    counts = {
+        q: min(len(at_values[q]), (counts or {}).get(q, len(at_values[q]))) for q in quantities
+    }
     total = sum(counts.values())
     names = list(names)
     dof = total - len(names)

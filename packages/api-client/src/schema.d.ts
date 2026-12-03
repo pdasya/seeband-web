@@ -767,7 +767,10 @@ export interface components {
          * EngineReport
          * @description What `fit-engine-v1` did, so that a run can be repeated exactly and judged.
          *
-         *     `errors` holds ε (relative) or σ in SI units (absolute) for each quantity. `chi2`, `dof` and
+         *     `errors` holds ε (relative) or σ in SI units (absolute) for each quantity. A relative model
+         *     takes σ² = (ε·ŷ)² + a² with `error_floors` a in SI units and ŷ the best solution's curve
+         *     (`sigma_from` "model"); the errors are treated as independent on every point, not as a
+         *     systematic error between laboratories. `chi2`, `dof` and
          *     `reduced_chi2` (χ²/dof, None without degrees of freedom) are under that error model.
          *     `relabelled` says the best solution was mapped to the model's canonical labelling.
          *     `alternatives` lists other minima within `delta_chi2` of the best, and `varies_between_minima`
@@ -838,6 +841,16 @@ export interface components {
                     number
                 ];
             };
+            /** Error Floors */
+            error_floors?: {
+                [key: string]: number;
+            };
+            /**
+             * Sigma From
+             * @default stated
+             * @enum {string}
+             */
+            sigma_from?: "model" | "stated";
             /**
              * Multistart Incomplete
              * @default false
@@ -916,9 +929,12 @@ export interface components {
          *     Three bands, `model` `tpb` with `band_composition_v1`, fit with `fit-engine-v1` only: one
          *     bounded least-squares problem over every quantity of the mode, each residual divided by the
          *     stated error of its point. The error is relative by default, `relative_errors` (S 0.05,
-         *     rho 0.05, R_H 0.10 of each value, with a floor of 1 % of the quantity's largest magnitude); a
-         *     quantity left out takes its default. `error_scales` instead gives absolute errors in SI units,
-         *     for every quantity of the mode. The engine refines the researcher's start and `starts`
+         *     rho 0.05, R_H 0.10 of the model's value, added in quadrature to an absolute floor: 1 µV/K for
+         *     S, 2 % of the largest |R_H|, and 1 % of the largest magnitude times ε); a quantity left out
+         *     takes its default. These errors are treated as independent on every point. With interpolated
+         *     data, `measured_points` gives each quantity's measured point count in the range, and the fit
+         *     counts the quantity as that many points. `error_scales` instead gives absolute errors in SI
+         *     units, for every quantity of the mode. The engine refines the researcher's start and `starts`
          *     Latin-hypercube points (default 8, seed `seed`, default 1) within one time budget of `budget_s`
          *     seconds (default 150), and reports `budget_reached` with the best point reached when it runs
          *     out. `accepted` records the error model, budget, starts and seed; `diagnostics.engine` holds
@@ -1039,6 +1055,10 @@ export interface components {
             starts?: number | null;
             /** Seed */
             seed?: number | null;
+            /** Measured Points */
+            measured_points?: {
+                [key: string]: number;
+            } | null;
         };
         /**
          * FitDiagnostics
@@ -1504,6 +1524,10 @@ export interface components {
             starts?: number | null;
             /** Seed */
             seed?: number | null;
+            /** Measured Points */
+            measured_points?: {
+                [key: string]: number;
+            } | null;
             /** Values */
             values: {
                 [key: string]: number;

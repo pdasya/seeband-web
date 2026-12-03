@@ -112,9 +112,12 @@ class FitApiRequest(BandInputs):
     Three bands, `model` `tpb` with `band_composition_v1`, fit with `fit-engine-v1` only: one
     bounded least-squares problem over every quantity of the mode, each residual divided by the
     stated error of its point. The error is relative by default, `relative_errors` (S 0.05,
-    rho 0.05, R_H 0.10 of each value, with a floor of 1 % of the quantity's largest magnitude); a
-    quantity left out takes its default. `error_scales` instead gives absolute errors in SI units,
-    for every quantity of the mode. The engine refines the researcher's start and `starts`
+    rho 0.05, R_H 0.10 of the model's value, added in quadrature to an absolute floor: 1 µV/K for
+    S, 2 % of the largest |R_H|, and 1 % of the largest magnitude times ε); a quantity left out
+    takes its default. These errors are treated as independent on every point. With interpolated
+    data, `measured_points` gives each quantity's measured point count in the range, and the fit
+    counts the quantity as that many points. `error_scales` instead gives absolute errors in SI
+    units, for every quantity of the mode. The engine refines the researcher's start and `starts`
     Latin-hypercube points (default 8, seed `seed`, default 1) within one time budget of `budget_s`
     seconds (default 150), and reports `budget_reached` with the best point reached when it runs
     out. `accepted` records the error model, budget, starts and seed; `diagnostics.engine` holds
@@ -173,6 +176,10 @@ class FitApiRequest(BandInputs):
     budget_s: Annotated[float, Field(gt=0, le=MAX_BUDGET_S)] | None = None
     starts: Annotated[int, Field(ge=0, le=MAX_STARTS)] | None = None
     seed: Annotated[int, Field(ge=0, le=2**32 - 1)] | None = None
+    measured_points: (
+        Annotated[dict[Quantity, Annotated[int, Field(ge=1)]], *bounded(len(get_args(Quantity)))]
+        | None
+    ) = None
 
     @model_validator(mode="after")
     def _range_is_ordered(self) -> Self:
@@ -585,7 +592,14 @@ def _to_core_request(body: FitApiRequest, max_points: int) -> tuple[str, FitRequ
                 "Only fit-engine-v1 takes it",
                 [name],
             )
-            for name in ("error_scales", "relative_errors", "budget_s", "starts", "seed")
+            for name in (
+                "error_scales",
+                "relative_errors",
+                "budget_s",
+                "starts",
+                "seed",
+                "measured_points",
+            )
             if getattr(body, name) is not None
         ]
     else:
@@ -648,6 +662,7 @@ def _to_core_request(body: FitApiRequest, max_points: int) -> tuple[str, FitRequ
         budget_s=body.budget_s,
         starts=body.starts,
         seed=body.seed,
+        measured_points=body.measured_points,
     )
 
 

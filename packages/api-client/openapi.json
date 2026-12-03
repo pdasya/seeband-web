@@ -9792,6 +9792,29 @@
             "type": "object",
             "title": "Span Between Minima"
           },
+          "error_floors": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "propertyNames": {
+              "enum": [
+                "seebeck",
+                "resistivity",
+                "hall"
+              ]
+            },
+            "type": "object",
+            "title": "Error Floors"
+          },
+          "sigma_from": {
+            "type": "string",
+            "enum": [
+              "model",
+              "stated"
+            ],
+            "title": "Sigma From",
+            "default": "stated"
+          },
           "multistart_incomplete": {
             "type": "boolean",
             "title": "Multistart Incomplete",
@@ -9827,7 +9850,7 @@
           "varies_between_minima"
         ],
         "title": "EngineReport",
-        "description": "What `fit-engine-v1` did, so that a run can be repeated exactly and judged.\n\n`errors` holds ε (relative) or σ in SI units (absolute) for each quantity. `chi2`, `dof` and\n`reduced_chi2` (χ²/dof, None without degrees of freedom) are under that error model.\n`relabelled` says the best solution was mapped to the model's canonical labelling.\n`alternatives` lists other minima within `delta_chi2` of the best, and `varies_between_minima`\nthe free parameters that differ between the best and an alternative by more than twice their\nstandard error, or by more than 10 % where none is known.\n`starts_requested` = `starts_outside_domain` + `starts_refined` + `starts_not_reached`;\n`refinements_not_reached` counts the fine refinements of first-pass minima that the budget cut\nshort or left out, so a better minimum may exist when it or `starts_not_reached` is above 0;\n`multistart_incomplete` is then true, and no parameter is better than weakly identified.\n`refinements_outside_domain` counts first-pass minima the model has no result for on every\npoint. An alternative with status `not_refined` is a coarse minimum evaluated on every point but\nnot refined there; refining could only lower its χ². `span_between_minima` gives, for each\nparameter in `varies_between_minima`, the range over the best and the alternatives, in place of\nits standard error, which `parameter_errors` then leaves out."
+        "description": "What `fit-engine-v1` did, so that a run can be repeated exactly and judged.\n\n`errors` holds ε (relative) or σ in SI units (absolute) for each quantity. A relative model\ntakes σ² = (ε·ŷ)² + a² with `error_floors` a in SI units and ŷ the best solution's curve\n(`sigma_from` \"model\"); the errors are treated as independent on every point, not as a\nsystematic error between laboratories. `chi2`, `dof` and\n`reduced_chi2` (χ²/dof, None without degrees of freedom) are under that error model.\n`relabelled` says the best solution was mapped to the model's canonical labelling.\n`alternatives` lists other minima within `delta_chi2` of the best, and `varies_between_minima`\nthe free parameters that differ between the best and an alternative by more than twice their\nstandard error, or by more than 10 % where none is known.\n`starts_requested` = `starts_outside_domain` + `starts_refined` + `starts_not_reached`;\n`refinements_not_reached` counts the fine refinements of first-pass minima that the budget cut\nshort or left out, so a better minimum may exist when it or `starts_not_reached` is above 0;\n`multistart_incomplete` is then true, and no parameter is better than weakly identified.\n`refinements_outside_domain` counts first-pass minima the model has no result for on every\npoint. An alternative with status `not_refined` is a coarse minimum evaluated on every point but\nnot refined there; refining could only lower its χ². `span_between_minima` gives, for each\nparameter in `varies_between_minima`, the range over the best and the alternatives, in place of\nits standard error, which `parameter_errors` then leaves out."
       },
       "ErrorDetail": {
         "properties": {
@@ -10200,6 +10223,30 @@
               }
             ],
             "title": "Seed"
+          },
+          "measured_points": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 1.0
+                },
+                "propertyNames": {
+                  "enum": [
+                    "seebeck",
+                    "resistivity",
+                    "hall"
+                  ]
+                },
+                "type": "object",
+                "maxProperties": 3,
+                "minProperties": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Measured Points"
           }
         },
         "type": "object",
@@ -10212,7 +10259,7 @@
           "measurements"
         ],
         "title": "FitApiRequest",
-        "description": "What to fit.\n\n`start` holds every parameter of the mode in core units, including those of other scattering\ntypes. C and D are required only for mixed transport.\n`bounds` holds the bounds the researcher accepted for every fitted parameter that is not held,\nin core units. A request must name them all, even where they equal the description's\n`fit_bounds`, so that no fit runs on bounds nobody chose; a bound the description does not let\nchange must be sent as it stands there. `band_1_degeneracy` and `band_2_degeneracy`, the valley\nmultiplicities N1 and N2, are required by a mode with `degeneracy` for the same reason, and a\nmode without one takes only 1 or none. Accepting them says what the fit assumes, not that the\nmodel describes the sample.\n`measurements` holds each quantity of the mode, and only points from `min_temperature_k` to\n`max_temperature_k`, inclusive, enter the fit. `extrapolated` says that interpolation made up\nsome of these points, so that the result says so too.\n\n`held` names fitted parameters to keep at their start values: the fit finds only the others.\nA name the mode does not fit, for the scattering type, or every fitted parameter, is refused.\n\nThree bands, `model` `tpb` with `band_composition_v1`, fit with `fit-engine-v1` only: one\nbounded least-squares problem over every quantity of the mode, each residual divided by the\nstated error of its point. The error is relative by default, `relative_errors` (S 0.05,\nrho 0.05, R_H 0.10 of each value, with a floor of 1 % of the quantity's largest magnitude); a\nquantity left out takes its default. `error_scales` instead gives absolute errors in SI units,\nfor every quantity of the mode. The engine refines the researcher's start and `starts`\nLatin-hypercube points (default 8, seed `seed`, default 1) within one time budget of `budget_s`\nseconds (default 150), and reports `budget_reached` with the best point reached when it runs\nout. `accepted` records the error model, budget, starts and seed; `diagnostics.engine` holds\nχ², χ²/dof, residual runs per quantity, the start counts, and other minima within the stated\nΔχ². Other algorithms take none of these. Three bands have no ionized scattering, refused\nwith `three_band_ionized_unavailable`, and no stability diagnostics.",
+        "description": "What to fit.\n\n`start` holds every parameter of the mode in core units, including those of other scattering\ntypes. C and D are required only for mixed transport.\n`bounds` holds the bounds the researcher accepted for every fitted parameter that is not held,\nin core units. A request must name them all, even where they equal the description's\n`fit_bounds`, so that no fit runs on bounds nobody chose; a bound the description does not let\nchange must be sent as it stands there. `band_1_degeneracy` and `band_2_degeneracy`, the valley\nmultiplicities N1 and N2, are required by a mode with `degeneracy` for the same reason, and a\nmode without one takes only 1 or none. Accepting them says what the fit assumes, not that the\nmodel describes the sample.\n`measurements` holds each quantity of the mode, and only points from `min_temperature_k` to\n`max_temperature_k`, inclusive, enter the fit. `extrapolated` says that interpolation made up\nsome of these points, so that the result says so too.\n\n`held` names fitted parameters to keep at their start values: the fit finds only the others.\nA name the mode does not fit, for the scattering type, or every fitted parameter, is refused.\n\nThree bands, `model` `tpb` with `band_composition_v1`, fit with `fit-engine-v1` only: one\nbounded least-squares problem over every quantity of the mode, each residual divided by the\nstated error of its point. The error is relative by default, `relative_errors` (S 0.05,\nrho 0.05, R_H 0.10 of the model's value, added in quadrature to an absolute floor: 1 µV/K for\nS, 2 % of the largest |R_H|, and 1 % of the largest magnitude times ε); a quantity left out\ntakes its default. These errors are treated as independent on every point. With interpolated\ndata, `measured_points` gives each quantity's measured point count in the range, and the fit\ncounts the quantity as that many points. `error_scales` instead gives absolute errors in SI\nunits, for every quantity of the mode. The engine refines the researcher's start and `starts`\nLatin-hypercube points (default 8, seed `seed`, default 1) within one time budget of `budget_s`\nseconds (default 150), and reports `budget_reached` with the best point reached when it runs\nout. `accepted` records the error model, budget, starts and seed; `diagnostics.engine` holds\nχ², χ²/dof, residual runs per quantity, the start counts, and other minima within the stated\nΔχ². Other algorithms take none of these. Three bands have no ionized scattering, refused\nwith `three_band_ionized_unavailable`, and no stability diagnostics.",
         "examples": [
           {
             "band_1_degeneracy": 1.0,
@@ -11219,6 +11266,30 @@
               }
             ],
             "title": "Seed"
+          },
+          "measured_points": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 1.0
+                },
+                "propertyNames": {
+                  "enum": [
+                    "seebeck",
+                    "resistivity",
+                    "hall"
+                  ]
+                },
+                "type": "object",
+                "maxProperties": 3,
+                "minProperties": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Measured Points"
           },
           "values": {
             "additionalProperties": {

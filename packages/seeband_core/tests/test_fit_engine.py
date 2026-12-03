@@ -1,8 +1,11 @@
 """The shared fit engine (`fit-engine-v1`): error model, starts, budget and alternatives."""
 
+from dataclasses import replace
+
 import numpy as np
 import pytest
 from seeband_core.fit_engine import (
+    FLOOR_FRACTIONS,
     RELATIVE_FLOOR_FRACTION,
     EngineOptions,
     FitProblem,
@@ -16,11 +19,31 @@ from seeband_core.model_interface import Bounds
 T = np.linspace(100.0, 800.0, 30)
 
 
-def test_relative_errors_have_a_floor_near_zero():
-    model = error_model(("hall",), relative={"hall": 0.1})
+def test_relative_errors_add_an_absolute_floor_in_quadrature():
+    model = error_model(("hall", "seebeck", "resistivity"))
     y = np.array([-2.0, -1e-9, 0.0, 1.0])
-    sigma = model.sigma("hall", y)
-    np.testing.assert_allclose(sigma, 0.1 * np.maximum(np.abs(y), RELATIVE_FLOOR_FRACTION * 2.0))
+    # R_H: 2 % of its largest value, a Hall misalignment of that order.
+    np.testing.assert_allclose(
+        model.sigma("hall", y), np.sqrt((0.1 * y) ** 2 + (FLOOR_FRACTIONS["hall"] * 2.0) ** 2)
+    )
+    # S: 1 µV/K, unless ε·f·max|S| is larger.
+    s = np.array([2e-4, 1e-8, -5e-5])
+    np.testing.assert_allclose(model.sigma("seebeck", s), np.sqrt((0.05 * s) ** 2 + 1e-12))
+    # ρ never changes sign: only the small relative floor.
+    rho = np.array([1e-5, 2e-5])
+    floor = 0.05 * RELATIVE_FLOOR_FRACTION * 2e-5
+    np.testing.assert_allclose(
+        model.sigma("resistivity", rho), np.sqrt((0.05 * rho) ** 2 + floor**2)
+    )
+
+
+def test_sigma_follows_the_model_with_the_floor_from_the_data():
+    model = error_model(("seebeck",))
+    data = np.array([1e-4, 2e-4])
+    curve = np.array([1.5e-4, 1.5e-4])
+    np.testing.assert_allclose(
+        model.sigma("seebeck", curve, data), np.sqrt((0.05 * curve) ** 2 + 1e-12)
+    )
 
 
 def test_the_default_relative_errors_are_the_round_robin_ranges():
@@ -187,3 +210,18 @@ def test_a_solution_held_by_a_bound_is_not_relabelled():
     held = Solution({"a": 1.0, "b": 0.5}, 0.0, "converged", 0.0, ("a",), 1, "start")
     coordinates = _Coordinates(problem.free, bounds)
     assert _canonical(held, problem, coordinates, lambda v: np.zeros(1)) is held
+
+
+def test_interpolated_points_count_as_the_measured_ones():
+    def predict(v):
+        return v["a"] * T * 1e-6
+
+    y = predict({"a": 2.0}) * (1 + 0.03 * np.sin(np.arange(T.size)))
+    plain = _problem(predict, {"a": 1.0}, {"a": Bounds(0.1, 5.0)}, y)
+    options = EngineOptions(error_model(("seebeck",)), budget_s=60, starts=2)
+    full = run(plain, options)
+    counted = run(replace(plain, measured={"seebeck": 6}), options)
+    assert counted.points == 6 and full.points == T.size
+    assert counted.point_weight["seebeck"] == pytest.approx(np.sqrt(6 / T.size))
+    assert counted.best.values["a"] == pytest.approx(full.best.values["a"], rel=1e-6)
+    assert counted.best.chi2 == pytest.approx(full.best.chi2 * 6 / T.size, rel=1e-6)

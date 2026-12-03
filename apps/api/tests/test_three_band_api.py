@@ -231,6 +231,7 @@ def test_a_fit_runs_the_engine_and_reports_its_algorithm(client: TestClient) -> 
         ({"algorithm": "joint-least-squares-v1"}, "unsupported_algorithm"),
         ({"budget_s": 500.0}, "less_than_equal"),
         ({"starts": -1}, "greater_than_equal"),
+        ({"measured_points": {"seebeck": 0}}, "greater_than_equal"),
         ({"scattering": "ionized"}, "three_band_ionized_unavailable"),
         ({"bounds": FIT_BOUNDS | {"b2.mass_ratio": {"lower": -1.0, "upper": 20.0}}}, None),
         ({"bounds": {k: v for k, v in FIT_BOUNDS.items() if k != "A"}}, "missing_bounds"),
@@ -337,3 +338,11 @@ def test_errors_belong_to_the_mode_and_the_engine(client: TestClient) -> None:
     )
     assert response.status_code == 422
     assert "error_scales_not_in_algorithm" in {d["code"] for d in response.json()["details"]}
+
+
+def test_interpolated_data_count_as_their_measured_points(client: TestClient) -> None:
+    response = client.post("/api/fit", json=fit(measured_points={"seebeck": 5, "resistivity": 5}))
+    assert response.status_code == 200, response.text
+    engine = events(response)[-1]["result"]["diagnostics"]["engine"]
+    assert engine["adequacy"]["seebeck"]["points"] == 5
+    assert engine["adequacy"]["hall"]["points"] == len(measured()["hall"]["values"])

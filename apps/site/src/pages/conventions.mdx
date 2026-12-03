@@ -299,12 +299,18 @@ engine that every band model will move to (fit redesign, phase 1). It
 minimises
 $\chi^2=\sum_q\sum_k\left[(y^{\rm model}_{qk}-y^{\rm meas}_{qk})/\sigma_{qk}\right]^2$
 over every measured quantity $q$ of the mode, within the researcher's bounds.
-By default the error of a point is relative,
-$\sigma_{qk}=\varepsilon_q\max(|y_{qk}|, 0.01\max_k|y_{qk}|)$, with
+By default the error of a point is relative to the model's value
+$\hat y_{qk}$, with an absolute floor $a_q$ added in quadrature,
+$\sigma_{qk}^2=(\varepsilon_q\hat y_{qk})^2+a_q^2$, with
 $\varepsilon$ = 5 % for S, 5 % for ρ and 10 % for $R_H$: the ranges that
 round-robin measurements found (Naithani et al., Phys. Rev. Applied 24, 044085,
-2025), not values from any sample here. The floor keeps an $R_H$ near its sign
-change from weighing like an exact point. A request may set its own
+2025), not values from any sample here. The floor is 1 µV/K for S, of the order
+of thermocouple offsets, and 2 % of the largest $|R_H|$, of the order of a Hall
+misalignment voltage; for ρ, and at least for the others, it is
+$0.01\,\varepsilon_q\max_k|y_{qk}|$. It keeps S or $R_H$ near a sign change
+from weighing like an exact point. The search weighs by the measured values,
+and the best result is then reweighted once by its own curves and refined
+again, since weights from the data would favour low measured values. A request may set its own
 $\varepsilon_q$, or absolute errors in SI units for every quantity instead; the
 fit records the error model it used. $\chi^2/\text{dof}$ near 1 then means
 that the residuals are as large as the stated errors, and the fit reports it
@@ -341,8 +347,10 @@ assessment uses the same whitened residuals, with the errors at least the
 stated ones and scaled up by $\sqrt{\chi^2_q/n_q \cdot n/(n-p)}$ for each
 quantity $q$ where that is above 1, so noise-free data still get the stated
 errors. These errors treat the stated 5/5/10 % as independent on every point,
-so they shrink as $1/\sqrt{n}$ with more points, including interpolated ones,
-while a systematic error between laboratories would not. Its standard errors are
+so they shrink as $1/\sqrt{n}$ with more points, while a systematic error
+between laboratories, such as geometry or calibration, would not: they are
+not that error. Interpolated data count as the measured points in the range,
+not as the interpolated ones, so interpolating does not shrink them. Its standard errors are
 reported with the values; they are local Gauss–Newton estimates, not
 confidence intervals. When a parameter is rank-deficient, has a relative error
 above 100 %, or sits elsewhere at an alternative minimum by more than twice its
