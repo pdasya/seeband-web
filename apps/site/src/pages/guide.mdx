@@ -276,7 +276,9 @@ from its start or not assessed; held, for a parameter you locked; fixed, as the
 degeneracies are; or not fitted yet, or not fitted because the fit failed. None
 of these says that a value is right.
 
-A TPB fit, which uses the shared fit engine, adds three things. A **χ²/dof**
+TPB and SPB fits run on the shared fit engine, and their results add three
+things. DPB fits keep the verified method until the engine can fit them within
+its time budget. A **χ²/dof**
 tile gives χ² under the stated errors over its degrees of freedom. Well below 1
 (under 0.5), the residuals are smaller than those errors, which are typical
 spreads, not this sample's noise; well above 1 (over 2), the model or those

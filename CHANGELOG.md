@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- The app sends SPB fits to the shared fit engine, `fit-engine-v1`, so their
+  results show the χ²/dof tile, the ± or range column and Other solutions, as
+  TPB results do. With interpolation on, an SPB request names the measured
+  points of each quantity, as TPB's does. DPB fits stay on
+  `verified-sequential-v2` until the explicit DPB μ(T) solve is fast enough for
+  the 150 s budget. Session files with an SPB or explicit DPB fit by the engine
+  open with their result; a legacy DPB file naming the engine is still
+  refused. No calculated value changes.
 - Fit redesign, phase 2: SPB and explicit DPB can be fitted with
   `fit-engine-v1`, the engine three bands use, by sending
   `algorithm: "fit-engine-v1"`; `verified-sequential-v2` stays the default and

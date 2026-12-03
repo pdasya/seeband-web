@@ -20,6 +20,7 @@ import {
   fitData,
   hasOpenUnitDoubt,
   type Quantity,
+  type Selection,
   type SessionState,
 } from "@/session/store";
 
@@ -48,6 +49,18 @@ export type FitBlocker =
 
 /** Blockers that come from the request as it is, and so before it is built. */
 type InputBlocker = Exclude<FitBlocker, { reason: "start_outside_bounds" }>;
+
+/**
+ * The method the app asks for. Three bands and SPB fit by the shared engine. DPB stays on the
+ * verified method until its explicit μ(T) solve is fast enough for the engine's time budget.
+ */
+export function fitAlgorithm(
+  selection: Pick<Selection, "model">,
+): "fit-engine-v1" | "verified-sequential-v2" {
+  return isThreeBand(selection) || selection.model === "spb"
+    ? "fit-engine-v1"
+    : "verified-sequential-v2";
+}
 
 /** A request for the current values, or why there can be none. */
 export function fitRequest(
@@ -151,12 +164,10 @@ export function fitRequest(
       ),
   );
 
+  const algorithm = fitAlgorithm(selection);
   return {
     request: {
-      // Three bands fit only by the shared engine, SPB and DPB by the verified method.
-      algorithm: isThreeBand(selection)
-        ? "fit-engine-v1"
-        : "verified-sequential-v2",
+      algorithm,
       model: model.id,
       ...bandInputs(selection),
       fit_mode: mode.id,
@@ -175,7 +186,8 @@ export function fitRequest(
           }),
       extrapolated,
       measurements,
-      ...(isThreeBand(selection) && Object.keys(measuredPoints).length > 0
+      ...(algorithm === "fit-engine-v1" &&
+      Object.keys(measuredPoints).length > 0
         ? { measured_points: measuredPoints }
         : {}),
     },

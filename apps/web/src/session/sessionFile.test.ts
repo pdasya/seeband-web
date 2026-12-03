@@ -731,8 +731,33 @@ test.each([
   },
 );
 
+test.each([
+  ["spb", "fit-engine-v1", true],
+  ["spb", "joint-least-squares-v1", false],
+] as const)(
+  "an %s file whose fit used %s opens: %s",
+  async (model, algorithm, opens) => {
+    const state = session();
+    state.selection = { ...state.selection, model, fitMode: "spb_s" };
+    const file = await sessionFile(state, VERSIONS, () => REQUEST);
+    const copy = structuredClone(file);
+    copy.content.fit = {
+      request: { ...REQUEST, model, fit_mode: "spb_s" },
+      result: { ...RESULT, algorithm, status: "not_determined" },
+    };
+    copy.checksum = await checksum(copy.content);
+    const loaded = await readSessionFile(JSON.stringify(copy));
+    expect("session" in loaded).toBe(opens);
+    if ("session" in loaded) {
+      expect(restoredSession(loaded.session.content).result?.algorithm).toBe(
+        algorithm,
+      );
+    }
+  },
+);
+
 test.each(["joint-least-squares-v1", "fit-engine-v1"] as const)(
-  "a two-band file whose fit used the three-band method %s is refused",
+  "a legacy two-band file whose fit used %s is refused",
   async (algorithm) => {
     const file = await sessionFile(session(), VERSIONS, () => REQUEST);
     const copy = structuredClone(file);
