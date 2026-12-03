@@ -127,7 +127,9 @@ def test_finite_wrong_root_is_rejected_with_its_density_residual(monkeypatch):
     monkeypatch.setattr(
         mm,
         "brentq_lanes",
-        lambda f, a, *args, **kwargs: LaneRoots(np.zeros(len(a)), np.full(len(a), "")),
+        lambda f, a, *args, **kwargs: LaneRoots(
+            np.zeros(len(a)), np.full(len(a), ""), np.zeros(len(a)), 256
+        ),
     )
     with pytest.raises(mm.ChemicalPotentialError) as caught:
         mm.spb_chemPot_vs_temp(np.array([300.0]), 1.0, 100.0)
@@ -138,7 +140,7 @@ def test_finite_wrong_root_is_rejected_with_its_density_residual(monkeypatch):
 
 def test_iteration_failure_is_a_chemical_potential_error(monkeypatch):
     def fail_solver(f, a, *args, **kwargs):
-        return LaneRoots(np.full(len(a), np.nan), np.full(len(a), "maxiter"))
+        return LaneRoots(np.full(len(a), np.nan), np.full(len(a), "maxiter"), np.zeros(len(a)), 256)
 
     monkeypatch.setattr(mm, "brentq_lanes", fail_solver)
     with pytest.raises(mm.ChemicalPotentialError) as caught:

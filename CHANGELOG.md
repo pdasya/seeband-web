@@ -8,6 +8,14 @@
   parabolic band". The model id `tpb`, sessions and exports are unchanged. No
   calculated number changes.
 
+- Core: the three-band (TPB) μ(T) solve, `band_composition.chemical_potentials`,
+  also solves all temperatures at once with `lane_roots.brentq_lanes`, and
+  sums its populations with a row form of SciPy's `logsumexp` that gives the
+  same bits without its per-call overhead. Roots, offsets, populations and
+  errors are the same to the last bit; a 25-point three-band curve takes about
+  11 ms instead of 82 ms. `brentq_lanes` failures now carry the exact
+  `brentq` exception and message.
+
 - Core: μ(T) is solved at all temperatures of a curve at once. Each
   temperature keeps its own bracket, and the new `lane_roots.brentq_lanes`
   takes the steps of `scipy.optimize.brentq` in the same floating-point
