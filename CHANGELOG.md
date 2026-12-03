@@ -10,7 +10,10 @@
   is the amplitude. The new test `test_three_band_ionized.py` checks the core
   against an independent SI Boltzmann calculation with its own μ(T) (TDD §11),
   relabelling with another reference band, and the reduction to two bands. The
-  API no longer answers `three_band_ionized_unavailable`. Existing results do
+  API no longer answers `three_band_ionized_unavailable`. The Guide and
+  Conventions say that the wide bᵢ range lets bᵢ and the mass ratio trade off
+  without Hall, and that the single-start joint fit can end in a local minimum
+  marked `converged` when bᵢ starts far from its value. Existing results do
   not change.
 
 - App, Guide and Conventions: three parabolic bands are now called TPB

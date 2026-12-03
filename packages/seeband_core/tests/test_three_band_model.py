@@ -222,6 +222,9 @@ def test_an_ionized_joint_fit_recovers_synthetic_parameters_with_wide_weights():
     ).curves
     for q, k in QUANTITY_KEYS.items():
         np.testing.assert_allclose(predicted[k], found[k], rtol=1e-6, err_msg=q)
+    assert result.at_bounds == ()
+    for name in bounds:
+        assert result.parameters[name] == pytest.approx(truth[name], rel=1e-6), name
 
 
 def test_a_fit_on_an_exact_flat_direction_is_not_reported_as_converged():
