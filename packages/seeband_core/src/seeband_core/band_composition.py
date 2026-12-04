@@ -506,7 +506,9 @@ class _ChargeBalance:
             both = np.isfinite(lower) & np.isfinite(upper)
             with np.errstate(invalid="ignore"):
                 middle = 0.5 * (lower + upper)
-            new = np.where(outside & both, middle, new)
+            new = np.where(outside & both & ~converged, middle, new)
+            # A converged lane only polishes inside its bracket; a step onto an end keeps it put.
+            new = np.where(converged & outside, mu, new)
             stuck = both & (upper - lower <= 4 * np.spacing(np.abs(mu) + t))
             if (stuck & ~converged).any():
                 return None

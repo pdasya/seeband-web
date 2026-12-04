@@ -162,7 +162,7 @@ class _BandEngineFit(EngineFit):
         self._roots = _CheckedRootProvider()
         # Explicit DPB fits run on the fast model (`_predict_explicit`), accurate to about 1e-10,
         # so their refinements stop above that rounding; SPB keeps the exact model and 1e-12.
-        self._last_mu: dict[bytes, np.ndarray] = {}
+        self._last_mu: dict[tuple[str, bytes], np.ndarray] = {}
         self._fast_roots: dict[tuple[object, ...], tuple[np.ndarray, np.ndarray, np.ndarray]] = {}
         if self.explicit is not None:
             self.fine_tolerance = 1e-9
@@ -219,40 +219,42 @@ class _BandEngineFit(EngineFit):
         values: Mapping[str, float],
         subset: Mapping[Quantity, np.ndarray] | None,
     ) -> dict[Quantity, np.ndarray]:
-        """Explicit DPB from the fit's fast model: one μ(T) on the union of the quantities'
-        temperatures, warm-started from the last solve on that grid (`fast_explicit_curves`)."""
+        """Explicit DPB from the fit's fast model (`fast_explicit_curves`), each quantity at its own
+        temperatures and of the same kind as `_evaluate_quantity` asks for: S alone for S, so that
+        σ and ρ cannot fail a trial point at temperatures only S was measured at. μ(T) is
+        warm-started from the last solve on that quantity's grid."""
         assert self.explicit is not None
-        wanted = {q: t if subset is None else t[subset[q]] for q, (t, _) in self.data.items()}
-        grid = np.unique(np.concatenate(list(wanted.values())))
-        key = grid.tobytes()
-        try:
-            with np.errstate(all="ignore"):
-                curves, mu = fast_explicit_curves(
-                    self.explicit,
-                    self.mode.id,
-                    values,
-                    grid,
-                    self.scattering,
-                    self.request.band_1_degeneracy,
-                    self.request.band_2_degeneracy,
-                    guess_k=self._last_mu.get(key),
-                    cache=self._fast_roots,
-                )
-        except _DOMAIN_ERRORS as error:
-            raise OutsideDomain from error
-        except ValueError as error:
-            # As in `predict`: only an explicit band check's ValueError is the model's domain.
-            if isinstance(error, mm.ChemicalPotentialError) or not str(error).startswith(
-                _DOMAIN_MESSAGES
-            ):
-                raise
-            raise OutsideDomain from error
-        self._last_mu[key] = mu
         out: dict[Quantity, np.ndarray] = {}
-        for q, temperatures in wanted.items():
-            prediction = np.asarray(curves[CURVE_NAMES[q]], dtype=float)[
-                np.searchsorted(grid, temperatures)
-            ]
+        for q, (t, _) in self.data.items():
+            temperatures = t if subset is None else t[subset[q]]
+            key = (q, temperatures.tobytes())
+            try:
+                with np.errstate(all="ignore"):
+                    curves, mu = fast_explicit_curves(
+                        self.explicit,
+                        self.mode.id,
+                        values,
+                        temperatures,
+                        self.scattering,
+                        self.request.band_1_degeneracy,
+                        self.request.band_2_degeneracy,
+                        guess_k=self._last_mu.get(key),
+                        cache=self._fast_roots,
+                        kind="seebeck" if q == "seebeck" else "measured",
+                    )
+            except _DOMAIN_ERRORS as error:
+                raise OutsideDomain from error
+            except ValueError as error:
+                # As in `predict`: only an explicit band check's ValueError is the model's domain.
+                if isinstance(error, mm.ChemicalPotentialError) or not str(error).startswith(
+                    _DOMAIN_MESSAGES
+                ):
+                    raise
+                raise OutsideDomain from error
+            if key not in self._last_mu and len(self._last_mu) >= 16:
+                self._last_mu.pop(next(iter(self._last_mu)))
+            self._last_mu[key] = mu
+            prediction = np.asarray(curves[CURVE_NAMES[q]], dtype=float)
             if prediction.shape != temperatures.shape or not np.isfinite(prediction).all():
                 raise OutsideDomain
             out[q] = prediction

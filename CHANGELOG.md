@@ -16,15 +16,16 @@
   On E6, whose χ² surface is flat over many basins, the best fit lands in
   another basin, Δχ² = 0.011 above the previous best, which is statistically
   indistinguishable; it was and stays not identified.
-- Explicit DPB fits run 4–7× faster with the same fast fit model: μ(T) by
+- Explicit DPB fits run 2–6× faster with the same fast fit model: μ(T) by
   `band_composition`'s Newton solve, now polished two steps past the charge
-  tolerance so that a root no longer depends on its warm start, the
-  transport from the same Fermi-integral tables, one μ(T) on the union of the
-  quantities' temperatures, and roots reused to the bit when their inputs do
-  not change (E_F inside a gap). Explicit DPB fits stop at 1e-9, like TPB;
-  SPB keeps the exact model and 1e-12. On the 11 DPB blind sets fits took
-  5–12 s instead of 19–60 s (4-core container, two at once) with the same
-  χ² to 7 digits and the same statuses; on Q11 the one alternative is now
+  tolerance so that a root depends on its warm start only at rounding
+  (about 1e-12 of T), the transport from the same Fermi-integral tables,
+  each quantity at its own temperatures as before, and roots reused to the
+  bit when their inputs do not change (E_F inside a gap). Explicit DPB fits
+  stop at 1e-9, like TPB; SPB keeps the exact model and 1e-12. On the 11
+  DPB blind sets fits took 6–19 s instead of 19–60 s (4-core container, two
+  at once) with the same χ² to 7 digits and the same statuses; on Q11 the
+  one alternative is now
   reported in the canonical band labelling, so no parameter is flagged as
   varying between minima for a label swap.
 - A fit no longer fails with "array must not contain infs or NaNs" when a

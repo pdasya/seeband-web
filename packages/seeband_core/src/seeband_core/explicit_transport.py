@@ -593,8 +593,9 @@ def fast_explicit_curves(
     n2: float,
     guess_k: np.ndarray | None = None,
     cache: dict[tuple[object, ...], tuple[np.ndarray, np.ndarray, np.ndarray]] | None = None,
+    kind: CurveKind = "measured",
 ) -> tuple[dict[str, np.ndarray], np.ndarray]:
-    """The measured curves for fits only, and μ(T) in K to warm-start the next call.
+    """`explicit_curves` of `kind` for fits only, and μ(T) in K to warm-start the next call.
 
     μ(T) comes from safeguarded Newton steps to the charge tolerance, started at `guess_k`
     (`band_composition`'s solver, with Brent's solve as fallback), and the transport moments from
@@ -611,7 +612,7 @@ def fast_explicit_curves(
         scattering,
         n1,
         n2,
-        "measured",
+        kind,
         fast=True,
         guess_k=guess_k,
         cache=cache,
