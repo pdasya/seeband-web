@@ -1,4 +1,4 @@
-"""The fit's fast forward model against the exact one: Newton μ(T) and tabulated transport.
+"""The fits' fast forward models (TPB and explicit DPB) against the exact ones.
 
 The fast path (`fast=True`) replaces Brent's μ(T) roots by warm-started Newton steps to the same
 charge tolerance, and the transport quadrature by tabulated Fermi integrals. It is used inside
@@ -14,6 +14,8 @@ from seeband_core.band_composition import (
     chemical_potentials,
     composition_curves,
 )
+from seeband_core.explicit_transport import explicit_curves, fast_explicit_curves
+from seeband_core.model_interface import ExplicitBands
 from seeband_core.transport import band_transport, fast_band_transport
 
 TEMPERATURES = np.linspace(5.0, 1200.0, 60)
@@ -109,4 +111,74 @@ def test_finite_difference_slopes_of_the_warm_started_model_match_the_exact_ones
     exact = (seebeck(moved, fast=False)[0] - base_exact) / step
     base_fast, mu_fast = seebeck(composition, fast=True, guess=mu + 0.1 * TEMPERATURES)
     fast = (seebeck(moved, fast=True, guess=mu_fast)[0] - base_fast) / step
-    assert np.max(np.abs(fast - exact)) <= 3e-5 * np.max(np.abs(exact))
+    # Where S is flat in E_F (E_F in a gap), the scale is S's own size per 1000 K instead.
+    scale = max(np.max(np.abs(exact)), np.max(np.abs(base_exact)) / 1000.0)
+    assert np.max(np.abs(fast - exact)) <= 3e-5 * scale
+
+
+def test_newton_roots_do_not_depend_on_the_guess_beyond_rounding():
+    # Steps past the tolerance take each root to rounding, so warm starts leave no history in it.
+    for types, ef_k in CASES:
+        composition = three(types, ef_k)
+        exact = chemical_potentials(composition, TEMPERATURES).mu_k
+        a = chemical_potentials(
+            composition, TEMPERATURES, fast=True, guess_k=exact + 0.1 * TEMPERATURES
+        )
+        b = chemical_potentials(
+            composition, TEMPERATURES, fast=True, guess_k=exact - 0.3 * TEMPERATURES
+        )
+        assert np.max(np.abs(a.mu_k - b.mu_k) / TEMPERATURES) <= 1e-12
+
+
+# ---- Explicit DPB ---------------------------------------------------------------------------
+
+EXPLICIT_CASES = [
+    ("vb_vb", -2e24, -350.0),
+    ("vb_cb", 0.0, 1500.0),  # intrinsic
+    ("vb_cb", -2e24, 900.0),
+    ("vb_cb", 1e25, -200.0),  # overlap
+    ("cb_cb", 2e24, 600.0),
+]
+
+
+@pytest.mark.parametrize("configuration, density, offset_k", EXPLICIT_CASES)
+@pytest.mark.parametrize("scattering", LAWS)
+def test_fast_explicit_curves_match_the_exact_ones(configuration, density, offset_k, scattering):
+    settings = ExplicitBands(configuration, density)
+    p = dict(m1=0.9, mass_ratio=1.6, band_offset_k=offset_k, A=4e4, B=0.8, F=900.0, G=1.2)
+    p |= dict(C=0.7, D=1.4)
+    exact = explicit_curves(settings, "dpb_s_rho_rh", p, TEMPERATURES, scattering, 2.0, 6.0)
+    mu = explicit_curves(
+        settings, "dpb_s_rho_rh", p, TEMPERATURES, scattering, 2.0, 6.0, "chemical_potential"
+    )["chemical_potential_k"]
+    for guess in (None, mu + 0.2 * TEMPERATURES):
+        fast, fast_mu = fast_explicit_curves(
+            settings, "dpb_s_rho_rh", p, TEMPERATURES, scattering, 2.0, 6.0, guess_k=guess
+        )
+        assert np.max(np.abs(fast_mu - mu) / TEMPERATURES) <= 1e-9
+        for name in ("seebeck_v_per_k", "resistivity_ohm_m", "hall_m3_per_c"):
+            scale = np.max(np.abs(exact[name]))
+            assert np.max(np.abs(fast[name] - exact[name])) <= CURVE_RELATIVE_ERROR * scale, name
+
+
+def test_fast_explicit_roots_are_reused_to_the_bit_for_the_same_inputs():
+    # E_F in a gap leaves the density, so μ(T), unchanged: the cache must return the same bits.
+    settings = ExplicitBands("vb_cb", 0.0)
+    p = dict(m1=0.9, mass_ratio=1.6, band_offset_k=1500.0, A=4e4, B=0.8)
+    cache: dict = {}
+    first = fast_explicit_curves(
+        settings, "dpb_s_rho", p, TEMPERATURES, "acPh", 2.0, 6.0, cache=cache
+    )
+    again = fast_explicit_curves(
+        settings,
+        "dpb_s_rho",
+        p,
+        TEMPERATURES,
+        "acPh",
+        2.0,
+        6.0,
+        guess_k=first[1] + 1.0,
+        cache=cache,
+    )
+    assert again[1].tobytes() == first[1].tobytes()
+    assert again[0]["seebeck_v_per_k"].tobytes() == first[0]["seebeck_v_per_k"].tobytes()

@@ -301,6 +301,10 @@ class _Solved:
     unrepresentable: np.ndarray
 
 
+# Newton steps `solve_newton` takes past the charge tolerance (see there).
+_POLISH_STEPS = 2
+
+
 class _ChargeBalance:
     """The charge balance at many temperatures, solved for μ at each at once.
 
@@ -452,6 +456,7 @@ class _ChargeBalance:
             mu = np.full(count, self.center, dtype=float)
         lower, upper = np.full(count, -np.inf), np.full(count, np.inf)
         done = np.zeros(count, dtype=bool)
+        polish = np.zeros(count, dtype=int)
         positive, negative = signs > 0, signs < 0
         logs = np.zeros((count, len(edges)))
         for _ in range(80):
@@ -486,9 +491,13 @@ class _ChargeBalance:
                 step = -value / np.sum(weights * slope, axis=1)
             if not (np.isfinite(value).all() and np.isfinite(step).all()):
                 return None
-            done = np.abs(value) <= CHARGE_TOLERANCE / 4
+            # Two Newton steps past the tolerance take each root to rounding, so that it no longer
+            # depends on the guess: a fit's finite differences then see the model, not its history.
+            converged = np.abs(value) <= CHARGE_TOLERANCE / 4
+            done = converged & (polish >= _POLISH_STEPS)
             if done.all():
                 break
+            polish = np.where(converged, polish + 1, polish)
             lower = np.where(value < 0, np.maximum(lower, mu), lower)
             upper = np.where(value > 0, np.minimum(upper, mu), upper)
             step = np.clip(step, -20 * t, 20 * t)
@@ -499,9 +508,9 @@ class _ChargeBalance:
                 middle = 0.5 * (lower + upper)
             new = np.where(outside & both, middle, new)
             stuck = both & (upper - lower <= 4 * np.spacing(np.abs(mu) + t))
-            if (stuck & ~done).any():
+            if (stuck & ~converged).any():
                 return None
-            mu = np.where(done, mu, new)
+            mu = np.where(done | (stuck & converged), mu, new)
         if not done.all():
             return None
         offsets = mu[:, None] - edges

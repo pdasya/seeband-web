@@ -36,7 +36,9 @@ import numpy as np
 
 from seeband_core import math_module as mm
 from seeband_core.engine_fit import ALGORITHM, EngineFit, check_engine_options
+from seeband_core.explicit_transport import fast_explicit_curves
 from seeband_core.fit_engine import OutsideDomain
+from seeband_core.fit_quality import CURVE_NAMES
 from seeband_core.known_issues import active_issue_ids, fermi_energy_in_gap
 from seeband_core.model_interface import (
     Bounds,
@@ -158,6 +160,12 @@ class _BandEngineFit(EngineFit):
         # Exact reuse of successful SPB and legacy μ(T) roots, keyed by every input, as in the
         # verified fit; explicit DPB reuses its roots through `reuse_explicit_potentials`.
         self._roots = _CheckedRootProvider()
+        # Explicit DPB fits run on the fast model (`_predict_explicit`), accurate to about 1e-10,
+        # so their refinements stop above that rounding; SPB keeps the exact model and 1e-12.
+        self._last_mu: dict[bytes, np.ndarray] = {}
+        self._fast_roots: dict[tuple[object, ...], tuple[np.ndarray, np.ndarray, np.ndarray]] = {}
+        if self.explicit is not None:
+            self.fine_tolerance = 1e-9
         self._swappable = (
             self.explicit is not None
             and self.explicit.band_configuration in ("vb_vb", "cb_cb")
@@ -169,6 +177,8 @@ class _BandEngineFit(EngineFit):
         values: Mapping[str, float],
         subset: Mapping[Quantity, np.ndarray] | None = None,
     ) -> dict[Quantity, np.ndarray]:
+        if self.explicit is not None:
+            return self._predict_explicit(values, subset)
         out: dict[Quantity, np.ndarray] = {}
         for q, (t, _) in self.data.items():
             temperatures = t if subset is None else t[subset[q]]
@@ -199,6 +209,50 @@ class _BandEngineFit(EngineFit):
                     raise
                 raise OutsideDomain from error
             prediction = np.asarray(prediction, dtype=float)
+            if prediction.shape != temperatures.shape or not np.isfinite(prediction).all():
+                raise OutsideDomain
+            out[q] = prediction
+        return out
+
+    def _predict_explicit(
+        self,
+        values: Mapping[str, float],
+        subset: Mapping[Quantity, np.ndarray] | None,
+    ) -> dict[Quantity, np.ndarray]:
+        """Explicit DPB from the fit's fast model: one μ(T) on the union of the quantities'
+        temperatures, warm-started from the last solve on that grid (`fast_explicit_curves`)."""
+        assert self.explicit is not None
+        wanted = {q: t if subset is None else t[subset[q]] for q, (t, _) in self.data.items()}
+        grid = np.unique(np.concatenate(list(wanted.values())))
+        key = grid.tobytes()
+        try:
+            with np.errstate(all="ignore"):
+                curves, mu = fast_explicit_curves(
+                    self.explicit,
+                    self.mode.id,
+                    values,
+                    grid,
+                    self.scattering,
+                    self.request.band_1_degeneracy,
+                    self.request.band_2_degeneracy,
+                    guess_k=self._last_mu.get(key),
+                    cache=self._fast_roots,
+                )
+        except _DOMAIN_ERRORS as error:
+            raise OutsideDomain from error
+        except ValueError as error:
+            # As in `predict`: only an explicit band check's ValueError is the model's domain.
+            if isinstance(error, mm.ChemicalPotentialError) or not str(error).startswith(
+                _DOMAIN_MESSAGES
+            ):
+                raise
+            raise OutsideDomain from error
+        self._last_mu[key] = mu
+        out: dict[Quantity, np.ndarray] = {}
+        for q, temperatures in wanted.items():
+            prediction = np.asarray(curves[CURVE_NAMES[q]], dtype=float)[
+                np.searchsorted(grid, temperatures)
+            ]
             if prediction.shape != temperatures.shape or not np.isfinite(prediction).all():
                 raise OutsideDomain
             out[q] = prediction
