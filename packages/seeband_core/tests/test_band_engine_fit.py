@@ -174,7 +174,14 @@ def test_mixed_bands_have_no_twin_and_no_relabelling():
     assert fit.exact_twins(point) == []
 
 
-def test_engine_predictions_are_the_public_curves_to_the_bit():
+def _close(found, expected, name):
+    # Explicit DPB fits run on the fast model (tabulated Fermi integrals, Newton μ(T)), which
+    # agrees with the public curves to about 1e-10; the reported result uses the public curves.
+    scale = np.max(np.abs(expected))
+    assert np.max(np.abs(found - expected)) <= 1e-10 * scale, name
+
+
+def test_engine_predictions_are_the_public_curves_to_the_fast_model_accuracy():
     settings = ExplicitBands("vb_cb")
     mode = explicit_dpb_description(True).fit_mode("dpb_s_rho_rh")
     point = default_start(mode) | {
@@ -198,7 +205,7 @@ def test_engine_predictions_are_the_public_curves_to_the_bit():
     )
     predicted = fit.predict(point)
     for q, values in found.items():
-        assert np.array_equal(predicted[q], values), q
+        _close(predicted[q], values, q)
     subset = {q: np.array([1, 4, 6]) for q in predicted}
     part = fit.predict(point, subset)
     for q in part:
@@ -213,7 +220,7 @@ def test_engine_predictions_are_the_public_curves_to_the_bit():
             band_2_degeneracy=2.0,
             explicit_bands=settings,
         )[q]
-        assert np.array_equal(part[q], expected), q
+        _close(part[q], expected, q)
 
 
 def _two_vb_fit(n2, start, mode_id="dpb_s", budget=120.0):

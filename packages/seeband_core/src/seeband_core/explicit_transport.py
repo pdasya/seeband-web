@@ -21,7 +21,7 @@ from seeband_core.band_composition import _less, _log_fhalf_array, _logsumexp_ro
 from seeband_core.fermi_integrals import scaled_fermi_integral
 from seeband_core.lane_roots import brentq_lanes
 from seeband_core.model_interface import BandDiagramResult, CurveKind, ExplicitBands
-from seeband_core.transport import SCATTERING_LAWS, band_transport
+from seeband_core.transport import SCATTERING_LAWS, band_transport, fast_band_transport
 
 _SIGNS = {"vb_vb": (-1, -1), "vb_cb": (-1, 1), "cb_cb": (1, 1)}
 _LOG_TINY = log(np.finfo(float).tiny)
@@ -578,6 +578,132 @@ def explicit_curves(
     kind: CurveKind = "measured",
 ) -> dict[str, np.ndarray]:
     """Existing public curve keys, evaluated once from a shared fixed-D root grid."""
+    return _explicit_curves(settings, fit_mode, parameters, temperatures, scattering, n1, n2, kind)[
+        0
+    ]
+
+
+def fast_explicit_curves(
+    settings: ExplicitBands,
+    fit_mode: str,
+    parameters: Mapping[str, float],
+    temperatures: np.ndarray,
+    scattering: str | None,
+    n1: float,
+    n2: float,
+    guess_k: np.ndarray | None = None,
+    cache: dict[tuple[object, ...], tuple[np.ndarray, np.ndarray, np.ndarray]] | None = None,
+    kind: CurveKind = "measured",
+) -> tuple[dict[str, np.ndarray], np.ndarray]:
+    """`explicit_curves` of `kind` for fits only, and μ(T) in K to warm-start the next call.
+
+    μ(T) comes from safeguarded Newton steps to the charge tolerance, started at `guess_k`
+    (`band_composition`'s solver, with Brent's solve as fallback), and the transport moments from
+    tabulated Fermi integrals (`transport.fast_band_transport`). Both agree with
+    `explicit_curves` to about 1e-10; reported curves keep `explicit_curves`. `cache` keeps
+    recent roots by every input of μ(T), so a step that leaves those inputs unchanged (E_F inside
+    a gap, an amplitude) gets the same μ to the bit and the fit sees an exactly flat direction.
+    """
+    return _explicit_curves(
+        settings,
+        fit_mode,
+        parameters,
+        temperatures,
+        scattering,
+        n1,
+        n2,
+        kind,
+        fast=True,
+        guess_k=guess_k,
+        cache=cache,
+    )
+
+
+def _fast_potentials(
+    settings: ExplicitBands,
+    masses: np.ndarray,
+    valleys: np.ndarray,
+    edges: np.ndarray,
+    temperatures: np.ndarray,
+    guess_k: np.ndarray | None,
+    cache: dict[tuple[object, ...], tuple[np.ndarray, np.ndarray, np.ndarray]] | None = None,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """μ(T) by `band_composition`'s warm-started Newton solve, or `_potentials` where it fails."""
+    key = (
+        settings.band_configuration,
+        settings.net_electron_density_per_m3,
+        *masses,
+        *valleys,
+        *edges,
+        temperatures.tobytes(),
+    )
+    if cache is not None and key in cache:
+        return cache[key]
+    solved = _fast_potentials_uncached(settings, masses, valleys, edges, temperatures, guess_k)
+    if cache is not None:
+        if len(cache) >= 32:
+            cache.pop(next(iter(cache)))
+        cache[key] = solved
+    return solved
+
+
+def _fast_potentials_uncached(
+    settings: ExplicitBands,
+    masses: np.ndarray,
+    valleys: np.ndarray,
+    edges: np.ndarray,
+    temperatures: np.ndarray,
+    guess_k: np.ndarray | None,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    from seeband_core.band_composition import _ChargeBalance
+
+    signs = np.asarray(_SIGNS[settings.band_configuration])
+    doping = settings.net_electron_density_per_m3
+    assert doping is not None
+    if (
+        temperatures.size == 0
+        or not isfinite(doping)
+        or (np.all(signs == signs[0]) and signs[0] * doping <= 0)
+    ):
+        return _potentials(settings, masses, valleys, edges, temperatures)
+    intrinsic = settings.band_configuration == "vb_cb" and doping == 0
+    balance = _ChargeBalance(
+        _SignsAndEdges(signs, edges),  # type: ignore[arg-type]
+        temperatures,
+        _log_prefactors(masses, valleys),
+        doping,
+        log(abs(doping)) if doping else -np.inf,
+        intrinsic,
+        float(edges[1] / 2) if intrinsic else 0.0,
+    )
+    with np.errstate(all="ignore"):
+        solved = balance.solve_newton(guess_k)
+    if solved is None:
+        return _potentials(settings, masses, valleys, edges, temperatures)
+    return solved.mu_k, solved.offsets_k, solved.populations_per_m3
+
+
+class _SignsAndEdges:
+    """What `band_composition._ChargeBalance` reads from a composition: band signs and edges."""
+
+    def __init__(self, signs: np.ndarray, edges: np.ndarray) -> None:
+        self.signs, self.edges_k = signs, edges
+
+
+def _explicit_curves(
+    settings: ExplicitBands,
+    fit_mode: str,
+    parameters: Mapping[str, float],
+    temperatures: np.ndarray,
+    scattering: str | None,
+    n1: float,
+    n2: float,
+    kind: CurveKind,
+    *,
+    fast: bool = False,
+    guess_k: np.ndarray | None = None,
+    cache: dict[tuple[object, ...], tuple[np.ndarray, np.ndarray, np.ndarray]] | None = None,
+) -> tuple[dict[str, np.ndarray], np.ndarray]:
     settings = density_settings(settings, parameters, n1, n2)
     t = np.asarray(temperatures, dtype=float)
     if t.ndim != 1 or not np.isfinite(t).all() or (t <= 0).any():
@@ -585,7 +711,49 @@ def explicit_curves(
             None, "temperatures must be finite positive one-dimensional"
         )
     signs, masses, valleys, edges = _bands(settings.band_configuration, parameters, n1, n2)
-    mu, offsets, populations = _potentials(settings, masses, valleys, edges, t)
+    if fast:
+        mu, offsets, populations = _fast_potentials(
+            settings, masses, valleys, edges, t, guess_k, cache
+        )
+    else:
+        mu, offsets, populations = _potentials(settings, masses, valleys, edges, t)
+    curves = _curves_from_potentials(
+        settings,
+        fit_mode,
+        parameters,
+        t,
+        scattering,
+        n1,
+        n2,
+        kind,
+        signs,
+        masses,
+        offsets,
+        populations,
+        mu,
+        fast=fast,
+    )
+    return curves, mu
+
+
+def _curves_from_potentials(
+    settings: ExplicitBands,
+    fit_mode: str,
+    parameters: Mapping[str, float],
+    t: np.ndarray,
+    scattering: str | None,
+    n1: float,
+    n2: float,
+    kind: CurveKind,
+    signs: tuple[int, int],
+    masses: np.ndarray,
+    offsets: np.ndarray,
+    populations: np.ndarray,
+    mu: np.ndarray,
+    *,
+    fast: bool,
+) -> dict[str, np.ndarray]:
+    valleys = np.array([n1, n2], dtype=float)
     if kind == "chemical_potential":
         return {"chemical_potential_k": mu}
     if kind == "carrier_concentration_by_band":
@@ -615,9 +783,14 @@ def explicit_curves(
         eta = signs[i] * offsets[:, i] / t
         # Remove valley multiplicity from charge sign, include it exactly once in Hall mass.
         hall_mass = signs[i] * masses[i] * valleys[i] ** (2 / 3)
-        f, seebeck, lorenz, hall_weighted = band_transport(
-            t, eta, hall_mass, law.energy_lambda, weighted_hall=True
-        )
+        if fast:
+            f, seebeck, lorenz, hall_weighted = fast_band_transport(
+                t, eta, hall_mass, law.energy_lambda
+            )
+        else:
+            f, seebeck, lorenz, hall_weighted = band_transport(
+                t, eta, hall_mass, law.energy_lambda, weighted_hall=True
+            )
         tail = eta < -36
         log_integral = np.full_like(t, -np.inf)
         np.log(f, out=log_integral, where=f > 0)

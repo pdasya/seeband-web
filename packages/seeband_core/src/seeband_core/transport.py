@@ -16,6 +16,7 @@ from scipy.special import expit, roots_legendre
 
 from seeband_core import math_module as mm
 from seeband_core.fermi_integrals import fermi_integral as fermi_integral
+from seeband_core.fermi_integrals import scaled_fermi_integrals
 
 
 @dataclass(frozen=True)
@@ -90,6 +91,59 @@ def band_transport(
         with np.errstate(over="ignore", divide="ignore"):
             hall = hall_numerator / integral**2 / scale
     return integral * scale, seebeck, lorenz, hall
+
+
+def fast_band_transport(
+    temperature_k: np.ndarray,
+    reduced_mu: np.ndarray,
+    mass: float,
+    scattering_lambda: float,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """`band_transport(..., weighted_hall=True)` from tabulated Fermi integrals, for fits.
+
+    The moments of x^(λ+1)(−df/dx) are Fermi integrals: ∫x^s(−df/dx) = s F_(s−1). So F_λ, ⟨x⟩ =
+    (λ+2)F_(λ+1)/((λ+1)F_λ), ⟨x²⟩ = (λ+3)F_(λ+2)/((λ+1)F_λ) and the Hall moment (2λ+½)F_(2λ−½)
+    come from `fast_scaled_fermi_integrals`. Where η ≥ 48, ⟨x⟩ − η would cancel, so those
+    temperatures keep the quadrature of `band_transport`.
+    """
+    from seeband_core.fermi_tables import fast_scaled_fermi_integrals
+
+    lam = scattering_lambda
+    if lam < 0 or not np.isfinite(lam):
+        raise ValueError("The transport exponent must be finite and nonnegative")
+    t = np.asarray(temperature_k, dtype=float)
+    eta = np.asarray(reduced_mu, dtype=float)
+    integral = np.empty_like(eta)
+    seebeck = np.empty_like(eta)
+    lorenz = np.empty_like(eta)
+    hall_numerator = np.empty_like(eta)
+    degenerate = eta >= 48.0
+    if degenerate.any():
+        parts = _scaled_band_transport(t[degenerate], eta[degenerate], mass, lam)
+        for out, part in zip((integral, seebeck, lorenz, hall_numerator), parts, strict=True):
+            out[degenerate] = part
+    rest = ~degenerate
+    if rest.any():
+        e = eta[rest]
+
+        def scaled(order: float) -> np.ndarray:
+            if order == 0.0:
+                return scaled_fermi_integrals(0.0, e)
+            return fast_scaled_fermi_integrals(order, e)
+
+        f0, f1, f2 = scaled(lam), scaled(lam + 1.0), scaled(lam + 2.0)
+        mean = (lam + 2.0) * f1 / ((lam + 1.0) * f0)
+        variance = (lam + 3.0) * f2 / ((lam + 1.0) * f0) - mean**2
+        integral[rest] = f0
+        seebeck[rest] = -np.sign(mass) * mm.kB / mm.e * (mean - e)
+        lorenz[rest] = (mm.kB / mm.e) ** 2 * variance
+        jhall = (2 * lam + 0.5) * scaled(2 * lam - 0.5)
+        factor = 3 * mm.hbar**3 * np.pi**2 / (mm.e * (2 * mm.kB * mm.me) ** 1.5)
+        hall_numerator[rest] = (
+            -np.sign(mass) * factor * t[rest] ** -1.5 / abs(mass) ** 1.5 * jhall / (lam + 1.0) ** 2
+        )
+    scale = np.exp(np.minimum(eta, 0.0))
+    return integral * scale, seebeck, lorenz, hall_numerator * scale
 
 
 def _scaled_band_transport(

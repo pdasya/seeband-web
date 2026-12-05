@@ -246,3 +246,19 @@ def test_a_best_the_budget_leaves_unrefined_after_reweighting_is_not_converged(m
     outcome = run(problem, EngineOptions(error_model(("seebeck",)), budget_s=60, starts=2))
     assert outcome.best is not None and outcome.best.status == "budget_reached"
     assert outcome.best.stationarity is None and outcome.budget_reached
+
+
+def test_residuals_that_would_overflow_the_jacobian_are_outside_the_domain():
+    """S = e^a·T: near a = 690 the whitened residuals are finite but their differences overflow.
+
+    The finite-difference Jacobian of such a point holds inf, which the solver refuses; the engine
+    must treat the point as outside the domain instead of failing the whole fit.
+    """
+
+    def predict(v):
+        return 1e-6 * T * np.exp(v["a"])
+
+    problem = _problem(predict, {"a": 0.5}, {"a": Bounds(0.0, 690.0)}, predict({"a": 1.0}))
+    outcome = run(problem, EngineOptions(error_model(("seebeck",)), budget_s=60, starts=8, seed=1))
+    assert outcome.best is not None and outcome.best.values["a"] == pytest.approx(1.0)
+    assert outcome.starts.outside_domain > 0

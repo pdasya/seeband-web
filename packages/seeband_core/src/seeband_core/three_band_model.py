@@ -577,6 +577,9 @@ class _EngineFit(EngineFit):
     """The three-band model as a `fit_engine.FitProblem`; `EngineFit` makes the result."""
 
     energies = _ENERGIES
+    # The fit's fast forward model (tabulated Fermi integrals, Newton μ(T) to the charge tolerance)
+    # agrees with the exact one to about 1e-10, so a tighter stop would only chase its rounding.
+    fine_tolerance = 1e-9
 
     def __init__(
         self,
@@ -596,6 +599,7 @@ class _EngineFit(EngineFit):
         # Recent μ(T) solves by `potential_key` and grid: a finite-difference step in a weight, a
         # crossover or A leaves μ(T) unchanged, so it reuses the solve, to the bit.
         self._potentials: OrderedDict[tuple[object, ...], ChemicalPotentials] = OrderedDict()
+        self._last_mu: dict[bytes, np.ndarray] = {}
 
     def predict(
         self,
@@ -615,7 +619,9 @@ class _EngineFit(EngineFit):
             key = (potential_key(composition), grid.tobytes())
             potentials = self._potentials.get(key)
             if potentials is None:
-                potentials = chemical_potentials(composition, grid)
+                previous = self._last_mu.get(grid.tobytes())
+                potentials = chemical_potentials(composition, grid, fast=True, guess_k=previous)
+                self._last_mu[grid.tobytes()] = potentials.mu_k
                 self._potentials[key] = potentials
                 if len(self._potentials) > _POTENTIALS_KEPT:
                     self._potentials.popitem(last=False)
@@ -629,6 +635,7 @@ class _EngineFit(EngineFit):
                 _amplitude(self.scattering, values),
                 structural_s_only=False,
                 potentials=potentials,
+                fast=True,
             )
         except (mm.ChemicalPotentialError, ValueError) as error:
             raise OutsideDomain from error

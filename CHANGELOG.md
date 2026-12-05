@@ -2,6 +2,40 @@
 
 ## Unreleased
 
+- TPB fits run 4–10× faster. Inside a fit only, the model solves μ(T) by
+  warm-started, bracketed Newton steps to the same charge tolerance (falling
+  back to the exact Brent solve wherever a step fails), and takes the
+  transport moments from piecewise Chebyshev tables of the scaled Fermi
+  integrals (within 1e-13 of the quadrature; tested). The fit's forward model
+  agrees with the exact one to about 1e-10, so the final refinement stops at a
+  relative change of 1e-9 instead of 1e-12; SPB and DPB engine fits, whose
+  fit model is exact, keep 1e-12. Drawn curves keep the exact model; the
+  fit's χ², standard errors, correlations and residual checks use the fast
+  one, which moves standard errors by under 1e-7 relative (independent check). On the eight TPB blind sets
+  (this container, 4 cores) fits took 5–25 s instead of 33–107 s; seven reach
+  the same χ² as before to 6 digits or, on exact synthetic data, below 1e-23.
+  On E6, whose χ² surface is flat over many basins, the best fit lands in
+  another basin, Δχ² = 0.011 above the previous best, which is statistically
+  indistinguishable; it was and stays not identified.
+- Explicit DPB fits run 2–6× faster with the same fast fit model: μ(T) by
+  `band_composition`'s Newton solve, now polished two steps past the charge
+  tolerance so that a root depends on its warm start only at rounding
+  (at most about 4e-11 of T, at 1 K in deep degeneracy), the transport from the same Fermi-integral tables,
+  each quantity at its own temperatures as before, and roots reused to the
+  bit when their inputs do not change (E_F inside a gap). Explicit DPB fits
+  stop at 1e-9, like TPB; SPB keeps the exact model and 1e-12. On the 11
+  DPB blind sets fits took 6–19 s instead of 19–60 s (4-core container, two
+  at once) with the same χ² to 7 digits and the same statuses; on Q11 the
+  one alternative is now
+  reported in the canonical band labelling, so no parameter is flagged as
+  varying between minima for a label swap.
+- A fit no longer fails with "array must not contain infs or NaNs" when a
+  trial point gives finite but huge residuals (seen on GeSn data with a full
+  search): residuals at or above 1e100 count as outside the model's domain,
+  like non-finite ones.
+- A final refinement whose χ² is higher than the best's only by rounding no
+  longer marks an exact fit as stalled.
+
 - Charts draw the model curves above the measured and interpolated points, so
   the hollow markers, filled with the background, no longer cut the curve
   where the data are dense. Marker and line styles are unchanged, so the

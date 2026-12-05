@@ -97,6 +97,8 @@ class EngineFit:
     """
 
     energies: tuple[str, ...] = ()
+    # The fine refinements' relative stop (`FitProblem.fine_tolerance`); exact models keep 1e-12.
+    fine_tolerance: float = 1e-12
 
     def __init__(
         self,
@@ -166,6 +168,7 @@ class EngineFit:
             predict=self.predict,
             canonical=self.canonical if self.canonical_labelling() else None,
             measured=self.request.measured_points,
+            fine_tolerance=self.fine_tolerance,
         )
         outcome = run_engine(problem, self.options)
         best = outcome.best
