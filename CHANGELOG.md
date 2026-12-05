@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Charts of temperature draw the model curve from 1 K to the last measured
+  temperature (or the fit range's top, if higher), so the model's behaviour
+  beyond a restricted fit range is visible (#353). The part outside the fit
+  range is thinner and faded; the fitted part stays a solid 2 px line. The
+  fit, the RMSE and every reported number still use only the fit range. With
+  more than the fit range to cover, a curve has up to 200 points, keeping at
+  least the model's default number inside the fit range. The y axis includes
+  the whole curve. Points with no representable carriers at low T stay gaps
+  with their existing note. For TPB, which had no per-temperature retry, a
+  curve that fails as a whole is now retried one temperature at a time with
+  the same kernels, so a few kelvin deep in a gap leave a gap marked
+  `no_carriers` instead of failing the chart; no value changes. Exports and
+  run comparisons keep curves over the fit range.
+
 - Charts draw the model curves above the measured and interpolated points, so
   the hollow markers, filled with the background, no longer cut the curve
   where the data are dense. Marker and line styles are unchanged, so the

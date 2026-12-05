@@ -47,6 +47,46 @@ def _refuse_complex(arrays: Iterable[np.ndarray]) -> None:
         raise ValueError("The curve has complex values")
 
 
+def _each_temperature(
+    model: Model,
+    request: CurveRequest,
+    first_error: ArithmeticError | ValueError,
+    failed: dict[str, list[float]],
+    no_carriers: set[float],
+) -> CurveResult:
+    """Retry a model with no per-quantity kernels, such as TPB, one temperature at a time.
+
+    The same kernels run on singleton grids, so no value changes. A temperature where the
+    calculation fails leaves a gap in every curve, noted in `failed`, and in `no_carriers` when
+    the carrier density underflows there, as it does deep in a gap at a few kelvin.
+    """
+    temperatures = np.linspace(request.min_temperature_k, request.max_temperature_k, request.points)
+    found: list[CurveResult | None] = []
+    for temperature in temperatures:
+        single = replace(
+            request,
+            min_temperature_k=float(temperature),
+            max_temperature_k=float(temperature),
+            points=1,
+        )
+        point, error = _attempt(model, single)
+        if isinstance(error, NoCarriersError):
+            no_carriers.add(float(temperature))
+        found.append(point)
+    first = next((point for point in found if point is not None), None)
+    if first is None:
+        # Keep the request-level failure of the whole curve if nothing was recovered.
+        raise first_error
+    values = {name: np.full(request.points, np.nan) for name in first.curves}
+    for index, (temperature, point) in enumerate(zip(temperatures, found, strict=True)):
+        for name, array in values.items():
+            if point is not None and name in point.curves:
+                array[index] = point.curves[name][0]
+            else:
+                failed.setdefault(name, []).append(float(temperature))
+    return CurveResult(temperatures, values, first.known_issues)
+
+
 def partial_curve(
     model: Model, request: CurveRequest
 ) -> tuple[CurveResult, tuple[CalculationIssue, ...]]:
@@ -99,9 +139,10 @@ def partial_curve(
         failed: dict[str, list[float]] = {}
         # Temperatures where a kernel reported that the carrier density underflows.
         no_carriers: set[float] = set()
+        if curve is None and not isinstance(model, SpbModel | DpbModel):
+            assert first_error is not None
+            curve = _each_temperature(model, request, first_error, failed, no_carriers)
         if curve is None:
-            if not isinstance(model, SpbModel | DpbModel):
-                raise ValueError("The calculation failed")
             names = (
                 tuple(CURVE_NAMES[q] for q in mode.quantities)
                 if request.kind == "measured"

@@ -149,8 +149,9 @@ export function useReport({
               curves: view.curves,
               measurements: view.measurements,
               interpolated: view.interpolated,
+              // Every chart of temperature, as its model curve runs beyond the fit range.
               fitRange:
-                isQuantityTab(tab) && minK !== null && maxK !== null
+                view.xAxis === undefined && minK !== null && maxK !== null
                   ? { minK, maxK }
                   : null,
               referenceLines: view.referenceLines,

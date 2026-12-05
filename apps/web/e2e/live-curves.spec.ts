@@ -139,8 +139,11 @@ test("loaded data ask for a whole request, and draw the curve", async ({
     model: "dpb",
     fit_mode: "dpb_s_rho",
     scattering: "acPh",
-    min_temperature_k: 50,
-    max_temperature_k: 800,
+    // The curve runs from 1 K to the last measured T, here 900 K, past the fit range of 50 to
+    // 800 K, with at least the default 50 points in that range.
+    min_temperature_k: 1,
+    max_temperature_k: 900,
+    points: 60,
     band_1_degeneracy: 1,
     band_2_degeneracy: 1,
     extrapolated: false,

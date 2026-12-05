@@ -119,6 +119,89 @@ describe("calcRequest", () => {
       ),
     ).toBeNull();
   });
+
+  const data = (temperatures: number[]) =>
+    ({
+      measurement: {
+        temperature_k: temperatures,
+        values: temperatures.map((t) => t * 1e-7),
+      },
+      extrapolated: false,
+    }) as unknown as SessionData;
+  const restricted = {
+    ...STATE,
+    selection: {
+      ...STATE.selection,
+      minTemperatureK: 400,
+      maxTemperatureK: 650,
+    },
+    data: {
+      seebeck: data([300, 500, 800]),
+      resistivity: data([300, 600, 750]),
+    },
+  };
+
+  test("a wide curve runs from 1 K to the last measured T, and the RMSE keeps the fit range", () => {
+    const request = calcRequest(restricted, models, { wide: true });
+
+    expect(request).toMatchObject({
+      min_temperature_k: 1,
+      max_temperature_k: 800,
+      points: 160,
+      measurements: {
+        seebeck: { temperature_k: [500] },
+        resistivity: { temperature_k: [600] },
+      },
+    });
+    // The default curve follows the fit range, as exports and run comparisons ask.
+    expect(calcRequest(restricted, models)).toMatchObject({
+      min_temperature_k: 400,
+      max_temperature_k: 650,
+    });
+    expect(calcRequest(restricted, models)?.points).toBeUndefined();
+  });
+
+  test("a wide curve reaches a fit range past the data, and caps its points", () => {
+    const request = calcRequest(
+      {
+        ...restricted,
+        selection: {
+          ...restricted.selection,
+          minTemperatureK: 500,
+          maxTemperatureK: 900,
+        },
+      },
+      models,
+      { wide: true },
+    );
+    expect(request).toMatchObject({
+      min_temperature_k: 1,
+      max_temperature_k: 900,
+      points: 113,
+    });
+    expect(
+      calcRequest(
+        {
+          ...restricted,
+          selection: {
+            ...restricted.selection,
+            minTemperatureK: 500,
+            maxTemperatureK: 510,
+          },
+        },
+        models,
+        { wide: true },
+      )?.points,
+    ).toBe(200);
+  });
+
+  test("with no data, a wide curve is the fit range", () => {
+    expect(calcRequest(STATE, models, { wide: true })).toMatchObject({
+      min_temperature_k: 50,
+      max_temperature_k: 800,
+    });
+    expect(calcRequest(STATE, models, { wide: true })?.points).toBeUndefined();
+  });
 });
 
 describe("bandDiagramRequest", () => {

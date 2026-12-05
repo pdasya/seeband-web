@@ -45,6 +45,70 @@ type RequestState = Pick<
   "selection" | "parameters" | "data" | "interpolation"
 >;
 
+/** Where a chart's model curve starts when it shows the model beyond the fit range. */
+export const WIDE_CURVE_MIN_K = 1;
+/**
+ * The most points of a curve drawn beyond the fit range. About 4 K apart from 1 K to 800 K, and
+ * still fast enough to follow a slider: 200 points take about 0.02 s for SPB, DPB and TPB.
+ */
+export const WIDE_CURVE_MAX_POINTS = 200;
+
+export interface CurveSpan {
+  /**
+   * Draws the model from 1 K to the last measured temperature, to show how it behaves beyond the
+   * fit range. The RMSE still compares only the points in the fit range.
+   */
+  wide?: boolean;
+}
+
+/** The highest measured temperature of the mode's quantities, as loaded, or null with no data. */
+function lastMeasuredK(
+  state: RequestState,
+  quantities: readonly Quantity[],
+): number | null {
+  let last: number | null = null;
+  for (const quantity of quantities) {
+    for (const temperatureK of state.data[quantity]?.measurement
+      .temperature_k ?? []) {
+      if (
+        Number.isFinite(temperatureK) &&
+        (last === null || temperatureK > last)
+      ) {
+        last = temperatureK;
+      }
+    }
+  }
+  return last;
+}
+
+/**
+ * The curve's grid. A wide curve keeps at least the default number of points in the fit range,
+ * up to `WIDE_CURVE_MAX_POINTS` in all.
+ */
+function curveGrid(
+  state: RequestState,
+  quantities: readonly Quantity[],
+  defaultPoints: number,
+  minK: number,
+  maxK: number,
+  span: CurveSpan,
+): Pick<CalcRequest, "min_temperature_k" | "max_temperature_k" | "points"> {
+  const lastK = span.wide === true ? lastMeasuredK(state, quantities) : null;
+  if (lastK === null || minK >= maxK) {
+    return { min_temperature_k: minK, max_temperature_k: maxK };
+  }
+  const fromK = Math.min(WIDE_CURVE_MIN_K, minK);
+  const toK = Math.max(maxK, lastK);
+  const points = Math.min(
+    WIDE_CURVE_MAX_POINTS,
+    Math.max(
+      defaultPoints,
+      Math.ceil((defaultPoints * (toK - fromK)) / (maxK - minK)),
+    ),
+  );
+  return { min_temperature_k: fromK, max_temperature_k: toK, points };
+}
+
 /**
  * The model curves to ask for, or null without a runnable mode and temperature range.
  * Measurements are optional and hold only points in the fit range, as the API asks.
@@ -52,6 +116,7 @@ type RequestState = Pick<
 export function calcRequest(
   state: RequestState,
   models: readonly ModelDescription[] | undefined,
+  span: CurveSpan = {},
 ): CalcRequest | null {
   const { selection } = state;
   const model = models?.find(({ id }) => id === selection.model);
@@ -91,8 +156,14 @@ export function calcRequest(
     fit_mode: mode.id,
     scattering: selection.scattering,
     parameters: parameterValues(mode, state.parameters[mode.id], selection),
-    min_temperature_k: minK,
-    max_temperature_k: maxK,
+    ...curveGrid(
+      state,
+      mode.quantities,
+      model.default_curve_points,
+      minK,
+      maxK,
+      span,
+    ),
     ...twoBandDegeneracy(selection),
     extrapolated,
     measurements,
@@ -150,8 +221,9 @@ export function derivedRequest(
   state: RequestState,
   models: readonly ModelDescription[] | undefined,
   kind: NonNullable<CalcRequest["kind"]>,
+  span: CurveSpan = {},
 ): CalcRequest | null {
-  const request = calcRequest(state, models);
+  const request = calcRequest(state, models, span);
   return (
     request && {
       ...request,

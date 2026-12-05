@@ -19,11 +19,15 @@ import {
   bandDiagramRequest,
   bandDiagramScope,
   calcRequest,
+  type CurveSpan,
   derivedRequest,
   requestScope,
 } from "@/model/liveCurves";
 import { fitModeOf } from "@/model/selection";
 import { useSessionStore } from "@/session/store";
+
+// Charts show the model beyond the fit range, from 1 K to the last measured temperature.
+const WIDE: CurveSpan = { wide: true };
 
 // From the change, which includes the debounce. A quick answer shows no indicator, as it would
 // only flicker.
@@ -293,12 +297,12 @@ export function useLiveCurves(): LiveCurves {
       mode?.quantities.some((q) => data[q] !== undefined) === true;
     const measuredRequest =
       hasData || panels.some((tab) => drawsMeasuredCurves(tab, mode, data))
-        ? calcRequest(state, models?.models)
+        ? calcRequest(state, models?.models, WIDE)
         : null;
     const asked = new Set(panels.map((tab) => derivedKind(tab, mode)));
     const derivedOf = (kind: DerivedKind) => {
       const request = asked.has(kind)
-        ? derivedRequest(state, models?.models, kind)
+        ? derivedRequest(state, models?.models, kind, WIDE)
         : null;
       return {
         body: request && JSON.stringify(request),
@@ -373,11 +377,11 @@ export function useResultCurves(enabled: boolean): {
       of(
         enabled &&
           mode?.curves.some((curve) => curve.kind === kind && curve.available)
-          ? derivedRequest(state, models?.models, kind)
+          ? derivedRequest(state, models?.models, kind, WIDE)
           : null,
       );
     return {
-      measured: of(enabled ? calcRequest(state, models?.models) : null),
+      measured: of(enabled ? calcRequest(state, models?.models, WIDE) : null),
       chemical_potential: derivedOf("chemical_potential"),
       seebeck_by_band: derivedOf("seebeck_by_band"),
       electrical_conductivity: derivedOf("electrical_conductivity"),
