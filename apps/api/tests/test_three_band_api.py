@@ -375,3 +375,16 @@ def test_interpolated_data_count_as_their_measured_points(client: TestClient) ->
     engine = events(response)[-1]["result"]["diagnostics"]["engine"]
     assert engine["adequacy"]["seebeck"]["points"] == 5
     assert engine["adequacy"]["hall"]["points"] == len(measured()["hall"]["values"])
+
+
+def test_an_engine_fit_streams_its_iterations_before_the_result(client: TestClient) -> None:
+    response = client.post("/api/fit", json=fit())
+    assert response.status_code == 200, response.text
+    stream = events(response)
+    iterations = [e for e in stream if e["type"] == "iteration"]
+    assert stream[-1]["type"] == "done" and iterations
+    assert all(e["stage"] in ("quick", "all", "final") for e in iterations)
+    assert all(e["chi2"] >= 0 and e["elapsed_s"] >= 0 for e in iterations)
+    assert set(iterations[-1]["parameters"]) == set(stream[-1]["result"]["parameters"])
+    numbers = [e["iteration"] for e in iterations]
+    assert numbers == sorted(set(numbers))

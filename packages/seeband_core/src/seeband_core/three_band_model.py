@@ -48,7 +48,7 @@ from seeband_core.band_composition import (
 )
 from seeband_core.band_models import LORENZ_CURVE, lorenz_limit_curves
 from seeband_core.engine_fit import ALGORITHM as ENGINE_ALGORITHM
-from seeband_core.engine_fit import EngineFit, check_engine_options
+from seeband_core.engine_fit import CallbackFailed, EngineFit, check_engine_options
 from seeband_core.fit_engine import OutsideDomain
 from seeband_core.model_interface import (
     BandDiagramRequest,
@@ -465,8 +465,7 @@ class ThreeBandModel:
         )
 
     def fit(self, request: FitRequest, on_iteration: IterationCallback | None = None) -> FitResult:
-        """One joint bounded least-squares fit; `on_iteration` never runs, as it is single-pass."""
-        del on_iteration
+        """One fit on fit-engine-v1; `on_iteration` hears of each iteration that lowers χ²."""
         fit_mode, scattering = self._mode(request.fit_mode, request.scattering)
         active = {spec.name: spec for spec in fit_mode.parameters_for(scattering)}
         start = dict(request.start)
@@ -509,7 +508,12 @@ class ThreeBandModel:
             for q in fit_mode.quantities
         }
         composition_from(request.band_structure, start)  # Check the structure before solving.
-        return _EngineFit(request, fit_mode, scattering, start, free, bounds, data).run()
+        try:
+            return _EngineFit(request, fit_mode, scattering, start, free, bounds, data).run(
+                on_iteration
+            )
+        except CallbackFailed as failed:
+            raise failed.error from None
 
 
 def _select(

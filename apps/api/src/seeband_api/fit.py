@@ -309,6 +309,17 @@ class FitIteration(BaseModel):
     type: Literal["iteration"] = "iteration"
     iteration: int
     parameters: dict[str, float | None]
+    # fit-engine-v1 only. Its events are the solver iterations that lower their stage's χ², so
+    # `iteration` counts all of them and skips. χ² compares only within a stage: "quick" is the
+    # screening pass on a subset of each quantity's points, "all" refines on every point, and
+    # "final" refines the best again with the errors taken from its own curves. A "result" event
+    # follows where the result differs from the last iteration, as rescoring, relabelling or a
+    # budget cut can make it; `done` holds the result in any case. `start` names the start an
+    # iteration refines, so a change of start is a jump between minima, not a step.
+    chi2: float | None = None
+    stage: Literal["quick", "all", "final", "result"] | None = None
+    elapsed_s: float | None = None
+    start: str | None = None
 
 
 class FitDone(BaseModel):
@@ -710,7 +721,14 @@ async def _accept_fit(
 
     def on_iteration(update: IterationUpdate) -> None:
         events.put_nowait(
-            FitIteration(iteration=update.iteration, parameters=_finite(update.parameters))
+            FitIteration(
+                iteration=update.iteration,
+                parameters=_finite(update.parameters),
+                chi2=update.chi2,
+                stage=update.stage,  # type: ignore[arg-type]
+                elapsed_s=update.elapsed_s,
+                start=update.start,
+            )
         )
 
     task = runner.submit(

@@ -12,6 +12,7 @@ from seeband_core.model_interface import (
     CurveRequest,
     ExplicitBands,
     FitRequest,
+    FitStopped,
     Measurement,
 )
 from seeband_core.model_scales import default_start
@@ -363,3 +364,43 @@ def test_a_twin_marks_what_it_moves_even_without_standard_errors():
     assert result.status == "budget_reached"
     assert any(a.status == "exact_twin" for a in engine.alternatives)
     assert {"band_offset_k", "fermi_energy"} <= set(engine.varies_between_minima)
+
+
+def _spb_request(**options):
+    mode = load_desktop_descriptions()["spb"].fit_mode("spb_s_rho_rh")
+    truth = default_start(mode) | {"band_mass": -1.4, "fermi_energy": -900.0, "A": 6e4}
+    found = evaluate("spb", "spb_s_rho_rh", truth, T, "acPh")
+    data = {q: Measurement(T, values) for q, values in found.items()}
+    start = truth | {"band_mass": -1.0, "fermi_energy": -600.0, "A": 3e4}
+    bounds = {
+        "band_mass": Bounds(-3.0, 3.0),
+        "fermi_energy": Bounds(-3000.0, 3000.0),
+        "A": Bounds(1.0, 1e7),
+    }
+    return FitRequest(
+        "spb_s_rho_rh", data, start, bounds, "acPh", **({"relative_errors": PRECISE} | options)
+    )
+
+
+@pytest.mark.parametrize("error", [ValueError("callback"), StopIteration(), FitStopped()])
+def test_an_error_of_the_iteration_callback_reaches_the_caller_not_a_failed_fit(error):
+    """A ValueError of the model's own fails the fit; the callback's is the caller's."""
+
+    def callback(_update):
+        raise error
+
+    with pytest.raises(type(error)):
+        registry.get("spb").fit(_spb_request(**ONE_START), callback)
+
+
+def test_the_last_update_of_an_engine_fit_is_its_result():
+    """Rescoring with errors from the curves, or a budget cut, can change it after the last step."""
+    for options in (ONE_START, ONE_START | {"budget_s": 0.05}):
+        seen = []
+        result = registry.get("spb").fit(_spb_request(**options), seen.append)
+        assert seen, options
+        last = seen[-1]
+        assert last.parameters == pytest.approx(dict(result.parameters), rel=1e-12)
+        assert last.stage in ("final", "result")
+        assert [u.stage for u in seen].count("result") <= 1
+        assert all(u.start is not None for u in seen)

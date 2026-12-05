@@ -31,6 +31,8 @@ import { Subscripted } from "@/lib/subscripts";
 import { FitStabilityCheck } from "@/model/FitStabilityCheck";
 import { IdentifiabilityDetails } from "@/model/IdentifiabilityDetails";
 import { engineReport, startText } from "@/model/engineSummary";
+import { IterationTrend } from "@/model/IterationTrend";
+import { traceOf } from "@/model/iterationTrace";
 
 const { fit: text } = STRINGS;
 
@@ -52,6 +54,15 @@ export function FitStatusBadge({
   return (
     <>
       {badge !== null && <StatusBadge {...badge} />}
+      {/* Only while a fit runs or after a stop: after a result the badge says how it ended, and
+          the Result panel keeps the log. */}
+      {(control.fit.status === "running" ||
+        control.fit.status === "stopped") && (
+        <IterationTrend
+          trace={traceOf(control.fit)}
+          line={control.fit.status === "running"}
+        />
+      )}
       {missing !== null && (
         <Badge variant="warning">
           <Subscripted text={missing} />

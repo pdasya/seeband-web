@@ -31,6 +31,8 @@ import { isWarning, ParameterStatusBadge } from "@/model/ParameterStatusBadge";
 import { fitModeOf, modelLabel } from "@/model/selection";
 import { useExport } from "@/model/useExport";
 import { ExportButtons } from "@/model/ExportButtons";
+import { IterationLog } from "@/model/IterationLog";
+import { traceOf } from "@/model/iterationTrace";
 import type { LiveCurves } from "@/model/useLiveCurves";
 import { QUANTITIES, useSessionStore, type Quantity } from "@/session/store";
 import { Panel } from "@/shell/layout";
@@ -279,6 +281,7 @@ export function ResultPanel({ live }: { live: LiveCurves }) {
         <Note>{STRINGS.results.uncertaintyNote}</Note>
       )}
       <Issues issues={issues.filter(({ place }) => place === "fit")} />
+      <IterationLog trace={traceOf(fitState)} mode={mode} />
       <div className="mt-4 flex flex-wrap gap-2">
         <Button variant="secondary" onClick={openMoreGraphs}>
           {fit.moreGraphs}
