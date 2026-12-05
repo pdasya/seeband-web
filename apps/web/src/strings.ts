@@ -901,6 +901,27 @@ export const STRINGS = {
     queued: "waiting in the queue",
     atIteration: (iteration: number) => `iteration ${String(iteration)}`,
     stoppedAt: (iteration: number) => `at iteration ${String(iteration)}`,
+    trend: {
+      label: "χ² by iteration, log scale; grey on the quick pass's points",
+      chi2: (value: string) => `χ² ${value}`,
+      drop: (value: string) => `χ² lowered by ${value}`,
+      atIteration: (iteration: number) => `Iteration ${String(iteration)}`,
+    },
+    iterationLog: {
+      title: (count: number) => `Iteration log (${String(count)})`,
+      note: "Each row is an iteration that lowered χ². The quick pass fits a few points of each curve, so its χ² is not comparable with the rows on all points.",
+      columns: {
+        iteration: "#",
+        chi2: "χ²",
+        delta: "Δχ²",
+        time: "Time, s",
+        moved: "Moved most",
+      },
+      begins: {
+        all: "all points from here",
+        final: "errors from the best curves from here",
+      },
+    },
     resultFailed: "The fit could not finish. Change the values, and try again.",
     // The API's fixed text for a fit that ends without a result.
     resultFailures: {

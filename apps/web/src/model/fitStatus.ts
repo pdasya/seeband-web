@@ -12,8 +12,13 @@ export interface FitBadge {
   detail?: string;
 }
 
-function atIteration(iterative: boolean, iteration: number | null) {
-  return iterative && iteration !== null ? iteration : null;
+// An engine fit's count goes with its χ² line beside the badge, which has no room for both.
+function atIteration(
+  iterative: boolean,
+  fit: Extract<FitState, { status: "running" | "stopped" }>,
+) {
+  const counts = iterative && (fit.trace?.length ?? 0) === 0;
+  return counts && fit.iteration !== null ? fit.iteration : null;
 }
 
 /**
@@ -26,13 +31,13 @@ export function fitBadge(fit: FitState, iterative: boolean): FitBadge | null {
     case "waiting":
       return { status: "running", detail: text.queued };
     case "running": {
-      const iteration = atIteration(iterative, fit.iteration);
+      const iteration = atIteration(iterative, fit);
       return iteration === null
         ? { status: "running" }
         : { status: "running", detail: text.atIteration(iteration) };
     }
     case "stopped": {
-      const iteration = atIteration(iterative, fit.iteration);
+      const iteration = atIteration(iterative, fit);
       return iteration === null
         ? { status: "stopped" }
         : { status: "stopped", detail: text.stoppedAt(iteration) };

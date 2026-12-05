@@ -685,6 +685,12 @@ class IterationUpdate:
 
     iteration: int
     parameters: Mapping[str, float]
+    # From fit-engine-v1 only: the χ² under the stage's error model, the stage ("quick" on a
+    # subset of the points, "all" on every point, "final" on every point with the errors taken
+    # from the best curves), and the time since the fit began.
+    chi2: float | None = None
+    stage: str | None = None
+    elapsed_s: float | None = None
 
 
 class FitStopped(Exception):

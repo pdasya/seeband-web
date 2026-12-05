@@ -28,6 +28,7 @@ from seeband_core.fit_engine import (
     EngineOptions,
     FitProblem,
     OutsideDomain,
+    Progress,
     Solution,
     error_model,
     runs_test,
@@ -46,6 +47,8 @@ from seeband_core.model_interface import (
     FitResult,
     FitStatus,
     Identifiability,
+    IterationCallback,
+    IterationUpdate,
     Quantity,
     QuantityAdequacy,
     ResidualDiagnostics,
@@ -158,7 +161,21 @@ class EngineFit:
 
     # The engine's part, the same for every model.
 
-    def run(self) -> FitResult:
+    def run(self, on_iteration: IterationCallback | None = None) -> FitResult:
+        """Fit, telling `on_iteration` of each solver iteration that lowers its stage's χ²."""
+
+        def progress(step: Progress) -> None:
+            assert on_iteration is not None
+            on_iteration(
+                IterationUpdate(
+                    step.iteration,
+                    dict(step.values),
+                    chi2=step.chi2,
+                    stage=step.stage,
+                    elapsed_s=step.elapsed_s,
+                )
+            )
+
         problem = FitProblem(
             free=tuple(self.free),
             bounds=self.bounds,
@@ -170,7 +187,7 @@ class EngineFit:
             measured=self.request.measured_points,
             fine_tolerance=self.fine_tolerance,
         )
-        outcome = run_engine(problem, self.options)
+        outcome = run_engine(problem, self.options, None if on_iteration is None else progress)
         best = outcome.best
         if best is None:
             return self._failed()

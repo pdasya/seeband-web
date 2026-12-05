@@ -10,6 +10,7 @@ from seeband_core.fit_engine import (
     EngineOptions,
     FitProblem,
     OutsideDomain,
+    Progress,
     error_model,
     run,
     runs_test,
@@ -262,3 +263,51 @@ def test_residuals_that_would_overflow_the_jacobian_are_outside_the_domain():
     outcome = run(problem, EngineOptions(error_model(("seebeck",)), budget_s=60, starts=8, seed=1))
     assert outcome.best is not None and outcome.best.values["a"] == pytest.approx(1.0)
     assert outcome.starts.outside_domain > 0
+
+
+def test_progress_reports_each_iteration_that_lowers_its_stages_chi2():
+    """S = a·exp(b·T/1000): the quick pass, then all points, then the reweighted best."""
+
+    def predict(v):
+        return v["a"] * np.exp(v["b"] * T / 1000.0) * 1e-6
+
+    noise = 1.0 + 0.01 * np.sin(np.arange(T.size) * 1.7)
+    y = predict({"a": 20.0, "b": 1.3}) * noise
+    bounds = {"a": Bounds(1.0, 100.0), "b": Bounds(-3.0, 3.0)}
+    problem = _problem(predict, {"a": 2.0, "b": -2.0}, bounds, y)
+    seen: list[Progress] = []
+    outcome = run(problem, EngineOptions(error_model(("seebeck",)), starts=3), seen.append)
+    assert outcome.best is not None and outcome.best.status == "converged"
+    stages = [p.stage for p in seen]
+    assert stages[0] == "quick" and "all" in stages
+    # In order: no stage comes back once the next has begun.
+    order = [s for i, s in enumerate(stages) if i == 0 or s != stages[i - 1]]
+    assert order == [s for s in ("quick", "all", "final") if s in stages]
+    for stage in set(stages):
+        chi2 = [p.chi2 for p in seen if p.stage == stage]
+        assert all(b < a for a, b in zip(chi2, chi2[1:], strict=False)), stage
+    assert all(b.iteration > a.iteration for a, b in zip(seen, seen[1:], strict=False))
+    assert all(b.elapsed_s >= a.elapsed_s for a, b in zip(seen, seen[1:], strict=False))
+    for p in seen:
+        assert set(p.values) == {"a", "b"}
+        assert all(bounds[n].lower <= p.values[n] <= bounds[n].upper for n in bounds)
+    # The last report of the last stage is the result.
+    last = seen[-1]
+    assert last.chi2 == pytest.approx(outcome.best.chi2, rel=1e-9)
+    assert last.values["a"] == pytest.approx(outcome.best.values["a"], rel=1e-6)
+
+
+def test_progress_that_raises_ends_the_fit():
+    def predict(v):
+        return v["a"] * T * 1e-6
+
+    problem = _problem(predict, {"a": 0.5}, {"a": Bounds(-3.0, 3.0)}, predict({"a": 2.0}))
+
+    class Stop(Exception):
+        pass
+
+    def stop(_progress: Progress) -> None:
+        raise Stop
+
+    with pytest.raises(Stop):
+        run(problem, EngineOptions(error_model(("seebeck",)), starts=2), stop)

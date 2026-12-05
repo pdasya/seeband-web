@@ -195,6 +195,19 @@ export interface Selection {
 export type IterationParameters = Record<string, number | null>;
 
 /**
+ * One iteration of an engine fit that lowered its stage's χ². χ² compares only within a stage:
+ * "quick" is on a subset of the points, "all" on every point, and "final" on every point with the
+ * errors taken from the best curves.
+ */
+export interface IterationPoint {
+  iteration: number;
+  chi2: number;
+  stage: "quick" | "all" | "final";
+  elapsedS: number;
+  parameters: IterationParameters;
+}
+
+/**
  * `waiting` holds until the fit leaves the queue. `stopped` keeps the last values received, which
  * are the start values if `lastParameters` is null. A value that is not finite is null.
  */
@@ -205,13 +218,16 @@ export type FitState =
       status: "running";
       iteration: number | null;
       lastParameters: IterationParameters | null;
+      /** The engine's iterations so far; absent for a method that sends no χ². */
+      trace?: readonly IterationPoint[];
     }
   | {
       status: "stopped";
       iteration: number | null;
       lastParameters: IterationParameters | null;
+      trace?: readonly IterationPoint[];
     }
-  | { status: "done"; result: FitResult }
+  | { status: "done"; result: FitResult; trace?: readonly IterationPoint[] }
   | { status: "failed"; failure: FitFailure };
 
 const INITIAL_SELECTION: Selection = {
@@ -598,14 +614,38 @@ function afterEvent(fit: FitState, event: FitEvent): FitState {
         iteration: null,
         lastParameters: null,
       };
-    case "iteration":
+    case "iteration": {
+      const before = fit.status === "running" ? (fit.trace ?? []) : [];
+      const { chi2, stage, elapsed_s: elapsedS } = event;
+      const trace =
+        chi2 === null ||
+        chi2 === undefined ||
+        stage === null ||
+        stage === undefined ||
+        elapsedS === null ||
+        elapsedS === undefined
+          ? undefined
+          : [
+              ...before,
+              {
+                iteration: event.iteration,
+                chi2,
+                stage,
+                elapsedS,
+                parameters: event.parameters,
+              },
+            ];
       return {
         status: "running",
         iteration: event.iteration,
         lastParameters: event.parameters,
+        ...(trace === undefined ? {} : { trace }),
       };
+    }
     case "done":
-      return { status: "done", result: event.result };
+      return fit.status === "running" && fit.trace !== undefined
+        ? { status: "done", result: event.result, trace: fit.trace }
+        : { status: "done", result: event.result };
     case "error":
       return { status: "failed", failure: event.error };
     default:

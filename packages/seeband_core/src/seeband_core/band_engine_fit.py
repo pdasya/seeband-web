@@ -46,6 +46,7 @@ from seeband_core.model_interface import (
     FitMode,
     FitRequest,
     FitResult,
+    IterationCallback,
     Quantity,
 )
 from seeband_core.verified_fit import (
@@ -77,7 +78,9 @@ _TWIN_RTOL = 1e-9
 ENERGIES = ("fermi_energy", "band_gap", "band_offset_k")
 
 
-def fit_on_engine(request: FitRequest, fit_mode: FitMode) -> FitResult:
+def fit_on_engine(
+    request: FitRequest, fit_mode: FitMode, on_iteration: IterationCallback | None = None
+) -> FitResult:
     """Fit `request` with `fit-engine-v1`. `fit_mode` holds this scattering's parameters, as
     `fit_verified` takes it, and `_BandModel._check_fit` has passed."""
     dpb = fit_mode.id.startswith("dpb")
@@ -113,7 +116,7 @@ def fit_on_engine(request: FitRequest, fit_mode: FitMode) -> FitResult:
         request, fit_mode, request.scattering, dict(request.start), free, bounds, data
     )
     try:
-        return fit.run()
+        return fit.run(on_iteration)
     except ValueError as error:
         # Outside the model's domain trials are skipped; anything else, such as a μ(T) that cannot
         # be certified, ends the fit as the verified fit ends it.

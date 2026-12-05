@@ -81,6 +81,65 @@ describe("a fit", () => {
     expect(state().fit).toEqual({ status: "done", result: RESULT });
   });
 
+  test("an engine fit keeps each iteration's χ² through to its result and a stop", () => {
+    const run = state().fitRequested();
+    state().fitEvent(run, { type: "started" });
+    const step = (iteration: number, chi2: number, stage: "quick" | "all") =>
+      state().fitEvent(run, {
+        type: "iteration",
+        iteration,
+        parameters: { m_eff: iteration },
+        chi2,
+        stage,
+        elapsed_s: iteration / 10,
+      });
+    step(1, 90, "quick");
+    step(4, 50, "all");
+    const trace = [
+      {
+        iteration: 1,
+        chi2: 90,
+        stage: "quick",
+        elapsedS: 0.1,
+        parameters: { m_eff: 1 },
+      },
+      {
+        iteration: 4,
+        chi2: 50,
+        stage: "all",
+        elapsedS: 0.4,
+        parameters: { m_eff: 4 },
+      },
+    ];
+    expect(state().fit).toEqual({
+      status: "running",
+      iteration: 4,
+      lastParameters: { m_eff: 4 },
+      trace,
+    });
+    state().fitEvent(run, { type: "done", result: RESULT });
+    expect(state().fit).toEqual({ status: "done", result: RESULT, trace });
+
+    const again = state().fitRequested();
+    state().fitEvent(again, { type: "started" });
+    expect(state().fit).toEqual({
+      status: "running",
+      iteration: null,
+      lastParameters: null,
+    });
+    state().fitEvent(again, {
+      type: "iteration",
+      iteration: 2,
+      parameters: { m_eff: 2 },
+      chi2: 7,
+      stage: "quick",
+      elapsed_s: 0.2,
+    });
+    state().fitStopped(again);
+    const stopped = state().fit;
+    expect(stopped.status === "stopped" && stopped.trace?.length).toBe(1);
+  });
+
   test("after a stop, the last values received stay", () => {
     const run = state().fitRequested();
     state().fitEvent(run, { type: "started" });

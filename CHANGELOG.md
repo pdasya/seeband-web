@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Fits on the shared engine (SPB, explicit DPB, TPB) show their iterations
+  live. The engine reports each solver iteration that lowers its stage's χ²
+  (the quick pass on a few points of each curve, then all points, then the
+  best again with errors from its own curves), with the parameters, χ² and
+  time; the fit itself is unchanged. The charts, parameters and Result panel
+  follow each one, the Fit header shows χ² by iteration on a log scale, and
+  the Result panel keeps a folded iteration log: χ², Δχ² within a stage,
+  time and the parameter that moved most. Stop keeps the last values.
 - TPB fits run 4–10× faster. Inside a fit only, the model solves μ(T) by
   warm-started, bracketed Newton steps to the same charge tolerance (falling
   back to the exact Brent solve wherever a step fails), and takes the
