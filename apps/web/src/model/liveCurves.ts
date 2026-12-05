@@ -48,10 +48,11 @@ type RequestState = Pick<
 /** Where a chart's model curve starts when it shows the model beyond the fit range. */
 export const WIDE_CURVE_MIN_K = 1;
 /**
- * The most points of a curve drawn beyond the fit range. About 4 K apart from 1 K to 800 K, and
- * still fast enough to follow a slider: 200 points take about 0.02 s for SPB, DPB and TPB.
+ * The most points of a curve drawn beyond the fit range: 50 points in a fit range of 100 K, from
+ * 1 K to 800 K. Still fast enough to follow a slider: at 400 points SPB, explicit DPB and TPB
+ * take 0.02 to 0.2 s, the most for κ of DPB.
  */
-export const WIDE_CURVE_MAX_POINTS = 200;
+export const WIDE_CURVE_MAX_POINTS = 400;
 
 export interface CurveSpan {
   /**
@@ -99,10 +100,11 @@ function curveGrid(
   }
   const fromK = Math.min(WIDE_CURVE_MIN_K, minK);
   const toK = Math.max(maxK, lastK);
-  const points = Math.min(
-    WIDE_CURVE_MAX_POINTS,
-    Math.max(
-      defaultPoints,
+  // A model whose default is above the cap keeps its default.
+  const points = Math.max(
+    defaultPoints,
+    Math.min(
+      WIDE_CURVE_MAX_POINTS,
       Math.ceil((defaultPoints * (toK - fromK)) / (maxK - minK)),
     ),
   );

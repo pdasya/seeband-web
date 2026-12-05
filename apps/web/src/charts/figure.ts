@@ -213,6 +213,7 @@ function splitAtFitRange(
 ): {
   inside: (number | null)[];
   outside: (number | null)[];
+  insideRange: boolean[];
 } | null {
   if (fitRange === null) {
     return null;
@@ -224,6 +225,7 @@ function splitAtFitRange(
     return null;
   }
   return {
+    insideRange: inside,
     inside: curve.values.map((value, point) =>
       inside[point] === true ? value : null,
     ),
@@ -260,8 +262,12 @@ export function buildFigure(
       values: readonly (number | null)[],
       width: number,
       opacity: number,
+      // Points that only join the faded part to the solid one get no marker of their own.
+      joins: readonly boolean[] = [],
     ): Data => {
-      const markerSizes = loneMarkerSizes(values);
+      const markerSizes = loneMarkerSizes(values).map((size, point) =>
+        joins[point] === true ? 0 : size,
+      );
       return {
         type: "scatter",
         mode: markerSizes.some((size) => size > 0) ? "lines+markers" : "lines",
@@ -280,7 +286,12 @@ export function buildFigure(
     }
     // The model beyond the fit range is faded and thinner, under the fitted part.
     return [
-      trace(parts.outside, OUTSIDE_LINE_WIDTH, OUTSIDE_LINE_OPACITY),
+      trace(
+        parts.outside,
+        OUTSIDE_LINE_WIDTH,
+        OUTSIDE_LINE_OPACITY,
+        parts.insideRange,
+      ),
       trace(parts.inside, 2, 1),
     ];
   });

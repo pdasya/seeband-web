@@ -77,7 +77,9 @@ def _each_temperature(
     if first is None:
         # Keep the request-level failure of the whole curve if nothing was recovered.
         raise first_error
-    values = {name: np.full(request.points, np.nan) for name in first.curves}
+    # Every curve any temperature has, in the order they first appear.
+    names = dict.fromkeys(name for point in found if point is not None for name in point.curves)
+    values = {name: np.full(request.points, np.nan) for name in names}
     for index, (temperature, point) in enumerate(zip(temperatures, found, strict=True)):
         for name, array in values.items():
             if point is not None and name in point.curves:

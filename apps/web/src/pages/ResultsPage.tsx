@@ -176,6 +176,11 @@ function MoreGraph({
   const minK = useSessionStore((state) => state.selection.minTemperatureK);
   const maxK = useSessionStore((state) => state.selection.maxTemperatureK);
   const bandGapK = bandGapForTab(tab, mode, parameters);
+  // Kept between renders, as a new range redraws the chart.
+  const fitRange = useMemo(
+    () => (minK === null || maxK === null ? null : { minK, maxK }),
+    [minK, maxK],
+  );
   const { data: models } = useModels();
   const energy = models?.energy_display ?? ENERGY_IN_K;
   const titleId = useId();
@@ -284,11 +289,7 @@ function MoreGraph({
         interpolated={view.interpolated}
         referenceLines={view.referenceLines}
         // Its model curve runs beyond the fit range, so the chart shows where that is.
-        fitRange={
-          view.xAxis === undefined && minK !== null && maxK !== null
-            ? { minK, maxK }
-            : null
-        }
+        fitRange={view.xAxis === undefined ? fitRange : null}
         xAxisTitle={chartText.temperatureAxis}
         xAxisSpan={null}
         yAxisTitle={view.yAxisTitle}

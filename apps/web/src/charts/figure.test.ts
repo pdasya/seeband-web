@@ -123,6 +123,22 @@ describe("a curve beyond the fit range", () => {
     ]);
   });
 
+  test("the point that joins the parts gets no faded marker beside a gap", () => {
+    const { data } = buildFigure(
+      {
+        ...INPUT,
+        curves: [{ ...curve, values: [0, null, 2, 3, 4, 5] }],
+        fitRange: { minK: 150, maxK: 450 },
+      },
+      THEME,
+    );
+
+    expect(data[0]).toMatchObject({
+      y: [0, null, 2, null, 4, 5],
+      marker: { size: [6, 0, 0, 0, 0, 0] },
+    });
+  });
+
   test("is one solid line when it lies within the fit range", () => {
     const { data } = buildFigure(
       { ...INPUT, curves: [curve], fitRange: { minK: 1, maxK: 500 } },

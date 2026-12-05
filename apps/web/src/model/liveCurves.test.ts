@@ -192,7 +192,7 @@ describe("calcRequest", () => {
         models,
         { wide: true },
       )?.points,
-    ).toBe(200);
+    ).toBe(400);
   });
 
   test("with no data, a wide curve is the fit range", () => {
