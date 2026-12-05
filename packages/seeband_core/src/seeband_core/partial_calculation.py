@@ -86,7 +86,12 @@ def _each_temperature(
                 array[index] = point.curves[name][0]
             else:
                 failed.setdefault(name, []).append(float(temperature))
-    return CurveResult(temperatures, values, first.known_issues)
+    # A flag that holds at any temperature with a value holds for the curve, as some depend on the
+    # temperature, such as TPB's near-coincident edges at the highest one.
+    issues = dict.fromkeys(
+        issue for point in found if point is not None for issue in point.known_issues
+    )
+    return CurveResult(temperatures, values, tuple(issues))
 
 
 def partial_curve(

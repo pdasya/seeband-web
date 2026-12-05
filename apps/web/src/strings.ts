@@ -62,7 +62,7 @@ export const STRINGS = {
         "A measured value is zero, so the percentage RMSE is undefined.",
       non_finite_result: "The calculation returned a non-finite value.",
       no_carriers:
-        "Too few carriers at these temperatures for a representable resistivity or Hall coefficient.",
+        "Too few carriers at these temperatures for representable transport values.",
       calculation_failed: "The calculation failed for these values.",
     },
     curveUnavailable: (quantity: string, temperatures: string) =>

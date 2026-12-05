@@ -7,13 +7,16 @@
   beyond a restricted fit range is visible (#353). The part outside the fit
   range is thinner and faded; the fitted part stays a solid 2 px line. The
   fit, the RMSE and every reported number still use only the fit range. With
-  more than the fit range to cover, a curve has up to 400 points, keeping at
-  least the model's default number inside the fit range. The y axis includes
+  more than the fit range to cover, a curve has the density of the model's
+  default points in the fit range, up to 400 points in all, so a fit range
+  narrower than about an eighth of the curve has fewer. The y axis includes
   the whole curve. Points with no representable carriers at low T stay gaps
   with their existing note. For TPB, which had no per-temperature retry, a
   curve that fails as a whole is now retried one temperature at a time with
   the same kernels, so a few kelvin deep in a gap leave a gap marked
-  `no_carriers` instead of failing the chart; no value changes. Exports and
+  `no_carriers` instead of failing the chart; no value changes. Its flags are
+  those of every temperature with a value. The `no_carriers` note now says
+  "representable transport values", as a TPB gap blanks every curve there. Exports and
   run comparisons keep curves over the fit range.
 
 - Charts draw the model curves above the measured and interpolated points, so
