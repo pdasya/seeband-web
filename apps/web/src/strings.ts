@@ -909,6 +909,37 @@ export const STRINGS = {
     queued: "waiting in the queue",
     atIteration: (iteration: number) => `iteration ${String(iteration)}`,
     stoppedAt: (iteration: number) => `at iteration ${String(iteration)}`,
+    trend: {
+      label: (stage: string) => `χ² by iteration, log scale; now ${stage}`,
+      chi2: (value: string) => `χ² ${value}`,
+      // On a subset of the points, so the header shows no χ² that could pass for the fit's.
+      quick: "Quick pass",
+      stages: {
+        quick: "the quick pass, on a few points of each curve",
+        all: "on all points",
+        final: "on all points, errors from the best curves",
+        result: "the result",
+      },
+      drop: (value: string) => `χ² lowered by ${value}`,
+      atIteration: (iteration: number) => `Iteration ${String(iteration)}`,
+    },
+    iterationLog: {
+      title: (count: number) => `Iteration log (${String(count)})`,
+      note: "Each row is an iteration that lowered χ². χ² compares only within a stage: the quick pass fits a few points of each curve, and the final stage takes the errors from the best curves, so χ² jumps where a stage begins.",
+      columns: {
+        iteration: "Iteration",
+        chi2: "χ²",
+        delta: "Δχ²",
+        time: "Time, s",
+        moved: "Largest relative move",
+      },
+      begins: {
+        all: "all points from here",
+        final: "errors from the best curves from here",
+        start: "another start",
+        result: "the result",
+      },
+    },
     resultFailed: "The fit could not finish. Change the values, and try again.",
     // The API's fixed text for a fit that ends without a result.
     resultFailures: {

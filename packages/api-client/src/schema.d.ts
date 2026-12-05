@@ -1164,6 +1164,14 @@ export interface components {
             parameters: {
                 [key: string]: number | null;
             };
+            /** Chi2 */
+            chi2?: number | null;
+            /** Stage */
+            stage?: ("quick" | "all" | "final" | "result") | null;
+            /** Elapsed S */
+            elapsed_s?: number | null;
+            /** Start */
+            start?: string | null;
         };
         /**
          * FitModeResponse

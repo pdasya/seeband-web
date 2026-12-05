@@ -48,7 +48,7 @@ from seeband_core.band_composition import (
 )
 from seeband_core.band_models import LORENZ_CURVE, lorenz_limit_curves
 from seeband_core.engine_fit import ALGORITHM as ENGINE_ALGORITHM
-from seeband_core.engine_fit import EngineFit, check_engine_options
+from seeband_core.engine_fit import CallbackFailed, EngineFit, check_engine_options
 from seeband_core.fit_engine import OutsideDomain
 from seeband_core.model_interface import (
     BandDiagramRequest,
@@ -465,8 +465,7 @@ class ThreeBandModel:
         )
 
     def fit(self, request: FitRequest, on_iteration: IterationCallback | None = None) -> FitResult:
-        """One joint bounded least-squares fit; `on_iteration` never runs, as it is single-pass."""
-        del on_iteration
+        """One fit on fit-engine-v1; `on_iteration` hears of each iteration that lowers χ²."""
         fit_mode, scattering = self._mode(request.fit_mode, request.scattering)
         active = {spec.name: spec for spec in fit_mode.parameters_for(scattering)}
         start = dict(request.start)
@@ -509,7 +508,12 @@ class ThreeBandModel:
             for q in fit_mode.quantities
         }
         composition_from(request.band_structure, start)  # Check the structure before solving.
-        return _EngineFit(request, fit_mode, scattering, start, free, bounds, data).run()
+        try:
+            return _EngineFit(request, fit_mode, scattering, start, free, bounds, data).run(
+                on_iteration
+            )
+        except CallbackFailed as failed:
+            raise failed.error from None
 
 
 def _select(
@@ -577,6 +581,9 @@ class _EngineFit(EngineFit):
     """The three-band model as a `fit_engine.FitProblem`; `EngineFit` makes the result."""
 
     energies = _ENERGIES
+    # The fit's fast forward model (tabulated Fermi integrals, Newton μ(T) to the charge tolerance)
+    # agrees with the exact one to about 1e-10, so a tighter stop would only chase its rounding.
+    fine_tolerance = 1e-9
 
     def __init__(
         self,
@@ -596,6 +603,7 @@ class _EngineFit(EngineFit):
         # Recent μ(T) solves by `potential_key` and grid: a finite-difference step in a weight, a
         # crossover or A leaves μ(T) unchanged, so it reuses the solve, to the bit.
         self._potentials: OrderedDict[tuple[object, ...], ChemicalPotentials] = OrderedDict()
+        self._last_mu: dict[bytes, np.ndarray] = {}
 
     def predict(
         self,
@@ -615,7 +623,9 @@ class _EngineFit(EngineFit):
             key = (potential_key(composition), grid.tobytes())
             potentials = self._potentials.get(key)
             if potentials is None:
-                potentials = chemical_potentials(composition, grid)
+                previous = self._last_mu.get(grid.tobytes())
+                potentials = chemical_potentials(composition, grid, fast=True, guess_k=previous)
+                self._last_mu[grid.tobytes()] = potentials.mu_k
                 self._potentials[key] = potentials
                 if len(self._potentials) > _POTENTIALS_KEPT:
                     self._potentials.popitem(last=False)
@@ -629,6 +639,7 @@ class _EngineFit(EngineFit):
                 _amplitude(self.scattering, values),
                 structural_s_only=False,
                 potentials=potentials,
+                fast=True,
             )
         except (mm.ChemicalPotentialError, ValueError) as error:
             raise OutsideDomain from error

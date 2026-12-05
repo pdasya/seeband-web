@@ -776,7 +776,7 @@ class SpbModel(_BandModel):
         if request.algorithm == "fit-engine-v1":
             from seeband_core.band_engine_fit import fit_on_engine
 
-            return fit_on_engine(request, fit_mode)
+            return fit_on_engine(request, fit_mode, on_iteration)
         from seeband_core.verified_fit import fit_verified
 
         return fit_verified(request, fit_mode, on_iteration)
@@ -861,7 +861,7 @@ class DpbModel(_BandModel):
             from seeband_core.explicit_transport import reuse_explicit_potentials
 
             with reuse_explicit_potentials():
-                return fit_on_engine(request, fit_mode)
+                return fit_on_engine(request, fit_mode, on_iteration)
         if request.explicit_bands is not None:
             from seeband_core.explicit_transport import reuse_explicit_potentials
 

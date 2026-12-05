@@ -88,9 +88,15 @@ _LOCAL_EVALUATIONS = 400
 # The first pass only ranks basins for the second, which refines and certifies on every point.
 _COARSE_EVALUATIONS = 40
 _COARSE_TOLERANCE = 1e-6
+# The refinement on every point stops at this relative change, unless the problem sets its own
+# (`FitProblem.fine_tolerance`): a problem whose forward model is only accurate to some 1e-10
+# stops above that rounding instead of chasing it.
+_FINE_TOLERANCE = 1e-12
 # A trial outside the domain gets a residual whose cost is this many times the start's at least.
 _OUTSIDE_DOMAIN_COST_FACTOR = 100.0
 _OUTSIDE_DOMAIN_FLOOR = 1e6
+# Whitened residuals at or above this are treated as outside the domain (see `whitened_on`).
+_RESIDUAL_LIMIT = 1e100
 
 ErrorKind = Literal["relative", "absolute"]
 SolutionStatus = Literal[
@@ -183,6 +189,70 @@ class FitProblem:
     canonical: Callable[[Mapping[str, float]], Mapping[str, float]] | None = None
     # Interpolated data: the measured point count of a quantity, which it then counts as.
     measured: Mapping[Quantity, int] | None = None
+    # The fine refinements' relative stop; the forward model must be accurate well below it.
+    fine_tolerance: float = _FINE_TOLERANCE
+
+
+@dataclass(frozen=True)
+class Progress:
+    """One iteration of the solver that lowered its stage's best χ² so far.
+
+    `stage` is "quick" (the coarse pass, on a subset of each quantity's points), "all" (the fine
+    refinements on every point) or "final" (the best refined again with σ from its own curves).
+    χ² compares only within a stage: each has its own points or errors. `iteration` counts every
+    solver iteration of the fit, so it skips those that lowered nothing.
+    """
+
+    iteration: int
+    stage: str
+    start: str
+    chi2: float
+    values: Mapping[str, float]
+    elapsed_s: float
+
+
+ProgressCallback = Callable[[Progress], None]
+
+
+class _Reporter:
+    """Counts the solver's iterations and passes on those that lower their stage's best χ²."""
+
+    def __init__(self, callback: ProgressCallback | None, began: float) -> None:
+        self.callback, self.began = callback, began
+        self.iterations = 0
+        self.best: dict[str, float] = {}
+
+    def stepper(
+        self, stage: str, start: str, full: Callable[[np.ndarray], dict[str, float]]
+    ) -> Callable[[float, np.ndarray], None]:
+        """What one refinement calls with each iteration's χ² and unit coordinates."""
+
+        def step(chi2: float, x: np.ndarray) -> None:
+            self.step(stage, start, chi2, x, full)
+
+        return step
+
+    def step(
+        self,
+        stage: str,
+        start: str,
+        chi2: float,
+        x: np.ndarray,
+        full: Callable[[np.ndarray], dict[str, float]],
+    ) -> None:
+        self.iterations += 1
+        if self.callback is None or not np.isfinite(chi2) or chi2 >= self.best.get(stage, np.inf):
+            return
+        self.best[stage] = chi2
+        try:
+            self.callback(
+                Progress(
+                    self.iterations, stage, start, chi2, full(x), time.monotonic() - self.began
+                )
+            )
+        except StopIteration as error:
+            # The solver takes a StopIteration from its callback for a halt and carries on.
+            raise RuntimeError("The progress callback raised StopIteration") from error
 
 
 @dataclass(frozen=True)
@@ -282,14 +352,20 @@ class _Coordinates:
         )
 
 
-def run(problem: FitProblem, options: EngineOptions) -> EngineOutcome:
+def run(
+    problem: FitProblem, options: EngineOptions, progress: ProgressCallback | None = None
+) -> EngineOutcome:
     """Fit `problem`. Never raises for the model's domain; an invalid problem raises ValueError.
+
+    `progress` hears of each solver iteration that lowers its stage's best χ² (`Progress`); an
+    exception it raises ends the fit and propagates.
 
     Two passes share the budget. The coarse pass screens and refines every start on a subset of
     each quantity's points, spread evenly over temperature; the fine pass refines the best
     `FINE_REFINEMENTS` distinct coarse minima on every point. Only fine solutions are results.
     """
     began = time.monotonic()
+    reporter = _Reporter(progress, began)
     deadline = began + options.budget_s
     coarse_deadline = began + COARSE_BUDGET_SHARE * options.budget_s
     coordinates = _Coordinates(problem.free, problem.bounds)
@@ -321,7 +397,9 @@ def run(problem: FitProblem, options: EngineOptions) -> EngineOutcome:
                     / sigma[q][index]
                     * point_weight[q]
                 )
-                if not np.isfinite(r).all():
+                # A residual near the float limit would overflow the finite-difference Jacobian
+                # into inf, which the solver cannot take: there the model is outside its domain.
+                if not (np.isfinite(r).all() and np.max(np.abs(r), initial=0.0) < _RESIDUAL_LIMIT):
                     raise OutsideDomain
                 parts.append(r)
             return np.concatenate(parts)
@@ -380,6 +458,7 @@ def run(problem: FitProblem, options: EngineOptions) -> EngineOutcome:
                     coordinates,
                     coarse_deadline,
                     screening=True,
+                    on_step=reporter.stepper("quick", label, full),
                 )
             )
         if any(s.status == "budget_reached" for s in first_pass):
@@ -423,7 +502,17 @@ def run(problem: FitProblem, options: EngineOptions) -> EngineOutcome:
         except OutsideDomain:
             outside_fine += 1
             continue
-        solution = _refine(label, x0, float(r0 @ r0), fine_whitened, full, coordinates, deadline)
+        solution = _refine(
+            label,
+            x0,
+            float(r0 @ r0),
+            fine_whitened,
+            full,
+            coordinates,
+            deadline,
+            tolerance=problem.fine_tolerance,
+            on_step=reporter.stepper("all", label, full),
+        )
         solutions.append(_canonical(solution, problem, coordinates, fine_whitened))
         if solution.status == "budget_reached":
             budget_reached = True
@@ -461,6 +550,7 @@ def run(problem: FitProblem, options: EngineOptions) -> EngineOutcome:
             full,
             coordinates,
             deadline,
+            on_step=lambda label: reporter.stepper("final", label, full),
         )
         budget_reached = budget_reached or cut
     if coarse is None:
@@ -527,6 +617,8 @@ def _refine(
     deadline: float,
     *,
     screening: bool = False,
+    tolerance: float = _FINE_TOLERANCE,
+    on_step: Callable[[float, np.ndarray], None] | None = None,
 ) -> Solution:
     size = None
     penalty = max(_OUTSIDE_DOMAIN_FLOOR, 0.0)
@@ -560,10 +652,18 @@ def _refine(
             bounds=(0.0, 1.0),
             method="trf",
             x_scale=1.0,
-            ftol=_COARSE_TOLERANCE if screening else 1e-12,
-            xtol=_COARSE_TOLERANCE if screening else 1e-12,
-            gtol=_COARSE_TOLERANCE if screening else 1e-12,
+            ftol=_COARSE_TOLERANCE if screening else tolerance,
+            xtol=_COARSE_TOLERANCE if screening else tolerance,
+            gtol=_COARSE_TOLERANCE if screening else tolerance,
             max_nfev=_COARSE_EVALUATIONS if screening else _LOCAL_EVALUATIONS,
+            # The solver's cost is half the sum of squares, so χ² is twice it.
+            callback=None
+            if on_step is None
+            else (
+                lambda intermediate_result: on_step(
+                    2.0 * float(intermediate_result.cost), intermediate_result.x
+                )
+            ),
         )
     except _Deadline:
         cost, x = best[0]
@@ -685,6 +785,7 @@ def _reweight(
     full: Callable[[np.ndarray], dict[str, float]],
     coordinates: _Coordinates,
     deadline: float,
+    on_step: Callable[[str], Callable[[float, np.ndarray], None]] | None = None,
 ) -> tuple[list[Solution], list[Solution], bool]:
     """σ from the best solution's curves, in place in `sigma`; every solution rescored with it, and
     the best refined again from where it was, while the budget lasts.
@@ -728,16 +829,23 @@ def _reweight(
         full,
         coordinates,
         deadline,
+        tolerance=problem.fine_tolerance,
+        on_step=None if on_step is None else on_step(lead.start),
     )
     again = replace(
         _canonical(again, problem, coordinates, whitened),
         evaluations=again.evaluations + lead.evaluations,
         relabelled=again.relabelled or lead.relabelled,
     )
-    if again.chi2 <= lead.chi2:
+    # Refining starts from the lead and keeps the best point, so it can come out higher only by
+    # the forward model's rounding: re-evaluating the lead need not repeat its χ² to the bit (the
+    # TPB fit model warm-starts μ(T) from its last solve). Allow the fine tolerance, relative, and
+    # as much again absolute, so an exact fit (χ² near 0) is never stalled by that rounding; both
+    # are far below a statistically meaningful Δχ².
+    if again.chi2 <= lead.chi2 + problem.fine_tolerance * (1.0 + lead.chi2):
         solutions = [again if s is lead else s for s in solutions]
     else:
-        # Refining starts from the lead and keeps the best point, so this is only a guard.
+        # Only a guard: a higher refinement than that is not the lead's certificate.
         again = replace(lead, status="stalled", stationarity=None)
         solutions = [again if s is lead else s for s in solutions]
     return solutions, witnesses, again.status == "budget_reached"

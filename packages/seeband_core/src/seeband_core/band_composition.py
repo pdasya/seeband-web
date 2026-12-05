@@ -35,8 +35,9 @@ from scipy.special import logsumexp
 
 from seeband_core import math_module as mm
 from seeband_core.fermi_integrals import scaled_fermi_integrals
+from seeband_core.fermi_tables import fast_scaled_fermi_integrals
 from seeband_core.lane_roots import brentq_lanes
-from seeband_core.transport import SCATTERING_LAWS, band_transport
+from seeband_core.transport import SCATTERING_LAWS, band_transport, fast_band_transport
 
 BandType = Literal["vb", "cb"]
 CompositionFitMode = Literal["s", "s_rho", "s_rho_hall"]
@@ -196,7 +197,11 @@ def zero_temperature_excess(composition: BandComposition) -> float:
 
 
 def chemical_potentials(
-    composition: BandComposition, temperatures_k: Sequence[float] | np.ndarray
+    composition: BandComposition,
+    temperatures_k: Sequence[float] | np.ndarray,
+    *,
+    fast: bool = False,
+    guess_k: np.ndarray | None = None,
 ) -> ChemicalPotentials:
     """Solve the charge balance at each temperature for the excess fixed by E_F.
 
@@ -226,6 +231,10 @@ def chemical_potentials(
     else:
         center = composition.fermi_energy_k
     solver = _ChargeBalance(composition, t, prefactors, excess, target_log, intrinsic, center)
+    if fast:
+        solved = solver.solve_newton(guess_k)
+        if solved is not None:
+            return solved
     return solver.solve()
 
 
@@ -290,6 +299,10 @@ class _Solved:
     offsets: np.ndarray
     root: np.ndarray
     unrepresentable: np.ndarray
+
+
+# Newton steps `solve_newton` takes past the charge tolerance (see there).
+_POLISH_STEPS = 2
 
 
 class _ChargeBalance:
@@ -425,6 +438,101 @@ class _ChargeBalance:
             errors,
         )
 
+    def solve_newton(self, guess_k: np.ndarray | None) -> ChemicalPotentials | None:
+        """μ(T) by safeguarded Newton steps to the same charge tolerance, or None.
+
+        The balance is strictly increasing in μ, with d log nᵢ/dμ = sᵢ F₋½(ηᵢ) / (2 T F½(ηᵢ)).
+        Each temperature keeps a bracket from the signs met and bisects when a step leaves it.
+        None (any temperature unconverged, or a result `solve` would reject) means: use `solve`.
+        """
+        t, edges, signs = self.temperatures, self.edges, self.signs
+        count = len(t)
+        if count == 0:
+            return None
+        lanes = np.arange(count)
+        if guess_k is not None and guess_k.shape == t.shape and np.isfinite(guess_k).all():
+            mu = np.array(guess_k, dtype=float)
+        else:
+            mu = np.full(count, self.center, dtype=float)
+        lower, upper = np.full(count, -np.inf), np.full(count, np.inf)
+        done = np.zeros(count, dtype=bool)
+        polish = np.zeros(count, dtype=int)
+        positive, negative = signs > 0, signs < 0
+        logs = np.zeros((count, len(edges)))
+        for _ in range(80):
+            offsets = mu[:, None] - edges
+            eta = signs * offsets / t[:, None]
+            flat = eta.ravel()
+            half = fast_scaled_fermi_integrals(0.5, flat)
+            ratio = (fast_scaled_fermi_integrals(-0.5, flat) / half).reshape(eta.shape)
+            # log F½ as `_log_fhalf_array` takes it, from the same integrals.
+            log_half = np.where(
+                flat < -36, flat + lgamma(1.5), np.minimum(flat, 0.0) + np.log(half)
+            ).reshape(eta.shape)
+            logs = (self.prefactors + self.log_temperature[:, None]) + log_half
+            slope = 0.5 * ratio / t[:, None]
+            if self.intrinsic:
+                log_n = _logsumexp_rows(logs[:, positive])
+                log_p = _logsumexp_rows(logs[:, negative])
+                h = log_n - log_p
+                value = np.tanh(h / 2)
+                wn = np.exp(logs[:, positive] - log_n[:, None])
+                wp = np.exp(logs[:, negative] - log_p[:, None])
+                dh = np.sum(wn * slope[:, positive], axis=1) + np.sum(
+                    wp * slope[:, negative], axis=1
+                )
+                step = -h / dh
+            else:
+                total = _logsumexp_rows(logs)
+                scale = np.where(self.target_log > total, self.target_log, total)
+                weights = np.exp(logs - scale[:, None])
+                target = np.exp(self.target_log - scale)
+                value = weights @ signs - np.sign(self.excess) * target
+                step = -value / np.sum(weights * slope, axis=1)
+            if not (np.isfinite(value).all() and np.isfinite(step).all()):
+                return None
+            # Two Newton steps past the tolerance take each root to rounding, so that it no longer
+            # depends on the guess: a fit's finite differences then see the model, not its history.
+            converged = np.abs(value) <= CHARGE_TOLERANCE / 4
+            done = converged & (polish >= _POLISH_STEPS)
+            if done.all():
+                break
+            polish = np.where(converged, polish + 1, polish)
+            lower = np.where(value < 0, np.maximum(lower, mu), lower)
+            upper = np.where(value > 0, np.minimum(upper, mu), upper)
+            step = np.clip(step, -20 * t, 20 * t)
+            new = mu + step
+            outside = ~((new > lower) & (new < upper))
+            both = np.isfinite(lower) & np.isfinite(upper)
+            with np.errstate(invalid="ignore"):
+                middle = 0.5 * (lower + upper)
+            new = np.where(outside & both & ~converged, middle, new)
+            # A converged lane only polishes inside its bracket; a step onto an end keeps it put.
+            new = np.where(converged & outside, mu, new)
+            stuck = both & (upper - lower <= 4 * np.spacing(np.abs(mu) + t))
+            if (stuck & ~converged).any():
+                return None
+            mu = np.where(done | (stuck & converged), mu, new)
+        if not done.all():
+            return None
+        offsets = mu[:, None] - edges
+        logs = self.log_populations(offsets, lanes)
+        with np.errstate(over="ignore", under="ignore"):
+            populations = np.exp(logs)
+        if not self.intrinsic and (_logsumexp_rows(logs) < _LOG_TINY).any():
+            return None
+        if not np.isfinite(populations).all():
+            return None
+        # The steps used tabulated F_1/2; check the balance with the exact populations, so a
+        # table error can never pass a root outside the tolerance `solve` guarantees.
+        total = populations @ self.signs
+        residual = np.abs(total - self.excess) / np.maximum(
+            populations.sum(axis=1), abs(self.excess)
+        )
+        if not (residual <= CHARGE_TOLERANCE).all():
+            return None
+        return ChemicalPotentials(mu, offsets, populations, self.excess)
+
     def solve(self) -> ChemicalPotentials:
         t, edges, center = self.temperatures, self.edges, self.center
         count, bands = len(t), len(self.edges)
@@ -511,6 +619,7 @@ def composition_curves(
     *,
     structural_s_only: bool = True,
     potentials: ChemicalPotentials | None = None,
+    fast: bool = False,
 ) -> dict[str, np.ndarray]:
     """Every curve of the composition at once, from one μ(T) and one set of channel weights.
 
@@ -553,9 +662,12 @@ def composition_curves(
         eta = signs[i] * potentials.offsets_k[:, i] / t
         # The valley count enters the Hall mass once, through |m|^1.5 N.
         hall_mass = signs[i] * masses[i] * valleys[i] ** (2 / 3)
-        f, seebeck, lorenz, hall_weighted = band_transport(
-            t, eta, hall_mass, lam, weighted_hall=True
-        )
+        if fast:
+            f, seebeck, lorenz, hall_weighted = fast_band_transport(t, eta, hall_mass, lam)
+        else:
+            f, seebeck, lorenz, hall_weighted = band_transport(
+                t, eta, hall_mass, lam, weighted_hall=True
+            )
         tail = eta < -36
         log_integral = np.full_like(t, -np.inf)
         np.log(f, out=log_integral, where=f > 0)
