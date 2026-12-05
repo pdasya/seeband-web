@@ -9,8 +9,9 @@
   integrals (within 1e-13 of the quadrature; tested). The fit's forward model
   agrees with the exact one to about 1e-10, so the final refinement stops at a
   relative change of 1e-9 instead of 1e-12; SPB and DPB engine fits, whose
-  fit model is exact, keep 1e-12. Reported curves, standard errors
-  and the post-fit check keep the exact model. On the eight TPB blind sets
+  fit model is exact, keep 1e-12. Drawn curves keep the exact model; the
+  fit's χ², standard errors, correlations and residual checks use the fast
+  one, which moves standard errors by under 1e-7 relative (independent check). On the eight TPB blind sets
   (this container, 4 cores) fits took 5–25 s instead of 33–107 s; seven reach
   the same χ² as before to 6 digits or, on exact synthetic data, below 1e-23.
   On E6, whose χ² surface is flat over many basins, the best fit lands in
@@ -19,7 +20,7 @@
 - Explicit DPB fits run 2–6× faster with the same fast fit model: μ(T) by
   `band_composition`'s Newton solve, now polished two steps past the charge
   tolerance so that a root depends on its warm start only at rounding
-  (about 1e-12 of T), the transport from the same Fermi-integral tables,
+  (at most about 4e-11 of T, at 1 K in deep degeneracy), the transport from the same Fermi-integral tables,
   each quantity at its own temperatures as before, and roots reused to the
   bit when their inputs do not change (E_F inside a gap). Explicit DPB fits
   stop at 1e-9, like TPB; SPB keeps the exact model and 1e-12. On the 11
