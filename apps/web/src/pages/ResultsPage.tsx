@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/table";
 import { noticeText } from "@/data/DemoNotice";
 import { formatNumber } from "@/lib/numbers";
-import { failureText } from "@/model/ChartGrid";
+import { beyondFitRange, failureText } from "@/model/ChartGrid";
 import {
   bandGapForTab,
   chartTabView,
@@ -193,11 +193,21 @@ function MoreGraph({
       chartTabView(
         tab,
         mode,
-        { data, interpolation, bandGapK, energy },
+        { data, interpolation, bandGapK, energy, fitRange },
         total,
         derived.result,
       ),
-    [tab, mode, data, interpolation, bandGapK, energy, total, derived.result],
+    [
+      tab,
+      mode,
+      data,
+      interpolation,
+      bandGapK,
+      energy,
+      fitRange,
+      total,
+      derived.result,
+    ],
   );
   // Each flag of the curves it draws: its own kind, and for S by band also the total of S, which
   // comes with the measured curves and their flags of other quantities.
@@ -295,6 +305,7 @@ function MoreGraph({
         yAxisTitle={view.yAxisTitle}
         description={view.description}
         failedText={chartText.failed}
+        beyondFitRange={beyondFitRange(fitRange)}
       />
       {view.note !== null && (
         <p className="m-0 text-xs text-muted-foreground">

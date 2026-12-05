@@ -258,6 +258,8 @@ export const ENERGY_IN_K: EnergyDisplay = { unit: "K", per_kelvin: 1 };
 type ViewState = Pick<SessionState, "data" | "interpolation"> & {
   /** False when no temperature range is set, so that no curve is requested. */
   temperatureRangeSet?: boolean;
+  /** The fit range, so that a note on a gap beyond it can say the fit does not use it. */
+  fitRange?: { minK: number; maxK: number } | null;
   bandGapK?: number | undefined;
   bandConfiguration?: SessionState["selection"]["bandConfiguration"];
   parameterization?:
@@ -871,6 +873,20 @@ function baseChartTabView(
   }
 }
 
+function outsideFitRange(
+  temperatures: readonly number[],
+  fitRange: ViewState["fitRange"],
+): boolean {
+  return (
+    fitRange != null &&
+    temperatures.length > 0 &&
+    temperatures.every(
+      (temperatureK) =>
+        temperatureK < fitRange.minK || temperatureK > fitRange.maxK,
+    )
+  );
+}
+
 /** Availability follows the same selected curves on every chart consumer. */
 export function chartTabView(
   ...[tab, mode, state, measured, derived, diagram]: Parameters<
@@ -885,10 +901,16 @@ export function chartTabView(
       return issue.scope !== "curve" || curve === undefined
         ? []
         : [
-            `${STRINGS.calculation.curveUnavailable(
-              curve.label === text.model ? view.yAxisTitle : curve.label,
-              issueTemperatures(issue.temperature_k),
-            )} ${issueReason(issue.code)}`,
+            [
+              STRINGS.calculation.curveUnavailable(
+                curve.label === text.model ? view.yAxisTitle : curve.label,
+                issueTemperatures(issue.temperature_k),
+              ),
+              issueReason(issue.code),
+              ...(outsideFitRange(issue.temperature_k, state.fitRange)
+                ? [STRINGS.calculation.outsideFitRange]
+                : []),
+            ].join(" "),
           ];
     }),
   );

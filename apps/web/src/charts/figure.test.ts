@@ -4,6 +4,7 @@ import { describe, expect, test } from "vitest";
 
 import {
   buildFigure,
+  hasCurveBeyond,
   type ChartTheme,
   type FigureInput,
 } from "@/charts/figure";
@@ -137,6 +138,30 @@ describe("a curve beyond the fit range", () => {
       y: [0, null, 2, null, 4, 5],
       marker: { size: [6, 0, 0, 0, 0, 0] },
     });
+  });
+
+  test("names its faded part for hover, and says when any curve reaches beyond", () => {
+    const { data } = buildFigure(
+      {
+        ...INPUT,
+        curves: [curve],
+        fitRange: { minK: 150, maxK: 450 },
+        outsideRangeLabel: "not fitted",
+      },
+      THEME,
+    );
+
+    expect(data.map((trace) => trace.name)).toEqual(["A, not fitted", "A"]);
+    expect(hasCurveBeyond([curve], { minK: 150, maxK: 450 })).toBe(true);
+    expect(hasCurveBeyond([curve], { minK: 1, maxK: 500 })).toBe(false);
+    expect(hasCurveBeyond([curve], null)).toBe(false);
+    // A gap beyond the range draws nothing there.
+    expect(
+      hasCurveBeyond([{ ...curve, values: [null, 1, 2, 3, 4, 5] }], {
+        minK: 50,
+        maxK: 500,
+      }),
+    ).toBe(false);
   });
 
   test("is one solid line when it lies within the fit range", () => {

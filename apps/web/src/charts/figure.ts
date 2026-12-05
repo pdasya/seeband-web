@@ -48,6 +48,8 @@ export interface FigureInput {
   yAxisTitle: string;
   /** For an axis that is not temperature: its span, once known. */
   xAxisSpan?: readonly [number, number] | null | undefined;
+  /** Added to a curve's name where it lies beyond the fit range, as its hover text. */
+  outsideRangeLabel?: string | undefined;
 }
 
 /** Colours and fonts from the tokens, as Plotly draws with values rather than CSS variables. */
@@ -239,6 +241,24 @@ function splitAtFitRange(
   };
 }
 
+/** Whether any curve has a value beyond the fit range, which the chart then draws faded. */
+export function hasCurveBeyond(
+  curves: readonly ChartCurve[],
+  fitRange: ChartFitRange | null,
+): boolean {
+  return (
+    fitRange !== null &&
+    curves.some((curve) =>
+      curve.temperatureK.some(
+        (temperatureK, point) =>
+          !isInside(temperatureK, fitRange) &&
+          curve.values[point] !== null &&
+          Number.isFinite(curve.values[point]),
+      ),
+    )
+  );
+}
+
 function isInside(temperatureK: number, fitRange: ChartFitRange | null) {
   return (
     fitRange === null ||
@@ -264,6 +284,7 @@ export function buildFigure(
       opacity: number,
       // Points that only join the faded part to the solid one get no marker of their own.
       joins: readonly boolean[] = [],
+      suffix: string | undefined = undefined,
     ): Data => {
       const markerSizes = loneMarkerSizes(values).map((size, point) =>
         joins[point] === true ? 0 : size,
@@ -271,7 +292,9 @@ export function buildFigure(
       return {
         type: "scatter",
         mode: markerSizes.some((size) => size > 0) ? "lines+markers" : "lines",
-        name: plotlySubscripts(curve.label),
+        name: plotlySubscripts(
+          suffix === undefined ? curve.label : `${curve.label}, ${suffix}`,
+        ),
         x: [...curve.temperatureK],
         y: [...values],
         connectgaps: false,
@@ -291,6 +314,7 @@ export function buildFigure(
         OUTSIDE_LINE_WIDTH,
         OUTSIDE_LINE_OPACITY,
         parts.insideRange,
+        input.outsideRangeLabel,
       ),
       trace(parts.inside, 2, 1),
     ];
