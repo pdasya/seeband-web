@@ -150,6 +150,8 @@ def partial_curve(
             assert first_error is not None
             curve = _each_temperature(model, request, first_error, failed, no_carriers)
         if curve is None:
+            # Only SPB and DPB reach here: they have kernels for each quantity.
+            assert isinstance(model, SpbModel | DpbModel)
             names = (
                 tuple(CURVE_NAMES[q] for q in mode.quantities)
                 if request.kind == "measured"
