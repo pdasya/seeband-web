@@ -50,13 +50,13 @@ def balance_residual(potentials, composition) -> np.ndarray:
     )
 
 
-
 def assert_close_pointwise(fast: np.ndarray, exact: np.ndarray, name: str) -> None:
     """Each point within CURVE_RELATIVE_ERROR of itself, with a floor of 1e-6 of the curve's
     largest value for points near a sign change, where S of two bands cancels."""
     floor = 1e-6 * np.max(np.abs(exact))
     error = np.abs(fast - exact)
     assert np.all(error <= CURVE_RELATIVE_ERROR * np.maximum(np.abs(exact), floor)), name
+
 
 @pytest.mark.parametrize("lam", [0.0, 2.0])
 def test_fast_transport_matches_the_quadrature(lam):
