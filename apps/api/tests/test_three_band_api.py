@@ -329,7 +329,8 @@ def test_absolute_errors_need_every_quantity_and_exclude_relative_ones(client: T
 
 
 def test_a_short_budget_returns_the_best_point_reached(client: TestClient) -> None:
-    response = client.post("/api/fit", json=fit(starts=8, budget_s=0.5))
+    # Far shorter than one start takes, so that a faster model cannot finish every start in time.
+    response = client.post("/api/fit", json=fit(starts=8, budget_s=0.01))
     assert response.status_code == 200, response.text
     result = events(response)[-1]["result"]
     assert result["status"] == "budget_reached"
