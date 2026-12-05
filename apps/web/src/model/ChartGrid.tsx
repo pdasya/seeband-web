@@ -41,6 +41,21 @@ const { chart: text } = STRINGS;
 
 const NOTHING: LiveCalc = { result: null, busy: false, error: null };
 
+/** What a chart says of its faded curve beyond the fit range, for a screen reader and hover. */
+export function beyondFitRange(
+  fitRange: ChartFitRange | null,
+): { label: string; description: string } | undefined {
+  return fitRange === null
+    ? undefined
+    : {
+        label: text.beyondFitRange.label,
+        description: text.beyondFitRange.description(
+          formatNumber(fitRange.minK),
+          formatNumber(fitRange.maxK),
+        ),
+      };
+}
+
 /** What a chart says of a failed curve, in our own words. */
 export function failureText(error: ApiError): string {
   switch (error.code) {
@@ -115,6 +130,14 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
           temperatureRangeSet:
             selection.minTemperatureK !== null &&
             selection.maxTemperatureK !== null,
+          fitRange:
+            selection.minTemperatureK === null ||
+            selection.maxTemperatureK === null
+              ? null
+              : {
+                  minK: selection.minTemperatureK,
+                  maxK: selection.maxTemperatureK,
+                },
           ...(threeBand
             ? {
                 parameterization: "band_composition_v1" as const,
@@ -274,6 +297,7 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
         yAxisTitle={view.yAxisTitle}
         description={view.description}
         failedText={text.failed}
+        beyondFitRange={beyondFitRange(fitRange)}
         timing={`chart:${tab}`}
         changedAtMs={drawnFrom.length === 0 ? null : changedAtMs}
       />

@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/table";
 import { noticeText } from "@/data/DemoNotice";
 import { formatNumber } from "@/lib/numbers";
-import { failureText } from "@/model/ChartGrid";
+import { beyondFitRange, failureText } from "@/model/ChartGrid";
 import {
   bandGapForTab,
   chartTabView,
@@ -173,7 +173,14 @@ function MoreGraph({
   const interpolation = useSessionStore((state) => state.interpolation);
   const parameters = useSessionStore((state) => state.parameters);
   const fit = useSessionStore((state) => state.fit);
+  const minK = useSessionStore((state) => state.selection.minTemperatureK);
+  const maxK = useSessionStore((state) => state.selection.maxTemperatureK);
   const bandGapK = bandGapForTab(tab, mode, parameters);
+  // Kept between renders, as a new range redraws the chart.
+  const fitRange = useMemo(
+    () => (minK === null || maxK === null ? null : { minK, maxK }),
+    [minK, maxK],
+  );
   const { data: models } = useModels();
   const energy = models?.energy_display ?? ENERGY_IN_K;
   const titleId = useId();
@@ -186,11 +193,21 @@ function MoreGraph({
       chartTabView(
         tab,
         mode,
-        { data, interpolation, bandGapK, energy },
+        { data, interpolation, bandGapK, energy, fitRange },
         total,
         derived.result,
       ),
-    [tab, mode, data, interpolation, bandGapK, energy, total, derived.result],
+    [
+      tab,
+      mode,
+      data,
+      interpolation,
+      bandGapK,
+      energy,
+      fitRange,
+      total,
+      derived.result,
+    ],
   );
   // Each flag of the curves it draws: its own kind, and for S by band also the total of S, which
   // comes with the measured curves and their flags of other quantities.
@@ -281,12 +298,14 @@ function MoreGraph({
         measurements={view.measurements}
         interpolated={view.interpolated}
         referenceLines={view.referenceLines}
-        fitRange={null}
+        // Its model curve runs beyond the fit range, so the chart shows where that is.
+        fitRange={view.xAxis === undefined ? fitRange : null}
         xAxisTitle={chartText.temperatureAxis}
         xAxisSpan={null}
         yAxisTitle={view.yAxisTitle}
         description={view.description}
         failedText={chartText.failed}
+        beyondFitRange={beyondFitRange(fitRange)}
       />
       {view.note !== null && (
         <p className="m-0 text-xs text-muted-foreground">

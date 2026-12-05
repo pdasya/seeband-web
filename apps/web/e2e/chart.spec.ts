@@ -20,7 +20,8 @@ async function openChart(page: Page) {
   return problems;
 }
 
-// The curves are the traces with a line; the points, markers only, come before them.
+// The curves are the traces with a line; the points, markers only, come before them. The fit range
+// of 100 to 700 K splits each curve in two: its faded part beyond the range, then the fitted part.
 const curveTrace = (page: Page, index: number) =>
   page
     .locator(".scatterlayer .trace")
@@ -28,14 +29,14 @@ const curveTrace = (page: Page, index: number) =>
     .nth(index);
 
 const modelPath = (page: Page) =>
-  curveTrace(page, 0).locator("path.js-line").first();
+  curveTrace(page, 1).locator("path.js-line").first();
 
 test("draws curves, hollow markers, shading, a reference line and axes", async ({
   page,
 }) => {
   const problems = await openChart(page);
 
-  await expect(page.locator(".scatterlayer .trace")).toHaveCount(3);
+  await expect(page.locator(".scatterlayer .trace")).toHaveCount(5);
   await expect(page.locator(".scatterlayer .points path")).toHaveCount(POINTS);
 
   const points = page.locator(".scatterlayer .points path");
@@ -78,15 +79,42 @@ test("a value that is not finite leaves a gap in its curve", async ({
 }) => {
   await openChart(page);
 
-  // The curve has 9 points, with null as the fourth, so it is drawn in two pieces.
+  // The curve has 9 points, with null as the fourth, so its fitted part is drawn in two pieces.
+  await expect(curveTrace(page, 1).locator("path.js-line")).toHaveCount(2);
+  await expect(curveTrace(page, 3).locator("path.js-line")).toHaveCount(1);
+});
+
+test("beyond the fit range a curve is thinner and faded, in its own colour", async ({
+  page,
+}) => {
+  await openChart(page);
+
+  const look = (index: number) =>
+    curveTrace(page, index).evaluate((element) => {
+      const line = element.querySelector("path.js-line");
+      return {
+        opacity: getComputedStyle(element).opacity,
+        width: line === null ? null : getComputedStyle(line).strokeWidth,
+        stroke: line === null ? null : getComputedStyle(line).stroke,
+      };
+    });
+  const outside = await look(0);
+  const inside = await look(1);
+
+  // 50 to 100 K and 700 to 800 K, each with its neighbour inside, so that the parts meet.
   await expect(curveTrace(page, 0).locator("path.js-line")).toHaveCount(2);
-  await expect(curveTrace(page, 1).locator("path.js-line")).toHaveCount(1);
+  expect(outside).toEqual({
+    opacity: "0.4",
+    width: "1.5px",
+    stroke: inside.stroke,
+  });
+  expect(inside).toMatchObject({ opacity: "1", width: "2px" });
 });
 
 test("the second curve is dashed, with its own colour", async ({ page }) => {
   await openChart(page);
 
-  const look = await curveTrace(page, 1)
+  const look = await curveTrace(page, 3)
     .locator("path.js-line")
     .first()
     .evaluate((element) => {

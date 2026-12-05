@@ -62,9 +62,11 @@ export const STRINGS = {
         "A measured value is zero, so the percentage RMSE is undefined.",
       non_finite_result: "The calculation returned a non-finite value.",
       no_carriers:
-        "Too few carriers at these temperatures for a representable resistivity or Hall coefficient.",
+        "Too few carriers at these temperatures for representable transport values.",
       calculation_failed: "The calculation failed for these values.",
     },
+    outsideFitRange:
+      "These temperatures are outside the fit range; the fit and RMSE do not use them.",
     curveUnavailable: (quantity: string, temperatures: string) =>
       `${quantity}: model curve unavailable at ${temperatures}. Gaps are left in the curve.`,
     rmseUnavailable: (quantity: string, temperatures: string) =>
@@ -510,6 +512,12 @@ export const STRINGS = {
   chart: {
     temperatureAxis: "T, K",
     failed: "The chart could not be shown. Try reloading the page.",
+    // The model curve beyond the fit range, which was not fitted there (#353).
+    beyondFitRange: {
+      label: "outside the fit range, not fitted",
+      description: (minK: string, maxK: string) =>
+        `The thinner, faded line is the model outside the fit range of ${minK}–${maxK} K, which was not fitted.`,
+    },
     tabs: {
       seebeck: "Seebeck S(T)",
       conductivity: "Conductivity σ(T)",

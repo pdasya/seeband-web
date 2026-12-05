@@ -1074,3 +1074,33 @@ describe("three bands", () => {
     expect(compositionEdgesForTab("seebeck", tpb, parameters)).toBeUndefined();
   });
 });
+
+test("a curve gap wholly beyond the fit range says the fit does not use it", () => {
+  const answer = (gapK: number) =>
+    chartTabView(
+      "seebeck",
+      mode("dpb_s_rho"),
+      { ...loaded("resistivity"), fitRange: { minK: 150, maxK: 300 } },
+      {
+        temperature_k: [1, 200, 300],
+        curves: { seebeck_v_per_k: [null, 2e-5, 3e-5] },
+        known_issues: [],
+        rmse: {},
+        issues: [
+          {
+            scope: "curve",
+            quantity: "seebeck_v_per_k",
+            temperature_k: [gapK],
+            code: "no_carriers",
+          },
+        ],
+      },
+      null,
+    ).note;
+
+  expect(answer(1)).toContain("unavailable at 1 K");
+  expect(answer(1)).toContain(
+    "outside the fit range; the fit and RMSE do not use them",
+  );
+  expect(answer(200)).not.toContain("outside the fit range");
+});

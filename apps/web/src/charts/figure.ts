@@ -48,6 +48,8 @@ export interface FigureInput {
   yAxisTitle: string;
   /** For an axis that is not temperature: its span, once known. */
   xAxisSpan?: readonly [number, number] | null | undefined;
+  /** Added to a curve's name where it lies beyond the fit range, as its hover text. */
+  outsideRangeLabel?: string | undefined;
 }
 
 /** Colours and fonts from the tokens, as Plotly draws with values rather than CSS variables. */
@@ -187,6 +189,76 @@ function outsideRangeShapes(
     }));
 }
 
+// The model beyond the fit range: drawn, but plainly not what was fitted.
+const OUTSIDE_LINE_WIDTH = 1.5;
+const OUTSIDE_LINE_OPACITY = 0.4;
+
+/** A line cannot show a finite point with no finite neighbour, so that one gets a marker. */
+function loneMarkerSizes(values: readonly (number | null)[]): number[] {
+  const finite = (value: number | null | undefined) =>
+    value !== null && value !== undefined && Number.isFinite(value);
+  return values.map((value, point) =>
+    finite(value) && !finite(values[point - 1]) && !finite(values[point + 1])
+      ? 6
+      : 0,
+  );
+}
+
+/**
+ * The values of a curve inside the fit range, and those beyond it, each with nulls elsewhere.
+ * The part beyond keeps the nearest point inside, so that the two parts meet. Null when the curve
+ * has nothing beyond the range.
+ */
+function splitAtFitRange(
+  curve: ChartCurve,
+  fitRange: ChartFitRange | null,
+): {
+  inside: (number | null)[];
+  outside: (number | null)[];
+  insideRange: boolean[];
+} | null {
+  if (fitRange === null) {
+    return null;
+  }
+  const inside = curve.temperatureK.map((temperatureK) =>
+    isInside(temperatureK, fitRange),
+  );
+  if (inside.every(Boolean)) {
+    return null;
+  }
+  return {
+    insideRange: inside,
+    inside: curve.values.map((value, point) =>
+      inside[point] === true ? value : null,
+    ),
+    outside: curve.values.map((value, point) =>
+      inside[point] !== true ||
+      inside[point - 1] === false ||
+      inside[point + 1] === false
+        ? value
+        : null,
+    ),
+  };
+}
+
+/** Whether any curve has a value beyond the fit range, which the chart then draws faded. */
+export function hasCurveBeyond(
+  curves: readonly ChartCurve[],
+  fitRange: ChartFitRange | null,
+): boolean {
+  return (
+    fitRange !== null &&
+    curves.some((curve) =>
+      curve.temperatureK.some(
+        (temperatureK, point) =>
+          !isInside(temperatureK, fitRange) &&
+          curve.values[point] !== null &&
+          Number.isFinite(curve.values[point]),
+      ),
+    )
+  );
+}
+
 function isInside(temperatureK: number, fitRange: ChartFitRange | null) {
   return (
     fitRange === null ||
@@ -202,38 +274,50 @@ export function buildFigure(
   const { measurements, fitRange } = input;
   const maxK = axisMaxK(input);
 
-  const lines: Data[] = input.curves.map((curve, index) => {
-    // A line cannot show a finite point with no finite neighbour.
-    const markerSizes = curve.values.map((value, point) =>
-      value !== null &&
-      Number.isFinite(value) &&
-      !Number.isFinite(curve.values[point - 1] ?? Number.NaN) &&
-      !Number.isFinite(curve.values[point + 1] ?? Number.NaN)
-        ? 6
-        : 0,
-    );
-    return {
-      type: "scatter",
-      mode: markerSizes.some((size) => size > 0) ? "lines+markers" : "lines",
-      name: plotlySubscripts(curve.label),
-      x: [...curve.temperatureK],
-      y: [...curve.values],
-      connectgaps: false,
-      marker: {
-        color: theme.curves[curveColor(curve, index)],
-        size: markerSizes,
-      },
-      line: {
-        color: theme.curves[curveColor(curve, index)],
-        width: 2,
-        dash:
-          curve.dotted === true
-            ? "dot"
-            : curve.dashed === true
-              ? "dash"
-              : "solid",
-      },
+  const lines: Data[] = input.curves.flatMap((curve, index) => {
+    const color = theme.curves[curveColor(curve, index)];
+    const dash =
+      curve.dotted === true ? "dot" : curve.dashed === true ? "dash" : "solid";
+    const trace = (
+      values: readonly (number | null)[],
+      width: number,
+      opacity: number,
+      // Points that only join the faded part to the solid one get no marker of their own.
+      joins: readonly boolean[] = [],
+      suffix: string | undefined = undefined,
+    ): Data => {
+      const markerSizes = loneMarkerSizes(values).map((size, point) =>
+        joins[point] === true ? 0 : size,
+      );
+      return {
+        type: "scatter",
+        mode: markerSizes.some((size) => size > 0) ? "lines+markers" : "lines",
+        name: plotlySubscripts(
+          suffix === undefined ? curve.label : `${curve.label}, ${suffix}`,
+        ),
+        x: [...curve.temperatureK],
+        y: [...values],
+        connectgaps: false,
+        opacity,
+        marker: { color, size: markerSizes },
+        line: { color, width, dash },
+      };
     };
+    const parts = splitAtFitRange(curve, fitRange);
+    if (parts === null) {
+      return [trace(curve.values, 2, 1)];
+    }
+    // The model beyond the fit range is faded and thinner, under the fitted part.
+    return [
+      trace(
+        parts.outside,
+        OUTSIDE_LINE_WIDTH,
+        OUTSIDE_LINE_OPACITY,
+        parts.insideRange,
+        input.outsideRangeLabel,
+      ),
+      trace(parts.inside, 2, 1),
+    ];
   });
   const points: Data[] =
     measurements === null

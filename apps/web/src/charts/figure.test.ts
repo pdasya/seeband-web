@@ -4,6 +4,7 @@ import { describe, expect, test } from "vitest";
 
 import {
   buildFigure,
+  hasCurveBeyond,
   type ChartTheme,
   type FigureInput,
 } from "@/charts/figure";
@@ -69,6 +70,108 @@ describe("curves", () => {
       },
       { name: "B", line: { color: "o", dash: "dash" } },
       { name: "C", line: { color: "b" } },
+    ]);
+  });
+});
+
+describe("a curve beyond the fit range", () => {
+  const curve = {
+    id: "a",
+    label: "A",
+    temperatureK: [1, 100, 200, 300, 400, 500],
+    values: [0, 1, 2, 3, 4, 5],
+  };
+
+  test("is faded and thinner there, solid inside, and the two parts meet", () => {
+    const { data } = buildFigure(
+      { ...INPUT, curves: [curve], fitRange: { minK: 150, maxK: 450 } },
+      THEME,
+    );
+
+    expect(data).toMatchObject([
+      {
+        name: "A",
+        y: [0, 1, 2, null, 4, 5],
+        opacity: 0.4,
+        line: { color: "b", width: 1.5, dash: "solid" },
+      },
+      {
+        name: "A",
+        y: [null, null, 2, 3, 4, null],
+        opacity: 1,
+        line: { color: "b", width: 2, dash: "solid" },
+      },
+    ]);
+  });
+
+  test("keeps its dash and gaps, and a lone point inside gets a marker", () => {
+    const { data } = buildFigure(
+      {
+        ...INPUT,
+        curves: [{ ...curve, values: [null, 1, 2, 3, 4, 5], dashed: true }],
+        fitRange: { minK: 250, maxK: 350 },
+      },
+      THEME,
+    );
+
+    expect(data).toMatchObject([
+      { y: [null, 1, 2, 3, 4, 5], line: { dash: "dash" } },
+      {
+        mode: "lines+markers",
+        y: [null, null, null, 3, null, null],
+        marker: { size: [0, 0, 0, 6, 0, 0] },
+      },
+    ]);
+  });
+
+  test("the point that joins the parts gets no faded marker beside a gap", () => {
+    const { data } = buildFigure(
+      {
+        ...INPUT,
+        curves: [{ ...curve, values: [0, null, 2, 3, 4, 5] }],
+        fitRange: { minK: 150, maxK: 450 },
+      },
+      THEME,
+    );
+
+    expect(data[0]).toMatchObject({
+      y: [0, null, 2, null, 4, 5],
+      marker: { size: [6, 0, 0, 0, 0, 0] },
+    });
+  });
+
+  test("names its faded part for hover, and says when any curve reaches beyond", () => {
+    const { data } = buildFigure(
+      {
+        ...INPUT,
+        curves: [curve],
+        fitRange: { minK: 150, maxK: 450 },
+        outsideRangeLabel: "not fitted",
+      },
+      THEME,
+    );
+
+    expect(data.map((trace) => trace.name)).toEqual(["A, not fitted", "A"]);
+    expect(hasCurveBeyond([curve], { minK: 150, maxK: 450 })).toBe(true);
+    expect(hasCurveBeyond([curve], { minK: 1, maxK: 500 })).toBe(false);
+    expect(hasCurveBeyond([curve], null)).toBe(false);
+    // A gap beyond the range draws nothing there.
+    expect(
+      hasCurveBeyond([{ ...curve, values: [null, 1, 2, 3, 4, 5] }], {
+        minK: 50,
+        maxK: 500,
+      }),
+    ).toBe(false);
+  });
+
+  test("is one solid line when it lies within the fit range", () => {
+    const { data } = buildFigure(
+      { ...INPUT, curves: [curve], fitRange: { minK: 1, maxK: 500 } },
+      THEME,
+    );
+
+    expect(data).toMatchObject([
+      { y: [0, 1, 2, 3, 4, 5], opacity: 1, line: { width: 2 } },
     ]);
   });
 });

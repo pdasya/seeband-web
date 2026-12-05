@@ -404,3 +404,98 @@ def test_required_parameters_are_those_the_api_requires():
     mixed = {k: v for k, v in default_start(rho).items() if k != "C"}
     with pytest.raises(CalculationFailed):
         calculate("dpb", CurveRequest(rho.id, mixed, 100, 300, 3, "acPhDis"), {}, 50)
+
+
+@pytest.mark.parametrize("kind", ["measured", "chemical_potential"])
+def test_three_bands_leave_a_gap_where_a_few_kelvin_have_no_carriers(kind):
+    """#353: a curve from 1 K keeps every temperature that has carriers, with the same values."""
+    from seeband_core.model_interface import BandStructure
+
+    structure = BandStructure(("vb", "cb", "vb"), (2, 6, 3))
+    # E_F mid-gap in a 3000 K gap: the carrier density underflows binary64 near 1 K.
+    parameters = {
+        "fermi_energy": 1500.0,
+        "b2.edge_offset_k": 3000.0,
+        "b3.edge_offset_k": -400.0,
+        "b1.mass_me": 1.2,
+        "b2.mass_ratio": 0.7,
+        "b3.mass_ratio": 1.5,
+        "b2.weight": 1.0,
+        "b3.weight": 1.0,
+        "A": 5e4,
+        "F": 200.0,
+        "b1.crossover_ratio": 0.0,
+        "b2.crossover_ratio": 0.1,
+        "b3.crossover_ratio": 1.0,
+    }
+
+    def request(low: float, points: int) -> CurveRequest:
+        return CurveRequest(
+            "tpb_s_rho_rh",
+            parameters,
+            low,
+            801.0,
+            points,
+            "acPh",
+            kind=kind,
+            band_structure=structure,
+        )
+
+    wide = calculate("tpb", request(1.0, 9), {}, 50)
+    healthy = calculate("tpb", request(101.0, 8), {}, 50)
+
+    for name, values in wide.curve.curves.items():
+        assert not np.isfinite(values[0]), name
+        # 101, 201, ... 801 K lie on both grids, and the per-temperature retry changes nothing.
+        np.testing.assert_array_equal(values[1:], healthy.curve.curves[name])
+    assert {(issue.quantity, issue.code, issue.temperature_k) for issue in wide.issues} == {
+        (name, "no_carriers", (1.0,)) for name in wide.curve.curves
+    }
+
+
+def test_a_retried_three_band_curve_keeps_flags_of_its_highest_temperature(monkeypatch):
+    """A flag that depends on T, such as near-coincident edges at the top, survives a retry."""
+    from seeband_core.math_module import NoCarriersError
+    from seeband_core.model_interface import BandStructure
+    from seeband_core.three_band_model import ThreeBandModel
+
+    parameters = {
+        "fermi_energy": 100.0,
+        "b2.edge_offset_k": 200.0,
+        "b3.edge_offset_k": 400.0,
+        "b1.mass_me": 1.0,
+        "b2.mass_ratio": 1.0,
+        "b3.mass_ratio": 1.0,
+        "b2.weight": 1.0,
+        "b3.weight": 1.0,
+        "A": 5e4,
+        "F": 200.0,
+        "b1.crossover_ratio": 0.0,
+        "b2.crossover_ratio": 0.0,
+        "b3.crossover_ratio": 0.0,
+    }
+    request = CurveRequest(
+        "tpb_s_rho_rh",
+        parameters,
+        1.0,
+        801.0,
+        9,
+        "acPh",
+        band_structure=BandStructure(("cb", "cb", "cb"), (1, 1, 1)),
+    )
+    healthy = calculate("tpb", request, {}, 50).curve.known_issues
+    # The edges are near-coincident only on the energy scale of the top of the range.
+    assert "three_band_near_coincident_edges" in healthy
+
+    original = ThreeBandModel.calculate
+
+    def no_carriers_at_1_k(self, curve_request):
+        if curve_request.min_temperature_k < 2:
+            raise NoCarriersError(1.0, "synthetic underflow at 1 K")
+        return original(self, curve_request)
+
+    monkeypatch.setattr(ThreeBandModel, "calculate", no_carriers_at_1_k)
+    retried = calculate("tpb", request, {}, 50)
+
+    assert not np.isfinite(retried.curve.curves["seebeck_v_per_k"][0])
+    assert retried.curve.known_issues == healthy

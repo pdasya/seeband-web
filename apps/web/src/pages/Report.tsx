@@ -7,6 +7,8 @@ import { APP_VERSION, withCommit } from "@/lib/version";
 import { coreVersionLines } from "@/model/exportFiles";
 import { useModels } from "@/api/queries";
 import { chartImage } from "@/charts/chartImage";
+import { hasCurveBeyond } from "@/charts/figure";
+import { beyondFitRange } from "@/model/ChartGrid";
 import {
   bandGapForTab,
   chartTabView,
@@ -127,6 +129,7 @@ export function useReport({
               interpolation,
               bandGapK: bandGapForTab(tab, mode, parameters),
               energy,
+              fitRange: minK === null || maxK === null ? null : { minK, maxK },
             },
             isQuantityTab(tab) || tab === "bands" || tab === "conductivity"
               ? measured.result
@@ -144,27 +147,36 @@ export function useReport({
               missing: text.notDrawn(view.empty.title, view.empty.text),
             };
           }
+          // Every chart of temperature, as its model curve runs beyond the fit range.
+          const fitRange =
+            view.xAxis === undefined && minK !== null && maxK !== null
+              ? { minK, maxK }
+              : null;
           const src = await decoded(
             await chartImage({
               curves: view.curves,
               measurements: view.measurements,
               interpolated: view.interpolated,
-              fitRange:
-                isQuantityTab(tab) && minK !== null && maxK !== null
-                  ? { minK, maxK }
-                  : null,
+              fitRange,
               referenceLines: view.referenceLines,
               xAxisTitle: chartText.temperatureAxis,
               yAxisTitle: view.yAxisTitle,
             }),
           );
-          const legend = text.legend([
-            ...(view.measurements === null ? [] : [view.measurements.label]),
-            ...(view.interpolated === null || view.interpolated === undefined
-              ? []
-              : [view.interpolated.label]),
-            ...view.curves.map(({ label }) => label),
-          ]);
+          // Paper has no hover, so the caption says what the faded line is.
+          const beyond = hasCurveBeyond(view.curves, fitRange)
+            ? beyondFitRange(fitRange)
+            : undefined;
+          const legend = [
+            text.legend([
+              ...(view.measurements === null ? [] : [view.measurements.label]),
+              ...(view.interpolated === null || view.interpolated === undefined
+                ? []
+                : [view.interpolated.label]),
+              ...view.curves.map(({ label }) => label),
+            ]),
+            ...(beyond === undefined ? [] : [beyond.description]),
+          ].join(" ");
           return { tab, title, src, legend, note: view.note, missing: null };
         }),
       );

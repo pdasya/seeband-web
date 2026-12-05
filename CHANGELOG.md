@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- Charts of temperature draw the model curve from 1 K to the last measured
+  temperature (or the fit range's top, if higher), so the model's behaviour
+  beyond a restricted fit range is visible (#353). The part outside the fit
+  range is thinner and faded; the fitted part stays a solid 2 px line. The
+  fit, the RMSE and every reported number still use only the fit range. With
+  more than the fit range to cover, a curve has the density of the model's
+  default points in the fit range, up to 400 points in all, so a fit range
+  narrower than about an eighth of the curve has fewer. The y axis includes
+  the whole curve. Points with no representable carriers at low T stay gaps
+  with their existing note. For TPB, which had no per-temperature retry, a
+  curve that fails as a whole is now retried one temperature at a time with
+  the same kernels, so a few kelvin deep in a gap leave a gap marked
+  `no_carriers` instead of failing the chart; no value changes. Its flags are
+  those of every temperature with a value. The `no_carriers` note now says
+  "representable transport values", as a TPB gap blanks every curve there. Exports and
+  run comparisons keep curves over the fit range.
+
 - Fits on the shared engine (SPB, explicit DPB, TPB) show their iterations
   live. The engine reports each solver iteration that lowers its stage's χ²
   (the quick pass on a few points of each curve, then all points, then the

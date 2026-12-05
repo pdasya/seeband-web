@@ -12,6 +12,7 @@ import {
   type ChartFitRange,
   type ChartMeasurements,
   type ReferenceLine,
+  hasCurveBeyond,
 } from "@/charts/figure";
 import { loadPlotly, type PlotlyModule } from "@/charts/loadPlotly";
 import { plainSubscripts, Subscripted } from "@/lib/subscripts";
@@ -41,6 +42,11 @@ export interface TransportChartProps {
   description: string;
   /** Shown if Plotly cannot load, or cannot draw this data. */
   failedText: string;
+  /**
+   * Says what the faded curve beyond the fit range is: `label` in its hover text, and
+   * `description` added to what a screen reader says, while any curve reaches beyond the range.
+   */
+  beyondFitRange?: { label: string; description: string } | undefined;
   /**
    * Names the chart's User Timing entries: `<timing>:draw` for each drawing, and
    * `<timing>:change-to-paint` from `changedAtMs`, when the values it shows were set, to the first
@@ -128,6 +134,7 @@ function Plot({
   yAxisTitle,
   description,
   failedText,
+  outsideRangeLabel,
   timing,
   changedAtMs,
 }: {
@@ -142,6 +149,7 @@ function Plot({
   yAxisTitle: string;
   description: string;
   failedText: string;
+  outsideRangeLabel: string | undefined;
   timing?: string | undefined;
   changedAtMs?: number | null | undefined;
 }) {
@@ -186,6 +194,7 @@ function Plot({
       xAxisScale,
       xAxisSpan,
       yAxisTitle,
+      outsideRangeLabel,
     }),
     [
       curves,
@@ -197,6 +206,7 @@ function Plot({
       xAxisScale,
       xAxisSpan,
       yAxisTitle,
+      outsideRangeLabel,
     ],
   );
 
@@ -278,6 +288,7 @@ export function TransportChart({
   yAxisTitle,
   description,
   failedText,
+  beyondFitRange,
   timing,
   changedAtMs,
 }: TransportChartProps) {
@@ -301,8 +312,13 @@ export function TransportChart({
         xAxisScale={xAxisScale}
         xAxisSpan={xAxisSpan}
         yAxisTitle={yAxisTitle}
-        description={description}
+        description={
+          beyondFitRange !== undefined && hasCurveBeyond(curves, fitRange)
+            ? `${description}. ${beyondFitRange.description}`
+            : description
+        }
         failedText={failedText}
+        outsideRangeLabel={beyondFitRange?.label}
         timing={timing}
         changedAtMs={changedAtMs}
       />
