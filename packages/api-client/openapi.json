@@ -10649,7 +10649,8 @@
                 "enum": [
                   "quick",
                   "all",
-                  "final"
+                  "final",
+                  "result"
                 ]
               },
               {
@@ -10668,6 +10669,17 @@
               }
             ],
             "title": "Elapsed S"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
           }
         },
         "type": "object",

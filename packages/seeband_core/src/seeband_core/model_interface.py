@@ -677,9 +677,10 @@ class FitResult:
 
 @dataclass(frozen=True)
 class IterationUpdate:
-    """Progress of an iterative fit, in core units, in the form a final result would have.
+    """Progress of an iterative fit, in core units, with the parameters a result would have.
 
-    Raise `FitStopped` from a callback to stop. A parameter fitted after the loop, such as m1, keeps
+    Raise `FitStopped` from a callback to stop a verified fit; on fit-engine-v1 it ends the fit and
+    reaches the caller like any other error. A parameter fitted after the loop, such as m1, keeps
     its start value here.
     """
 
@@ -687,10 +688,13 @@ class IterationUpdate:
     parameters: Mapping[str, float]
     # From fit-engine-v1 only: the χ² under the stage's error model, the stage ("quick" on a
     # subset of the points, "all" on every point, "final" on every point with the errors taken
-    # from the best curves), and the time since the fit began.
+    # from the best curves, "result" the fit's result where it differs from the last update), the
+    # time since the fit began, and the start the iteration refines. The last update of a stage
+    # is its best so far, not the result: only the "result" update and the fit's result are that.
     chi2: float | None = None
     stage: str | None = None
     elapsed_s: float | None = None
+    start: str | None = None
 
 
 class FitStopped(Exception):
@@ -711,7 +715,8 @@ class Model(Protocol):
     def fit(self, request: FitRequest, on_iteration: IterationCallback | None = None) -> FitResult:
         """Run a fit. The callback is apart from the request, which stays picklable for a worker.
 
-        The callback runs once per iteration of an iterative mode, and never for a single-pass mode.
-        An error it raises other than `FitStopped` reaches the caller.
+        The callback runs once per iteration of an iterative mode (on fit-engine-v1, once per
+        iteration that lowers its stage's χ²), and never for a single-pass mode. An error it raises
+        other than `FitStopped` reaches the caller; on fit-engine-v1 that one does too.
         """
         ...

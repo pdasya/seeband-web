@@ -10,10 +10,12 @@ const point = (
   chi2: number,
   stage: IterationPoint["stage"],
   parameters: Record<string, number>,
+  start = "start",
 ): IterationPoint => ({
   iteration,
   chi2,
   stage,
+  start,
   elapsedS: iteration / 10,
   parameters,
 });
@@ -46,12 +48,35 @@ describe("the iteration trace", () => {
     expect(lastDrop([])).toBeNull();
   });
 
-  test("the line splits the quick pass from the rest and ends at the last point", () => {
+  test("the line breaks at each stage and ends at the last point", () => {
     const lines = trendLines(TRACE, 56, 18);
-    expect(lines?.quick.split(" ")).toHaveLength(2);
-    expect(lines?.rest.split(" ")).toHaveLength(3);
+    // The single "final" point draws no segment; the last dot marks it.
+    expect(
+      lines?.segments.map(({ quick, points }) => [
+        quick,
+        points.split(" ").length,
+      ]),
+    ).toEqual([
+      [true, 2],
+      [false, 2],
+    ]);
     expect(lines?.last.x).toBeCloseTo(54);
     expect(trendLines([], 56, 18)).toBeNull();
+  });
+
+  test("a new start breaks the line and the log, as a jump between minima is not a step", () => {
+    const trace = [
+      point(1, 500, "all", { fermi_energy: 100, A: 1 }, "start"),
+      point(2, 400, "all", { fermi_energy: 110, A: 1 }, "start"),
+      point(9, 300, "all", { fermi_energy: 900, A: 5 }, "lhs[2]"),
+      point(9, 310, "result", { fermi_energy: 900, A: 5 }, "lhs[2]"),
+    ];
+    expect(trendLines(trace, 56, 18)?.segments).toHaveLength(1);
+    expect(lastDrop(trace.slice(0, 3))).toBeNull();
+    const rows = logRows(trace, MODE);
+    expect(rows.map((r) => r.begins)).toEqual(["result", "start", null, null]);
+    expect(rows.map((r) => r.delta)).toEqual([null, null, -100, null]);
+    expect(rows[1]?.moved).toBeNull();
   });
 
   test("log rows are newest first, with Δχ² only within a stage and the largest relative move", () => {

@@ -202,7 +202,10 @@ export type IterationParameters = Record<string, number | null>;
 export interface IterationPoint {
   iteration: number;
   chi2: number;
-  stage: "quick" | "all" | "final";
+  /** "result" is the fit's result, sent where it differs from the last iteration. */
+  stage: "quick" | "all" | "final" | "result";
+  /** The start the iteration refines; a change of start is a jump between minima, not a step. */
+  start: string | null;
   elapsedS: number;
   parameters: IterationParameters;
 }
@@ -631,6 +634,7 @@ function afterEvent(fit: FitState, event: FitEvent): FitState {
                 iteration: event.iteration,
                 chi2,
                 stage,
+                start: event.start ?? null,
                 elapsedS,
                 parameters: event.parameters,
               },

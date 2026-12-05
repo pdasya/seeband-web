@@ -244,9 +244,15 @@ class _Reporter:
         if self.callback is None or not np.isfinite(chi2) or chi2 >= self.best.get(stage, np.inf):
             return
         self.best[stage] = chi2
-        self.callback(
-            Progress(self.iterations, stage, start, chi2, full(x), time.monotonic() - self.began)
-        )
+        try:
+            self.callback(
+                Progress(
+                    self.iterations, stage, start, chi2, full(x), time.monotonic() - self.began
+                )
+            )
+        except StopIteration as error:
+            # The solver takes a StopIteration from its callback for a halt and carries on.
+            raise RuntimeError("The progress callback raised StopIteration") from error
 
 
 @dataclass(frozen=True)

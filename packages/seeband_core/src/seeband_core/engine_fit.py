@@ -14,6 +14,7 @@ different value at another minimum, or a free E_F on an exact in-gap plateau) re
 `not_determined`.
 """
 
+import time
 from collections.abc import Mapping, Sequence
 from math import isfinite
 
@@ -56,6 +57,16 @@ from seeband_core.model_interface import (
 from seeband_core.parameter_status import parameter_statuses
 
 ALGORITHM: FitAlgorithm = "fit-engine-v1"
+
+
+class CallbackFailed(Exception):
+    """The iteration callback raised `error`, which ended the fit."""
+
+    def __init__(self, error: Exception) -> None:
+        super().__init__(error)
+        self.error = error
+
+
 MAX_STARTS = 64
 # Without a standard error, a parameter differs between minima above this fraction of its scale.
 _VARIES_RELATIVE = 0.10
@@ -162,17 +173,34 @@ class EngineFit:
     # The engine's part, the same for every model.
 
     def run(self, on_iteration: IterationCallback | None = None) -> FitResult:
-        """Fit, telling `on_iteration` of each solver iteration that lowers its stage's χ²."""
+        """Fit, telling `on_iteration` of each solver iteration that lowers its stage's χ², then of
+        the result where it differs from the last of them.
+
+        An error the callback raises, `FitStopped` included, ends the fit and reaches the caller as
+        `CallbackFailed`, so that a caller which reports the model's own errors as a failed fit can
+        tell it apart. The API stops a fit by ending its process instead.
+        """
+        last: list[IterationUpdate] = []
+        began = time.monotonic()
+
+        def tell(update: IterationUpdate) -> None:
+            assert on_iteration is not None
+            last[:] = [update]
+            try:
+                on_iteration(update)
+            except Exception as error:
+                # Wrapped also so that the solver cannot take a StopIteration for its own halt.
+                raise CallbackFailed(error) from error
 
         def progress(step: Progress) -> None:
-            assert on_iteration is not None
-            on_iteration(
+            tell(
                 IterationUpdate(
                     step.iteration,
                     dict(step.values),
                     chi2=step.chi2,
                     stage=step.stage,
                     elapsed_s=step.elapsed_s,
+                    start=step.start,
                 )
             )
 
@@ -188,6 +216,24 @@ class EngineFit:
             fine_tolerance=self.fine_tolerance,
         )
         outcome = run_engine(problem, self.options, None if on_iteration is None else progress)
+        best = outcome.best
+        if on_iteration is not None and best is not None:
+            # The result can differ from the last iteration reported: errors taken from the best
+            # curves rescore it, a canonical labelling swaps bands, a budget cut keeps a point that
+            # was never an accepted step. The client is told of the result it will get.
+            values = dict(best.values)
+            before = last[0] if last else None
+            if before is None or before.chi2 != best.chi2 or dict(before.parameters) != values:
+                tell(
+                    IterationUpdate(
+                        before.iteration if before is not None else 0,
+                        values,
+                        chi2=best.chi2,
+                        stage="result",
+                        elapsed_s=time.monotonic() - began,
+                        start=best.start,
+                    )
+                )
         best = outcome.best
         if best is None:
             return self._failed()

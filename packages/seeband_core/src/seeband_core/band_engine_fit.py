@@ -35,7 +35,7 @@ from collections.abc import Mapping
 import numpy as np
 
 from seeband_core import math_module as mm
-from seeband_core.engine_fit import ALGORITHM, EngineFit, check_engine_options
+from seeband_core.engine_fit import ALGORITHM, CallbackFailed, EngineFit, check_engine_options
 from seeband_core.explicit_transport import fast_explicit_curves
 from seeband_core.fit_engine import OutsideDomain
 from seeband_core.fit_quality import CURVE_NAMES
@@ -117,6 +117,9 @@ def fit_on_engine(
     )
     try:
         return fit.run(on_iteration)
+    except CallbackFailed as failed:
+        # The callback's own error is the caller's, never a failed fit.
+        raise failed.error from None
     except ValueError as error:
         # Outside the model's domain trials are skipped; anything else, such as a μ(T) that cannot
         # be certified, ends the fit as the verified fit ends it.

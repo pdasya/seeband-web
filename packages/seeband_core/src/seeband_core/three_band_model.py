@@ -48,7 +48,7 @@ from seeband_core.band_composition import (
 )
 from seeband_core.band_models import LORENZ_CURVE, lorenz_limit_curves
 from seeband_core.engine_fit import ALGORITHM as ENGINE_ALGORITHM
-from seeband_core.engine_fit import EngineFit, check_engine_options
+from seeband_core.engine_fit import CallbackFailed, EngineFit, check_engine_options
 from seeband_core.fit_engine import OutsideDomain
 from seeband_core.model_interface import (
     BandDiagramRequest,
@@ -508,9 +508,12 @@ class ThreeBandModel:
             for q in fit_mode.quantities
         }
         composition_from(request.band_structure, start)  # Check the structure before solving.
-        return _EngineFit(request, fit_mode, scattering, start, free, bounds, data).run(
-            on_iteration
-        )
+        try:
+            return _EngineFit(request, fit_mode, scattering, start, free, bounds, data).run(
+                on_iteration
+            )
+        except CallbackFailed as failed:
+            raise failed.error from None
 
 
 def _select(

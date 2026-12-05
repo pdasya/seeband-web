@@ -8,11 +8,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Subscripted } from "@/lib/subscripts";
-import { logRows, shortNumber } from "@/model/iterationTrace";
+import { logRows, seconds, shortNumber } from "@/model/iterationTrace";
 import type { IterationPoint } from "@/session/store";
 import { STRINGS } from "@/strings";
 
 const { iterationLog: text } = STRINGS.fit;
+const units: Record<string, string> = STRINGS.fit.valueUnits;
 
 function signed(value: number, digits: number): string {
   return `${value > 0 ? "+" : value < 0 ? "−" : ""}${shortNumber(Math.abs(value), digits)}`;
@@ -36,7 +37,13 @@ export function IterationLog({
         {text.title(trace.length)}
       </summary>
       <p className="mt-2 mb-0 text-muted-foreground">{text.note}</p>
-      <div className="mt-2 max-h-72 overflow-auto">
+      {/* Focusable, so that a keyboard can scroll it, also sideways on a phone. */}
+      <div
+        className="mt-2 max-h-72 overflow-auto"
+        tabIndex={0}
+        role="region"
+        aria-label={text.title(trace.length)}
+      >
         <Table aria-label={text.title(trace.length)}>
           <TableHeader>
             <TableRow>
@@ -49,7 +56,7 @@ export function IterationLog({
           </TableHeader>
           <TableBody>
             {rows.map((row) => (
-              <TableRow key={row.iteration}>
+              <TableRow key={`${String(row.iteration)}:${row.begins ?? ""}`}>
                 <TableCell className="font-mono tabular-nums">
                   {row.iteration}
                 </TableCell>
@@ -60,12 +67,18 @@ export function IterationLog({
                   {row.delta === null ? "–" : signed(row.delta, 3)}
                 </TableCell>
                 <TableCell className="text-right font-mono tabular-nums">
-                  {row.elapsedS.toFixed(2).replace(".", ",")}
+                  {seconds(row.elapsedS)}
                 </TableCell>
                 <TableCell>
                   {row.moved !== null && (
                     <Subscripted
-                      text={`${row.moved.symbol} ${signed(row.moved.change, 2)}`}
+                      text={[
+                        row.moved.symbol,
+                        signed(row.moved.change, 2),
+                        units[row.moved.unit],
+                      ]
+                        .filter((part) => part !== undefined)
+                        .join(" ")}
                     />
                   )}
                   {row.begins !== null && (

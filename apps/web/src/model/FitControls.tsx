@@ -58,7 +58,10 @@ export function FitStatusBadge({
           the Result panel keeps the log. */}
       {(control.fit.status === "running" ||
         control.fit.status === "stopped") && (
-        <IterationTrend trace={traceOf(control.fit)} />
+        <IterationTrend
+          trace={traceOf(control.fit)}
+          line={control.fit.status === "running"}
+        />
       )}
       {missing !== null && (
         <Badge variant="warning">
