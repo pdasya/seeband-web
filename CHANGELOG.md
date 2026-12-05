@@ -7,7 +7,7 @@
   beyond a restricted fit range is visible (#353). The part outside the fit
   range is thinner and faded; the fitted part stays a solid 2 px line. The
   fit, the RMSE and every reported number still use only the fit range. With
-  more than the fit range to cover, a curve has up to 200 points, keeping at
+  more than the fit range to cover, a curve has up to 400 points, keeping at
   least the model's default number inside the fit range. The y axis includes
   the whole curve. Points with no representable carriers at low T stay gaps
   with their existing note. For TPB, which had no per-temperature retry, a
