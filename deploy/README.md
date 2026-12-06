@@ -125,22 +125,26 @@ skips the build and deploys the tag with the same checks.
 repository variables instead, because GitHub decides whether a job runs, and builds the images,
 before any environment applies:
 
-| Where       | Kind   | Name                 | Holds                                                                 |
-| ----------- | ------ | -------------------- | --------------------------------------------------------------------- |
-| environment | secret | `DEPLOY_SSH_KEY`     | a private key used only for deploying, its public half on the host    |
-| environment | secret | `DEPLOY_KNOWN_HOSTS` | the host's line from `ssh-keyscan`, so the job checks the host key    |
-| environment | var    | `DEPLOY_USER`        | a user on the host in the `docker` group                              |
-| environment | var    | `DEPLOY_PATH`        | the directory with the host's `.env`, such as `/opt/seeband`          |
-| environment | var    | `SEEBAND_PUBLIC_URL` | the public address, such as `https://seeband.example`                 |
-| repository  | var    | `DEPLOY_HOST`        | the host's name or address; until it is set, no deploy runs           |
-| repository  | var    | `SEEBAND_SITE_URL`   | empty until the move to the final host (I6), so the site stays closed |
+| Where       | Kind   | Name                            | Holds                                                                 |
+| ----------- | ------ | ------------------------------- | --------------------------------------------------------------------- |
+| environment | secret | `DEPLOY_SSH_KEY`                | a private key used only for deploying, its public half on the host    |
+| environment | secret | `DEPLOY_KNOWN_HOSTS`            | the host's line from `ssh-keyscan`, so the job checks the host key    |
+| environment | secret | `SEEBAND_FEEDBACK_GITHUB_TOKEN` | optional: the token feedback becomes issues with (U7)                 |
+| environment | var    | `DEPLOY_USER`                   | a user on the host in the `docker` group                              |
+| environment | var    | `DEPLOY_PATH`                   | the directory with the host's `.env`, such as `/opt/seeband`          |
+| environment | var    | `SEEBAND_PUBLIC_URL`            | the public address, such as `https://seeband.example`                 |
+| repository  | var    | `DEPLOY_HOST`                   | the host's name or address; until it is set, no deploy runs           |
+| repository  | var    | `SEEBAND_SITE_URL`              | empty until the move to the final host (I6), so the site stays closed |
 
 **Limit the environment to `main`** (Settings → Environments → production → Deployment branches).
 The deploy key belongs to a member of the `docker` group, so it is root on the host. The workflow
 deploys only from main as well, but only the environment rule keeps the key from a workflow
 changed on another branch. Add required reviewers if a deploy should wait for approval. The host's own
 settings, `SEEBAND_SITE_ADDRESS`, the ports and the API's limits, stay in its `.env`, which no
-workflow touches. Until `DEPLOY_HOST` is set, as before the machine exists (I3), each merge builds
+workflow touches. The feedback token is the one secret a deploy writes there: into `feedback.env`
+beside `.env`, readable by the deploy user only, from stdin rather than a command line, and empty
+when the secret is unset, so removing the secret and deploying turns feedback off. A new token
+takes effect with the next deploy. Until `DEPLOY_HOST` is set, as before the machine exists (I3), each merge builds
 and pushes the images and skips the deploy.
 
 ## The prototype host (I3): Oracle Cloud Always Free
