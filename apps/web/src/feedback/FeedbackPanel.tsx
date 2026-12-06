@@ -1,7 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { MessageSquareIcon, XIcon } from "lucide-react";
 import { useId, useMemo, useRef, useState } from "react";
-import { useLocation } from "react-router";
 
 import { apiClient } from "@/api/client";
 import { ApiError } from "@/api/errors";
@@ -20,7 +19,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { feedbackRecorder } from "@/feedback/recorder";
 import {
-  appState,
   feedbackRequest,
   formatBytes,
   generatedFiles,
@@ -28,7 +26,6 @@ import {
   MAX_FILES,
   type ReportFile,
 } from "@/feedback/report";
-import { useSessionStore } from "@/session/store";
 import { STRINGS } from "@/strings";
 
 type Kind = "bug" | "idea" | "question";
@@ -46,10 +43,18 @@ function errorText(error: unknown): string {
   return text.errors.fallback;
 }
 
+export interface FeedbackPanelProps {
+  /** The page the report is about, as its path. */
+  page: string;
+  /** What the app's state says about the problem, read when the panel opens. */
+  state: () => object;
+  /** Where the panel draws, for a page that holds it in a shadow root. The body by default. */
+  container?: HTMLElement | null;
+}
+
 /** The header's feedback button and the panel it opens from the right. */
-export function FeedbackPanel() {
+export function FeedbackPanel({ page, state, container }: FeedbackPanelProps) {
   const id = useId();
-  const location = useLocation();
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<Kind>("bug");
   const [title, setTitle] = useState("");
@@ -62,7 +67,6 @@ export function FeedbackPanel() {
       apiClient.postFeedback(body),
   });
 
-  const page = location.pathname;
   const version = __APP_VERSION__;
   const origin = window.location.origin;
   // Taken when the panel opens, so that the size limits count them. Read once rather than
@@ -71,13 +75,15 @@ export function FeedbackPanel() {
     () =>
       open
         ? generatedFiles(
-            appState(useSessionStore.getState(), page, version),
+            state(),
             feedbackRecorder.network,
             feedbackRecorder.console,
             origin,
             version,
           )
         : [],
+    // `state` is read when the panel opens, not followed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [open, page, version, origin],
   );
   const all = [...files, ...generated];
@@ -138,7 +144,11 @@ export function FeedbackPanel() {
           {text.button}
         </Button>
       </SheetTrigger>
-      <SheetContent closeLabel={text.close} className="gap-0">
+      <SheetContent
+        closeLabel={text.close}
+        className="gap-0"
+        container={container}
+      >
         <SheetHeader className="border-b">
           <SheetTitle>{text.title}</SheetTitle>
           <SheetDescription>{text.description}</SheetDescription>

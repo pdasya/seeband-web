@@ -40,13 +40,16 @@ function SheetContent({
   className,
   children,
   closeLabel,
+  container,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
   /** The name of the corner button, which holds only an icon. */
   closeLabel: string;
+  /** Where the panel draws, such as inside a shadow root. The body by default. */
+  container?: HTMLElement | null | undefined;
 }) {
   return (
-    <SheetPrimitive.Portal>
+    <SheetPrimitive.Portal container={container}>
       <SheetOverlay />
       <SheetPrimitive.Content
         data-slot="sheet-content"

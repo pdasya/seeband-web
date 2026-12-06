@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
+import { appState } from "@/feedback/appState";
 import {
-  appState,
   feedbackRequest,
   generatedFiles,
   limitProblem,
