@@ -13,6 +13,8 @@ export interface SiteHeaderProps extends HeaderModel {
   /** Draws a link, for a router. By default, a plain link. */
   renderLink?: (link: HeaderLink) => ReactNode;
   onLanguageChange?: (code: string) => void;
+  /** Controls at the right end, after the links, such as the app's feedback button. */
+  actions?: ReactNode;
 }
 
 function PlainLink(link: HeaderLink) {
@@ -38,6 +40,7 @@ export function SiteHeader({
   languages,
   renderLink = PlainLink,
   onLanguageChange,
+  actions,
 }: SiteHeaderProps) {
   return (
     <header className="sb-header">
@@ -70,6 +73,9 @@ export function SiteHeader({
             <Fragment key={link.id}>{renderLink(link)}</Fragment>
           ))}
         </nav>
+        {actions !== undefined && (
+          <div className="sb-header__actions">{actions}</div>
+        )}
         {hasLanguageChoice(languages) && (
           <div
             role="group"
