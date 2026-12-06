@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { describe, expect, test } from "vitest";
@@ -7,9 +8,11 @@ import { AppHeader } from "./AppHeader";
 describe("the header's link to the overview", () => {
   test("is named for a screen reader by what it shows, then where it goes", () => {
     const html = renderToStaticMarkup(
-      <MemoryRouter initialEntries={["/fit"]}>
-        <AppHeader />
-      </MemoryRouter>,
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={["/fit"]}>
+          <AppHeader />
+        </MemoryRouter>
+      </QueryClientProvider>,
     );
     const label = /class="sb-header__home"[^>]*aria-label="([^"]*)"/.exec(
       html,

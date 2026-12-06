@@ -2,6 +2,7 @@ import { SiteHeader } from "@seeband/ui/SiteHeader";
 import { linkClass } from "@seeband/ui/header-model";
 import { NavLink } from "react-router";
 
+import { FeedbackPanel } from "@/feedback/FeedbackPanel";
 import { STRINGS } from "@/strings";
 
 // Overview, Conventions and the guide belong to the public site, so they leave the app's router.
@@ -16,6 +17,7 @@ export function AppHeader() {
       homeLabel={STRINGS.appHomeLabel}
       stage={STRINGS.appStage}
       navigationLabel={navigation.label}
+      actions={<FeedbackPanel />}
       links={[
         { id: "overview", label: navigation.overview, href: "/" },
         { id: "fit", label: navigation.fit, href: "/fit" },
