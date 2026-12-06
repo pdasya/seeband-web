@@ -135,6 +135,13 @@ export const STRINGS = {
     fixed: "not fitted",
     held: "held",
     hold: (symbol: string) => `Hold ${symbol} at its value in a fit`,
+    // The three states of a row's fit lock (TDD §15.4), in the glossary's words.
+    eligibleToFit:
+      "Eligible to fit: a fit may move it. Lock it to keep its value.",
+    heldByYou: "Held: a fit keeps this value. Unlock it to let a fit move it.",
+    setByMode: (symbol: string) => `${symbol}: set manually in this mode`,
+    setByModeHint:
+      "Set manually in this mode: this fit mode cannot determine it from its data, so it uses the value as you set it. A mode with more data may fit it.",
     carried: (symbols: string, model: string) =>
       `${symbols} taken from ${model}, with any bounds and holds.`,
     fermiReference:
