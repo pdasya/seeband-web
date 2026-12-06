@@ -1,0 +1,167 @@
+import { describe, expect, test, vi } from "vitest";
+
+import {
+  consoleText,
+  FeedbackRecorder,
+  MAX_BODY_CHARACTERS,
+  MAX_NETWORK_ENTRIES,
+  toHar,
+} from "@/feedback/recorder";
+
+const ORIGIN = "https://seeband.test";
+
+function answer(body: string, type = "application/json", status = 200) {
+  return new Response(body, { status, headers: { "Content-Type": type } });
+}
+
+describe("the network record", () => {
+  test("keeps calls to /api with their bodies, and passes others untouched", async () => {
+    const recorder = new FeedbackRecorder();
+    const original = vi.fn(() => Promise.resolve(answer('{"ok":true}')));
+    const wrapped = recorder.wrapFetch(original, ORIGIN);
+
+    await wrapped("/api/calc", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: '{"t":[300]}',
+    });
+    await wrapped("https://elsewhere.test/api/x");
+    await wrapped("/api/feedback", { method: "POST", body: "{}" });
+    await vi.waitFor(() => {
+      expect(recorder.network[0]?.responseBody).toBe('{"ok":true}');
+    });
+
+    expect(original).toHaveBeenCalledTimes(3);
+    expect(recorder.network).toHaveLength(1);
+    expect(recorder.network[0]).toMatchObject({
+      method: "POST",
+      url: "/api/calc",
+      status: 200,
+      requestBody: '{"t":[300]}',
+      requestType: "application/json",
+      error: null,
+    });
+  });
+
+  test("does not read a fit's stream", async () => {
+    const recorder = new FeedbackRecorder();
+    const stream = answer("data: 1\n\n", "text/event-stream");
+    const wrapped = recorder.wrapFetch(() => Promise.resolve(stream), ORIGIN);
+
+    const response = await wrapped("/api/fit", { method: "POST" });
+
+    expect(await response.text()).toBe("data: 1\n\n");
+    expect(recorder.network[0]?.responseBody).toBeNull();
+  });
+
+  test("records a failure and throws it on", async () => {
+    const recorder = new FeedbackRecorder();
+    const wrapped = recorder.wrapFetch(
+      () => Promise.reject(new TypeError("Failed to fetch")),
+      ORIGIN,
+    );
+
+    await expect(wrapped("/api/models")).rejects.toThrow("Failed to fetch");
+    expect(recorder.network[0]?.status).toBeNull();
+    expect(recorder.network[0]?.error).toContain("Failed to fetch");
+  });
+
+  test("keeps only the last calls, and cuts long bodies", async () => {
+    const recorder = new FeedbackRecorder();
+    const wrapped = recorder.wrapFetch(
+      () => Promise.resolve(answer("")),
+      ORIGIN,
+    );
+
+    for (let call = 0; call < MAX_NETWORK_ENTRIES + 5; call += 1) {
+      await wrapped(`/api/calc?n=${String(call)}`, {
+        method: "POST",
+        body: "x".repeat(MAX_BODY_CHARACTERS + 10),
+      });
+    }
+
+    expect(recorder.network).toHaveLength(MAX_NETWORK_ENTRIES);
+    expect(recorder.network[0]?.url).toBe("/api/calc?n=5");
+    expect(recorder.network[0]?.requestBody).toMatch(
+      /… \[10 characters cut\]$/,
+    );
+  });
+});
+
+describe("the console record", () => {
+  test("keeps errors, warnings and uncaught errors, and still writes them", () => {
+    const recorder = new FeedbackRecorder();
+    const target = new EventTarget() as unknown as Window & typeof globalThis;
+    const error = vi.fn();
+    const warn = vi.fn();
+    Object.assign(target, {
+      fetch: () => Promise.resolve(answer("")),
+      location: { origin: ORIGIN },
+      console: { error, warn },
+    });
+
+    recorder.install(target);
+    target.console.error("broken", { code: 1 });
+    target.console.warn("careful");
+    target.dispatchEvent(
+      Object.assign(new Event("error"), { error: new Error("boom") }),
+    );
+
+    expect(error).toHaveBeenCalledWith("broken", { code: 1 });
+    expect(warn).toHaveBeenCalledWith("careful");
+    expect(recorder.console.map((entry) => entry.level)).toEqual([
+      "error",
+      "warn",
+      "uncaught",
+    ]);
+    expect(recorder.console[0]?.message).toBe('broken {"code":1}');
+    expect(recorder.console[2]?.message).toContain("boom");
+    expect(consoleText(recorder.console)).toMatch(/\[warn\] careful/);
+  });
+});
+
+describe("the HAR file", () => {
+  const entries = [
+    {
+      startedAt: "2026-12-06T10:00:00.000Z",
+      method: "POST",
+      url: "/api/calc",
+      status: 422,
+      statusText: "Unprocessable",
+      durationMs: 12,
+      requestBody: '{"values":[1e-4]}',
+      requestType: "application/json",
+      responseBody: '{"code":"invalid_calculation"}',
+      responseType: "application/json",
+      error: null,
+    },
+  ];
+
+  test("without bodies, says only how long they were", () => {
+    const har = JSON.stringify(toHar(entries, false, ORIGIN, "1.0.0"));
+
+    expect(har).not.toContain("1e-4");
+    expect(har).not.toContain("invalid_calculation");
+    expect(har).toContain(`"url":"${ORIGIN}/api/calc"`);
+    expect(har).toContain('"status":422');
+    expect(har).toContain('"bodySize":17');
+  });
+
+  test("with bodies, holds them", () => {
+    const har = toHar(entries, true, ORIGIN, "1.0.0") as {
+      log: {
+        version: string;
+        entries: {
+          request: { postData: { text: string } };
+          response: { content: { text: string } };
+        }[];
+      };
+    };
+
+    expect(har.log.version).toBe("1.2");
+    expect(har.log.entries[0]?.request.postData.text).toBe('{"values":[1e-4]}');
+    expect(har.log.entries[0]?.response.content.text).toBe(
+      '{"code":"invalid_calculation"}',
+    );
+  });
+});
