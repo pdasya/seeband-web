@@ -57,6 +57,7 @@ REPORT: dict[str, Any] = {
     "kind": "bug",
     "title": "  Fit   stops\nat 300 K ",
     "description": "The fit stops. cc @someone",
+    "email": "user@example.org",
     "page": "/fit",
     "app_version": "0.1.0",
 }
@@ -67,7 +68,6 @@ def test_it_files_an_issue_with_links_to_the_files(client: TestClient, sink: Fak
         "/api/feedback",
         json=REPORT
         | {
-            "email": "user@example.org",
             "attachments": [
                 {"name": "../data/S T.txt", "content_base64": encoded(b"300 1e-4")},
                 {"name": "S T.txt", "content_base64": encoded(b"again")},
@@ -119,10 +119,16 @@ def test_it_refuses_bad_attachments(client: TestClient, change: dict[str, Any], 
 
 @pytest.mark.parametrize(
     "change",
-    [{"title": " "}, {"description": ""}, {"kind": "praise"}, {"email": "nobody"}],
+    [{"title": " "}, {"description": ""}, {"kind": "praise"}, {"email": "nobody"}, {"email": ""}],
 )
 def test_it_refuses_an_incomplete_report(client: TestClient, change: dict[str, Any]) -> None:
     assert client.post("/api/feedback", json=REPORT | change).status_code == 422
+
+
+def test_it_needs_an_email(client: TestClient) -> None:
+    report = {name: value for name, value in REPORT.items() if name != "email"}
+
+    assert client.post("/api/feedback", json=report).status_code == 422
 
 
 def test_a_github_failure_is_a_502(client: TestClient, sink: FakeSink) -> None:

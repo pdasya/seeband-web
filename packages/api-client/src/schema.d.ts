@@ -929,7 +929,7 @@ export interface components {
             /** Description */
             description: string;
             /** Email */
-            email?: string | null;
+            email: string;
             /** Page */
             page?: string | null;
             /** App Version */

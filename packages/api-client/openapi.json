@@ -10797,15 +10797,9 @@
             "title": "Description"
           },
           "email": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 254
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
+            "maxLength": 254,
+            "minLength": 3,
             "title": "Email"
           },
           "page": {
@@ -10846,7 +10840,8 @@
         "required": [
           "kind",
           "title",
-          "description"
+          "description",
+          "email"
         ],
         "title": "FeedbackRequest"
       },

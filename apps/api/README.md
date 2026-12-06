@@ -203,7 +203,7 @@ It has no rate limit and no `ETag`, as it costs almost nothing and is under 10 K
 
 `POST /api/feedback` files a user's report as a **public** GitHub issue (U7, #188), labelled `feedback`, in `SEEBAND_API_FEEDBACK_REPOSITORY` (default `pdasya/seeband-web`).
 
-- **Everything sent is public:** the title, the text, the email if given, and each attached file. The app says so before sending, and attaches app state, logs and files only by the user's explicit choice.
+- **Everything sent is public:** the title, the text, the sender's email, which is required, and each attached file. The app attaches to every report its state, a HAR file of its last calls to `/api` with their bodies, which hold the user's measurements, and its last console errors, besides any files the user adds.
 - **Files go to a branch.** GitHub's API cannot attach a file to an issue, so the files of one report become one commit in `feedback/<time>-<random>/` on `SEEBAND_API_FEEDBACK_BRANCH` (default `feedback-attachments`), and the issue links to them at that commit. The API creates the branch without history if it is missing. At most 8 files, 4 MB each and 6 MB together, base64 in the JSON body.
 - **The server keeps nothing.** The report goes to GitHub within the request. Logs hold the usual request line, and for a GitHub failure only the step and GitHub's status.
 - **`@name` mentions nobody.** A zero-width space follows `@` before a name in the title and text, so a report cannot notify GitHub users.

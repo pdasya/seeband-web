@@ -1,8 +1,8 @@
 """`POST /api/feedback`: file a user's report as a public GitHub issue.
 
-Everything in a report becomes public: its text, the email if given, and each attached file. The
-client says so before sending and attaches app state, logs and files only on the user's explicit
-choice. The server keeps nothing: the report goes to GitHub and the request ends.
+Everything in a report becomes public: its text, the sender's email, and each attached file,
+including the app state, request log and console log the client attaches to every report. The
+server keeps nothing: the report goes to GitHub and the request ends.
 """
 
 import asyncio
@@ -54,8 +54,8 @@ class FeedbackRequest(BaseModel):
     description: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=10_000)
     ]
-    # Public like the rest. Not checked beyond its form; a user may leave it out.
-    email: Annotated[str, StringConstraints(strip_whitespace=True, max_length=254)] | None = None
+    # So that the project can answer. Checked only for its form.
+    email: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=254)]
     page: Annotated[str, StringConstraints(max_length=200)] | None = None
     app_version: Annotated[str, StringConstraints(max_length=40)] | None = None
     attachments: Annotated[list[FeedbackAttachment], Field(max_length=MAX_ATTACHMENTS)] = []
@@ -67,9 +67,7 @@ class FeedbackRequest(BaseModel):
 
     @field_validator("email")
     @classmethod
-    def _email_form(cls, email: str | None) -> str | None:
-        if not email:
-            return None
+    def _email_form(cls, email: str) -> str:
         if re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email) is None:
             raise ValueError("Not an email address")
         return email
@@ -180,7 +178,7 @@ def issue_body(request: FeedbackRequest, stored: list[StoredFile]) -> str:
         f"- Page: {_inline(request.page)}",
         f"- App version: {_inline(request.app_version)}",
         f"- API version: `{API_VERSION}`",
-        f"- Contact: {_quiet(request.email) if request.email else 'not given'}",
+        f"- Contact: {request.email}",
         "",
         "## Attachments",
         "",
