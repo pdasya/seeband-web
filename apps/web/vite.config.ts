@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
+import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 
 // The app calls `/api` on its own origin, as the API's errors have no CORS headers. This chooses
@@ -80,6 +81,40 @@ function commit(): string | null {
   }
 }
 
+/**
+ * The feedback panel for the public site's pages, at a fixed address they can load:
+ * `/feedback/widget.js`. A build writes it there. The dev server answers that address with a
+ * module that sets up React's refresh, which a page Vite did not serve lacks, and then loads the
+ * source.
+ */
+const WIDGET_PATH = "/feedback/widget.js";
+const WIDGET_ENTRY = "src/feedback/widget.tsx";
+
+function feedbackWidget(): Plugin {
+  return {
+    name: "seeband-feedback-widget",
+    configureServer(server) {
+      server.middlewares.use((request, response, next) => {
+        if (request.url?.split("?")[0] !== WIDGET_PATH) {
+          next();
+          return;
+        }
+        response.setHeader("Content-Type", "text/javascript");
+        response.end(
+          [
+            'import RefreshRuntime from "/@react-refresh";',
+            "RefreshRuntime.injectIntoGlobalHook(window);",
+            "window.$RefreshReg$ = () => {};",
+            "window.$RefreshSig$ = () => (type) => type;",
+            "window.__vite_plugin_react_preamble_installed__ = true;",
+            `await import("/${WIDGET_ENTRY}");`,
+          ].join("\n"),
+        );
+      });
+    },
+  };
+}
+
 export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(version),
@@ -87,7 +122,21 @@ export default defineConfig({
   },
   server: { proxy: { ...apiProxy, ...siteProxy } },
   preview: { proxy: apiProxy },
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), feedbackWidget()],
+  build: {
+    rollupOptions: {
+      input: {
+        main: fileURLToPath(new URL("./index.html", import.meta.url)),
+        widget: fileURLToPath(new URL(WIDGET_ENTRY, import.meta.url)),
+      },
+      output: {
+        entryFileNames: (chunk) =>
+          chunk.name === "widget"
+            ? WIDGET_PATH.slice(1)
+            : "assets/[name]-[hash].js",
+      },
+    },
+  },
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },

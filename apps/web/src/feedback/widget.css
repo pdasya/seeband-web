@@ -1,0 +1,23 @@
+/* The feedback panel on the public site, inside a shadow root, so that neither page's styles
+   reach the other. The site's page already holds the tokens, which custom properties carry in. */
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@seeband/ui/theme.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  :host {
+    color: var(--foreground);
+    font-family: var(--font-family-sans);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}

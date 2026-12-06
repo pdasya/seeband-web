@@ -156,3 +156,71 @@ test("says why a report was not sent", async ({ page }) => {
   );
   await expect(panel.getByLabel("Title")).toHaveValue("T");
 });
+
+test("the public site's pages get the same panel, in a shadow root", async ({
+  page,
+}) => {
+  let sent: SentReport | null = null;
+  await page.route("**/api/feedback", async (route) => {
+    sent = route.request().postDataJSON() as SentReport;
+    await route.fulfill({
+      status: 201,
+      contentType: "application/json",
+      body: JSON.stringify({
+        issue_number: 402,
+        issue_url: "https://github.com/pdasya/seeband-web/issues/402",
+      }),
+    });
+  });
+  // A stand-in for a built site page: its header's slot and the script it loads.
+  await page.route(
+    (url) => url.pathname === "/guide/",
+    (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: `<!doctype html><title>Guide</title>
+          <style>button { background: rgb(255, 0, 0); }</style>
+          <header><nav><a href="/guide/">Guide</a></nav><div id="sb-feedback"></div></header>
+          <main><p>The guide.</p><button id="page-button">Page</button></main>
+          <script type="module" src="/feedback/widget.js"></script>`,
+      }),
+  );
+  await page.goto("/guide/");
+
+  const button = page.getByRole("button", { name: "Feedback" });
+  await expect(button).toBeVisible();
+  // Neither page's styles reach the other.
+  expect(
+    await button.evaluate(
+      (element) => getComputedStyle(element).backgroundColor,
+    ),
+  ).not.toBe("rgb(255, 0, 0)");
+  expect(
+    await page
+      .locator("#page-button")
+      .evaluate((element) => getComputedStyle(element).backgroundColor),
+  ).toBe("rgb(255, 0, 0)");
+
+  await button.click();
+  const panel = page.getByRole("dialog", { name: "Send feedback" });
+  await expect(panel).toBeVisible();
+  // Tailwind's @property rules work only from the document, or borders vanish in a shadow root.
+  expect(
+    await panel
+      .getByLabel("Title")
+      .evaluate((element) => getComputedStyle(element).borderTopStyle),
+  ).toBe("solid");
+  await panel.getByLabel("Title").fill("Typo");
+  await panel.getByLabel("Description").fill("A typo in the guide.");
+  await panel.getByLabel("Email").fill("user@example.org");
+  await panel.getByRole("button", { name: "Send" }).click();
+
+  await expect(panel.getByRole("link", { name: "#402" })).toBeVisible();
+  const report = sent as unknown as SentReport;
+  expect(report.page).toBe("/guide/");
+  expect(report.attachments.map((file) => file.name)).toEqual([
+    "app-state.json",
+    "network.har",
+    "console.log",
+  ]);
+});
