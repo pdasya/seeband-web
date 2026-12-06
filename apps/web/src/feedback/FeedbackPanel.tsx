@@ -65,7 +65,7 @@ export function FeedbackPanel() {
   const page = location.pathname;
   const version = __APP_VERSION__;
   const origin = window.location.origin;
-  // Taken when the panel opens, so that the preview is what is sent. Read once rather than
+  // Taken when the panel opens, so that the size limits count them. Read once rather than
   // subscribed, so that the header does not draw again with every slider move.
   const generated = useMemo(
     () =>
@@ -296,32 +296,6 @@ export function FeedbackPanel() {
               <p className="text-xs text-muted-foreground">
                 {text.attachedHint}
               </p>
-              <details className="rounded-md border p-3 text-sm">
-                <summary className="cursor-pointer font-medium">
-                  {text.preview}
-                </summary>
-                <ul className="mt-2 grid gap-2">
-                  {all.map((file, index) => (
-                    <li key={`${file.name}-${String(index)}`}>
-                      <div className="flex justify-between gap-2">
-                        <span className="min-w-0 truncate font-mono text-xs">
-                          {file.name}
-                        </span>
-                        <span className="text-xs text-muted-foreground">
-                          {formatBytes(file.bytes.length)}
-                        </span>
-                      </div>
-                      {generated.includes(file) && (
-                        <pre className="mt-1 max-h-48 overflow-auto rounded bg-muted p-2 text-xs">
-                          {new TextDecoder()
-                            .decode(file.bytes.subarray(0, 20_000))
-                            .trimEnd()}
-                        </pre>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </details>
             </div>
             <SheetFooter className="border-t">
               {problemText !== null && (

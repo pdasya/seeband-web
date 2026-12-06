@@ -105,7 +105,6 @@ export const STRINGS = {
     removeFile: (name: string) => `Remove ${name}`,
     attachedHint:
       "The report also holds the app's state, its recent requests to the server with their data, and recent console errors, so that the problem can be traced.",
-    preview: "What will be sent",
     send: "Send",
     sending: "Sending…",
     sent: "Thank you. Your feedback is issue",

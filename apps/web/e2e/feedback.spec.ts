@@ -82,9 +82,7 @@ test("needs an email, and sends the app's state, requests and console with every
     buffer: Buffer.from("300\t1e-4\n"),
   });
   await expect(panel).toContainText("seebeck.txt");
-  await panel.getByText("What will be sent").click();
-  await expect(panel.locator("details")).toContainText("app-state.json");
-  await expect(panel.locator("details")).toContainText('"page": "/fit"');
+  await expect(panel.getByText("What will be sent")).toHaveCount(0);
   await send.click();
 
   await expect(panel).toContainText("Your feedback is issue");
@@ -112,6 +110,7 @@ test("needs an email, and sends the app's state, requests and console with every
       "base64",
     ).toString();
   expect(decoded(0)).toBe("300\t1e-4\n");
+  expect(JSON.parse(decoded(1))).toMatchObject({ page: "/fit" });
   const har = JSON.parse(decoded(2)) as {
     log: {
       entries: {
