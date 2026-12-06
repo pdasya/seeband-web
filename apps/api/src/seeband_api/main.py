@@ -15,6 +15,8 @@ from seeband_api.demo import router as demo_router
 from seeband_api.dpb_domains import router as domains_router
 from seeband_api.dpb_migration import router as migration_router
 from seeband_api.errors import add_error_handlers
+from seeband_api.feedback import router as feedback_router
+from seeband_api.feedback_github import GitHubFeedbackSink
 from seeband_api.fit import router as fit_router
 from seeband_api.fit_runner import FitRunner
 from seeband_api.fit_stability import router as fit_stability_router
@@ -86,6 +88,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         generate_unique_id_function=_operation_id,
     )
     app.state.settings = settings
+    app.state.feedback_sink = (
+        None
+        if settings.feedback_github_token is None
+        else GitHubFeedbackSink(
+            settings.feedback_github_token.get_secret_value(),
+            settings.feedback_repository,
+            settings.feedback_branch,
+        )
+    )
     add_error_handlers(app)
     per_minute = {
         "/api/calc": settings.calc_per_minute,
@@ -95,6 +106,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         "/api/guess": settings.guess_per_minute,
         "/api/fit": settings.fit_per_minute,
         "/api/fit/stability": settings.fit_per_minute,
+        "/api/feedback": settings.feedback_per_minute,
     }
     app.add_middleware(
         RequestLimitsMiddleware,
@@ -134,4 +146,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(fit_router)
     app.include_router(fit_stability_router)
     app.include_router(demo_router)
+    app.include_router(feedback_router)
     return app

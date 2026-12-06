@@ -215,6 +215,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Feedback */
+        post: operations["post_feedback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -889,6 +906,53 @@ export interface components {
             details: components["schemas"]["ErrorDetail"][];
             /** Details Omitted */
             details_omitted?: number | null;
+        };
+        /**
+         * FeedbackAttachment
+         * @description A file, base64-encoded. The server makes `name` safe for a path in the repository.
+         */
+        FeedbackAttachment: {
+            /** Name */
+            name: string;
+            /** Content Base64 */
+            content_base64: string;
+        };
+        /** FeedbackRequest */
+        FeedbackRequest: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "bug" | "idea" | "question";
+            /** Title */
+            title: string;
+            /** Description */
+            description: string;
+            /** Email */
+            email?: string | null;
+            /** Page */
+            page?: string | null;
+            /** App Version */
+            app_version?: string | null;
+            /**
+             * Attachments
+             * @default []
+             */
+            attachments?: components["schemas"]["FeedbackAttachment"][];
+        };
+        /**
+         * FeedbackResponse
+         * @description The issue the report became.
+         * @example {
+         *       "issue_number": 400,
+         *       "issue_url": "https://github.com/pdasya/seeband-web/issues/400"
+         *     }
+         */
+        FeedbackResponse: {
+            /** Issue Number */
+            issue_number: number;
+            /** Issue Url */
+            issue_url: string;
         };
         /**
          * FitAlternative
@@ -2867,6 +2931,64 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DemoResponse"];
                 };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    post_feedback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedbackRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackResponse"];
+                };
+            };
+            /** @description Too many requests from this client, or for the server */
+            429: {
+                headers: {
+                    /** @example 5 */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description GitHub did not take the report */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description This server has no GitHub token for feedback */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Default Response */
             default: {

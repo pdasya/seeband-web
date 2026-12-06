@@ -76,7 +76,7 @@ Each limit answers in the usual error format. All the values are starting guesse
 
 | Limit                                  | Answer                                           | Applies to                                                               |
 | -------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------ |
-| Request rate of one client             | 429 `rate_limited`, with `Retry-After`           | the five `POST` routes, counted separately                               |
+| Request rate of one client             | 429 `rate_limited`, with `Retry-After`           | the `POST` routes, counted separately; 3 a minute for feedback           |
 | Size of a request                      | 413 `request_too_large`                          | every route: 1 MB for calc, fit, guess and band-diagram, 10 MB otherwise |
 | Points of a quantity                   | 422 `too_many_points` in `details`, at the field | `/api/calc`, `/api/fit`, `/api/guess`                                    |
 | Rows of a text                         | 422 `too_many_rows` in `details`                 | `/api/parse`                                                             |
@@ -198,6 +198,17 @@ A start with no finite chemical potential (P15, #106) gets a fixed `message` tha
 It holds every field of a `POST /api/parse` response, because it goes through the same parser, so a client can treat it as a parsed file. It has no `interpolated` values. It adds `model`, `fit_mode` and `scattering`, which can be sent as they are to `POST /api/fit` or `POST /api/calc`, and what generated it, in `true_parameters` and `noise`. `true_parameters` is in core units, and is not a whole set: the mode's other parameters were at their `core_range` defaults in `GET /api/models`. So to send it to `POST /api/calc`, merge it over those, as it alone gets a 422. `known_issues` is empty after the P2 Hall-prefactor correction and regeneration.
 
 It has no rate limit and no `ETag`, as it costs almost nothing and is under 10 KB.
+
+## Feedback
+
+`POST /api/feedback` files a user's report as a **public** GitHub issue (U7, #188), labelled `feedback`, in `SEEBAND_API_FEEDBACK_REPOSITORY` (default `pdasya/seeband-web`).
+
+- **Everything sent is public:** the title, the text, the email if given, and each attached file. The app says so before sending, and attaches app state, logs and files only by the user's explicit choice.
+- **Files go to a branch.** GitHub's API cannot attach a file to an issue, so the files of one report become one commit in `feedback/<time>-<random>/` on `SEEBAND_API_FEEDBACK_BRANCH` (default `feedback-attachments`), and the issue links to them at that commit. The API creates the branch without history if it is missing. At most 8 files, 4 MB each and 6 MB together, base64 in the JSON body.
+- **The server keeps nothing.** The report goes to GitHub within the request. Logs hold the usual request line, and for a GitHub failure only the step and GitHub's status.
+- **`@name` mentions nobody.** A zero-width space follows `@` before a name in the title and text, so a report cannot notify GitHub users.
+- **Errors:** 503 `feedback_unavailable` without `SEEBAND_API_FEEDBACK_GITHUB_TOKEN`, 502 `feedback_failed` when GitHub refuses or cannot be reached, 422 `invalid_feedback` for an attachment that is not base64 or too large.
+- **The token** is a fine-grained one with Issues and Contents, read and write, on that repository only. It stays on the server.
 
 ## Curves
 

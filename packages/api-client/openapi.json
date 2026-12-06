@@ -211,6 +211,37 @@
                       ]
                     }
                   },
+                  "invalid_feedback": {
+                    "value": {
+                      "code": "invalid_feedback",
+                      "message": "Invalid feedback",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "attachments",
+                            0
+                          ],
+                          "code": "attachment_too_large",
+                          "message": "A file can hold at most 4000000 bytes"
+                        }
+                      ]
+                    }
+                  },
+                  "feedback_unavailable": {
+                    "value": {
+                      "code": "feedback_unavailable",
+                      "message": "This server does not take feedback",
+                      "details": []
+                    }
+                  },
+                  "feedback_failed": {
+                    "value": {
+                      "code": "feedback_failed",
+                      "message": "create_issue: GitHub answered 502",
+                      "details": []
+                    }
+                  },
                   "validation_error": {
                     "value": {
                       "code": "validation_error",
@@ -440,6 +471,37 @@
                           "message": "This mode needs it"
                         }
                       ]
+                    }
+                  },
+                  "invalid_feedback": {
+                    "value": {
+                      "code": "invalid_feedback",
+                      "message": "Invalid feedback",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "attachments",
+                            0
+                          ],
+                          "code": "attachment_too_large",
+                          "message": "A file can hold at most 4000000 bytes"
+                        }
+                      ]
+                    }
+                  },
+                  "feedback_unavailable": {
+                    "value": {
+                      "code": "feedback_unavailable",
+                      "message": "This server does not take feedback",
+                      "details": []
+                    }
+                  },
+                  "feedback_failed": {
+                    "value": {
+                      "code": "feedback_failed",
+                      "message": "create_issue: GitHub answered 502",
+                      "details": []
                     }
                   },
                   "validation_error": {
@@ -4931,6 +4993,37 @@
                       ]
                     }
                   },
+                  "invalid_feedback": {
+                    "value": {
+                      "code": "invalid_feedback",
+                      "message": "Invalid feedback",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "attachments",
+                            0
+                          ],
+                          "code": "attachment_too_large",
+                          "message": "A file can hold at most 4000000 bytes"
+                        }
+                      ]
+                    }
+                  },
+                  "feedback_unavailable": {
+                    "value": {
+                      "code": "feedback_unavailable",
+                      "message": "This server does not take feedback",
+                      "details": []
+                    }
+                  },
+                  "feedback_failed": {
+                    "value": {
+                      "code": "feedback_failed",
+                      "message": "create_issue: GitHub answered 502",
+                      "details": []
+                    }
+                  },
                   "validation_error": {
                     "value": {
                       "code": "validation_error",
@@ -5176,6 +5269,37 @@
                           "message": "This mode needs it"
                         }
                       ]
+                    }
+                  },
+                  "invalid_feedback": {
+                    "value": {
+                      "code": "invalid_feedback",
+                      "message": "Invalid feedback",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "attachments",
+                            0
+                          ],
+                          "code": "attachment_too_large",
+                          "message": "A file can hold at most 4000000 bytes"
+                        }
+                      ]
+                    }
+                  },
+                  "feedback_unavailable": {
+                    "value": {
+                      "code": "feedback_unavailable",
+                      "message": "This server does not take feedback",
+                      "details": []
+                    }
+                  },
+                  "feedback_failed": {
+                    "value": {
+                      "code": "feedback_failed",
+                      "message": "create_issue: GitHub answered 502",
+                      "details": []
                     }
                   },
                   "validation_error": {
@@ -5529,6 +5653,37 @@
                       ]
                     }
                   },
+                  "invalid_feedback": {
+                    "value": {
+                      "code": "invalid_feedback",
+                      "message": "Invalid feedback",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "attachments",
+                            0
+                          ],
+                          "code": "attachment_too_large",
+                          "message": "A file can hold at most 4000000 bytes"
+                        }
+                      ]
+                    }
+                  },
+                  "feedback_unavailable": {
+                    "value": {
+                      "code": "feedback_unavailable",
+                      "message": "This server does not take feedback",
+                      "details": []
+                    }
+                  },
+                  "feedback_failed": {
+                    "value": {
+                      "code": "feedback_failed",
+                      "message": "create_issue: GitHub answered 502",
+                      "details": []
+                    }
+                  },
                   "validation_error": {
                     "value": {
                       "code": "validation_error",
@@ -5771,6 +5926,37 @@
                           "message": "This mode needs it"
                         }
                       ]
+                    }
+                  },
+                  "invalid_feedback": {
+                    "value": {
+                      "code": "invalid_feedback",
+                      "message": "Invalid feedback",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "attachments",
+                            0
+                          ],
+                          "code": "attachment_too_large",
+                          "message": "A file can hold at most 4000000 bytes"
+                        }
+                      ]
+                    }
+                  },
+                  "feedback_unavailable": {
+                    "value": {
+                      "code": "feedback_unavailable",
+                      "message": "This server does not take feedback",
+                      "details": []
+                    }
+                  },
+                  "feedback_failed": {
+                    "value": {
+                      "code": "feedback_failed",
+                      "message": "create_issue: GitHub answered 502",
+                      "details": []
                     }
                   },
                   "validation_error": {
@@ -6131,6 +6317,37 @@
                           "message": "This mode needs it"
                         }
                       ]
+                    }
+                  },
+                  "invalid_feedback": {
+                    "value": {
+                      "code": "invalid_feedback",
+                      "message": "Invalid feedback",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "attachments",
+                            0
+                          ],
+                          "code": "attachment_too_large",
+                          "message": "A file can hold at most 4000000 bytes"
+                        }
+                      ]
+                    }
+                  },
+                  "feedback_unavailable": {
+                    "value": {
+                      "code": "feedback_unavailable",
+                      "message": "This server does not take feedback",
+                      "details": []
+                    }
+                  },
+                  "feedback_failed": {
+                    "value": {
+                      "code": "feedback_failed",
+                      "message": "create_issue: GitHub answered 502",
+                      "details": []
                     }
                   },
                   "validation_error": {
@@ -6662,6 +6879,37 @@
                       ]
                     }
                   },
+                  "invalid_feedback": {
+                    "value": {
+                      "code": "invalid_feedback",
+                      "message": "Invalid feedback",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "attachments",
+                            0
+                          ],
+                          "code": "attachment_too_large",
+                          "message": "A file can hold at most 4000000 bytes"
+                        }
+                      ]
+                    }
+                  },
+                  "feedback_unavailable": {
+                    "value": {
+                      "code": "feedback_unavailable",
+                      "message": "This server does not take feedback",
+                      "details": []
+                    }
+                  },
+                  "feedback_failed": {
+                    "value": {
+                      "code": "feedback_failed",
+                      "message": "create_issue: GitHub answered 502",
+                      "details": []
+                    }
+                  },
                   "validation_error": {
                     "value": {
                       "code": "validation_error",
@@ -7074,6 +7322,37 @@
                       ]
                     }
                   },
+                  "invalid_feedback": {
+                    "value": {
+                      "code": "invalid_feedback",
+                      "message": "Invalid feedback",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "attachments",
+                            0
+                          ],
+                          "code": "attachment_too_large",
+                          "message": "A file can hold at most 4000000 bytes"
+                        }
+                      ]
+                    }
+                  },
+                  "feedback_unavailable": {
+                    "value": {
+                      "code": "feedback_unavailable",
+                      "message": "This server does not take feedback",
+                      "details": []
+                    }
+                  },
+                  "feedback_failed": {
+                    "value": {
+                      "code": "feedback_failed",
+                      "message": "create_issue: GitHub answered 502",
+                      "details": []
+                    }
+                  },
                   "validation_error": {
                     "value": {
                       "code": "validation_error",
@@ -7444,6 +7723,37 @@
                       ]
                     }
                   },
+                  "invalid_feedback": {
+                    "value": {
+                      "code": "invalid_feedback",
+                      "message": "Invalid feedback",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "attachments",
+                            0
+                          ],
+                          "code": "attachment_too_large",
+                          "message": "A file can hold at most 4000000 bytes"
+                        }
+                      ]
+                    }
+                  },
+                  "feedback_unavailable": {
+                    "value": {
+                      "code": "feedback_unavailable",
+                      "message": "This server does not take feedback",
+                      "details": []
+                    }
+                  },
+                  "feedback_failed": {
+                    "value": {
+                      "code": "feedback_failed",
+                      "message": "create_issue: GitHub answered 502",
+                      "details": []
+                    }
+                  },
                   "validation_error": {
                     "value": {
                       "code": "validation_error",
@@ -7769,6 +8079,37 @@
                           "message": "This mode needs it"
                         }
                       ]
+                    }
+                  },
+                  "invalid_feedback": {
+                    "value": {
+                      "code": "invalid_feedback",
+                      "message": "Invalid feedback",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "attachments",
+                            0
+                          ],
+                          "code": "attachment_too_large",
+                          "message": "A file can hold at most 4000000 bytes"
+                        }
+                      ]
+                    }
+                  },
+                  "feedback_unavailable": {
+                    "value": {
+                      "code": "feedback_unavailable",
+                      "message": "This server does not take feedback",
+                      "details": []
+                    }
+                  },
+                  "feedback_failed": {
+                    "value": {
+                      "code": "feedback_failed",
+                      "message": "create_issue: GitHub answered 502",
+                      "details": []
                     }
                   },
                   "validation_error": {
@@ -8512,6 +8853,37 @@
                       ]
                     }
                   },
+                  "invalid_feedback": {
+                    "value": {
+                      "code": "invalid_feedback",
+                      "message": "Invalid feedback",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "attachments",
+                            0
+                          ],
+                          "code": "attachment_too_large",
+                          "message": "A file can hold at most 4000000 bytes"
+                        }
+                      ]
+                    }
+                  },
+                  "feedback_unavailable": {
+                    "value": {
+                      "code": "feedback_unavailable",
+                      "message": "This server does not take feedback",
+                      "details": []
+                    }
+                  },
+                  "feedback_failed": {
+                    "value": {
+                      "code": "feedback_failed",
+                      "message": "create_issue: GitHub answered 502",
+                      "details": []
+                    }
+                  },
                   "validation_error": {
                     "value": {
                       "code": "validation_error",
@@ -8532,6 +8904,310 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/feedback": {
+      "post": {
+        "tags": [
+          "feedback"
+        ],
+        "summary": "Post Feedback",
+        "operationId": "post_feedback",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "internal_error": {
+                    "value": {
+                      "code": "internal_error",
+                      "message": "Internal server error",
+                      "details": []
+                    }
+                  },
+                  "not_found": {
+                    "value": {
+                      "code": "not_found",
+                      "message": "Not Found",
+                      "details": []
+                    }
+                  },
+                  "calculation_failed": {
+                    "value": {
+                      "code": "calculation_failed",
+                      "message": "The calculation has no result for these parameters and temperatures",
+                      "details": []
+                    }
+                  },
+                  "calculation_timeout": {
+                    "value": {
+                      "code": "calculation_timeout",
+                      "message": "The calculation took too long",
+                      "details": []
+                    }
+                  },
+                  "calculation_unavailable": {
+                    "value": {
+                      "code": "calculation_unavailable",
+                      "message": "The calculation stopped unexpectedly. Try again.",
+                      "details": []
+                    }
+                  },
+                  "fit_mode_disabled": {
+                    "value": {
+                      "code": "fit_mode_disabled",
+                      "message": "This fit mode is disabled until its known issue is fixed",
+                      "details": []
+                    }
+                  },
+                  "invalid_fit": {
+                    "value": {
+                      "code": "invalid_fit",
+                      "message": "Invalid fit",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "bounds",
+                            "m_eff"
+                          ],
+                          "code": "parameter_not_fitted",
+                          "message": "This fit does not fit it"
+                        }
+                      ]
+                    }
+                  },
+                  "fit_queue_full": {
+                    "value": {
+                      "code": "fit_queue_full",
+                      "message": "Too many fits are running. Try again shortly.",
+                      "details": []
+                    }
+                  },
+                  "rate_limited": {
+                    "value": {
+                      "code": "rate_limited",
+                      "message": "Too many requests",
+                      "details": []
+                    }
+                  },
+                  "request_too_large": {
+                    "value": {
+                      "code": "request_too_large",
+                      "message": "A request can hold at most 10000000 bytes",
+                      "details": []
+                    }
+                  },
+                  "calculation_busy": {
+                    "value": {
+                      "code": "calculation_busy",
+                      "message": "Too many calculations are waiting. Try again shortly.",
+                      "details": []
+                    }
+                  },
+                  "client_calc_limit": {
+                    "value": {
+                      "code": "client_calc_limit",
+                      "message": "At most 4 calculations of one client at once",
+                      "details": []
+                    }
+                  },
+                  "server_busy": {
+                    "value": {
+                      "code": "server_busy",
+                      "message": "Too many requests at once. Try again shortly.",
+                      "details": []
+                    }
+                  },
+                  "request_timeout": {
+                    "value": {
+                      "code": "request_timeout",
+                      "message": "A request's body must arrive within 60.0 s, with no pause over 10.0 s",
+                      "details": []
+                    }
+                  },
+                  "client_fit_limit": {
+                    "value": {
+                      "code": "client_fit_limit",
+                      "message": "This client has too many fits running or waiting",
+                      "details": []
+                    }
+                  },
+                  "invalid_parse_request": {
+                    "value": {
+                      "code": "invalid_parse_request",
+                      "message": "Invalid request",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "mapping"
+                          ],
+                          "code": "unknown_column",
+                          "message": "The text has no such column"
+                        }
+                      ]
+                    }
+                  },
+                  "invalid_guess": {
+                    "value": {
+                      "code": "invalid_guess",
+                      "message": "Invalid request",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "model"
+                          ],
+                          "code": "unknown_model",
+                          "message": "This model does not exist"
+                        }
+                      ]
+                    }
+                  },
+                  "guess_unavailable": {
+                    "value": {
+                      "code": "guess_unavailable",
+                      "message": "This model has no neural net guess",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "model"
+                          ],
+                          "code": "no_neural_net",
+                          "message": "See has_initial_guess in GET /api/models"
+                        }
+                      ]
+                    }
+                  },
+                  "invalid_calculation": {
+                    "value": {
+                      "code": "invalid_calculation",
+                      "message": "Invalid calculation",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "parameters",
+                            "m_eff"
+                          ],
+                          "code": "missing_parameter",
+                          "message": "This mode needs it"
+                        }
+                      ]
+                    }
+                  },
+                  "invalid_feedback": {
+                    "value": {
+                      "code": "invalid_feedback",
+                      "message": "Invalid feedback",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "attachments",
+                            0
+                          ],
+                          "code": "attachment_too_large",
+                          "message": "A file can hold at most 4000000 bytes"
+                        }
+                      ]
+                    }
+                  },
+                  "feedback_unavailable": {
+                    "value": {
+                      "code": "feedback_unavailable",
+                      "message": "This server does not take feedback",
+                      "details": []
+                    }
+                  },
+                  "feedback_failed": {
+                    "value": {
+                      "code": "feedback_failed",
+                      "message": "create_issue: GitHub answered 502",
+                      "details": []
+                    }
+                  },
+                  "validation_error": {
+                    "value": {
+                      "code": "validation_error",
+                      "message": "Invalid request",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "seebeck_v_per_k",
+                            3
+                          ],
+                          "code": "float_parsing",
+                          "message": "Input should be a valid number, unable to parse string as a number"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this client, or for the server",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "example": 5
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "rate_limited": {
+                    "value": {
+                      "code": "rate_limited",
+                      "message": "Too many requests",
+                      "details": []
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "GitHub did not take the report"
+          },
+          "503": {
+            "description": "This server has no GitHub token for feedback"
           }
         }
       }
@@ -10074,6 +10750,130 @@
         ],
         "title": "ErrorResponse",
         "description": "The body of every error response.\n\n`details` holds at most 50 problems, and `details_omitted` counts any more, left out."
+      },
+      "FeedbackAttachment": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "content_base64": {
+            "type": "string",
+            "maxLength": 5333337,
+            "title": "Content Base64"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "content_base64"
+        ],
+        "title": "FeedbackAttachment",
+        "description": "A file, base64-encoded. The server makes `name` safe for a path in the repository."
+      },
+      "FeedbackRequest": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "bug",
+              "idea",
+              "question"
+            ],
+            "title": "Kind"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 10000,
+            "minLength": 1,
+            "title": "Description"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 254
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "app_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Version"
+          },
+          "attachments": {
+            "items": {
+              "$ref": "#/components/schemas/FeedbackAttachment"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Attachments",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "title",
+          "description"
+        ],
+        "title": "FeedbackRequest"
+      },
+      "FeedbackResponse": {
+        "properties": {
+          "issue_number": {
+            "type": "integer",
+            "title": "Issue Number"
+          },
+          "issue_url": {
+            "type": "string",
+            "title": "Issue Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "issue_number",
+          "issue_url"
+        ],
+        "title": "FeedbackResponse",
+        "description": "The issue the report became.",
+        "examples": [
+          {
+            "issue_number": 400,
+            "issue_url": "https://github.com/pdasya/seeband-web/issues/400"
+          }
+        ]
       },
       "FitAlternative": {
         "properties": {
