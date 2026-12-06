@@ -420,3 +420,10 @@ h1 {
 .site-footer__credit {
   margin: 0;
 }
+
+/* Where the app's feedback button appears, kept as tall as the button so the header does not move. */
+.feedback-slot {
+  display: flex;
+  min-height: 32px;
+  align-items: center;
+}

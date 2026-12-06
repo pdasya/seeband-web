@@ -23,6 +23,8 @@ export type GuessResponse =
   operations["post_guess"]["responses"][200]["content"]["application/json"];
 export type DemoResponse = Schemas["DemoResponse"];
 export type FitRequest = Schemas["FitApiRequest"];
+export type FeedbackRequest = Schemas["FeedbackRequest"];
+export type FeedbackResponse = Schemas["FeedbackResponse"];
 export type DpbParameterDomainQuery =
   operations["get_dpb_parameter_domain"]["parameters"]["query"];
 export type ParameterDomain = Schemas["ParameterDomain"];
@@ -115,6 +117,15 @@ export class ApiClient {
 
   postGuess(body: GuessRequest, signal?: AbortSignal) {
     return this.request<GuessResponse>("POST", "/api/guess", body, signal);
+  }
+
+  postFeedback(body: FeedbackRequest, signal?: AbortSignal) {
+    return this.request<FeedbackResponse>(
+      "POST",
+      "/api/feedback",
+      body,
+      signal,
+    );
   }
 
   private async request<T>(

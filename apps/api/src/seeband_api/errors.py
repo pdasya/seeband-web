@@ -177,6 +177,27 @@ ERROR_EXAMPLES: dict[str, dict[str, Any]] = {
             }
         ],
     },
+    "invalid_feedback": {
+        "code": "invalid_feedback",
+        "message": "Invalid feedback",
+        "details": [
+            {
+                "location": ["body", "attachments", 0],
+                "code": "attachment_too_large",
+                "message": "A file can hold at most 4000000 bytes",
+            }
+        ],
+    },
+    "feedback_unavailable": {
+        "code": "feedback_unavailable",
+        "message": "This server does not take feedback",
+        "details": [],
+    },
+    "feedback_failed": {
+        "code": "feedback_failed",
+        "message": "create_issue: GitHub answered 502",
+        "details": [],
+    },
     "validation_error": {
         "code": "validation_error",
         "message": "Invalid request",

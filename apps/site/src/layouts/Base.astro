@@ -91,7 +91,12 @@ const links = [
       stage={STRINGS.stage}
       navigationLabel={STRINGS.navigationLabel}
       links={links}
-    />
+    >
+      <!-- The app's feedback panel draws here, from its own script and styles in a shadow root.
+           Its space is kept, so that the header does not move when the button appears. -->
+      <div slot="actions" id="sb-feedback" class="feedback-slot"></div>
+    </SiteHeader>
+    <script is:inline type="module" src="/feedback/widget.js"></script>
     <main id="content" class="page">
       <slot />
     </main>

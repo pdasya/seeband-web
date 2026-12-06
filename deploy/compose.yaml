@@ -23,6 +23,9 @@ services:
     env_file:
       - path: .env
         required: false
+      # The feedback token, which each deploy writes from the repository's secrets.
+      - path: feedback.env
+        required: false
     environment:
       # Caddy's X-Forwarded-For is believed from this network only, so each user is their own
       # client for the rate limits and the queue's turns. The network has IPv6 too, so that an

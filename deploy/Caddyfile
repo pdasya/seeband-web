@@ -110,6 +110,15 @@
 		file_server
 	}
 
+	# The feedback panel that every page of the site loads. Its name stays, so it must be checked
+	# for changes; the chunks it loads are in /assets.
+	handle /feedback/* {
+		root * {$SEEBAND_APP_ROOT:/srv/app}
+		header Cache-Control "no-cache"
+		encode zstd gzip
+		file_server
+	}
+
 	# Everything else is the public site, one directory per page. A page's address without its
 	# slash redirects to the one with it, so each page has one address.
 	handle {

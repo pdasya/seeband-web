@@ -5,6 +5,9 @@
 # Deploying needs, in the "production" environment of the repository's settings, limited to main:
 #   secrets  DEPLOY_SSH_KEY     a private key used only for deploying
 #            DEPLOY_KNOWN_HOSTS the host's line from `ssh-keyscan`, checked, never trusted blindly
+#            SEEBAND_FEEDBACK_GITHUB_TOKEN, optional: the token the API files feedback with
+#            (apps/api/README.md, Feedback). Each deploy writes it to feedback.env on the host;
+#            without it the file is empty and the API refuses feedback
 #   vars     DEPLOY_USER, DEPLOY_PATH (the directory with .env on the host)
 #            SEEBAND_PUBLIC_URL, such as https://seeband.example, where the health check goes
 # and, as repository variables, because a job's `if` and the images job see no environment:
@@ -135,6 +138,22 @@ jobs:
         run: |
           scp deploy/compose.yaml "seeband:$DEPLOY_PATH/compose.yaml.new"
           scp deploy/deploy.sh "seeband:$DEPLOY_PATH/deploy.sh"
+      - name: Feedback token
+        # On stdin, never in a command line, into a file only the deploy user reads. The check of
+        # its form keeps a stray line break from adding other settings to the file.
+        env:
+          FEEDBACK_TOKEN: ${{ secrets.SEEBAND_FEEDBACK_GITHUB_TOKEN }}
+        run: |
+          remote=$(printf 'cd %q && umask 077 && cat > feedback.env.new && mv feedback.env.new feedback.env' "$DEPLOY_PATH")
+          if [[ -z $FEEDBACK_TOKEN ]]; then
+            echo "No SEEBAND_FEEDBACK_GITHUB_TOKEN: the API will refuse feedback." >&2
+            ssh seeband "$remote" </dev/null
+          elif [[ $FEEDBACK_TOKEN =~ ^[A-Za-z0-9_]+$ ]]; then
+            printf 'SEEBAND_API_FEEDBACK_GITHUB_TOKEN=%s\n' "$FEEDBACK_TOKEN" | ssh seeband "$remote"
+          else
+            echo "SEEBAND_FEEDBACK_GITHUB_TOKEN is not of a token's form" >&2
+            exit 1
+          fi
       - name: Deploy, check, and roll back on failure
         env:
           PULL_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -9,14 +9,14 @@ Calculations run only on the server. The browser shows data and results.
 
 ## Where code belongs
 
-| Location                | Holds                                                  | Must not hold                                                 |
-| ----------------------- | ------------------------------------------------------ | ------------------------------------------------------------- |
-| `packages/seeband_core` | formulas, fits, parsing, interpolation, model registry | Qt, TensorFlow, FastAPI, HTTP concerns, input mutation        |
-| `apps/api`              | routes, validation, process management, LLM gateway    | formulas, stored measurements                                 |
-| `apps/web`              | forms from model descriptions, charts, session state   | formulas, fit logic, API keys, model-specific parameter lists |
-| `apps/site`             | static public pages                                    | application logic, Plotly, Pyodide                            |
-| `packages/ui`           | tokens, shared header, language switch                 | application state                                             |
-| `packages/api-client`   | types generated from OpenAPI                           | hand-written API types                                        |
+| Location                | Holds                                                                 | Must not hold                                                 |
+| ----------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `packages/seeband_core` | formulas, fits, parsing, interpolation, model registry                | Qt, TensorFlow, FastAPI, HTTP concerns, input mutation        |
+| `apps/api`              | routes, validation, process management, LLM gateway                   | formulas, stored measurements                                 |
+| `apps/web`              | forms from model descriptions, charts, session state                  | formulas, fit logic, API keys, model-specific parameter lists |
+| `apps/site`             | static public pages, and the slot the app's feedback panel loads into | application logic, Plotly, Pyodide                            |
+| `packages/ui`           | tokens, shared header, language switch                                | application state                                             |
+| `packages/api-client`   | types generated from OpenAPI                                          | hand-written API types                                        |
 
 ## Rules
 
@@ -26,6 +26,7 @@ Calculations run only on the server. The browser shows data and results.
 - **LLM keys stay on the server.** All numbers in a summary come from the core, and the LLM does not recalculate them. Raw points are sent only with explicit consent.
 - **CPU-heavy fits run in a separate process that can be killed.** `async` does not make them parallel, and `ProcessPoolExecutor` cannot interrupt a running task.
 - **The API keeps no state between calls.**
+- **The site's one piece of the app is the feedback panel** (U7). The app's build serves it at `/feedback/widget.js`; every site page loads it into `#sb-feedback` in the header, where it draws in a shadow root. Nothing else of the app goes into the site.
 
 ## Changing numbers
 

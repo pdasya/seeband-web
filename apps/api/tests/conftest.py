@@ -18,7 +18,7 @@ for _name in list(os.environ):
         del os.environ[_name]
 # Tests send requests far faster than a person, including through servers they start. Those that
 # check the rate limits set their own.
-for _name in ("CALC", "PARSE", "GUESS", "FIT"):
+for _name in ("CALC", "PARSE", "GUESS", "FIT", "FEEDBACK"):
     os.environ[f"SEEBAND_API_{_name}_PER_MINUTE"] = "1000000"
 
 

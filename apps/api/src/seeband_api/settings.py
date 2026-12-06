@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # The most values a request's list of points can hold, whatever `max_points` says.
@@ -66,6 +66,17 @@ class Settings(BaseSettings):
     parse_per_minute: int = Field(default=60, ge=1)
     guess_per_minute: int = Field(default=60, ge=1)
     fit_per_minute: int = Field(default=30, ge=1)
+    feedback_per_minute: int = Field(default=3, ge=1)
+    # For all clients together: each report can open a public issue and add files to the
+    # repository, so many addresses must not flood it.
+    feedback_per_hour: int = Field(default=30, ge=1)
+    feedback_max_in_flight: int = Field(default=2, ge=1)
+    # Feedback becomes an issue in this repository, and its files a commit on this branch. Without
+    # a token the server takes no feedback. A fine-grained token needs Issues and Contents, read
+    # and write, on this repository only.
+    feedback_github_token: SecretStr | None = None
+    feedback_repository: str = Field(default="pdasya/seeband-web", pattern=r"^[\w.-]+/[\w.-]+$")
+    feedback_branch: str = Field(default="feedback-attachments", pattern=r"^[\w.-]+(/[\w.-]+)*$")
     # Addresses whose `X-Forwarded-For` the server believes. `python -m seeband_api` only.
     trusted_proxies: str = "127.0.0.1,::1"
 

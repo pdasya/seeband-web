@@ -59,6 +59,13 @@ const choice = hasLanguageChoice(languages) ? languages : null;
       }
     </nav>
     {
+      Astro.slots.has("actions") && (
+        <div class="sb-header__actions">
+          <slot name="actions" />
+        </div>
+      )
+    }
+    {
       choice !== null && (
         <div
           role="group"

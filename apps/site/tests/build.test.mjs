@@ -475,7 +475,7 @@ test("the overview describes the app for search engines", () => {
   assert.match(application.description, /parabolic band/);
 });
 
-test("needs no script but the header's, and loads no heavy library", () => {
+test("needs no script but the header's and the feedback panel's, and loads no heavy library", () => {
   const all = files(outDir);
   assert.deepEqual(
     all.filter((path) => path.endsWith(".js")),
@@ -484,14 +484,20 @@ test("needs no script but the header's, and loads no heavy library", () => {
   );
   for (const path of all.filter((path) => path.endsWith(".html"))) {
     const html = readFileSync(path, "utf8");
-    // Only the shared header's language script, which does nothing with one language. Data for
-    // search engines is not a script.
+    // The shared header's language script, which does nothing with one language, and the app's
+    // feedback panel, which the app's build serves. Data for search engines is not a script.
     const scripts = (html.match(/<script[\s\S]*?<\/script>/g) ?? []).filter(
       (script) => !script.includes('type="application/ld+json"'),
     );
-    assert.equal(scripts.length, 1, relative(outDir, path));
+    assert.equal(scripts.length, 2, relative(outDir, path));
     assert.match(scripts[0], /seeband_language/);
     assert.ok(scripts[0].length < 1000, relative(outDir, path));
+    assert.equal(
+      scripts[1],
+      '<script type="module" src="/feedback/widget.js"></script>',
+      relative(outDir, path),
+    );
+    assert.match(html, /<div id="sb-feedback" class="feedback-slot"><\/div>/);
     assert.doesNotMatch(html, /plotly|pyodide/i, relative(outDir, path));
   }
 });
