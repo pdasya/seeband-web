@@ -1,0 +1,38 @@
+{
+  "page": "/fit",
+  "app_version": "0.0.0",
+  "model": "dpb",
+  "fit_mode": "dpb_s_rho_rh",
+  "scattering": "acPh",
+  "parameterization": "explicit_fermi_v1",
+  "bands": null,
+  "band_configuration": "vb_cb",
+  "degeneracy": [
+    1,
+    1
+  ],
+  "fit_range_k": [
+    50,
+    800
+  ],
+  "fit_status": "done",
+  "fit_termination": "converged",
+  "fit_algorithm": "fit-engine-v1",
+  "loaded": {
+    "seebeck": {
+      "loaded_as": "seebeck",
+      "points": 31,
+      "source": "demo"
+    },
+    "resistivity": {
+      "loaded_as": "resistivity",
+      "points": 31,
+      "source": "demo"
+    },
+    "hall": {
+      "loaded_as": "hall",
+      "points": 31,
+      "source": "demo"
+    }
+  }
+}
