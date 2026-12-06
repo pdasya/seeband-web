@@ -1398,6 +1398,13 @@ export interface components {
              */
             uncertainty?: "not_assessed";
             accepted?: components["schemas"]["AcceptedAssumptions"] | null;
+            /**
+             * Derived
+             * @default {}
+             */
+            derived?: {
+                [key: string]: number;
+            };
         };
         /**
          * FitStability
