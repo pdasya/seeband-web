@@ -9207,7 +9207,38 @@
             "description": "GitHub did not take the report"
           },
           "503": {
-            "description": "This server has no GitHub token for feedback"
+            "description": "The server is busy; try again after Retry-After",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "example": 2
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "feedback_unavailable": {
+                    "value": {
+                      "code": "feedback_unavailable",
+                      "message": "This server does not take feedback",
+                      "details": []
+                    }
+                  },
+                  "server_busy": {
+                    "value": {
+                      "code": "server_busy",
+                      "message": "Too many requests at once. Try again shortly.",
+                      "details": []
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -10761,7 +10792,6 @@
           },
           "content_base64": {
             "type": "string",
-            "maxLength": 5333337,
             "title": "Content Base64"
           }
         },
@@ -10854,6 +10884,11 @@
           "issue_url": {
             "type": "string",
             "title": "Issue Url"
+          },
+          "attachments_stored": {
+            "type": "boolean",
+            "title": "Attachments Stored",
+            "default": true
           }
         },
         "type": "object",

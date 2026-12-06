@@ -15,6 +15,7 @@ from seeband_api.demo import router as demo_router
 from seeband_api.dpb_domains import router as domains_router
 from seeband_api.dpb_migration import router as migration_router
 from seeband_api.errors import add_error_handlers
+from seeband_api.feedback import MAX_FEEDBACK_BODY_BYTES, FeedbackGate
 from seeband_api.feedback import router as feedback_router
 from seeband_api.feedback_github import GitHubFeedbackSink
 from seeband_api.fit import router as fit_router
@@ -88,6 +89,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         generate_unique_id_function=_operation_id,
     )
     app.state.settings = settings
+    app.state.feedback_gate = FeedbackGate(
+        settings.feedback_max_in_flight, settings.feedback_per_hour
+    )
     app.state.feedback_sink = (
         None
         if settings.feedback_github_token is None
@@ -112,7 +116,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         RequestLimitsMiddleware,
         limiter=RateLimiter(per_minute),
         max_body_bytes=settings.max_body_bytes,
-        max_body_bytes_by_path=dict.fromkeys(
+        max_body_bytes_by_path={"/api/feedback": MAX_FEEDBACK_BODY_BYTES}
+        | dict.fromkeys(
             (
                 "/api/calc",
                 "/api/fit",

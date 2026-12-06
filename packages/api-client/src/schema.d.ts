@@ -953,6 +953,11 @@ export interface components {
             issue_number: number;
             /** Issue Url */
             issue_url: string;
+            /**
+             * Attachments Stored
+             * @default true
+             */
+            attachments_stored?: boolean;
         };
         /**
          * FitAlternative
@@ -2983,12 +2988,16 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description This server has no GitHub token for feedback */
+            /** @description The server is busy; try again after Retry-After */
             503: {
                 headers: {
+                    /** @example 2 */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
             };
             /** @description Default Response */
             default: {

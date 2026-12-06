@@ -3,12 +3,18 @@
 Everything in a report becomes public: its text, the sender's email, and each attached file,
 including the app state, request log and console log the client attaches to every report. The
 server keeps nothing: the report goes to GitHub and the request ends.
+
+The issue comes first, then the files, then the issue's links to them. So a report that GitHub
+takes is never lost for its files: if they fail, the issue says so, and the client is told.
 """
 
 import asyncio
 import base64
 import binascii
+import math
 import re
+import time
+from collections import deque
 from http import HTTPStatus
 from typing import Annotated, Literal
 
@@ -22,7 +28,7 @@ from seeband_api.feedback_github import (
     FeedbackSink,
     StoredFile,
 )
-from seeband_api.routing import api_router, too_many_requests
+from seeband_api.routing import api_router, service_busy, too_many_requests
 from seeband_api.version import API_VERSION
 
 router = api_router("feedback")
@@ -30,7 +36,35 @@ router = api_router("feedback")
 MAX_ATTACHMENTS = 8
 MAX_ATTACHMENT_BYTES = 4_000_000
 MAX_TOTAL_ATTACHMENT_BYTES = 6_000_000
+# The body that holds the most attachments in base64, with room for the text, the JSON and a
+# little over, so that a report just past the limit gets its own error. A request
+# over it is refused before it is read.
+MAX_FEEDBACK_BODY_BYTES = MAX_TOTAL_ATTACHMENT_BYTES * 4 // 3 + 1_000_000
 FEEDBACK_LABEL = "feedback"
+# All of one report's calls to GitHub, from the first to the last.
+FEEDBACK_DEADLINE_S = 60.0
+# Kinds of file a report may carry: data, logs and pictures, not archives or programs, as each
+# file is published in the repository. A file with no extension must be UTF-8 text, as many
+# measurement files are.
+ALLOWED_EXTENSIONS = frozenset(
+    {
+        "txt",
+        "csv",
+        "tsv",
+        "dat",
+        "asc",
+        "json",
+        "har",
+        "log",
+        "md",
+        "png",
+        "jpg",
+        "jpeg",
+        "gif",
+        "webp",
+        "pdf",
+    }
+)
 
 _KIND_TITLES = {"bug": "Bug", "idea": "Idea", "question": "Question"}
 # Letters, digits, dot, dash and underscore; the rest of a file's name becomes a dash.
@@ -45,7 +79,8 @@ class FeedbackAttachment(BaseModel):
     """A file, base64-encoded. The server makes `name` safe for a path in the repository."""
 
     name: Annotated[str, StringConstraints(min_length=1, max_length=200)]
-    content_base64: Annotated[str, StringConstraints(max_length=MAX_ATTACHMENT_BYTES * 4 // 3 + 4)]
+    # Bounded by the body limit; the route checks each file's size, to name the file it refuses.
+    content_base64: str
 
 
 class FeedbackRequest(BaseModel):
@@ -89,6 +124,8 @@ class FeedbackResponse(BaseModel):
 
     issue_number: int
     issue_url: str
+    # False if GitHub took the issue but not its files; the issue then says so.
+    attachments_stored: bool = True
 
 
 def _invalid(location: list[str | int], code: str, message: str) -> ApiError:
@@ -135,6 +172,22 @@ def decode_attachments(attachments: list[FeedbackAttachment]) -> list[FeedbackFi
                 "attachment_too_large",
                 f"A file can hold at most {MAX_ATTACHMENT_BYTES} bytes",
             )
+        name = attachment.name.rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
+        stem, dot, extension = name.rpartition(".")
+        if dot and stem:
+            allowed = extension.lower() in ALLOWED_EXTENSIONS
+        else:
+            try:
+                content.decode("utf-8")
+                allowed = True
+            except UnicodeDecodeError:
+                allowed = False
+        if not allowed:
+            raise _invalid(
+                ["body", "attachments", index],
+                "attachment_type",
+                "A file must be text, a table, a log, an image or a PDF",
+            )
         total += len(content)
         files.append(content)
     if total > MAX_TOTAL_ATTACHMENT_BYTES:
@@ -163,14 +216,18 @@ def issue_title(request: FeedbackRequest) -> str:
     return _quiet(f"[Feedback] {_KIND_TITLES[request.kind]}: {request.title}")
 
 
-def issue_body(request: FeedbackRequest, stored: list[StoredFile]) -> str:
+ATTACHMENTS_PENDING = "Being stored."
+
+
+def issue_body(request: FeedbackRequest, attachments: list[StoredFile] | str) -> str:
+    """The issue's text. `attachments` is the stored files, or a note such as why they are missing.
+
+    The sender's text comes last, under a fixed rule, so that it cannot pass for the server's own
+    sections. The email is shown as code, so that it cannot form a link or an image.
+    """
     lines = [
         "> Sent from the feedback panel of SeeBand Web. Everything below was written or attached "
         "by its sender and is public.",
-        "",
-        "## Description",
-        "",
-        _quiet(request.description),
         "",
         "## Sender's context",
         "",
@@ -178,16 +235,65 @@ def issue_body(request: FeedbackRequest, stored: list[StoredFile]) -> str:
         f"- Page: {_inline(request.page)}",
         f"- App version: {_inline(request.app_version)}",
         f"- API version: `{API_VERSION}`",
-        f"- Contact: {request.email}",
+        f"- Contact: {_inline(request.email)}",
         "",
         "## Attachments",
         "",
     ]
-    if stored:
-        lines += [f"- [{file.name}]({file.url})" for file in stored]
+    if isinstance(attachments, str):
+        lines.append(attachments)
+    elif attachments:
+        lines += [f"- [{file.name}]({file.url})" for file in attachments]
     else:
         lines.append("None.")
+    lines += [
+        "",
+        "## Description, as the sender wrote it",
+        "",
+        "---",
+        "",
+        _quiet(request.description),
+    ]
     return "\n".join(lines) + "\n"
+
+
+class FeedbackGate:
+    """Reports at once and in the last hour, for all clients together.
+
+    Each report can open a public issue and add files to the repository, so a per-client rate is
+    not enough: many addresses could still flood it. Per server process, like the other limits.
+    """
+
+    def __init__(self, max_in_flight: int, per_hour: int) -> None:
+        self._max_in_flight = max_in_flight
+        self._per_hour = per_hour
+        self._in_flight = 0
+        self._recent: deque[float] = deque()
+
+    def enter(self) -> None:
+        now = time.monotonic()
+        while self._recent and now - self._recent[0] >= 3600:
+            self._recent.popleft()
+        if len(self._recent) >= self._per_hour:
+            wait = math.ceil(3600 - (now - self._recent[0]))
+            raise ApiError(
+                HTTPStatus.TOO_MANY_REQUESTS,
+                "rate_limited",
+                "Too many feedback reports this hour",
+                headers={"Retry-After": str(max(1, wait))},
+            )
+        if self._in_flight >= self._max_in_flight:
+            raise ApiError(
+                HTTPStatus.SERVICE_UNAVAILABLE,
+                "server_busy",
+                "Too many feedback reports at once. Try again shortly.",
+                headers={"Retry-After": "5"},
+            )
+        self._in_flight += 1
+        self._recent.append(now)
+
+    def leave(self) -> None:
+        self._in_flight -= 1
 
 
 def _sink(request: Request) -> FeedbackSink:
@@ -207,17 +313,45 @@ def _sink(request: Request) -> FeedbackSink:
     responses={
         429: too_many_requests(),
         502: {"description": "GitHub did not take the report"},
-        503: {"description": "This server has no GitHub token for feedback"},
+        503: service_busy(("feedback_unavailable", "server_busy")),
     },
 )
 async def post_feedback(body: FeedbackRequest, request: Request) -> FeedbackResponse:
     sink = _sink(request)
     files = decode_attachments(body.attachments)
+    gate: FeedbackGate = request.app.state.feedback_gate
+    gate.enter()
     try:
-        stored = await asyncio.to_thread(sink.store_files, files)
-        issue = await asyncio.to_thread(
-            sink.create_issue, issue_title(body), issue_body(body, stored), [FEEDBACK_LABEL]
-        )
-    except FeedbackDeliveryError as error:
-        raise ApiError(HTTPStatus.BAD_GATEWAY, "feedback_failed", str(error)) from error
-    return FeedbackResponse(issue_number=issue.number, issue_url=issue.url)
+        deadline = time.monotonic() + FEEDBACK_DEADLINE_S
+        try:
+            issue = await asyncio.to_thread(
+                sink.create_issue,
+                issue_title(body),
+                issue_body(body, ATTACHMENTS_PENDING if files else []),
+                [FEEDBACK_LABEL],
+                deadline,
+            )
+        except FeedbackDeliveryError as error:
+            raise ApiError(HTTPStatus.BAD_GATEWAY, "feedback_failed", str(error)) from error
+        if not files:
+            return FeedbackResponse(issue_number=issue.number, issue_url=issue.url)
+        try:
+            stored = await asyncio.to_thread(sink.store_files, files, deadline)
+            await asyncio.to_thread(
+                sink.update_issue, issue.number, issue_body(body, stored), deadline
+            )
+        except FeedbackDeliveryError as error:
+            note = f"The files could not be stored ({error}). Ask the sender for them by email."
+            try:
+                # A little past the deadline, so that the issue does not stay "being stored".
+                await asyncio.to_thread(
+                    sink.update_issue, issue.number, issue_body(body, note), time.monotonic() + 10
+                )
+            except FeedbackDeliveryError:
+                pass
+            return FeedbackResponse(
+                issue_number=issue.number, issue_url=issue.url, attachments_stored=False
+            )
+        return FeedbackResponse(issue_number=issue.number, issue_url=issue.url)
+    finally:
+        gate.leave()
