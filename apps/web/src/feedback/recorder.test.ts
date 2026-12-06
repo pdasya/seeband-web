@@ -88,6 +88,43 @@ describe("the network record", () => {
   });
 });
 
+describe("bodies that are large, binary or long", () => {
+  test("are left out, or cut where the limit is reached", async () => {
+    const recorder = new FeedbackRecorder();
+    const answers = [
+      new Response("x".repeat(10), {
+        headers: { "Content-Type": "application/zip" },
+      }),
+      new Response("{}", {
+        headers: {
+          "Content-Type": "application/json",
+          "Content-Length": "2000000",
+        },
+      }),
+      new Response("z".repeat(MAX_BODY_CHARACTERS + 100), {
+        headers: { "Content-Type": "text/plain" },
+      }),
+    ];
+    const wrapped = recorder.wrapFetch(
+      () => Promise.resolve(answers.shift() ?? answer("")),
+      ORIGIN,
+    );
+
+    for (let call = 0; call < 3; call += 1) {
+      await wrapped("/api/export");
+    }
+    await vi.waitFor(() => {
+      expect(recorder.network[2]?.responseBody).not.toBeNull();
+    });
+
+    expect(recorder.network[0]?.responseBody).toBeNull();
+    expect(recorder.network[1]?.responseBody).toBeNull();
+    expect(recorder.network[2]?.responseBody).toMatch(
+      /^z{50000}… \[cut at 50000 characters\]$/,
+    );
+  });
+});
+
 describe("the console record", () => {
   test("keeps errors, warnings and uncaught errors, and still writes them", () => {
     const recorder = new FeedbackRecorder();
@@ -117,6 +154,18 @@ describe("the console record", () => {
     expect(recorder.console[0]?.message).toBe('broken {"code":1}');
     expect(recorder.console[2]?.message).toContain("boom");
     expect(consoleText(recorder.console)).toMatch(/\[warn\] careful/);
+
+    // A value that cannot be printed is recorded as such, and the app's own call goes on.
+    const bare = Object.create(null) as object;
+    (bare as { self?: object }).self = bare;
+    target.console.error(bare);
+    expect(error).toHaveBeenLastCalledWith(bare);
+    expect(recorder.console.at(-1)?.message).toBe("[unprintable]");
+
+    // Installed once, however often asked.
+    const before = target.console.error;
+    recorder.install(target);
+    expect(target.console.error).toBe(before);
   });
 });
 

@@ -41,18 +41,55 @@ function truncated(text: string, limit: number): string {
 }
 
 function describe(value: unknown): string {
-  if (value instanceof Error) {
-    return value.stack ?? `${value.name}: ${value.message}`;
-  }
-  if (typeof value === "string") {
-    return value;
-  }
   try {
-    return JSON.stringify(value) ?? String(value);
+    if (value instanceof Error) {
+      return value.stack ?? `${value.name}: ${value.message}`;
+    }
+    if (typeof value === "string") {
+      return value;
+    }
+    try {
+      return JSON.stringify(value) ?? String(value);
+    } catch {
+      return String(value);
+    }
   } catch {
-    return String(value);
+    // An object with no prototype has no `toString`, and a circular one no JSON.
+    return "[unprintable]";
   }
 }
+
+/** Larger answers, or ones that are not text, are recorded without their body. */
+const MAX_READ_BYTES = 1_000_000;
+const TEXT_TYPE = /json|text|xml|csv/i;
+
+/**
+ * At most `limit` characters of a body, read until then and no further, so that a large answer
+ * is not held whole a second time.
+ */
+async function readLimited(response: Response, limit: number): Promise<string> {
+  const reader = response.body?.getReader();
+  if (reader === undefined) {
+    return "";
+  }
+  const decoder = new TextDecoder();
+  let text = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) {
+      return text + decoder.decode();
+    }
+    text += decoder.decode(value, { stream: true });
+    if (text.length > limit) {
+      // Not awaited: a copy's cancel settles only once the app's own reader is done too.
+      reader.cancel().catch(() => undefined);
+      return text;
+    }
+  }
+}
+
+// Marks a window whose fetch and console are already recorded.
+const INSTALLED = Symbol.for("seeband.feedbackRecorder");
 
 export class FeedbackRecorder {
   readonly network: NetworkEntry[] = [];
@@ -121,13 +158,21 @@ export class FeedbackRecorder {
         entry.status = response.status;
         entry.statusText = response.statusText;
         entry.responseType = response.headers.get("content-type");
-        // A fit's stream lasts as long as the fit, and its reader owns it.
-        if (!entry.responseType?.includes("text/event-stream")) {
-          response
-            .clone()
-            .text()
+        // A fit's stream lasts as long as the fit, and its reader owns it. Large or binary answers
+        // are left out.
+        const length = Number(response.headers.get("content-length") ?? "0");
+        if (
+          !entry.responseType?.includes("text/event-stream") &&
+          TEXT_TYPE.test(entry.responseType ?? "") &&
+          length <= MAX_READ_BYTES
+        ) {
+          readLimited(response.clone(), MAX_BODY_CHARACTERS)
             .then((text) => {
-              entry.responseBody = truncated(text, MAX_BODY_CHARACTERS);
+              // Read no further than the limit, so only the cut is known, not the full length.
+              entry.responseBody =
+                text.length > MAX_BODY_CHARACTERS
+                  ? `${text.slice(0, MAX_BODY_CHARACTERS)}… [cut at ${String(MAX_BODY_CHARACTERS)} characters]`
+                  : text;
             })
             .catch(() => undefined);
         }
@@ -142,12 +187,21 @@ export class FeedbackRecorder {
 
   /** Records `fetch`, console errors and warnings, and uncaught errors of a window. */
   install(target: Window & typeof globalThis): void {
+    const marked = target as unknown as Record<symbol, boolean | undefined>;
+    if (marked[INSTALLED] === true) {
+      return;
+    }
+    marked[INSTALLED] = true;
     const original = target.fetch.bind(target);
     target.fetch = this.wrapFetch(original, target.location.origin);
     for (const level of ["error", "warn"] as const) {
       const write = target.console[level].bind(target.console);
       target.console[level] = (...values: unknown[]) => {
-        this.addConsole(level, values);
+        try {
+          this.addConsole(level, values);
+        } catch {
+          // Recording must never stop the app's own message.
+        }
         write(...values);
       };
     }
