@@ -72,10 +72,27 @@ test("needs an email, and sends the app's state, requests and console with every
   await panel.getByLabel("Title").fill("Fit stops");
   await panel.getByLabel("Description").fill("It stops at 300 K.");
   await panel.getByRole("radio", { name: "Idea" }).click();
-  await expect(send).toBeDisabled();
+  await send.click();
+  await expect(panel.getByRole("alert")).toHaveText(
+    "To send, fill in: an email address such as name@example.org.",
+  );
+  await expect(panel.getByLabel("Email")).toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
   await panel.getByLabel("Email").fill("nobody");
-  await expect(send).toBeDisabled();
+  await send.click();
+  await expect(panel.getByRole("alert")).toBeVisible();
+  expect(sent).toBeNull();
   await panel.getByLabel("Email").fill("user@example.org");
+  await panel.locator('input[type="file"]').setInputFiles({
+    name: "tool.exe",
+    mimeType: "application/octet-stream",
+    buffer: Buffer.from("MZ"),
+  });
+  await expect(panel.getByRole("alert")).toContainText(
+    "tool.exe cannot be attached",
+  );
   await panel.locator('input[type="file"]').setInputFiles({
     name: "seebeck.txt",
     mimeType: "text/plain",

@@ -2,7 +2,9 @@ import { describe, expect, test } from "vitest";
 
 import { appState } from "@/feedback/appState";
 import {
+  allowedName,
   feedbackRequest,
+  fittedHar,
   generatedFiles,
   limitProblem,
   MAX_FILE_BYTES,
@@ -66,10 +68,12 @@ describe("a report", () => {
       name: "big.txt",
       bytes: new Uint8Array(MAX_FILE_BYTES + 1),
     };
-    const half = { name: "half", bytes: new Uint8Array(3_100_000) };
+    const half = { name: "half", bytes: new Uint8Array(2_800_000) };
 
     expect(limitProblem([small])).toBeNull();
-    expect(limitProblem(Array.from({ length: 9 }, () => small))).toEqual({
+    // Five of the user's own, beside the three every report adds.
+    expect(limitProblem(Array.from({ length: 5 }, () => small))).toBeNull();
+    expect(limitProblem(Array.from({ length: 6 }, () => small))).toEqual({
       kind: "too_many",
     });
     expect(limitProblem([large])).toEqual({
@@ -77,6 +81,81 @@ describe("a report", () => {
       name: "big.txt",
     });
     expect(limitProblem([half, half])).toEqual({ kind: "too_large_total" });
+  });
+
+  test("the HAR file gives up the oldest bodies, then the oldest calls, to fit", () => {
+    const call = (n: number) => ({
+      startedAt: String(n),
+      method: "POST",
+      url: `/api/calc?n=${String(n)}`,
+      status: 200,
+      statusText: "OK",
+      durationMs: 1,
+      requestBody: "x".repeat(10_000),
+      requestType: "application/json",
+      responseBody: "y".repeat(10_000),
+      responseType: "application/json",
+      error: null,
+    });
+    const network = [call(0), call(1), call(2)];
+    const whole = fittedHar(network, 1_000_000, "https://s.test", "1");
+    const fitted = decoder.decode(
+      fittedHar(network, whole.length - 15_000, "https://s.test", "1"),
+    );
+    const har = JSON.parse(fitted) as {
+      log: {
+        comment: string;
+        entries: { request: { postData?: { text: string } } }[];
+      };
+    };
+
+    expect(har.log.entries).toHaveLength(3);
+    expect(har.log.entries[0]?.request.postData).toBeUndefined();
+    expect(har.log.entries[2]?.request.postData?.text).toHaveLength(10_000);
+    expect(har.log.comment).toContain(
+      "1 of the oldest calls lost their bodies",
+    );
+
+    const tiny = JSON.parse(
+      decoder.decode(fittedHar(network, 1_500, "https://s.test", "1")),
+    ) as { log: { entries: unknown[]; comment: string } };
+    expect(tiny.log.entries.length).toBeLessThan(3);
+    expect(tiny.log.comment).toMatch(/were left out/);
+  });
+
+  test("the generated files leave room for the user's", () => {
+    const network = Array.from({ length: 30 }, (_, n) => ({
+      startedAt: String(n),
+      method: "POST",
+      url: "/api/calc",
+      status: 200,
+      statusText: "OK",
+      durationMs: 1,
+      requestBody: '"'.repeat(50_000),
+      requestType: "application/json",
+      responseBody: '"'.repeat(50_000),
+      responseType: "application/json",
+      error: null,
+    }));
+    const files = generatedFiles(
+      state,
+      network,
+      [],
+      "https://s.test",
+      "1",
+      5_000_000,
+    );
+    const total = files.reduce((sum, file) => sum + file.bytes.length, 0);
+
+    expect(total + 5_000_000).toBeLessThanOrEqual(6_000_000);
+  });
+
+  test("names the server takes", () => {
+    expect(allowedName("seebeck.TXT")).toBe(true);
+    expect(allowedName("seebeck")).toBe(true);
+    expect(allowedName("shot.png")).toBe(true);
+    expect(allowedName("tool.exe")).toBe(false);
+    expect(allowedName("export.zip")).toBe(false);
   });
 
   test("encodes files as base64 and trims the fields", () => {

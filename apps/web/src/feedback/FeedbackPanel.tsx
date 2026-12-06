@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { MessageSquareIcon, XIcon } from "lucide-react";
-import { useId, useMemo, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import { apiClient } from "@/api/client";
 import { ApiError } from "@/api/errors";
@@ -19,12 +19,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { feedbackRecorder } from "@/feedback/recorder";
 import {
+  allowedName,
   feedbackRequest,
   formatBytes,
   generatedFiles,
   limitProblem,
-  MAX_FILES,
+  MAX_FILE_BYTES,
+  MAX_USER_FILES,
   type ReportFile,
+  totalBytes,
 } from "@/feedback/report";
 import { STRINGS } from "@/strings";
 
@@ -46,7 +49,7 @@ function errorText(error: unknown): string {
 export interface FeedbackPanelProps {
   /** The page the report is about, as its path. */
   page: string;
-  /** What the app's state says about the problem, read when the panel opens. */
+  /** What the app's state says about the problem, read when the report is sent. */
   state: () => object;
   /** Where the panel draws, for a page that holds it in a shadow root. The body by default. */
   container?: HTMLElement | null;
@@ -67,46 +70,47 @@ export function FeedbackPanel({ page, state, container }: FeedbackPanelProps) {
       apiClient.postFeedback(body),
   });
 
+  const [fileProblem, setFileProblem] = useState<string | null>(null);
+  // Set by a try to send, after which each missing field says so.
+  const [attempted, setAttempted] = useState(false);
+
   const version = __APP_VERSION__;
   const origin = window.location.origin;
-  // Taken when the panel opens, so that the size limits count them. Read once rather than
-  // subscribed, so that the header does not draw again with every slider move.
-  const generated = useMemo(
-    () =>
-      open
-        ? generatedFiles(
-            state(),
-            feedbackRecorder.network,
-            feedbackRecorder.console,
-            origin,
-            version,
-          )
-        : [],
-    // `state` is read when the panel opens, not followed.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [open, page, version, origin],
-  );
-  const all = [...files, ...generated];
-  const problem = limitProblem(all);
-  const ready =
-    title.trim() !== "" &&
-    description.trim() !== "" &&
-    EMAIL.test(email.trim()) &&
-    problem === null;
+  const problem = limitProblem(files);
+  const missing = [
+    ...(title.trim() === "" ? [text.missingTitle] : []),
+    ...(description.trim() === "" ? [text.missingDescription] : []),
+    ...(EMAIL.test(email.trim()) ? [] : [text.missingEmail]),
+  ];
 
   async function addFiles(list: FileList | null) {
-    if (list === null) {
-      return;
-    }
-    const added = await Promise.all(
-      Array.from(list).map(async (file) => ({
-        name: file.name,
-        bytes: new Uint8Array(await file.arrayBuffer()),
-      })),
-    );
-    setFiles((current) => [...current, ...added]);
+    const chosen = Array.from(list ?? []);
     if (fileInput.current !== null) {
       fileInput.current.value = "";
+    }
+    // Sizes and names first, so that a large file is never read into memory.
+    const refused =
+      chosen.find((file) => !allowedName(file.name)) ??
+      chosen.find((file) => file.size > MAX_FILE_BYTES);
+    if (refused !== undefined) {
+      setFileProblem(
+        allowedName(refused.name)
+          ? text.tooLarge(refused.name)
+          : text.wrongType(refused.name),
+      );
+      return;
+    }
+    try {
+      const added = await Promise.all(
+        chosen.map(async (file) => ({
+          name: file.name,
+          bytes: new Uint8Array(await file.arrayBuffer()),
+        })),
+      );
+      setFileProblem(null);
+      setFiles((current) => [...current, ...added]);
+    } catch {
+      setFileProblem(text.unreadable(chosen[0]?.name ?? ""));
     }
   }
 
@@ -114,16 +118,33 @@ export function FeedbackPanel({ page, state, container }: FeedbackPanelProps) {
     setTitle("");
     setDescription("");
     setFiles([]);
+    setFileProblem(null);
+    setAttempted(false);
     mutation.reset();
   }
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (!ready || mutation.isPending) {
+    setAttempted(true);
+    if (missing.length > 0 || problem !== null || mutation.isPending) {
       return;
     }
+    // Built now, so that the report holds what happened until it was sent.
+    const generated = generatedFiles(
+      state(),
+      feedbackRecorder.network,
+      feedbackRecorder.console,
+      origin,
+      version,
+      totalBytes(files),
+    );
     mutation.mutate(
-      feedbackRequest({ kind, title, description, email }, all, page, version),
+      feedbackRequest(
+        { kind, title, description, email },
+        [...files, ...generated],
+        page,
+        version,
+      ),
     );
   }
 
@@ -131,7 +152,7 @@ export function FeedbackPanel({ page, state, container }: FeedbackPanelProps) {
     problem === null
       ? null
       : problem.kind === "too_many"
-        ? text.tooMany(MAX_FILES)
+        ? text.tooMany(MAX_USER_FILES)
         : problem.kind === "too_large"
           ? text.tooLarge(problem.name)
           : text.tooLargeTotal;
@@ -167,12 +188,18 @@ export function FeedbackPanel({ page, state, container }: FeedbackPanelProps) {
               </a>
               .
             </p>
+            {!mutation.data.attachments_stored && (
+              <p role="status" className="text-sm text-destructive">
+                {text.filesNotStored}
+              </p>
+            )}
             <Button variant="outline" onClick={reset} className="w-fit">
               {text.another}
             </Button>
           </div>
         ) : (
           <form
+            noValidate
             onSubmit={submit}
             className="flex min-h-0 flex-1 flex-col"
             aria-label={text.title}
@@ -207,6 +234,7 @@ export function FeedbackPanel({ page, state, container }: FeedbackPanelProps) {
                   value={title}
                   maxLength={120}
                   required
+                  aria-invalid={attempted && title.trim() === ""}
                   placeholder={text.titlePlaceholder}
                   onChange={(event) => {
                     setTitle(event.target.value);
@@ -225,6 +253,7 @@ export function FeedbackPanel({ page, state, container }: FeedbackPanelProps) {
                   value={description}
                   maxLength={10_000}
                   required
+                  aria-invalid={attempted && description.trim() === ""}
                   rows={5}
                   placeholder={text.descriptionPlaceholder}
                   onChange={(event) => {
@@ -242,6 +271,7 @@ export function FeedbackPanel({ page, state, container }: FeedbackPanelProps) {
                   value={email}
                   maxLength={254}
                   required
+                  aria-invalid={attempted && !EMAIL.test(email.trim())}
                   autoComplete="email"
                   onChange={(event) => {
                     setEmail(event.target.value);
@@ -308,6 +338,16 @@ export function FeedbackPanel({ page, state, container }: FeedbackPanelProps) {
               </p>
             </div>
             <SheetFooter className="border-t">
+              {attempted && missing.length > 0 && (
+                <p role="alert" className="text-sm text-destructive">
+                  {text.missing(missing.join(", "))}
+                </p>
+              )}
+              {fileProblem !== null && (
+                <p role="alert" className="text-sm text-destructive">
+                  {fileProblem}
+                </p>
+              )}
               {problemText !== null && (
                 <p role="alert" className="text-sm text-destructive">
                   {problemText}
@@ -318,7 +358,7 @@ export function FeedbackPanel({ page, state, container }: FeedbackPanelProps) {
                   {errorText(mutation.error)}
                 </p>
               )}
-              <Button type="submit" disabled={!ready || mutation.isPending}>
+              <Button type="submit" disabled={mutation.isPending}>
                 {mutation.isPending ? text.sending : text.send}
               </Button>
             </SheetFooter>

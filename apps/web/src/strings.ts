@@ -100,7 +100,7 @@ export const STRINGS = {
     email: "Email",
     files: "Files",
     filesHint:
-      "Data files or screenshots that show the problem. At most 4 MB each and 6 MB in all.",
+      "Data, tables, logs, images or PDFs that show the problem. At most 5 files, 4 MB each and 5.5 MB in all.",
     chooseFiles: "Choose files",
     removeFile: (name: string) => `Remove ${name}`,
     attachedHint:
@@ -109,14 +109,24 @@ export const STRINGS = {
     sending: "Sending…",
     sent: "Thank you. Your feedback is issue",
     another: "Send more feedback",
-    tooMany: (limit: number) => `At most ${String(limit)} files in all.`,
+    tooMany: (limit: number) => `At most ${String(limit)} files.`,
     tooLarge: (name: string) => `${name} is over 4 MB.`,
-    tooLargeTotal: "The files are over 6 MB in all.",
+    tooLargeTotal: "The files are over 5.5 MB in all.",
+    wrongType: (name: string) =>
+      `${name} cannot be attached: only text, tables, logs, images and PDFs.`,
+    unreadable: (name: string) => `${name} could not be read.`,
+    missing: (fields: string) => `To send, fill in: ${fields}.`,
+    missingTitle: "a title",
+    missingDescription: "a description",
+    missingEmail: "an email address such as name@example.org",
+    filesNotStored:
+      "The files could not be attached. The issue says so; we may ask you for them by email.",
     errors: {
       feedback_unavailable:
         "This server does not take feedback yet. Please open an issue on GitHub instead.",
       feedback_failed: "GitHub did not take the report. Try again in a minute.",
-      rate_limited: "Too many reports from here. Try again in a minute.",
+      rate_limited: "Too many reports for now. Try again later.",
+      server_busy: "Other reports are being sent. Try again in a few seconds.",
       fallback: "The report was not sent. Try again.",
     },
   },
