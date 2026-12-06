@@ -379,6 +379,46 @@ describe("resultRows", () => {
       ]),
     );
 
+  test("a result with m₁ shows the DOS mass of all N₁ valleys, derived, after the parameters", () => {
+    const fit = done({
+      parameter_status: ESTIMATED,
+      parameters: { ...RESULT.parameters, m1: 0.5 },
+      derived: { dos_mass_1_me: 0.7937005259840998 },
+    });
+    const rows = resultRows(
+      modelOf("dpb"),
+      modeOf("dpb_s_rho_rh"),
+      selection("acPh"),
+      undefined,
+      fit,
+    );
+    const dos = rows.find(({ name }) => name === "dos_mass_1");
+    expect(dos).toMatchObject({
+      symbol: "m_DOS",
+      value: "0,7937005259840998 mₑ",
+      bounds: "",
+      status: { kind: "derived" },
+    });
+    expect(dos?.meaning).toMatch(
+      /^DOS mass of all 2 equivalent valleys of band 1/,
+    );
+    // With one valley it is m₁ itself, and without a derived value there is nothing to show.
+    expect(
+      resultRows(
+        modelOf("dpb"),
+        modeOf("dpb_s_rho_rh"),
+        { ...selection("acPh"), band1Degeneracy: 1 },
+        undefined,
+        fit,
+      ).some(({ name }) => name === "dos_mass_1"),
+    ).toBe(false);
+    expect(
+      rowsOf("dpb", "dpb_s_rho_rh", "acPh").some(
+        ({ name }) => name === "dos_mass_1",
+      ),
+    ).toBe(false);
+  });
+
   test("DPB S + ρ: fitted values, fixed degeneracies, and m₁ needs R_H", () => {
     const rows = rowsOf("dpb", "dpb_s_rho", "acPh");
     expect(statuses(rows)).toEqual({

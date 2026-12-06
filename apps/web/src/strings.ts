@@ -1040,6 +1040,10 @@ export const STRINGS = {
     },
     rmse: "RMSE",
     degeneracySymbol: "N₁, N₂",
+    // The DOS mass of all N₁ valleys of band 1, which the server derives from m₁ (TDD §15.5).
+    dosMassSymbol: "m_DOS",
+    dosMassMeaning: (valleys: string | null) =>
+      `DOS mass of all ${valleys ?? "N₁"} equivalent valleys of band 1, N₁^(2/3)|m₁|, derived from m₁`,
     degeneracyMeaning: "band degeneracies",
     degeneracyOf: (band: 1 | 2) =>
       `band degeneracies ${band === 1 ? "N₁" : "N₂"}`,
@@ -1424,6 +1428,7 @@ export const STRINGS = {
       },
       free: "not fitted yet",
       freeAfterFailure: "not fitted: the fit failed",
+      derived: "derived, not fitted",
       fixed: "fixed",
       held: "held",
       needs: (symbols: string) => `needs ${symbols}`,
