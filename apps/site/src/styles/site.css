@@ -328,6 +328,12 @@ h1 {
   outline-offset: 2px;
 }
 
+.table-caption {
+  padding-bottom: 8px;
+  font-weight: 600;
+  text-align: left;
+}
+
 .inputs {
   width: 100%;
   border-collapse: collapse;

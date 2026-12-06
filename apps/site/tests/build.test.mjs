@@ -280,11 +280,34 @@ test("the user guide is a page of the site, with its screenshots and corrections
     assert.match(image, /height="\d+"/, source);
     assert.match(image, /alt="[^"]{20,}"/, source);
   }
-  // The desktop guide's mistakes: 641 K is 0.055 eV, and κ_e is not also λ_e.
+  // The desktop guide's mistakes: 641 K is 0,055 eV, and κ_e is not also λ_e. The guide writes a
+  // decimal comma, as the app does.
   const text = textOf(mainOf(guide));
-  assert.match(text, /641 K, which is 0\.055 eV/);
+  assert.match(text, /641 K, which is 0,055 eV/);
+  assert.doesNotMatch(text, /writes them with a decimal point/);
   assert.doesNotMatch(text, /λ_?e|λbp|Ref\. \?|\?\?/);
   assert.doesNotMatch(guide, /katex-error/);
+});
+
+test("the guide lists the parameters of each fit mode, as the app's descriptions say", () => {
+  const guide = page("guide/index.html");
+  for (const model of ["SPB", "DPB", "TPB"]) {
+    assert.match(
+      guide,
+      new RegExp(`<caption[^>]*>${model}: parameters by fit mode</caption>`),
+    );
+  }
+  const text = textOf(mainOf(guide));
+  // m₁ of DPB: set manually without Hall, fitted with it.
+  assert.match(
+    text,
+    /m₁ Set manually in this mode Set manually in this mode Eligible to fit/,
+  );
+  // Ionized S shows the structural B to enter.
+  assert.match(
+    text,
+    /B Set manually in this mode \(ionized\) Eligible to fit \(acPh, acPhDis, ionized\)/,
+  );
 });
 
 test("the worked examples are pages of the site, each with its screenshots and limits", () => {
