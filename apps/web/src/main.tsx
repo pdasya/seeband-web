@@ -8,7 +8,7 @@ import { feedbackRecorder } from "@/feedback/recorder";
 import "@/index.css";
 import { ROUTES } from "@/routes";
 
-// First, so that a report can hold the earliest calls and errors. Nothing leaves without a tick.
+// First, so that a feedback report can hold the earliest calls and errors.
 feedbackRecorder.install(window);
 
 const root = document.getElementById("root");

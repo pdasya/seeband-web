@@ -89,8 +89,6 @@ export const STRINGS = {
     title: "Send feedback",
     description:
       "Report a problem or suggest an idea. It becomes an issue in the project's GitHub repository.",
-    publicWarning:
-      "Everything you send is public on GitHub: the text, your email if you give it, and every file and log you attach. Attach unpublished measurements only if you may make them public.",
     close: "Close",
     kind: "Kind",
     kinds: { bug: "Problem", idea: "Idea", question: "Question" },
@@ -99,23 +97,15 @@ export const STRINGS = {
     descriptionLabel: "Description",
     descriptionPlaceholder:
       "What you did, what you expected and what you saw instead.",
-    email: "Email (optional, public)",
+    email: "Email",
     files: "Files",
     filesHint:
       "Data files or screenshots that show the problem. At most 4 MB each and 6 MB in all.",
     chooseFiles: "Choose files",
     removeFile: (name: string) => `Remove ${name}`,
-    attachState: "Attach the app's state",
-    attachStateHint:
-      "Page, app version, model, fit mode, scattering, bands, fit range, fit status and which quantities are loaded, with their point counts. No values.",
-    attachLogs: "Attach recent requests and console errors",
-    attachLogsHint: (requests: number, messages: number) =>
-      `${String(requests)} calls to the server, as a HAR file with method, path, status and duration, and ${String(messages)} console messages.`,
-    attachBodies: "Include request and response bodies",
-    attachBodiesHint:
-      "They hold your measurements and the calculated curves. Without them the HAR file says only how long each body was.",
+    attachedHint:
+      "The report also holds the app's state, its recent requests to the server with their data, and recent console errors, so that the problem can be traced.",
     preview: "What will be sent",
-    previewNothing: "Only the title, the description and the email.",
     send: "Send",
     sending: "Sending…",
     sent: "Thank you. Your feedback is issue",

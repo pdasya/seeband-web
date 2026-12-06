@@ -44,13 +44,14 @@ test("the button sits at the right of the header and opens a panel from the righ
   const box = await panel.boundingBox();
   const width = page.viewportSize()?.width ?? 0;
   expect(box !== null && Math.round(box.x + box.width)).toBe(width);
-  await expect(panel).toContainText("public on GitHub");
+  await expect(panel).not.toContainText("public");
+  await expect(panel.getByRole("checkbox")).toHaveCount(0);
 
   await page.keyboard.press("Escape");
   await expect(panel).toBeHidden();
 });
 
-test("sends only the text until a box is ticked, then what the preview shows", async ({
+test("needs an email, and sends the app's state, requests and console with every report", async ({
   page,
 }) => {
   let sent: SentReport | null = null;
@@ -68,9 +69,22 @@ test("sends only the text until a box is ticked, then what the preview shows", a
   const panel = await openPanel(page);
   const send = panel.getByRole("button", { name: "Send" });
 
-  await expect(send).toBeDisabled();
   await panel.getByLabel("Title").fill("Fit stops");
   await panel.getByLabel("Description").fill("It stops at 300 K.");
+  await panel.getByRole("radio", { name: "Idea" }).click();
+  await expect(send).toBeDisabled();
+  await panel.getByLabel("Email").fill("nobody");
+  await expect(send).toBeDisabled();
+  await panel.getByLabel("Email").fill("user@example.org");
+  await panel.locator('input[type="file"]').setInputFiles({
+    name: "seebeck.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("300\t1e-4\n"),
+  });
+  await expect(panel).toContainText("seebeck.txt");
+  await panel.getByText("What will be sent").click();
+  await expect(panel.locator("details")).toContainText("app-state.json");
+  await expect(panel.locator("details")).toContainText('"page": "/fit"');
   await send.click();
 
   await expect(panel).toContainText("Your feedback is issue");
@@ -78,74 +92,46 @@ test("sends only the text until a box is ticked, then what the preview shows", a
     "href",
     "https://github.com/pdasya/seeband-web/issues/401",
   );
-  expect(sent).toMatchObject({
-    kind: "bug",
+  const report = sent as unknown as SentReport;
+  expect(report).toMatchObject({
+    kind: "idea",
     title: "Fit stops",
     description: "It stops at 300 K.",
+    email: "user@example.org",
     page: "/fit",
-    attachments: [],
   });
-
-  await panel.getByRole("button", { name: "Send more feedback" }).click();
-  await panel.getByLabel("Title").fill("Idea");
-  await panel.getByLabel("Description").fill("More plots.");
-  await panel.getByRole("radio", { name: "Idea" }).click();
-  await panel.locator('input[type="file"]').setInputFiles({
-    name: "seebeck.txt",
-    mimeType: "text/plain",
-    buffer: Buffer.from("300\t1e-4\n"),
-  });
-  await expect(panel).toContainText("seebeck.txt");
-  await panel.getByRole("checkbox", { name: "Attach the app's state" }).click();
-  const bodies = panel.getByRole("checkbox", {
-    name: "Include request and response bodies",
-  });
-  await expect(bodies).toBeDisabled();
-  await panel
-    .getByRole("checkbox", {
-      name: "Attach recent requests and console errors",
-    })
-    .click();
-  await expect(bodies).toBeEnabled();
-  await panel.getByText("What will be sent").click();
-  await expect(panel.locator("details")).toContainText("app-state.json");
-  await expect(panel.locator("details")).toContainText('"page": "/fit"');
-  await panel.getByRole("button", { name: "Send" }).click();
-  await expect(panel).toContainText("Your feedback is issue");
-
-  const report = sent as unknown as SentReport;
-  expect(report.kind).toBe("idea");
   expect(report.attachments.map((file) => file.name)).toEqual([
     "seebeck.txt",
     "app-state.json",
     "network.har",
     "console.log",
   ]);
-  expect(
+  const decoded = (index: number) =>
     Buffer.from(
-      report.attachments[0]?.content_base64 ?? "",
+      report.attachments[index]?.content_base64 ?? "",
       "base64",
-    ).toString(),
-  ).toBe("300\t1e-4\n");
-  const har = JSON.parse(
-    Buffer.from(
-      report.attachments[2]?.content_base64 ?? "",
-      "base64",
-    ).toString(),
-  ) as {
+    ).toString();
+  expect(decoded(0)).toBe("300\t1e-4\n");
+  const har = JSON.parse(decoded(2)) as {
     log: {
-      entries: { request: { url: string; postData?: { text: string } } }[];
+      entries: {
+        request: { url: string };
+        response: { status: number; content: { text?: string } };
+      }[];
     };
   };
-  expect(har.log.entries.map((entry) => entry.request.url).join(" ")).toContain(
-    "/api/models",
+  // Calls stopped before an answer, as React's checks in development do, have none.
+  const models = har.log.entries.find(
+    (entry) =>
+      entry.request.url.includes("/api/models") &&
+      entry.response.status === 200,
   );
-  // Without the bodies tick, no body is sent.
-  expect(
-    har.log.entries.every(
-      (entry) => (entry.request.postData?.text ?? "") === "",
-    ),
-  ).toBe(true);
+  // With bodies: the answer the app got is in the file.
+  expect(models?.response.content.text).toContain("fit_modes");
+
+  await panel.getByRole("button", { name: "Send more feedback" }).click();
+  await expect(panel.getByLabel("Title")).toHaveValue("");
+  await expect(panel.getByLabel("Email")).toHaveValue("user@example.org");
 });
 
 test("says why a report was not sent", async ({ page }) => {
@@ -163,9 +149,10 @@ test("says why a report was not sent", async ({ page }) => {
   const panel = await openPanel(page);
   await panel.getByLabel("Title").fill("T");
   await panel.getByLabel("Description").fill("D");
+  await panel.getByLabel("Email").fill("user@example.org");
   await panel.getByRole("button", { name: "Send" }).click();
 
-  await expect(panel.getByRole("alert").last()).toContainText(
+  await expect(panel.getByRole("alert")).toContainText(
     "This server does not take feedback yet",
   );
   await expect(panel.getByLabel("Title")).toHaveValue("T");

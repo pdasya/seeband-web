@@ -1,8 +1,8 @@
 /**
  * Keeps the app's last API calls and console errors in memory, for a feedback report.
  *
- * Nothing leaves the page from here. The feedback panel reads these only when a user ticks the
- * box, and request and response bodies, which hold measurements, only with a second tick.
+ * Nothing leaves the page from here. The feedback panel attaches them, with request and response
+ * bodies, to every report.
  */
 
 export interface NetworkEntry {

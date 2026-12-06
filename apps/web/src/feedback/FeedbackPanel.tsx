@@ -5,9 +5,7 @@ import { useLocation } from "react-router";
 
 import { apiClient } from "@/api/client";
 import { ApiError } from "@/api/errors";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import {
   Sheet,
@@ -37,6 +35,8 @@ type Kind = "bug" | "idea" | "question";
 const KINDS: readonly Kind[] = ["bug", "idea", "question"];
 
 const text = STRINGS.feedback;
+// The server's check: something, an @, and a domain with a dot.
+const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 function errorText(error: unknown): string {
   if (error instanceof ApiError) {
@@ -44,45 +44,6 @@ function errorText(error: unknown): string {
     return known[error.code] ?? text.errors.fallback;
   }
   return text.errors.fallback;
-}
-
-function CheckRow({
-  id,
-  checked,
-  onChange,
-  label,
-  hint,
-  disabled = false,
-}: {
-  id: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-  label: string;
-  hint: string;
-  disabled?: boolean;
-}) {
-  return (
-    <div className="flex items-start gap-3">
-      <Checkbox
-        id={id}
-        checked={checked}
-        disabled={disabled}
-        onCheckedChange={(value) => {
-          onChange(value === true);
-        }}
-        aria-describedby={`${id}-hint`}
-        className="mt-0.5"
-      />
-      <div className="grid gap-1">
-        <label htmlFor={id} className="text-sm leading-none font-medium">
-          {label}
-        </label>
-        <p id={`${id}-hint`} className="text-xs text-muted-foreground">
-          {hint}
-        </p>
-      </div>
-    </div>
-  );
 }
 
 /** The header's feedback button and the panel it opens from the right. */
@@ -95,11 +56,6 @@ export function FeedbackPanel() {
   const [description, setDescription] = useState("");
   const [email, setEmail] = useState("");
   const [files, setFiles] = useState<ReportFile[]>([]);
-  const [choices, setChoices] = useState({
-    state: false,
-    logs: false,
-    bodies: false,
-  });
   const fileInput = useRef<HTMLInputElement>(null);
   const mutation = useMutation({
     mutationFn: (body: Parameters<typeof apiClient.postFeedback>[0]) =>
@@ -109,13 +65,12 @@ export function FeedbackPanel() {
   const page = location.pathname;
   const version = __APP_VERSION__;
   const origin = window.location.origin;
-  // Taken when the panel opens and as ticks change, so that the preview is what is sent. Read
-  // once rather than subscribed, so that the header does not draw again with every slider move.
+  // Taken when the panel opens, so that the preview is what is sent. Read once rather than
+  // subscribed, so that the header does not draw again with every slider move.
   const generated = useMemo(
     () =>
       open
         ? generatedFiles(
-            choices,
             appState(useSessionStore.getState(), page, version),
             feedbackRecorder.network,
             feedbackRecorder.console,
@@ -123,12 +78,15 @@ export function FeedbackPanel() {
             version,
           )
         : [],
-    [open, choices, page, version, origin],
+    [open, page, version, origin],
   );
   const all = [...files, ...generated];
   const problem = limitProblem(all);
   const ready =
-    title.trim() !== "" && description.trim() !== "" && problem === null;
+    title.trim() !== "" &&
+    description.trim() !== "" &&
+    EMAIL.test(email.trim()) &&
+    problem === null;
 
   async function addFiles(list: FileList | null) {
     if (list === null) {
@@ -150,7 +108,6 @@ export function FeedbackPanel() {
     setTitle("");
     setDescription("");
     setFiles([]);
-    setChoices({ state: false, logs: false, bodies: false });
     mutation.reset();
   }
 
@@ -211,9 +168,6 @@ export function FeedbackPanel() {
             aria-label={text.title}
           >
             <div className="grid min-h-0 flex-1 content-start gap-5 overflow-y-auto p-4">
-              <Alert variant="warning">
-                <AlertDescription>{text.publicWarning}</AlertDescription>
-              </Alert>
               <div className="grid gap-2">
                 <span className="text-sm font-medium" id={`${id}-kind`}>
                   {text.kind}
@@ -277,6 +231,7 @@ export function FeedbackPanel() {
                   type="email"
                   value={email}
                   maxLength={254}
+                  required
                   autoComplete="email"
                   onChange={(event) => {
                     setEmail(event.target.value);
@@ -338,76 +293,34 @@ export function FeedbackPanel() {
                   {text.chooseFiles}
                 </Button>
               </div>
-              <div className="grid gap-4">
-                <CheckRow
-                  id={`${id}-state`}
-                  checked={choices.state}
-                  onChange={(state) => {
-                    setChoices((current) => ({ ...current, state }));
-                  }}
-                  label={text.attachState}
-                  hint={text.attachStateHint}
-                />
-                <CheckRow
-                  id={`${id}-logs`}
-                  checked={choices.logs}
-                  onChange={(logs) => {
-                    setChoices((current) => ({
-                      ...current,
-                      logs,
-                      bodies: logs && current.bodies,
-                    }));
-                  }}
-                  label={text.attachLogs}
-                  hint={text.attachLogsHint(
-                    feedbackRecorder.network.length,
-                    feedbackRecorder.console.length,
-                  )}
-                />
-                <div className="pl-7">
-                  <CheckRow
-                    id={`${id}-bodies`}
-                    checked={choices.bodies}
-                    disabled={!choices.logs}
-                    onChange={(bodies) => {
-                      setChoices((current) => ({ ...current, bodies }));
-                    }}
-                    label={text.attachBodies}
-                    hint={text.attachBodiesHint}
-                  />
-                </div>
-              </div>
+              <p className="text-xs text-muted-foreground">
+                {text.attachedHint}
+              </p>
               <details className="rounded-md border p-3 text-sm">
                 <summary className="cursor-pointer font-medium">
                   {text.preview}
                 </summary>
-                {all.length === 0 ? (
-                  <p className="mt-2 text-muted-foreground">
-                    {text.previewNothing}
-                  </p>
-                ) : (
-                  <ul className="mt-2 grid gap-2">
-                    {all.map((file, index) => (
-                      <li key={`${file.name}-${String(index)}`}>
-                        <div className="flex justify-between gap-2">
-                          <span className="min-w-0 truncate font-mono text-xs">
-                            {file.name}
-                          </span>
-                          <span className="text-xs text-muted-foreground">
-                            {formatBytes(file.bytes.length)}
-                          </span>
-                        </div>
-                        {generated.includes(file) && (
-                          <pre className="mt-1 max-h-48 overflow-auto rounded bg-muted p-2 text-xs">
-                            {new TextDecoder()
-                              .decode(file.bytes.subarray(0, 20_000))
-                              .trimEnd()}
-                          </pre>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                <ul className="mt-2 grid gap-2">
+                  {all.map((file, index) => (
+                    <li key={`${file.name}-${String(index)}`}>
+                      <div className="flex justify-between gap-2">
+                        <span className="min-w-0 truncate font-mono text-xs">
+                          {file.name}
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                          {formatBytes(file.bytes.length)}
+                        </span>
+                      </div>
+                      {generated.includes(file) && (
+                        <pre className="mt-1 max-h-48 overflow-auto rounded bg-muted p-2 text-xs">
+                          {new TextDecoder()
+                            .decode(file.bytes.subarray(0, 20_000))
+                            .trimEnd()}
+                        </pre>
+                      )}
+                    </li>
+                  ))}
+                </ul>
               </details>
             </div>
             <SheetFooter className="border-t">

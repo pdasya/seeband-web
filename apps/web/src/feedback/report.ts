@@ -17,12 +17,6 @@ export interface ReportFile {
   bytes: Uint8Array;
 }
 
-export interface ReportChoices {
-  state: boolean;
-  logs: boolean;
-  bodies: boolean;
-}
-
 /** What the app's state says about a problem, without any measured or fitted value. */
 export function appState(
   session: Pick<SessionState, "selection" | "fit" | "data">,
@@ -75,30 +69,22 @@ function json(value: object): Uint8Array {
   return encoder.encode(`${JSON.stringify(value, null, 2)}\n`);
 }
 
-/** The files a report sends besides the user's own, as the ticks choose. */
+/** The files every report sends besides the user's own: the app's state, a HAR file with bodies, and the console. */
 export function generatedFiles(
-  choices: ReportChoices,
   state: object,
   network: readonly NetworkEntry[],
   consoleEntries: readonly ConsoleEntry[],
   origin: string,
   version: string,
 ): ReportFile[] {
-  const files: ReportFile[] = [];
-  if (choices.state) {
-    files.push({ name: "app-state.json", bytes: json(state) });
-  }
-  if (choices.logs) {
-    files.push({
-      name: "network.har",
-      bytes: json(toHar(network, choices.bodies, origin, version)),
-    });
-    files.push({
+  return [
+    { name: "app-state.json", bytes: json(state) },
+    { name: "network.har", bytes: json(toHar(network, true, origin, version)) },
+    {
       name: "console.log",
       bytes: encoder.encode(`${consoleText(consoleEntries)}\n`),
-    });
-  }
-  return files;
+    },
+  ];
 }
 
 export type LimitProblem =
@@ -130,19 +116,16 @@ export function toBase64(bytes: Uint8Array): string {
 }
 
 export function feedbackRequest(
-  fields: Pick<FeedbackRequest, "kind" | "title" | "description"> & {
-    email: string;
-  },
+  fields: Pick<FeedbackRequest, "kind" | "title" | "description" | "email">,
   files: readonly ReportFile[],
   page: string,
   version: string,
 ): FeedbackRequest {
-  const email = fields.email.trim();
   return {
     kind: fields.kind,
     title: fields.title.trim(),
     description: fields.description.trim(),
-    ...(email === "" ? {} : { email }),
+    email: fields.email.trim(),
     page,
     app_version: version,
     attachments: files.map((file) => ({
