@@ -803,6 +803,7 @@ D33_BOUNDS = {
     "B": Bounds(0.1, 10),
     "G": Bounds(0.1, 10),
     "band_gap": Bounds(-12000, 12000),
+    "fermi_energy": Bounds(-3481.35, 3481.35),
 }
 GROUPS = {
     "fermi_energy": ("fermi_energy",),
