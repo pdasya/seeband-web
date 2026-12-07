@@ -16,7 +16,7 @@ from scipy.optimize import least_squares, minimize_scalar
 
 from seeband_core import math_module as mm
 from seeband_core.fit_module import _dpb_branch_bounds, branch_bounds
-from seeband_core.identifiability import assess
+from seeband_core.identifiability import assess, scaled_rise
 from seeband_core.known_issues import active_issue_ids, fermi_energy_in_gap
 from seeband_core.model_interface import (
     QUANTITY_UNITS,
@@ -1651,10 +1651,11 @@ def _with_unseen_band_2(
 
     Band 2 of a legacy DPB fit (band 1 a valence band at 0, band 2 at `band_gap` of the type of
     sign(m_eff)) is a candidate past `DISTANT_BAND_REACH`·T_max on its empty side of the 0 K E_F.
-    It is unseen when moving it further out raises χ², under the documented errors, by less than
-    max(1, χ²/ν), the noise scale the assessment uses. A probe that fails at every push leaves
-    those parameters not assessed. Local errors at the fit are flat in that direction to rounding,
-    so without the probe such a gap could get a small error on smooth data.
+    It is unseen when moving it further out raises χ² by less than 1, each quantity's part under
+    the errors the assessment scaled for it (`identifiability.scaled_rise`). A probe that fails
+    at every push leaves those parameters not assessed. Local errors at the fit are flat in that
+    direction to rounding, so without the probe such a gap could get a small error on smooth
+    data.
     """
     from seeband_core.band_composition import distant_bands
 
@@ -1664,22 +1665,23 @@ def _with_unseen_band_2(
     if not far[1]:
         return found
 
-    def chi2(p: Mapping[str, float]) -> float:
-        return float(sum(np.sum(np.asarray(r) ** 2) for r in whitened(p).values()))
-
-    here = chi2(values)
-    points = sum(len(v) for _, v in data.values())
-    threshold = max(1.0, here / max(points - len(assessed), 1))
+    errors = (mm.ChemicalPotentialError, NonFiniteModelError, ArithmeticError, ValueError)
     rise = None
-    for push in _PROBE_PUSHES:
-        try:
-            there = chi2({**values, "band_gap": values["band_gap"] + sign * push * t_max})
-        except (mm.ChemicalPotentialError, NonFiniteModelError, ArithmeticError, ValueError):
-            continue
-        if np.isfinite(there):
-            rise = there - here
-            break
-    if rise is not None and rise >= threshold:
+    try:
+        here = {q: np.asarray(r, dtype=float) for q, r in whitened(values).items()}
+    except errors:
+        here = None
+    if here is not None and all(np.all(np.isfinite(r)) for r in here.values()):
+        for push in _PROBE_PUSHES:
+            moved = {**values, "band_gap": values["band_gap"] + sign * push * t_max}
+            try:
+                there = {q: np.asarray(r, dtype=float) for q, r in whitened(moved).items()}
+            except errors:
+                continue
+            if all(np.all(np.isfinite(r)) for r in there.values()):
+                rise = scaled_rise(here, there, found.noise)
+                break
+    if rise is not None and rise >= 1.0:
         return found
     identification: Identification = "not_determined" if rise is not None else "not_assessed"
     reason: IdentificationReason = "band_unseen" if rise is not None else "band_probe_failed"

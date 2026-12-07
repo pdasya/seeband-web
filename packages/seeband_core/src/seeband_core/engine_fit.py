@@ -18,6 +18,7 @@ evaluated is not assessed.
 
 import time
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from math import isfinite
 
 import numpy as np
@@ -40,7 +41,7 @@ from seeband_core.fit_engine import (
     to_unit_coordinate,
 )
 from seeband_core.fit_engine import run as run_engine
-from seeband_core.identifiability import assess
+from seeband_core.identifiability import assess, scaled_rise
 from seeband_core.model_interface import (
     QUANTITY_UNITS,
     Bounds,
@@ -55,6 +56,7 @@ from seeband_core.model_interface import (
     Identifiability,
     IterationCallback,
     IterationUpdate,
+    ParameterIdentifiability,
     Quantity,
     QuantityAdequacy,
     ResidualDiagnostics,
@@ -350,17 +352,24 @@ class EngineFit:
             undetermined = tuple(dict.fromkeys((*undetermined, "fermi_energy")))
         # A band the curves do not see leaves its edge undetermined, even where the local
         # assessment, flat in that direction to rounding, gives a small error. A far band is one
-        # only if moving it much further out raises χ² by less than max(1, χ²/ν), the noise scale
-        # the assessment uses; one whose probe cannot be evaluated is not assessed.
-        threshold = max(BOUND_LIMITED_DELTA_CHI2, best.chi2 / max(outcome.dof, 1))
+        # only if moving it much further out raises χ² by less than 1, each quantity's part under
+        # the errors the assessment scaled for it; one whose probe cannot be evaluated is not
+        # assessed. Without an assessment, every quantity takes the scale max(1, χ²/ν).
+        noise = (
+            identifiability.noise
+            if identifiability is not None
+            else dict.fromkeys(self.data, np.sqrt(max(1.0, best.chi2 / max(outcome.dof, 1))))
+        )
         probed = {
-            n: self._unseen(whitened, values, n, far, threshold)
+            n: self._unseen(whitened, values, n, far, noise)
             for n, far in self.distant_offsets(values).items()
         }
         distant = tuple(n for n, unseen in probed.items() if unseen)
         unprobed = tuple(n for n, unseen in probed.items() if unseen is None)
         undetermined = tuple(dict.fromkeys((*undetermined, *distant)))
         errors = {n: e for n, e in errors.items() if n not in distant and n not in unprobed}
+        if identifiability is not None and (distant or unprobed):
+            identifiability = _with_far_offsets(identifiability, distant, unprobed)
         if status == "converged" and undetermined:
             status = "not_determined"
         final = self.residuals(values)
@@ -476,23 +485,26 @@ class EngineFit:
         values: Mapping[str, float],
         name: str,
         far: float,
-        threshold: float,
+        noise: Mapping[Quantity, float],
     ) -> bool | None:
-        """Whether moving `name` to `far` raises χ² by less than `threshold`; None where neither
-        that push nor the shorter ones of `_PROBE_FRACTIONS` can be evaluated."""
+        """Whether moving `name` to `far` raises χ² by less than 1, each quantity's part divided
+        by its squared `noise` factor (`identifiability.scaled_rise`); None where neither that
+        push nor the shorter ones of `_PROBE_FRACTIONS` can be evaluated."""
         try:
-            here = sum(float(np.sum(r**2)) for r in whitened(values).values())
+            here = whitened(values)
         except (OutsideDomain, ArithmeticError, ValueError):
+            return None
+        if not all(np.all(np.isfinite(r)) for r in here.values()):
             return None
         start = float(values[name])
         for fraction in _PROBE_FRACTIONS:
             moved = {**values, name: start + fraction * (far - start)}
             try:
-                there = sum(float(np.sum(r**2)) for r in whitened(moved).values())
+                there = whitened(moved)
             except (OutsideDomain, ArithmeticError, ValueError):
                 continue
-            if isfinite(here) and isfinite(there):
-                return there - here < threshold
+            if all(np.all(np.isfinite(r)) for r in there.values()):
+                return scaled_rise(here, there, noise) < BOUND_LIMITED_DELTA_CHI2
         return None
 
     def residuals(self, values: Mapping[str, float]) -> dict[Quantity, np.ndarray]:
@@ -560,3 +572,22 @@ class EngineFit:
 
 
 __all__ = ["ALGORITHM", "MAX_STARTS", "EngineFit", "check_engine_options", "unit_coordinate"]
+
+
+def _with_far_offsets(
+    found: Identifiability, distant: Sequence[str], unprobed: Sequence[str]
+) -> Identifiability:
+    """`found`, with each offset the data do not see not determined and each one whose probe
+    failed not assessed, neither with a standard error, as the parameter statuses say."""
+    by_parameter = dict(found.by_parameter)
+    for names, identification, reason in (
+        (distant, "not_determined", "band_unseen"),
+        (unprobed, "not_assessed", "band_probe_failed"),
+    ):
+        for name in names:
+            if name in by_parameter:
+                before = by_parameter[name]
+                by_parameter[name] = ParameterIdentifiability(
+                    identification, (*before.reasons, reason), None, None
+                )
+    return replace(found, by_parameter=by_parameter)

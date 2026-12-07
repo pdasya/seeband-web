@@ -118,14 +118,73 @@ def test_a_band_near_the_fermi_energy_is_not_probed():
 
 
 @pytest.mark.parametrize(
-    ("rise", "threshold", "unseen"), [(0.5, 1.0, True), (5.0, 10.0, True), (5.0, 1.0, False)]
+    ("rise", "noise", "unseen"), [(0.5, 1.0, True), (5.0, 3.0, True), (5.0, 1.0, False)]
 )
-def test_the_engine_probe_compares_with_the_noise_scale(rise, threshold, unseen):
-    # χ²/ν of 10 makes a rise of 5 too small to resolve, as the assessment's scaled errors would.
+def test_the_engine_probe_compares_with_the_noise_scale(rise, noise, unseen):
+    # A noise factor of 3 makes a rise of 5 too small to resolve, as the assessment's scaled
+    # errors would.
     def whitened(p):
         return {"seebeck": np.array([np.sqrt(rise) if p["x"] != 0.0 else 0.0])}
 
-    assert EngineFit._unseen(whitened, {"x": 0.0}, "x", 1.0, threshold) is unseen
+    assert EngineFit._unseen(whitened, {"x": 0.0}, "x", 1.0, {"seebeck": noise}) is unseen
+
+
+def test_a_poorly_fitted_quantity_does_not_hide_a_band_another_quantity_sees():
+    # ρ fits badly (factor 10) and S well (factor 1). A rise of 5 in S alone is 5 noise units: seen,
+    # where one global χ²/ν over both would call it unseen.
+    def whitened(p):
+        moved = p["x"] != 0.0
+        return {
+            "seebeck": np.array([np.sqrt(5.0) if moved else 0.0]),
+            "resistivity": np.full(4, 10.0),
+        }
+
+    noise = {"seebeck": 1.0, "resistivity": 10.0}
+    assert EngineFit._unseen(whitened, {"x": 0.0}, "x", 1.0, noise) is False
+
+
+def test_a_non_finite_fit_curve_leaves_the_probe_not_assessed():
+    def whitened(p):
+        return {"seebeck": np.array([np.nan])}
+
+    assert EngineFit._unseen(whitened, {"x": 0.0}, "x", 1.0, {"seebeck": 1.0}) is None
+
+
+def test_the_legacy_probe_takes_a_shorter_push_when_the_first_fails():
+    values = {"band_gap": 11000.0, "m_eff": 1.0, "fermi_energy": -300.0}
+    t_max = float(T[4])
+    tried = []
+
+    def whitened(p):
+        tried.append((p["band_gap"] - values["band_gap"]) / t_max)
+        if p["band_gap"] > values["band_gap"] + 50.0 * t_max:
+            raise ValueError("no μ(T) root")
+        moved = p["band_gap"] != values["band_gap"]
+        return {"seebeck": np.full(5, 2.0 if moved else 0.0)}
+
+    found = verified_fit._with_unseen_band_2(
+        _found("band_gap", "m_eff"),
+        whitened,
+        values,
+        ["band_gap", "m_eff"],
+        {"seebeck": (T[:5], np.ones(5))},
+    )
+    assert tried[1:] == pytest.approx([100.0, 30.0])
+    # A rise of 20 at 30 T_max is seen: nothing changes.
+    assert found == _found("band_gap", "m_eff")
+
+
+def test_an_engine_offset_the_data_do_not_see_has_no_error_in_the_details():
+    from seeband_core.engine_fit import _with_far_offsets
+
+    after = _with_far_offsets(_found("delta_2", "delta_3", "m1"), ["delta_2"], ["delta_3"])
+    assert after.by_parameter["delta_2"].identification == "not_determined"
+    assert after.by_parameter["delta_2"].reasons == ("band_unseen",)
+    assert after.by_parameter["delta_3"].identification == "not_assessed"
+    assert after.by_parameter["delta_3"].reasons == ("band_probe_failed",)
+    for name in ("delta_2", "delta_3"):
+        assert after.by_parameter[name].standard_error is None
+    assert after.by_parameter["m1"].identification == "identified"
 
 
 def test_the_engine_probe_tries_shorter_pushes_then_says_it_could_not():
@@ -137,5 +196,5 @@ def test_the_engine_probe_tries_shorter_pushes_then_says_it_could_not():
             raise ValueError("outside the domain")
         return {"seebeck": np.zeros(1)}
 
-    assert EngineFit._unseen(whitened, {"x": 0.0}, "x", 100.0, 1.0) is None
+    assert EngineFit._unseen(whitened, {"x": 0.0}, "x", 100.0, {"seebeck": 1.0}) is None
     assert tried[1:] == pytest.approx([100.0, 30.0, 15.0])

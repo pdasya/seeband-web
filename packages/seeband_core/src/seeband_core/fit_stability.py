@@ -159,9 +159,10 @@ class FitStability:
 
     `centre_status` is that of the refit from the given values, and `centre` its values; nothing
     else is assessed unless it is `converged`. `noise` is each quantity's standard deviation, in
-    its core unit, under `noise_model`, or under the stated errors the factor on them (each point's
-    σ is that factor times its documented error); None when the centre fits exactly or did not converge, and
-    then no profile is drawn. `complete` is False when the time budget ended the work early.
+    its core unit, under `noise_model`, or under the stated errors the factor on them (each
+    point's σ is that factor times its documented error); None when the centre fits exactly or
+    did not converge, and then no profile is drawn. `complete` is False when the time budget ended
+    the work early.
     """
 
     centre_status: FitStatus
