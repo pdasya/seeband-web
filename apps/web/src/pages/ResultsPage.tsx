@@ -60,6 +60,7 @@ import { useResultCurves, type LiveCalc } from "@/model/useLiveCurves";
 import { QUANTITIES, useSessionStore, type ChartTab } from "@/session/store";
 import { PageHeading, Panel } from "@/shell/layout";
 import { StatusBadge } from "@/shell/StatusBadge";
+import { TemperatureInformation } from "@/model/TemperatureInformation";
 import { STRINGS } from "@/strings";
 import { plainSubscripts, Subscripted } from "@/lib/subscripts";
 
@@ -640,6 +641,7 @@ export function ResultsPage() {
                     : text.engineUncertaintyNote}
               </p>
             )}
+            <TemperatureInformation fit={fit} />
           </Panel>
         </div>
         {/* The report leaves the log out. */}

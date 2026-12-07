@@ -37,6 +37,16 @@
   moves several k_B·T into the gap, and a heavy or strongly weighted band's
   tail still changes the curves by percent; such a band stays determined.
 
+- The Results page shows, folded under the fit parameters, which
+  temperatures set each parameter of a converged engine fit: for five
+  temperature ranges (geometric between the lowest and highest measured
+  temperature), how much each standard error would grow without that range's
+  points (∞ only for a parameter the rest cannot set), and the range's share
+  of the fit's information. Ranges with fewer points than parameters join a
+  neighbour; interpolated data get none, as each value depends on every
+  measurement. It comes from the same local, conditional assessment as the ±
+  values, says nothing about how well the model fits, and changes no fit.
+  Fits keep every point.
 - Charts of temperature draw the model curve from 1 K to the last measured
   temperature (or the fit range's top, if higher), so the model's behaviour
   beyond a restricted fit range is visible (#353). The part outside the fit

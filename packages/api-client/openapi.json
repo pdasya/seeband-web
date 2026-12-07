@@ -12872,6 +12872,14 @@
             },
             "type": "object",
             "title": "By Parameter"
+          },
+          "by_temperature": {
+            "items": {
+              "$ref": "#/components/schemas/TemperatureRange"
+            },
+            "type": "array",
+            "title": "By Temperature",
+            "default": []
           }
         },
         "type": "object",
@@ -14280,6 +14288,50 @@
         ],
         "title": "SubRangeFit",
         "description": "A refit on `min_temperature_k` to `max_temperature_k`. `skipped` says why it has no fit.\n\n`points` is the number of points of each quantity in the sub-range."
+      },
+      "TemperatureRange": {
+        "properties": {
+          "lower_k": {
+            "type": "number",
+            "title": "Lower K"
+          },
+          "upper_k": {
+            "type": "number",
+            "title": "Upper K"
+          },
+          "points": {
+            "type": "integer",
+            "title": "Points"
+          },
+          "information_share": {
+            "type": "number",
+            "title": "Information Share"
+          },
+          "error_growth": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Error Growth"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lower_k",
+          "upper_k",
+          "points",
+          "information_share",
+          "error_growth"
+        ],
+        "title": "TemperatureRange",
+        "description": "What the points of one temperature range contribute at a fit result.\n\n`lower_k` and `upper_k` bound the range, both included at the ends of the data, lower included\notherwise. `points` counts every quantity's points in it. `information_share` is its share of\nthe fit's information, the sum of its points' leverages over the number of parameters assessed.\n`error_growth` is, for each assessed parameter, its standard error with the range's points left\nout over its standard error with them, under the same noise levels; None where leaving them out\nleaves the parameters undetermined. Like the standard errors, these are local and conditional."
       },
       "ValueRangeResponse": {
         "properties": {
