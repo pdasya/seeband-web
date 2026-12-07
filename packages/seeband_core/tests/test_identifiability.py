@@ -80,13 +80,41 @@ def test_by_temperature_matches_least_squares_without_each_range():
         )
         rest = design[~inside]
         if np.linalg.matrix_rank(rest) < 3:
+            # Only c is lost: the rest still sets a and b, with c's column out.
             assert r.error_growth["c"] is None
+            reduced = rest[:, :2]
+            without = np.sqrt(np.diag(np.linalg.inv(reduced.T @ reduced)))
+            for i, name in enumerate(names[:2]):
+                assert r.error_growth[name] == pytest.approx(without[i] / full[i], rel=1e-6)
             continue
         without = np.sqrt(np.diag(np.linalg.inv(rest.T @ rest)))
         for i, name in enumerate(names):
             assert r.error_growth[name] == pytest.approx(without[i] / full[i], rel=1e-4)
     # The top range holds every point the step c is seen in.
     assert ranges[-1].error_growth["c"] is None
+
+
+def test_by_temperature_merges_sparse_ranges_and_caps_unresolved_growth():
+    """A range of two points joins its neighbour; a growth past the ceiling reads as lost."""
+    temperature = np.concatenate([[5.0, 9.0], np.linspace(100.0, 600.0, 30)])
+    almost = np.log(temperature) + 1e-6 * temperature
+    design = np.column_stack((np.ones(32), np.log(temperature), almost))
+    data = design @ np.array([1.0, 0.3, 0.0]) + 0.01 * np.sin(np.arange(32.0))
+    theta, *_ = np.linalg.lstsq(design, data, rcond=None)
+    names = ["a", "b", "c"]
+    found = assess(
+        _linear(design, data, names),
+        dict(zip(names, theta, strict=True)),
+        names,
+        dict.fromkeys(names, WIDE),
+        {"seebeck": data},
+        temperatures={"seebeck": temperature},
+    )
+    assert all(r.points >= 3 for r in found.by_temperature)
+    assert sum(r.points for r in found.by_temperature) == 32
+    for r in found.by_temperature:
+        for growth in r.error_growth.values():
+            assert growth is None or 1.0 - 1e-9 <= growth <= 1e3
 
 
 def test_range_edges_round_and_stay_apart():

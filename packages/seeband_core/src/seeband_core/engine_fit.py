@@ -273,7 +273,11 @@ class EngineFit:
                 scale_floors={n: self.energy_floor for n in self.energies if n in assessed},
                 noise_floor=1.0,
                 counts=self.request.measured_points,
-                temperatures={q: t for q, (t, _) in self.data.items()},
+                # Interpolated values all depend on every measurement, so leaving a range of
+                # them out would not leave out data.
+                temperatures=None
+                if self.request.measured_points
+                else {q: t for q, (t, _) in self.data.items()},
             )
             undetermined = identifiability.not_determined
             weak = identifiability.weakly_identified
