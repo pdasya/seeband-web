@@ -130,7 +130,7 @@ test("accepting the defaults sends every bound and N₁ = N₂ = 1, and a start 
     ["A", "B", "band_gap", "fermi_energy", "m_eff"].sort(),
   );
   expect(body).toMatchObject({
-    bounds: { band_gap: { lower: -3000, upper: 3000 } },
+    bounds: { band_gap: { lower: -12000, upper: 12000 } },
     band_1_degeneracy: 1,
     band_2_degeneracy: 1,
   });
@@ -163,7 +163,7 @@ test("a custom DPB bound and N₂ entered in the review go with the fit", async 
   const [body] = await fitBodies(page);
   // 0,2 eV, in K.
   expect(body?.bounds).toMatchObject({
-    band_gap: { lower: -3000, upper: 2320.90362431 },
+    band_gap: { lower: -12000, upper: 2320.90362431 },
   });
   expect(body).toMatchObject({ band_1_degeneracy: 1, band_2_degeneracy: 2 });
 });
