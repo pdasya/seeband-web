@@ -197,8 +197,9 @@ def _check_s13b(cases: list[tuple]) -> int:
     """How many land within 5 %, and that no other one claims a determined band 2.
 
     Before D33 the legacy gap was bounded to ±3000 K and a trapped fit was recovered from the E_F
-    profile's better start (38 of 40); none of 40 is now. With the gap at ±12000 K (Illia, 2026-12-07) the sequential
-    S fit from the net start pushes band 2 out to about 10000 K instead, where it changes no curve:
+    profile's better start (38 of 40); none of 40 is now. With the gap at ±12000 K (Illia,
+    2026-12-07) the sequential S fit from the net start pushes band 2 out to about 10000 K instead,
+    where it changes no curve:
     that is not a recovery, and the result must say the gap and E_F are not determined.
     """
     recovered = 0
