@@ -1,0 +1,197 @@
+"""D33: default bounds and branch floors from each parameter's physical range.
+
+The ranges come from the physical limits report of 2026-12-07; the reach of a distant band from
+`limits-study/physical-ranges/offset_reach.py`.
+"""
+
+import numpy as np
+import pytest
+from seeband_core.band_composition import DISTANT_BAND_REACH, distant_bands
+from seeband_core.fit_quality import CURVE_NAMES
+from seeband_core.model_catalog import registry
+from seeband_core.model_descriptions import explicit_dpb_description, load_desktop_descriptions
+from seeband_core.model_interface import (
+    Bounds,
+    CurveRequest,
+    ExplicitBands,
+    FitRequest,
+    Measurement,
+)
+from seeband_core.model_scales import AMPLITUDE_BOUNDS, IONIZED_WEIGHT_BOUNDS, default_start
+from seeband_core.three_band_model import describe_three_bands
+from seeband_core.verified_fit import (
+    SPB_FERMI_ENERGY_FLOOR_K,
+    SPB_MASS_FLOOR_ME,
+    fitted_bounds,
+)
+
+T = np.linspace(150.0, 600.0, 8)
+
+
+def _spb_request(mode_id: str, mass: float, bounds: dict[str, Bounds]) -> FitRequest:
+    mode = load_desktop_descriptions()["spb"].fit_mode(mode_id)
+    start = default_start(mode) | {"band_mass": mass, "fermi_energy": 100.0 * np.sign(mass)}
+    # Positive values, except R_H, whose sign matches the carrier type of the mass.
+    data = {
+        q: Measurement(T, (-np.sign(mass) if q == "hall" else 1.0) * np.ones_like(T))
+        for q in mode.quantities
+    }
+    return FitRequest(mode_id, data, start, bounds, "acPh")
+
+
+@pytest.mark.parametrize("sign", [1.0, -1.0])
+def test_the_spb_fermi_energy_keeps_the_sign_of_the_mass(sign):
+    mode = load_desktop_descriptions()["spb"].fit_mode("spb_s")
+    request = _spb_request("spb_s", sign, {"fermi_energy": Bounds(-3000.0, 3000.0)})
+    bound = fitted_bounds(request, mode)["fermi_energy"]
+    if sign > 0:
+        assert bound == Bounds(SPB_FERMI_ENERGY_FLOOR_K, 3000.0)
+    else:
+        assert bound == Bounds(-3000.0, -SPB_FERMI_ENERGY_FLOOR_K)
+
+
+@pytest.mark.parametrize("sign", [1.0, -1.0])
+def test_a_one_branch_spb_mass_keeps_its_physical_floor(sign):
+    mode = load_desktop_descriptions()["spb"].fit_mode("spb_s_rho_rh")
+    bounds = {
+        "band_mass": Bounds(-3.0, 3.0),
+        "fermi_energy": Bounds(-3000.0, 3000.0),
+        "A": AMPLITUDE_BOUNDS["A"],
+    }
+    found = fitted_bounds(_spb_request("spb_s_rho_rh", 1.4 * sign, bounds), mode)
+    expected = Bounds(SPB_MASS_FLOOR_ME, 3.0) if sign > 0 else Bounds(-3.0, -SPB_MASS_FLOOR_ME)
+    assert found["band_mass"] == expected
+
+
+def test_every_model_takes_the_same_amplitude_envelope():
+    specs = [
+        p
+        for description in (
+            *load_desktop_descriptions().values(),
+            explicit_dpb_description(),
+            describe_three_bands(),
+        )
+        for mode in description.fit_modes
+        for p in mode.parameters
+        if p.name in AMPLITUDE_BOUNDS
+    ]
+    assert specs
+    for spec in specs:
+        assert spec.fit_bounds == AMPLITUDE_BOUNDS[spec.name], spec.name
+
+
+def test_explicit_ionized_weight_starts_above_zero():
+    for mode in explicit_dpb_description().fit_modes:
+        for scattering, overrides in mode.parameter_overrides:
+            assert scattering == "ionized"
+            weight = next(p for p in overrides if p.name == "B")
+            if mode.id != "dpb_s":
+                assert weight.fit_bounds == IONIZED_WEIGHT_BOUNDS
+
+
+def test_a_band_is_distant_only_on_its_empty_side():
+    signs, edges = (-1.0, 1.0, -1.0), (0.0, 9500.0, -9500.0)
+    # E_F = 0 in VB 1, T_max = 600 K: 15 k_B·T_max = 9000 K.
+    assert distant_bands(signs, edges, 0.0, 600.0).tolist() == [False, True, True]
+    assert distant_bands(signs, edges, 0.0, 700.0).tolist() == [False, False, False]
+    # A band E_F fills, however deeply, is never distant.
+    assert distant_bands((1.0,), (-20000.0,), 0.0, 100.0).tolist() == [False]
+    assert DISTANT_BAND_REACH == 15.0
+
+
+def _far_band_fit(
+    offset_k: float,
+    relative_error: float = 0.05,
+    fermi_energy_k: float = -200.0,
+    mass_ratio: float = 1.0,
+):
+    model = registry.get("dpb")
+    bands = ExplicitBands("vb_cb", carrier_type="p")
+    mode = explicit_dpb_description(True).fit_mode("dpb_s_rho")
+    truth = default_start(mode) | {
+        "m1": 1.0,
+        "mass_ratio": mass_ratio,
+        "band_offset_k": offset_k,
+        "fermi_energy": fermi_energy_k,
+        "A": 4e4,
+        "B": 1.0,
+    }
+    curve = model.calculate(
+        CurveRequest(
+            "dpb_s_rho", truth, float(T[0]), float(T[-1]), len(T), "acPh", explicit_bands=bands
+        )
+    )
+    data = {q: Measurement(T, curve.curves[CURVE_NAMES[q]]) for q in mode.quantities}
+    fitted = [p.name for p in mode.parameters_for("acPh") if p.role == "fitted"]
+    held = tuple(n for n in fitted if n not in ("band_offset_k", "A"))
+    request = FitRequest(
+        "dpb_s_rho",
+        data,
+        truth | {"band_offset_k": offset_k * 0.8},
+        {"band_offset_k": Bounds(-35000.0, 35000.0), "A": AMPLITUDE_BOUNDS["A"]},
+        "acPh",
+        held=frozenset(held),
+        explicit_bands=bands,
+        algorithm="fit-engine-v1",
+        relative_errors={"seebeck": relative_error, "resistivity": relative_error},
+        starts=0,
+        budget_s=120.0,
+    )
+    return model.fit(request)
+
+
+def test_a_far_band_the_curves_do_not_see_leaves_its_offset_undetermined():
+    # 9500 K is 15.8 k_B·T_max; moved 100 k_B·T_max further out, χ² under 5 % errors changes by
+    # far less than 1.
+    result = _far_band_fit(9500.0)
+    assert result.status == "not_determined"
+    assert "band_offset_k" in result.diagnostics.unidentified
+    assert "band_offset_k" not in result.parameter_errors
+    assert result.parameter_status["band_offset_k"] == "not_determined"
+
+
+def test_a_far_band_precise_data_still_see_stays_determined():
+    # The same band under errors of 1e-6: its tail, about 1e-4 of the curves, raises χ² by far more
+    # than 1 when moved out, so the data do place it.
+    result = _far_band_fit(9500.0, relative_error=1e-6)
+    assert "band_offset_k" not in result.diagnostics.unidentified
+    assert "band_offset_k" in result.parameter_errors
+
+
+def test_a_heavy_band_past_the_reach_of_a_shallow_fermi_energy_stays_determined():
+    # E_F 50 K into band 1: μ(T) moves several k_B·T into the gap, and a band 2 ten times heavier
+    # at 15.1 k_B·T_max still changes the curves by percent (physics review, D33).
+    result = _far_band_fit(15.1 * float(T[-1]), 0.02, fermi_energy_k=-50.0, mass_ratio=10.0)
+    assert "band_offset_k" not in result.diagnostics.unidentified
+
+
+def test_a_band_within_reach_is_not_flagged_as_distant():
+    result = _far_band_fit(2000.0)
+    assert "band_offset_k" not in result.diagnostics.unidentified
+
+
+def test_three_bands_flag_only_their_free_distant_offsets():
+    from types import SimpleNamespace
+
+    from seeband_core.model_interface import BandStructure
+    from seeband_core.three_band_model import _EngineFit
+
+    values = {
+        "fermi_energy": -100.0,
+        "b1.mass_me": 1.0,
+        "b2.edge_offset_k": -20000.0,
+        "b3.edge_offset_k": 20000.0,
+        "b2.mass_ratio": 1.0,
+        "b3.mass_ratio": 1.0,
+    }
+    fit = SimpleNamespace(
+        structure=BandStructure(("vb", "vb", "cb"), (1, 1, 1)),
+        energy_floor=600.0,
+        free=["b2.edge_offset_k", "fermi_energy"],
+    )
+    # Band 2, a VB 20000 K below a filled VB 1, is distant and free; band 3 is distant but held.
+    # Each moved 100 k_B·T_max further out on its empty side, for the χ² check.
+    assert _EngineFit.distant_offsets(fit, values) == {"b2.edge_offset_k": -80000.0}
+    fit.free = ["b2.edge_offset_k", "b3.edge_offset_k"]
+    near = values | {"b2.edge_offset_k": -500.0}
+    assert _EngineFit.distant_offsets(fit, near) == {"b3.edge_offset_k": 80000.0}

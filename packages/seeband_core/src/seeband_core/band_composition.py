@@ -748,6 +748,35 @@ def fermi_energy_in_gap(composition: BandComposition) -> bool:
     return bool(composition.mixed and np.all(filling <= 0.0))
 
 
+# How far, in units of the highest temperature, a band's edge may lie on its empty side of the 0 K
+# Fermi energy before it is a candidate for having no effect. Distance from the 0 K E_F alone does
+# not settle it: in a lightly filled or intrinsic case μ(T) moves several k_B·T into the gap, and a
+# heavy or strongly weighted band's tail still shows. A fit confirms each candidate by moving the
+# band `DISTANT_BAND_PUSH`·T_max further out and comparing χ² (`engine_fit`).
+DISTANT_BAND_REACH = 15.0
+DISTANT_BAND_PUSH = 100.0
+
+
+def distant_bands(
+    signs: Sequence[float] | np.ndarray,
+    edges_k: Sequence[float] | np.ndarray,
+    fermi_energy_k: float,
+    temperature_k: float,
+    reach: float = DISTANT_BAND_REACH,
+) -> np.ndarray:
+    """Which bands lie more than `reach`·T above (CB) or below (VB) the 0 K Fermi energy.
+
+    These are candidates only: whether the data see such a band depends on μ(T) and the band's
+    weight, which a fit checks on its curves. A band that E_F fills, however deeply, is never one.
+    """
+    if not (isfinite(temperature_k) and temperature_k > 0):
+        raise ValueError("The temperature must be finite and positive")
+    filling = np.asarray(signs, dtype=float) * (
+        float(fermi_energy_k) - np.asarray(edges_k, dtype=float)
+    )
+    return np.asarray(filling < -reach * temperature_k)
+
+
 def near_coincident_edges(
     composition: BandComposition, energy_scale_k: float
 ) -> tuple[tuple[str, str, float], ...]:

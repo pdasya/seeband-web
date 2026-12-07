@@ -235,41 +235,42 @@ EXPECTED_PARAMETERS: dict[str, list[tuple[Any, ...]]] = {
     "spb_s_rho": [
         ("band_mass", "m_e", "fixed", -300, 300, 1, -100, 0.01, 0.01, 0.01, None, False),
         ("fermi_energy", *K_FULL, 1, -100, 1, 1, 1, (-3000, 3000), True),
-        ("A", "S/m", "fitted", 0, 1000000, 1000, 40000, 1, 1, 1, (1, 1e7), True),
+        ("A", "S/m", "fitted", 0, 1000000, 1000, 40000, 1, 1, 1, (0.1, 1e7), True),
         ("C", "dimensionless", "fitted", 0, 300, 1, 100, 1, 1, 1, (0.001, 1000), True),
-        ("F", "unknown", "fitted", 0, 100000, 100, 4000, 1, 1, 1, (1, 1e7), True),
+        ("F", "unknown", "fitted", 0, 100000, 100, 4000, 1, 1, 1, (3e-4, 1e5), True),
     ],
     "spb_s_rho_rh": [
         ("band_mass", "m_e", "fitted", -300, 300, 1, 100, 0.01, 0.01, 0.01, (-3, 3), True),
         ("fermi_energy", *K_FULL, 1, 100, 1, 1, 1, (-3000, 3000), True),
-        ("A", "S/m", "fitted", 0, 1000000, 1000, 40000, 1, 1, 1, (1, 1e7), True),
+        ("A", "S/m", "fitted", 0, 1000000, 1000, 40000, 1, 1, 1, (0.1, 1e7), True),
         ("C", "dimensionless", "fitted", 0, 300, 1, 100, 1, 1, 300, (0.001, 1000), True),
-        ("F", "unknown", "fitted", 0, 100000, 100, 4000, 1, 1, 1, (1, 1e7), True),
+        ("F", "unknown", "fitted", 0, 100000, 100, 4000, 1, 1, 1, (3e-4, 1e5), True),
     ],
     "dpb_s": [
         ("m_eff", "dimensionless", "fitted", -300, 300, 1, 101, 0.01, 0.01, 0.01, (-3, 3), True),
-        ("band_gap", *K_FULL, 10, 1000, 1, 1, 1, (-3000, 3000), True),
+        ("band_gap", *K_FULL, 10, 1000, 1, 1, 1, (-12000, 12000), True),
         ("fermi_energy", *K_FULL, 1, -100, 1, 1, 1, (-3000, 3000), True),
     ],
 }
 DPB_SCATTERING = [
-    ("A", "S/m", "fitted", 0, 1000000, 1000, 40000, 1, 1, 1, (0, 1e6), True),
-    ("B", "dimensionless", "fitted", 90, 110, 1, 100, 0.01, 0.01, 0.01, (0.9, 1.1), True),
+    # The web bounds of D33. The desktop's are A 0 to 1e6 and B 0.9 to 1.1.
+    ("A", "S/m", "fitted", 0, 1000000, 1000, 40000, 1, 1, 1, (0.1, 1e7), True),
+    ("B", "dimensionless", "fitted", 90, 110, 1, 100, 0.01, 0.01, 0.01, (0.1, 10), True),
     ("C", "dimensionless", "fitted", 50, 200, 1, 100, 0.01, 0.01, 0.01, (0.5, 2), True),
     ("D", "dimensionless", "fitted", 50, 200, 1, 100, 0.01, 0.01, 0.01, (0.5, 2), True),
 ]
 EXPECTED_PARAMETERS["dpb_s_rho"] = [
     *EXPECTED_PARAMETERS["dpb_s"],
     *DPB_SCATTERING,
-    ("F", "unknown", "fitted", 0, 100000, 100, 1000, 1, 1, 1, (0, 1e5), True),
-    ("G", "dimensionless", "fitted", 50, 200, 1, 100, 0.01, 0.01, 0.01, (0.5, 2), True),
+    ("F", "unknown", "fitted", 0, 100000, 100, 1000, 1, 1, 1, (3e-4, 1e5), True),
+    ("G", "dimensionless", "fitted", 50, 200, 1, 100, 0.01, 0.01, 0.01, (0.1, 10), True),
 ]
 EXPECTED_PARAMETERS["dpb_s_rho_rh"] = [
     *EXPECTED_PARAMETERS["dpb_s"],
     *DPB_SCATTERING,
-    ("F", "unknown", "fitted", 0, 100000, 1000, 1000, 1, 1, 1, (0, 1e5), True),
-    # The web bounds of D1. The desktop's are 50 to 200.
-    ("G", "dimensionless", "fitted", 50, 200, 100, 100, 0.01, 0.01, 0.01, (0.5, 2), True),
+    ("F", "unknown", "fitted", 0, 100000, 1000, 1000, 1, 1, 1, (3e-4, 1e5), True),
+    # The web bounds of D33, which replace D1's 0.5 to 2. The desktop's are 50 to 200.
+    ("G", "dimensionless", "fitted", 50, 200, 100, 100, 0.01, 0.01, 0.01, (0.1, 10), True),
     ("m1", "m_e", "fitted", 10, 1000, 1, 100, 0.01, 0.01, 0.01, (0.1, 10), True),
 ]
 

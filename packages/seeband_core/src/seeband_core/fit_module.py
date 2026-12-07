@@ -100,15 +100,39 @@ def _dpb_dilute_hall(
     return hall
 
 
+# The physical floor of |R| = |m₂/m₁| on a legacy DPB carrier branch (D33, physical ranges).
+LEGACY_MASS_RATIO_FLOOR = 0.001
+
+
+def branch_bounds(lower: float, upper: float, start: float, floor: float) -> tuple[float, float]:
+    """Bounds on the branch of `start`'s sign, kept at least `floor` from 0 where they reach it.
+
+    A bound the user put on the branch already, such as a lower bound of 10⁻⁶ above 0, stays as it
+    is: the floor replaces only an end at or across 0. A start nearer 0 than the floor keeps its
+    branch from there, so that a start inside the user's bounds is never refused by the floor.
+    """
+    if start > 0:
+        return (lower if lower > 0 else min(floor, start)), upper
+    if start < 0:
+        return lower, (upper if upper < 0 else max(-floor, start))
+    return lower, upper
+
+
 def _dpb_branch_bounds(
     initial_mass: float, bounds: tuple[list[float], list[float]]
 ) -> tuple[list[float], list[float]]:
-    """Intersect bounds with the starting carrier branch, without a mass-scale floor."""
+    """Intersect bounds with the starting carrier branch, at least `LEGACY_MASS_RATIO_FLOOR` from 0
+    where the bounds reach 0 (`branch_bounds`).
+
+    |R| below the floor is a band 2 with no physical counterpart (single-valley masses run from
+    about 0.005 to 30 mₑ, so |R| from about 0.01 to 100); the floor keeps the search off the
+    subnormal range where band 2 vanishes. Bounds the user sets on the branch below it stay.
+    """
     lower, upper = list(bounds[0]), list(bounds[1])
-    if initial_mass > 0:
-        lower[0] = max(lower[0], np.finfo(float).smallest_subnormal)
-    elif initial_mass < 0:
-        upper[0] = min(upper[0], -np.finfo(float).smallest_subnormal)
+    if np.isfinite(initial_mass):
+        lower[0], upper[0] = branch_bounds(
+            lower[0], upper[0], initial_mass, LEGACY_MASS_RATIO_FLOOR
+        )
     if (
         not np.isfinite(initial_mass)
         or initial_mass == 0

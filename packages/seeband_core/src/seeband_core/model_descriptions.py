@@ -20,9 +20,11 @@ from seeband_core.model_interface import (
     ValueRange,
 )
 from seeband_core.model_scales import (
+    AMPLITUDE_BOUNDS,
     BOLTZMANN_EV_PER_K,
     ENERGY_DISPLAY_STEP_EV,
     ENERGY_DISPLAY_UNIT,
+    IONIZED_WEIGHT_BOUNDS,
 )
 
 MODEL_NAMES = {"SPB": "Single parabolic band", "DPB": "Double parabolic band"}
@@ -149,8 +151,6 @@ _MODE_MEANINGS = {
 # sample and how many valleys it has stay the researcher's judgment. Energies are given in eV and
 # kept in K. The historical ±3000 K is ±0.25852 eV.
 _EV_IN_K = 1 / BOLTZMANN_EV_PER_K
-# Conductivity normalizations at 300 K, and the alloy term F, whose 1/T law gives A/300 K at 300 K.
-_CONDUCTIVITY_S_PER_M = Bounds(1e-6, 1e10)
 EXPLORATION_BOUNDS: dict[str, Bounds] = {
     # Signed band-edge separation: negative is an overlap only for a valence and a conduction band.
     "band_gap": Bounds(-5 * _EV_IN_K, 5 * _EV_IN_K),
@@ -162,8 +162,9 @@ EXPLORATION_BOUNDS: dict[str, Bounds] = {
     # A practical range of the mass ratio |R| = |m₂/m₁|.
     "m_eff": Bounds(0.001, 1000),
     "mass_ratio": Bounds(0.001, 1000),
-    "A": _CONDUCTIVITY_S_PER_M,
-    "F": Bounds(_CONDUCTIVITY_S_PER_M.lower / 300, _CONDUCTIVITY_S_PER_M.upper / 300),
+    # The physical amplitude envelope; the exploration preset spans no more than physics allows.
+    "A": AMPLITUDE_BOUNDS["A"],
+    "F": AMPLITUDE_BOUNDS["F"],
     "B": Bounds(1e-4, 1e4),
     "G": Bounds(1e-4, 1e4),
 }
@@ -291,8 +292,8 @@ def explicit_dpb_description(fermi_energy: bool = False) -> ModelDescription:
                 )
             elif p.name in ("A", "F"):
                 # Explicit curves need a positive amplitude: zero conductivity has no finite
-                # resistivity, so the slider starts at its first positive step. The fit bounds keep
-                # 0, where the fit profiles the amplitude before its first prediction.
+                # resistivity, so the slider starts at its first positive step. The fit bounds are
+                # the physical amplitude envelope (D33).
                 parameters.append(
                     replace(
                         p,
@@ -333,7 +334,8 @@ def explicit_dpb_description(fermi_energy: bool = False) -> ModelDescription:
             display_scale=1,
             fit_scale=1,
             calc_scale=1,
-            fit_bounds=None if mode.id == "dpb_s" else Bounds(0, 10000),
+            # 0 removes band 2, outside the model: the floor is TPB's ionized 10⁻⁴ (D33).
+            fit_bounds=None if mode.id == "dpb_s" else IONIZED_WEIGHT_BOUNDS,
             bounds_editable=mode.id != "dpb_s",
         )
         modes.append(

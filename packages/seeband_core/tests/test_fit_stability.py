@@ -1,6 +1,5 @@
 """P23 (#180): profiles and fit-range stability of a converged verified fit."""
 
-import dataclasses
 import math
 
 import numpy as np
@@ -8,7 +7,6 @@ import pytest
 from seeband_core import fit_stability as fs
 from seeband_core import math_module as mm
 from seeband_core.demo_dataset import load_demo_dataset
-from seeband_core.known_issues import fermi_energy_in_gap
 from seeband_core.model_catalog import registry
 from seeband_core.model_interface import Bounds, FitRequest, Measurement
 from seeband_core.model_scales import default_start
@@ -160,10 +158,10 @@ def test_inv1_profiles_of_the_correlated_pair_cover_the_truth():
         assert profile.lower_end == profile.upper_end == "crossed"
         assert profile.lower < result.parameters[name] < profile.upper
         assert profile.lower < truth < profile.upper
-    # On the upper sub-range B ends at its bound, so the other changes are only conditional.
-    upper = next(s for s in found.sub_ranges if s.name == "upper")
-    assert upper.by_parameter["B"].finding == "at_bound"
-    assert {c.finding for n, c in upper.by_parameter.items() if n != "B"} == {"conditional"}
+    # B over its physical 0.1–10 (D33) no longer ends at the old 1.1 bound on the upper
+    # sub-range, so both sub-ranges agree with the full fit, not only conditionally.
+    for sub_range in found.sub_ranges:
+        assert {c.finding for c in sub_range.by_parameter.values()} == {"consistent"}
     assert found.range_dependent == ()
     assert result.parameters == model.fit(request).parameters
 
@@ -184,9 +182,7 @@ def _s13b(draws: int) -> list[tuple]:
         request = FitRequest(
             "dpb_s", {"seebeck": Measurement(temperature_k, data)}, start, scattering="acPh"
         )
-        result = model.fit(request)
-        stability = model.stability(request, result.parameters, time_budget_s=600.0)
-        found.append((model, request, result, stability))
+        found.append((model, request, model.fit(request), None))
     return found
 
 
@@ -197,28 +193,36 @@ def _recovered(values) -> bool:
     )
 
 
-def _check_s13b(cases: list[tuple], at_least: int) -> None:
-    """The issue's acceptance: at least `at_least` land within 5 %, counting a trapped fit that the
-    same fit recovers from the E_F profile's better start. A trapped fit always gets that start."""
+def _check_s13b(cases: list[tuple]) -> int:
+    """How many land within 5 %, and that no other one claims a determined band 2.
+
+    Before D33 the legacy gap was bounded to ±3000 K and a trapped fit was recovered from the E_F
+    profile's better start (38 of 40); none of 40 is now. With the gap at ±12000 K (Illia,
+    2026-12-07) the sequential S fit from the net start pushes band 2 out to about 10000 K instead,
+    where it changes no curve:
+    that is not a recovery, and the result must say the gap and E_F are not determined.
+    """
     recovered = 0
-    for model, request, result, stability in cases:
+    for _, _, result, _ in cases:
         if _recovered(result.parameters):
             recovered += 1
             continue
-        assert fermi_energy_in_gap(result.parameters)
-        (profile,) = (p for p in stability.profiles if p.parameter == "fermi_energy")
-        assert profile.better_start is not None
-        refit = model.fit(dataclasses.replace(request, start=dict(profile.better_start)))
-        assert refit.status == "converged"
-        assert not fermi_energy_in_gap(refit.parameters)
-        recovered += _recovered(refit.parameters)
-    assert recovered >= at_least
+        assert result.parameters["band_gap"] > 3000.0
+        # Converged with the gap not determined, or stopped at the iteration limit unassessed.
+        expected = "not_determined" if result.status == "converged" else "not_assessed"
+        assert result.parameter_status["band_gap"] == expected
+        assert result.parameter_status["fermi_energy"] == "not_determined"
+        assert "band_gap" not in result.parameter_errors
+    return recovered
 
 
-def test_s13b_a_trapped_fit_is_led_out_of_the_gap():
-    _check_s13b(_s13b(2), 2)
+def test_s13b_a_trapped_fit_pushes_band_2_away_and_says_so():
+    # Both draws are trapped and not recovered with the wider gap (recorded, D33).
+    assert _check_s13b(_s13b(2)) == 0
 
 
 @pytest.mark.extended
-def test_s13b_all_40_trapped_fits_are_led_out_of_the_gap():
-    _check_s13b(_s13b(40), 38)
+def test_s13b_all_40_trapped_fits_claim_no_determined_band_2():
+    # Recorded 2026-12-07: none of 40 recovered; 32 converge with the gap not determined, 8 stop
+    # at the iteration limit.
+    assert _check_s13b(_s13b(40)) == 0

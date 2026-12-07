@@ -37,11 +37,13 @@ import numpy as np
 
 from seeband_core import math_module as mm
 from seeband_core.band_composition import (
+    DISTANT_BAND_PUSH,
     BandComposition,
     ChemicalPotentials,
     ParabolicBand,
     chemical_potentials,
     composition_curves,
+    distant_bands,
     fermi_energy_in_gap,
     near_coincident_edges,
     potential_key,
@@ -70,7 +72,12 @@ from seeband_core.model_interface import (
     UnavailableCurve,
     ValueRange,
 )
-from seeband_core.model_scales import BOLTZMANN_EV_PER_K, ENERGY_DISPLAY_UNIT
+from seeband_core.model_scales import (
+    AMPLITUDE_BOUNDS,
+    BOLTZMANN_EV_PER_K,
+    ENERGY_DISPLAY_UNIT,
+    IONIZED_WEIGHT_BOUNDS,
+)
 
 MODEL_ID = "tpb"
 ALGORITHM: FitAlgorithm = ENGINE_ALGORITHM
@@ -200,7 +207,7 @@ def _parameters(mode_id: str) -> tuple[ParameterSpec, ...]:
                 "Conductivity normalization",
                 "S/m",
                 ValueRange(1000, 1000000, 1000, 40000),
-                Bounds(1e-6, 1e10),
+                AMPLITUDE_BOUNDS["A"],
                 ("acPh", "acPhDis", "ionized"),
             ),
             _plain(
@@ -208,7 +215,7 @@ def _parameters(mode_id: str) -> tuple[ParameterSpec, ...]:
                 "Alloy-disorder conductivity normalization",
                 "S/(m K)",
                 ValueRange(1, 100000, 1, 100),
-                Bounds(1e-9, 1e8),
+                AMPLITUDE_BOUNDS["F"],
                 ("dis",),
             ),
         ]
@@ -226,11 +233,6 @@ def _parameters(mode_id: str) -> tuple[ParameterSpec, ...]:
         for band in (1, 2, 3)
     ]
     return tuple(specs)
-
-
-# With ρ, ionized impurities widen bᵢ's fit bounds so that they hold the equal-impurity benchmark
-# bᵢ = Mᵢ² over the whole mass-ratio range 0.01–100 (TDD §11, #247). Log space, start 1.
-IONIZED_WEIGHT_BOUNDS = Bounds(1e-4, 1e4)
 
 
 def _ionized_overrides(mode_id: str) -> tuple[tuple[str, tuple[ParameterSpec, ...]], ...]:
@@ -764,6 +766,21 @@ class _EngineFit(EngineFit):
 
     def fermi_energy_in_gap(self, values: Mapping[str, float]) -> bool:
         return fermi_energy_in_gap(composition_from(self.structure, values))
+
+    def distant_offsets(self, values: Mapping[str, float]) -> dict[str, float]:
+        composition = composition_from(self.structure, values)
+        far = distant_bands(
+            composition.signs,
+            composition.edges_k,
+            composition.fermi_energy_k,
+            self.energy_floor,
+        )
+        # A band's edge is its offset: moving it by sign·Δ empties that band further.
+        return {
+            name: float(values[name]) + float(sign) * DISTANT_BAND_PUSH * self.energy_floor
+            for band, is_far, sign in zip(composition.bands, far, composition.signs, strict=True)
+            if is_far and (name := f"{band.id}.edge_offset_k") in self.free
+        }
 
     def issues(self, values: Mapping[str, float]) -> tuple[str, ...]:
         temperatures = np.concatenate([t for t, _ in self.data.values()])

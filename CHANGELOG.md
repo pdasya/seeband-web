@@ -2,6 +2,41 @@
 
 ## Unreleased
 
+- Default fit bounds follow each parameter's physical range (D33, from the
+  physical limits report of 2026-12-07). A is 0.1–10⁷ S/m in every model (A is
+  σ_E0 ≈ 302 S/m × the weighted mobility in cm²/(V·s)) and F 3×10⁻⁴–10⁵
+  S/(m·K); the TPB and exploration amplitudes no longer span 16 decades, and
+  DPB's A and F no longer start at 0. DPB B and G are 0.1–10, as TPB's bᵢ
+  (the squared ratio of deformation or alloy potentials), in place of 0.9–1.1
+  and 0.5–2. The explicit ionized B starts at 10⁻⁴ instead of 0. On one carrier
+  branch an SPB band mass keeps at least 0.005 mₑ, an SPB Fermi energy keeps
+  the mass's sign from 0.1 K (a start off that branch still fails as having no
+  μ(T) root), and a legacy |m_eff| at least 0.001. These positive intervals
+  are searched on the engine's log coordinate. The legacy DPB gap is
+  ±12000 K (about ±1 eV) instead of ±3000 K. C, D and rᵢ keep their bounds. A held or start value outside the new bounds is
+  refused as before, and every control value lies inside them. On the legacy
+  DPB the floor ends the escape of shrinking band 2 to 0: the Si:P golden fit
+  now stops at its iteration limit (S error 0.62, was 0.18 with band 2
+  removed, and B or G and the gap at their bounds), and compensated legacy
+  fits report the gap and E_F as not determined instead of stalling. In the
+  review's S13b case, near bipolar onset, sequential S fits from the net start
+  now push the gap to about 10000 K, where band 2 changes no curve: none of 40
+  draws is recovered (38 were with ±3000 K), and each reports the gap as not
+  determined or stops at its iteration limit. A
+  floor replaces only a bound at or across 0: a bound the user puts on the
+  branch below it stays, and a start nearer 0 than the floor keeps its branch
+  from there, so bounds stay editable and `collapsed_m_eff` still reports a
+  band 2 the user lets collapse. Engine fits search an interval of one sign
+  over a decade in log|v|, negative ones too, so p- and n-type data get the
+  same search.
+
+- Engine fits (SPB, explicit DPB, TPB) report a free band offset as not
+  determined when its band lies more than 15 k_B·T_max on its empty side of
+  the 0 K Fermi energy and moving it 100 k_B·T_max further out raises χ² by
+  less than 1. Distance alone does not settle it: with a shallow E_F, μ(T)
+  moves several k_B·T into the gap, and a heavy or strongly weighted band's
+  tail still changes the curves by percent; such a band stays determined.
+
 - The Results page shows, folded under the fit parameters, which
   temperatures set each parameter of a converged engine fit: for five
   temperature ranges (geometric between the lowest and highest measured

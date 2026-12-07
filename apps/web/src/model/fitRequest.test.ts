@@ -292,7 +292,7 @@ describe("bounds of the user's", () => {
   ) => fitRequest({ ...STATE, customBounds, ...extra } as never, models);
   const GAP = { band_gap: { lower: 500, upper: 1500 } };
 
-  const DESCRIBED_GAP = { lower: -3000, upper: 3000 };
+  const DESCRIBED_GAP = { lower: -12000, upper: 12000 };
   const boundsOf = (answer: ReturnType<typeof withBounds>) => {
     if (!("request" in answer)) {
       throw new Error("blocked");

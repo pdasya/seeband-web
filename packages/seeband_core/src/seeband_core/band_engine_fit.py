@@ -35,6 +35,7 @@ from collections.abc import Mapping
 import numpy as np
 
 from seeband_core import math_module as mm
+from seeband_core.band_composition import DISTANT_BAND_PUSH, distant_bands
 from seeband_core.engine_fit import ALGORITHM, CallbackFailed, EngineFit, check_engine_options
 from seeband_core.explicit_transport import fast_explicit_curves
 from seeband_core.fit_engine import OutsideDomain
@@ -143,6 +144,10 @@ def _failed(request: FitRequest, error: ValueError) -> FitResult:
 def _in_mode_order(fit_mode: FitMode, names: list[str]) -> list[str]:
     order = [spec.name for spec in fit_mode.parameters]
     return sorted(names, key=lambda n: order.index(n) if n in order else len(order))
+
+
+# Band signs (VB −1, CB +1) of bands 1 and 2 in each explicit configuration.
+_CONFIGURATION_SIGNS = {"vb_vb": (-1.0, -1.0), "vb_cb": (-1.0, 1.0), "cb_cb": (1.0, 1.0)}
 
 
 class _BandEngineFit(EngineFit):
@@ -334,6 +339,23 @@ class _BandEngineFit(EngineFit):
         if not self.mode.id.startswith("dpb"):
             return False
         return fermi_energy_in_gap(values, self.explicit)
+
+    def distant_offsets(self, values: Mapping[str, float]) -> dict[str, float]:
+        # Explicit DPB with a Fermi energy only: with a fixed density there is no 0 K E_F to measure
+        # the distance from, and SPB has no offset.
+        if (
+            self.explicit is None
+            or "band_offset_k" not in self.free
+            or "fermi_energy" not in values
+        ):
+            return {}
+        signs = _CONFIGURATION_SIGNS[self.explicit.band_configuration]
+        offset = float(values["band_offset_k"])
+        far = distant_bands(signs, (0.0, offset), float(values["fermi_energy"]), self.energy_floor)
+        if not far[1]:
+            return {}
+        # Band 2's edge is the offset: moving it by sign·Δ empties that band further.
+        return {"band_offset_k": offset + signs[1] * DISTANT_BAND_PUSH * self.energy_floor}
 
     def issues(self, values: Mapping[str, float]) -> tuple[str, ...]:
         return active_issue_ids(

@@ -459,12 +459,12 @@ describe("explorationBounds (#261)", () => {
     );
     expect(Object.fromEntries(rows)).toEqual({
       fermi_energy: expect.any(Object) as unknown,
-      A: { lower: 1e-6, upper: 1e10 },
+      A: { lower: 0.1, upper: 1e7 },
       C: null,
     });
     expect(explorationBounds(parameter("spb_s_rho", "F"), 1)).toEqual({
-      lower: 1e-6 / 300,
-      upper: 1e10 / 300,
+      lower: 3e-4,
+      upper: 1e5,
     });
   });
 });
