@@ -54,6 +54,8 @@ from seeband_core.model_interface import (
     FitResult,
     FitStatus,
     Identifiability,
+    Identification,
+    IdentificationReason,
     IterationCallback,
     IterationUpdate,
     ParameterIdentifiability,
@@ -355,10 +357,10 @@ class EngineFit:
         # only if moving it much further out raises χ² by less than 1, each quantity's part under
         # the errors the assessment scaled for it; one whose probe cannot be evaluated is not
         # assessed. Without an assessment, every quantity takes the scale max(1, χ²/ν).
-        noise = (
+        noise: Mapping[Quantity, float] = (
             identifiability.noise
             if identifiability is not None
-            else dict.fromkeys(self.data, np.sqrt(max(1.0, best.chi2 / max(outcome.dof, 1))))
+            else dict.fromkeys(self.data, float(np.sqrt(max(1.0, best.chi2 / max(outcome.dof, 1)))))
         )
         probed = {
             n: self._unseen(whitened, values, n, far, noise)
@@ -580,10 +582,11 @@ def _with_far_offsets(
     """`found`, with each offset the data do not see not determined and each one whose probe
     failed not assessed, neither with a standard error, as the parameter statuses say."""
     by_parameter = dict(found.by_parameter)
-    for names, identification, reason in (
+    cases: tuple[tuple[Sequence[str], Identification, IdentificationReason], ...] = (
         (distant, "not_determined", "band_unseen"),
         (unprobed, "not_assessed", "band_probe_failed"),
-    ):
+    )
+    for names, identification, reason in cases:
         for name in names:
             if name in by_parameter:
                 before = by_parameter[name]
