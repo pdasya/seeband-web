@@ -159,7 +159,8 @@ class FitStability:
 
     `centre_status` is that of the refit from the given values, and `centre` its values; nothing
     else is assessed unless it is `converged`. `noise` is each quantity's standard deviation, in
-    its core unit, under `noise_model`; None when the centre fits exactly or did not converge, and
+    its core unit, under `noise_model`, or under the stated errors the factor on them (each point's
+    σ is that factor times its documented error); None when the centre fits exactly or did not converge, and
     then no profile is drawn. `complete` is False when the time budget ended the work early.
     """
 
@@ -287,10 +288,12 @@ def assess_stability(
     profiles: list[ParameterProfile] = []
     noise = dict(found.noise) if found.errors_assessed else None
     if noise is not None:
+        model = predict(centre_request)
+        data = {q: np.asarray(centre_request.measurements[q].values, dtype=float) for q in noise}
         objective = _JointObjective(
-            predict(centre_request),
-            {q: np.asarray(centre_request.measurements[q].values, dtype=float) for q in noise},
-            noise,
+            model,
+            data,
+            _point_noise(found.noise_model, noise, model(centre.parameters), data),
             domain_errors,
         )
         flagged = [
@@ -327,6 +330,25 @@ def assess_stability(
 
 
 _NOT_ASSESSED = RangeComparison("not_assessed")
+
+
+def _point_noise(
+    noise_model: NoiseModel,
+    noise: Mapping[Quantity, float],
+    centre: Mapping[Quantity, np.ndarray],
+    data: Mapping[Quantity, np.ndarray],
+) -> dict[Quantity, float | np.ndarray]:
+    """The standard deviation of each point, in its core unit. Under the stated errors the
+    assessment's noise is the dimensionless factor on them, so each point's σ is that factor times
+    its documented error, taken from the centre's curves (`fit_engine.error_model`)."""
+    if noise_model != "stated_errors_scaled_by_residuals":
+        return dict(noise)
+    from seeband_core.fit_engine import error_model
+
+    errors = error_model(tuple(data))
+    return {
+        q: noise[q] * errors.sigma(q, np.asarray(centre[q], dtype=float), data[q]) for q in data
+    }
 
 
 def _first_step(found: Identifiability, name: str, scale: float) -> float:
@@ -417,7 +439,7 @@ class _JointObjective:
         self,
         predict: Predict,
         data: Mapping[Quantity, np.ndarray],
-        noise: Mapping[Quantity, float],
+        noise: Mapping[Quantity, float | np.ndarray],
         domain_errors: tuple[type[Exception], ...],
     ) -> None:
         self.predict, self.data, self.noise = predict, data, noise
