@@ -519,9 +519,7 @@ class _Engine:
             lo, hi = _dpb_branch_bounds(self.request.start[name], ([b.lower], [b.upper]))
             return Bounds(float(lo[0]), float(hi[0]))
         if name == "band_mass":
-            low, high = branch_bounds(
-                b.lower, b.upper, self.request.start[name], SPB_MASS_FLOOR_ME
-            )
+            low, high = branch_bounds(b.lower, b.upper, self.request.start[name], SPB_MASS_FLOOR_ME)
             return Bounds(low, high)
         if name == "fermi_energy" and self.mode.id.startswith("spb"):
             # SPB has a μ(T) root only for sign(m)·E_F > 0: keep E_F on the mass's branch. A start
