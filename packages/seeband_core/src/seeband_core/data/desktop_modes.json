@@ -1980,7 +1980,7 @@
       "id": "D34",
       "title": "Explicit DPB E_F reaches band 2, and C and D may pick one mechanism",
       "desktop": "E_F is bounded to -3000 to 3000 K from band 1 and C and D to 0.5 to 2.",
-      "web": "In explicit DPB, E_F is bounded to -38000 to 38000 K, the band-offset range plus the desktop's 3000 K into the band, so an n-type sample with a gap above 0.26 eV can put E_F at its conduction band. C and D are bounded to 0.001 to 1000, so a band may scatter by acoustic phonons or by disorder alone. The two-band comparison of 2026-12-07 found these bounds limiting on Si:P, Fe2VAl and BiCuSeO. Legacy DPB keeps the desktop's C and D. Bounds stay editable.",
+      "web": "In explicit DPB, E_F is bounded to -38000 to 38000 K, the band-offset range plus the desktop's 3000 K into the band, so an n-type sample with a gap above 0.26 eV can put E_F at its conduction band. C and D are bounded to 0.001 to 1000, so a band may scatter by acoustic phonons or by disorder alone. The two-band comparison of 2026-12-07 found these bounds limiting on Si:P, Fe2VAl and BiCuSeO. Legacy DPB keeps the desktop's C and D. On the fit engine a fitted E_F stays within 3000 K of each band it fills, and a band 1 far from E_F is checked as band 2 is. Bounds stay editable.",
       "resolved_by": "#364",
       "source": ["seeband.py:5006", "seeband.py:5007", "seeband.py:5048"]
     }

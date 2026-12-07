@@ -123,3 +123,57 @@ def test_an_n_type_wide_gap_fit_reaches_its_conduction_band(client: TestClient) 
         assert status[name] != "estimated", (name, status[name])
     assert status["band_offset_k"] == "not_determined"
     assert status["fermi_energy"] == "not_determined"
+
+
+def test_a_mixed_scattering_fit_keeps_fermi_energy_out_of_deep_band_overlap(client):
+    # Noise-free p-type data with band 1 purely disordered and band 2 purely acoustic. Before the
+    # depth limit the engine settled at E_F 34900 K inside band 1 with a 35000 K band overlap
+    # (physics review of D34); now no fitted E_F lies more than 3000 K inside a band it fills.
+    truth = {"mass_ratio": 2.0, "band_offset_k": -500.0, "fermi_energy": -400.0, "A": 2e5}
+    truth |= {"B": 0.5, "C": 1e3, "D": 1e-3, "F": 1000.0, "G": 1.0, "m1": 1.0}
+    request = {
+        "model": "dpb",
+        "parameterization": "explicit_fermi_v1",
+        "band_configuration": "vb_cb",
+        "carrier_type": "p",
+        "band_1_degeneracy": 1.0,
+        "band_2_degeneracy": 1.0,
+        "fit_mode": "dpb_s_rho",
+        "scattering": "acPhDis",
+        "min_temperature_k": 100.0,
+        "max_temperature_k": 900.0,
+    }
+    curves = client.post(
+        "/api/calc", json=request | {"parameters": truth, "points": 17, "kind": "measured"}
+    )
+    assert curves.status_code == 200, curves.text
+    found = curves.json()
+    t = found["temperature_k"]
+    described = parameters(client, "explicit_fermi_v1", "dpb_s_rho")
+    fitted = ("mass_ratio", "band_offset_k", "fermi_energy", "A", "B", "C", "D")
+    start = truth | {"mass_ratio": 1.5, "band_offset_k": -400.0, "fermi_energy": -300.0}
+    start |= {"A": 1e5, "B": 1.0, "C": 1.0, "D": 1.0}
+    body = request | {
+        "measurements": {
+            "seebeck": {"temperature_k": t, "values": found["curves"]["seebeck_v_per_k"]},
+            "resistivity": {"temperature_k": t, "values": found["curves"]["resistivity_ohm_m"]},
+        },
+        "algorithm": "fit-engine-v1",
+        "start": start,
+        "bounds": {
+            name: {"lower": bounds(described[name])[0], "upper": bounds(described[name])[1]}
+            for name in fitted
+        },
+        "starts": 12,
+        "budget_s": 60.0,
+    }
+    response = client.post("/api/fit", json=body)
+    assert response.status_code == 200, response.text
+    events = [
+        json.loads(line[6:]) for line in response.text.splitlines() if line.startswith("data: ")
+    ]
+    fit = events[-1]["result"]["parameters"]
+    fermi, offset = fit["fermi_energy"], fit["band_offset_k"]
+    # Band 1 is a VB at 0, band 2 a CB at the offset.
+    assert -fermi <= 3000.0 + 1e-6
+    assert fermi - offset <= 3000.0 + 1e-6

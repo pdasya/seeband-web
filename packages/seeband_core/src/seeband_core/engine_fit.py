@@ -182,6 +182,16 @@ class EngineFit:
         del values
         return {}
 
+    def feasible(self, values: Mapping[str, float]) -> Mapping[str, float]:
+        """`values` moved inside any domain limit that is not a box bound; unchanged by default."""
+        return values
+
+    def domain_limited(self, values: Mapping[str, float]) -> tuple[str, ...]:
+        """Free parameters held at a limit of the model's domain that is not a box bound, such as
+        how deep E_F may lie inside a band: reported at their bound, as a box bound is."""
+        del values
+        return ()
+
     def distant_shifts(
         self, values: Mapping[str, float]
     ) -> list[tuple[tuple[str, ...], dict[str, float]]]:
@@ -239,6 +249,7 @@ class EngineFit:
             temperatures={q: t for q, (t, _) in self.data.items()},
             predict=self.predict,
             canonical=self.canonical if self.canonical_labelling() else None,
+            feasible=self.feasible,
             measured=self.request.measured_points,
             fine_tolerance=self.fine_tolerance,
         )
@@ -273,7 +284,8 @@ class EngineFit:
             if best.status == "not_refined" or best.status == "exact_twin"
             else best.status
         )
-        active = tuple(n for n in self.free if n in best.active)
+        limited = self.domain_limited(values)
+        active = tuple(n for n in self.free if n in best.active or n in limited)
         sigma = outcome.sigma
         weight = outcome.point_weight
 

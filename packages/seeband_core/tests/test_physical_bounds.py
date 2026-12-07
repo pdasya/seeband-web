@@ -255,3 +255,41 @@ def test_three_bands_flag_only_their_free_distant_offsets():
     fit.free = ["b2.edge_offset_k", "b3.edge_offset_k"]
     near = values | {"b2.edge_offset_k": -500.0}
     assert _EngineFit.distant_offsets(fit, near) == {"b3.edge_offset_k": 80000.0}
+
+
+def test_a_fitted_fermi_energy_stays_within_3000_k_of_each_band_it_fills():
+    from types import SimpleNamespace
+
+    from seeband_core.band_engine_fit import FERMI_DEPTH_LIMIT_K, _BandEngineFit
+
+    fit = SimpleNamespace(
+        explicit=ExplicitBands("vb_cb", carrier_type="n"),
+        free=["band_offset_k", "fermi_energy"],
+        bounds={"fermi_energy": Bounds(-38000.0, 38000.0)},
+        energy_floor=600.0,
+    )
+    fit._fermi_depth = lambda values: _BandEngineFit._fermi_depth(fit, values)
+    assert FERMI_DEPTH_LIMIT_K == 3000.0
+    # vb_cb at offset 12000 K: E_F may run from 3000 K into the VB to 3000 K into the CB.
+    assert (
+        _BandEngineFit._fermi_depth(fit, {"band_offset_k": 12000.0, "fermi_energy": 14000.0})
+        == 2000.0
+    )
+    deep = {"band_offset_k": -500.0, "fermi_energy": -34900.0}
+    assert _BandEngineFit._fermi_depth(fit, deep) == 34900.0
+    # Latin-hypercube starts keep their place in the E_F bounds, spread over the allowed interval.
+    for place, expected in ((0.0, -3000.0), (0.5, 6000.0), (1.0, 15000.0)):
+        sampled = {"band_offset_k": 12000.0, "fermi_energy": -38000.0 + place * 76000.0}
+        moved = _BandEngineFit.feasible(fit, sampled)
+        assert moved["fermi_energy"] == pytest.approx(expected)
+        assert moved["band_offset_k"] == 12000.0
+    at_limit = {"band_offset_k": 12000.0, "fermi_energy": 14999.0}
+    assert _BandEngineFit.domain_limited(fit, at_limit) == ("fermi_energy",)
+    assert (
+        _BandEngineFit.domain_limited(fit, {"band_offset_k": 12000.0, "fermi_energy": 14000.0})
+        == ()
+    )
+    # A held E_F is the researcher's choice: no limit.
+    fit.free = ["band_offset_k"]
+    assert _BandEngineFit.feasible(fit, deep) == deep
+    assert _BandEngineFit.domain_limited(fit, deep) == ()

@@ -503,7 +503,12 @@ conduction band, which ±3000 K did not allow. Its C and D, each band's
 10⁻³–10³ and searched in their logarithm by the fit engine, so a band may be scattered by
 acoustic phonons alone (C or D at 10⁻³, disorder only below 0.3 K) or by
 disorder alone (10³), and each end is marked as a bound when the fit reaches
-it. Legacy DPB keeps the desktop's 0.5–2 (D34). The DPB band conductivities
+it. Legacy DPB keeps the desktop's 0.5–2 (D34). The fit engine also keeps a fitted
+E_F within 3000 K of each band it fills, the desktop's reach into band 1 applied
+to both bands, and reports E_F at its bound when it ends there. When band 1 lies
+more than 15 k_B·T_max from E_F on its empty side, E_F and the offset are moved
+together 100 k_B·T_max further, and both are not determined if the curves do not
+see the move. The DPB band conductivities
 add up to σ.
 
 ## Hall coefficient

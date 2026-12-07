@@ -191,6 +191,9 @@ class FitProblem:
     measured: Mapping[Quantity, int] | None = None
     # The fine refinements' relative stop; the forward model must be accurate well below it.
     fine_tolerance: float = _FINE_TOLERANCE
+    # Where the domain has a limit that is not a box bound, a sampled start moved inside it (for
+    # example E_F within its depth limit for the sampled offset), so that starts are not wasted.
+    feasible: Callable[[Mapping[str, float]], Mapping[str, float]] | None = None
 
 
 @dataclass(frozen=True)
@@ -441,6 +444,9 @@ def run(
     if options.starts > 0 and problem.free:
         sampler = qmc.LatinHypercube(d=len(problem.free), seed=options.seed)
         sampled = [(f"lhs[{i}]", x) for i, x in enumerate(sampler.random(options.starts))]
+        if problem.feasible is not None:
+            feasible = problem.feasible
+            sampled = [(label, coordinates.to_unit(feasible(full(x)))) for label, x in sampled]
     screened: list[tuple[str, np.ndarray, float]] = []
     outside = 0
     for label, x in named + sampled:
