@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- The Results page shows, folded under the fit parameters, which
+  temperatures set each parameter of a converged engine fit: for five
+  temperature ranges (geometric between the lowest and highest measured
+  temperature), how much each standard error would grow without that range's
+  points, and the range's share of the fit's information. It comes from the
+  same local, conditional assessment as the ± values and changes no fit.
+  Fits keep every point.
 - Charts of temperature draw the model curve from 1 K to the last measured
   temperature (or the fit range's top, if higher), so the model's behaviour
   beyond a restricted fit range is visible (#353). The part outside the fit

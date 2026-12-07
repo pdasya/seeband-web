@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from seeband_core import math_module as mm
 from seeband_core.demo_dataset import load_demo_dataset
-from seeband_core.identifiability import RELATIVE_STEP, assess
+from seeband_core.identifiability import RELATIVE_STEP, assess, range_edges
 from seeband_core.known_issues import fermi_energy_in_gap
 from seeband_core.model_catalog import registry
 from seeband_core.model_interface import Bounds, FitRequest, FitStopped, Measurement
@@ -45,6 +45,55 @@ def test_standard_errors_match_the_linear_least_squares_covariance():
     expected_correlation = covariance[0, 1] / (expected[0] * expected[1])
     assert found.correlations[0][1] == pytest.approx(expected_correlation, rel=1e-5)
     assert values == dict(zip(names, theta, strict=True))
+
+
+def test_by_temperature_matches_least_squares_without_each_range():
+    """A step that only the high temperatures see: without them its parameter is undetermined."""
+    rng = np.random.default_rng(2)
+    temperature = np.geomspace(5.0, 600.0, 60)
+    design = np.column_stack((np.ones(60), np.log(temperature), temperature > 400.0))
+    data = design @ np.array([1.0, 0.3, 2.0]) + 0.05 * rng.standard_normal(60)
+    theta, *_ = np.linalg.lstsq(design, data, rcond=None)
+    names = ["a", "b", "c"]
+    values = dict(zip(names, theta, strict=True))
+
+    found = assess(
+        _linear(design, data, names),
+        values,
+        names,
+        dict.fromkeys(names, WIDE),
+        {"seebeck": data},
+        temperatures={"seebeck": temperature},
+    )
+
+    ranges = found.by_temperature
+    assert [(r.lower_k, r.upper_k) for r in ranges] == list(
+        zip(range_edges(5.0, 600.0)[:-1], range_edges(5.0, 600.0)[1:], strict=True)
+    )
+    assert sum(r.points for r in ranges) == 60
+    assert sum(r.information_share for r in ranges) == pytest.approx(1.0)
+    full = np.sqrt(np.diag(np.linalg.inv(design.T @ design)))
+    for r in ranges:
+        last = r is ranges[-1]
+        inside = (temperature >= r.lower_k) & (
+            (temperature <= r.upper_k) if last else (temperature < r.upper_k)
+        )
+        rest = design[~inside]
+        if np.linalg.matrix_rank(rest) < 3:
+            assert r.error_growth["c"] is None
+            continue
+        without = np.sqrt(np.diag(np.linalg.inv(rest.T @ rest)))
+        for i, name in enumerate(names):
+            assert r.error_growth[name] == pytest.approx(without[i] / full[i], rel=1e-4)
+    # The top range holds every point the step c is seen in.
+    assert ranges[-1].error_growth["c"] is None
+
+
+def test_range_edges_round_and_stay_apart():
+    assert range_edges(2.0, 600.0) == [2.0, 6.3, 20.0, 61.0, 190.0, 600.0]
+    assert range_edges(300.0, 320.0) == [300.0, 304.0, 308.0, 312.0, 316.0, 320.0]
+    assert range_edges(0.0, 500.0) == [0.0, 100.0, 200.0, 300.0, 400.0, 500.0]
+    assert range_edges(300.0, 300.0) == [300.0, 300.0]
 
 
 def test_a_direction_without_effect_is_rank_deficient_and_not_determined():

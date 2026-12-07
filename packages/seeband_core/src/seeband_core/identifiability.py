@@ -50,6 +50,7 @@ from seeband_core.model_interface import (
     NoiseModel,
     ParameterIdentifiability,
     Quantity,
+    TemperatureRange,
 )
 
 RELATIVE_STEP = 1e-7
@@ -57,6 +58,9 @@ RANK_RATIO = 1e-8
 WEAK_RELATIVE_ERROR = 0.10
 UNDETERMINED_RELATIVE_ERROR = 1.0
 WEAK_CORRELATION = 0.99
+# Temperature ranges of `by_temperature`: geometric between the lowest and highest temperature, as
+# the data of a transport measurement often crowd at low temperature on a linear scale.
+TEMPERATURE_RANGES = 5
 
 
 class _NoDerivative(Exception):
@@ -74,6 +78,7 @@ def assess(
     scale_floors: Mapping[str, float] | None = None,
     noise_floor: float | None = None,
     counts: Mapping[Quantity, int] | None = None,
+    temperatures: Mapping[Quantity, np.ndarray] | None = None,
 ) -> Identifiability:
     """Assess `names` at `values`. `residuals` returns model minus data for each quantity.
 
@@ -88,6 +93,9 @@ def assess(
 
     `counts` gives the number of points each quantity counts as, where that is fewer than its
     residuals (interpolated data, weighted by the caller to that count).
+
+    `temperatures` gives the temperature of each residual, in the same order; with it the result
+    says which temperature ranges determine each assessed parameter (`by_temperature`).
     """
     base = dict(values)
     at_values = residuals(base)
@@ -151,6 +159,13 @@ def assess(
         assessed.remove(weakest)
 
     correlations: tuple[tuple[float, ...], ...] = ()
+    by_temperature: tuple[TemperatureRange, ...] = ()
+    if assessed and temperatures is not None:
+        by_temperature = _by_temperature(
+            jacobian[:, [kept.index(name) for name in assessed]],
+            np.concatenate([np.asarray(temperatures[q], dtype=float) for q in quantities]),
+            assessed,
+        )
     if assessed:
         matrix = jacobian[:, [kept.index(name) for name in assessed]]
         _, s, vt = np.linalg.svd(matrix, full_matrices=False)
@@ -196,7 +211,68 @@ def assess(
         tuple(assessed),
         correlations,
         dict(sorted(by_parameter.items(), key=lambda item: order[item[0]])),
+        by_temperature,
     )
+
+
+def range_edges(lowest: float, highest: float, ranges: int = TEMPERATURE_RANGES) -> list[float]:
+    """Edges of `ranges` ranges from `lowest` to `highest`, geometric where both are positive.
+
+    Inner edges take the fewest significant figures, from two, that keep them apart, so a range
+    reads 50–100 K rather than 47.3–98.1 K.
+    """
+    if not highest > lowest:
+        return [lowest, highest]
+    inner = (
+        np.geomspace(lowest, highest, ranges + 1)[1:-1]
+        if lowest > 0
+        else np.linspace(lowest, highest, ranges + 1)[1:-1]
+    )
+    for digits in range(2, 8):
+        rounded = sorted({float(f"{float(e):.{digits}g}") for e in inner})
+        if len(rounded) == len(inner) and lowest < rounded[0] and rounded[-1] < highest:
+            return [lowest, *rounded, highest]
+    return [lowest, *(float(e) for e in inner), highest]
+
+
+def _by_temperature(
+    jacobian: np.ndarray, temperature: np.ndarray, names: Sequence[str]
+) -> tuple[TemperatureRange, ...]:
+    """Each range's share of the information, and each parameter's standard error without it.
+
+    The ratio is that of standard errors under the same noise levels, so it does not depend on them.
+    """
+    if jacobian.shape[0] != temperature.shape[0]:
+        return ()
+    u, s, vt = np.linalg.svd(jacobian, full_matrices=False)
+    spread = np.sqrt(np.diag((vt.T / s**2) @ vt))
+    leverage = np.sum(u**2, axis=1)
+    edges = range_edges(float(np.min(temperature)), float(np.max(temperature)))
+    found: list[TemperatureRange] = []
+    for i, (lower, upper) in enumerate(zip(edges[:-1], edges[1:], strict=True)):
+        last = i == len(edges) - 2
+        inside = (temperature >= lower) & (
+            (temperature <= upper) if last else (temperature < upper)
+        )
+        if not inside.any():
+            continue
+        rest = jacobian[~inside]
+        growth: dict[str, float | None] = dict.fromkeys(names)
+        if rest.shape[0] >= rest.shape[1]:
+            _, s_rest, vt_rest = np.linalg.svd(rest, full_matrices=False)
+            if s_rest[0] > 0 and s_rest[-1] > RANK_RATIO * s_rest[0]:
+                without = np.sqrt(np.diag((vt_rest.T / s_rest**2) @ vt_rest))
+                growth = {n: float(w / a) for n, w, a in zip(names, without, spread, strict=True)}
+        found.append(
+            TemperatureRange(
+                lower,
+                upper,
+                int(inside.sum()),
+                float(np.sum(leverage[inside]) / len(names)),
+                growth,
+            )
+        )
+    return tuple(found)
 
 
 def _column(
