@@ -495,7 +495,16 @@ determined by the data. A is bounded to 0.1–10⁷ S/m and F to 3×10⁻⁴–1
 S/(m·K) in every model: A is the transport coefficient σ_E0 ≈ 302 S/m × μ_w,
 with μ_w the weighted mobility in cm²/(V·s) at 300 K. The legacy DPB gap is
 bounded to ±12000 K (about ±1 eV, enough for PbTe-size gaps) instead of the
-desktop's ±3000 K. The DPB band conductivities add up to σ.
+desktop's ±3000 K. In explicit DPB, E_F is measured from band 1 and bounded
+to ±38000 K: the band-offset range of ±35000 K plus the desktop's 3000 K into
+the band. An n-type sample with a gap above 0.26 eV can then place E_F at its
+conduction band, which ±3000 K did not allow. Its C and D, each band's
+τ_ac/τ_dis at 300 K (disorder rate over acoustic rate), are bounded to
+10⁻³–10³ and searched in their logarithm by the fit engine, so a band may be scattered by
+acoustic phonons alone (C or D at 10⁻³, disorder only below 0.3 K) or by
+disorder alone (10³), and each end is marked as a bound when the fit reaches
+it. Legacy DPB keeps the desktop's 0.5–2 (D34). The DPB band conductivities
+add up to σ.
 
 ## Hall coefficient
 

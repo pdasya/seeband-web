@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- Explicit DPB fits may put E_F anywhere within ±38000 K of band 1, the
+  band-offset range plus 3000 K, instead of ±3000 K, and their C and D, each
+  band's τ_ac/τ_dis at 300 K, range from 10⁻³ to 10³
+  instead of 0.5–2 (D34). In a two-band comparison of the example samples
+  (2026-12-07; own fitter, website and desktop with the same gap windows),
+  ±3000 K kept n-type samples with a gap above 0.26 eV out of their
+  conduction band (Si:P: χ²/dof 161 at the iteration limit, 3.3 with E_F at the
+  CB edge), and 0.5–2 kept both mechanisms in both bands where the data want
+  one band purely acoustic or purely disordered: on one common objective,
+  Fe₂VAl acPhDis 7.3 against 1.5 and BiCuSeO 856–874 3.0–7.4 against
+  0.14–1.7. Under acPh, where no C or D applies, the engine reached the
+  independent fitter's minimum within 20 % in 69 of 76 fits. Legacy DPB keeps
+  the desktop's C and D. A value at either end is reported at its bound, as
+  before.
+
 - Verified-fit standard errors (legacy DPB, and SPB or explicit DPB fitted
   with the verified method) use the documented default errors (5 % S and ρ,
   10 % R_H, with the engine's floors), scaled up by the residuals and never
