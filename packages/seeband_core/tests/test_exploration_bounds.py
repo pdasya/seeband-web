@@ -47,9 +47,10 @@ def _spec(model: str, mode: str, name: str) -> ParameterSpec:
     )
 
 
-def test_the_historical_energy_bound_is_a_quarter_electronvolt() -> None:
+def test_the_legacy_gap_bound_is_about_an_electronvolt() -> None:
+    # D33: ±12000 K instead of the desktop's quarter electronvolt, so PbTe-size gaps fit.
     assert _ev(_spec("dpb", "dpb_s", "band_gap").fit_bounds) == pytest.approx(
-        (-0.25852, 0.25852), abs=5e-6
+        (-1.03408, 1.03408), abs=5e-6
     )
 
 
@@ -105,7 +106,7 @@ def test_spb_amplitudes_take_a_researchers_bounds() -> None:
 def test_the_preset_leaves_the_historical_defaults_and_control_ranges() -> None:
     # Default bounds are the desktop's or D33's; the control ranges, which the guesses read, are
     # the desktop's.
-    assert _spec("dpb", "dpb_s", "band_gap").fit_bounds == Bounds(-3000, 3000)
+    assert _spec("dpb", "dpb_s", "band_gap").fit_bounds == Bounds(-12000, 12000)
     assert _spec("spb", "spb_s_rho_rh", "band_mass").fit_bounds == Bounds(-3, 3)
     assert _spec("dpb", "dpb_s_rho_rh", "m1").fit_bounds == Bounds(0.1, 10)
     for model, mode, name in (

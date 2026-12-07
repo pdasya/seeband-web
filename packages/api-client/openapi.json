@@ -1560,8 +1560,8 @@
                                   "display_unit": "eV",
                                   "display_factor": 8.617333262145179e-05,
                                   "fit_bounds": {
-                                    "lower": -3000.0,
-                                    "upper": 3000.0
+                                    "lower": -12000.0,
+                                    "upper": 12000.0
                                   },
                                   "bounds_editable": true,
                                   "exploration_bounds": {
@@ -1861,8 +1861,8 @@
                                   "display_unit": "eV",
                                   "display_factor": 8.617333262145179e-05,
                                   "fit_bounds": {
-                                    "lower": -3000.0,
-                                    "upper": 3000.0
+                                    "lower": -12000.0,
+                                    "upper": 12000.0
                                   },
                                   "bounds_editable": true,
                                   "exploration_bounds": {
@@ -2418,8 +2418,8 @@
                                   "display_unit": "eV",
                                   "display_factor": 8.617333262145179e-05,
                                   "fit_bounds": {
-                                    "lower": -3000.0,
-                                    "upper": 3000.0
+                                    "lower": -12000.0,
+                                    "upper": 12000.0
                                   },
                                   "bounds_editable": true,
                                   "exploration_bounds": {
@@ -4805,7 +4805,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "example": "\"9a4394331665444de9fc98cced2ea0d4\""
+                "example": "\"b362dcea0fdc84301b5c65eddbd434c0\""
               }
             }
           },

@@ -147,7 +147,7 @@ test("a fit sends its start values and data, and the bounds it accepted", async 
   ]);
   // The description's, accepted as shown (#260).
   expect(bodies[0]?.bounds).toMatchObject({
-    band_gap: { lower: -3000, upper: 3000 },
+    band_gap: { lower: -12000, upper: 12000 },
   });
   expect(bodies[0]?.held).toBeUndefined();
 });

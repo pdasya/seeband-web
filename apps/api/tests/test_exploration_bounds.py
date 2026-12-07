@@ -56,7 +56,7 @@ def test_a_3_ev_gap_lies_inside_the_public_preset(client: TestClient) -> None:
     models = client.get("/api/models").json()
     gap = _parameter(models, "dpb", "dpb_s", "band_gap")
 
-    assert gap["fit_bounds"] == {"lower": -3000, "upper": 3000}
+    assert gap["fit_bounds"] == {"lower": -12000, "upper": 12000}
     assert gap["exploration_bounds"]["lower"] < GAP_3_EV_K < gap["exploration_bounds"]["upper"]
     assert gap["exploration_by_branch"] is False
     mass = _parameter(models, "spb", "spb_s", "band_mass")

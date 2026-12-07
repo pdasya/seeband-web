@@ -12,15 +12,17 @@
   branch an SPB band mass keeps at least 0.005 mₑ, an SPB Fermi energy keeps
   the mass's sign from 0.1 K (a start off that branch still fails as having no
   μ(T) root), and a legacy |m_eff| at least 0.001. These positive intervals
-  are searched on the engine's log coordinate. C, D, rᵢ and the legacy DPB
-  gap keep their bounds. A held or start value outside the new bounds is
+  are searched on the engine's log coordinate. The legacy DPB gap is
+  ±12000 K (about ±1 eV) instead of ±3000 K. C, D and rᵢ keep their bounds. A held or start value outside the new bounds is
   refused as before, and every control value lies inside them. On the legacy
   DPB the floor ends the escape of shrinking band 2 to 0: the Si:P golden fit
   now stops at its iteration limit (S error 0.62, was 0.18 with band 2
   removed, and B or G and the gap at their bounds), and compensated legacy
-  fits stall on the in-gap plateau with E_F reported as not determined. On the acPh demo, the wrong-scattering acPhDis legacy
-  DPB fits now trade the wider B against C and D and stop at their evaluation
-  budget with B, C and D at bounds, instead of converging inside B 0.9–1.1. A
+  fits report the gap and E_F as not determined instead of stalling. In the
+  review's S13b case, near bipolar onset, sequential S fits from the net start
+  now push the gap to about 10000 K, where band 2 changes no curve: none of 40
+  draws is recovered (38 were with ±3000 K), and each reports the gap as not
+  determined or stops at its iteration limit. A
   floor replaces only a bound at or across 0: a bound the user puts on the
   branch below it stays, and a start nearer 0 than the floor keeps its branch
   from there, so bounds stay editable and `collapsed_m_eff` still reports a

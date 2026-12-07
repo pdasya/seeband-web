@@ -802,6 +802,7 @@ D33_BOUNDS = {
     "F": Bounds(3e-4, 1e5),
     "B": Bounds(0.1, 10),
     "G": Bounds(0.1, 10),
+    "band_gap": Bounds(-12000, 12000),
 }
 GROUPS = {
     "fermi_energy": ("fermi_energy",),
@@ -1129,7 +1130,7 @@ def test_holding_what_the_fit_does_not_find_or_everything_is_an_error(
     ("model_id", "fit_mode_id", "name", "value"),
     [
         ("dpb", "dpb_s_rho", "A", -1.0),
-        ("dpb", "dpb_s_rho", "band_gap", -6001.0),
+        ("dpb", "dpb_s_rho", "band_gap", -12001.0),
         ("dpb", "dpb_s_rho_rh", "m1", 0.0),
         ("spb", "spb_s_rho", "A", -1.0),
     ],

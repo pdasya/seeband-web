@@ -144,7 +144,7 @@ describe("parameterRows", () => {
     expect(rows.find(({ name }) => name === "band_gap")).toMatchObject({
       symbol: "E_g",
       value: "0,05 eV",
-      bounds: "-0,26 … 0,26",
+      bounds: "-1,03 … 1,03",
       atBound: false,
     });
   });

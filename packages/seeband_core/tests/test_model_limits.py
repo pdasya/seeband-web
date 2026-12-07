@@ -76,10 +76,9 @@ def test_legacy_fit_of_compensated_data_stops_instead_of_failing():
         result = DpbModel().fit(FitRequest("dpb_s_rho_rh", data, start, scattering="acPh"))
     # Before D33 the S stage removed band 2 (m_eff -> 0), where R_H is not finite, and the fit
     # stalled there. The branch floor |R| >= 0.001 keeps band 2: compensated S and R_H are 0
-    # throughout the gap, so the derivative search stalls on that plateau, with E_F reported as
-    # not determined.
-    assert result.status == "stalled"
-    assert result.diagnostics.termination == "derivative_search_stall"
+    # throughout the gap, so the gap and E_F are reported as not determined.
+    assert result.status == "converged"
+    assert result.parameter_status["band_gap"] == "not_determined"
     assert all(np.isfinite(value) for value in result.parameters.values())
     assert abs(result.parameters["m_eff"]) >= LEGACY_MASS_RATIO_FLOOR
     assert "fermi_energy_in_gap" in result.known_issues
