@@ -156,7 +156,7 @@ test("the button is beside the title, and the bounds open in a dialog", async ({
   await expect(lower(page, "Eg")).toHaveValue("-0,26");
   await expect(upper(page, "Eg")).toHaveValue("0,26");
   await expect(lower(page, "m₂/m₁")).toHaveValue("-3");
-  await expect(lower(page, "B")).toHaveValue("0,9");
+  await expect(lower(page, "B")).toHaveValue("0,1");
   await expect(lower(page, "F")).toHaveCount(0);
 
   await done(page);
@@ -192,8 +192,8 @@ const DEFAULTS = {
   m_eff: { lower: -3, upper: 3 },
   band_gap: { lower: -3000, upper: 3000 },
   fermi_energy: { lower: -3000, upper: 3000 },
-  A: { lower: 0, upper: 1000000 },
-  B: { lower: 0.9, upper: 1.1 },
+  A: { lower: 0.1, upper: 10000000 },
+  B: { lower: 0.1, upper: 10 },
 };
 
 test("a fit sends the bounds changed, in core units, with the others", async ({
@@ -642,7 +642,7 @@ test("SPB amplitudes take bounds of the researcher's (#261)", async ({
   await page.getByRole("radio", { name: "SPB", exact: true }).click();
   await page.getByRole("radio", { name: "S + ρ", exact: true }).click();
 
-  await expect(row(page, "A")).toContainText("1 … 10000000");
+  await expect(row(page, "A")).toContainText("0,1 … 10000000");
   await setBounds(page, "A", "10", "100000000");
   await expect(row(page, "A")).toContainText("10 … 100000000");
   await clickRun(page);
@@ -698,7 +698,7 @@ test("wide exploration bounds take a 3 eV gap to the curves and the fit, and kee
   expect(body?.band_1_degeneracy).toBe(1);
   expect(body?.bounds?.band_gap?.upper).toBeCloseTo(58022.59, 1);
   expect(body?.bounds?.m_eff).toEqual({ lower: -1000, upper: -0.001 });
-  expect(body?.bounds?.A).toEqual({ lower: 1e-6, upper: 1e10 });
+  expect(body?.bounds?.A).toEqual({ lower: 0.1, upper: 1e7 });
   expect(body?.bounds?.B).toEqual({ lower: 1e-4, upper: 1e4 });
 
   // Default bounds restores the historical ones and keeps the values.

@@ -154,7 +154,7 @@ def test_core_range_divides_as_the_desktop_does() -> None:
 
 
 def test_bounds_are_given_or_left_out(modes: dict[str, dict[str, Any]]) -> None:
-    assert _parameter(modes["dpb_s_rho_rh"], "A")["fit_bounds"] == {"lower": 0, "upper": 1000000}
+    assert _parameter(modes["dpb_s_rho_rh"], "A")["fit_bounds"] == {"lower": 0.1, "upper": 1e7}
 
     fixed = _parameter(modes["spb_s"], "band_mass")
     assert fixed["role"] == "fixed"

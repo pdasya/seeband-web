@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 from seeband_core.band_models import DpbModel
 from seeband_core.explicit_transport import explicit_curves
+from seeband_core.fit_module import LEGACY_MASS_RATIO_FLOOR
 from seeband_core.model_interface import (
     Bounds,
     CurveRequest,
@@ -73,11 +74,14 @@ def test_legacy_fit_of_compensated_data_stops_instead_of_failing():
     start = LEGACY | {"m_eff": 1.1, "band_gap": 900.0, "fermi_energy": 300.0}
     with np.errstate(all="ignore"):
         result = DpbModel().fit(FitRequest("dpb_s_rho_rh", data, start, scattering="acPh"))
-    # The S stage removed band 2 (m_eff -> 0), where R_H is not finite. That is a stop at
-    # the last parameters every observable accepts, not a failed fit.
-    assert result.status == "stalled"
-    assert result.diagnostics.termination == "non_finite_prediction"
+    # Before D33 the S stage removed band 2 (m_eff -> 0), where R_H is not finite, and the fit
+    # stalled there. The branch floor |R| >= 0.001 keeps band 2: compensated S and R_H are 0
+    # throughout the gap, so the fit ends with the gap and E_F reported as not determined.
+    assert result.status != "failed"
     assert all(np.isfinite(value) for value in result.parameters.values())
+    assert abs(result.parameters["m_eff"]) >= LEGACY_MASS_RATIO_FLOOR
+    assert "fermi_energy_in_gap" in result.known_issues
+    assert result.parameter_status["fermi_energy"] == "not_determined"
 
 
 @pytest.mark.extended

@@ -100,15 +100,24 @@ def _dpb_dilute_hall(
     return hall
 
 
+# The physical floor of |R| = |m₂/m₁| on a legacy DPB carrier branch (D33, physical ranges).
+LEGACY_MASS_RATIO_FLOOR = 0.001
+
+
 def _dpb_branch_bounds(
     initial_mass: float, bounds: tuple[list[float], list[float]]
 ) -> tuple[list[float], list[float]]:
-    """Intersect bounds with the starting carrier branch, without a mass-scale floor."""
+    """Intersect bounds with the starting carrier branch, at least `LEGACY_MASS_RATIO_FLOOR` from 0.
+
+    |R| below the floor is a band 2 with no physical counterpart (single-valley masses run from
+    about 0.005 to 30 mₑ, so |R| from about 0.01 to 100); the floor keeps the search off the
+    subnormal range where band 2 vanishes.
+    """
     lower, upper = list(bounds[0]), list(bounds[1])
     if initial_mass > 0:
-        lower[0] = max(lower[0], np.finfo(float).smallest_subnormal)
+        lower[0] = max(lower[0], LEGACY_MASS_RATIO_FLOOR)
     elif initial_mass < 0:
-        upper[0] = min(upper[0], -np.finfo(float).smallest_subnormal)
+        upper[0] = min(upper[0], -LEGACY_MASS_RATIO_FLOOR)
     if (
         not np.isfinite(initial_mass)
         or initial_mass == 0

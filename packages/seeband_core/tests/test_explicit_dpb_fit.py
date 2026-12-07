@@ -275,8 +275,8 @@ def test_explicit_controls_start_where_curves_exist(uses_fermi_energy):
         for p in mode.parameters:
             if p.name in ("A", "F"):
                 assert p.value_range.minimum == p.value_range.step > 0, (mode.id, p.name)
-                # The fit keeps 0, where it profiles the amplitude before its first prediction.
-                assert p.fit_bounds is not None and p.fit_bounds.lower == 0
+                # The fit takes the physical amplitude envelope (D33), whose floor is above 0.
+                assert p.fit_bounds is not None and p.fit_bounds.lower > 0
             if p.name == "mass_ratio":
                 assert p.value_range.minimum > 0
                 assert p.fit_bounds is not None and p.fit_bounds.lower > 0

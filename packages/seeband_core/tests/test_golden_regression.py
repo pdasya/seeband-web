@@ -548,28 +548,24 @@ def test_coverage_of_public_methods_is_as_documented() -> None:
     assert public - called == NOT_COVERED
 
 
-@pytest.mark.parametrize(
-    ("scattering", "resistivity_error"),
-    [("acPh", 0.86168026), ("dis", 0.87459336)],
-)
-def test_verified_sip_reports_a_collapsed_band_and_large_resistivity_error(
-    scattering: str, resistivity_error: float
-) -> None:
+@pytest.mark.parametrize("scattering", ["acPh", "dis"])
+def test_verified_sip_reports_an_unfinished_fit_and_large_errors(scattering: str) -> None:
+    # Si:P is outside DPB. Before D33 the fit escaped by collapsing band 2 (m_eff below 1e-5,
+    # converged with S error 0.18 and ρ error 0.86); the legacy branch floor |R| ≥ 0.001 keeps
+    # band 2 physical, and the fit ends at its iteration limit instead, with large errors.
     identifier = f"02_SiP-dpb_s_rho-{scattering}-thread-dpb_see_res_fit"
     call = CALLS[CALL_IDS.index(identifier)][-1]
     request = replace(fit_request("dpb_s_rho", call), algorithm="verified-sequential-v2")
 
     result = default_registry.get("dpb").fit(request)
 
-    assert result.status == "converged"
+    assert result.status == "iteration_limit"
     assert result.diagnostics is not None
-    assert result.diagnostics.stage_consistent
-    assert result.diagnostics.residual_adequacy == "not_assessed"
-    assert "collapsed_m_eff" in result.known_issues
-    assert 0 < result.parameters["m_eff"] < COLLAPSED_M_EFF
+    assert "collapsed_m_eff" not in result.known_issues
+    assert abs(result.parameters["m_eff"]) >= fit_module.LEGACY_MASS_RATIO_FLOOR
     assert "band_gap" in result.at_bounds
     residuals = result.diagnostics.residuals
-    assert residuals["seebeck"].relative_l2 == pytest.approx(0.18322352, abs=5e-5)
-    assert residuals["resistivity"].relative_l2 == pytest.approx(resistivity_error, abs=5e-5)
+    assert residuals["seebeck"].relative_l2 > 0.5
+    assert residuals["resistivity"].relative_l2 > 0.5
     for name, bound in request.bounds.items():
         assert bound.lower <= result.parameters[name] <= bound.upper

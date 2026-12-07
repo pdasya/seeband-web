@@ -6,6 +6,7 @@ zero, and both flag a ratio below `COLLAPSED_M_EFF` with the same issue.
 """
 
 import pytest
+from seeband_core.fit_module import LEGACY_MASS_RATIO_FLOOR
 from seeband_core.fit_quality import CURVE_NAMES
 from seeband_core.known_issues import COLLAPSED_M_EFF, collapsed_mass_ratio
 from seeband_core.math_module import NoFiniteChemicalPotentialError
@@ -44,20 +45,32 @@ def test_a_zero_legacy_ratio_is_refused_as_outside_the_model(kind):
 @pytest.mark.parametrize("algorithm", ALGORITHMS)
 def test_a_start_on_the_wrong_branch_stops_at_zero_and_says_so(algorithm):
     # Bounds of -3 to 3 straddle the singularity. The fit keeps the sign of its start, so from
-    # +1e-4 on valence-band data it can only shrink band 2 towards zero, never cross to the true
-    # R = -1. That end must be reported, not shown as a determined band.
+    # +0.002 on valence-band data it can only shrink band 2 towards the branch's physical floor
+    # |R| = 0.001 (D33), never cross to the true R = -1. That end must be reported as a bound.
+    data = legacy_seebeck(LEGACY)
+    request = FitRequest(
+        "dpb_s",
+        data,
+        default_start(MODEL.describe().fit_mode("dpb_s")) | LEGACY | {"m_eff": 0.002},
+        {"m_eff": Bounds(-3.0, 3.0)},
+        algorithm=algorithm,
+    )
+    result = MODEL.fit(request)
+    assert result.parameters["m_eff"] == pytest.approx(LEGACY_MASS_RATIO_FLOOR, rel=1e-6)
+    assert result.parameter_status["m_eff"] == "at_bound"
+
+
+def test_a_start_below_the_branch_floor_is_refused():
     data = legacy_seebeck(LEGACY)
     request = FitRequest(
         "dpb_s",
         data,
         default_start(MODEL.describe().fit_mode("dpb_s")) | LEGACY | {"m_eff": 1e-4},
         {"m_eff": Bounds(-3.0, 3.0)},
-        algorithm=algorithm,
     )
     result = MODEL.fit(request)
-    assert 0 < result.parameters["m_eff"] < COLLAPSED_M_EFF
-    assert "collapsed_m_eff" in result.known_issues
-    assert result.parameter_status["m_eff"] == "at_bound"
+    assert result.status == "failed"
+    assert result.message == "The start values do not fit the bounds."
 
 
 @pytest.mark.parametrize("algorithm", ALGORITHMS)
@@ -66,7 +79,7 @@ def test_a_start_on_the_right_branch_recovers_the_ratio_near_the_singularity(alg
     request = FitRequest(
         "dpb_s",
         data,
-        default_start(MODEL.describe().fit_mode("dpb_s")) | LEGACY | {"m_eff": -1e-4},
+        default_start(MODEL.describe().fit_mode("dpb_s")) | LEGACY | {"m_eff": -0.002},
         {"m_eff": Bounds(-3.0, 3.0)},
         algorithm=algorithm,
     )

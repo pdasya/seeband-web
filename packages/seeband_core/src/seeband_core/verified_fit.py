@@ -41,6 +41,11 @@ _AUDIT_RTOL = float(np.sqrt(np.finfo(float).eps))
 _STATIONARITY_TOL = float(np.finfo(float).eps ** 0.25)
 _DERIVATIVE_RTOL = _STATIONARITY_TOL / 4
 _MAX_EVALUATIONS = 12000
+# Physical floors on a one-branch SPB fit (D33, physical ranges): the smallest single-band mass a
+# parabolic band takes, in mₑ, and a 0 K Fermi energy of 0.1 K, about 10¹⁴ cm⁻³ at 1 mₑ. Each keeps
+# the branch interval positive, so the fit engine searches it on a log coordinate.
+SPB_MASS_FLOOR_ME = 0.005
+SPB_FERMI_ENERGY_FLOOR_K = 0.1
 _SCALE: dict[Quantity, float] = {"seebeck": 1e6, "resistivity": 1e8, "hall": 1e10}
 
 
@@ -515,8 +520,17 @@ class _Engine:
             return Bounds(float(lo[0]), float(hi[0]))
         if name == "band_mass":
             if self.request.start[name] < 0:
-                return Bounds(b.lower, min(b.upper, 0.0))
-            return Bounds(max(b.lower, 0.0), b.upper)
+                return Bounds(b.lower, min(b.upper, -SPB_MASS_FLOOR_ME))
+            return Bounds(max(b.lower, SPB_MASS_FLOOR_ME), b.upper)
+        if name == "fermi_energy" and self.mode.id.startswith("spb"):
+            # SPB has a μ(T) root only for sign(m)·E_F > 0: keep E_F on the mass's branch. A start
+            # off the branch keeps its bounds, so that it fails as having no μ(T) root, the reason.
+            sign = -1.0 if self.request.start.get("band_mass", 1.0) < 0 else 1.0
+            if sign * self.request.start[name] < SPB_FERMI_ENERGY_FLOOR_K:
+                return b
+            if sign < 0:
+                return Bounds(b.lower, min(b.upper, -SPB_FERMI_ENERGY_FLOOR_K))
+            return Bounds(max(b.lower, SPB_FERMI_ENERGY_FLOOR_K), b.upper)
         return b
 
     def _uncached_prediction(

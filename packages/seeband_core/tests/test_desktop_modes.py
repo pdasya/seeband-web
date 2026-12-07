@@ -221,7 +221,7 @@ def test_deviation_references_exist(table: dict[str, Any]) -> None:
 def test_dpb_hall_g_records_the_deviation(table: dict[str, Any]) -> None:
     g = parameters(modes(table)["dpb_s_rho_rh"])["G"]
     assert (g["default_fit_bounds"]["lower"], g["default_fit_bounds"]["upper"]) == (50, 200)
-    assert (g["web_fit_bounds"]["lower"], g["web_fit_bounds"]["upper"]) == (0.5, 2)
+    assert (g["web_fit_bounds"]["lower"], g["web_fit_bounds"]["upper"]) == (0.1, 10)
 
 
 def test_page_matches_the_table(table: dict[str, Any]) -> None:

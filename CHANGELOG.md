@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+- Default fit bounds follow each parameter's physical range (D33, from the
+  physical limits report of 2026-12-07). A is 0.1–10⁷ S/m in every model (A is
+  σ_E0 ≈ 302 S/m × the weighted mobility in cm²/(V·s)) and F 3×10⁻⁴–10⁵
+  S/(m·K); the TPB and exploration amplitudes no longer span 16 decades, and
+  DPB's A and F no longer start at 0. DPB B and G are 0.1–10, as TPB's bᵢ
+  (the squared ratio of deformation or alloy potentials), in place of 0.9–1.1
+  and 0.5–2. The explicit ionized B starts at 10⁻⁴ instead of 0. On one carrier
+  branch an SPB band mass keeps at least 0.005 mₑ, an SPB Fermi energy keeps
+  the mass's sign from 0.1 K (a start off that branch still fails as having no
+  μ(T) root), and a legacy |m_eff| at least 0.001. These positive intervals
+  are searched on the engine's log coordinate. C, D, rᵢ and the legacy DPB
+  gap keep their bounds. A held or start value outside the new bounds is
+  refused as before, and every control value lies inside them. On the legacy
+  DPB the floor ends the escape of shrinking band 2 to 0: the Si:P golden fit
+  now stops at its iteration limit (S error 0.62, was 0.18 with band 2
+  removed), and compensated legacy fits report the gap and E_F as not
+  determined instead of stalling.
+
+- Engine fits (SPB, explicit DPB, TPB) report a free band offset as not
+  determined when its band lies more than 15 k_B·T_max on its empty side of
+  the 0 K Fermi energy, where it changes no curve by more than 0.2 %. Under
+  realistic errors the local assessment already finds this; with stated
+  errors below about 10⁻⁴ it could give such an offset a small error.
+
 - Charts of temperature draw the model curve from 1 K to the last measured
   temperature (or the fit range's top, if higher), so the model's behaviour
   beyond a restricted fit range is visible (#353). The part outside the fit

@@ -10,8 +10,8 @@ known issues. TPB (P36) and SPB and DPB (fit redesign, phase 2) use it.
 At a converged result, the local identifiability assessment (#180) uses the same whitened
 residuals, with errors at least the stated ones, scaled up by χ²/n of each quantity. A converged
 fit in which a parameter is not determined (rank-deficient, a relative error above 100 %, a
-different value at another minimum, or a free E_F on an exact in-gap plateau) reports
-`not_determined`.
+different value at another minimum, a free E_F on an exact in-gap plateau, or a free band offset
+past 15 k_B·T_max on the empty side of E_F) reports `not_determined`.
 """
 
 import time
@@ -164,6 +164,12 @@ class EngineFit:
         """Whether E_F sits on an exact plateau of every curve in a gap of mixed bands."""
         del values
         return False
+
+    def distant_offsets(self, values: Mapping[str, float]) -> tuple[str, ...]:
+        """The free band offsets whose band lies past `DISTANT_BAND_REACH`·T_max on its empty side
+        of the 0 K Fermi energy, where no curve sees it (`band_composition.distant_bands`)."""
+        del values
+        return ()
 
     def issues(self, values: Mapping[str, float]) -> tuple[str, ...]:
         """The known issues of a result at `values`."""
@@ -330,6 +336,11 @@ class EngineFit:
             # A free E_F in the gap of mixed bands sits on an exact plateau of every curve, which a
             # local assessment at the plateau's noise floor need not see.
             undetermined = tuple(dict.fromkeys((*undetermined, "fermi_energy")))
+        # A band past the reach of every measured temperature leaves its edge undetermined, even
+        # where the local assessment, flat in that direction to rounding, gives a small error.
+        distant = self.distant_offsets(values)
+        undetermined = tuple(dict.fromkeys((*undetermined, *distant)))
+        errors = {n: e for n, e in errors.items() if n not in distant}
         if status == "converged" and undetermined:
             status = "not_determined"
         final = self.residuals(values)

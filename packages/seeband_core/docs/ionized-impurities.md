@@ -71,10 +71,11 @@ standalone S_i. Carrier densities without Hall remain relative reference values.
 With explicit parabolic bands the same weight is NB/M, using positive
 single-valley mass ratio M and valley-count ratio N. B is an editable fixed
 input in S-only (default 1). With resistivity it is fitted or held. The
-default bounds [0, 10000] admit the conditional Coulomb benchmark B=M²
+default bounds [1e-4, 10000] admit the conditional Coulomb benchmark B=M²
 throughout the default mass range. The signed-mass legacy path retains the
-acoustic weight B/|r| = BN/R. B's default fit bounds are 0.9-1.1 and editable,
-so widening them lets a fit reach B = R^2; S-only fixes B at 1. Its
+acoustic weight B/|r| = BN/R. B's default fit bounds are 0.1-10 and editable,
+reaching B = R^2 for |R| of about 0.3-3 and further when widened; S-only fixes
+B at 1. Its
 ionized results carry the caution `dpb_ionized_acoustic_weight`.
 
 The benchmark assumes isotropic parabolic valleys, the unscreened power law

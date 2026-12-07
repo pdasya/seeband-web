@@ -67,8 +67,9 @@ def test_masses_amplitudes_and_weights_take_the_issue_ranges() -> None:
         "m1": (0.005, 100),
         "m_eff": (0.001, 1000),
         "mass_ratio": (0.001, 1000),
-        "A": (1e-6, 1e10),
-        "F": (1e-6 / 300, 1e10 / 300),
+        # D33: the physical amplitude envelope, the same as the default bounds.
+        "A": (0.1, 1e7),
+        "F": (3e-4, 1e5),
         "B": (1e-4, 1e4),
         "G": (1e-4, 1e4),
     }
@@ -102,7 +103,8 @@ def test_spb_amplitudes_take_a_researchers_bounds() -> None:
 
 
 def test_the_preset_leaves_the_historical_defaults_and_control_ranges() -> None:
-    # Default bounds and the control ranges, which the guesses read, are those of the desktop.
+    # Default bounds are the desktop's or D33's; the control ranges, which the guesses read, are
+    # the desktop's.
     assert _spec("dpb", "dpb_s", "band_gap").fit_bounds == Bounds(-3000, 3000)
     assert _spec("spb", "spb_s_rho_rh", "band_mass").fit_bounds == Bounds(-3, 3)
     assert _spec("dpb", "dpb_s_rho_rh", "m1").fit_bounds == Bounds(0.1, 10)

@@ -56,7 +56,7 @@ def test_ionized_metadata_has_fixed_s_weight_and_broad_rho_bounds():
             if mode.id == "dpb_s":
                 assert "B" not in other
             else:
-                assert other["B"].fit_bounds.upper == 1.1
+                assert other["B"].fit_bounds.upper == 10
 
 
 def test_s_only_fit_keeps_nondefault_ionized_weight_fixed():

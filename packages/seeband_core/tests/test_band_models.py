@@ -797,6 +797,12 @@ def recorded_limits(call: dict[str, Any]) -> list[tuple[str, list[list[float]]]]
             return [("bands", args[7]), ("res", args[9]), ("m1", args[11])]
 
 
+D33_BOUNDS = {
+    "A": Bounds(0.1, 1e7),
+    "F": Bounds(3e-4, 1e5),
+    "B": Bounds(0.1, 10),
+    "G": Bounds(0.1, 10),
+}
 GROUPS = {
     "fermi_energy": ("fermi_energy",),
     "bands": ("m_eff", "band_gap", "fermi_energy"),
@@ -820,7 +826,10 @@ def test_described_bounds_match_what_the_desktop_passed(mode: str, call: dict[st
             assert bounds is not None
             if mode == "dpb_s_rho_rh" and name == "G":
                 assert (lower, upper) == (50, 200)
-                assert bounds == Bounds(0.5, 2)
+                assert bounds == D33_BOUNDS["G"]
+            elif name in D33_BOUNDS and (mode.startswith("dpb") or name in ("A", "F")):
+                # The web's physical defaults (D33) replace the desktop's.
+                assert bounds == D33_BOUNDS[name]
             else:
                 assert (bounds.lower, bounds.upper) == (lower, upper)
 

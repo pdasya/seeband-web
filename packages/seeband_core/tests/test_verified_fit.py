@@ -2,6 +2,7 @@
 
 import numpy as np
 import pytest
+from seeband_core import fit_module
 from seeband_core import math_module as mm
 from seeband_core.band_models import DpbModel, SpbModel
 from seeband_core.demo_dataset import load_demo_dataset
@@ -500,7 +501,8 @@ def test_verified_profiles_tiny_reciprocal_amplitude(scattering, sign):
 
 
 @pytest.mark.parametrize("n", [1.0, 3.0])
-@pytest.mark.parametrize("r", [1.2, -1.2, 1e-10, -1e-10])
+# ±2e-3 is just above the legacy branch floor |R| = 0.001 (D33).
+@pytest.mark.parametrize("r", [1.2, -1.2, 2e-3, -2e-3])
 @pytest.mark.parametrize("scattering", ["acPh", "dis", "ionized"])
 def test_dpb_amplitude_keeps_public_mass_and_held_shapes(n, r, scattering):
     model = DpbModel()
@@ -1074,7 +1076,9 @@ def test_budget_optimality_is_recomputed_at_returned_vector(monkeypatch):
     )
     assert result.status == "iteration_limit"
     assert result.parameters["fermi_energy"] == 2.0
-    assert result.diagnostics.optimality["seebeck"] == pytest.approx(1.0, rel=1e-7)
+    # E_F keeps the mass's branch from 0.1 K (D33), so the lower bound is 1.9 K away.
+    expected = (2.0 - verified_fit.SPB_FERMI_ENERGY_FLOOR_K) / 2.0
+    assert result.diagnostics.optimality["seebeck"] == pytest.approx(expected, rel=1e-7)
 
 
 def _recorded_d1_request():
@@ -1108,9 +1112,11 @@ def test_recorded_d1_small_mass_point_has_validated_nonzero_log_derivative():
     from seeband_core import verified_fit
 
     request = _recorded_d1_request()
+    # The recorded fit reached m_eff ≈ 7e-6; D33's branch floor |R| ≥ 0.001 now stops it there, so
+    # the smallest mass checked is just above the floor.
     point = dict(
         request.start,
-        m_eff=5.698306848172846e-6 * 1.2407726485946857,
+        m_eff=fit_module.LEGACY_MASS_RATIO_FLOOR * 1.2407726485946857,
         band_gap=-0.7952429398824362 * 655.3377724781157,
         fermi_energy=-0.12629120121199444 * 1296.2885635374228,
         F=4.272005067669233,

@@ -196,7 +196,7 @@ export const STRINGS = {
     defaultBounds: "Default bounds",
     explorationBounds: "Wide exploration bounds",
     explorationHint:
-      "Wide exploration bounds are numerical allowances for a first look: band-edge separation ±5 eV, E_F ±8 eV, masses 0,005 to 100 mₑ on the sign of their start, |m₂/m₁| 0,001 to 1000, A 10⁻⁶ to 10¹⁰ S/m, F the same divided by 300 K, B and G 10⁻⁴ to 10⁴. They say nothing of your sample: whether a parabolic band applies, which bounds suit it and how many valleys it has stay your judgment. Far from the defaults, deep Fermi-integral tails and the chemical-potential solve can fail or be unreliable. Start values, holds and N₁, N₂ stay as they are, and Default bounds restores the historical ones.",
+      "Wide exploration bounds are numerical allowances for a first look: band-edge separation ±5 eV, E_F ±8 eV, masses 0,005 to 100 mₑ on the sign of their start, |m₂/m₁| 0,001 to 1000, A 0,1 to 10⁷ S/m, F 3·10⁻⁴ to 10⁵ S/(m·K), B and G 10⁻⁴ to 10⁴. They say nothing of your sample: whether a parabolic band applies, which bounds suit it and how many valleys it has stay your judgment. Far from the defaults, deep Fermi-integral tails and the chemical-potential solve can fail or be unreliable. Start values, holds and N₁, N₂ stay as they are, and Default bounds restores the historical ones.",
     boundsHint:
       "What a fit of this mode may reach. Values do not move with them, and each slider follows.",
     boundLowerTitle: "Lower",
