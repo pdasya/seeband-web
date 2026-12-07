@@ -1405,8 +1405,10 @@ export interface components {
          *
          *     `centre_status` is that of the refit from the given values, and `centre` its values; nothing
          *     else is assessed unless it is `converged`. `noise` is each quantity's standard deviation, in
-         *     its core unit, under `noise_model`; None when the centre fits exactly or did not converge, and
-         *     then no profile is drawn. `complete` is False when the time budget ended the work early.
+         *     its core unit, under `noise_model`, or under the stated errors the factor on them (each
+         *     point's σ is that factor times its documented error); None when the centre fits exactly or
+         *     did not converge, and then no profile is drawn. `complete` is False when the time budget ended
+         *     the work early.
          */
         FitStability: {
             /**
@@ -1817,7 +1819,8 @@ export interface components {
          *     bound. `singular_values` are those of the full column-scaled, standardised Jacobian, largest
          *     first. `correlations` is over the parameters left after the rank test, in `assessed` order, and
          *     is empty when there are fewer than two. `noise` is the standard deviation of each quantity, in
-         *     its core unit.
+         *     its core unit, under `residual_rms_per_quantity`; under `stated_errors_scaled_by_residuals` it
+         *     is the dimensionless factor (at least 1) on that quantity's stated errors.
          */
         Identifiability: {
             /** Parameters */
