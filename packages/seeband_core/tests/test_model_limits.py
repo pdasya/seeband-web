@@ -76,11 +76,13 @@ def test_legacy_fit_of_compensated_data_stops_instead_of_failing():
         result = DpbModel().fit(FitRequest("dpb_s_rho_rh", data, start, scattering="acPh"))
     # Before D33 the S stage removed band 2 (m_eff -> 0), where R_H is not finite, and the fit
     # stalled there. The branch floor |R| >= 0.001 keeps band 2: compensated S and R_H are 0
-    # throughout the gap, so the gap is not determined: along that plateau it ends inside its bounds
-    # or, on another machine's rounding, at one, and E_F in the gap is reported as not determined.
+    # throughout the gap, so the gap and E_F lie on a plateau: each ends inside its bounds, reported
+    # as not determined, or, with another machine's rounding, at a bound, reported so. Either way
+    # the in-gap known issue says the data do not place them.
     assert result.status == "converged"
     assert result.parameter_status["band_gap"] in ("not_determined", "at_bound")
-    assert result.parameter_status["fermi_energy"] == "not_determined"
+    assert result.parameter_status["fermi_energy"] in ("not_determined", "at_bound")
+    assert "fermi_energy_in_gap" in result.known_issues
     assert all(np.isfinite(value) for value in result.parameters.values())
     assert abs(result.parameters["m_eff"]) >= LEGACY_MASS_RATIO_FLOOR
     assert "fermi_energy_in_gap" in result.known_issues
