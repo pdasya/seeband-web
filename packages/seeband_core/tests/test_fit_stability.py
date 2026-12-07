@@ -160,10 +160,10 @@ def test_inv1_profiles_of_the_correlated_pair_cover_the_truth():
         assert profile.lower_end == profile.upper_end == "crossed"
         assert profile.lower < result.parameters[name] < profile.upper
         assert profile.lower < truth < profile.upper
-    # On the upper sub-range B ends at its bound, so the other changes are only conditional.
-    upper = next(s for s in found.sub_ranges if s.name == "upper")
-    assert upper.by_parameter["B"].finding == "at_bound"
-    assert {c.finding for n, c in upper.by_parameter.items() if n != "B"} == {"conditional"}
+    # B over its physical 0.1–10 (D33) no longer ends at the old 1.1 bound on the upper
+    # sub-range, so both sub-ranges agree with the full fit, not only conditionally.
+    for sub_range in found.sub_ranges:
+        assert {c.finding for c in sub_range.by_parameter.values()} == {"consistent"}
     assert found.range_dependent == ()
     assert result.parameters == model.fit(request).parameters
 
