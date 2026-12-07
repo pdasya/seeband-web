@@ -37,6 +37,7 @@ import numpy as np
 
 from seeband_core import math_module as mm
 from seeband_core.band_composition import (
+    DISTANT_BAND_PUSH,
     BandComposition,
     ChemicalPotentials,
     ParabolicBand,
@@ -766,7 +767,7 @@ class _EngineFit(EngineFit):
     def fermi_energy_in_gap(self, values: Mapping[str, float]) -> bool:
         return fermi_energy_in_gap(composition_from(self.structure, values))
 
-    def distant_offsets(self, values: Mapping[str, float]) -> tuple[str, ...]:
+    def distant_offsets(self, values: Mapping[str, float]) -> dict[str, float]:
         composition = composition_from(self.structure, values)
         far = distant_bands(
             composition.signs,
@@ -774,11 +775,12 @@ class _EngineFit(EngineFit):
             composition.fermi_energy_k,
             self.energy_floor,
         )
-        return tuple(
-            name
-            for band, is_far in zip(composition.bands, far, strict=True)
+        # A band's edge is its offset: moving it by sign·Δ empties that band further.
+        return {
+            name: float(values[name]) + float(sign) * DISTANT_BAND_PUSH * self.energy_floor
+            for band, is_far, sign in zip(composition.bands, far, composition.signs, strict=True)
             if is_far and (name := f"{band.id}.edge_offset_k") in self.free
-        )
+        }
 
     def issues(self, values: Mapping[str, float]) -> tuple[str, ...]:
         temperatures = np.concatenate([t for t, _ in self.data.values()])

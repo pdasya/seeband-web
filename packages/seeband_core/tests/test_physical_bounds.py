@@ -99,15 +99,20 @@ def test_a_band_is_distant_only_on_its_empty_side():
     assert DISTANT_BAND_REACH == 15.0
 
 
-def _far_band_fit(offset_k: float, relative_error: float = 0.05):
+def _far_band_fit(
+    offset_k: float,
+    relative_error: float = 0.05,
+    fermi_energy_k: float = -200.0,
+    mass_ratio: float = 1.0,
+):
     model = registry.get("dpb")
     bands = ExplicitBands("vb_cb", carrier_type="p")
     mode = explicit_dpb_description(True).fit_mode("dpb_s_rho")
     truth = default_start(mode) | {
         "m1": 1.0,
-        "mass_ratio": 1.0,
+        "mass_ratio": mass_ratio,
         "band_offset_k": offset_k,
-        "fermi_energy": -200.0,
+        "fermi_energy": fermi_energy_k,
         "A": 4e4,
         "B": 1.0,
     }
@@ -135,14 +140,29 @@ def _far_band_fit(offset_k: float, relative_error: float = 0.05):
     return model.fit(request)
 
 
-def test_a_band_past_the_reach_of_the_data_leaves_its_offset_undetermined():
-    # 9500 K is 15.8 k_B·T_max. Under errors of 1e-6 the local assessment alone gives the offset
-    # ±54 K; the reach rule reports it as not determined, as a realistic error model would.
-    result = _far_band_fit(9500.0, relative_error=1e-6)
+def test_a_far_band_the_curves_do_not_see_leaves_its_offset_undetermined():
+    # 9500 K is 15.8 k_B·T_max; moved 100 k_B·T_max further out, χ² under 5 % errors changes by
+    # far less than 1.
+    result = _far_band_fit(9500.0)
     assert result.status == "not_determined"
     assert "band_offset_k" in result.diagnostics.unidentified
     assert "band_offset_k" not in result.parameter_errors
     assert result.parameter_status["band_offset_k"] == "not_determined"
+
+
+def test_a_far_band_precise_data_still_see_stays_determined():
+    # The same band under errors of 1e-6: its tail, about 1e-4 of the curves, raises χ² by far more
+    # than 1 when moved out, so the data do place it.
+    result = _far_band_fit(9500.0, relative_error=1e-6)
+    assert "band_offset_k" not in result.diagnostics.unidentified
+    assert "band_offset_k" in result.parameter_errors
+
+
+def test_a_heavy_band_past_the_reach_of_a_shallow_fermi_energy_stays_determined():
+    # E_F 50 K into band 1: μ(T) moves several k_B·T into the gap, and a band 2 ten times heavier
+    # at 15.1 k_B·T_max still changes the curves by percent (physics review, D33).
+    result = _far_band_fit(15.1 * float(T[-1]), 0.02, fermi_energy_k=-50.0, mass_ratio=10.0)
+    assert "band_offset_k" not in result.diagnostics.unidentified
 
 
 def test_a_band_within_reach_is_not_flagged_as_distant():
@@ -170,7 +190,8 @@ def test_three_bands_flag_only_their_free_distant_offsets():
         free=["b2.edge_offset_k", "fermi_energy"],
     )
     # Band 2, a VB 20000 K below a filled VB 1, is distant and free; band 3 is distant but held.
-    assert _EngineFit.distant_offsets(fit, values) == ("b2.edge_offset_k",)
+    # Each moved 100 k_B·T_max further out on its empty side, for the χ² check.
+    assert _EngineFit.distant_offsets(fit, values) == {"b2.edge_offset_k": -80000.0}
     fit.free = ["b2.edge_offset_k", "b3.edge_offset_k"]
     near = values | {"b2.edge_offset_k": -500.0}
-    assert _EngineFit.distant_offsets(fit, near) == ("b3.edge_offset_k",)
+    assert _EngineFit.distant_offsets(fit, near) == {"b3.edge_offset_k": 80000.0}

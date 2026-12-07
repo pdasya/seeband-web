@@ -1951,7 +1951,7 @@
       "id": "D33",
       "title": "Default fit bounds follow physical ranges",
       "desktop": "DPB B is bounded to 0.9 to 1.1 and G, C, D to 0.5 to 2; A and F start at 0; SPB A and F reach 1e7; a one-branch mass reaches 0.",
-      "web": "Defaults follow the physical range of each parameter: A 0.1 to 1e7 S/m and F 3e-4 to 1e5 S/(m K) in every model, DPB B and G 0.1 to 10 (this replaces D1's 0.5 to 2 for G), ionized explicit B from 1e-4. A one-branch SPB mass keeps at least 0.005 mₑ, an SPB Fermi energy keeps the mass's sign with at least 0.1 K, and a legacy |m_eff| at least 0.001. C and D keep the desktop's bounds. Bounds stay editable.",
+      "web": "Defaults follow the physical range of each parameter: A 0.1 to 1e7 S/m and F 3e-4 to 1e5 S/(m K) in every model, DPB B and G 0.1 to 10 (this replaces D1's 0.5 to 2 for G), ionized explicit B from 1e-4. A one-branch SPB mass keeps at least 0.005 mₑ, an SPB Fermi energy keeps the mass's sign with at least 0.1 K, and a legacy |m_eff| at least 0.001; a floor replaces only a bound at or across 0, so a bound the user sets on the branch below it stays, and a start nearer 0 keeps its branch from there. C and D keep the desktop's bounds. Bounds stay editable.",
       "resolved_by": "Physical limits report (2026-12-07)",
       "source": [
         "seeband.py:5006",

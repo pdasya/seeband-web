@@ -317,34 +317,55 @@ class EngineOutcome:
         return self.points - self.free
 
 
+def log_scaled(bound: Bounds) -> bool:
+    """Whether a parameter is searched in its logarithm: an interval of one sign over a decade.
+
+    A negative interval, such as a p-type mass branch, is searched in log|v| as its positive
+    mirror is, so that mirrored data get the same search.
+    """
+    lo, hi = bound.lower, bound.upper
+    return (lo > 0 and hi / lo > 10) or (hi < 0 and lo / hi > 10)
+
+
+def to_unit_coordinate(bound: Bounds, value: float, log: bool) -> float:
+    """`value` on [0, 1] over `bound`, 0 at the lower bound, in log|v| where `log`."""
+    lo, hi = bound.lower, bound.upper
+    if not log:
+        return float((value - lo) / (hi - lo))
+    if lo > 0:
+        return float((np.log(value) - np.log(lo)) / (np.log(hi) - np.log(lo)))
+    return float((np.log(-lo) - np.log(-value)) / (np.log(-lo) - np.log(-hi)))
+
+
+def from_unit_coordinate(bound: Bounds, unit: float, log: bool) -> float:
+    """The inverse of `to_unit_coordinate`, kept inside `bound`."""
+    lo, hi = bound.lower, bound.upper
+    if not log:
+        value = float(lo + unit * (hi - lo))
+    elif lo > 0:
+        value = float(np.exp(np.log(lo) + unit * (np.log(hi) - np.log(lo))))
+    else:
+        value = -float(np.exp(np.log(-lo) - unit * (np.log(-lo) - np.log(-hi))))
+    return min(max(value, lo), hi)
+
+
 class _Coordinates:
-    """Each free parameter on [0, 1], in its logarithm for a positive interval over a decade."""
+    """Each free parameter on [0, 1], in its logarithm for an interval of one sign over a decade."""
 
     def __init__(self, free: Sequence[str], bounds: Mapping[str, Bounds]) -> None:
         self.free, self.bounds = tuple(free), bounds
-        self.log = {n: bounds[n].lower > 0 and bounds[n].upper / bounds[n].lower > 10 for n in free}
+        self.log = {n: log_scaled(bounds[n]) for n in free}
 
     def to_unit(self, values: Mapping[str, float]) -> np.ndarray:
-        out: list[float] = []
-        for name in self.free:
-            lo, hi, v = self.bounds[name].lower, self.bounds[name].upper, float(values[name])
-            if self.log[name]:
-                out.append(float((np.log(v) - np.log(lo)) / (np.log(hi) - np.log(lo))))
-            else:
-                out.append((v - lo) / (hi - lo))
+        out = [to_unit_coordinate(self.bounds[n], float(values[n]), self.log[n]) for n in self.free]
         unit: np.ndarray = np.clip(np.array(out, dtype=float), 0.0, 1.0)
         return unit
 
     def from_unit(self, x: np.ndarray) -> dict[str, float]:
-        out = {}
-        for name, unit in zip(self.free, np.clip(x, 0.0, 1.0), strict=True):
-            lo, hi = self.bounds[name].lower, self.bounds[name].upper
-            if self.log[name]:
-                value = float(np.exp(np.log(lo) + unit * (np.log(hi) - np.log(lo))))
-            else:
-                value = float(lo + unit * (hi - lo))
-            out[name] = min(max(value, lo), hi)
-        return out
+        return {
+            name: from_unit_coordinate(self.bounds[name], float(unit), self.log[name])
+            for name, unit in zip(self.free, np.clip(x, 0.0, 1.0), strict=True)
+        }
 
     def inside(self, values: Mapping[str, float]) -> bool:
         return all(
@@ -898,6 +919,9 @@ def runs_test(residuals: np.ndarray) -> tuple[int, float, float | None]:
 
 
 __all__ = [
+    "from_unit_coordinate",
+    "log_scaled",
+    "to_unit_coordinate",
     "ALTERNATIVE_DELTA_CHI2",
     "BOUND_LIMITED_DELTA_CHI2",
     "DEFAULT_BUDGET_S",

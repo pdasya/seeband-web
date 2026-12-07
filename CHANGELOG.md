@@ -17,14 +17,23 @@
   refused as before, and every control value lies inside them. On the legacy
   DPB the floor ends the escape of shrinking band 2 to 0: the Si:P golden fit
   now stops at its iteration limit (S error 0.62, was 0.18 with band 2
-  removed), and compensated legacy fits report the gap and E_F as not
-  determined instead of stalling.
+  removed, and B or G and the gap at their bounds), and compensated legacy
+  fits stall on the in-gap plateau with E_F reported as not determined. On the acPh demo, the wrong-scattering acPhDis legacy
+  DPB fits now trade the wider B against C and D and stop at their evaluation
+  budget with B, C and D at bounds, instead of converging inside B 0.9–1.1. A
+  floor replaces only a bound at or across 0: a bound the user puts on the
+  branch below it stays, and a start nearer 0 than the floor keeps its branch
+  from there, so bounds stay editable and `collapsed_m_eff` still reports a
+  band 2 the user lets collapse. Engine fits search an interval of one sign
+  over a decade in log|v|, negative ones too, so p- and n-type data get the
+  same search.
 
 - Engine fits (SPB, explicit DPB, TPB) report a free band offset as not
   determined when its band lies more than 15 k_B·T_max on its empty side of
-  the 0 K Fermi energy, where it changes no curve by more than 0.2 %. Under
-  realistic errors the local assessment already finds this; with stated
-  errors below about 10⁻⁴ it could give such an offset a small error.
+  the 0 K Fermi energy and moving it 100 k_B·T_max further out raises χ² by
+  less than 1. Distance alone does not settle it: with a shallow E_F, μ(T)
+  moves several k_B·T into the gap, and a heavy or strongly weighted band's
+  tail still changes the curves by percent; such a band stays determined.
 
 - Charts of temperature draw the model curve from 1 K to the last measured
   temperature (or the fit range's top, if higher), so the model's behaviour

@@ -11,17 +11,19 @@ At a converged result, the local identifiability assessment (#180) uses the same
 residuals, with errors at least the stated ones, scaled up by χ²/n of each quantity. A converged
 fit in which a parameter is not determined (rank-deficient, a relative error above 100 %, a
 different value at another minimum, a free E_F on an exact in-gap plateau, or a free band offset
-past 15 k_B·T_max on the empty side of E_F) reports `not_determined`.
+past 15 k_B·T_max on the empty side of E_F whose band, moved 100 k_B·T_max further out, raises χ²
+by less than 1) reports `not_determined`.
 """
 
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from math import isfinite
 
 import numpy as np
 
 from seeband_core.fit_engine import (
     ALTERNATIVE_DELTA_CHI2,
+    BOUND_LIMITED_DELTA_CHI2,
     DEFAULT_BUDGET_S,
     DEFAULT_SEED,
     DEFAULT_STARTS,
@@ -32,7 +34,9 @@ from seeband_core.fit_engine import (
     Progress,
     Solution,
     error_model,
+    log_scaled,
     runs_test,
+    to_unit_coordinate,
 )
 from seeband_core.fit_engine import run as run_engine
 from seeband_core.identifiability import assess
@@ -95,12 +99,9 @@ def check_engine_options(request: FitRequest, quantities: Sequence[Quantity]) ->
 
 
 def unit_coordinate(bound: Bounds, value: float) -> float:
-    """`value` on [0, 1] over `bound`, logarithmic for a positive interval over a decade, as the
-    engine's coordinates."""
-    lo, hi = bound.lower, bound.upper
-    if lo > 0 and hi / lo > 10:
-        return float((np.log(value) - np.log(lo)) / (np.log(hi) - np.log(lo)))
-    return float((value - lo) / (hi - lo))
+    """`value` on [0, 1] over `bound`, logarithmic for an interval of one sign over a decade, as
+    the engine's coordinates."""
+    return to_unit_coordinate(bound, value, log_scaled(bound))
 
 
 class EngineFit:
@@ -165,11 +166,13 @@ class EngineFit:
         del values
         return False
 
-    def distant_offsets(self, values: Mapping[str, float]) -> tuple[str, ...]:
+    def distant_offsets(self, values: Mapping[str, float]) -> dict[str, float]:
         """The free band offsets whose band lies past `DISTANT_BAND_REACH`·T_max on its empty side
-        of the 0 K Fermi energy, where no curve sees it (`band_composition.distant_bands`)."""
+        of the 0 K Fermi energy (`band_composition.distant_bands`), each with the offset that moves
+        that band `DISTANT_BAND_PUSH`·T_max further out. The fit then checks that the curves do not
+        see the move."""
         del values
-        return ()
+        return {}
 
     def issues(self, values: Mapping[str, float]) -> tuple[str, ...]:
         """The known issues of a result at `values`."""
@@ -336,9 +339,14 @@ class EngineFit:
             # A free E_F in the gap of mixed bands sits on an exact plateau of every curve, which a
             # local assessment at the plateau's noise floor need not see.
             undetermined = tuple(dict.fromkeys((*undetermined, "fermi_energy")))
-        # A band past the reach of every measured temperature leaves its edge undetermined, even
-        # where the local assessment, flat in that direction to rounding, gives a small error.
-        distant = self.distant_offsets(values)
+        # A band the curves do not see leaves its edge undetermined, even where the local
+        # assessment, flat in that direction to rounding, gives a small error. A far band is one
+        # only if moving it much further out raises χ² by less than `BOUND_LIMITED_DELTA_CHI2`.
+        distant = tuple(
+            n
+            for n, far in self.distant_offsets(values).items()
+            if self._unseen(whitened, values, n, far)
+        )
         undetermined = tuple(dict.fromkeys((*undetermined, *distant)))
         errors = {n: e for n, e in errors.items() if n not in distant}
         if status == "converged" and undetermined:
@@ -448,6 +456,21 @@ class EngineFit:
             ),
             parameter_status=statuses,
         )
+
+    @staticmethod
+    def _unseen(
+        whitened: Callable[[Mapping[str, float]], dict[Quantity, np.ndarray]],
+        values: Mapping[str, float],
+        name: str,
+        far: float,
+    ) -> bool:
+        """Whether moving `name` to `far` raises χ² by less than `BOUND_LIMITED_DELTA_CHI2`."""
+        try:
+            here = sum(float(np.sum(r**2)) for r in whitened(values).values())
+            there = sum(float(np.sum(r**2)) for r in whitened({**values, name: far}).values())
+        except (OutsideDomain, ArithmeticError, ValueError):
+            return False
+        return isfinite(here) and isfinite(there) and there - here < BOUND_LIMITED_DELTA_CHI2
 
     def residuals(self, values: Mapping[str, float]) -> dict[Quantity, np.ndarray]:
         predicted = self.predict(values)

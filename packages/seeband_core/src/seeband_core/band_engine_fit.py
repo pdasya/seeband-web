@@ -35,7 +35,7 @@ from collections.abc import Mapping
 import numpy as np
 
 from seeband_core import math_module as mm
-from seeband_core.band_composition import distant_bands
+from seeband_core.band_composition import DISTANT_BAND_PUSH, distant_bands
 from seeband_core.engine_fit import ALGORITHM, CallbackFailed, EngineFit, check_engine_options
 from seeband_core.explicit_transport import fast_explicit_curves
 from seeband_core.fit_engine import OutsideDomain
@@ -340,7 +340,7 @@ class _BandEngineFit(EngineFit):
             return False
         return fermi_energy_in_gap(values, self.explicit)
 
-    def distant_offsets(self, values: Mapping[str, float]) -> tuple[str, ...]:
+    def distant_offsets(self, values: Mapping[str, float]) -> dict[str, float]:
         # Explicit DPB with a Fermi energy only: with a fixed density there is no 0 K E_F to measure
         # the distance from, and SPB has no offset.
         if (
@@ -348,15 +348,14 @@ class _BandEngineFit(EngineFit):
             or "band_offset_k" not in self.free
             or "fermi_energy" not in values
         ):
-            return ()
+            return {}
         signs = _CONFIGURATION_SIGNS[self.explicit.band_configuration]
-        far = distant_bands(
-            signs,
-            (0.0, float(values["band_offset_k"])),
-            float(values["fermi_energy"]),
-            self.energy_floor,
-        )
-        return ("band_offset_k",) if far[1] else ()
+        offset = float(values["band_offset_k"])
+        far = distant_bands(signs, (0.0, offset), float(values["fermi_energy"]), self.energy_floor)
+        if not far[1]:
+            return {}
+        # Band 2's edge is the offset: moving it by sign·Δ empties that band further.
+        return {"band_offset_k": offset + signs[1] * DISTANT_BAND_PUSH * self.energy_floor}
 
     def issues(self, values: Mapping[str, float]) -> tuple[str, ...]:
         return active_issue_ids(

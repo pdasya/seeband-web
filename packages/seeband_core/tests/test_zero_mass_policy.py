@@ -45,8 +45,8 @@ def test_a_zero_legacy_ratio_is_refused_as_outside_the_model(kind):
 @pytest.mark.parametrize("algorithm", ALGORITHMS)
 def test_a_start_on_the_wrong_branch_stops_at_zero_and_says_so(algorithm):
     # Bounds of -3 to 3 straddle the singularity. The fit keeps the sign of its start, so from
-    # +0.002 on valence-band data it can only shrink band 2 towards the branch's physical floor
-    # |R| = 0.001 (D33), never cross to the true R = -1. That end must be reported as a bound.
+    # +0.002 on valence-band data it can never cross to the true R = -1: it ends at an end of its
+    # branch, the physical floor |R| = 0.001 (D33) or the upper bound, and must report that bound.
     data = legacy_seebeck(LEGACY)
     request = FitRequest(
         "dpb_s",
@@ -56,21 +56,43 @@ def test_a_start_on_the_wrong_branch_stops_at_zero_and_says_so(algorithm):
         algorithm=algorithm,
     )
     result = MODEL.fit(request)
-    assert result.parameters["m_eff"] == pytest.approx(LEGACY_MASS_RATIO_FLOOR, rel=1e-6)
+    m_eff = result.parameters["m_eff"]
+    assert m_eff == pytest.approx(LEGACY_MASS_RATIO_FLOOR, rel=1e-6) or m_eff == pytest.approx(3.0)
     assert result.parameter_status["m_eff"] == "at_bound"
 
 
-def test_a_start_below_the_branch_floor_is_refused():
+@pytest.mark.parametrize("algorithm", ALGORITHMS)
+def test_a_start_below_the_branch_floor_keeps_its_branch_from_there(algorithm):
+    # The floor never refuses a start inside the user's bounds: it moves to the start instead.
     data = legacy_seebeck(LEGACY)
     request = FitRequest(
         "dpb_s",
         data,
         default_start(MODEL.describe().fit_mode("dpb_s")) | LEGACY | {"m_eff": 1e-4},
         {"m_eff": Bounds(-3.0, 3.0)},
+        algorithm=algorithm,
     )
     result = MODEL.fit(request)
-    assert result.status == "failed"
-    assert result.message == "The start values do not fit the bounds."
+    assert result.status != "failed"
+    assert result.parameters["m_eff"] == pytest.approx(1e-4, rel=1e-6)
+    assert result.parameter_status["m_eff"] == "at_bound"
+
+
+@pytest.mark.parametrize("algorithm", ALGORITHMS)
+def test_bounds_of_the_users_below_the_floor_stay_and_a_collapse_is_reported(algorithm):
+    # A lower bound the user puts on the branch is not replaced by the floor, so band 2 can still
+    # collapse, and the known issue says so.
+    data = legacy_seebeck(LEGACY)
+    request = FitRequest(
+        "dpb_s",
+        data,
+        default_start(MODEL.describe().fit_mode("dpb_s")) | LEGACY | {"m_eff": 1e-4},
+        {"m_eff": Bounds(1e-12, 3.0)},
+        algorithm=algorithm,
+    )
+    result = MODEL.fit(request)
+    assert 0 < result.parameters["m_eff"] < COLLAPSED_M_EFF
+    assert "collapsed_m_eff" in result.known_issues
 
 
 @pytest.mark.parametrize("algorithm", ALGORITHMS)

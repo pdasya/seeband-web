@@ -219,7 +219,17 @@ def test_every_working_combination_can_fit_it(
 ) -> None:
     result = fit(model_id, fit_mode, scattering)
     # This fit fails in the disabled mode with a default start (D3).
-    assert result.status == ("failed" if fit_mode.disabled else "converged")
+    if fit_mode.disabled:
+        assert result.status == "failed"
+    elif model_id == "dpb" and scattering == "acPhDis" and fit_mode.id != "dpb_s":
+        # The demo is acPh. With B free over its physical 0.1–10 (D33) instead of 0.9–1.1, the
+        # extra alloy term lets the legacy fit trade B against C and D: it runs out of evaluations
+        # with B, C and D at their bounds, and says so, rather than converging inside a narrow B.
+        assert result.status == "iteration_limit"
+        assert result.diagnostics.termination == "evaluation_budget"
+        assert {"B", "C", "D"} <= set(result.at_bounds)
+    else:
+        assert result.status == "converged"
 
 
 @pytest.mark.filterwarnings("ignore")

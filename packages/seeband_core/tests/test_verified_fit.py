@@ -2,7 +2,6 @@
 
 import numpy as np
 import pytest
-from seeband_core import fit_module
 from seeband_core import math_module as mm
 from seeband_core.band_models import DpbModel, SpbModel
 from seeband_core.demo_dataset import load_demo_dataset
@@ -501,8 +500,7 @@ def test_verified_profiles_tiny_reciprocal_amplitude(scattering, sign):
 
 
 @pytest.mark.parametrize("n", [1.0, 3.0])
-# ±2e-3 is just above the legacy branch floor |R| = 0.001 (D33).
-@pytest.mark.parametrize("r", [1.2, -1.2, 2e-3, -2e-3])
+@pytest.mark.parametrize("r", [1.2, -1.2, 1e-10, -1e-10])
 @pytest.mark.parametrize("scattering", ["acPh", "dis", "ionized"])
 def test_dpb_amplitude_keeps_public_mass_and_held_shapes(n, r, scattering):
     model = DpbModel()
@@ -1109,14 +1107,14 @@ def _recorded_d1_request():
 
 
 def test_recorded_d1_small_mass_point_has_validated_nonzero_log_derivative():
+    from dataclasses import replace
+
     from seeband_core import verified_fit
 
     request = _recorded_d1_request()
-    # The recorded fit reached m_eff ≈ 7e-6; D33's branch floor |R| ≥ 0.001 now stops it there, so
-    # the smallest mass checked is just above the floor.
     point = dict(
         request.start,
-        m_eff=fit_module.LEGACY_MASS_RATIO_FLOOR * 1.2407726485946857,
+        m_eff=5.698306848172846e-6 * 1.2407726485946857,
         band_gap=-0.7952429398824362 * 655.3377724781157,
         fermi_energy=-0.12629120121199444 * 1296.2885635374228,
         F=4.272005067669233,
@@ -1124,7 +1122,11 @@ def test_recorded_d1_small_mass_point_has_validated_nonzero_log_derivative():
         m1=10.0,
     )
     mode = DpbModel().describe().fit_mode(request.fit_mode)
-    engine = verified_fit._Engine(request, mode)
+    # A lower bound of the user's on the branch replaces the floor |R| ≥ 0.001 (D33), so the
+    # recorded point below it is inside the search, as it was.
+    tiny = float(np.finfo(float).smallest_subnormal)
+    bounds = dict(request.bounds) | {"m_eff": Bounds(tiny, request.bounds["m_eff"].upper)}
+    engine = verified_fit._Engine(replace(request, bounds=bounds), mode)
     coordinate = verified_fit._Coordinates(["m_eff"], point, engine.bound)
 
     def residual(z):

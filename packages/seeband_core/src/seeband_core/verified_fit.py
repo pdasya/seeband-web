@@ -14,7 +14,7 @@ import numpy as np
 from scipy.optimize import least_squares, minimize_scalar
 
 from seeband_core import math_module as mm
-from seeband_core.fit_module import _dpb_branch_bounds
+from seeband_core.fit_module import _dpb_branch_bounds, branch_bounds
 from seeband_core.identifiability import assess
 from seeband_core.known_issues import active_issue_ids, fermi_energy_in_gap
 from seeband_core.model_interface import (
@@ -519,18 +519,19 @@ class _Engine:
             lo, hi = _dpb_branch_bounds(self.request.start[name], ([b.lower], [b.upper]))
             return Bounds(float(lo[0]), float(hi[0]))
         if name == "band_mass":
-            if self.request.start[name] < 0:
-                return Bounds(b.lower, min(b.upper, -SPB_MASS_FLOOR_ME))
-            return Bounds(max(b.lower, SPB_MASS_FLOOR_ME), b.upper)
+            low, high = branch_bounds(
+                b.lower, b.upper, self.request.start[name], SPB_MASS_FLOOR_ME
+            )
+            return Bounds(low, high)
         if name == "fermi_energy" and self.mode.id.startswith("spb"):
             # SPB has a μ(T) root only for sign(m)·E_F > 0: keep E_F on the mass's branch. A start
             # off the branch keeps its bounds, so that it fails as having no μ(T) root, the reason.
             sign = -1.0 if self.request.start.get("band_mass", 1.0) < 0 else 1.0
-            if sign * self.request.start[name] < SPB_FERMI_ENERGY_FLOOR_K:
+            start = self.request.start[name]
+            if sign * start <= 0:
                 return b
-            if sign < 0:
-                return Bounds(b.lower, min(b.upper, -SPB_FERMI_ENERGY_FLOOR_K))
-            return Bounds(max(b.lower, SPB_FERMI_ENERGY_FLOOR_K), b.upper)
+            low, high = branch_bounds(b.lower, b.upper, start, SPB_FERMI_ENERGY_FLOOR_K)
+            return Bounds(low, high)
         return b
 
     def _uncached_prediction(

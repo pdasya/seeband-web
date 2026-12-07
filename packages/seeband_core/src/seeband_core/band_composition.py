@@ -749,9 +749,12 @@ def fermi_energy_in_gap(composition: BandComposition) -> bool:
 
 
 # How far, in units of the highest temperature, a band's edge may lie on its empty side of the 0 K
-# Fermi energy before no curve sees it: past 15 k_B·T_max the band changes S, ρ and R_H by under
-# 0.2 % (explicit DPB, acPh, 50–800 K; limits-study/physical-ranges/offset_reach.py).
+# Fermi energy before it is a candidate for having no effect. Distance from the 0 K E_F alone does
+# not settle it: in a lightly filled or intrinsic case μ(T) moves several k_B·T into the gap, and a
+# heavy or strongly weighted band's tail still shows. A fit confirms each candidate by moving the
+# band `DISTANT_BAND_PUSH`·T_max further out and comparing χ² (`engine_fit`).
 DISTANT_BAND_REACH = 15.0
+DISTANT_BAND_PUSH = 100.0
 
 
 def distant_bands(
@@ -763,9 +766,8 @@ def distant_bands(
 ) -> np.ndarray:
     """Which bands lie more than `reach`·T above (CB) or below (VB) the 0 K Fermi energy.
 
-    Such a band holds no carriers at any measured temperature up to `temperature_k`, so the data
-    cannot place its edge: a fitted offset there is not determined, whatever its local error says.
-    A band that E_F fills, however deeply, is never distant.
+    These are candidates only: whether the data see such a band depends on μ(T) and the band's
+    weight, which a fit checks on its curves. A band that E_F fills, however deeply, is never one.
     """
     if not (isfinite(temperature_k) and temperature_k > 0):
         raise ValueError("The temperature must be finite and positive")

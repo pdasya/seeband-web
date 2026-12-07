@@ -548,11 +548,17 @@ def test_coverage_of_public_methods_is_as_documented() -> None:
     assert public - called == NOT_COVERED
 
 
-@pytest.mark.parametrize("scattering", ["acPh", "dis"])
-def test_verified_sip_reports_an_unfinished_fit_and_large_errors(scattering: str) -> None:
+@pytest.mark.parametrize(
+    ("scattering", "weight", "seebeck_error", "resistivity_error"),
+    [("acPh", "B", 0.62177987, 0.65655133), ("dis", "G", 0.63558706, 0.74498806)],
+)
+def test_verified_sip_reports_an_unfinished_fit_and_large_errors(
+    scattering: str, weight: str, seebeck_error: float, resistivity_error: float
+) -> None:
     # Si:P is outside DPB. Before D33 the fit escaped by collapsing band 2 (m_eff below 1e-5,
     # converged with S error 0.18 and ρ error 0.86); the legacy branch floor |R| ≥ 0.001 keeps
-    # band 2 physical, and the fit ends at its iteration limit instead, with large errors.
+    # band 2 physical, and the fit runs out of evaluations against the gap and band-weight bounds,
+    # with large errors in both quantities. A poor fit is the valid result for this sample.
     identifier = f"02_SiP-dpb_s_rho-{scattering}-thread-dpb_see_res_fit"
     call = CALLS[CALL_IDS.index(identifier)][-1]
     request = replace(fit_request("dpb_s_rho", call), algorithm="verified-sequential-v2")
@@ -563,9 +569,10 @@ def test_verified_sip_reports_an_unfinished_fit_and_large_errors(scattering: str
     assert result.diagnostics is not None
     assert "collapsed_m_eff" not in result.known_issues
     assert abs(result.parameters["m_eff"]) >= fit_module.LEGACY_MASS_RATIO_FLOOR
-    assert "band_gap" in result.at_bounds
+    assert result.diagnostics.termination == "evaluation_budget"
+    assert set(result.at_bounds) == {"band_gap", weight}
     residuals = result.diagnostics.residuals
-    assert residuals["seebeck"].relative_l2 > 0.5
-    assert residuals["resistivity"].relative_l2 > 0.5
+    assert residuals["seebeck"].relative_l2 == pytest.approx(seebeck_error, abs=5e-5)
+    assert residuals["resistivity"].relative_l2 == pytest.approx(resistivity_error, abs=5e-5)
     for name, bound in request.bounds.items():
         assert bound.lower <= result.parameters[name] <= bound.upper

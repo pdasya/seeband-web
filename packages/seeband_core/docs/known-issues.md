@@ -16,14 +16,14 @@ remain listed until they are separately fixed and validated.
 
 To remove a flag once its error is fixed, delete its entry and its row here, and its i18n text. Tests that name it then fail, on purpose, and `tests/test_known_issues.py` also checks some of the errors themselves, so that a fix prompts removing the flag.
 
-| Id                            | Severity   | Where                                                                                                                   | Fixed by |
-| ----------------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------- | -------- |
-| `collapsed_m_eff`             | unreliable | DPB, legacy and explicit, when \|m₂/m₁\| is below 1e-5, as on `02_SiP` (D19)                                            | #107     |
-| `fermi_energy_in_gap`         | caution    | DPB with a positive valence–conduction gap, when E_F is in the gap or at either edge                                    | #107     |
-| `no_chemical_potential`       | unreliable | SPB, when the Fermi energy is outside the band                                                                          | #106     |
-| `hall_dis_no_reference`       | caution    | DPB S + ρ + R_H with `dis`. This is a missing reference, not an error: the desktop fails here (D1)                      | #71      |
-| `dpb_ionized_acoustic_weight` | caution    | signed-mass DPB with `ionized`: band 2 has the acoustic weight B·N/R, with default B bounds 0.1–10, not the Coulomb N·R | #247     |
-| `interpolation_extrapolates`  | unreliable | any result, when `extrapolated` is set on its request                                                                   | #86      |
+| Id                            | Severity   | Where                                                                                                                                                                             | Fixed by |
+| ----------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| `collapsed_m_eff`             | unreliable | DPB, legacy and explicit, when \|m₂/m₁\| is below 1e-5, as on `02_SiP` (D19) before the default branch floor \|m₂/m₁\| ≥ 0.001 (D33); with a lower bound of the user's below 1e-5 | #107     |
+| `fermi_energy_in_gap`         | caution    | DPB with a positive valence–conduction gap, when E_F is in the gap or at either edge                                                                                              | #107     |
+| `no_chemical_potential`       | unreliable | SPB, when the Fermi energy is outside the band                                                                                                                                    | #106     |
+| `hall_dis_no_reference`       | caution    | DPB S + ρ + R_H with `dis`. This is a missing reference, not an error: the desktop fails here (D1)                                                                                | #71      |
+| `dpb_ionized_acoustic_weight` | caution    | signed-mass DPB with `ionized`: band 2 has the acoustic weight B·N/R, with default B bounds 0.1–10, not the Coulomb N·R                                                           | #247     |
+| `interpolation_extrapolates`  | unreliable | any result, when `extrapolated` is set on its request                                                                                                                             | #86      |
 
 P17 (#108) removes the `band_diagram_formula` flag. The live diagram now
 draws local parabolic bands with physical wavevector units. In DPB modes
