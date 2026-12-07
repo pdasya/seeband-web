@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- Verified-fit standard errors (legacy DPB, and SPB or explicit DPB fitted
+  with the verified method) use the documented default errors (5 % S and ρ,
+  10 % R_H, with the engine's floors), scaled up by the residuals and never
+  down, instead of the residuals alone: on smooth data every error used to
+  shrink with the residuals, so a gap at 11000 K came back ±10⁻⁶ K. The
+  stability profiles use the same errors. A legacy band 2 more than
+  15 k_B·T_max beyond E_F on its empty side is moved 100 k_B·T_max further
+  out (30 and 15 if that cannot be calculated); if χ² rises by less than 1,
+  each quantity's part scaled as its errors are, E_g, m₂/m₁, B, G and D are
+  reported not determined (`band_unseen`), and where no move can be
+  calculated, not assessed (`band_probe_failed`). The engine's own far-band
+  check uses the same per-quantity scaling, its details panel now agrees with
+  the status, and a probe it cannot calculate leaves the offset not assessed
+  instead of counting it as seen. On the demo, E_g of the S-only fit has a
+  2.6 % error instead of below 1 %. Known limit: verified fits on
+  interpolated data still count every interpolated point.
+
 - Default fit bounds follow each parameter's physical range (D33, from the
   physical limits report of 2026-12-07). A is 0.1–10⁷ S/m in every model (A is
   σ_E0 ≈ 302 S/m × the weighted mobility in cm²/(V·s)) and F 3×10⁻⁴–10⁵
