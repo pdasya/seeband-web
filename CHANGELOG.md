@@ -13,7 +13,8 @@
   the mass's sign from 0.1 K (a start off that branch still fails as having no
   μ(T) root), and a legacy |m_eff| at least 0.001. These positive intervals
   are searched on the engine's log coordinate. The legacy DPB gap is
-  ±12000 K (about ±1 eV) instead of ±3000 K. C, D and rᵢ keep their bounds. A held or start value outside the new bounds is
+  ±12000 K (about ±1 eV) instead of ±3000 K; E_F keeps ±3000 K, so an
+  n-type legacy fit with a gap above about 3000 K needs wider E_F bounds. C, D and rᵢ keep their bounds. A held or start value outside the new bounds is
   refused as before, and every control value lies inside them. On the legacy
   DPB the floor ends the escape of shrinking band 2 to 0: the Si:P golden fit
   now stops at its iteration limit (S error 0.62, was 0.18 with band 2
