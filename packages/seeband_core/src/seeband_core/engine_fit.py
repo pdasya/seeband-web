@@ -12,7 +12,8 @@ residuals, with errors at least the stated ones, scaled up by χ²/n of each qua
 fit in which a parameter is not determined (rank-deficient, a relative error above 100 %, a
 different value at another minimum, a free E_F on an exact in-gap plateau, or a free band offset
 past 15 k_B·T_max on the empty side of E_F whose band, moved 100 k_B·T_max further out, raises χ²
-by less than 1) reports `not_determined`.
+by less than max(1, χ²/ν)) reports `not_determined`; such an offset whose probe cannot be
+evaluated is not assessed.
 """
 
 import time
@@ -76,6 +77,9 @@ MAX_STARTS = 64
 _VARIES_RELATIVE = 0.10
 _VARIES_UNIT = 0.10
 _EXACT_CHI2_PER_POINT = 1e-12
+# Shorter far-band probes, as fractions of the full push, tried where the full one fails:
+# 100, 30 and 15 k_B·T_max with `DISTANT_BAND_PUSH`.
+_PROBE_FRACTIONS = (1.0, 0.3, 0.15)
 # A twin moves a parameter when it changes it by more than this, relative.
 _TWIN_MOVES = 1e-9
 
@@ -346,14 +350,17 @@ class EngineFit:
             undetermined = tuple(dict.fromkeys((*undetermined, "fermi_energy")))
         # A band the curves do not see leaves its edge undetermined, even where the local
         # assessment, flat in that direction to rounding, gives a small error. A far band is one
-        # only if moving it much further out raises χ² by less than `BOUND_LIMITED_DELTA_CHI2`.
-        distant = tuple(
-            n
+        # only if moving it much further out raises χ² by less than max(1, χ²/ν), the noise scale
+        # the assessment uses; one whose probe cannot be evaluated is not assessed.
+        threshold = max(BOUND_LIMITED_DELTA_CHI2, best.chi2 / max(outcome.dof, 1))
+        probed = {
+            n: self._unseen(whitened, values, n, far, threshold)
             for n, far in self.distant_offsets(values).items()
-            if self._unseen(whitened, values, n, far)
-        )
+        }
+        distant = tuple(n for n, unseen in probed.items() if unseen)
+        unprobed = tuple(n for n, unseen in probed.items() if unseen is None)
         undetermined = tuple(dict.fromkeys((*undetermined, *distant)))
-        errors = {n: e for n, e in errors.items() if n not in distant}
+        errors = {n: e for n, e in errors.items() if n not in distant and n not in unprobed}
         if status == "converged" and undetermined:
             status = "not_determined"
         final = self.residuals(values)
@@ -380,6 +387,7 @@ class EngineFit:
             reached=None,
             points=points,
             weak=weak,
+            unassessed=unprobed,
             fermi_energy_in_gap_of_bands=in_gap,
         )
         chi2_by_quantity = {
@@ -468,14 +476,24 @@ class EngineFit:
         values: Mapping[str, float],
         name: str,
         far: float,
-    ) -> bool:
-        """Whether moving `name` to `far` raises χ² by less than `BOUND_LIMITED_DELTA_CHI2`."""
+        threshold: float,
+    ) -> bool | None:
+        """Whether moving `name` to `far` raises χ² by less than `threshold`; None where neither
+        that push nor the shorter ones of `_PROBE_FRACTIONS` can be evaluated."""
         try:
             here = sum(float(np.sum(r**2)) for r in whitened(values).values())
-            there = sum(float(np.sum(r**2)) for r in whitened({**values, name: far}).values())
         except (OutsideDomain, ArithmeticError, ValueError):
-            return False
-        return isfinite(here) and isfinite(there) and there - here < BOUND_LIMITED_DELTA_CHI2
+            return None
+        start = float(values[name])
+        for fraction in _PROBE_FRACTIONS:
+            moved = {**values, name: start + fraction * (far - start)}
+            try:
+                there = sum(float(np.sum(r**2)) for r in whitened(moved).values())
+            except (OutsideDomain, ArithmeticError, ValueError):
+                continue
+            if isfinite(here) and isfinite(there):
+                return there - here < threshold
+        return None
 
     def residuals(self, values: Mapping[str, float]) -> dict[Quantity, np.ndarray]:
         predicted = self.predict(values)

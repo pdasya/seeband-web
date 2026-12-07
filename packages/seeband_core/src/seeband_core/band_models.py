@@ -238,6 +238,12 @@ def _with_parameter_status[**P](method: Callable[P, FitResult]) -> Callable[P, F
                 reached=None,
                 points=_points(request),
                 weak=found.weakly_identified if found is not None else (),
+                # A far-band probe that could not be evaluated leaves band 2 not assessed.
+                unassessed=tuple(
+                    n
+                    for n, p in (found.by_parameter.items() if found is not None else ())
+                    if "band_probe_failed" in p.reasons
+                ),
             ),
         )
 

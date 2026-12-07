@@ -811,6 +811,10 @@ export const STRINGS = {
           error_above_half_bound_width: "error above half the bound width",
           correlation_above_0_99: "|correlation| above 0.99",
           no_derivative: "no derivative within the bounds",
+          band_unseen:
+            "band 2 too far from E_F for the data to see: moving it further out changes no curve beyond the noise",
+          band_probe_failed:
+            "band 2 is far from E_F, and moving it further out could not be calculated",
         },
         correlated: (first: string, second: string, value: string) =>
           `Correlation of ${first} and ${second}: ${value}`,

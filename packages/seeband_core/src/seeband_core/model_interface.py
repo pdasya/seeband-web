@@ -461,6 +461,8 @@ IdentificationReason = Literal[
     "error_above_half_bound_width",
     "correlation_above_0_99",
     "no_derivative",
+    "band_unseen",
+    "band_probe_failed",
 ]
 NoiseModel = Literal["residual_rms_per_quantity", "stated_errors_scaled_by_residuals"]
 

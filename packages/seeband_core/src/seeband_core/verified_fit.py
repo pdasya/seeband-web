@@ -5,6 +5,7 @@ are scaled by the historical stage factors, never by sample-dependent weights.
 Free inverse amplitudes are eliminated by bounded linear least squares.
 """
 
+import dataclasses
 from collections import OrderedDict
 from collections.abc import Callable, Mapping
 from functools import lru_cache
@@ -27,8 +28,12 @@ from seeband_core.model_interface import (
     FitResult,
     FitStatus,
     FitStopped,
+    Identifiability,
+    Identification,
+    IdentificationReason,
     IterationCallback,
     IterationUpdate,
+    ParameterIdentifiability,
     Quantity,
     ResidualDiagnostics,
 )
@@ -1245,21 +1250,40 @@ class _Engine:
         )
         found = None
         if status == "converged":
-            found = assess(
-                lambda p: {
-                    q: final_prediction(q, self.values | dict(p)) - self.data[q][1]
-                    for q in self.mode.quantities
-                },
-                self.values,
-                [n for n in sorted(self.free) if n not in at_bounds],
-                {n: self.bound(n) for n in self.free},
+            # The engine's documented errors (5 % S and ρ, 10 % R_H, with its floors), from the
+            # model's curves: the residuals can scale them up, never down, so smooth or noise-free
+            # data do not shrink every standard error with their residuals (D33).
+            sigma = _documented_sigma(
+                {q: final_prediction(q, self.values) for q in self.mode.quantities},
                 {q: self.data[q][1] for q in self.mode.quantities},
+            )
+
+            def whitened(p: Mapping[str, float]) -> dict[Quantity, np.ndarray]:
+                return {
+                    q: (final_prediction(q, self.values | dict(p)) - self.data[q][1]) / sigma[q]
+                    for q in self.mode.quantities
+                }
+
+            assessed = [n for n in sorted(self.free) if n not in at_bounds]
+            found = assess(
+                whitened,
+                self.values,
+                assessed,
+                {n: self.bound(n) for n in self.free},
+                {q: self.data[q][1] / sigma[q] for q in self.mode.quantities},
                 domain_errors=(mm.ChemicalPotentialError, NonFiniteModelError),
                 scale_floors=dict.fromkeys(
                     ("fermi_energy", "band_gap", "band_offset_k"),
                     max(float(np.max(self.data[q][0])) for q in self.mode.quantities),
                 ),
+                noise_floor=1.0,
+                counts=self.request.measured_points,
             )
+            if self.request.explicit_bands is None and "band_gap" in assessed:
+                found = _with_unseen_band_2(found, whitened, self.values, assessed, self.data)
+                unidentified.update(
+                    n for n, p in found.by_parameter.items() if "band_unseen" in p.reasons
+                )
         return FitResult(
             dict(self.values),
             status,
@@ -1593,3 +1617,77 @@ def evaluate(
         )
         for q in selected
     }
+
+
+# A band 2 past this many T_max on its empty side of E_F is probed (`band_composition`), by moving
+# it `DISTANT_BAND_PUSH`·T_max further out, or failing that, these shorter pushes.
+_PROBE_PUSHES = (100.0, 30.0, 15.0)
+# The parameters a band 2 the data do not see leaves undetermined, where they are assessed.
+_BAND_2_PARAMETERS = ("band_gap", "m_eff", "B", "G", "D")
+
+
+def _documented_sigma(
+    predicted: Mapping[Quantity, np.ndarray], data: Mapping[Quantity, np.ndarray]
+) -> dict[Quantity, np.ndarray]:
+    """σ of each point under the engine's documented default errors, from the model's curves
+    with the floors from the data (`fit_engine.error_model`)."""
+    from seeband_core.fit_engine import error_model
+
+    errors = error_model(tuple(predicted))
+    return {
+        q: errors.sigma(q, np.asarray(predicted[q], dtype=float), np.asarray(data[q], dtype=float))
+        for q in predicted
+    }
+
+
+def _with_unseen_band_2(
+    found: Identifiability,
+    whitened: Callable[[Mapping[str, float]], Mapping[Quantity, np.ndarray]],
+    values: Mapping[str, float],
+    assessed: list[str],
+    data: Mapping[Quantity, tuple[np.ndarray, np.ndarray]],
+) -> Identifiability:
+    """`found`, with band 2's parameters not determined where the data do not see band 2.
+
+    Band 2 of a legacy DPB fit (band 1 a valence band at 0, band 2 at `band_gap` of the type of
+    sign(m_eff)) is a candidate past `DISTANT_BAND_REACH`·T_max on its empty side of the 0 K E_F.
+    It is unseen when moving it further out raises χ², under the documented errors, by less than
+    max(1, χ²/ν), the noise scale the assessment uses. A probe that fails at every push leaves
+    those parameters not assessed. Local errors at the fit are flat in that direction to rounding,
+    so without the probe such a gap could get a small error on smooth data.
+    """
+    from seeband_core.band_composition import distant_bands
+
+    t_max = max(float(np.max(t)) for t, _ in data.values())
+    sign = 1.0 if values["m_eff"] > 0 else -1.0
+    far = distant_bands((-1.0, sign), (0.0, values["band_gap"]), values["fermi_energy"], t_max)
+    if not far[1]:
+        return found
+
+    def chi2(p: Mapping[str, float]) -> float:
+        return float(sum(np.sum(np.asarray(r) ** 2) for r in whitened(p).values()))
+
+    here = chi2(values)
+    points = sum(len(v) for _, v in data.values())
+    threshold = max(1.0, here / max(points - len(assessed), 1))
+    rise = None
+    for push in _PROBE_PUSHES:
+        try:
+            there = chi2({**values, "band_gap": values["band_gap"] + sign * push * t_max})
+        except (mm.ChemicalPotentialError, NonFiniteModelError, ArithmeticError, ValueError):
+            continue
+        if np.isfinite(there):
+            rise = there - here
+            break
+    if rise is not None and rise >= threshold:
+        return found
+    identification: Identification = "not_determined" if rise is not None else "not_assessed"
+    reason: IdentificationReason = "band_unseen" if rise is not None else "band_probe_failed"
+    by_parameter = dict(found.by_parameter)
+    for name in _BAND_2_PARAMETERS:
+        if name in assessed and name in by_parameter:
+            before = by_parameter[name]
+            by_parameter[name] = ParameterIdentifiability(
+                identification, (*before.reasons, reason), None, None
+            )
+    return dataclasses.replace(found, by_parameter=by_parameter)

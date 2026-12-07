@@ -13498,7 +13498,9 @@
                 "error_above_10_percent",
                 "error_above_half_bound_width",
                 "correlation_above_0_99",
-                "no_derivative"
+                "no_derivative",
+                "band_unseen",
+                "band_probe_failed"
               ]
             },
             "type": "array",

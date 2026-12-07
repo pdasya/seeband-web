@@ -317,9 +317,15 @@ correlated above 0.99. A parameter is not determined when some combination of
 parameters has no effect on the data (smallest to largest singular value below
 10⁻⁸) or its relative standard error is above 100 %, and weakly determined
 when that error is above 10 %, above half its bound width, or it correlates
-above 0.99 with another. The noise of each quantity is estimated from its own
-residuals, so a poor model inflates it; these errors are local estimates under
-that assumption, not confidence intervals. $E_F$ and $E_g$ are measured against
+above 0.99 with another. The noise of each quantity is the documented default
+error (5 % of S and ρ, 10 % of R_H, with the engine's floors), scaled up by
+the residuals where they are larger and never down, so a poor model inflates
+it and smooth or interpolated data do not shrink it to nothing; these errors
+are local estimates under that assumption, not confidence intervals. On
+legacy DPB, a band 2 more than 15 k_B·T_max beyond $E_F$ on its empty side is
+moved 100 k_B·T_max further out: if that raises χ² by less than max(1, χ²/ν),
+the data do not see it, and $E_g$, m₂/m₁ and band 2's weights are not
+determined. $E_F$ and $E_g$ are measured against
 the highest measured temperature when they are closer to 0 K than that, as
 their origin is arbitrary. A parameter at a bound is left out, and every error
 and correlation then holds it, and any held parameter, where it is, so they can
