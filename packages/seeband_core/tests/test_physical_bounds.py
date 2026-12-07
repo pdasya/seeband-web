@@ -170,6 +170,66 @@ def test_a_band_within_reach_is_not_flagged_as_distant():
     assert "band_offset_k" not in result.diagnostics.unidentified
 
 
+def _far_valence_band_fit(relative_error: float):
+    # n-type vb_cb: E_F 50 K into the CB at 12000 K, so band 1, the VB at 0, lies 12050 K below
+    # E_F, past 15 k_B·T_max (9000 K). Only a joint move of E_F and the offset pushes it further.
+    model = registry.get("dpb")
+    bands = ExplicitBands("vb_cb", carrier_type="n")
+    mode = explicit_dpb_description(True).fit_mode("dpb_s_rho")
+    truth = default_start(mode) | {
+        "m1": 1.0,
+        "mass_ratio": 1.3,
+        "band_offset_k": 12000.0,
+        "fermi_energy": 12050.0,
+        "A": 2e5,
+        "B": 0.5,
+    }
+    curve = model.calculate(
+        CurveRequest(
+            "dpb_s_rho", truth, float(T[0]), float(T[-1]), len(T), "acPh", explicit_bands=bands
+        )
+    )
+    data = {q: Measurement(T, curve.curves[CURVE_NAMES[q]]) for q in mode.quantities}
+    fitted = [p.name for p in mode.parameters_for("acPh") if p.role == "fitted"]
+    free = ("band_offset_k", "fermi_energy", "B")
+    request = FitRequest(
+        "dpb_s_rho",
+        data,
+        truth | {"band_offset_k": 11800.0, "fermi_energy": 11840.0},
+        {
+            "band_offset_k": Bounds(-35000.0, 35000.0),
+            "fermi_energy": Bounds(-38000.0, 38000.0),
+            "B": Bounds(0.1, 10.0),
+        },
+        "acPh",
+        held=frozenset(n for n in fitted if n not in free),
+        explicit_bands=bands,
+        algorithm="fit-engine-v1",
+        relative_errors={"seebeck": relative_error, "resistivity": relative_error},
+        starts=0,
+        budget_s=120.0,
+    )
+    return model.fit(request)
+
+
+def test_a_far_valence_band_leaves_the_absolute_energies_undetermined():
+    # Under 5 % errors the few minority holes do not place band 1: moving it 100 k_B·T_max
+    # further out with E_F − offset kept changes χ² by less than 1. E_F − offset stays fitted.
+    result = _far_valence_band_fit(0.05)
+    for name in ("band_offset_k", "fermi_energy"):
+        assert name in result.diagnostics.unidentified
+        assert name not in result.parameter_errors
+        assert result.parameter_status[name] == "not_determined"
+    depth = result.parameters["fermi_energy"] - result.parameters["band_offset_k"]
+    assert depth == pytest.approx(50.0, abs=1.0)
+
+
+def test_a_far_valence_band_precise_data_still_see_stays_determined():
+    result = _far_valence_band_fit(1e-6)
+    for name in ("band_offset_k", "fermi_energy"):
+        assert name not in result.diagnostics.unidentified
+
+
 def test_three_bands_flag_only_their_free_distant_offsets():
     from types import SimpleNamespace
 

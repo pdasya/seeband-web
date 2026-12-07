@@ -357,6 +357,33 @@ class _BandEngineFit(EngineFit):
         # Band 2's edge is the offset: moving it by sign·Δ empties that band further.
         return {"band_offset_k": offset + signs[1] * DISTANT_BAND_PUSH * self.energy_floor}
 
+    def distant_shifts(
+        self, values: Mapping[str, float]
+    ) -> list[tuple[tuple[str, ...], dict[str, float]]]:
+        # Band 1's edge is the zero of both E_F and the offset, so moving it further out keeps
+        # E_F − offset and moves both by the same amount. Possible only with E_F (explicit DPB
+        # with a Fermi energy) and the offset both free.
+        if (
+            self.explicit is None
+            or "band_offset_k" not in self.free
+            or "fermi_energy" not in self.free
+        ):
+            return []
+        signs = _CONFIGURATION_SIGNS[self.explicit.band_configuration]
+        offset = float(values["band_offset_k"])
+        fermi = float(values["fermi_energy"])
+        far = distant_bands(signs, (0.0, offset), fermi, self.energy_floor)
+        if not far[0]:
+            return []
+        # Lowering s₁·E_F empties band 1: E_F and the offset both move by −s₁·Δ.
+        shift = -signs[0] * DISTANT_BAND_PUSH * self.energy_floor
+        return [
+            (
+                ("band_offset_k", "fermi_energy"),
+                {"band_offset_k": offset + shift, "fermi_energy": fermi + shift},
+            )
+        ]
+
     def issues(self, values: Mapping[str, float]) -> tuple[str, ...]:
         return active_issue_ids(
             self.mode,

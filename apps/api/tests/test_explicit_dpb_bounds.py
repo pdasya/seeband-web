@@ -112,8 +112,8 @@ def test_an_n_type_wide_gap_fit_reaches_its_conduction_band(client: TestClient) 
     # The valence band adds only a few minority holes here, so the depth of E_F
     # in band 2 is what the data fix. The absolute offset barely enters, and
     # A, B and the mass ratio trade off through band 2's conductivity A·B/M.
-    # The engine has no unseen-band check for band 1 yet, so the run may end
-    # at the iteration limit; none of those parameters may come back estimated.
+    # The band-1 unseen check reports the absolute energies not determined;
+    # none of those parameters may come back estimated.
     fitted_depth = result["parameters"]["fermi_energy"] - result["parameters"]["band_offset_k"]
     true_depth = TRUE["fermi_energy"] - TRUE["band_offset_k"]
     assert fitted_depth == pytest.approx(true_depth, abs=1.0)
@@ -121,3 +121,5 @@ def test_an_n_type_wide_gap_fit_reaches_its_conduction_band(client: TestClient) 
     status = result["parameter_status"]
     for name in ("mass_ratio", "band_offset_k", "A", "B"):
         assert status[name] != "estimated", (name, status[name])
+    assert status["band_offset_k"] == "not_determined"
+    assert status["fermi_energy"] == "not_determined"

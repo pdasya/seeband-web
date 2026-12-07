@@ -182,6 +182,16 @@ class EngineFit:
         del values
         return {}
 
+    def distant_shifts(
+        self, values: Mapping[str, float]
+    ) -> list[tuple[tuple[str, ...], dict[str, float]]]:
+        """Far bands whose edge only a joint move of several free parameters can push further
+        out, such as band 1 of an explicit DPB, whose edge is the zero of E_F and the offset: each
+        with the parameters it leaves undetermined if the curves do not see the move, and the
+        moved values. Checked as `distant_offsets` is."""
+        del values
+        return []
+
     def issues(self, values: Mapping[str, float]) -> tuple[str, ...]:
         """The known issues of a result at `values`."""
         del values
@@ -362,10 +372,20 @@ class EngineFit:
             if identifiability is not None
             else dict.fromkeys(self.data, float(np.sqrt(max(1.0, best.chi2 / max(outcome.dof, 1)))))
         )
-        probed = {
+        probed: dict[str, bool | None] = {
             n: self._unseen(whitened, values, n, far, noise)
             for n, far in self.distant_offsets(values).items()
         }
+        for names, moved in self.distant_shifts(values):
+            unseen = self._unseen_move(whitened, values, moved, noise)
+            for n in names:
+                # Unseen by any probe wins; a failed probe beats one that saw the band.
+                before = probed.get(n, False)
+                probed[n] = (
+                    True
+                    if True in (before, unseen)
+                    else (None if None in (before, unseen) else False)
+                )
         distant = tuple(n for n, unseen in probed.items() if unseen)
         unprobed = tuple(n for n, unseen in probed.items() if unseen is None)
         undetermined = tuple(dict.fromkeys((*undetermined, *distant)))
@@ -492,15 +512,28 @@ class EngineFit:
         """Whether moving `name` to `far` raises χ² by less than 1, each quantity's part divided
         by its squared `noise` factor (`identifiability.scaled_rise`); None where neither that
         push nor the shorter ones of `_PROBE_FRACTIONS` can be evaluated."""
+        return EngineFit._unseen_move(whitened, values, {name: far}, noise)
+
+    @staticmethod
+    def _unseen_move(
+        whitened: Callable[[Mapping[str, float]], dict[Quantity, np.ndarray]],
+        values: Mapping[str, float],
+        far: Mapping[str, float],
+        noise: Mapping[Quantity, float],
+    ) -> bool | None:
+        """`_unseen` for a joint move of every parameter in `far` to its value there, each the same
+        fraction of the way."""
         try:
             here = whitened(values)
         except (OutsideDomain, ArithmeticError, ValueError):
             return None
         if not all(np.all(np.isfinite(r)) for r in here.values()):
             return None
-        start = float(values[name])
         for fraction in _PROBE_FRACTIONS:
-            moved = {**values, name: start + fraction * (far - start)}
+            moved = {
+                **values,
+                **{n: float(values[n]) + fraction * (v - float(values[n])) for n, v in far.items()},
+            }
             try:
                 there = whitened(moved)
             except (OutsideDomain, ArithmeticError, ValueError):
