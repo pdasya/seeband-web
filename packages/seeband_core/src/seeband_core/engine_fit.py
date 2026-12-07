@@ -12,11 +12,13 @@ residuals, with errors at least the stated ones, scaled up by χ²/n of each qua
 fit in which a parameter is not determined (rank-deficient, a relative error above 100 %, a
 different value at another minimum, a free E_F on an exact in-gap plateau, or a free band offset
 past 15 k_B·T_max on the empty side of E_F whose band, moved 100 k_B·T_max further out, raises χ²
-by less than 1) reports `not_determined`.
+by less than max(1, χ²/ν)) reports `not_determined`; such an offset whose probe cannot be
+evaluated is not assessed.
 """
 
 import time
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from math import isfinite
 
 import numpy as np
@@ -39,7 +41,7 @@ from seeband_core.fit_engine import (
     to_unit_coordinate,
 )
 from seeband_core.fit_engine import run as run_engine
-from seeband_core.identifiability import assess
+from seeband_core.identifiability import assess, scaled_rise
 from seeband_core.model_interface import (
     QUANTITY_UNITS,
     Bounds,
@@ -52,8 +54,11 @@ from seeband_core.model_interface import (
     FitResult,
     FitStatus,
     Identifiability,
+    Identification,
+    IdentificationReason,
     IterationCallback,
     IterationUpdate,
+    ParameterIdentifiability,
     Quantity,
     QuantityAdequacy,
     ResidualDiagnostics,
@@ -76,6 +81,9 @@ MAX_STARTS = 64
 _VARIES_RELATIVE = 0.10
 _VARIES_UNIT = 0.10
 _EXACT_CHI2_PER_POINT = 1e-12
+# Shorter far-band probes, as fractions of the full push, tried where the full one fails:
+# 100, 30 and 15 k_B·T_max with `DISTANT_BAND_PUSH`.
+_PROBE_FRACTIONS = (1.0, 0.3, 0.15)
 # A twin moves a parameter when it changes it by more than this, relative.
 _TWIN_MOVES = 1e-9
 
@@ -346,14 +354,24 @@ class EngineFit:
             undetermined = tuple(dict.fromkeys((*undetermined, "fermi_energy")))
         # A band the curves do not see leaves its edge undetermined, even where the local
         # assessment, flat in that direction to rounding, gives a small error. A far band is one
-        # only if moving it much further out raises χ² by less than `BOUND_LIMITED_DELTA_CHI2`.
-        distant = tuple(
-            n
-            for n, far in self.distant_offsets(values).items()
-            if self._unseen(whitened, values, n, far)
+        # only if moving it much further out raises χ² by less than 1, each quantity's part under
+        # the errors the assessment scaled for it; one whose probe cannot be evaluated is not
+        # assessed. Without an assessment, every quantity takes the scale max(1, χ²/ν).
+        noise: Mapping[Quantity, float] = (
+            identifiability.noise
+            if identifiability is not None
+            else dict.fromkeys(self.data, float(np.sqrt(max(1.0, best.chi2 / max(outcome.dof, 1)))))
         )
+        probed = {
+            n: self._unseen(whitened, values, n, far, noise)
+            for n, far in self.distant_offsets(values).items()
+        }
+        distant = tuple(n for n, unseen in probed.items() if unseen)
+        unprobed = tuple(n for n, unseen in probed.items() if unseen is None)
         undetermined = tuple(dict.fromkeys((*undetermined, *distant)))
-        errors = {n: e for n, e in errors.items() if n not in distant}
+        errors = {n: e for n, e in errors.items() if n not in distant and n not in unprobed}
+        if identifiability is not None and (distant or unprobed):
+            identifiability = _with_far_offsets(identifiability, distant, unprobed)
         if status == "converged" and undetermined:
             status = "not_determined"
         final = self.residuals(values)
@@ -380,6 +398,7 @@ class EngineFit:
             reached=None,
             points=points,
             weak=weak,
+            unassessed=unprobed,
             fermi_energy_in_gap_of_bands=in_gap,
         )
         chi2_by_quantity = {
@@ -468,14 +487,27 @@ class EngineFit:
         values: Mapping[str, float],
         name: str,
         far: float,
-    ) -> bool:
-        """Whether moving `name` to `far` raises χ² by less than `BOUND_LIMITED_DELTA_CHI2`."""
+        noise: Mapping[Quantity, float],
+    ) -> bool | None:
+        """Whether moving `name` to `far` raises χ² by less than 1, each quantity's part divided
+        by its squared `noise` factor (`identifiability.scaled_rise`); None where neither that
+        push nor the shorter ones of `_PROBE_FRACTIONS` can be evaluated."""
         try:
-            here = sum(float(np.sum(r**2)) for r in whitened(values).values())
-            there = sum(float(np.sum(r**2)) for r in whitened({**values, name: far}).values())
+            here = whitened(values)
         except (OutsideDomain, ArithmeticError, ValueError):
-            return False
-        return isfinite(here) and isfinite(there) and there - here < BOUND_LIMITED_DELTA_CHI2
+            return None
+        if not all(np.all(np.isfinite(r)) for r in here.values()):
+            return None
+        start = float(values[name])
+        for fraction in _PROBE_FRACTIONS:
+            moved = {**values, name: start + fraction * (far - start)}
+            try:
+                there = whitened(moved)
+            except (OutsideDomain, ArithmeticError, ValueError):
+                continue
+            if all(np.all(np.isfinite(r)) for r in there.values()):
+                return scaled_rise(here, there, noise) < BOUND_LIMITED_DELTA_CHI2
+        return None
 
     def residuals(self, values: Mapping[str, float]) -> dict[Quantity, np.ndarray]:
         predicted = self.predict(values)
@@ -542,3 +574,23 @@ class EngineFit:
 
 
 __all__ = ["ALGORITHM", "MAX_STARTS", "EngineFit", "check_engine_options", "unit_coordinate"]
+
+
+def _with_far_offsets(
+    found: Identifiability, distant: Sequence[str], unprobed: Sequence[str]
+) -> Identifiability:
+    """`found`, with each offset the data do not see not determined and each one whose probe
+    failed not assessed, neither with a standard error, as the parameter statuses say."""
+    by_parameter = dict(found.by_parameter)
+    cases: tuple[tuple[Sequence[str], Identification, IdentificationReason], ...] = (
+        (distant, "not_determined", "band_unseen"),
+        (unprobed, "not_assessed", "band_probe_failed"),
+    )
+    for names, identification, reason in cases:
+        for name in names:
+            if name in by_parameter:
+                before = by_parameter[name]
+                by_parameter[name] = ParameterIdentifiability(
+                    identification, (*before.reasons, reason), None, None
+                )
+    return replace(found, by_parameter=by_parameter)

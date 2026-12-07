@@ -11949,7 +11949,7 @@
           "complete"
         ],
         "title": "FitStability",
-        "description": "Profiles and fit-range stability around a converged fit; see the module docstring.\n\n`centre_status` is that of the refit from the given values, and `centre` its values; nothing\nelse is assessed unless it is `converged`. `noise` is each quantity's standard deviation, in\nits core unit, under `noise_model`; None when the centre fits exactly or did not converge, and\nthen no profile is drawn. `complete` is False when the time budget ended the work early."
+        "description": "Profiles and fit-range stability around a converged fit; see the module docstring.\n\n`centre_status` is that of the refit from the given values, and `centre` its values; nothing\nelse is assessed unless it is `converged`. `noise` is each quantity's standard deviation, in\nits core unit, under `noise_model`, or under the stated errors the factor on them (each\npoint's σ is that factor times its documented error); None when the centre fits exactly or\ndid not converge, and then no profile is drawn. `complete` is False when the time budget ended\nthe work early."
       },
       "FitStabilityDone": {
         "properties": {
@@ -12895,7 +12895,7 @@
           "by_parameter"
         ],
         "title": "Identifiability",
-        "description": "Local identifiability at a fit result; see `seeband_core.identifiability`.\n\n`parameters` names the columns of the Jacobian, in order, after leaving out parameters at a\nbound. `singular_values` are those of the full column-scaled, standardised Jacobian, largest\nfirst. `correlations` is over the parameters left after the rank test, in `assessed` order, and\nis empty when there are fewer than two. `noise` is the standard deviation of each quantity, in\nits core unit."
+        "description": "Local identifiability at a fit result; see `seeband_core.identifiability`.\n\n`parameters` names the columns of the Jacobian, in order, after leaving out parameters at a\nbound. `singular_values` are those of the full column-scaled, standardised Jacobian, largest\nfirst. `correlations` is over the parameters left after the rank test, in `assessed` order, and\nis empty when there are fewer than two. `noise` is the standard deviation of each quantity, in\nits core unit, under `residual_rms_per_quantity`; under `stated_errors_scaled_by_residuals` it\nis the dimensionless factor (at least 1) on that quantity's stated errors."
       },
       "InterpolatedResponse": {
         "properties": {
@@ -13498,7 +13498,9 @@
                 "error_above_10_percent",
                 "error_above_half_bound_width",
                 "correlation_above_0_99",
-                "no_derivative"
+                "no_derivative",
+                "band_unseen",
+                "band_probe_failed"
               ]
             },
             "type": "array",

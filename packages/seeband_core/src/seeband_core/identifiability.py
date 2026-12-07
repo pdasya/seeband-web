@@ -350,3 +350,18 @@ def _column(
     if minus is not None:
         return np.asarray((centre - minus) / RELATIVE_STEP)
     raise _NoDerivative
+
+
+def scaled_rise(
+    here: Mapping[Quantity, np.ndarray],
+    there: Mapping[Quantity, np.ndarray],
+    noise: Mapping[Quantity, float],
+) -> float:
+    """The rise of χ² from `here` to `there`, each quantity's part divided by the square of its
+    noise factor, as the assessment scales that quantity's errors (`noise_floor` of 1)."""
+    return float(
+        sum(
+            (np.dot(there[q], there[q]) - np.dot(here[q], here[q])) / max(noise[q], 1.0) ** 2
+            for q in here
+        )
+    )

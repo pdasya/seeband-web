@@ -265,7 +265,12 @@ def test_a_well_determined_seebeck_fit_is_left_estimated():
     assert found.errors_assessed and not found.rank_deficient
     assert set(found.by_parameter) == {"m_eff", "band_gap", "fermi_energy"}
     assert all(f.identification == "identified" for f in found.by_parameter.values())
-    assert all(f.relative_error < 0.01 for f in found.by_parameter.values())
+    # Under the documented 5 % errors (D33), not the demo's own 1 µV/K noise, so the errors are
+    # the conservative ones a sample of unknown noise gets: E_g about 2.6 %, the others below 1 %.
+    assert found.noise_model == "stated_errors_scaled_by_residuals"
+    assert found.by_parameter["band_gap"].relative_error == pytest.approx(0.026, abs=0.003)
+    assert found.by_parameter["m_eff"].relative_error < 0.01
+    assert found.by_parameter["fermi_energy"].relative_error < 0.01
     assert set(result.parameter_status.values()) == {"estimated"}
 
 
