@@ -391,11 +391,11 @@ class EngineFit:
             unseen = self._unseen_move(whitened, values, moved, noise)
             for n in names:
                 # Unseen by any probe wins; a failed probe beats one that saw the band.
-                before = probed.get(n, False)
+                earlier = probed.get(n, False)
                 probed[n] = (
                     True
-                    if True in (before, unseen)
-                    else (None if None in (before, unseen) else False)
+                    if True in (earlier, unseen)
+                    else (None if None in (earlier, unseen) else False)
                 )
         distant = tuple(n for n, unseen in probed.items() if unseen)
         unprobed = tuple(n for n, unseen in probed.items() if unseen is None)
