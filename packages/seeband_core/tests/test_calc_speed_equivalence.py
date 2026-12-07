@@ -324,8 +324,9 @@ def test_a_fit_whose_solves_fail_on_the_way_is_the_same_to_the_bit(
     assert failed_before > 0
     assert failures > 0
     if mode_id == "dpb_s_rho" and scattering == "acPh":
-        assert before[0][0] == "iteration_limit"
-        assert before[0][-1] == "evaluation_budget"
+        # Recorded: with the D33 bounds this fit converges despite the failures (it ran out of
+        # evaluations with the desktop's B 0.9–1.1 and gap ±3000 K).
+        assert before[0][0] == "converged"
     assert now == before
 
 
