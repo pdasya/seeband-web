@@ -148,15 +148,8 @@ def _in_mode_order(fit_mode: FitMode, names: list[str]) -> list[str]:
 
 # Band signs (VB −1, CB +1) of bands 1 and 2 in each explicit configuration.
 _CONFIGURATION_SIGNS = {"vb_vb": (-1.0, -1.0), "vb_cb": (-1.0, 1.0), "cb_cb": (1.0, 1.0)}
-# How far a fitted 0 K E_F may lie inside a band it fills: the desktop's ±3000 K reach into band 1,
-# applied to each band (D34). Without it, the E_F bounds that let E_F reach band 2 anywhere in the
-# offset range also let it sit up to 38000 K inside band 1, where clean test data fitted a 3 eV
-# band overlap instead of the true point.
-FERMI_DEPTH_LIMIT_K = 3000.0
 # A crossover Θ = 300 K·C this many times T_max makes acPhDis disorder-limited at every point.
 _ASYMPTOTIC_CROSSOVER = 10.0
-# A fitted E_F this close to that limit, as a fraction of T_max, is reported at its bound.
-_FERMI_DEPTH_AT_LIMIT = 1e-2
 
 
 class _BandEngineFit(EngineFit):
@@ -244,8 +237,6 @@ class _BandEngineFit(EngineFit):
         σ and ρ cannot fail a trial point at temperatures only S was measured at. μ(T) is
         warm-started from the last solve on that quantity's grid."""
         assert self.explicit is not None
-        if self._fermi_depth(values) > FERMI_DEPTH_LIMIT_K:
-            raise OutsideDomain
         out: dict[Quantity, np.ndarray] = {}
         for q, (t, _) in self.data.items():
             temperatures = t if subset is None else t[subset[q]]
@@ -282,60 +273,22 @@ class _BandEngineFit(EngineFit):
             out[q] = prediction
         return out
 
-    def _fermi_depth(self, values: Mapping[str, float]) -> float:
-        """How far a free 0 K E_F lies inside the band it fills deepest, in K (negative when it
-        fills none); -inf where E_F is not fitted."""
-        if self.explicit is None or "fermi_energy" not in self.free or "fermi_energy" not in values:
-            return float("-inf")
-        signs = _CONFIGURATION_SIGNS[self.explicit.band_configuration]
-        edges = (0.0, float(values["band_offset_k"]))
-        fermi = float(values["fermi_energy"])
-        return max(sign * (fermi - edge) for sign, edge in zip(signs, edges, strict=True))
-
-    def feasible(self, values: Mapping[str, float]) -> Mapping[str, float]:
-        """A sampled start with E_F spread over the interval that keeps it within
-        `FERMI_DEPTH_LIMIT_K` of every band it fills, for the sampled offset, inside its bounds:
-        its place in the bound interval becomes its place in that interval, so the sample stays
-        stratified. Unchanged where E_F is not fitted or that interval is empty."""
-        if self._fermi_depth(values) == float("-inf"):
-            return values
-        assert self.explicit is not None
-        signs = _CONFIGURATION_SIGNS[self.explicit.band_configuration]
-        edges = (0.0, float(values["band_offset_k"]))
-        # s·(E_F − edge) ≤ limit per band: E_F ≥ edge − limit for a VB, ≤ edge + limit for a CB.
-        b = self.bounds["fermi_energy"]
-        bands = list(zip(signs, edges, strict=True))
-        lower = max([b.lower] + [e - FERMI_DEPTH_LIMIT_K for s, e in bands if s < 0])
-        upper = min([b.upper] + [e + FERMI_DEPTH_LIMIT_K for s, e in bands if s > 0])
-        if not lower <= upper:
-            return values
-        place = (float(values["fermi_energy"]) - b.lower) / (b.upper - b.lower)
-        return {**values, "fermi_energy": lower + place * (upper - lower)}
-
     def bound_partners(self, values: Mapping[str, float], active: Sequence[str]) -> tuple[str, ...]:
         # acPhDis: f = T/(T + 300 K·C). Once 300 K·C passes `_ASYMPTOTIC_CROSSOVER`·T_max, f ≈
-        # T/(300 K·C) at every measured T, so band 1 sets only A/C and band 2 only B·C/D: with C
-        # at its upper bound A is the bound's, as B is with D (numerics review of D34).
+        # T/(300 K·C) at every measured T. σ₁ then fixes only A/C, and σ₂ = σ₁·B·(T+Θ₁)/(T+Θ₂)
+        # is ∝ A·B, so (A, C, B) → (kA, kC, B/k) is flat: with C at its upper bound A and B are
+        # the bound's. With D there, σ₂ fixes only B/D (physics and numerics reviews of D34).
         if self.scattering != "acPhDis":
             return ()
-        partners = []
-        for ratio, amplitude in (("C", "A"), ("D", "B")):
+        partners: list[str] = []
+        for ratio, amplitudes in (("C", ("A", "B")), ("D", ("B",))):
             if (
                 ratio in active
-                and amplitude in self.free
                 and float(values[ratio]) >= self.bounds[ratio].upper * (1 - 1e-6)
                 and 300.0 * float(values[ratio]) >= _ASYMPTOTIC_CROSSOVER * self.energy_floor
             ):
-                partners.append(amplitude)
+                partners += [n for n in amplitudes if n in self.free and n not in partners]
         return tuple(partners)
-
-    def domain_limited(self, values: Mapping[str, float]) -> tuple[str, ...]:
-        if (
-            self._fermi_depth(values)
-            < FERMI_DEPTH_LIMIT_K - _FERMI_DEPTH_AT_LIMIT * self.energy_floor
-        ):
-            return ()
-        return ("fermi_energy",)
 
     def canonical_labelling(self) -> bool:
         return self._swappable and self.request.band_1_degeneracy == self.request.band_2_degeneracy
