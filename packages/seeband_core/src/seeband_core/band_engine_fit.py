@@ -30,7 +30,7 @@ The legacy DPB parameterization (m_eff, band_gap) stays on `verified-sequential-
 relabelling is not derived here, so the engine refuses it rather than report a twin as determined.
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 
 import numpy as np
 
@@ -153,6 +153,8 @@ _CONFIGURATION_SIGNS = {"vb_vb": (-1.0, -1.0), "vb_cb": (-1.0, 1.0), "cb_cb": (1
 # offset range also let it sit up to 38000 K inside band 1, where clean test data fitted a 3 eV
 # band overlap instead of the true point.
 FERMI_DEPTH_LIMIT_K = 3000.0
+# A crossover Θ = 300 K·C this many times T_max makes acPhDis disorder-limited at every point.
+_ASYMPTOTIC_CROSSOVER = 10.0
 # A fitted E_F this close to that limit, as a fraction of T_max, is reported at its bound.
 _FERMI_DEPTH_AT_LIMIT = 1e-2
 
@@ -309,6 +311,23 @@ class _BandEngineFit(EngineFit):
             return values
         place = (float(values["fermi_energy"]) - b.lower) / (b.upper - b.lower)
         return {**values, "fermi_energy": lower + place * (upper - lower)}
+
+    def bound_partners(self, values: Mapping[str, float], active: Sequence[str]) -> tuple[str, ...]:
+        # acPhDis: f = T/(T + 300 K·C). Once 300 K·C passes `_ASYMPTOTIC_CROSSOVER`·T_max, f ≈
+        # T/(300 K·C) at every measured T, so band 1 sets only A/C and band 2 only B·C/D: with C
+        # at its upper bound A is the bound's, as B is with D (numerics review of D34).
+        if self.scattering != "acPhDis":
+            return ()
+        partners = []
+        for ratio, amplitude in (("C", "A"), ("D", "B")):
+            if (
+                ratio in active
+                and amplitude in self.free
+                and float(values[ratio]) >= self.bounds[ratio].upper * (1 - 1e-6)
+                and 300.0 * float(values[ratio]) >= _ASYMPTOTIC_CROSSOVER * self.energy_floor
+            ):
+                partners.append(amplitude)
+        return tuple(partners)
 
     def domain_limited(self, values: Mapping[str, float]) -> tuple[str, ...]:
         if (

@@ -24,7 +24,10 @@
   15 k_B·T_max from E_F on its empty side, as in an n-type fit with E_F in the
   conduction band, is probed like band 2: E_F and the offset move together
   100 k_B·T_max further, and both are reported not determined if χ² rises by
-  less than 1, each quantity scaled as its errors are.
+  less than 1, each quantity scaled as its errors are. Where C ends at its
+  upper bound with 300 K·C above 10 T_max, band 1 fixes only A/C, so A is
+  reported not determined (`partner_at_bound`); likewise B with D. Just inside
+  the bound the assessment already found them not determined.
 
 - Verified-fit standard errors (legacy DPB, and SPB or explicit DPB fitted
   with the verified method) use the documented default errors (5 % S and ρ,

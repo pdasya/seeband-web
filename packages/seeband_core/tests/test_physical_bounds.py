@@ -293,3 +293,57 @@ def test_a_fitted_fermi_energy_stays_within_3000_k_of_each_band_it_fills():
     fit.free = ["band_offset_k"]
     assert _BandEngineFit.feasible(fit, deep) == deep
     assert _BandEngineFit.domain_limited(fit, deep) == ()
+
+
+def _crossover_fit(crossover: float, start: float):
+    model = registry.get("dpb")
+    bands = ExplicitBands("vb_cb", carrier_type="p")
+    mode = explicit_dpb_description(True).fit_mode("dpb_s_rho")
+    truth = default_start(mode) | {
+        "m1": 1.0,
+        "mass_ratio": 2.0,
+        "band_offset_k": 2000.0,
+        "fermi_energy": -200.0,
+        "A": 2e5,
+        "B": 0.5,
+        "C": crossover,
+        "D": 1.0,
+    }
+    curve = model.calculate(
+        CurveRequest(
+            "dpb_s_rho", truth, float(T[0]), float(T[-1]), len(T), "acPhDis", explicit_bands=bands
+        )
+    )
+    data = {q: Measurement(T, curve.curves[CURVE_NAMES[q]]) for q in mode.quantities}
+    fitted = [p.name for p in mode.parameters_for("acPhDis") if p.role == "fitted"]
+    described = {p.name: p for p in mode.parameters}
+    request = FitRequest(
+        "dpb_s_rho",
+        data,
+        truth | {"C": start, "A": 1e5},
+        {n: described[n].fit_bounds for n in ("A", "C")},
+        "acPhDis",
+        held=frozenset(n for n in fitted if n not in ("A", "C")),
+        explicit_bands=bands,
+        algorithm="fit-engine-v1",
+        starts=0,
+        budget_s=120.0,
+    )
+    return model.fit(request)
+
+
+def test_an_amplitude_set_only_through_a_crossover_at_its_bound_is_not_determined():
+    # C = 10³: Θ₁ = 3e5 K ≫ T_max, so band 1's σ fixes only A/C. With C at its upper bound, A is
+    # the bound's, not the data's (numerics review of D34).
+    result = _crossover_fit(1e3, 300.0)
+    assert result.parameter_status["C"] == "at_bound"
+    assert result.parameter_status["A"] == "not_determined"
+    assert "A" not in result.parameter_errors
+    found = result.diagnostics.identifiability.by_parameter["A"]
+    assert "partner_at_bound" in found.reasons
+    assert result.parameters["A"] / result.parameters["C"] == pytest.approx(200.0, rel=1e-3)
+
+
+def test_an_amplitude_beside_an_interior_crossover_stays_determined():
+    result = _crossover_fit(1.0, 1.5)
+    assert result.parameter_status["A"] == "estimated"

@@ -182,6 +182,12 @@ class EngineFit:
         del values
         return {}
 
+    def bound_partners(self, values: Mapping[str, float], active: Sequence[str]) -> tuple[str, ...]:
+        """Free parameters that only a combination with a parameter at its bound fixes: reported
+        not determined, since that bound, not the data, sets them."""
+        del values, active
+        return ()
+
     def feasible(self, values: Mapping[str, float]) -> Mapping[str, float]:
         """`values` moved inside any domain limit that is not a box bound; unchanged by default."""
         return values
@@ -369,6 +375,11 @@ class EngineFit:
                     (*weak, *(n for n in errors if n not in undetermined and n not in active))
                 )
             )
+        # A parameter at a bound beyond which the curves stay flat drops out of the assessment, so
+        # an amplitude it trades off with would get an error conditional on that bound.
+        partners = self.bound_partners(values, active)
+        undetermined = tuple(dict.fromkeys((*undetermined, *partners)))
+        errors = {n: e for n, e in errors.items() if n not in partners}
         in_gap = self.fermi_energy_in_gap(values)
         if "fermi_energy" in self.free and in_gap:
             # A free E_F in the gap of mixed bands sits on an exact plateau of every curve, which a
@@ -402,8 +413,8 @@ class EngineFit:
         unprobed = tuple(n for n, unseen in probed.items() if unseen is None)
         undetermined = tuple(dict.fromkeys((*undetermined, *distant)))
         errors = {n: e for n, e in errors.items() if n not in distant and n not in unprobed}
-        if identifiability is not None and (distant or unprobed):
-            identifiability = _with_far_offsets(identifiability, distant, unprobed)
+        if identifiability is not None and (distant or unprobed or partners):
+            identifiability = _with_far_offsets(identifiability, distant, unprobed, partners)
         if status == "converged" and undetermined:
             status = "not_determined"
         final = self.residuals(values)
@@ -622,14 +633,19 @@ __all__ = ["ALGORITHM", "MAX_STARTS", "EngineFit", "check_engine_options", "unit
 
 
 def _with_far_offsets(
-    found: Identifiability, distant: Sequence[str], unprobed: Sequence[str]
+    found: Identifiability,
+    distant: Sequence[str],
+    unprobed: Sequence[str],
+    partners: Sequence[str] = (),
 ) -> Identifiability:
-    """`found`, with each offset the data do not see not determined and each one whose probe
-    failed not assessed, neither with a standard error, as the parameter statuses say."""
+    """`found`, with each offset the data do not see not determined, each one whose probe
+    failed not assessed and each partner of a parameter at its bound not determined, none with a
+    standard error, as the parameter statuses say."""
     by_parameter = dict(found.by_parameter)
     cases: tuple[tuple[Sequence[str], Identification, IdentificationReason], ...] = (
         (distant, "not_determined", "band_unseen"),
         (unprobed, "not_assessed", "band_probe_failed"),
+        (partners, "not_determined", "partner_at_bound"),
     )
     for names, identification, reason in cases:
         for name in names:
