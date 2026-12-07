@@ -1395,6 +1395,18 @@ export const STRINGS = {
     rmseFailed: "could not be calculated",
     iterations: "Iterations",
     parametersTitle: "Fit parameters",
+    temperatureInformation: {
+      title: "Which temperatures set each parameter",
+      note: "How much each standard error would grow without the points of one temperature range, shaded from ×1,25; ∞ where the rest cannot set it. Local, from this fit: not a measure of how well the model fits.",
+      parameter: "Parameter",
+      range: (lower: string, upper: string) => `${lower}–${upper} K`,
+      points: (count: number) => `${String(count)} points`,
+      lost: "∞",
+      share: "Share of information",
+      missing: (names: string) =>
+        `Not in the table, held where they are: ${names}.`,
+      percent: (value: number) => `${String(value)} %`,
+    },
     parametersSubtitle:
       "The values in use, with what they mean and how they were found",
     parameterTable: "Fit parameters",

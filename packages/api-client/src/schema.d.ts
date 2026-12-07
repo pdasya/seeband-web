@@ -1845,6 +1845,11 @@ export interface components {
             by_parameter: {
                 [key: string]: components["schemas"]["ParameterIdentifiability"];
             };
+            /**
+             * By Temperature
+             * @default []
+             */
+            by_temperature?: components["schemas"]["TemperatureRange"][];
         };
         /**
          * InterpolatedResponse
@@ -2400,6 +2405,31 @@ export interface components {
             /** By Parameter */
             by_parameter: {
                 [key: string]: components["schemas"]["RangeComparison"];
+            };
+        };
+        /**
+         * TemperatureRange
+         * @description What the points of one temperature range contribute at a fit result.
+         *
+         *     `lower_k` and `upper_k` bound the range, both included at the ends of the data, lower included
+         *     otherwise. `points` counts every quantity's points in it. `information_share` is its share of
+         *     the fit's information, the sum of its points' leverages over the number of parameters assessed.
+         *     `error_growth` is, for each assessed parameter, its standard error with the range's points left
+         *     out over its standard error with them, under the same noise levels; None where leaving them out
+         *     leaves the parameters undetermined. Like the standard errors, these are local and conditional.
+         */
+        TemperatureRange: {
+            /** Lower K */
+            lower_k: number;
+            /** Upper K */
+            upper_k: number;
+            /** Points */
+            points: number;
+            /** Information Share */
+            information_share: number;
+            /** Error Growth */
+            error_growth: {
+                [key: string]: number | null;
             };
         };
         /** ValueRangeResponse */

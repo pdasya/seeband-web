@@ -483,6 +483,25 @@ class ParameterIdentifiability:
 
 
 @dataclass(frozen=True)
+class TemperatureRange:
+    """What the points of one temperature range contribute at a fit result.
+
+    `lower_k` and `upper_k` bound the range, both included at the ends of the data, lower included
+    otherwise. `points` counts every quantity's points in it. `information_share` is its share of
+    the fit's information, the sum of its points' leverages over the number of parameters assessed.
+    `error_growth` is, for each assessed parameter, its standard error with the range's points left
+    out over its standard error with them, under the same noise levels; None where leaving them out
+    leaves the parameters undetermined. Like the standard errors, these are local and conditional.
+    """
+
+    lower_k: float
+    upper_k: float
+    points: int
+    information_share: float
+    error_growth: Mapping[str, float | None]
+
+
+@dataclass(frozen=True)
 class Identifiability:
     """Local identifiability at a fit result; see `seeband_core.identifiability`.
 
@@ -502,6 +521,9 @@ class Identifiability:
     assessed: tuple[str, ...]
     correlations: tuple[tuple[float, ...], ...]
     by_parameter: Mapping[str, ParameterIdentifiability]
+    # Which temperatures determine each assessed parameter, lowest range first; empty where no
+    # temperatures were given or nothing was assessed.
+    by_temperature: tuple[TemperatureRange, ...] = ()
 
     @property
     def weakly_identified(self) -> tuple[str, ...]:

@@ -50,6 +50,7 @@ from seeband_core.model_interface import (
     NoiseModel,
     ParameterIdentifiability,
     Quantity,
+    TemperatureRange,
 )
 
 RELATIVE_STEP = 1e-7
@@ -57,6 +58,14 @@ RANK_RATIO = 1e-8
 WEAK_RELATIVE_ERROR = 0.10
 UNDETERMINED_RELATIVE_ERROR = 1.0
 WEAK_CORRELATION = 0.99
+# Temperature ranges of `by_temperature`: geometric between the lowest and highest temperature, as
+# the data of a transport measurement often crowd at low temperature on a linear scale.
+TEMPERATURE_RANGES = 5
+# A null-space component of a column above this makes its parameter not estimable.
+NULL_COMPONENT = 1e-6
+# Past this growth of a standard error, the central differences cannot tell it from none left:
+# with RELATIVE_STEP its smallest resolved singular value is about RANK_RATIO of the largest.
+GROWTH_CEILING = 1e3
 
 
 class _NoDerivative(Exception):
@@ -74,6 +83,7 @@ def assess(
     scale_floors: Mapping[str, float] | None = None,
     noise_floor: float | None = None,
     counts: Mapping[Quantity, int] | None = None,
+    temperatures: Mapping[Quantity, np.ndarray] | None = None,
 ) -> Identifiability:
     """Assess `names` at `values`. `residuals` returns model minus data for each quantity.
 
@@ -88,6 +98,9 @@ def assess(
 
     `counts` gives the number of points each quantity counts as, where that is fewer than its
     residuals (interpolated data, weighted by the caller to that count).
+
+    `temperatures` gives the temperature of each residual, in the same order; with it the result
+    says which temperature ranges determine each assessed parameter (`by_temperature`).
     """
     base = dict(values)
     at_values = residuals(base)
@@ -151,6 +164,13 @@ def assess(
         assessed.remove(weakest)
 
     correlations: tuple[tuple[float, ...], ...] = ()
+    by_temperature: tuple[TemperatureRange, ...] = ()
+    if assessed and temperatures is not None and errors_assessed:
+        by_temperature = _by_temperature(
+            jacobian[:, [kept.index(name) for name in assessed]],
+            np.concatenate([np.asarray(temperatures[q], dtype=float) for q in quantities]),
+            assessed,
+        )
     if assessed:
         matrix = jacobian[:, [kept.index(name) for name in assessed]]
         _, s, vt = np.linalg.svd(matrix, full_matrices=False)
@@ -196,7 +216,108 @@ def assess(
         tuple(assessed),
         correlations,
         dict(sorted(by_parameter.items(), key=lambda item: order[item[0]])),
+        by_temperature,
     )
+
+
+def range_edges(lowest: float, highest: float, ranges: int = TEMPERATURE_RANGES) -> list[float]:
+    """Edges of `ranges` ranges from `lowest` to `highest`, geometric where both are positive.
+
+    Inner edges take the fewest significant figures, from two, that keep them apart, so a range
+    reads 50–100 K rather than 47.3–98.1 K.
+    """
+    if not highest > lowest:
+        return [lowest, highest]
+    inner = (
+        np.geomspace(lowest, highest, ranges + 1)[1:-1]
+        if lowest > 0
+        else np.linspace(lowest, highest, ranges + 1)[1:-1]
+    )
+    for digits in range(2, 8):
+        rounded = sorted({float(f"{float(e):.{digits}g}") for e in inner})
+        if len(rounded) == len(inner) and lowest < rounded[0] and rounded[-1] < highest:
+            return [lowest, *rounded, highest]
+    return [lowest, *(float(e) for e in inner), highest]
+
+
+def _errors(matrix: np.ndarray) -> np.ndarray | None:
+    """Each column's standard error of least squares on `matrix`, inf for one not estimable.
+
+    A column is estimable when the null space of `matrix` leaves it out; the others keep their
+    errors in the remaining directions, as a parameter the rest still sets is not lost with it.
+    None when `matrix` has no rank at all.
+    """
+    if matrix.shape[0] == 0:
+        return None
+    _, s, vt = np.linalg.svd(matrix, full_matrices=True)
+    if s[0] <= 0:
+        return None
+    rank = int(np.sum(s > RANK_RATIO * s[0]))
+    errors = np.sqrt(np.sum((vt[:rank] / s[:rank, None]) ** 2, axis=0))
+    null = vt[rank:]
+    if null.shape[0]:
+        errors[np.linalg.norm(null, axis=0) > NULL_COMPONENT] = np.inf
+    return np.asarray(errors)
+
+
+def _by_temperature(
+    jacobian: np.ndarray, temperature: np.ndarray, names: Sequence[str]
+) -> tuple[TemperatureRange, ...]:
+    """Each range's share of the information, and each parameter's standard error without it.
+
+    The ratio is that of standard errors under the same noise levels of every quantity: a common
+    factor cancels, but with several quantities it depends on their relative noise levels (#179).
+    A range with fewer points than the larger of the parameters and 3 joins its higher neighbour,
+    or the last its lower one, so no column rests on a point or two.
+    """
+    if jacobian.shape[0] != temperature.shape[0]:
+        raise ValueError("Every residual needs its temperature")
+    full = _errors(jacobian)
+    if full is None or not np.all(np.isfinite(full)):
+        return ()
+    u, _, _ = np.linalg.svd(jacobian, full_matrices=False)
+    leverage = np.sum(u**2, axis=1)
+    edges = range_edges(float(np.min(temperature)), float(np.max(temperature)))
+    least = max(len(names), 3)
+
+    def inside(lower: float, upper: float, last: bool) -> np.ndarray:
+        return np.asarray(
+            (temperature >= lower) & ((temperature <= upper) if last else (temperature < upper))
+        )
+
+    spans: list[list[float]] = [[lo, hi] for lo, hi in zip(edges[:-1], edges[1:], strict=True)]
+    merged = True
+    while merged and len(spans) > 1:
+        merged = False
+        for i, (lo, hi) in enumerate(spans):
+            if int(inside(lo, hi, i == len(spans) - 1).sum()) < least:
+                j = i + 1 if i + 1 < len(spans) else i - 1
+                spans[min(i, j)] = [spans[min(i, j)][0], spans[max(i, j)][1]]
+                del spans[max(i, j)]
+                merged = True
+                break
+    found: list[TemperatureRange] = []
+    for i, (lower, upper) in enumerate(spans):
+        mask = inside(lower, upper, i == len(spans) - 1)
+        without = _errors(jacobian[~mask])
+        growth: dict[str, float | None] = {
+            n: None
+            if without is None
+            or not np.isfinite(without[k])
+            or without[k] / full[k] > GROWTH_CEILING
+            else float(without[k] / full[k])
+            for k, n in enumerate(names)
+        }
+        found.append(
+            TemperatureRange(
+                lower,
+                upper,
+                int(mask.sum()),
+                float(np.sum(leverage[mask]) / len(names)),
+                growth,
+            )
+        )
+    return tuple(found)
 
 
 def _column(
