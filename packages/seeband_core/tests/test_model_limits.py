@@ -1,10 +1,13 @@
 """Regressions for the degenerate regimes found by the model-limits study (N1–N5)."""
 
+from pathlib import Path
+
 import numpy as np
 import pytest
 from seeband_core.band_models import DpbModel
 from seeband_core.explicit_transport import explicit_curves
 from seeband_core.fit_module import LEGACY_MASS_RATIO_FLOOR
+from seeband_core.model_catalog import registry
 from seeband_core.model_interface import (
     Bounds,
     CurveRequest,
@@ -12,6 +15,7 @@ from seeband_core.model_interface import (
     FitRequest,
     Measurement,
 )
+from seeband_core.model_scales import default_start
 from seeband_core.partial_calculation import partial_curve
 from seeband_core.transport import ionized_transport
 
@@ -74,17 +78,26 @@ def test_legacy_fit_of_compensated_data_stops_instead_of_failing():
     start = LEGACY | {"m_eff": 1.1, "band_gap": 900.0, "fermi_energy": 300.0}
     with np.errstate(all="ignore"):
         result = DpbModel().fit(FitRequest("dpb_s_rho_rh", data, start, scattering="acPh"))
-    # Before D33 the S stage removed band 2 (m_eff -> 0), where R_H is not finite, and the fit
-    # stalled there. The branch floor |R| >= 0.001 keeps band 2: compensated S and R_H are 0
-    # throughout the gap, so the gap and E_F lie on a plateau: each ends inside its bounds, reported
-    # as not determined, or, with another machine's rounding, at a bound, reported so (CI on main
-    # after #361 ended E_F at its bound). Either way the in-gap known issue says the data do not
-    # place them.
-    assert result.status == "converged"
-    assert result.parameter_status["band_gap"] in ("not_determined", "at_bound")
-    assert result.parameter_status["fermi_energy"] in ("not_determined", "at_bound")
-    assert "fermi_energy_in_gap" in result.known_issues
+    # Compensated S and R_H are 0 throughout the gap, so the gap and E_F lie on an exact plateau of
+    # S and R_H that only ρ could resolve, and the ρ stage does not fit them. Its move of B breaks
+    # the compensation, and the S stage may then leave the plateau. Which way it goes depends on
+    # rounding: starts 1e-10 apart end on the plateau, in a corner with every band parameter at a
+    # bound (ρ missed by 99 %), stalled or at the iteration limit (2026-12-08 survey). Every branch
+    # must stop with finite values and the mass floor, and say what it is. Before D33 the S stage
+    # removed band 2 (m_eff -> 0), where R_H is not finite, and the fit failed.
+    assert result.status in ("converged", "stalled", "iteration_limit")
     assert all(np.isfinite(value) for value in result.parameters.values())
+    if result.status == "converged":
+        fermi, gap = result.parameters["fermi_energy"], result.parameters["band_gap"]
+        if 0.0 <= fermi <= gap:
+            # On the plateau: the data do not place E_F, and the result says so.
+            assert "fermi_energy_in_gap" in result.known_issues
+            assert result.parameter_status["fermi_energy"] in ("not_determined", "at_bound")
+        else:
+            # Off the plateau, the stages hold one another at bounds, and the result says so.
+            assert result.diagnostics is not None
+            assert {"band_gap", "fermi_energy"} & set(result.at_bounds)
+            assert result.diagnostics.bound_limited
     assert abs(result.parameters["m_eff"]) >= LEGACY_MASS_RATIO_FLOOR
 
 
@@ -187,3 +200,23 @@ def test_an_uncertified_derivative_at_a_stage_start_stalls_instead_of_failing(mo
     assert result.diagnostics.optimality == {}
     for name in ("m1", "mass_ratio", "band_offset_k", "fermi_energy"):
         assert result.parameters[name] == (start | {"fermi_energy": 300.0})[name]
+
+
+def test_a_legacy_fit_whose_stages_undo_each_other_is_not_converged():
+    # Fe2VAl with S, ρ and R_H from the default start: the R_H stage's mass drives S and ρ off
+    # their fit, and the last sweep ends far worse under the documented errors than an earlier one,
+    # with every stage at its conditional optimum. Before, this read as converged.
+    folder = Path(__file__).parent / "fixtures" / "examples"
+    data = {}
+    for q, suffix in (("seebeck", "see"), ("resistivity", "rho"), ("hall", "hall")):
+        table = np.loadtxt(folder / f"01_Fe2VAl09Si01_{suffix}.txt")
+        data[q] = Measurement(table[:, 0], table[:, 1])
+    mode = registry.get("dpb").describe().fit_mode("dpb_s_rho_rh")
+    with np.errstate(all="ignore"):
+        result = DpbModel().fit(
+            FitRequest("dpb_s_rho_rh", data, default_start(mode), scattering="acPh")
+        )
+    assert result.status == "stalled"
+    assert result.diagnostics is not None
+    assert result.diagnostics.termination == "stages_conflict"
+    assert not result.diagnostics.stage_consistent

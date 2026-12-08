@@ -1460,6 +1460,7 @@ def fit_verified(
         engine.coupled_density_start()
         history: list[np.ndarray] = []
         sweeps = _SweepAcceleration(engine)
+        conflict = _StageConflict(engine)
         for iteration in range(1, (mode.max_iterations or 1) + 1):
             sweep_start = dict(engine.values)
             uncertified_improvement = False
@@ -1480,6 +1481,7 @@ def fit_verified(
             if uncertified_improvement:
                 return engine.result("stalled", "derivative_search_stall", False)
             final = dict(engine.values)
+            conflict.record(final)
             consistent = True
             for q in mode.quantities:
                 before = engine.predict(q, final) * _SCALE[q] - engine.data[q][1] * _SCALE[q]
@@ -1494,6 +1496,8 @@ def fit_verified(
                 engine.optimality[q] = stationarity
                 if gain > _AUDIT_RTOL * max(1.0, old) or stationarity > _STATIONARITY_TOL:
                     consistent = False
+            if consistent and conflict.undone():
+                return engine.result("stalled", "stages_conflict", False)
             if consistent:
                 return engine.result("converged", "conditional_stage_optima", True)
             vector = np.array([final[n] for n in sorted(engine.free)])
@@ -1516,6 +1520,53 @@ def fit_verified(
         return _failed(request, engine, error)
     assert callback_error is not None
     raise callback_error
+
+
+STAGE_CONFLICT_RATIO = 2.0
+
+
+class _StageConflict:
+    """Whether the stages, each at its own conditional optimum, have undone one another.
+
+    Each stage fits only its own parameters, so a later stage can move the shared ones where an
+    earlier quantity fits much worse, and the sweep can settle there with every stage at its
+    conditional optimum and the data as a whole badly missed. At the end of each sweep this keeps
+    χ² over every quantity under the documented default errors (`fit_engine.error_model`, σ from
+    the data, so the same σ for every sweep), and a settled end is undone when its χ² is above
+    `STAGE_CONFLICT_RATIO` times the best earlier sweep end, plus 1. A quantity measured as exactly
+    0 at every point has no error scale and is left out.
+    """
+
+    def __init__(self, engine: _Engine) -> None:
+        from seeband_core.fit_engine import error_model
+
+        self.engine = engine
+        errors = error_model(tuple(engine.mode.quantities))
+        self.sigma: dict[Quantity, np.ndarray] = {}
+        for q in engine.mode.quantities:
+            data = np.asarray(engine.data[q][1], dtype=float)
+            sigma = errors.sigma(q, data, data)
+            if np.all(sigma > 0):
+                self.sigma[q] = sigma
+        self.ends: list[float] = []
+
+    def chi2(self, values: Mapping[str, float]) -> float:
+        total = 0.0
+        for q, sigma in self.sigma.items():
+            r = (self.engine.predict(q, values) - self.engine.data[q][1]) / sigma
+            total += float(np.dot(r, r))
+        return total
+
+    def record(self, values: Mapping[str, float]) -> None:
+        if len(self.engine.mode.quantities) > 1:
+            self.ends.append(self.chi2(values))
+
+    def undone(self) -> bool:
+        if len(self.ends) < 2:
+            return False
+        best = min(self.ends[:-1])
+        end = self.ends[-1]
+        return bool(np.isfinite(end)) and end > STAGE_CONFLICT_RATIO * best + 1.0
 
 
 def fitted_bounds(request: FitRequest, mode: FitMode) -> dict[str, Bounds]:
