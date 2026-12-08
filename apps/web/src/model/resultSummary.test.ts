@@ -171,7 +171,7 @@ describe("parameterRows", () => {
       "0,04 … 0,13",
     );
     expect(rows.find(({ name }) => name === "fermi_energy")?.bounds).toBe(
-      "-0,26 … 0,26",
+      "-0,3 … 0,3",
     );
   });
 

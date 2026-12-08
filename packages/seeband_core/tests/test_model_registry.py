@@ -249,7 +249,7 @@ EXPECTED_PARAMETERS: dict[str, list[tuple[Any, ...]]] = {
     "dpb_s": [
         ("m_eff", "dimensionless", "fitted", -300, 300, 1, 101, 0.01, 0.01, 0.01, (-3, 3), True),
         ("band_gap", *K_FULL, 10, 1000, 1, 1, 1, (-12000, 12000), True),
-        ("fermi_energy", *K_FULL, 1, -100, 1, 1, 1, (-3000, 3000), True),
+        ("fermi_energy", *K_FULL, 1, -100, 1, 1, 1, (-3481.35, 3481.35), True),
     ],
 }
 DPB_SCATTERING = [
