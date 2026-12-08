@@ -511,7 +511,7 @@ def _check_measurements(body: FitApiRequest, fit_mode: FitMode) -> list[ErrorDet
     ]
     details += [
         invalid("quantity_not_in_mode", "This mode does not use it", [field, quantity])
-        for field in ("error_scales", "relative_errors")
+        for field in ("error_scales", "relative_errors", "measured_points")
         for quantity in getattr(body, field) or {}
         if quantity not in fit_mode.quantities
     ]
