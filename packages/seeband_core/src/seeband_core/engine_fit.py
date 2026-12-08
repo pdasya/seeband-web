@@ -182,6 +182,22 @@ class EngineFit:
         del values
         return {}
 
+    def bound_partners(self, values: Mapping[str, float], active: Sequence[str]) -> tuple[str, ...]:
+        """Free parameters that only a combination with a parameter at its bound fixes: reported
+        not determined, since that bound, not the data, sets them."""
+        del values, active
+        return ()
+
+    def distant_shifts(
+        self, values: Mapping[str, float]
+    ) -> list[tuple[tuple[str, ...], dict[str, float]]]:
+        """Far bands whose edge only a joint move of several free parameters can push further
+        out, such as band 1 of an explicit DPB, whose edge is the zero of E_F and the offset: each
+        with the parameters it leaves undetermined if the curves do not see the move, and the
+        moved values. Checked as `distant_offsets` is."""
+        del values
+        return []
+
     def issues(self, values: Mapping[str, float]) -> tuple[str, ...]:
         """The known issues of a result at `values`."""
         del values
@@ -347,6 +363,11 @@ class EngineFit:
                     (*weak, *(n for n in errors if n not in undetermined and n not in active))
                 )
             )
+        # A parameter at a bound beyond which the curves stay flat drops out of the assessment, so
+        # an amplitude it trades off with would get an error conditional on that bound.
+        partners = self.bound_partners(values, active)
+        undetermined = tuple(dict.fromkeys((*undetermined, *partners)))
+        errors = {n: e for n, e in errors.items() if n not in partners}
         in_gap = self.fermi_energy_in_gap(values)
         if "fermi_energy" in self.free and in_gap:
             # A free E_F in the gap of mixed bands sits on an exact plateau of every curve, which a
@@ -362,16 +383,26 @@ class EngineFit:
             if identifiability is not None
             else dict.fromkeys(self.data, float(np.sqrt(max(1.0, best.chi2 / max(outcome.dof, 1)))))
         )
-        probed = {
+        probed: dict[str, bool | None] = {
             n: self._unseen(whitened, values, n, far, noise)
             for n, far in self.distant_offsets(values).items()
         }
+        for names, moved in self.distant_shifts(values):
+            unseen = self._unseen_move(whitened, values, moved, noise)
+            for n in names:
+                # Unseen by any probe wins; a failed probe beats one that saw the band.
+                earlier = probed.get(n, False)
+                probed[n] = (
+                    True
+                    if True in (earlier, unseen)
+                    else (None if None in (earlier, unseen) else False)
+                )
         distant = tuple(n for n, unseen in probed.items() if unseen)
         unprobed = tuple(n for n, unseen in probed.items() if unseen is None)
         undetermined = tuple(dict.fromkeys((*undetermined, *distant)))
         errors = {n: e for n, e in errors.items() if n not in distant and n not in unprobed}
-        if identifiability is not None and (distant or unprobed):
-            identifiability = _with_far_offsets(identifiability, distant, unprobed)
+        if identifiability is not None and (distant or unprobed or partners):
+            identifiability = _with_far_offsets(identifiability, distant, unprobed, partners)
         if status == "converged" and undetermined:
             status = "not_determined"
         final = self.residuals(values)
@@ -492,15 +523,28 @@ class EngineFit:
         """Whether moving `name` to `far` raises χ² by less than 1, each quantity's part divided
         by its squared `noise` factor (`identifiability.scaled_rise`); None where neither that
         push nor the shorter ones of `_PROBE_FRACTIONS` can be evaluated."""
+        return EngineFit._unseen_move(whitened, values, {name: far}, noise)
+
+    @staticmethod
+    def _unseen_move(
+        whitened: Callable[[Mapping[str, float]], dict[Quantity, np.ndarray]],
+        values: Mapping[str, float],
+        far: Mapping[str, float],
+        noise: Mapping[Quantity, float],
+    ) -> bool | None:
+        """`_unseen` for a joint move of every parameter in `far` to its value there, each the same
+        fraction of the way."""
         try:
             here = whitened(values)
         except (OutsideDomain, ArithmeticError, ValueError):
             return None
         if not all(np.all(np.isfinite(r)) for r in here.values()):
             return None
-        start = float(values[name])
         for fraction in _PROBE_FRACTIONS:
-            moved = {**values, name: start + fraction * (far - start)}
+            moved = {
+                **values,
+                **{n: float(values[n]) + fraction * (v - float(values[n])) for n, v in far.items()},
+            }
             try:
                 there = whitened(moved)
             except (OutsideDomain, ArithmeticError, ValueError):
@@ -577,14 +621,19 @@ __all__ = ["ALGORITHM", "MAX_STARTS", "EngineFit", "check_engine_options", "unit
 
 
 def _with_far_offsets(
-    found: Identifiability, distant: Sequence[str], unprobed: Sequence[str]
+    found: Identifiability,
+    distant: Sequence[str],
+    unprobed: Sequence[str],
+    partners: Sequence[str] = (),
 ) -> Identifiability:
-    """`found`, with each offset the data do not see not determined and each one whose probe
-    failed not assessed, neither with a standard error, as the parameter statuses say."""
+    """`found`, with each offset the data do not see not determined, each one whose probe
+    failed not assessed and each partner of a parameter at its bound not determined, none with a
+    standard error, as the parameter statuses say."""
     by_parameter = dict(found.by_parameter)
     cases: tuple[tuple[Sequence[str], Identification, IdentificationReason], ...] = (
         (distant, "not_determined", "band_unseen"),
         (unprobed, "not_assessed", "band_probe_failed"),
+        (partners, "not_determined", "partner_at_bound"),
     )
     for names, identification, reason in cases:
         for name in names:

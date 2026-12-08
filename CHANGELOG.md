@@ -8,6 +8,35 @@
   step objectives, not this χ². The compensated-data corner that still reads
   as converged shows χ²/dof in the hundreds, Fe2VAl S+ρ+R_H about 3 × 10⁶.
   The API gains `diagnostics.stated_errors`.
+- Explicit DPB fits may put E_F anywhere within ±38000 K of band 1, the
+  band-offset range plus 3000 K, instead of ±3000 K, and their C and D, each
+  band's τ_ac/τ_dis at 300 K, range from 10⁻³ to 10³
+  instead of 0.5–2 (D34). In a two-band comparison of the example samples
+  (2026-12-07; own fitter, website and desktop with the same gap windows),
+  ±3000 K kept n-type samples with a gap above 0.26 eV out of their
+  conduction band (Si:P: χ²/dof 161 at the iteration limit, 3.3 with E_F at the
+  CB edge), and 0.5–2 kept both mechanisms in both bands where the data want
+  one band purely acoustic or purely disordered: on one common objective,
+  Fe₂VAl acPhDis 7.3 against 1.5 and BiCuSeO 856–874 3.0–7.4 against
+  0.14–1.7. Under acPh, where no C or D applies, the engine reached the
+  independent fitter's minimum within 20 % in 69 of 76 fits. Legacy DPB keeps
+  the desktop's C and D. A value at either end is reported at its bound, as
+  before. A band 1 more than 15 k_B·T_max from E_F on its empty side, as in an
+  n-type fit with E_F in the
+  conduction band, is probed like band 2: E_F and the offset move together
+  100 k_B·T_max further, and both are reported not determined if χ² rises by
+  less than 1, each quantity scaled as its errors are. Where C ends at its
+  upper bound with 300 K·C above 10 T_max, band 1 fixes only A/C, so A is
+  reported not determined (`partner_at_bound`), and so is B, since band 2's σ
+  goes with A·B; with D there, B is. This holds for SPB acPhDis too (A with C).
+  With B free, just inside the bound the assessment already finds them not
+  determined; with B held, A can be fixed by band 2 and the rule is cautious. Known
+  limit: on noise-free p-type acPhDis data with C = 10³, D = 10⁻³ the engine
+  settles at E_F 34900 K inside band 1 with a 35000 K band overlap (χ²/dof
+  5.5), where the true point is inside the bounds and fits to χ² 0 from a
+  narrower E_F box. How deep E_F may lie in a band depends on the material, so
+  no limit is built in: narrow the E_F bounds to the expected range, as for the
+  gap (decided 2026-12-08).
 
 - A verified fit with more than one quantity (legacy DPB, and SPB or
   explicit DPB on the verified method) whose stages undo one another is
