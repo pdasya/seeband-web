@@ -32,6 +32,7 @@ import {
   type ParameterDescription,
 } from "@/model/parameters";
 import { BoundsEditor } from "@/model/BoundsEditor";
+import { fitAssumptions } from "@/model/fitAssumptions";
 import {
   fitModeOf,
   modelLabel,
@@ -340,6 +341,15 @@ export function ParametersPanel() {
   const values =
     mode === undefined ? {} : parameterValues(mode, saved[mode.id], selection);
   const fermiLimit = useFermiLimit(mode, values, selection);
+  // A fitted parameter's control spans the bounds a fit uses, the user's or the description's, as
+  // the desktop range of a control can be far inside them, so a fit could end past its slider.
+  const fitRanges = new Map(
+    mode === undefined
+      ? []
+      : fitAssumptions({ selection, customBounds }, mode).bounds.map(
+          ({ parameter, bounds }) => [parameter.name, bounds] as const,
+        ),
+  );
   // Said after a change of model, as values that follow from the other model are easy to miss.
   const notice =
     carried === null
@@ -378,9 +388,7 @@ export function ParametersPanel() {
               disabled={active}
               parameter={withCustomRange(
                 parameter,
-                parameter.role === "fitted" && parameter.bounds_editable
-                  ? customBounds[mode.id]?.[parameter.name]
-                  : undefined,
+                fitRanges.get(parameter.name),
               )}
               value={values[parameter.name] ?? parameter.core_range.default}
               limit={parameter.name === "fermi_energy" ? fermiLimit : null}

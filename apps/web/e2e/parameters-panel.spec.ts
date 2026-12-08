@@ -158,8 +158,8 @@ test("a typed value counts on leaving the field, and moves the slider", async ({
   await expect(field(page, "Eg")).toHaveValue("0,12");
 });
 
-// Beyond ±0,26 eV, the range of ±3000 K as it shows.
-for (const typed of ["0,27", "-0,27", "", "abc", "1,2,3"]) {
+// Beyond ±1,03 eV, the fit bounds of ±12000 K as they show.
+for (const typed of ["1,04", "-1,04", "", "abc", "1,2,3"]) {
   test(`"${typed}" is refused, says why, and keeps the last value`, async ({
     page,
   }) => {
@@ -172,7 +172,7 @@ for (const typed of ["0,27", "-0,27", "", "abc", "1,2,3"]) {
 
     await expect(field(page, "Eg")).toHaveAttribute("aria-invalid", "true");
     await expect(page.getByRole("alert")).toContainText(
-      "Eg: enter a number from -0,26 to 0,26",
+      "Eg: enter a number from -1,03 to 1,03",
     );
     expect(await stored(page, "dpb_s_rho")).toEqual({
       band_gap: 580.225906078,
@@ -203,8 +203,8 @@ test("numbers show a decimal comma, and take a comma or a point", async ({
   await open(page);
 
   await expect(field(page, "m₂/m₁")).toHaveValue("1,01");
-  await expect(page.getByText("0,9", { exact: true })).toBeVisible();
-  await expect(page.getByText("1,1", { exact: true })).toBeVisible();
+  // Eg's slider ends at its fit bound of 12000 K.
+  await expect(page.getByText("1,03", { exact: true })).toBeVisible();
 
   await field(page, "Eg").fill("0,12");
   await field(page, "Eg").blur();
@@ -255,10 +255,11 @@ test("the keyboard moves by the description's step", async ({ page }) => {
   await slider(page, "A").press("Shift+PageUp");
   await expect(field(page, "A")).toHaveValue("49000");
   await slider(page, "A").press("PageDown");
+  // The ends are the fit bounds, 0.1 to 10⁷ S/m.
   await slider(page, "A").press("Home");
-  await expect(field(page, "A")).toHaveValue("0");
+  await expect(field(page, "A")).toHaveValue("0,1");
   await slider(page, "A").press("End");
-  await expect(field(page, "A")).toHaveValue("1000000");
+  await expect(field(page, "A")).toHaveValue("10000000");
 });
 
 test("a value between steps stays, and a step moves on from it", async ({
@@ -299,11 +300,12 @@ test("dragging moves by whole control units, not by the step", async ({
 
   await page.mouse.click(box.x + box.width * 0.4, box.y + box.height / 2);
 
-  // With its step of 1 as a grid, only 0.5, 1.5 and so on could be reached.
+  // About 4.06 over the fit bounds of 0.1 to 10. With its step of 1 as a grid, only 0.1, 1.1 and
+  // so on could be reached.
   const value = Number((await field(page, "G").inputValue()).replace(",", "."));
-  expect(value).not.toBe(1);
-  expect(value).toBeGreaterThan(1);
-  expect(value).toBeLessThan(1.2);
+  expect(value).not.toBe(4.1);
+  expect(value).toBeGreaterThan(3.9);
+  expect(value).toBeLessThan(4.09);
   expect(value * 100).toBeCloseTo(Math.round(value * 100), 6);
 });
 
