@@ -86,18 +86,27 @@ def test_legacy_fit_of_compensated_data_stops_instead_of_failing():
     # must stop with finite values and the mass floor, and say what it is. Before D33 the S stage
     # removed band 2 (m_eff -> 0), where R_H is not finite, and the fit failed.
     assert result.status in ("converged", "stalled", "iteration_limit")
+    assert result.diagnostics is not None
+    assert result.diagnostics.termination in (
+        "conditional_stage_optima",
+        "derivative_search_stall",
+        "cycle_or_stall",
+        "stages_conflict",
+        "evaluation_budget",
+        "sweep_budget",
+    )
     assert all(np.isfinite(value) for value in result.parameters.values())
-    if result.status == "converged":
-        fermi, gap = result.parameters["fermi_energy"], result.parameters["band_gap"]
-        if 0.0 <= fermi <= gap:
-            # On the plateau: the data do not place E_F, and the result says so.
-            assert "fermi_energy_in_gap" in result.known_issues
-            assert result.parameter_status["fermi_energy"] in ("not_determined", "at_bound")
-        else:
-            # Off the plateau, the stages hold one another at bounds, and the result says so.
-            assert result.diagnostics is not None
-            assert {"band_gap", "fermi_energy"} & set(result.at_bounds)
-            assert result.diagnostics.bound_limited
+    fermi, gap = result.parameters["fermi_energy"], result.parameters["band_gap"]
+    on_plateau = result.parameters["m_eff"] > 0 and gap > 0 and 0.0 <= fermi <= gap
+    if on_plateau:
+        # The data do not place E_F, and the result says so, whatever stopped the fit.
+        assert "fermi_energy_in_gap" in result.known_issues
+    if result.status == "converged" and on_plateau:
+        assert result.parameter_status["fermi_energy"] in ("not_determined", "at_bound")
+    elif result.status == "converged":
+        # Off the plateau, the stages hold one another at bounds, and the result says so.
+        assert {"band_gap", "fermi_energy"} & set(result.at_bounds)
+        assert result.diagnostics.bound_limited
     assert abs(result.parameters["m_eff"]) >= LEGACY_MASS_RATIO_FLOOR
 
 

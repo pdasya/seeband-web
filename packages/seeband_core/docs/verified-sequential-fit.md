@@ -244,15 +244,22 @@ parameters, so a later stage can move a shared quantity, such as B, where an ear
 fits much worse, and the next sweep can settle there with every stage conditionally optimal.
 At the end of each sweep the fit therefore keeps χ² over every quantity under the documented
 default errors (5 % S and ρ, 10 % R_H, the engine's floors, σ from the data so every sweep has
-the same σ; a quantity measured as 0 at every point has no scale and is left out). An audited
-end whose χ² is above 2 × the best earlier sweep end, plus 1, is reported `stalled` with the
-reason `stages_conflict`, not `converged` (Illia, 2026-12-08). On 153 legacy DPB fits of the
-Examples from the default start this changed 6: Fe2VAl S, ρ and R_H under all three laws, and
-BCSO 856, 858 and 873 S and ρ under acPhDis. The rule compares sweeps only: a fit that settles
-in a poor conditional optimum from its first audited sweep is still `converged`, as on the
-compensated sample of `test_model_limits`, where starts 1e-10 apart end on the S and R_H
-plateau, in a corner at the bounds, stalled or at the iteration limit. The χ² values say how
-far such a fit is from the data.
+the same σ; S always has its 1 µV/K floor, and a ρ or R_H measured as 0 at every point has no
+scale and is left out). An audited end whose χ² is above 2 × the best earlier sweep end, plus
+1, is reported `stalled` with the reason `stages_conflict`, not `converged`, with the last
+sweep's values (Illia, 2026-12-08). The check applies to every verified fit with more than one
+quantity, SPB and explicit DPB as well as legacy DPB.
+
+It says only that a later sweep undid an earlier, better one, not that the earlier one fitted:
+on Fe2VAl with S, ρ and R_H the best sweep still misses S by a median factor of about 2.6, and
+the stalled BCSO 856 fit (S 5 %, ρ 17 %) is closer to its data than some fits that stay
+`converged` (BCSO 859 under dis, χ² ≈ 1.5 × 10⁶). The factor 2 is on total χ², independent of
+the number of points, and awaits a physicist's confirmation. On 153 legacy DPB fits of the
+Examples from the default start the check changed 6: Fe2VAl S, ρ and R_H under all three laws,
+and BCSO 856, 858 and 873 S and ρ under acPhDis; the recorded golden D1 call on Fe2VAl changed
+too. A fit that settles in a poor conditional optimum from its first audited sweep is still
+`converged`, as on the compensated sample of `test_model_limits`, where starts 1e-10 apart end
+on the S and R_H plateau, in a corner at the bounds, stalled or at the iteration limit.
 
 On #265's start and bounds matrix, the displaced ionized fits now converge to truth within
 5.5 × 10⁻⁷ in 4 to 11 sweeps, where all eight had stopped at a budget up to 36 % off. acPhDis

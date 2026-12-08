@@ -2,15 +2,19 @@
 
 ## Unreleased
 
-- A verified (legacy DPB) fit whose stages undo one another is reported
-  stalled (`stages_conflict`) instead of converged: at the end of each sweep
-  the fit keeps χ² over all quantities under the documented 5/5/10 % errors,
-  and an audited end more than 2× the best earlier sweep end (plus 1) is not
-  a fit of the data. On the Examples (153 legacy DPB fits from the default
-  start) this changed 6 results: Fe2VAl S+ρ+R_H under acPh, dis and acPhDis,
-  and BCSO 856, 858 and 873 S+ρ under acPhDis. The compensated-data test now
-  accepts every outcome its rounding-sensitive fit can reach and checks what
-  each must report.
+- A verified fit with more than one quantity (legacy DPB, and SPB or
+  explicit DPB on the verified method) whose stages undo one another is
+  reported stalled (`stages_conflict`) instead of converged, with the last
+  sweep's values: at the end of each sweep the fit keeps χ² over all
+  quantities under the documented 5/5/10 % errors, and an audited end more
+  than 2× the best earlier sweep end (plus 1) means a later sweep undid a
+  better one. On the Examples (153 legacy DPB fits from the default start)
+  this changed 6 results: Fe2VAl S+ρ+R_H under acPh, dis and acPhDis, and
+  BCSO 856, 858 and 873 S+ρ under acPhDis; the recorded golden D1 call on
+  Fe2VAl changed too. A fit that settles poorly from its first sweep is still
+  converged. The compensated-data test accepts each outcome its
+  rounding-sensitive fit reaches, with a named stop reason, and checks the
+  E_F-in-gap issue on the plateau and the active bounds off it.
 
 - Verified-fit standard errors (legacy DPB, and SPB or explicit DPB fitted
   with the verified method) use the documented default errors (5 % S and ρ,

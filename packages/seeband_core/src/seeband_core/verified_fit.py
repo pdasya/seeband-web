@@ -1533,8 +1533,10 @@ class _StageConflict:
     conditional optimum and the data as a whole badly missed. At the end of each sweep this keeps
     χ² over every quantity under the documented default errors (`fit_engine.error_model`, σ from
     the data, so the same σ for every sweep), and a settled end is undone when its χ² is above
-    `STAGE_CONFLICT_RATIO` times the best earlier sweep end, plus 1. A quantity measured as exactly
-    0 at every point has no error scale and is left out.
+    `STAGE_CONFLICT_RATIO` times the best earlier sweep end, plus 1. The fit then returns the last
+    sweep's values, as a stalled result. S always has its absolute floor; a ρ or R_H measured as
+    exactly 0 at every point has no error scale and is left out. Every verified fit with more than
+    one quantity has the check, SPB and explicit DPB as well as legacy DPB.
     """
 
     def __init__(self, engine: _Engine) -> None:
@@ -1562,11 +1564,10 @@ class _StageConflict:
             self.ends.append(self.chi2(values))
 
     def undone(self) -> bool:
-        if len(self.ends) < 2:
+        earlier = [c for c in self.ends[:-1] if np.isfinite(c)]
+        if not earlier or not np.isfinite(self.ends[-1]):
             return False
-        best = min(self.ends[:-1])
-        end = self.ends[-1]
-        return bool(np.isfinite(end)) and end > STAGE_CONFLICT_RATIO * best + 1.0
+        return self.ends[-1] > STAGE_CONFLICT_RATIO * min(earlier) + 1.0
 
 
 def fitted_bounds(request: FitRequest, mode: FitMode) -> dict[str, Bounds]:
