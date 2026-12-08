@@ -117,7 +117,7 @@ export function fitRequest(
   }
 
   const measurements: FitRequest["measurements"] = {};
-  // Interpolated points are not independent measurements: the shared engine counts each quantity
+  // Interpolated points are not independent measurements: both fit methods count each quantity
   // as its measured points in the range.
   const measuredPoints: Partial<Record<Quantity, number>> = {};
   const notInterpolated: Quantity[] = [];
@@ -202,8 +202,7 @@ export function fitRequest(
           }),
       extrapolated,
       measurements,
-      ...(algorithm === "fit-engine-v1" &&
-      Object.keys(measuredPoints).length > 0
+      ...(Object.keys(measuredPoints).length > 0
         ? { measured_points: measuredPoints }
         : {}),
     },

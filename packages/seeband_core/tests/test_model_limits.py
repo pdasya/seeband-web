@@ -252,3 +252,97 @@ def test_a_verified_fit_reports_its_chi2_under_the_documented_errors():
     assert found.reduced_chi2 == pytest.approx(found.chi2 / 2)
     assert found.errors == {"seebeck": 0.05}
     assert _stated_error_chi2({"seebeck": np.array([np.nan, 0, 0])}, data, 1) is None
+
+
+def test_interpolated_data_count_as_their_measured_points_in_the_stated_chi2():
+    from seeband_core.verified_fit import _stated_error_chi2
+
+    # 12 interpolated points from 3 measured ones: each residual weighs 3/12, and the quantity
+    # counts as 3 points, as in the engine. χ²/dof is then not inflated by interpolating.
+    t = np.linspace(100.0, 400.0, 12)
+    data = {"seebeck": (t, np.full(12, 100e-6)), "resistivity": (t, np.full(12, 1e-5))}
+    curves = {"seebeck": np.full(12, 105e-6), "resistivity": np.full(12, 1e-5)}
+    every = _stated_error_chi2(curves, data, 2)
+    counted = _stated_error_chi2(curves, data, 2, {"seebeck": 3, "resistivity": 3})
+    assert every is not None and counted is not None
+    assert counted.points_counted == {"seebeck": 3, "resistivity": 3}
+    assert counted.dof == 4
+    assert counted.chi2 == pytest.approx(every.chi2 * 3 / 12)
+    # More measured points than sent count as the points sent.
+    assert _stated_error_chi2(curves, data, 2, {"seebeck": 50}).points_counted["seebeck"] == 12
+
+
+def test_a_verified_fit_counts_its_chi2_on_its_final_curves_less_held_parameters():
+    mode = registry.get("dpb").describe().fit_mode("dpb_s_rho")
+    truth = default_start(mode) | {"m_eff": 1.5, "band_gap": 1500.0, "A": 5e4}
+    made = partial_curve(DpbModel(), CurveRequest("dpb_s_rho", truth, 100, 400, 16, "acPh"))[0]
+    t = made.temperature_k
+    # A 3 % misfit on alternate points keeps χ² away from 0.
+    wobble = 1 + 0.03 * (-1.0) ** np.arange(len(t))
+    data = {
+        "seebeck": Measurement(t, made.curves["seebeck_v_per_k"] * wobble),
+        "resistivity": Measurement(t, made.curves["resistivity_ohm_m"] / wobble),
+    }
+    measured = {"seebeck": 8, "resistivity": 8}
+    with np.errstate(all="ignore"):
+        result = DpbModel().fit(
+            FitRequest(
+                "dpb_s_rho",
+                data,
+                default_start(mode),
+                scattering="acPh",
+                held=frozenset({"B"}),
+                measured_points=measured,
+            )
+        )
+    assert result.diagnostics is not None
+    stated = result.diagnostics.stated_errors
+    assert stated is not None
+    # m_eff, band_gap, fermi_energy and A are fitted; B is held.
+    assert stated.dof == 16 - 4
+    final = partial_curve(
+        DpbModel(), CurveRequest("dpb_s_rho", result.parameters, 100, 400, 16, "acPh")
+    )[0].curves
+    from seeband_core.verified_fit import _stated_error_chi2
+
+    again = _stated_error_chi2(
+        {"seebeck": final["seebeck_v_per_k"], "resistivity": final["resistivity_ohm_m"]},
+        {q: (m.temperature_k, m.values) for q, m in data.items()},
+        4,
+        measured,
+    )
+    assert again is not None
+    assert stated.chi2 > 1
+    assert stated.chi2 == pytest.approx(again.chi2, rel=1e-6)
+
+
+def test_interpolated_data_do_not_shrink_a_verified_fits_standard_errors():
+    # The same curve sent as 32 points, once as 32 measured and once as 8 measured points
+    # interpolated: counted as 8, each standard error grows by about sqrt(32/8) = 2.
+    mode = registry.get("dpb").describe().fit_mode("dpb_s_rho")
+    truth = default_start(mode) | {"m_eff": 1.5, "band_gap": 1500.0, "A": 5e4}
+    made = partial_curve(DpbModel(), CurveRequest("dpb_s_rho", truth, 100, 400, 32, "acPh"))[0]
+    t = made.temperature_k
+    wobble = 1 + 0.03 * (-1.0) ** np.arange(len(t))
+    data = {
+        "seebeck": Measurement(t, made.curves["seebeck_v_per_k"] * wobble),
+        "resistivity": Measurement(t, made.curves["resistivity_ohm_m"] / wobble),
+    }
+    errors = []
+    for measured in (None, {"seebeck": 8, "resistivity": 8}):
+        with np.errstate(all="ignore"):
+            result = DpbModel().fit(
+                FitRequest(
+                    "dpb_s_rho",
+                    data,
+                    default_start(mode),
+                    scattering="acPh",
+                    held=frozenset({"B"}),
+                    measured_points=measured,
+                )
+            )
+        assert result.status == "converged"
+        found = result.diagnostics.identifiability
+        errors.append(found.by_parameter["A"].standard_error)
+    assert errors[0] is not None and errors[1] is not None
+    assert errors[1] == pytest.approx(2 * errors[0], rel=0.25)

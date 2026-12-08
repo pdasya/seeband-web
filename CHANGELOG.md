@@ -7,7 +7,10 @@
   (σ from the measured values) and a sentence that the fit minimised its own
   step objectives, not this χ². The compensated-data corner that still reads
   as converged shows χ²/dof in the hundreds, Fe2VAl S+ρ+R_H about 3 × 10⁶.
-  The API gains `diagnostics.stated_errors`.
+  The API gains `diagnostics.stated_errors`. The verified method now takes
+  `measured_points` too: interpolated data count as their measured points in
+  that χ², the standard errors and the band 2 probe, as on the engine, where
+  before every interpolated point counted and the errors were too small.
 - Explicit DPB fits may put E_F anywhere within ±38000 K of band 1, the
   band-offset range plus 3000 K, instead of ±3000 K, and their C and D, each
   band's τ_ac/τ_dis at 300 K, range from 10⁻³ to 10³

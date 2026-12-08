@@ -995,22 +995,24 @@ export interface components {
          *     `held` names fitted parameters to keep at their start values: the fit finds only the others.
          *     A name the mode does not fit, for the scattering type, or every fitted parameter, is refused.
          *
-         *     SPB and explicit DPB fit with `verified-sequential-v2`, the default, or `fit-engine-v1`;
-         *     legacy DPB with the first only. Three bands, `model` `tpb` with `band_composition_v1`, fit
-         *     with `fit-engine-v1` only. The engine solves one
-         *     bounded least-squares problem over every quantity of the mode, each residual divided by the
-         *     stated error of its point. The error is relative by default, `relative_errors` (S 0.05,
-         *     rho 0.05, R_H 0.10 of the model's value, added in quadrature to an absolute floor: 1 µV/K for
-         *     S, 2 % of the largest |R_H|, and 1 % of the largest magnitude times ε); a quantity left out
-         *     takes its default. These errors are treated as independent on every point. With interpolated
-         *     data, `measured_points` gives each quantity's measured point count in the range, and the fit
-         *     counts the quantity as that many points. `error_scales` instead gives absolute errors in SI
-         *     units, for every quantity of the mode. The engine refines the researcher's start and `starts`
-         *     Latin-hypercube points (default 8, seed `seed`, default 1) within one time budget of `budget_s`
-         *     seconds (default 150), and reports `budget_reached` with the best point reached when it runs
-         *     out. `accepted` records the error model, budget, starts and seed; `diagnostics.engine` holds
-         *     χ², χ²/dof, residual runs per quantity, the start counts, and other minima within the stated
-         *     Δχ². Other algorithms take none of these. A fit on the engine has no stability diagnostics.
+         *     SPB and explicit DPB fit with `verified-sequential-v2`, the default, or `fit-engine-v1`; legacy
+         *     DPB with the first only. Three bands, `model` `tpb` with `band_composition_v1`, fit with
+         *     `fit-engine-v1` only. The engine solves one bounded least-squares problem over every quantity of
+         *     the mode, each residual divided by the stated error of its point. The error is relative by
+         *     default, `relative_errors` (S 0.05, rho 0.05, R_H 0.10 of the model's value, added in quadrature
+         *     to an absolute floor: 1 µV/K for S, 2 % of the largest |R_H|, and 1 % of the largest magnitude
+         *     times ε); a quantity left out takes its default. These errors are treated as independent on
+         *     every point. With interpolated data, `measured_points` gives each quantity's measured point
+         *     count in the range, and the fit counts the quantity as that many points;
+         *     `verified-sequential-v2` takes it too, for its identifiability check and
+         *     `diagnostics.stated_errors`. `error_scales` instead gives absolute errors in SI units, for every
+         *     quantity of the mode. The engine refines the researcher's start and `starts` Latin-hypercube
+         *     points (default 8, seed `seed`, default 1) within one time budget of `budget_s` seconds (default
+         *     150), and reports `budget_reached` with the best point reached when it runs out. `accepted`
+         *     records the error model, budget, starts and seed; `diagnostics.engine` holds χ², χ²/dof,
+         *     residual runs per quantity, the start counts, and other minima within the stated Δχ². Other
+         *     algorithms take none of these but `measured_points`. A fit on the engine has no stability
+         *     diagnostics.
          * @example {
          *       "band_1_degeneracy": 1,
          *       "band_2_degeneracy": 1,
@@ -2396,9 +2398,11 @@ export interface components {
          *     after its fit: a curve far from the data would otherwise widen its own errors, capping each
          *     point near (1/ε)². The errors are treated as independent on every point. A ρ or R_H measured
          *     as 0 at every point has no error scale and is left out of every other field; `left_out` names
-         *     it. `dof` is the number of
-         *     points counted less the number of fitted parameters, including any at a bound;
-         *     `reduced_chi2` is None without degrees of freedom.
+         *     it. `points_counted` holds each quantity's points as counted: with interpolated data and
+         *     `FitRequest.measured_points`, min(n, m) of n interpolated points from m measured ones, each
+         *     residual weighing m/n in χ² as in the engine. `dof` is the number of points counted less the
+         *     number of fitted parameters, including any at a bound; `reduced_chi2` is None without degrees
+         *     of freedom.
          */
         StatedErrorChi2: {
             /** Errors */
@@ -2424,6 +2428,10 @@ export interface components {
              * @default []
              */
             left_out?: ("seebeck" | "resistivity" | "hall")[];
+            /** Points Counted */
+            points_counted?: {
+                [key: string]: number;
+            };
         };
         /**
          * SubRangeFit

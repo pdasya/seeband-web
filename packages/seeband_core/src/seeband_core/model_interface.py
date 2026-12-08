@@ -593,9 +593,11 @@ class StatedErrorChi2:
     after its fit: a curve far from the data would otherwise widen its own errors, capping each
     point near (1/ε)². The errors are treated as independent on every point. A ρ or R_H measured
     as 0 at every point has no error scale and is left out of every other field; `left_out` names
-    it. `dof` is the number of
-    points counted less the number of fitted parameters, including any at a bound;
-    `reduced_chi2` is None without degrees of freedom.
+    it. `points_counted` holds each quantity's points as counted: with interpolated data and
+    `FitRequest.measured_points`, min(n, m) of n interpolated points from m measured ones, each
+    residual weighing m/n in χ² as in the engine. `dof` is the number of points counted less the
+    number of fitted parameters, including any at a bound; `reduced_chi2` is None without degrees
+    of freedom.
     """
 
     errors: Mapping[Quantity, float]
@@ -605,6 +607,7 @@ class StatedErrorChi2:
     reduced_chi2: float | None
     chi2_by_quantity: Mapping[Quantity, float]
     left_out: tuple[Quantity, ...] = ()
+    points_counted: Mapping[Quantity, int] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
