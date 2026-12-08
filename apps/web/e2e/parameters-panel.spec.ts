@@ -49,16 +49,16 @@ test("starts with the mode's parameters, defaults and ranges", async ({
   await expect(field(page, "EF")).toHaveValue("-0,01");
   await expect(field(page, "A")).toHaveValue("40000");
   await expect(field(page, "B")).toHaveValue("1");
-  // ±3000 K.
+  // The legacy E_F fit bounds, ±0.3 eV (±3481.35 K), which the slider follows.
   await expect(slider(page, "EF")).toHaveAttribute(
     "aria-valuemin",
-    "-0.25851999786435537",
+    "-0.2999995315216912",
   );
   await expect(slider(page, "EF")).toHaveAttribute(
     "aria-valuemax",
-    "0.25851999786435537",
+    "0.2999995315216912",
   );
-  await expect(page.getByText("-0,26", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("-0,3", { exact: true }).first()).toBeVisible();
   await expect(field(page, "EF")).toHaveAccessibleDescription(
     "Fermi energy at T = 0, in eV",
   );
@@ -224,7 +224,7 @@ test("a message about a number is tied to its field", async ({ page }) => {
   await field(page, "EF").blur();
 
   await expect(field(page, "EF")).toHaveAccessibleDescription(
-    /Fermi energy.*enter a number from -0,26 to 0,26/,
+    /Fermi energy.*enter a number from -0,3 to 0,3/,
   );
 });
 
