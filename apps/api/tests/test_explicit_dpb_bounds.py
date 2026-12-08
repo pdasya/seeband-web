@@ -128,7 +128,7 @@ def test_an_n_type_wide_gap_fit_reaches_its_conduction_band(client: TestClient) 
 @pytest.mark.xfail(
     strict=True,
     reason="Known limit (D34 reviews): the wide E_F box lets the engine settle in a deep "
-    "band-overlap basin; a penalty wall at 3000 K trapped the search instead, so it is open",
+    "band-overlap basin; how deep E_F may lie is material-specific, so no limit is built in",
 )
 def test_a_mixed_scattering_fit_keeps_fermi_energy_out_of_deep_band_overlap(client):
     # Noise-free p-type data with band 1 purely disordered and band 2 purely acoustic. The engine

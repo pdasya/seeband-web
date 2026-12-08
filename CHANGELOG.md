@@ -27,7 +27,9 @@
   limit: on noise-free p-type acPhDis data with C = 10³, D = 10⁻³ the engine
   settles at E_F 34900 K inside band 1 with a 35000 K band overlap (χ²/dof
   5.5), where the true point is inside the bounds and fits to χ² 0 from a
-  narrower E_F box.
+  narrower E_F box. How deep E_F may lie in a band depends on the material, so
+  no limit is built in: narrow the E_F bounds to the expected range, as for the
+  gap (decided 2026-12-08).
 
 - Verified-fit standard errors (legacy DPB, and SPB or explicit DPB fitted
   with the verified method) use the documented default errors (5 % S and ρ,
