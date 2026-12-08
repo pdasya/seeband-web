@@ -598,7 +598,14 @@ The app fits SPB, explicit DPB and TPB with `fit-engine-v1`, and legacy DPB
 API's default. The verified method fits each stage by least squares
 in the order above, solves the conductivity or Hall amplitude exactly for the
 other parameters, works in public R throughout, and checks at the end that no
-stage refit improves the result. The desktop's legacy fitting loop,
+stage refit improves the result. Each stage then sits at its own optimum, which
+is not a fit of all the data together: when the last sweep ends with χ² under
+the documented default errors above twice the best earlier sweep end, plus 1,
+a later sweep has undone an earlier, better one, and the fit is reported as
+stalled (`stages_conflict`) with the last sweep's values, not converged. This
+holds for every verified fit with more than one quantity. It does not say the
+earlier sweep fitted the data, and a fit that settles poorly from its first
+sweep is still reported converged. The desktop's legacy fitting loop,
 `legacy-sequential-v1`, was removed. See
 [verified sequential fitting](https://github.com/pdasya/seeband-web/blob/main/packages/seeband_core/docs/verified-sequential-fit.md).
 

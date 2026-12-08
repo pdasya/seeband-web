@@ -752,6 +752,8 @@ export const STRINGS = {
       terminationReasons: {
         conditional_stage_optima: "Conditional stage optima reached",
         cycle_or_stall: "Cycle or stall detected",
+        stages_conflict:
+          "The fit steps undo each other: the last sweep fits the data as a whole much worse than an earlier one did. The values shown are the last sweep's",
         derivative_search_stall:
           "A better trial could not pass derivative validation",
         non_finite_prediction:

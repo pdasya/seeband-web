@@ -1147,11 +1147,14 @@ def test_recorded_d1_small_mass_point_has_validated_nonzero_log_derivative():
     assert np.linalg.norm(jac[:, 0] - independent) / np.linalg.norm(independent) < 1e-3
 
 
-def test_recorded_d1_verified_converges_without_establishing_residual_adequacy():
+def test_recorded_d1_verified_stages_undo_each_other_without_residual_adequacy():
+    # Every stage ends at its conditional optimum, but the last sweep's χ² under the documented
+    # errors is about 1e11 against 4e4 after the first: R_H is missed by over 9000×. Before the
+    # stage-conflict check (2026-12-08) this read as converged.
     result = DpbModel().fit(_recorded_d1_request())
-    assert result.status == "converged"
-    assert result.diagnostics.stage_consistent
-    assert result.diagnostics.termination == "conditional_stage_optima"
+    assert result.status == "stalled"
+    assert not result.diagnostics.stage_consistent
+    assert result.diagnostics.termination == "stages_conflict"
     assert result.diagnostics.evaluations < 1000
     assert result.parameters["m_eff"] == pytest.approx(0.002540814, rel=2e-4)
     assert result.parameters["band_gap"] == pytest.approx(2377.275, rel=2e-4)
