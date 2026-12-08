@@ -599,9 +599,10 @@ test("Reset restores the default bounds with the values", async ({ page }) => {
   await page.getByRole("button", { name: "Reset" }).click();
 
   await expect(row(page, "Eg")).toContainText("-1,03 … 1,03");
+  // The slider spans the default bounds again, 12000 K.
   await expect(slider(page, "Eg")).toHaveAttribute(
     "aria-valuemax",
-    "0.25851999786435537",
+    "1.0340799914574215",
   );
   await openEditor(page);
   await expect(lower(page, "Eg")).toHaveValue("-1,03");
