@@ -222,8 +222,16 @@ def test_a_legacy_fit_whose_stages_undo_each_other_is_not_converged():
         data[q] = Measurement(table[:, 0], table[:, 1])
     mode = registry.get("dpb").describe().fit_mode("dpb_s_rho_rh")
     with np.errstate(all="ignore"):
+        # E_F within ±3000 K, the default bound when the conflict was found: with the wider
+        # ±0.3 eV of #362 this start reaches a fit of S and ρ instead.
         result = DpbModel().fit(
-            FitRequest("dpb_s_rho_rh", data, default_start(mode), scattering="acPh")
+            FitRequest(
+                "dpb_s_rho_rh",
+                data,
+                default_start(mode),
+                {"fermi_energy": Bounds(-3000.0, 3000.0)},
+                scattering="acPh",
+            )
         )
     assert result.status == "stalled"
     assert result.diagnostics is not None

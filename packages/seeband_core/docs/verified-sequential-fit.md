@@ -255,7 +255,7 @@ on Fe2VAl with S, ρ and R_H the best sweep still misses S by a median factor of
 the stalled BCSO 856 fit (S 5 %, ρ 17 %) is closer to its data than some fits that stay
 `converged` (BCSO 859 under dis, χ² ≈ 1.5 × 10⁶). The factor 2 is on total χ², independent of
 the number of points, and awaits a physicist's confirmation. On 153 legacy DPB fits of the
-Examples from the default start the check changed 6: Fe2VAl S, ρ and R_H under all three laws,
+Examples from the default start, with E_F then bounded to ±3000 K, the check changed 6: Fe2VAl S, ρ and R_H under all three laws,
 and BCSO 856, 858 and 873 S and ρ under acPhDis; the recorded golden D1 call on Fe2VAl changed
 too. A fit that settles in a poor conditional optimum from its first audited sweep is still
 `converged`, as on the compensated sample of `test_model_limits`, where starts 1e-10 apart end
