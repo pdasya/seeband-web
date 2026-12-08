@@ -817,6 +817,8 @@ export const STRINGS = {
             "band too far from E_F for the data to see: moving it further out changes no curve beyond the noise",
           band_probe_failed:
             "band far from E_F, and moving it further out could not be calculated",
+          partner_at_bound:
+            "only its ratio with a crossover at its bound is fitted: the bound, not the data, sets it",
         },
         correlated: (first: string, second: string, value: string) =>
           `Correlation of ${first} and ${second}: ${value}`,

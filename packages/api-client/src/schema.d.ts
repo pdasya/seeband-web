@@ -2102,7 +2102,7 @@ export interface components {
              * Reasons
              * @default []
              */
-            reasons?: ("rank_deficient" | "error_above_100_percent" | "error_above_10_percent" | "error_above_half_bound_width" | "correlation_above_0_99" | "no_derivative" | "band_unseen" | "band_probe_failed")[];
+            reasons?: ("rank_deficient" | "error_above_100_percent" | "error_above_10_percent" | "error_above_half_bound_width" | "correlation_above_0_99" | "no_derivative" | "band_unseen" | "band_probe_failed" | "partner_at_bound")[];
             /** Standard Error */
             standard_error?: number | null;
             /** Relative Error */
