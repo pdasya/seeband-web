@@ -32,6 +32,13 @@
   no limit is built in: narrow the E_F bounds to the expected range, as for the
   gap (decided 2026-12-08).
 
+- A fitted parameter's slider spans the bounds the next fit uses, the user's or
+  the default fit bounds, instead of the desktop's control range. Since the
+  default bounds follow the physical ranges (D33), B and G are fitted in
+  0.1–10 and A in 0.1–10⁷ S/m, but their sliders still showed 0.9–1.1, 0.5–2
+  and 1000–10⁶, so a fit could end at its bound (B = 10) with the slider stuck
+  at 1.1. A value can now also be typed anywhere within those bounds.
+
 - Verified-fit standard errors (legacy DPB, and SPB or explicit DPB fitted
   with the verified method) use the documented default errors (5 % S and ρ,
   10 % R_H, with the engine's floors), scaled up by the residuals and never
