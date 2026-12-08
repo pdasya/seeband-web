@@ -560,6 +560,9 @@ class FitDiagnostics:
     held, by more than the stationarity tolerance. The fit stopped where the bound holds it, a
     conditional stage optimum, not necessarily the best fit inside the bounds. Other stages can
     get worse past the bound, and with noisy data noise alone can make a bound active.
+
+    `stated_errors` is χ² under the documented default errors for a verified fit that ended at
+    curves it could calculate (see `StatedErrorChi2`); None for the engine, which reports its own.
     """
 
     termination: str
@@ -575,6 +578,30 @@ class FitDiagnostics:
     identifiability: Identifiability | None = None
     bound_limited: tuple[str, ...] = ()
     engine: "EngineReport | None" = None
+    stated_errors: "StatedErrorChi2 | None" = None
+
+
+@dataclass(frozen=True)
+class StatedErrorChi2:
+    """χ² of a verified fit's returned curves under the documented default errors.
+
+    The verified method minimises its own stage objectives, not this χ²; it is reported so that its
+    results can be judged on the same scale as `fit-engine-v1`'s. `errors` holds ε of each quantity
+    and `error_floors` the absolute floor a in SI units, with σ² = (ε·y)² + a² (`fit_engine.
+    error_model`). σ is taken from the measured value y, not from the curve as the engine does
+    after its fit: a curve far from the data would otherwise widen its own errors, capping each
+    point near (1/ε)². The errors are treated as independent on every point. A ρ or R_H measured
+    as 0 at every point has no error scale and is left out of every field. `dof` is the number of
+    points counted less the number of fitted parameters, including any at a bound;
+    `reduced_chi2` is None without degrees of freedom.
+    """
+
+    errors: Mapping[Quantity, float]
+    error_floors: Mapping[Quantity, float]
+    chi2: float
+    dof: int
+    reduced_chi2: float | None
+    chi2_by_quantity: Mapping[Quantity, float]
 
 
 @dataclass(frozen=True)

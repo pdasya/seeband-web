@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Legacy DPB results (and any fit with the verified method) show the χ²/dof
+  tile that engine fits have, with χ² under the documented 5/5/10 % errors
+  (σ from the measured values) and a sentence that the fit minimised its own
+  step objectives, not this χ². The compensated-data corner that still reads
+  as converged shows χ²/dof in the hundreds, Fe2VAl S+ρ+R_H about 3 × 10⁶.
+  The API gains `diagnostics.stated_errors`.
+
 - A verified fit with more than one quantity (legacy DPB, and SPB or
   explicit DPB on the verified method) whose stages undo one another is
   reported stalled (`stages_conflict`) instead of converged, with the last

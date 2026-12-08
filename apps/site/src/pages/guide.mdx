@@ -292,7 +292,11 @@ tile gives χ² under the stated errors over its degrees of freedom. Well below 
 (under 0.5), the residuals are smaller than those errors, which are typical
 spreads, not this sample's noise; well above 1 (over 2), the model or those
 errors do not describe the data; in between, the residuals are about the size
-of the errors, which alone does not test the model. The parameters table gains
+of the errors, which alone does not test the model. A legacy DPB fit shows the
+same tile, under the documented errors (5 % of S and ρ, 10 % of $R_H$, σ from
+the measured values): the verified method minimised its own step objectives,
+not this χ², so the tile judges its result on the engine's scale without being
+what the fit aimed at. The parameters table gains
 a **± or range** column: one local standard error, conditional on the model,
 the stated errors and any held or bound parameters, or, where solutions
 disagree, the range of the value across them, marked "differs between

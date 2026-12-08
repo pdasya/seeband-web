@@ -605,7 +605,11 @@ a later sweep has undone an earlier, better one, and the fit is reported as
 stalled (`stages_conflict`) with the last sweep's values, not converged. This
 holds for every verified fit with more than one quantity. It does not say the
 earlier sweep fitted the data, and a fit that settles poorly from its first
-sweep is still reported converged. The desktop's legacy fitting loop,
+sweep is still reported converged. Every verified fit therefore also reports
+χ² under the documented default errors, with σ from the measured values, and
+χ²/dof with dof the points less the fitted parameters; a ρ or $R_H$ measured
+as 0 at every point has no error scale and is left out. The fit did not
+minimise this χ²: it puts the result on the engine's scale. The desktop's legacy fitting loop,
 `legacy-sequential-v1`, was removed. See
 [verified sequential fitting](https://github.com/pdasya/seeband-web/blob/main/packages/seeband_core/docs/verified-sequential-fit.md).
 

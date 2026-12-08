@@ -11,6 +11,7 @@ import type { FitState } from "@/session/store";
 import { STRINGS } from "@/strings";
 
 export type EngineReport = components["schemas"]["EngineReport"];
+export type StatedErrorChi2 = components["schemas"]["StatedErrorChi2"];
 type AlternativeStatus =
   "refined" | "stalled" | "cut_short" | "not_refined" | "exact_twin";
 
@@ -41,13 +42,48 @@ function withUnit(value: string, unit: string): string {
   return shownUnit === undefined ? value : `${value} ${shownUnit}`;
 }
 
-/** χ²/dof as the tile shows it, with what it says about the stated errors. */
-export function reducedChi2(report: EngineReport): {
+/**
+ * χ² under the documented errors of a finished verified fit, which minimised its own stage
+ * objectives, or null for an engine fit, which reports its own, and for any other result.
+ */
+export function statedErrorChi2(fit: FitState): StatedErrorChi2 | null {
+  if (fit.status !== "done" || fit.result.status === "failed") {
+    return null;
+  }
+  const diagnostics = fit.result.diagnostics;
+  if (!diagnostics || diagnostics.engine) {
+    return null;
+  }
+  return diagnostics.stated_errors ?? null;
+}
+
+const QUANTITY_SYMBOLS: Record<string, string> = {
+  seebeck: "S",
+  resistivity: "ρ",
+  hall: "R_H",
+};
+
+/** The documented errors a verified fit's χ² is under, as "5 % S, 5 % ρ, 10 % R_H". */
+function errorsText(errors: Record<string, number>): string {
+  return Object.entries(errors)
+    .map(
+      ([quantity, value]) =>
+        `${formatNumber(Number((value * 100).toPrecision(3)))} % ${QUANTITY_SYMBOLS[quantity] ?? quantity}`,
+    )
+    .join(", ");
+}
+
+/**
+ * χ²/dof as the tile shows it, with what it says about the stated errors. A verified fit's tile
+ * also says which errors those are and that the fit did not minimise this χ².
+ */
+export function reducedChi2(report: EngineReport | StatedErrorChi2): {
   value: string;
   detail: string;
 } {
   const chi2 = shown(report.chi2);
-  if (report.reduced_chi2 === null) {
+  const verified = "chi2_by_quantity" in report;
+  if (report.reduced_chi2 === null || report.reduced_chi2 === undefined) {
     return { value: STRINGS.results.noValue, detail: text.noDof(chi2) };
   }
   const reduced = report.reduced_chi2;
@@ -59,7 +95,14 @@ export function reducedChi2(report: EngineReport): {
         : text.chi2Near;
   return {
     value: formatNumber(Number(reduced.toPrecision(2))),
-    detail: text.chi2Detail(chi2, report.dof, reading),
+    detail: verified
+      ? text.chi2VerifiedDetail(
+          chi2,
+          report.dof,
+          errorsText(report.errors),
+          reading,
+        )
+      : text.chi2Detail(chi2, report.dof, reading),
   };
 }
 

@@ -229,3 +229,25 @@ def test_a_legacy_fit_whose_stages_undo_each_other_is_not_converged():
     assert result.diagnostics is not None
     assert result.diagnostics.termination == "stages_conflict"
     assert not result.diagnostics.stage_consistent
+
+
+def test_a_verified_fit_reports_its_chi2_under_the_documented_errors():
+    from seeband_core.verified_fit import _stated_error_chi2
+
+    t = np.array([100.0, 200.0, 300.0])
+    data = {
+        "seebeck": (t, np.array([100e-6, 200e-6, 300e-6])),
+        "hall": (t, np.zeros(3)),
+    }
+    curves = {"seebeck": np.array([105e-6, 200e-6, 300e-6]), "hall": np.full(3, 1e-9)}
+    found = _stated_error_chi2(curves, data, 1)
+    assert found is not None
+    # σ from the data: 5 % of 100 µV/K, with the 1 µV/K floor in quadrature, so 5 µV/K off is
+    # about 1σ. An R_H measured as 0 everywhere has no error scale and is left out.
+    sigma = np.hypot(0.05 * 100e-6, max(0.05 * 0.01 * 300e-6, 1e-6))
+    assert found.chi2 == pytest.approx((5e-6 / sigma) ** 2)
+    assert set(found.chi2_by_quantity) == {"seebeck"}
+    assert found.dof == 2
+    assert found.reduced_chi2 == pytest.approx(found.chi2 / 2)
+    assert found.errors == {"seebeck": 0.05}
+    assert _stated_error_chi2({"seebeck": np.array([np.nan, 0, 0])}, data, 1) is None

@@ -1452,6 +1452,13 @@ export const STRINGS = {
       reducedChi2: "χ²/dof",
       chi2Detail: (chi2: string, dof: number, reading: string) =>
         `χ² ${chi2} on ${String(dof)} degrees of freedom. ${reading}`,
+      chi2VerifiedDetail: (
+        chi2: string,
+        dof: number,
+        errors: string,
+        reading: string,
+      ) =>
+        `χ² ${chi2} on ${String(dof)} degrees of freedom, under the documented errors (${errors}). The fit minimised its own step objectives, not this χ². ${reading}`,
       noDof: (chi2: string) => `χ² ${chi2}, with no degrees of freedom left.`,
       chi2Below:
         "Well below 1: the residuals are smaller than the stated errors, which are typical spreads, not this sample's noise.",
