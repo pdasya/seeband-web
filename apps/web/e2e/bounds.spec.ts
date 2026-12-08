@@ -191,7 +191,7 @@ test("Escape closes the dialog, and drops what was being typed", async ({
 const DEFAULTS = {
   m_eff: { lower: -3, upper: 3 },
   band_gap: { lower: -12000, upper: 12000 },
-  fermi_energy: { lower: -3000, upper: 3000 },
+  fermi_energy: { lower: -3481.35, upper: 3481.35 },
   A: { lower: 0.1, upper: 10000000 },
   B: { lower: 0.1, upper: 10 },
 };
