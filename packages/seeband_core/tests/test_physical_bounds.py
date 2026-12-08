@@ -170,6 +170,66 @@ def test_a_band_within_reach_is_not_flagged_as_distant():
     assert "band_offset_k" not in result.diagnostics.unidentified
 
 
+def _far_valence_band_fit(relative_error: float):
+    # n-type vb_cb: E_F 50 K into the CB at 12000 K, so band 1, the VB at 0, lies 12050 K below
+    # E_F, past 15 k_B·T_max (9000 K). Only a joint move of E_F and the offset pushes it further.
+    model = registry.get("dpb")
+    bands = ExplicitBands("vb_cb", carrier_type="n")
+    mode = explicit_dpb_description(True).fit_mode("dpb_s_rho")
+    truth = default_start(mode) | {
+        "m1": 1.0,
+        "mass_ratio": 1.3,
+        "band_offset_k": 12000.0,
+        "fermi_energy": 12050.0,
+        "A": 2e5,
+        "B": 0.5,
+    }
+    curve = model.calculate(
+        CurveRequest(
+            "dpb_s_rho", truth, float(T[0]), float(T[-1]), len(T), "acPh", explicit_bands=bands
+        )
+    )
+    data = {q: Measurement(T, curve.curves[CURVE_NAMES[q]]) for q in mode.quantities}
+    fitted = [p.name for p in mode.parameters_for("acPh") if p.role == "fitted"]
+    free = ("band_offset_k", "fermi_energy", "B")
+    request = FitRequest(
+        "dpb_s_rho",
+        data,
+        truth | {"band_offset_k": 11800.0, "fermi_energy": 11840.0},
+        {
+            "band_offset_k": Bounds(-35000.0, 35000.0),
+            "fermi_energy": Bounds(-38000.0, 38000.0),
+            "B": Bounds(0.1, 10.0),
+        },
+        "acPh",
+        held=frozenset(n for n in fitted if n not in free),
+        explicit_bands=bands,
+        algorithm="fit-engine-v1",
+        relative_errors={"seebeck": relative_error, "resistivity": relative_error},
+        starts=0,
+        budget_s=120.0,
+    )
+    return model.fit(request)
+
+
+def test_a_far_valence_band_leaves_the_absolute_energies_undetermined():
+    # Under 5 % errors the few minority holes do not place band 1: moving it 100 k_B·T_max
+    # further out with E_F − offset kept changes χ² by less than 1. E_F − offset stays fitted.
+    result = _far_valence_band_fit(0.05)
+    for name in ("band_offset_k", "fermi_energy"):
+        assert name in result.diagnostics.unidentified
+        assert name not in result.parameter_errors
+        assert result.parameter_status[name] == "not_determined"
+    depth = result.parameters["fermi_energy"] - result.parameters["band_offset_k"]
+    assert depth == pytest.approx(50.0, abs=1.0)
+
+
+def test_a_far_valence_band_precise_data_still_see_stays_determined():
+    result = _far_valence_band_fit(1e-6)
+    for name in ("band_offset_k", "fermi_energy"):
+        assert name not in result.diagnostics.unidentified
+
+
 def test_three_bands_flag_only_their_free_distant_offsets():
     from types import SimpleNamespace
 
@@ -195,3 +255,111 @@ def test_three_bands_flag_only_their_free_distant_offsets():
     fit.free = ["b2.edge_offset_k", "b3.edge_offset_k"]
     near = values | {"b2.edge_offset_k": -500.0}
     assert _EngineFit.distant_offsets(fit, near) == {"b3.edge_offset_k": 80000.0}
+
+
+def _crossover_fit(crossover: float, start: float, free: tuple[str, ...] = ("A", "C")):
+    model = registry.get("dpb")
+    bands = ExplicitBands("vb_cb", carrier_type="p")
+    mode = explicit_dpb_description(True).fit_mode("dpb_s_rho")
+    truth = default_start(mode) | {
+        "m1": 1.0,
+        "mass_ratio": 2.0,
+        "band_offset_k": 2000.0,
+        "fermi_energy": -200.0,
+        "A": 2e5,
+        "B": 0.5,
+        "C": crossover,
+        "D": 1.0,
+    }
+    curve = model.calculate(
+        CurveRequest(
+            "dpb_s_rho", truth, float(T[0]), float(T[-1]), len(T), "acPhDis", explicit_bands=bands
+        )
+    )
+    data = {q: Measurement(T, curve.curves[CURVE_NAMES[q]]) for q in mode.quantities}
+    fitted = [p.name for p in mode.parameters_for("acPhDis") if p.role == "fitted"]
+    described = {p.name: p for p in mode.parameters}
+    request = FitRequest(
+        "dpb_s_rho",
+        data,
+        truth | {"C": start, "A": 1e5},
+        {n: described[n].fit_bounds for n in free},
+        "acPhDis",
+        held=frozenset(n for n in fitted if n not in free),
+        explicit_bands=bands,
+        algorithm="fit-engine-v1",
+        starts=0,
+        budget_s=120.0,
+    )
+    return model.fit(request)
+
+
+def test_an_amplitude_set_only_through_a_crossover_at_its_bound_is_not_determined():
+    # C = 10³: Θ₁ = 3e5 K ≫ T_max, so band 1's σ fixes only A/C. With B held, band 2 could still
+    # pin A; the rule is cautious and reports A as set by C's bound (reviews of D34).
+    result = _crossover_fit(1e3, 300.0)
+    assert result.parameter_status["C"] == "at_bound"
+    assert result.parameter_status["A"] == "not_determined"
+    assert "A" not in result.parameter_errors
+    found = result.diagnostics.identifiability.by_parameter["A"]
+    assert "partner_at_bound" in found.reasons
+    assert result.parameters["A"] / result.parameters["C"] == pytest.approx(200.0, rel=1e-3)
+
+
+def test_an_amplitude_beside_an_interior_crossover_stays_determined():
+    result = _crossover_fit(1.0, 1.5)
+    assert result.parameter_status["A"] == "estimated"
+
+
+def test_band_2_weight_set_only_through_a_crossover_at_its_bound_is_not_determined():
+    # σ₂ = σ₁·B·(T+Θ₁)/(T+Θ₂) goes with A·B, so (A, C, B) → (kA, kC, B/k) is flat at C = 10³.
+    result = _crossover_fit(1e3, 300.0, ("A", "B", "C"))
+    assert result.parameter_status["C"] == "at_bound"
+    for name in ("A", "B"):
+        assert result.parameter_status[name] == "not_determined"
+        assert name not in result.parameter_errors
+
+
+def test_spb_amplitude_beside_a_crossover_at_its_bound_is_not_determined():
+    model = registry.get("spb")
+    mode = next(m for m in model.describe().fit_modes if m.id == "spb_s_rho")
+    truth = default_start(mode) | {"fermi_energy": -400.0, "A": 2e5, "C": 1e3}
+    curve = model.calculate(
+        CurveRequest("spb_s_rho", truth, float(T[0]), float(T[-1]), len(T), "acPhDis")
+    )
+    data = {q: Measurement(T, curve.curves[CURVE_NAMES[q]]) for q in mode.quantities}
+    fitted = [p.name for p in mode.parameters_for("acPhDis") if p.role == "fitted"]
+    described = {p.name: p for p in mode.parameters}
+    request = FitRequest(
+        "spb_s_rho",
+        data,
+        truth | {"C": 300.0, "A": 1e5},
+        {n: described[n].fit_bounds for n in ("A", "C")},
+        "acPhDis",
+        held=frozenset(n for n in fitted if n not in ("A", "C")),
+        algorithm="fit-engine-v1",
+        starts=0,
+        budget_s=120.0,
+    )
+    result = model.fit(request)
+    assert result.parameter_status["C"] == "at_bound"
+    assert result.parameter_status["A"] == "not_determined"
+
+
+def test_a_crossover_just_inside_the_engines_bound_tolerance_still_flags_its_partners():
+    from types import SimpleNamespace
+
+    from seeband_core.band_engine_fit import _BandEngineFit
+    from seeband_core.fit_engine import from_unit_coordinate
+
+    bounds = {"C": Bounds(1e-3, 1e3), "D": Bounds(1e-3, 1e3)}
+    fit = SimpleNamespace(
+        scattering="acPhDis", bounds=bounds, free=["A", "B", "C"], energy_floor=600.0
+    )
+    near = from_unit_coordinate(bounds["C"], 1 - 5e-7, True)
+    values = {"A": 1.0, "B": 1.0, "C": near, "D": 1.0}
+    assert _BandEngineFit.bound_partners(fit, values, ("C",)) == ("A", "B")
+    # At the lower bound, or below 10 T_max, nothing is flagged.
+    assert _BandEngineFit.bound_partners(fit, values | {"C": 1e-3}, ("C",)) == ()
+    fit.bounds = {"C": Bounds(1e-3, 10.0)}
+    assert _BandEngineFit.bound_partners(fit, values | {"C": 10.0}, ("C",)) == ()

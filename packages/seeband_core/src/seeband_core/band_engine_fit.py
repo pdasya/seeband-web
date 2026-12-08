@@ -30,13 +30,19 @@ The legacy DPB parameterization (m_eff, band_gap) stays on `verified-sequential-
 relabelling is not derived here, so the engine refuses it rather than report a twin as determined.
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 
 import numpy as np
 
 from seeband_core import math_module as mm
 from seeband_core.band_composition import DISTANT_BAND_PUSH, distant_bands
-from seeband_core.engine_fit import ALGORITHM, CallbackFailed, EngineFit, check_engine_options
+from seeband_core.engine_fit import (
+    ALGORITHM,
+    CallbackFailed,
+    EngineFit,
+    check_engine_options,
+    unit_coordinate,
+)
 from seeband_core.explicit_transport import fast_explicit_curves
 from seeband_core.fit_engine import OutsideDomain
 from seeband_core.fit_quality import CURVE_NAMES
@@ -148,6 +154,8 @@ def _in_mode_order(fit_mode: FitMode, names: list[str]) -> list[str]:
 
 # Band signs (VB −1, CB +1) of bands 1 and 2 in each explicit configuration.
 _CONFIGURATION_SIGNS = {"vb_vb": (-1.0, -1.0), "vb_cb": (-1.0, 1.0), "cb_cb": (1.0, 1.0)}
+# A crossover Θ = 300 K·C this many times T_max makes acPhDis disorder-limited at every point.
+_ASYMPTOTIC_CROSSOVER = 10.0
 
 
 class _BandEngineFit(EngineFit):
@@ -271,6 +279,24 @@ class _BandEngineFit(EngineFit):
             out[q] = prediction
         return out
 
+    def bound_partners(self, values: Mapping[str, float], active: Sequence[str]) -> tuple[str, ...]:
+        # acPhDis: f = T/(T + 300 K·C). Once 300 K·C passes `_ASYMPTOTIC_CROSSOVER`·T_max, f ≈
+        # T/(300 K·C) at every measured T. σ₁ then fixes only A/C, and σ₂ = σ₁·B·(T+Θ₁)/(T+Θ₂)
+        # is ∝ A·B, so (A, C, B) → (kA, kC, B/k) is flat: with C at its upper bound A and B are
+        # the bound's. With D there, σ₂ fixes only B/D (physics and numerics reviews of D34).
+        if self.scattering != "acPhDis":
+            return ()
+        partners: list[str] = []
+        for ratio, amplitudes in (("C", ("A", "B")), ("D", ("B",))):
+            if (
+                ratio in active
+                # Active at its upper, not lower, bound, in the coordinate the engine tests.
+                and unit_coordinate(self.bounds[ratio], float(values[ratio])) >= 0.5
+                and 300.0 * float(values[ratio]) >= _ASYMPTOTIC_CROSSOVER * self.energy_floor
+            ):
+                partners += [n for n in amplitudes if n in self.free and n not in partners]
+        return tuple(partners)
+
     def canonical_labelling(self) -> bool:
         return self._swappable and self.request.band_1_degeneracy == self.request.band_2_degeneracy
 
@@ -356,6 +382,33 @@ class _BandEngineFit(EngineFit):
             return {}
         # Band 2's edge is the offset: moving it by sign·Δ empties that band further.
         return {"band_offset_k": offset + signs[1] * DISTANT_BAND_PUSH * self.energy_floor}
+
+    def distant_shifts(
+        self, values: Mapping[str, float]
+    ) -> list[tuple[tuple[str, ...], dict[str, float]]]:
+        # Band 1's edge is the zero of both E_F and the offset, so moving it further out keeps
+        # E_F − offset and moves both by the same amount. Possible only with E_F (explicit DPB
+        # with a Fermi energy) and the offset both free.
+        if (
+            self.explicit is None
+            or "band_offset_k" not in self.free
+            or "fermi_energy" not in self.free
+        ):
+            return []
+        signs = _CONFIGURATION_SIGNS[self.explicit.band_configuration]
+        offset = float(values["band_offset_k"])
+        fermi = float(values["fermi_energy"])
+        far = distant_bands(signs, (0.0, offset), fermi, self.energy_floor)
+        if not far[0]:
+            return []
+        # Lowering s₁·E_F empties band 1: E_F and the offset both move by −s₁·Δ.
+        shift = -signs[0] * DISTANT_BAND_PUSH * self.energy_floor
+        return [
+            (
+                ("band_offset_k", "fermi_energy"),
+                {"band_offset_k": offset + shift, "fermi_energy": fermi + shift},
+            )
+        ]
 
     def issues(self, values: Mapping[str, float]) -> tuple[str, ...]:
         return active_issue_ids(

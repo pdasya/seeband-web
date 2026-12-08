@@ -494,13 +494,28 @@ factor of about 3 of each other. A value at its bound is marked so and is not
 determined by the data. A is bounded to 0.1–10⁷ S/m and F to 3×10⁻⁴–10⁵
 S/(m·K) in every model: A is the transport coefficient σ_E0 ≈ 302 S/m × μ_w,
 with μ_w the weighted mobility in cm²/(V·s) at 300 K. The legacy DPB gap is
-bounded to ±12000 K (about ±1 eV) instead of the
-desktop's ±3000 K. Its $E_F$ is bounded to ±0.3 eV (±3481 K), and band 1 is the valence band at 0,
-so an n-type sample, with $E_F$ at or above the gap, fits only with a gap below
-about 0.3 eV unless $E_F$'s bounds are widened too. A band 2 the data do not see is reported
-as not determined by the far-band probe (see Fitting methods); on interpolated
-data the verified method still counts every interpolated point, so its errors
-there are too small. The DPB band conductivities add up to σ.
+bounded to ±12000 K (about ±1 eV, enough for PbTe-size gaps) instead of the
+desktop's ±3000 K. Legacy DPB's $E_F$ is bounded to ±0.3 eV (±3481 K), and band 1
+is the valence band at 0, so an n-type sample, with $E_F$ at or above the gap,
+fits only with a gap below about 0.3 eV unless $E_F$'s bounds are widened too. A
+legacy band 2 the data do not see is reported as not determined by the far-band
+probe (see Fitting methods); on interpolated data the verified method still
+counts every interpolated point, so its errors there are too small. In explicit DPB, E_F is measured from band 1 and bounded
+to ±38000 K: the band-offset range of ±35000 K plus the desktop's 3000 K into
+the band. An n-type sample with a gap above 0.26 eV can then place E_F at its
+conduction band, which ±3000 K did not allow. Its C and D, each band's
+τ_ac/τ_dis at 300 K (disorder rate over acoustic rate), are bounded to
+10⁻³–10³ and searched in their logarithm by the fit engine, so a band may be scattered by
+acoustic phonons alone (C or D at 10⁻³, disorder only below 0.3 K) or by
+disorder alone (10³), and each end is marked as a bound when the fit reaches
+it. Legacy DPB keeps the desktop's 0.5–2 (D34). When band 1 lies
+more than 15 k_B·T_max from E_F on its empty side, E_F and the offset are moved
+together 100 k_B·T_max further, and both are not determined if the curves do not
+see the move. Where 300 K·C exceeds 10 T_max, band 1 is disorder-limited at every
+measured temperature and fixes only A/C; with C at its upper bound, A is then
+reported not determined, and so is B, since band 2's σ goes with A·B; with D at
+its upper bound, B is. The DPB band conductivities
+add up to σ.
 
 ## Hall coefficient
 

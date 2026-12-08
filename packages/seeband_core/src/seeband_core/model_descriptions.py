@@ -270,6 +270,11 @@ def load_desktop_descriptions() -> dict[str, ModelDescription]:
     }
 
 
+EXPLICIT_OFFSET_LIMIT_K = 35000
+EXPLICIT_FERMI_ENERGY_LIMIT_K = EXPLICIT_OFFSET_LIMIT_K + 3000
+EXPLICIT_SCATTERING_RATIO_BOUNDS = Bounds(1e-3, 1e3)
+
+
 @cache
 def explicit_dpb_description(fermi_energy: bool = False) -> ModelDescription:
     """Controls for explicit band configurations with fixed density or a fitted Fermi energy."""
@@ -308,15 +313,37 @@ def explicit_dpb_description(fermi_energy: bool = False) -> ModelDescription:
                         p,
                         name="band_offset_k",
                         meaning="Band offset E₂ − E₁",
-                        value_range=ValueRange(-35000, 35000, 10, 1000),
-                        fit_bounds=Bounds(-35000, 35000),
+                        value_range=ValueRange(
+                            -EXPLICIT_OFFSET_LIMIT_K, EXPLICIT_OFFSET_LIMIT_K, 10, 1000
+                        ),
+                        fit_bounds=Bounds(-EXPLICIT_OFFSET_LIMIT_K, EXPLICIT_OFFSET_LIMIT_K),
                     )
                 )
             elif p.name == "fermi_energy":
                 if fermi_energy:
                     parameters.append(
-                        replace(p, meaning="Zero-temperature Fermi energy relative to band 1")
+                        replace(
+                            p,
+                            meaning="Zero-temperature Fermi energy relative to band 1",
+                            # E_F is measured from band 1, so it must reach band 2 anywhere in
+                            # the offset range and 3000 K into it, as the desktop's ±3000 K
+                            # reaches into band 1 (D34). The legacy ±3000 K kept n-type vb_cb
+                            # fits with a gap above 0.26 eV out of their conduction band.
+                            value_range=replace(
+                                p.value_range,
+                                minimum=-EXPLICIT_FERMI_ENERGY_LIMIT_K,
+                                maximum=EXPLICIT_FERMI_ENERGY_LIMIT_K,
+                            ),
+                            fit_bounds=Bounds(
+                                -EXPLICIT_FERMI_ENERGY_LIMIT_K, EXPLICIT_FERMI_ENERGY_LIMIT_K
+                            ),
+                        )
                     )
+            elif p.name in ("C", "D"):
+                # tau_ac/tau_dis per band at 300 K runs from pure acoustic phonons (1e-3:
+                # disorder takes over below 0.3 K) to pure disorder (1e3: above 3e5 K), so a band
+                # may keep one mechanism (D34). 0.5-2 forced both mechanisms into both bands.
+                parameters.append(replace(p, fit_bounds=EXPLICIT_SCATTERING_RATIO_BOUNDS))
             else:
                 parameters.append(p)
         if "hall" not in mode.quantities:
