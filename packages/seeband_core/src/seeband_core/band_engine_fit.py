@@ -36,7 +36,13 @@ import numpy as np
 
 from seeband_core import math_module as mm
 from seeband_core.band_composition import DISTANT_BAND_PUSH, distant_bands
-from seeband_core.engine_fit import ALGORITHM, CallbackFailed, EngineFit, check_engine_options
+from seeband_core.engine_fit import (
+    ALGORITHM,
+    CallbackFailed,
+    EngineFit,
+    check_engine_options,
+    unit_coordinate,
+)
 from seeband_core.explicit_transport import fast_explicit_curves
 from seeband_core.fit_engine import OutsideDomain
 from seeband_core.fit_quality import CURVE_NAMES
@@ -284,7 +290,8 @@ class _BandEngineFit(EngineFit):
         for ratio, amplitudes in (("C", ("A", "B")), ("D", ("B",))):
             if (
                 ratio in active
-                and float(values[ratio]) >= self.bounds[ratio].upper * (1 - 1e-6)
+                # Active at its upper, not lower, bound, in the coordinate the engine tests.
+                and unit_coordinate(self.bounds[ratio], float(values[ratio])) >= 0.5
                 and 300.0 * float(values[ratio]) >= _ASYMPTOTIC_CROSSOVER * self.energy_floor
             ):
                 partners += [n for n in amplitudes if n in self.free and n not in partners]

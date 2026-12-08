@@ -23,7 +23,8 @@
   upper bound with 300 K·C above 10 T_max, band 1 fixes only A/C, so A is
   reported not determined (`partner_at_bound`), and so is B, since band 2's σ
   goes with A·B; with D there, B is. This holds for SPB acPhDis too (A with C).
-  Just inside the bound the assessment already found them not determined. Known
+  With B free, just inside the bound the assessment already finds them not
+  determined; with B held, A can be fixed by band 2 and the rule is cautious. Known
   limit: on noise-free p-type acPhDis data with C = 10³, D = 10⁻³ the engine
   settles at E_F 34900 K inside band 1 with a 35000 K band overlap (χ²/dof
   5.5), where the true point is inside the bounds and fits to χ² 0 from a

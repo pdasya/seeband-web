@@ -295,8 +295,8 @@ def _crossover_fit(crossover: float, start: float, free: tuple[str, ...] = ("A",
 
 
 def test_an_amplitude_set_only_through_a_crossover_at_its_bound_is_not_determined():
-    # C = 10³: Θ₁ = 3e5 K ≫ T_max, so band 1's σ fixes only A/C. With C at its upper bound, A is
-    # the bound's, not the data's (numerics review of D34).
+    # C = 10³: Θ₁ = 3e5 K ≫ T_max, so band 1's σ fixes only A/C. With B held, band 2 could still
+    # pin A; the rule is cautious and reports A as set by C's bound (reviews of D34).
     result = _crossover_fit(1e3, 300.0)
     assert result.parameter_status["C"] == "at_bound"
     assert result.parameter_status["A"] == "not_determined"
@@ -344,3 +344,22 @@ def test_spb_amplitude_beside_a_crossover_at_its_bound_is_not_determined():
     result = model.fit(request)
     assert result.parameter_status["C"] == "at_bound"
     assert result.parameter_status["A"] == "not_determined"
+
+
+def test_a_crossover_just_inside_the_engines_bound_tolerance_still_flags_its_partners():
+    from types import SimpleNamespace
+
+    from seeband_core.band_engine_fit import _BandEngineFit
+    from seeband_core.fit_engine import from_unit_coordinate
+
+    bounds = {"C": Bounds(1e-3, 1e3), "D": Bounds(1e-3, 1e3)}
+    fit = SimpleNamespace(
+        scattering="acPhDis", bounds=bounds, free=["A", "B", "C"], energy_floor=600.0
+    )
+    near = from_unit_coordinate(bounds["C"], 1 - 5e-7, True)
+    values = {"A": 1.0, "B": 1.0, "C": near, "D": 1.0}
+    assert _BandEngineFit.bound_partners(fit, values, ("C",)) == ("A", "B")
+    # At the lower bound, or below 10 T_max, nothing is flagged.
+    assert _BandEngineFit.bound_partners(fit, values | {"C": 1e-3}, ("C",)) == ()
+    fit.bounds = {"C": Bounds(1e-3, 10.0)}
+    assert _BandEngineFit.bound_partners(fit, values | {"C": 10.0}, ("C",)) == ()
