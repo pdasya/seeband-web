@@ -53,13 +53,19 @@ describe("reducedChi2", () => {
       reduced_chi2: 2.449,
       chi2_by_quantity: { seebeck: 577.9, resistivity: 781.5 },
     };
-    const { value, detail } = reducedChi2(stated);
+    const { value, detail } = reducedChi2(stated, true);
     expect(value).toBe("2,4");
     expect(detail).toContain("555 degrees of freedom");
     expect(detail).toContain("documented errors (5 % S, 5 % ρ)");
     expect(detail).toContain("not this χ²");
-    expect(detail).toContain("do not describe these data");
+    expect(detail).toContain("stopped away from this χ²'s minimum");
     expect(reducedChi2(ENGINE).detail).not.toContain("not this χ²");
+    expect(
+      reducedChi2({ ...stated, left_out: ["hall"] }, true).detail,
+    ).toContain("R_H measured as 0 at every point, not counted");
+    expect(
+      reducedChi2({ ...stated, reduced_chi2: null, dof: 0 }, true).detail,
+    ).toContain("not this χ²");
   });
 
   test("has no value without degrees of freedom", () => {

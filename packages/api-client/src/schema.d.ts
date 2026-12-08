@@ -2395,7 +2395,8 @@ export interface components {
          *     error_model`). σ is taken from the measured value y, not from the curve as the engine does
          *     after its fit: a curve far from the data would otherwise widen its own errors, capping each
          *     point near (1/ε)². The errors are treated as independent on every point. A ρ or R_H measured
-         *     as 0 at every point has no error scale and is left out of every field. `dof` is the number of
+         *     as 0 at every point has no error scale and is left out of every other field; `left_out` names
+         *     it. `dof` is the number of
          *     points counted less the number of fitted parameters, including any at a bound;
          *     `reduced_chi2` is None without degrees of freedom.
          */
@@ -2418,6 +2419,11 @@ export interface components {
             chi2_by_quantity: {
                 [key: string]: number;
             };
+            /**
+             * Left Out
+             * @default []
+             */
+            left_out?: ("seebeck" | "resistivity" | "hall")[];
         };
         /**
          * SubRangeFit

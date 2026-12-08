@@ -442,7 +442,7 @@ export function ResultsPage() {
     engine !== null
       ? reducedChi2(engine)
       : stated !== null
-        ? reducedChi2(stated)
+        ? reducedChi2(stated, true)
         : null;
   const spread = uncertainties(fit, mode, scattering);
   const endNote = fitEndNote(fit, mode.max_iterations ?? null);

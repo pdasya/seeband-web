@@ -247,6 +247,7 @@ def test_a_verified_fit_reports_its_chi2_under_the_documented_errors():
     sigma = np.hypot(0.05 * 100e-6, max(0.05 * 0.01 * 300e-6, 1e-6))
     assert found.chi2 == pytest.approx((5e-6 / sigma) ** 2)
     assert set(found.chi2_by_quantity) == {"seebeck"}
+    assert found.left_out == ("hall",)
     assert found.dof == 2
     assert found.reduced_chi2 == pytest.approx(found.chi2 / 2)
     assert found.errors == {"seebeck": 0.05}

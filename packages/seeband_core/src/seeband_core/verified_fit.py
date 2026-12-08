@@ -1711,6 +1711,7 @@ def _stated_error_chi2(
         dof,
         chi2 / dof if dof > 0 else None,
         by_quantity,
+        tuple(q for q in curves if q not in by_quantity),
     )
 
 
