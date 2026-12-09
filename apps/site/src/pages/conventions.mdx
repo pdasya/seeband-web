@@ -629,7 +629,11 @@ sweep is still reported converged. Every verified fit therefore also reports
 χ² under the documented default errors, with σ from the measured values, and
 χ²/dof with dof the points less the fitted parameters; a ρ or $R_H$ measured
 as 0 at every point has no error scale and is left out. The fit did not
-minimise this χ²: it puts the result on the engine's scale. The desktop's legacy fitting loop,
+minimise this χ²: it puts the result on the engine's scale, close to the
+engine's own χ² while the residuals are within the errors and far above it for a
+large misfit, since the engine takes σ from its curves. Near a sign change of S
+or $R_H$ the errors fall to their floors (1 µV/K for S), so a few points there
+can dominate χ². The desktop's legacy fitting loop,
 `legacy-sequential-v1`, was removed. See
 [verified sequential fitting](https://github.com/pdasya/seeband-web/blob/main/packages/seeband_core/docs/verified-sequential-fit.md).
 
