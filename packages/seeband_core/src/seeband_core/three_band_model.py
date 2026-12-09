@@ -173,8 +173,9 @@ def _parameters(mode_id: str) -> tuple[ParameterSpec, ...]:
             "b1.mass_me",
             "Single-valley mass m₁ of band 1",
             "m_e",
-            ValueRange(0.1, 10, 0.01, 1),
-            Bounds(0.1, 10) if hall else None,
+            # 0.01–100 mₑ, the project owner's mass window (2026-12-09), like mᵢ/m₁.
+            ValueRange(0.01, 100, 0.01, 1),
+            Bounds(0.01, 100) if hall else None,
         ),
     ]
     for band in (2, 3):

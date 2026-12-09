@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- TPB: band 1's single-valley mass m₁ now ranges 0.01–100 mₑ (slider and,
+  with Hall, the default fit bounds; was 0.1–10), the project owner's window
+  for masses, matching the mass ratios mᵢ/m₁ (0.01–100). bᵢ (0.1–10) and rᵢ
+  (0–10) are unchanged. SPB and DPB bounds are unchanged.
+
 - Legacy DPB results (and any fit with the verified method) show the χ²/dof
   tile that engine fits have, with χ² under the documented 5/5/10 % errors
   (σ from the measured values) and a sentence that the fit minimised its own

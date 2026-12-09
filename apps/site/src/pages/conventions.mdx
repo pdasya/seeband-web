@@ -230,7 +230,7 @@ one zero-temperature Fermi energy
 ([#282](https://github.com/pdasya/seeband-web/issues/282)). The API offers
 three bands as the model `tpb`, and the app as **TPB** (triple parabolic band) in Model; a physicist has not yet confirmed its equations or the
 meaning of $b_i$. Each band has a type (VB or CB), a signed edge offset from
-band 1, a single-valley mass $m_i=m_1M_i$ and a positive integer valley count
+band 1, a single-valley mass $m_i=m_1M_i$ (by default $m_1$ within 0.01–100 $m_e$, fitted only with Hall, and $M_i$ within 0.01–100) and a positive integer valley count
 $N_i$ excluding spin. One chemical potential μ(T) keeps the carrier excess
 that $E_F$ sets at T = 0 at every temperature, and every declared band
 contributes, filled at $E_F$ or not. With two bands the core gives the explicit

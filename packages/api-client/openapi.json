@@ -3091,20 +3091,20 @@
                                   "role": "fixed",
                                   "scattering": [],
                                   "value_range": {
-                                    "minimum": 0.1,
-                                    "maximum": 10.0,
+                                    "minimum": 0.01,
+                                    "maximum": 100.0,
                                     "step": 0.01,
                                     "default": 1.0
                                   },
                                   "display_range": {
-                                    "minimum": 0.1,
-                                    "maximum": 10.0,
+                                    "minimum": 0.01,
+                                    "maximum": 100.0,
                                     "step": 0.01,
                                     "default": 1.0
                                   },
                                   "core_range": {
-                                    "minimum": 0.1,
-                                    "maximum": 10.0,
+                                    "minimum": 0.01,
+                                    "maximum": 100.0,
                                     "step": 0.01,
                                     "default": 1.0
                                   },
@@ -3580,20 +3580,20 @@
                                   "role": "fixed",
                                   "scattering": [],
                                   "value_range": {
-                                    "minimum": 0.1,
-                                    "maximum": 10.0,
+                                    "minimum": 0.01,
+                                    "maximum": 100.0,
                                     "step": 0.01,
                                     "default": 1.0
                                   },
                                   "display_range": {
-                                    "minimum": 0.1,
-                                    "maximum": 10.0,
+                                    "minimum": 0.01,
+                                    "maximum": 100.0,
                                     "step": 0.01,
                                     "default": 1.0
                                   },
                                   "core_range": {
-                                    "minimum": 0.1,
-                                    "maximum": 10.0,
+                                    "minimum": 0.01,
+                                    "maximum": 100.0,
                                     "step": 0.01,
                                     "default": 1.0
                                   },
@@ -4239,20 +4239,20 @@
                                   "role": "fitted",
                                   "scattering": [],
                                   "value_range": {
-                                    "minimum": 0.1,
-                                    "maximum": 10.0,
+                                    "minimum": 0.01,
+                                    "maximum": 100.0,
                                     "step": 0.01,
                                     "default": 1.0
                                   },
                                   "display_range": {
-                                    "minimum": 0.1,
-                                    "maximum": 10.0,
+                                    "minimum": 0.01,
+                                    "maximum": 100.0,
                                     "step": 0.01,
                                     "default": 1.0
                                   },
                                   "core_range": {
-                                    "minimum": 0.1,
-                                    "maximum": 10.0,
+                                    "minimum": 0.01,
+                                    "maximum": 100.0,
                                     "step": 0.01,
                                     "default": 1.0
                                   },
@@ -4261,8 +4261,8 @@
                                   "display_unit": "m_e",
                                   "display_factor": 1.0,
                                   "fit_bounds": {
-                                    "lower": 0.1,
-                                    "upper": 10.0
+                                    "lower": 0.01,
+                                    "upper": 100.0
                                   },
                                   "bounds_editable": true,
                                   "exploration_by_branch": false
