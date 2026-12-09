@@ -3,6 +3,8 @@ import { describe, expect, test } from "vitest";
 
 import {
   engineReport,
+  fitChi2,
+  fitInterpolated,
   reducedChi2,
   searchFacts,
   statedErrorChi2,
@@ -10,8 +12,9 @@ import {
   startText,
   uncertainties,
 } from "@/model/engineSummary";
+import { STRINGS } from "@/strings";
 import { done, ENGINE, mode, RESULT } from "@/model/engineE7.fixture";
-import type { FitResult, FitState } from "@/session/store";
+import type { FitResult, FitRun, FitState } from "@/session/store";
 
 describe("engineReport", () => {
   test("is the engine's report of a finished fit, and nothing for any other", () => {
@@ -204,4 +207,39 @@ describe("statedErrorChi2", () => {
     expect(statedErrorChi2(verified("failed", null))).toBeNull();
     expect(statedErrorChi2({ status: "idle" })).toBeNull();
   });
+});
+
+describe("fitChi2", () => {
+  test("an engine fit shows its χ²/dof, but not on interpolated data", () => {
+    expect(fitChi2(done, false)).toEqual(reducedChi2(ENGINE));
+    expect(fitChi2(done, true)).toBeNull();
+  });
+
+  test("no finished fit has no tile", () => {
+    expect(fitChi2({ status: "idle" }, false)).toBeNull();
+  });
+});
+
+describe("fitInterpolated", () => {
+  const run = (enabled: boolean) =>
+    ({ result: RESULT, interpolation: { enabled } }) as unknown as FitRun;
+
+  test("a finished fit takes the switch as it was when the fit started", () => {
+    expect(fitInterpolated(done, [run(true)], false)).toBe(true);
+    expect(fitInterpolated(done, [run(false)], true)).toBe(false);
+  });
+
+  test("a fit the runs do not hold, as a restored one, takes the switch", () => {
+    expect(fitInterpolated(done, [], true)).toBe(true);
+    expect(fitInterpolated(done, [], false)).toBe(false);
+  });
+});
+
+test("χ² per quantity is not tested on interpolated data", () => {
+  const facts = (interpolated: boolean) =>
+    searchFacts(ENGINE, (q) => q, interpolated).find(
+      ({ label }) => label === STRINGS.results.engine.chi2PerQuantity,
+    )?.value;
+  expect(facts(false)).not.toContain("not tested");
+  expect(facts(true)).toMatch(/not tested/);
 });
