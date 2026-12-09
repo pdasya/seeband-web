@@ -154,9 +154,6 @@ def _in_mode_order(fit_mode: FitMode, names: list[str]) -> list[str]:
 
 # Band signs (VB −1, CB +1) of bands 1 and 2 in each explicit configuration.
 _CONFIGURATION_SIGNS = {"vb_vb": (-1.0, -1.0), "vb_cb": (-1.0, 1.0), "cb_cb": (1.0, 1.0)}
-# The inward step along a crossover's flat direction that tests whether its partners are set by
-# its bound.
-_PARTNER_STEP = 0.5
 
 
 class _BandEngineFit(EngineFit):
@@ -284,30 +281,27 @@ class _BandEngineFit(EngineFit):
         self, values: Mapping[str, float], active: Sequence[str]
     ) -> list[tuple[tuple[str, ...], dict[str, float]]]:
         # acPhDis: f = T/(T + 300 K·C). Where 300 K·C ≫ T_max, f ≈ T/(300 K·C), so σ₁ fixes
-        # only A/C, and σ₂ = σ₁·B·(T+Θ₁)/(T+Θ₂) goes with A·B: (A, C, B) → (kA, kC, B/k) is flat
-        # when B is free. With B held, band 2 may still pin A. With D at its upper bound, σ₂
-        # fixes only B/D. Each candidate moves inward along that direction (k = 1/2); the engine
-        # flags the partners only if the curves do not see the move.
+        # only A/C, and σ₂ = σ₁·B·(T+Θ₁)/(T+Θ₂) goes with A·B/D once D is there too. The scale
+        # k^e of each parameter in the trade-off: (A, C) × k with B / k when B is free, or with D
+        # × k when B is held and D is at its upper bound; for D alone, (B, D) × k. Held B with D
+        # inside pins A through band 2. The engine moves inward along it and flags the partners
+        # only if the curves do not see the move.
         if self.scattering != "acPhDis":
             return []
+
+        def at_upper(name: str) -> bool:
+            return name in active and unit_coordinate(self.bounds[name], float(values[name])) >= 0.5
+
         moves: list[tuple[tuple[str, ...], dict[str, float]]] = []
-        for ratio, amplitude, weight in (("C", "A", "B"), ("D", "B", None)):
-            if (
-                ratio not in active
-                # Active at its upper, not lower, bound, in the coordinate the engine tests.
-                or unit_coordinate(self.bounds[ratio], float(values[ratio])) < 0.5
-                or amplitude not in self.free
-            ):
-                continue
-            moved = {
-                ratio: float(values[ratio]) * _PARTNER_STEP,
-                amplitude: float(values[amplitude]) * _PARTNER_STEP,
-            }
-            names: tuple[str, ...] = (amplitude,)
-            if weight is not None and weight in self.free:
-                moved[weight] = float(values[weight]) / _PARTNER_STEP
-                names = (amplitude, weight)
-            moves.append((names, moved))
+        if at_upper("C") and "A" in self.free:
+            if "B" in self.free:
+                moves.append((("A", "B"), {"C": 1.0, "A": 1.0, "B": -1.0}))
+            elif at_upper("D"):
+                moves.append((("A",), {"C": 1.0, "A": 1.0, "D": 1.0}))
+            else:
+                moves.append((("A",), {"C": 1.0, "A": 1.0}))
+        if at_upper("D") and "B" in self.free:
+            moves.append((("B",), {"D": 1.0, "B": 1.0}))
         return moves
 
     def canonical_labelling(self) -> bool:

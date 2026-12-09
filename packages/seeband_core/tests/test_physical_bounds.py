@@ -257,7 +257,13 @@ def test_three_bands_flag_only_their_free_distant_offsets():
     assert _EngineFit.distant_offsets(fit, near) == {"b3.edge_offset_k": 80000.0}
 
 
-def _crossover_fit(crossover: float, start: float, free: tuple[str, ...] = ("A", "C")):
+def _crossover_fit(
+    crossover: float,
+    start: float,
+    free: tuple[str, ...] = ("A", "C"),
+    band_2_crossover: float = 1.0,
+    upper: float | None = None,
+):
     model = registry.get("dpb")
     bands = ExplicitBands("vb_cb", carrier_type="p")
     mode = explicit_dpb_description(True).fit_mode("dpb_s_rho")
@@ -269,7 +275,7 @@ def _crossover_fit(crossover: float, start: float, free: tuple[str, ...] = ("A",
         "A": 2e5,
         "B": 0.5,
         "C": crossover,
-        "D": 1.0,
+        "D": band_2_crossover,
     }
     curve = model.calculate(
         CurveRequest(
@@ -282,8 +288,9 @@ def _crossover_fit(crossover: float, start: float, free: tuple[str, ...] = ("A",
     request = FitRequest(
         "dpb_s_rho",
         data,
-        truth | {"C": start, "A": 1e5},
-        {n: described[n].fit_bounds for n in free},
+        truth | {"C": start, "A": 1e5} | ({"B": 0.8} if "B" in free else {}),
+        {n: described[n].fit_bounds for n in free}
+        | ({"C": Bounds(1e-3, upper)} if upper is not None else {}),
         "acPhDis",
         held=frozenset(n for n in fitted if n not in free),
         explicit_bands=bands,
@@ -344,6 +351,24 @@ def test_spb_amplitude_beside_a_crossover_at_its_bound_is_not_determined():
     assert result.parameter_status["A"] == "not_determined"
 
 
+def test_both_crossovers_at_their_bounds_with_b_held_leave_a_not_determined():
+    # σ₁ ∝ A/C and σ₂ ∝ A·B/D: with B held, (A, C, D) × k is flat (review of #369).
+    result = _crossover_fit(1e3, 300.0, ("A", "C", "D"), band_2_crossover=1e3)
+    assert result.parameter_status["A"] == "not_determined"
+    assert "A" not in result.parameter_errors
+
+
+def test_a_partner_of_a_crossover_at_a_user_bound_gets_no_bound_conditional_error():
+    # C ≤ 100 with the truth there and B free: Δχ² along (A, C, B) is about 1.6 at k = 1/2 and
+    # 0.02 at 0.9 under 5 % errors, so the data leave A and B loose by tens of percent; an error
+    # of 2 % conditional on the bound would overstate them (review of #369).
+    result = _crossover_fit(100.0, 50.0, ("A", "B", "C"), upper=100.0)
+    assert result.parameter_status["C"] == "at_bound"
+    for name in ("A", "B"):
+        assert result.parameter_status[name] in ("weakly_identified", "not_determined")
+        assert name not in result.parameter_errors
+
+
 def test_a_crossover_at_its_upper_bound_offers_a_move_along_its_trade_off():
     from types import SimpleNamespace
 
@@ -355,18 +380,16 @@ def test_a_crossover_at_its_upper_bound_offers_a_move_along_its_trade_off():
     # Just inside the engine's at-bound tolerance still counts as the upper bound.
     near = from_unit_coordinate(bounds["C"], 1 - 5e-7, True)
     values = {"A": 2.0, "B": 3.0, "C": near, "D": 1.0}
-    moves = _BandEngineFit.bound_partner_moves(fit, values, ("C",))
-    assert moves == [(("A", "B"), {"C": near * 0.5, "A": 1.0, "B": 6.0})]
-    # B held: the move keeps B, and only A may be flagged.
-    fit.free = ["A", "C"]
-    assert _BandEngineFit.bound_partner_moves(fit, values, ("C",)) == [
-        (("A",), {"C": near * 0.5, "A": 1.0})
-    ]
+    moves = _BandEngineFit.bound_partner_moves
+    assert moves(fit, values, ("C",)) == [(("A", "B"), {"C": 1.0, "A": 1.0, "B": -1.0})]
+    # B held: (A, C) alone, or with D when D is at its upper bound too.
+    fit.free = ["A", "C", "D"]
+    assert moves(fit, values, ("C",)) == [(("A",), {"C": 1.0, "A": 1.0})]
+    both = values | {"D": 1e3}
+    assert moves(fit, both, ("C", "D")) == [(("A",), {"C": 1.0, "A": 1.0, "D": 1.0})]
     # D at its upper bound trades with B; nothing at a lower bound or outside acPhDis.
     fit.free = ["B", "D"]
-    assert _BandEngineFit.bound_partner_moves(fit, values | {"D": 1e3}, ("D",)) == [
-        (("B",), {"D": 500.0, "B": 1.5})
-    ]
-    assert _BandEngineFit.bound_partner_moves(fit, values | {"D": 1e-3}, ("D",)) == []
+    assert moves(fit, both, ("D",)) == [(("B",), {"D": 1.0, "B": 1.0})]
+    assert moves(fit, values | {"D": 1e-3}, ("D",)) == []
     fit.scattering = "acPh"
-    assert _BandEngineFit.bound_partner_moves(fit, values | {"D": 1e3}, ("D",)) == []
+    assert moves(fit, both, ("D",)) == []
