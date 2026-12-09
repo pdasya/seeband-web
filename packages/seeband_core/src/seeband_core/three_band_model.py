@@ -23,9 +23,10 @@ fit in which a parameter is not determined (rank-deficient, a relative error abo
 different value at another minimum, or E_F in the gap of mixed bands) reports `not_determined`.
 Ionized impurities use the same weight (Nᵢ/N₁)bᵢ/Mᵢ as DPB (#247): bᵢ is an empirical relative
 channel factor, and equal impurities in isotropic valleys correspond to bᵢ = Mᵢ². With ρ its
-default fit bounds are 10⁻⁴–10⁴ (log), which hold Mᵢ² over the whole mass-ratio range; S-only
-holds it at the researcher's value, default 1. An independent three-channel Boltzmann check
-(TDD §11) is in `tests/test_three_band_ionized.py`.
+default fit bounds are 0.1–10 (log), as for the other scattering laws (the project owner's
+window, 2026-12-09); they hold that benchmark only for mass ratios of about 0.32–3.2, and a
+researcher can widen them. S-only holds it at the researcher's value, default 1. An independent
+three-channel Boltzmann check (TDD §11) is in `tests/test_three_band_ionized.py`.
 """
 
 from collections import OrderedDict
@@ -78,7 +79,6 @@ from seeband_core.model_scales import (
     AMPLITUDE_BOUNDS,
     BOLTZMANN_EV_PER_K,
     ENERGY_DISPLAY_UNIT,
-    IONIZED_WEIGHT_BOUNDS,
 )
 
 MODEL_ID = "tpb"
@@ -255,7 +255,7 @@ def _ionized_overrides(mode_id: str) -> tuple[tuple[str, tuple[ParameterSpec, ..
                     f"Relative channel factor b{band} of band {band}",
                     "dimensionless",
                     ValueRange(0, 10000, 0.0001, 1),
-                    IONIZED_WEIGHT_BOUNDS,
+                    Bounds(0.1, 10),
                 )
                 for band in (2, 3)
             ),

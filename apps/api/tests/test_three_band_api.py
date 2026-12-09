@@ -108,7 +108,7 @@ def test_the_band_diagram_draws_three_bands(client: TestClient) -> None:
     }
 
 
-def test_ionized_is_calculated_and_widens_the_weight_bounds(client: TestClient) -> None:
+def test_ionized_is_calculated_with_the_owner_weight_bounds(client: TestClient) -> None:
     response = client.post("/api/calc", json=calc(scattering="ionized"))
     assert response.status_code == 200, response.text
     models = client.get("/api/models", params={"parameterization": "band_composition_v1"})
@@ -119,8 +119,9 @@ def test_ionized_is_calculated_and_widens_the_weight_bounds(client: TestClient) 
         if mode["id"] == "tpb_s":
             assert overrides == {}
         else:
-            assert overrides["b2.weight"]["fit_bounds"] == {"lower": 1e-4, "upper": 1e4}
-            assert overrides["b3.weight"]["fit_bounds"] == {"lower": 1e-4, "upper": 1e4}
+            # The project owner's 0.1–10 (2026-12-09), as for the other scattering laws.
+            assert overrides["b2.weight"]["fit_bounds"] == {"lower": 0.1, "upper": 10}
+            assert overrides["b3.weight"]["fit_bounds"] == {"lower": 0.1, "upper": 10}
 
 
 @pytest.mark.parametrize(

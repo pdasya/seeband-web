@@ -261,16 +261,18 @@ permittivity in all bands and a Coulomb logarithm taken as one common constant,
 $\sigma_i\propto N_im_i$, which this weight gives at $b_i=M_i^2$. Screening, and
 the mass dependence of the Brooks–Herring logarithm, move that benchmark, so
 $b_i$ stays an empirical fitted normalization. With resistivity its default fit
-bounds are $10^{-4}$ to $10^{4}$, searched in log space, which hold $M_i^2$ over
-the whole mass-ratio range 0.01 to 100 (explicit DPB uses 0 to $10^4$; the log
-search needs a positive lower bound). In S-only it stays at the value you set,
+bounds are 0.1 to 10, searched in log space, as for the other scattering laws
+(the project owner's window). They hold the benchmark $M_i^2$ only for mass
+ratios of about 0.32 to 3.2; for a band much lighter or heavier than band 1,
+widen them when you have a reason to (explicit DPB uses $10^{-4}$ to $10^4$). In S-only it stays at the value you set,
 1 by default.
 
-These wide bounds leave $b_i$ and $M_i$ trading off: S and ρ mainly fix
+Wide bounds leave $b_i$ and $M_i$ trading off: S and ρ mainly fix
 $b_i/M_i$ (§6.1 of the design), so without Hall, or with weak Hall, a fitted
-mass ratio depends on the bounds you accept for $b_i$. Hold $b_i$, or narrow
-its bounds, when you have a reason to. The fit engine starts from your values
-and from Latin-hypercube points spread in log space over those eight decades,
+mass ratio depends on the bounds you accept for $b_i$. A $b_i$ marked at its
+bound pushes the mass ratio with it; widen that bound, or hold $b_i$ at a value
+you have a reason for. The fit engine starts from your values
+and from Latin-hypercube points spread in log space over those bounds,
 and reports other minima within its Δχ²; a minimum none of its starts reaches
 can still be missed, and its errors are local and conditional, not confidence
 intervals. Start $b_i$ near the value you expect, for example $M_i^2$.
@@ -513,7 +515,11 @@ potentials and G of their alloy scattering potentials, which stay within a
 factor of about 3 of each other. A value at its bound is marked so and is not
 determined by the data. A is bounded to 0.1–10⁷ S/m and F to 3×10⁻⁴–10⁵
 S/(m·K) in every model: A is the transport coefficient σ_E0 ≈ 302 S/m × μ_w,
-with μ_w the weighted mobility in cm²/(V·s) at 300 K. The legacy DPB gap is
+with μ_w the weighted mobility in cm²/(V·s) at 300 K. A fitted SPB mass is
+bounded to ±100 $m_e$, on the sign of its start and at least 0.01 $m_e$ from 0,
+and a fitted DPB $m_1$, legacy and explicit, to 0.01–100 $m_e$, the project
+owner's window for single-valley masses, as in TPB (D35; the desktop used ±3
+and 0.1–10 $m_e$). The legacy DPB gap is
 bounded to ±12000 K (about ±1 eV, enough for PbTe-size gaps) instead of the
 desktop's ±3000 K. Legacy DPB's $E_F$ is bounded to ±0.3 eV (±3481 K), and band 1
 is the valence band at 0, so an n-type sample, with $E_F$ at or above the gap,

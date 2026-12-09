@@ -805,6 +805,8 @@ D33_BOUNDS = {
     "band_gap": Bounds(-12000, 12000),
     "fermi_energy": Bounds(-3481.35, 3481.35),
 }
+# The project owner's mass window (D35) replaces the desktop's m1 bounds of 0.1 to 10.
+D35_BOUNDS = {"m1": Bounds(0.01, 100)}
 GROUPS = {
     "fermi_energy": ("fermi_energy",),
     "bands": ("m_eff", "band_gap", "fermi_energy"),
@@ -832,6 +834,9 @@ def test_described_bounds_match_what_the_desktop_passed(mode: str, call: dict[st
             elif name in D33_BOUNDS and (mode.startswith("dpb") or name in ("A", "F")):
                 # The web's physical defaults (D33) replace the desktop's.
                 assert bounds == D33_BOUNDS[name]
+            elif name in D35_BOUNDS:
+                assert (lower, upper) == (0.1, 10)
+                assert bounds == D35_BOUNDS[name]
             else:
                 assert (bounds.lower, bounds.upper) == (lower, upper)
 

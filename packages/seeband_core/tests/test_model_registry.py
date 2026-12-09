@@ -240,7 +240,7 @@ EXPECTED_PARAMETERS: dict[str, list[tuple[Any, ...]]] = {
         ("F", "unknown", "fitted", 0, 100000, 100, 4000, 1, 1, 1, (3e-4, 1e5), True),
     ],
     "spb_s_rho_rh": [
-        ("band_mass", "m_e", "fitted", -300, 300, 1, 100, 0.01, 0.01, 0.01, (-3, 3), True),
+        ("band_mass", "m_e", "fitted", -300, 300, 1, 100, 0.01, 0.01, 0.01, (-100, 100), True),
         ("fermi_energy", *K_FULL, 1, 100, 1, 1, 1, (-3000, 3000), True),
         ("A", "S/m", "fitted", 0, 1000000, 1000, 40000, 1, 1, 1, (0.1, 1e7), True),
         ("C", "dimensionless", "fitted", 0, 300, 1, 100, 1, 1, 300, (0.001, 1000), True),
@@ -271,7 +271,7 @@ EXPECTED_PARAMETERS["dpb_s_rho_rh"] = [
     ("F", "unknown", "fitted", 0, 100000, 1000, 1000, 1, 1, 1, (3e-4, 1e5), True),
     # The web bounds of D33, which replace D1's 0.5 to 2. The desktop's are 50 to 200.
     ("G", "dimensionless", "fitted", 50, 200, 100, 100, 0.01, 0.01, 0.01, (0.1, 10), True),
-    ("m1", "m_e", "fitted", 10, 1000, 1, 100, 0.01, 0.01, 0.01, (0.1, 10), True),
+    ("m1", "m_e", "fitted", 10, 1000, 1, 100, 0.01, 0.01, 0.01, (0.01, 100), True),
 ]
 
 

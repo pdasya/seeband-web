@@ -104,11 +104,11 @@ def test_spb_amplitudes_take_a_researchers_bounds() -> None:
 
 
 def test_the_preset_leaves_the_historical_defaults_and_control_ranges() -> None:
-    # Default bounds are the desktop's or D33's; the control ranges, which the guesses read, are
-    # the desktop's.
+    # Default bounds are the desktop's, D33's or D35's; the control ranges, which the guesses read,
+    # are the desktop's.
     assert _spec("dpb", "dpb_s", "band_gap").fit_bounds == Bounds(-12000, 12000)
-    assert _spec("spb", "spb_s_rho_rh", "band_mass").fit_bounds == Bounds(-3, 3)
-    assert _spec("dpb", "dpb_s_rho_rh", "m1").fit_bounds == Bounds(0.1, 10)
+    assert _spec("spb", "spb_s_rho_rh", "band_mass").fit_bounds == Bounds(-100, 100)
+    assert _spec("dpb", "dpb_s_rho_rh", "m1").fit_bounds == Bounds(0.01, 100)
     for model, mode, name in (
         ("spb", "spb_s", "fermi_energy"),
         ("dpb", "dpb_s", "band_gap"),
