@@ -18,7 +18,7 @@ export function FitPage() {
   const { fit } = STRINGS;
   const live = useLiveCurves();
   // While a fit runs, the charts glide to each iteration; the Result panel shows computed answers.
-  const drawn = useGlidingCurves(live, useFitMotion());
+  const drawn = useGlidingCurves(live, useFitMotion({ tail: true }));
   const control = useFitControl();
   const guess = useGuess();
   return (

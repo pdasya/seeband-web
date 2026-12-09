@@ -27,14 +27,19 @@ export function glideFraction(frameMs: number): number {
  * A share `fraction` of the way from `from` to `to`: on a log scale between two positive values,
  * as many parameters and curves span decades, and on a linear scale otherwise.
  */
-export function blend(from: number, to: number, fraction: number): number {
+export function blend(
+  from: number,
+  to: number,
+  fraction: number,
+  logScale = from > 0 && to > 0,
+): number {
   if (from === to || !Number.isFinite(from) || !Number.isFinite(to)) {
     return to;
   }
   if (fraction >= 1) {
     return to;
   }
-  return from > 0 && to > 0
+  return logScale
     ? from * (to / from) ** fraction
     : from + (to - from) * fraction;
 }
@@ -92,15 +97,21 @@ export function blendCalc(
   const curves: Record<string, Curve> = {};
   for (const [name, target] of Object.entries(to.curves)) {
     const start = from.curves[name];
-    curves[name] =
-      start?.length !== target.length
-        ? target
-        : target.map((value, i) => {
-            const before = start[i];
-            return value === null || before === null || before === undefined
-              ? value
-              : blend(before, value, fraction);
-          });
+    if (start?.length !== target.length) {
+      curves[name] = target;
+      continue;
+    }
+    // One scale for the whole curve: points blended on different scales would put kinks in it
+    // that neither curve has, as near a sign change of S.
+    const positive = (curve: Curve) =>
+      curve.every((value) => value === null || value > 0);
+    const logScale = positive(start) && positive(target);
+    curves[name] = target.map((value, i) => {
+      const before = start[i];
+      return value === null || before === null || before === undefined
+        ? value
+        : blend(before, value, fraction, logScale);
+    });
   }
   return { ...to, curves: curves as CalcResponse["curves"] };
 }

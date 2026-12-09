@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import type { CalcResponse } from "@/api/client";
 import {
@@ -16,19 +16,37 @@ import { useSessionStore } from "@/session/store";
 
 const FRAME_MS = 33;
 
-function reducedMotion(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
+
+function motionQuery(): MediaQueryList | null {
+  return typeof window !== "undefined" &&
+    typeof window.matchMedia === "function"
+    ? window.matchMedia(REDUCED_MOTION)
+    : null;
+}
+
+function subscribeMotion(onChange: () => void): () => void {
+  const query = motionQuery();
+  query?.addEventListener("change", onChange);
+  return () => query?.removeEventListener("change", onChange);
+}
+
+/** Whether the user asks for reduced motion, following a change of the setting. */
+function useReducedMotion(): boolean {
+  return useSyncExternalStore(
+    subscribeMotion,
+    () => motionQuery()?.matches === true,
+    () => false,
   );
 }
 
 /**
- * Whether values on screen glide: while a fit runs, and for a moment after it ends so that they
- * reach its result smoothly. Never with reduced motion.
+ * Whether values on screen glide: while a fit runs, and with `tail` for a moment after it ends so
+ * that they reach its result smoothly. Never with reduced motion. Values the user can edit take no
+ * tail: once a fit ends, they show what is stored, so that a key or a drag starts from it.
  */
-export function useFitMotion(): boolean {
+export function useFitMotion({ tail: withTail }: { tail: boolean }): boolean {
+  const reduced = useReducedMotion();
   const running = useSessionStore((state) => state.fit.status === "running");
   const [wasRunning, setWasRunning] = useState(running);
   const [tail, setTail] = useState(false);
@@ -47,7 +65,7 @@ export function useFitMotion(): boolean {
       clearTimeout(timer);
     };
   }, [tail]);
-  return (running || tail) && !reducedMotion();
+  return (running || (withTail && tail)) && !reduced;
 }
 
 /**
@@ -85,6 +103,10 @@ export function useGlide<T>(
       const done =
         next === null || now - began >= SETTLE_MS || reached(next, target);
       current.current = done ? target : next;
+      if (done) {
+        // A later target, after a rest, starts with a frame of its own length.
+        lastFrame.current = null;
+      }
       setShown(current.current);
       if (!done) {
         frame = requestAnimationFrame(step);

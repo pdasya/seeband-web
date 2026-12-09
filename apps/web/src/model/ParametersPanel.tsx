@@ -345,8 +345,9 @@ export function ParametersPanel() {
       mode === undefined ? {} : parameterValues(mode, savedOfMode, selection),
     [mode, savedOfMode, selection],
   );
-  // While a fit runs, the values and sliders glide to each iteration instead of jumping.
-  const shownValues = useGlidingValues(values, useFitMotion());
+  // While a fit runs, the locked values and sliders glide to each iteration instead of jumping.
+  // Once it ends they show the stored values at once, as the controls unlock.
+  const shownValues = useGlidingValues(values, useFitMotion({ tail: false }));
   const fermiLimit = useFermiLimit(mode, values, selection);
   // A fitted parameter's control spans the bounds a fit uses, the user's or the description's, as
   // the desktop range of a control can be far inside them, so a fit could end past its slider.

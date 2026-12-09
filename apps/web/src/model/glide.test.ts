@@ -64,6 +64,15 @@ describe("glide", () => {
     expect(blendCalc(null, to, 0.5)).toBeNull();
   });
 
+  it("blends a curve that crosses zero on one linear scale, without kinks", () => {
+    const from = calc([1, 2, 3, 4, 5], { seebeck: [-2, -0.5, 0.5, 2, 5] });
+    const to = calc([1, 2, 3, 4, 5], { seebeck: [10, 20, 30, 40, 50] });
+    const shown = blendCalc(from, to, 0.26)?.curves.seebeck ?? [];
+    for (let i = 1; i < shown.length; i += 1) {
+      expect(shown[i] ?? 0).toBeGreaterThan(shown[i - 1] ?? 0);
+    }
+  });
+
   it("takes a curve of another length as it is", () => {
     const from = calc([300, 400], { seebeck: [1] });
     const to = calc([300, 400], { seebeck: [2, 3] });
