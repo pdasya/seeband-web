@@ -2986,20 +2986,20 @@
                                   "role": "fitted",
                                   "scattering": [],
                                   "value_range": {
-                                    "minimum": -3000.0,
-                                    "maximum": 3000.0,
+                                    "minimum": -38000.0,
+                                    "maximum": 38000.0,
                                     "step": 1.0,
                                     "default": 100.0
                                   },
                                   "display_range": {
-                                    "minimum": -0.25851999786435537,
-                                    "maximum": 0.25851999786435537,
+                                    "minimum": -3.274586639615168,
+                                    "maximum": 3.274586639615168,
                                     "step": 8.617333262145179e-05,
                                     "default": 0.008617333262145178
                                   },
                                   "core_range": {
-                                    "minimum": -3000.0,
-                                    "maximum": 3000.0,
+                                    "minimum": -38000.0,
+                                    "maximum": 38000.0,
                                     "step": 1.0,
                                     "default": 100.0
                                   },
@@ -3008,8 +3008,8 @@
                                   "display_unit": "eV",
                                   "display_factor": 8.617333262145179e-05,
                                   "fit_bounds": {
-                                    "lower": -3000.0,
-                                    "upper": 3000.0
+                                    "lower": -38000.0,
+                                    "upper": 38000.0
                                   },
                                   "bounds_editable": true,
                                   "exploration_by_branch": false
@@ -3475,20 +3475,20 @@
                                   "role": "fitted",
                                   "scattering": [],
                                   "value_range": {
-                                    "minimum": -3000.0,
-                                    "maximum": 3000.0,
+                                    "minimum": -38000.0,
+                                    "maximum": 38000.0,
                                     "step": 1.0,
                                     "default": 100.0
                                   },
                                   "display_range": {
-                                    "minimum": -0.25851999786435537,
-                                    "maximum": 0.25851999786435537,
+                                    "minimum": -3.274586639615168,
+                                    "maximum": 3.274586639615168,
                                     "step": 8.617333262145179e-05,
                                     "default": 0.008617333262145178
                                   },
                                   "core_range": {
-                                    "minimum": -3000.0,
-                                    "maximum": 3000.0,
+                                    "minimum": -38000.0,
+                                    "maximum": 38000.0,
                                     "step": 1.0,
                                     "default": 100.0
                                   },
@@ -3497,8 +3497,8 @@
                                   "display_unit": "eV",
                                   "display_factor": 8.617333262145179e-05,
                                   "fit_bounds": {
-                                    "lower": -3000.0,
-                                    "upper": 3000.0
+                                    "lower": -38000.0,
+                                    "upper": 38000.0
                                   },
                                   "bounds_editable": true,
                                   "exploration_by_branch": false
@@ -4134,20 +4134,20 @@
                                   "role": "fitted",
                                   "scattering": [],
                                   "value_range": {
-                                    "minimum": -3000.0,
-                                    "maximum": 3000.0,
+                                    "minimum": -38000.0,
+                                    "maximum": 38000.0,
                                     "step": 1.0,
                                     "default": 100.0
                                   },
                                   "display_range": {
-                                    "minimum": -0.25851999786435537,
-                                    "maximum": 0.25851999786435537,
+                                    "minimum": -3.274586639615168,
+                                    "maximum": 3.274586639615168,
                                     "step": 8.617333262145179e-05,
                                     "default": 0.008617333262145178
                                   },
                                   "core_range": {
-                                    "minimum": -3000.0,
-                                    "maximum": 3000.0,
+                                    "minimum": -38000.0,
+                                    "maximum": 38000.0,
                                     "step": 1.0,
                                     "default": 100.0
                                   },
@@ -4156,8 +4156,8 @@
                                   "display_unit": "eV",
                                   "display_factor": 8.617333262145179e-05,
                                   "fit_bounds": {
-                                    "lower": -3000.0,
-                                    "upper": 3000.0
+                                    "lower": -38000.0,
+                                    "upper": 38000.0
                                   },
                                   "bounds_editable": true,
                                   "exploration_by_branch": false

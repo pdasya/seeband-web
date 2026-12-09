@@ -790,11 +790,47 @@ class _EngineFit(EngineFit):
             if is_far and (name := f"{band.id}.edge_offset_k") in self.free
         }
 
+    def distant_shifts(
+        self, values: Mapping[str, float]
+    ) -> list[tuple[tuple[str, ...], dict[str, float]]]:
+        # Band 1's edge is the zero of E_F and both offsets, so moving it further out moves all
+        # three by the same amount and leaves bands 2 and 3 where they are. If the curves do not
+        # see that move, band 1 is not seen, and every parameter measured from it is not
+        # determined: E_F and the offsets, and m₁, the mass ratios, the weights and the amplitude,
+        # which the data fix only as products with band 1's (m₁·Mᵢ, A·bᵢ/Mᵢ).
+        energies = ("fermi_energy", "b2.edge_offset_k", "b3.edge_offset_k")
+        if not all(name in self.free for name in energies):
+            return []
+        composition = composition_from(self.structure, values)
+        far = distant_bands(
+            composition.signs,
+            composition.edges_k,
+            composition.fermi_energy_k,
+            self.energy_floor,
+        )
+        if not far[0]:
+            return []
+        # Lowering s₁·E_F empties band 1: E_F and both offsets move by −s₁·Δ.
+        shift = -float(composition.signs[0]) * DISTANT_BAND_PUSH * self.energy_floor
+        relative = (
+            "b1.mass_me",
+            "b2.mass_ratio",
+            "b3.mass_ratio",
+            "b2.weight",
+            "b3.weight",
+            "A",
+            "F",
+            "b1.crossover_ratio",
+        )
+        names = tuple(n for n in (*energies, *relative) if n in self.free)
+        return [(names, {n: float(values[n]) + shift for n in energies})]
+
     def subsets(self) -> list[EngineFit]:
         # Each two-band subset: band j moved SUBSET_REACH·T_max onto its empty side of the start's
-        # E_F, where its carriers and conductivity are below e^-30 of the others, and held there
-        # with its mass, weight and crossover. The three bands contain each subset, so their best
-        # solutions as starts keep the fit from ending worse than a two-band one.
+        # E_F, where it holds no carriers at 0 K and, with a band of each type left, changes the
+        # curves by about 1e-10 or less; held there with its mass, weight and crossover. Its best
+        # solution starts the three-band fit in that two-band basin. Bands 2 and 3 alone, without
+        # band 1, have no subset: band 1 is the energy zero.
         found: list[EngineFit] = []
         reach = SUBSET_REACH * self.energy_floor
         for j in (2, 3):
@@ -811,17 +847,17 @@ class _EngineFit(EngineFit):
             free = [name for name in self.free if name not in band]
             if not free:
                 continue
-            found.append(
-                _EngineFit(
-                    self.request,
-                    self.mode,
-                    self.scattering,
-                    self.start | {offset: far},
-                    free,
-                    {name: self.bounds[name] for name in free},
-                    self.data,
-                )
+            subset = _EngineFit(
+                self.request,
+                self.mode,
+                self.scattering,
+                self.start | {offset: far},
+                free,
+                {name: self.bounds[name] for name in free},
+                self.data,
             )
+            subset.label = f"without band {j}"
+            found.append(subset)
         return found
 
     def issues(self, values: Mapping[str, float]) -> tuple[str, ...]:

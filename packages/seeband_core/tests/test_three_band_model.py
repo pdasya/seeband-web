@@ -796,3 +796,84 @@ def test_a_three_band_fit_is_never_worse_than_its_two_band_subset():
     result = MODEL.fit(request)
     assert result.diagnostics is not None and result.diagnostics.engine is not None
     assert result.diagnostics.engine.chi2 < 1e-6
+
+
+def test_a_band_1_the_curves_do_not_see_leaves_what_is_measured_from_it_not_determined():
+    # Only CB3 carries anything, 27000 K above both VBs: m₁ × 2, M₃ / 2, b₃ / 2 leave every curve
+    # unchanged, so the masses, weights and energies measured from band 1 are not determined.
+    structure = BandStructure(("vb", "vb", "cb"), (1, 1, 1))
+    truth = {
+        "fermi_energy": 27000.0,
+        "b2.edge_offset_k": -1000.0,
+        "b3.edge_offset_k": 26500.0,
+        "b1.mass_me": 0.3,
+        "b2.mass_ratio": 1.0,
+        "b3.mass_ratio": 1.0,
+        "b2.weight": 1.0,
+        "b3.weight": 1.0,
+        "A": 4e4,
+    }
+    bounds = {
+        "fermi_energy": Bounds(-38000, 38000),
+        "b2.edge_offset_k": Bounds(-35000, 35000),
+        "b3.edge_offset_k": Bounds(-35000, 35000),
+        "b1.mass_me": Bounds(0.01, 100),
+        "b2.mass_ratio": Bounds(0.01, 100),
+        "b3.mass_ratio": Bounds(0.01, 100),
+        "b2.weight": Bounds(0.1, 10),
+        "b3.weight": Bounds(0.1, 10),
+        "A": Bounds(1e2, 1e7),
+    }
+    data = measurements("tpb_s_rho_rh", truth, structure)
+    start = truth | {"A": 2e4, "b3.weight": 2.0, "b1.mass_me": 0.5}
+    request = FitRequest(
+        "tpb_s_rho_rh",
+        data,
+        start,
+        bounds,
+        "acPh",
+        band_structure=structure,
+        starts=0,
+        budget_s=60.0,
+    )
+    result = MODEL.fit(request)
+    for name in ("fermi_energy", "b1.mass_me", "b3.mass_ratio", "b3.weight", "A"):
+        assert result.parameter_status[name] == "not_determined", name
+
+
+def test_the_iteration_feed_keeps_each_run_apart_and_counts_on():
+    start = {k: v for k, v in TRUE.items() if not k.endswith("crossover_ratio") and k != "F"}
+    bounds = FREE_BOUNDS | {
+        "fermi_energy": Bounds(-38000, 38000),
+        "b2.edge_offset_k": Bounds(-35000, 35000),
+        "b3.edge_offset_k": Bounds(-35000, 35000),
+    }
+    request = FitRequest(
+        "tpb_s_rho_rh",
+        measurements("tpb_s_rho_rh", noise=0.01),
+        start | {"A": 2e4},
+        bounds,
+        "acPh",
+        held=frozenset({"b2.weight", "b3.weight"}),
+        band_structure=MIXED,
+        starts=2,
+        budget_s=60.0,
+    )
+    updates = []
+    MODEL.fit(request, updates.append)
+    subset = [u for u in updates if u.start and u.start.startswith("without band")]
+    assert subset and all(u.stage == "quick" for u in subset)
+    assert {u.start.split(":")[0] for u in subset} == {"without band 2", "without band 3"}
+    iterations = [u.iteration for u in updates if u.stage != "result"]
+    assert iterations == sorted(iterations)
+    elapsed = [u.elapsed_s for u in updates]
+    assert elapsed == sorted(elapsed)
+
+    class Stop(Exception):
+        pass
+
+    def stop(update):
+        raise Stop
+
+    with pytest.raises(Stop):
+        MODEL.fit(request, stop)

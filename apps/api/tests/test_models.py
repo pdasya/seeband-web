@@ -341,6 +341,11 @@ def test_response_matches_the_contract_snapshot(response: Any) -> None:
     media = contract["paths"]["/api/models"]["get"]["responses"]["200"]["content"]
 
     assert response.json() == media["application/json"]["examples"]["registry"]["value"]
+    three_bands = TestClient(create_app()).get(
+        "/api/models", params={"parameterization": "band_composition_v1"}
+    )
+    examples = media["application/json"]["examples"]
+    assert three_bands.json() == examples["band_composition"]["value"]
 
 
 def _made_up_description() -> ModelDescription:

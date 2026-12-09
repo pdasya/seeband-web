@@ -348,18 +348,32 @@ that the residuals are as large as the stated errors, and the fit reports it
 with each quantity's own sum and a count of residual sign runs, which flags a
 trend the model misses.
 
-The engine starts from the researcher's values, from the best solutions of the
-two two-band subsets, and from 8 Latin-hypercube points in the solver's
+The engine starts from the researcher's values, from the best solutions of two
+two-band subset fits, and from 8 Latin-hypercube points in the solver's
 coordinates, with a fixed seed it records. A subset fit moves band 2 or band 3
-$30\,T_{\max}$ onto its empty side of the start's $E_F$, where it carries less
-than $e^{-30}$ of the carriers and conductivity, holds that band there and fits
-the rest within 15 % of the budget each. Three bands contain both subsets, so
-these starts keep a three-band fit from ending worse than a two-band one for
-want of a start in its basin: on SnTe and Na-doped PbSe the Latin-hypercube
-starts alone ended worse than explicit DPB on 5 of 8 samples. $E_F$ is
-measured from band 1 and bounded to ±38000 K, as in explicit DPB: the
-offset range plus 3000 K into any band; ±3000 K had held degenerate SnTe,
-with $E_F$ about 0.5 eV into the valence band, at its bound. Each start is
+$30\,T_{\max}$ onto its empty side of the start's $E_F$ and holds it there with
+its mass, weight and crossover; the two share 30 % of the budget. At the
+start's $E_F$ that band then holds no carriers at 0 K and, where a band of each
+type remains, changes the curves by about $10^{-10}$ or less. It is not
+negligible everywhere: when band 1 is barely filled, μ falls far enough below
+$E_F$ that the held band can show, and if it was the band holding the carriers
+the subset start sits on a flat $E_F$ plateau. Its solution is only a start:
+it passes the same screening as every other and competes for the fine
+refinements, so the result is not guaranteed to be at or below the subset's
+χ², and a two-band description from bands 2 and 3 alone has no subset start.
+On 8 SnTe and Na-doped PbSe samples the Latin-hypercube starts alone ended
+worse than explicit DPB on 5; with the subset starts, at or below it on 7 and
+within 0.6 % on the 8th. $E_F$ is measured from band 1 and bounded to
+±38000 K, as in explicit DPB: the offset range plus 3000 K into any band;
+±3000 K had held degenerate SnTe, with $E_F$ about 0.5 eV into the valence
+band, at its bound. Because $E_F$ can now lie far from band 1, the fit also
+moves band 1 further out (E_F and both offsets together): if the curves do not
+see that, everything measured from band 1 ($E_F$, the offsets, $m_1$, the mass
+ratios, the weights and the amplitude) is reported not determined, as explicit
+DPB does. Two minima count as putting an energy elsewhere when they differ by
+more than a tenth of its value or of $T_{\max}$, whichever is larger, in
+kelvin, not by a tenth of its bound interval, which for ±38000 K would hide
+minima an eV apart; this applies to the energies of every engine model. Each start is
 screened and refined briefly first on 8 evenly spread points of each quantity, and the
 three best distinct minima are then refined on every point, all within one
 time budget of 150 s. A fit whose best solution runs out of time returns the

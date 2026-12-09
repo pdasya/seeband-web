@@ -3,12 +3,16 @@
 ## Unreleased
 
 - TPB fits: E_F's default bounds are ±38000 K, as in explicit DPB (were ±3000 K,
-  which held degenerate samples such as SnTe at the bound), and the engine also
-  starts from the best fits of the two two-band subsets (band 2 or band 3 moved
-  out of reach and held), within 30 % of the budget. On 8 SnTe and Na-doped
-  PbSe samples TPB had ended worse than explicit DPB on 5; it now ends at or
-  below DPB's χ² on 7 and within 0.6 % on the 8th. Blind synthetic sets E1–E8:
-  same χ², no false confidence.
+  which held degenerate samples such as SnTe at the bound). The engine also
+  starts TPB from the best fits of its two two-band subsets (band 2 or band 3
+  moved 30·T_max out and held, 30 % of the budget together); their iterations
+  show as the quick pass under "without band 2/3". On 8 SnTe and Na-doped PbSe
+  samples TPB had ended worse than explicit DPB on 5; it now ends at or below
+  DPB's χ² on 7 and within 0.6 % on the 8th. A band 1 the curves do not see now
+  leaves E_F, the offsets, m₁, the mass ratios, weights and amplitude not
+  determined. For every engine model, an energy (E_F, an offset) that another
+  minimum puts more than a tenth of max(|E|, T_max) away is not determined; the
+  tenth of the bound interval no longer also has to be exceeded.
 - TPB: band 1's single-valley mass m₁ now ranges 0.01–100 mₑ (slider and,
   with Hall, the default fit bounds; was 0.1–10), the project owner's window
   for masses, matching the mass ratios mᵢ/m₁ (0.01–100). bᵢ (0.1–10) and rᵢ

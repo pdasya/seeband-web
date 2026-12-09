@@ -207,10 +207,15 @@ class EngineFit:
         del values
         return ()
 
+    # A subset fit's name in the iteration feed (`subsets`).
+    label: str = ""
+
     def subsets(self) -> list["EngineFit"]:
         """Smaller fits of the same model whose best solutions start this one, such as the two-band
-        subsets of a three-band fit with the third band moved out of reach. A fit that contains
-        them can then never end worse than they do for want of a start in their basin."""
+        subsets of a three-band fit with the third band moved out of reach, so that a fit which
+        contains them has a start in each of their basins. A start only: it is screened and
+        competes for the fine refinements like any other, so the result is not guaranteed to be
+        at or below a subset's χ²."""
         return []
 
     # The engine's part, the same for every model.
@@ -262,34 +267,54 @@ class EngineFit:
                 )
             )
 
-        # Subset fits first, within `SUBSET_BUDGET_SHARE` of the budget; their iterations are
-        # reported as the quick pass, and their best solutions become this fit's hints.
+        # Subset fits first, within `SUBSET_BUDGET_SHARE` of the budget; their best solutions
+        # become this fit's hints. Only their quick-pass iterations are reported, as the quick pass
+        # under their own start labels, so that the feed never joins two problems in one line;
+        # iteration numbers run on across all the runs.
         hints: list[Mapping[str, float]] = []
         subsets = self.subsets()
-        for subset in subsets:
+        subsets_cut = False
+        reported = [0, 0]  # iterations of the runs before this one, the last of this run
+
+        def relay(offset: float, label: str | None) -> Callable[[Progress], None]:
+            def forward(step: Progress) -> None:
+                if label is not None and step.stage != "quick":
+                    return
+                reported[1] = max(reported[1], step.iteration)
+                progress(
+                    replace(
+                        step,
+                        iteration=reported[0] + step.iteration,
+                        elapsed_s=offset + step.elapsed_s,
+                        start=step.start if label is None else f"{label}:{step.start}",
+                    )
+                )
+
+            return forward
+
+        for i, subset in enumerate(subsets):
             subset.options = replace(
                 subset.options, budget_s=SUBSET_BUDGET_SHARE * self.options.budget_s / len(subsets)
             )
-            offset = time.monotonic() - began
-
-            def quick(step: Progress, offset: float = offset) -> None:
-                progress(replace(step, stage="quick", elapsed_s=offset + step.elapsed_s))
-
+            forward = relay(time.monotonic() - began, subset.label or f"subset[{i}]")
             found = run_engine(
-                subset.problem(), subset.options, None if on_iteration is None else quick
-            ).best
-            if found is not None:
-                hints.append(dict(found.values))
+                subset.problem(), subset.options, None if on_iteration is None else forward
+            )
+            reported[:] = [reported[0] + reported[1], 0]
+            # A cut subset gives a partial start: the multistart is then incomplete too.
+            subsets_cut = subsets_cut or bool(
+                found.budget_reached
+                or (found.best is not None and found.best.status == "budget_reached")
+            )
+            if found.best is not None:
+                hints.append(dict(found.best.values))
         options = replace(
             self.options, budget_s=max(0.0, self.options.budget_s - (time.monotonic() - began))
         )
-        offset = time.monotonic() - began
-
-        def main(step: Progress) -> None:
-            progress(replace(step, elapsed_s=offset + step.elapsed_s))
-
         outcome = run_engine(
-            self.problem(tuple(hints)), options, None if on_iteration is None else main
+            self.problem(tuple(hints)),
+            options,
+            None if on_iteration is None else relay(time.monotonic() - began, None),
         )
         outcome = replace(outcome, elapsed_s=time.monotonic() - began)
         best = outcome.best
@@ -398,7 +423,9 @@ class EngineFit:
             for n in varies
         }
         errors = {n: e for n, e in errors.items() if n not in varies}
-        incomplete = bool(outcome.starts.not_reached or outcome.starts.refinements_not_reached)
+        incomplete = bool(
+            outcome.starts.not_reached or outcome.starts.refinements_not_reached or subsets_cut
+        )
         if incomplete:
             # Starts the budget left out may hold another minimum: no parameter is fully identified.
             weak = tuple(
@@ -526,7 +553,7 @@ class EngineFit:
             "budget_reached": "The time budget ran out; this is the best point reached",
         }
         message = messages.get(status)
-        if outcome.budget_reached and status != "budget_reached":
+        if (outcome.budget_reached or subsets_cut) and status != "budget_reached":
             cut = "Some starts were not refined within the time budget; a better minimum may exist"
             message = f"{message}. {cut}" if message else cut
         return FitResult(
@@ -617,19 +644,24 @@ class EngineFit:
                 )
             else:
                 # Without an error, the change must also be a tenth of the bound interval, in the
-                # solver's coordinate, so that round-off at a bound of 0 is not a difference.
-                scale = max(
-                    abs(float(values[name])), self.energy_floor if name in self.energies else 0.0
-                )
+                # solver's coordinate, so that round-off at a bound of 0 is not a difference. An
+                # energy's scale is at least T_max, which already keeps round-off out, and its
+                # interval can span tens of thousands of kelvin (E_F ±38000 K), where a tenth of
+                # it would hide minima eV apart; so an energy needs only the change in kelvin.
+                energy = name in self.energies
+                scale = max(abs(float(values[name])), self.energy_floor if energy else 0.0)
                 b = self.bounds[name]
                 apart = any(
                     abs(float(a.values[name]) - float(values[name]))
                     > _VARIES_RELATIVE * (scale or 1.0)
-                    and abs(
-                        unit_coordinate(b, float(a.values[name]))
-                        - unit_coordinate(b, float(values[name]))
+                    and (
+                        energy
+                        or abs(
+                            unit_coordinate(b, float(a.values[name]))
+                            - unit_coordinate(b, float(values[name]))
+                        )
+                        > _VARIES_UNIT
                     )
-                    > _VARIES_UNIT
                     for a in alternatives
                 )
             if apart:
