@@ -112,6 +112,10 @@ def unit_coordinate(bound: Bounds, value: float) -> float:
     return to_unit_coordinate(bound, value, log_scaled(bound))
 
 
+# The share of a fit's budget its subset fits (`EngineFit.subsets`) use together.
+SUBSET_BUDGET_SHARE = 0.3
+
+
 class EngineFit:
     """A model's fit as a `fit_engine.FitProblem`, and the engine's outcome as a result.
 
@@ -203,7 +207,28 @@ class EngineFit:
         del values
         return ()
 
+    def subsets(self) -> list["EngineFit"]:
+        """Smaller fits of the same model whose best solutions start this one, such as the two-band
+        subsets of a three-band fit with the third band moved out of reach. A fit that contains
+        them can then never end worse than they do for want of a start in their basin."""
+        return []
+
     # The engine's part, the same for every model.
+
+    def problem(self, hints: tuple[Mapping[str, float], ...] = ()) -> FitProblem:
+        """This fit as the engine's problem, with `hints` as extra starts."""
+        return FitProblem(
+            free=tuple(self.free),
+            bounds=self.bounds,
+            start=self.start,
+            data={q: y for q, (_, y) in self.data.items()},
+            temperatures={q: t for q, (t, _) in self.data.items()},
+            predict=self.predict,
+            canonical=self.canonical if self.canonical_labelling() else None,
+            measured=self.request.measured_points,
+            fine_tolerance=self.fine_tolerance,
+            hints=hints,
+        )
 
     def run(self, on_iteration: IterationCallback | None = None) -> FitResult:
         """Fit, telling `on_iteration` of each solver iteration that lowers its stage's χ², then of
@@ -237,18 +262,36 @@ class EngineFit:
                 )
             )
 
-        problem = FitProblem(
-            free=tuple(self.free),
-            bounds=self.bounds,
-            start=self.start,
-            data={q: y for q, (_, y) in self.data.items()},
-            temperatures={q: t for q, (t, _) in self.data.items()},
-            predict=self.predict,
-            canonical=self.canonical if self.canonical_labelling() else None,
-            measured=self.request.measured_points,
-            fine_tolerance=self.fine_tolerance,
+        # Subset fits first, within `SUBSET_BUDGET_SHARE` of the budget; their iterations are
+        # reported as the quick pass, and their best solutions become this fit's hints.
+        hints: list[Mapping[str, float]] = []
+        subsets = self.subsets()
+        for subset in subsets:
+            subset.options = replace(
+                subset.options, budget_s=SUBSET_BUDGET_SHARE * self.options.budget_s / len(subsets)
+            )
+            offset = time.monotonic() - began
+
+            def quick(step: Progress, offset: float = offset) -> None:
+                progress(replace(step, stage="quick", elapsed_s=offset + step.elapsed_s))
+
+            found = run_engine(
+                subset.problem(), subset.options, None if on_iteration is None else quick
+            ).best
+            if found is not None:
+                hints.append(dict(found.values))
+        options = replace(
+            self.options, budget_s=max(0.0, self.options.budget_s - (time.monotonic() - began))
         )
-        outcome = run_engine(problem, self.options, None if on_iteration is None else progress)
+        offset = time.monotonic() - began
+
+        def main(step: Progress) -> None:
+            progress(replace(step, elapsed_s=offset + step.elapsed_s))
+
+        outcome = run_engine(
+            self.problem(tuple(hints)), options, None if on_iteration is None else main
+        )
+        outcome = replace(outcome, elapsed_s=time.monotonic() - began)
         best = outcome.best
         if on_iteration is not None and best is not None:
             # The result can differ from the last iteration reported: errors taken from the best

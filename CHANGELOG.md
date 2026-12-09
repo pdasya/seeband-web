@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- TPB fits: E_F's default bounds are ±38000 K, as in explicit DPB (were ±3000 K,
+  which held degenerate samples such as SnTe at the bound), and the engine also
+  starts from the best fits of the two two-band subsets (band 2 or band 3 moved
+  out of reach and held), within 30 % of the budget. On 8 SnTe and Na-doped
+  PbSe samples TPB had ended worse than explicit DPB on 5; it now ends at or
+  below DPB's χ² on 7 and within 0.6 % on the 8th. Blind synthetic sets E1–E8:
+  same χ², no false confidence.
 - TPB: band 1's single-valley mass m₁ now ranges 0.01–100 mₑ (slider and,
   with Hall, the default fit bounds; was 0.1–10), the project owner's window
   for masses, matching the mass ratios mᵢ/m₁ (0.01–100). bᵢ (0.1–10) and rᵢ

@@ -348,8 +348,18 @@ that the residuals are as large as the stated errors, and the fit reports it
 with each quantity's own sum and a count of residual sign runs, which flags a
 trend the model misses.
 
-The engine starts from the researcher's values and from 8 Latin-hypercube
-points in the solver's coordinates, with a fixed seed it records. Each start is
+The engine starts from the researcher's values, from the best solutions of the
+two two-band subsets, and from 8 Latin-hypercube points in the solver's
+coordinates, with a fixed seed it records. A subset fit moves band 2 or band 3
+$30\,T_{\max}$ onto its empty side of the start's $E_F$, where it carries less
+than $e^{-30}$ of the carriers and conductivity, holds that band there and fits
+the rest within 15 % of the budget each. Three bands contain both subsets, so
+these starts keep a three-band fit from ending worse than a two-band one for
+want of a start in its basin: on SnTe and Na-doped PbSe the Latin-hypercube
+starts alone ended worse than explicit DPB on 5 of 8 samples. $E_F$ is
+measured from band 1 and bounded to ±38000 K, as in explicit DPB: the
+offset range plus 3000 K into any band; ±3000 K had held degenerate SnTe,
+with $E_F$ about 0.5 eV into the valence band, at its bound. Each start is
 screened and refined briefly first on 8 evenly spread points of each quantity, and the
 three best distinct minima are then refined on every point, all within one
 time budget of 150 s. A fit whose best solution runs out of time returns the
