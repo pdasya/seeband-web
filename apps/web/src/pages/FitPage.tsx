@@ -5,6 +5,7 @@ import { ModelPanel } from "@/model/ModelPanel";
 import { ParametersPanel } from "@/model/ParametersPanel";
 import { ResultPanel } from "@/model/ResultPanel";
 import { useFitControl } from "@/model/useFitControl";
+import { useGlidingCurves, useFitMotion } from "@/model/useGlide";
 import { useGuess } from "@/model/useGuess";
 import { useLiveCurves } from "@/model/useLiveCurves";
 import { STRINGS } from "@/strings";
@@ -16,6 +17,8 @@ import { STRINGS } from "@/strings";
 export function FitPage() {
   const { fit } = STRINGS;
   const live = useLiveCurves();
+  // While a fit runs, the charts glide to each iteration; the Result panel shows computed answers.
+  const drawn = useGlidingCurves(live, useFitMotion({ tail: true }));
   const control = useFitControl();
   const guess = useGuess();
   return (
@@ -25,7 +28,7 @@ export function FitPage() {
       <div className="grid grid-cols-1 items-start gap-4 min-[1200px]:grid-cols-[minmax(0,1fr)_600px]">
         <div className="flex min-w-0 flex-col gap-3">
           <DataBar />
-          <ChartGrid live={live} />
+          <ChartGrid live={drawn} />
         </div>
         <aside
           aria-label={fit.panelTitle}
