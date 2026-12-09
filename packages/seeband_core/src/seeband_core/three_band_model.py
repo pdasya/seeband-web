@@ -831,6 +831,7 @@ class _EngineFit(EngineFit):
         # curves by about 1e-10 or less; held there with its mass, weight and crossover. Its best
         # solution starts the three-band fit in that two-band basin. Bands 2 and 3 alone, without
         # band 1, have no subset: band 1 is the energy zero.
+        assert self.structure is not None
         found: list[EngineFit] = []
         reach = SUBSET_REACH * self.energy_floor
         for j in (2, 3):
