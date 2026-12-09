@@ -38,6 +38,7 @@ import numpy as np
 from seeband_core import math_module as mm
 from seeband_core.band_composition import (
     DISTANT_BAND_PUSH,
+    DISTANT_BAND_REACH,
     BandComposition,
     ChemicalPotentials,
     ParabolicBand,
@@ -52,6 +53,7 @@ from seeband_core.band_models import LORENZ_CURVE, lorenz_limit_curves
 from seeband_core.engine_fit import ALGORITHM as ENGINE_ALGORITHM
 from seeband_core.engine_fit import CallbackFailed, EngineFit, check_engine_options
 from seeband_core.fit_engine import OutsideDomain
+from seeband_core.model_descriptions import EXPLICIT_FERMI_ENERGY_LIMIT_K
 from seeband_core.model_interface import (
     BandDiagramRequest,
     BandDiagramResult,
@@ -93,6 +95,8 @@ _QUANTITY_KEYS: dict[Quantity, str] = {
 _TWIN_RTOL = 1e-9
 _POTENTIALS_KEPT = 8
 _ENERGIES = ("fermi_energy", "b2.edge_offset_k", "b3.edge_offset_k")
+# How far onto its empty side a subset fit (`_EngineFit.subsets`) moves a band, in units of T_max.
+SUBSET_REACH = 30.0
 _AMPLITUDE = {"acPh": "A", "acPhDis": "A", "dis": "F", "ionized": "A"}
 
 
@@ -165,7 +169,10 @@ def _parameters(mode_id: str) -> tuple[ParameterSpec, ...]:
         _energy(
             "fermi_energy",
             "Zero-temperature Fermi energy relative to band 1",
-            ValueRange(-3000, 3000, 1, 100),
+            # As for explicit DPB (D34): E_F is measured from band 1, so it must reach any other
+            # band within the offset range and 3000 K into it. ±3000 K (0.26 eV) clipped
+            # degenerate samples such as SnTe, whose E_F lies about 0.5 eV into the valence band.
+            ValueRange(-EXPLICIT_FERMI_ENERGY_LIMIT_K, EXPLICIT_FERMI_ENERGY_LIMIT_K, 1, 100),
         ),
         _energy("b2.edge_offset_k", "Band offset E₂ − E₁", ValueRange(-35000, 35000, 10, 500)),
         _energy("b3.edge_offset_k", "Band offset E₃ − E₁", ValueRange(-35000, 35000, 10, -500)),
@@ -173,8 +180,9 @@ def _parameters(mode_id: str) -> tuple[ParameterSpec, ...]:
             "b1.mass_me",
             "Single-valley mass m₁ of band 1",
             "m_e",
-            ValueRange(0.1, 10, 0.01, 1),
-            Bounds(0.1, 10) if hall else None,
+            # 0.01–100 mₑ, the project owner's mass window (2026-12-09), like mᵢ/m₁.
+            ValueRange(0.01, 100, 0.01, 1),
+            Bounds(0.01, 100) if hall else None,
         ),
     ]
     for band in (2, 3):
@@ -781,6 +789,77 @@ class _EngineFit(EngineFit):
             for band, is_far, sign in zip(composition.bands, far, composition.signs, strict=True)
             if is_far and (name := f"{band.id}.edge_offset_k") in self.free
         }
+
+    def distant_shifts(
+        self, values: Mapping[str, float]
+    ) -> list[tuple[tuple[str, ...], dict[str, float]]]:
+        # Band 1's edge is the zero of E_F and both offsets, so moving it further out moves all
+        # three by the same amount and leaves bands 2 and 3 where they are. If the curves do not
+        # see that move, band 1 is not seen, and every parameter measured from it is not
+        # determined: E_F and the offsets, and m₁, the mass ratios, the weights and the amplitude,
+        # which the data fix only as products with band 1's (m₁·Mᵢ, A·bᵢ/Mᵢ).
+        energies = ("fermi_energy", "b2.edge_offset_k", "b3.edge_offset_k")
+        if not all(name in self.free for name in energies):
+            return []
+        composition = composition_from(self.structure, values)
+        far = distant_bands(
+            composition.signs,
+            composition.edges_k,
+            composition.fermi_energy_k,
+            self.energy_floor,
+        )
+        if not far[0]:
+            return []
+        # Lowering s₁·E_F empties band 1: E_F and both offsets move by −s₁·Δ.
+        shift = -float(composition.signs[0]) * DISTANT_BAND_PUSH * self.energy_floor
+        relative = (
+            "b1.mass_me",
+            "b2.mass_ratio",
+            "b3.mass_ratio",
+            "b2.weight",
+            "b3.weight",
+            "A",
+            "F",
+            "b1.crossover_ratio",
+        )
+        names = tuple(n for n in (*energies, *relative) if n in self.free)
+        return [(names, {n: float(values[n]) + shift for n in energies})]
+
+    def subsets(self) -> list[EngineFit]:
+        # Each two-band subset: band j moved SUBSET_REACH·T_max onto its empty side of the start's
+        # E_F, where it holds no carriers at 0 K and, with a band of each type left, changes the
+        # curves by about 1e-10 or less; held there with its mass, weight and crossover. Its best
+        # solution starts the three-band fit in that two-band basin. Bands 2 and 3 alone, without
+        # band 1, have no subset: band 1 is the energy zero.
+        assert self.structure is not None
+        found: list[EngineFit] = []
+        reach = SUBSET_REACH * self.energy_floor
+        for j in (2, 3):
+            offset = f"b{j}.edge_offset_k"
+            if offset not in self.free:
+                continue
+            sign = 1.0 if self.structure.types[j - 1] == "cb" else -1.0
+            limits = self.bounds[offset]
+            fermi = float(self.start["fermi_energy"])
+            far = min(max(fermi + sign * reach, limits.lower), limits.upper)
+            if sign * (far - fermi) < DISTANT_BAND_REACH * self.energy_floor:
+                continue
+            band = {offset, f"b{j}.mass_ratio", f"b{j}.weight", f"b{j}.crossover_ratio"}
+            free = [name for name in self.free if name not in band]
+            if not free:
+                continue
+            subset = _EngineFit(
+                self.request,
+                self.mode,
+                self.scattering,
+                self.start | {offset: far},
+                free,
+                {name: self.bounds[name] for name in free},
+                self.data,
+            )
+            subset.label = f"without band {j}"
+            found.append(subset)
+        return found
 
     def issues(self, values: Mapping[str, float]) -> tuple[str, ...]:
         temperatures = np.concatenate([t for t, _ in self.data.values()])

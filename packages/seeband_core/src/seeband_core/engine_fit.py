@@ -112,6 +112,9 @@ def unit_coordinate(bound: Bounds, value: float) -> float:
     return to_unit_coordinate(bound, value, log_scaled(bound))
 
 
+# The share of a fit's budget its subset fits (`EngineFit.subsets`) use together.
+SUBSET_BUDGET_SHARE = 0.3
+
 # Steps k along a bound's trade-off (`EngineFit.bound_partner_moves`): a partner the curves do not
 # see moved by 1/2 is not determined (about the 100 % of `UNDETERMINED_RELATIVE_ERROR`); one they do
 # not see moved by 0.9 is weakly determined (`WEAK_RELATIVE_ERROR`), its error conditional on the
@@ -216,7 +219,33 @@ class EngineFit:
         del values
         return ()
 
+    # A subset fit's name in the iteration feed (`subsets`).
+    label: str = ""
+
+    def subsets(self) -> list["EngineFit"]:
+        """Smaller fits of the same model whose best solutions start this one, such as the two-band
+        subsets of a three-band fit with the third band moved out of reach, so that a fit which
+        contains them has a start in each of their basins. A start only: it is screened and
+        competes for the fine refinements like any other, so the result is not guaranteed to be
+        at or below a subset's χ²."""
+        return []
+
     # The engine's part, the same for every model.
+
+    def problem(self, hints: tuple[Mapping[str, float], ...] = ()) -> FitProblem:
+        """This fit as the engine's problem, with `hints` as extra starts."""
+        return FitProblem(
+            free=tuple(self.free),
+            bounds=self.bounds,
+            start=self.start,
+            data={q: y for q, (_, y) in self.data.items()},
+            temperatures={q: t for q, (t, _) in self.data.items()},
+            predict=self.predict,
+            canonical=self.canonical if self.canonical_labelling() else None,
+            measured=self.request.measured_points,
+            fine_tolerance=self.fine_tolerance,
+            hints=hints,
+        )
 
     def run(self, on_iteration: IterationCallback | None = None) -> FitResult:
         """Fit, telling `on_iteration` of each solver iteration that lowers its stage's χ², then of
@@ -250,18 +279,56 @@ class EngineFit:
                 )
             )
 
-        problem = FitProblem(
-            free=tuple(self.free),
-            bounds=self.bounds,
-            start=self.start,
-            data={q: y for q, (_, y) in self.data.items()},
-            temperatures={q: t for q, (t, _) in self.data.items()},
-            predict=self.predict,
-            canonical=self.canonical if self.canonical_labelling() else None,
-            measured=self.request.measured_points,
-            fine_tolerance=self.fine_tolerance,
+        # Subset fits first, within `SUBSET_BUDGET_SHARE` of the budget; their best solutions
+        # become this fit's hints. Only their quick-pass iterations are reported, as the quick pass
+        # under their own start labels, so that the feed never joins two problems in one line;
+        # iteration numbers run on across all the runs.
+        hints: list[Mapping[str, float]] = []
+        subsets = self.subsets()
+        subsets_cut = False
+        reported = [0, 0]  # iterations of the runs before this one, the last of this run
+
+        def relay(offset: float, label: str | None) -> Callable[[Progress], None]:
+            def forward(step: Progress) -> None:
+                if label is not None and step.stage != "quick":
+                    return
+                reported[1] = max(reported[1], step.iteration)
+                progress(
+                    replace(
+                        step,
+                        iteration=reported[0] + step.iteration,
+                        elapsed_s=offset + step.elapsed_s,
+                        start=step.start if label is None else f"{label}:{step.start}",
+                    )
+                )
+
+            return forward
+
+        for i, subset in enumerate(subsets):
+            subset.options = replace(
+                subset.options, budget_s=SUBSET_BUDGET_SHARE * self.options.budget_s / len(subsets)
+            )
+            forward = relay(time.monotonic() - began, subset.label or f"subset[{i}]")
+            found = run_engine(
+                subset.problem(), subset.options, None if on_iteration is None else forward
+            )
+            reported[:] = [reported[0] + reported[1], 0]
+            # A cut subset gives a partial start: the multistart is then incomplete too.
+            subsets_cut = subsets_cut or bool(
+                found.budget_reached
+                or (found.best is not None and found.best.status == "budget_reached")
+            )
+            if found.best is not None:
+                hints.append(dict(found.best.values))
+        options = replace(
+            self.options, budget_s=max(0.0, self.options.budget_s - (time.monotonic() - began))
         )
-        outcome = run_engine(problem, self.options, None if on_iteration is None else progress)
+        outcome = run_engine(
+            self.problem(tuple(hints)),
+            options,
+            None if on_iteration is None else relay(time.monotonic() - began, None),
+        )
+        outcome = replace(outcome, elapsed_s=time.monotonic() - began)
         best = outcome.best
         if on_iteration is not None and best is not None:
             # The result can differ from the last iteration reported: errors taken from the best
@@ -368,7 +435,9 @@ class EngineFit:
             for n in varies
         }
         errors = {n: e for n, e in errors.items() if n not in varies}
-        incomplete = bool(outcome.starts.not_reached or outcome.starts.refinements_not_reached)
+        incomplete = bool(
+            outcome.starts.not_reached or outcome.starts.refinements_not_reached or subsets_cut
+        )
         if incomplete:
             # Starts the budget left out may hold another minimum: no parameter is fully identified.
             weak = tuple(
@@ -510,7 +579,7 @@ class EngineFit:
             "budget_reached": "The time budget ran out; this is the best point reached",
         }
         message = messages.get(status)
-        if outcome.budget_reached and status != "budget_reached":
+        if (outcome.budget_reached or subsets_cut) and status != "budget_reached":
             cut = "Some starts were not refined within the time budget; a better minimum may exist"
             message = f"{message}. {cut}" if message else cut
         return FitResult(
@@ -601,19 +670,24 @@ class EngineFit:
                 )
             else:
                 # Without an error, the change must also be a tenth of the bound interval, in the
-                # solver's coordinate, so that round-off at a bound of 0 is not a difference.
-                scale = max(
-                    abs(float(values[name])), self.energy_floor if name in self.energies else 0.0
-                )
+                # solver's coordinate, so that round-off at a bound of 0 is not a difference. An
+                # energy's scale is at least T_max, which already keeps round-off out, and its
+                # interval can span tens of thousands of kelvin (E_F ±38000 K), where a tenth of
+                # it would hide minima eV apart; so an energy needs only the change in kelvin.
+                energy = name in self.energies
+                scale = max(abs(float(values[name])), self.energy_floor if energy else 0.0)
                 b = self.bounds[name]
                 apart = any(
                     abs(float(a.values[name]) - float(values[name]))
                     > _VARIES_RELATIVE * (scale or 1.0)
-                    and abs(
-                        unit_coordinate(b, float(a.values[name]))
-                        - unit_coordinate(b, float(values[name]))
+                    and (
+                        energy
+                        or abs(
+                            unit_coordinate(b, float(a.values[name]))
+                            - unit_coordinate(b, float(values[name]))
+                        )
+                        > _VARIES_UNIT
                     )
-                    > _VARIES_UNIT
                     for a in alternatives
                 )
             if apart:
