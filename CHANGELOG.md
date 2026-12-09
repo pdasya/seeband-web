@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Default mass bounds follow the project owner's window of 0.01–100 mₑ (D35):
+  a fitted SPB mass (S + ρ + R_H) is bounded to ±100 mₑ (was ±3), on the sign
+  of its start and at least 0.01 mₑ from 0 (was 0.005), and a fitted DPB m₁,
+  legacy and explicit, to 0.01–100 mₑ (was 0.1–10). Mass ratios, held masses'
+  sliders and the legacy m_eff bounds are unchanged. TPB's ionized-impurity bᵢ
+  now has the default bounds 0.1–10 of the other scattering laws (was
+  10⁻⁴–10⁴), which hold the equal-impurity benchmark bᵢ = Mᵢ² only for mass
+  ratios of about 0.32–3.2; explicit DPB's ionized B keeps 10⁻⁴–10⁴. Bounds stay
+  editable.
 - TPB fits: E_F's default bounds are ±38000 K, as in explicit DPB (were ±3000 K,
   which held degenerate samples such as SnTe at the bound). The engine also
   starts TPB from the best fits of its two two-band subsets (band 2 or band 3

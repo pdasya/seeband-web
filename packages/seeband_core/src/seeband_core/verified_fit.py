@@ -47,10 +47,10 @@ _AUDIT_RTOL = float(np.sqrt(np.finfo(float).eps))
 _STATIONARITY_TOL = float(np.finfo(float).eps ** 0.25)
 _DERIVATIVE_RTOL = _STATIONARITY_TOL / 4
 _MAX_EVALUATIONS = 12000
-# Physical floors on a one-branch SPB fit (D33, physical ranges): the smallest single-band mass a
+# Physical floors on a one-branch SPB fit (D33, D35): the smallest single-band mass a
 # parabolic band takes, in mₑ, and a 0 K Fermi energy of 0.1 K, about 10¹⁴ cm⁻³ at 1 mₑ. Each keeps
 # the branch interval positive, so the fit engine searches it on a log coordinate.
-SPB_MASS_FLOOR_ME = 0.005
+SPB_MASS_FLOOR_ME = 0.01
 SPB_FERMI_ENERGY_FLOOR_K = 0.1
 _SCALE: dict[Quantity, float] = {"seebeck": 1e6, "resistivity": 1e8, "hall": 1e10}
 

@@ -467,7 +467,7 @@
             "upper": 300,
             "source": ["seeband.py:4931"]
           },
-          "web_fit_bounds": { "lower": -3, "upper": 3, "reason": "D3" },
+          "web_fit_bounds": { "lower": -100, "upper": 100, "reason": "D35" },
           "bounds_origin": "slider_range",
           "editable": true,
           "edit_source": ["seeband.py:4487"],
@@ -1616,6 +1616,7 @@
             "upper": 10,
             "source": ["seeband.py:5050"]
           },
+          "web_fit_bounds": { "lower": 0.01, "upper": 100, "reason": "D35" },
           "bounds_origin": "slider_range",
           "editable": true,
           "edit_source": ["seeband.py:4565"],
@@ -1998,6 +1999,14 @@
       "web": "In explicit DPB, E_F is bounded to -38000 to 38000 K, the band-offset range plus the desktop's 3000 K into the band, so an n-type sample with a gap above 0.26 eV can put E_F at its conduction band. C and D are bounded to 0.001 to 1000, so a band may scatter by acoustic phonons or by disorder alone. The two-band comparison of 2026-12-07 found these bounds limiting on Si:P, Fe2VAl and BiCuSeO. Legacy DPB keeps the desktop's C and D. On the fit engine a band 1 far from E_F is checked as band 2 is. Bounds stay editable.",
       "resolved_by": "#364",
       "source": ["seeband.py:5006", "seeband.py:5007", "seeband.py:5048"]
+    },
+    {
+      "id": "D35",
+      "title": "Masses reach 0.01 to 100 mₑ",
+      "desktop": "The fitted SPB mass (S + rho + R_H) is bounded by its slider, ±3 mₑ, and the DPB single-valley mass m1 to 0.1 to 10 mₑ.",
+      "web": "The fitted SPB mass is bounded to -100 to 100 mₑ, on the start's branch with at least 0.01 mₑ (this replaces D33's 0.005 mₑ floor), and the fitted DPB m1, legacy and explicit, to 0.01 to 100 mₑ: the project owner's window for single-valley masses, as in TPB. Mass ratios, sliders of held masses and the legacy m_eff bounds keep their ranges. Bounds stay editable.",
+      "resolved_by": "Project owner's decision (2026-12-09)",
+      "source": ["seeband.py:4931", "seeband.py:5050"]
     }
   ]
 }

@@ -86,12 +86,12 @@ def test_the_description_passes_the_registry_checks_and_offers_ionized():
     with_rho = {p.name: p for p in description.fit_mode("tpb_s_rho").parameters_for("acPhDis")}
     assert with_rho["b2.weight"].fit_bounds == Bounds(0.1, 10)
     assert with_rho["b1.crossover_ratio"].fit_bounds == Bounds(0, 10)
-    # Ionized impurities widen bᵢ so that it can reach Mᵢ² over the whole mass-ratio range.
+    # Ionized impurities take the project owner's 0.1–10 too (2026-12-09), not 10⁻⁴–10⁴.
     for mode_id in ("tpb_s_rho", "tpb_s_rho_rh"):
         ionized = {p.name: p for p in description.fit_mode(mode_id).parameters_for("ionized")}
         for name in ("b2.weight", "b3.weight"):
             assert ionized[name].role == "fitted"
-            assert ionized[name].fit_bounds == Bounds(1e-4, 1e4)
+            assert ionized[name].fit_bounds == Bounds(0.1, 10)
             assert ionized[name].value_range.default == 1
         assert "A" in ionized and "F" not in ionized
     s_ionized = {p.name: p for p in description.fit_mode("tpb_s").parameters_for("ionized")}
