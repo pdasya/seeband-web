@@ -1454,6 +1454,26 @@ export const STRINGS = {
       reducedChi2: "χ²/dof",
       chi2Detail: (chi2: string, dof: number, reading: string) =>
         `χ² ${chi2} on ${String(dof)} degrees of freedom. ${reading}`,
+      chi2VerifiedDetail: (
+        chi2: string,
+        dof: number,
+        errors: string,
+        reading: string,
+      ) =>
+        `χ² ${chi2} on ${String(dof)} degrees of freedom, under the documented errors (${errors}). The fit minimised its own step objectives, not this χ². ${reading}`,
+      chi2VerifiedNoDof: (chi2: string, errors: string) =>
+        `χ² ${chi2} under the documented errors (${errors}), with no degrees of freedom left. The fit minimised its own step objectives, not this χ².`,
+      chi2AboveVerified:
+        "Well above 1: the residuals are larger than the stated errors, so the model or those errors do not describe these data, or the fit stopped away from this χ²'s minimum.",
+      quantityError: (percent: string, quantity: string) =>
+        `${percent} % ${quantity}`,
+      quantitySymbols: {
+        seebeck: "S",
+        resistivity: "ρ",
+        hall: "R_H",
+      } as Record<string, string>,
+      leftOut: (quantities: string) =>
+        `${quantities} measured as 0 at every point, not counted.`,
       noDof: (chi2: string) => `χ² ${chi2}, with no degrees of freedom left.`,
       chi2Below:
         "Well below 1: the residuals are smaller than the stated errors, which are typical spreads, not this sample's noise.",

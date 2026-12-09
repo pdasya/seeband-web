@@ -5,6 +5,7 @@ import {
   engineReport,
   reducedChi2,
   searchFacts,
+  statedErrorChi2,
   solutionTable,
   startText,
   uncertainties,
@@ -41,6 +42,30 @@ describe("reducedChi2", () => {
     expect(reducedChi2({ ...ENGINE, reduced_chi2: 5 }).detail).toContain(
       "do not describe these data",
     );
+  });
+
+  test("says for a verified fit which errors χ² is under and that the fit did not minimise it", () => {
+    const stated = {
+      errors: { seebeck: 0.05, resistivity: 0.05 },
+      error_floors: { seebeck: 1e-6, resistivity: 1e-9 },
+      chi2: 1359.4,
+      dof: 555,
+      reduced_chi2: 2.449,
+      chi2_by_quantity: { seebeck: 577.9, resistivity: 781.5 },
+    };
+    const { value, detail } = reducedChi2(stated, true);
+    expect(value).toBe("2,4");
+    expect(detail).toContain("555 degrees of freedom");
+    expect(detail).toContain("documented errors (5 % S, 5 % ρ)");
+    expect(detail).toContain("not this χ²");
+    expect(detail).toContain("stopped away from this χ²'s minimum");
+    expect(reducedChi2(ENGINE).detail).not.toContain("not this χ²");
+    expect(
+      reducedChi2({ ...stated, left_out: ["hall"] }, true).detail,
+    ).toContain("R_H measured as 0 at every point, not counted");
+    expect(
+      reducedChi2({ ...stated, reduced_chi2: null, dof: 0 }, true).detail,
+    ).toContain("not this χ²");
   });
 
   test("has no value without degrees of freedom", () => {
@@ -148,4 +173,35 @@ test("startText names the user's start and each Latin-hypercube start from 1", (
   expect(startText("start", 9)).toBe("from your start");
   expect(startText("lhs[0]", 9)).toBe("start 1 of 8");
   expect(startText("other", 9)).toBe("other");
+});
+
+describe("statedErrorChi2", () => {
+  const stated = {
+    errors: { seebeck: 0.05 },
+    error_floors: { seebeck: 1e-6 },
+    chi2: 4,
+    dof: 2,
+    reduced_chi2: 2,
+    chi2_by_quantity: { seebeck: 4 },
+  };
+  const verified = (status: string, engine: unknown): FitState =>
+    ({
+      status: "done",
+      result: {
+        ...RESULT,
+        status,
+        diagnostics: { ...RESULT.diagnostics, engine, stated_errors: stated },
+      },
+    }) as unknown as FitState;
+
+  test("is the verified fit's χ² under the documented errors, whatever its status", () => {
+    expect(statedErrorChi2(verified("converged", null))).toBe(stated);
+    expect(statedErrorChi2(verified("stalled", null))).toBe(stated);
+  });
+
+  test("is nothing for an engine fit, a failed fit or no fit", () => {
+    expect(statedErrorChi2(verified("converged", ENGINE))).toBeNull();
+    expect(statedErrorChi2(verified("failed", null))).toBeNull();
+    expect(statedErrorChi2({ status: "idle" })).toBeNull();
+  });
 });

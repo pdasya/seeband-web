@@ -771,3 +771,27 @@ test("only a fit by the verified method counts iterations", () => {
   expect(countsIterations(done("fit-engine-v1"), legacy)).toBe(false);
   expect(countsIterations(done("verified-sequential-v2"), explicit)).toBe(true);
 });
+
+test("a legacy DPB fit also counts interpolated data as their measured points", () => {
+  const state = {
+    ...STATE,
+    interpolation: {
+      ...STATE.interpolation,
+      enabled: true,
+      values: Object.fromEntries(
+        (["seebeck", "resistivity"] as const).map((quantity) => [
+          quantity,
+          {
+            temperature_k: [100, 200, 300],
+            values: [1e-4, 1e-4, 1e-4],
+            extrapolated: false,
+          },
+        ]),
+      ),
+    },
+  };
+  const built = fitRequest(state as typeof STATE, models);
+  if (!("request" in built)) throw new Error("blocked");
+  expect(built.request.algorithm).toBe("verified-sequential-v2");
+  expect(built.request.measured_points).toEqual({ seebeck: 1, resistivity: 1 });
+});

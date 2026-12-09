@@ -226,3 +226,38 @@ def test_s13b_all_40_trapped_fits_claim_no_determined_band_2():
     # Recorded 2026-12-07: none of 40 recovered; 32 converge with the gap not determined, 8 stop
     # at the iteration limit.
     assert _check_s13b(_s13b(40)) == 0
+
+
+def test_a_sub_range_refit_keeps_its_share_of_the_measured_points():
+    # 30 interpolated points from 12 measured ones: a sub-range of 20 counts as 8 measured points,
+    # not 12, so its errors are not smaller than the full range's.
+    mode = registry.get("dpb").describe().fit_mode("dpb_s_rho")
+    t = np.linspace(100.0, 400.0, 30)
+    data = {q: Measurement(t, np.full(30, 1e-4)) for q in mode.quantities}
+    request = FitRequest(
+        "dpb_s_rho",
+        data,
+        default_start(mode),
+        scattering="acPh",
+        measured_points={"seebeck": 12, "resistivity": 12},
+    )
+    sent = []
+
+    class Budget:
+        def allows_another(self):
+            return True
+
+        def fit(self, fit, request):
+            sent.append(request)
+            raise _Stop
+
+    class _Stop(Exception):
+        pass
+
+    with pytest.raises(_Stop):
+        fs._fit_sub_range(None, Budget(), request, mode, None, [], "lower", 100.0, t[19])
+    assert {q: m.temperature_k.size for q, m in sent[0].measurements.items()} == {
+        "seebeck": 20,
+        "resistivity": 20,
+    }
+    assert sent[0].measured_points == {"seebeck": 8, "resistivity": 8}

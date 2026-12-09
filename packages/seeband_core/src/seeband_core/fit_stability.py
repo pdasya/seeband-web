@@ -291,11 +291,15 @@ def assess_stability(
     if noise is not None:
         model = predict(centre_request)
         data = {q: np.asarray(centre_request.measurements[q].values, dtype=float) for q in noise}
+        # Each residual of n interpolated points from m measured ones weighs m/n, as in the fit's
+        # own assessment, so profile ranges and its standard errors are on one scale.
+        weight = {
+            q: np.sqrt(min(v.size, (centre_request.measured_points or {}).get(q, v.size)) / v.size)
+            for q, v in data.items()
+        }
+        point_noise = _point_noise(found.noise_model, noise, model(centre.parameters), data)
         objective = _JointObjective(
-            model,
-            data,
-            _point_noise(found.noise_model, noise, model(centre.parameters), data),
-            domain_errors,
+            model, data, {q: point_noise[q] / weight[q] for q in data}, domain_errors
         )
         flagged = [
             n
@@ -398,7 +402,18 @@ def _fit_sub_range(
         return skipped("too_few_points")
     if not budget.allows_another():
         return skipped("budget")
-    result = budget.fit(fit, dataclasses.replace(centre_request, measurements=measurements))
+    # Interpolated data count as their measured points: a sub-range keeps its share of them.
+    measured = {
+        q: max(1, math.ceil(count * points[q] / centre_request.measurements[q].temperature_k.size))
+        for q, count in (centre_request.measured_points or {}).items()
+        if q in points
+    }
+    result = budget.fit(
+        fit,
+        dataclasses.replace(
+            centre_request, measurements=measurements, measured_points=measured or None
+        ),
+    )
     if result.status == "stopped":
         return skipped("budget", result.status)
     found = result.diagnostics.identifiability if result.diagnostics is not None else None

@@ -11,6 +11,7 @@ import type { FitState } from "@/session/store";
 import { STRINGS } from "@/strings";
 
 export type EngineReport = components["schemas"]["EngineReport"];
+export type StatedErrorChi2 = components["schemas"]["StatedErrorChi2"];
 type AlternativeStatus =
   "refined" | "stalled" | "cut_short" | "not_refined" | "exact_twin";
 
@@ -41,25 +42,73 @@ function withUnit(value: string, unit: string): string {
   return shownUnit === undefined ? value : `${value} ${shownUnit}`;
 }
 
-/** χ²/dof as the tile shows it, with what it says about the stated errors. */
-export function reducedChi2(report: EngineReport): {
+/**
+ * χ² under the documented errors of a finished verified fit, which minimised its own stage
+ * objectives, or null for an engine fit, which reports its own, and for any other result.
+ */
+export function statedErrorChi2(fit: FitState): StatedErrorChi2 | null {
+  if (fit.status !== "done" || fit.result.status === "failed") {
+    return null;
+  }
+  const diagnostics = fit.result.diagnostics;
+  if (!diagnostics || diagnostics.engine) {
+    return null;
+  }
+  return diagnostics.stated_errors ?? null;
+}
+
+/** The documented errors a verified fit's χ² is under, as "5 % S, 5 % ρ, 10 % R_H". */
+function errorsText(report: StatedErrorChi2): string {
+  const symbol = (quantity: string) =>
+    text.quantitySymbols[quantity] ?? quantity;
+  const errors = Object.entries(report.errors)
+    .map(([quantity, value]) =>
+      text.quantityError(
+        formatNumber(Number((value * 100).toPrecision(3))),
+        symbol(quantity),
+      ),
+    )
+    .join(", ");
+  const left = report.left_out ?? [];
+  return left.length === 0
+    ? errors
+    : `${errors}; ${text.leftOut(left.map(symbol).join(", "))}`;
+}
+
+/**
+ * χ²/dof as the tile shows it, with what it says about the stated errors. A verified fit's
+ * `stated` χ² also says which errors those are and that the fit did not minimise it, so a large
+ * value can also mean the fit stopped away from its minimum.
+ */
+export function reducedChi2(
+  report: EngineReport | StatedErrorChi2,
+  stated = false,
+): {
   value: string;
   detail: string;
 } {
   const chi2 = shown(report.chi2);
-  if (report.reduced_chi2 === null) {
-    return { value: STRINGS.results.noValue, detail: text.noDof(chi2) };
+  const errors = stated ? errorsText(report as StatedErrorChi2) : "";
+  if (report.reduced_chi2 === null || report.reduced_chi2 === undefined) {
+    return {
+      value: STRINGS.results.noValue,
+      detail: stated ? text.chi2VerifiedNoDof(chi2, errors) : text.noDof(chi2),
+    };
   }
   const reduced = report.reduced_chi2;
   const reading =
     reduced < CHI2_LOW
       ? text.chi2Below
       : reduced > CHI2_HIGH
-        ? text.chi2Above
+        ? stated
+          ? text.chi2AboveVerified
+          : text.chi2Above
         : text.chi2Near;
   return {
     value: formatNumber(Number(reduced.toPrecision(2))),
-    detail: text.chi2Detail(chi2, report.dof, reading),
+    detail: stated
+      ? text.chi2VerifiedDetail(chi2, report.dof, errors, reading)
+      : text.chi2Detail(chi2, report.dof, reading),
   };
 }
 

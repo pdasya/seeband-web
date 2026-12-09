@@ -292,7 +292,13 @@ tile gives χ² under the stated errors over its degrees of freedom. Well below 
 (under 0.5), the residuals are smaller than those errors, which are typical
 spreads, not this sample's noise; well above 1 (over 2), the model or those
 errors do not describe the data; in between, the residuals are about the size
-of the errors, which alone does not test the model. The parameters table gains
+of the errors, which alone does not test the model. A legacy DPB fit shows the
+same tile, under the documented errors (5 % of S and ρ, 10 % of $R_H$, with the
+engine's floors, σ from
+the measured values): the verified method minimised its own step objectives,
+not this χ², so the tile puts its result on a scale comparable to the engine's,
+not identical to it (the engine takes σ from its curves), and a large value can
+also mean the fit stopped away from this χ²'s minimum. The parameters table gains
 a **± or range** column: one local standard error, conditional on the model,
 the stated errors and any held or bound parameters, or, where solutions
 disagree, the range of the value across them, marked "differs between
@@ -320,8 +326,8 @@ when that error is above 10 %, above half its bound width, or it correlates
 above 0.99 with another. The noise of each quantity is the documented default
 error (5 % of S and ρ, 10 % of $R_H$, with the engine's floors), scaled up by
 the residuals where they are larger and never down, so a poor model inflates
-it and smooth data do not shrink it to nothing (interpolated data still count
-every point here, which makes the errors too small); these errors
+it and smooth data do not shrink it to nothing (interpolated data count as
+the measured points in the range); these errors
 are local estimates under that assumption, not confidence intervals. On
 legacy DPB, a band 2 more than 15 $k_BT_{\max}$ beyond $E_F$ on its empty side is
 moved 100 $k_BT_{\max}$ further out: if that raises χ² by less than 1, with each

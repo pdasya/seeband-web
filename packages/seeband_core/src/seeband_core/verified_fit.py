@@ -36,6 +36,7 @@ from seeband_core.model_interface import (
     ParameterIdentifiability,
     Quantity,
     ResidualDiagnostics,
+    StatedErrorChi2,
 )
 
 # sqrt(eps) is the natural relative floor for a least-squares objective audit.
@@ -497,6 +498,14 @@ class _Engine:
         self._root_provider: _CheckedRootProvider | None = _CheckedRootProvider()
         if not 0 < self.n < np.inf:
             raise ValueError("Band degeneracies must be positive")
+        for quantity, count in (request.measured_points or {}).items():
+            if (
+                quantity not in self.mode.quantities
+                or not isinstance(count, int)
+                or isinstance(count, bool)
+                or count < 1
+            ):
+                raise ValueError(f"Measured points of {quantity} must be a positive count")
         for name in self.fitted:
             b = self.bound(name)
             if not b.lower <= self.values[name] <= b.upper:
@@ -1168,8 +1177,10 @@ class _Engine:
         unidentified: set[str] = set()
         at_bounds = self.at_bounds()
         bound_limited: set[str] = set()
+        curves: dict[Quantity, np.ndarray] = {}
         for q in self.mode.quantities:
             predicted = final_prediction(q, self.values)
+            curves[q] = predicted
             delta = predicted - self.data[q][1]
             magnitude = float(np.linalg.norm(self.data[q][1]))
             residuals[q] = ResidualDiagnostics(
@@ -1258,9 +1269,19 @@ class _Engine:
                 {q: self.data[q][1] for q in self.mode.quantities},
             )
 
+            # A quantity of n interpolated points from m measured ones counts as m points: each
+            # residual weighs m/n, as in the engine (`assess` takes the counts).
+            weight = {
+                q: np.sqrt(min(n, (self.request.measured_points or {}).get(q, n)) / n)
+                for q in self.mode.quantities
+                for n in (len(self.data[q][1]),)
+            }
+
             def whitened(p: Mapping[str, float]) -> dict[Quantity, np.ndarray]:
                 return {
-                    q: (final_prediction(q, self.values | dict(p)) - self.data[q][1]) / sigma[q]
+                    q: weight[q]
+                    * (final_prediction(q, self.values | dict(p)) - self.data[q][1])
+                    / sigma[q]
                     for q in self.mode.quantities
                 }
 
@@ -1304,6 +1325,9 @@ class _Engine:
                 tuple(sorted(unidentified)),
                 identifiability=found,
                 bound_limited=tuple(n for n in at_bounds if n in bound_limited),
+                stated_errors=_stated_error_chi2(
+                    curves, self.data, len(self.free), self.request.measured_points
+                ),
             ),
         )
 
@@ -1676,6 +1700,44 @@ def evaluate(
 _PROBE_PUSHES = (100.0, 30.0, 15.0)
 # The parameters a band 2 the data do not see leaves undetermined, where they are assessed.
 _BAND_2_PARAMETERS = ("band_gap", "m_eff", "B", "G", "D")
+
+
+def _stated_error_chi2(
+    curves: Mapping[Quantity, np.ndarray],
+    data: Mapping[Quantity, tuple[np.ndarray, np.ndarray]],
+    fitted: int,
+    measured: Mapping[Quantity, int] | None = None,
+) -> StatedErrorChi2 | None:
+    """χ² of the returned `curves` under the documented default errors; None where a curve is not
+    finite. A quantity of n interpolated points from m measured ones (`measured`) counts as
+    min(n, m) points, each residual weighing m/n in χ², as in the engine. See `StatedErrorChi2`."""
+    from seeband_core.fit_engine import error_model
+
+    if not all(np.all(np.isfinite(c)) for c in curves.values()):
+        return None
+    errors = error_model(tuple(curves))
+    by_quantity: dict[Quantity, float] = {}
+    counted: dict[Quantity, int] = {}
+    for q, curve in curves.items():
+        values = np.asarray(data[q][1], dtype=float)
+        if q != "seebeck" and not np.any(values):
+            continue  # a ρ or R_H measured as 0 at every point has no error scale
+        sigma = errors.sigma(q, values, values)
+        r = (curve - values) / sigma
+        counted[q] = min(len(values), int((measured or {}).get(q, len(values))))
+        by_quantity[q] = float(np.dot(r, r)) * counted[q] / len(values)
+    chi2 = float(sum(by_quantity.values()))
+    dof = sum(counted.values()) - fitted
+    return StatedErrorChi2(
+        {q: float(errors.values[q]) for q in by_quantity},
+        {q: errors.floor(q, np.asarray(data[q][1], dtype=float)) for q in by_quantity},
+        chi2,
+        dof,
+        chi2 / dof if dof > 0 else None,
+        by_quantity,
+        tuple(q for q in curves if q not in by_quantity),
+        counted,
+    )
 
 
 def _documented_sigma(

@@ -11240,7 +11240,7 @@
           "measurements"
         ],
         "title": "FitApiRequest",
-        "description": "What to fit.\n\n`start` holds every parameter of the mode in core units, including those of other scattering\ntypes. C and D are required only for mixed transport.\n`bounds` holds the bounds the researcher accepted for every fitted parameter that is not held,\nin core units. A request must name them all, even where they equal the description's\n`fit_bounds`, so that no fit runs on bounds nobody chose; a bound the description does not let\nchange must be sent as it stands there. `band_1_degeneracy` and `band_2_degeneracy`, the valley\nmultiplicities N1 and N2, are required by a mode with `degeneracy` for the same reason, and a\nmode without one takes only 1 or none. Accepting them says what the fit assumes, not that the\nmodel describes the sample.\n`measurements` holds each quantity of the mode, and only points from `min_temperature_k` to\n`max_temperature_k`, inclusive, enter the fit. `extrapolated` says that interpolation made up\nsome of these points, so that the result says so too.\n\n`held` names fitted parameters to keep at their start values: the fit finds only the others.\nA name the mode does not fit, for the scattering type, or every fitted parameter, is refused.\n\nSPB and explicit DPB fit with `verified-sequential-v2`, the default, or `fit-engine-v1`;\nlegacy DPB with the first only. Three bands, `model` `tpb` with `band_composition_v1`, fit\nwith `fit-engine-v1` only. The engine solves one\nbounded least-squares problem over every quantity of the mode, each residual divided by the\nstated error of its point. The error is relative by default, `relative_errors` (S 0.05,\nrho 0.05, R_H 0.10 of the model's value, added in quadrature to an absolute floor: 1 µV/K for\nS, 2 % of the largest |R_H|, and 1 % of the largest magnitude times ε); a quantity left out\ntakes its default. These errors are treated as independent on every point. With interpolated\ndata, `measured_points` gives each quantity's measured point count in the range, and the fit\ncounts the quantity as that many points. `error_scales` instead gives absolute errors in SI\nunits, for every quantity of the mode. The engine refines the researcher's start and `starts`\nLatin-hypercube points (default 8, seed `seed`, default 1) within one time budget of `budget_s`\nseconds (default 150), and reports `budget_reached` with the best point reached when it runs\nout. `accepted` records the error model, budget, starts and seed; `diagnostics.engine` holds\nχ², χ²/dof, residual runs per quantity, the start counts, and other minima within the stated\nΔχ². Other algorithms take none of these. A fit on the engine has no stability diagnostics.",
+        "description": "What to fit.\n\n`start` holds every parameter of the mode in core units, including those of other scattering\ntypes. C and D are required only for mixed transport.\n`bounds` holds the bounds the researcher accepted for every fitted parameter that is not held,\nin core units. A request must name them all, even where they equal the description's\n`fit_bounds`, so that no fit runs on bounds nobody chose; a bound the description does not let\nchange must be sent as it stands there. `band_1_degeneracy` and `band_2_degeneracy`, the valley\nmultiplicities N1 and N2, are required by a mode with `degeneracy` for the same reason, and a\nmode without one takes only 1 or none. Accepting them says what the fit assumes, not that the\nmodel describes the sample.\n`measurements` holds each quantity of the mode, and only points from `min_temperature_k` to\n`max_temperature_k`, inclusive, enter the fit. `extrapolated` says that interpolation made up\nsome of these points, so that the result says so too.\n\n`held` names fitted parameters to keep at their start values: the fit finds only the others.\nA name the mode does not fit, for the scattering type, or every fitted parameter, is refused.\n\nSPB and explicit DPB fit with `verified-sequential-v2`, the default, or `fit-engine-v1`; legacy\nDPB with the first only. Three bands, `model` `tpb` with `band_composition_v1`, fit with\n`fit-engine-v1` only. The engine solves one bounded least-squares problem over every quantity of\nthe mode, each residual divided by the stated error of its point. The error is relative by\ndefault, `relative_errors` (S 0.05, rho 0.05, R_H 0.10 of the model's value, added in quadrature\nto an absolute floor: 1 µV/K for S, 2 % of the largest |R_H|, and 1 % of the largest magnitude\ntimes ε); a quantity left out takes its default. These errors are treated as independent on\nevery point. With interpolated data, `measured_points` gives each quantity's measured point\ncount in the range, and the fit counts the quantity as that many points;\n`verified-sequential-v2` takes it too, for its identifiability check and\n`diagnostics.stated_errors`. `error_scales` instead gives absolute errors in SI units, for every\nquantity of the mode. The engine refines the researcher's start and `starts` Latin-hypercube\npoints (default 8, seed `seed`, default 1) within one time budget of `budget_s` seconds (default\n150), and reports `budget_reached` with the best point reached when it runs out. `accepted`\nrecords the error model, budget, starts and seed; `diagnostics.engine` holds χ², χ²/dof,\nresidual runs per quantity, the start counts, and other minima within the stated Δχ². Other\nalgorithms take none of these but `measured_points`. A fit on the engine has no stability\ndiagnostics.",
         "examples": [
           {
             "band_1_degeneracy": 1.0,
@@ -11381,6 +11381,16 @@
                 "type": "null"
               }
             ]
+          },
+          "stated_errors": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatedErrorChi2"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -11395,7 +11405,7 @@
           "unidentified"
         ],
         "title": "FitDiagnostics",
-        "description": "Numerical diagnostics, separate from physical adequacy and uncertainty.\n\n`optimality` is the normalized projected gradient at the returned parameters,\nin scaled stage coordinates. Conditional objective-reduction audits also have\nto pass before `stage_consistent` can be true.\n\n`identifiability` is the local assessment of `seeband_core.identifiability` over every fitted\nquantity together, for a converged fit only; None otherwise.\n\n`bound_limited` names the parameters at a bound of a converged fit whose bound is active (#325):\nthe objective of the stage that fits each still falls past the bound, with the other parameters\nheld, by more than the stationarity tolerance. The fit stopped where the bound holds it, a\nconditional stage optimum, not necessarily the best fit inside the bounds. Other stages can\nget worse past the bound, and with noisy data noise alone can make a bound active."
+        "description": "Numerical diagnostics, separate from physical adequacy and uncertainty.\n\n`optimality` is the normalized projected gradient at the returned parameters,\nin scaled stage coordinates. Conditional objective-reduction audits also have\nto pass before `stage_consistent` can be true.\n\n`identifiability` is the local assessment of `seeband_core.identifiability` over every fitted\nquantity together, for a converged fit only; None otherwise.\n\n`bound_limited` names the parameters at a bound of a converged fit whose bound is active (#325):\nthe objective of the stage that fits each still falls past the bound, with the other parameters\nheld, by more than the stationarity tolerance. The fit stopped where the bound holds it, a\nconditional stage optimum, not necessarily the best fit inside the bounds. Other stages can\nget worse past the bound, and with noisy data noise alone can make a bound active.\n\n`stated_errors` is χ² under the documented default errors for a verified fit that ended at\ncurves it could calculate (see `StatedErrorChi2`); None for the engine, which reports its own."
       },
       "FitDone": {
         "properties": {
@@ -14202,6 +14212,109 @@
         ],
         "title": "RmseResponse",
         "description": "`value` is null where the result is not finite, as when the model has no finite value."
+      },
+      "StatedErrorChi2": {
+        "properties": {
+          "errors": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "propertyNames": {
+              "enum": [
+                "seebeck",
+                "resistivity",
+                "hall"
+              ]
+            },
+            "type": "object",
+            "title": "Errors"
+          },
+          "error_floors": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "propertyNames": {
+              "enum": [
+                "seebeck",
+                "resistivity",
+                "hall"
+              ]
+            },
+            "type": "object",
+            "title": "Error Floors"
+          },
+          "chi2": {
+            "type": "number",
+            "title": "Chi2"
+          },
+          "dof": {
+            "type": "integer",
+            "title": "Dof"
+          },
+          "reduced_chi2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reduced Chi2"
+          },
+          "chi2_by_quantity": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "propertyNames": {
+              "enum": [
+                "seebeck",
+                "resistivity",
+                "hall"
+              ]
+            },
+            "type": "object",
+            "title": "Chi2 By Quantity"
+          },
+          "left_out": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "seebeck",
+                "resistivity",
+                "hall"
+              ]
+            },
+            "type": "array",
+            "title": "Left Out",
+            "default": []
+          },
+          "points_counted": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "enum": [
+                "seebeck",
+                "resistivity",
+                "hall"
+              ]
+            },
+            "type": "object",
+            "title": "Points Counted"
+          }
+        },
+        "type": "object",
+        "required": [
+          "errors",
+          "error_floors",
+          "chi2",
+          "dof",
+          "reduced_chi2",
+          "chi2_by_quantity"
+        ],
+        "title": "StatedErrorChi2",
+        "description": "χ² of a verified fit's returned curves under the documented default errors.\n\nThe verified method minimises its own stage objectives, not this χ²; it is reported so that its\nresults can be judged on the same scale as `fit-engine-v1`'s. `errors` holds ε of each quantity\nand `error_floors` the absolute floor a in SI units, with σ² = (ε·y)² + a² (`fit_engine.\nerror_model`). σ is taken from the measured value y, not from the curve as the engine does\nafter its fit: a curve far from the data would otherwise widen its own errors, capping each\npoint near (1/ε)². The errors are treated as independent on every point. A ρ or R_H measured\nas 0 at every point has no error scale and is left out of every other field; `left_out` names\nit. `points_counted` holds each quantity's points as counted: with interpolated data and\n`FitRequest.measured_points`, min(n, m) of n interpolated points from m measured ones, each\nresidual weighing m/n in χ² as in the engine. `dof` is the number of points counted less the\nnumber of fitted parameters, including any at a bound; `reduced_chi2` is None without degrees\nof freedom."
       },
       "SubRangeFit": {
         "properties": {

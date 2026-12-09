@@ -499,8 +499,8 @@ desktop's ±3000 K. Legacy DPB's $E_F$ is bounded to ±0.3 eV (±3481 K), and ba
 is the valence band at 0, so an n-type sample, with $E_F$ at or above the gap,
 fits only with a gap below about 0.3 eV unless $E_F$'s bounds are widened too. A
 legacy band 2 the data do not see is reported as not determined by the far-band
-probe (see Fitting methods); on interpolated data the verified method still
-counts every interpolated point, so its errors there are too small. In explicit DPB, E_F is measured from band 1 and bounded
+probe (see Fitting methods), with interpolated data counted as their measured
+points. In explicit DPB, E_F is measured from band 1 and bounded
 to ±38000 K: the band-offset range of ±35000 K plus the desktop's 3000 K into
 the band. An n-type sample with a gap above 0.26 eV can then place E_F at its
 conduction band, which ±3000 K did not allow. Its C and D, each band's
@@ -625,7 +625,11 @@ a later sweep has undone an earlier, better one, and the fit is reported as
 stalled (`stages_conflict`) with the last sweep's values, not converged. This
 holds for every verified fit with more than one quantity. It does not say the
 earlier sweep fitted the data, and a fit that settles poorly from its first
-sweep is still reported converged. The desktop's legacy fitting loop,
+sweep is still reported converged. Every verified fit therefore also reports
+χ² under the documented default errors, with σ from the measured values, and
+χ²/dof with dof the points less the fitted parameters; a ρ or $R_H$ measured
+as 0 at every point has no error scale and is left out. The fit did not
+minimise this χ²: it puts the result on the engine's scale. The desktop's legacy fitting loop,
 `legacy-sequential-v1`, was removed. See
 [verified sequential fitting](https://github.com/pdasya/seeband-web/blob/main/packages/seeband_core/docs/verified-sequential-fit.md).
 
@@ -671,9 +675,11 @@ pushing the gap out as above raises the scaled χ² by less than 1, the gap, $m*
 band 2) and get no standard error; when the push cannot be calculated, they
 are _not assessed_. The stability profiles use the same errors. The same
 errors apply to SPB and explicit DPB when they are fitted with the verified
-method. The verified method does not yet take the measured point count of
-interpolated data, so on interpolated data its errors and the probe treat
-every interpolated point as independent and are too optimistic.
+method. Interpolated data count, as on the engine, as the measured points in
+the range: each of n interpolated residuals from m measured points weighs m/n,
+in its standard errors, its probe, its χ² under the documented errors and its
+stability profiles, and a sub-range refit keeps its share of the measured
+points.
 
 Results name the core version, the fitting method and how the fit stopped. A
 missing version is unknown and is not inferred.

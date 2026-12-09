@@ -388,3 +388,49 @@ def test_an_engine_fit_streams_its_iterations_before_the_result(client: TestClie
     assert set(iterations[-1]["parameters"]) == set(stream[-1]["result"]["parameters"])
     numbers = [e["iteration"] for e in iterations]
     assert numbers == sorted(set(numbers))
+
+
+def test_a_verified_fit_counts_interpolated_data_as_their_measured_points(
+    client: TestClient,
+) -> None:
+    response = client.post(
+        "/api/fit",
+        json={
+            "model": "spb",
+            "fit_mode": "spb_s",
+            "start": {"band_mass": 1.0, "fermi_energy": 100.0},
+            "bounds": {"fermi_energy": {"lower": -3000.0, "upper": 3000.0}},
+            "min_temperature_k": 100.0,
+            "max_temperature_k": 800.0,
+            "measurements": {"seebeck": measured()["seebeck"]},
+            "measured_points": {"seebeck": 5},
+        },
+    )
+    assert response.status_code == 200, response.text
+    result = events(response)[-1]["result"]
+    assert result["algorithm"] == "verified-sequential-v2"
+    stated = result["diagnostics"]["stated_errors"]
+    assert stated["points_counted"] == {"seebeck": 5}
+    # spb_s fits E_F only.
+    assert stated["dof"] == 5 - 1
+
+
+def test_measured_points_of_a_quantity_the_mode_does_not_use_are_refused(
+    client: TestClient,
+) -> None:
+    response = client.post(
+        "/api/fit",
+        json={
+            "model": "spb",
+            "fit_mode": "spb_s",
+            "start": {"band_mass": 1.0, "fermi_energy": 100.0},
+            "min_temperature_k": 100.0,
+            "max_temperature_k": 800.0,
+            "measurements": {"seebeck": measured()["seebeck"]},
+            "measured_points": {"seebeck": 5, "hall": 3},
+        },
+    )
+    assert response.status_code == 422
+    assert ["body", "measured_points", "hall"] in [
+        d["location"] for d in response.json()["details"]
+    ]
