@@ -420,7 +420,7 @@ class EngineFit:
                 partners = tuple(dict.fromkeys((*partners, *names)))
             elif self._unseen_move(whitened, values, scaled(_PARTNER_NEAR), noise) is not False:
                 loose = tuple(dict.fromkeys((*loose, *names)))
-        loose = tuple(n for n in loose if n not in partners)
+        loose = tuple(n for n in loose if n not in partners and n not in undetermined)
         undetermined = tuple(dict.fromkeys((*undetermined, *partners)))
         weak = tuple(dict.fromkeys((*weak, *loose)))
         errors = {n: e for n, e in errors.items() if n not in partners and n not in loose}
@@ -662,7 +662,7 @@ def _with_far_offsets(
         (distant, "not_determined", "band_unseen"),
         (unprobed, "not_assessed", "band_probe_failed"),
         (partners, "not_determined", "partner_at_bound"),
-        (loose, "weakly_identified", "partner_at_bound"),
+        (loose, "weakly_identified", "partner_loose_at_bound"),
     )
     for names, identification, reason in cases:
         for name in names:

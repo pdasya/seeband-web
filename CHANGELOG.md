@@ -6,7 +6,8 @@
   partners have with it before reporting them: (A, C) × k, with B / k when B is
   free or D × k when B is held and D is at its upper bound too; (B, D) × k for
   D. If k = 1/2 raises χ² by less than 1, the partners are not determined
-  (`partner_at_bound`); if only k = 0.9 does not, they are weakly determined,
+  (`partner_at_bound`); if only k = 0.9 does not, they are weakly determined
+  (`partner_loose_at_bound`),
   with no error, since any error there is conditional on the bound. Before, A
   was flagged whenever C sat at 10³ and 300 K·C passed 10 T_max, also when B was
   held and band 2's σ, which goes with A·B, still pinned A, and never below
