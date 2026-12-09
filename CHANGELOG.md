@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- While a fit runs, the charts' model curves and the parameter values and
+  sliders glide to each new iteration instead of jumping (an exponential glide,
+  time constant 0.3 s, ending exactly on its target within 1.5 s). The charts
+  glide on to the result when the fit ends; the parameter controls show the
+  stored values as soon as they unlock. Frames between two iterations blend the
+  two computed states for the eye only. The Result panel and RMSE show only
+  computed answers, so a chart's RMSE can belong to the curve it is still
+  gliding to. With reduced motion the page jumps as before. Layout and engine
+  are unchanged.
 - A fit on interpolated data no longer shows the χ²/dof tile, from the engine or
   the verified method: interpolation fits a smooth polynomial through the
   measurements, so χ² against it stays well below 1 for a correct model (0.13
