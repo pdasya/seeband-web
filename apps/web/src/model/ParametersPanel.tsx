@@ -1,6 +1,6 @@
 import { heldForFit } from "@/model/explicitDpb";
 import { InfoIcon, LockIcon, LockOpenIcon } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useMemo, useState } from "react";
 
 import { useDpbParameterDomain, useModels } from "@/api/queries";
 import { Badge } from "@/components/ui/badge";
@@ -33,6 +33,7 @@ import {
 } from "@/model/parameters";
 import { BoundsEditor } from "@/model/BoundsEditor";
 import { fitAssumptions } from "@/model/fitAssumptions";
+import { useFitMotion, useGlidingValues } from "@/model/useGlide";
 import {
   fitModeOf,
   modelLabel,
@@ -338,8 +339,14 @@ export function ParametersPanel() {
 
   const model = data?.models.find(({ id }) => id === selection.model);
   const mode = fitModeOf(model, selection.fitMode);
-  const values =
-    mode === undefined ? {} : parameterValues(mode, saved[mode.id], selection);
+  const savedOfMode = mode === undefined ? undefined : saved[mode.id];
+  const values = useMemo(
+    () =>
+      mode === undefined ? {} : parameterValues(mode, savedOfMode, selection),
+    [mode, savedOfMode, selection],
+  );
+  // While a fit runs, the values and sliders glide to each iteration instead of jumping.
+  const shownValues = useGlidingValues(values, useFitMotion());
   const fermiLimit = useFermiLimit(mode, values, selection);
   // A fitted parameter's control spans the bounds a fit uses, the user's or the description's, as
   // the desktop range of a control can be far inside them, so a fit could end past its slider.
@@ -390,7 +397,9 @@ export function ParametersPanel() {
                 parameter,
                 fitRanges.get(parameter.name),
               )}
-              value={values[parameter.name] ?? parameter.core_range.default}
+              value={
+                shownValues[parameter.name] ?? parameter.core_range.default
+              }
               limit={parameter.name === "fermi_energy" ? fermiLimit : null}
               onChange={(value) => {
                 setParameter(mode.id, parameter.name, value);

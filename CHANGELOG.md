@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- While a fit runs, the charts' model curves and the parameter values and
+  sliders glide to each new iteration in about a third of a second instead of
+  jumping, and glide to the result when the fit ends. Frames between two
+  iterations blend the two computed states for the eye only: they always end
+  exactly on the computed values, the Result panel and the RMSE show only
+  computed answers, and with reduced motion the page jumps as before. Layout
+  and engine are unchanged.
 - Legacy DPB results (and any fit with the verified method) show the χ²/dof
   tile that engine fits have, with χ² under the documented 5/5/10 % errors
   (σ from the measured values) and a sentence that the fit minimised its own
