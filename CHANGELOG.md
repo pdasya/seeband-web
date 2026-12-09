@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- A fit on interpolated data no longer shows the χ²/dof tile, on the engine or
+  the verified method: interpolation fits a smooth polynomial through the
+  measurements, so χ² against it stays well below 1 for a correct model (0.13
+  to 0.39 per counted point in a 5 %-noise simulation, where 1 is expected) and
+  does not test the noise. The API still reports χ².
 - Legacy DPB results (and any fit with the verified method) show the χ²/dof
   tile that engine fits have, with χ² under the documented 5/5/10 % errors
   (σ from the measured values) and a sentence that the fit minimised its own

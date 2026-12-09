@@ -41,12 +41,7 @@ import {
 } from "@/model/resultSummary";
 import { ParameterStatusBadge } from "@/model/ParameterStatusBadge";
 import { OtherSolutions } from "@/model/OtherSolutions";
-import {
-  engineReport,
-  reducedChi2,
-  statedErrorChi2,
-  uncertainties,
-} from "@/model/engineSummary";
+import { engineReport, fitChi2, uncertainties } from "@/model/engineSummary";
 import { unitSummary } from "@/model/runRecord";
 import {
   fitModeOf,
@@ -437,13 +432,7 @@ export function ResultsPage() {
   });
   const iterations = fitIterations(fit);
   const engine = engineReport(fit);
-  const stated = statedErrorChi2(fit);
-  const chi2 =
-    engine !== null
-      ? reducedChi2(engine)
-      : stated !== null
-        ? reducedChi2(stated, true)
-        : null;
+  const chi2 = fitChi2(fit, interpolation.enabled);
   const spread = uncertainties(fit, mode, scattering);
   const endNote = fitEndNote(fit, mode.max_iterations ?? null);
   // Keyed by where each comes from, as two unknown issues can read the same.

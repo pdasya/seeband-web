@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 
 import {
   engineReport,
+  fitChi2,
   reducedChi2,
   searchFacts,
   statedErrorChi2,
@@ -203,5 +204,16 @@ describe("statedErrorChi2", () => {
     expect(statedErrorChi2(verified("converged", ENGINE))).toBeNull();
     expect(statedErrorChi2(verified("failed", null))).toBeNull();
     expect(statedErrorChi2({ status: "idle" })).toBeNull();
+  });
+});
+
+describe("fitChi2", () => {
+  test("an engine fit shows its χ²/dof, but not on interpolated data", () => {
+    expect(fitChi2(done, false)).toEqual(reducedChi2(ENGINE));
+    expect(fitChi2(done, true)).toBeNull();
+  });
+
+  test("no finished fit has no tile", () => {
+    expect(fitChi2({ status: "idle" }, false)).toBeNull();
   });
 });

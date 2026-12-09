@@ -323,3 +323,23 @@ export function searchFacts(
     },
   ];
 }
+
+/**
+ * The χ²/dof tile of a finished fit, or null when there is none to show. Interpolated data are a
+ * smooth curve through the measurements, so χ² against them stays well below 1 for a correct model
+ * and says nothing about the noise: such a fit shows no tile.
+ */
+export function fitChi2(
+  fit: FitState,
+  interpolated: boolean,
+): { value: string; detail: string } | null {
+  if (interpolated) {
+    return null;
+  }
+  const engine = engineReport(fit);
+  if (engine !== null) {
+    return reducedChi2(engine);
+  }
+  const stated = statedErrorChi2(fit);
+  return stated === null ? null : reducedChi2(stated, true);
+}
