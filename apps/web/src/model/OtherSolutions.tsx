@@ -48,10 +48,13 @@ export function OtherSolutions({
   fit,
   mode,
   scattering,
+  interpolated = false,
 }: {
   fit: FitState;
   mode: FitModeDescription;
   scattering: string | null;
+  /** The fit used interpolated data, so its χ² per quantity tests nothing. */
+  interpolated?: boolean;
 }) {
   const report = engineReport(fit);
   const table = solutionTable(fit, mode, scattering);
@@ -176,7 +179,7 @@ export function OtherSolutions({
         </>
       )}
       <dl className="m-0 mt-4 grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-x-5 gap-y-2 text-[13px]">
-        {searchFacts(report, symbol).map(({ label, value }) => (
+        {searchFacts(report, symbol, interpolated).map(({ label, value }) => (
           <div key={label} className="flex min-w-0 flex-col">
             <dt className="text-xs text-muted-foreground">
               <Subscripted text={label} />

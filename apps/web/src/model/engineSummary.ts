@@ -7,7 +7,7 @@ import {
   visibleParameters,
 } from "@/model/parameters";
 import type { FitModeDescription } from "@/model/selection";
-import type { FitState } from "@/session/store";
+import type { FitRun, FitState } from "@/session/store";
 import { STRINGS } from "@/strings";
 
 export type EngineReport = components["schemas"]["EngineReport"];
@@ -278,6 +278,7 @@ export function solutionTable(
 export function searchFacts(
   report: EngineReport,
   symbol: (quantity: string) => string,
+  interpolated = false,
 ): { label: string; value: string }[] {
   const quantities = Object.keys(report.errors);
   const percent = (value: number) =>
@@ -306,8 +307,13 @@ export function searchFacts(
     { label: text.errors, value: errors },
     {
       label: text.chi2PerQuantity,
+      // χ² against interpolated data, a smooth curve, does not test the noise.
       value: adequacy
-        .map(([q, a]) => text.chi2Points(symbol(q), shown(a.chi2), a.points))
+        .map(([q, a]) =>
+          interpolated
+            ? text.noRuns(symbol(q))
+            : text.chi2Points(symbol(q), shown(a.chi2), a.points),
+        )
         .join(" · "),
     },
     {
@@ -342,4 +348,20 @@ export function fitChi2(
   }
   const stated = statedErrorChi2(fit);
   return stated === null ? null : reducedChi2(stated, true);
+}
+
+/**
+ * Whether `fit` was made on interpolated data: as the session's runs recorded it when the fit
+ * started, as the switch can move while a fit runs; otherwise, as for a restored fit, the switch.
+ */
+export function fitInterpolated(
+  fit: FitState,
+  runs: readonly FitRun[],
+  switchedOn: boolean,
+): boolean {
+  if (fit.status !== "done") {
+    return switchedOn;
+  }
+  const run = runs.find(({ result }) => result === fit.result);
+  return run === undefined ? switchedOn : run.interpolation.enabled;
 }
