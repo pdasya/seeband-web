@@ -17,6 +17,31 @@
   with Hall, the default fit bounds; was 0.1–10), the project owner's window
   for masses, matching the mass ratios mᵢ/m₁ (0.01–100). bᵢ (0.1–10) and rᵢ
   (0–10) are unchanged. SPB and DPB bounds are unchanged.
+- With C or D at its upper bound, the fit engine now tests the trade-off its
+  partners have with it before reporting them: (A, C) × k, with B / k when B is
+  free or D × k when B is held and D is at its upper bound too; (B, D) × k for
+  D. If k = 1/2 raises χ² by less than 1, the partners are not determined
+  (`partner_at_bound`); if only k = 0.9 does not, they are weakly determined
+  (`partner_loose_at_bound`),
+  with no error, since any error there is conditional on the bound. Before, A
+  was flagged whenever C sat at 10³ and 300 K·C passed 10 T_max, also when B was
+  held and band 2's σ, which goes with A·B, still pinned A, and never below
+  that threshold, where a user bound of C ≤ 100 gave A and B errors of 2 %
+  though the data leave them loose by tens of percent (reviews of #364 and
+  #369). On noise-free data with C = 10³ and B held, A now comes back estimated
+  (within 0.1 % of the truth; its error is conditional on C's bound and on B).
+  With B free, A and B stay not determined. A probe that cannot be calculated
+  flags the partners, the cautious side.
+
+- While a fit runs, the charts' model curves and the parameter values and
+  sliders glide to each new iteration instead of jumping (an exponential glide,
+  time constant 0.3 s, ending exactly on its target within 1.5 s). The charts
+  glide on to the result when the fit ends; the parameter controls show the
+  stored values as soon as they unlock. Frames between two iterations blend the
+  two computed states for the eye only. The Result panel and RMSE show only
+  computed answers, so a chart's RMSE can belong to the curve it is still
+  gliding to. With reduced motion the page jumps as before. Layout and engine
+  are unchanged.
 - A fit on interpolated data no longer shows the χ²/dof tile, from the engine or
   the verified method: interpolation fits a smooth polynomial through the
   measurements, so χ² against it stays well below 1 for a correct model (0.13

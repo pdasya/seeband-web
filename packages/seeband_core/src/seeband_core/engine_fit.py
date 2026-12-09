@@ -115,6 +115,13 @@ def unit_coordinate(bound: Bounds, value: float) -> float:
 # The share of a fit's budget its subset fits (`EngineFit.subsets`) use together.
 SUBSET_BUDGET_SHARE = 0.3
 
+# Steps k along a bound's trade-off (`EngineFit.bound_partner_moves`): a partner the curves do not
+# see moved by 1/2 is not determined (about the 100 % of `UNDETERMINED_RELATIVE_ERROR`); one they do
+# not see moved by 0.9 is weakly determined (`WEAK_RELATIVE_ERROR`), its error conditional on the
+# bound withheld.
+_PARTNER_FAR = 0.5
+_PARTNER_NEAR = 0.9
+
 
 class EngineFit:
     """A model's fit as a `fit_engine.FitProblem`, and the engine's outcome as a result.
@@ -186,11 +193,16 @@ class EngineFit:
         del values
         return {}
 
-    def bound_partners(self, values: Mapping[str, float], active: Sequence[str]) -> tuple[str, ...]:
-        """Free parameters that only a combination with a parameter at its bound fixes: reported
-        not determined, since that bound, not the data, sets them."""
+    def bound_partner_moves(
+        self, values: Mapping[str, float], active: Sequence[str]
+    ) -> list[tuple[tuple[str, ...], dict[str, float]]]:
+        """Directions inward from a parameter at its bound that the curves may not see, each with
+        the free parameters it would leave set by that bound and the power of the step k that
+        scales each parameter it moves. Those are reported not determined if k = 1/2 raises χ² by
+        less than 1, as for an unseen band, and weakly determined, without an error, if
+        k = 0.9 does."""
         del values, active
-        return ()
+        return []
 
     def distant_shifts(
         self, values: Mapping[str, float]
@@ -433,11 +445,6 @@ class EngineFit:
                     (*weak, *(n for n in errors if n not in undetermined and n not in active))
                 )
             )
-        # A parameter at a bound beyond which the curves stay flat drops out of the assessment, so
-        # an amplitude it trades off with would get an error conditional on that bound.
-        partners = self.bound_partners(values, active)
-        undetermined = tuple(dict.fromkeys((*undetermined, *partners)))
-        errors = {n: e for n, e in errors.items() if n not in partners}
         in_gap = self.fermi_energy_in_gap(values)
         if "fermi_energy" in self.free and in_gap:
             # A free E_F in the gap of mixed bands sits on an exact plateau of every curve, which a
@@ -467,12 +474,31 @@ class EngineFit:
                     if True in (earlier, unseen)
                     else (None if None in (earlier, unseen) else False)
                 )
+        # A parameter at a bound drops out of the assessment, so a partner it trades off with
+        # gets an error conditional on that bound. Where the curves do not see a move along the
+        # trade-off, or it cannot be calculated, the partner is not determined.
+        # A failed probe flags its partners, the cautious side.
+        partners: tuple[str, ...] = ()
+        loose: tuple[str, ...] = ()
+        for names, powers in self.bound_partner_moves(values, active):
+
+            def scaled(k: float, powers: Mapping[str, float] = powers) -> dict[str, float]:
+                return {n: float(values[n]) * k**e for n, e in powers.items()}
+
+            if self._unseen_move(whitened, values, scaled(_PARTNER_FAR), noise) is not False:
+                partners = tuple(dict.fromkeys((*partners, *names)))
+            elif self._unseen_move(whitened, values, scaled(_PARTNER_NEAR), noise) is not False:
+                loose = tuple(dict.fromkeys((*loose, *names)))
+        loose = tuple(n for n in loose if n not in partners and n not in undetermined)
+        undetermined = tuple(dict.fromkeys((*undetermined, *partners)))
+        weak = tuple(dict.fromkeys((*weak, *loose)))
+        errors = {n: e for n, e in errors.items() if n not in partners and n not in loose}
         distant = tuple(n for n, unseen in probed.items() if unseen)
         unprobed = tuple(n for n, unseen in probed.items() if unseen is None)
         undetermined = tuple(dict.fromkeys((*undetermined, *distant)))
         errors = {n: e for n, e in errors.items() if n not in distant and n not in unprobed}
-        if identifiability is not None and (distant or unprobed or partners):
-            identifiability = _with_far_offsets(identifiability, distant, unprobed, partners)
+        if identifiability is not None and (distant or unprobed or partners or loose):
+            identifiability = _with_far_offsets(identifiability, distant, unprobed, partners, loose)
         if status == "converged" and undetermined:
             status = "not_determined"
         final = self.residuals(values)
@@ -700,6 +726,7 @@ def _with_far_offsets(
     distant: Sequence[str],
     unprobed: Sequence[str],
     partners: Sequence[str] = (),
+    loose: Sequence[str] = (),
 ) -> Identifiability:
     """`found`, with each offset the data do not see not determined, each one whose probe
     failed not assessed and each partner of a parameter at its bound not determined, none with a
@@ -709,6 +736,7 @@ def _with_far_offsets(
         (distant, "not_determined", "band_unseen"),
         (unprobed, "not_assessed", "band_probe_failed"),
         (partners, "not_determined", "partner_at_bound"),
+        (loose, "weakly_identified", "partner_loose_at_bound"),
     )
     for names, identification, reason in cases:
         for name in names:

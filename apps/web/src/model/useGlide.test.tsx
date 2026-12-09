@@ -1,0 +1,128 @@
+import { act, renderHook } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { FIT_TAIL_MS, SETTLE_MS } from "@/model/glide";
+import { useFitMotion, useGlidingValues } from "@/model/useGlide";
+import { useSessionStore } from "@/session/store";
+
+describe("useGlidingValues", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({
+      toFake: ["requestAnimationFrame", "cancelAnimationFrame", "performance"],
+    });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("shows a change at once when nothing moves", () => {
+    const { result, rerender } = renderHook(
+      ({ values }) => useGlidingValues(values, false),
+      { initialProps: { values: { a: 1 } } },
+    );
+    rerender({ values: { a: 100 } });
+    expect(result.current.a).toBe(100);
+  });
+
+  it("glides towards a change while a fit runs and ends exactly on it", () => {
+    const { result, rerender } = renderHook(
+      ({ values }) => useGlidingValues(values, true),
+      { initialProps: { values: { a: 1 } } },
+    );
+    const target = { a: 100 };
+    rerender({ values: target });
+    expect(result.current.a).toBe(1);
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(result.current.a).toBeGreaterThan(1);
+    expect(result.current.a).toBeLessThan(100);
+    act(() => {
+      vi.advanceTimersByTime(SETTLE_MS);
+    });
+    expect(result.current).toBe(target);
+  });
+
+  it("turns towards a newer target from where it is", () => {
+    const { result, rerender } = renderHook(
+      ({ values }) => useGlidingValues(values, true),
+      { initialProps: { values: { a: 0 } } },
+    );
+    rerender({ values: { a: 10 } });
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    const midway = result.current.a ?? Number.NaN;
+    rerender({ values: { a: -10 } });
+    act(() => {
+      vi.advanceTimersByTime(50);
+    });
+    expect(result.current.a).toBeLessThan(midway);
+    expect(result.current.a).toBeGreaterThan(-10);
+  });
+
+  it("still moves when targets come faster than frames", () => {
+    const { result, rerender } = renderHook(
+      ({ values }) => useGlidingValues(values, true),
+      { initialProps: { values: { a: 0 } } },
+    );
+    for (let i = 1; i <= 20; i += 1) {
+      rerender({ values: { a: 100 + i } });
+      act(() => {
+        vi.advanceTimersByTime(10);
+      });
+    }
+    expect(result.current.a).toBeGreaterThan(20);
+  });
+});
+
+describe("useFitMotion", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    useSessionStore.setState({ fit: { status: "idle" } });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    useSessionStore.setState({ fit: { status: "idle" } });
+  });
+
+  const running = {
+    status: "running",
+    iteration: null,
+    lastParameters: null,
+  } as const;
+
+  it("moves while a fit runs, and after it only with a tail, for a while", () => {
+    const withTail = renderHook(() => useFitMotion({ tail: true }));
+    const without = renderHook(() => useFitMotion({ tail: false }));
+    expect(withTail.result.current).toBe(false);
+    act(() => {
+      useSessionStore.setState({ fit: running });
+    });
+    expect(withTail.result.current).toBe(true);
+    expect(without.result.current).toBe(true);
+    act(() => {
+      useSessionStore.setState({
+        fit: { status: "stopped", iteration: 3, lastParameters: null },
+      });
+    });
+    expect(withTail.result.current).toBe(true);
+    expect(without.result.current).toBe(false);
+    act(() => {
+      vi.advanceTimersByTime(FIT_TAIL_MS);
+    });
+    expect(withTail.result.current).toBe(false);
+  });
+
+  it("never moves with reduced motion", () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query.includes("reduce"),
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    useSessionStore.setState({ fit: running });
+    const { result } = renderHook(() => useFitMotion({ tail: true }));
+    expect(result.current).toBe(false);
+  });
+});
