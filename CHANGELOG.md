@@ -7,6 +7,12 @@
   for masses, matching the mass ratios mᵢ/m₁ (0.01–100). bᵢ (0.1–10) and rᵢ
   (0–10) are unchanged. SPB and DPB bounds are unchanged.
 
+- A fit on interpolated data no longer shows the χ²/dof tile, from the engine or
+  the verified method: interpolation fits a smooth polynomial through the
+  measurements, so χ² against it stays well below 1 for a correct model (0.13
+  to 0.39 per counted point in a synthetic 5 %-noise simulation, where 1 is expected) and
+  does not test the noise. Other solutions' χ²/n per quantity reads "not tested"
+  there too. The API still reports χ².
 - Legacy DPB results (and any fit with the verified method) show the χ²/dof
   tile that engine fits have, with χ² under the documented 5/5/10 % errors
   (σ from the measured values) and a sentence that the fit minimised its own

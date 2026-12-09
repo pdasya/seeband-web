@@ -43,8 +43,8 @@ import { ParameterStatusBadge } from "@/model/ParameterStatusBadge";
 import { OtherSolutions } from "@/model/OtherSolutions";
 import {
   engineReport,
-  reducedChi2,
-  statedErrorChi2,
+  fitChi2,
+  fitInterpolated,
   uncertainties,
 } from "@/model/engineSummary";
 import { unitSummary } from "@/model/runRecord";
@@ -349,6 +349,7 @@ export function ResultsPage() {
   const customBounds = useSessionStore((state) => state.customBounds);
   const held = useSessionStore((state) => state.held);
   const interpolation = useSessionStore((state) => state.interpolation);
+  const runs = useSessionStore((state) => state.runs);
   const numericalStart = useSessionStore((state) => state.fitStartNumerical);
   const startNet = useSessionStore((state) => state.fitStartNet);
 
@@ -437,13 +438,8 @@ export function ResultsPage() {
   });
   const iterations = fitIterations(fit);
   const engine = engineReport(fit);
-  const stated = statedErrorChi2(fit);
-  const chi2 =
-    engine !== null
-      ? reducedChi2(engine)
-      : stated !== null
-        ? reducedChi2(stated, true)
-        : null;
+  const interpolated = fitInterpolated(fit, runs, interpolation.enabled);
+  const chi2 = fitChi2(fit, interpolated);
   const spread = uncertainties(fit, mode, scattering);
   const endNote = fitEndNote(fit, mode.max_iterations ?? null);
   // Keyed by where each comes from, as two unknown issues can read the same.
@@ -668,7 +664,12 @@ export function ResultsPage() {
           </Panel>
         </div>
       </div>
-      <OtherSolutions fit={fit} mode={mode} scattering={scattering} />
+      <OtherSolutions
+        fit={fit}
+        mode={mode}
+        scattering={scattering}
+        interpolated={interpolated}
+      />
       {/* On paper, pictures of fixed size take the place of live charts, which do not resize. */}
       <ReportCharts charts={report.charts} />
       <RunComparison />
