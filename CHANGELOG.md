@@ -6,7 +6,6 @@
   with Hall, the default fit bounds; was 0.1–10), the project owner's window
   for masses, matching the mass ratios mᵢ/m₁ (0.01–100). bᵢ (0.1–10) and rᵢ
   (0–10) are unchanged. SPB and DPB bounds are unchanged.
-
 - A fit on interpolated data no longer shows the χ²/dof tile, from the engine or
   the verified method: interpolation fits a smooth polynomial through the
   measurements, so χ² against it stays well below 1 for a correct model (0.13
