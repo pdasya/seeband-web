@@ -402,7 +402,9 @@ def _fit_sub_range(
         return skipped("too_few_points")
     if not budget.allows_another():
         return skipped("budget")
-    # Interpolated data count as their measured points: a sub-range keeps its share of them.
+    # Interpolated data count as their measured points: a sub-range keeps its share of them, in
+    # proportion to its interpolated points, which assumes the measurements are about evenly
+    # spaced in temperature.
     measured = {
         q: max(1, math.ceil(count * points[q] / centre_request.measurements[q].temperature_k.size))
         for q, count in (centre_request.measured_points or {}).items()

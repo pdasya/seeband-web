@@ -288,7 +288,10 @@ of these says that a value is right.
 TPB, SPB and explicit DPB fits run on the shared fit engine, and their results
 add three things. DPB in the legacy parameters (m_eff, band gap) keeps the
 verified method, which the engine does not take. A **χ²/dof**
-tile gives χ² under the stated errors over its degrees of freedom. Well below 1
+tile gives χ² under the stated errors over its degrees of freedom; a fit on
+interpolated data shows none, since χ² against a smooth curve through the
+measurements stays well below 1 for a correct model and does not test the fit
+against the measurement noise. Well below 1
 (under 0.5), the residuals are smaller than those errors, which are typical
 spreads, not this sample's noise; well above 1 (over 2), the model or those
 errors do not describe the data; in between, the residuals are about the size
@@ -297,7 +300,9 @@ same tile, under the documented errors (5 % of S and ρ, 10 % of $R_H$, with the
 engine's floors, σ from
 the measured values): the verified method minimised its own step objectives,
 not this χ², so the tile puts its result on a scale comparable to the engine's,
-not identical to it (the engine takes σ from its curves), and a large value can
+not identical to it (the engine takes σ from its curves). The two are close
+while the residuals are within the errors; for a large misfit this χ² can far
+exceed the engine's, whose σ widens with an overshooting curve. A large value can
 also mean the fit stopped away from this χ²'s minimum. The parameters table gains
 a **± or range** column: one local standard error, conditional on the model,
 the stated errors and any held or bound parameters, or, where solutions
