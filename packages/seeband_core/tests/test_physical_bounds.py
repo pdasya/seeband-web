@@ -63,6 +63,17 @@ def test_a_one_branch_spb_mass_keeps_its_physical_floor(sign):
     assert found["band_mass"] == expected
 
 
+@pytest.mark.parametrize(("start", "lower"), [(1.0, 0.01), (0.007, 0.007)])
+def test_the_default_spb_mass_bounds_are_the_owners_window_on_the_start_branch(start, lower):
+    # D35: ±100 mₑ by default, floored at 0.01 mₑ; a start below the floor keeps its branch from it.
+    mode = load_desktop_descriptions()["spb"].fit_mode("spb_s_rho_rh")
+    assert SPB_MASS_FLOOR_ME == 0.01
+    defaults = {p.name: p.fit_bounds for p in mode.parameters if p.fit_bounds is not None}
+    assert defaults["band_mass"] == Bounds(-100, 100)
+    found = fitted_bounds(_spb_request("spb_s_rho_rh", start, defaults), mode)
+    assert found["band_mass"] == Bounds(lower, 100)
+
+
 def test_every_model_takes_the_same_amplitude_envelope():
     specs = [
         p

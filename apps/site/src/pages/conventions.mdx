@@ -269,8 +269,9 @@ widen them when you have a reason to (explicit DPB uses $10^{-4}$ to $10^4$). In
 
 Wide bounds leave $b_i$ and $M_i$ trading off: S and ρ mainly fix
 $b_i/M_i$ (§6.1 of the design), so without Hall, or with weak Hall, a fitted
-mass ratio depends on the bounds you accept for $b_i$. Hold $b_i$, or narrow
-its bounds, when you have a reason to. The fit engine starts from your values
+mass ratio depends on the bounds you accept for $b_i$. A $b_i$ marked at its
+bound pushes the mass ratio with it; widen that bound, or hold $b_i$ at a value
+you have a reason for. The fit engine starts from your values
 and from Latin-hypercube points spread in log space over those bounds,
 and reports other minima within its Δχ²; a minimum none of its starts reaches
 can still be missed, and its errors are local and conditional, not confidence

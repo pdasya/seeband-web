@@ -361,7 +361,7 @@ def explicit_dpb_description(fermi_energy: bool = False) -> ModelDescription:
             display_scale=1,
             fit_scale=1,
             calc_scale=1,
-            # 0 removes band 2, outside the model: the floor is TPB's ionized 10⁻⁴ (D33).
+            # 0 removes band 2, outside the model: the floor is 10⁻⁴, explicit DPB's ionized (D33).
             fit_bounds=None if mode.id == "dpb_s" else IONIZED_WEIGHT_BOUNDS,
             bounds_editable=mode.id != "dpb_s",
         )

@@ -243,11 +243,13 @@ with one valley each. The parameters, relative to band 1, are:
   $r_1$, $r_2$ and $r_3$, the crossover ratio of each band.
 
 Three bands fit every quantity of the mode at once, on the shared fit engine.
-With ionized impurities, $b_2$ and $b_3$ search 10⁻⁴ to 10⁴ by default, so
-that they can reach $M_i^2$, the value for equal, unscreened impurities in
-isotropic valleys. That range lets $b_i$ and the mass ratio trade off, so
-without Hall a fitted mass ratio depends on the bounds of $b_i$; hold $b_i$ or
-narrow it when you have a reason to. The fit starts from your values and from
+With ionized impurities, $b_2$ and $b_3$ search 0.1 to 10 by default, as for
+the other scattering laws. $M_i^2$, the value for equal, unscreened impurities
+in isotropic valleys, lies inside only for mass ratios of about 0.32 to 3.2, so
+widen the bounds for a band much lighter or heavier than band 1. $b_i$ and the
+mass ratio trade off, so without Hall a fitted mass ratio depends on the bounds
+of $b_i$: a $b_i$ marked at its bound pushes the mass ratio, and widening that
+bound, or holding $b_i$ at a value you have a reason for, is the remedy. The fit starts from your values and from
 eight points spread over the bounds, so start $b_i$ near the value you expect.
 Their equations and the meaning of
 $b_i$ wait for a physicist's confirmation
