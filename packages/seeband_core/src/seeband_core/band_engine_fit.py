@@ -154,8 +154,9 @@ def _in_mode_order(fit_mode: FitMode, names: list[str]) -> list[str]:
 
 # Band signs (VB −1, CB +1) of bands 1 and 2 in each explicit configuration.
 _CONFIGURATION_SIGNS = {"vb_vb": (-1.0, -1.0), "vb_cb": (-1.0, 1.0), "cb_cb": (1.0, 1.0)}
-# A crossover Θ = 300 K·C this many times T_max makes acPhDis disorder-limited at every point.
-_ASYMPTOTIC_CROSSOVER = 10.0
+# The inward step along a crossover's flat direction that tests whether its partners are set by
+# its bound.
+_PARTNER_STEP = 0.5
 
 
 class _BandEngineFit(EngineFit):
@@ -279,23 +280,35 @@ class _BandEngineFit(EngineFit):
             out[q] = prediction
         return out
 
-    def bound_partners(self, values: Mapping[str, float], active: Sequence[str]) -> tuple[str, ...]:
-        # acPhDis: f = T/(T + 300 K·C). Once 300 K·C passes `_ASYMPTOTIC_CROSSOVER`·T_max, f ≈
-        # T/(300 K·C) at every measured T. σ₁ then fixes only A/C, and σ₂ = σ₁·B·(T+Θ₁)/(T+Θ₂)
-        # is ∝ A·B, so (A, C, B) → (kA, kC, B/k) is flat: with C at its upper bound A and B are
-        # the bound's. With D there, σ₂ fixes only B/D (physics and numerics reviews of D34).
+    def bound_partner_moves(
+        self, values: Mapping[str, float], active: Sequence[str]
+    ) -> list[tuple[tuple[str, ...], dict[str, float]]]:
+        # acPhDis: f = T/(T + 300 K·C). Where 300 K·C ≫ T_max, f ≈ T/(300 K·C), so σ₁ fixes
+        # only A/C, and σ₂ = σ₁·B·(T+Θ₁)/(T+Θ₂) goes with A·B: (A, C, B) → (kA, kC, B/k) is flat
+        # when B is free. With B held, band 2 may still pin A. With D at its upper bound, σ₂
+        # fixes only B/D. Each candidate moves inward along that direction (k = 1/2); the engine
+        # flags the partners only if the curves do not see the move.
         if self.scattering != "acPhDis":
-            return ()
-        partners: list[str] = []
-        for ratio, amplitudes in (("C", ("A", "B")), ("D", ("B",))):
+            return []
+        moves: list[tuple[tuple[str, ...], dict[str, float]]] = []
+        for ratio, amplitude, weight in (("C", "A", "B"), ("D", "B", None)):
             if (
-                ratio in active
+                ratio not in active
                 # Active at its upper, not lower, bound, in the coordinate the engine tests.
-                and unit_coordinate(self.bounds[ratio], float(values[ratio])) >= 0.5
-                and 300.0 * float(values[ratio]) >= _ASYMPTOTIC_CROSSOVER * self.energy_floor
+                or unit_coordinate(self.bounds[ratio], float(values[ratio])) < 0.5
+                or amplitude not in self.free
             ):
-                partners += [n for n in amplitudes if n in self.free and n not in partners]
-        return tuple(partners)
+                continue
+            moved = {
+                ratio: float(values[ratio]) * _PARTNER_STEP,
+                amplitude: float(values[amplitude]) * _PARTNER_STEP,
+            }
+            names: tuple[str, ...] = (amplitude,)
+            if weight is not None and weight in self.free:
+                moved[weight] = float(values[weight]) / _PARTNER_STEP
+                names = (amplitude, weight)
+            moves.append((names, moved))
+        return moves
 
     def canonical_labelling(self) -> bool:
         return self._swappable and self.request.band_1_degeneracy == self.request.band_2_degeneracy

@@ -182,11 +182,14 @@ class EngineFit:
         del values
         return {}
 
-    def bound_partners(self, values: Mapping[str, float], active: Sequence[str]) -> tuple[str, ...]:
-        """Free parameters that only a combination with a parameter at its bound fixes: reported
-        not determined, since that bound, not the data, sets them."""
+    def bound_partner_moves(
+        self, values: Mapping[str, float], active: Sequence[str]
+    ) -> list[tuple[tuple[str, ...], dict[str, float]]]:
+        """Moves inward from a parameter at its bound along a direction the curves may not see,
+        each with the free parameters it would leave set by that bound: those are reported not
+        determined if the move raises χ² by less than 1, as for an unseen band."""
         del values, active
-        return ()
+        return []
 
     def distant_shifts(
         self, values: Mapping[str, float]
@@ -363,11 +366,6 @@ class EngineFit:
                     (*weak, *(n for n in errors if n not in undetermined and n not in active))
                 )
             )
-        # A parameter at a bound beyond which the curves stay flat drops out of the assessment, so
-        # an amplitude it trades off with would get an error conditional on that bound.
-        partners = self.bound_partners(values, active)
-        undetermined = tuple(dict.fromkeys((*undetermined, *partners)))
-        errors = {n: e for n, e in errors.items() if n not in partners}
         in_gap = self.fermi_energy_in_gap(values)
         if "fermi_energy" in self.free and in_gap:
             # A free E_F in the gap of mixed bands sits on an exact plateau of every curve, which a
@@ -397,6 +395,15 @@ class EngineFit:
                     if True in (earlier, unseen)
                     else (None if None in (earlier, unseen) else False)
                 )
+        # A parameter at a bound drops out of the assessment, so a partner it trades off with
+        # gets an error conditional on that bound. Where the curves do not see a move along the
+        # trade-off, or it cannot be calculated, the partner is not determined.
+        partners: tuple[str, ...] = ()
+        for names, moved in self.bound_partner_moves(values, active):
+            if self._unseen_move(whitened, values, moved, noise) is not False:
+                partners = tuple(dict.fromkeys((*partners, *names)))
+        undetermined = tuple(dict.fromkeys((*undetermined, *partners)))
+        errors = {n: e for n, e in errors.items() if n not in partners}
         distant = tuple(n for n, unseen in probed.items() if unseen)
         unprobed = tuple(n for n, unseen in probed.items() if unseen is None)
         undetermined = tuple(dict.fromkeys((*undetermined, *distant)))

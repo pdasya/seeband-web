@@ -512,9 +512,12 @@ it. Legacy DPB keeps the desktop's 0.5–2 (D34). When band 1 lies
 more than 15 k_B·T_max from E_F on its empty side, E_F and the offset are moved
 together 100 k_B·T_max further, and both are not determined if the curves do not
 see the move. Where 300 K·C exceeds 10 T_max, band 1 is disorder-limited at every
-measured temperature and fixes only A/C; with C at its upper bound, A is then
-reported not determined, and so is B, since band 2's σ goes with A·B; with D at
-its upper bound, B is. The DPB band conductivities
+measured temperature and fixes only A/C, while band 2's σ goes with A·B. With C
+at its upper bound, the fit engine halves C and A together (and doubles B when B
+is free); if χ² rises by less than 1, A (and B) are reported not determined,
+set by C's bound. With B held, band 2 usually pins A, which then keeps its
+estimate. With D at its upper bound, D and B are halved together in the same
+way. The DPB band conductivities
 add up to σ.
 
 ## Hall coefficient

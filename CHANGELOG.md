@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- With C or D at its upper bound, the fit engine now reports A or B not
+  determined (`partner_at_bound`) only when the curves do not see a move along
+  their trade-off: C and A halved together, B doubled when it is free (D and B
+  halved for D). Before, A was flagged whenever C sat at 10³ and 300 K·C passed
+  10 T_max, also when B was held and band 2's σ, which goes with A·B, still
+  pinned A (review of #364): on noise-free data with C = 10³ and B held, A now
+  comes back estimated within 0.1 %. With B free the move is flat, and A and B
+  stay not determined.
+
 - Legacy DPB results (and any fit with the verified method) show the χ²/dof
   tile that engine fits have, with χ² under the documented 5/5/10 % errors
   (σ from the measured values) and a sentence that the fit minimised its own
