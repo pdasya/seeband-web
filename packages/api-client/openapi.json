@@ -13511,7 +13511,8 @@
                 "no_derivative",
                 "band_unseen",
                 "band_probe_failed",
-                "partner_at_bound"
+                "partner_at_bound",
+                "partner_loose_at_bound"
               ]
             },
             "type": "array",

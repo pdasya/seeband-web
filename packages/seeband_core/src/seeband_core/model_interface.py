@@ -464,6 +464,7 @@ IdentificationReason = Literal[
     "band_unseen",
     "band_probe_failed",
     "partner_at_bound",
+    "partner_loose_at_bound",
 ]
 NoiseModel = Literal["residual_rms_per_quantity", "stated_errors_scaled_by_residuals"]
 
