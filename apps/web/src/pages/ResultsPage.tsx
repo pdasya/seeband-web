@@ -349,6 +349,7 @@ export function ResultsPage() {
   const customBounds = useSessionStore((state) => state.customBounds);
   const held = useSessionStore((state) => state.held);
   const interpolation = useSessionStore((state) => state.interpolation);
+  const runs = useSessionStore((state) => state.runs);
   const numericalStart = useSessionStore((state) => state.fitStartNumerical);
   const startNet = useSessionStore((state) => state.fitStartNet);
 
@@ -437,7 +438,6 @@ export function ResultsPage() {
   });
   const iterations = fitIterations(fit);
   const engine = engineReport(fit);
-  const runs = useSessionStore((state) => state.runs);
   const interpolated = fitInterpolated(fit, runs, interpolation.enabled);
   const chi2 = fitChi2(fit, interpolated);
   const spread = uncertainties(fit, mode, scattering);
