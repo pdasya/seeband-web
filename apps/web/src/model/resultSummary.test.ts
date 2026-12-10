@@ -108,9 +108,9 @@ describe("fitEndNote", () => {
         { status: "stopped", iteration: 1, lastParameters: { A: 1 } },
         20,
       ),
-    ).toContain("its last values");
+    ).toContain("the best values of its current stage so far");
     expect(fitEndNote(done({ status: "stopped" }), 20)).toContain(
-      "its last values",
+      "the best values of its current stage so far",
     );
   });
 

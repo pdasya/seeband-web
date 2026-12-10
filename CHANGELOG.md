@@ -11,7 +11,11 @@
   Fe₂VAl (explicit DPB, S + ρ + R_H, acPh) and from 7.5 s to 0.2 s on a TPB
   test fit; solver iterations, χ² and results are unchanged. χ² on screen now
   rises where such a start begins, and the iteration log, which lists these
-  iterations too, draws its rows only while it is open.
+  iterations too, draws its rows only while it is open. Stop keeps the best
+  iteration so far of the last one's stage and run (as before, when every
+  update lowered χ²), not the worse start being refined when stopped; the
+  Fit header shows that iteration's χ². The quick-pass tooltip and the log
+  note name TPB's two-band runs.
 - Default mass bounds follow the project owner's window of 0.01–100 mₑ (D35):
   a fitted SPB mass (S + ρ + R_H) is bounded to ±100 mₑ (was ±3), on the sign
   of its start and at least 0.01 mₑ from 0 (was 0.005), and a fitted DPB m₁,

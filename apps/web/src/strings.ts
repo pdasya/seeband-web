@@ -971,7 +971,8 @@ export const STRINGS = {
       // On a subset of the points, so the header shows no χ² that could pass for the fit's.
       quick: "Quick pass",
       stages: {
-        quick: "the quick pass, on a few points of each curve",
+        quick:
+          "the quick pass, on a few points of each curve, or a two-band run of a three-band fit",
         all: "on all points",
         final: "on all points, errors from the best curves",
         result: "the result",
@@ -981,7 +982,7 @@ export const STRINGS = {
     },
     iterationLog: {
       title: (count: number) => `Iteration log (${String(count)})`,
-      note: "Each row is an iteration of the start being refined: every one that lowered χ², and others up to 20 a second. χ² compares only within a stage: the quick pass fits a few points of each curve, and the final stage takes the errors from the best curves, so χ² jumps where a stage begins. It also rises where a start begins that is worse than an earlier one.",
+      note: "Each row is an iteration of the start being refined: every one that set its stage's lowest χ² so far, and others up to 20 a second. χ² compares only within a stage: the quick pass fits a few points of each curve, and the final stage takes the errors from the best curves, so χ² jumps where a stage begins. It also rises where a start begins that is worse than an earlier one. For three bands, the quick pass includes the two-band runs, whose χ² compares only within each run.",
       columns: {
         iteration: "Iteration",
         chi2: "χ²",
@@ -1096,7 +1097,7 @@ export const STRINGS = {
           ? "The fit reached its iteration limit before it converged, so these values are not a converged result."
           : `The fit reached its limit of ${String(limit)} iterations before it converged, so these values are not a converged result.`,
       stopped:
-        "The fit was stopped, so these are its last values, not a converged result.",
+        "The fit was stopped, so these are the best values of its current stage so far, not a converged result.",
       stoppedAtStart:
         "The fit was stopped before its first result, so these are the values it started from.",
       notDetermined:

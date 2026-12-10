@@ -61,6 +61,9 @@ export function FitStatusBadge({
         <IterationTrend
           trace={traceOf(control.fit)}
           line={control.fit.status === "running"}
+          shown={
+            control.fit.status === "stopped" ? control.fit.kept : undefined
+          }
         />
       )}
       {missing !== null && (

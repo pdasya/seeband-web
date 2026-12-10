@@ -327,6 +327,22 @@ def test_progress_sends_the_other_iterations_too(monkeypatch):
             assert b.chi2 <= a.chi2 * (1 + 1e-12)
 
 
+def test_reporter_sends_others_at_most_every_interval(monkeypatch):
+    """Each iteration that lowers its stage's best χ² is sent; any other only once
+    `REPORT_INTERVAL_S` has passed since the last one sent."""
+    clock = [0.0]
+    monkeypatch.setattr(fit_engine.time, "monotonic", lambda: clock[0])
+    sent: list[Progress] = []
+    reporter = fit_engine._Reporter(sent.append, 0.0)
+    step = reporter.stepper("all", "lhs[0]", lambda x: {"a": float(x[0])})
+    x = np.array([0.5])
+    for t, chi2 in [(0.0, 5.0), (0.01, 6.0), (0.02, 4.0), (0.03, 7.0), (0.08, 7.0), (0.09, 3.0)]:
+        clock[0] = t
+        step(chi2, x)
+    # 6 at 0.01 s and 7 at 0.03 s come too soon after a sent one; 7 at 0.08 s is due.
+    assert [(p.iteration, p.chi2) for p in sent] == [(1, 5.0), (3, 4.0), (5, 7.0), (6, 3.0)]
+
+
 def test_progress_that_raises_ends_the_fit():
     def predict(v):
         return v["a"] * T * 1e-6
