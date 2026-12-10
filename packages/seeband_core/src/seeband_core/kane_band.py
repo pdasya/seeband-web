@@ -175,28 +175,39 @@ def reduced_fermi_levels(
         # Degenerate: x(1 + εx) = z_F; nondegenerate: V ≈ Γ(5/2)·e^η at small ε.
         degenerate = 2.0 * zf / (1.0 + np.sqrt(1.0 + 4.0 * eps * zf))
         eta = np.where(degenerate > 2.0, degenerate, target - np.log(1.329340388))
+    # ln V carries round-off of a few ulp of its own size, so the tolerance scales with it.
+    tolerance = _DENSITY_RTOL * np.maximum(1.0, np.abs(target))
     lo = np.full_like(t, -np.inf)
     hi = np.full_like(t, np.inf)
+    active = np.arange(t.size)
+    residual = np.full_like(t, np.inf)
     for _ in range(_MAX_STEPS):
-        log_v, slope = _density_terms(eta, eps)
-        g = log_v - target
-        if np.all(np.abs(g) <= _DENSITY_RTOL):
+        # Only the temperatures not yet converged are evaluated again.
+        log_v, slope = _density_terms(eta[active], eps[active])
+        g = log_v - target[active]
+        residual[active] = g
+        pending = np.abs(g) > tolerance[active]
+        if not np.any(pending):
             return eta
-        lo = np.where(g < 0, np.maximum(lo, eta), lo)
-        hi = np.where(g > 0, np.minimum(hi, eta), hi)
-        step = -g / slope
+        active, g, slope = active[pending], g[pending], slope[pending]
+        e, lo_a, hi_a = eta[active], lo[active], hi[active]
+        lo_a = np.where(g < 0, np.maximum(lo_a, e), lo_a)
+        hi_a = np.where(g > 0, np.minimum(hi_a, e), hi_a)
         # Large Newton jumps are limited; outside the bracket, bisect where it is closed.
-        trial = eta + np.clip(step, -20.0, 20.0)
-        outside = (trial <= lo) | (trial >= hi)
-        closed = np.isfinite(lo) & np.isfinite(hi)
-        trial = np.where(outside & closed, 0.5 * (lo + hi), trial)
-        trial = np.where(outside & ~closed & np.isfinite(lo), lo + 20.0, trial)
-        trial = np.where(outside & ~closed & np.isfinite(hi), hi - 20.0, trial)
-        eta = np.where(np.abs(g) <= _DENSITY_RTOL, eta, trial)
-    log_v, _ = _density_terms(eta, eps)
-    if not np.all(np.abs(log_v - target) <= 1e-10):
-        raise ArithmeticError("The SKB chemical potential did not converge")
-    return eta
+        trial = e + np.clip(-g / slope, -20.0, 20.0)
+        outside = (trial <= lo_a) | (trial >= hi_a)
+        closed = np.isfinite(lo_a) & np.isfinite(hi_a)
+        trial = np.where(outside & closed, 0.5 * (lo_a + hi_a), trial)
+        trial = np.where(outside & ~closed & np.isfinite(lo_a), lo_a + 20.0, trial)
+        trial = np.where(outside & ~closed & np.isfinite(hi_a), hi_a - 20.0, trial)
+        lo[active], hi[active] = lo_a, hi_a
+        if np.all(trial == e):
+            break  # a closed bracket one ulp wide: no further progress is possible
+        eta[active] = trial
+    worst = int(np.argmax(np.abs(residual) / tolerance))
+    raise mm.ChemicalPotentialError(
+        float(t[worst]), "SKB density condition did not converge", float(residual[worst])
+    )
 
 
 def zero_temperature_density_per_m3(

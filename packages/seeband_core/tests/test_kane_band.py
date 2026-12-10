@@ -252,3 +252,21 @@ def test_the_gap_is_held_by_default_with_its_bounds() -> None:
         gap = next(spec for spec in mode.parameters if spec.name == "kane_gap_ev")
         assert gap.held_by_default and gap.fit_bounds == GAP_BOUNDS
         assert mode.scattering == ("acPh",)
+
+
+def test_density_condition_converges_deep_in_the_band() -> None:
+    """At η ≈ 2.5·10⁴ round-off in ln V exceeds 1e-13 absolute; the tolerance scales with ln V."""
+    temperature = np.array([1.0, 1.5, 2.0, 300.0])
+    eta = kb.reduced_fermi_levels(temperature, 0.5, 36000.0, 0.3)
+    gap_k = 0.3 * kb.KANE_GAP_K_PER_EV
+    log_v, _ = kb._density_terms(eta, temperature / gap_k)
+    target = 1.5 * np.log((36000.0 / temperature) * (1.0 + 36000.0 / gap_k))
+    assert np.all(np.abs(log_v - target) <= 1e-12 * np.maximum(1.0, np.abs(target)))
+
+
+@pytest.mark.parametrize("eps", [0.01, 0.1, 1.0])
+def test_degenerate_limit_is_metallic(eps: float) -> None:
+    """Deep in the band r_H → 1 and L → π²/3 (k/e)², whatever the nonparabolicity."""
+    moments = kb.moments(np.array([400.0]), np.array([eps]))
+    assert moments.hall_factor[0] == pytest.approx(1.0, abs=2e-3)
+    assert moments.variance[0] == pytest.approx(math.pi**2 / 3, rel=1e-3)

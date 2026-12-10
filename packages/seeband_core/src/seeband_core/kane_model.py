@@ -375,7 +375,7 @@ class _SkbEngineFit(EngineFit):
                 curves = kane_band.curves(
                     grid, _with_amplitude(self.mode, values), self._last_eta.get(key)
                 )
-        except (kane_band.KaneDomainError, ArithmeticError, FloatingPointError) as error:
+        except (kane_band.KaneDomainError, mm.ChemicalPotentialError, FloatingPointError) as error:
             raise OutsideDomain from error
         if len(self._last_eta) >= 8 and key not in self._last_eta:
             self._last_eta.pop(next(iter(self._last_eta)))
