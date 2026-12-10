@@ -310,8 +310,9 @@ class FitIteration(BaseModel):
     type: Literal["iteration"] = "iteration"
     iteration: int
     parameters: dict[str, float | None]
-    # fit-engine-v1 only. Its events are the solver iterations that lower their stage's χ², so
-    # `iteration` counts all of them and skips. χ² compares only within a stage: "quick" is the
+    # fit-engine-v1 only. Its events are the solver iterations that lower their stage's χ², and
+    # others at most about 20 a second, of whichever start is being refined, so `iteration` counts
+    # all of them and skips, and χ² rises where a start worse than an earlier one begins. χ² compares only within a stage: "quick" is the
     # screening pass on a subset of each quantity's points, "all" refines on every point, and
     # "final" refines the best again with the errors taken from its own curves. A "result" event
     # follows where the result differs from the last iteration, as rescoring, relabelling or a

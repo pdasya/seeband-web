@@ -195,7 +195,8 @@ export interface Selection {
 export type IterationParameters = Record<string, number | null>;
 
 /**
- * One iteration of an engine fit that lowered its stage's χ². χ² compares only within a stage:
+ * One iteration of an engine fit: each that lowered its stage's χ², and others at most about 20 a
+ * second, of whichever start is being refined. χ² compares only within a stage:
  * "quick" is on a subset of the points, "all" on every point, and "final" on every point with the
  * errors taken from the best curves.
  */

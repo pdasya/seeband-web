@@ -981,7 +981,7 @@ export const STRINGS = {
     },
     iterationLog: {
       title: (count: number) => `Iteration log (${String(count)})`,
-      note: "Each row is an iteration that lowered χ². χ² compares only within a stage: the quick pass fits a few points of each curve, and the final stage takes the errors from the best curves, so χ² jumps where a stage begins.",
+      note: "Each row is an iteration of the start being refined: every one that lowered χ², and others up to 20 a second. χ² compares only within a stage: the quick pass fits a few points of each curve, and the final stage takes the errors from the best curves, so χ² jumps where a stage begins. It also rises where a start begins that is worse than an earlier one.",
       columns: {
         iteration: "Iteration",
         chi2: "χ²",

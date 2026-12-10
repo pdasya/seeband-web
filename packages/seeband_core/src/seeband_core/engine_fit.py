@@ -248,8 +248,9 @@ class EngineFit:
         )
 
     def run(self, on_iteration: IterationCallback | None = None) -> FitResult:
-        """Fit, telling `on_iteration` of each solver iteration that lowers its stage's χ², then of
-        the result where it differs from the last of them.
+        """Fit, telling `on_iteration` of each solver iteration that lowers its stage's χ² and of
+        others at most every `fit_engine.REPORT_INTERVAL_S`, then of the result where it differs
+        from the last of them.
 
         An error the callback raises, `FitStopped` included, ends the fit and reaches the caller as
         `CallbackFailed`, so that a caller which reports the model's own errors as a failed fit can
@@ -280,9 +281,10 @@ class EngineFit:
             )
 
         # Subset fits first, within `SUBSET_BUDGET_SHARE` of the budget; their best solutions
-        # become this fit's hints. Only their quick-pass iterations are reported, as the quick pass
-        # under their own start labels, so that the feed never joins two problems in one line;
-        # iteration numbers run on across all the runs.
+        # become this fit's hints. Their iterations are reported as the quick pass, a step before
+        # this fit's, under their own start labels, with the stage in the label past their own
+        # quick pass, so that the feed never joins two problems or two stages in one line and never
+        # sits still while a subset refines; iteration numbers run on across all the runs.
         hints: list[Mapping[str, float]] = []
         subsets = self.subsets()
         subsets_cut = False
@@ -290,15 +292,20 @@ class EngineFit:
 
         def relay(offset: float, label: str | None) -> Callable[[Progress], None]:
             def forward(step: Progress) -> None:
-                if label is not None and step.stage != "quick":
-                    return
                 reported[1] = max(reported[1], step.iteration)
+                if label is None:
+                    stage, start = step.stage, step.start
+                elif step.stage == "quick":
+                    stage, start = "quick", f"{label}:{step.start}"
+                else:
+                    stage, start = "quick", f"{label}:{step.stage}:{step.start}"
                 progress(
                     replace(
                         step,
                         iteration=reported[0] + step.iteration,
                         elapsed_s=offset + step.elapsed_s,
-                        start=step.start if label is None else f"{label}:{step.start}",
+                        stage=stage,
+                        start=start,
                     )
                 )
 

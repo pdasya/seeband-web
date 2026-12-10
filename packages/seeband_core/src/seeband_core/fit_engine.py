@@ -72,6 +72,9 @@ DEFAULT_BUDGET_S = 150.0
 DEFAULT_STARTS = 8
 DEFAULT_SEED = 1
 ALTERNATIVE_DELTA_CHI2 = 4.0
+# An iteration that does not lower its stage's best χ² is sent at most this often (about 20 a
+# second, what a client's charts follow); one that does is always sent.
+REPORT_INTERVAL_S = 0.05
 BOUND_LIMITED_DELTA_CHI2 = 1.0
 # The coarse pass uses this many points of each quantity (at least the free parameters + 2), takes
 # at most this share of the budget, and hands this many distinct minima to the fine pass.
@@ -195,12 +198,13 @@ class FitProblem:
 
 @dataclass(frozen=True)
 class Progress:
-    """One iteration of the solver that lowered its stage's best χ² so far.
+    """One iteration of the solver, of whichever start it refines (`_Reporter` says which are sent).
 
     `stage` is "quick" (the coarse pass, on a subset of each quantity's points), "all" (the fine
     refinements on every point) or "final" (the best refined again with σ from its own curves).
-    χ² compares only within a stage: each has its own points or errors. `iteration` counts every
-    solver iteration of the fit, so it skips those that lowered nothing.
+    χ² compares only within a stage: each has its own points or errors, and a start refined after a
+    better one reports χ² above that one's. `iteration` counts every solver iteration of the fit, so
+    it skips those that were not sent.
     """
 
     iteration: int
@@ -215,12 +219,15 @@ ProgressCallback = Callable[[Progress], None]
 
 
 class _Reporter:
-    """Counts the solver's iterations and passes on those that lower their stage's best χ²."""
+    """Counts the solver's iterations and passes on each one that lowers its stage's best χ², and
+    any other at most every `REPORT_INTERVAL_S`, so that a client sees every start move, the ones
+    refined after a better start too, without being sent more than it can draw."""
 
     def __init__(self, callback: ProgressCallback | None, began: float) -> None:
         self.callback, self.began = callback, began
         self.iterations = 0
         self.best: dict[str, float] = {}
+        self.sent_at = -np.inf
 
     def stepper(
         self, stage: str, start: str, full: Callable[[np.ndarray], dict[str, float]]
@@ -241,15 +248,17 @@ class _Reporter:
         full: Callable[[np.ndarray], dict[str, float]],
     ) -> None:
         self.iterations += 1
-        if self.callback is None or not np.isfinite(chi2) or chi2 >= self.best.get(stage, np.inf):
+        if self.callback is None or not np.isfinite(chi2):
             return
-        self.best[stage] = chi2
+        now = time.monotonic()
+        lowers = chi2 < self.best.get(stage, np.inf)
+        if not lowers and now - self.sent_at < REPORT_INTERVAL_S:
+            return
+        if lowers:
+            self.best[stage] = chi2
+        self.sent_at = now
         try:
-            self.callback(
-                Progress(
-                    self.iterations, stage, start, chi2, full(x), time.monotonic() - self.began
-                )
-            )
+            self.callback(Progress(self.iterations, stage, start, chi2, full(x), now - self.began))
         except StopIteration as error:
             # The solver takes a StopIteration from its callback for a halt and carries on.
             raise RuntimeError("The progress callback raised StopIteration") from error
@@ -378,8 +387,8 @@ def run(
 ) -> EngineOutcome:
     """Fit `problem`. Never raises for the model's domain; an invalid problem raises ValueError.
 
-    `progress` hears of each solver iteration that lowers its stage's best χ² (`Progress`); an
-    exception it raises ends the fit and propagates.
+    `progress` hears of each solver iteration that lowers its stage's best χ², and of the others at
+    most every `REPORT_INTERVAL_S` (`Progress`); an exception it raises ends the fit and propagates.
 
     Two passes share the budget. The coarse pass screens and refines every start on a subset of
     each quantity's points, spread evenly over temperature; the fine pass refines the best

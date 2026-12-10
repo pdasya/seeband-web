@@ -864,6 +864,8 @@ def test_the_iteration_feed_keeps_each_run_apart_and_counts_on():
     subset = [u for u in updates if u.start and u.start.startswith("without band")]
     assert subset and all(u.stage == "quick" for u in subset)
     assert {u.start.split(":")[0] for u in subset} == {"without band 2", "without band 3"}
+    # A subset's refinements on every point are sent too, as the quick pass of their own line.
+    assert any(u.start.split(":")[1] in ("all", "final") for u in subset)
     iterations = [u.iteration for u in updates if u.stage != "result"]
     assert iterations == sorted(iterations)
     elapsed = [u.elapsed_s for u in updates]

@@ -4,6 +4,7 @@ from dataclasses import replace
 
 import numpy as np
 import pytest
+from seeband_core import fit_engine
 from seeband_core.fit_engine import (
     FLOOR_FRACTIONS,
     RELATIVE_FLOOR_FRACTION,
@@ -265,8 +266,10 @@ def test_residuals_that_would_overflow_the_jacobian_are_outside_the_domain():
     assert outcome.starts.outside_domain > 0
 
 
-def test_progress_reports_each_iteration_that_lowers_its_stages_chi2():
-    """S = a·exp(b·T/1000): the quick pass, then all points, then the reweighted best."""
+def test_progress_reports_each_iteration_that_lowers_its_stages_chi2(monkeypatch):
+    """S = a·exp(b·T/1000): the quick pass, then all points, then the reweighted best. With no
+    other iteration due, only those that lower χ² are sent."""
+    monkeypatch.setattr(fit_engine, "REPORT_INTERVAL_S", np.inf)
 
     def predict(v):
         return v["a"] * np.exp(v["b"] * T / 1000.0) * 1e-6
@@ -295,6 +298,35 @@ def test_progress_reports_each_iteration_that_lowers_its_stages_chi2():
     last = seen[-1]
     assert last.chi2 == pytest.approx(outcome.best.chi2, rel=1e-9)
     assert last.values["a"] == pytest.approx(outcome.best.values["a"], rel=1e-6)
+
+
+def test_progress_sends_the_other_iterations_too(monkeypatch):
+    """Two minima, a = ±2: the starts refined into the worse one are sent as they move, so a fit
+    never sits still while it refines a start that does not lower χ²."""
+    monkeypatch.setattr(fit_engine, "REPORT_INTERVAL_S", 0.0)
+
+    def predict(v):
+        return (v["a"] ** 2 - 4.0) ** 2 * 1e-6 + 1e-6 * T / 100.0 + 1e-7 * v["a"]
+
+    problem = _problem(
+        predict, {"a": -1.5}, {"a": Bounds(-3.0, 3.0)}, predict({"a": 2.0})
+    )
+    seen: list[Progress] = []
+    outcome = run(problem, EngineOptions(error_model(("seebeck",)), starts=6), seen.append)
+    assert outcome.best is not None
+    # Every solver iteration is sent, in order, none skipped.
+    assert [p.iteration for p in seen] == list(range(1, len(seen) + 1))
+    # Some start is sent although it does not lower its stage's best χ² so far.
+    best: dict[str, float] = {}
+    above = 0
+    for p in seen:
+        above += p.chi2 >= best.get(p.stage, np.inf)
+        best[p.stage] = min(best.get(p.stage, np.inf), p.chi2)
+    assert above > 0
+    # Within one refinement χ² never rises: a step is the solver's accepted step.
+    for a, b in zip(seen, seen[1:], strict=False):
+        if (a.stage, a.start) == (b.stage, b.start):
+            assert b.chi2 <= a.chi2 * (1 + 1e-12)
 
 
 def test_progress_that_raises_ends_the_fit():
