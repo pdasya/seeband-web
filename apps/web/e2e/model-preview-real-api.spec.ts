@@ -145,7 +145,7 @@ for (const branch of [
     page,
   }) => {
     await page.goto("/fit");
-    await page.getByRole("radio", { name: "SPB", exact: true }).click();
+    await page.getByRole("radio", { name: "SB", exact: true }).click();
     await page.getByRole("radio", { name: "S + ρ + RH", exact: true }).click();
     await setParameter(page, "m", branch.mass);
     await setParameter(page, "EF", branch.fermi);

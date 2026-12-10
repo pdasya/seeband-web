@@ -5,7 +5,9 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 
 import {
+  defaultHeld,
   firstModel,
+  heldOf,
   settingsFor,
   type ModelDescription,
 } from "@/model/selection";
@@ -124,5 +126,22 @@ describe("settingsFor", () => {
     };
 
     expect(settingsFor(off).fitMode).toBeNull();
+  });
+});
+
+describe("held by default (SKB's Kane gap)", () => {
+  const skb = models.find(({ id }) => id === "skb") as ModelDescription;
+
+  test("the Kane gap starts held, and a choice of the user replaces it", () => {
+    for (const mode of skb.fit_modes) {
+      expect(defaultHeld(mode)).toEqual(["kane_gap_ev"]);
+      expect(heldOf({}, mode)).toEqual(["kane_gap_ev"]);
+      expect(heldOf({ [mode.id]: [] }, mode)).toEqual([]);
+    }
+  });
+
+  test("other models start with nothing held", () => {
+    for (const mode of [...spb.fit_modes, ...dpb.fit_modes])
+      expect(defaultHeld(mode)).toEqual([]);
   });
 });

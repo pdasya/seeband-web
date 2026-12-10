@@ -6,7 +6,7 @@ import { serveModels } from "./support/models";
 async function open(page: Page) {
   await serveModels(page);
   await page.goto("/fit");
-  await expect(page.getByRole("radio", { name: "DPB" })).toBeVisible();
+  await expect(page.getByRole("radio", { name: "DB" })).toBeVisible();
 }
 
 async function serveParse(page: Page, bodies: object[]) {
@@ -48,22 +48,22 @@ test("starts as the design does, with options from the API", async ({
 }) => {
   await open(page);
 
-  await expect(page.getByRole("radio", { name: "DPB" })).toBeChecked();
-  await expect(page.getByRole("radio", { name: "SPB" })).not.toBeChecked();
+  await expect(page.getByRole("radio", { name: "DB" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "SB" })).not.toBeChecked();
   await expect(mode(page, "S + ρ")).toBeChecked();
   await expect(
-    page.getByRole("radio", { name: "DPB" }),
-  ).toHaveAccessibleDescription("Double parabolic band");
-  await expect(page.getByText("Double parabolic band")).toBeHidden();
+    page.getByRole("radio", { name: "DB" }),
+  ).toHaveAccessibleDescription("Double band");
+  await expect(page.getByText("Double band")).toBeHidden();
   // The chosen one looks chosen.
   const background = (name: string) =>
     page
       .getByRole("radio", { name, exact: true })
       .evaluate((item) => getComputedStyle(item).backgroundColor);
-  expect(await background("DPB")).not.toBe(await background("SPB"));
-  expect(await background("DPB")).toBe(await background("S + ρ"));
-  await page.getByRole("radio", { name: "SPB" }).hover();
-  await expect(page.getByRole("tooltip")).toHaveText("Single parabolic band");
+  expect(await background("DB")).not.toBe(await background("SB"));
+  expect(await background("DB")).toBe(await background("S + ρ"));
+  await page.getByRole("radio", { name: "SB" }).hover();
+  await expect(page.getByRole("tooltip")).toHaveText("Single band");
   await expect(
     page.getByRole("combobox", { name: "Scattering" }),
   ).toContainText("Acoustic phonons (acPh)");
@@ -75,7 +75,7 @@ test("starts as the design does, with options from the API", async ({
 test("SPB S + ρ + RH can be chosen after P4 and P12", async ({ page }) => {
   await open(page);
 
-  await page.getByRole("radio", { name: "SPB" }).click();
+  await page.getByRole("radio", { name: "SB" }).click();
 
   const hall = mode(page, "S + ρ + RH");
   await expect(hall).toBeEnabled();
@@ -104,7 +104,7 @@ test("S-only modes offer scattering and SPB has no degeneracy", async ({
   ).toBeVisible();
   await expect(page.getByLabel("N₁")).toBeVisible();
 
-  await page.getByRole("radio", { name: "SPB" }).click();
+  await page.getByRole("radio", { name: "SB" }).click();
   await expect(page.getByLabel("N₁")).toHaveCount(0);
 });
 
@@ -116,28 +116,28 @@ test("each model keeps its own choices", async ({ page }) => {
   await page.getByLabel("N₂").fill("3");
   await page.getByLabel("N₂").blur();
 
-  await page.getByRole("radio", { name: "SPB" }).click();
+  await page.getByRole("radio", { name: "SB" }).click();
   await expect(mode(page, "S")).toBeChecked();
   await mode(page, "S + ρ").click();
 
-  await page.getByRole("radio", { name: "DPB" }).click();
+  await page.getByRole("radio", { name: "DB" }).click();
   await expect(mode(page, "S + ρ + RH")).toBeChecked();
   await expect(
     page.getByRole("combobox", { name: "Scattering" }),
   ).toContainText("Ionized impurities");
   await expect(page.getByLabel("N₂")).toHaveValue("3");
 
-  await page.getByRole("radio", { name: "SPB" }).click();
+  await page.getByRole("radio", { name: "SB" }).click();
   await expect(mode(page, "S + ρ")).toBeChecked();
 });
 
 test("pressing the chosen option keeps it", async ({ page }) => {
   await open(page);
 
-  await page.getByRole("radio", { name: "DPB" }).click();
+  await page.getByRole("radio", { name: "DB" }).click();
   await mode(page, "S + ρ").click();
 
-  await expect(page.getByRole("radio", { name: "DPB" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "DB" })).toBeChecked();
   await expect(mode(page, "S + ρ")).toBeChecked();
 });
 
@@ -493,7 +493,7 @@ test("mixed scattering and ionized impurities are separate choices in both model
   page,
 }) => {
   await open(page);
-  for (const model of ["DPB", "SPB"]) {
+  for (const model of ["DB", "SB"]) {
     await page.getByRole("radio", { name: model, exact: true }).click();
     await mode(page, "S").click();
     await page.getByRole("combobox", { name: "Scattering" }).click();

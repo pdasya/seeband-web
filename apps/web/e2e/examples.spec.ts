@@ -258,12 +258,12 @@ test("the SPB Hall mode is selectable and draws its calculated coefficient", asy
 }) => {
   await page.goto("/fit");
 
-  await expect(page.getByRole("radio", { name: "DPB" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "DB" })).toBeChecked();
   await expect(
     page.getByRole("radio", { name: "S + ρ", exact: true }),
   ).toBeChecked();
 
-  await page.getByRole("radio", { name: "SPB" }).click();
+  await page.getByRole("radio", { name: "SB" }).click();
 
   const hallMode = page.getByRole("radio", {
     name: "S + ρ + RH",
@@ -320,7 +320,7 @@ test("the real descriptions fill the parameters", async ({ page }) => {
   await expect(
     page.getByLabel("Band configuration", { exact: false }),
   ).toHaveValue("vb_cb");
-  await page.getByRole("radio", { name: "SPB" }).click();
+  await page.getByRole("radio", { name: "SB" }).click();
   await expect(
     page.getByRole("slider", { name: "m*/mₑ", exact: true }),
   ).toHaveAttribute("aria-valuemin", "-3");
@@ -378,7 +378,7 @@ test("the charts draw real curves through the real API", async ({ page }) => {
   await expect(lines).toHaveCount(1);
   await expect(chart(page).locator(".ytitle")).toHaveText("σ, S/m");
 
-  await page.getByRole("radio", { name: "SPB" }).click();
+  await page.getByRole("radio", { name: "SB" }).click();
   await show(page, "Band contributions");
   await expect(chart(page).getByText("DPB only")).toBeVisible();
   await show(page, "Chemical potential μ(T)");

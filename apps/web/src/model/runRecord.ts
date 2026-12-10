@@ -9,7 +9,7 @@ import {
   parameterValues,
   visibleParameters,
 } from "@/model/parameters";
-import type { FitModeDescription } from "@/model/selection";
+import { defaultHeld, type FitModeDescription } from "@/model/selection";
 import type { SessionState } from "@/session/store";
 import { STRINGS } from "@/strings";
 
@@ -174,6 +174,7 @@ function startLines(state: RunState, mode: FitModeDescription): string[] {
 export function recordedHolds(
   state: RunState,
   modeId: string,
+  defaults: readonly string[] = [],
 ): readonly string[] {
   if (state.fit.status === "done") {
     const result = state.fit.result;
@@ -187,7 +188,7 @@ export function recordedHolds(
     const run = state.runs?.find((item) => item.result === result);
     if (run) return heldForFit(run.selection, run.held);
   }
-  return heldForFit(state.selection, state.held[modeId] ?? []);
+  return heldForFit(state.selection, state.held[modeId] ?? defaults);
 }
 
 /** The bounds of each parameter a fit finds, which ones the user set, and those held. */
@@ -208,7 +209,7 @@ function boundLines(state: RunState, mode: FitModeDescription): string[] {
   const fitted = visibleParameters(mode, state.selection.scattering).filter(
     ({ role }) => role === "fitted",
   );
-  const held = recordedHolds(state, mode.id).filter((name) =>
+  const held = recordedHolds(state, mode.id, defaultHeld(mode)).filter((name) =>
     fitted.some((parameter) => parameter.name === name),
   );
   const bounds = fitted

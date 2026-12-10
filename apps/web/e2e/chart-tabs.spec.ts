@@ -140,7 +140,7 @@ test("supported quantities preview curves and unsupported quantities explain why
     0,
   );
 
-  await page.getByRole("radio", { name: "SPB" }).click();
+  await page.getByRole("radio", { name: "SB" }).click();
   await show(page, "Band contributions");
   await expect(chart(page).getByText("DPB only")).toBeVisible();
   await expect(chart(page).getByText("two-parabolic-band model")).toBeVisible();
@@ -196,7 +196,7 @@ test("μ needs no data, has band edges, and follows Eg", async ({ page }) => {
   await expect(page.getByText("band 1 top")).toBeVisible();
   await expect(page.getByText("band 2 bottom (Eg)")).toBeVisible();
 
-  await page.getByRole("radio", { name: "SPB" }).click();
+  await page.getByRole("radio", { name: "SB" }).click();
   await expect(page.getByText("band edge", { exact: true })).toBeVisible();
   await expect(page.getByText("band 1 top")).toHaveCount(0);
 });
@@ -632,7 +632,7 @@ test("a tab says nothing about curves it does not draw", async ({ page }) => {
       json: { code: "calculation_failed", message: "x", details: [] },
     });
   });
-  await page.getByRole("radio", { name: "SPB" }).click();
+  await page.getByRole("radio", { name: "SB" }).click();
   await show(page, "Band contributions");
   await expect(page.getByText("DPB only")).toBeVisible();
 

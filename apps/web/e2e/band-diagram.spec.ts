@@ -172,7 +172,7 @@ test("SPB draws what its answer holds, and an old mode's bands do not stay", asy
   });
   await expect(traces(page)).toHaveCount(3);
 
-  await choose(page, "SPB");
+  await choose(page, "SB");
   await expect(legend(page)).toHaveCount(0);
 
   gate.release();

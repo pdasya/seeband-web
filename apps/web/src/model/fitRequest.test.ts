@@ -422,6 +422,7 @@ test("legacy DPB asks for the verified method, the rest for the engine", () => {
   if (!("request" in verified)) throw new Error("blocked");
   expect(verified.request.algorithm).toBe("verified-sequential-v2");
   expect(fitAlgorithm({ model: "spb" })).toBe("fit-engine-v1");
+  expect(fitAlgorithm({ model: "skb" })).toBe("fit-engine-v1");
   expect(fitAlgorithm({ model: "tpb" })).toBe("fit-engine-v1");
   expect(fitAlgorithm({ model: "dpb" })).toBe("verified-sequential-v2");
   expect(

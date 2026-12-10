@@ -192,7 +192,7 @@ test("an SPB fit shows no valley multiplicities and sends none", async ({
   page,
 }) => {
   await open(page);
-  await page.getByRole("radio", { name: "SPB" }).click();
+  await page.getByRole("radio", { name: "SB" }).click();
   await page.getByRole("radio", { name: "S", exact: true }).click();
   await load(page, 0);
   await expect(run(page)).toBeEnabled();

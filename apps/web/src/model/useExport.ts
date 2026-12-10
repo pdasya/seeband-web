@@ -24,7 +24,7 @@ import { recordedHolds, runLines } from "@/model/runRecord";
 import { fitRequest } from "@/model/fitRequest";
 import { sessionFile } from "@/session/sessionFile";
 import { hasFittedValues, resultIssues } from "@/model/resultSummary";
-import { fitModeOf } from "@/model/selection";
+import { defaultHeld, fitModeOf } from "@/model/selection";
 import {
   loadedAs,
   QUANTITIES,
@@ -272,7 +272,7 @@ export function useExport() {
             state.selection,
             state.parameters[mode.id],
             state.fit,
-            recordedHolds(state, mode.id),
+            recordedHolds(state, mode.id, defaultHeld(mode)),
           ),
           type,
         );
@@ -324,7 +324,7 @@ export function useExport() {
               state.selection,
               state.parameters[mode.id],
               state.fit,
-              recordedHolds(state, mode.id),
+              recordedHolds(state, mode.id, defaultHeld(mode)),
             ),
             graphs,
             energy,

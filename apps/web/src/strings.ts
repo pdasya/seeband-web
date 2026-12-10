@@ -138,7 +138,7 @@ export const STRINGS = {
     carried: (symbols: string, model: string) =>
       `${symbols} taken from ${model}, with any bounds and holds.`,
     fermiReference:
-      "E_F counts from the band edge in SPB and from the top of band 1 in DPB, so check it.",
+      "E_F counts from the band edge in SPB and SKB and from the top of band 1 in DPB, so check it.",
     about: (symbol: string) => `About ${symbol}`,
     // The admissible E_F of two bands of one type, rounded inward to 4 digits, with its unit.
     fermiBelow: (value: string) =>
@@ -153,6 +153,7 @@ export const STRINGS = {
       m_eff: "m₂/m₁",
       band_gap: "E_g",
       fermi_energy: "E_F",
+      kane_gap_ev: "E_K",
       m1: "m₁",
       // Three bands (#282): edges, masses and weights relative to band 1.
       "b2.edge_offset_k": "E₂ − E₁",
@@ -172,6 +173,8 @@ export const STRINGS = {
     } as Record<string, string>,
     // Hints that say more than the description's meaning.
     hints: {
+      kane_gap_ev:
+        "Kane gap E_K of the dispersion E(1 + E/E_K) = ħ²k²/2m: the gap to the band the Kane band couples to. Held by default at a known gap; unlock it to fit. The Kane band has acoustic-phonon scattering only and assumes equal deformation potentials of the two coupled bands (Ξ_v = Ξ_c), after Lin and Liu (2022).",
       band_mass:
         "Effective mass ratio m*/mₑ. Its sign sets the band: m* > 0 is a conduction band (electrons), m* < 0 a valence band (holes).",
     } as Record<string, string>,
@@ -221,7 +224,16 @@ export const STRINGS = {
   },
   model: {
     title: "Model",
-    modelLabels: { spb: "SPB", dpb: "DPB", tpb: "TPB" },
+    modelLabels: { spb: "SPB", skb: "SKB", dpb: "DPB", tpb: "TPB" },
+    families: { sb: "SB", db: "DB", tb: "TB" },
+    familyHints: {
+      sb: "Single band",
+      db: "Double band",
+      tb: "Triple band (parabolic)",
+    },
+    bandShape: "Band shape",
+    shapes: { parabolic: "Parabolic", kane: "Kane" },
+    kaneSingleOnly: "Kane: one band only for now.",
     loading: "Loading the models…",
     loadFailed: "The models could not be loaded. Reload the page to try again.",
     bands: "Number of bands",

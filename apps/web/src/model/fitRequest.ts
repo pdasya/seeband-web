@@ -15,6 +15,7 @@ import {
   fitModeOf,
   type FitModeDescription,
   type ModelDescription,
+  heldOf,
 } from "@/model/selection";
 import {
   fitData,
@@ -52,7 +53,7 @@ export type FitBlocker =
 type InputBlocker = Exclude<FitBlocker, { reason: "start_outside_bounds" }>;
 
 /**
- * The method the app asks for. Three bands, SPB and explicit DPB fit by the shared engine. DPB in
+ * The method the app asks for. Three bands, SPB, SKB and explicit DPB fit by the shared engine. DPB in
  * the legacy parameters (m_eff, band gap) stays on the verified method, which the engine refuses.
  */
 export function fitAlgorithm(
@@ -60,6 +61,7 @@ export function fitAlgorithm(
 ): "fit-engine-v1" | "verified-sequential-v2" {
   return isThreeBand(selection) ||
     selection.model === "spb" ||
+    selection.model === "skb" ||
     isExplicitDpb(selection)
     ? "fit-engine-v1"
     : "verified-sequential-v2";
@@ -159,7 +161,7 @@ export function fitRequest(
     .filter(({ role }) => role === "fitted")
     .map(({ name }) => name);
   // Sorted, so that the order of the clicks does not make another request.
-  const held = heldForFit(selection, state.held[mode.id] ?? [])
+  const held = heldForFit(selection, heldOf(state.held, mode))
     .filter((name) => fitted.includes(name))
     .sort();
   if (fitted.length > 0 && held.length === fitted.length) {

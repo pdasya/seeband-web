@@ -158,7 +158,7 @@ test("a parameter a fit does not change says so instead of bounds", async ({
 }) => {
   await open(page);
 
-  await choose(page, "SPB");
+  await choose(page, "SB");
   await choose(page, "S");
 
   await expect(row(page, "m")).toContainText("1,01 mₑ");

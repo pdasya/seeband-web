@@ -440,7 +440,13 @@ export interface SessionState {
     bounds: FitBounds | null,
   ) => void;
   clearCustomBounds: (fitMode: string) => void;
-  setHeld: (fitMode: string, parameter: string, held: boolean) => void;
+  /** `defaults` are the mode's held parameters before any choice of the user (`defaultHeld`). */
+  setHeld: (
+    fitMode: string,
+    parameter: string,
+    held: boolean,
+    defaults?: readonly string[],
+  ) => void;
   acceptAssumptions: (fitMode: string, key: string) => void;
   fileReadStarted: (quantity: Quantity) => void;
   fileReadEnded: (quantity: Quantity) => void;
@@ -1101,9 +1107,9 @@ export const createSessionStore = () =>
           };
         });
       },
-      setHeld: (fitMode, parameter, held) => {
+      setHeld: (fitMode, parameter, held, defaults = []) => {
         set((state) => {
-          const kept = (state.held[fitMode] ?? []).filter(
+          const kept = (state.held[fitMode] ?? defaults).filter(
             (name) => name !== parameter,
           );
           return {

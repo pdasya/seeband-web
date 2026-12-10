@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- New model SKB, single Kane band (P37, part of #283): one non-parabolic band
+  with E(1 + E/E_K) = ħ²k²/2m and acoustic-phonon scattering with equal
+  deformation potentials of the coupled bands (Lin and Liu 2022), fitted on
+  fit-engine-v1 in S, S + ρ and S + ρ + R_H. The Kane gap E_K is held by default
+  at the user's value and can be unlocked (fit bounds 0.02–5 eV). In the app,
+  Model now offers SB, DB and TB; SB and DB have a Band shape choice
+  (Parabolic or Kane), with Kane only for one band until #284. Model ids and
+  saved sessions are unchanged. Not yet confirmed by a physicist.
 - Default mass bounds follow the project owner's window of 0.01–100 mₑ (D35):
   a fitted SPB mass (S + ρ + R_H) is bounded to ±100 mₑ (was ±3), on the sign
   of its start and at least 0.01 mₑ from 0 (was 0.005), and a fitted DPB m₁,

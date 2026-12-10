@@ -225,7 +225,7 @@ test("the values go to every mode of the model, and stay out of others", async (
   await choose(page, "S + ρ + RH");
   await expect(field(page, "Eg")).toHaveValue("0,05");
 
-  await choose(page, "SPB");
+  await choose(page, "SB");
   await expect(field(page, "EF")).toHaveValue("-0,06");
   await expect(badge(page, "Initial guess")).toBeVisible();
 });
@@ -245,7 +245,7 @@ test("loading while SPB is open estimates SPB and preserves DPB values", async (
   page,
 }) => {
   const bodies = await open(page);
-  await choose(page, "SPB");
+  await choose(page, "SB");
   await load(page);
   await expect(button(page)).toBeEnabled();
   await expect(field(page, "EF")).toHaveValue("-0,06");
@@ -253,7 +253,7 @@ test("loading while SPB is open estimates SPB and preserves DPB values", async (
   await expect(
     badge(page, "Initial guess · numerical S(T) estimate"),
   ).toBeVisible();
-  await choose(page, "DPB");
+  await choose(page, "DB");
   await expect(field(page, "Eg")).toHaveValue("0,05");
   expect(bodies.map(({ model }) => model)).toEqual(["spb", "dpb"]);
 });
@@ -266,9 +266,9 @@ test("the button is for a model with nets and S data, and says so", async ({
   await expect(button(page)).toBeDisabled();
   await expect(button(page)).toHaveAttribute("title", /Load S data/);
 
-  await choose(page, "SPB");
+  await choose(page, "SB");
   await expect(button(page)).toHaveAttribute("title", /Load S data/);
-  await choose(page, "DPB");
+  await choose(page, "DB");
 
   await load(page);
   await expect(button(page)).toBeEnabled();
@@ -478,10 +478,10 @@ test("switching models guesses each and retries a cancelled request", async ({
     }
   });
   await load(page);
-  await choose(page, "SPB");
+  await choose(page, "SB");
   await expect(field(page, "EF")).toHaveValue("-0,06");
   gate.release();
-  await choose(page, "DPB");
+  await choose(page, "DB");
   await expect(field(page, "Eg")).toHaveValue("0,05");
   await expect(badge(page, "Initial guess · net 25–750 K")).toBeVisible();
 });

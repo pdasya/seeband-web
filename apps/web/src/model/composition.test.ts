@@ -117,7 +117,7 @@ describe("composition", () => {
 
 describe("three-band requests", () => {
   test("the list of three bands joins the end of the other", () => {
-    expect(models.map(({ id }) => id)).toEqual(["spb", "dpb", "tpb"]);
+    expect(models.map(({ id }) => id)).toEqual(["spb", "dpb", "skb", "tpb"]);
     expect(joinModels(MODELS as ModelsResponse, MODELS as ModelsResponse)).toBe(
       MODELS,
     );

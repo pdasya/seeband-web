@@ -27,7 +27,6 @@ import {
 } from "@/components/ui/tooltip";
 import {
   firstModel,
-  modelLabel,
   offersExplicitDpb,
   fitModeOf,
   settingsFor,
@@ -408,6 +407,43 @@ function FitRangeFields({
   );
 }
 
+/**
+ * The model choice in two steps: how many bands (SB, DB, TB), then the shape of the band where
+ * there is a choice. Each pair is one model of the API: SB is SPB or SKB, DB is DPB, TB is TPB.
+ * Kane with a parabolic band (#284) waits for a physicist's check of its weight.
+ */
+type Family = "sb" | "db" | "tb";
+const FAMILIES: readonly Family[] = ["sb", "db", "tb"];
+const FAMILY_OF: Readonly<Record<string, Family>> = {
+  spb: "sb",
+  skb: "sb",
+  dpb: "db",
+  tpb: "tb",
+};
+const SHAPES: Readonly<Record<string, "parabolic" | "kane">> = {
+  spb: "parabolic",
+  skb: "kane",
+  dpb: "parabolic",
+  tpb: "parabolic",
+};
+
+function familyOf(id: string): Family {
+  return FAMILY_OF[id] ?? "sb";
+}
+
+/** The models of a family, parabolic first. */
+function familyMembers(
+  family: string,
+  models: readonly ModelDescription[],
+): ModelDescription[] {
+  return models
+    .filter(({ id }) => familyOf(id) === family)
+    .sort(
+      (a, b) =>
+        Number(SHAPES[a.id] === "kane") - Number(SHAPES[b.id] === "kane"),
+    );
+}
+
 function ModelControls({ models }: { models: readonly ModelDescription[] }) {
   const selection = useSessionStore((state) => state.selection);
   const saved = useSessionStore((state) => state.savedModelSettings);
@@ -426,41 +462,74 @@ function ModelControls({ models }: { models: readonly ModelDescription[] }) {
   }
   const disabledModes = model.fit_modes.filter(({ disabled }) => disabled);
 
+  function switchTo(id: string) {
+    const next = models.find((candidate) => candidate.id === id);
+    if (next === undefined || selection.model === id) return;
+    const settings = settingsFor(next, saved[id]);
+    const to = fitModeOf(next, settings.fitMode);
+    chooseModel(
+      id,
+      settings,
+      mode === undefined || to === undefined ? undefined : { from: mode, to },
+    );
+    // Three bands are the model alone, so the DPB settings stay for a way back.
+    if (next.id === THREE_BAND_MODEL)
+      setSelection({ bands: compositionBands(selection) });
+    else if (offersExplicitDpb(next))
+      setSelection({
+        parameterization: selection.parameterization ?? "explicit_fermi_v1",
+        bandConfiguration: selection.bandConfiguration ?? "vb_cb",
+      });
+  }
+
   return (
     <div className="mt-3 flex flex-col gap-4">
       <ChoiceGroup
         label={text.bands}
         hideLabel
-        value={model.id}
-        onChange={(id) => {
-          const next = models.find((candidate) => candidate.id === id);
-          if (next !== undefined) {
-            const settings = settingsFor(next, saved[id]);
-            const to = fitModeOf(next, settings.fitMode);
-            chooseModel(
-              id,
-              settings,
-              mode === undefined || to === undefined
-                ? undefined
-                : { from: mode, to },
-            );
-            // Three bands are the model alone, so the DPB settings stay for a way back.
-            if (next.id === THREE_BAND_MODEL)
-              setSelection({ bands: compositionBands(selection) });
-            else if (offersExplicitDpb(next))
-              setSelection({
-                parameterization:
-                  selection.parameterization ?? "explicit_fermi_v1",
-                bandConfiguration: selection.bandConfiguration ?? "vb_cb",
-              });
-          }
+        value={familyOf(model.id)}
+        onChange={(family) => {
+          const [first] = familyMembers(family, models);
+          if (first !== undefined && familyOf(model.id) !== family)
+            switchTo(first.id);
         }}
-        options={models.map(({ id, name }) => ({
-          id,
-          label: modelLabel(id),
-          hint: name,
+        options={FAMILIES.filter(
+          (family) => familyMembers(family, models).length > 0,
+        ).map((family) => ({
+          id: family,
+          label: text.families[family],
+          hint: text.familyHints[family],
         }))}
       />
+
+      {familyOf(model.id) !== "tb" && (
+        <div className="flex flex-col gap-1.5">
+          <ChoiceGroup
+            label={text.bandShape}
+            value={SHAPES[model.id] ?? "parabolic"}
+            onChange={(shape) => {
+              const next = familyMembers(familyOf(model.id), models).find(
+                ({ id }) => SHAPES[id] === shape,
+              );
+              if (next !== undefined) switchTo(next.id);
+            }}
+            options={(["parabolic", "kane"] as const).map((shape) => ({
+              id: shape,
+              label: text.shapes[shape],
+              disabled: !familyMembers(familyOf(model.id), models).some(
+                ({ id }) => SHAPES[id] === shape,
+              ),
+            }))}
+          />
+          {!familyMembers(familyOf(model.id), models).some(
+            ({ id }) => SHAPES[id] === "kane",
+          ) && (
+            <p className="m-0 text-xs text-muted-foreground">
+              {text.kaneSingleOnly}
+            </p>
+          )}
+        </div>
+      )}
 
       {offersExplicitDpb(model) && <ExplicitDpbControls />}
       {model.id === THREE_BAND_MODEL && (

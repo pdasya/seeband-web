@@ -91,7 +91,7 @@ test("it opens the fit the demo was made for", async ({ page }) => {
   await open(page);
   await seeNotice(page);
 
-  await expect(radio(page, "DPB")).toBeChecked();
+  await expect(radio(page, "DB")).toBeChecked();
   await expect(radio(page, "S + ρ + RH")).toBeChecked();
   await expect(
     page.getByRole("combobox", { name: "Scattering" }),
