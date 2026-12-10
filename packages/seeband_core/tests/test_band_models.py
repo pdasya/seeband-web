@@ -95,7 +95,12 @@ def recorded_measurements(fit_mode: FitMode) -> dict[Quantity, Measurement]:
 
 
 def test_both_models_are_registered_in_order() -> None:
-    assert [description.id for description in registry.descriptions()] == ["spb", "dpb", "tpb", "skb"]
+    assert [description.id for description in registry.descriptions()] == [
+        "spb",
+        "dpb",
+        "tpb",
+        "skb",
+    ]
 
 
 def test_a_new_process_gets_the_models_from_its_imports(tmp_path: Path) -> None:

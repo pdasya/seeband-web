@@ -14,7 +14,6 @@ import time
 import numpy as np
 import pytest
 from scipy.integrate import quad
-
 from seeband_core import kane_band as kb
 from seeband_core import math_module as mm
 from seeband_core.kane_model import GAP_BOUNDS, SkbModel

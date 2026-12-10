@@ -87,8 +87,8 @@ def test_other_scattering_is_refused(client: TestClient, scattering: str) -> Non
             "bounds": BOUNDS,
             "held": ["kane_gap_ev"],
             "measurements": measured(),
-        "min_temperature_k": 100.0,
-        "max_temperature_k": 800.0,
+            "min_temperature_k": 100.0,
+            "max_temperature_k": 800.0,
             "algorithm": "fit-engine-v1",
         },
     )
