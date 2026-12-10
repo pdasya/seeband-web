@@ -48,9 +48,12 @@ export function fitEndNote(
     return text.endNotes.failed;
   }
   if (fit.status === "stopped") {
+    // An engine fit keeps its best iteration so far (`bestSoFar`), another its last values.
     return fit.lastParameters === null
       ? text.endNotes.stoppedAtStart
-      : text.endNotes.stopped;
+      : fit.kept === undefined
+        ? text.endNotes.stopped
+        : text.endNotes.stoppedBest;
   }
   if (fit.status !== "done") {
     return null;

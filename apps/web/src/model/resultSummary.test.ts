@@ -109,6 +109,12 @@ describe("fitEndNote", () => {
         20,
       ),
     ).toContain("its last values");
+    expect(
+      fitEndNote(
+        { status: "stopped", iteration: 3, lastParameters: { A: 1 }, kept: 1 },
+        20,
+      ),
+    ).toContain("the lowest χ² so far in the stage it was in");
     expect(fitEndNote(done({ status: "stopped" }), 20)).toContain(
       "its last values",
     );

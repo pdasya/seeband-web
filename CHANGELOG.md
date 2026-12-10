@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- Engine fits (SPB, explicit DPB, TPB) no longer sit still on screen while
+  the engine refines a start that is worse than an earlier one. The engine now
+  sends, besides every iteration that lowers its stage's χ², any other
+  iteration at most 20 times a second, and a TPB fit's two-band subset runs
+  show their refinements on every point too (as the quick pass, each on its
+  own line). In one run each, the longest time without an update fell from
+  19.8 s to 0.3 s on Fe₂VAl (explicit DPB, S + ρ + R_H, acPh) and from 7.5 s
+  to 0.2 s on a TPB test fit. Solver iterations, χ² and results are unchanged
+  for fits that finish within their time budget; a fit the budget cuts can, as
+  before, end at a slightly different point, as reports take a little of it. χ² on screen now
+  rises where such a start begins, and the iteration log, which lists these
+  iterations too, draws its rows only while it is open. On engine fits, Stop
+  keeps the iteration with the lowest χ² so far in the last one's stage and
+  run (as before, when every update lowered χ²), not the worse start being
+  refined when stopped, and says so; the Fit header shows that iteration's χ²
+  outside the quick pass. Other iterative fits keep their last values. The
+  quick-pass tooltip and the log note name TPB's two-band runs.
 - Default mass bounds follow the project owner's window of 0.01–100 mₑ (D35):
   a fitted SPB mass (S + ρ + R_H) is bounded to ±100 mₑ (was ±3), on the sign
   of its start and at least 0.01 mₑ from 0 (was 0.005), and a fitted DPB m₁,

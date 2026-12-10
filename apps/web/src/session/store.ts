@@ -5,6 +5,7 @@ import type { FitEvent } from "@/api/fitStream";
 import type { UnitDoubtIssue } from "@/data/units";
 import type { FitModeDescription } from "@/model/selection";
 import { type CompositionBand } from "@/model/composition";
+import { bestSoFar } from "@/session/bestSoFar";
 import { carriedNames, carryParameters } from "@/session/carry";
 
 type Schemas = components["schemas"];
@@ -195,7 +196,8 @@ export interface Selection {
 export type IterationParameters = Record<string, number | null>;
 
 /**
- * One iteration of an engine fit that lowered its stage's χ². χ² compares only within a stage:
+ * One iteration of an engine fit: each that lowered its stage's χ², and others at most about 20 a
+ * second, of whichever start is being refined. χ² compares only within a stage:
  * "quick" is on a subset of the points, "all" on every point, and "final" on every point with the
  * errors taken from the best curves.
  */
@@ -211,8 +213,10 @@ export interface IterationPoint {
 }
 
 /**
- * `waiting` holds until the fit leaves the queue. `stopped` keeps the last values received, which
- * are the start values if `lastParameters` is null. A value that is not finite is null.
+ * `waiting` holds until the fit leaves the queue. `stopped` keeps the values of the best iteration
+ * so far of the last one's stage (`bestSoFar`, at `kept` in the trace), or the last values received
+ * by a fit with no trace; the start values if `lastParameters` is null. A value that is not finite
+ * is null.
  */
 export type FitState =
   | { status: "idle" }
@@ -229,6 +233,8 @@ export type FitState =
       iteration: number | null;
       lastParameters: IterationParameters | null;
       trace?: readonly IterationPoint[];
+      /** The index in `trace` of the iteration whose values were kept. */
+      kept?: number;
     }
   | { status: "done"; result: FitResult; trace?: readonly IterationPoint[] }
   | { status: "failed"; failure: FitFailure };
@@ -1238,7 +1244,31 @@ export const createSessionStore = () =>
             };
           }
           if (state.fit.status === "running") {
-            return { fit: { ...state.fit, status: "stopped" } };
+            const trace = state.fit.trace ?? [];
+            const kept = bestSoFar(trace);
+            const point = kept === null ? undefined : trace[kept];
+            if (kept === null || point === undefined) {
+              return { fit: { ...state.fit, status: "stopped" } };
+            }
+            // The engine sends starts worse than an earlier one too: a stop keeps the best so far.
+            const parameters = withFitValues(state.parameters, currentFitMode, {
+              type: "iteration",
+              iteration: point.iteration,
+              parameters: point.parameters,
+            });
+            return {
+              fit: {
+                ...state.fit,
+                status: "stopped",
+                lastParameters: point.parameters,
+                kept,
+              },
+              parameters,
+              parameterEdits:
+                parameters === state.parameters
+                  ? state.parameterEdits
+                  : state.parameterEdits + 1,
+            };
           }
           return state;
         });
