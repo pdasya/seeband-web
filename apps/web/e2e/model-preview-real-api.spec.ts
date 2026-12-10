@@ -1,3 +1,4 @@
+import { bands } from "./support/bands";
 import { expect, test, type Page } from "@playwright/test";
 import type { PlotlyHTMLElement } from "plotly.js";
 
@@ -145,7 +146,7 @@ for (const branch of [
     page,
   }) => {
     await page.goto("/fit");
-    await page.getByRole("radio", { name: "SB", exact: true }).click();
+    await bands(page, 1);
     await page.getByRole("radio", { name: "S + ρ + RH", exact: true }).click();
     await setParameter(page, "m", branch.mass);
     await setParameter(page, "EF", branch.fermi);

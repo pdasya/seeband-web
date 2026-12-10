@@ -78,7 +78,12 @@ interpolated points are not independent measurements.
 
 ## One band: the Seebeck coefficient
 
-Choose **SPB** and the fit mode **S**. For a single parabolic band, S depends
+Model lists the bands as rows: each has its type (**VB** or **CB**) and, with
+one or two bands, its shape (**Parabolic** or **Kane**); **Add band** and
+**Remove last band** set how many there are. The label beside the panel's title
+names the model they give: SPB, SKB, DPB or TPB.
+
+Keep one band, **Parabolic** (SPB), and the fit mode **S**. For a single parabolic band, S depends
 only on the Fermi energy $E_F$ and on the sign of the band mass m, which makes
 the band a conduction (m > 0) or a valence band (m < 0). The size of m does
 not change S, so it is not fitted in this mode.
@@ -141,9 +146,17 @@ $N_1$, $N_2$ stay as they are, and **Default bounds** or **Reset** restores
 the historical bounds. A fixed SPB mass can be typed up to 100 $m_e$ of
 either sign, beyond its slider.
 
+## One Kane band
+
+Choose **Kane** for one band (SKB): a non-parabolic band with the dispersion
+$E(1+E/E_K)=\hbar^2k^2/2m$ and acoustic-phonon scattering only. Its parameters
+are those of SPB plus the Kane gap $E_K$ in eV, which is held at the value you
+enter; unlock it to fit it. Kane is available for one band only for now. See
+[Conventions](/conventions/#single-kane-band).
+
 ## Two bands: Seebeck, resistivity and Hall
 
-Choose **DPB** and the fit mode **S + ρ + $R_H$**. The two-band model has a
+Add a second band (DPB) and choose the fit mode **S + ρ + $R_H$**. The two-band model has a
 valence band 1, with its top at zero, and a band 2 at $E_g$. Its parameters
 are:
 
@@ -228,10 +241,10 @@ and the band edges are exact.
 
 ## Three bands
 
-Choose **TPB** (triple parabolic band) for three parabolic bands. Each band has a row under Model:
-its type, **VB** or **CB**, and its valley count $N_i$ excluding spin, a
-positive integer that is not fitted. A new choice starts from VB, CB and VB
-with one valley each. The parameters, relative to band 1, are:
+Add a third band for TPB (triple parabolic band), which is parabolic only. Each band's row
+gives its type, **VB** or **CB**, and its valley count $N_i$ excluding spin, a
+positive integer that is not fitted. The third band starts as VB with one
+valley; bands 1 and 2 keep their types and counts. The parameters, relative to band 1, are:
 
 - $E_F$, the Fermi energy at T = 0, from the edge of band 1;
 - $E_2 - E_1$ and $E_3 - E_1$, the edges of bands 2 and 3;

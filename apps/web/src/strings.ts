@@ -173,8 +173,7 @@ export const STRINGS = {
     } as Record<string, string>,
     // Hints that say more than the description's meaning.
     hints: {
-      kane_gap_ev:
-        "Kane gap E_K of the dispersion E(1 + E/E_K) = ħ²k²/2m: the gap to the band the Kane band couples to. Held by default at a known gap; unlock it to fit. The Kane band has acoustic-phonon scattering only and assumes equal deformation potentials of the two coupled bands (Ξ_v = Ξ_c), after Lin and Liu (2022).",
+      kane_gap_ev: "Kane gap, eV. Held by default; unlock to fit.",
       band_mass:
         "Effective mass ratio m*/mₑ. Its sign sets the band: m* > 0 is a conduction band (electrons), m* < 0 a valence band (holes).",
     } as Record<string, string>,
@@ -225,15 +224,13 @@ export const STRINGS = {
   model: {
     title: "Model",
     modelLabels: { spb: "SPB", skb: "SKB", dpb: "DPB", tpb: "TPB" },
-    families: { sb: "SB", db: "DB", tb: "TB" },
-    familyHints: {
-      sb: "Single band",
-      db: "Double band",
-      tb: "Triple band (parabolic)",
-    },
-    bandShape: "Band shape",
+    bandRows: "Bands",
+    bandType: (band: number) => `Band ${String(band)} type`,
+    bandShape: (band: number) => `Band ${String(band)} shape`,
     shapes: { parabolic: "Parabolic", kane: "Kane" },
-    kaneSingleOnly: "Kane: one band only for now.",
+    kaneSingleOnly: "Kane: one band only for now",
+    addBand: "Add band",
+    removeBand: "Remove last band",
     loading: "Loading the models…",
     loadFailed: "The models could not be loaded. Reload the page to try again.",
     bands: "Number of bands",

@@ -1,3 +1,4 @@
+import { bandRow, configure } from "./support/bands";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
@@ -34,7 +35,7 @@ test("explicit CB+CB curves and confirmed historical conversion round-trip", asy
   page,
 }) => {
   await page.goto("/fit");
-  await expect(page.getByText("Explicit bands · Fermi energy")).toBeVisible();
+  await expect(bandRow(page, 2)).toBeVisible();
   await expect(
     page.getByRole("textbox", { name: /Carrier excess magnitude/ }),
   ).toHaveCount(0);
@@ -43,19 +44,13 @@ test("explicit CB+CB curves and confirmed historical conversion round-trip", asy
   await expect(
     page.getByRole("radiogroup", { name: "Carrier type" }),
   ).toHaveCount(0);
-  await page
-    .getByLabel("Band configuration", { exact: false })
-    .selectOption("cb_cb");
+  await configure(page, "cb_cb");
   await expect(energy).toHaveValue("0,01");
   await page.getByRole("radio", { name: "S + ρ + RH", exact: true }).click();
   await expect(energy).toHaveValue("0,01");
-  await page
-    .getByLabel("Band configuration", { exact: false })
-    .selectOption("vb_vb");
+  await configure(page, "vb_vb");
   await expect(energy).toHaveValue("0,08");
-  await page
-    .getByLabel("Band configuration", { exact: false })
-    .selectOption("cb_cb");
+  await configure(page, "cb_cb");
   await page.getByRole("radio", { name: "S + ρ", exact: true }).click();
   await energy.fill("0.02");
   await energy.press("Enter");
@@ -96,9 +91,7 @@ test("explicit CB+CB curves and confirmed historical conversion round-trip", asy
     "net_electron_density_per_m3",
   );
   expect(response.request().postDataJSON()).not.toHaveProperty("carrier_type");
-  await page
-    .getByLabel("Band configuration", { exact: false })
-    .selectOption("vb_cb");
+  await configure(page, "vb_cb");
   // Carrier choice does not invent the sign of a physical energy.
   await expect(energy).toHaveValue("0,02");
   const changedPolarity = page.waitForResponse(
@@ -176,7 +169,7 @@ test("explicit CB+CB curves and confirmed historical conversion round-trip", asy
     .getByRole("button", { name: "Confirm scale and convert" })
     .click();
   await expect(dialog).not.toBeVisible();
-  await expect(page.getByText("Explicit bands · Fermi energy")).toBeVisible();
+  await expect(bandRow(page, 2)).toBeVisible();
   await expect(
     page.getByRole("textbox", { name: /Carrier excess magnitude/ }),
   ).toHaveCount(0);
@@ -247,9 +240,7 @@ for (const sample of [
     page,
   }) => {
     await page.goto("/fit");
-    await page
-      .getByLabel("Band configuration")
-      .selectOption(sample.configuration);
+    await configure(page, sample.configuration as "vb_vb" | "vb_cb" | "cb_cb");
     const energy = page.getByRole("textbox", { name: "EF", exact: true });
     const offset = page.getByRole("textbox", { name: "Δ", exact: true });
     await page
@@ -389,7 +380,7 @@ test("mixed transport drafts and locks survive S-only and session export", async
   page,
 }) => {
   await page.goto("/fit");
-  await expect(page.getByText("Explicit bands · Fermi energy")).toBeVisible();
+  await expect(bandRow(page, 2)).toBeVisible();
   await page.getByRole("combobox", { name: "Scattering" }).click();
   await page.getByRole("option", { name: /acPhDis/ }).click();
   const c = page.getByRole("textbox", { name: "C", exact: true });

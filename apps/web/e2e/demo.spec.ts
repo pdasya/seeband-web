@@ -1,3 +1,4 @@
+import { bandRow } from "./support/bands";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { chart } from "./support/fitScreen";
 
@@ -91,7 +92,7 @@ test("it opens the fit the demo was made for", async ({ page }) => {
   await open(page);
   await seeNotice(page);
 
-  await expect(radio(page, "DB")).toBeChecked();
+  await expect(bandRow(page, 2)).toBeVisible();
   await expect(radio(page, "S + ρ + RH")).toBeChecked();
   await expect(
     page.getByRole("combobox", { name: "Scattering" }),

@@ -3,13 +3,25 @@ import {
   compositionBands,
   THREE_BAND_MODEL,
   type BandType,
-  type CompositionBand,
 } from "@/model/composition";
-import { AlertCircleIcon } from "lucide-react";
+import {
+  bandCount,
+  configurationOf,
+  configurationTypes,
+  flippedForType,
+  mirroredBounds,
+  modelForBands,
+  shapeOf,
+  singleBandType,
+  type BandShape,
+} from "@/model/bandRows";
+import { parameterValues } from "@/model/parameters";
+import { AlertCircleIcon, PlusIcon } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 
 import { useModels } from "@/api/queries";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatNumber, parseNumber } from "@/lib/numbers";
 import {
@@ -27,13 +39,18 @@ import {
 } from "@/components/ui/tooltip";
 import {
   firstModel,
+  modelLabel,
   offersExplicitDpb,
   fitModeOf,
   settingsFor,
   type FitModeDescription,
   type ModelDescription,
 } from "@/model/selection";
-import { useSessionStore, type Quantity } from "@/session/store";
+import {
+  useSessionStore,
+  type Quantity,
+  type Selection,
+} from "@/session/store";
 import { Panel } from "@/shell/layout";
 import { STRINGS } from "@/strings";
 import { plainSubscripts, Subscripted } from "@/lib/subscripts";
@@ -173,6 +190,7 @@ function DegeneracyField({
   errorId,
   onInvalidChange,
   onCommit,
+  compact = false,
 }: {
   label: string;
   value: number;
@@ -180,6 +198,8 @@ function DegeneracyField({
   errorId: string;
   onInvalidChange: (invalid: boolean) => void;
   onCommit: (value: number) => void;
+  /** Beside its label, as in a band row. */
+  compact?: boolean;
 }) {
   const id = useId();
   const [draft, setDraft] = useState(formatNumber(value));
@@ -195,12 +215,22 @@ function DegeneracyField({
     }
   };
   return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-[13px] font-medium">
+    <div
+      className={
+        compact ? "flex items-center gap-1.5" : "flex flex-col gap-1.5"
+      }
+    >
+      <label
+        htmlFor={id}
+        className={
+          compact ? "text-xs text-muted-foreground" : "text-[13px] font-medium"
+        }
+      >
         {label}
       </label>
       <Input
         id={id}
+        className={compact ? "w-14 text-right" : undefined}
         inputMode="decimal"
         autoComplete="off"
         value={draft}
@@ -269,74 +299,6 @@ export function DegeneracyFields({
 }
 
 const SUBSCRIPT_DIGITS = ["₁", "₂", "₃"];
-
-/**
- * The three bands of `band_composition_v1`, each a VB or CB with its valley count Nᵢ. Energies,
- * masses and weights are parameters, so they stay in Parameters.
- */
-function CompositionControls() {
-  const selection = useSessionStore((state) => state.selection);
-  const setSelection = useSessionStore((state) => state.setSelection);
-  const errorId = useId();
-  const [invalid, setInvalid] = useState<readonly boolean[]>([
-    false,
-    false,
-    false,
-  ]);
-  const bands = compositionBands(selection);
-  const change = (index: number, band: Partial<CompositionBand>) => {
-    setSelection({
-      bands: bands.map((current, at) =>
-        at === index ? { ...current, ...band } : current,
-      ),
-    });
-  };
-  return (
-    <div className="flex flex-col gap-3">
-      <span className="text-xs text-muted-foreground">
-        {compositionText.hint}
-      </span>
-      {bands.map((band, index) => (
-        <div key={index} className="grid grid-cols-[1fr_5rem] items-end gap-3">
-          <ChoiceGroup
-            label={compositionText.band(index + 1)}
-            value={band.type}
-            onChange={(type) => {
-              change(index, { type: type as BandType });
-            }}
-            options={[
-              { id: "vb", label: compositionText.types.vb },
-              { id: "cb", label: compositionText.types.cb },
-            ]}
-          />
-          <DegeneracyField
-            label={`N${SUBSCRIPT_DIGITS[index] ?? String(index + 1)}`}
-            value={band.valleys}
-            invalid={invalid[index] === true}
-            errorId={errorId}
-            onInvalidChange={(next) => {
-              setInvalid((current) =>
-                current.map((value, at) => (at === index ? next : value)),
-              );
-            }}
-            onCommit={(valleys) => {
-              change(index, { valleys });
-            }}
-          />
-        </div>
-      ))}
-      {invalid.some(Boolean) ? (
-        <span id={errorId} role="alert" className="text-xs text-destructive">
-          {compositionText.valleysInvalid}
-        </span>
-      ) : (
-        <span className="text-xs text-muted-foreground">
-          {compositionText.valleysHint}
-        </span>
-      )}
-    </div>
-  );
-}
 
 function FitRangeFields({
   minK,
@@ -412,36 +374,278 @@ function FitRangeFields({
  * there is a choice. Each pair is one model of the API: SB is SPB or SKB, DB is DPB, TB is TPB.
  * Kane with a parabolic band (#284) waits for a physicist's check of its weight.
  */
-type Family = "sb" | "db" | "tb";
-const FAMILIES: readonly Family[] = ["sb", "db", "tb"];
-const FAMILY_OF: Readonly<Record<string, Family>> = {
-  spb: "sb",
-  skb: "sb",
-  dpb: "db",
-  tpb: "tb",
-};
-const SHAPES: Readonly<Record<string, "parabolic" | "kane">> = {
-  spb: "parabolic",
-  skb: "kane",
-  dpb: "parabolic",
-  tpb: "parabolic",
-};
+/**
+ * One row per band: its type, its shape and, with more than one band, its valley count N. The rows
+ * choose the model: one band is SPB or SKB, two explicit DPB and three TPB.
+ */
+function BandRows({
+  models,
+  switchTo,
+}: {
+  models: readonly ModelDescription[];
+  switchTo: (id: string, then?: Partial<Selection>) => void;
+}) {
+  const selection = useSessionStore((state) => state.selection);
+  const parameters = useSessionStore((state) => state.parameters);
+  const setSelection = useSessionStore((state) => state.setSelection);
+  const errorId = useId();
+  const [invalid, setInvalid] = useState<readonly boolean[]>([
+    false,
+    false,
+    false,
+  ]);
+  const available = new Set(models.map(({ id }) => id));
+  const dpb = models.find(({ id }) => id === "dpb");
+  // Two bands get their types from the rows only where the API offers explicit DPB, and not in an
+  // archived or legacy session, which keeps its own.
+  const explicitTypes =
+    dpb !== undefined &&
+    offersExplicitDpb(dpb) &&
+    (selection.parameterization ?? "explicit_fermi_v1") === "explicit_fermi_v1";
+  const modelId = selection.model ?? "spb";
+  const count = bandCount(modelId);
+  const model = models.find(({ id }) => id === modelId);
+  const mode = fitModeOf(model, selection.fitMode);
+  const values =
+    mode === undefined
+      ? {}
+      : parameterValues(mode, parameters[mode.id], selection);
+  // Explicit band types exist only for Fermi-energy DPB; archived and legacy DPB keep theirs.
+  const fixedTypes =
+    count === 2 && selection.parameterization !== "explicit_fermi_v1";
+  const composition = compositionBands(selection);
+  const types: readonly (BandType | null)[] =
+    count === 1
+      ? [singleBandType(values.band_mass)]
+      : count === 2
+        ? fixedTypes && selection.parameterization === undefined
+          ? [null, null]
+          : configurationTypes(selection.bandConfiguration ?? "vb_cb")
+        : composition.map(({ type }) => type);
+  const valleys =
+    count === 2
+      ? [selection.band1Degeneracy, selection.band2Degeneracy]
+      : composition.map((band) => band.valleys);
 
-function familyOf(id: string): Family {
-  return FAMILY_OF[id] ?? "sb";
-}
-
-/** The models of a family, parabolic first. */
-function familyMembers(
-  family: string,
-  models: readonly ModelDescription[],
-): ModelDescription[] {
-  return models
-    .filter(({ id }) => familyOf(id) === family)
-    .sort(
-      (a, b) =>
-        Number(SHAPES[a.id] === "kane") - Number(SHAPES[b.id] === "kane"),
+  /**
+   * Sets the single band's type: the mass and E_F change sign together, and custom bounds of
+   * either are mirrored with them, so the start stays inside its bounds.
+   */
+  const applySingleType = (type: BandType | null) => {
+    const state = useSessionStore.getState();
+    const current = models.find(({ id }) => id === state.selection.model);
+    const currentMode = fitModeOf(current, state.selection.fitMode);
+    if (type === null || currentMode === undefined) return;
+    const currentValues = parameterValues(
+      currentMode,
+      state.parameters[currentMode.id],
+      state.selection,
     );
+    for (const [name, value] of Object.entries(
+      flippedForType(currentValues, type),
+    )) {
+      state.setParameter(currentMode.id, name, value);
+      const bounds = state.customBounds[currentMode.id]?.[name];
+      if (bounds !== undefined)
+        state.setCustomBounds(currentMode.id, name, mirroredBounds(bounds));
+    }
+  };
+
+  const setType = (index: number, type: BandType) => {
+    if (count === 1) {
+      applySingleType(type);
+    } else if (count === 2) {
+      const first = types[0] ?? "vb";
+      const second = types[1] ?? "cb";
+      const configuration =
+        index === 0
+          ? configurationOf(type, second)
+          : configurationOf(first, type);
+      if (configuration !== null)
+        setSelection({ bandConfiguration: configuration });
+    } else {
+      setSelection({
+        bands: composition.map((band, at) =>
+          at === index ? { ...band, type } : band,
+        ),
+      });
+    }
+  };
+
+  const setValleys = (index: number, value: number) => {
+    if (count === 2)
+      setSelection(
+        index === 0 ? { band1Degeneracy: value } : { band2Degeneracy: value },
+      );
+    else
+      setSelection({
+        bands: composition.map((band, at) =>
+          at === index ? { ...band, valleys: value } : band,
+        ),
+      });
+  };
+
+  const addBand = () => {
+    const [first, second] = types;
+    if (count === 1) {
+      // Archived and legacy DPB sessions keep their own bands.
+      switchTo(
+        "dpb",
+        explicitTypes
+          ? {
+              parameterization: "explicit_fermi_v1",
+              bandConfiguration: first === "cb" ? "cb_cb" : "vb_cb",
+            }
+          : {},
+      );
+    } else if (count === 2) {
+      switchTo("tpb", {
+        bands: [
+          { type: first ?? "vb", valleys: selection.band1Degeneracy },
+          { type: second ?? "cb", valleys: selection.band2Degeneracy },
+          { type: "vb", valleys: 1 },
+        ],
+      });
+    }
+  };
+
+  const removeBand = () => {
+    const [first, second] = types;
+    if (count === 3) {
+      // Band 1 keeps its type; a CB band 1 needs a CB band 2 in explicit DPB.
+      const configuration =
+        configurationOf(first ?? "vb", second ?? "cb") ??
+        (first === "cb" ? "cb_cb" : "vb_cb");
+      switchTo("dpb", {
+        ...(explicitTypes
+          ? {
+              parameterization: "explicit_fermi_v1" as const,
+              bandConfiguration: configuration,
+            }
+          : {}),
+        band1Degeneracy: composition[0]?.valleys ?? 1,
+        band2Degeneracy: composition[1]?.valleys ?? 1,
+      });
+    } else if (count === 2) {
+      // One band comes back as it was left, as each model keeps its own values.
+      switchTo("spb");
+    }
+  };
+
+  return (
+    <Group label={text.bandRows} hideLabel>
+      <div className="flex flex-col gap-2">
+        {types.map((type, index) => (
+          <div key={index} className="flex flex-col gap-1">
+            <div className="flex min-h-8 items-center justify-between gap-2">
+              <span className="text-[13px] font-medium whitespace-nowrap">
+                {compositionText.band(index + 1)}
+              </span>
+              {count > 1 && (
+                <DegeneracyField
+                  // A new set of bands starts its field from its own value.
+                  key={`${modelId}-${String(valleys[index])}`}
+                  label={`N${SUBSCRIPT_DIGITS[index] ?? String(index + 1)}`}
+                  value={valleys[index] ?? 1}
+                  invalid={invalid[index] === true}
+                  errorId={errorId}
+                  compact
+                  onInvalidChange={(next) => {
+                    setInvalid((current) =>
+                      current.map((value, at) => (at === index ? next : value)),
+                    );
+                  }}
+                  onCommit={(value) => {
+                    setValleys(index, value);
+                  }}
+                />
+              )}
+            </div>
+            <div className="grid grid-cols-[2fr_3fr] gap-2">
+              <ChoiceGroup
+                label={text.bandType(index + 1)}
+                hideLabel
+                value={type}
+                onChange={(next) => {
+                  setType(index, next as BandType);
+                }}
+                options={(["vb", "cb"] as const).map((option) => ({
+                  id: option,
+                  label: compositionText.types[option],
+                  disabled:
+                    fixedTypes ||
+                    (count === 2 &&
+                      configurationOf(
+                        index === 0 ? option : (types[0] ?? "vb"),
+                        index === 1 ? option : (types[1] ?? "cb"),
+                      ) === null),
+                }))}
+              />
+              {count >= 3 ? (
+                // Three bands are parabolic only, so the shape is stated, not chosen.
+                <span className="flex h-9 items-center px-3 text-sm text-muted-foreground">
+                  {text.shapes.parabolic}
+                </span>
+              ) : (
+                <ChoiceGroup
+                  label={text.bandShape(index + 1)}
+                  hideLabel
+                  value={shapeOf(modelId)}
+                  onChange={(shape) => {
+                    const kept = types[0] ?? null;
+                    switchTo(modelForBands(1, shape as BandShape));
+                    applySingleType(kept);
+                  }}
+                  options={(["parabolic", "kane"] as const).map((shape) => ({
+                    id: shape,
+                    label: text.shapes[shape],
+                    ...(shape === "kane" && count > 1
+                      ? { hint: text.kaneSingleOnly }
+                      : {}),
+                    // Kane is one band alone until Kane + parabolic (#284).
+                    disabled:
+                      (shape === "kane" && count > 1) ||
+                      !available.has(modelForBands(1, shape)),
+                  }))}
+                />
+              )}
+            </div>
+          </div>
+        ))}
+        <div className="flex items-center justify-between">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={
+              count >= 3 ||
+              !available.has(modelForBands(count + 1, "parabolic"))
+            }
+            onClick={addBand}
+          >
+            <PlusIcon aria-hidden="true" />
+            {text.addBand}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={count <= 1}
+            onClick={removeBand}
+          >
+            {text.removeBand}
+          </Button>
+        </div>
+        {invalid.some(Boolean) && (
+          <span id={errorId} role="alert" className="text-xs text-destructive">
+            {count === 2
+              ? text.degeneracyInvalid
+              : compositionText.valleysInvalid}
+          </span>
+        )}
+      </div>
+    </Group>
+  );
 }
 
 function ModelControls({ models }: { models: readonly ModelDescription[] }) {
@@ -462,7 +666,7 @@ function ModelControls({ models }: { models: readonly ModelDescription[] }) {
   }
   const disabledModes = model.fit_modes.filter(({ disabled }) => disabled);
 
-  function switchTo(id: string) {
+  function switchTo(id: string, then: Partial<Selection> = {}) {
     const next = models.find((candidate) => candidate.id === id);
     if (next === undefined || selection.model === id) return;
     const settings = settingsFor(next, saved[id]);
@@ -480,62 +684,13 @@ function ModelControls({ models }: { models: readonly ModelDescription[] }) {
         parameterization: selection.parameterization ?? "explicit_fermi_v1",
         bandConfiguration: selection.bandConfiguration ?? "vb_cb",
       });
+    if (Object.keys(then).length > 0) setSelection(then);
   }
 
   return (
     <div className="mt-3 flex flex-col gap-4">
-      <ChoiceGroup
-        label={text.bands}
-        hideLabel
-        value={familyOf(model.id)}
-        onChange={(family) => {
-          const [first] = familyMembers(family, models);
-          if (first !== undefined && familyOf(model.id) !== family)
-            switchTo(first.id);
-        }}
-        options={FAMILIES.filter(
-          (family) => familyMembers(family, models).length > 0,
-        ).map((family) => ({
-          id: family,
-          label: text.families[family],
-          hint: text.familyHints[family],
-        }))}
-      />
-
-      {familyOf(model.id) !== "tb" && (
-        <div className="flex flex-col gap-1.5">
-          <ChoiceGroup
-            label={text.bandShape}
-            value={SHAPES[model.id] ?? "parabolic"}
-            onChange={(shape) => {
-              const next = familyMembers(familyOf(model.id), models).find(
-                ({ id }) => SHAPES[id] === shape,
-              );
-              if (next !== undefined) switchTo(next.id);
-            }}
-            options={(["parabolic", "kane"] as const).map((shape) => ({
-              id: shape,
-              label: text.shapes[shape],
-              disabled: !familyMembers(familyOf(model.id), models).some(
-                ({ id }) => SHAPES[id] === shape,
-              ),
-            }))}
-          />
-          {!familyMembers(familyOf(model.id), models).some(
-            ({ id }) => SHAPES[id] === "kane",
-          ) && (
-            <p className="m-0 text-xs text-muted-foreground">
-              {text.kaneSingleOnly}
-            </p>
-          )}
-        </div>
-      )}
-
+      <BandRows models={models} switchTo={switchTo} />
       {offersExplicitDpb(model) && <ExplicitDpbControls />}
-      {model.id === THREE_BAND_MODEL && (
-        // A new set of bands, from a session too, starts its fields from its own values.
-        <CompositionControls key={JSON.stringify(selection.bands ?? null)} />
-      )}
 
       <div className="flex flex-col gap-1.5">
         <ChoiceGroup
@@ -590,21 +745,6 @@ function ModelControls({ models }: { models: readonly ModelDescription[] }) {
         </Group>
       )}
 
-      {mode?.degeneracy != null && (
-        // A new model starts its fields from its own values.
-        <DegeneracyFields
-          key={model.id}
-          band1={selection.band1Degeneracy}
-          band2={selection.band2Degeneracy}
-          onBand1Commit={(band1Degeneracy) => {
-            setSelection({ band1Degeneracy });
-          }}
-          onBand2Commit={(band2Degeneracy) => {
-            setSelection({ band2Degeneracy });
-          }}
-        />
-      )}
-
       <FitRangeFields
         minK={selection.minTemperatureK}
         maxK={selection.maxTemperatureK}
@@ -642,7 +782,16 @@ export function ModelPanel() {
   }, [models, selected, setSelection]);
 
   return (
-    <Panel title={text.title}>
+    <Panel
+      title={text.title}
+      action={
+        selected !== null && (
+          <span className="text-[13px] font-semibold text-muted-foreground">
+            {modelLabel(selected)}
+          </span>
+        )
+      }
+    >
       {isPending && (
         <p role="status" className="mt-3 mb-0 text-xs text-muted-foreground">
           {text.loading}

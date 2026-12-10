@@ -1,3 +1,4 @@
+import { bands } from "./support/bands";
 import { expect, test, type Page } from "@playwright/test";
 
 import { fitBadges } from "./support/fitScreen";
@@ -641,7 +642,7 @@ test("SPB amplitudes take bounds of the researcher's (#261)", async ({
   page,
 }) => {
   await open(page);
-  await page.getByRole("radio", { name: "SB", exact: true }).click();
+  await bands(page, 1);
   await page.getByRole("radio", { name: "S + ρ", exact: true }).click();
 
   await expect(row(page, "A")).toContainText("0,1 … 10000000");
@@ -717,7 +718,7 @@ test("a fixed SPB mass may be typed up to 100 mₑ of either sign (#261)", async
   page,
 }) => {
   await open(page);
-  await page.getByRole("radio", { name: "SB", exact: true }).click();
+  await bands(page, 1);
   await page.getByRole("radio", { name: "S", exact: true }).click();
 
   await value(page, "m*/mₑ").fill("-100");

@@ -1,3 +1,4 @@
+import { bands, bandRow } from "./support/bands";
 import { expect, test, type Page, type Route } from "@playwright/test";
 
 import { fitBadges } from "./support/fitScreen";
@@ -6,7 +7,7 @@ import { serveModels } from "./support/models";
 async function open(page: Page) {
   await serveModels(page);
   await page.goto("/fit");
-  await expect(page.getByRole("radio", { name: "DB" })).toBeVisible();
+  await expect(bandRow(page, 2)).toBeVisible();
 }
 
 async function serveParse(page: Page, bodies: object[]) {
@@ -48,22 +49,32 @@ test("starts as the design does, with options from the API", async ({
 }) => {
   await open(page);
 
-  await expect(page.getByRole("radio", { name: "DB" })).toBeChecked();
-  await expect(page.getByRole("radio", { name: "SB" })).not.toBeChecked();
-  await expect(mode(page, "S + ρ")).toBeChecked();
+  await expect(bandRow(page, 2)).toBeVisible();
+  await expect(bandRow(page, 3)).toHaveCount(0);
+  await expect(page.getByText("DPB", { exact: true })).toBeVisible();
+  // Kane is one band alone, so with two it cannot be chosen.
   await expect(
-    page.getByRole("radio", { name: "DB" }),
-  ).toHaveAccessibleDescription("Double band");
-  await expect(page.getByText("Double band")).toBeHidden();
+    page
+      .getByRole("radiogroup", { name: "Band 1 shape" })
+      .getByRole("radio", { name: "Kane" }),
+  ).toBeDisabled();
+  await expect(
+    page
+      .getByRole("radiogroup", { name: "Band 1 shape" })
+      .getByRole("radio", { name: "Parabolic" }),
+  ).toBeChecked();
   // The chosen one looks chosen.
   const background = (name: string) =>
     page
+      .getByRole("radiogroup", { name: "Band 1 shape" })
       .getByRole("radio", { name, exact: true })
       .evaluate((item) => getComputedStyle(item).backgroundColor);
-  expect(await background("DB")).not.toBe(await background("SB"));
-  expect(await background("DB")).toBe(await background("S + ρ"));
-  await page.getByRole("radio", { name: "SB" }).hover();
-  await expect(page.getByRole("tooltip")).toHaveText("Single band");
+  expect(await background("Parabolic")).not.toBe(await background("Kane"));
+  expect(await background("Parabolic")).toBe(
+    await mode(page, "S + ρ").evaluate(
+      (item) => getComputedStyle(item).backgroundColor,
+    ),
+  );
   await expect(
     page.getByRole("combobox", { name: "Scattering" }),
   ).toContainText("Acoustic phonons (acPh)");
@@ -75,7 +86,7 @@ test("starts as the design does, with options from the API", async ({
 test("SPB S + ρ + RH can be chosen after P4 and P12", async ({ page }) => {
   await open(page);
 
-  await page.getByRole("radio", { name: "SB" }).click();
+  await bands(page, 1);
 
   const hall = mode(page, "S + ρ + RH");
   await expect(hall).toBeEnabled();
@@ -104,7 +115,7 @@ test("S-only modes offer scattering and SPB has no degeneracy", async ({
   ).toBeVisible();
   await expect(page.getByLabel("N₁")).toBeVisible();
 
-  await page.getByRole("radio", { name: "SB" }).click();
+  await bands(page, 1);
   await expect(page.getByLabel("N₁")).toHaveCount(0);
 });
 
@@ -116,28 +127,28 @@ test("each model keeps its own choices", async ({ page }) => {
   await page.getByLabel("N₂").fill("3");
   await page.getByLabel("N₂").blur();
 
-  await page.getByRole("radio", { name: "SB" }).click();
+  await bands(page, 1);
   await expect(mode(page, "S")).toBeChecked();
   await mode(page, "S + ρ").click();
 
-  await page.getByRole("radio", { name: "DB" }).click();
+  await bands(page, 2);
   await expect(mode(page, "S + ρ + RH")).toBeChecked();
   await expect(
     page.getByRole("combobox", { name: "Scattering" }),
   ).toContainText("Ionized impurities");
   await expect(page.getByLabel("N₂")).toHaveValue("3");
 
-  await page.getByRole("radio", { name: "SB" }).click();
+  await bands(page, 1);
   await expect(mode(page, "S + ρ")).toBeChecked();
 });
 
 test("pressing the chosen option keeps it", async ({ page }) => {
   await open(page);
 
-  await page.getByRole("radio", { name: "DB" }).click();
+  await bands(page, 2);
   await mode(page, "S + ρ").click();
 
-  await expect(page.getByRole("radio", { name: "DB" })).toBeChecked();
+  await expect(bandRow(page, 2)).toBeVisible();
   await expect(mode(page, "S + ρ")).toBeChecked();
 });
 
@@ -286,7 +297,6 @@ test("typing a correction clears the message about a degeneracy", async ({
   await page.getByLabel("N₁").fill("3");
 
   await expect(page.getByRole("alert")).toHaveCount(0);
-  await expect(page.getByText("not fitted")).toBeVisible();
 });
 
 test("the data panel shows numbers with a comma too", async ({ page }) => {
@@ -477,14 +487,15 @@ test("Parameters and Model stand in a row, of one size", async ({ page }) => {
   expect(model?.height).toBeCloseTo(parameters?.height ?? 0, 0);
 });
 
-test("the choice of bands has no visible label, and keeps its name", async ({
+test("the band rows have no visible group label, and each choice keeps its name", async ({
   page,
 }) => {
   await open(page);
 
-  await expect(page.getByText("Number of bands")).toHaveCount(0);
+  await expect(page.getByText("Bands", { exact: true })).toHaveCount(0);
+  await expect(bandRow(page, 1)).toBeVisible();
   await expect(
-    page.getByRole("radiogroup", { name: "Number of bands" }),
+    page.getByRole("radiogroup", { name: "Band 2 shape" }),
   ).toBeVisible();
   await expect(page.getByText("Fit mode", { exact: true })).toBeVisible();
 });
@@ -493,8 +504,8 @@ test("mixed scattering and ionized impurities are separate choices in both model
   page,
 }) => {
   await open(page);
-  for (const model of ["DB", "SB"]) {
-    await page.getByRole("radio", { name: model, exact: true }).click();
+  for (const count of [2, 1]) {
+    await bands(page, count);
     await mode(page, "S").click();
     await page.getByRole("combobox", { name: "Scattering" }).click();
     await page.getByRole("option", { name: /acPhDis/ }).click();

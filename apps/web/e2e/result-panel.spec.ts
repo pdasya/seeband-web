@@ -1,3 +1,4 @@
+import { bands } from "./support/bands";
 import { expect, test, type Page } from "@playwright/test";
 import type { ModelDescription } from "../src/model/selection";
 
@@ -158,7 +159,7 @@ test("a parameter a fit does not change says so instead of bounds", async ({
 }) => {
   await open(page);
 
-  await choose(page, "SB");
+  await bands(page, 1);
   await choose(page, "S");
 
   await expect(row(page, "m")).toContainText("1,01 mₑ");
