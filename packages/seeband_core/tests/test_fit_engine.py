@@ -308,9 +308,7 @@ def test_progress_sends_the_other_iterations_too(monkeypatch):
     def predict(v):
         return (v["a"] ** 2 - 4.0) ** 2 * 1e-6 + 1e-6 * T / 100.0 + 1e-7 * v["a"]
 
-    problem = _problem(
-        predict, {"a": -1.5}, {"a": Bounds(-3.0, 3.0)}, predict({"a": 2.0})
-    )
+    problem = _problem(predict, {"a": -1.5}, {"a": Bounds(-3.0, 3.0)}, predict({"a": 2.0}))
     seen: list[Progress] = []
     outcome = run(problem, EngineOptions(error_model(("seebeck",)), starts=6), seen.append)
     assert outcome.best is not None
