@@ -265,9 +265,7 @@ test("a stopped fit says what its values are", async ({ page }) => {
   await expect(iterations(page)).toContainText("2");
   await page.getByRole("button", { name: "Stop" }).click();
 
-  await expect(
-    page.getByText(/these are the best values of its current stage so far/),
-  ).toBeVisible();
+  await expect(page.getByText(/these are its last values/)).toBeVisible();
   await expect(iterations(page)).toContainText("2");
 });
 
@@ -338,9 +336,7 @@ test("a fit the server ended early keeps its marks and flags", async ({
     known_issues: ["fermi_energy_in_gap"],
   });
 
-  await expect(
-    page.getByText(/these are the best values of its current stage so far/),
-  ).toBeVisible();
+  await expect(page.getByText(/these are its last values/)).toBeVisible();
   await expect(row(page, "Eg").getByText("at bound")).toBeVisible();
   await expect(
     page.getByText(/The 0 K Fermi energy is in the DPB gap/),
