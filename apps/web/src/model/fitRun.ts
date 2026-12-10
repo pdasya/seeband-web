@@ -25,7 +25,7 @@ function store() {
   return useSessionStore.getState();
 }
 
-/** Ends a running fit. The values of its last iteration stay. */
+/** Ends a running fit. The values of its best iteration so far stay (`FitState` "stopped"). */
 export function stopFit(): void {
   controller?.abort();
   controller = null;

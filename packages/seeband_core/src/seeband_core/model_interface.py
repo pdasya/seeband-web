@@ -780,7 +780,8 @@ class Model(Protocol):
         """Run a fit. The callback is apart from the request, which stays picklable for a worker.
 
         The callback runs once per iteration of an iterative mode (on fit-engine-v1, once per
-        iteration that lowers its stage's χ²), and never for a single-pass mode. An error it raises
+        iteration that lowers its stage's χ², and for others at most about 20 times a second), and
+        never for a single-pass mode. An error it raises
         other than `FitStopped` reaches the caller; on fit-engine-v1 that one does too.
         """
         ...

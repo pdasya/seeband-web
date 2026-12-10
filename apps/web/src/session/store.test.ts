@@ -160,6 +160,43 @@ describe("a fit", () => {
     });
   });
 
+  test("after a stop, the best iteration of the last one's stage and run stays", () => {
+    const run = state().fitRequested("dpb_s_rho");
+    state().fitEvent(run, { type: "started" });
+    const send = (
+      iteration: number,
+      chi2: number,
+      stage: "quick" | "all",
+      start: string,
+      a: number,
+    ) => {
+      state().fitEvent(run, {
+        type: "iteration",
+        iteration,
+        parameters: { A: a },
+        chi2,
+        stage,
+        start,
+        elapsed_s: iteration / 10,
+      });
+    };
+    send(1, 2, "quick", "start", 1);
+    send(2, 9, "all", "start", 2);
+    send(3, 3, "all", "start", 3);
+    send(4, 1, "all", "without band 2:all:start", 4);
+    send(5, 8, "all", "lhs[0]", 5);
+    send(6, 6, "all", "lhs[0]", 6);
+
+    state().fitStopped(run);
+
+    const fit = state().fit;
+    // Not the worse start refined last, nor a subset run or another stage with lower χ².
+    expect(fit.status === "stopped" && fit.kept).toBe(2);
+    expect(fit.status === "stopped" && fit.lastParameters).toEqual({ A: 3 });
+    expect(fit.status === "stopped" && fit.iteration).toBe(6);
+    expect(state().parameters.dpb_s_rho).toEqual({ A: 3 });
+  });
+
   test("a stop while waiting has no values", () => {
     const run = state().fitRequested();
 

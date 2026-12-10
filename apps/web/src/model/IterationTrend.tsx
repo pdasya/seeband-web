@@ -20,17 +20,21 @@ function compact(value: number): string {
 export function IterationTrend({
   trace,
   line = true,
+  shown,
 }: {
   trace: readonly IterationPoint[];
   /** Without the line, where the header has no room for it. */
   line?: boolean;
+  /** The index of the iteration whose χ² to show, the last by default: after a stop, the kept one. */
+  shown?: number | undefined;
 }) {
   const lines = trendLines(trace, WIDTH, HEIGHT);
-  const last = trace.at(-1);
+  const upTo = shown === undefined ? trace : trace.slice(0, shown + 1);
+  const last = upTo.at(-1);
   if (lines === null || last === undefined) {
     return null;
   }
-  const drop = lastDrop(trace);
+  const drop = lastDrop(upTo);
   const title = [
     text.stages[last.stage],
     text.atIteration(last.iteration),
