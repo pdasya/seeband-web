@@ -102,6 +102,10 @@ class ParameterSpec:
     `exploration_by_branch`, it bounds the magnitude, on the branch of the start value's sign, as a
     fit keeps a signed mass on that branch. For a fixed parameter it is the range a typed value may
     take beyond the control's.
+
+    `held_by_default` asks a client to start a fitted parameter held at its value, which the
+    researcher may free, such as SKB's Kane gap: a known input of the material more often than a
+    quantity transport determines.
     """
 
     name: str
@@ -120,6 +124,7 @@ class ParameterSpec:
     display_unit: str | None = None
     display_factor: float = 1.0
     display_step: float | None = None
+    held_by_default: bool = False
 
     @property
     def shown_unit(self) -> str:

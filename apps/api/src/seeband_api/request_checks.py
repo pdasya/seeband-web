@@ -72,6 +72,8 @@ Parameterization = Literal[
 assert set(get_args(DpbParameterization)) < set(get_args(Parameterization))
 # The model that takes `band_composition_v1`, and how many bands it has.
 THREE_BAND_MODEL = "tpb"
+# The single Kane band (P37, #283): acoustic phonons, fit-engine-v1 only.
+KANE_MODEL = "skb"
 THREE_BANDS = 3
 
 
@@ -267,7 +269,7 @@ def find_mode(
 
 def check_scattering(scattering: str | None, fit_mode: FitMode) -> list[ErrorDetail]:
     if scattering is None:
-        if fit_mode.scattering and fit_mode.id not in ("spb_s", "dpb_s"):
+        if fit_mode.scattering and fit_mode.id not in ("spb_s", "dpb_s", "skb_s"):
             return [invalid("missing_scattering", "This mode needs one", ["scattering"])]
     elif scattering not in fit_mode.scattering:
         return [invalid("unknown_scattering", "This mode has no such type", ["scattering"])]

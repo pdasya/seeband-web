@@ -636,7 +636,8 @@
                                     "lower": 0.005,
                                     "upper": 100.0
                                   },
-                                  "exploration_by_branch": true
+                                  "exploration_by_branch": true,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "fermi_energy",
@@ -680,7 +681,8 @@
                                     "lower": -92836.14497240065,
                                     "upper": 92836.14497240065
                                   },
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 }
                               ],
                               "parameter_overrides": {},
@@ -837,7 +839,8 @@
                                     "lower": 0.005,
                                     "upper": 100.0
                                   },
-                                  "exploration_by_branch": true
+                                  "exploration_by_branch": true,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "fermi_energy",
@@ -881,7 +884,8 @@
                                     "lower": -92836.14497240065,
                                     "upper": 92836.14497240065
                                   },
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "A",
@@ -924,7 +928,8 @@
                                     "lower": 0.1,
                                     "upper": 10000000.0
                                   },
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "C",
@@ -961,7 +966,8 @@
                                     "upper": 1000.0
                                   },
                                   "bounds_editable": true,
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "F",
@@ -1002,7 +1008,8 @@
                                     "lower": 0.0003,
                                     "upper": 100000.0
                                   },
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 }
                               ],
                               "parameter_overrides": {},
@@ -1173,7 +1180,8 @@
                                     "lower": 0.005,
                                     "upper": 100.0
                                   },
-                                  "exploration_by_branch": true
+                                  "exploration_by_branch": true,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "fermi_energy",
@@ -1217,7 +1225,8 @@
                                     "lower": -92836.14497240065,
                                     "upper": 92836.14497240065
                                   },
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "A",
@@ -1260,7 +1269,8 @@
                                     "lower": 0.1,
                                     "upper": 10000000.0
                                   },
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "C",
@@ -1297,7 +1307,8 @@
                                     "upper": 1000.0
                                   },
                                   "bounds_editable": true,
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "F",
@@ -1338,7 +1349,8 @@
                                     "lower": 0.0003,
                                     "upper": 100000.0
                                   },
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 }
                               ],
                               "parameter_overrides": {},
@@ -1524,7 +1536,8 @@
                                     "lower": 0.001,
                                     "upper": 1000.0
                                   },
-                                  "exploration_by_branch": true
+                                  "exploration_by_branch": true,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "band_gap",
@@ -1568,7 +1581,8 @@
                                     "lower": -58022.590607750404,
                                     "upper": 58022.590607750404
                                   },
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "fermi_energy",
@@ -1612,7 +1626,8 @@
                                     "lower": -92836.14497240065,
                                     "upper": 92836.14497240065
                                   },
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 }
                               ],
                               "parameter_overrides": {},
@@ -1825,7 +1840,8 @@
                                     "lower": 0.001,
                                     "upper": 1000.0
                                   },
-                                  "exploration_by_branch": true
+                                  "exploration_by_branch": true,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "band_gap",
@@ -1869,7 +1885,8 @@
                                     "lower": -58022.590607750404,
                                     "upper": 58022.590607750404
                                   },
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "fermi_energy",
@@ -1913,7 +1930,8 @@
                                     "lower": -92836.14497240065,
                                     "upper": 92836.14497240065
                                   },
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "A",
@@ -1956,7 +1974,8 @@
                                     "lower": 0.1,
                                     "upper": 10000000.0
                                   },
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "B",
@@ -1999,7 +2018,8 @@
                                     "lower": 0.0001,
                                     "upper": 10000.0
                                   },
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "C",
@@ -2036,7 +2056,8 @@
                                     "upper": 2.0
                                   },
                                   "bounds_editable": true,
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "D",
@@ -2073,7 +2094,8 @@
                                     "upper": 2.0
                                   },
                                   "bounds_editable": true,
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "F",
@@ -2114,7 +2136,8 @@
                                     "lower": 0.0003,
                                     "upper": 100000.0
                                   },
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "G",
@@ -2155,7 +2178,8 @@
                                     "lower": 0.0001,
                                     "upper": 10000.0
                                   },
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 }
                               ],
                               "parameter_overrides": {},
@@ -2382,7 +2406,8 @@
                                     "lower": 0.001,
                                     "upper": 1000.0
                                   },
-                                  "exploration_by_branch": true
+                                  "exploration_by_branch": true,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "band_gap",
@@ -2426,7 +2451,8 @@
                                     "lower": -58022.590607750404,
                                     "upper": 58022.590607750404
                                   },
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "fermi_energy",
@@ -2470,7 +2496,8 @@
                                     "lower": -92836.14497240065,
                                     "upper": 92836.14497240065
                                   },
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "A",
@@ -2513,7 +2540,8 @@
                                     "lower": 0.1,
                                     "upper": 10000000.0
                                   },
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "B",
@@ -2556,7 +2584,8 @@
                                     "lower": 0.0001,
                                     "upper": 10000.0
                                   },
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "C",
@@ -2593,7 +2622,8 @@
                                     "upper": 2.0
                                   },
                                   "bounds_editable": true,
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "D",
@@ -2630,7 +2660,8 @@
                                     "upper": 2.0
                                   },
                                   "bounds_editable": true,
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "F",
@@ -2671,7 +2702,8 @@
                                     "lower": 0.0003,
                                     "upper": 100000.0
                                   },
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "G",
@@ -2712,7 +2744,8 @@
                                     "lower": 0.0001,
                                     "upper": 10000.0
                                   },
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "m1",
@@ -2756,7 +2789,8 @@
                                     "lower": 0.005,
                                     "upper": 100.0
                                   },
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 }
                               ],
                               "parameter_overrides": {},
@@ -2953,6 +2987,701 @@
                               "band_2_edge": "band_gap"
                             }
                           ]
+                        },
+                        {
+                          "id": "skb",
+                          "name": "Single Kane band",
+                          "default_min_temperature_k": 50.0,
+                          "default_max_temperature_k": 800.0,
+                          "default_curve_points": 50,
+                          "has_initial_guess": false,
+                          "fit_modes": [
+                            {
+                              "id": "skb_s",
+                              "quantities": [
+                                "seebeck"
+                              ],
+                              "parameters": [
+                                {
+                                  "name": "band_mass",
+                                  "meaning": "band mass, sign only: its size does not enter S",
+                                  "unit": "m_e",
+                                  "role": "fixed",
+                                  "scattering": [
+                                    "acPh"
+                                  ],
+                                  "value_range": {
+                                    "minimum": -300.0,
+                                    "maximum": 300.0,
+                                    "step": 1.0,
+                                    "default": 101.0
+                                  },
+                                  "display_range": {
+                                    "minimum": -3.0,
+                                    "maximum": 3.0,
+                                    "step": 0.01,
+                                    "default": 1.01
+                                  },
+                                  "core_range": {
+                                    "minimum": -3.0,
+                                    "maximum": 3.0,
+                                    "step": 0.01,
+                                    "default": 1.01
+                                  },
+                                  "display_scale": 0.01,
+                                  "fit_scale": 0.01,
+                                  "display_unit": "m_e",
+                                  "display_factor": 1.0,
+                                  "bounds_editable": false,
+                                  "exploration_bounds": {
+                                    "lower": 0.005,
+                                    "upper": 100.0
+                                  },
+                                  "exploration_by_branch": true,
+                                  "held_by_default": false
+                                },
+                                {
+                                  "name": "fermi_energy",
+                                  "meaning": "Fermi energy at T = 0 from the band edge",
+                                  "unit": "K",
+                                  "role": "fitted",
+                                  "scattering": [
+                                    "acPh"
+                                  ],
+                                  "value_range": {
+                                    "minimum": -3000.0,
+                                    "maximum": 3000.0,
+                                    "step": 1.0,
+                                    "default": 100.0
+                                  },
+                                  "display_range": {
+                                    "minimum": -0.25851999786435537,
+                                    "maximum": 0.25851999786435537,
+                                    "step": 0.01,
+                                    "default": 0.008617333262145178
+                                  },
+                                  "core_range": {
+                                    "minimum": -3000.0,
+                                    "maximum": 3000.0,
+                                    "step": 1.0,
+                                    "default": 100.0
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "eV",
+                                  "display_factor": 8.617333262145179e-05,
+                                  "fit_bounds": {
+                                    "lower": -3000.0,
+                                    "upper": 3000.0
+                                  },
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": -92836.14497240065,
+                                    "upper": 92836.14497240065
+                                  },
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
+                                },
+                                {
+                                  "name": "kane_gap_ev",
+                                  "meaning": "Kane gap E_K of the dispersion E(1 + E/E_K) = ħ²k²/2m",
+                                  "unit": "eV",
+                                  "role": "fitted",
+                                  "scattering": [
+                                    "acPh"
+                                  ],
+                                  "value_range": {
+                                    "minimum": 0.01,
+                                    "maximum": 10.0,
+                                    "step": 0.01,
+                                    "default": 0.3
+                                  },
+                                  "display_range": {
+                                    "minimum": 0.01,
+                                    "maximum": 10.0,
+                                    "step": 0.01,
+                                    "default": 0.3
+                                  },
+                                  "core_range": {
+                                    "minimum": 0.01,
+                                    "maximum": 10.0,
+                                    "step": 0.01,
+                                    "default": 0.3
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "eV",
+                                  "display_factor": 1.0,
+                                  "fit_bounds": {
+                                    "lower": 0.02,
+                                    "upper": 5.0
+                                  },
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": 0.005,
+                                    "upper": 20.0
+                                  },
+                                  "exploration_by_branch": false,
+                                  "held_by_default": true
+                                }
+                              ],
+                              "parameter_overrides": {},
+                              "scattering": [
+                                "acPh"
+                              ],
+                              "default_scattering": "acPh",
+                              "iterative": false,
+                              "curve_kinds": [
+                                "measured",
+                                "chemical_potential"
+                              ],
+                              "curves": [
+                                {
+                                  "kind": "measured",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "seebeck",
+                                  "available": false,
+                                  "reason": "same_as_measured",
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "seebeck_by_band",
+                                  "available": false,
+                                  "reason": "single_band",
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "chemical_potential",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "electrical_conductivity",
+                                  "available": false,
+                                  "reason": "needs_resistivity",
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "electrical_conductivity_by_band",
+                                  "available": false,
+                                  "reason": "single_band",
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "thermal_conductivity",
+                                  "available": false,
+                                  "reason": "needs_resistivity",
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "carrier_concentration_by_band",
+                                  "available": false,
+                                  "reason": "single_band",
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "lorenz_number",
+                                  "available": false,
+                                  "reason": "needs_resistivity",
+                                  "relative": false
+                                }
+                              ],
+                              "disabled": false,
+                              "disabled_by": [],
+                              "known_issues": [],
+                              "stages": []
+                            },
+                            {
+                              "id": "skb_s_rho",
+                              "quantities": [
+                                "seebeck",
+                                "resistivity"
+                              ],
+                              "parameters": [
+                                {
+                                  "name": "band_mass",
+                                  "meaning": "band mass, sign only: its size does not enter S, and in ρ the scattering prefactor absorbs it",
+                                  "unit": "m_e",
+                                  "role": "fixed",
+                                  "scattering": [
+                                    "acPh"
+                                  ],
+                                  "value_range": {
+                                    "minimum": -300.0,
+                                    "maximum": 300.0,
+                                    "step": 1.0,
+                                    "default": -100.0
+                                  },
+                                  "display_range": {
+                                    "minimum": -3.0,
+                                    "maximum": 3.0,
+                                    "step": 0.01,
+                                    "default": -1.0
+                                  },
+                                  "core_range": {
+                                    "minimum": -3.0,
+                                    "maximum": 3.0,
+                                    "step": 0.01,
+                                    "default": -1.0
+                                  },
+                                  "display_scale": 0.01,
+                                  "fit_scale": 0.01,
+                                  "display_unit": "m_e",
+                                  "display_factor": 1.0,
+                                  "bounds_editable": false,
+                                  "exploration_bounds": {
+                                    "lower": 0.005,
+                                    "upper": 100.0
+                                  },
+                                  "exploration_by_branch": true,
+                                  "held_by_default": false
+                                },
+                                {
+                                  "name": "fermi_energy",
+                                  "meaning": "Fermi energy at T = 0 from the band edge",
+                                  "unit": "K",
+                                  "role": "fitted",
+                                  "scattering": [
+                                    "acPh"
+                                  ],
+                                  "value_range": {
+                                    "minimum": -3000.0,
+                                    "maximum": 3000.0,
+                                    "step": 1.0,
+                                    "default": -100.0
+                                  },
+                                  "display_range": {
+                                    "minimum": -0.25851999786435537,
+                                    "maximum": 0.25851999786435537,
+                                    "step": 0.01,
+                                    "default": -0.008617333262145178
+                                  },
+                                  "core_range": {
+                                    "minimum": -3000.0,
+                                    "maximum": 3000.0,
+                                    "step": 1.0,
+                                    "default": -100.0
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "eV",
+                                  "display_factor": 8.617333262145179e-05,
+                                  "fit_bounds": {
+                                    "lower": -3000.0,
+                                    "upper": 3000.0
+                                  },
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": -92836.14497240065,
+                                    "upper": 92836.14497240065
+                                  },
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
+                                },
+                                {
+                                  "name": "A",
+                                  "meaning": "acoustic conductivity normalization, as in SPB",
+                                  "unit": "S/m",
+                                  "role": "fitted",
+                                  "scattering": [
+                                    "acPh"
+                                  ],
+                                  "value_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 1000000.0,
+                                    "step": 1000.0,
+                                    "default": 40000.0
+                                  },
+                                  "display_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 1000000.0,
+                                    "step": 1000.0,
+                                    "default": 40000.0
+                                  },
+                                  "core_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 1000000.0,
+                                    "step": 1000.0,
+                                    "default": 40000.0
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "S/m",
+                                  "display_factor": 1.0,
+                                  "fit_bounds": {
+                                    "lower": 0.1,
+                                    "upper": 10000000.0
+                                  },
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": 0.1,
+                                    "upper": 10000000.0
+                                  },
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
+                                },
+                                {
+                                  "name": "kane_gap_ev",
+                                  "meaning": "Kane gap E_K of the dispersion E(1 + E/E_K) = ħ²k²/2m",
+                                  "unit": "eV",
+                                  "role": "fitted",
+                                  "scattering": [
+                                    "acPh"
+                                  ],
+                                  "value_range": {
+                                    "minimum": 0.01,
+                                    "maximum": 10.0,
+                                    "step": 0.01,
+                                    "default": 0.3
+                                  },
+                                  "display_range": {
+                                    "minimum": 0.01,
+                                    "maximum": 10.0,
+                                    "step": 0.01,
+                                    "default": 0.3
+                                  },
+                                  "core_range": {
+                                    "minimum": 0.01,
+                                    "maximum": 10.0,
+                                    "step": 0.01,
+                                    "default": 0.3
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "eV",
+                                  "display_factor": 1.0,
+                                  "fit_bounds": {
+                                    "lower": 0.02,
+                                    "upper": 5.0
+                                  },
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": 0.005,
+                                    "upper": 20.0
+                                  },
+                                  "exploration_by_branch": false,
+                                  "held_by_default": true
+                                }
+                              ],
+                              "parameter_overrides": {},
+                              "scattering": [
+                                "acPh"
+                              ],
+                              "default_scattering": "acPh",
+                              "iterative": false,
+                              "curve_kinds": [
+                                "measured",
+                                "chemical_potential",
+                                "electrical_conductivity",
+                                "thermal_conductivity",
+                                "lorenz_number"
+                              ],
+                              "curves": [
+                                {
+                                  "kind": "measured",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "seebeck",
+                                  "available": false,
+                                  "reason": "same_as_measured",
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "seebeck_by_band",
+                                  "available": false,
+                                  "reason": "single_band",
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "chemical_potential",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "electrical_conductivity",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "electrical_conductivity_by_band",
+                                  "available": false,
+                                  "reason": "single_band",
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "thermal_conductivity",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "carrier_concentration_by_band",
+                                  "available": false,
+                                  "reason": "single_band",
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "lorenz_number",
+                                  "available": true,
+                                  "relative": false
+                                }
+                              ],
+                              "disabled": false,
+                              "disabled_by": [],
+                              "known_issues": [],
+                              "stages": []
+                            },
+                            {
+                              "id": "skb_s_rho_rh",
+                              "quantities": [
+                                "seebeck",
+                                "resistivity",
+                                "hall"
+                              ],
+                              "parameters": [
+                                {
+                                  "name": "band_mass",
+                                  "meaning": "band-edge density-of-states mass; the sign sets the carrier type",
+                                  "unit": "m_e",
+                                  "role": "fitted",
+                                  "scattering": [
+                                    "acPh"
+                                  ],
+                                  "value_range": {
+                                    "minimum": -300.0,
+                                    "maximum": 300.0,
+                                    "step": 1.0,
+                                    "default": 100.0
+                                  },
+                                  "display_range": {
+                                    "minimum": -3.0,
+                                    "maximum": 3.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "core_range": {
+                                    "minimum": -3.0,
+                                    "maximum": 3.0,
+                                    "step": 0.01,
+                                    "default": 1.0
+                                  },
+                                  "display_scale": 0.01,
+                                  "fit_scale": 0.01,
+                                  "display_unit": "m_e",
+                                  "display_factor": 1.0,
+                                  "fit_bounds": {
+                                    "lower": -100.0,
+                                    "upper": 100.0
+                                  },
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": 0.005,
+                                    "upper": 100.0
+                                  },
+                                  "exploration_by_branch": true,
+                                  "held_by_default": false
+                                },
+                                {
+                                  "name": "fermi_energy",
+                                  "meaning": "Fermi energy at T = 0 from the band edge",
+                                  "unit": "K",
+                                  "role": "fitted",
+                                  "scattering": [
+                                    "acPh"
+                                  ],
+                                  "value_range": {
+                                    "minimum": -3000.0,
+                                    "maximum": 3000.0,
+                                    "step": 1.0,
+                                    "default": 100.0
+                                  },
+                                  "display_range": {
+                                    "minimum": -0.25851999786435537,
+                                    "maximum": 0.25851999786435537,
+                                    "step": 0.01,
+                                    "default": 0.008617333262145178
+                                  },
+                                  "core_range": {
+                                    "minimum": -3000.0,
+                                    "maximum": 3000.0,
+                                    "step": 1.0,
+                                    "default": 100.0
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "eV",
+                                  "display_factor": 8.617333262145179e-05,
+                                  "fit_bounds": {
+                                    "lower": -3000.0,
+                                    "upper": 3000.0
+                                  },
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": -92836.14497240065,
+                                    "upper": 92836.14497240065
+                                  },
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
+                                },
+                                {
+                                  "name": "A",
+                                  "meaning": "acoustic conductivity normalization, as in SPB",
+                                  "unit": "S/m",
+                                  "role": "fitted",
+                                  "scattering": [
+                                    "acPh"
+                                  ],
+                                  "value_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 1000000.0,
+                                    "step": 1000.0,
+                                    "default": 40000.0
+                                  },
+                                  "display_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 1000000.0,
+                                    "step": 1000.0,
+                                    "default": 40000.0
+                                  },
+                                  "core_range": {
+                                    "minimum": 0.0,
+                                    "maximum": 1000000.0,
+                                    "step": 1000.0,
+                                    "default": 40000.0
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "S/m",
+                                  "display_factor": 1.0,
+                                  "fit_bounds": {
+                                    "lower": 0.1,
+                                    "upper": 10000000.0
+                                  },
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": 0.1,
+                                    "upper": 10000000.0
+                                  },
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
+                                },
+                                {
+                                  "name": "kane_gap_ev",
+                                  "meaning": "Kane gap E_K of the dispersion E(1 + E/E_K) = ħ²k²/2m",
+                                  "unit": "eV",
+                                  "role": "fitted",
+                                  "scattering": [
+                                    "acPh"
+                                  ],
+                                  "value_range": {
+                                    "minimum": 0.01,
+                                    "maximum": 10.0,
+                                    "step": 0.01,
+                                    "default": 0.3
+                                  },
+                                  "display_range": {
+                                    "minimum": 0.01,
+                                    "maximum": 10.0,
+                                    "step": 0.01,
+                                    "default": 0.3
+                                  },
+                                  "core_range": {
+                                    "minimum": 0.01,
+                                    "maximum": 10.0,
+                                    "step": 0.01,
+                                    "default": 0.3
+                                  },
+                                  "display_scale": 1.0,
+                                  "fit_scale": 1.0,
+                                  "display_unit": "eV",
+                                  "display_factor": 1.0,
+                                  "fit_bounds": {
+                                    "lower": 0.02,
+                                    "upper": 5.0
+                                  },
+                                  "bounds_editable": true,
+                                  "exploration_bounds": {
+                                    "lower": 0.005,
+                                    "upper": 20.0
+                                  },
+                                  "exploration_by_branch": false,
+                                  "held_by_default": true
+                                }
+                              ],
+                              "parameter_overrides": {},
+                              "scattering": [
+                                "acPh"
+                              ],
+                              "default_scattering": "acPh",
+                              "iterative": false,
+                              "curve_kinds": [
+                                "measured",
+                                "chemical_potential",
+                                "electrical_conductivity",
+                                "thermal_conductivity",
+                                "lorenz_number"
+                              ],
+                              "curves": [
+                                {
+                                  "kind": "measured",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "seebeck",
+                                  "available": false,
+                                  "reason": "same_as_measured",
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "seebeck_by_band",
+                                  "available": false,
+                                  "reason": "single_band",
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "chemical_potential",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "electrical_conductivity",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "electrical_conductivity_by_band",
+                                  "available": false,
+                                  "reason": "single_band",
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "thermal_conductivity",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "carrier_concentration_by_band",
+                                  "available": false,
+                                  "reason": "single_band",
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "lorenz_number",
+                                  "available": true,
+                                  "relative": false
+                                }
+                              ],
+                              "disabled": false,
+                              "disabled_by": [],
+                              "known_issues": [],
+                              "stages": []
+                            }
+                          ]
                         }
                       ],
                       "energy_display": {
@@ -3012,7 +3741,8 @@
                                     "upper": 38000.0
                                   },
                                   "bounds_editable": true,
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "b2.edge_offset_k",
@@ -3047,7 +3777,8 @@
                                     "upper": 35000.0
                                   },
                                   "bounds_editable": true,
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "b3.edge_offset_k",
@@ -3082,7 +3813,8 @@
                                     "upper": 35000.0
                                   },
                                   "bounds_editable": true,
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "b1.mass_me",
@@ -3113,7 +3845,8 @@
                                   "display_unit": "m_e",
                                   "display_factor": 1.0,
                                   "bounds_editable": false,
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "b2.mass_ratio",
@@ -3148,7 +3881,8 @@
                                     "upper": 100.0
                                   },
                                   "bounds_editable": true,
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "b3.mass_ratio",
@@ -3183,7 +3917,8 @@
                                     "upper": 100.0
                                   },
                                   "bounds_editable": true,
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "b2.weight",
@@ -3214,7 +3949,8 @@
                                   "display_unit": "dimensionless",
                                   "display_factor": 1.0,
                                   "bounds_editable": false,
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "b3.weight",
@@ -3245,7 +3981,8 @@
                                   "display_unit": "dimensionless",
                                   "display_factor": 1.0,
                                   "bounds_editable": false,
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "b1.crossover_ratio",
@@ -3278,7 +4015,8 @@
                                   "display_unit": "dimensionless",
                                   "display_factor": 1.0,
                                   "bounds_editable": false,
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "b2.crossover_ratio",
@@ -3311,7 +4049,8 @@
                                   "display_unit": "dimensionless",
                                   "display_factor": 1.0,
                                   "bounds_editable": false,
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "b3.crossover_ratio",
@@ -3344,7 +4083,8 @@
                                   "display_unit": "dimensionless",
                                   "display_factor": 1.0,
                                   "bounds_editable": false,
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 }
                               ],
                               "parameter_overrides": {},
@@ -3501,7 +4241,8 @@
                                     "upper": 38000.0
                                   },
                                   "bounds_editable": true,
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "b2.edge_offset_k",
@@ -3536,7 +4277,8 @@
                                     "upper": 35000.0
                                   },
                                   "bounds_editable": true,
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "b3.edge_offset_k",
@@ -3571,7 +4313,8 @@
                                     "upper": 35000.0
                                   },
                                   "bounds_editable": true,
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "b1.mass_me",
@@ -3602,7 +4345,8 @@
                                   "display_unit": "m_e",
                                   "display_factor": 1.0,
                                   "bounds_editable": false,
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "b2.mass_ratio",
@@ -3637,7 +4381,8 @@
                                     "upper": 100.0
                                   },
                                   "bounds_editable": true,
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "b3.mass_ratio",
@@ -3672,7 +4417,8 @@
                                     "upper": 100.0
                                   },
                                   "bounds_editable": true,
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "b2.weight",
@@ -3707,7 +4453,8 @@
                                     "upper": 10.0
                                   },
                                   "bounds_editable": true,
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "b3.weight",
@@ -3742,7 +4489,8 @@
                                     "upper": 10.0
                                   },
                                   "bounds_editable": true,
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "A",
@@ -3781,7 +4529,8 @@
                                     "upper": 10000000.0
                                   },
                                   "bounds_editable": true,
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "F",
@@ -3818,7 +4567,8 @@
                                     "upper": 100000.0
                                   },
                                   "bounds_editable": true,
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "b1.crossover_ratio",
@@ -3855,7 +4605,8 @@
                                     "upper": 10.0
                                   },
                                   "bounds_editable": true,
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "b2.crossover_ratio",
@@ -3892,7 +4643,8 @@
                                     "upper": 10.0
                                   },
                                   "bounds_editable": true,
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "b3.crossover_ratio",
@@ -3929,7 +4681,8 @@
                                     "upper": 10.0
                                   },
                                   "bounds_editable": true,
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 }
                               ],
                               "parameter_overrides": {
@@ -3967,7 +4720,8 @@
                                       "upper": 10.0
                                     },
                                     "bounds_editable": true,
-                                    "exploration_by_branch": false
+                                    "exploration_by_branch": false,
+                                    "held_by_default": false
                                   },
                                   {
                                     "name": "b3.weight",
@@ -4002,7 +4756,8 @@
                                       "upper": 10.0
                                     },
                                     "bounds_editable": true,
-                                    "exploration_by_branch": false
+                                    "exploration_by_branch": false,
+                                    "held_by_default": false
                                   }
                                 ]
                               },
@@ -4160,7 +4915,8 @@
                                     "upper": 38000.0
                                   },
                                   "bounds_editable": true,
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "b2.edge_offset_k",
@@ -4195,7 +4951,8 @@
                                     "upper": 35000.0
                                   },
                                   "bounds_editable": true,
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "b3.edge_offset_k",
@@ -4230,7 +4987,8 @@
                                     "upper": 35000.0
                                   },
                                   "bounds_editable": true,
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "b1.mass_me",
@@ -4265,7 +5023,8 @@
                                     "upper": 100.0
                                   },
                                   "bounds_editable": true,
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "b2.mass_ratio",
@@ -4300,7 +5059,8 @@
                                     "upper": 100.0
                                   },
                                   "bounds_editable": true,
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "b3.mass_ratio",
@@ -4335,7 +5095,8 @@
                                     "upper": 100.0
                                   },
                                   "bounds_editable": true,
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "b2.weight",
@@ -4370,7 +5131,8 @@
                                     "upper": 10.0
                                   },
                                   "bounds_editable": true,
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "b3.weight",
@@ -4405,7 +5167,8 @@
                                     "upper": 10.0
                                   },
                                   "bounds_editable": true,
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "A",
@@ -4444,7 +5207,8 @@
                                     "upper": 10000000.0
                                   },
                                   "bounds_editable": true,
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "F",
@@ -4481,7 +5245,8 @@
                                     "upper": 100000.0
                                   },
                                   "bounds_editable": true,
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "b1.crossover_ratio",
@@ -4518,7 +5283,8 @@
                                     "upper": 10.0
                                   },
                                   "bounds_editable": true,
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "b2.crossover_ratio",
@@ -4555,7 +5321,8 @@
                                     "upper": 10.0
                                   },
                                   "bounds_editable": true,
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 },
                                 {
                                   "name": "b3.crossover_ratio",
@@ -4592,7 +5359,8 @@
                                     "upper": 10.0
                                   },
                                   "bounds_editable": true,
-                                  "exploration_by_branch": false
+                                  "exploration_by_branch": false,
+                                  "held_by_default": false
                                 }
                               ],
                               "parameter_overrides": {
@@ -4630,7 +5398,8 @@
                                       "upper": 10.0
                                     },
                                     "bounds_editable": true,
-                                    "exploration_by_branch": false
+                                    "exploration_by_branch": false,
+                                    "held_by_default": false
                                   },
                                   {
                                     "name": "b3.weight",
@@ -4665,7 +5434,8 @@
                                       "upper": 10.0
                                     },
                                     "bounds_editable": true,
-                                    "exploration_by_branch": false
+                                    "exploration_by_branch": false,
+                                    "held_by_default": false
                                   }
                                 ]
                               },
@@ -4805,7 +5575,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "example": "\"6e06aa66c792ed1b9001133c24894c5f\""
+                "example": "\"d6b3795ff23ae8818ffd5896732909d5\""
               }
             }
           },
@@ -13739,6 +14509,11 @@
             "type": "boolean",
             "title": "Exploration By Branch",
             "default": false
+          },
+          "held_by_default": {
+            "type": "boolean",
+            "title": "Held By Default",
+            "default": false
           }
         },
         "type": "object",
@@ -13758,7 +14533,7 @@
           "bounds_editable"
         ],
         "title": "ParameterResponse",
-        "description": "One parameter of a fit mode.\n\n`display_range` is the control's range as a user sees it, and `core_range` is the same range in\nthe core units of requests and results. Use these two, and do not calculate core values from the\nscales: `display_scale` and `fit_scale`, from control units in `value_range`, are there for\ninformation, as the desktop divides where a multiplication would change the last bit.\n\nIn each range, `step` is the desktop's keyboard increment, not a grid: values between steps are\nvalid, and the default or maximum need not lie on a step.\n\n`scattering` lists the types the parameter applies to, and empty means all of them. A mode with\nno choice of scattering uses all its parameters, whatever they list. A `fixed` parameter is set\nby the user, and a fit does not change it. Requests hold every parameter of a mode, including\nthose of other scattering types. C and D are required only for mixed transport.\n\n`unit` is the unit of the scaled value, and can be `dimensionless` or `unknown`. `display_unit`\nis the one a user sees, and `display_factor` goes from the one to the other: an energy in K is\nshown in eV. `display_range` is already in `display_unit`. `fit_bounds` is in core units, and is\nleft out for a parameter that a fit does not change. `meaning` is English text, for a client\nwith no translation.\n\n`exploration_bounds` is the wide exploration preset in core units (#261): numerical allowances a\nuser may choose as bounds, which say nothing of a sample, whether a parabolic band suits it, or\nits valley counts. With `exploration_by_branch`, it bounds the magnitude of a signed mass on the\nbranch of its start value's sign, as a fit keeps that branch: [lower, upper] for a positive\nstart and [-upper, -lower] for a negative one. For a `fixed` parameter, it is the range a typed\nvalue may take beyond `display_range`, of either sign with `exploration_by_branch`. Left out\nwhere there is no preset."
+        "description": "One parameter of a fit mode.\n\n`display_range` is the control's range as a user sees it, and `core_range` is the same range in\nthe core units of requests and results. Use these two, and do not calculate core values from the\nscales: `display_scale` and `fit_scale`, from control units in `value_range`, are there for\ninformation, as the desktop divides where a multiplication would change the last bit.\n\nIn each range, `step` is the desktop's keyboard increment, not a grid: values between steps are\nvalid, and the default or maximum need not lie on a step.\n\n`scattering` lists the types the parameter applies to, and empty means all of them. A mode with\nno choice of scattering uses all its parameters, whatever they list. A `fixed` parameter is set\nby the user, and a fit does not change it. Requests hold every parameter of a mode, including\nthose of other scattering types. C and D are required only for mixed transport.\n\n`unit` is the unit of the scaled value, and can be `dimensionless` or `unknown`. `display_unit`\nis the one a user sees, and `display_factor` goes from the one to the other: an energy in K is\nshown in eV. `display_range` is already in `display_unit`. `fit_bounds` is in core units, and is\nleft out for a parameter that a fit does not change. `meaning` is English text, for a client\nwith no translation.\n\n`exploration_bounds` is the wide exploration preset in core units (#261): numerical allowances a\nuser may choose as bounds, which say nothing of a sample, whether a parabolic band suits it, or\nits valley counts. With `exploration_by_branch`, it bounds the magnitude of a signed mass on the\nbranch of its start value's sign, as a fit keeps that branch: [lower, upper] for a positive\nstart and [-upper, -lower] for a negative one. For a `fixed` parameter, it is the range a typed\nvalue may take beyond `display_range`, of either sign with `exploration_by_branch`. Left out\nwhere there is no preset.\n\n`held_by_default` asks a client to start this fitted parameter held at its value, which the\nresearcher may free: SKB's Kane gap, a known input of the material more often than a quantity\ntransport determines."
       },
       "ParseRequest": {
         "properties": {

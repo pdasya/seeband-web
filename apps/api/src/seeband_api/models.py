@@ -85,6 +85,10 @@ class ParameterResponse(BaseModel):
     start and [-upper, -lower] for a negative one. For a `fixed` parameter, it is the range a typed
     value may take beyond `display_range`, of either sign with `exploration_by_branch`. Left out
     where there is no preset.
+
+    `held_by_default` asks a client to start this fitted parameter held at its value, which the
+    researcher may free: SKB's Kane gap, a known input of the material more often than a quantity
+    transport determines.
     """
 
     name: str
@@ -103,6 +107,7 @@ class ParameterResponse(BaseModel):
     bounds_editable: bool
     exploration_bounds: BoundsResponse | None = None
     exploration_by_branch: bool = False
+    held_by_default: bool = False
 
 
 class DegeneracyResponse(BaseModel):
@@ -241,6 +246,7 @@ def _parameter(spec: ParameterSpec) -> ParameterResponse:
         bounds_editable=spec.bounds_editable,
         exploration_bounds=_bounds(spec.exploration_bounds),
         exploration_by_branch=spec.exploration_by_branch,
+        held_by_default=spec.held_by_default,
     )
 
 

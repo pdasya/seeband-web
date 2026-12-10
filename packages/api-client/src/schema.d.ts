@@ -2180,6 +2180,10 @@ export interface components {
          *     start and [-upper, -lower] for a negative one. For a `fixed` parameter, it is the range a typed
          *     value may take beyond `display_range`, of either sign with `exploration_by_branch`. Left out
          *     where there is no preset.
+         *
+         *     `held_by_default` asks a client to start this fitted parameter held at its value, which the
+         *     researcher may free: SKB's Kane gap, a known input of the material more often than a quantity
+         *     transport determines.
          */
         ParameterResponse: {
             /** Name */
@@ -2215,6 +2219,11 @@ export interface components {
              * @default false
              */
             exploration_by_branch?: boolean;
+            /**
+             * Held By Default
+             * @default false
+             */
+            held_by_default?: boolean;
         };
         /**
          * ParseRequest
@@ -2590,7 +2599,7 @@ export interface operations {
                 headers: {
                     /** @example no-cache */
                     "Cache-Control"?: string;
-                    /** @example "6e06aa66c792ed1b9001133c24894c5f" */
+                    /** @example "d6b3795ff23ae8818ffd5896732909d5" */
                     ETag?: string;
                     [name: string]: unknown;
                 };

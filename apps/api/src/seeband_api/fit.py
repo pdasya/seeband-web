@@ -46,6 +46,7 @@ from seeband_api.fit_runner import (
 from seeband_api.fit_worker import run_fit
 from seeband_api.models import BoundsResponse
 from seeband_api.request_checks import (
+    KANE_MODEL,
     MAX_PARAMETERS,
     THREE_BAND_MODEL,
     BandInputs,
@@ -444,6 +445,18 @@ def _check_bounds(body: FitApiRequest, fit_mode: FitMode) -> list[ErrorDetail]:
                         ["bounds", name, "lower"],
                     )
                 )
+    elif body.model == KANE_MODEL:
+        # The model has no result at A = 0 or E_K = 0; the mass and E_F keep their branch.
+        magnitudes = ("A", "kane_gap_ev")
+        for name in magnitudes:
+            if name in body.bounds and body.bounds[name].lower == 0:
+                details.append(
+                    invalid(
+                        "nonpositive_bound",
+                        "Use positive bounds for the amplitude and the Kane gap",
+                        ["bounds", name, "lower"],
+                    )
+                )
     for name in magnitudes:
         if name in body.bounds and body.bounds[name].lower < 0:
             details.append(
@@ -591,6 +604,12 @@ def _to_core_request(body: FitApiRequest, max_points: int) -> tuple[str, FitRequ
     elif body.model == THREE_BAND_MODEL and body.algorithm != "fit-engine-v1":
         details.append(
             invalid("unsupported_algorithm", "Three bands use fit-engine-v1", ["algorithm"])
+        )
+    elif body.model == KANE_MODEL and body.algorithm != "fit-engine-v1":
+        details.append(
+            invalid(
+                "unsupported_algorithm", "The single Kane band uses fit-engine-v1", ["algorithm"]
+            )
         )
     elif (
         body.algorithm == "fit-engine-v1"

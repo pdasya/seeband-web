@@ -52,10 +52,12 @@ def test_lists_both_models_and_all_modes(response: Any) -> None:
     assert [(model["id"], model["name"]) for model in models] == [
         ("spb", "Single parabolic band"),
         ("dpb", "Double parabolic band"),
+        ("skb", "Single Kane band"),
     ]
     assert [[mode["id"] for mode in model["fit_modes"]] for model in models] == [
         ["spb_s", "spb_s_rho", "spb_s_rho_rh"],
         ["dpb_s", "dpb_s_rho", "dpb_s_rho_rh"],
+        ["skb_s", "skb_s_rho", "skb_s_rho_rh"],
     ]
     assert models[0]["default_min_temperature_k"] == 50
     assert models[0]["default_max_temperature_k"] == 800
@@ -112,6 +114,8 @@ def test_mixed_parameters_are_specific_to_resistivity_modes(
     modes: dict[str, dict[str, Any]],
 ) -> None:
     for mode in modes.values():
+        if mode["id"].startswith("skb"):
+            continue  # Acoustic phonons only (#283).
         expected = (
             set()
             if mode["id"].endswith("_s")
