@@ -113,7 +113,11 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
   const diagramResult = tab === "band_diagram" ? diagram.result : null;
   const threeBand = isComposition(selection);
   const compositionList = useMemo(
-    () => compositionBands({ model: selection.model, bands: selection.bands }),
+    () =>
+      compositionBands({
+        model: selection.model,
+        ...(selection.bands === undefined ? {} : { bands: selection.bands }),
+      }),
     [selection.model, selection.bands],
   );
   const bandEdgesK = useMemo(

@@ -485,12 +485,52 @@ function BandRows({
       if (configuration !== null)
         setSelection({ bandConfiguration: configuration });
     } else {
-      setSelection({
-        bands: composition.map((band, at) =>
-          at === index ? { ...band, type } : band,
-        ),
-      });
+      const next = composition.map((band, at) =>
+        at === index ? { ...band, type } : band,
+      );
+      setSelection({ bands: next });
+      if (kane) fillOneType(next);
     }
+  };
+
+  /**
+   * Two Kane + parabolic bands of one type need E_F inside band 1 to have carriers at all: as for
+   * one band, E_F and its custom bounds move to that side.
+   */
+  const fillOneType = (next: readonly CompositionBand[]) => {
+    const [first, second] = next;
+    if (
+      first === undefined ||
+      second === undefined ||
+      first.type !== second.type
+    )
+      return;
+    const state = useSessionStore.getState();
+    const current = models.find(({ id }) => id === state.selection.model);
+    const currentMode = fitModeOf(current, state.selection.fitMode);
+    if (currentMode === undefined) return;
+    const values = parameterValues(
+      currentMode,
+      state.parameters[currentMode.id],
+      state.selection,
+    );
+    const fermi = values.fermi_energy;
+    if (fermi === undefined || fermi === 0) return;
+    const offset = values["b2.edge_offset_k"] ?? 0;
+    // E_F fills a CB above its lower edge, and a VB below its upper one.
+    const fills =
+      first.type === "cb"
+        ? fermi > Math.min(0, offset)
+        : fermi < Math.max(0, offset);
+    if (fills) return;
+    state.setParameter(currentMode.id, "fermi_energy", -fermi);
+    const bounds = state.customBounds[currentMode.id]?.fermi_energy;
+    if (bounds !== undefined)
+      state.setCustomBounds(
+        currentMode.id,
+        "fermi_energy",
+        mirroredBounds(bounds),
+      );
   };
 
   const setValleys = (index: number, value: number) => {
@@ -722,10 +762,16 @@ function ModelControls({ models }: { models: readonly ModelDescription[] }) {
     if (next === undefined || selection.model === id) return;
     const settings = settingsFor(next, saved[id]);
     const to = fitModeOf(next, settings.fitMode);
+    // Kane + parabolic counts E_F and band 2 from band 1, whichever is Kane, and DPB and one band
+    // from their own references, so values of one name would mean another state: it keeps its own.
+    const carry =
+      id !== KANE_PARABOLIC_MODEL && selection.model !== KANE_PARABOLIC_MODEL;
     chooseModel(
       id,
       settings,
-      mode === undefined || to === undefined ? undefined : { from: mode, to },
+      mode === undefined || to === undefined || !carry
+        ? undefined
+        : { from: mode, to },
     );
     // Compositions are the model alone, so the DPB settings stay for a way back.
     if (next.id === THREE_BAND_MODEL || next.id === KANE_PARABOLIC_MODEL)
@@ -814,6 +860,7 @@ export function ModelPanel() {
   const { data, isPending, isError } = useModels();
   const models = data?.models;
   const selected = useSessionStore((state) => state.selection.model);
+  const selectedBands = useSessionStore((state) => state.selection.bands);
   const setSelection = useSessionStore((state) => state.setSelection);
 
   useEffect(() => {
@@ -840,7 +887,7 @@ export function ModelPanel() {
       action={
         selected !== null && (
           <span className="text-[13px] font-semibold text-muted-foreground">
-            {modelLabel(selected)}
+            {modelLabel(selected, selectedBands)}
           </span>
         )
       }

@@ -23,8 +23,15 @@ export function heldOf(
 }
 
 /** The short name the app shows for a model, such as SPB or TPB. */
-export function modelLabel(id: string): string {
-  const known: Record<string, string> = STRINGS.model.modelLabels;
+/** A model's short name; Kane + parabolic names its bands in order, so the Kane one shows. */
+export function modelLabel(
+  id: string,
+  bands?: readonly { shape?: "parabolic" | "kane" }[],
+): string {
+  const labels = STRINGS.model.modelLabels;
+  if (id === "kpb" && bands?.length === 2 && bands[1]?.shape === "kane")
+    return labels.kpbKaneSecond;
+  const known: Record<string, string> = labels;
   return known[id] ?? id.toUpperCase();
 }
 

@@ -141,7 +141,7 @@ export function ResultPanel({ live }: { live: LiveCurves }) {
         );
   const { minTemperatureK: minK, maxTemperatureK: maxK } = selection;
   const subtitle = [
-    model === undefined ? undefined : modelLabel(model.id),
+    model === undefined ? undefined : modelLabel(model.id, selection.bands),
     selection.scattering,
     minK === null || maxK === null
       ? null

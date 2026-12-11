@@ -182,7 +182,8 @@ test("either of two bands can be the Kane band, with finite curves, and three ba
   const label = (text: string) => page.getByText(text, { exact: true });
 
   await shape(page, 2, "Kane").click();
-  await expect(label("SKB + SPB")).toBeVisible();
+  // The label names the bands in order, so it shows which one is Kane.
+  await expect(label("SPB + SKB")).toBeVisible();
   await expect(shape(page, 2, "Kane")).toBeChecked();
   await expect(shape(page, 1, "Parabolic")).toBeChecked();
   await page.getByRole("radio", { name: "S + ρ + RH", exact: true }).click();
@@ -206,6 +207,7 @@ test("either of two bands can be the Kane band, with finite curves, and three ba
   await shape(page, 1, "Kane").click();
   await expect(shape(page, 1, "Kane")).toBeChecked();
   await expect(shape(page, 2, "Parabolic")).toBeChecked();
+  await expect(label("SKB + SPB")).toBeVisible();
   await page
     .getByRole("radiogroup", { name: "Band 2 type" })
     .getByRole("radio", { name: "VB", exact: true })
@@ -217,6 +219,15 @@ test("either of two bands can be the Kane band, with finite curves, and three ba
       { type: "vb", valleys: 1, shape: "parabolic" },
     ]);
   await expectCurves(page);
+
+  // Two CB bands: E_F moves into band 1, so the curves stay.
+  for (const band of ["Band 1 type", "Band 2 type"])
+    await page
+      .getByRole("radiogroup", { name: band })
+      .getByRole("radio", { name: "CB", exact: true })
+      .click();
+  await expectCurves(page);
+  await expect(page.getByRole("alert")).toHaveCount(0);
 
   // Three bands have no shape choice.
   await bands(page, 3);
