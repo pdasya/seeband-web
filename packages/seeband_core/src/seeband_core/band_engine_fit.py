@@ -93,10 +93,17 @@ ENERGIES = ("fermi_energy", "band_gap", "band_offset_k")
 
 
 def fit_on_engine(
-    request: FitRequest, fit_mode: FitMode, on_iteration: IterationCallback | None = None
+    request: FitRequest,
+    fit_mode: FitMode,
+    on_iteration: IterationCallback | None = None,
+    *,
+    quantities: Sequence[Quantity] | None = None,
+    profile_offsets: bool = True,
 ) -> FitResult:
     """Fit `request` with `fit-engine-v1`. `fit_mode` holds this scattering's parameters, as
-    `fit_verified` takes it, and `_BandModel._check_fit` has passed."""
+    `fit_verified` takes it, and `_BandModel._check_fit` has passed. `quantities`, a subset of the
+    mode's, fits only those, with the mode's model, as a two-step fit's S step does;
+    `profile_offsets` False leaves out the band offsets' χ² profiles."""
     dpb = fit_mode.id.startswith("dpb")
     if dpb and request.explicit_bands is None:
         raise ValueError("fit-engine-v1 fits DPB in the explicit parameterization only")
@@ -119,7 +126,7 @@ def fit_on_engine(
         if not (np.isfinite(limits.lower) and np.isfinite(limits.upper)):
             raise ValueError(f"The bounds of {name} must be finite")
     data: dict[Quantity, tuple[np.ndarray, np.ndarray]] = {}
-    for q in fit_mode.quantities:
+    for q in fit_mode.quantities if quantities is None else quantities:
         m = request.measurements[q]
         order = np.argsort(m.temperature_k, kind="stable")
         data[q] = (
@@ -129,6 +136,7 @@ def fit_on_engine(
     fit = _BandEngineFit(
         request, fit_mode, request.scattering, dict(request.start), free, bounds, data
     )
+    fit.profile_offsets = profile_offsets
     try:
         return fit.run(on_iteration)
     except CallbackFailed as failed:
@@ -311,6 +319,17 @@ class _BandEngineFit(EngineFit):
             moves.append((("B",), {"D": 1.0, "B": 1.0}))
         return moves
 
+    def profile_bounds(self, name: str) -> Bounds:
+        """Two bands of one type with equal valleys: the profile of the offset stays on the
+        canonical side of 0, as the search does, since the other side is the same fit relabelled."""
+        bound = self.bounds[name]
+        if name != "band_offset_k" or not self.canonical_labelling():
+            return bound
+        assert self.explicit is not None
+        if self.explicit.band_configuration == "vb_vb":
+            return Bounds(bound.lower, min(bound.upper, 0.0))
+        return Bounds(max(bound.lower, 0.0), bound.upper)
+
     def canonical_labelling(self) -> bool:
         return self._swappable and self.request.band_1_degeneracy == self.request.band_2_degeneracy
 
@@ -435,13 +454,18 @@ class _BandEngineFit(EngineFit):
         )
 
 
-# The band parameters of an explicit DPB fit that S alone sets in a two-step fit (desktop SeeBand's
-# order): the second step holds them and fits the scattering and normalisation to the rest.
+# The band parameters of an explicit DPB fit that S sets in a two-step fit (desktop SeeBand's
+# order): S fits them with equal scattering in both bands, then the mode's quantities fit the others
+# with these held. S cannot tell band 2's distance from its weight (m₂/m₁ and B trade off), so the
+# S step fixes the weight as the S-only mode does; desktop SeeBand does much the same with B bound
+# to 0.9–1.1. One pass: alternating the steps with B free drifts along that trade-off.
 BAND_PARAMETERS = ("mass_ratio", "band_offset_k", "fermi_energy")
 TWO_STEP_MODES = ("dpb_s_rho", "dpb_s_rho_rh")
-# The share of the budget the S step may use; the second step has the rest.
-SEEBECK_STEP_SHARE = 0.4
-# Worse statuses first: a two-step fit has the worse of its two steps' statuses.
+# The band weights of the S step for every law but ionized impurities (`fit_in_two_steps`).
+EQUAL_WEIGHTS = {"B": 1.0, "G": 1.0, "C": 1.0, "D": 1.0}
+# The share of the budget the first S step may use.
+SEEBECK_STEP_SHARE = 0.3
+# Worse statuses first: a two-step fit has the worse of its last steps' statuses.
 _STATUS_ORDER = (
     "failed",
     "stopped",
@@ -458,136 +482,186 @@ def fit_in_two_steps(
     request: FitRequest,
     on_iteration: IterationCallback | None = None,
 ) -> FitResult:
-    """An explicit DPB S + ρ (+ R_H) fit on the engine as desktop SeeBand does it: S alone sets
-    `BAND_PARAMETERS`, then the mode's other quantities set the remaining parameters with those
-    held. The result has the S step's values, statuses, errors and profiles for the band
-    parameters and the second step's for the others; its status is the worse of the two. The
-    S step's iterations reach `on_iteration` as the quick pass, each with the second step's start
-    values for the parameters S does not fit, so that every curve can be drawn."""
-    first, _ = model._mode_and_scattering("dpb_s", request.scattering, request.explicit_bands)
-    specs = {spec.name for spec in first.parameters_for(request.scattering)}
-    fitted = {
-        spec.name for spec in first.parameters_for(request.scattering) if spec.role == "fitted"
-    }
-    second = model._request_mode(request.fit_mode, request.explicit_bands)
-    rest = {
-        spec.name
-        for spec in second.parameters_for(request.scattering)
-        if spec.role == "fitted" and spec.name not in BAND_PARAMETERS
-    } - request.held
-    if not (fitted & set(BAND_PARAMETERS)) - request.held or not rest:
-        # With every band parameter held, or nothing else left to fit, one step is the fit.
+    """An explicit DPB S + ρ (+ R_H) fit on the engine in desktop SeeBand's order, in one pass.
+    The S step fits `BAND_PARAMETERS` to S alone with the mode's own model and equal scattering in
+    both bands (`EQUAL_WEIGHTS`, the S-only mode's assumption; ionized impurities keep the start's
+    B), every other parameter held. The second step fits the other parameters to all of the mode's
+    quantities, S included, with the band parameters held, from the request's start; where it
+    moves B, C or D away from equal weights, the S curve it ends with differs from the S step's,
+    which the S residuals show.
+
+    The result has the S step's values, statuses, errors and profiles for the band parameters and
+    the second step's for the others, which are conditional on the band parameters
+    (`EngineReport.conditional_on`); its status is the worse of the two steps'. S steps reach
+    `on_iteration` as the quick pass, labelled "S:" and carrying every parameter."""
+    from seeband_core.band_models import _fitted_names
+    from seeband_core.explicit_transport import reuse_explicit_potentials
+
+    fit_mode, _ = model._mode_and_scattering(
+        request.fit_mode, request.scattering, request.explicit_bands
+    )
+    fitted = set(_fitted_names(fit_mode, request.scattering))
+    band = [n for n in BAND_PARAMETERS if n in fitted and n not in request.held]
+    rest = [n for n in fitted if n not in BAND_PARAMETERS and n not in request.held]
+    if not band:
+        # Nothing for S to set: one fit of the other parameters is the fit.
         return model.fit(replace(request, band_parameters_from="joint"), on_iteration)
     budget = DEFAULT_BUDGET_S if request.budget_s is None else float(request.budget_s)
-    step_1 = replace(
-        request,
-        fit_mode="dpb_s",
-        measurements={"seebeck": request.measurements["seebeck"]},
-        start={n: v for n, v in request.start.items() if n in specs},
-        bounds={n: b for n, b in request.bounds.items() if n in fitted},
-        held=frozenset(request.held & fitted),
-        relative_errors=None
-        if request.relative_errors is None
-        else {q: e for q, e in request.relative_errors.items() if q == "seebeck"},
-        error_scales=None
-        if request.error_scales is None
-        else {q: e for q, e in request.error_scales.items() if q == "seebeck"},
-        measured_points=None
-        if request.measured_points is None
-        else {q: n for q, n in request.measured_points.items() if q == "seebeck"},
-        budget_s=SEEBECK_STEP_SHARE * budget,
-        band_parameters_from="joint",
-    )
     began = time.monotonic()
-    count = [0, 0]  # the S step's iterations, the last one reported in this step
+    counted = [0, 0.0]  # iterations and seconds of the steps before this one
 
-    def relay_first(update: IterationUpdate) -> None:
-        assert on_iteration is not None
-        count[0] = max(count[0], update.iteration)
-        on_iteration(
-            replace(
+    def relay(label: str | None, offset: tuple[int, float]) -> IterationCallback | None:
+        if on_iteration is None:
+            return None
+        callback = on_iteration
+
+        def forward(update: IterationUpdate) -> None:
+            moved = replace(
                 update,
-                parameters=dict(request.start) | dict(update.parameters),
-                stage="quick",
-                start=f"S:{update.start}",
+                iteration=offset[0] + update.iteration,
+                elapsed_s=None if update.elapsed_s is None else offset[1] + update.elapsed_s,
             )
+            counted[0] = max(counted[0], moved.iteration)
+            if label is not None:
+                moved = replace(moved, stage="quick", start=f"{label}{update.start}")
+            callback(moved)
+
+        return forward
+
+    def left() -> float:
+        return max(budget - (time.monotonic() - began), 0.0)
+
+    def s_step(values: Mapping[str, float], first: bool, final: bool) -> FitResult:
+        held_here = frozenset(request.held | set(rest))
+        step = replace(
+            request,
+            start=dict(values),
+            held=held_here,
+            bounds={n: b for n, b in request.bounds.items() if n in band},
+            relative_errors=_only_seebeck(request.relative_errors),
+            error_scales=_only_seebeck(request.error_scales),
+            measured_points=_only_seebeck(request.measured_points),
+            budget_s=max(SEEBECK_STEP_SHARE * budget if first else left(), 1e-3),
+            starts=request.starts if first else 0,
+            band_parameters_from="joint",
         )
+        with reuse_explicit_potentials():
+            return fit_on_engine(
+                step,
+                fit_mode,
+                relay("S:", (int(counted[0]), time.monotonic() - began)),
+                quantities=("seebeck",),
+                profile_offsets=final,
+            )
 
-    result_1 = model.fit(step_1, None if on_iteration is None else relay_first)
-    if result_1.status in ("failed", "stopped"):
-        return replace(result_1, parameters=dict(request.start) | dict(result_1.parameters))
-    hold = tuple(n for n in BAND_PARAMETERS if n in fitted and n not in request.held)
-    left = max(budget - (time.monotonic() - began), 1.0)
-    step_2 = replace(
-        request,
-        start=dict(request.start) | {n: float(result_1.parameters[n]) for n in hold},
-        held=frozenset(request.held | set(hold)),
-        bounds={n: b for n, b in request.bounds.items() if n not in hold},
-        budget_s=left,
-        band_parameters_from="joint",
-    )
+    def other_step(values: Mapping[str, float], first: bool) -> FitResult:
+        step = replace(
+            request,
+            start=dict(values),
+            held=frozenset(request.held | set(band)),
+            bounds={n: b for n, b in request.bounds.items() if n not in band},
+            budget_s=max(left(), 1e-3),
+            starts=request.starts if first else 0,
+            band_parameters_from="joint",
+        )
+        with reuse_explicit_potentials():
+            return fit_on_engine(
+                step, fit_mode, relay(None, (int(counted[0]), time.monotonic() - began))
+            )
 
-    def relay_second(update: IterationUpdate) -> None:
-        assert on_iteration is not None
-        on_iteration(replace(update, iteration=count[0] + update.iteration))
+    values = dict(request.start)
+    # Equal scattering in both bands for the S step, as the S-only mode assumes: B = G = 1 and,
+    # for acPhDis, C = D (whose factors then cancel between the bands). Ionized impurities keep the
+    # start's B, the S-only mode's manual weight.
+    weights = {} if request.scattering == "ionized" else EQUAL_WEIGHTS
+    s_result = s_step(values | {n: v for n, v in weights.items() if n in values}, True, True)
+    if s_result.status in ("failed", "stopped") or not rest:
+        return _two_step_result(request, s_result, None, band)
+    values |= {n: float(s_result.parameters[n]) for n in band}
+    other = other_step(values, first=True)
+    return _two_step_result(request, s_result, other, band)
 
-    result_2 = model.fit(step_2, None if on_iteration is None else relay_second)
-    if result_2.status == "failed":
-        return result_2
-    status = min(
-        (result_1.status, result_2.status),
-        key=lambda s: _STATUS_ORDER.index(s) if s in _STATUS_ORDER else 0,
-    )
-    statuses = dict(result_2.parameter_status) | {
-        n: result_1.parameter_status[n] for n in hold if n in result_1.parameter_status
+
+def _only_seebeck[V](mapping: Mapping[Quantity, V] | None) -> dict[Quantity, V] | None:
+    return None if mapping is None else {q: v for q, v in mapping.items() if q == "seebeck"}
+
+
+def _two_step_result(
+    request: FitRequest,
+    s_result: FitResult,
+    other: FitResult | None,
+    band: Sequence[str],
+) -> FitResult:
+    """One result from a two-step fit's last S step and last other step (`fit_in_two_steps`)."""
+    if other is None or other.status in ("failed", "stopped"):
+        base = s_result if other is None else other
+        failed = s_result.status in ("failed", "stopped") or other is not None
+        if failed:
+            return replace(
+                base,
+                parameters=dict(request.start)
+                | (dict(base.parameters) if base.status != "failed" else {}),
+                held=tuple(sorted(request.held)),
+            )
+        # Nothing but the band parameters to fit: the S step is the fit.
+        return replace(s_result, held=tuple(sorted(request.held)))
+    statuses = [s_result.status, other.status]
+    status = min(statuses, key=lambda s: _STATUS_ORDER.index(s) if s in _STATUS_ORDER else 0)
+    parameters = dict(other.parameters) | {n: float(s_result.parameters[n]) for n in band}
+    parameter_status = dict(other.parameter_status) | {
+        n: s_result.parameter_status[n] for n in band if n in s_result.parameter_status
     }
-    errors = dict(result_2.parameter_errors) | {
-        n: e for n, e in result_1.parameter_errors.items() if n in hold
+    errors = {n: e for n, e in other.parameter_errors.items() if n not in band} | {
+        n: e for n, e in s_result.parameter_errors.items() if n in band
     }
     at_bounds = tuple(
-        dict.fromkeys((*(n for n in result_1.at_bounds if n in hold), *result_2.at_bounds))
-    )
-    diagnostics = result_2.diagnostics
-    if diagnostics is not None:
-        first_diagnostics = result_1.diagnostics
-        engine = diagnostics.engine
-        first_engine = None if first_diagnostics is None else first_diagnostics.engine
-        unidentified = tuple(
-            dict.fromkeys(
-                (
-                    *(
-                        n
-                        for n in (first_diagnostics.unidentified if first_diagnostics else ())
-                        if n in hold
-                    ),
-                    *diagnostics.unidentified,
-                )
+        dict.fromkeys(
+            (
+                *(n for n in s_result.at_bounds if n in band),
+                *(n for n in other.at_bounds if n not in band),
             )
         )
+    )
+    diagnostics = other.diagnostics
+    first = s_result.diagnostics
+    if diagnostics is not None:
+        engine = diagnostics.engine
+        first_engine = None if first is None else first.engine
         if engine is not None:
             engine = replace(
                 engine,
                 band_parameters_from="seebeck",
                 seebeck_step=first_engine,
-                profiles=dict(first_engine.profiles if first_engine is not None else {})
-                | dict(engine.profiles),
+                profiles=dict(first_engine.profiles if first_engine is not None else {}),
+                conditional_on=tuple(band),
             )
+        unidentified = tuple(
+            dict.fromkeys(
+                (
+                    *(n for n in (first.unidentified if first else ()) if n in band),
+                    *(n for n in diagnostics.unidentified if n not in band),
+                )
+            )
+        )
         diagnostics = replace(
             diagnostics,
             engine=engine,
             unidentified=unidentified,
+            termination=f"S step: {first.termination if first else 'none'};"
+            f" other step: {diagnostics.termination}",
             stage_consistent=diagnostics.stage_consistent
-            and (first_diagnostics is None or first_diagnostics.stage_consistent),
+            and (first is None or first.stage_consistent),
         )
-    message = result_2.message if result_2.status == status else result_1.message
-    if status == "not_determined" and message is None:
-        message = "Parameters not uniquely determined"
+    messages = [m for m in (s_result.message, other.message) if m]
+    if status == "not_determined" and not messages:
+        messages.append("Parameters not uniquely determined")
     return replace(
-        result_2,
+        other,
+        parameters=parameters,
         status=status,
-        message=message,
+        message=". ".join(dict.fromkeys(messages)) or None,
         parameter_errors=errors,
-        parameter_status=statuses,
+        parameter_status=parameter_status,
         at_bounds=at_bounds,
         held=tuple(sorted(request.held)),
         diagnostics=diagnostics,

@@ -129,9 +129,10 @@ class FitApiRequest(BandInputs):
     residual runs per quantity, the start counts, other minima within the stated Δχ², and for each
     band offset that is not fully identified the range of values within that Δχ² from its χ²
     profile, which takes up to 20 s more of the budget. `band_parameters_from` `seebeck` fits an
-    explicit DPB S + ρ or S + ρ + R_H on the engine in two steps, as desktop SeeBand does: S alone
-    sets m₂/m₁, the band offset and E_F (their statuses, errors and profiles come from that step),
-    then the other quantities set the rest with those held; `joint`, the default, fits every
+    explicit DPB S + ρ or S + ρ + R_H on the engine in two steps, in desktop SeeBand's order: S
+    alone sets m₂/m₁, the band offset and E_F with both bands scattering alike (B = G = 1, C = D;
+    ionized impurities keep the start's B), and their statuses, errors and profiles come from that
+    step; then all quantities set the rest with those held; `joint`, the default, fits every
     quantity at once, and is the only choice for other fits. Other
     algorithms take none of these but `measured_points`. A fit on the engine has no stability
     diagnostics."""

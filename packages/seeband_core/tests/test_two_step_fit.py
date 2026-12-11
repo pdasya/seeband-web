@@ -71,34 +71,127 @@ def _request(mode: str = "dpb_s_rho", **changes) -> FitRequest:
     return dataclasses.replace(request, **changes)
 
 
-def test_the_bands_come_from_s_alone_and_the_rest_from_the_other_quantities():
+def test_the_bands_are_the_s_fit_at_the_start_values_of_the_others():
     model = registry.get("dpb")
-    result = model.fit(_request())
-    alone = model.fit(
-        dataclasses.replace(
-            _request(),
-            fit_mode="dpb_s",
-            measurements={"seebeck": _request().measurements["seebeck"]},
-            start={n: v for n, v in _request().start.items() if n in (*BAND, "m1")},
-            bounds={n: BOUNDS[n] for n in BAND},
-            budget_s=24.0,
-            band_parameters_from="joint",
-        )
-    )
-    for name in BAND:
-        assert result.parameters[name] == pytest.approx(alone.parameters[name], rel=1e-9), name
-        assert result.parameter_status[name] == alone.parameter_status[name], name
+    request = _request()
+    result = model.fit(request)
     engine = result.diagnostics.engine
     assert engine.band_parameters_from == "seebeck"
+    assert engine.conditional_on == BAND
     assert engine.seebeck_step is not None
-    assert engine.seebeck_step.chi2 == pytest.approx(alone.diagnostics.engine.chi2)
-    # The second step fitted A and B with the bands held; nothing is reported held but m1's own.
+    from seeband_core.band_engine_fit import fit_on_engine
+
+    fit_mode, _ = model._mode_and_scattering("dpb_s_rho", "acPh", VB_CB)
+    s_alone = fit_on_engine(
+        dataclasses.replace(
+            request,
+            held=frozenset({"A", "B"}),
+            bounds={n: BOUNDS[n] for n in BAND},
+            band_parameters_from="joint",
+            budget_s=18.0,
+        ),
+        fit_mode,
+        quantities=("seebeck",),
+    )
+    for name in BAND:
+        assert result.parameters[name] == pytest.approx(s_alone.parameters[name], rel=1e-6), name
+        assert result.parameter_status[name] == s_alone.parameter_status[name], name
+    # Nothing is reported held but what the user held.
     assert result.held == ()
     assert result.parameter_status["A"] not in ("held", "did_not_move")
     joint = model.fit(_request(band_parameters_from="joint"))
     # The joint fit lets ρ move the bands, so it ends elsewhere with a lower χ².
     assert joint.diagnostics.engine.chi2 < engine.chi2
     assert joint.parameters["band_offset_k"] != pytest.approx(result.parameters["band_offset_k"])
+
+
+def test_the_s_step_is_the_s_only_fit_at_equal_band_weights():
+    # Whatever B and C, D the user starts from, the S step assumes equal scattering in both
+    # bands, as the S-only mode does, so it gives the S-only fit's bands.
+    model = registry.get("dpb")
+    curves = (
+        registry.get("dpb")
+        .calculate(
+            CurveRequest(
+                "dpb_s_rho",
+                TRUTH | {"B": 0.3, "C": 0.2, "D": 20.0},
+                float(T[0]),
+                float(T[-1]),
+                len(T),
+                "acPhDis",
+                explicit_bands=VB_CB,
+            )
+        )
+        .curves
+    )
+    data = {q: Measurement(T, curves[CURVE_NAMES[q]]) for q in ("seebeck", "resistivity")}
+    start = TRUTH | {"mass_ratio": 1.6, "band_offset_k": 2600.0, "fermi_energy": -260.0}
+    result = model.fit(
+        FitRequest(
+            "dpb_s_rho",
+            data,
+            start | {"B": 0.5, "C": 3.0, "D": 0.1},
+            BOUNDS | {"C": Bounds(1e-3, 1e3), "D": Bounds(1e-3, 1e3)},
+            "acPhDis",
+            explicit_bands=VB_CB,
+            algorithm="fit-engine-v1",
+            starts=2,
+            budget_s=60.0,
+            band_parameters_from="seebeck",
+        )
+    )
+    alone = model.fit(
+        FitRequest(
+            "dpb_s",
+            {"seebeck": data["seebeck"]},
+            {n: start[n] for n in (*BAND, "m1")},
+            {n: BOUNDS[n] for n in BAND},
+            "acPhDis",
+            explicit_bands=VB_CB,
+            algorithm="fit-engine-v1",
+            starts=2,
+            budget_s=18.0,
+        )
+    )
+    for name in BAND:
+        assert result.parameters[name] == pytest.approx(alone.parameters[name], rel=1e-5), name
+
+
+def test_ionized_s_step_keeps_the_start_weight():
+    truth = TRUTH | {"B": 0.2}
+    curves = (
+        registry.get("dpb")
+        .calculate(
+            CurveRequest(
+                "dpb_s_rho",
+                truth,
+                float(T[0]),
+                float(T[-1]),
+                len(T),
+                "ionized",
+                explicit_bands=VB_CB,
+            )
+        )
+        .curves
+    )
+    data = {q: Measurement(T, curves[CURVE_NAMES[q]]) for q in ("seebeck", "resistivity")}
+    start = truth | {"mass_ratio": 1.6, "band_offset_k": 2600.0, "fermi_energy": -260.0}
+    result = registry.get("dpb").fit(
+        FitRequest(
+            "dpb_s_rho",
+            data,
+            start,
+            BOUNDS | {"B": Bounds(1e-4, 1e4)},
+            "ionized",
+            explicit_bands=VB_CB,
+            algorithm="fit-engine-v1",
+            starts=4,
+            budget_s=60.0,
+            band_parameters_from="seebeck",
+        )
+    )
+    for name in BAND:
+        assert result.parameters[name] == pytest.approx(truth[name], rel=1e-3, abs=0.5), name
 
 
 def test_s_rho_r_h_also_holds_only_the_band_parameters():

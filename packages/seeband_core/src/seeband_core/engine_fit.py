@@ -235,6 +235,15 @@ class EngineFit:
         del values
         return ()
 
+    # Whether a result reports the χ² profiles of its band offsets (`profiled`); a caller that
+    # refits the same problem again, such as a two-step fit's rounds, can leave them to the last.
+    profile_offsets: bool = True
+
+    def profile_bounds(self, name: str) -> Bounds:
+        """The interval a profile of `name` scans: its bounds, or less where the model's canonical
+        labelling keeps the search to one side."""
+        return self.bounds[name]
+
     # A subset fit's name in the iteration feed (`subsets`).
     label: str = ""
 
@@ -527,15 +536,23 @@ class EngineFit:
         # A band offset the data do not pin down gets the range of values they allow, from its χ²
         # profile under the best solution's errors, within the same Δχ² as the alternatives.
         delta_chi2 = ALTERNATIVE_DELTA_CHI2 * max(1.0, best.chi2 / max(outcome.dof, 1))
-        profile_deadline = min(began + self.options.budget_s, time.monotonic() + PROFILE_BUDGET_S)
-        seeds = tuple((dict(a.values), a.chi2) for a in outcome.alternatives)
-        profiles = {
-            n: self._profile(
-                n, values, best.chi2, delta_chi2, sigma, weight, seeds, profile_deadline
-            )
+        profiled = [
+            n
             for n in self.profiled()
-            if n in self.free and (n in undetermined or n in weak)
-        }
+            if self.profile_offsets and n in self.free and (n in undetermined or n in weak)
+        ]
+        # Each profile has its share of the time, so a first one cannot use all of it.
+        profile_end = min(began + self.options.budget_s, time.monotonic() + PROFILE_BUDGET_S)
+        seeds = tuple((dict(a.values), a.chi2) for a in outcome.alternatives)
+        profiles: dict[str, ProfileRange] = {}
+        for i, n in enumerate(profiled):
+            share = (profile_end - time.monotonic()) / (len(profiled) - i)
+            profiles[n] = self._profile(
+                n, values, best.chi2, delta_chi2, sigma, weight, seeds, time.monotonic() + share
+            )
+        missed_minimum = [
+            n for n, p in profiles.items() if p.lower_chi2 < best.chi2 - 1e-6 * (1.0 + best.chi2)
+        ]
         final = self.residuals(values)
         residuals = {
             q: ResidualDiagnostics(
@@ -615,6 +632,11 @@ class EngineFit:
             "budget_reached": "The time budget ran out; this is the best point reached",
         }
         message = messages.get(status)
+        if missed_minimum:
+            missed = (
+                "The scan of a band offset found a lower χ² than the fit: a better minimum exists"
+            )
+            message = f"{message}. {missed}" if message else missed
         if (outcome.budget_reached or subsets_cut) and status != "budget_reached":
             cut = "Some starts were not refined within the time budget; a better minimum may exist"
             message = f"{message}. {cut}" if message else cut
@@ -706,7 +728,7 @@ class EngineFit:
         goes on out from the furthest of them, or from the best, holding `name` at each point and
         refitting every other free parameter from the previous point."""
         rest = [n for n in self.free if n != name]
-        bound = self.bounds[name]
+        bound = self.profile_bounds(name)
         scale = self.energy_floor
 
         def whitened(parameters: Mapping[str, float]) -> np.ndarray:

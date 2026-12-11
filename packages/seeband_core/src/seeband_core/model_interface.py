@@ -424,9 +424,10 @@ class FitRequest:
     error ε of each quantity (a quantity left out takes its default, see `fit_engine`), the time
     budget shared by all starts in seconds, the number of Latin-hypercube starts and their seed.
     None takes the engine's defaults. `band_parameters_from` "seebeck" fits an explicit DPB
-    S + ρ or S + ρ + R_H on the engine in two steps, as desktop SeeBand does: S alone sets the
-    band parameters (m₂/m₁, the band offset and E_F), then the other quantities set the rest with
-    those held; "joint" fits every quantity at once. Other fits take "joint" only.
+    S + ρ or S + ρ + R_H on the engine in two steps, in desktop SeeBand's order: S alone sets the
+    band parameters (m₂/m₁, the band offset and E_F) with both bands scattering alike, then all
+    quantities set the rest with those held (`band_engine_fit.fit_in_two_steps`); "joint" fits
+    every quantity at once. Other fits take "joint" only.
     `measured_points` gives, for interpolated data, how many
     measured points each quantity has in the fit range: the fit then counts that quantity as that
     many points, not as the interpolated ones, which are not independent measurements.
@@ -654,9 +655,11 @@ class ProfileRange:
     each value of `points` and every other free parameter refitted there, χ² under the error model
     of the best solution. `lower` and `upper` are the furthest values on each side of the best
     whose χ² stays within `threshold` (the report's `delta_chi2`) of the best. Each side's limit
-    says why it ends: `chi2` where χ² rises past the threshold, `bound` at the parameter's bound
-    with χ² still within it, `domain` where the model has no result further out and `budget` where
-    the time for the profile ran out; past a side that is not `chi2`, the data may allow more.
+    says why it ends: `chi2` where χ² rises past the threshold; `bound` at the parameter's bound,
+    or at 0 for two bands of one type with equal valleys, whose other side is the same fit
+    relabelled, with χ² still within it, so the data allow more than the bound lets the fit reach;
+    `domain` where the model has no result further out and `budget` where the time for the profile
+    ran out, so the scan stopped there and says nothing of what lies beyond.
     `points` holds each value held and its χ², in core units, in increasing value. Each side
     steps out from the furthest of the best and the alternatives within the threshold, refitting
     from the previous point, so it can miss a lower minimum elsewhere: its range is the least the
@@ -697,9 +700,12 @@ class EngineReport:
     parameter in `varies_between_minima`, the range over the best and the alternatives, in place of
     its standard error, which `parameter_errors` then leaves out. `profiles` gives, for each band
     offset that is not fully identified, the range of values the data allow (`ProfileRange`).
-    `band_parameters_from` "seebeck" says the band parameters came from a first fit of S alone,
-    whose report is `seebeck_step`; χ², alternatives and errors here are then the second step's,
-    with those parameters held, and `profiles` the first step's.
+    `band_parameters_from` "seebeck" says the band parameters came from S, in a two-step fit: an
+    S step (band parameters free, both bands scattering alike) and then a step on all of the
+    mode's quantities (the others free, the band parameters held). `seebeck_step` is the S step's
+    report and `profiles` its band-offset profiles, conditional on equal scattering; χ²,
+    alternatives and errors here are the second step's, conditional on the band parameters named
+    in `conditional_on`.
     """
 
     error_model: Literal["relative", "absolute"]
@@ -730,6 +736,7 @@ class EngineReport:
     profiles: Mapping[str, ProfileRange] = field(default_factory=dict)
     band_parameters_from: BandParametersFrom = "joint"
     seebeck_step: "EngineReport | None" = None
+    conditional_on: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

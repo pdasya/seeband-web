@@ -747,7 +747,7 @@ export const STRINGS = {
       unknown: "Unknown",
       provenance: (algorithm: string) => `Fitting method: ${algorithm}`,
       bandsFromSeebeck:
-        "Two steps: m₂/m₁, Δ and E_F from S alone, then the other parameters with those held",
+        "Two steps: m₂/m₁, Δ and E_F from S alone with both bands scattering alike, then the other parameters with those held",
     },
     diagnostics: {
       title: "Numerical diagnostics",

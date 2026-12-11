@@ -156,14 +156,18 @@ are:
   and D, the crossover temperatures divided by 300 K;
 - $m_1$, the density-of-states mass of band 1, which only $R_H$ sets; it is the single-valley mass when $N_1 = 1$.
 
-In S + ρ and S + ρ + $R_H$, the fit runs in two steps, as desktop SeeBand does.
-S alone sets $m_2/m_1$, $E_g$ and $E_F$ first. Then ρ (and $R_H$) set the
-other parameters with those three held. S depends on the band structure and
-little on how strongly carriers scatter, while ρ also carries grain
-boundaries, porosity and contacts, so ρ alone never moves the gap. The
-parameter table gives the three band parameters the status and error of the
-S step. The live feed shows the S step as the quick pass. The results file
-says when a fit ran in two steps.
+In S + ρ and S + ρ + $R_H$, the fit runs in two steps, in desktop SeeBand's
+order. First, S alone sets $m_2/m_1$, $E_g$ and $E_F$, assuming both bands
+scatter alike (B = 1, and for mixed scattering the same C and D; with ionized
+impurities, the B you set), as the S-only mode does; S cannot tell how far band 2 is from how strongly it conducts, so
+something has to fix that. Then ρ (and $R_H$) set A, B, C and D, with S still in
+the fit and the three band parameters held. ρ can thus change B, C and D but
+never the gap. Where it moves B, C or D far from equal scattering, the S curve
+fits less well than in the first step, which its RMSE shows. The parameter
+table gives the band parameters the status, error and range of the S step;
+the errors of the others assume those band parameters. The live feed shows
+the S step as the quick pass, and the results file says when a fit ran in two
+steps.
 
 Choose the scattering mechanism under **Scattering**: acoustic phonons, alloy
 disorder, their combination **Acoustic phonons + alloy disorder (acPhDis)**,
@@ -322,8 +326,10 @@ solutions". A band offset (Δ in DPB, the band edges in TPB) that the data do no
 fully determine shows instead the range of values they allow: the engine holds
 the offset at a series of values, refits every other free parameter at each,
 and keeps those whose χ² stays within the same Δχ² of the best. An end marked
-"≤" or "≥" is where that scan stopped at the bound (or outside the model's
-domain, or out of time) with χ² still within it, so the data allow even more.
+"≤" or "≥" is where the scan stopped with χ² still within it: at the offset's
+bound, where the data allow even more than the bound lets the fit reach, or
+outside the model's domain or out of time, where it says nothing of what lies
+beyond. In a two-step fit the range is that of the S step.
 **Other solutions** puts the best solution beside every other
 minimum the search found within its Δχ², which χ² alone does not rule out. A
 parameter is shaded where it differs from the best by more than twice its
