@@ -200,3 +200,27 @@ def test_the_joint_fit_recovers_a_kane_valence_band_and_a_heavy_one():
     for name in bounds:
         assert result.parameters[name] == pytest.approx(truth[name], rel=1e-4), name
     assert result.parameter_status["kane_gap_ev"] == "held"
+
+
+@pytest.mark.parametrize("gap_ev", [0.3, 0.0])
+def test_a_wide_gap_intrinsic_composition_takes_the_fast_solve(gap_ev, monkeypatch):
+    # n and p both underflow at 10 K across a 20000 K gap; the fast solve must still certify its
+    # root (in logs) rather than fall back to the slow one at every temperature.
+    composition = BandComposition(
+        (
+            ParabolicBand("b1", "vb", 1, kane_gap_ev=gap_ev),
+            ParabolicBand("b2", "cb", 1, edge_offset_k=20000.0, mass_ratio=1.5),
+        ),
+        10000.0,
+        0.3,
+    )
+    temperatures = np.linspace(10.0, 600.0, 200)
+    exact = chemical_potentials(composition, temperatures)
+    from seeband_core import band_composition
+
+    def no_fallback(self):
+        raise AssertionError("the fast solve fell back")
+
+    monkeypatch.setattr(band_composition._ChargeBalance, "solve", no_fallback)
+    fast = chemical_potentials(composition, temperatures, fast=True)
+    np.testing.assert_allclose(fast.mu_k, exact.mu_k, atol=1e-8)

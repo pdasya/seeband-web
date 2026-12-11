@@ -206,8 +206,8 @@ def _weight_issue(mode_ids: tuple[str, ...]) -> KnownIssue:
         curve_kinds=_ALL_KINDS,
         affects_fit=True,
         explanation="The Kane and parabolic bands are weighed by one constant factor b₂, which "
-        "a physicist has not confirmed. On p-PbSe no constant weight reproduced the "
-        "high-temperature Hall downturn.",
+        "a physicist has not confirmed. On p-PbSe, with the gap and masses fixed at published "
+        "values, no constant weight reproduced the high-temperature Hall downturn.",
     )
 
 
@@ -562,7 +562,15 @@ class _EngineFit(EngineFit):
         if not far[0]:
             return []
         shift = -float(composition.signs[0]) * DISTANT_BAND_PUSH * self.energy_floor
-        relative = ("b1.mass_me", "b2.mass_ratio", "b2.weight", "A", GAP)
+        # E_K is absolute: it moves with band 1 only when band 1 is the Kane band.
+        kane_first = self.structure is not None and self.structure.shapes[0] == "kane"
+        relative = (
+            "b1.mass_me",
+            "b2.mass_ratio",
+            "b2.weight",
+            "A",
+            *((GAP,) if kane_first else ()),
+        )
         names = tuple(n for n in (*_ENERGIES, *relative) if n in self.free)
         return [(names, {n: float(values[n]) + shift for n in _ENERGIES})]
 

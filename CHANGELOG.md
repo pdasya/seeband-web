@@ -12,6 +12,12 @@
   bands stay parabolic only. Sessions of it save as version 3, with each band's
   shape. Also fixed: a session with an SKB fit by the engine was refused on
   opening.
+- Band compositions (TPB, Kane + parabolic) with a wide gap and no net
+  doping no longer fall back to the slow chemical-potential solve at every
+  temperature where n and p both underflow: the fast solve now checks such a
+  root in logarithms, as the exact one does. At 2000 temperatures from 10 K
+  across a 20000 K gap the solve fell from about 0.8 s to 0.26 s; μ agrees with
+  the exact solve to 4e-12 K, so curves are unchanged within the tolerance.
 - New model SKB, single Kane band (P37, part of #283): one non-parabolic band
   with E(1 + E/E_K) = ħ²k²/2m and acoustic-phonon scattering with equal
   deformation potentials of the coupled bands (Lin and Liu 2022), fitted on

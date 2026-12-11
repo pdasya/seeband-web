@@ -466,18 +466,25 @@ user chooses which band is Kane. It is the composition of
 band's terms are those of [Single Kane band](#single-kane-band): its density
 $G\,T^{3/2}\tfrac23V(\eta,\varepsilon)$ enters the charge balance, and its
 conductivity, Seebeck and Hall terms use $3J_0$, $J_1/J_0$ and $U$ in place of
-$F_0$, $F_1/F_0$ and the parabolic Hall integral. With $E_K\to\infty$ it
+$F_0$, $2F_1/F_0$ and the parabolic Hall integral. With $E_K\to\infty$ it
 equals the parabolic composition (to $10^{-7}$ in the tests), and with the
 parabolic band removed it equals SKB.
 
-The parabolic band 2 is weighed against band 1 by one constant $b_2$, as $B$
-in explicit DPB: $\sigma_2/\sigma_1$ carries $(N_2/N_1)(b_2/M_2)$, with $b_2$
+Band 2 is weighed against band 1 by one constant $b_2$, as $B$ in explicit
+DPB, whichever of the two is Kane: $\sigma_2/\sigma_1$ carries
+$(N_2/N_1)(b_2/M_2)$, with $b_2$
 held at 1 in S only and fitted within 0.1–10 with ρ. **A physicist has not
 confirmed this weight**, and every result says so (known issue
 `kane_parabolic_weight_unconfirmed`). A Kane band's relaxation time depends on
 energy differently from a parabolic band's, so one constant may not describe
-their ratio at every temperature; on p-PbSe no constant weight reproduced the
-high-temperature Hall downturn. Scattering is acoustic phonons only, at most
+their ratio at every temperature; on p-PbSe, with the gap and the
+density-of-states masses fixed at published values and S and $R_H$ fitted, no
+constant weight reproduced the high-temperature Hall downturn.
+
+Masses here are single-valley masses, as in three bands: band 1's
+$m_1$ and band 2's $m_2/m_1$, with the density-of-states mass $N^{2/3}m$.
+SKB's $m$ is already a density-of-states mass, so an SKB mass of a band with
+$N>1$ is $N^{2/3}$ times the single-valley mass entered here. Scattering is acoustic phonons only, at most
 one band is Kane, $E_K$ is held by default as in SKB, and `kpb` fits only with
 `fit-engine-v1`. Three bands stay parabolic only.
 

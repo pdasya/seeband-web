@@ -576,10 +576,15 @@ class _ChargeBalance:
             return None
         # The steps used tabulated F_1/2; check the balance with the exact populations, so a
         # table error can never pass a root outside the tolerance `solve` guarantees.
-        total = populations @ self.signs
-        residual = np.abs(total - self.excess) / np.maximum(
-            populations.sum(axis=1), abs(self.excess)
-        )
+        if self.intrinsic:
+            # n and p may both underflow in a wide gap: compare them in logs, as `solve` does,
+            # since (n − p)/(n + p) is then 0/0.
+            residual = np.abs(self.balance(offsets, lanes))
+        else:
+            total = populations @ self.signs
+            residual = np.abs(total - self.excess) / np.maximum(
+                populations.sum(axis=1), abs(self.excess)
+            )
         if not (residual <= CHARGE_TOLERANCE).all():
             return None
         return ChemicalPotentials(mu, offsets, populations, self.excess)
