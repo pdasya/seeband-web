@@ -124,7 +124,9 @@ class FitApiRequest(BandInputs):
     points (default 8, seed `seed`, default 1) within one time budget of `budget_s` seconds (default
     150), and reports `budget_reached` with the best point reached when it runs out. `accepted`
     records the error model, budget, starts and seed; `diagnostics.engine` holds χ², χ²/dof,
-    residual runs per quantity, the start counts, and other minima within the stated Δχ². Other
+    residual runs per quantity, the start counts, other minima within the stated Δχ², and for each
+    band offset that is not fully identified the range of values within that Δχ² from its χ²
+    profile, which takes up to 20 s more of the budget. Other
     algorithms take none of these but `measured_points`. A fit on the engine has no stability
     diagnostics."""
 

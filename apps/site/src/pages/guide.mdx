@@ -309,7 +309,13 @@ also mean the fit stopped away from this χ²'s minimum. The parameters table ga
 a **± or range** column: one local standard error, conditional on the model,
 the stated errors and any held or bound parameters, or, where solutions
 disagree, the range of the value across them, marked "differs between
-solutions". **Other solutions** puts the best solution beside every other
+solutions". A band offset (Δ in DPB, the band edges in TPB) that the data do not
+fully determine shows instead the range of values they allow: the engine holds
+the offset at a series of values, refits every other free parameter at each,
+and keeps those whose χ² stays within the same Δχ² of the best. An end marked
+"≤" or "≥" is where that scan stopped at the bound (or outside the model's
+domain, or out of time) with χ² still within it, so the data allow even more.
+**Other solutions** puts the best solution beside every other
 minimum the search found within its Δχ², which χ² alone does not rule out. A
 parameter is shaded where it differs from the best by more than twice its
 standard error, or by more than 10 % where none is known. Each solution is

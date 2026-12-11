@@ -37,6 +37,7 @@ from seeband_core.fit_engine import (
     Solution,
     error_model,
     log_scaled,
+    refine_held,
     runs_test,
     to_unit_coordinate,
 )
@@ -59,6 +60,8 @@ from seeband_core.model_interface import (
     IterationCallback,
     IterationUpdate,
     ParameterIdentifiability,
+    ProfileLimit,
+    ProfileRange,
     Quantity,
     QuantityAdequacy,
     ResidualDiagnostics,
@@ -111,6 +114,19 @@ def unit_coordinate(bound: Bounds, value: float) -> float:
     the engine's coordinates."""
     return to_unit_coordinate(bound, value, log_scaled(bound))
 
+
+# A band offset's χ² profile (`EngineFit._profile`): the first step out from the best, in units of
+# the highest fitted temperature, doubled after each point within the threshold up to the largest
+# step; the edge is then bisected `_PROFILE_BISECTIONS` times between the last point within and the
+# first past it, so it is known to 1/16 of the last step. The profiles of one fit share at most
+# `PROFILE_BUDGET_S` of the time left in its budget.
+_PROFILE_FIRST_STEP = 0.25
+_PROFILE_LARGEST_STEP = 16.0
+_PROFILE_BISECTIONS = 4
+_PROFILE_MAX_POINTS = 40
+# A profile point's χ² need only be good to well below the threshold, not to the fit's own stop.
+_PROFILE_TOLERANCE = 1e-8
+PROFILE_BUDGET_S = 20.0
 
 # The share of a fit's budget its subset fits (`EngineFit.subsets`) use together.
 SUBSET_BUDGET_SHARE = 0.3
@@ -508,6 +524,18 @@ class EngineFit:
             identifiability = _with_far_offsets(identifiability, distant, unprobed, partners, loose)
         if status == "converged" and undetermined:
             status = "not_determined"
+        # A band offset the data do not pin down gets the range of values they allow, from its χ²
+        # profile under the best solution's errors, within the same Δχ² as the alternatives.
+        delta_chi2 = ALTERNATIVE_DELTA_CHI2 * max(1.0, best.chi2 / max(outcome.dof, 1))
+        profile_deadline = min(began + self.options.budget_s, time.monotonic() + PROFILE_BUDGET_S)
+        seeds = tuple((dict(a.values), a.chi2) for a in outcome.alternatives)
+        profiles = {
+            n: self._profile(
+                n, values, best.chi2, delta_chi2, sigma, weight, seeds, profile_deadline
+            )
+            for n in self.profiled()
+            if n in self.free and (n in undetermined or n in weak)
+        }
         final = self.residuals(values)
         residuals = {
             q: ResidualDiagnostics(
@@ -571,7 +599,7 @@ class EngineFit:
             refinements_not_reached=outcome.starts.refinements_not_reached,
             best_start=best.start,
             relabelled=best.relabelled,
-            delta_chi2=ALTERNATIVE_DELTA_CHI2 * max(1.0, best.chi2 / max(dof, 1)),
+            delta_chi2=delta_chi2,
             alternatives=tuple(
                 FitAlternative(dict(s.values), s.chi2, s.status, s.start) for s in alternatives
             ),
@@ -579,6 +607,7 @@ class EngineFit:
             span_between_minima=span,
             multistart_incomplete=incomplete,
             refinements_outside_domain=outcome.starts.refinements_outside_domain,
+            profiles=profiles,
         )
         issues = self.issues(values)
         messages: dict[str, str] = {
@@ -655,6 +684,115 @@ class EngineFit:
             if all(np.all(np.isfinite(r)) for r in there.values()):
                 return scaled_rise(here, there, noise) < BOUND_LIMITED_DELTA_CHI2
         return None
+
+    def profiled(self) -> tuple[str, ...]:
+        """The parameters whose χ² profile a fit reports where they are not fully identified: the
+        band offsets, the energies other than E_F."""
+        return tuple(n for n in self.energies if n != "fermi_energy")
+
+    def _profile(
+        self,
+        name: str,
+        values: Mapping[str, float],
+        best_chi2: float,
+        threshold: float,
+        sigma: Mapping[Quantity, np.ndarray],
+        weight: Mapping[Quantity, float],
+        seeds: Sequence[tuple[Mapping[str, float], float]],
+        deadline: float,
+    ) -> ProfileRange:
+        """`name`'s χ² profile on both sides (`ProfileRange`). The alternatives in `seeds`, each
+        with its χ², within `threshold` of the best are points of the range as they are; each side
+        goes on out from the furthest of them, or from the best, holding `name` at each point and
+        refitting every other free parameter from the previous point."""
+        rest = [n for n in self.free if n != name]
+        bound = self.bounds[name]
+        scale = self.energy_floor
+
+        def whitened(parameters: Mapping[str, float]) -> np.ndarray:
+            predicted = self.predict(parameters)
+            parts = []
+            for q, (_, y) in self.data.items():
+                r = (np.asarray(predicted[q], dtype=float) - y) / sigma[q] * weight.get(q, 1.0)
+                if not (np.isfinite(r).all() and np.max(np.abs(r), initial=0.0) < 1e100):
+                    raise OutsideDomain
+                parts.append(r)
+            return np.concatenate(parts)
+
+        points: dict[float, float] = {float(values[name]): best_chi2}
+        within = [(dict(values), best_chi2)]
+        for seed, chi2 in seeds:
+            if chi2 - best_chi2 <= threshold and isfinite(float(seed[name])):
+                points[float(seed[name])] = min(chi2, points.get(float(seed[name]), chi2))
+                within.append((dict(seed), chi2))
+
+        def at(value: float, near: Mapping[str, float]) -> tuple[float, dict[str, float], bool]:
+            """χ² with `name` held at `value`, the refitted values and whether the time ran out;
+            χ² is inf where no start has a model result."""
+            start = {**near, name: value}
+            if time.monotonic() >= deadline:
+                return float("inf"), dict(near), True
+            try:
+                if rest:
+                    found = refine_held(
+                        rest, self.bounds, start, whitened, deadline, _PROFILE_TOLERANCE
+                    )
+                    chi2, there = found.chi2, dict(found.values)
+                    cut = found.status == "budget_reached"
+                else:
+                    r = whitened(start)
+                    chi2, there, cut = float(r @ r), start, False
+            except (OutsideDomain, ArithmeticError, ValueError):
+                return float("inf"), dict(near), False
+            points[value] = chi2
+            return chi2, there, cut
+
+        ends: list[tuple[float, ProfileLimit]] = []
+        for direction in (-1.0, 1.0):
+            edge = bound.lower if direction < 0 else bound.upper
+            inside_values = dict(max(within, key=lambda w: direction * float(w[0][name]))[0])
+            inside = float(inside_values[name])
+            step = _PROFILE_FIRST_STEP * scale
+            limit: ProfileLimit | None = None
+            outside = inside
+            while limit is None:
+                if inside == edge:
+                    limit = "bound"
+                    break
+                if len(points) >= _PROFILE_MAX_POINTS:
+                    limit = "budget"
+                    break
+                target = float(np.clip(inside + direction * step, bound.lower, bound.upper))
+                chi2, there, cut = at(target, inside_values)
+                if chi2 - best_chi2 <= threshold:
+                    inside, inside_values = target, there
+                    step = min(2.0 * step, _PROFILE_LARGEST_STEP * scale)
+                    continue
+                if cut:
+                    limit = "budget"
+                    break
+                outside, kind = target, "chi2" if isfinite(chi2) else "domain"
+                for _ in range(_PROFILE_BISECTIONS):
+                    middle = 0.5 * (inside + outside)
+                    chi2, there, cut = at(middle, inside_values)
+                    if chi2 - best_chi2 <= threshold:
+                        inside, inside_values = middle, there
+                    elif cut:
+                        break
+                    else:
+                        outside, kind = middle, "chi2" if isfinite(chi2) else "domain"
+                limit = "budget" if cut else ("chi2" if kind == "chi2" else "domain")
+            ends.append((inside, limit))
+        ordered = tuple(sorted(points.items()))
+        return ProfileRange(
+            lower=ends[0][0],
+            upper=ends[1][0],
+            lower_limit=ends[0][1],
+            upper_limit=ends[1][1],
+            threshold=threshold,
+            points=ordered,
+            lower_chi2=min(c for _, c in ordered),
+        )
 
     def residuals(self, values: Mapping[str, float]) -> dict[Quantity, np.ndarray]:
         predicted = self.predict(values)

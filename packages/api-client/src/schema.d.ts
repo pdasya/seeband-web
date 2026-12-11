@@ -801,7 +801,8 @@ export interface components {
          *     point. An alternative with status `not_refined` is a coarse minimum evaluated on every point but
          *     not refined there; refining could only lower its χ². `span_between_minima` gives, for each
          *     parameter in `varies_between_minima`, the range over the best and the alternatives, in place of
-         *     its standard error, which `parameter_errors` then leaves out.
+         *     its standard error, which `parameter_errors` then leaves out. `profiles` gives, for each band
+         *     offset that is not fully identified, the range of values the data allow (`ProfileRange`).
          */
         EngineReport: {
             /**
@@ -878,6 +879,10 @@ export interface components {
              * @default 0
              */
             refinements_outside_domain?: number;
+            /** Profiles */
+            profiles?: {
+                [key: string]: components["schemas"]["ProfileRange"];
+            };
         };
         /**
          * ErrorDetail
@@ -1010,7 +1015,9 @@ export interface components {
          *     points (default 8, seed `seed`, default 1) within one time budget of `budget_s` seconds (default
          *     150), and reports `budget_reached` with the best point reached when it runs out. `accepted`
          *     records the error model, budget, starts and seed; `diagnostics.engine` holds χ², χ²/dof,
-         *     residual runs per quantity, the start counts, and other minima within the stated Δχ². Other
+         *     residual runs per quantity, the start counts, other minima within the stated Δχ², and for each
+         *     band offset that is not fully identified the range of values within that Δχ² from its χ²
+         *     profile, which takes up to 20 s more of the budget. Other
          *     algorithms take none of these but `measured_points`. A fit on the engine has no stability
          *     diagnostics.
          * @example {
@@ -2311,6 +2318,48 @@ export interface components {
             value: number;
             /** Delta Chi Square */
             delta_chi_square: number | null;
+        };
+        /**
+         * ProfileRange
+         * @description The values of one parameter that the data allow, from its χ² profile: the parameter held at
+         *     each value of `points` and every other free parameter refitted there, χ² under the error model
+         *     of the best solution. `lower` and `upper` are the furthest values on each side of the best
+         *     whose χ² stays within `threshold` (the report's `delta_chi2`) of the best. Each side's limit
+         *     says why it ends: `chi2` where χ² rises past the threshold, `bound` at the parameter's bound
+         *     with χ² still within it, `domain` where the model has no result further out and `budget` where
+         *     the time for the profile ran out; past a side that is not `chi2`, the data may allow more.
+         *     `points` holds each value held and its χ², in core units, in increasing value. Each side
+         *     steps out from the furthest of the best and the alternatives within the threshold, refitting
+         *     from the previous point, so it can miss a lower minimum elsewhere: its range is the least the
+         *     data allow, not the most. Between the best and such an alternative it is not scanned, so the
+         *     range can include values there that are not within the threshold, as a span between minima
+         *     does. `lower_chi2` is the lowest χ²
+         *     the profile met, which is below the best's only where the search missed that point.
+         */
+        ProfileRange: {
+            /** Lower */
+            lower: number;
+            /** Upper */
+            upper: number;
+            /**
+             * Lower Limit
+             * @enum {string}
+             */
+            lower_limit: "chi2" | "bound" | "domain" | "budget";
+            /**
+             * Upper Limit
+             * @enum {string}
+             */
+            upper_limit: "chi2" | "bound" | "domain" | "budget";
+            /** Threshold */
+            threshold: number;
+            /** Points */
+            points: [
+                number,
+                number
+            ][];
+            /** Lower Chi2 */
+            lower_chi2: number;
         };
         /**
          * QuantityAdequacy

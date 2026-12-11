@@ -1488,6 +1488,8 @@ export const STRINGS = {
         "Well above 1: the residuals are larger than the stated errors, so the model or those errors do not describe these data.",
       span: (low: string, high: string) => `${low} to ${high}`,
       plusMinus: (error: string) => `± ${error}`,
+      atMost: (value: string) => `≤ ${value}`,
+      atLeast: (value: string) => `≥ ${value}`,
       title: "Other solutions",
       subtitle: (deltaChi2: string) =>
         `Minima the search found within Δχ² = ${deltaChi2} of the best, which χ² alone does not rule out.`,

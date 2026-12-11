@@ -12,6 +12,7 @@ import { STRINGS } from "@/strings";
 
 export type EngineReport = components["schemas"]["EngineReport"];
 export type StatedErrorChi2 = components["schemas"]["StatedErrorChi2"];
+type ProfileRange = components["schemas"]["ProfileRange"];
 type AlternativeStatus =
   "refined" | "stalled" | "cut_short" | "not_refined" | "exact_twin";
 
@@ -127,8 +128,19 @@ export function uncertainties(
     return found;
   }
   const spans = report.span_between_minima ?? {};
+  const profiles = report.profiles ?? {};
   const errors = fit.result.parameter_errors;
   for (const parameter of visibleParameters(mode, scattering)) {
+    const range = profileText(profiles[parameter.name], (v) =>
+      coreToDisplay(parameter, v),
+    );
+    if (range !== null) {
+      found.set(parameter.name, {
+        text: withUnit(range, parameter.display_unit),
+        varies: false,
+      });
+      continue;
+    }
     const span = spans[parameter.name];
     const error = errors[parameter.name];
     const ends = span?.map((v) => coreToDisplay(parameter, v));
@@ -152,6 +164,38 @@ export function uncertainties(
     }
   }
   return found;
+}
+
+/**
+ * The range of values the data allow, from a parameter's χ² profile, in the units the user sees:
+ * an end where the profile stopped before χ² rose past the threshold (at a bound, outside the
+ * model's domain or out of time) is open, "≤" or "≥" it. Null without a profile.
+ */
+function profileText(
+  profile: ProfileRange | undefined,
+  toDisplay: (value: number) => number,
+): string | null {
+  if (profile === undefined) {
+    return null;
+  }
+  const ends = [
+    { value: toDisplay(profile.lower), open: profile.lower_limit !== "chi2" },
+    { value: toDisplay(profile.upper), open: profile.upper_limit !== "chi2" },
+  ];
+  if (!ends.every(({ value }) => Number.isFinite(value))) {
+    return null;
+  }
+  // A display unit can reverse the order, so the open marks follow the values.
+  const [first, second] = ends as [
+    (typeof ends)[number],
+    (typeof ends)[number],
+  ];
+  const [low, high] =
+    first.value <= second.value ? [first, second] : [second, first];
+  return text.span(
+    low.open ? text.atMost(shown(low.value)) : shown(low.value),
+    high.open ? text.atLeast(shown(high.value)) : shown(high.value),
+  );
 }
 
 export interface SolutionColumn {

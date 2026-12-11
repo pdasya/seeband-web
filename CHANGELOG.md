@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Engine fits (explicit DPB, TPB) now report the range of a band offset the data
+  allow when they do not fully determine it, in the results table's "± or range"
+  column in place of a local error. The engine scans the offset's χ² profile
+  after the fit: it holds the offset at values stepping out from the best (and
+  from the other solutions within Δχ²), refits every other free parameter at
+  each, and keeps those within the same Δχ² as the other solutions. An end that
+  reached the offset's bound, the model's domain or the scan's 20 s limit is
+  shown open (≤ or ≥). Parameters, χ² and statuses are unchanged; the scan adds
+  a few seconds to such fits (3.6 s on a measured DPB S + ρ acPhDis fit of
+  YbMgZnBi₀.₂Sb₁.₈, whose Δ the data allow from −1.56 eV up to the 3.02 eV
+  bound), and the live feed waits while it runs.
 - Engine fits (SPB, explicit DPB, TPB) no longer sit still on screen while
   the engine refines a start that is worse than an earlier one. The engine now
   sends, besides every iteration that lowers its stage's χ², any other

@@ -638,6 +638,35 @@ class FitAlternative:
     start: str
 
 
+ProfileLimit = Literal["chi2", "bound", "domain", "budget"]
+
+
+@dataclass(frozen=True)
+class ProfileRange:
+    """The values of one parameter that the data allow, from its χ² profile: the parameter held at
+    each value of `points` and every other free parameter refitted there, χ² under the error model
+    of the best solution. `lower` and `upper` are the furthest values on each side of the best
+    whose χ² stays within `threshold` (the report's `delta_chi2`) of the best. Each side's limit
+    says why it ends: `chi2` where χ² rises past the threshold, `bound` at the parameter's bound
+    with χ² still within it, `domain` where the model has no result further out and `budget` where
+    the time for the profile ran out; past a side that is not `chi2`, the data may allow more.
+    `points` holds each value held and its χ², in core units, in increasing value. Each side
+    steps out from the furthest of the best and the alternatives within the threshold, refitting
+    from the previous point, so it can miss a lower minimum elsewhere: its range is the least the
+    data allow, not the most. Between the best and such an alternative it is not scanned, so the
+    range can include values there that are not within the threshold, as a span between minima
+    does. `lower_chi2` is the lowest χ²
+    the profile met, which is below the best's only where the search missed that point."""
+
+    lower: float
+    upper: float
+    lower_limit: ProfileLimit
+    upper_limit: ProfileLimit
+    threshold: float
+    points: tuple[tuple[float, float], ...]
+    lower_chi2: float
+
+
 @dataclass(frozen=True)
 class EngineReport:
     """What `fit-engine-v1` did, so that a run can be repeated exactly and judged.
@@ -659,7 +688,8 @@ class EngineReport:
     point. An alternative with status `not_refined` is a coarse minimum evaluated on every point but
     not refined there; refining could only lower its χ². `span_between_minima` gives, for each
     parameter in `varies_between_minima`, the range over the best and the alternatives, in place of
-    its standard error, which `parameter_errors` then leaves out.
+    its standard error, which `parameter_errors` then leaves out. `profiles` gives, for each band
+    offset that is not fully identified, the range of values the data allow (`ProfileRange`).
     """
 
     error_model: Literal["relative", "absolute"]
@@ -687,6 +717,7 @@ class EngineReport:
     sigma_from: Literal["model", "stated"] = "stated"
     multistart_incomplete: bool = False
     refinements_outside_domain: int = 0
+    profiles: Mapping[str, ProfileRange] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
