@@ -1,3 +1,4 @@
+import { bands } from "./support/bands";
 import { expect, test, type Page } from "@playwright/test";
 
 import { fakeFit } from "./support/fakeFit";
@@ -192,7 +193,7 @@ test("an SPB fit shows no valley multiplicities and sends none", async ({
   page,
 }) => {
   await open(page);
-  await page.getByRole("radio", { name: "SPB" }).click();
+  await bands(page, 1);
   await page.getByRole("radio", { name: "S", exact: true }).click();
   await load(page, 0);
   await expect(run(page)).toBeEnabled();

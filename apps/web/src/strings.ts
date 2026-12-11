@@ -138,7 +138,7 @@ export const STRINGS = {
     carried: (symbols: string, model: string) =>
       `${symbols} taken from ${model}, with any bounds and holds.`,
     fermiReference:
-      "E_F counts from the band edge in SPB and from the top of band 1 in DPB, so check it.",
+      "E_F counts from the band edge in SPB and SKB and from the top of band 1 in DPB, so check it.",
     about: (symbol: string) => `About ${symbol}`,
     // The admissible E_F of two bands of one type, rounded inward to 4 digits, with its unit.
     fermiBelow: (value: string) =>
@@ -153,6 +153,7 @@ export const STRINGS = {
       m_eff: "m₂/m₁",
       band_gap: "E_g",
       fermi_energy: "E_F",
+      kane_gap_ev: "E_K",
       m1: "m₁",
       // Three bands (#282): edges, masses and weights relative to band 1.
       "b2.edge_offset_k": "E₂ − E₁",
@@ -172,6 +173,7 @@ export const STRINGS = {
     } as Record<string, string>,
     // Hints that say more than the description's meaning.
     hints: {
+      kane_gap_ev: "Kane gap, eV. Held by default; unlock to fit.",
       band_mass:
         "Effective mass ratio m*/mₑ. Its sign sets the band: m* > 0 is a conduction band (electrons), m* < 0 a valence band (holes).",
     } as Record<string, string>,
@@ -221,7 +223,22 @@ export const STRINGS = {
   },
   model: {
     title: "Model",
-    modelLabels: { spb: "SPB", dpb: "DPB", tpb: "TPB" },
+    modelLabels: {
+      spb: "SPB",
+      skb: "SKB",
+      dpb: "DPB",
+      kpb: "SKB + SPB",
+      kpbKaneSecond: "SPB + SKB",
+      tpb: "TPB",
+    },
+    bandRows: "Bands",
+    bandType: (band: number) => `Band ${String(band)} type`,
+    bandShape: (band: number) => `Band ${String(band)} shape`,
+    shapes: { parabolic: "Parabolic", kane: "Kane" },
+    shapeShort: { parabolic: "Par.", kane: "Kane" },
+    kaneUnavailable: "Kane: not for archived DPB",
+    addBand: "Add band",
+    removeBand: "Remove last band",
     loading: "Loading the models…",
     loadFailed: "The models could not be loaded. Reload the page to try again.",
     bands: "Number of bands",
@@ -1084,6 +1101,8 @@ export const STRINGS = {
         "Interpolation made up points beyond the data, and they count in the RMSE and in a fit.",
       "known_issue.three_band_fermi_energy_in_gap":
         "The bands are of both types and the 0 K Fermi energy fills none of them. The transport data cannot determine where E_F is in this gap: with the other parameters fixed, every value in it gives the same S, ρ and R_H.",
+      "known_issue.kane_parabolic_weight_unconfirmed":
+        "The Kane band and the parabolic band are weighed by one constant b₂, as in DPB. A physicist has not yet confirmed this weight.",
       "known_issue.three_band_near_coincident_edges":
         "All three bands are of one type, with edges closer than the energy of the highest temperature. Their masses, weights and any amplitude can trade off almost freely, so the data may not set them separately.",
     },

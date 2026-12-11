@@ -1,3 +1,4 @@
+import { bands } from "./support/bands";
 import { expect, test, type Page } from "@playwright/test";
 import type { PlotlyHTMLElement } from "plotly.js";
 
@@ -145,7 +146,7 @@ for (const branch of [
     page,
   }) => {
     await page.goto("/fit");
-    await page.getByRole("radio", { name: "SPB", exact: true }).click();
+    await bands(page, 1);
     await page.getByRole("radio", { name: "S + ρ + RH", exact: true }).click();
     await setParameter(page, "m", branch.mass);
     await setParameter(page, "EF", branch.fermi);
@@ -162,3 +163,84 @@ for (const branch of [
     await expect(page.getByRole("alert")).toHaveCount(0);
   });
 }
+
+const shape = (page: Page, band: number, name: "Parabolic" | "Kane") =>
+  page
+    .getByRole("radiogroup", { name: `Band ${String(band)} shape` })
+    .getByRole("radio", { name, exact: true });
+
+test("either of two bands can be the Kane band, with finite curves, and three bands are parabolic only", async ({
+  page,
+}) => {
+  const sent: { model?: string; bands?: unknown }[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/api/calc"))
+      sent.push(request.postDataJSON() as { model?: string; bands?: unknown });
+  });
+  await page.goto("/fit");
+  await bands(page, 2);
+  const label = (text: string) => page.getByText(text, { exact: true });
+
+  await shape(page, 2, "Kane").click();
+  // The label names the bands in order, so it shows which one is Kane.
+  await expect(label("SPB + SKB")).toBeVisible();
+  await expect(shape(page, 2, "Kane")).toBeChecked();
+  await expect(shape(page, 1, "Parabolic")).toBeChecked();
+  await page.getByRole("radio", { name: "S + ρ + RH", exact: true }).click();
+  // Kane takes acoustic phonons only, and E_K is a parameter.
+  await expect(
+    page.getByRole("combobox", { name: "Scattering" }),
+  ).toContainText("Acoustic phonons (acPh)");
+  await expect(
+    page.getByRole("textbox", { name: "EK", exact: true }),
+  ).toBeVisible();
+  await selectTransportCharts(page);
+  await expectCurves(page);
+  await expect
+    .poll(() => sent.at(-1)?.bands)
+    .toEqual([
+      { type: "vb", valleys: 1, shape: "parabolic" },
+      { type: "cb", valleys: 1, shape: "kane" },
+    ]);
+
+  // One Kane band at most: choosing band 1 moves it, and the types are free.
+  await shape(page, 1, "Kane").click();
+  await expect(shape(page, 1, "Kane")).toBeChecked();
+  await expect(shape(page, 2, "Parabolic")).toBeChecked();
+  await expect(label("SKB + SPB")).toBeVisible();
+  await page
+    .getByRole("radiogroup", { name: "Band 2 type" })
+    .getByRole("radio", { name: "VB", exact: true })
+    .click();
+  await expect
+    .poll(() => sent.at(-1)?.bands)
+    .toEqual([
+      { type: "vb", valleys: 1, shape: "kane" },
+      { type: "vb", valleys: 1, shape: "parabolic" },
+    ]);
+  await expectCurves(page);
+
+  // Two CB bands: E_F moves into band 1, so the curves stay.
+  for (const band of ["Band 1 type", "Band 2 type"])
+    await page
+      .getByRole("radiogroup", { name: band })
+      .getByRole("radio", { name: "CB", exact: true })
+      .click();
+  await expectCurves(page);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+
+  // Three bands have no shape choice.
+  await bands(page, 3);
+  await expect(label("TPB")).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Kane" })).toHaveCount(0);
+  await bands(page, 2);
+  await expect(label("DPB")).toBeVisible();
+
+  // Band 1 alone keeps its shape.
+  await shape(page, 1, "Kane").click();
+  await expect(label("SKB + SPB")).toBeVisible();
+  await bands(page, 1);
+  await expect(label("SKB")).toBeVisible();
+  await expect(shape(page, 1, "Kane")).toBeChecked();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});

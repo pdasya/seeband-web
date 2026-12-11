@@ -21,8 +21,9 @@ def _modes() -> list[FitMode]:
     return [
         mode
         for description in (
-            # Three bands have no exploration preset yet; their bounds come from #282's TDD.
-            *(d for d in registry.descriptions() if d.id != "tpb"),
+            # Band compositions (three bands, Kane + parabolic) have no exploration preset yet;
+            # their bounds come from #282's TDD.
+            *(d for d in registry.descriptions() if d.id not in ("tpb", "kpb")),
             explicit_dpb_description(),
             explicit_dpb_description(True),
         )

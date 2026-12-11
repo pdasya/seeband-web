@@ -38,6 +38,8 @@ import {
   fitModeOf,
   modelLabel,
   type FitModeDescription,
+  defaultHeld,
+  heldOf,
 } from "@/model/selection";
 import { isFitActive, useSessionStore, type Selection } from "@/session/store";
 import { Panel } from "@/shell/layout";
@@ -408,17 +410,21 @@ export function ParametersPanel() {
               held={
                 parameter.role === "fitted"
                   ? {
-                      value: heldForFit(
-                        selection,
-                        held[mode.id] ?? [],
-                      ).includes(parameter.name),
+                      value: heldForFit(selection, heldOf(held, mode)).includes(
+                        parameter.name,
+                      ),
                       onChange: (next) => {
                         if (
                           selection.parameterization !== undefined &&
                           parameter.name === "m1"
                         )
                           setSelection({ fitAbsoluteMass: !next });
-                        setHeld(mode.id, parameter.name, next);
+                        setHeld(
+                          mode.id,
+                          parameter.name,
+                          next,
+                          defaultHeld(mode),
+                        );
                       },
                     }
                   : undefined

@@ -8,7 +8,9 @@ import type { ModelsResponse } from "@/api/client";
 import {
   bandInputs,
   compositionBands,
+  compositionInputs,
   DEFAULT_BANDS,
+  DEFAULT_KANE_BANDS,
   hasValidValleys,
 } from "@/model/composition";
 import { fitRequest } from "@/model/fitRequest";
@@ -72,7 +74,7 @@ const STATE = {
 
 describe("composition", () => {
   test("starts from VB, CB and VB with one valley each, as copies", () => {
-    const bands = compositionBands({});
+    const bands = compositionBands({ model: "tpb" });
     expect(bands).toEqual(DEFAULT_BANDS);
     const [first] = bands;
     if (first === undefined) throw new Error("no band");
@@ -80,11 +82,28 @@ describe("composition", () => {
     expect(DEFAULT_BANDS[0]?.valleys).toBe(1);
   });
 
+  test("Kane + parabolic starts from a Kane VB and a parabolic VB, and sends both", () => {
+    expect(compositionBands({ model: "kpb" })).toEqual(DEFAULT_KANE_BANDS);
+    // Three bands left from TPB are not Kane + parabolic's.
+    expect(
+      compositionBands({ model: "kpb", bands: [...DEFAULT_BANDS] }),
+    ).toEqual(DEFAULT_KANE_BANDS);
+    const bands = [
+      { type: "cb" as const, valleys: 4, shape: "parabolic" as const },
+      { type: "vb" as const, valleys: 1, shape: "kane" as const },
+    ];
+    expect(compositionInputs({ model: "kpb", bands })).toEqual({
+      parameterization: "band_composition_v1",
+      bands,
+    });
+  });
+
   test("waits for a positive integer valley count, and rounds none", () => {
     expect(hasValidValleys(SELECTION)).toBe(true);
     for (const valleys of [0, -1, 1.5, Number.NaN]) {
       expect(
         hasValidValleys({
+          model: "tpb",
           bands: [
             { type: "vb", valleys },
             { type: "cb", valleys: 1 },
@@ -117,7 +136,13 @@ describe("composition", () => {
 
 describe("three-band requests", () => {
   test("the list of three bands joins the end of the other", () => {
-    expect(models.map(({ id }) => id)).toEqual(["spb", "dpb", "tpb"]);
+    expect(models.map(({ id }) => id)).toEqual([
+      "spb",
+      "dpb",
+      "skb",
+      "tpb",
+      "kpb",
+    ]);
     expect(joinModels(MODELS as ModelsResponse, MODELS as ModelsResponse)).toBe(
       MODELS,
     );

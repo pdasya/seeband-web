@@ -346,6 +346,8 @@ def composition_from(
     """The forward model's composition for a request's structure and core-unit parameters."""
     if structure is None or len(structure.types) != BANDS:
         raise ValueError("Three parabolic bands need a band structure with three bands")
+    if "kane" in structure.shapes:
+        raise ValueError("Three bands are parabolic only")
 
     def value(name: str, default: float | None = None) -> float:
         if name in parameters:

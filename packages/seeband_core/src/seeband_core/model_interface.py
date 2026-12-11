@@ -104,6 +104,10 @@ class ParameterSpec:
     `exploration_by_branch`, it bounds the magnitude, on the branch of the start value's sign, as a
     fit keeps a signed mass on that branch. For a fixed parameter it is the range a typed value may
     take beyond the control's.
+
+    `held_by_default` asks a client to start a fitted parameter held at its value, which the
+    researcher may free, such as SKB's Kane gap: a known input of the material more often than a
+    quantity transport determines.
     """
 
     name: str
@@ -122,6 +126,7 @@ class ParameterSpec:
     display_unit: str | None = None
     display_factor: float = 1.0
     display_step: float | None = None
+    held_by_default: bool = False
 
     @property
     def shown_unit(self) -> str:
@@ -334,15 +339,21 @@ class BandStructure:
     """The fixed structure of an explicit multiband model: one type and valley count per band.
 
     Band i of the model's parameters is entry i here. Types are "vb" or "cb"; valley counts are
-    positive integers excluding spin. A fit never changes either.
+    positive integers excluding spin; shapes are "parabolic" or "kane". A fit changes none.
     """
 
     types: tuple[str, ...]
     valleys: tuple[int, ...]
+    # Each band's shape, "parabolic" or "kane"; empty means every band is parabolic.
+    shapes: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if len(self.types) != len(self.valleys):
             raise ValueError("Band structure needs one type and one valley count per band")
+        if self.shapes and len(self.shapes) != len(self.types):
+            raise ValueError("Band structure needs one shape per band, or none")
+        if any(shape not in ("parabolic", "kane") for shape in self.shapes):
+            raise ValueError("Band shapes are parabolic or kane")
         if any(t not in ("vb", "cb") for t in self.types):
             raise ValueError("Band types are vb or cb")
         if any(isinstance(n, bool) or not isinstance(n, int) or n < 1 for n in self.valleys):

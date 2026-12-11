@@ -423,6 +423,71 @@ bipolar term, as for two bands
 ([#312](https://github.com/pdasya/seeband-web/issues/312)); with bands of both
 types it can be large.
 
+## Single Kane band
+
+The model `skb`, shown in the app as **SB** with band shape **Kane**, is one
+non-parabolic band with the Kane dispersion
+$E(1+E/E_K)=\hbar^2k^2/2m$ ([#283](https://github.com/pdasya/seeband-web/issues/283)),
+after [Lin and Liu, Sci. Rep. 12, 7056 (2022)](https://doi.org/10.1038/s41598-022-09734-4).
+$E_K$ is the Kane gap, in eV, to the band the Kane band couples to. As
+$E_K\to\infty$ every result equals SPB with acoustic phonons. A physicist has
+not yet confirmed the equations.
+
+With $x=E/k_BT$, $\varepsilon=k_BT/E_K$, $z=x(1+\varepsilon x)$,
+$d=1+2\varepsilon x$ and $Q=d^2+2$, the relaxation rate is
+$1/\tau\propto T^{3/2}\sqrt z\,Q/d$: acoustic phonons only, with equal
+deformation potentials of the two coupled bands ($K=\Xi_v/\Xi_c=1$). Other
+scattering laws are refused. With
+$I(a,b,c)=\int_0^\infty f(1-f)\,x^az^bQ^{c/2}\,dx$, $J_n=I(n,1,-2)$,
+$U=I(0,\tfrac12,-4)$ and $V=I(0,\tfrac32,0)$:
+
+- $S=-s\,(k_B/e)\,(J_1/J_0-\eta)$, with $s=+1$ for a CB and $-1$ for a VB (the sign of $m$);
+- $L=(k_B/e)^2\,[J_2/J_0-(J_1/J_0)^2]$;
+- $\sigma=3A\,J_0$, which tends to $A\,F_0(\eta)$ of SPB as $\varepsilon\to0$;
+- $n=(2|m|k_BT)^{3/2}V/(3\pi^2\hbar^3)$, $r_H=UV/J_0^2$ and $R_H=-s\,r_H/(en)$.
+
+$m$ is the band-edge density-of-states mass, as in SPB, so the valley count
+does not enter and is not a parameter. μ(T) keeps the 0 K density that $E_F$
+sets: $V(\eta,\varepsilon)$ equals its T = 0 limit $z_F^{3/2}$, with
+$z_F=(E_F/k_BT)(1+E_F/E_K)$, so the mass cancels. $E_F$ counts
+from the band edge into the band and must have the sign of $m$.
+
+$E_K$ is held by default at the value the user enters (0.3 eV until changed):
+the curves of one band determine it poorly, so it should come from optics or
+band-structure work. Unlocked, it is fitted within 0.02–5 eV. Other bounds are
+those of SPB. SKB fits only with `fit-engine-v1`.
+
+## Kane and parabolic bands
+
+Model `kpb` (#284) takes two bands through `band_composition_v1`, one of them
+Kane and the other parabolic, each VB or CB with its own valley count; the
+user chooses which band is Kane. It is the composition of
+[Three parabolic bands](#three-parabolic-bands) with two bands, where the Kane
+band's terms are those of [Single Kane band](#single-kane-band): its density
+$G\,T^{3/2}\tfrac23V(\eta,\varepsilon)$ enters the charge balance, and its
+conductivity, Seebeck and Hall terms use $3J_0$, $J_1/J_0$ and $U$ in place of
+$F_0$, $2F_1/F_0$ and the parabolic Hall integral. With $E_K\to\infty$ it
+equals the parabolic composition (to $10^{-7}$ in the tests), and with the
+parabolic band removed it equals SKB.
+
+Band 2 is weighed against band 1 by one constant $b_2$, as $B$ in explicit
+DPB, whichever of the two is Kane: $\sigma_2/\sigma_1$ carries
+$(N_2/N_1)(b_2/M_2)$, with $b_2$
+held at 1 in S only and fitted within 0.1–10 with ρ. **A physicist has not
+confirmed this weight**, and every result says so (known issue
+`kane_parabolic_weight_unconfirmed`). A Kane band's relaxation time depends on
+energy differently from a parabolic band's, so one constant may not describe
+their ratio at every temperature; on p-PbSe, with the gap and the
+density-of-states masses fixed at published values and S and $R_H$ fitted, no
+constant weight reproduced the high-temperature Hall downturn.
+
+Masses here are single-valley masses, as in three bands: band 1's
+$m_1$ and band 2's $m_2/m_1$, with the density-of-states mass $N^{2/3}m$.
+SKB's $m$ is already a density-of-states mass, so an SKB mass of a band with
+$N>1$ is $N^{2/3}$ times the single-valley mass entered here. Scattering is acoustic phonons only, at most
+one band is Kane, $E_K$ is held by default as in SKB, and `kpb` fits only with
+`fit-engine-v1`. Three bands stay parabolic only.
+
 ## Band diagram
 
 The live diagram draws the local parabolic approximation for each band.
@@ -643,7 +708,7 @@ checks the separate stage objectives at the returned vector.
 
 ## Fitting methods
 
-The app fits SPB, explicit DPB and TPB with `fit-engine-v1`, and legacy DPB
+The app fits SPB, explicit DPB, TPB and SKB with `fit-engine-v1`, and legacy DPB
 (m_eff, band gap), which the engine refuses, with `verified-sequential-v2`, the
 API's default. The verified method fits each stage by least squares
 in the order above, solves the conductivity or Hall amplitude exactly for the

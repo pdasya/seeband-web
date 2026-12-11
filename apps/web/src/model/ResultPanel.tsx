@@ -28,7 +28,7 @@ import {
   type ResultIssue,
 } from "@/model/resultSummary";
 import { isWarning, ParameterStatusBadge } from "@/model/ParameterStatusBadge";
-import { fitModeOf, modelLabel } from "@/model/selection";
+import { fitModeOf, heldOf, modelLabel } from "@/model/selection";
 import { useExport } from "@/model/useExport";
 import { ExportButtons } from "@/model/ExportButtons";
 import { IterationLog } from "@/model/IterationLog";
@@ -136,12 +136,12 @@ export function ResultPanel({ live }: { live: LiveCurves }) {
           parameters[mode.id],
           fitState,
           customBounds[mode.id],
-          held[mode.id],
+          heldOf(held, mode),
           selection,
         );
   const { minTemperatureK: minK, maxTemperatureK: maxK } = selection;
   const subtitle = [
-    model === undefined ? undefined : modelLabel(model.id),
+    model === undefined ? undefined : modelLabel(model.id, selection.bands),
     selection.scattering,
     minK === null || maxK === null
       ? null

@@ -1,3 +1,4 @@
+import { bands } from "./support/bands";
 import { expect, test, type Page } from "@playwright/test";
 
 import { serveModels } from "./support/models";
@@ -112,7 +113,7 @@ test("the SPB mass spans both signs, and is marked as not fitted", async ({
   page,
 }) => {
   await open(page);
-  await choose(page, "SPB");
+  await bands(page, 1);
 
   await expect(field(page, "m*/mₑ")).toHaveValue("1,01");
   const panel = page
@@ -230,7 +231,7 @@ test("a message about a number is tied to its field", async ({ page }) => {
 
 test("ionized amplitude controls retain their values", async ({ page }) => {
   await open(page);
-  await choose(page, "SPB");
+  await bands(page, 1);
   await choose(page, "S + ρ");
   await chooseScattering(page, /Ionized impurities/);
   await field(page, "A").fill("42000");
@@ -324,7 +325,7 @@ test("values follow to another fit mode and model, by parameter", async ({
   page,
 }) => {
   await open(page);
-  await choose(page, "SPB");
+  await bands(page, 1);
   await field(page, "EF").fill("0,06");
   await field(page, "EF").blur();
 
@@ -335,13 +336,13 @@ test("values follow to another fit mode and model, by parameter", async ({
   await field(page, "EF").fill("0,05");
   await field(page, "EF").blur();
 
-  await choose(page, "DPB");
+  await bands(page, 2);
   await expect(field(page, "EF")).toHaveValue("0,05");
   await expect(field(page, "m₂/m₁")).toHaveValue("1,01");
   await field(page, "EF").fill("0,04");
   await field(page, "EF").blur();
 
-  await choose(page, "SPB");
+  await bands(page, 1);
   await expect(field(page, "EF")).toHaveValue("0,04");
 });
 
@@ -448,12 +449,12 @@ test("a change of model says what it took along, and that E_F counts from anothe
   page,
 }) => {
   await open(page);
-  await choose(page, "SPB");
+  await bands(page, 1);
 
   await expect(
     page.getByRole("status").filter({ hasText: "taken from DPB" }),
   ).toHaveText(
-    "EF taken from DPB, with any bounds and holds. EF counts from the band edge in SPB and from the top of band 1 in DPB, so check it.",
+    "EF taken from DPB, with any bounds and holds. EF counts from the band edge in SPB and SKB and from the top of band 1 in DPB, so check it.",
   );
   await choose(page, "S + ρ");
   await expect(page.getByText(/taken from DPB/)).toHaveCount(0);

@@ -1,3 +1,4 @@
+import { bands } from "./support/bands";
 import { expect, test, type Page, type Route } from "@playwright/test";
 
 import { chart, show } from "./support/fitScreen";
@@ -74,8 +75,6 @@ const traces = (page: Page) =>
   diagram(page).locator(".js-plotly-plot .scatterlayer .trace");
 const field = (page: Page, name: string) =>
   page.getByRole("textbox", { name, exact: true });
-const choose = (page: Page, name: string) =>
-  page.getByRole("radio", { name, exact: true }).click();
 
 test("the last chart shows it from the start, with no data, in one request", async ({
   page,
@@ -172,7 +171,7 @@ test("SPB draws what its answer holds, and an old mode's bands do not stay", asy
   });
   await expect(traces(page)).toHaveCount(3);
 
-  await choose(page, "SPB");
+  await bands(page, 1);
   await expect(legend(page)).toHaveCount(0);
 
   gate.release();

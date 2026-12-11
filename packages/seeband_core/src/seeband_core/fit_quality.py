@@ -68,8 +68,8 @@ def curve_rmse(
 ) -> dict[Quantity, Rmse]:
     """Return the RMSE of a model against each measured quantity, for any parameters.
 
-    Built-in SPB/DPB kernels and three bands, with `band_structure`, evaluate at each quantity's
-    measured temperatures.
+    Built-in SPB/DPB kernels, three bands, with `band_structure`, and the single Kane band evaluate
+    at each quantity's measured temperatures.
     Other registered models retain interpolation from a curve grid; `points`
     controls that fallback only. Pass only the data inside the intended fit range.
     """
@@ -78,11 +78,13 @@ def curve_rmse(
     for quantity, measurement in measurements.items():
         measurement.check(quantity)
     from seeband_core.band_models import DpbModel, SpbModel
+    from seeband_core.kane_model import SkbModel
+    from seeband_core.kane_parabolic_model import KaneParabolicModel
     from seeband_core.three_band_model import ThreeBandModel
     from seeband_core.verified_fit import evaluate
 
     results: dict[Quantity, Rmse] = {}
-    if isinstance(model, ThreeBandModel):
+    if isinstance(model, ThreeBandModel | SkbModel | KaneParabolicModel):
         for quantity, measurement in measurements.items():
             values = model.measured_values(
                 fit_mode,

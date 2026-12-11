@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+- New model Kane + parabolic bands, `kpb` (#284): two bands through
+  band_composition_v1, one Kane and one parabolic, each VB or CB with its own
+  valley count, acoustic phonons only, fitted on fit-engine-v1 in S, S + ρ and
+  S + ρ + R_H. Band 2 is weighed by a constant b₂ as B in explicit DPB (held at
+  1 in S only, fitted 0.1–10 with ρ); this weight is not yet confirmed by a
+  physicist, and every result carries that as a known issue. In the app, with
+  two bands, Kane can be chosen on either band (shown as SKB + SPB); three
+  bands stay parabolic only. Sessions of it save as version 3, with each band's
+  shape. Also fixed: a session with an SKB fit by the engine was refused on
+  opening.
+- Band compositions (TPB, Kane + parabolic) with a wide gap and no net
+  doping no longer fall back to the slow chemical-potential solve at every
+  temperature where n and p both underflow: the fast solve now checks such a
+  root in logarithms, as the exact one does. At 2000 temperatures from 10 K
+  across a 20000 K gap the solve fell from about 0.8 s to 0.26 s; μ agrees with
+  the exact solve to 4e-12 K, so curves are unchanged within the tolerance.
+- New model SKB, single Kane band (P37, part of #283): one non-parabolic band
+  with E(1 + E/E_K) = ħ²k²/2m and acoustic-phonon scattering with equal
+  deformation potentials of the coupled bands (Lin and Liu 2022), fitted on
+  fit-engine-v1 in S, S + ρ and S + ρ + R_H. The Kane gap E_K is held by default
+  at the user's value and can be unlocked (fit bounds 0.02–5 eV). In the app,
+  Model now lists the bands as rows, one line per band (type VB/CB, shape
+  "Par."/Kane, valley count N), with Add band and Remove last band; one band is SPB or SKB, two
+  explicit DPB and three TPB (parabolic only). Explanatory lines under the Model controls were removed. Model ids and
+  saved sessions are unchanged. Not yet confirmed by a physicist.
 - Explicit DPB fits of S + ρ and S + ρ + R_H now run in two steps, in desktop
   SeeBand's order: S alone sets m₂/m₁, the band offset and E_F, with both
   bands scattering alike (B = 1, equal C and D; ionized impurities keep the
