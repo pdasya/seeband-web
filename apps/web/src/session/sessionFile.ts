@@ -2,8 +2,8 @@ import type { FitRequest } from "@/api/client";
 import { sha256Hex } from "@/session/sha256";
 import {
   hasValidValleys,
-  isThreeBand,
-  THREE_BAND_MODEL,
+  isComposition,
+  isKaneParabolic,
 } from "@/model/composition";
 import { isExplicitDpb } from "@/model/explicitDpb";
 import {
@@ -161,7 +161,7 @@ export async function sessionFile(
   const content: SessionContent = {
     // Three bands come from this build, so DPB inputs they keep for a way back are of it too.
     ...(state.selection.parameterization === undefined &&
-    !isThreeBand(state.selection)
+    !isComposition(state.selection)
       ? {}
       : { ionizedBInputs: true }),
     dataMode: state.dataMode,
@@ -191,7 +191,7 @@ export async function sessionFile(
   };
   return {
     format: SESSION_FORMAT,
-    version: isThreeBand(state.selection)
+    version: isComposition(state.selection)
       ? 3
       : state.selection.parameterization !== undefined
         ? 4
@@ -325,7 +325,13 @@ const isSingleFile = orNull(
 const isSelection = shape({
   parameterization: optional(oneOf("explicit_density_v1", "explicit_fermi_v1")),
   bands: optional(
-    arrayOf(shape({ type: oneOf("vb", "cb"), valleys: isNumber })),
+    arrayOf(
+      shape({
+        type: oneOf("vb", "cb"),
+        valleys: isNumber,
+        shape: optional(oneOf("parabolic", "kane")),
+      }),
+    ),
   ),
   carrierType: optional(oneOf("p", "n")),
   bandConfiguration: optional(oneOf("vb_vb", "vb_cb", "cb_cb")),
@@ -502,33 +508,45 @@ export async function readSessionFile(
 }
 
 /**
- * Version 3, and only it, holds three bands: three, each with a valid valley count, fit by the
- * joint method, and a saved fit of those same bands.
+ * Version 3, and only it, holds a band composition: three parabolic bands, or one Kane and one
+ * parabolic band, each with a valid valley count, fit by the joint method or the engine, and a
+ * saved fit of those same bands.
  */
 function threeBandsAgree(session: SessionFile): boolean {
   const { selection, fit } = session.content;
   // Older files name the method with the selection.
   const { algorithm } = selection as { algorithm?: string };
-  const threeBand = isThreeBand(selection);
-  if ((session.version === 3) !== threeBand) return false;
-  if (!threeBand) {
-    // SPB and explicit DPB may also be fit by the shared engine; the joint method was TPB's only.
-    const engine = selection.model === "spb" || isExplicitDpb(selection);
+  const composition = isComposition(selection);
+  if ((session.version === 3) !== composition) return false;
+  if (!composition) {
+    // SPB, SKB and explicit DPB may also be fit by the shared engine; the joint method was TPB's
+    // only.
+    const engine =
+      selection.model === "spb" ||
+      selection.model === "skb" ||
+      isExplicitDpb(selection);
     const allowed = (method: string | null | undefined) =>
       method !== "joint-least-squares-v1" &&
       (engine || method !== "fit-engine-v1");
     return allowed(algorithm) && allowed(fit?.result.algorithm);
   }
   const request = fit?.request;
+  const kane = isKaneParabolic(selection);
+  const shapes = (selection.bands ?? []).map(
+    (band) => band.shape ?? "parabolic",
+  );
   return (
-    selection.bands?.length === 3 &&
+    selection.bands?.length === (kane ? 2 : 3) &&
+    (kane
+      ? shapes.filter((shape) => shape === "kane").length === 1
+      : shapes.every((shape) => shape === "parabolic")) &&
     hasValidValleys(selection) &&
     (algorithm == null || isThreeBandAlgorithm(algorithm)) &&
     (fit == null ||
       fit.result.algorithm == null ||
       isThreeBandAlgorithm(fit.result.algorithm)) &&
     (request == null ||
-      (request.model === THREE_BAND_MODEL &&
+      (request.model === selection.model &&
         request.parameterization === "band_composition_v1" &&
         JSON.stringify(request.bands) === JSON.stringify(selection.bands)))
   );

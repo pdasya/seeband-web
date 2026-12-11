@@ -52,7 +52,7 @@ test("starts as the design does, with options from the API", async ({
   await expect(bandRow(page, 2)).toBeVisible();
   await expect(bandRow(page, 3)).toHaveCount(0);
   await expect(page.getByText("DPB", { exact: true })).toBeVisible();
-  // Kane is one band alone, so with two it cannot be chosen.
+  // Legacy DPB has no explicit band types, so neither of its bands can be Kane.
   await expect(
     page
       .getByRole("radiogroup", { name: "Band 1 shape" })

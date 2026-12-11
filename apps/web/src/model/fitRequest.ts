@@ -1,4 +1,8 @@
-import { bandInputs, hasValidValleys, isThreeBand } from "@/model/composition";
+import {
+  bandInputs,
+  hasValidValleys,
+  isComposition,
+} from "@/model/composition";
 import {
   heldForFit,
   isExplicitDpb,
@@ -53,13 +57,13 @@ export type FitBlocker =
 type InputBlocker = Exclude<FitBlocker, { reason: "start_outside_bounds" }>;
 
 /**
- * The method the app asks for. Three bands, SPB, SKB and explicit DPB fit by the shared engine. DPB in
+ * The method the app asks for. Three bands, Kane + parabolic, SPB, SKB and explicit DPB fit by the shared engine. DPB in
  * the legacy parameters (m_eff, band gap) stays on the verified method, which the engine refuses.
  */
 export function fitAlgorithm(
   selection: Pick<Selection, "model" | "parameterization">,
 ): "fit-engine-v1" | "verified-sequential-v2" {
-  return isThreeBand(selection) ||
+  return isComposition(selection) ||
     selection.model === "spb" ||
     selection.model === "skb" ||
     isExplicitDpb(selection)

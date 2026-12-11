@@ -1,4 +1,4 @@
-import { isThreeBand } from "@/model/composition";
+import { isComposition } from "@/model/composition";
 import { useSessionStore } from "@/session/store";
 import { QueryClient, queryOptions, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
@@ -53,7 +53,7 @@ export function useModels() {
   const parameterization = useSessionStore(
     (state) => state.selection.parameterization ?? "explicit_fermi_v1",
   );
-  const threeBand = useSessionStore((state) => isThreeBand(state.selection));
+  const threeBand = useSessionStore((state) => isComposition(state.selection));
   const listed = useQuery({
     ...modelsQuery,
     queryKey: ["models", parameterization],

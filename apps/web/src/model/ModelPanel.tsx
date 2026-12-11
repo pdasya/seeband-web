@@ -1,8 +1,10 @@
 import { ExplicitDpbControls } from "@/model/ExplicitDpbControls";
 import {
   compositionBands,
+  KANE_PARABOLIC_MODEL,
   THREE_BAND_MODEL,
   type BandType,
+  type CompositionBand,
 } from "@/model/composition";
 import {
   bandCount,
@@ -370,13 +372,9 @@ function FitRangeFields({
 }
 
 /**
- * The model choice in two steps: how many bands (SB, DB, TB), then the shape of the band where
- * there is a choice. Each pair is one model of the API: SB is SPB or SKB, DB is DPB, TB is TPB.
- * Kane with a parabolic band (#284) waits for a physicist's check of its weight.
- */
-/**
  * One row per band: its type, its shape and, with more than one band, its valley count N. The rows
- * choose the model: one band is SPB or SKB, two explicit DPB and three TPB.
+ * choose the model: one band is SPB or SKB, two explicit DPB or Kane + parabolic (one Kane band,
+ * #284), and three TPB, which is parabolic only.
  */
 function BandRows({
   models,
@@ -404,6 +402,8 @@ function BandRows({
     (selection.parameterization ?? "explicit_fermi_v1") === "explicit_fermi_v1";
   const modelId = selection.model ?? "spb";
   const count = bandCount(modelId);
+  // Kane + parabolic keeps its bands as a composition, with free types and one Kane band.
+  const kane = modelId === KANE_PARABOLIC_MODEL;
   const model = models.find(({ id }) => id === modelId);
   const mode = fitModeOf(model, selection.fitMode);
   const values =
@@ -412,20 +412,41 @@ function BandRows({
       : parameterValues(mode, parameters[mode.id], selection);
   // Explicit band types exist only for Fermi-energy DPB; archived and legacy DPB keep theirs.
   const fixedTypes =
-    count === 2 && selection.parameterization !== "explicit_fermi_v1";
+    !kane && count === 2 && selection.parameterization !== "explicit_fermi_v1";
   const composition = compositionBands(selection);
   const types: readonly (BandType | null)[] =
     count === 1
       ? [singleBandType(values.band_mass)]
-      : count === 2
+      : count === 2 && !kane
         ? fixedTypes && selection.parameterization === undefined
           ? [null, null]
           : configurationTypes(selection.bandConfiguration ?? "vb_cb")
         : composition.map(({ type }) => type);
   const valleys =
-    count === 2
+    count === 2 && !kane
       ? [selection.band1Degeneracy, selection.band2Degeneracy]
       : composition.map((band) => band.valleys);
+  const shapes: readonly BandShape[] =
+    count === 1
+      ? [shapeOf(modelId)]
+      : kane
+        ? composition.map(({ shape }) => shape ?? "parabolic")
+        : types.map(() => "parabolic");
+  // Two bands take a Kane band where explicit types exist and the API offers Kane + parabolic.
+  const kaneOffered =
+    count === 1
+      ? available.has(modelForBands(1, "kane"))
+      : count === 2 &&
+        available.has(KANE_PARABOLIC_MODEL) &&
+        (kane || explicitTypes);
+
+  /** Two bands as a composition, with the Kane band at `kaneAt`. */
+  const twoBands = (kaneAt: number): CompositionBand[] =>
+    types.slice(0, 2).map((type, at) => ({
+      type: type ?? (at === 0 ? "vb" : "cb"),
+      valleys: valleys[at] ?? 1,
+      shape: at === kaneAt ? "kane" : "parabolic",
+    }));
 
   /**
    * Sets the single band's type: the mass and E_F change sign together, and custom bounds of
@@ -454,7 +475,7 @@ function BandRows({
   const setType = (index: number, type: BandType) => {
     if (count === 1) {
       applySingleType(type);
-    } else if (count === 2) {
+    } else if (count === 2 && !kane) {
       const first = types[0] ?? "vb";
       const second = types[1] ?? "cb";
       const configuration =
@@ -473,7 +494,7 @@ function BandRows({
   };
 
   const setValleys = (index: number, value: number) => {
-    if (count === 2)
+    if (count === 2 && !kane)
       setSelection(
         index === 0 ? { band1Degeneracy: value } : { band2Degeneracy: value },
       );
@@ -499,13 +520,43 @@ function BandRows({
           : {},
       );
     } else if (count === 2) {
+      // Three bands are parabolic only, so a Kane band becomes parabolic.
       switchTo("tpb", {
         bands: [
-          { type: first ?? "vb", valleys: selection.band1Degeneracy },
-          { type: second ?? "cb", valleys: selection.band2Degeneracy },
+          { type: first ?? "vb", valleys: valleys[0] ?? 1 },
+          { type: second ?? "cb", valleys: valleys[1] ?? 1 },
           { type: "vb", valleys: 1 },
         ],
       });
+    }
+  };
+
+  /** Two bands back to explicit DPB, which orders VB before CB. */
+  const toParabolicPair = () => {
+    const [first, second] = types;
+    const inOrder = configurationOf(first ?? "vb", second ?? "cb");
+    const [n1, n2] =
+      inOrder === null ? [valleys[1], valleys[0]] : [valleys[0], valleys[1]];
+    switchTo("dpb", {
+      parameterization: "explicit_fermi_v1",
+      bandConfiguration: inOrder ?? "vb_cb",
+      band1Degeneracy: n1 ?? 1,
+      band2Degeneracy: n2 ?? 1,
+    });
+  };
+
+  const setShape = (index: number, shape: BandShape) => {
+    if (count === 1) {
+      const kept = types[0] ?? null;
+      switchTo(modelForBands(1, shape));
+      applySingleType(kept);
+    } else if (shape === "kane" && !kane) {
+      switchTo(KANE_PARABOLIC_MODEL, { bands: twoBands(index) });
+    } else if (shape === "kane") {
+      // One Kane band at most: choosing another moves it.
+      setSelection({ bands: twoBands(index) });
+    } else if (kane && shapes[index] === "kane") {
+      toParabolicPair();
     }
   };
 
@@ -527,8 +578,9 @@ function BandRows({
         band2Degeneracy: composition[1]?.valleys ?? 1,
       });
     } else if (count === 2) {
-      // One band comes back as it was left, as each model keeps its own values.
-      switchTo("spb");
+      // One band comes back as it was left, as each model keeps its own values; band 1 keeps its
+      // shape.
+      switchTo(modelForBands(1, shapes[0] ?? "parabolic"));
     }
   };
 
@@ -575,6 +627,7 @@ function BandRows({
                   disabled:
                     fixedTypes ||
                     (count === 2 &&
+                      !kane &&
                       configurationOf(
                         index === 0 ? option : (types[0] ?? "vb"),
                         index === 1 ? option : (types[1] ?? "cb"),
@@ -590,22 +643,20 @@ function BandRows({
                 <ChoiceGroup
                   label={text.bandShape(index + 1)}
                   hideLabel
-                  value={shapeOf(modelId)}
+                  value={shapes[index] ?? "parabolic"}
                   onChange={(shape) => {
-                    const kept = types[0] ?? null;
-                    switchTo(modelForBands(1, shape as BandShape));
-                    applySingleType(kept);
+                    setShape(index, shape as BandShape);
                   }}
                   options={(["parabolic", "kane"] as const).map((shape) => ({
                     id: shape,
                     label: text.shapes[shape],
-                    ...(shape === "kane" && count > 1
-                      ? { hint: text.kaneSingleOnly }
+                    ...(shape === "kane" && !kaneOffered && count > 1
+                      ? { hint: text.kaneUnavailable }
                       : {}),
-                    // Kane is one band alone until Kane + parabolic (#284).
                     disabled:
-                      (shape === "kane" && count > 1) ||
-                      !available.has(modelForBands(1, shape)),
+                      shape === "kane"
+                        ? !kaneOffered
+                        : !available.has(modelForBands(1, shape)),
                   }))}
                 />
               )}
@@ -638,7 +689,7 @@ function BandRows({
         </div>
         {invalid.some(Boolean) && (
           <span id={errorId} role="alert" className="text-xs text-destructive">
-            {count === 2
+            {count === 2 && !kane
               ? text.degeneracyInvalid
               : compositionText.valleysInvalid}
           </span>
@@ -676,9 +727,11 @@ function ModelControls({ models }: { models: readonly ModelDescription[] }) {
       settings,
       mode === undefined || to === undefined ? undefined : { from: mode, to },
     );
-    // Three bands are the model alone, so the DPB settings stay for a way back.
-    if (next.id === THREE_BAND_MODEL)
-      setSelection({ bands: compositionBands(selection) });
+    // Compositions are the model alone, so the DPB settings stay for a way back.
+    if (next.id === THREE_BAND_MODEL || next.id === KANE_PARABOLIC_MODEL)
+      setSelection({
+        bands: compositionBands({ ...selection, model: next.id }),
+      });
     else if (offersExplicitDpb(next))
       setSelection({
         parameterization: selection.parameterization ?? "explicit_fermi_v1",

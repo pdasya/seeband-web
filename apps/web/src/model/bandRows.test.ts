@@ -14,8 +14,11 @@ test("the rows choose the model, whose ids stay as they were", () => {
   expect(modelForBands(1, "parabolic")).toBe("spb");
   expect(modelForBands(1, "kane")).toBe("skb");
   expect(modelForBands(2, "parabolic")).toBe("dpb");
+  expect(modelForBands(2, "kane")).toBe("kpb");
   expect(modelForBands(3, "parabolic")).toBe("tpb");
-  expect(["spb", "skb", "dpb", "tpb"].map(bandCount)).toEqual([1, 1, 2, 3]);
+  expect(["spb", "skb", "dpb", "kpb", "tpb"].map(bandCount)).toEqual([
+    1, 1, 2, 2, 3,
+  ]);
   expect(shapeOf("skb")).toBe("kane");
   expect(shapeOf("dpb")).toBe("parabolic");
 });

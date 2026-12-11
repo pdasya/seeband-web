@@ -151,8 +151,14 @@ either sign, beyond its slider.
 Choose **Kane** for one band (SKB): a non-parabolic band with the dispersion
 $E(1+E/E_K)=\hbar^2k^2/2m$ and acoustic-phonon scattering only. Its parameters
 are those of SPB plus the Kane gap $E_K$ in eV, which is held at the value you
-enter; unlock it to fit it. Kane is available for one band only for now. See
-[Conventions](/conventions/#single-kane-band).
+enter; unlock it to fit it. See [Conventions](/conventions/#single-kane-band).
+
+With two bands, choose **Kane** on the band that is Kane: the other stays
+parabolic, and choosing Kane on it moves the Kane band there. The types of the
+two bands are then free, and band 2 is weighed against band 1 by a constant
+$b_2$, as in DPB, which a physicist has not yet confirmed. Choosing
+**Parabolic** on the Kane band goes back to DPB. Three bands are parabolic
+only. See [Conventions](/conventions/#kane-and-parabolic-bands).
 
 ## Two bands: Seebeck, resistivity and Hall
 

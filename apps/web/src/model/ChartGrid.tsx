@@ -4,7 +4,7 @@ import { useId, useMemo } from "react";
 
 import type { ApiError } from "@/api/errors";
 import { carrierValidationMessage } from "@/model/explicitDpb";
-import { DEFAULT_BANDS, isThreeBand } from "@/model/composition";
+import { compositionBands, isComposition } from "@/model/composition";
 import { NETWORK_ERROR } from "@/api/errors";
 import { useModels } from "@/api/queries";
 import { TransportChart } from "@/charts/TransportChart";
@@ -111,7 +111,11 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
       ? measured.result
       : null;
   const diagramResult = tab === "band_diagram" ? diagram.result : null;
-  const threeBand = isThreeBand(selection);
+  const threeBand = isComposition(selection);
+  const compositionList = useMemo(
+    () => compositionBands({ model: selection.model, bands: selection.bands }),
+    [selection.model, selection.bands],
+  );
   const bandEdgesK = useMemo(
     () =>
       threeBand ? compositionEdgesForTab(tab, mode, parameters) : undefined,
@@ -141,7 +145,7 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
           ...(threeBand
             ? {
                 parameterization: "band_composition_v1" as const,
-                bands: selection.bands ?? DEFAULT_BANDS,
+                bands: compositionList,
                 ...(bandEdgesK !== undefined ? { bandEdgesK } : {}),
               }
             : {}),
@@ -173,7 +177,7 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
       selection.model,
       selection.bandConfiguration,
       threeBand,
-      selection.bands,
+      compositionList,
       bandEdgesK,
     ],
   );

@@ -223,12 +223,18 @@ export const STRINGS = {
   },
   model: {
     title: "Model",
-    modelLabels: { spb: "SPB", skb: "SKB", dpb: "DPB", tpb: "TPB" },
+    modelLabels: {
+      spb: "SPB",
+      skb: "SKB",
+      dpb: "DPB",
+      kpb: "SKB + SPB",
+      tpb: "TPB",
+    },
     bandRows: "Bands",
     bandType: (band: number) => `Band ${String(band)} type`,
     bandShape: (band: number) => `Band ${String(band)} shape`,
     shapes: { parabolic: "Parabolic", kane: "Kane" },
-    kaneSingleOnly: "Kane: one band only for now",
+    kaneUnavailable: "Kane: needs explicit band types",
     addBand: "Add band",
     removeBand: "Remove last band",
     loading: "Loading the models…",
@@ -1091,6 +1097,8 @@ export const STRINGS = {
         "Interpolation made up points beyond the data, and they count in the RMSE and in a fit.",
       "known_issue.three_band_fermi_energy_in_gap":
         "The bands are of both types and the 0 K Fermi energy fills none of them. The transport data cannot determine where E_F is in this gap: with the other parameters fixed, every value in it gives the same S, ρ and R_H.",
+      "known_issue.kane_parabolic_weight_unconfirmed":
+        "The Kane band and the parabolic band are weighed by one constant b₂, as in DPB. A physicist has not yet confirmed this weight.",
       "known_issue.three_band_near_coincident_edges":
         "All three bands are of one type, with edges closer than the energy of the highest temperature. Their masses, weights and any amplitude can trade off almost freely, so the data may not set them separately.",
     },

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- New model Kane + parabolic bands, `kpb` (#284): two bands through
+  band_composition_v1, one Kane and one parabolic, each VB or CB with its own
+  valley count, acoustic phonons only, fitted on fit-engine-v1 in S, S + ρ and
+  S + ρ + R_H. Band 2 is weighed by a constant b₂ as B in explicit DPB (held at
+  1 in S only, fitted 0.1–10 with ρ); this weight is not yet confirmed by a
+  physicist, and every result carries that as a known issue. In the app, with
+  two bands, Kane can be chosen on either band (shown as SKB + SPB); three
+  bands stay parabolic only. Sessions of it save as version 3, with each band's
+  shape. Also fixed: a session with an SKB fit by the engine was refused on
+  opening.
 - New model SKB, single Kane band (P37, part of #283): one non-parabolic band
   with E(1 + E/E_K) = ħ²k²/2m and acoustic-phonon scattering with equal
   deformation potentials of the coupled bands (Lin and Liu 2022), fitted on
@@ -9,8 +19,7 @@
   at the user's value and can be unlocked (fit bounds 0.02–5 eV). In the app,
   Model now lists the bands as rows (type VB/CB, shape Parabolic/Kane, valley
   count N) with Add band and Remove last band; one band is SPB or SKB, two
-  explicit DPB and three TPB (parabolic only). Kane is one band only until
-  #284. Explanatory lines under the Model controls were removed. Model ids and
+  explicit DPB and three TPB (parabolic only). Explanatory lines under the Model controls were removed. Model ids and
   saved sessions are unchanged. Not yet confirmed by a physicist.
 - Engine fits (SPB, explicit DPB, TPB) no longer sit still on screen while
   the engine refines a start that is worse than an earlier one. The engine now

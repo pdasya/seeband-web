@@ -1,21 +1,23 @@
-import type { BandType } from "@/model/composition";
+import type { BandShape, BandType } from "@/model/composition";
 import type { Selection } from "@/session/store";
 
-/** The shape of a band's dispersion. Kane is one band alone (SKB) until Kane + parabolic (#284). */
-export type BandShape = "parabolic" | "kane";
+export type { BandShape };
 
 export type DpbConfiguration = NonNullable<Selection["bandConfiguration"]>;
 
-/** The model each number of bands and shape of band 1 selects. Model ids stay as they were. */
+/**
+ * The model each number of bands selects, with a Kane band among them or not. Model ids stay as
+ * they were: one band is SPB or SKB, two DPB or Kane + parabolic, three TPB (parabolic only).
+ */
 export function modelForBands(count: number, shape: BandShape): string {
   if (count >= 3) return "tpb";
-  if (count === 2) return "dpb";
+  if (count === 2) return shape === "kane" ? "kpb" : "dpb";
   return shape === "kane" ? "skb" : "spb";
 }
 
 export function bandCount(model: string | null): number {
   if (model === "tpb") return 3;
-  if (model === "dpb") return 2;
+  if (model === "dpb" || model === "kpb") return 2;
   return 1;
 }
 
