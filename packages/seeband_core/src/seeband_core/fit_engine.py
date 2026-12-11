@@ -727,6 +727,32 @@ def _refine(
     )
 
 
+def refine_held(
+    free: Sequence[str],
+    bounds: Mapping[str, Bounds],
+    start: Mapping[str, float],
+    whitened: Callable[[Mapping[str, float]], np.ndarray],
+    deadline: float,
+    tolerance: float = _FINE_TOLERANCE,
+    label: str = "profile",
+) -> Solution:
+    """One fine refinement of `free` from `start`, every other parameter kept at its value there,
+    such as a profile point with one parameter held (`engine_fit`). `whitened` gives the residuals
+    divided by their errors and raises `OutsideDomain` where the model has no result, as the
+    search's own; the start must be inside the domain. A deadline the refinement reaches returns
+    the best point so far as `budget_reached`."""
+    coordinates = _Coordinates(free, bounds)
+
+    def full(x: np.ndarray) -> dict[str, float]:
+        return dict(start) | coordinates.from_unit(x)
+
+    x0 = coordinates.to_unit(start)
+    first = whitened(full(x0))
+    return _refine(
+        label, x0, float(first @ first), whitened, full, coordinates, deadline, tolerance=tolerance
+    )
+
+
 def _bound_limited(
     solution: Solution,
     whitened: Callable[[Mapping[str, float]], np.ndarray],
@@ -949,6 +975,7 @@ __all__ = [
     "Solution",
     "StartCount",
     "error_model",
+    "refine_held",
     "run",
     "runs_test",
 ]

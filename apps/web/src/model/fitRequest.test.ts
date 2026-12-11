@@ -15,6 +15,7 @@ import {
   fitRequest,
   countsIterations,
   fitAlgorithm,
+  bandsFromSeebeck,
   startsOutsideBounds,
 } from "@/model/fitRequest";
 import type { ModelDescription } from "@/model/selection";
@@ -795,4 +796,22 @@ test("a legacy DPB fit also counts interpolated data as their measured points", 
   if (!("request" in built)) throw new Error("blocked");
   expect(built.request.algorithm).toBe("verified-sequential-v2");
   expect(built.request.measured_points).toEqual({ seebeck: 1, resistivity: 1 });
+});
+
+describe("bandsFromSeebeck", () => {
+  test("takes explicit DPB bands from S alone in S + ρ and S + ρ + R_H only", () => {
+    const explicit = {
+      model: "dpb",
+      parameterization: "explicit_fermi_v1",
+    } as const;
+    expect(bandsFromSeebeck(explicit, "dpb_s_rho")).toBe(true);
+    expect(bandsFromSeebeck(explicit, "dpb_s_rho_rh")).toBe(true);
+    expect(bandsFromSeebeck(explicit, "dpb_s")).toBe(false);
+    expect(
+      bandsFromSeebeck(
+        { model: "spb", parameterization: "explicit_fermi_v1" },
+        "spb_s_rho",
+      ),
+    ).toBe(false);
+  });
 });

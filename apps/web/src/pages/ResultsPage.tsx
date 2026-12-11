@@ -639,9 +639,17 @@ export function ResultsPage() {
               <p className="m-0 mt-3 text-xs text-muted-foreground">
                 {engine === null
                   ? text.uncertaintyNote
-                  : engine.multistart_incomplete === true
-                    ? `${text.engineUncertaintyNote} ${text.engineIncompleteNote}`
-                    : text.engineUncertaintyNote}
+                  : [
+                      text.engineUncertaintyNote,
+                      engine.band_parameters_from === "seebeck"
+                        ? text.engineTwoStepNote
+                        : null,
+                      engine.multistart_incomplete === true
+                        ? text.engineIncompleteNote
+                        : null,
+                    ]
+                      .filter((note) => note !== null)
+                      .join(" ")}
               </p>
             )}
             <TemperatureInformation fit={fit} />
