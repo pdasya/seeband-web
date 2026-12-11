@@ -779,6 +779,8 @@ class SpbModel(_BandModel):
             request.fit_mode, request.scattering, request.explicit_bands
         )
         self._check_fit(request, fit_mode)
+        if request.band_parameters_from != "joint":
+            raise ValueError("Band parameters from S alone need an explicit DPB fit")
         if request.algorithm == "fit-engine-v1":
             from seeband_core.band_engine_fit import fit_on_engine
 
@@ -862,6 +864,19 @@ class DpbModel(_BandModel):
         self._check_fit(request, fit_mode)
         from seeband_core.verified_fit import fit_verified
 
+        if request.band_parameters_from == "seebeck":
+            from seeband_core.band_engine_fit import TWO_STEP_MODES, fit_in_two_steps
+
+            if (
+                request.algorithm != "fit-engine-v1"
+                or request.explicit_bands is None
+                or fit_mode.id not in TWO_STEP_MODES
+            ):
+                raise ValueError(
+                    "Band parameters from S alone need an explicit DPB S + ρ or S + ρ + R_H fit"
+                    " on fit-engine-v1"
+                )
+            return fit_in_two_steps(self, request, on_iteration)
         if request.algorithm == "fit-engine-v1":
             from seeband_core.band_engine_fit import fit_on_engine
             from seeband_core.explicit_transport import reuse_explicit_potentials

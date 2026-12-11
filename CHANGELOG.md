@@ -2,6 +2,38 @@
 
 ## Unreleased
 
+- Explicit DPB fits of S + ρ and S + ρ + R_H now run in two steps, in desktop
+  SeeBand's order: S alone sets m₂/m₁, the band offset and E_F, with both
+  bands scattering alike (B = 1, equal C and D; ionized impurities keep the
+  start's B), as the S-only mode assumes; then all quantities set A, B, C, D
+  (and m₁ when free) with those held. Desktop SeeBand reaches much the same by
+  bounding B to 0.9–1.1. In one joint fit, ρ's temperature dependence, which
+  grain boundaries, porosity or contacts can set, could move the gap far from
+  what S says: on YbMgZnBi₀.₂Sb₁.₈ (acPhDis, 400–800 K) the joint fit ended at
+  Δ = −0.11 eV and m₂/m₁ = 0.04, the two-step fit at Δ = 0.295 eV and
+  m₂/m₁ = 3.1, with ρ's RMSE 6 % instead of 3.6 %. Across nine
+  YbMg₂₋ₓZnₓBi₀.₂Sb₁.₈ samples its gaps are within 0.05 eV of the desktop's
+  (local runs on 700c48a). That shows agreement with the desktop, not that the
+  data pin the gap: the gap range below still applies. Weights the user holds
+  keep their value in the S step. The band parameters take the S step's status,
+  error, spread between solutions and gap range, the others' errors are
+  conditional on them (`conditional_on`), the degrees of freedom count them,
+  and a note under the results table says so. The S step shows
+  in the live feed as the quick pass, and exports say "Two steps". The API's
+  `band_parameters_from` chooses `seebeck` or `joint` (the API default, and
+  the only choice for SPB, TPB and the verified fit).
+- Engine fits (explicit DPB, TPB) now report the range of a band offset the data
+  allow when they do not fully determine it, in the results table's "± or range"
+  column in place of a local error. The engine scans the offset's χ² profile
+  after the fit: it holds the offset at values stepping out from the best (and
+  from the other solutions within Δχ²), refits every other free parameter at
+  each, and keeps those within the same Δχ² as the other solutions. An end that
+  reached the offset's bound, the model's domain or the scan's 20 s limit is
+  shown open (≤ or ≥). Two bands of one type with equal valleys scan only the
+  canonical side of 0, and a scan that finds a lower χ² than the fit says so. Parameters, χ² and statuses are unchanged; the scan adds
+  a few seconds to such fits (3.6 s on a measured DPB S + ρ acPhDis fit of
+  YbMgZnBi₀.₂Sb₁.₈, whose Δ the joint fit's data allow from −1.56 eV up to the
+  3.02 eV bound), and the live feed waits while it runs.
 - Engine fits (SPB, explicit DPB, TPB) no longer sit still on screen while
   the engine refines a start that is worse than an earlier one. The engine now
   sends, besides every iteration that lowers its stage's χ², any other

@@ -205,8 +205,23 @@ export function fitRequest(
       ...(Object.keys(measuredPoints).length > 0
         ? { measured_points: measuredPoints }
         : {}),
+      // As desktop SeeBand: S alone sets the bands, the other quantities the scattering.
+      ...(bandsFromSeebeck(selection, mode.id)
+        ? { band_parameters_from: "seebeck" as const }
+        : {}),
     },
   };
+}
+
+/** Explicit DPB fits of S with ρ (and R_H) take their band parameters from S alone. */
+export function bandsFromSeebeck(
+  selection: Pick<Selection, "model" | "parameterization">,
+  modeId: string,
+): boolean {
+  return (
+    isExplicitDpb(selection) &&
+    (modeId === "dpb_s_rho" || modeId === "dpb_s_rho_rh")
+  );
 }
 
 /**

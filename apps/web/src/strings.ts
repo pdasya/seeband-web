@@ -746,6 +746,8 @@ export const STRINGS = {
     algorithm: {
       unknown: "Unknown",
       provenance: (algorithm: string) => `Fitting method: ${algorithm}`,
+      bandsFromSeebeck:
+        "Two steps: m₂/m₁, Δ and E_F from S alone with both bands weighted alike (ionized impurities: B as started), then the other parameters with those held",
     },
     diagnostics: {
       title: "Numerical diagnostics",
@@ -1450,6 +1452,8 @@ export const STRINGS = {
       "The uncertainty of the values is not assessed. “Estimated” means only that the fit gave no sign of a problem with a value, not that the data determine it.",
     engineUncertaintyNote:
       "± is one local standard error, conditional on the model, the stated errors and any held or bound parameters. Where solutions disagree, the range across them is shown instead, since one standard error would understate it. Neither is a confidence interval.",
+    engineTwoStepNote:
+      "m₂/m₁, Δ and E_F come from S alone, with both bands weighted alike; the other values and their ± take them as fixed.",
     engineIncompleteNote:
       "The time budget left some starts or minima unrefined, so a better solution may exist, and no value is shown as better than weakly determined.",
     // What the shared fit engine reports: the quality of the fit and the other solutions it found.
@@ -1488,6 +1492,8 @@ export const STRINGS = {
         "Well above 1: the residuals are larger than the stated errors, so the model or those errors do not describe these data.",
       span: (low: string, high: string) => `${low} to ${high}`,
       plusMinus: (error: string) => `± ${error}`,
+      atMost: (value: string) => `≤ ${value}`,
+      atLeast: (value: string) => `≥ ${value}`,
       title: "Other solutions",
       subtitle: (deltaChi2: string) =>
         `Minima the search found within Δχ² = ${deltaChi2} of the best, which χ² alone does not rule out.`,

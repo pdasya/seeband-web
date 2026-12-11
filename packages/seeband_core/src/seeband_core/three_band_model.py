@@ -477,6 +477,8 @@ class ThreeBandModel:
     def fit(self, request: FitRequest, on_iteration: IterationCallback | None = None) -> FitResult:
         """One fit on fit-engine-v1; `on_iteration` hears of iterations as `EngineFit.run` says."""
         fit_mode, scattering = self._mode(request.fit_mode, request.scattering)
+        if request.band_parameters_from != "joint":
+            raise ValueError("Band parameters from S alone need an explicit DPB fit")
         active = {spec.name: spec for spec in fit_mode.parameters_for(scattering)}
         start = dict(request.start)
         missing = [name for name in active if name not in start]

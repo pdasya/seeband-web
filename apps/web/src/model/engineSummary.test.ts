@@ -94,6 +94,38 @@ describe("uncertainties", () => {
     expect(found.has("b3.weight")).toBe(false);
     expect(uncertainties({ status: "idle" }, mode, "acPh").size).toBe(0);
   });
+
+  test("gives a band offset's profile range in place of its span or error, open at a bound", () => {
+    const profiled = {
+      ...done,
+      result: {
+        ...RESULT,
+        diagnostics: {
+          ...RESULT.diagnostics,
+          engine: {
+            ...ENGINE,
+            profiles: {
+              "b3.edge_offset_k": {
+                lower: -18101.4,
+                upper: 34999.0,
+                lower_limit: "chi2",
+                upper_limit: "bound",
+                threshold: 4,
+                points: [],
+                lower_chi2: 12.6,
+              },
+            },
+          },
+        },
+      },
+    } as FitState;
+    expect(
+      uncertainties(profiled, mode, "acPh").get("b3.edge_offset_k"),
+    ).toEqual({
+      text: "-1,56 to ≥ 3,016 eV",
+      varies: false,
+    });
+  });
 });
 
 describe("solutionTable", () => {

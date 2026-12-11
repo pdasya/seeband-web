@@ -15,9 +15,11 @@ from fastapi import Depends, Request
 from fastapi.sse import EventSourceResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from seeband_core import __version__ as CORE_VERSION
+from seeband_core.band_engine_fit import TWO_STEP_MODES
 from seeband_core.fit_engine import DEFAULT_BUDGET_S, DEFAULT_SEED, DEFAULT_STARTS, error_model
 from seeband_core.interpolation import in_fit_range
 from seeband_core.model_interface import (
+    BandParametersFrom,
     Bounds,
     FitAlgorithm,
     FitDiagnostics,
@@ -124,7 +126,14 @@ class FitApiRequest(BandInputs):
     points (default 8, seed `seed`, default 1) within one time budget of `budget_s` seconds (default
     150), and reports `budget_reached` with the best point reached when it runs out. `accepted`
     records the error model, budget, starts and seed; `diagnostics.engine` holds χ², χ²/dof,
-    residual runs per quantity, the start counts, and other minima within the stated Δχ². Other
+    residual runs per quantity, the start counts, other minima within the stated Δχ², and for each
+    band offset that is not fully identified the range of values within that Δχ² from its χ²
+    profile, which takes up to 20 s more of the budget. `band_parameters_from` `seebeck` fits an
+    explicit DPB S + ρ or S + ρ + R_H on the engine in two steps, in desktop SeeBand's order: S
+    alone sets m₂/m₁, the band offset and E_F with both bands scattering alike (B = G = 1, C = D;
+    ionized impurities keep the start's B), and their statuses, errors and profiles come from that
+    step; then all quantities set the rest with those held; `joint`, the default, fits every
+    quantity at once, and is the only choice for other fits. Other
     algorithms take none of these but `measured_points`. A fit on the engine has no stability
     diagnostics."""
 
@@ -182,6 +191,7 @@ class FitApiRequest(BandInputs):
         Annotated[dict[Quantity, Annotated[int, Field(ge=1)]], *bounded(len(get_args(Quantity)))]
         | None
     ) = None
+    band_parameters_from: BandParametersFrom = "joint"
 
     @model_validator(mode="after")
     def _range_is_ordered(self) -> Self:
@@ -643,6 +653,20 @@ def _to_core_request(body: FitApiRequest, max_points: int) -> tuple[str, FitRequ
                 for q in fit_mode.quantities
                 if q not in body.error_scales
             ]
+    if body.band_parameters_from == "seebeck" and not (
+        body.algorithm == "fit-engine-v1"
+        and body.model == "dpb"
+        and body.explicit_settings() is not None
+        and fit_mode.id in TWO_STEP_MODES
+    ):
+        details.append(
+            invalid(
+                "unsupported_band_parameters_from",
+                "Band parameters from S alone need an explicit DPB S + ρ or S + ρ + R_H fit"
+                " on fit-engine-v1",
+                ["band_parameters_from"],
+            )
+        )
     # The bounds depend on the scattering type, so this needs a valid one.
     if not scattering_details:
         details += _check_bounds(body, fit_mode)
@@ -685,6 +709,7 @@ def _to_core_request(body: FitApiRequest, max_points: int) -> tuple[str, FitRequ
         starts=body.starts,
         seed=body.seed,
         measured_points=body.measured_points,
+        band_parameters_from=body.band_parameters_from,
     )
 
 
