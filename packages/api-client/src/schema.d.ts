@@ -803,6 +803,9 @@ export interface components {
          *     parameter in `varies_between_minima`, the range over the best and the alternatives, in place of
          *     its standard error, which `parameter_errors` then leaves out. `profiles` gives, for each band
          *     offset that is not fully identified, the range of values the data allow (`ProfileRange`).
+         *     `band_parameters_from` "seebeck" says the band parameters came from a first fit of S alone,
+         *     whose report is `seebeck_step`; χ², alternatives and errors here are then the second step's,
+         *     with those parameters held, and `profiles` the first step's.
          */
         EngineReport: {
             /**
@@ -883,6 +886,13 @@ export interface components {
             profiles?: {
                 [key: string]: components["schemas"]["ProfileRange"];
             };
+            /**
+             * Band Parameters From
+             * @default joint
+             * @enum {string}
+             */
+            band_parameters_from?: "joint" | "seebeck";
+            seebeck_step?: components["schemas"]["EngineReport"] | null;
         };
         /**
          * ErrorDetail
@@ -1017,7 +1027,11 @@ export interface components {
          *     records the error model, budget, starts and seed; `diagnostics.engine` holds χ², χ²/dof,
          *     residual runs per quantity, the start counts, other minima within the stated Δχ², and for each
          *     band offset that is not fully identified the range of values within that Δχ² from its χ²
-         *     profile, which takes up to 20 s more of the budget. Other
+         *     profile, which takes up to 20 s more of the budget. `band_parameters_from` `seebeck` fits an
+         *     explicit DPB S + ρ or S + ρ + R_H on the engine in two steps, as desktop SeeBand does: S alone
+         *     sets m₂/m₁, the band offset and E_F (their statuses, errors and profiles come from that step),
+         *     then the other quantities set the rest with those held; `joint`, the default, fits every
+         *     quantity at once, and is the only choice for other fits. Other
          *     algorithms take none of these but `measured_points`. A fit on the engine has no stability
          *     diagnostics.
          * @example {
@@ -1138,6 +1152,12 @@ export interface components {
             measured_points?: {
                 [key: string]: number;
             } | null;
+            /**
+             * Band Parameters From
+             * @default joint
+             * @enum {string}
+             */
+            band_parameters_from?: "joint" | "seebeck";
         };
         /**
          * FitDiagnostics
@@ -1621,6 +1641,12 @@ export interface components {
             measured_points?: {
                 [key: string]: number;
             } | null;
+            /**
+             * Band Parameters From
+             * @default joint
+             * @enum {string}
+             */
+            band_parameters_from?: "joint" | "seebeck";
             /** Values */
             values: {
                 [key: string]: number;

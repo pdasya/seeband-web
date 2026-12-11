@@ -156,6 +156,15 @@ are:
   and D, the crossover temperatures divided by 300 K;
 - $m_1$, the density-of-states mass of band 1, which only $R_H$ sets; it is the single-valley mass when $N_1 = 1$.
 
+In S + ρ and S + ρ + $R_H$, the fit runs in two steps, as desktop SeeBand does.
+S alone sets $m_2/m_1$, $E_g$ and $E_F$ first. Then ρ (and $R_H$) set the
+other parameters with those three held. S depends on the band structure and
+little on how strongly carriers scatter, while ρ also carries grain
+boundaries, porosity and contacts, so ρ alone never moves the gap. The
+parameter table gives the three band parameters the status and error of the
+S step. The live feed shows the S step as the quick pass. The results file
+says when a fit ran in two steps.
+
 Choose the scattering mechanism under **Scattering**: acoustic phonons, alloy
 disorder, their combination **Acoustic phonons + alloy disorder (acPhDis)**,
 or ionized impurities. One selection applies over the whole range.

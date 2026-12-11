@@ -30,7 +30,10 @@ The legacy DPB parameterization (m_eff, band_gap) stays on `verified-sequential-
 relabelling is not derived here, so the engine refuses it rather than report a twin as determined.
 """
 
+import time
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
+from typing import TYPE_CHECKING
 
 import numpy as np
 
@@ -44,7 +47,7 @@ from seeband_core.engine_fit import (
     unit_coordinate,
 )
 from seeband_core.explicit_transport import fast_explicit_curves
-from seeband_core.fit_engine import OutsideDomain
+from seeband_core.fit_engine import DEFAULT_BUDGET_S, OutsideDomain
 from seeband_core.fit_quality import CURVE_NAMES
 from seeband_core.known_issues import active_issue_ids, fermi_energy_in_gap
 from seeband_core.model_interface import (
@@ -54,8 +57,12 @@ from seeband_core.model_interface import (
     FitRequest,
     FitResult,
     IterationCallback,
+    IterationUpdate,
     Quantity,
 )
+
+if TYPE_CHECKING:
+    from seeband_core.band_models import DpbModel
 from seeband_core.verified_fit import (
     NonFiniteModelError,
     _CheckedRootProvider,
@@ -428,4 +435,163 @@ class _BandEngineFit(EngineFit):
         )
 
 
-__all__ = ["ENERGIES", "fit_on_engine"]
+# The band parameters of an explicit DPB fit that S alone sets in a two-step fit (desktop SeeBand's
+# order): the second step holds them and fits the scattering and normalisation to the rest.
+BAND_PARAMETERS = ("mass_ratio", "band_offset_k", "fermi_energy")
+TWO_STEP_MODES = ("dpb_s_rho", "dpb_s_rho_rh")
+# The share of the budget the S step may use; the second step has the rest.
+SEEBECK_STEP_SHARE = 0.4
+# Worse statuses first: a two-step fit has the worse of its two steps' statuses.
+_STATUS_ORDER = (
+    "failed",
+    "stopped",
+    "budget_reached",
+    "iteration_limit",
+    "stalled",
+    "not_determined",
+    "converged",
+)
+
+
+def fit_in_two_steps(
+    model: "DpbModel",
+    request: FitRequest,
+    on_iteration: IterationCallback | None = None,
+) -> FitResult:
+    """An explicit DPB S + ρ (+ R_H) fit on the engine as desktop SeeBand does it: S alone sets
+    `BAND_PARAMETERS`, then the mode's other quantities set the remaining parameters with those
+    held. The result has the S step's values, statuses, errors and profiles for the band
+    parameters and the second step's for the others; its status is the worse of the two. The
+    S step's iterations reach `on_iteration` as the quick pass, each with the second step's start
+    values for the parameters S does not fit, so that every curve can be drawn."""
+    first, _ = model._mode_and_scattering("dpb_s", request.scattering, request.explicit_bands)
+    specs = {spec.name for spec in first.parameters_for(request.scattering)}
+    fitted = {
+        spec.name for spec in first.parameters_for(request.scattering) if spec.role == "fitted"
+    }
+    second = model._request_mode(request.fit_mode, request.explicit_bands)
+    rest = {
+        spec.name
+        for spec in second.parameters_for(request.scattering)
+        if spec.role == "fitted" and spec.name not in BAND_PARAMETERS
+    } - request.held
+    if not (fitted & set(BAND_PARAMETERS)) - request.held or not rest:
+        # With every band parameter held, or nothing else left to fit, one step is the fit.
+        return model.fit(replace(request, band_parameters_from="joint"), on_iteration)
+    budget = DEFAULT_BUDGET_S if request.budget_s is None else float(request.budget_s)
+    step_1 = replace(
+        request,
+        fit_mode="dpb_s",
+        measurements={"seebeck": request.measurements["seebeck"]},
+        start={n: v for n, v in request.start.items() if n in specs},
+        bounds={n: b for n, b in request.bounds.items() if n in fitted},
+        held=frozenset(request.held & fitted),
+        relative_errors=None
+        if request.relative_errors is None
+        else {q: e for q, e in request.relative_errors.items() if q == "seebeck"},
+        error_scales=None
+        if request.error_scales is None
+        else {q: e for q, e in request.error_scales.items() if q == "seebeck"},
+        measured_points=None
+        if request.measured_points is None
+        else {q: n for q, n in request.measured_points.items() if q == "seebeck"},
+        budget_s=SEEBECK_STEP_SHARE * budget,
+        band_parameters_from="joint",
+    )
+    began = time.monotonic()
+    count = [0, 0]  # the S step's iterations, the last one reported in this step
+
+    def relay_first(update: IterationUpdate) -> None:
+        assert on_iteration is not None
+        count[0] = max(count[0], update.iteration)
+        on_iteration(
+            replace(
+                update,
+                parameters=dict(request.start) | dict(update.parameters),
+                stage="quick",
+                start=f"S:{update.start}",
+            )
+        )
+
+    result_1 = model.fit(step_1, None if on_iteration is None else relay_first)
+    if result_1.status in ("failed", "stopped"):
+        return replace(result_1, parameters=dict(request.start) | dict(result_1.parameters))
+    hold = tuple(n for n in BAND_PARAMETERS if n in fitted and n not in request.held)
+    left = max(budget - (time.monotonic() - began), 1.0)
+    step_2 = replace(
+        request,
+        start=dict(request.start) | {n: float(result_1.parameters[n]) for n in hold},
+        held=frozenset(request.held | set(hold)),
+        bounds={n: b for n, b in request.bounds.items() if n not in hold},
+        budget_s=left,
+        band_parameters_from="joint",
+    )
+
+    def relay_second(update: IterationUpdate) -> None:
+        assert on_iteration is not None
+        on_iteration(replace(update, iteration=count[0] + update.iteration))
+
+    result_2 = model.fit(step_2, None if on_iteration is None else relay_second)
+    if result_2.status == "failed":
+        return result_2
+    status = min(
+        (result_1.status, result_2.status),
+        key=lambda s: _STATUS_ORDER.index(s) if s in _STATUS_ORDER else 0,
+    )
+    statuses = dict(result_2.parameter_status) | {
+        n: result_1.parameter_status[n] for n in hold if n in result_1.parameter_status
+    }
+    errors = dict(result_2.parameter_errors) | {
+        n: e for n, e in result_1.parameter_errors.items() if n in hold
+    }
+    at_bounds = tuple(
+        dict.fromkeys((*(n for n in result_1.at_bounds if n in hold), *result_2.at_bounds))
+    )
+    diagnostics = result_2.diagnostics
+    if diagnostics is not None:
+        first_diagnostics = result_1.diagnostics
+        engine = diagnostics.engine
+        first_engine = None if first_diagnostics is None else first_diagnostics.engine
+        unidentified = tuple(
+            dict.fromkeys(
+                (
+                    *(
+                        n
+                        for n in (first_diagnostics.unidentified if first_diagnostics else ())
+                        if n in hold
+                    ),
+                    *diagnostics.unidentified,
+                )
+            )
+        )
+        if engine is not None:
+            engine = replace(
+                engine,
+                band_parameters_from="seebeck",
+                seebeck_step=first_engine,
+                profiles=dict(first_engine.profiles if first_engine is not None else {})
+                | dict(engine.profiles),
+            )
+        diagnostics = replace(
+            diagnostics,
+            engine=engine,
+            unidentified=unidentified,
+            stage_consistent=diagnostics.stage_consistent
+            and (first_diagnostics is None or first_diagnostics.stage_consistent),
+        )
+    message = result_2.message if result_2.status == status else result_1.message
+    if status == "not_determined" and message is None:
+        message = "Parameters not uniquely determined"
+    return replace(
+        result_2,
+        status=status,
+        message=message,
+        parameter_errors=errors,
+        parameter_status=statuses,
+        at_bounds=at_bounds,
+        held=tuple(sorted(request.held)),
+        diagnostics=diagnostics,
+    )
+
+
+__all__ = ["BAND_PARAMETERS", "ENERGIES", "fit_in_two_steps", "fit_on_engine"]
