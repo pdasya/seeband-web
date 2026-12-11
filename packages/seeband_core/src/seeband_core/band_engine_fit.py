@@ -538,8 +538,8 @@ def fit_in_two_steps(
             start=dict(values),
             held=held_here,
             bounds={n: b for n, b in request.bounds.items() if n in band},
-            relative_errors=_only_seebeck(request.relative_errors),
-            error_scales=_only_seebeck(request.error_scales),
+            # The error maps stay whole: the engine checks them against the mode's quantities and
+            # uses only those it is given data for.
             measured_points=_only_seebeck(request.measured_points),
             budget_s=max(SEEBECK_STEP_SHARE * budget if first else left(), 1e-3),
             starts=request.starts if first else 0,
@@ -573,8 +573,10 @@ def fit_in_two_steps(
     # Equal scattering in both bands for the S step, as the S-only mode assumes: B = G = 1 and,
     # for acPhDis, C = D (whose factors then cancel between the bands). Ionized impurities keep the
     # start's B, the S-only mode's manual weight.
+    # Weights the user holds keep their value in both steps.
     weights = {} if request.scattering == "ionized" else EQUAL_WEIGHTS
-    s_result = s_step(values | {n: v for n, v in weights.items() if n in values}, True, True)
+    equal = {n: v for n, v in weights.items() if n in values and n not in request.held}
+    s_result = s_step(values | equal, True, True)
     if s_result.status in ("failed", "stopped") or not rest:
         return _two_step_result(request, s_result, None, band)
     values |= {n: float(s_result.parameters[n]) for n in band}
@@ -628,8 +630,32 @@ def _two_step_result(
         engine = diagnostics.engine
         first_engine = None if first is None else first.engine
         if engine is not None:
+            # The band parameters were fitted to S, part of these data: count them in the
+            # degrees of freedom. Their spread between minima is the S step's.
+            dof = max(engine.dof - len(band), 1)
+            spans = dict(engine.span_between_minima) | {
+                n: span
+                for n, span in (first_engine.span_between_minima if first_engine else {}).items()
+                if n in band
+            }
+            varies = tuple(
+                dict.fromkeys(
+                    (
+                        *(n for n in engine.varies_between_minima if n not in band),
+                        *(
+                            n
+                            for n in (first_engine.varies_between_minima if first_engine else ())
+                            if n in band
+                        ),
+                    )
+                )
+            )
             engine = replace(
                 engine,
+                dof=dof,
+                reduced_chi2=engine.chi2 / dof if engine.reduced_chi2 is not None else None,
+                span_between_minima=spans,
+                varies_between_minima=varies,
                 band_parameters_from="seebeck",
                 seebeck_step=first_engine,
                 profiles=dict(first_engine.profiles if first_engine is not None else {}),

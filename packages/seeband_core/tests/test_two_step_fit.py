@@ -105,6 +105,40 @@ def test_the_bands_are_the_s_fit_at_the_start_values_of_the_others():
     assert joint.parameters["band_offset_k"] != pytest.approx(result.parameters["band_offset_k"])
 
 
+def test_absolute_errors_and_degrees_of_freedom():
+    data = _data("dpb_s_rho")
+    scales = {q: float(np.mean(np.abs(m.values))) * 0.05 for q, m in data.items()}
+    result = registry.get("dpb").fit(_request(error_scales=scales, relative_errors=None))
+    assert result.status != "failed", result.message
+    engine = result.diagnostics.engine
+    # Free in the second step: A and B; the three band parameters were fitted to S.
+    assert engine.dof == 2 * len(T) - 2 - len(BAND)
+    assert engine.reduced_chi2 == pytest.approx(engine.chi2 / engine.dof)
+
+
+def test_a_held_weight_keeps_its_value_in_the_s_step():
+    model = registry.get("dpb")
+    request = _request(held=frozenset({"B"}), start=_request().start | {"B": 0.5})
+    result = model.fit(request)
+    assert result.parameters["B"] == 0.5
+    from seeband_core.band_engine_fit import fit_on_engine
+
+    fit_mode, _ = model._mode_and_scattering("dpb_s_rho", "acPh", VB_CB)
+    s_alone = fit_on_engine(
+        dataclasses.replace(
+            request,
+            held=frozenset({"A", "B"}),
+            bounds={n: BOUNDS[n] for n in BAND},
+            band_parameters_from="joint",
+            budget_s=18.0,
+        ),
+        fit_mode,
+        quantities=("seebeck",),
+    )
+    for name in BAND:
+        assert result.parameters[name] == pytest.approx(s_alone.parameters[name], rel=1e-6), name
+
+
 def test_the_s_step_is_the_s_only_fit_at_equal_band_weights():
     # Whatever B and C, D the user starts from, the S step assumes equal scattering in both
     # bands, as the S-only mode does, so it gives the S-only fit's bands.
