@@ -23,8 +23,8 @@
   deformation potentials of the coupled bands (Lin and Liu 2022), fitted on
   fit-engine-v1 in S, S + ρ and S + ρ + R_H. The Kane gap E_K is held by default
   at the user's value and can be unlocked (fit bounds 0.02–5 eV). In the app,
-  Model now lists the bands as rows (type VB/CB, shape Parabolic/Kane, valley
-  count N) with Add band and Remove last band; one band is SPB or SKB, two
+  Model now lists the bands as rows, one line per band (type VB/CB, shape
+  "Par."/Kane, valley count N), with Add band and Remove last band; one band is SPB or SKB, two
   explicit DPB and three TPB (parabolic only). Explanatory lines under the Model controls were removed. Model ids and
   saved sessions are unchanged. Not yet confirmed by a physicist.
 - Engine fits (SPB, explicit DPB, TPB) no longer sit still on screen while

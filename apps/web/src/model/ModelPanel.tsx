@@ -110,12 +110,15 @@ function Group({
 function ChoiceGroup({
   label,
   hideLabel = false,
+  compact = false,
   value,
   onChange,
   options,
 }: {
   label: string;
   hideLabel?: boolean;
+  /** Smaller items, for a band row. */
+  compact?: boolean;
   value: string | null;
   onChange: (value: string) => void;
   options: readonly {
@@ -124,6 +127,8 @@ function ChoiceGroup({
     disabled?: boolean;
     /** Shown on hover or focus, and read as the option's description. */
     hint?: string;
+    /** The option's name where its label is abbreviated. */
+    ariaLabel?: string;
   }[];
 }) {
   const hintId = useId();
@@ -147,12 +152,15 @@ function ChoiceGroup({
             <ToggleGroupItem
               key={option.id}
               value={option.id}
+              {...(option.ariaLabel === undefined
+                ? {}
+                : { "aria-label": option.ariaLabel })}
               disabled={option.disabled === true}
               aria-describedby={
                 option.hint === undefined ? undefined : `${hintId}-${option.id}`
               }
               // A tooltip's trigger sets its own data-state, so being chosen shows from aria-checked.
-              className="flex-auto aria-checked:bg-accent aria-checked:text-accent-foreground"
+              className={`flex-auto aria-checked:bg-accent aria-checked:text-accent-foreground${compact ? " h-8 px-1.5 text-[13px]" : ""}`}
             >
               <Subscripted text={option.label} />
             </ToggleGroupItem>
@@ -218,21 +226,19 @@ function DegeneracyField({
   };
   return (
     <div
-      className={
-        compact ? "flex items-center gap-1.5" : "flex flex-col gap-1.5"
-      }
+      className={compact ? "flex items-center gap-1" : "flex flex-col gap-1.5"}
     >
       <label
         htmlFor={id}
         className={
-          compact ? "text-xs text-muted-foreground" : "text-[13px] font-medium"
+          compact ? "w-5 text-[13px] font-medium" : "text-[13px] font-medium"
         }
       >
         {label}
       </label>
       <Input
         id={id}
-        className={compact ? "w-14 text-right" : undefined}
+        className={compact ? "h-8 w-9 px-1 text-center" : undefined}
         inputMode="decimal"
         autoComplete="off"
         value={draft}
@@ -627,33 +633,12 @@ function BandRows({
   return (
     <Group label={text.bandRows} hideLabel>
       <div className="flex flex-col gap-2">
-        {types.map((type, index) => (
-          <div key={index} className="flex flex-col gap-1">
-            <div className="flex min-h-8 items-center justify-between gap-2">
+        <div className="grid grid-cols-[auto_minmax(0,1fr)_minmax(0,1.2fr)_auto] items-center gap-x-1.5 gap-y-2">
+          {types.map((type, index) => (
+            <div key={index} className="contents">
               <span className="text-[13px] font-medium whitespace-nowrap">
                 {compositionText.band(index + 1)}
               </span>
-              {count > 1 && (
-                <DegeneracyField
-                  // A new set of bands starts its field from its own value.
-                  key={`${modelId}-${String(valleys[index])}`}
-                  label={`N${SUBSCRIPT_DIGITS[index] ?? String(index + 1)}`}
-                  value={valleys[index] ?? 1}
-                  invalid={invalid[index] === true}
-                  errorId={errorId}
-                  compact
-                  onInvalidChange={(next) => {
-                    setInvalid((current) =>
-                      current.map((value, at) => (at === index ? next : value)),
-                    );
-                  }}
-                  onCommit={(value) => {
-                    setValleys(index, value);
-                  }}
-                />
-              )}
-            </div>
-            <div className="grid grid-cols-[2fr_3fr] gap-2">
               <ChoiceGroup
                 label={text.bandType(index + 1)}
                 hideLabel
@@ -676,8 +661,8 @@ function BandRows({
               />
               {count >= 3 ? (
                 // Three bands are parabolic only, so the shape is stated, not chosen.
-                <span className="flex h-9 items-center px-3 text-sm text-muted-foreground">
-                  {text.shapes.parabolic}
+                <span className="flex h-9 items-center px-2 text-sm text-muted-foreground">
+                  {text.shapeShort.parabolic}
                 </span>
               ) : (
                 <ChoiceGroup
@@ -689,7 +674,8 @@ function BandRows({
                   }}
                   options={(["parabolic", "kane"] as const).map((shape) => ({
                     id: shape,
-                    label: text.shapes[shape],
+                    label: text.shapeShort[shape],
+                    ariaLabel: text.shapes[shape],
                     ...(shape === "kane" && !kaneOffered && count > 1
                       ? { hint: text.kaneUnavailable }
                       : {}),
@@ -700,9 +686,28 @@ function BandRows({
                   }))}
                 />
               )}
+              {count > 1 && (
+                <DegeneracyField
+                  // A new set of bands starts its field from its own value.
+                  key={`${modelId}-${String(valleys[index])}`}
+                  label={`N${SUBSCRIPT_DIGITS[index] ?? String(index + 1)}`}
+                  value={valleys[index] ?? 1}
+                  invalid={invalid[index] === true}
+                  errorId={errorId}
+                  compact
+                  onInvalidChange={(next) => {
+                    setInvalid((current) =>
+                      current.map((value, at) => (at === index ? next : value)),
+                    );
+                  }}
+                  onCommit={(value) => {
+                    setValleys(index, value);
+                  }}
+                />
+              )}
             </div>
-          </div>
-        ))}
+          ))}
+        </div>
         <div className="flex items-center justify-between">
           <Button
             type="button"

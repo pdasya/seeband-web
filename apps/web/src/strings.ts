@@ -235,6 +235,7 @@ export const STRINGS = {
     bandType: (band: number) => `Band ${String(band)} type`,
     bandShape: (band: number) => `Band ${String(band)} shape`,
     shapes: { parabolic: "Parabolic", kane: "Kane" },
+    shapeShort: { parabolic: "Par.", kane: "Kane" },
     kaneUnavailable: "Kane: not for archived DPB",
     addBand: "Add band",
     removeBand: "Remove last band",
