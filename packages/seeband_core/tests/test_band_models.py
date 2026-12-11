@@ -100,6 +100,7 @@ def test_both_models_are_registered_in_order() -> None:
         "dpb",
         "tpb",
         "skb",
+        "kpb",
     ]
 
 
@@ -115,7 +116,7 @@ def test_a_new_process_gets_the_models_from_its_imports(tmp_path: Path) -> None:
         text=True,
         check=True,
     )
-    assert result.stdout.strip() == "['spb', 'dpb', 'tpb', 'skb']"
+    assert result.stdout.strip() == "['spb', 'dpb', 'tpb', 'skb', 'kpb']"
 
 
 def test_every_combination_is_covered() -> None:
@@ -199,7 +200,7 @@ STAGE_QUANTITIES = {"see": "seebeck", "res": "resistivity", "hall": "hall"}
 
 def test_stages_cover_the_quantities_and_find_parameters_of_the_mode() -> None:
     for description in registry.descriptions():
-        if description.id in ("tpb", "skb"):
+        if description.id in ("tpb", "skb", "kpb"):
             continue  # A joint fit has no stages.
         for fit_mode in description.fit_modes:
             names = {spec.name for spec in fit_mode.parameters}

@@ -684,10 +684,11 @@ def _fast_potentials_uncached(
 
 
 class _SignsAndEdges:
-    """What `band_composition._ChargeBalance` reads from a composition: band signs and edges."""
+    """What `band_composition._ChargeBalance` reads: band signs and edges, and no Kane gap."""
 
     def __init__(self, signs: np.ndarray, edges: np.ndarray) -> None:
         self.signs, self.edges_k = signs, edges
+        self.kane_gaps_k = np.zeros_like(edges)
 
 
 def _explicit_curves(

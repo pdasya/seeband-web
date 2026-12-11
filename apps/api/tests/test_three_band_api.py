@@ -70,7 +70,8 @@ def test_three_bands_are_listed_only_for_band_composition(client: TestClient) ->
     default = client.get("/api/models").json()["models"]
     assert "tpb" not in {m["id"] for m in default}
     listed = client.get("/api/models", params={"parameterization": "band_composition_v1"})
-    assert [m["id"] for m in listed.json()["models"]] == ["tpb"]
+    # Kane + parabolic (#284) is a band composition too: test_kane_parabolic_api.py.
+    assert [m["id"] for m in listed.json()["models"]] == ["tpb", "kpb"]
     modes = listed.json()["models"][0]["fit_modes"]
     assert [m["id"] for m in modes] == ["tpb_s", "tpb_s_rho", "tpb_s_rho_rh"]
     assert all(m["scattering"] == ["acPh", "dis", "acPhDis", "ionized"] for m in modes)
@@ -112,7 +113,7 @@ def test_ionized_is_calculated_with_the_owner_weight_bounds(client: TestClient) 
     response = client.post("/api/calc", json=calc(scattering="ionized"))
     assert response.status_code == 200, response.text
     models = client.get("/api/models", params={"parameterization": "band_composition_v1"})
-    (tpb,) = models.json()["models"]
+    tpb = next(m for m in models.json()["models"] if m["id"] == "tpb")
     for mode in tpb["fit_modes"]:
         assert "ionized" in mode["scattering"]
         overrides = {p["name"]: p for p in mode["parameter_overrides"].get("ionized", [])}

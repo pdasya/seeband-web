@@ -39,7 +39,7 @@ MODES = [
     for description in registry.descriptions()
     # Three bands need `bands`; test_three_band_api.py covers them. The single Kane band fits with
     # fit-engine-v1 only; test_kane_api.py covers it.
-    if description.id not in {"tpb", "skb"}
+    if description.id not in {"tpb", "skb", "kpb"}
     for fit_mode in description.fit_modes
     if not fit_mode.disabled
     for scattering in fit_mode.scattering or (None,)

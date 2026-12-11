@@ -35,7 +35,7 @@ from seeband_core.model_scales import (
     display_range,
 )
 
-from seeband_api.request_checks import THREE_BAND_MODEL, Parameterization
+from seeband_api.request_checks import COMPOSITION_BANDS, Parameterization
 from seeband_api.routing import api_router
 
 # Clients revalidate, as a client holding old descriptions could offer a mode that is now disabled.
@@ -338,16 +338,18 @@ def build_models_response(descriptions: Iterable[ModelDescription]) -> ModelsRes
 
 @cache
 def _registry_response(parameterization: Parameterization = "legacy_fermi") -> ModelsResponse:
-    """The models that take `parameterization`: `band_composition_v1` lists only three bands, and
-    the others list SPB and DPB, with DPB in that parameterization."""
+    """The models that take `parameterization`: `band_composition_v1` lists only three bands and
+    Kane + parabolic bands, and the others list the rest, with DPB in that parameterization."""
     if parameterization == "band_composition_v1":
-        return build_models_response(d for d in registry.descriptions() if d.id == THREE_BAND_MODEL)
+        return build_models_response(
+            d for d in registry.descriptions() if d.id in COMPOSITION_BANDS
+        )
     return build_models_response(
         explicit_dpb_description(parameterization == "explicit_fermi_v1")
         if d.id == "dpb" and parameterization != "legacy_fermi"
         else d
         for d in registry.descriptions()
-        if d.id != THREE_BAND_MODEL
+        if d.id not in COMPOSITION_BANDS
     )
 
 

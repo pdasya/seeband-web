@@ -611,7 +611,11 @@ def test_the_edge_of_band_2_is_e_g_in_dpb_its_offset_in_tpb_and_none_in_spb() ->
 
     for model in catalog.descriptions():
         for fit_mode in model.fit_modes:
-            expected = {"dpb": "band_gap", "tpb": "b2.edge_offset_k"}.get(model.id)
+            expected = {
+                "dpb": "band_gap",
+                "tpb": "b2.edge_offset_k",
+                "kpb": "b2.edge_offset_k",
+            }.get(model.id)
             assert fit_mode.band_2_edge == expected, fit_mode.id
 
 

@@ -337,15 +337,21 @@ class BandStructure:
     """The fixed structure of an explicit multiband model: one type and valley count per band.
 
     Band i of the model's parameters is entry i here. Types are "vb" or "cb"; valley counts are
-    positive integers excluding spin. A fit never changes either.
+    positive integers excluding spin; shapes are "parabolic" or "kane". A fit changes none.
     """
 
     types: tuple[str, ...]
     valleys: tuple[int, ...]
+    # Each band's shape, "parabolic" or "kane"; empty means every band is parabolic.
+    shapes: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if len(self.types) != len(self.valleys):
             raise ValueError("Band structure needs one type and one valley count per band")
+        if self.shapes and len(self.shapes) != len(self.types):
+            raise ValueError("Band structure needs one shape per band, or none")
+        if any(shape not in ("parabolic", "kane") for shape in self.shapes):
+            raise ValueError("Band shapes are parabolic or kane")
         if any(t not in ("vb", "cb") for t in self.types):
             raise ValueError("Band types are vb or cb")
         if any(isinstance(n, bool) or not isinstance(n, int) or n < 1 for n in self.valleys):

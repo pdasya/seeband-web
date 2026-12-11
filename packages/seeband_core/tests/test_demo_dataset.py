@@ -37,9 +37,10 @@ RECOVERY_MARGIN = {
 def combinations() -> list[tuple[str, FitMode, str | None]]:
     found: list[tuple[str, FitMode, str | None]] = []
     for description in registry.descriptions():
-        if description.id in ("tpb", "skb"):
-            # Three bands need a band structure, which the demo does not have; the single Kane
-            # band fits on fit-engine-v1 only, and its own tests fit its data (test_kane_band).
+        if description.id in ("tpb", "skb", "kpb"):
+            # Three bands and Kane + parabolic need a band structure, which the demo does not
+            # have; the single Kane band fits on fit-engine-v1 only, and its own tests fit its
+            # data (test_kane_band, test_kane_parabolic).
             continue
         for fit_mode in description.fit_modes:
             options: tuple[str | None, ...] = fit_mode.scattering or (None,)

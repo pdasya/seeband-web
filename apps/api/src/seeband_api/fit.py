@@ -47,6 +47,7 @@ from seeband_api.fit_worker import run_fit
 from seeband_api.models import BoundsResponse
 from seeband_api.request_checks import (
     KANE_MODEL,
+    KANE_PARABOLIC_MODEL,
     MAX_PARAMETERS,
     THREE_BAND_MODEL,
     BandInputs,
@@ -434,12 +435,14 @@ def _check_bounds(body: FitApiRequest, fit_mode: FitMode) -> list[ErrorDetail]:
     magnitudes: tuple[str, ...] = ("A", "F")
     if body.explicit_settings() is not None:
         magnitudes = ("mass_ratio", "m1", "A", "F", "B", "G")
-    elif body.model == THREE_BAND_MODEL:
+    elif body.model in (THREE_BAND_MODEL, KANE_PARABOLIC_MODEL):
         # Every three-band parameter but the energies is a magnitude. Masses and amplitudes must
         # be positive, as the model has no result at 0; weights and crossover ratios may be 0.
         magnitudes = tuple(name for name in body.bounds if name not in _THREE_BAND_ENERGIES)
         for name in magnitudes:
-            if (name in ("A", "F") or "mass" in name) and body.bounds[name].lower == 0:
+            if (name in ("A", "F", "kane_gap_ev") or "mass" in name) and body.bounds[
+                name
+            ].lower == 0:
                 details.append(
                     invalid(
                         "nonpositive_bound",
@@ -606,6 +609,14 @@ def _to_core_request(body: FitApiRequest, max_points: int) -> tuple[str, FitRequ
     elif body.model == THREE_BAND_MODEL and body.algorithm != "fit-engine-v1":
         details.append(
             invalid("unsupported_algorithm", "Three bands use fit-engine-v1", ["algorithm"])
+        )
+    elif body.model == KANE_PARABOLIC_MODEL and body.algorithm != "fit-engine-v1":
+        details.append(
+            invalid(
+                "unsupported_algorithm",
+                "Kane + parabolic bands use fit-engine-v1",
+                ["algorithm"],
+            )
         )
     elif body.model == KANE_MODEL and body.algorithm != "fit-engine-v1":
         details.append(

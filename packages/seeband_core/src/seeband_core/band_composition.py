@@ -21,6 +21,13 @@ Conventions, all in core units (energies E/k_B in K, masses in m_e, SI elsewhere
 - S = ΣwᵢSᵢ, R_H = Σwᵢ²R_H,ᵢ and L = ΣwᵢLᵢ with wᵢ = σᵢ/Σσⱼ. The bipolar part Σwᵢ(Sᵢ − S)² is
   reported separately, as in the two-band core.
 
+One band may be a Kane band (#284, P38): `kane_gap_ev` > 0 gives it the dispersion
+E(1 + E/E_K) = ħ²k²/2mᵢ and the acoustic rate of `kane_band` (Lin and Liu 2022, K = Ξ_v/Ξ_c = 1),
+with acoustic phonons only. Its density is Cᵢ = Gᵢ(k_BT)^{3/2}·(2/3)V(ηᵢ, εᵢ), εᵢ = T/E_K, and its
+channel 3J₀(ηᵢ, εᵢ) takes the place of F₀(ηᵢ), which it equals as E_K → ∞. The weight is the same
+constant (Nᵢ/N₁)bᵢ/Mᵢ (the project owner's choice, 2026-12-11): not confirmed by a physicist, and
+on p-PbSe no constant weight reproduced the high-temperature Hall downturn (#284).
+
 Ionized impurities use the #247 weight for every band. For three bands it was checked against an
 independent three-channel Boltzmann calculation (TDD §11, `tests/test_three_band_ionized.py`).
 """
@@ -33,6 +40,7 @@ from typing import Literal
 import numpy as np
 from scipy.special import logsumexp
 
+from seeband_core import kane_band
 from seeband_core import math_module as mm
 from seeband_core.fermi_integrals import scaled_fermi_integrals
 from seeband_core.fermi_tables import fast_scaled_fermi_integrals
@@ -70,10 +78,20 @@ class ParabolicBand:
     relative_weight: float = 1.0
     # τ_ac/τ_dis at 300 K for acPh + dis; 0 is pure acoustic scattering.
     crossover_ratio: float = 0.0
+    # The Kane gap E_K in eV of a Kane band; 0 is a parabolic band.
+    kane_gap_ev: float = 0.0
 
     @property
     def sign(self) -> int:
         return _SIGN[self.type]
+
+    @property
+    def kane(self) -> bool:
+        return self.kane_gap_ev > 0
+
+    @property
+    def kane_gap_k(self) -> float:
+        return self.kane_gap_ev * kane_band.KANE_GAP_K_PER_EV
 
 
 @dataclass(frozen=True)
@@ -107,6 +125,12 @@ class BandComposition:
                 raise ValueError(f"Band {band.id} needs a finite nonnegative relative weight")
             if not (isfinite(band.crossover_ratio) and band.crossover_ratio >= 0):
                 raise ValueError(f"Band {band.id} needs a finite nonnegative crossover ratio")
+            if not (isfinite(band.kane_gap_ev) and band.kane_gap_ev >= 0):
+                raise ValueError(f"Band {band.id} needs a finite Kane gap, or 0 if parabolic")
+        if sum(band.kane for band in bands) > 1:
+            raise UnsupportedCompositionError(
+                "A composition has at most one Kane band", code="kane_band_count"
+            )
         first = bands[0]
         if first.edge_offset_k != 0 or first.mass_ratio != 1 or first.relative_weight != 1:
             raise ValueError("Band 1 is the reference: offset 0 K, mass ratio 1 and weight 1")
@@ -135,6 +159,11 @@ class BandComposition:
     def mixed(self) -> bool:
         return len({band.type for band in self.bands}) == 2
 
+    @property
+    def kane_gaps_k(self) -> np.ndarray:
+        """Each band's Kane gap in K, 0 for a parabolic band."""
+        return np.array([band.kane_gap_k for band in self.bands], dtype=float)
+
 
 @dataclass(frozen=True)
 class ChemicalPotentials:
@@ -153,7 +182,10 @@ def potential_key(composition: BandComposition) -> tuple[object, ...]:
     key have the same `chemical_potentials` to the bit, at the same temperatures.
     """
     return (
-        tuple((b.type, b.valleys, b.edge_offset_k, b.mass_ratio) for b in composition.bands),
+        tuple(
+            (b.type, b.valleys, b.edge_offset_k, b.mass_ratio, b.kane_gap_ev)
+            for b in composition.bands
+        ),
         composition.fermi_energy_k,
         composition.reference_mass_me,
     )
@@ -166,6 +198,10 @@ def check_supported(composition: BandComposition, scattering: str, fit_mode: str
     if scattering not in COMPOSITION_SCATTERING:
         raise UnsupportedCompositionError(
             f"Unknown scattering {scattering!r}", code="scattering_unknown"
+        )
+    if scattering != "acPh" and any(band.kane for band in composition.bands):
+        raise UnsupportedCompositionError(
+            "A Kane band has acoustic-phonon scattering only", code="kane_scattering"
         )
 
 
@@ -182,7 +218,12 @@ def zero_temperature_excess(composition: BandComposition) -> float:
     signs, edges = composition.signs, composition.edges_k
     log_prefactors = _log_prefactors(composition)
     filling = np.maximum(signs * (composition.fermi_energy_k - edges), 0.0)
-    populations = np.exp(log_prefactors) * (2 / 3) * filling**1.5
+    gaps = composition.kane_gaps_k
+    # A Kane band holds (2/3)G·[E(1 + E/E_K)]^{3/2} below E, a parabolic one (2/3)G·E^{3/2}.
+    kane_filling = filling * (
+        1.0 + np.divide(filling, gaps, out=np.zeros_like(gaps), where=gaps > 0)
+    )
+    populations = np.exp(log_prefactors) * (2 / 3) * kane_filling**1.5
     result = float(np.dot(signs, populations))
     if not isfinite(result):
         raise ValueError("Zero-temperature density overflow")
@@ -333,10 +374,16 @@ class _ChargeBalance:
         self.intrinsic = intrinsic
         self.center = center
         self.failures: dict[int, Exception] = {}
+        self.gaps = composition.kane_gaps_k
+        self.kane = [int(i) for i in np.flatnonzero(self.gaps > 0)]
 
     def log_populations(self, offsets: np.ndarray, lanes: np.ndarray) -> np.ndarray:
         eta = self.signs * offsets / self.temperatures[lanes, None]
         logs = (self.prefactors + self.log_temperature[lanes, None]) + _log_fhalf_array(eta)
+        for i in self.kane:
+            # (2/3)V(η, ε) in place of F_1/2(η).
+            log_v, _ = kane_band.density_terms(eta[:, i], self.temperatures[lanes] / self.gaps[i])
+            logs[:, i] = self.prefactors[i] + self.log_temperature[lanes] + log(2 / 3) + log_v
         return np.asarray(logs, dtype=float)
 
     def balance(self, offsets: np.ndarray, lanes: np.ndarray) -> np.ndarray:
@@ -471,6 +518,10 @@ class _ChargeBalance:
             ).reshape(eta.shape)
             logs = (self.prefactors + self.log_temperature[:, None]) + log_half
             slope = 0.5 * ratio / t[:, None]
+            for i in self.kane:
+                log_v, dlog_v = kane_band.density_terms(eta[:, i], t / self.gaps[i])
+                logs[:, i] = self.prefactors[i] + self.log_temperature + log(2 / 3) + log_v
+                slope[:, i] = dlog_v / t
             if self.intrinsic:
                 log_n = _logsumexp_rows(logs[:, positive])
                 log_p = _logsumexp_rows(logs[:, negative])
@@ -662,6 +713,18 @@ def composition_curves(
         eta = signs[i] * potentials.offsets_k[:, i] / t
         # The valley count enters the Hall mass once, through |m|^1.5 N.
         hall_mass = signs[i] * masses[i] * valleys[i] ** (2 / 3)
+        if bands[i].kane:
+            # The Kane channel 3J₀ in place of F₀ (equal as E_K → ∞), with |R_H,ᵢ|·(3J₀)² =
+            # 9U·3π²ħ³/(e(2m_D k_BT)^{3/2}): the band's own density cancels (`kane_band`).
+            moments = kane_band.moments(eta, t / bands[i].kane_gap_k)
+            log_f.append(log(3.0) + moments.log_j0)
+            log_u = np.log(moments.hall_factor) + 2 * moments.log_j0 - moments.log_v
+            log_hall.append(
+                log(9.0 * hall_prefactor) - 1.5 * np.log(t) - 1.5 * log(abs(hall_mass)) + log_u
+            )
+            s_bands.append(-signs[i] * (mm.kB / mm.e) * moments.mean)
+            l_bands.append((mm.kB / mm.e) ** 2 * moments.variance)
+            continue
         if fast:
             f, seebeck, lorenz, hall_weighted = fast_band_transport(t, eta, hall_mass, lam)
         else:

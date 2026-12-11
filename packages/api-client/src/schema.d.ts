@@ -363,7 +363,8 @@ export interface components {
         };
         /**
          * BandInput
-         * @description One band of a composition: its type, `vb` or `cb`, and its valley count without spin.
+         * @description One band of a composition: its type, `vb` or `cb`, its valley count without spin, and its
+         *     shape. Only the Kane and parabolic model (`kpb`) takes a `kane` band, exactly one.
          */
         BandInput: {
             /**
@@ -373,6 +374,12 @@ export interface components {
             type: "vb" | "cb";
             /** Valleys */
             valleys: number;
+            /**
+             * Shape
+             * @default parabolic
+             * @enum {string}
+             */
+            shape?: "parabolic" | "kane";
         };
         /** BoundsInput */
         BoundsInput: {

@@ -103,6 +103,15 @@ def _density_terms(eta: np.ndarray, eps: np.ndarray) -> tuple[np.ndarray, np.nda
     return np.log(v) + np.minimum(eta, 0.0), dv / v
 
 
+def density_terms(eta: np.ndarray, eps: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """ln V(η, ε) unscaled and d ln V/dη, for a charge balance that holds a Kane band."""
+    eta = np.asarray(eta, dtype=float)
+    eps = np.broadcast_to(np.asarray(eps, dtype=float), eta.shape)
+    if eta.size == 0:
+        return np.zeros(eta.shape), np.zeros(eta.shape)
+    return _density_terms(eta, eps)
+
+
 def moments(eta: np.ndarray, eps: np.ndarray) -> KaneMoments:
     """The SKB integrals at reduced Fermi levels `eta` and nonparabolicities ε = k_BT/E_K."""
     eta = np.asarray(eta, dtype=float)
@@ -276,6 +285,7 @@ __all__ = [
     "KaneMoments",
     "check_parameters",
     "curves",
+    "density_terms",
     "dispersion_k",
     "moments",
     "reduced_fermi_levels",

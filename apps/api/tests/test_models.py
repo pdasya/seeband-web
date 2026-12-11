@@ -187,8 +187,9 @@ def test_p6_removes_only_the_s_only_degeneracy_warning(modes: dict[str, dict[str
 def test_every_field_matches_the_registry(response: Any) -> None:
     """The values are checked in the core, so this checks that the route carries all of them."""
     models = response.json()["models"]
-    # Three bands are listed only for band_composition_v1, which test_three_band_api.py checks.
-    descriptions = [d for d in registry.descriptions() if d.id != "tpb"]
+    # Band compositions are listed only for band_composition_v1, which test_three_band_api.py
+    # and test_kane_parabolic_api.py check.
+    descriptions = [d for d in registry.descriptions() if d.id not in ("tpb", "kpb")]
 
     assert [model["id"] for model in models] == [description.id for description in descriptions]
     for model, description in zip(models, descriptions, strict=True):
