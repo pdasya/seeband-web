@@ -114,11 +114,6 @@ export const STRINGS = {
             "absolute mass: m of one band; m₁ of band 1 with more bands",
         },
       ],
-      notes: [
-        "Files may use other common units, such as µV/K, µΩ·cm or °C: each column's unit is read from its header or chosen when loading. With no unit given, values are read in SI.",
-        "With ρ, a fit runs in two steps: S alone sets the band parameters, then all the data set the scales and the mass. Whether the data pin a parameter down is shown for each fit.",
-        "A Kane band takes acoustic-phonon scattering only. Every model starts in the S + ρ fit mode.",
-      ],
     },
     outputs: {
       title: "What you get",
