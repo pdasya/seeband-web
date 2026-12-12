@@ -47,6 +47,11 @@ const ESTIMATED: FitResult["parameter_status"] = {
   F: "estimated",
   G: "estimated",
 };
+// And of m₁, which only S + ρ + R_H fits.
+const WITH_M1: FitResult["parameter_status"] = {
+  ...ESTIMATED,
+  m1: "estimated",
+};
 
 describe("rmseSymbol", () => {
   const entry = (loadedAs: "resistivity" | "conductivity") =>
@@ -354,7 +359,8 @@ describe("hasFittedValues", () => {
 });
 
 describe("resultRows", () => {
-  const selection = (scattering: string | null) => ({
+  const selection = (scattering: string | null, model = "dpb") => ({
+    model,
     scattering,
     band1Degeneracy: 2,
     band2Degeneracy: 1,
@@ -363,7 +369,7 @@ describe("resultRows", () => {
     resultRows(
       modelOf(model),
       modeOf(mode),
-      selection(scattering),
+      selection(scattering, model),
       undefined,
       done({ parameter_status: ESTIMATED }),
     );
@@ -381,7 +387,7 @@ describe("resultRows", () => {
 
   test("a result with m₁ shows the DOS mass of all N₁ valleys, derived, after the parameters", () => {
     const fit = done({
-      parameter_status: ESTIMATED,
+      parameter_status: WITH_M1,
       parameters: { ...RESULT.parameters, m1: 0.5 },
       derived: { dos_mass_1_me: 0.7937005259840998 },
     });
@@ -415,6 +421,58 @@ describe("resultRows", () => {
     expect(
       rowsOf("dpb", "dpb_s_rho_rh", "acPh").some(
         ({ name }) => name === "dos_mass_1",
+      ),
+    ).toBe(false);
+  });
+
+  test("no DOS mass from an m₁ that the fit did not find", () => {
+    const derived = { dos_mass_1_me: 0.7937005259840998 };
+    const parameters = { ...RESULT.parameters, m1: 0.5 };
+    const hasDosMass = (fitMode: string, fit: FitState, held: string[] = []) =>
+      resultRows(
+        modelOf("dpb"),
+        modeOf(fitMode),
+        selection("acPh"),
+        undefined,
+        fit,
+        undefined,
+        held,
+      ).some(({ name }) => name === "dos_mass_1");
+    // A failed fit leaves its start values.
+    expect(
+      hasDosMass(
+        "dpb_s_rho_rh",
+        done({
+          status: "failed",
+          parameter_status: WITH_M1,
+          parameters,
+          derived,
+        }),
+      ),
+    ).toBe(false);
+    // In S + ρ m₁ is the value entered: only R_H finds it.
+    expect(
+      hasDosMass(
+        "dpb_s_rho",
+        done({ parameter_status: WITH_M1, parameters, derived }),
+      ),
+    ).toBe(false);
+    // Held by the user, or not determined by the data.
+    expect(
+      hasDosMass(
+        "dpb_s_rho_rh",
+        done({ parameter_status: WITH_M1, parameters, derived }),
+        ["m1"],
+      ),
+    ).toBe(false);
+    expect(
+      hasDosMass(
+        "dpb_s_rho_rh",
+        done({
+          parameter_status: { ...WITH_M1, m1: "not_determined" },
+          parameters,
+          derived,
+        }),
       ),
     ).toBe(false);
   });

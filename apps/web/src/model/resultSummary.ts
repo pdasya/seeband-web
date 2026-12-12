@@ -115,6 +115,15 @@ function withUnit(value: number, unit: string): string {
 
 /** The row of the derived DOS mass of all N₁ valleys of band 1. */
 export const DOS_MASS = "dos_mass_1";
+// The single-valley masses of band 1 the server derives it from, as `dos_mass.py` names them.
+const SINGLE_VALLEY_MASSES = ["m1", "b1.mass_me"];
+// How a fit may report a mass that it did not find.
+const NOT_FOUND: readonly FoundStatus[] = [
+  "fixed",
+  "held",
+  "not_assessed",
+  "not_determined",
+];
 
 /** N₁ of the session: band 1's of three bands, else the two-band count, or null if not known. */
 function dosMassValleys(
@@ -180,10 +189,15 @@ export function parameterRows(
     },
   );
   // The DOS mass of all N₁ valleys, which the server derives from m₁. With one valley it is m₁.
+  // Only a mass the fit found gives a result: one the mode sets, the user holds, or a failed or
+  // undetermined fit leaves is the value entered, not a result.
   const dosMass =
     fit.status === "done" ? fit.result.derived?.dos_mass_1_me : undefined;
   const valleys = dosMassValleys(selection);
-  if (dosMass !== undefined && valleys !== 1) {
+  const mass = rows.find((row) => SINGLE_VALLEY_MASSES.includes(row.name));
+  const massFound =
+    mass?.status.kind === "found" && !NOT_FOUND.includes(mass.status.status);
+  if (dosMass !== undefined && valleys !== 1 && massFound) {
     rows.push({
       name: DOS_MASS,
       symbol: text.dosMassSymbol,
@@ -268,7 +282,7 @@ export function resultRows(
   mode: FitModeDescription,
   selection: Pick<
     Selection,
-    "scattering" | "band1Degeneracy" | "band2Degeneracy"
+    "scattering" | "band1Degeneracy" | "band2Degeneracy" | "model" | "bands"
   > &
     ParameterSelection,
   saved: Readonly<Record<string, number>> | undefined,
