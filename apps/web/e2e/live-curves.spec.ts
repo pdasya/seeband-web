@@ -889,9 +889,8 @@ test("current partial curves replace an earlier snapshot and keep isolated point
   await expect(
     chart(page).getByText(/model curve unavailable at 200; 500 K/),
   ).toBeVisible();
-  await expect(
-    chart(page).getByText(/RMSE, S: unavailable at 100 K/),
-  ).toBeVisible();
+  // The chart's head shows no RMSE.
+  await expect(chart(page).getByText(/RMSE/)).toHaveCount(0);
   await expect(page.getByText("108,4 µV/K", { exact: true })).toHaveCount(0);
   // Two adjacent finite values make a line; the isolated value has its own visible marker.
   // The model curve is the trace with a line; the measured points come before it.

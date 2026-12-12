@@ -93,18 +93,10 @@ test("the last chart shows it from the start, with no data, in one request", asy
   expect(bodies[0]?.parameters.band_gap).toBe(1000);
 });
 
-test("Eg over the chart shows in eV, as its field does, and follows it", async ({
-  page,
-}) => {
+test("the chart shows no Eg of its own; the field has it", async ({ page }) => {
   await open(page);
-
-  // 1000 K by default.
-  await expect(diagram(page).getByText("Eg = 0,09 eV")).toBeVisible();
+  await expect(diagram(page).getByText(/^Eg = /)).toHaveCount(0);
   await expect(field(page, "Eg")).toHaveValue("0,09");
-  await field(page, "Eg").fill("0,123");
-  await field(page, "Eg").blur();
-  await expect(diagram(page).getByText("Eg = 0,12 eV")).toBeVisible();
-  await expect(field(page, "Eg")).toHaveValue("0,12");
 });
 
 test("it draws each band and EF over a k axis with no values, without fit range shading", async ({

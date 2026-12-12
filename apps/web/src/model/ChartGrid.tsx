@@ -1,4 +1,3 @@
-import { rmseIssueText } from "@/model/calcIssues";
 import { AlertCircleIcon } from "lucide-react";
 import { useId, useMemo, useRef } from "react";
 
@@ -19,7 +18,6 @@ import {
 } from "@/components/ui/select";
 import { formatNumber } from "@/lib/numbers";
 import {
-  band2EdgeShown,
   bandGapForTab,
   compositionEdgesForTab,
   CHART_TABS,
@@ -30,12 +28,11 @@ import {
   isQuantityTab,
 } from "@/model/chartTabs";
 import { retriesByItself } from "@/model/latestOnly";
-import { rmseText } from "@/model/resultSummary";
 import { fitModeOf } from "@/model/selection";
 import type { LiveCalc, LiveCurves } from "@/model/useLiveCurves";
 import { useSessionStore, type ChartTab } from "@/session/store";
 import { STRINGS } from "@/strings";
-import { plainSubscripts, Subscripted } from "@/lib/subscripts";
+import { Subscripted } from "@/lib/subscripts";
 
 const { chart: text } = STRINGS;
 
@@ -220,26 +217,6 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
     ? null
     : Math.min(...drawnFrom.map(({ changedAtMs }) => changedAtMs ?? 0));
 
-  // The hook keeps only the RMSE of the measurements the current request sends.
-  const rmse = isQuantityTab(tab) ? measured.result?.rmse?.[tab] : undefined;
-  // Shown as its field shows it, to the same step.
-  // E_g names the gap of two bands; three have two edge offsets, which Parameters shows.
-  const gap =
-    tab === "band_diagram" && !threeBand
-      ? band2EdgeShown(mode, parameters)
-      : undefined;
-  const rmseIssue = isQuantityTab(tab)
-    ? rmseIssueText(measured.result, tab)
-    : null;
-  const metric =
-    rmseIssue !== null
-      ? rmseIssue
-      : rmse !== undefined
-        ? `${STRINGS.fit.rmse} ${rmseText(rmse)}`
-        : gap !== undefined
-          ? text.bandGapMetric(formatNumber(gap), energy.unit)
-          : "";
-
   return (
     <section
       aria-labelledby={labelId}
@@ -282,13 +259,6 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
             className="inline-block min-w-[4.25rem] flex-none text-right"
           >
             {busy ? text.updating : ""}
-          </span>
-          {/* Cut short where the row is narrow; its whole text on hover. */}
-          <span
-            className="min-w-0 truncate font-mono"
-            title={plainSubscripts(metric)}
-          >
-            <Subscripted text={metric} />
           </span>
         </div>
       </div>
