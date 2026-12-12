@@ -15,6 +15,7 @@ from fastapi import Depends, Request
 from fastapi.sse import EventSourceResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from seeband_core import __version__ as CORE_VERSION
+from seeband_core.dos_mass import derived_masses
 from seeband_core.fit_engine import DEFAULT_BUDGET_S, DEFAULT_SEED, DEFAULT_STARTS, error_model
 from seeband_core.interpolation import in_fit_range
 from seeband_core.model_interface import (
@@ -308,6 +309,10 @@ class FitResponse(BaseModel):
     parameter_status: dict[str, ParameterStatus]
     uncertainty: Literal["not_assessed"] = "not_assessed"
     accepted: AcceptedAssumptions | None = None
+    # Values derived from the result, never fitted: `dos_mass_1_me`, the DOS mass of all N₁
+    # equivalent valleys of Band 1, N₁^(2/3) m_b,1 in mₑ, for a result with a single-valley mass
+    # `m1` or `b1.mass_me` (TDD §15.5). Left out of a result without one.
+    derived: dict[str, float] = {}
 
 
 class FitStarted(BaseModel):
@@ -583,8 +588,13 @@ def _engine_assumptions(request: FitRequest) -> dict[str, Any]:
     }
 
 
-def _to_response(result: FitResult, accepted: AcceptedAssumptions | None = None) -> FitResponse:
+def _to_response(
+    result: FitResult,
+    accepted: AcceptedAssumptions | None = None,
+    band_1_valleys: float | None = None,
+) -> FitResponse:
     return FitResponse(
+        derived=derived_masses(_finite(result.parameters), band_1_valleys),
         accepted=accepted,
         parameters=_finite(result.parameters),
         status=result.status,
@@ -760,6 +770,8 @@ class _AcceptedFit:
     task: asyncio.Task[FitResult]
     events: asyncio.Queue[FitEvent | None]
     accepted: AcceptedAssumptions
+    # N₁ of the request, for the derived DOS mass: of three bands' first, or of explicit DPB.
+    band_1_valleys: float | None = None
 
 
 async def _accept_fit(
@@ -800,17 +812,27 @@ async def _accept_fit(
     )
     task.add_done_callback(lambda _: events.put_nowait(None))
     try:
-        yield _AcceptedFit(task, events, accepted)
+        band_structure = core_request.band_structure
+        band_1_valleys = (
+            float(band_structure.valleys[0])
+            if band_structure is not None
+            else core_request.band_1_degeneracy
+            if fit_mode.degeneracy is not None
+            else None
+        )
+        yield _AcceptedFit(task, events, accepted, band_1_valleys)
     finally:
         task.cancel()
         await asyncio.wait([task])
 
 
 def _last_event(
-    task: asyncio.Task[FitResult], accepted: AcceptedAssumptions | None = None
+    task: asyncio.Task[FitResult],
+    accepted: AcceptedAssumptions | None = None,
+    band_1_valleys: float | None = None,
 ) -> FitEvent:
     try:
-        return FitDone(result=_to_response(task.result(), accepted))
+        return FitDone(result=_to_response(task.result(), accepted, band_1_valleys))
     except ApiError as error:
         return FitError(error=capped(error.code, error.message, error.details or []))
     except Exception as error:
@@ -838,4 +860,4 @@ def _last_event(
 async def post_fit(fit: Annotated[_AcceptedFit, Depends(_accept_fit)]) -> AsyncIterable[FitEvent]:
     while (event := await fit.events.get()) is not None:
         yield event
-    yield _last_event(fit.task, fit.accepted)
+    yield _last_event(fit.task, fit.accepted, fit.band_1_valleys)

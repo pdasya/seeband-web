@@ -28,7 +28,7 @@ afterEach(() => {
   useSessionStore.setState(original, true);
 });
 
-test("ionized S-only structural B stays editable and has no hold control", () => {
+test("ionized S-only structural B stays editable, with a closed lock set by the mode", () => {
   const source = (MODELS.models as ModelDescription[]).find(
     (model) => model.id === "dpb",
   );
@@ -81,9 +81,25 @@ test("ionized S-only structural B stays editable and has no hold control", () =>
   const field = screen.getByRole("textbox", { name: "B" }) as HTMLInputElement;
   expect(field.disabled).toBe(false);
   expect(screen.queryByRole("button", { name: /Hold B/ })).toBeNull();
+  // Closed, focusable, and not a toggle: the mode sets it, the user cannot let a fit move it.
+  const lock = screen.getByRole("button", {
+    name: "B: set manually in this mode",
+  });
+  expect(lock.getAttribute("aria-disabled")).toBe("true");
+  expect(lock.getAttribute("aria-pressed")).toBeNull();
+  lock.focus();
+  expect(document.activeElement).toBe(lock);
   fireEvent.change(field, { target: { value: "9" } });
   fireEvent.blur(field);
   expect(useSessionStore.getState().parameters.dpb_s?.B).toBe(9);
+
+  // A held row's lock keeps its pressed state, which its style reads, under its tooltip.
+  const [hold] = screen.getAllByRole("button", { name: /^Hold / });
+  assert(hold);
+  expect(hold.getAttribute("data-state")).toBe("off");
+  fireEvent.click(hold);
+  expect(hold.getAttribute("aria-pressed")).toBe("true");
+  expect(hold.getAttribute("data-state")).toBe("on");
 });
 
 // E_F is drawn with a subscript, so the note is matched by its whole text.

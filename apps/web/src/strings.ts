@@ -135,6 +135,13 @@ export const STRINGS = {
     fixed: "not fitted",
     held: "held",
     hold: (symbol: string) => `Hold ${symbol} at its value in a fit`,
+    // The three states of a row's fit lock (TDD §15.4), in the glossary's words.
+    eligibleToFit:
+      "Eligible to fit: a fit may move it. Lock it to keep its value.",
+    heldByYou: "Held: a fit keeps this value. Unlock it to let a fit move it.",
+    setByMode: (symbol: string) => `${symbol}: set manually in this mode`,
+    setByModeHint:
+      "Set manually in this mode: this fit mode does not fit it and uses the value you set. Where it still enters the model, the result depends on that value. A mode with more data may fit it.",
     carried: (symbols: string, model: string) =>
       `${symbols} taken from ${model}, with any bounds and holds.`,
     fermiReference:
@@ -1063,6 +1070,10 @@ export const STRINGS = {
     },
     rmse: "RMSE",
     degeneracySymbol: "N₁, N₂",
+    // The DOS mass of all N₁ valleys of band 1, which the server derives from m₁ (TDD §15.5).
+    dosMassSymbol: "m_DOS",
+    dosMassMeaning: (valleys: string | null) =>
+      `DOS mass of all ${valleys ?? "N₁"} equivalent valleys of band 1, N₁^(2/3)|m₁|, derived from m₁`,
     degeneracyMeaning: "band degeneracies",
     degeneracyOf: (band: 1 | 2) =>
       `band degeneracies ${band === 1 ? "N₁" : "N₂"}`,
@@ -1465,6 +1476,7 @@ export const STRINGS = {
       },
       free: "not fitted yet",
       freeAfterFailure: "not fitted: the fit failed",
+      derived: "derived, not fitted",
       fixed: "fixed",
       held: "held",
       needs: (symbols: string) => `needs ${symbols}`,

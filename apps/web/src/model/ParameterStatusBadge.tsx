@@ -51,6 +51,8 @@ export function ParameterStatusBadge({ status }: { status: ParameterStatus }) {
       return <Badge variant="neutral">{text.fixed}</Badge>;
     case "held":
       return <Badge variant="neutral">{text.held}</Badge>;
+    case "derived":
+      return <Badge variant="neutral">{text.derived}</Badge>;
     default:
       return (
         <Badge variant="warning">

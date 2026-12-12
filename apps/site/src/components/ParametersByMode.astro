@@ -1,0 +1,87 @@
+---
+// The Guide's "Parameters by fit mode" table. Its data are written from the app's model
+// descriptions by `python -m seeband_api.export_parameter_table`, and an API test keeps them
+// current, so the table says what the Fit screen does.
+import table from "../data/parameters-by-mode.json";
+import { STRINGS } from "../strings";
+import { subscripts } from "../subscripts";
+
+const text = STRINGS.parametersByMode;
+
+interface Cell {
+  state: "fit" | "manual" | "hidden";
+  scattering: string[] | null;
+}
+
+/** A column's heading, from the mode's id, so that a mode the server disables drops its own column. */
+function modeName(model: string, id: string): string {
+  return text.modes[id.replace(`${model}_`, "")] ?? id;
+}
+
+/** A cell's words: one state, or each shown state with the mechanisms it holds for. */
+function cellText(cell: Cell[]): string {
+  const shown = cell.filter(({ state }) => state !== "hidden");
+  if (shown.length === 0) return text.states.hidden;
+  return shown
+    .map(({ state, scattering }) =>
+      scattering === null
+        ? text.states[state]
+        : `${text.states[state]} (${scattering.join(", ")})`,
+    )
+    .join("; ");
+}
+---
+
+{
+  (
+    table as {
+      model: string;
+      modes: string[];
+      rows: { name: string; cells: Cell[][] }[];
+    }[]
+  ).map(
+    (model) => (
+      <div
+        class="table-scroll"
+        tabindex="0"
+        role="region"
+        aria-labelledby={`parameters-${model.model}`}
+      >
+        <table class="inputs">
+          <caption
+            id={`parameters-${model.model}`}
+            class="table-caption"
+            set:html={subscripts(text.caption(text.models[model.model] ?? model.model))}
+          />
+          <thead>
+            <tr>
+              <th scope="col">{text.parameter}</th>
+              {model.modes.map((id) => (
+                <th scope="col" set:html={subscripts(modeName(model.model, id))} />
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {model.rows.map((row) => (
+              <tr>
+                <th scope="row" set:html={subscripts(text.symbols[row.name] ?? row.name)} />
+                {row.cells.map((cell) => (
+                  <td>
+                    {cellText(cell) === text.states.hidden ? (
+                      <>
+                        <span aria-hidden="true">{text.states.hidden}</span>
+                        <span class="visually-hidden">{text.hiddenName}</span>
+                      </>
+                    ) : (
+                      cellText(cell)
+                    )}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    ),
+  )
+}

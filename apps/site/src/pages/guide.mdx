@@ -5,6 +5,8 @@ description: How to load transport data, fit single and double parabolic band mo
 current: guide
 ---
 
+import ParametersByMode from "../components/ParametersByMode.astro";
+
 # User guide
 
 This guide walks through SeeBand Web on the example of the full-Heusler
@@ -18,8 +20,8 @@ behind each step are on the [Conventions](/conventions/) page. The desktop
 SeeBand's [licence](https://github.com/xAngelswordx/SeeBand/blob/803b0e7a425a0a3f4f59688df77e3ad283ca49a1/license.txt)
 covers its documentation as well as its code.
 
-The app writes numbers with a decimal comma, as in 0,06 or 2,68; this guide
-writes them with a decimal point.
+The app and this guide write numbers with a decimal comma, as in 0,06 or 2,68,
+with no thousands separator.
 
 The example files are `01_Fe2VAl09Si01_see.txt`, `_rho.txt` and `_hall.txt`
 in the [examples of the desktop SeeBand](https://github.com/xAngelswordx/SeeBand/tree/803b0e7a425a0a3f4f59688df77e3ad283ca49a1/data/Examples).
@@ -101,7 +103,7 @@ the fit; the grey shading on the chart shows what is left out. Then press
       width="1440"
       height="964"
       loading="lazy"
-      alt="The fit screen after an SPB fit of S on 5 to 240 K: the model follows the measured S below 240 K, and the result gives m = 1.01 and EF = 0.06 eV."
+      alt="The fit screen after an SPB fit of S on 5 to 240 K: the model follows the measured S below 240 K, and the result gives m = 1,01 and EF = 0,06 eV."
     />
   </a>
   <figcaption>
@@ -111,13 +113,13 @@ the fit; the grey shading on the chart shows what is left out. Then press
 </figure>
 
 With the default positive mass, a conduction band, which matches the negative
-S of the data, the fit gives $E_F$ = 641 K, which is 0.055 eV, inside the
+S of the data, the fit gives $E_F$ = 641 K, which is 0,055 eV, inside the
 conduction band. The sign of the mass is your choice, not the fit's: with a
 negative mass and a positive $E_F$ the band holds no carriers at T = 0, and
 the calculation says so.
-The field shows 0,06 eV, at its step of 0.01 eV; **Parameters to file** gives
-the full value. The desktop guide gave 0.059 eV for the same 641 K, which was
-a conversion error: 641 K × $k_B$ = 0.0552 eV.
+The field shows 0,06 eV, at its step of 0,01 eV; **Parameters to file** gives
+the full value. The desktop guide gave 0,059 eV for the same 641 K, which was
+a conversion error: 641 K × $k_B$ = 0,0552 eV.
 
 The first **Run fit** of a mode does not fit yet. It shows the bounds of every
 parameter the fit can find and, for two bands, $N_1$ and $N_2$. The values
@@ -134,8 +136,8 @@ beside it instead of narrowing its bounds.
 
 **Wide exploration bounds**, in the same dialog, sets every bound it lists to
 a wide numerical allowance for a first look at a sample: band-edge separation
-±5 eV, $E_F$ ±8 eV, masses 0.005–100 $m_e$ on the sign of their start,
-$|m_2/m_1|$ 0.001–1000, A 0.1–$10^{7}$ S/m (the default, already the physical
+±5 eV, $E_F$ ±8 eV, masses 0,005–100 $m_e$ on the sign of their start,
+$|m_2/m_1|$ 0,001–1000, A 0,1–$10^{7}$ S/m (the default, already the physical
 range of real materials), F $3\times10^{-4}$–$10^{5}$ S/(m·K), B and G $10^{-4}$–$10^{4}$. Each slider follows, so a 3 eV gap can be
 entered. These ranges say nothing about your sample: whether a parabolic band
 applies, which bounds suit it and how many valleys it has remain your
@@ -246,12 +248,12 @@ and multiplicities the first fit asks about.
 
 On the example, with acoustic phonons on 50–800 K, the shared engine refines
 the start and 8 spread starts in about 30 s and keeps the lowest χ². The fit
-follows S closely, with an RMSE of 5.68 µV/K, and ends **Settled at a bound**:
-B ends at its upper bound of 1.1 and $m_1$ at its upper bound of 10 $m_e$, and
+follows S closely, with an RMSE of 5,68 µV/K, and ends **Settled at a bound**:
+B ends at its upper bound of 1,1 and $m_1$ at its upper bound of 10 $m_e$, and
 lifting either would lower χ² by at least 1. Those two values are set by their
-bounds, not by the data, so the other values hold only for B = 1.1, and $m_1$
+bounds, not by the data, so the other values hold only for B = 1,1, and $m_1$
 near 10 $m_e$ is not a measured mass.
-χ²/dof is 6.9: the residuals are larger than the stated errors, so this model
+χ²/dof is 6,9: the residuals are larger than the stated errors, so this model
 does not describe these data within them.
 
 The resistivity deviates at low temperatures (RMSE 10 %): with acoustic
@@ -299,9 +301,9 @@ equal scattering, and with ionized impurities those for the $b_i$ you set
 (equal impurities in isotropic valleys would mean $b_i = M_i^2$). In a fit
 that takes the bands from all the data at once (the API's `joint`), a mass
 ratio without Hall depends on the bounds of $b_i$ instead.
-With ionized impurities, $b_2$ and $b_3$ search 0.1 to 10 by default, as for
+With ionized impurities, $b_2$ and $b_3$ search 0,1 to 10 by default, as for
 the other scattering laws. $M_i^2$, the value for equal, unscreened impurities
-in isotropic valleys, lies inside only for mass ratios of about 0.32 to 3.2, so
+in isotropic valleys, lies inside only for mass ratios of about 0,32 to 3,2, so
 widen the bounds for a band much lighter or heavier than band 1. A $b_i$ marked
 at its bound is held there by ρ; widening that bound, or holding $b_i$ at a value
 you have a reason for, is the remedy. The fit starts from your values and from
@@ -310,6 +312,21 @@ Their equations and the meaning of
 $b_i$ wait for a physicist's confirmation
 ([#282](https://github.com/pdasya/seeband-web/issues/282)); see
 [Conventions](/conventions#three-parabolic-bands).
+
+## Parameters by fit mode
+
+Which parameters each fit mode fits. **Eligible to fit** means a fit may move
+the value, unless you hold it with its lock on the Fit screen. **Set manually in
+this mode** means the mode does not fit it: it uses the value you enter, and its
+lock stays closed. Where that value still enters the model, as B with ionized
+scattering in the double-band S mode, or $b_2$, $b_3$ and $r_i$ in the
+three-band S mode, the result depends on it. — means the mode does not show it;
+in the double-band S mode a hidden B counts as 1. Where
+this depends on the scattering, the mechanisms are named. Your own holds belong
+to the Fit screen and do not change this table, which comes from the same model
+descriptions as the app.
+
+<ParametersByMode />
 
 ## Results
 
@@ -349,7 +366,7 @@ tile gives χ² under the stated errors over its degrees of freedom; a fit on
 interpolated data shows none, since χ² against a smooth curve through the
 measurements stays well below 1 for a correct model and does not test the fit
 against the measurement noise. Well below 1
-(under 0.5), the residuals are smaller than those errors, which are typical
+(under 0,5), the residuals are smaller than those errors, which are typical
 spreads, not this sample's noise; well above 1 (over 2), the model or those
 errors do not describe the data; in between, the residuals are about the size
 of the errors, which alone does not test the model. A legacy DPB fit shows the
@@ -389,11 +406,11 @@ After a converged fit, **Numerical diagnostics** also shows how well the data
 determine each fitted parameter near the result. It differentiates the
 residuals of all fitted data together and reports the smallest to largest
 singular value, a relative standard error for each parameter and any pair
-correlated above 0.99. A parameter is not determined when some combination of
+correlated above 0,99. A parameter is not determined when some combination of
 parameters has no effect on the data (smallest to largest singular value below
 10⁻⁸) or its relative standard error is above 100 %, and weakly determined
 when that error is above 10 %, above half its bound width, or it correlates
-above 0.99 with another. The noise of each quantity is the documented default
+above 0,99 with another. The noise of each quantity is the documented default
 error (5 % of S and ρ, 10 % of $R_H$, with the engine's floors), scaled up by
 the residuals where they are larger and never down, so a poor model inflates
 it and smooth data do not shrink it to nothing (interpolated data count as
@@ -409,7 +426,7 @@ and correlation then holds it, and any held parameter, where it is, so they can
 be too small: in the in-gap trap of the independent review (synthetic data),
 $E_g$ ends at its bound and m₂/m₁ shows a 2 % error in the wrong minimum. On the
 synthetic demo data with S and ρ under acoustic phonon scattering, m₂/m₁ and B
-correlate at 0.997, so both are weakly determined although each error is
+correlate at 0,997, so both are weakly determined although each error is
 below 3 %. This is local: a fit that ends in the wrong minimum can still look
 well determined.
 
@@ -433,7 +450,7 @@ values the fit returned, then:
 - profiles each weakly determined or undetermined parameter: it holds the
   parameter at steps away from the result and refits all the others to all the
   data together, with the noise level above fixed, until the fit is worse by
-  Δχ² = 3.84. A side that reaches a bound first is bounded by the range. These
+  Δχ² = 3,84. A side that reaches a bound first is bounded by the range. These
   ranges show how far the data hold a parameter under that noise assumption;
   they are not confidence intervals.
 
@@ -443,7 +460,7 @@ start** puts them in as the start for you to fit again. In the independent
 review's in-gap trap (synthetic S data, $E_F$ = −50 K, $E_g$ = 1500 K), the fit
 stays with $E_F$ inside the gap and $E_g$ at its bound; the $E_F$ profile finds the
 way out in all 40 synthetic draws, and the fit from there returns all three
-values within 5 % in 39 of them; in the other, $E_F$ is 5.2 % off.
+values within 5 % in 39 of them; in the other, $E_F$ is 5,2 % off.
 
 A fit on the engine shows **Settled at a bound** when lifting a bound would
 lower χ² by at least 1. A verified fit that converged with a parameter at a
@@ -459,7 +476,7 @@ alone can make a bound active. Widen the bound if the parameter's physics
 allows it, or try other starts. On the noise-free synthetic sample of #265
 with bounds at 60–140 % of the truth, an acPhDis fit of S and ρ from ±5 %
 starts ends this way, with B and D at their bounds and relative residuals of
-1.3–1.9 %, although the truth lies inside the bounds; with bounds at 20–300 %
+1,3–1,9 %, although the truth lies inside the bounds; with bounds at 20–300 %
 the same starts recover the truth. With the truth on B's bound and noise-free
 data, B rests on its bound without this warning.
 
@@ -494,8 +511,8 @@ allows: μ(T) in every mode, σ, $\kappa_e$ and the Lorenz number in modes with
   </figcaption>
 </figure>
 
-- **Chemical potential μ(T).** μ starts in the valence band, at $E_F$ = −0.013 eV,
-  and rises into the gap above about 150 K. The gap, 0.069 eV, is close to
+- **Chemical potential μ(T).** μ starts in the valence band, at $E_F$ = −0,013 eV,
+  and rises into the gap above about 150 K. The gap, 0,069 eV, is close to
   $k_BT$ at the upper temperatures, so electrons are excited into the conduction
   band. This changes every transport coefficient.
 - **Band contributions.** Each band's S is weighted by its conductivity, so
@@ -507,16 +524,16 @@ allows: μ(T) in every mode, σ, $\kappa_e$ and the Lorenz number in modes with
 
 - **Electronic thermal conductivity $\kappa_e$.** It is often estimated by the
   Wiedemann–Franz law, $\kappa_e = L\sigma T$, with the Lorenz number of
-  degenerate metals, $L_0$ = 2.44 × 10⁻⁸ W·Ω/K², or with an estimate from the
+  degenerate metals, $L_0$ = 2,44 × 10⁻⁸ W·Ω/K², or with an estimate from the
   Seebeck coefficient such as that of Kim et al. [[2]](#references). Here the model computes $\kappa_e$ from the
   transport moments of the bands, and L follows as $\kappa_e/(\sigma T)$. For two bands $\kappa_e$ includes the bipolar part. It arises
   when two bands with different S conduct in parallel; with a conduction and a
   valence band it is carried by electron–hole pairs that form at the hot side
   and recombine at the cold side, releasing the gap energy. It can raise
   $\kappa_e$ markedly at high temperatures. In this demo, total L is
-  1.95 × 10⁻⁸ W·Ω/K² at 50 K, peaks at 7.76 × 10⁻⁸ W·Ω/K² near 370 K, of which
-  6.21 × 10⁻⁸ is the bipolar part, and is 6.82 × 10⁻⁸ W·Ω/K² at 800 K, while each
-  band's own L stays between 1.49 and 1.95 × 10⁻⁸ W·Ω/K²
+  1,95 × 10⁻⁸ W·Ω/K² at 50 K, peaks at 7,76 × 10⁻⁸ W·Ω/K² near 370 K, of which
+  6,21 × 10⁻⁸ is the bipolar part, and is 6,82 × 10⁻⁸ W·Ω/K² at 800 K, while each
+  band's own L stays between 1,49 and 1,95 × 10⁻⁸ W·Ω/K²
   ([independent replay](https://github.com/pdasya/seeband-web/blob/main/docs/lorenz-evidence/synthetic/peak-results.txt)). The bipolar part
   cannot be measured on its own; a two-band fit gives a model-dependent
   estimate of it, only as good as the fit. The lattice part is not modelled.
@@ -557,7 +574,7 @@ the default bounds for Si:P, and a sample no mechanism describes.
 - A parameter is held with its padlock rather than by narrow bounds.
 - Some known errors of the desktop are corrected, so results can differ from it
   on purpose: see [Results that changed](/results-changed/).
-- 641 K is 0.055 eV, not 0.059 eV, and the electronic thermal conductivity is
+- 641 K is 0,055 eV, not 0,059 eV, and the electronic thermal conductivity is
   $\kappa_e$ throughout, not also λ.
 - The desktop guide's unresolved references are given in full where they could
   be identified. Two could not be, and are left out: a chapter of an unnamed

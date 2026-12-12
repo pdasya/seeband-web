@@ -1,4 +1,5 @@
 import { formatNumber } from "@/lib/numbers";
+import { compositionBands, isComposition } from "@/model/composition";
 import { quantityCurve } from "@/model/chartTabs";
 import {
   coreToDisplay,
@@ -116,6 +117,33 @@ function withUnit(value: number, unit: string): string {
     : `${formatNumber(value)} ${shown}`;
 }
 
+/** The row of the derived DOS mass of all N₁ valleys of band 1. */
+export const DOS_MASS = "dos_mass_1";
+// The single-valley masses of band 1 the server derives it from, as `dos_mass.py` names them.
+const SINGLE_VALLEY_MASSES = ["m1", "b1.mass_me"];
+// How a fit may report a mass that it did not find.
+const NOT_FOUND: readonly FoundStatus[] = [
+  "fixed",
+  "held",
+  "not_assessed",
+  "not_determined",
+];
+
+/** N₁ of the session: band 1's of a band composition, else the two-band count, or null if not known. */
+function dosMassValleys(
+  selection:
+    Partial<Pick<Selection, "model" | "band1Degeneracy" | "bands">> | undefined,
+): number | null {
+  if (selection === undefined) return null;
+  const { model = null, bands } = selection;
+  if (isComposition({ model })) {
+    return (
+      compositionBands({ model, ...(bands && { bands }) })[0]?.valleys ?? 1
+    );
+  }
+  return selection.band1Degeneracy ?? null;
+}
+
 /** The parameters in use, as they are on screen, in the units the user sees. */
 export function parameterRows(
   mode: FitModeDescription,
@@ -125,7 +153,8 @@ export function parameterRows(
   custom?: Readonly<Record<string, FitBounds>>,
   /** Fitted parameters the fit kept at their values, which no bound sets. */
   held: readonly string[] = [],
-  selection?: ParameterSelection,
+  selection?: ParameterSelection &
+    Partial<Pick<Selection, "model" | "band1Degeneracy" | "bands">>,
 ): ParameterRow[] {
   const values = parameterValues(mode, saved, { ...selection, scattering });
   // A failed fit has fitted nothing, so it has reached no bound.
@@ -133,35 +162,61 @@ export function parameterRows(
     fit.status === "done" && fit.result.status !== "failed"
       ? fit.result.at_bounds
       : [];
-  return visibleParameters(mode, scattering).map((parameter) => {
-    const { name, role, display_unit: unit } = parameter;
-    const bounds = custom?.[name] ?? parameter.fit_bounds;
-    const value = values[name] ?? parameter.core_range.default;
-    const inDisplay = (core: number) => coreToDisplay(parameter, core);
-    return {
-      name,
-      symbol: parameterSymbol(name),
-      value: withUnit(shownValue(parameter, inDisplay(value)), unit),
-      bounds:
-        role === "fixed"
-          ? parameterText.fixed
-          : held.includes(name)
-            ? parameterText.held
-            : bounds === undefined || bounds === null
-              ? text.noBounds
-              : text.boundsRange(
-                  formatNumber(shownValue(parameter, inDisplay(bounds.lower))),
-                  formatNumber(shownValue(parameter, inDisplay(bounds.upper))),
-                ),
-      atBound: atBounds.includes(name),
-      status:
-        role === "fixed"
-          ? { kind: "fixed" }
-          : held.includes(name)
-            ? { kind: "held" }
-            : foundStatus(fit, name),
-    };
-  });
+  const rows: ParameterRow[] = visibleParameters(mode, scattering).map(
+    (parameter) => {
+      const { name, role, display_unit: unit } = parameter;
+      const bounds = custom?.[name] ?? parameter.fit_bounds;
+      const value = values[name] ?? parameter.core_range.default;
+      const inDisplay = (core: number) => coreToDisplay(parameter, core);
+      return {
+        name,
+        symbol: parameterSymbol(name),
+        value: withUnit(shownValue(parameter, inDisplay(value)), unit),
+        bounds:
+          role === "fixed"
+            ? parameterText.fixed
+            : held.includes(name)
+              ? parameterText.held
+              : bounds === undefined || bounds === null
+                ? text.noBounds
+                : text.boundsRange(
+                    formatNumber(
+                      shownValue(parameter, inDisplay(bounds.lower)),
+                    ),
+                    formatNumber(
+                      shownValue(parameter, inDisplay(bounds.upper)),
+                    ),
+                  ),
+        atBound: atBounds.includes(name),
+        status:
+          role === "fixed"
+            ? { kind: "fixed" }
+            : held.includes(name)
+              ? { kind: "held" }
+              : foundStatus(fit, name),
+      };
+    },
+  );
+  // The DOS mass of all N₁ valleys, which the server derives from m₁. With one valley it is m₁.
+  // Only a mass the fit found gives a result: one the mode sets, the user holds, or a failed or
+  // undetermined fit leaves is the value entered, not a result.
+  const dosMass =
+    fit.status === "done" ? fit.result.derived?.dos_mass_1_me : undefined;
+  const valleys = dosMassValleys(selection);
+  const mass = rows.find((row) => SINGLE_VALLEY_MASSES.includes(row.name));
+  const massFound =
+    mass?.status.kind === "found" && !NOT_FOUND.includes(mass.status.status);
+  if (dosMass !== undefined && valleys !== 1 && massFound) {
+    rows.push({
+      name: DOS_MASS,
+      symbol: text.dosMassSymbol,
+      value: withUnit(dosMass, "m_e"),
+      bounds: "",
+      atBound: false,
+      status: { kind: "derived" },
+    });
+  }
+  return rows;
 }
 
 /** Whether the values on screen came from a fit, so that a summary of it can be shown. */
@@ -212,7 +267,8 @@ export type ParameterStatus =
   | { kind: "free"; afterFailure: boolean }
   | { kind: "fixed" }
   | { kind: "held" }
-  | { kind: "needs"; quantities: Quantity[] };
+  | { kind: "needs"; quantities: Quantity[] }
+  | { kind: "derived" };
 
 export interface ResultRow {
   name: string;
@@ -235,7 +291,7 @@ export function resultRows(
   mode: FitModeDescription,
   selection: Pick<
     Selection,
-    "scattering" | "band1Degeneracy" | "band2Degeneracy"
+    "scattering" | "band1Degeneracy" | "band2Degeneracy" | "model" | "bands"
   > &
     ParameterSelection,
   saved: Readonly<Record<string, number>> | undefined,
@@ -245,6 +301,7 @@ export function resultRows(
 ): ResultRow[] {
   const { scattering } = selection;
   const inUse = visibleParameters(mode, scattering);
+  const valleysOf = dosMassValleys(selection);
   const rows: ResultRow[] = parameterRows(
     mode,
     scattering,
@@ -258,7 +315,12 @@ export function resultRows(
     const kept = row.status.kind === "fixed" || row.status.kind === "held";
     return {
       ...row,
-      meaning: parameter?.meaning ?? "",
+      meaning:
+        row.name === DOS_MASS
+          ? text.dosMassMeaning(
+              valleysOf === null ? null : formatNumber(valleysOf),
+            )
+          : (parameter?.meaning ?? ""),
       // The status says it is not fitted, so its bounds are left empty.
       bounds: kept ? "" : row.bounds,
     };
