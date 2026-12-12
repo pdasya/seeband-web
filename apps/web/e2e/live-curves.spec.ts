@@ -586,9 +586,9 @@ test("no points in the fit range say so, rather than ask for data", async ({
   await load(page);
   await expect.poll(() => bodies.length).toBe(1);
 
-  await page.getByLabel("Lower bound, K").fill("200");
-  await page.getByLabel("Upper bound, K").fill("300");
-  await page.getByLabel("Upper bound, K").blur();
+  await page.getByLabel("T min, K").fill("200");
+  await page.getByLabel("T max, K").fill("300");
+  await page.getByLabel("T max, K").blur();
 
   await expect(page.getByText("no points in the fit range")).toBeVisible();
   await expect(page.getByText("appears here once")).toHaveCount(0);

@@ -77,10 +77,10 @@ test("starts as the design does, with options from the API", async ({
   );
   await expect(
     page.getByRole("combobox", { name: "Scattering" }),
-  ).toContainText("Acoustic phonons (acPh)");
+  ).toContainText("acPh · acoustic phonons");
   await expect(page.getByLabel("N₁")).toHaveValue("1");
-  await expect(page.getByLabel("Lower bound, K")).toHaveValue("50");
-  await expect(page.getByLabel("Upper bound, K")).toHaveValue("800");
+  await expect(page.getByLabel("T min, K")).toHaveValue("50");
+  await expect(page.getByLabel("T max, K")).toHaveValue("800");
 });
 
 test("SPB S + ρ + RH can be chosen after P4 and P12", async ({ page }) => {
@@ -123,7 +123,7 @@ test("each model keeps its own choices", async ({ page }) => {
   await open(page);
   await mode(page, "S + ρ + RH").click();
   await page.getByRole("combobox", { name: "Scattering" }).click();
-  await page.getByRole("option", { name: /Ionized impurities/ }).click();
+  await page.getByRole("option", { name: /ionized impurities/ }).click();
   await page.getByLabel("N₂").fill("3");
   await page.getByLabel("N₂").blur();
 
@@ -135,7 +135,7 @@ test("each model keeps its own choices", async ({ page }) => {
   await expect(mode(page, "S + ρ + RH")).toBeChecked();
   await expect(
     page.getByRole("combobox", { name: "Scattering" }),
-  ).toContainText("Ionized impurities");
+  ).toContainText("ionized · ionized impurities");
   await expect(page.getByLabel("N₂")).toHaveValue("3");
 
   await bands(page, 1);
@@ -222,16 +222,16 @@ test("a range that holds reaches interpolation, and one that does not says so", 
   await page.getByRole("switch", { name: /Interpolation/ }).click();
   await expect.poll(() => bodies.length).toBe(2);
 
-  await page.getByLabel("Upper bound, K").fill("600");
-  await page.getByLabel("Upper bound, K").blur();
+  await page.getByLabel("T max, K").fill("600");
+  await page.getByLabel("T max, K").blur();
 
   await expect
     .poll(() => bodies.at(-1)?.interpolate)
     .toEqual({ min_temperature_k: 50, max_temperature_k: 600 });
 
   const before = bodies.length;
-  await page.getByLabel("Upper bound, K").fill("10");
-  await page.getByLabel("Upper bound, K").press("Enter");
+  await page.getByLabel("T max, K").fill("10");
+  await page.getByLabel("T max, K").press("Enter");
   await expect(page.getByRole("alert")).toContainText(
     "lower bound must be below the upper",
   );
@@ -340,8 +340,8 @@ test("the data panel shows numbers with a comma too", async ({ page }) => {
     page.getByText("2 points · 100,5–200,5 K · V/K", { exact: true }),
   ).toBeVisible();
 
-  await page.getByLabel("Lower bound, K").fill("50.5");
-  await page.getByLabel("Lower bound, K").blur();
+  await page.getByLabel("T min, K").fill("50.5");
+  await page.getByLabel("T min, K").blur();
   await page.getByRole("switch", { name: /Interpolation/ }).click();
 
   await expect(page.getByText("Fit range 50,5–800 K")).toBeVisible();
@@ -350,16 +350,16 @@ test("the data panel shows numbers with a comma too", async ({ page }) => {
 test("a fractional range is kept", async ({ page }) => {
   await open(page);
 
-  await page.getByLabel("Lower bound, K").fill("50.5");
-  await page.getByLabel("Upper bound, K").fill("600.25");
-  await page.getByLabel("Upper bound, K").blur();
+  await page.getByLabel("T min, K").fill("50.5");
+  await page.getByLabel("T max, K").fill("600.25");
+  await page.getByLabel("T max, K").blur();
 
   await expect(page.getByRole("alert")).toHaveCount(0);
 
   await page.getByRole("link", { name: "Results", exact: true }).click();
   await page.getByRole("link", { name: "Model fit" }).click();
-  await expect(page.getByLabel("Lower bound, K")).toHaveValue("50,5");
-  await expect(page.getByLabel("Upper bound, K")).toHaveValue("600,25");
+  await expect(page.getByLabel("T min, K")).toHaveValue("50,5");
+  await expect(page.getByLabel("T max, K")).toHaveValue("600,25");
 });
 
 test("a range being typed sends nothing until it is finished", async ({
@@ -379,7 +379,7 @@ test("a range being typed sends nothing until it is finished", async ({
   await page.getByRole("switch", { name: /Interpolation/ }).click();
   await expect.poll(() => bodies.length).toBe(2);
 
-  const upper = page.getByLabel("Upper bound, K");
+  const upper = page.getByLabel("T max, K");
   await upper.clear();
   // On the way to 600, 6 is below the lower bound, and 60 is a valid range.
   await upper.pressSequentially("60");
@@ -431,7 +431,7 @@ test("leaving a field unchanged keeps a result, and changing one clears it", asy
   });
   expect(await fitStatus()).not.toBe("idle");
 
-  for (const label of ["N₁", "N₂", "Lower bound, K", "Upper bound, K"]) {
+  for (const label of ["N₁", "N₂", "T min, K", "T max, K"]) {
     await page.getByLabel(label).focus();
     await page.getByLabel(label).press("Enter");
     await page.getByLabel(label).blur();
@@ -448,13 +448,13 @@ test("the choices stay when moving to another screen and back", async ({
 }) => {
   await open(page);
   await mode(page, "S").click();
-  await page.getByLabel("Upper bound, K").fill("700");
+  await page.getByLabel("T max, K").fill("700");
 
   await page.getByRole("link", { name: "Results", exact: true }).click();
   await page.getByRole("link", { name: "Model fit" }).click();
 
   await expect(mode(page, "S")).toBeChecked();
-  await expect(page.getByLabel("Upper bound, K")).toHaveValue("700");
+  await expect(page.getByLabel("T max, K")).toHaveValue("700");
 });
 
 test("descriptions that cannot load say so", async ({ page }) => {
@@ -471,7 +471,9 @@ test("descriptions that cannot load say so", async ({ page }) => {
   await expect(page.getByText("SECRET-VALUE")).toHaveCount(0);
 });
 
-test("Parameters and Model stand in a row, of one size", async ({ page }) => {
+test("Parameters and Model stand in a row, of one height, Model the wider", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page);
   const box = (name: string) =>
@@ -483,7 +485,11 @@ test("Parameters and Model stand in a row, of one size", async ({ page }) => {
 
   expect(model?.y).toBe(parameters?.y);
   expect(model?.x).toBeGreaterThan(parameters?.x ?? 0);
-  expect(model?.width).toBeCloseTo(parameters?.width ?? 0, 0);
+  // 1,1 : 0,9 of the column, for the band cards.
+  expect((model?.width ?? 0) / (parameters?.width ?? 1)).toBeCloseTo(
+    1.1 / 0.9,
+    1,
+  );
   expect(model?.height).toBeCloseTo(parameters?.height ?? 0, 0);
 });
 
@@ -497,7 +503,11 @@ test("the band rows have no visible group label, and each choice keeps its name"
   await expect(
     page.getByRole("radiogroup", { name: "Band 2 dispersion" }),
   ).toBeVisible();
-  await expect(page.getByText("Fit mode", { exact: true })).toBeVisible();
+  // The fit settings name themselves: the fit mode by its choices.
+  await expect(page.getByText("Fit mode", { exact: true })).toHaveCount(0);
+  await expect(
+    page.getByRole("radiogroup", { name: "Fit mode" }),
+  ).toBeVisible();
 });
 
 test("mixed scattering and ionized impurities are separate choices in both models and S-only modes", async ({
@@ -517,10 +527,12 @@ test("mixed scattering and ionized impurities are separate choices in both model
         page.getByRole("textbox", { name, exact: true }),
       ).toHaveCount(0);
     await page.getByRole("combobox", { name: "Scattering" }).click();
-    await page.getByRole("option", { name: "Ionized impurities" }).click();
+    await page
+      .getByRole("option", { name: "ionized · ionized impurities" })
+      .click();
     await expect(
       page.getByRole("combobox", { name: "Scattering" }),
-    ).toContainText("Ionized impurities");
+    ).toContainText("ionized · ionized impurities");
   }
 });
 
@@ -535,6 +547,10 @@ async function openWithThreeBands(page: Page) {
   await expect(bandRow(page, 2)).toBeVisible();
 }
 
+const checked = (page: Page, band: number, group: "type" | "dispersion") =>
+  page
+    .getByRole("radiogroup", { name: `Band ${String(band)} ${group}` })
+    .getByRole("radio", { checked: true });
 const card = (page: Page, band: number) =>
   page.getByRole("region", { name: `Band ${String(band)}`, exact: true });
 const badge = (page: Page) =>
@@ -563,9 +579,12 @@ test("one card per band, and the badge names the model they make", async ({
   await expect(add).toHaveAttribute("aria-disabled", "true");
   await add.hover();
   await expect(page.getByRole("tooltip")).toContainText("at most 3 bands");
-  // A card says its band's type in words, not only by colour.
-  await expect(card(page, 2)).toContainText(/conduction · parabolic · N = 1/);
-  await expect(card(page, 3)).toContainText(/valence · parabolic · N = 1/);
+  // A card's controls say its band's type and dispersion, not only its colour.
+  await expect(checked(page, 2, "type")).toHaveAccessibleName("CB");
+  await expect(checked(page, 3, "type")).toHaveAccessibleName("VB");
+  await expect(checked(page, 3, "dispersion")).toHaveAccessibleName(
+    "Parabolic",
+  );
 });
 
 test("the last band cannot go, and says so", async ({ page }) => {
@@ -581,33 +600,27 @@ test("the last band cannot go, and says so", async ({ page }) => {
   await expect(card(page, 1)).toBeVisible();
 });
 
-test("Kane adds its gap to Parameters and a note to its card, and Par. takes both away", async ({
+test("Kane adds its gap to Parameters, and Par. takes it away", async ({
   page,
 }) => {
   await openWithThreeBands(page);
   await bands(page, 1);
-  const note = card(page, 1).getByText(/^Kane: adds the Kane gap EK/);
-  await expect(note).toHaveCount(0);
+  const gap = page.getByRole("textbox", { name: "EK", exact: true });
+  await expect(gap).toHaveCount(0);
   // By keyboard: focus the Kane option and press Space.
   const kane = page
     .getByRole("radiogroup", { name: "Band 1 dispersion" })
     .getByRole("radio", { name: "Kane" });
   await kane.focus();
   await kane.press("Space");
-  await expect(note).toBeVisible();
   await expect(badge(page)).toHaveText("SKB");
-  await expect(
-    page.getByRole("textbox", { name: "EK", exact: true }),
-  ).toBeVisible();
+  await expect(gap).toBeVisible();
 
   await page
     .getByRole("radiogroup", { name: "Band 1 dispersion" })
     .getByRole("radio", { name: "Parabolic" })
     .click();
-  await expect(note).toHaveCount(0);
-  await expect(
-    page.getByRole("textbox", { name: "EK", exact: true }),
-  ).toHaveCount(0);
+  await expect(gap).toHaveCount(0);
 });
 
 test("N steps with − and + between 1 and 64", async ({ page }) => {
@@ -618,10 +631,8 @@ test("N steps with − and + between 1 and 64", async ({ page }) => {
   await expect(less).toBeDisabled();
   await more.press("Enter");
   await more.click();
-  await expect(card(page, 2)).toContainText("N = 3");
-  await expect(card(page, 2).getByRole("textbox", { name: "N₂" })).toHaveValue(
-    "3",
-  );
+  const valleys = card(page, 2).getByRole("textbox", { name: "N₂" });
+  await expect(valleys).toHaveValue("3");
   await less.click();
-  await expect(card(page, 2)).toContainText("N = 2");
+  await expect(valleys).toHaveValue("2");
 });

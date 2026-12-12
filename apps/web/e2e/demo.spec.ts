@@ -97,7 +97,7 @@ test("it opens the fit the demo was made for", async ({ page }) => {
   await expect(
     page.getByRole("combobox", { name: "Scattering" }),
   ).toContainText("acPh");
-  await expect(page.getByLabel("Lower bound, K")).toHaveValue("50");
+  await expect(page.getByLabel("T min, K")).toHaveValue("50");
   await expect(page.getByRole("button", { name: "Run fit" })).toBeEnabled();
 });
 
@@ -219,7 +219,7 @@ test("clearing moves focus to the first slot, for the keyboard", async ({
   await expect(slots(page).first().locator("input")).toBeFocused();
 
   // Only that once: a later change of the data leaves focus where the user took it.
-  const field = page.getByLabel("Lower bound, K");
+  const field = page.getByLabel("T min, K");
   await field.focus();
   await page.evaluate(async () => {
     const path = "/src/session/store.ts";

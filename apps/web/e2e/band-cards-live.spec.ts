@@ -36,8 +36,10 @@ const setValues = (page: Page, values: Record<string, number>) =>
     for (const [name, value] of entries) state.setParameter(mode, name, value);
   }, Object.entries(values));
 
-const card = (page: Page, band: number) =>
-  page.getByRole("region", { name: `Band ${String(band)}`, exact: true });
+const typeOf = (page: Page, band: number) =>
+  page
+    .getByRole("radiogroup", { name: `Band ${String(band)} type` })
+    .getByRole("radio", { checked: true });
 
 // VB₁ at 0, CB₂ 1000 K above, VB₃ 1400 K below; E_F 200 K above band 1's edge.
 const THREE = {
@@ -54,7 +56,7 @@ const THREE = {
 async function threeBands(page: Page) {
   await page.goto("/fit");
   await bands(page, 3);
-  await expect(card(page, 3)).toContainText("valence");
+  await expect(typeOf(page, 3)).toHaveAccessibleName("VB");
   await setValues(page, THREE);
 }
 
@@ -64,7 +66,7 @@ test("removing band 2 of three makes band 3 band 2, with its own values", async 
   await threeBands(page);
   await page.getByRole("button", { name: "Remove band 2" }).click();
   await expect(page.getByRole("region", { name: /^Band \d$/ })).toHaveCount(2);
-  await expect(card(page, 2)).toContainText("valence");
+  await expect(typeOf(page, 2)).toHaveAccessibleName("VB");
   const { mode, values } = await store(page);
   expect(mode).toMatch(/^dpb_/);
   expect(values).toMatchObject({
@@ -92,8 +94,8 @@ test("removing band 1 asks first, then measures every energy from the new band 1
   await page.getByRole("button", { name: "Remove band 1" }).click();
   await dialog.getByRole("button", { name: "Remove band" }).click();
   await expect(page.getByRole("region", { name: /^Band \d$/ })).toHaveCount(2);
-  await expect(card(page, 1)).toContainText("valence");
-  await expect(card(page, 2)).toContainText("conduction");
+  await expect(typeOf(page, 1)).toHaveAccessibleName("VB");
+  await expect(typeOf(page, 2)).toHaveAccessibleName("CB");
   const { values } = await store(page);
   expect(values).toMatchObject({
     fermi_energy: 200 + 1400,

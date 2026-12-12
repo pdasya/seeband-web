@@ -354,7 +354,7 @@ for (const [name, change] of [
     "a change of scattering",
     async (page: Page) => {
       await page.getByRole("combobox", { name: "Scattering" }).click();
-      await page.getByRole("option", { name: /Ionized impurities/ }).click();
+      await page.getByRole("option", { name: /ionized impurities/ }).click();
     },
   ],
 ] as const) {

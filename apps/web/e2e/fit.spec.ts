@@ -119,8 +119,8 @@ test("Run says what it needs, and is enabled once it has that", async ({
   await expect(run(page)).toBeEnabled();
   await expect(page.getByText(/This fit mode needs/)).toHaveCount(0);
 
-  await page.getByLabel("Lower bound, K").fill("300");
-  await page.getByLabel("Lower bound, K").blur();
+  await page.getByLabel("T min, K").fill("300");
+  await page.getByLabel("T min, K").blur();
   await expect(run(page)).toBeDisabled();
   await expect(
     page.getByText("No points in the fit range for S, ρ."),
@@ -614,14 +614,14 @@ test("a change of what the fit is of stops it", async ({ page }) => {
   await startFit(page);
 
   await page.getByRole("combobox", { name: "Scattering" }).click();
-  await page.getByRole("option", { name: /dis\)/ }).click();
+  await page.getByRole("option", { name: /^dis · / }).click();
 
   await expect(run(page)).toBeEnabled();
   expect(await aborted(page)).toBe(1);
 
   await startFit(page);
-  await page.getByLabel("Upper bound, K").fill("700");
-  await page.getByLabel("Upper bound, K").blur();
+  await page.getByLabel("T max, K").fill("700");
+  await page.getByLabel("T max, K").blur();
   await expect(run(page)).toBeEnabled();
   expect(await aborted(page)).toBe(2);
 

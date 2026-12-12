@@ -552,7 +552,7 @@ test("two fits with other scattering compare side by side after a value changed"
     parameters: { m_eff: 0.5, band_gap: 900, fermi_energy: -50, A: 4e4, B: 1 },
   });
   await page.getByRole("combobox", { name: "Scattering" }).click();
-  await page.getByRole("option", { name: "Alloy disorder (dis)" }).click();
+  await page.getByRole("option", { name: "dis · alloy disorder" }).click();
   await finishWith(page, {
     core_version: "0.3.1",
     parameters: { m_eff: 0.7, band_gap: 800, fermi_energy: -40, F: 3e4, G: 1 },
@@ -599,7 +599,7 @@ test("the run on screen is marked as the current result, and runs read in words"
   await openFit(page, serveCurves);
   await finishWith(page);
   await page.getByRole("combobox", { name: "Scattering" }).click();
-  await page.getByRole("option", { name: "Alloy disorder (dis)" }).click();
+  await page.getByRole("option", { name: "dis · alloy disorder" }).click();
   await finishWith(page);
   await toResults(page);
 
@@ -628,8 +628,8 @@ test("runs fit to another range say that their points differ", async ({
   await openFit(page, serveCurves);
   await finishWith(page);
   // The data have points at 100 and 200 K, so a range from 150 K leaves one out.
-  await page.getByLabel("Lower bound, K").fill("150");
-  await page.getByLabel("Lower bound, K").blur();
+  await page.getByLabel("T min, K").fill("150");
+  await page.getByLabel("T min, K").blur();
   await finishWith(page);
   await toResults(page);
 
@@ -801,7 +801,7 @@ test("a measured S warning follows its total into the band graph", async ({
 }) => {
   await openFit(page, serveCurves);
   await page.getByRole("combobox", { name: "Scattering" }).click();
-  await page.getByRole("option", { name: /Ionized impurities/ }).click();
+  await page.getByRole("option", { name: /ionized impurities/ }).click();
   await finishWith(page);
   await toResults(page);
 
@@ -967,7 +967,7 @@ test("each additional graph downloads its own curves and flags", async ({
 }) => {
   await openFit(page, serveCurves);
   await page.getByRole("combobox", { name: "Scattering" }).click();
-  await page.getByRole("option", { name: /Ionized impurities/ }).click();
+  await page.getByRole("option", { name: /ionized impurities/ }).click();
   await finishWith(page);
   await toResults(page);
   await expect(
