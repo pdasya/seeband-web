@@ -162,10 +162,14 @@ export function parameterRows(
     fit.status === "done" && fit.result.status !== "failed"
       ? fit.result.at_bounds
       : [];
+  const usedBounds =
+    fit.status === "done" ? fit.result.accepted?.bounds : undefined;
   const rows: ParameterRow[] = visibleParameters(mode, scattering).map(
     (parameter) => {
       const { name, role, display_unit: unit } = parameter;
-      const bounds = custom?.[name] ?? parameter.fit_bounds;
+      // After a fit, the bounds it ran within, as its answer says; before, those it would use.
+      const bounds =
+        usedBounds?.[name] ?? custom?.[name] ?? parameter.fit_bounds;
       const value = values[name] ?? parameter.core_range.default;
       const inDisplay = (core: number) => coreToDisplay(parameter, core);
       return {

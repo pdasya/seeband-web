@@ -507,6 +507,31 @@ describe("resultRows", () => {
     expect(rows.find(({ name }) => name === "band_gap")?.meaning).not.toBe("");
   });
 
+  test("after a fit, the bounds are those it ran within, not the description's", () => {
+    const rows = resultRows(
+      modelOf("dpb"),
+      modeOf("dpb_s_rho"),
+      selection("acPh"),
+      undefined,
+      done({
+        parameter_status: ESTIMATED,
+        accepted: { bounds: { band_gap: { lower: 500, upper: 1500 } } },
+      } as Partial<FitResult>),
+    );
+    const before = resultRows(
+      modelOf("dpb"),
+      modeOf("dpb_s_rho"),
+      selection("acPh"),
+      undefined,
+      { status: "idle" },
+    );
+    const gap = (from: typeof rows) =>
+      from.find(({ name }) => name === "band_gap")?.bounds;
+    expect(gap(rows)).not.toBe(gap(before));
+    // 500 and 1500 K in eV, to two digits.
+    expect(gap(rows)).toMatch(/^0,04 … 0,13$/);
+  });
+
   test("a parameter held at its value says so, with no bounds", () => {
     const rows = resultRows(
       modelOf("dpb"),
