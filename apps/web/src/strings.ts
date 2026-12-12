@@ -143,9 +143,9 @@ export const STRINGS = {
     // Above the fields of every S-only mode with two or three bands (TDD §6.2), in the glossary's words.
     multibandSeebeckCaution:
       "Seebeck data alone can leave several band parameters undetermined. Use independent measurements or hold parameters you know.",
-    // Under E_F while the server finds it in a gap between bands of both types (TDD §6.2).
+    // Under E_F while the server finds it above every valence band and below every conduction band (TDD §6.2).
     fermiInGap:
-      "With these band edges, every E_F inside the gap gives the same curves.",
+      "With these band edges, every E_F inside the gap gives the same S, ρ and R_H, so no data set it there.",
     setByModeHint:
       "Set manually in this mode: this fit mode does not fit it and uses the value you set. Where it still enters the model, the result depends on that value. A mode with more data may fit it.",
     carried: (symbols: string, model: string) =>
