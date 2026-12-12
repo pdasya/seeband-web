@@ -148,6 +148,9 @@ def _condition_holds(
         return parameters.get("band_mass", 1.0) * parameters.get("fermi_energy", 1.0) <= 0
     if issue.condition == "interpolation_extrapolated":
         return extrapolated
+    if issue.condition == "fit_result":
+        # Read from a fit's residuals and data by `fit_warnings`, never from parameters alone.
+        return False
     return True
 
 

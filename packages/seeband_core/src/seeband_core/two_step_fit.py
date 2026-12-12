@@ -386,6 +386,17 @@ def _two_step_result(
             stage_consistent=diagnostics.stage_consistent
             and (first is None or first.stage_consistent),
         )
+    # The second step holds the band parameters, so its issues read E_K as held: the S step
+    # fitted it unless the user held it.
+    issues = other.known_issues
+    if s_result.status not in ("converged", "not_determined"):
+        # The band parameters come from an S step cut short: residuals then say where it
+        # stopped, not what the model misses (`fit_warnings.quality_issues`).
+        issues = tuple(i for i in issues if not i.startswith("misses_trend_"))
+    if "kane_gap_ev" in band:
+        from seeband_core.kane_model import with_fitted_gap
+
+        issues = with_fitted_gap(issues, fitted=True)
     messages = [m for m in (s_result.message, other.message, *notes) if m]
     if status == "not_determined" and not messages:
         messages.append("Parameters not uniquely determined")
@@ -398,6 +409,7 @@ def _two_step_result(
         parameter_errors=errors,
         parameter_status=parameter_status,
         at_bounds=at_bounds,
+        known_issues=issues,
         held=tuple(sorted(request.held)),
         diagnostics=diagnostics,
     )

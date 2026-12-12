@@ -152,6 +152,15 @@ function FitLog({ steps }: { steps: readonly LogStep[] }) {
   );
 }
 
+/**
+ * Whether an issue is a fit's caution about one measured quantity, such as too few points of R_H,
+ * which the result panel shows beside that quantity's RMSE and no derived graph draws.
+ */
+function measuredOnly(mode: FitModeDescription, id: string): boolean {
+  const issue = mode.known_issues.find((known) => known.id === id);
+  return issue?.condition === "fit_result" && issue.columns.length > 0;
+}
+
 const NOTHING: LiveCalc = { result: null, busy: false, error: null };
 
 /** The design's additional graphs, each in a chart of its own. */
@@ -232,7 +241,8 @@ function MoreGraph({
     derived: own,
   }).filter(
     ({ id, quantities, place }) =>
-      own.includes(id) || place === "fit" || quantities.includes("seebeck"),
+      !measuredOnly(mode, id) &&
+      (own.includes(id) || place === "fit" || quantities.includes("seebeck")),
   );
   const failed =
     derived.error ??
