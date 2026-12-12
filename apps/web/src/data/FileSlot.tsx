@@ -4,22 +4,17 @@ import {
   TriangleAlertIcon,
   XIcon,
 } from "lucide-react";
-import { Fragment, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { Role } from "@/data/columnChoice";
 import { DropArea, useFileDrop } from "@/data/DropArea";
-import { valueInUnit } from "@/data/firstValue";
+import { slotCheck } from "@/data/firstRowCheck";
 import { SlotColumns } from "@/data/SlotColumns";
 import { UnitSelect } from "@/data/UnitSelect";
-import {
-  columnOf,
-  unitDoubtMessage,
-  unitIsDefault,
-  unitOf,
-} from "@/data/units";
+import { unitDoubtMessage, unitIsDefault, unitOf } from "@/data/units";
 import { useFileUpload, type UploadState } from "@/data/useFileUpload";
 import { cn } from "@/lib/utils";
 import {
@@ -43,7 +38,7 @@ function Symbol({ children, filled }: { children: string; filled: boolean }) {
   return (
     <div
       className={cn(
-        "flex size-8 flex-none items-center justify-center rounded-md font-mono text-[13px] font-medium",
+        "flex size-7 flex-none items-center justify-center rounded-md font-mono text-xs font-medium",
         filled ? "bg-muted" : "border bg-background",
       )}
     >
@@ -69,8 +64,8 @@ function fileSummary(quantity: Quantity, entry: SessionData): string {
 }
 
 /**
- * Whether the ρ slot reads its next file as σ, which the server turns into ρ = 1/σ. A switch inside
- * the slot, so the tops of the three slots stay level. Turned on, a note says what the fit uses.
+ * Whether the ρ slot reads its next file as σ, which the server turns into ρ = 1/σ: a small ρ | σ
+ * switch in the slot's foot, so the tops of the three slots stay level.
  */
 function ReadAs({
   value,
@@ -80,31 +75,29 @@ function ReadAs({
   onChange: (value: LoadedQuantity) => void;
 }) {
   const { data: text } = STRINGS;
-  const id = useId();
-  const sigma = value === "conductivity";
   return (
-    <div className="flex flex-col gap-1">
-      <div className="flex items-center justify-between gap-2">
-        <label htmlFor={id} className="text-xs">
-          {text.readAsLabel}
-        </label>
-        <Switch
-          id={id}
-          checked={sigma}
-          aria-describedby={sigma ? `${id}-note` : undefined}
-          // The track off is pale on the slot's ground, so a border keeps its state visible.
-          className="data-[state=unchecked]:border-[var(--color-zinc-400)]"
-          onCheckedChange={(checked) => {
-            onChange(checked ? "conductivity" : "resistivity");
-          }}
-        />
-      </div>
-      {sigma && (
-        <p id={`${id}-note`} className="m-0 text-xs text-muted-foreground">
-          {text.readAsNote}
-        </p>
-      )}
-    </div>
+    <ToggleGroup
+      type="single"
+      size="sm"
+      aria-label={text.readAsLabel}
+      value={value}
+      onValueChange={(next) => {
+        // Pressing the chosen one would otherwise leave nothing chosen.
+        if (next !== "") onChange(next as LoadedQuantity);
+      }}
+      className="gap-0.5 rounded-md bg-muted p-0.5"
+    >
+      {(["resistivity", "conductivity"] as const).map((option) => (
+        <ToggleGroupItem
+          key={option}
+          value={option}
+          aria-label={text.quantities[option].title}
+          className="h-6 min-w-7 px-1.5 font-mono text-xs text-zinc-600 hover:bg-transparent hover:text-foreground aria-checked:bg-background aria-checked:text-foreground aria-checked:shadow-sm data-[spacing=0]:rounded-sm data-[spacing=0]:first:rounded-sm data-[spacing=0]:last:rounded-sm data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm"
+        >
+          {text.quantities[option].symbol}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
   );
 }
 
@@ -113,39 +106,10 @@ function cardRoles(quantity: Quantity, entry: SessionData) {
   return ["temperature", loadedAs(quantity, entry)] as const;
 }
 
-function roleSymbol(role: Role): string {
-  return role === "temperature" ? "T" : STRINGS.data.quantities[role].symbol;
-}
-
-/** The file's first row in its units and in SI, for a user to check the units against. */
-function firstRowLine(quantity: Quantity, entry: SessionData): string | null {
-  const { firstRow, readAs } = entry;
-  if (firstRow === undefined || readAs === undefined) {
-    return null;
-  }
-  const values = cardRoles(quantity, entry).flatMap((role) => {
-    const column = columnOf(readAs, role);
-    if (column === undefined) {
-      return [];
-    }
-    const shown = valueInUnit(
-      firstRow.written[column],
-      firstRow.si[column],
-      role,
-      unitOf(readAs, role),
-    );
-    return shown === "" ? [] : [`${roleSymbol(role)} ${shown}`];
-  });
-  return values.length === 0 ? null : STRINGS.data.firstRow(values.join(" · "));
-}
-
 function FileName({ children }: { children: string }) {
   // It is cut short in the card, so the full name is in its tooltip.
   return (
-    <div
-      className="truncate font-mono text-[13px] font-medium"
-      title={children}
-    >
+    <div className="truncate font-mono text-xs font-medium" title={children}>
       {children}
     </div>
   );
@@ -332,48 +296,57 @@ export function FileSlot({ quantity }: { quantity: Quantity }) {
   }
 
   if (data !== undefined) {
-    const firstRow = firstRowLine(quantity, data);
+    const check = slotCheck(quantity, data);
+    const { measurement } = data;
     return (
       <div className="flex flex-col gap-1.5">
         {status}
         <div
           className={cn(
-            "flex items-center gap-3 rounded-lg border px-3 py-2.5",
+            "flex min-h-[132px] flex-1 flex-col gap-2 rounded-lg border bg-background p-2.5",
+            check?.unusual === true && "border-orange-400",
             dropping,
           )}
           {...dropTarget}
         >
-          <Symbol filled>{names.symbol}</Symbol>
-          <div className="min-w-0 flex-auto">
-            <FileName>{dataName(data)}</FileName>
-            <div className="text-xs text-muted-foreground">
-              {fileSummary(quantity, data)}
+          <div className="flex items-start gap-2">
+            <Symbol filled>{names.symbol}</Symbol>
+            <div className="min-w-0 flex-auto">
+              <FileName>{dataName(data)}</FileName>
+              <div className="text-[11px] text-muted-foreground">
+                {text.slotSummary(
+                  measurement.points,
+                  withDecimalComma(
+                    TEMPERATURE_FORMAT.format(measurement.min_temperature_k),
+                  ),
+                  withDecimalComma(
+                    TEMPERATURE_FORMAT.format(measurement.max_temperature_k),
+                  ),
+                )}
+              </div>
             </div>
+            <Button
+              ref={removeButton}
+              variant="ghost"
+              size="icon"
+              className="size-6 [&_svg]:size-3.5"
+              aria-label={text.removeFileOf(names.title)}
+              onClick={onRemove}
+            >
+              <XIcon aria-hidden="true" />
+            </Button>
           </div>
-          <Button
-            ref={removeButton}
-            variant="ghost"
-            size="icon-sm"
-            aria-label={plainSubscripts(`${text.remove} ${names.symbol}`)}
-            onClick={onRemove}
-          >
-            <XIcon aria-hidden="true" />
-          </Button>
-        </div>
-        {/* Demo data come in SI, and have no file to read again. */}
-        {data.readAs !== undefined && (
-          // T and the quantity in one row, each symbol before its unit.
-          <div className="grid grid-cols-[auto_minmax(0,112px)_auto_minmax(0,112px)] items-center justify-start gap-x-2 text-xs text-muted-foreground">
-            {cardRoles(quantity, data).map((role) => (
-              <Fragment key={role}>
-                <span className="font-mono">
-                  {role === "temperature" ? "T" : names.symbol}
-                </span>
+          {/* Demo data come in SI, and have no file to read again. */}
+          {data.readAs !== undefined && (
+            <div className="grid grid-cols-2 gap-1.5">
+              {cardRoles(quantity, data).map((role) => (
                 <UnitSelect
+                  key={role}
                   ref={(select) => {
                     unitSelects.current[role] = select;
                   }}
                   role={role}
+                  prefix={`${role === "temperature" ? "T" : plainSubscripts(names.symbol)} ·`}
                   value={unitOf(data.readAs, role)}
                   assumed={unitIsDefault(
                     data.readAs?.find((item) => item.role === role),
@@ -384,20 +357,32 @@ export function FileSlot({ quantity }: { quantity: Quantity }) {
                       ? `${text.temperature}, ${names.title}`
                       : names.title
                   }
+                  ariaLabel={
+                    role === "temperature"
+                      ? text.temperatureUnitOf(names.title)
+                      : text.quantityUnitOf(names.title)
+                  }
                   onChange={(unit) => {
                     unitFocus.current = role;
                     void changeUnit(role, unit);
                   }}
                 />
-              </Fragment>
-            ))}
-          </div>
-        )}
-        {firstRow !== null && (
-          <div className="font-mono text-xs break-words text-muted-foreground">
-            {firstRow}
-          </div>
-        )}
+              ))}
+            </div>
+          )}
+          {/* Polite, so that a unit change that makes a value look wrong is read out. */}
+          <p
+            aria-live="polite"
+            className={cn(
+              "m-0 mt-auto font-mono text-[11px] break-words",
+              check?.unusual === true
+                ? "text-orange-800"
+                : "text-muted-foreground",
+            )}
+          >
+            {check?.line ?? ""}
+          </p>
+        </div>
         {hasOpenUnitDoubt(data) && data.unitDoubts !== undefined && (
           <Alert>
             <TriangleAlertIcon aria-hidden="true" />
@@ -473,6 +458,7 @@ export function FileSlot({ quantity }: { quantity: Quantity }) {
     <div className="flex flex-col gap-1.5">
       {status}
       <DropArea
+        tall
         slotId={quantity}
         icon={<Symbol filled={false}>{names.symbol}</Symbol>}
         title={names.title}

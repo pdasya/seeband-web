@@ -28,12 +28,29 @@ function Line({ children }: { children: string }) {
   );
 }
 
-/** Says that demo data are not a measurement, for as long as any are in use. */
-export function DemoNotice() {
-  const { wanted, loading, failed } = useDemoData();
-  const data = useSessionStore((state) => state.data);
+/** Loads the demo data, offered while no data are loaded or on their way. */
+export function DemoTry() {
+  const { wanted } = useDemoData();
   const hasFiles = useSessionStore(holdsFiles);
   const reading = useSessionStore(readsFiles);
+  if (wanted || hasFiles || reading) return null;
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      className="text-blue-700 hover:text-blue-800"
+      asChild
+    >
+      <Link to="/fit?demo=1">{text.demoTry}</Link>
+    </Button>
+  );
+}
+
+/** Says that demo data are not a measurement, for as long as any are in use. */
+export function DemoNotice() {
+  const { loading, failed } = useDemoData();
+  const data = useSessionStore((state) => state.data);
+  const hasFiles = useSessionStore(holdsFiles);
   const removeData = useSessionStore((state) => state.removeData);
 
   const demo = QUANTITIES.filter(
@@ -42,24 +59,18 @@ export function DemoNotice() {
   const source = demo[0] === undefined ? undefined : data[demo[0]]?.source;
 
   return (
-    <div className="mt-2.5 flex flex-col gap-2 empty:hidden">
+    <div className="flex flex-col gap-2 empty:hidden">
       {loading && (
         <p role="status" className="m-0 text-xs text-muted-foreground">
           {text.demoLoading}
         </p>
       )}
       {failed && !hasFiles && <Line>{text.demoFailed}</Line>}
-      {!wanted && !hasFiles && !reading && (
-        <Button variant="link" size="sm" className="self-start px-0" asChild>
-          <Link to="/fit?demo=1">{text.demoTry}</Link>
-        </Button>
-      )}
       {source?.kind === "demo" && (
         <div
           role="status"
           className="flex flex-col items-start gap-2 rounded-lg border px-3 py-2.5"
         >
-          <Line>{noticeText(source.messageKey)}</Line>
           <Button
             variant="outline"
             size="sm"

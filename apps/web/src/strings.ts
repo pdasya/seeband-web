@@ -377,15 +377,17 @@ export const STRINGS = {
       single:
         "One table: a column for T, and for each quantity, in the units its header names or the ones you choose. With neither: T in K, S in V/K, ρ in Ω·m or σ in S/m, R_H in m³/C.",
     },
-    dropHint: "Drop a file or browse",
+    dropHint: "Drop or browse",
     source: {
       label: "Data source",
-      separate: "Separate files",
-      single: "Single file",
+      separate: "Separate",
+      single: "One table",
     },
     interpolation: {
       title: "Interpolation",
       hint: "Chebyshev, degree 10, step ≈20 K",
+      toggle: "Interpolate",
+      toggleName: "Interpolate data",
       working: "Interpolating…",
       range: "Fit range",
       noRange: "The fit range is not known yet.",
@@ -437,15 +439,26 @@ export const STRINGS = {
     demoSource: "Demo data",
     bar: {
       loaded: "Data loaded",
-      details: "Details",
+      details: "Show",
       hide: "Hide",
       points: (symbol: string, points: number) =>
         `${symbol} · ${String(points)} pts`,
-      notLoaded: (symbol: string) => `${symbol} · not loaded`,
-      checkUnit: (symbol: string, points: number) =>
-        `${symbol} · ${String(points)} pts · check the unit`,
+      notLoaded: (symbol: string) => `${symbol} · missing`,
+      checkUnit: (symbol: string) => `${symbol} · check unit`,
       checkTemperature: "T · check the unit",
     },
+    // The Data block's slots and footer.
+    removeFileOf: (title: string) => `Remove ${title} file`,
+    temperatureUnitOf: (title: string) => `Temperature unit, ${title}`,
+    quantityUnitOf: (title: string) => `${title} unit`,
+    slotSummary: (points: number, low: string, high: string) =>
+      `${String(points)} points · ${low}–${high} K`,
+    // The first row in familiar units, to check the units chosen for it.
+    firstRowCheck: (values: string) => `Row 1: ${values}`,
+    unusualUnit: " — unusual, check unit",
+    unitsHint: "Units from the file header; otherwise K, V/K, Ω·m (S/m), m³/C",
+    finish: "Finish data loading",
+    finishNeedsData: "Load at least one file",
     demoLoading: "Loading the demo data…",
     demoFailed:
       "The demo data could not be loaded. Reload to try again, or load your own data.",
@@ -464,7 +477,7 @@ export const STRINGS = {
       "The column names of this file do not match its columns. Choose what its columns hold.",
     belowZeroForRho:
       "Some values are below 0, which a resistivity cannot have.",
-    readAsLabel: "Load σ instead",
+    readAsLabel: "Load resistivity or conductivity",
     readAsNote: "The fit uses ρ = 1/σ, which the server computes.",
     unitGroups: { metre: "Per metre", centimetre: "Per centimetre" },
     readAsInverse: "read as ρ = 1/σ",
@@ -651,7 +664,6 @@ export const STRINGS = {
     },
     wavevectorAxis: "k",
     diagramDescription: "Local parabolic band energies against wavevector",
-    diagramShape: "The diagram shows the shape of the bands; k has no scale.",
     diagramReferenceMass:
       "The curvature scale is illustrative. Without Hall data the size of band 1's mass is not set by the data, so it is assumed to be mₑ.",
     wavevectorWithUnit: (unit: string) => `k (${unit})`,

@@ -1,9 +1,16 @@
-import { CheckIcon, ChevronDownIcon, TriangleAlertIcon } from "lucide-react";
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  TriangleAlertIcon,
+  UploadIcon,
+} from "lucide-react";
 import { useEffect, useRef, useState, type RefObject } from "react";
 
 import { useModels } from "@/api/queries";
 import { Button } from "@/components/ui/button";
 import { DataPanel } from "@/data/DataPanel";
+import { DemoTry } from "@/data/DemoNotice";
+import { slotCheck } from "@/data/firstRowCheck";
 import { sessionMismatches } from "@/data/temperatureRanges";
 import { cn } from "@/lib/utils";
 import { fitModeOf } from "@/model/selection";
@@ -84,52 +91,42 @@ export function DataBar() {
     </Button>
   );
 
+  // A unit in doubt: the server's, which a user confirms, or a first row that looks like another unit.
   const doubted = (quantity: (typeof QUANTITIES)[number]) =>
-    hasOpenUnitDoubt(data[quantity]);
+    hasOpenUnitDoubt(data[quantity]) ||
+    slotCheck(quantity, data[quantity])?.unusual === true;
   const temperatureHint = sessionMismatches(data).length > 0;
-  const anyDoubt = QUANTITIES.some(doubted) || temperatureHint;
-  const names = [
-    ...new Set(
-      QUANTITIES.flatMap((quantity) => {
-        const source = data[quantity]?.source;
-        if (source === undefined) {
-          return [];
-        }
-        return [source.kind === "file" ? source.name : text.demoSource];
-      }),
-    ),
-  ];
+  const anyLoaded = QUANTITIES.some((quantity) => data[quantity] !== undefined);
   return (
     <>
       <div hidden={!open}>
-        <DataPanel action={toggle(panelToggle)} />
+        <DataPanel
+          action={toggle(panelToggle)}
+          onFinish={() => {
+            // As Hide does, so focus lands on Show in the folded row.
+            pressed.current = true;
+            setOpen(false);
+          }}
+        />
       </div>
       {!open && (
         <section
           aria-label={text.title}
-          className="flex flex-wrap items-center gap-x-3.5 gap-y-2 min-h-[58px] rounded-xl border bg-card px-3 py-2.5 shadow-card"
+          className="flex min-h-[58px] flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border bg-card px-3 py-2.5 shadow-card"
         >
-          {/* A unit in doubt keeps its warning in view, as a fit from it is wrong by a factor. */}
           <span
             className={cn(
               "flex size-8 flex-none items-center justify-center rounded-md",
-              anyDoubt
-                ? "bg-warning-background text-warning-badge-foreground"
-                : "bg-muted",
+              anyLoaded ? "bg-green-50 text-green-700" : "bg-muted",
             )}
           >
-            {anyDoubt ? (
-              <TriangleAlertIcon className="size-4" aria-hidden="true" />
-            ) : (
+            {anyLoaded ? (
               <CheckIcon className="size-4" aria-hidden="true" />
+            ) : (
+              <UploadIcon className="size-4" aria-hidden="true" />
             )}
           </span>
-          <div className="min-w-0 flex-[0_1_auto]">
-            <div className="text-[13px] font-semibold">{text.bar.loaded}</div>
-            <div className="truncate font-mono text-xs text-muted-foreground">
-              {names.join(" · ")}
-            </div>
-          </div>
+          <span className="text-[13px] font-semibold">{text.title}</span>
           <ul className="m-0 flex flex-[1_1_auto] list-none flex-wrap gap-1.5 p-0">
             {QUANTITIES.map((quantity) => {
               const points = data[quantity]?.measurement.points;
@@ -141,9 +138,11 @@ export function DataBar() {
                   key={quantity}
                   className={cn(
                     "inline-flex items-center gap-1 rounded-full border px-2.5 py-px text-xs font-medium",
-                    doubt
-                      ? "border-warning-border bg-warning-background text-warning-badge-foreground"
-                      : "text-muted-foreground",
+                    points === undefined
+                      ? "text-muted-foreground"
+                      : doubt
+                        ? "border-warning-border bg-warning-background text-warning-badge-foreground"
+                        : "border-green-200 bg-green-50 text-green-800",
                   )}
                 >
                   {doubt && (
@@ -154,7 +153,7 @@ export function DataBar() {
                       points === undefined
                         ? text.bar.notLoaded(symbol)
                         : doubt
-                          ? text.bar.checkUnit(symbol, points)
+                          ? text.bar.checkUnit(symbol)
                           : text.bar.points(symbol, points)
                     }
                   />
@@ -168,6 +167,7 @@ export function DataBar() {
               </li>
             )}
           </ul>
+          <DemoTry />
           {toggle(barToggle)}
         </section>
       )}

@@ -56,6 +56,7 @@ export function DropArea({
   inputRef,
   slotId,
   footer,
+  tall = false,
   ...handlers
 }: FileDropHandlers & {
   icon: ReactNode;
@@ -63,6 +64,8 @@ export function DropArea({
   inputRef?: Ref<HTMLInputElement>;
   slotId: string;
   footer?: ReactNode;
+  /** A slot of the three: symbol and name on top, the hint at the foot, all the slot's height. */
+  tall?: boolean;
 }) {
   const { dragging, dropTarget } = useFileDrop(handlers);
   const onChoose = (event: ChangeEvent<HTMLInputElement>) => {
@@ -73,15 +76,51 @@ export function DropArea({
       handlers.onFile(file);
     }
   };
+  const input = (
+    <input
+      ref={inputRef}
+      type="file"
+      accept={ACCEPTED_EXTENSIONS.join(",")}
+      className="sr-only"
+      onChange={onChoose}
+    />
+  );
+  const frame = cn(
+    "rounded-lg border border-dashed border-[var(--color-zinc-300)] bg-[var(--color-zinc-50)] has-[input[type=file]:focus-visible]:outline-2 has-[input[type=file]:focus-visible]:outline-offset-2 has-[input[type=file]:focus-visible]:outline-ring",
+    dragging && "border-ring bg-muted",
+  );
+  if (tall) {
+    return (
+      <div
+        data-file-slot={slotId}
+        className={cn(frame, "relative flex min-h-[132px] flex-col p-2.5")}
+        {...dropTarget}
+      >
+        {/* The whole slot opens the file picker, but for a control in its foot. */}
+        <label className="flex flex-1 cursor-pointer flex-col justify-between gap-2">
+          <span className="flex items-center gap-2">
+            {icon}
+            <span className="min-w-0 text-[13px] font-semibold">{title}</span>
+          </span>
+          <span
+            className={cn(
+              "flex items-center gap-1.5 self-end text-xs text-muted-foreground",
+              footer !== undefined && "pb-0.5",
+            )}
+          >
+            <UploadIcon className="size-3.5" aria-hidden="true" />
+            {STRINGS.data.dropHint}
+          </span>
+          {input}
+        </label>
+        {footer !== undefined && (
+          <div className="absolute bottom-2.5 left-2.5">{footer}</div>
+        )}
+      </div>
+    );
+  }
   return (
-    <div
-      data-file-slot={slotId}
-      className={cn(
-        "rounded-lg border border-dashed border-[var(--color-zinc-300)] bg-[var(--color-zinc-50)] has-[input[type=file]:focus-visible]:outline-2 has-[input[type=file]:focus-visible]:outline-offset-2 has-[input[type=file]:focus-visible]:outline-ring",
-        dragging && "border-ring bg-muted",
-      )}
-      {...dropTarget}
-    >
+    <div data-file-slot={slotId} className={frame} {...dropTarget}>
       <label className="relative flex cursor-pointer items-center gap-3 px-3 py-2.5">
         {icon}
         <div className="min-w-0 flex-auto">
@@ -94,13 +133,7 @@ export function DropArea({
           className="size-4 flex-none text-muted-foreground"
           aria-hidden="true"
         />
-        <input
-          ref={inputRef}
-          type="file"
-          accept={ACCEPTED_EXTENSIONS.join(",")}
-          className="sr-only"
-          onChange={onChoose}
-        />
+        {input}
       </label>
       {footer !== undefined && (
         <div className="border-t border-dashed border-[var(--color-zinc-300)] px-3 py-2">

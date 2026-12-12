@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { fitModeOf, offersExplicitDpb } from "@/model/selection";
 import {
   convertedSession,
@@ -288,7 +289,15 @@ function chooseFile(onChosen: (file: File) => void) {
 }
 
 /** The Open session button, what went wrong with a file, and what a restored session came from. */
-export function SessionOpen() {
+/**
+ * Opening a saved session: its button, and what it says about the session opened. `children` places
+ * the two, as the Data block puts the button in its header and the notes under the slots.
+ */
+export function SessionOpen({
+  children,
+}: {
+  children?: (button: ReactNode, details: ReactNode) => ReactNode;
+} = {}) {
   const { open, busy, problem, pending, cancel, convert, archivedDpb } =
     useSessionOpen();
   useStaleRestoredFit();
@@ -306,8 +315,22 @@ export function SessionOpen() {
     fit.status === "done" &&
     fit.result === restored.result &&
     restored.fitCoreVersion !== null;
-  return (
-    <div className="mt-3 flex flex-col gap-1.5">
+  const button = (
+    <Button
+      variant="outline"
+      size="sm"
+      disabled={busy || working}
+      title={working ? text.waitFirst : text.openHint}
+      onClick={() => {
+        chooseFile((file) => void open(file));
+      }}
+    >
+      <FolderOpenIcon aria-hidden="true" />
+      {busy ? text.opening : text.open}
+    </Button>
+  );
+  const details = (
+    <div className="flex flex-col gap-1.5 empty:hidden">
       {pending && (
         <LegacyMigration
           key={pending.checksum}
@@ -318,20 +341,6 @@ export function SessionOpen() {
           onConvert={convert}
         />
       )}
-      <div>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={busy || working}
-          title={working ? text.waitFirst : text.openHint}
-          onClick={() => {
-            chooseFile((file) => void open(file));
-          }}
-        >
-          <FolderOpenIcon aria-hidden="true" />
-          {busy ? text.opening : text.open}
-        </Button>
-      </div>
       <p role="status" className="m-0 text-xs text-destructive empty:hidden">
         {problem === null
           ? ""
@@ -364,6 +373,13 @@ export function SessionOpen() {
           {restored.stale && <> {text.stale}</>}
         </p>
       )}
+    </div>
+  );
+  if (children !== undefined) return <>{children(button, details)}</>;
+  return (
+    <div className="mt-3 flex flex-col gap-1.5">
+      <div>{button}</div>
+      {details}
     </div>
   );
 }

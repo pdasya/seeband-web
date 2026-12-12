@@ -1,5 +1,5 @@
 import { AlertCircleIcon } from "lucide-react";
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Switch } from "@/components/ui/switch";
@@ -63,7 +63,7 @@ export function flagsOf(
 }
 
 /** The one switch of the design, for all the data. The desktop has one for each quantity. */
-export function InterpolationSwitch() {
+export function InterpolationSwitch({ trail }: { trail?: ReactNode } = {}) {
   const id = useId();
   const interpolation = useSessionStore((state) => state.interpolation);
   const setEnabled = useSessionStore((state) => state.setInterpolationEnabled);
@@ -73,19 +73,21 @@ export function InterpolationSwitch() {
     ? QUANTITIES.flatMap((quantity) => flagsOf(quantity, interpolation))
     : [];
   return (
-    <div className="flex flex-col gap-1.5 pt-1.5">
-      <div className="flex items-center justify-between gap-3">
-        <label htmlFor={id} className="text-[13px]">
-          <span className="block font-medium">{text.interpolation.title}</span>
-          <span className="block text-xs text-muted-foreground">
-            {text.interpolation.hint}
-          </span>
-        </label>
-        <Switch
-          id={id}
-          checked={interpolation.enabled}
-          onCheckedChange={setEnabled}
-        />
+    <div className="flex flex-col gap-1.5">
+      {/* One line: the switch on the left, what `trail` holds on the right. */}
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+        <div className="flex items-center gap-2">
+          <Switch
+            id={id}
+            aria-label={text.interpolation.toggleName}
+            checked={interpolation.enabled}
+            onCheckedChange={setEnabled}
+          />
+          <label htmlFor={id} className="text-xs whitespace-nowrap">
+            {text.interpolation.toggle}
+          </label>
+        </div>
+        {trail}
       </div>
       <div role="status" className="text-xs text-muted-foreground">
         {interpolation.enabled && interpolation.loading

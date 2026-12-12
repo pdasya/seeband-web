@@ -31,6 +31,8 @@ export function UnitSelect({
   disabled = false,
   onChange,
   ref,
+  ariaLabel,
+  prefix,
 }: {
   role: Role;
   value: Unit;
@@ -40,6 +42,10 @@ export function UnitSelect({
   disabled?: boolean;
   onChange: (unit: Unit) => void;
   ref?: Ref<HTMLButtonElement>;
+  /** The control's whole name, in place of one made from `label`. */
+  ariaLabel?: string;
+  /** Shown before the unit, as "T ·" in a file's card. */
+  prefix?: string;
 }) {
   return (
     <Select
@@ -54,14 +60,23 @@ export function UnitSelect({
         ref={ref}
         size="sm"
         // Dashed and muted, as the unit is the placeholder: the card's note says why.
-        className={cn("w-full font-mono", assumed && "border-dashed")}
+        className={cn(
+          "w-full font-mono",
+          prefix !== undefined && "h-7 min-w-0 px-2 text-xs",
+          assumed && "border-dashed",
+        )}
         // The name replaces the shown unit for a screen reader, so it names the unit too.
         aria-label={plainSubscripts(
           assumed
-            ? text.unitAssumedOf(label, text.units[value])
-            : text.unitOf(label),
+            ? text.unitAssumedOf(ariaLabel ?? label, text.units[value])
+            : (ariaLabel ?? text.unitOf(label)),
         )}
       >
+        {prefix !== undefined && (
+          <span aria-hidden="true" className="text-muted-foreground">
+            {prefix}
+          </span>
+        )}
         <SelectValue placeholder={text.units[value]} />
       </SelectTrigger>
       <SelectContent>
