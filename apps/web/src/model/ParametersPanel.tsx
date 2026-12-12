@@ -2,7 +2,7 @@ import { heldForFit } from "@/model/explicitDpb";
 import { InfoIcon, LockIcon, LockOpenIcon } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 
-import { useDpbParameterDomain, useModels } from "@/api/queries";
+import { useModels } from "@/api/queries";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
@@ -34,13 +34,8 @@ import {
 import { BoundsEditor } from "@/model/BoundsEditor";
 import { fitAssumptions } from "@/model/fitAssumptions";
 import { useFitMotion, useGlidingValues } from "@/model/useGlide";
-import {
-  fitModeOf,
-  type FitModeDescription,
-  defaultHeld,
-  heldOf,
-} from "@/model/selection";
-import { isFitActive, useSessionStore, type Selection } from "@/session/store";
+import { fitModeOf, defaultHeld, heldOf } from "@/model/selection";
+import { isFitActive, useSessionStore } from "@/session/store";
 import { Panel } from "@/shell/layout";
 import { STRINGS } from "@/strings";
 import { plainSubscripts, Subscripted } from "@/lib/subscripts";
@@ -77,7 +72,6 @@ function ParameterControl({
   disabled,
   onChange,
   held,
-  limit,
 }: {
   parameter: ParameterDescription;
   /** While a fit moves the values, as it would overwrite a change. */
@@ -87,8 +81,6 @@ function ParameterControl({
   onChange: (value: number) => void;
   /** For a fitted parameter: whether a fit keeps it at its value, and how to change that. */
   held?: { value: boolean; onChange: (held: boolean) => void } | undefined;
-  /** Where the model has a finite chemical potential, when that limits this control. */
-  limit?: string | null | undefined;
 }) {
   const id = useId();
   const hintId = useId();
@@ -290,11 +282,6 @@ function ParameterControl({
         <span>{formatNumber(shownValue(parameter, minimum))}</span>
         <span>{formatNumber(shownValue(parameter, maximum))}</span>
       </div>
-      {limit != null && (
-        <p className="m-0 text-xs text-muted-foreground">
-          <Subscripted text={limit} />
-        </p>
-      )}
       {invalid && (
         <span id={errorId} role="alert" className="text-xs text-destructive">
           <Subscripted
@@ -307,53 +294,6 @@ function ParameterControl({
       )}
     </div>
   );
-}
-
-/** The admissible E_F of explicit bands of one type, from the server, as text. */
-function useFermiLimit(
-  mode: FitModeDescription | undefined,
-  values: Readonly<Record<string, number>>,
-  selection: Selection,
-): string | null {
-  const energy = mode?.parameters.find(({ name }) => name === "fermi_energy");
-  const configuration = selection.bandConfiguration;
-  const asked =
-    selection.parameterization === "explicit_fermi_v1" &&
-    energy !== undefined &&
-    configuration !== undefined &&
-    configuration !== "vb_cb" &&
-    values.band_offset_k !== undefined &&
-    values.mass_ratio !== undefined;
-  const { data } = useDpbParameterDomain(
-    asked
-      ? {
-          name: "fermi_energy",
-          band_configuration: configuration,
-          // The E_F interval depends only on the other values; a constant keeps one cache entry.
-          fermi_energy: 0,
-          band_offset_k: values.band_offset_k as number,
-          mass_ratio: values.mass_ratio as number,
-          band_1_degeneracy: selection.band1Degeneracy,
-          band_2_degeneracy: selection.band2Degeneracy,
-        }
-      : null,
-  );
-  if (!asked || data === undefined || data.empty) return null;
-  // Four digits, rounded into the admissible side, so a value beside the edge never looks allowed.
-  const shown = (core: number, round: (value: number) => number) => {
-    const value = coreToDisplay(energy, core);
-    const scale =
-      value === 0 ? 1 : 10 ** (3 - Math.floor(Math.log10(Math.abs(value))));
-    return `${formatNumber(round(value * scale) / scale)} ${unitOf(energy)}`.trim();
-  };
-  if (data.upper != null) return text.fermiBelow(shown(data.upper, Math.floor));
-  if (data.lower != null) return text.fermiAbove(shown(data.lower, Math.ceil));
-  return null;
-}
-
-// Energies are shown in K or eV, which read the same in any language.
-function unitOf({ display_unit: unit }: ParameterDescription): string {
-  return unit === "K" || unit === "eV" ? unit : "";
 }
 
 /** The parameters of the chosen fit mode. All of them come from its description. */
@@ -380,7 +320,6 @@ export function ParametersPanel() {
   // While a fit runs, the locked values and sliders glide to each iteration instead of jumping.
   // Once it ends they show the stored values at once, as the controls unlock.
   const shownValues = useGlidingValues(values, useFitMotion({ tail: false }));
-  const fermiLimit = useFermiLimit(mode, values, selection);
   // A fitted parameter's control spans the bounds a fit uses, the user's or the description's, as
   // the desktop range of a control can be far inside them, so a fit could end past its slider.
   const fitRanges = new Map(
@@ -414,7 +353,6 @@ export function ParametersPanel() {
               value={
                 shownValues[parameter.name] ?? parameter.core_range.default
               }
-              limit={parameter.name === "fermi_energy" ? fermiLimit : null}
               onChange={(value) => {
                 setParameter(mode.id, parameter.name, value);
               }}

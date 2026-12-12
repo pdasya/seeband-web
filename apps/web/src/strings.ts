@@ -141,11 +141,6 @@ export const STRINGS = {
     setByModeHint:
       "Set manually in this mode: this fit mode does not fit it and uses the value you set. Where it still enters the model, the result depends on that value. A mode with more data may fit it.",
     about: (symbol: string) => `About ${symbol}`,
-    // The admissible E_F of two bands of one type, rounded inward to 4 digits, with its unit.
-    fermiBelow: (value: string) =>
-      `Transport needs E_F below ${value}. Above it both valence bands are full at T = 0, so the model has no holes.`,
-    fermiAbove: (value: string) =>
-      `Transport needs E_F above ${value}. Below it both conduction bands are empty at T = 0, so the model has no carriers.`,
     // How a parameter is written. Any other shows its name, so a new one needs no change here.
     symbols: {
       band_mass: "m",
