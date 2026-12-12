@@ -79,7 +79,7 @@ describe("settingsFor", () => {
     };
     expect(
       settingsFor(withDisabledHall, { fitMode: "spb_s_rho_rh" }).fitMode,
-    ).toBe("spb_s");
+    ).toBe("spb_s_rho");
   });
 
   test("keeps the repaired SPB Hall mode when selected", () => {
@@ -88,8 +88,11 @@ describe("settingsFor", () => {
     );
   });
 
-  test("a mode of another model gives way", () => {
-    expect(settingsFor(spb, { fitMode: "dpb_s_rho" }).fitMode).toBe("spb_s");
+  test("a mode of another model gives way to S + ρ, where every model starts", () => {
+    expect(settingsFor(spb, { fitMode: "dpb_s_rho" }).fitMode).toBe(
+      "spb_s_rho",
+    );
+    expect(settingsFor(spb).fitMode).toBe("spb_s_rho");
   });
 
   test("keeps a scattering type the mode has, and otherwise takes its default", () => {
