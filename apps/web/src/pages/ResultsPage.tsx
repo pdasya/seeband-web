@@ -50,8 +50,11 @@ import {
   engineReport,
   fitChi2,
   fitInterpolated,
+  twoStepNote,
   uncertainties,
 } from "@/model/engineSummary";
+import { compositionBands, isComposition } from "@/model/composition";
+import type { Selection } from "@/session/store";
 import { unitSummary } from "@/model/runRecord";
 import {
   fitModeOf,
@@ -609,7 +612,42 @@ export function ResultsPage() {
                     </TableHead>
                     {engine !== null && (
                       <TableHead className="text-right">
-                        {text.engine.uncertaintyColumn}
+                        {/* What ± means, and what it takes as fixed, kept to a hover so the table stays short. */}
+                        <span className="inline-flex items-center gap-1">
+                          {text.engine.uncertaintyColumn}
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <button
+                                type="button"
+                                className="inline-flex text-muted-foreground"
+                                aria-label={text.engine.uncertaintyAbout}
+                              >
+                                <InfoIcon
+                                  className="size-3.5"
+                                  aria-hidden="true"
+                                />
+                              </button>
+                            </TooltipTrigger>
+                            <TooltipContent className="max-w-80 text-left">
+                              <Subscripted
+                                text={[
+                                  text.engineUncertaintyNote,
+                                  twoStepNote(
+                                    engine,
+                                    rows,
+                                    bandCount(selection),
+                                    scattering,
+                                    fit.status === "done"
+                                      ? (fit.result.held ?? [])
+                                      : [],
+                                  ),
+                                ]
+                                  .filter((note) => note !== null)
+                                  .join(" ")}
+                              />
+                            </TooltipContent>
+                          </Tooltip>
+                        </span>
                       </TableHead>
                     )}
                     <TableHead className="text-right">
@@ -742,4 +780,10 @@ export function ResultsPage() {
       )}
     </div>
   );
+}
+
+/** How many bands the selection has, for how a two-step fit weighed them. */
+function bandCount(selection: Selection): number {
+  if (selection.model === "spb" || selection.model === "skb") return 1;
+  return isComposition(selection) ? compositionBands(selection).length : 2;
 }

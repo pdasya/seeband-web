@@ -1550,11 +1550,37 @@ export const STRINGS = {
     },
     uncertaintyNote:
       "The uncertainty of the values is not assessed. “Estimated” means only that the fit gave no sign of a problem with a value, not that the data determine it.",
+    engineUncertaintyNote:
+      "± is one local standard error, conditional on the model, the stated errors and any held or bound parameters. Where solutions disagree, the range across them is shown instead, since one standard error would understate it. Neither is a confidence interval.",
+    engineTwoStepList: (symbols: readonly string[]) =>
+      symbols.length > 1
+        ? `${symbols.slice(0, -1).join(", ")} and ${symbols.at(-1) ?? ""}`
+        : (symbols[0] ?? ""),
+    engineTwoStepNote: (
+      symbols: string,
+      count: number,
+      bands: number,
+      weights: "alike" | "started" | "held",
+    ) => {
+      const how =
+        bands < 2
+          ? ""
+          : {
+              alike: ", assuming every band scatters alike",
+              started: ", with the bands' channel factors as started",
+              held: ", with the held weights kept and the others alike",
+            }[weights];
+      return count === 1
+        ? `${symbols} comes from S alone${how}; the other values and their ± take it as fixed.`
+        : `${symbols} come from S alone${how}; the other values and their ± take them as fixed.`;
+    },
+    engineTwoStepBands: "The band parameters",
     engineIncompleteNote:
       "The time budget left some starts or minima unrefined, so a better solution may exist, and no value is shown as better than weakly determined.",
     // What the shared fit engine reports: the quality of the fit and the other solutions it found.
     engine: {
       uncertaintyColumn: "± or range",
+      uncertaintyAbout: "What ± means",
       differs: "differs between solutions",
       reducedChi2: "χ²/dof",
       chi2Detail: (chi2: string, dof: number, reading: string) =>
