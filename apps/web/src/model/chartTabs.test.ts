@@ -747,7 +747,7 @@ describe("the additional graphs", () => {
     const result = {
       temperature_k: [100],
       curves: {
-        carrier_concentration_band_1_per_cm3: [1e19],
+        carrier_concentration_band_1_per_cm3: [-1e19],
         carrier_concentration_band_2_per_cm3: [2e19],
       },
       known_issues: [],
@@ -764,9 +764,53 @@ describe("the additional graphs", () => {
     expect(view("dpb_s_rho").note).toMatch(/uses m₁ = 1/);
     expect(view("dpb_s_rho_rh").note).toBeNull();
     expect(view("dpb_s_rho_rh").curves.map(({ label }) => label)).toEqual([
-      "band 1",
-      "band 2",
+      "band 1, holes (+)",
+      "band 2, electrons (−)",
     ]);
+    // Magnitudes on a log axis, as holes come negative.
+    expect(view("dpb_s_rho_rh").yAxisLog).toBe(true);
+    expect(view("dpb_s_rho_rh").curves.map(({ values }) => values)).toEqual([
+      [1e19],
+      [2e19],
+    ]);
+  });
+
+  test("κ_bip draws itself and κ_e + κ_bip, and a single band has none", () => {
+    const answer = (curves: CalcResponse["curves"]): CalcResponse => ({
+      temperature_k: [300, 600],
+      curves,
+      known_issues: [],
+      rmse: {},
+    });
+    const two = chartTabView(
+      "bipolar_thermal_conductivity",
+      mode("dpb_s_rho"),
+      state,
+      null,
+      answer({
+        thermal_conductivity_w_per_m_k: [0.5, 1],
+        thermal_conductivity_bipolar_w_per_m_k: [0.25, null],
+        thermal_conductivity_sommerfeld_w_per_m_k: [0.4, 0.6],
+      }),
+    );
+    expect(two.empty).toBeNull();
+    expect(two.curves.map(({ label }) => label)).toEqual([
+      "κ_bip",
+      "κ_e + κ_bip",
+    ]);
+    expect(two.curves.map(({ values }) => values)).toEqual([
+      [0.25, null],
+      [0.75, null],
+    ]);
+    const one = chartTabView(
+      "bipolar_thermal_conductivity",
+      mode("spb_s_rho"),
+      state,
+      null,
+      answer({ thermal_conductivity_w_per_m_k: [0.5, 1] }),
+    );
+    expect(one.empty?.title).toBe("One band");
+    expect(one.curves).toEqual([]);
   });
 
   test("each reason says why", () => {

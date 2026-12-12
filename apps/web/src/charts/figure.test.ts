@@ -38,6 +38,31 @@ test("small values on the y axis have no SI letter next to the unit", () => {
   expect(buildFigure(INPUT, THEME).layout.yaxis?.exponentformat).toBe("e");
 });
 
+test("a log y axis takes powers of ten and no linear ticks", () => {
+  const curve = {
+    id: "n",
+    label: "n",
+    temperatureK: [100, 200],
+    values: [1e16, 1e19],
+  };
+  const { yaxis } = buildFigure(
+    { ...INPUT, curves: [curve], yAxisLog: true },
+    THEME,
+  ).layout;
+  expect(yaxis?.type).toBe("log");
+  expect(yaxis?.exponentformat).toBe("power");
+  expect(yaxis?.dtick).toBeUndefined();
+  // In decades, padded; a tail towards zero is cut 7 decades below the top.
+  const [low, high] = yaxis?.range as [number, number];
+  expect(low).toBeCloseTo(15.85, 2);
+  expect(high).toBeCloseTo(19.15, 2);
+  const tail = buildFigure(
+    { ...INPUT, curves: [{ ...curve, values: [1e2, 1e19] }], yAxisLog: true },
+    THEME,
+  ).layout.yaxis?.range as [number, number];
+  expect(tail[0]).toBeCloseTo(12 - 0.35, 2);
+});
+
 test("uses the decimal comma of the rest of the app", () => {
   expect(buildFigure(INPUT, THEME).layout.separators).toBe(",");
 });

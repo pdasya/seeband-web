@@ -157,11 +157,11 @@ const NOTHING: LiveCalc = { result: null, busy: false, error: null };
 /** The design's additional graphs, each in a chart of its own. */
 const MORE_GRAPHS: readonly ChartTab[] = [
   "chemical_potential",
-  "conductivity",
-  "thermal_conductivity",
-  "lorenz_number",
   "bands",
   "carrier_concentration",
+  "lorenz_number",
+  "thermal_conductivity",
+  "bipolar_thermal_conductivity",
 ];
 
 /** One additional graph, with what is known to be wrong with its curve. */
@@ -312,6 +312,7 @@ function MoreGraph({
         xAxisTitle={chartText.temperatureAxis}
         xAxisSpan={null}
         yAxisTitle={view.yAxisTitle}
+        yAxisLog={view.yAxisLog}
         description={view.description}
         failedText={chartText.failed}
         beyondFitRange={beyondFitRange(fitRange)}

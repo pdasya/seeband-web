@@ -7,6 +7,7 @@ import type {
 import type {
   ChartCurve,
   ChartMeasurements,
+  CurveColor,
   ReferenceLine,
 } from "@/charts/figure";
 import { coreToDisplay, parameterValues, shownValue } from "@/model/parameters";
@@ -25,6 +26,7 @@ export const CHART_TABS: readonly ChartTab[] = [
   "hall",
   "chemical_potential",
   "thermal_conductivity",
+  "bipolar_thermal_conductivity",
   "lorenz_number",
   "bands",
   "carrier_concentration",
@@ -73,6 +75,7 @@ const LORENZ_BAND_3 = "lorenz_number_band_3_w_ohm_per_k2";
 const LORENZ_DEGENERATE = "lorenz_number_degenerate_limit_w_ohm_per_k2";
 const LORENZ_NONDEGENERATE = "lorenz_number_nondegenerate_limit_w_ohm_per_k2";
 const THERMAL_SOMMERFELD = "thermal_conductivity_sommerfeld_w_per_m_k";
+const THERMAL_BIPOLAR = "thermal_conductivity_bipolar_w_per_m_k";
 const CARRIERS_BAND_1 = "carrier_concentration_band_1_per_cm3";
 const CARRIERS_BAND_2 = "carrier_concentration_band_2_per_cm3";
 const CARRIERS_BAND_3 = "carrier_concentration_band_3_per_cm3";
@@ -96,6 +99,8 @@ const DERIVED_KINDS: Partial<Record<ChartTab, DerivedKind>> = {
   bands: "seebeck_by_band",
   conductivity: "electrical_conductivity",
   thermal_conductivity: "thermal_conductivity",
+  // κ_bip comes with κ_e in the same answer.
+  bipolar_thermal_conductivity: "thermal_conductivity",
   carrier_concentration: "carrier_concentration_by_band",
   lorenz_number: "lorenz_number",
 };
@@ -233,6 +238,8 @@ export interface ChartTabView {
   description: string;
   /** Says what a chart with points only leaves out, or what is known to be wrong with it. */
   note: string | null;
+  /** A logarithmic y axis, for values that span decades; they are all positive. */
+  yAxisLog?: boolean;
   /** For a chart that is not against temperature. `scale: false` leaves out its values. */
   xAxis?: {
     title: string;
@@ -513,11 +520,13 @@ function derivedView(
     description: string;
     note: string | null;
     referenceLines?: (result: CalcResponse | null) => ReferenceLine[];
+    yAxisLog?: boolean;
   },
 ): ChartTabView {
   const base = {
     yAxisTitle: shown.yAxisTitle,
     description: shown.description,
+    ...(shown.yAxisLog === true ? { yAxisLog: true } : {}),
   };
   const kind = DERIVED_KINDS[tab];
   if (kind === undefined || derivedKind(tab, mode) === null) {
@@ -574,6 +583,59 @@ function thermalConductivityView(
     description: text.thermalConductivityDescription,
     note: text.thermalConductivityNote,
   });
+}
+
+/** κ_bip and κ_e + κ_bip, which the core gives for models with more than one band (#312). */
+function bipolarThermalConductivityView(
+  mode: FitModeDescription | undefined,
+  derived: CalcResponse | null,
+): ChartTabView {
+  const view = derivedView("bipolar_thermal_conductivity", mode, derived, {
+    curves: (result) => {
+      const bipolar = result?.curves[THERMAL_BIPOLAR];
+      const electronic = result?.curves[THERMAL_CONDUCTIVITY];
+      if (result === null || bipolar === undefined) return [];
+      const total =
+        electronic === undefined
+          ? []
+          : [
+              {
+                id: "thermal_conductivity_with_bipolar_w_per_m_k",
+                label: text.thermalConductivityWithBipolar,
+                temperatureK: result.temperature_k,
+                values: bipolar.map((value, point) => {
+                  const other = electronic[point];
+                  return value === null || other === null || other === undefined
+                    ? null
+                    : value + other;
+                }),
+                color: "orange" as const,
+                dashed: true,
+              },
+            ];
+      return [
+        ...curveOf(
+          result,
+          THERMAL_BIPOLAR,
+          1,
+          text.thermalConductivityBipolar,
+          {
+            color: "blue",
+          },
+        ),
+        ...total,
+      ];
+    },
+    yAxisTitle: text.axes.thermalConductivityBipolar,
+    description: text.thermalConductivityBipolarDescription,
+    note: text.thermalConductivityBipolarNote,
+  });
+  // One band has no bipolar part: its answer comes without the curve.
+  return view.empty === null &&
+    derived !== null &&
+    derived.curves[THERMAL_BIPOLAR] === undefined
+    ? { ...view, curves: [], note: null, empty: text.oneBandNoBipolar }
+    : view;
 }
 
 /** The legend of band i: its type for three bands, else the given text. */
@@ -637,6 +699,40 @@ function lorenzView(
 }
 
 // Without R_H data, the core sizes n with m₁ = 1, and the description marks the curve relative.
+/**
+ * One band's carrier density as its magnitude, for a log axis, named by its carriers: the core
+ * gives electron densities as positive and hole densities as negative.
+ */
+function carrierMagnitude(
+  result: CalcResponse | null,
+  name: string,
+  band: string,
+  color: CurveColor,
+): ChartCurve[] {
+  const values = result?.curves[name];
+  if (result === null || values === undefined) return [];
+  const signed = values.find(
+    (value): value is number =>
+      value !== null && Number.isFinite(value) && value !== 0,
+  );
+  const carriers =
+    signed === undefined
+      ? band
+      : text.carriersOfBand(band, signed < 0 ? "holes" : "electrons");
+  return [
+    {
+      id: name,
+      label: carriers,
+      temperatureK: result.temperature_k,
+      values: values.map((value) =>
+        value === null || value === 0 ? null : Math.abs(value),
+      ),
+      color,
+      dashed: true,
+    },
+  ];
+}
+
 function carrierConcentrationView(
   mode: FitModeDescription | undefined,
   derived: CalcResponse | null,
@@ -646,20 +742,17 @@ function carrierConcentrationView(
     mode !== undefined &&
     availabilityOf(mode, "carrier_concentration_by_band")?.relative === true;
   return derivedView("carrier_concentration", mode, derived, {
-    curves: (result) => [
-      ...curveOf(result, CARRIERS_BAND_1, 1, bandName(bandsOf, 1, text.band1), {
-        color: "orange",
-        dashed: true,
-      }),
-      ...curveOf(result, CARRIERS_BAND_2, 1, bandName(bandsOf, 2, text.band2), {
-        color: "teal",
-        dashed: true,
-      }),
-      ...curveOf(result, CARRIERS_BAND_3, 1, bandName(bandsOf, 3, text.band3), {
-        color: "purple",
-        dashed: true,
-      }),
-    ],
+    curves: (result) =>
+      (
+        [
+          [CARRIERS_BAND_1, bandName(bandsOf, 1, text.band1), "orange"],
+          [CARRIERS_BAND_2, bandName(bandsOf, 2, text.band2), "teal"],
+          [CARRIERS_BAND_3, bandName(bandsOf, 3, text.band3), "purple"],
+        ] as const
+      ).flatMap(([name, label, color]) =>
+        carrierMagnitude(result, name, label, color),
+      ),
+    yAxisLog: true,
     yAxisTitle: text.axes.carrierConcentration,
     description: text.carrierConcentrationDescription,
     note: relative
@@ -853,6 +946,8 @@ function baseChartTabView(
       return conductivityView(mode, state, measured, derived);
     case "thermal_conductivity":
       return thermalConductivityView(mode, derived);
+    case "bipolar_thermal_conductivity":
+      return bipolarThermalConductivityView(mode, derived);
     case "lorenz_number":
       return lorenzView(mode, derived, state.bands);
     case "carrier_concentration":

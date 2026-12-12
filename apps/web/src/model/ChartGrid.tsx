@@ -303,6 +303,7 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
         xAxisScale={view.xAxis?.scale ?? true}
         xAxisSpan={view.xAxis?.span ?? null}
         yAxisTitle={view.yAxisTitle}
+        yAxisLog={view.yAxisLog}
         description={view.description}
         failedText={text.failed}
         beyondFitRange={beyondFitRange(fitRange)}

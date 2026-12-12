@@ -145,6 +145,7 @@ export type ChartTab =
   | "conductivity"
   | "chemical_potential"
   | "thermal_conductivity"
+  | "bipolar_thermal_conductivity"
   | "lorenz_number"
   | "bands"
   | "carrier_concentration"

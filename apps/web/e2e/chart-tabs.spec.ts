@@ -114,6 +114,7 @@ test("each chart has a choice of what it shows, by name", async ({ page }) => {
     "Hall coefficient RH(T)",
     "Chemical potential μ(T)",
     "Thermal conductivity κe(T)",
+    "Bipolar thermal conductivity κbip(T)",
     "Lorenz number L(T)",
     "Band contributions",
     "Carrier concentration by band",
