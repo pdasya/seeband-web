@@ -1,4 +1,4 @@
-import { columnOf } from "@/data/units";
+import { columnOf, unitOf } from "@/data/units";
 import {
   loadedAs,
   type LoadedQuantity,
@@ -81,6 +81,28 @@ export function checkValue(role: CheckedRole, si: number): CheckedValue {
   return { role, value, unusual: isUnusual(role, value) };
 }
 
+/** A number as the file writes it, with a decimal comma and real minus signs. */
+export function writtenNumber(written: string): string {
+  return written.trim().replace(".", ",").replaceAll("-", MINUS);
+}
+
+/**
+ * One value of the first row: as the file writes it in the unit chosen, then in familiar units
+ * where those differ, as "S −2,458e−4 V/K = −245,8 µV/K".
+ */
+export function checkedText(
+  symbol: string,
+  written: string,
+  unit: string,
+  checked: CheckedValue,
+): string {
+  const familiar = `${formatDisplay(checked.value)} ${DISPLAY_UNITS[checked.role].unit}`;
+  // In the familiar unit already, the number is the file's own.
+  return unit === DISPLAY_UNITS[checked.role].unit
+    ? `${symbol} ${writtenNumber(written)} ${unit}`
+    : `${symbol} ${writtenNumber(written)} ${unit} = ${familiar}`;
+}
+
 /** The first-row check of a slot's data: its line, and whether a value looks like another unit. */
 export function slotCheck(
   quantity: Quantity,
@@ -93,19 +115,28 @@ export function slotCheck(
   const values = (["temperature", loaded] as const).flatMap((role) => {
     const column = columnOf(readAs, role);
     const si = column === undefined ? null : firstRow.si[column];
-    return si === null || si === undefined ? [] : [checkValue(role, si)];
+    const written = column === undefined ? undefined : firstRow.written[column];
+    if (si === null || si === undefined || written === undefined) return [];
+    const checked = checkValue(role, si);
+    const symbol =
+      role === "temperature" ? "T" : STRINGS.data.quantities[role].symbol;
+    return [
+      {
+        checked,
+        text: checkedText(
+          symbol,
+          written,
+          STRINGS.data.units[unitOf(readAs, role)],
+          checked,
+        ),
+      },
+    ];
   });
   if (values.length === 0) return null;
-  const unusual = values.some((value) => value.unusual);
-  const shown = values
-    .map(
-      ({ role, value }) =>
-        `${role === "temperature" ? "T" : STRINGS.data.quantities[role].symbol} ${formatDisplay(value)} ${DISPLAY_UNITS[role].unit}`,
-    )
-    .join(" · ");
+  const unusual = values.some(({ checked }) => checked.unusual);
   return {
     line:
-      STRINGS.data.firstRowCheck(shown) +
+      STRINGS.data.firstRowCheck(values.map(({ text }) => text).join(" · ")) +
       (unusual ? STRINGS.data.unusualUnit : ""),
     unusual,
   };

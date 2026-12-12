@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import {
+  checkedText,
   checkValue,
   formatDisplay,
   isUnusual,
@@ -50,5 +51,22 @@ describe("the first-row check", () => {
     // Negative S and R_H count by size; a temperature above 1500 K is unusual.
     expect(isUnusual("seebeck", -100)).toBe(false);
     expect(isUnusual("temperature", 1600)).toBe(true);
+  });
+});
+
+describe("the first row's text", () => {
+  test("shows the value as the file writes it in the unit chosen, then in familiar units", () => {
+    expect(
+      checkedText("S", "-2.458e-4", "V/K", checkValue("seebeck", -2.458e-4)),
+    ).toBe("S −2,458e−4 V/K = −245,8 µV/K");
+    expect(
+      checkedText("S", "-2.458e-4", "µV/K", checkValue("seebeck", -2.458e-10)),
+    ).toBe("S −2,458e−4 µV/K");
+    expect(checkedText("T", "300", "K", checkValue("temperature", 300))).toBe(
+      "T 300 K",
+    );
+    expect(
+      checkedText("T", "26.85", "°C", checkValue("temperature", 300)),
+    ).toBe("T 26,85 °C = 300 K");
   });
 });
