@@ -567,6 +567,13 @@ function BandCards({
     false,
     false,
   ]);
+  // A flag belongs to the band it was typed for, so other bands start without one.
+  const bandsKey = `${selection.model ?? ""}:${String(selection.bands?.length ?? 0)}`;
+  const [flagsFor, setFlagsFor] = useState(bandsKey);
+  if (flagsFor !== bandsKey) {
+    setFlagsFor(bandsKey);
+    setInvalid([false, false, false]);
+  }
   // A removal that makes another band the reference waits for a yes.
   const [pending, setPending] = useState<{
     band: number;
