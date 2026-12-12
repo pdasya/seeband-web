@@ -1,3 +1,4 @@
+import { ClearResults } from "@/model/ClearResults";
 import { rmseIssueText } from "@/model/calcIssues";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
@@ -175,7 +176,11 @@ export function ResultPanel({ live }: { live: LiveCurves }) {
   };
 
   return (
-    <Panel title={fit.result} {...(subtitle === "" ? {} : { subtitle })}>
+    <Panel
+      title={fit.result}
+      {...(subtitle === "" ? {} : { subtitle })}
+      action={<ClearResults />}
+    >
       {rows.length === 0 && !gaps.hasData && <Note>{fit.noRmse}</Note>}
       {rows.length === 0 && gaps.hasData && !explained && error !== null && (
         <Note>{fit.rmseFailed}</Note>

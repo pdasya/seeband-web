@@ -1,3 +1,4 @@
+import { ClearResults } from "@/model/ClearResults";
 import { rmseIssueText } from "@/model/calcIssues";
 import { DownloadIcon, InfoIcon, PrinterIcon } from "lucide-react";
 import { useId, useMemo, type ReactNode } from "react";
@@ -485,6 +486,7 @@ export function ResultsPage() {
         {...(badge === null ? {} : { status: <StatusBadge {...badge} /> })}
         actions={
           <>
+            <ClearResults />
             <ExportButtons exporter={exporter} />
             <Button
               disabled={report.preparing || !report.ready}

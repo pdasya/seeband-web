@@ -224,6 +224,14 @@ export const STRINGS = {
     valleysRequired:
       "Each band needs a valley count that is a positive integer.",
   },
+  clearResults: {
+    button: "Clear results",
+    title: "Clear all results?",
+    description:
+      "The fit result and the earlier runs of this session go. Data, parameters and settings stay.",
+    confirm: "Clear results",
+    cancel: "Cancel",
+  },
   model: {
     title: "Model",
     modelLabels: {

@@ -426,6 +426,11 @@ export interface SessionState {
   clearSingleFile: () => void;
   setData: (quantity: Quantity, data: SessionData) => void;
   removeData: (quantity: Quantity) => void;
+  /**
+   * Clears the fit result, the earlier runs and a result restored from a session file. Data,
+   * parameters and settings stay. A fit on its way is left to finish or stop.
+   */
+  clearResults: () => void;
   /** The user says the values of a quantity are right despite a doubt about their unit. */
   confirmUnit: (quantity: Quantity) => void;
   setSelection: (selection: Partial<Selection>) => void;
@@ -1048,6 +1053,13 @@ export const createSessionStore = () =>
                 },
               };
         });
+      },
+      clearResults: () => {
+        set((state) => ({
+          fit: isFitActive(state.fit) ? state.fit : { status: "idle" },
+          runs: [],
+          restored: null,
+        }));
       },
       removeData: (quantity) => {
         set((state) => {
