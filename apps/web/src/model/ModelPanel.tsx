@@ -1133,6 +1133,8 @@ function ModelControls({ models }: { models: readonly ModelDescription[] }) {
         )}
 
         <FitRangeFields
+          // A range set elsewhere, as by dragging its ends on a chart, starts the fields again.
+          key={`${String(selection.minTemperatureK)}-${String(selection.maxTemperatureK)}`}
           minK={selection.minTemperatureK}
           maxK={selection.maxTemperatureK}
           onCommit={(minTemperatureK, maxTemperatureK) => {
