@@ -8,6 +8,7 @@ import {
   defaultHeld,
   firstModel,
   heldOf,
+  modelName,
   settingsFor,
   type ModelDescription,
 } from "@/model/selection";
@@ -146,5 +147,21 @@ describe("held by default (SKB's Kane gap)", () => {
   test("other models start with nothing held", () => {
     for (const mode of [...spb.fit_modes, ...dpb.fit_modes])
       expect(defaultHeld(mode)).toEqual([]);
+  });
+});
+
+describe("modelName", () => {
+  test("says what each model's abbreviation stands for, Kane + parabolic in its order", () => {
+    expect(modelName("spb")).toBe("Single parabolic band");
+    expect(modelName("skb")).toBe("Single Kane band");
+    expect(modelName("dpb")).toBe("Double parabolic band");
+    expect(modelName("tpb")).toBe("Triple parabolic band");
+    expect(modelName("kpb", [{ shape: "kane" }, { shape: "parabolic" }])).toBe(
+      "Single Kane band + single parabolic band",
+    );
+    expect(modelName("kpb", [{ shape: "parabolic" }, { shape: "kane" }])).toBe(
+      "Single parabolic band + single Kane band",
+    );
+    expect(modelName("other")).toBeNull();
   });
 });
