@@ -164,7 +164,11 @@ export const STRINGS = {
     models: { spb: "SPB", dpb: "DPB", tpb: "TPB" } as Record<string, string>,
     caption: (model: string) => `${model}: parameters by fit mode`,
     parameter: "Parameter",
-    modes: ["S", "S + ρ", "S + ρ + R_H"],
+    // By the mode's id without its model, as `spb_s_rho` is `s_rho`.
+    modes: { s: "S", s_rho: "S + ρ", s_rho_rh: "S + ρ + R_H" } as Record<
+      string,
+      string
+    >,
     states: {
       fit: "Eligible to fit",
       manual: "Set manually in this mode",

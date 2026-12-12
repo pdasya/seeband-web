@@ -13,6 +13,11 @@ interface Cell {
   scattering: string[] | null;
 }
 
+/** A column's heading, from the mode's id, so that a mode the server disables drops its own column. */
+function modeName(model: string, id: string): string {
+  return text.modes[id.replace(`${model}_`, "")] ?? id;
+}
+
 /** A cell's words: one state, or each shown state with the mechanisms it holds for. */
 function cellText(cell: Cell[]): string {
   const shown = cell.filter(({ state }) => state !== "hidden");
@@ -28,7 +33,13 @@ function cellText(cell: Cell[]): string {
 ---
 
 {
-  (table as { model: string; rows: { name: string; cells: Cell[][] }[] }[]).map(
+  (
+    table as {
+      model: string;
+      modes: string[];
+      rows: { name: string; cells: Cell[][] }[];
+    }[]
+  ).map(
     (model) => (
       <div
         class="table-scroll"
@@ -45,8 +56,8 @@ function cellText(cell: Cell[]): string {
           <thead>
             <tr>
               <th scope="col">{text.parameter}</th>
-              {text.modes.map((mode) => (
-                <th scope="col" set:html={subscripts(mode)} />
+              {model.modes.map((id) => (
+                <th scope="col" set:html={subscripts(modeName(model.model, id))} />
               ))}
             </tr>
           </thead>
@@ -57,7 +68,10 @@ function cellText(cell: Cell[]): string {
                 {row.cells.map((cell) => (
                   <td>
                     {cellText(cell) === text.states.hidden ? (
-                      <span aria-label={text.hiddenName}>{text.states.hidden}</span>
+                      <>
+                        <span aria-hidden="true">{text.states.hidden}</span>
+                        <span class="visually-hidden">{text.hiddenName}</span>
+                      </>
                     ) : (
                       cellText(cell)
                     )}

@@ -308,6 +308,19 @@ test("the guide lists the parameters of each fit mode, as the app's descriptions
     text,
     /B Set manually in this mode \(ionized\) Eligible to fit \(acPh, acPhDis, ionized\)/,
   );
+  // Each column is headed by its mode, and each row by a symbol the strings name, not an id.
+  assert.match(
+    guide,
+    /<th scope="col">S<\/th><th scope="col">S \+ ρ<\/th><th scope="col">S \+ ρ \+ R<sub>H<\/sub><\/th>/,
+  );
+  for (const [, row] of guide.matchAll(/<th scope="row">(.*?)<\/th>/g)) {
+    assert.doesNotMatch(textOf(row), /[._]/, row);
+  }
+  // A hidden parameter is a dash to the eye and a word to a screen reader.
+  assert.match(
+    guide,
+    /<span aria-hidden="true">—<\/span><span class="visually-hidden">Hidden<\/span>/,
+  );
 });
 
 test("the worked examples are pages of the site, each with its screenshots and limits", () => {
