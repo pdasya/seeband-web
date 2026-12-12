@@ -2,7 +2,6 @@ import { bands } from "./support/bands";
 import { expect, test, type Page } from "@playwright/test";
 import type { ModelDescription } from "../src/model/selection";
 
-import { show } from "./support/fitScreen";
 import { fakeFit, clickRun } from "./support/fakeFit";
 import {
   CALC,
@@ -492,55 +491,4 @@ test("an unknown error is shown without its id", async ({ page }) => {
     page.getByText("Unreliable: A known error applies to this result."),
   ).toBeVisible();
   await expect(page.getByText(/some_new_issue/)).toHaveCount(0);
-});
-
-test("More graphs shows μ on the last chart, in view, and Results is a link", async ({
-  page,
-}) => {
-  await open(page);
-  const more = page.getByRole("button", { name: "More graphs" });
-  await more.scrollIntoViewIfNeeded();
-
-  await more.click();
-
-  const select = page.getByRole("combobox", {
-    name: "Quantity shown in chart 4",
-  });
-  await expect(select).toHaveText("Chemical potential μ(T)");
-  await expect(select).toBeInViewport();
-
-  await page.getByRole("link", { name: "Open results" }).click();
-  await expect(page).toHaveURL(/\/results$/);
-});
-
-test("More graphs leaves the charts as they are when one shows μ", async ({
-  page,
-}) => {
-  await open(page);
-  await show(page, "Chemical potential μ(T)", 2);
-
-  await page.getByRole("button", { name: "More graphs" }).click();
-
-  await expect(
-    page.getByRole("combobox", { name: "Quantity shown in chart 2" }),
-  ).toHaveText("Chemical potential μ(T)");
-  await expect(
-    page.getByRole("combobox", { name: "Quantity shown in chart 4" }),
-  ).toHaveText("Band diagram E(k)");
-});
-
-test("More graphs puts μ on the first chart with no measured quantity", async ({
-  page,
-}) => {
-  await open(page);
-  await show(page, "Band contributions", 1);
-
-  await page.getByRole("button", { name: "More graphs" }).click();
-
-  await expect(
-    page.getByRole("combobox", { name: "Quantity shown in chart 1" }),
-  ).toHaveText("Chemical potential μ(T)");
-  await expect(
-    page.getByRole("combobox", { name: "Quantity shown in chart 4" }),
-  ).toHaveText("Band diagram E(k)");
 });

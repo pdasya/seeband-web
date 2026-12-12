@@ -1191,7 +1191,6 @@ export const STRINGS = {
     atBound: "at bound",
     atBoundNote:
       "A value at a bound may have been set by that bound, not by the data.",
-    moreGraphs: "More graphs",
     openResults: "Open results",
   },
   export: {

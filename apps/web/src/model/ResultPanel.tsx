@@ -100,8 +100,6 @@ export function ResultPanel({ live }: { live: LiveCurves }) {
   const fitState = useSessionStore((state) => state.fit);
   const customBounds = useSessionStore((state) => state.customBounds);
   const held = useSessionStore((state) => state.held);
-  const setChartPanel = useSessionStore((state) => state.setChartPanel);
-  const panels = useSessionStore((state) => state.chartPanels);
   const exporter = useExport();
   const gaps = rmseGaps(
     { selection, parameters, data, interpolation },
@@ -160,20 +158,6 @@ export function ResultPanel({ live }: { live: LiveCurves }) {
   ]
     .filter((part) => part !== null && part !== undefined)
     .join(" · ");
-
-  // μ goes on the first chart without a measured quantity, and a chart that shows it already stays.
-  const openMoreGraphs = () => {
-    if (!panels.includes("chemical_potential")) {
-      const free = panels.findIndex(
-        (tab) => !(QUANTITIES as readonly string[]).includes(tab),
-      );
-      setChartPanel(
-        free === -1 ? panels.length - 1 : free,
-        "chemical_potential",
-      );
-    }
-    document.getElementById("charts")?.scrollIntoView({ block: "nearest" });
-  };
 
   return (
     <Panel
@@ -288,9 +272,6 @@ export function ResultPanel({ live }: { live: LiveCurves }) {
       <Issues issues={issues.filter(({ place }) => place === "fit")} />
       <IterationLog trace={traceOf(fitState)} mode={mode} />
       <div className="mt-4 flex flex-wrap gap-2">
-        <Button variant="secondary" onClick={openMoreGraphs}>
-          {fit.moreGraphs}
-        </Button>
         <Button variant="outline" asChild>
           <Link to="/results">{fit.openResults}</Link>
         </Button>

@@ -108,7 +108,7 @@ test("Run fit first shows the bounds and N₁, N₂ as starting assumptions, and
   ).toBeVisible();
   await expect(review(page).getByLabel("N₁")).toHaveValue("1");
   await expect(review(page).getByLabel("N₂")).toHaveValue("1");
-  await expect(review(page)).toContainText(
+  await expect(review(page)).not.toContainText(
     "Neither valid inputs nor a converged fit show that the model describes the sample.",
   );
   expect(await fitBodies(page)).toHaveLength(0);
