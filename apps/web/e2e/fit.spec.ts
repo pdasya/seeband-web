@@ -614,7 +614,7 @@ test("a change of what the fit is of stops it", async ({ page }) => {
   await startFit(page);
 
   await page.getByRole("combobox", { name: "Scattering" }).click();
-  await page.getByRole("option", { name: /^dis · / }).click();
+  await page.getByRole("option", { name: /^Alloy disorder$/ }).click();
 
   await expect(run(page)).toBeEnabled();
   expect(await aborted(page)).toBe(1);

@@ -190,7 +190,7 @@ test("either of two bands can be the Kane band, with finite curves, and three ba
   // Kane takes acoustic phonons only, and E_K is a parameter.
   await expect(
     page.getByRole("combobox", { name: "Scattering" }),
-  ).toContainText("acPh · acoustic phonons");
+  ).toContainText("Acoustic phonons");
   await expect(
     page.getByRole("textbox", { name: "EK", exact: true }),
   ).toBeVisible();

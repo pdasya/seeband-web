@@ -96,7 +96,7 @@ test("it opens the fit the demo was made for", async ({ page }) => {
   await expect(radio(page, "S + ρ + RH")).toBeChecked();
   await expect(
     page.getByRole("combobox", { name: "Scattering" }),
-  ).toContainText("acPh");
+  ).toContainText("Acoustic phonons");
   await expect(page.getByLabel("T min, K")).toHaveValue("50");
   await expect(page.getByRole("button", { name: "Run fit" })).toBeEnabled();
 });

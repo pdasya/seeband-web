@@ -623,6 +623,10 @@ test("a new value keeps the curve while waiting", async ({ page }) => {
 
 test("a tab says nothing about curves it does not draw", async ({ page }) => {
   await open(page);
+  // One band in S, as the model keeps it for when the test comes back to it.
+  await bands(page, 1);
+  await page.getByRole("radio", { name: "S", exact: true }).click();
+  await bands(page, 2);
   await load(page, 0);
   await expect(lines(page)).toHaveCount(1);
   const gate = hold();

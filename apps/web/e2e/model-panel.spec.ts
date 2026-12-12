@@ -77,7 +77,7 @@ test("starts as the design does, with options from the API", async ({
   );
   await expect(
     page.getByRole("combobox", { name: "Scattering" }),
-  ).toContainText("acPh · acoustic phonons");
+  ).toContainText("Acoustic phonons");
   await expect(page.getByLabel("N₁")).toHaveValue("1");
   await expect(page.getByLabel("T min, K")).toHaveValue("50");
   await expect(page.getByLabel("T max, K")).toHaveValue("800");
@@ -123,23 +123,24 @@ test("each model keeps its own choices", async ({ page }) => {
   await open(page);
   await mode(page, "S + ρ + RH").click();
   await page.getByRole("combobox", { name: "Scattering" }).click();
-  await page.getByRole("option", { name: /ionized impurities/ }).click();
+  await page.getByRole("option", { name: /Ionized impurities/ }).click();
   await page.getByLabel("N₂").fill("3");
   await page.getByLabel("N₂").blur();
 
+  // Every model starts in S + ρ.
   await bands(page, 1);
-  await expect(mode(page, "S")).toBeChecked();
-  await mode(page, "S + ρ").click();
+  await expect(mode(page, "S + ρ")).toBeChecked();
+  await mode(page, "S").click();
 
   await bands(page, 2);
   await expect(mode(page, "S + ρ + RH")).toBeChecked();
   await expect(
     page.getByRole("combobox", { name: "Scattering" }),
-  ).toContainText("ionized · ionized impurities");
+  ).toContainText("Ionized impurities");
   await expect(page.getByLabel("N₂")).toHaveValue("3");
 
   await bands(page, 1);
-  await expect(mode(page, "S + ρ")).toBeChecked();
+  await expect(mode(page, "S")).toBeChecked();
 });
 
 test("pressing the chosen option keeps it", async ({ page }) => {
@@ -471,9 +472,7 @@ test("descriptions that cannot load say so", async ({ page }) => {
   await expect(page.getByText("SECRET-VALUE")).toHaveCount(0);
 });
 
-test("Parameters and Model stand in a row, of one height, Model the wider", async ({
-  page,
-}) => {
+test("Parameters and Model stand in a row, of one size", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page);
   const box = (name: string) =>
@@ -485,11 +484,7 @@ test("Parameters and Model stand in a row, of one height, Model the wider", asyn
 
   expect(model?.y).toBe(parameters?.y);
   expect(model?.x).toBeGreaterThan(parameters?.x ?? 0);
-  // 1,1 : 0,9 of the column, for the band cards.
-  expect((model?.width ?? 0) / (parameters?.width ?? 1)).toBeCloseTo(
-    1.1 / 0.9,
-    1,
-  );
+  expect(model?.width).toBeCloseTo(parameters?.width ?? 0, 0);
   expect(model?.height).toBeCloseTo(parameters?.height ?? 0, 0);
 });
 
@@ -503,11 +498,7 @@ test("the band rows have no visible group label, and each choice keeps its name"
   await expect(
     page.getByRole("radiogroup", { name: "Band 2 dispersion" }),
   ).toBeVisible();
-  // The fit settings name themselves: the fit mode by its choices.
-  await expect(page.getByText("Fit mode", { exact: true })).toHaveCount(0);
-  await expect(
-    page.getByRole("radiogroup", { name: "Fit mode" }),
-  ).toBeVisible();
+  await expect(page.getByText("Fit mode", { exact: true })).toBeVisible();
 });
 
 test("mixed scattering and ionized impurities are separate choices in both models and S-only modes", async ({
@@ -518,21 +509,21 @@ test("mixed scattering and ionized impurities are separate choices in both model
     await bands(page, count);
     await mode(page, "S").click();
     await page.getByRole("combobox", { name: "Scattering" }).click();
-    await page.getByRole("option", { name: /acPhDis/ }).click();
+    await page
+      .getByRole("option", { name: "Acoustic phonons + alloy disorder" })
+      .click();
     await expect(
       page.getByRole("combobox", { name: "Scattering" }),
-    ).toContainText("acPhDis");
+    ).toContainText("Acoustic phonons + alloy disorder");
     for (const name of ["A", "B", "C", "D"])
       await expect(
         page.getByRole("textbox", { name, exact: true }),
       ).toHaveCount(0);
     await page.getByRole("combobox", { name: "Scattering" }).click();
-    await page
-      .getByRole("option", { name: "ionized · ionized impurities" })
-      .click();
+    await page.getByRole("option", { name: "Ionized impurities" }).click();
     await expect(
       page.getByRole("combobox", { name: "Scattering" }),
-    ).toContainText("ionized · ionized impurities");
+    ).toContainText("Ionized impurities");
   }
 });
 
@@ -557,23 +548,32 @@ const badge = (page: Page) =>
   page
     .locator("section")
     .filter({ has: page.getByRole("heading", { name: "Model" }) })
-    .locator('[data-slot="badge"]');
+    .locator(".font-mono.rounded-full");
 
 test("one card per band, and the badge names the model they make", async ({
   page,
 }) => {
   await openWithThreeBands(page);
-  for (const [count, name] of [
-    [1, "SPB"],
-    [2, "DPB"],
-    [3, "TPB"],
+  for (const [count, name, meaning] of [
+    [1, "SPB", "Single parabolic band"],
+    [2, "DPB", "Double parabolic band"],
+    [3, "TPB", "Triple parabolic band"],
   ] as const) {
     await bands(page, count);
     await expect(page.getByRole("region", { name: /^Band \d$/ })).toHaveCount(
       count,
     );
     await expect(badge(page)).toHaveText(name);
+    // Hovering says what it stands for, and a screen reader hears it as the description.
+    await badge(page).hover();
+    await expect(page.getByRole("tooltip")).toHaveText(meaning);
+    await expect(badge(page)).toHaveAccessibleDescription(meaning);
+    await page.mouse.move(0, 0);
   }
+  // So does focus from the keyboard.
+  await badge(page).focus();
+  await expect(page.getByRole("tooltip")).toHaveText("Triple parabolic band");
+  await page.keyboard.press("Escape");
   // Three is the limit, and the button says why it does nothing.
   const add = page.getByRole("button", { name: "Add band" });
   await expect(add).toHaveAttribute("aria-disabled", "true");
@@ -614,6 +614,8 @@ test("Kane adds its gap to Parameters, and Par. takes it away", async ({
   await kane.focus();
   await kane.press("Space");
   await expect(badge(page)).toHaveText("SKB");
+  await badge(page).hover();
+  await expect(page.getByRole("tooltip")).toHaveText("Single Kane band");
   await expect(gap).toBeVisible();
 
   await page

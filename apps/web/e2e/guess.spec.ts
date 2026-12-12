@@ -193,7 +193,7 @@ test("DPB ionized impurity curves use manual starts while guessing is unavailabl
   const bodies = await open(page);
   await choose(page, "S");
   await page.getByRole("combobox", { name: "Scattering" }).click();
-  await page.getByRole("option", { name: /ionized impurities/ }).click();
+  await page.getByRole("option", { name: /Ionized impurities/ }).click();
   const calcs: { parameters: Record<string, number>; scattering: string }[] =
     [];
   await page.route("**/api/calc", (route) => {

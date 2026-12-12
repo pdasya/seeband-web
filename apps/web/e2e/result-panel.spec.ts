@@ -162,7 +162,8 @@ test("a parameter a fit does not change says so instead of bounds", async ({
   await bands(page, 1);
   await choose(page, "S");
 
-  await expect(row(page, "m")).toContainText("1,01 mₑ");
+  // One band starts in S + ρ, whose m = -1 mₑ S takes along.
+  await expect(row(page, "m")).toContainText("-1 mₑ");
   await expect(row(page, "m")).toContainText("not fitted");
 });
 
@@ -354,7 +355,7 @@ for (const [name, change] of [
     "a change of scattering",
     async (page: Page) => {
       await page.getByRole("combobox", { name: "Scattering" }).click();
-      await page.getByRole("option", { name: /ionized impurities/ }).click();
+      await page.getByRole("option", { name: /Ionized impurities/ }).click();
     },
   ],
 ] as const) {
