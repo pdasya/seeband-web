@@ -297,6 +297,7 @@ function MoreGraph({
         </p>
       )}
       <TransportChart
+        imageName={chartText.tabs[tab]}
         empty={view.empty}
         curves={view.curves}
         measurements={view.measurements}

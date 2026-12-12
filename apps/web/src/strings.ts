@@ -624,6 +624,7 @@ export const STRINGS = {
     },
   },
   chart: {
+    saveImage: (name: string) => `Save ${name} as an image`,
     temperatureAxis: "T, K",
     failed: "The chart could not be shown. Try reloading the page.",
     // The model curve beyond the fit range, which was not fitted there (#353).

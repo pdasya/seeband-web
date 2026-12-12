@@ -286,6 +286,7 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
         </Alert>
       ))}
       <TransportChart
+        imageName={text.tabs[tab]}
         empty={view.empty}
         curves={view.curves}
         measurements={view.measurements}

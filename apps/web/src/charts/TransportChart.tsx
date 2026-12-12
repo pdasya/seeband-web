@@ -1,7 +1,8 @@
-import { ChartLineIcon } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { ChartLineIcon, ImageDownIcon } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import {
   buildFigure,
   CHART_HEIGHT_PX,
@@ -16,10 +17,55 @@ import {
   hasCurveBeyond,
 } from "@/charts/figure";
 import { loadPlotly, type PlotlyModule } from "@/charts/loadPlotly";
+import type { Data, Layout } from "plotly.js";
 import { plainSubscripts, Subscripted } from "@/lib/subscripts";
 import { measureSince } from "@/model/timing";
+import { STRINGS } from "@/strings";
 
 const NO_REFERENCE_LINES: readonly ReferenceLine[] = [];
+
+/**
+ * Saves the chart as drawn, at twice its size on screen and named after it, with its legend, which
+ * the page shows beside the drawing. A faded part beyond the fit range has no entry of its own.
+ */
+async function saveImage(element: HTMLDivElement | null, name: string) {
+  const drawn = element as
+    (HTMLDivElement & { data?: Data[]; layout?: Partial<Layout> }) | null;
+  if (drawn?.data === undefined || drawn.layout === undefined) return;
+  const plotly = await loadPlotly();
+  const width = drawn.clientWidth;
+  const height = drawn.clientHeight + LEGEND_HEIGHT_PX;
+  const url = await plotly.toImage(
+    {
+      data: drawn.data.map((trace) => ({
+        ...trace,
+        showlegend: !("opacity" in trace) || trace.opacity === 1,
+      })),
+      layout: {
+        ...drawn.layout,
+        width,
+        height,
+        showlegend: true,
+        legend: { orientation: "h", x: 0, y: 1, yanchor: "bottom" },
+        margin: {
+          ...drawn.layout.margin,
+          t: (drawn.layout.margin?.t ?? 10) + LEGEND_HEIGHT_PX,
+        },
+      },
+    },
+    { format: "png", width, height, scale: 2 },
+  );
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `seeband-${plainSubscripts(name)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")}.png`;
+  link.click();
+}
+
+// Room above the drawing for the legend in a saved picture.
+const LEGEND_HEIGHT_PX = 28;
 
 interface EmptyState {
   title: string;
@@ -29,6 +75,8 @@ interface EmptyState {
 export interface TransportChartProps {
   /** When set, this shows instead of a chart, and Plotly does not load. */
   empty?: EmptyState | null;
+  /** The chart's name, for a button that saves it as a PNG picture of what is on screen. */
+  imageName?: string | undefined;
   curves: readonly ChartCurve[];
   measurements?: ChartMeasurements | null;
   /** Shown and hidden together with the measurements, as they stand for them. */
@@ -141,6 +189,7 @@ function Plot({
   outsideRangeLabel,
   timing,
   changedAtMs,
+  plotRef,
 }: {
   curves: readonly ChartCurve[];
   measurements: ChartMeasurements | null;
@@ -157,8 +206,10 @@ function Plot({
   outsideRangeLabel: string | undefined;
   timing?: string | undefined;
   changedAtMs?: number | null | undefined;
+  /** The drawing's element, for a picture of it. */
+  plotRef: RefObject<HTMLDivElement | null>;
 }) {
-  const container = useRef<HTMLDivElement>(null);
+  const container = plotRef;
   // Read when a drawing ends, so that a new time alone does not draw again.
   const changedAt = useRef<number | null>(null);
   const painted = useRef<number | null>(null);
@@ -249,7 +300,7 @@ function Plot({
       .catch(() => {
         setFailed(true);
       });
-  }, [plotly, input, timing]);
+  }, [plotly, input, timing, container]);
 
   useEffect(() => {
     const element = container.current;
@@ -259,7 +310,7 @@ function Plot({
     return () => {
       plotly.purge(element);
     };
-  }, [plotly]);
+  }, [plotly, container]);
 
   if (failed) {
     return (
@@ -299,17 +350,35 @@ export function TransportChart({
   beyondFitRange,
   timing,
   changedAtMs,
+  imageName,
 }: TransportChartProps) {
+  const plotRef = useRef<HTMLDivElement>(null);
   if (empty !== null) {
     return <ChartEmptyState title={empty.title} text={empty.text} />;
   }
   return (
     <figure className="m-0 flex flex-col gap-2">
-      <Legend
-        curves={curves}
-        measurementsLabel={measurements?.label ?? null}
-        interpolatedLabel={interpolated?.label ?? null}
-      />
+      <div className="flex items-start justify-between gap-2">
+        <Legend
+          curves={curves}
+          measurementsLabel={measurements?.label ?? null}
+          interpolatedLabel={interpolated?.label ?? null}
+        />
+        {imageName !== undefined && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="ml-auto flex-none text-muted-foreground"
+            aria-label={plainSubscripts(STRINGS.chart.saveImage(imageName))}
+            title={plainSubscripts(STRINGS.chart.saveImage(imageName))}
+            onClick={() => {
+              void saveImage(plotRef.current, imageName);
+            }}
+          >
+            <ImageDownIcon aria-hidden="true" />
+          </Button>
+        )}
+      </div>
       <Plot
         curves={curves}
         measurements={measurements}
@@ -330,6 +399,7 @@ export function TransportChart({
         outsideRangeLabel={beyondFitRange?.label}
         timing={timing}
         changedAtMs={changedAtMs}
+        plotRef={plotRef}
       />
     </figure>
   );

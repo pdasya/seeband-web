@@ -911,3 +911,20 @@ test("with σ the only chart of the measured curves, its points still come", asy
     ),
   ).toBe(true);
 });
+
+test("each chart saves as a picture named after it", async ({ page }) => {
+  await open(page);
+  const save = page.getByRole("button", {
+    name: "Save Seebeck S(T) as an image",
+  });
+  await expect(save).toBeVisible();
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    save.click(),
+  ]);
+  expect(download.suggestedFilename()).toBe("seeband-seebeck-s-t.png");
+  // One button for each chart with a drawing.
+  expect(
+    await page.getByRole("button", { name: /^Save .* as an image$/ }).count(),
+  ).toBeGreaterThanOrEqual(2);
+});
