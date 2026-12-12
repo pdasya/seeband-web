@@ -782,6 +782,49 @@
                                   "columns": [],
                                   "affects_fit": false,
                                   "condition": "interpolation_extrapolated"
+                                },
+                                {
+                                  "id": "few_points_seebeck",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.few_points_seebeck",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "seebeck_v_per_k"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "misses_trend_seebeck",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.misses_trend_seebeck",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "seebeck_v_per_k"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "data_suggest_bipolar",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.data_suggest_bipolar",
+                                  "fixed_by": "#312",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
                                 }
                               ],
                               "stages": [
@@ -1109,6 +1152,79 @@
                                   "columns": [],
                                   "affects_fit": false,
                                   "condition": "interpolation_extrapolated"
+                                },
+                                {
+                                  "id": "few_points_seebeck",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.few_points_seebeck",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "seebeck_v_per_k"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "misses_trend_seebeck",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.misses_trend_seebeck",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "seebeck_v_per_k"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "few_points_resistivity",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.few_points_resistivity",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "resistivity_ohm_m"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "misses_trend_resistivity",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.misses_trend_resistivity",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "resistivity_ohm_m"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "data_suggest_bipolar",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.data_suggest_bipolar",
+                                  "fixed_by": "#312",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
                                 }
                               ],
                               "stages": [
@@ -1450,6 +1566,109 @@
                                   "columns": [],
                                   "affects_fit": false,
                                   "condition": "interpolation_extrapolated"
+                                },
+                                {
+                                  "id": "few_points_seebeck",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.few_points_seebeck",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "seebeck_v_per_k"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "misses_trend_seebeck",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.misses_trend_seebeck",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "seebeck_v_per_k"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "few_points_resistivity",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.few_points_resistivity",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "resistivity_ohm_m"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "misses_trend_resistivity",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.misses_trend_resistivity",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "resistivity_ohm_m"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "few_points_hall",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.few_points_hall",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "hall_m3_per_c"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "misses_trend_hall",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.misses_trend_hall",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "hall_m3_per_c"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "data_suggest_bipolar",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.data_suggest_bipolar",
+                                  "fixed_by": "#312",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
                                 }
                               ],
                               "stages": [
@@ -1776,6 +1995,49 @@
                                   "columns": [],
                                   "affects_fit": false,
                                   "condition": "interpolation_extrapolated"
+                                },
+                                {
+                                  "id": "few_points_seebeck",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.few_points_seebeck",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "seebeck_v_per_k"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "misses_trend_seebeck",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.misses_trend_seebeck",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "seebeck_v_per_k"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "data_suggest_bipolar",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.data_suggest_bipolar",
+                                  "fixed_by": "#312",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
                                 }
                               ],
                               "stages": [
@@ -2329,6 +2591,79 @@
                                   "columns": [],
                                   "affects_fit": false,
                                   "condition": "interpolation_extrapolated"
+                                },
+                                {
+                                  "id": "few_points_seebeck",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.few_points_seebeck",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "seebeck_v_per_k"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "misses_trend_seebeck",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.misses_trend_seebeck",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "seebeck_v_per_k"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "few_points_resistivity",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.few_points_resistivity",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "resistivity_ohm_m"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "misses_trend_resistivity",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.misses_trend_resistivity",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "resistivity_ohm_m"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "data_suggest_bipolar",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.data_suggest_bipolar",
+                                  "fixed_by": "#312",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
                                 }
                               ],
                               "stages": [
@@ -2952,6 +3287,109 @@
                                   "columns": [],
                                   "affects_fit": false,
                                   "condition": "interpolation_extrapolated"
+                                },
+                                {
+                                  "id": "few_points_seebeck",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.few_points_seebeck",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "seebeck_v_per_k"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "misses_trend_seebeck",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.misses_trend_seebeck",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "seebeck_v_per_k"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "few_points_resistivity",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.few_points_resistivity",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "resistivity_ohm_m"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "misses_trend_resistivity",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.misses_trend_resistivity",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "resistivity_ohm_m"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "few_points_hall",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.few_points_hall",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "hall_m3_per_c"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "misses_trend_hall",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.misses_trend_hall",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "hall_m3_per_c"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "data_suggest_bipolar",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.data_suggest_bipolar",
+                                  "fixed_by": "#312",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
                                 }
                               ],
                               "stages": [
@@ -3207,6 +3645,65 @@
                                   ],
                                   "columns": [],
                                   "affects_fit": true
+                                },
+                                {
+                                  "id": "kane_gap_fitted_below_bipolar_limit",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.kane_gap_fitted_below_bipolar_limit",
+                                  "fixed_by": "#312",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured",
+                                    "chemical_potential",
+                                    "electrical_conductivity",
+                                    "thermal_conductivity",
+                                    "lorenz_number"
+                                  ],
+                                  "columns": [],
+                                  "affects_fit": true
+                                },
+                                {
+                                  "id": "few_points_seebeck",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.few_points_seebeck",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "seebeck_v_per_k"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "misses_trend_seebeck",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.misses_trend_seebeck",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "seebeck_v_per_k"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "data_suggest_bipolar",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.data_suggest_bipolar",
+                                  "fixed_by": "#312",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
                                 }
                               ],
                               "stages": []
@@ -3465,6 +3962,95 @@
                                   ],
                                   "columns": [],
                                   "affects_fit": true
+                                },
+                                {
+                                  "id": "kane_gap_fitted_below_bipolar_limit",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.kane_gap_fitted_below_bipolar_limit",
+                                  "fixed_by": "#312",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured",
+                                    "chemical_potential",
+                                    "electrical_conductivity",
+                                    "thermal_conductivity",
+                                    "lorenz_number"
+                                  ],
+                                  "columns": [],
+                                  "affects_fit": true
+                                },
+                                {
+                                  "id": "few_points_seebeck",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.few_points_seebeck",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "seebeck_v_per_k"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "misses_trend_seebeck",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.misses_trend_seebeck",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "seebeck_v_per_k"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "few_points_resistivity",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.few_points_resistivity",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "resistivity_ohm_m"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "misses_trend_resistivity",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.misses_trend_resistivity",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "resistivity_ohm_m"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "data_suggest_bipolar",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.data_suggest_bipolar",
+                                  "fixed_by": "#312",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
                                 }
                               ],
                               "stages": []
@@ -3728,6 +4314,125 @@
                                   ],
                                   "columns": [],
                                   "affects_fit": true
+                                },
+                                {
+                                  "id": "kane_gap_fitted_below_bipolar_limit",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.kane_gap_fitted_below_bipolar_limit",
+                                  "fixed_by": "#312",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured",
+                                    "chemical_potential",
+                                    "electrical_conductivity",
+                                    "thermal_conductivity",
+                                    "lorenz_number"
+                                  ],
+                                  "columns": [],
+                                  "affects_fit": true
+                                },
+                                {
+                                  "id": "few_points_seebeck",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.few_points_seebeck",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "seebeck_v_per_k"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "misses_trend_seebeck",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.misses_trend_seebeck",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "seebeck_v_per_k"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "few_points_resistivity",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.few_points_resistivity",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "resistivity_ohm_m"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "misses_trend_resistivity",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.misses_trend_resistivity",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "resistivity_ohm_m"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "few_points_hall",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.few_points_hall",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "hall_m3_per_c"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "misses_trend_hall",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.misses_trend_hall",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "hall_m3_per_c"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "data_suggest_bipolar",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.data_suggest_bipolar",
+                                  "fixed_by": "#312",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
                                 }
                               ],
                               "stages": []
@@ -4247,6 +4952,49 @@
                                   ],
                                   "columns": [],
                                   "affects_fit": true
+                                },
+                                {
+                                  "id": "few_points_seebeck",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.few_points_seebeck",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "seebeck_v_per_k"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "misses_trend_seebeck",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.misses_trend_seebeck",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "seebeck_v_per_k"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "data_suggest_bipolar",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.data_suggest_bipolar",
+                                  "fixed_by": "#312",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
                                 }
                               ],
                               "stages": [],
@@ -4920,6 +5668,79 @@
                                   ],
                                   "columns": [],
                                   "affects_fit": true
+                                },
+                                {
+                                  "id": "few_points_seebeck",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.few_points_seebeck",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "seebeck_v_per_k"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "misses_trend_seebeck",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.misses_trend_seebeck",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "seebeck_v_per_k"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "few_points_resistivity",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.few_points_resistivity",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "resistivity_ohm_m"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "misses_trend_resistivity",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.misses_trend_resistivity",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "resistivity_ohm_m"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "data_suggest_bipolar",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.data_suggest_bipolar",
+                                  "fixed_by": "#312",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
                                 }
                               ],
                               "stages": [],
@@ -5598,6 +6419,109 @@
                                   ],
                                   "columns": [],
                                   "affects_fit": true
+                                },
+                                {
+                                  "id": "few_points_seebeck",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.few_points_seebeck",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "seebeck_v_per_k"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "misses_trend_seebeck",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.misses_trend_seebeck",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "seebeck_v_per_k"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "few_points_resistivity",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.few_points_resistivity",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "resistivity_ohm_m"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "misses_trend_resistivity",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.misses_trend_resistivity",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "resistivity_ohm_m"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "few_points_hall",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.few_points_hall",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "hall_m3_per_c"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "misses_trend_hall",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.misses_trend_hall",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "hall_m3_per_c"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "data_suggest_bipolar",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.data_suggest_bipolar",
+                                  "fixed_by": "#312",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
                                 }
                               ],
                               "stages": [],
@@ -5958,6 +6882,69 @@
                                   ],
                                   "columns": [],
                                   "affects_fit": true
+                                },
+                                {
+                                  "id": "kane_gap_fitted_below_bipolar_limit",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.kane_gap_fitted_below_bipolar_limit",
+                                  "fixed_by": "#312",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured",
+                                    "seebeck",
+                                    "seebeck_by_band",
+                                    "chemical_potential",
+                                    "electrical_conductivity",
+                                    "electrical_conductivity_by_band",
+                                    "thermal_conductivity",
+                                    "carrier_concentration_by_band",
+                                    "lorenz_number"
+                                  ],
+                                  "columns": [],
+                                  "affects_fit": true
+                                },
+                                {
+                                  "id": "few_points_seebeck",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.few_points_seebeck",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "seebeck_v_per_k"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "misses_trend_seebeck",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.misses_trend_seebeck",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "seebeck_v_per_k"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "data_suggest_bipolar",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.data_suggest_bipolar",
+                                  "fixed_by": "#312",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
                                 }
                               ],
                               "stages": [],
@@ -6349,6 +7336,99 @@
                                   ],
                                   "columns": [],
                                   "affects_fit": true
+                                },
+                                {
+                                  "id": "kane_gap_fitted_below_bipolar_limit",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.kane_gap_fitted_below_bipolar_limit",
+                                  "fixed_by": "#312",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured",
+                                    "seebeck",
+                                    "seebeck_by_band",
+                                    "chemical_potential",
+                                    "electrical_conductivity",
+                                    "electrical_conductivity_by_band",
+                                    "thermal_conductivity",
+                                    "carrier_concentration_by_band",
+                                    "lorenz_number"
+                                  ],
+                                  "columns": [],
+                                  "affects_fit": true
+                                },
+                                {
+                                  "id": "few_points_seebeck",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.few_points_seebeck",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "seebeck_v_per_k"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "misses_trend_seebeck",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.misses_trend_seebeck",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "seebeck_v_per_k"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "few_points_resistivity",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.few_points_resistivity",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "resistivity_ohm_m"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "misses_trend_resistivity",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.misses_trend_resistivity",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "resistivity_ohm_m"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "data_suggest_bipolar",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.data_suggest_bipolar",
+                                  "fixed_by": "#312",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
                                 }
                               ],
                               "stages": [],
@@ -6745,6 +7825,129 @@
                                   ],
                                   "columns": [],
                                   "affects_fit": true
+                                },
+                                {
+                                  "id": "kane_gap_fitted_below_bipolar_limit",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.kane_gap_fitted_below_bipolar_limit",
+                                  "fixed_by": "#312",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured",
+                                    "seebeck",
+                                    "seebeck_by_band",
+                                    "chemical_potential",
+                                    "electrical_conductivity",
+                                    "electrical_conductivity_by_band",
+                                    "thermal_conductivity",
+                                    "carrier_concentration_by_band",
+                                    "lorenz_number"
+                                  ],
+                                  "columns": [],
+                                  "affects_fit": true
+                                },
+                                {
+                                  "id": "few_points_seebeck",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.few_points_seebeck",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "seebeck_v_per_k"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "misses_trend_seebeck",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.misses_trend_seebeck",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "seebeck_v_per_k"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "few_points_resistivity",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.few_points_resistivity",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "resistivity_ohm_m"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "misses_trend_resistivity",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.misses_trend_resistivity",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "resistivity_ohm_m"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "few_points_hall",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.few_points_hall",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "hall_m3_per_c"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "misses_trend_hall",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.misses_trend_hall",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "hall_m3_per_c"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
+                                },
+                                {
+                                  "id": "data_suggest_bipolar",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.data_suggest_bipolar",
+                                  "fixed_by": "#312",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
                                 }
                               ],
                               "stages": [],
@@ -6773,7 +7976,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "example": "\"3bfa508efb05875a50c9cf1e1d88a223\""
+                "example": "\"c09da1d4627d3017bcac689aa7737ffe\""
               }
             }
           },
@@ -15158,7 +16361,8 @@
                   "collapsed_m_eff",
                   "fermi_energy_in_gap",
                   "fermi_energy_outside_band",
-                  "interpolation_extrapolated"
+                  "interpolation_extrapolated",
+                  "fit_result"
                 ]
               },
               {

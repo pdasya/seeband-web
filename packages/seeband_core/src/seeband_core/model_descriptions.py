@@ -6,6 +6,7 @@ from functools import cache
 from importlib import resources
 from typing import Any
 
+from seeband_core import fit_warnings
 from seeband_core.known_issues import issues_for_mode
 from seeband_core.model_interface import (
     Bounds,
@@ -239,7 +240,8 @@ def _fit_mode(entry: dict[str, Any]) -> FitMode:
             Degeneracy(degeneracy["n1_default"], degeneracy["n2_default"]) if degeneracy else None
         ),
         curve_kinds=CURVE_KINDS[entry["id"]],
-        known_issues=issues_for_mode(entry["id"]),
+        known_issues=issues_for_mode(entry["id"])
+        + fit_warnings.declared((entry["id"],), FIT_MODE_QUANTITIES[entry["fit_mode"]], True),
         unavailable_curves=tuple(
             UnavailableCurve(kind, reason) for kind, reason in UNAVAILABLE_CURVES[entry["id"]]
         ),
@@ -379,6 +381,8 @@ def explicit_dpb_description(fermi_energy: bool = False) -> ModelDescription:
                     if i.id
                     in ("collapsed_m_eff", "hall_dis_no_reference", "interpolation_extrapolates")
                     or (fermi_energy and i.id == "fermi_energy_in_gap")
+                    or i.fixed_by == fit_warnings.CHECKS_ISSUE
+                    or i.id == fit_warnings.DATA_SUGGEST_BIPOLAR
                 ),
                 stages=tuple(
                     replace(

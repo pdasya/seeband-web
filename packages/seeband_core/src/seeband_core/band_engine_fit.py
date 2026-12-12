@@ -443,6 +443,14 @@ class _BandEngineFit(EngineFit):
             )
         ]
 
+    def one_carrier_type(self, values: Mapping[str, float]) -> bool:
+        if not self.mode.id.startswith("dpb"):
+            return True  # SPB: one band
+        if self.explicit is not None:
+            return self.explicit.band_configuration != "vb_cb"
+        # Legacy DPB: band 2 is of the other type for m_eff > 0, as `fermi_energy_in_gap` reads it.
+        return float(values.get("m_eff", 0.0)) < 0
+
     def issues(self, values: Mapping[str, float]) -> tuple[str, ...]:
         return active_issue_ids(
             self.mode,

@@ -24,7 +24,7 @@ from math import isfinite, sqrt
 
 import numpy as np
 
-from seeband_core import kane_band
+from seeband_core import fit_warnings, kane_band
 from seeband_core import math_module as mm
 from seeband_core.band_models import (
     LORENZ_CURVE,
@@ -82,6 +82,11 @@ GAP_EXPLORATION = Bounds(0.005, 20.0)
 # search range.
 BIPOLAR_GAP_THERMAL_ENERGIES = 10.0
 GAP_BELOW_BIPOLAR_LIMIT = "kane_gap_below_bipolar_limit"
+# The same, where the fit set E_K: a free gap there can take up what the single band leaves out,
+# such as carriers across the gap or a mass or gap that changes with temperature, so the fitted
+# value need not be the real gap (blind PbTe test, 2026-12-12: a free E_K fell to 0.02–0.17 eV
+# against about 0.3 eV in the literature).
+GAP_FITTED_BELOW_BIPOLAR_LIMIT = "kane_gap_fitted_below_bipolar_limit"
 _MODES: dict[str, tuple[str, tuple[Quantity, ...]]] = {
     "skb_s": ("spb_s", ("seebeck",)),
     "skb_s_rho": ("spb_s_rho", ("seebeck", "resistivity")),
@@ -156,6 +161,31 @@ def bipolar_issue(mode_ids: tuple[str, ...], curve_kinds: tuple[CurveKind, ...])
     )
 
 
+def fitted_bipolar_issue(
+    mode_ids: tuple[str, ...], curve_kinds: tuple[CurveKind, ...]
+) -> KnownIssue:
+    return KnownIssue(
+        id=GAP_FITTED_BELOW_BIPOLAR_LIMIT,
+        severity="caution",
+        fixed_by="#312",
+        fit_modes=mode_ids,
+        curve_kinds=curve_kinds,
+        affects_fit=True,
+        explanation="The fit set E_K below 10 k_B·T at the highest temperature. A free E_K there "
+        "can take up carriers across the gap or a mass or gap that changes with temperature, which "
+        "the single band leaves out, so the fitted value need not be the real gap.",
+    )
+
+
+def with_fitted_gap(issues: tuple[str, ...], fitted: bool) -> tuple[str, ...]:
+    """`issues`, with the bipolar caution of a fitted E_K in place of a held one's when `fitted`."""
+    if not fitted:
+        return issues
+    return tuple(
+        GAP_FITTED_BELOW_BIPOLAR_LIMIT if i == GAP_BELOW_BIPOLAR_LIMIT else i for i in issues
+    )
+
+
 def _parameters(spb_mode: FitMode) -> tuple[ParameterSpec, ...]:
     """SPB's acoustic parameters, with their units, scales and bounds, and the Kane gap."""
     specs = []
@@ -171,7 +201,10 @@ def _parameters(spb_mode: FitMode) -> tuple[ParameterSpec, ...]:
 def describe_kane_band() -> ModelDescription:
     spb = load_desktop_descriptions()["spb"]
     modes = []
-    issues = (bipolar_issue(tuple(_MODES), _FIT_KINDS),)
+    issues = (
+        bipolar_issue(tuple(_MODES), _FIT_KINDS),
+        fitted_bipolar_issue(tuple(_MODES), _FIT_KINDS),
+    )
     for mode_id, (spb_id, quantities) in _MODES.items():
         only_s = quantities == ("seebeck",)
         modes.append(
@@ -183,7 +216,7 @@ def describe_kane_band() -> ModelDescription:
                 default_scattering="acPh",
                 curve_kinds=_S_ONLY_KINDS if only_s else _FIT_KINDS,
                 unavailable_curves=_SINGLE_BAND + (_NEEDS_RESISTIVITY if only_s else ()),
-                known_issues=issues,
+                known_issues=issues + fit_warnings.declared((mode_id,), quantities, True),
             )
         )
     return ModelDescription(
@@ -456,17 +489,27 @@ class _SkbEngineFit(EngineFit):
             out[q] = prediction
         return out
 
+    def one_carrier_type(self, values: Mapping[str, float]) -> bool:
+        del values
+        return True  # one band
+
     def issues(self, values: Mapping[str, float]) -> tuple[str, ...]:
-        return _issues(float(values[GAP]), float(self.grid[-1]), self.request.extrapolated)
+        return with_fitted_gap(
+            _issues(float(values[GAP]), float(self.grid[-1]), self.request.extrapolated),
+            GAP in self.free,
+        )
 
 
 __all__ = [
     "GAP",
     "GAP_BELOW_BIPOLAR_LIMIT",
+    "GAP_FITTED_BELOW_BIPOLAR_LIMIT",
     "GAP_BOUNDS",
     "MODEL_ID",
     "SkbModel",
     "bipolar_issue",
     "describe_kane_band",
+    "fitted_bipolar_issue",
     "gap_below_bipolar_limit",
+    "with_fitted_gap",
 ]

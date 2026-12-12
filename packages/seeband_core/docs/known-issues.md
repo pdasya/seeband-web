@@ -14,6 +14,8 @@ remain listed until they are separately fixed and validated.
 - A client shows `known_issue.<id>` through i18n. `explanation` is for developers, and must not reach users.
 - **A curve's flags describe its formula, not its parameters.** Parameters from a flagged fit carry that fit's error into every curve drawn from them. So a client showing a curve from a fit must show the flags of both.
 
+`fit_warnings.py` adds cautions with the condition `fit_result` to every engine mode: `few_points_<q>`, `misses_trend_<q>` and `data_suggest_bipolar`. They are not errors of a formula, so they are not in this table: only a fit sets them, from its residuals and data, and no curve carries them.
+
 To remove a flag once its error is fixed, delete its entry and its row here, and its i18n text. Tests that name it then fail, on purpose, and `tests/test_known_issues.py` also checks some of the errors themselves, so that a fix prompts removing the flag.
 
 | Id                            | Severity   | Where                                                                                                                                                                             | Fixed by |

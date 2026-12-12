@@ -350,6 +350,23 @@ that the residuals are as large as the stated errors, and the fit reports it
 with each quantity's own sum and a count of residual sign runs, which flags a
 trend the model misses.
 
+A converged result can still fail to test the model or to describe the data,
+so an engine fit adds cautions that read the result against the data ([#380](https://github.com/pdasya/seeband-web/issues/380)).
+`few_points_<q>`: a quantity with one or two measured points, which the fit can
+match exactly, so they test nothing and the uncertainty of what they set rests
+on them. `misses_trend_<q>`: χ² per point above 2 (where the $\chi^2/\text{dof}$
+reading turns to "above the stated errors") together with residuals that keep
+one sign, a runs score at or below −2 or one sign on all of at least 6 points
+($2^{1-n}$ = 3 %); interpolated points are not judged. `data_suggest_bipolar`,
+only where every band is of one type: $|R_H|$ falls more than twofold between
+the lowest and the highest temperature (one band at fixed density changes $R_H$
+only through $r_H$, between 1 and $3\pi/8$ for acoustic scattering of a
+parabolic band), $|S|$ over the hottest quarter of the points is below an
+earlier quarter by more than 2.5 standard errors of the difference, or S or
+$R_H$ changes sign beyond its errors. Dopants that ionize with temperature add
+carriers too. On noisy synthetic single-band data (3–5 %) the trend caution
+fired on about 3 % of quantities and the bipolar one on none.
+
 The engine starts from the researcher's values, from the best solutions of two
 two-band subset fits, and from 8 Latin-hypercube points in the solver's
 coordinates, with a fixed seed it records. A subset fit moves band 2 or band 3
@@ -464,7 +481,11 @@ across the gap, and they matter once $E_K$ is within about 6–10 $k_BT$
 [Pei et al.](https://doi.org/10.1039/c2ee21536e) use SKB for n-PbTe only below
 about 600 K); the flag takes the upper end. A curve or fit with $E_K<10\,k_BT_{\max}$, at the highest
 temperature of the curve or of the fitted data, carries the known issue
-`kane_gap_below_bipolar_limit`, in SKB and in Kane and parabolic bands. It is a
+`kane_gap_below_bipolar_limit`, in SKB and in Kane and parabolic bands, or
+`kane_gap_fitted_below_bipolar_limit` where the fit set $E_K$: a free gap there
+can take up the carriers across the gap or a mass or gap that changes with
+temperature, so the fitted value need not be the real gap (on n-PbTe, a free
+$E_K$ fell to 0.02–0.17 eV against about 0.3 eV in the literature). It is a
 rough guide: the effect depends on doping (large in lightly doped samples,
 small in degenerate ones), and the gap the minority carriers cross may not be
 $E_K$.

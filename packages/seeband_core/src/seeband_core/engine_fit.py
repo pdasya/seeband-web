@@ -42,6 +42,7 @@ from seeband_core.fit_engine import (
     to_unit_coordinate,
 )
 from seeband_core.fit_engine import run as run_engine
+from seeband_core.fit_warnings import quality_issues
 from seeband_core.identifiability import assess, scaled_rise
 from seeband_core.model_interface import (
     QUANTITY_UNITS,
@@ -234,6 +235,12 @@ class EngineFit:
         """The known issues of a result at `values`."""
         del values
         return ()
+
+    def one_carrier_type(self, values: Mapping[str, float]) -> bool:
+        """Whether every band at `values` is of one type, so that the model has no carriers of the
+        other sign (`fit_warnings.DATA_SUGGEST_BIPOLAR`)."""
+        del values
+        return False
 
     # Whether a result reports the χ² profiles of its band offsets (`profiled`); a caller that
     # refits the same problem again, such as a two-step fit's rounds, can leave them to the last.
@@ -590,10 +597,14 @@ class EngineFit:
             q: float(np.sum((d / sigma[q] * weight.get(q, 1.0)) ** 2)) for q, d in final.items()
         }
         adequacy = {}
+        interpolated: dict[Quantity, bool] = {}
+        ordered: dict[Quantity, np.ndarray] = {}
         for q, d in final.items():
             order = np.argsort(self.data[q][0], kind="stable")
-            runs, expected, z = runs_test(np.asarray(d)[order])
-            if (self.request.measured_points or {}).get(q, len(d)) < len(d):
+            ordered[q] = np.asarray(d)[order]
+            runs, expected, z = runs_test(ordered[q])
+            interpolated[q] = (self.request.measured_points or {}).get(q, len(d)) < len(d)
+            if interpolated[q]:
                 z = None  # interpolated residuals are not independent signs
             if chi2_by_quantity[q] <= _EXACT_CHI2_PER_POINT * len(d):
                 z = None  # the signs of round-off carry no information
@@ -632,7 +643,16 @@ class EngineFit:
             refinements_outside_domain=outcome.starts.refinements_outside_domain,
             profiles=profiles,
         )
-        issues = self.issues(values)
+        issues = self.issues(values) + quality_issues(
+            self.data,
+            ordered,
+            sigma,
+            chi2_by_quantity,
+            {q: a.runs_z for q, a in adequacy.items()},
+            {q: a.points for q, a in adequacy.items()},
+            interpolated,
+            self.one_carrier_type(values),
+        )
         messages: dict[str, str] = {
             "not_determined": "Parameters not uniquely determined",
             "budget_reached": "The time budget ran out; this is the best point reached",
