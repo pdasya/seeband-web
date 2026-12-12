@@ -9,6 +9,7 @@ import {
   entryRange,
   explorationBounds,
   withCustomRange,
+  withEnergySliderRange,
   coreToDisplay,
   isShownValue,
   displayToCore,
@@ -549,5 +550,54 @@ describe("sliderStep", () => {
   test("a step of whole control units stays where it is no coarser", () => {
     const amplitude = all.find(({ name }) => name === "A");
     expect(amplitude && sliderStep(amplitude)).toBe(1);
+  });
+});
+
+describe("withEnergySliderRange", () => {
+  const fermi = (minimum: number, maximum: number) =>
+    ({
+      name: "fermi_energy",
+      display_unit: "eV",
+      display_range: { minimum, maximum, step: 0.01, default: 0 },
+    }) as unknown as ParameterDescription;
+
+  test("E_F's slider spans ±3 eV inside wider default bounds, and keeps narrower ones", () => {
+    expect(
+      withEnergySliderRange(fermi(-3.27, 3.27), false).display_range,
+    ).toMatchObject({
+      minimum: -3,
+      maximum: 3,
+    });
+    expect(
+      withEnergySliderRange(fermi(-0.26, 0.26), false).display_range,
+    ).toMatchObject({
+      minimum: -0.26,
+      maximum: 0.26,
+    });
+  });
+
+  test("the band offsets' sliders do too", () => {
+    for (const name of [
+      "band_offset_k",
+      "b2.edge_offset_k",
+      "b3.edge_offset_k",
+    ])
+      expect(
+        withEnergySliderRange({ ...fermi(-3.02, 3.02), name }, false)
+          .display_range,
+      ).toMatchObject({ minimum: -3, maximum: 3 });
+    expect(
+      withEnergySliderRange({ ...fermi(-8, 8), name: "kane_gap_ev" }, false)
+        .display_range,
+    ).toMatchObject({ minimum: -8, maximum: 8 });
+  });
+
+  test("bounds the user chose keep their span", () => {
+    expect(
+      withEnergySliderRange(fermi(-8, 8), true).display_range,
+    ).toMatchObject({
+      minimum: -8,
+      maximum: 8,
+    });
   });
 });

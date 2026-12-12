@@ -122,6 +122,44 @@ export function entryRange(parameter: ParameterDescription): {
  * The control of a parameter over the bounds a fit uses: the user's, as on the desktop they set its
  * range, or else the description's fit bounds.
  */
+/** The default span in eV of the E_F and band offset sliders, inside any wider fit bounds. */
+export const ENERGY_SLIDER_EV = 3;
+
+/** E_F and the band offsets E_i − E_1, whose sliders span ±3 eV by default. */
+function hasEnergySlider(name: string): boolean {
+  return (
+    name === "fermi_energy" ||
+    name === "band_offset_k" ||
+    /^b\d+\.edge_offset_k$/.test(name)
+  );
+}
+
+/**
+ * The slider of E_F or of a band offset no wider than ±3 eV while the fit bounds are the
+ * description's, so that the usual range is easy to reach; a value typed may go past it. Bounds
+ * the user chose, such as wide exploration bounds, keep their span.
+ */
+export function withEnergySliderRange(
+  parameter: ParameterDescription,
+  userBounds: boolean,
+): ParameterDescription {
+  if (
+    !hasEnergySlider(parameter.name) ||
+    parameter.display_unit !== "eV" ||
+    userBounds
+  )
+    return parameter;
+  const { minimum, maximum } = parameter.display_range;
+  return {
+    ...parameter,
+    display_range: {
+      ...parameter.display_range,
+      minimum: Math.max(minimum, -ENERGY_SLIDER_EV),
+      maximum: Math.min(maximum, ENERGY_SLIDER_EV),
+    },
+  };
+}
+
 export function withCustomRange(
   parameter: ParameterDescription,
   bounds: FitBounds | undefined,
