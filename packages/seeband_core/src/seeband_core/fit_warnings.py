@@ -23,8 +23,9 @@ whether the model can describe them. These checks read the result against the da
   least `SIGN_RUN` consecutive points beyond `SIGN_ERRORS` errors on each side. σ here is the
   stated (or default) error at the measured values, not at the model's, so every model reads the
   same data alike. Two bands of one type are left out: carriers moving between them change R_H
-  as Σσᵢ²Rᵢ/σ² and can halve it, and band-dependent crossovers can turn S over (physics review, PR 381). Dopants that
-  ionize with temperature also add carriers, so the text names both causes as possible.
+  as Σσᵢ²Rᵢ/σ² and can halve it, and band-dependent crossovers can turn S over (physics review,
+  PR 381). Dopants that ionize with temperature also add carriers, so the text names both causes
+  as possible.
 
 None is a known error of a formula: each says what the data and the result show, so none has a
 fix. Text a user sees comes from `message_key`, through i18n.
