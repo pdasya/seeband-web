@@ -189,6 +189,7 @@ class _BandEngineFit(EngineFit):
         super().__init__(request, fit_mode, scattering, start, free, bounds, data)
         self.explicit: ExplicitBands | None = request.explicit_bands
         self.ratio = request.band_2_degeneracy / request.band_1_degeneracy
+        self.single_band = not fit_mode.id.startswith("dpb")
         # Exact reuse of successful SPB and legacy μ(T) roots, keyed by every input, as in the
         # verified fit; explicit DPB reuses its roots through `reuse_explicit_potentials`.
         self._roots = _CheckedRootProvider()

@@ -2000,7 +2000,7 @@ export interface components {
             /** Affects Fit */
             affects_fit: boolean;
             /** Condition */
-            condition?: ("collapsed_m_eff" | "fermi_energy_in_gap" | "fermi_energy_outside_band" | "interpolation_extrapolated") | null;
+            condition?: ("collapsed_m_eff" | "fermi_energy_in_gap" | "fermi_energy_outside_band" | "interpolation_extrapolated" | "fit_result") | null;
         };
         /** LegacyDpbPoint */
         LegacyDpbPoint: {
@@ -2703,7 +2703,7 @@ export interface operations {
                 headers: {
                     /** @example no-cache */
                     "Cache-Control"?: string;
-                    /** @example "3bfa508efb05875a50c9cf1e1d88a223" */
+                    /** @example "e31fb58ed73c152e100910acde274d8f" */
                     ETag?: string;
                     [name: string]: unknown;
                 };
