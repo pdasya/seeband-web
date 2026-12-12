@@ -95,7 +95,13 @@ def recorded_measurements(fit_mode: FitMode) -> dict[Quantity, Measurement]:
 
 
 def test_both_models_are_registered_in_order() -> None:
-    assert [description.id for description in registry.descriptions()] == ["spb", "dpb", "tpb"]
+    assert [description.id for description in registry.descriptions()] == [
+        "spb",
+        "dpb",
+        "tpb",
+        "skb",
+        "kpb",
+    ]
 
 
 def test_a_new_process_gets_the_models_from_its_imports(tmp_path: Path) -> None:
@@ -110,7 +116,7 @@ def test_a_new_process_gets_the_models_from_its_imports(tmp_path: Path) -> None:
         text=True,
         check=True,
     )
-    assert result.stdout.strip() == "['spb', 'dpb', 'tpb']"
+    assert result.stdout.strip() == "['spb', 'dpb', 'tpb', 'skb', 'kpb']"
 
 
 def test_every_combination_is_covered() -> None:
@@ -194,7 +200,7 @@ STAGE_QUANTITIES = {"see": "seebeck", "res": "resistivity", "hall": "hall"}
 
 def test_stages_cover_the_quantities_and_find_parameters_of_the_mode() -> None:
     for description in registry.descriptions():
-        if description.id == "tpb":
+        if description.id in ("tpb", "skb", "kpb"):
             continue  # A joint fit has no stages.
         for fit_mode in description.fit_modes:
             names = {spec.name for spec in fit_mode.parameters}
@@ -797,6 +803,16 @@ def recorded_limits(call: dict[str, Any]) -> list[tuple[str, list[list[float]]]]
             return [("bands", args[7]), ("res", args[9]), ("m1", args[11])]
 
 
+D33_BOUNDS = {
+    "A": Bounds(0.1, 1e7),
+    "F": Bounds(3e-4, 1e5),
+    "B": Bounds(0.1, 10),
+    "G": Bounds(0.1, 10),
+    "band_gap": Bounds(-12000, 12000),
+    "fermi_energy": Bounds(-3481.35, 3481.35),
+}
+# The project owner's mass window (D35) replaces the desktop's m1 bounds of 0.1 to 10.
+D35_BOUNDS = {"m1": Bounds(0.01, 100)}
 GROUPS = {
     "fermi_energy": ("fermi_energy",),
     "bands": ("m_eff", "band_gap", "fermi_energy"),
@@ -820,7 +836,13 @@ def test_described_bounds_match_what_the_desktop_passed(mode: str, call: dict[st
             assert bounds is not None
             if mode == "dpb_s_rho_rh" and name == "G":
                 assert (lower, upper) == (50, 200)
-                assert bounds == Bounds(0.5, 2)
+                assert bounds == D33_BOUNDS["G"]
+            elif name in D33_BOUNDS and (mode.startswith("dpb") or name in ("A", "F")):
+                # The web's physical defaults (D33) replace the desktop's.
+                assert bounds == D33_BOUNDS[name]
+            elif name in D35_BOUNDS:
+                assert (lower, upper) == (0.1, 10)
+                assert bounds == D35_BOUNDS[name]
             else:
                 assert (bounds.lower, bounds.upper) == (lower, upper)
 
@@ -1120,7 +1142,7 @@ def test_holding_what_the_fit_does_not_find_or_everything_is_an_error(
     ("model_id", "fit_mode_id", "name", "value"),
     [
         ("dpb", "dpb_s_rho", "A", -1.0),
-        ("dpb", "dpb_s_rho", "band_gap", -6001.0),
+        ("dpb", "dpb_s_rho", "band_gap", -12001.0),
         ("dpb", "dpb_s_rho_rh", "m1", 0.0),
         ("spb", "spb_s_rho", "A", -1.0),
     ],

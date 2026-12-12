@@ -201,3 +201,52 @@ test("a valence and a conduction band ask for no E_F limit", () => {
   expect(domain).not.toHaveBeenCalled();
   domain.mockRestore();
 });
+
+// A fit searches the fit bounds, which can be far wider than the desktop's slider, such as
+// B in 0.1 to 10 against 0.9 to 1.1, so a fitted B of 10 sat past its slider's end.
+function bPanel(
+  customBounds: Record<string, { lower: number; upper: number }>,
+) {
+  const query = new QueryClient({
+    defaultOptions: { queries: { staleTime: Infinity, retry: false } },
+  });
+  query.setQueryData(["models", "explicit_fermi_v1"], MODELS);
+  useSessionStore.setState({
+    selection: {
+      ...original.selection,
+      model: "dpb",
+      fitMode: "dpb_s_rho",
+      scattering: "acPh",
+      parameterization: "explicit_fermi_v1",
+      bandConfiguration: "cb_cb",
+    },
+    parameters: { dpb_s_rho: { B: 1 } },
+    customBounds: { dpb_s_rho: customBounds },
+  });
+  render(
+    <QueryClientProvider client={query}>
+      <ParametersPanel />
+    </QueryClientProvider>,
+  );
+  return screen.getByRole("textbox", { name: "B" }) as HTMLInputElement;
+}
+
+test("a fitted parameter's control spans the fit bounds of the description", () => {
+  const field = bPanel({});
+  const slider = screen.getByRole("slider", { name: "B" });
+  expect(slider.getAttribute("aria-valuemin")).toBe("0.1");
+  expect(slider.getAttribute("aria-valuemax")).toBe("10");
+  fireEvent.change(field, { target: { value: "10" } });
+  fireEvent.blur(field);
+  expect(useSessionStore.getState().parameters.dpb_s_rho?.B).toBe(10);
+});
+
+test("a fitted parameter's control spans the user's own bounds", () => {
+  const field = bPanel({ B: { lower: 0.5, upper: 2 } });
+  const slider = screen.getByRole("slider", { name: "B" });
+  expect(slider.getAttribute("aria-valuemin")).toBe("0.5");
+  expect(slider.getAttribute("aria-valuemax")).toBe("2");
+  fireEvent.change(field, { target: { value: "10" } });
+  fireEvent.blur(field);
+  expect(useSessionStore.getState().parameters.dpb_s_rho?.B).toBe(1);
+});

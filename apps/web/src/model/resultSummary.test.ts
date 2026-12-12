@@ -114,6 +114,12 @@ describe("fitEndNote", () => {
         20,
       ),
     ).toContain("its last values");
+    expect(
+      fitEndNote(
+        { status: "stopped", iteration: 3, lastParameters: { A: 1 }, kept: 1 },
+        20,
+      ),
+    ).toContain("the lowest χ² so far in the stage it was in");
     expect(fitEndNote(done({ status: "stopped" }), 20)).toContain(
       "its last values",
     );
@@ -149,7 +155,7 @@ describe("parameterRows", () => {
     expect(rows.find(({ name }) => name === "band_gap")).toMatchObject({
       symbol: "E_g",
       value: "0,05 eV",
-      bounds: "-0,26 … 0,26",
+      bounds: "-1,03 … 1,03",
       atBound: false,
     });
   });
@@ -176,7 +182,7 @@ describe("parameterRows", () => {
       "0,04 … 0,13",
     );
     expect(rows.find(({ name }) => name === "fermi_energy")?.bounds).toBe(
-      "-0,26 … 0,26",
+      "-0,3 … 0,3",
     );
   });
 

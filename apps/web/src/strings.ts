@@ -145,7 +145,7 @@ export const STRINGS = {
     carried: (symbols: string, model: string) =>
       `${symbols} taken from ${model}, with any bounds and holds.`,
     fermiReference:
-      "E_F counts from the band edge in SPB and from the top of band 1 in DPB, so check it.",
+      "E_F counts from the band edge in SPB and SKB and from the top of band 1 in DPB, so check it.",
     about: (symbol: string) => `About ${symbol}`,
     // The admissible E_F of two bands of one type, rounded inward to 4 digits, with its unit.
     fermiBelow: (value: string) =>
@@ -160,6 +160,7 @@ export const STRINGS = {
       m_eff: "m₂/m₁",
       band_gap: "E_g",
       fermi_energy: "E_F",
+      kane_gap_ev: "E_K",
       m1: "m₁",
       // Three bands (#282): edges, masses and weights relative to band 1.
       "b2.edge_offset_k": "E₂ − E₁",
@@ -179,6 +180,7 @@ export const STRINGS = {
     } as Record<string, string>,
     // Hints that say more than the description's meaning.
     hints: {
+      kane_gap_ev: "Kane gap, eV. Held by default; unlock to fit.",
       band_mass:
         "Effective mass ratio m*/mₑ. Its sign sets the band: m* > 0 is a conduction band (electrons), m* < 0 a valence band (holes).",
     } as Record<string, string>,
@@ -203,7 +205,7 @@ export const STRINGS = {
     defaultBounds: "Default bounds",
     explorationBounds: "Wide exploration bounds",
     explorationHint:
-      "Wide exploration bounds are numerical allowances for a first look: band-edge separation ±5 eV, E_F ±8 eV, masses 0,005 to 100 mₑ on the sign of their start, |m₂/m₁| 0,001 to 1000, A 10⁻⁶ to 10¹⁰ S/m, F the same divided by 300 K, B and G 10⁻⁴ to 10⁴. They say nothing of your sample: whether a parabolic band applies, which bounds suit it and how many valleys it has stay your judgment. Far from the defaults, deep Fermi-integral tails and the chemical-potential solve can fail or be unreliable. Start values, holds and N₁, N₂ stay as they are, and Default bounds restores the historical ones.",
+      "Wide exploration bounds are numerical allowances for a first look: band-edge separation ±5 eV, E_F ±8 eV, masses 0,005 to 100 mₑ on the sign of their start, |m₂/m₁| 0,001 to 1000, A 0,1 to 10⁷ S/m, F 3·10⁻⁴ to 10⁵ S/(m·K), B and G 10⁻⁴ to 10⁴. They say nothing of your sample: whether a parabolic band applies, which bounds suit it and how many valleys it has stay your judgment. Far from the defaults, deep Fermi-integral tails and the chemical-potential solve can fail or be unreliable. Start values, holds and N₁, N₂ stay as they are, and Default bounds restores the defaults.",
     boundsHint:
       "What a fit of this mode may reach. Values do not move with them, and each slider follows.",
     boundLowerTitle: "Lower",
@@ -228,7 +230,22 @@ export const STRINGS = {
   },
   model: {
     title: "Model",
-    modelLabels: { spb: "SPB", dpb: "DPB", tpb: "TPB" },
+    modelLabels: {
+      spb: "SPB",
+      skb: "SKB",
+      dpb: "DPB",
+      kpb: "SKB + SPB",
+      kpbKaneSecond: "SPB + SKB",
+      tpb: "TPB",
+    },
+    bandRows: "Bands",
+    bandType: (band: number) => `Band ${String(band)} type`,
+    bandShape: (band: number) => `Band ${String(band)} shape`,
+    shapes: { parabolic: "Parabolic", kane: "Kane" },
+    shapeShort: { parabolic: "Par.", kane: "Kane" },
+    kaneUnavailable: "Kane: not for archived DPB",
+    addBand: "Add band",
+    removeBand: "Remove last band",
     loading: "Loading the models…",
     loadFailed: "The models could not be loaded. Reload the page to try again.",
     bands: "Number of bands",
@@ -753,12 +770,16 @@ export const STRINGS = {
     algorithm: {
       unknown: "Unknown",
       provenance: (algorithm: string) => `Fitting method: ${algorithm}`,
+      bandsFromSeebeck: (names: string) =>
+        `Two steps: ${names === "" ? "band parameters" : names} from S alone, assuming every band scatters alike (ionized impurities and held weights: as started or held), then the other parameters with those held`,
     },
     diagnostics: {
       title: "Numerical diagnostics",
       terminationReasons: {
         conditional_stage_optima: "Conditional stage optima reached",
         cycle_or_stall: "Cycle or stall detected",
+        stages_conflict:
+          "The fit steps undo each other: the last sweep fits the data as a whole much worse than an earlier one did. The values shown are the last sweep's",
         derivative_search_stall:
           "A better trial could not pass derivative validation",
         non_finite_prediction:
@@ -818,6 +839,14 @@ export const STRINGS = {
           error_above_half_bound_width: "error above half the bound width",
           correlation_above_0_99: "|correlation| above 0.99",
           no_derivative: "no derivative within the bounds",
+          band_unseen:
+            "band too far from E_F for the data to see: moving it further out changes no curve beyond the noise",
+          band_probe_failed:
+            "band far from E_F, and moving it further out could not be calculated",
+          partner_at_bound:
+            "only its ratio with a crossover at its bound is fitted: the bound, not the data, sets it",
+          partner_loose_at_bound:
+            "moving it 10 % together with a crossover at its bound changes no curve beyond the noise: no error is shown, since it would depend on that bound",
         },
         correlated: (first: string, second: string, value: string) =>
           `Correlation of ${first} and ${second}: ${value}`,
@@ -968,7 +997,8 @@ export const STRINGS = {
       // On a subset of the points, so the header shows no χ² that could pass for the fit's.
       quick: "Quick pass",
       stages: {
-        quick: "the quick pass, on a few points of each curve",
+        quick:
+          "the quick pass, on a few points of each curve, a two-band run of a three-band fit, or the S step of a two-step fit",
         all: "on all points",
         final: "on all points, errors from the best curves",
         result: "the result",
@@ -978,7 +1008,7 @@ export const STRINGS = {
     },
     iterationLog: {
       title: (count: number) => `Iteration log (${String(count)})`,
-      note: "Each row is an iteration that lowered χ². χ² compares only within a stage: the quick pass fits a few points of each curve, and the final stage takes the errors from the best curves, so χ² jumps where a stage begins.",
+      note: "Each row is an iteration of the start being refined: every one that set its stage's lowest χ² so far, and others up to 20 a second. χ² compares only within a stage: the quick pass fits a few points of each curve, and the final stage takes the errors from the best curves, so χ² jumps where a stage begins. It also rises where a start begins that is worse than an earlier one. For three bands, the quick pass also shows the two-band runs; their χ² compares only within one run and one of its stages, which the start label names. In a fit of S with ρ, the quick pass also shows the S step, on S alone.",
       columns: {
         iteration: "Iteration",
         chi2: "χ²",
@@ -1082,6 +1112,10 @@ export const STRINGS = {
         "Interpolation made up points beyond the data, and they count in the RMSE and in a fit.",
       "known_issue.three_band_fermi_energy_in_gap":
         "The bands are of both types and the 0 K Fermi energy fills none of them. The transport data cannot determine where E_F is in this gap: with the other parameters fixed, every value in it gives the same S, ρ and R_H.",
+      "known_issue.kane_parabolic_weight_unconfirmed":
+        "The Kane band and the parabolic band are weighed by one constant b₂, as in DPB. This holds while the masses and E_K do not change with temperature. A physicist has not confirmed it.",
+      "known_issue.kane_gap_below_bipolar_limit":
+        "E_K is below 10 k_BT at the highest temperature. Carriers across the gap, which the model leaves out, may change S, ρ and R_H, most in lightly doped samples.",
       "known_issue.three_band_near_coincident_edges":
         "All three bands are of one type, with edges closer than the energy of the highest temperature. Their masses, weights and any amplitude can trade off almost freely, so the data may not set them separately.",
     },
@@ -1098,6 +1132,8 @@ export const STRINGS = {
           : `The fit reached its limit of ${String(limit)} iterations before it converged, so these values are not a converged result.`,
       stopped:
         "The fit was stopped, so these are its last values, not a converged result.",
+      stoppedBest:
+        "The fit was stopped, so these are the values with the lowest χ² so far in the stage it was in (in the quick pass, χ² on a few points; for three bands, possibly one of its two-band runs), not a converged result.",
       stoppedAtStart:
         "The fit was stopped before its first result, so these are the values it started from.",
       notDetermined:
@@ -1406,6 +1442,18 @@ export const STRINGS = {
     rmseFailed: "could not be calculated",
     iterations: "Iterations",
     parametersTitle: "Fit parameters",
+    temperatureInformation: {
+      title: "Which temperatures set each parameter",
+      note: "How much each standard error would grow without the points of one temperature range, shaded from ×1,25; ∞ where the rest cannot set it. Local, from this fit: not a measure of how well the model fits.",
+      parameter: "Parameter",
+      range: (lower: string, upper: string) => `${lower}–${upper} K`,
+      points: (count: number) => `${String(count)} points`,
+      lost: "∞",
+      share: "Share of information",
+      missing: (names: string) =>
+        `Not in the table, held where they are: ${names}.`,
+      percent: (value: number) => `${String(value)} %`,
+    },
     parametersSubtitle:
       "The values in use, with what they mean and how they were found",
     parameterTable: "Fit parameters",
@@ -1437,6 +1485,29 @@ export const STRINGS = {
       "The uncertainty of the values is not assessed. “Estimated” means only that the fit gave no sign of a problem with a value, not that the data determine it.",
     engineUncertaintyNote:
       "± is one local standard error, conditional on the model, the stated errors and any held or bound parameters. Where solutions disagree, the range across them is shown instead, since one standard error would understate it. Neither is a confidence interval.",
+    engineTwoStepList: (symbols: readonly string[]) =>
+      symbols.length > 1
+        ? `${symbols.slice(0, -1).join(", ")} and ${symbols.at(-1) ?? ""}`
+        : (symbols[0] ?? ""),
+    engineTwoStepNote: (
+      symbols: string,
+      count: number,
+      bands: number,
+      weights: "alike" | "started" | "held",
+    ) => {
+      const how =
+        bands < 2
+          ? ""
+          : {
+              alike: ", assuming every band scatters alike",
+              started: ", with the bands' channel factors as started",
+              held: ", with the held weights kept and the others alike",
+            }[weights];
+      return count === 1
+        ? `${symbols} comes from S alone${how}; the other values and their ± take it as fixed.`
+        : `${symbols} come from S alone${how}; the other values and their ± take them as fixed.`;
+    },
+    engineTwoStepBands: "The band parameters",
     engineIncompleteNote:
       "The time budget left some starts or minima unrefined, so a better solution may exist, and no value is shown as better than weakly determined.",
     // What the shared fit engine reports: the quality of the fit and the other solutions it found.
@@ -1446,6 +1517,26 @@ export const STRINGS = {
       reducedChi2: "χ²/dof",
       chi2Detail: (chi2: string, dof: number, reading: string) =>
         `χ² ${chi2} on ${String(dof)} degrees of freedom. ${reading}`,
+      chi2VerifiedDetail: (
+        chi2: string,
+        dof: number,
+        errors: string,
+        reading: string,
+      ) =>
+        `χ² ${chi2} on ${String(dof)} degrees of freedom, under the documented errors (${errors}). The fit minimised its own step objectives, not this χ². ${reading}`,
+      chi2VerifiedNoDof: (chi2: string, errors: string) =>
+        `χ² ${chi2} under the documented errors (${errors}), with no degrees of freedom left. The fit minimised its own step objectives, not this χ².`,
+      chi2AboveVerified:
+        "Well above 1: the residuals are larger than the stated errors, so the model or those errors do not describe these data, or the fit stopped away from this χ²'s minimum.",
+      quantityError: (percent: string, quantity: string) =>
+        `${percent} % ${quantity}`,
+      quantitySymbols: {
+        seebeck: "S",
+        resistivity: "ρ",
+        hall: "R_H",
+      } as Record<string, string>,
+      leftOut: (quantities: string) =>
+        `${quantities} measured as 0 at every point, not counted.`,
       noDof: (chi2: string) => `χ² ${chi2}, with no degrees of freedom left.`,
       chi2Below:
         "Well below 1: the residuals are smaller than the stated errors, which are typical spreads, not this sample's noise.",
@@ -1455,6 +1546,8 @@ export const STRINGS = {
         "Well above 1: the residuals are larger than the stated errors, so the model or those errors do not describe these data.",
       span: (low: string, high: string) => `${low} to ${high}`,
       plusMinus: (error: string) => `± ${error}`,
+      atMost: (value: string) => `≤ ${value}`,
+      atLeast: (value: string) => `≥ ${value}`,
       title: "Other solutions",
       subtitle: (deltaChi2: string) =>
         `Minima the search found within Δχ² = ${deltaChi2} of the best, which χ² alone does not rule out.`,

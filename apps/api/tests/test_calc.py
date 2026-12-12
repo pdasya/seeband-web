@@ -31,8 +31,9 @@ from seeband_core.model_scales import default_start
 MODES = [
     (description.id, fit_mode.id, scattering)
     for description in registry.descriptions()
-    # Three bands need `bands`; test_three_band_api.py covers them.
-    if description.id != "tpb"
+    # Band compositions need `bands`; test_three_band_api.py and test_kane_parabolic_api.py
+    # cover them.
+    if description.id not in ("tpb", "kpb")
     for fit_mode in description.fit_modes
     if not fit_mode.disabled
     for scattering in fit_mode.scattering or (None,)

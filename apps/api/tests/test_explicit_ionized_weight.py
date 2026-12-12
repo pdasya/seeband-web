@@ -25,7 +25,7 @@ def test_explicit_metadata_exposes_overrides_without_changing_legacy(client):
                 assert weight.get("fit_bounds") is None
             else:
                 assert weight["role"] == "fitted" and weight["bounds_editable"]
-                assert weight["fit_bounds"] == {"lower": 0, "upper": 10000}
+                assert weight["fit_bounds"] == {"lower": 0.0001, "upper": 10000}
     legacy = client.get("/api/models")
     assert legacy.headers["etag"] != response.headers["etag"]
     for model in legacy.json()["models"]:

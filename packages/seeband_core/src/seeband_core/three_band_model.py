@@ -23,11 +23,13 @@ fit in which a parameter is not determined (rank-deficient, a relative error abo
 different value at another minimum, or E_F in the gap of mixed bands) reports `not_determined`.
 Ionized impurities use the same weight (Nᵢ/N₁)bᵢ/Mᵢ as DPB (#247): bᵢ is an empirical relative
 channel factor, and equal impurities in isotropic valleys correspond to bᵢ = Mᵢ². With ρ its
-default fit bounds are 10⁻⁴–10⁴ (log), which hold Mᵢ² over the whole mass-ratio range; S-only
-holds it at the researcher's value, default 1. An independent three-channel Boltzmann check
-(TDD §11) is in `tests/test_three_band_ionized.py`.
+default fit bounds are 0.1–10 (log), as for the other scattering laws (the project owner's
+window, 2026-12-09); they hold that benchmark only for mass ratios of about 0.32–3.2, and a
+researcher can widen them. S-only holds it at the researcher's value, default 1. An independent
+three-channel Boltzmann check (TDD §11) is in `tests/test_three_band_ionized.py`.
 """
 
+import dataclasses
 from collections import OrderedDict
 from collections.abc import Mapping
 from itertools import permutations
@@ -37,11 +39,14 @@ import numpy as np
 
 from seeband_core import math_module as mm
 from seeband_core.band_composition import (
+    DISTANT_BAND_PUSH,
+    DISTANT_BAND_REACH,
     BandComposition,
     ChemicalPotentials,
     ParabolicBand,
     chemical_potentials,
     composition_curves,
+    distant_bands,
     fermi_energy_in_gap,
     near_coincident_edges,
     potential_key,
@@ -50,6 +55,7 @@ from seeband_core.band_models import LORENZ_CURVE, lorenz_limit_curves
 from seeband_core.engine_fit import ALGORITHM as ENGINE_ALGORITHM
 from seeband_core.engine_fit import CallbackFailed, EngineFit, check_engine_options
 from seeband_core.fit_engine import OutsideDomain
+from seeband_core.model_descriptions import EXPLICIT_FERMI_ENERGY_LIMIT_K
 from seeband_core.model_interface import (
     BandDiagramRequest,
     BandDiagramResult,
@@ -70,7 +76,12 @@ from seeband_core.model_interface import (
     UnavailableCurve,
     ValueRange,
 )
-from seeband_core.model_scales import BOLTZMANN_EV_PER_K, ENERGY_DISPLAY_UNIT
+from seeband_core.model_scales import (
+    AMPLITUDE_BOUNDS,
+    BOLTZMANN_EV_PER_K,
+    ENERGY_DISPLAY_UNIT,
+)
+from seeband_core.two_step_fit import WHOLE_FIT, StepOptions
 
 MODEL_ID = "tpb"
 ALGORITHM: FitAlgorithm = ENGINE_ALGORITHM
@@ -86,6 +97,8 @@ _QUANTITY_KEYS: dict[Quantity, str] = {
 _TWIN_RTOL = 1e-9
 _POTENTIALS_KEPT = 8
 _ENERGIES = ("fermi_energy", "b2.edge_offset_k", "b3.edge_offset_k")
+# How far onto its empty side a subset fit (`_EngineFit.subsets`) moves a band, in units of T_max.
+SUBSET_REACH = 30.0
 _AMPLITUDE = {"acPh": "A", "acPhDis": "A", "dis": "F", "ionized": "A"}
 
 
@@ -158,7 +171,10 @@ def _parameters(mode_id: str) -> tuple[ParameterSpec, ...]:
         _energy(
             "fermi_energy",
             "Zero-temperature Fermi energy relative to band 1",
-            ValueRange(-3000, 3000, 1, 100),
+            # As for explicit DPB (D34): E_F is measured from band 1, so it must reach any other
+            # band within the offset range and 3000 K into it. ±3000 K (0.26 eV) clipped
+            # degenerate samples such as SnTe, whose E_F lies about 0.5 eV into the valence band.
+            ValueRange(-EXPLICIT_FERMI_ENERGY_LIMIT_K, EXPLICIT_FERMI_ENERGY_LIMIT_K, 1, 100),
         ),
         _energy("b2.edge_offset_k", "Band offset E₂ − E₁", ValueRange(-35000, 35000, 10, 500)),
         _energy("b3.edge_offset_k", "Band offset E₃ − E₁", ValueRange(-35000, 35000, 10, -500)),
@@ -166,8 +182,9 @@ def _parameters(mode_id: str) -> tuple[ParameterSpec, ...]:
             "b1.mass_me",
             "Single-valley mass m₁ of band 1",
             "m_e",
-            ValueRange(0.1, 10, 0.01, 1),
-            Bounds(0.1, 10) if hall else None,
+            # 0.01–100 mₑ, the project owner's mass window (2026-12-09), like mᵢ/m₁.
+            ValueRange(0.01, 100, 0.01, 1),
+            Bounds(0.01, 100) if hall else None,
         ),
     ]
     for band in (2, 3):
@@ -200,7 +217,7 @@ def _parameters(mode_id: str) -> tuple[ParameterSpec, ...]:
                 "Conductivity normalization",
                 "S/m",
                 ValueRange(1000, 1000000, 1000, 40000),
-                Bounds(1e-6, 1e10),
+                AMPLITUDE_BOUNDS["A"],
                 ("acPh", "acPhDis", "ionized"),
             ),
             _plain(
@@ -208,7 +225,7 @@ def _parameters(mode_id: str) -> tuple[ParameterSpec, ...]:
                 "Alloy-disorder conductivity normalization",
                 "S/(m K)",
                 ValueRange(1, 100000, 1, 100),
-                Bounds(1e-9, 1e8),
+                AMPLITUDE_BOUNDS["F"],
                 ("dis",),
             ),
         ]
@@ -228,11 +245,6 @@ def _parameters(mode_id: str) -> tuple[ParameterSpec, ...]:
     return tuple(specs)
 
 
-# With ρ, ionized impurities widen bᵢ's fit bounds so that they hold the equal-impurity benchmark
-# bᵢ = Mᵢ² over the whole mass-ratio range 0.01–100 (TDD §11, #247). Log space, start 1.
-IONIZED_WEIGHT_BOUNDS = Bounds(1e-4, 1e4)
-
-
 def _ionized_overrides(mode_id: str) -> tuple[tuple[str, tuple[ParameterSpec, ...]], ...]:
     if mode_id == "tpb_s":
         return ()
@@ -245,7 +257,7 @@ def _ionized_overrides(mode_id: str) -> tuple[tuple[str, tuple[ParameterSpec, ..
                     f"Relative channel factor b{band} of band {band}",
                     "dimensionless",
                     ValueRange(0, 10000, 0.0001, 1),
-                    IONIZED_WEIGHT_BOUNDS,
+                    Bounds(0.1, 10),
                 )
                 for band in (2, 3)
             ),
@@ -336,6 +348,8 @@ def composition_from(
     """The forward model's composition for a request's structure and core-unit parameters."""
     if structure is None or len(structure.types) != BANDS:
         raise ValueError("Three parabolic bands need a band structure with three bands")
+    if "kane" in structure.shapes:
+        raise ValueError("Three bands are parabolic only")
 
     def value(name: str, default: float | None = None) -> float:
         if name in parameters:
@@ -465,7 +479,37 @@ class ThreeBandModel:
         )
 
     def fit(self, request: FitRequest, on_iteration: IterationCallback | None = None) -> FitResult:
-        """One fit on fit-engine-v1; `on_iteration` hears of each iteration that lowers χ²."""
+        """One fit on fit-engine-v1; `on_iteration` hears of iterations as `EngineFit.run` says.
+        `band_parameters_from` "seebeck" fits S + ρ (+ R_H) in two steps
+        (`two_step_fit.fit_in_two_steps`)."""
+        if request.band_parameters_from == "seebeck":
+            from seeband_core import two_step_fit
+
+            fit_mode, scattering = self._mode(request.fit_mode, request.scattering)
+            if request.algorithm != ENGINE_ALGORITHM or not two_step_fit.two_step_mode(fit_mode.id):
+                raise ValueError(two_step_fit.TWO_STEP_REFUSAL)
+            joint = dataclasses.replace(request, band_parameters_from="joint")
+            return two_step_fit.fit_in_two_steps(
+                request,
+                fit_mode.id,
+                [
+                    spec.name
+                    for spec in fit_mode.parameters_for(scattering)
+                    if spec.role == "fitted"
+                ],
+                self._fit_once,
+                lambda: self._fit_once(joint, on_iteration),
+                on_iteration,
+            )
+        return self._fit_once(request, on_iteration)
+
+    def _fit_once(
+        self,
+        request: FitRequest,
+        on_iteration: IterationCallback | None = None,
+        step: StepOptions = WHOLE_FIT,
+    ) -> FitResult:
+        """One fit, or one step of a two-step fit as `step` says (`two_step_fit.StepOptions`)."""
         fit_mode, scattering = self._mode(request.fit_mode, request.scattering)
         active = {spec.name: spec for spec in fit_mode.parameters_for(scattering)}
         start = dict(request.start)
@@ -505,13 +549,13 @@ class ThreeBandModel:
                 np.asarray(request.measurements[q].temperature_k, dtype=float),
                 np.asarray(request.measurements[q].values, dtype=float),
             )
-            for q in fit_mode.quantities
+            for q in (fit_mode.quantities if step.quantities is None else step.quantities)
         }
         composition_from(request.band_structure, start)  # Check the structure before solving.
         try:
-            return _EngineFit(request, fit_mode, scattering, start, free, bounds, data).run(
-                on_iteration
-            )
+            fit = _EngineFit(request, fit_mode, scattering, start, free, bounds, data)
+            step.apply(fit)
+            return fit.run(on_iteration)
         except CallbackFailed as failed:
             raise failed.error from None
 
@@ -764,6 +808,92 @@ class _EngineFit(EngineFit):
 
     def fermi_energy_in_gap(self, values: Mapping[str, float]) -> bool:
         return fermi_energy_in_gap(composition_from(self.structure, values))
+
+    def distant_offsets(self, values: Mapping[str, float]) -> dict[str, float]:
+        composition = composition_from(self.structure, values)
+        far = distant_bands(
+            composition.signs,
+            composition.edges_k,
+            composition.fermi_energy_k,
+            self.energy_floor,
+        )
+        # A band's edge is its offset: moving it by sign·Δ empties that band further.
+        return {
+            name: float(values[name]) + float(sign) * DISTANT_BAND_PUSH * self.energy_floor
+            for band, is_far, sign in zip(composition.bands, far, composition.signs, strict=True)
+            if is_far and (name := f"{band.id}.edge_offset_k") in self.free
+        }
+
+    def distant_shifts(
+        self, values: Mapping[str, float]
+    ) -> list[tuple[tuple[str, ...], dict[str, float]]]:
+        # Band 1's edge is the zero of E_F and both offsets, so moving it further out moves all
+        # three by the same amount and leaves bands 2 and 3 where they are. If the curves do not
+        # see that move, band 1 is not seen, and every parameter measured from it is not
+        # determined: E_F and the offsets, and m₁, the mass ratios, the weights and the amplitude,
+        # which the data fix only as products with band 1's (m₁·Mᵢ, A·bᵢ/Mᵢ).
+        energies = ("fermi_energy", "b2.edge_offset_k", "b3.edge_offset_k")
+        if not all(name in self.free for name in energies):
+            return []
+        composition = composition_from(self.structure, values)
+        far = distant_bands(
+            composition.signs,
+            composition.edges_k,
+            composition.fermi_energy_k,
+            self.energy_floor,
+        )
+        if not far[0]:
+            return []
+        # Lowering s₁·E_F empties band 1: E_F and both offsets move by −s₁·Δ.
+        shift = -float(composition.signs[0]) * DISTANT_BAND_PUSH * self.energy_floor
+        relative = (
+            "b1.mass_me",
+            "b2.mass_ratio",
+            "b3.mass_ratio",
+            "b2.weight",
+            "b3.weight",
+            "A",
+            "F",
+            "b1.crossover_ratio",
+        )
+        names = tuple(n for n in (*energies, *relative) if n in self.free)
+        return [(names, {n: float(values[n]) + shift for n in energies})]
+
+    def subsets(self) -> list[EngineFit]:
+        # Each two-band subset: band j moved SUBSET_REACH·T_max onto its empty side of the start's
+        # E_F, where it holds no carriers at 0 K and, with a band of each type left, changes the
+        # curves by about 1e-10 or less; held there with its mass, weight and crossover. Its best
+        # solution starts the three-band fit in that two-band basin. Bands 2 and 3 alone, without
+        # band 1, have no subset: band 1 is the energy zero.
+        assert self.structure is not None
+        found: list[EngineFit] = []
+        reach = SUBSET_REACH * self.energy_floor
+        for j in (2, 3):
+            offset = f"b{j}.edge_offset_k"
+            if offset not in self.free:
+                continue
+            sign = 1.0 if self.structure.types[j - 1] == "cb" else -1.0
+            limits = self.bounds[offset]
+            fermi = float(self.start["fermi_energy"])
+            far = min(max(fermi + sign * reach, limits.lower), limits.upper)
+            if sign * (far - fermi) < DISTANT_BAND_REACH * self.energy_floor:
+                continue
+            band = {offset, f"b{j}.mass_ratio", f"b{j}.weight", f"b{j}.crossover_ratio"}
+            free = [name for name in self.free if name not in band]
+            if not free:
+                continue
+            subset = _EngineFit(
+                self.request,
+                self.mode,
+                self.scattering,
+                self.start | {offset: far},
+                free,
+                {name: self.bounds[name] for name in free},
+                self.data,
+            )
+            subset.label = f"without band {j}"
+            found.append(subset)
+        return found
 
     def issues(self, values: Mapping[str, float]) -> tuple[str, ...]:
         temperatures = np.concatenate([t for t, _ in self.data.values()])

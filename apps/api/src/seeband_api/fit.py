@@ -19,6 +19,7 @@ from seeband_core.dos_mass import derived_masses
 from seeband_core.fit_engine import DEFAULT_BUDGET_S, DEFAULT_SEED, DEFAULT_STARTS, error_model
 from seeband_core.interpolation import in_fit_range
 from seeband_core.model_interface import (
+    BandParametersFrom,
     Bounds,
     FitAlgorithm,
     FitDiagnostics,
@@ -30,6 +31,7 @@ from seeband_core.model_interface import (
     ParameterStatus,
     Quantity,
 )
+from seeband_core.two_step_fit import TWO_STEP_REFUSAL, two_step_mode
 
 from seeband_api.errors import (
     INTERNAL_ERROR_CODE,
@@ -47,6 +49,8 @@ from seeband_api.fit_runner import (
 from seeband_api.fit_worker import run_fit
 from seeband_api.models import BoundsResponse
 from seeband_api.request_checks import (
+    KANE_MODEL,
+    KANE_PARABOLIC_MODEL,
     MAX_PARAMETERS,
     THREE_BAND_MODEL,
     BandInputs,
@@ -110,23 +114,35 @@ class FitApiRequest(BandInputs):
     `held` names fitted parameters to keep at their start values: the fit finds only the others.
     A name the mode does not fit, for the scattering type, or every fitted parameter, is refused.
 
-    SPB and explicit DPB fit with `verified-sequential-v2`, the default, or `fit-engine-v1`;
-    legacy DPB with the first only. Three bands, `model` `tpb` with `band_composition_v1`, fit
-    with `fit-engine-v1` only. The engine solves one
-    bounded least-squares problem over every quantity of the mode, each residual divided by the
-    stated error of its point. The error is relative by default, `relative_errors` (S 0.05,
-    rho 0.05, R_H 0.10 of the model's value, added in quadrature to an absolute floor: 1 µV/K for
-    S, 2 % of the largest |R_H|, and 1 % of the largest magnitude times ε); a quantity left out
-    takes its default. These errors are treated as independent on every point. With interpolated
-    data, `measured_points` gives each quantity's measured point count in the range, and the fit
-    counts the quantity as that many points. `error_scales` instead gives absolute errors in SI
-    units, for every quantity of the mode. The engine refines the researcher's start and `starts`
-    Latin-hypercube points (default 8, seed `seed`, default 1) within one time budget of `budget_s`
-    seconds (default 150), and reports `budget_reached` with the best point reached when it runs
-    out. `accepted` records the error model, budget, starts and seed; `diagnostics.engine` holds
-    χ², χ²/dof, residual runs per quantity, the start counts, and other minima within the stated
-    Δχ². Other algorithms take none of these. A fit on the engine has no stability diagnostics.
-    """
+    SPB and explicit DPB fit with `verified-sequential-v2`, the default, or `fit-engine-v1`; legacy
+    DPB with the first only. Three bands, `model` `tpb` with `band_composition_v1`, fit with
+    `fit-engine-v1` only. The engine solves one bounded least-squares problem over every quantity of
+    the mode, each residual divided by the stated error of its point. The error is relative by
+    default, `relative_errors` (S 0.05, rho 0.05, R_H 0.10 of the model's value, added in quadrature
+    to an absolute floor: 1 µV/K for S, 2 % of the largest |R_H|, and 1 % of the largest magnitude
+    times ε); a quantity left out takes its default. These errors are treated as independent on
+    every point. With interpolated data, `measured_points` gives each quantity's measured point
+    count in the range, and the fit counts the quantity as that many points;
+    `verified-sequential-v2` takes it too, for its identifiability check and
+    `diagnostics.stated_errors`. `error_scales` instead gives absolute errors in SI units, for every
+    quantity of the mode. The engine refines the researcher's start and `starts` Latin-hypercube
+    points (default 8, seed `seed`, default 1) within one time budget of `budget_s` seconds (default
+    150), and reports `budget_reached` with the best point reached when it runs out. `accepted`
+    records the error model, budget, starts and seed; `diagnostics.engine` holds χ², χ²/dof,
+    residual runs per quantity, the start counts, other minima within the stated Δχ², and for each
+    band offset that is not fully identified the range of values within that Δχ² from its χ²
+    profile, which takes up to 20 s more of the budget. `band_parameters_from` `seebeck` fits an
+    S + ρ or S + ρ + R_H on the engine in two steps, in desktop SeeBand's order: S alone sets the
+    band parameters with every band scattering alike, and their statuses, errors and profiles come
+    from that step; then all quantities set the rest with those held. The band parameters are E_F
+    (SPB), m₂/m₁, the band offset and E_F (explicit DPB, with B = G = 1 and C = D in the S step),
+    E_F, the band offsets and mass ratios (TPB, with bᵢ = 1 and equal rᵢ), E_F and the Kane gap
+    (SKB), and E_F, the offset, the mass ratio and the Kane gap (Kane + parabolic, with b₂ = 1);
+    ionized impurities keep the start's weights, and held weights keep their value. Band masses
+    that only set n come from R_H. `joint`, the default, fits every quantity at once, and is the
+    only choice for other fits (S-only, legacy DPB, other algorithms). Other
+    algorithms take none of these but `measured_points`. A fit on the engine has no stability
+    diagnostics."""
 
     model_config = ConfigDict(
         json_schema_extra={
@@ -182,6 +198,7 @@ class FitApiRequest(BandInputs):
         Annotated[dict[Quantity, Annotated[int, Field(ge=1)]], *bounded(len(get_args(Quantity)))]
         | None
     ) = None
+    band_parameters_from: BandParametersFrom = "joint"
 
     @model_validator(mode="after")
     def _range_is_ordered(self) -> Self:
@@ -314,13 +331,15 @@ class FitIteration(BaseModel):
     type: Literal["iteration"] = "iteration"
     iteration: int
     parameters: dict[str, float | None]
-    # fit-engine-v1 only. Its events are the solver iterations that lower their stage's χ², so
-    # `iteration` counts all of them and skips. χ² compares only within a stage: "quick" is the
-    # screening pass on a subset of each quantity's points, "all" refines on every point, and
-    # "final" refines the best again with the errors taken from its own curves. A "result" event
-    # follows where the result differs from the last iteration, as rescoring, relabelling or a
-    # budget cut can make it; `done` holds the result in any case. `start` names the start an
-    # iteration refines, so a change of start is a jump between minima, not a step.
+    # fit-engine-v1 only. Its events are the solver iterations that lower their stage's χ², and
+    # others at most about 20 a second, of whichever start is being refined, so `iteration`
+    # counts all of them and skips, and χ² rises where a start worse than an earlier one begins.
+    # χ² compares only within a stage: "quick" is the screening pass on a subset of each
+    # quantity's points, "all" refines on every point, and "final" refines the best again with the
+    # errors taken from its own curves. A "result" event follows where the result differs from the
+    # last iteration, as rescoring, relabelling or a budget cut can make it; `done` holds the
+    # result in any case. `start` names the start an iteration refines, so a change of start is a
+    # jump between minima, not a step.
     chi2: float | None = None
     stage: Literal["quick", "all", "final", "result"] | None = None
     elapsed_s: float | None = None
@@ -435,16 +454,30 @@ def _check_bounds(body: FitApiRequest, fit_mode: FitMode) -> list[ErrorDetail]:
     magnitudes: tuple[str, ...] = ("A", "F")
     if body.explicit_settings() is not None:
         magnitudes = ("mass_ratio", "m1", "A", "F", "B", "G")
-    elif body.model == THREE_BAND_MODEL:
+    elif body.model in (THREE_BAND_MODEL, KANE_PARABOLIC_MODEL):
         # Every three-band parameter but the energies is a magnitude. Masses and amplitudes must
         # be positive, as the model has no result at 0; weights and crossover ratios may be 0.
         magnitudes = tuple(name for name in body.bounds if name not in _THREE_BAND_ENERGIES)
         for name in magnitudes:
-            if (name in ("A", "F") or "mass" in name) and body.bounds[name].lower == 0:
+            if (name in ("A", "F", "kane_gap_ev") or "mass" in name) and body.bounds[
+                name
+            ].lower == 0:
                 details.append(
                     invalid(
                         "nonpositive_bound",
                         "Use positive bounds for masses and amplitudes",
+                        ["bounds", name, "lower"],
+                    )
+                )
+    elif body.model == KANE_MODEL:
+        # The model has no result at A = 0 or E_K = 0; the mass and E_F keep their branch.
+        magnitudes = ("A", "kane_gap_ev")
+        for name in magnitudes:
+            if name in body.bounds and body.bounds[name].lower == 0:
+                details.append(
+                    invalid(
+                        "nonpositive_bound",
+                        "Use positive bounds for the amplitude and the Kane gap",
                         ["bounds", name, "lower"],
                     )
                 )
@@ -515,7 +548,7 @@ def _check_measurements(body: FitApiRequest, fit_mode: FitMode) -> list[ErrorDet
     ]
     details += [
         invalid("quantity_not_in_mode", "This mode does not use it", [field, quantity])
-        for field in ("error_scales", "relative_errors")
+        for field in ("error_scales", "relative_errors", "measured_points")
         for quantity in getattr(body, field) or {}
         if quantity not in fit_mode.quantities
     ]
@@ -601,6 +634,20 @@ def _to_core_request(body: FitApiRequest, max_points: int) -> tuple[str, FitRequ
         details.append(
             invalid("unsupported_algorithm", "Three bands use fit-engine-v1", ["algorithm"])
         )
+    elif body.model == KANE_PARABOLIC_MODEL and body.algorithm != "fit-engine-v1":
+        details.append(
+            invalid(
+                "unsupported_algorithm",
+                "Kane + parabolic bands use fit-engine-v1",
+                ["algorithm"],
+            )
+        )
+    elif body.model == KANE_MODEL and body.algorithm != "fit-engine-v1":
+        details.append(
+            invalid(
+                "unsupported_algorithm", "The single Kane band uses fit-engine-v1", ["algorithm"]
+            )
+        )
     elif (
         body.algorithm == "fit-engine-v1"
         and body.model == "dpb"
@@ -628,7 +675,6 @@ def _to_core_request(body: FitApiRequest, max_points: int) -> tuple[str, FitRequ
                 "budget_s",
                 "starts",
                 "seed",
-                "measured_points",
             )
             if getattr(body, name) is not None
         ]
@@ -651,6 +697,18 @@ def _to_core_request(body: FitApiRequest, max_points: int) -> tuple[str, FitRequ
                 for q in fit_mode.quantities
                 if q not in body.error_scales
             ]
+    if body.band_parameters_from == "seebeck" and not (
+        body.algorithm == "fit-engine-v1"
+        and (body.model != "dpb" or body.explicit_settings() is not None)
+        and two_step_mode(fit_mode.id)
+    ):
+        details.append(
+            invalid(
+                "unsupported_band_parameters_from",
+                TWO_STEP_REFUSAL,
+                ["band_parameters_from"],
+            )
+        )
     # The bounds depend on the scattering type, so this needs a valid one.
     if not scattering_details:
         details += _check_bounds(body, fit_mode)
@@ -693,6 +751,7 @@ def _to_core_request(body: FitApiRequest, max_points: int) -> tuple[str, FitRequ
         starts=body.starts,
         seed=body.seed,
         measured_points=body.measured_points,
+        band_parameters_from=body.band_parameters_from,
     )
 
 

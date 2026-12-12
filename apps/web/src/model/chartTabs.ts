@@ -193,9 +193,9 @@ export function compositionEdgesForTab(
   const values = parameterValues(mode, parameters[mode.id]);
   const second = values["b2.edge_offset_k"];
   const third = values["b3.edge_offset_k"];
-  return second === undefined || third === undefined
-    ? undefined
-    : [0, second, third];
+  if (second === undefined) return undefined;
+  // Kane + parabolic has two bands, so no band 3.
+  return third === undefined ? [0, second] : [0, second, third];
 }
 
 /** E_g for the line on μ, and for that tab only, so that other tabs do not follow its value. */

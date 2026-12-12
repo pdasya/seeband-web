@@ -1,0 +1,232 @@
+"""#284: one Kane band and one parabolic band, with a constant relative weight B as in DPB."""
+
+import dataclasses
+
+import numpy as np
+import pytest
+from seeband_core import kane_band
+from seeband_core.band_composition import (
+    BandComposition,
+    ParabolicBand,
+    UnsupportedCompositionError,
+    chemical_potentials,
+    composition_curves,
+)
+from seeband_core.kane_model import GAP_BELOW_BIPOLAR_LIMIT
+from seeband_core.kane_parabolic_model import (
+    UNCONFIRMED_WEIGHT,
+    KaneParabolicModel,
+    composition_from,
+)
+from seeband_core.model_interface import BandStructure, CurveRequest, FitRequest, Measurement
+from seeband_core.model_registry import _check
+from seeband_core.three_band_model import composition_from as three_band_composition
+
+MODEL = KaneParabolicModel()
+KEYS = ("seebeck_v_per_k", "resistivity_ohm_m", "hall_m3_per_c")
+T = np.linspace(50.0, 800.0, 30)
+
+
+def _two_bands(gap_ev: float, kane_first: bool) -> BandComposition:
+    b1 = ParabolicBand("b1", "vb", 2, kane_gap_ev=gap_ev if kane_first else 0.0)
+    b2 = ParabolicBand(
+        "b2",
+        "cb",
+        1,
+        edge_offset_k=2500.0,
+        mass_ratio=0.7,
+        relative_weight=1.3,
+        kane_gap_ev=0.0 if kane_first else gap_ev,
+    )
+    return BandComposition((b1, b2), -300.0, 0.8)
+
+
+def test_the_description_passes_the_registry_checks_and_offers_acoustic_phonons_only():
+    description = MODEL.describe()
+    _check(description)
+    assert [m.id for m in description.fit_modes] == ["kpb_s", "kpb_s_rho", "kpb_s_rho_rh"]
+    roles = {m.id: {p.name: p.role for p in m.parameters} for m in description.fit_modes}
+    for mode in description.fit_modes:
+        assert mode.scattering in ((), ("acPh",)), mode.id
+    assert roles["kpb_s"]["b2.weight"] == "fixed"
+    assert roles["kpb_s_rho"]["b2.weight"] == "fitted"
+    assert roles["kpb_s_rho"]["b1.mass_me"] == "fixed"
+    assert roles["kpb_s_rho_rh"]["b1.mass_me"] == "fitted"
+    weight = next(p for p in description.fit_mode("kpb_s_rho").parameters if p.name == "b2.weight")
+    assert (weight.fit_bounds.lower, weight.fit_bounds.upper) == (0.1, 10)
+    gap = next(p for p in description.fit_mode("kpb_s").parameters if p.name == "kane_gap_ev")
+    assert gap.held_by_default
+
+
+@pytest.mark.parametrize("kane_first", [True, False])
+@pytest.mark.parametrize("mode", ["s", "s_rho", "s_rho_hall"])
+def test_an_infinite_kane_gap_gives_the_parabolic_composition(kane_first, mode):
+    parabolic = composition_curves(_two_bands(0.0, kane_first), T, "acPh", mode, 4e4)
+    infinite = composition_curves(_two_bands(1e9, kane_first), T, "acPh", mode, 4e4)
+    finite = composition_curves(_two_bands(0.2, kane_first), T, "acPh", mode, 4e4)
+    for key in parabolic:
+        np.testing.assert_allclose(infinite[key], parabolic[key], rtol=1e-7, err_msg=key)
+    # A finite gap is not a parabolic band: the test above can fail.
+    assert np.max(np.abs(finite["seebeck_v_per_k"] - parabolic["seebeck_v_per_k"])) > 1e-6
+
+
+@pytest.mark.parametrize("band_type, sign", [("cb", 1.0), ("vb", -1.0)])
+def test_one_kane_band_in_the_composition_is_the_single_kane_band(band_type, sign):
+    composition = BandComposition(
+        (ParabolicBand("b1", band_type, 1, kane_gap_ev=0.25),), sign * 600.0, 0.4
+    )
+    found = composition_curves(composition, T, "acPh", "s_rho_hall", 3e4)
+    single = kane_band.curves(
+        T,
+        {"band_mass": sign * 0.4, "fermi_energy": sign * 600.0, "kane_gap_ev": 0.25, "A": 3e4},
+    )
+    for key in KEYS:
+        np.testing.assert_allclose(found[key], single[key], rtol=1e-10, err_msg=key)
+
+
+def test_the_fast_chemical_potential_agrees_with_the_exact_solve():
+    composition = _two_bands(0.2, kane_first=True)
+    fast = chemical_potentials(composition, T, fast=True)
+    exact = chemical_potentials(composition, T)
+    np.testing.assert_allclose(fast.mu_k, exact.mu_k, atol=1e-8)
+
+
+def test_a_kane_band_takes_acoustic_phonons_only_and_one_kane_band_at_most():
+    composition = _two_bands(0.2, kane_first=True)
+    with pytest.raises(UnsupportedCompositionError):
+        composition_curves(composition, T, "dis", "s_rho", 4e4)
+    with pytest.raises(ValueError):
+        BandComposition(
+            (
+                ParabolicBand("b1", "vb", 1, kane_gap_ev=0.2),
+                ParabolicBand("b2", "cb", 1, edge_offset_k=500.0, kane_gap_ev=0.3),
+            ),
+            -100.0,
+            0.5,
+        )
+
+
+def test_the_band_structure_needs_one_kane_and_one_parabolic_band():
+    values = {
+        "fermi_energy": -300.0,
+        "b2.edge_offset_k": 800.0,
+        "b1.mass_me": 0.3,
+        "b2.mass_ratio": 2.0,
+        "kane_gap_ev": 0.3,
+        "A": 4e4,
+    }
+    for structure in (
+        None,
+        BandStructure(("vb", "cb"), (1, 1)),
+        BandStructure(("vb", "cb"), (1, 1), ("kane", "kane")),
+        BandStructure(("vb",), (1,), ("kane",)),
+    ):
+        with pytest.raises(ValueError):
+            composition_from(structure, values)
+    found = composition_from(BandStructure(("vb", "cb"), (1, 2), ("parabolic", "kane")), values)
+    assert [band.kane for band in found.bands] == [False, True]
+    with pytest.raises(ValueError, match="parabolic only"):
+        three_band_composition(
+            BandStructure(("vb", "cb", "vb"), (1, 1, 1), ("kane", "parabolic", "parabolic")),
+            values | {"b3.edge_offset_k": -200.0, "b3.mass_ratio": 1.0},
+        )
+
+
+def test_every_result_says_the_weight_is_unconfirmed():
+    request = CurveRequest(
+        "kpb_s_rho",
+        {
+            "fermi_energy": -600.0,
+            "b2.edge_offset_k": -900.0,
+            "b1.mass_me": 0.25,
+            "b2.mass_ratio": 4.0,
+            "b2.weight": 0.8,
+            "kane_gap_ev": 0.3,
+            "A": 5e4,
+        },
+        100.0,
+        800.0,
+        15,
+        "acPh",
+        "measured",
+        band_structure=BandStructure(("vb", "vb"), (1, 4), ("kane", "parabolic")),
+    )
+    result = MODEL.calculate(request)
+    assert UNCONFIRMED_WEIGHT in result.known_issues
+    assert GAP_BELOW_BIPOLAR_LIMIT in result.known_issues  # 0.3 eV < 10 k_B·800 K
+    assert np.isfinite(result.curves["resistivity_ohm_m"]).all()
+    wide = dataclasses.replace(request, parameters=request.parameters | {"kane_gap_ev": 1.0})
+    assert GAP_BELOW_BIPOLAR_LIMIT not in MODEL.calculate(wide).known_issues
+
+
+def test_the_joint_fit_recovers_a_kane_valence_band_and_a_heavy_one():
+    structure = BandStructure(("vb", "vb"), (1, 4), ("kane", "parabolic"))
+    truth = {
+        "fermi_energy": -1200.0,
+        "b2.edge_offset_k": -1500.0,
+        "b1.mass_me": 0.25,
+        "b2.mass_ratio": 4.0,
+        "b2.weight": 0.8,
+        "kane_gap_ev": 0.3,
+        "A": 5e4,
+    }
+    temperatures = np.linspace(100.0, 800.0, 20)
+    values = MODEL.measured_values(
+        "kpb_s_rho_rh", truth, temperatures, "acPh", structure, ("seebeck", "resistivity", "hall")
+    )
+    fit_mode = MODEL.describe().fit_mode("kpb_s_rho_rh")
+    bounds = {
+        s.name: s.fit_bounds
+        for s in fit_mode.parameters
+        if s.role == "fitted" and s.name != "kane_gap_ev"
+    }
+    start = truth | {
+        "fermi_energy": -900.0,
+        "b2.edge_offset_k": -1200.0,
+        "b1.mass_me": 0.4,
+        "b2.mass_ratio": 2.5,
+        "b2.weight": 1.0,
+        "A": 4e4,
+    }
+    result = MODEL.fit(
+        FitRequest(
+            "kpb_s_rho_rh",
+            {q: Measurement(temperatures, v) for q, v in values.items()},
+            start,
+            bounds=bounds,
+            scattering="acPh",
+            held=frozenset({"kane_gap_ev"}),
+            algorithm="fit-engine-v1",
+            band_structure=structure,
+            starts=0,
+            budget_s=120.0,
+        )
+    )
+    assert result.status == "converged", result.message
+    for name in bounds:
+        assert result.parameters[name] == pytest.approx(truth[name], rel=1e-4), name
+    assert result.parameter_status["kane_gap_ev"] == "held"
+
+
+@pytest.mark.parametrize("gap_ev", [0.3, 0.0])
+def test_a_wide_gap_intrinsic_composition_takes_the_fast_solve(gap_ev, monkeypatch):
+    # n and p both underflow at 10 K across a 20000 K gap; the fast solve must still certify its
+    # root (in logs) rather than fall back to the slow one at every temperature.
+    composition = BandComposition(
+        (
+            ParabolicBand("b1", "vb", 1, kane_gap_ev=gap_ev),
+            ParabolicBand("b2", "cb", 1, edge_offset_k=20000.0, mass_ratio=1.5),
+        ),
+        10000.0,
+        0.3,
+    )
+    temperatures = np.linspace(10.0, 600.0, 200)
+    exact = chemical_potentials(composition, temperatures)
+    from seeband_core import band_composition
+
+    def no_fallback(self):
+        raise AssertionError("the fast solve fell back")
+
+    monkeypatch.setattr(band_composition._ChargeBalance, "solve", no_fallback)
+    fast = chemical_potentials(composition, temperatures, fast=True)
+    np.testing.assert_allclose(fast.mu_k, exact.mu_k, atol=1e-8)

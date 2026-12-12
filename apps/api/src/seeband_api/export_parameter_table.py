@@ -26,6 +26,8 @@ MODELS: tuple[tuple[str, Parameterization], ...] = (
     ("spb", "explicit_fermi_v1"),
     ("dpb", "explicit_fermi_v1"),
     ("tpb", "band_composition_v1"),
+    ("skb", "explicit_fermi_v1"),
+    ("kpb", "band_composition_v1"),
 )
 
 

@@ -52,10 +52,12 @@ def test_lists_both_models_and_all_modes(response: Any) -> None:
     assert [(model["id"], model["name"]) for model in models] == [
         ("spb", "Single parabolic band"),
         ("dpb", "Double parabolic band"),
+        ("skb", "Single Kane band"),
     ]
     assert [[mode["id"] for mode in model["fit_modes"]] for model in models] == [
         ["spb_s", "spb_s_rho", "spb_s_rho_rh"],
         ["dpb_s", "dpb_s_rho", "dpb_s_rho_rh"],
+        ["skb_s", "skb_s_rho", "skb_s_rho_rh"],
     ]
     assert models[0]["default_min_temperature_k"] == 50
     assert models[0]["default_max_temperature_k"] == 800
@@ -112,6 +114,8 @@ def test_mixed_parameters_are_specific_to_resistivity_modes(
     modes: dict[str, dict[str, Any]],
 ) -> None:
     for mode in modes.values():
+        if mode["id"].startswith("skb"):
+            continue  # Acoustic phonons only (#283).
         expected = (
             set()
             if mode["id"].endswith("_s")
@@ -154,7 +158,7 @@ def test_core_range_divides_as_the_desktop_does() -> None:
 
 
 def test_bounds_are_given_or_left_out(modes: dict[str, dict[str, Any]]) -> None:
-    assert _parameter(modes["dpb_s_rho_rh"], "A")["fit_bounds"] == {"lower": 0, "upper": 1000000}
+    assert _parameter(modes["dpb_s_rho_rh"], "A")["fit_bounds"] == {"lower": 0.1, "upper": 1e7}
 
     fixed = _parameter(modes["spb_s"], "band_mass")
     assert fixed["role"] == "fixed"
@@ -183,8 +187,9 @@ def test_p6_removes_only_the_s_only_degeneracy_warning(modes: dict[str, dict[str
 def test_every_field_matches_the_registry(response: Any) -> None:
     """The values are checked in the core, so this checks that the route carries all of them."""
     models = response.json()["models"]
-    # Three bands are listed only for band_composition_v1, which test_three_band_api.py checks.
-    descriptions = [d for d in registry.descriptions() if d.id != "tpb"]
+    # Band compositions are listed only for band_composition_v1, which test_three_band_api.py
+    # and test_kane_parabolic_api.py check.
+    descriptions = [d for d in registry.descriptions() if d.id not in ("tpb", "kpb")]
 
     assert [model["id"] for model in models] == [description.id for description in descriptions]
     for model, description in zip(models, descriptions, strict=True):
@@ -341,6 +346,11 @@ def test_response_matches_the_contract_snapshot(response: Any) -> None:
     media = contract["paths"]["/api/models"]["get"]["responses"]["200"]["content"]
 
     assert response.json() == media["application/json"]["examples"]["registry"]["value"]
+    three_bands = TestClient(create_app()).get(
+        "/api/models", params={"parameterization": "band_composition_v1"}
+    )
+    examples = media["application/json"]["examples"]
+    assert three_bands.json() == examples["band_composition"]["value"]
 
 
 def _made_up_description() -> ModelDescription:

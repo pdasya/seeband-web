@@ -7,9 +7,31 @@ type Schemas = components["schemas"];
 export type ModelDescription = Schemas["ModelResponse"];
 export type FitModeDescription = Schemas["FitModeResponse"];
 
+/** The parameters a mode starts with held, such as SKB's Kane gap, before any choice of the user. */
+export function defaultHeld(mode: FitModeDescription): string[] {
+  return mode.parameters
+    .filter((parameter) => parameter.held_by_default === true)
+    .map(({ name }) => name);
+}
+
+/** The held parameters of a mode: the user's choice, or the description's defaults before one. */
+export function heldOf(
+  held: Readonly<Record<string, readonly string[]>>,
+  mode: FitModeDescription,
+): readonly string[] {
+  return held[mode.id] ?? defaultHeld(mode);
+}
+
 /** The short name the app shows for a model, such as SPB or TPB. */
-export function modelLabel(id: string): string {
-  const known: Record<string, string> = STRINGS.model.modelLabels;
+/** A model's short name; Kane + parabolic names its bands in order, so the Kane one shows. */
+export function modelLabel(
+  id: string,
+  bands?: readonly { shape?: "parabolic" | "kane" }[],
+): string {
+  const labels = STRINGS.model.modelLabels;
+  if (id === "kpb" && bands?.length === 2 && bands[1]?.shape === "kane")
+    return labels.kpbKaneSecond;
+  const known: Record<string, string> = labels;
   return known[id] ?? id.toUpperCase();
 }
 

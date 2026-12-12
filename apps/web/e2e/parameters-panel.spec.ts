@@ -1,3 +1,4 @@
+import { bands } from "./support/bands";
 import { expect, test, type Page } from "@playwright/test";
 
 import { serveModels } from "./support/models";
@@ -49,16 +50,16 @@ test("starts with the mode's parameters, defaults and ranges", async ({
   await expect(field(page, "EF")).toHaveValue("-0,01");
   await expect(field(page, "A")).toHaveValue("40000");
   await expect(field(page, "B")).toHaveValue("1");
-  // ±3000 K.
+  // The legacy E_F fit bounds, ±0.3 eV (±3481.35 K), which the slider follows.
   await expect(slider(page, "EF")).toHaveAttribute(
     "aria-valuemin",
-    "-0.25851999786435537",
+    "-0.2999995315216912",
   );
   await expect(slider(page, "EF")).toHaveAttribute(
     "aria-valuemax",
-    "0.25851999786435537",
+    "0.2999995315216912",
   );
-  await expect(page.getByText("-0,26", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("-0,3", { exact: true }).first()).toBeVisible();
   await expect(field(page, "EF")).toHaveAccessibleDescription(
     "Fermi energy at T = 0, in eV",
   );
@@ -112,7 +113,7 @@ test("the SPB mass spans both signs, and is marked as not fitted", async ({
   page,
 }) => {
   await open(page);
-  await choose(page, "SPB");
+  await bands(page, 1);
 
   await expect(field(page, "m*/mₑ")).toHaveValue("1,01");
   const panel = page
@@ -158,8 +159,8 @@ test("a typed value counts on leaving the field, and moves the slider", async ({
   await expect(field(page, "Eg")).toHaveValue("0,12");
 });
 
-// Beyond ±0,26 eV, the range of ±3000 K as it shows.
-for (const typed of ["0,27", "-0,27", "", "abc", "1,2,3"]) {
+// Beyond ±1,03 eV, the fit bounds of ±12000 K as they show.
+for (const typed of ["1,04", "-1,04", "", "abc", "1,2,3"]) {
   test(`"${typed}" is refused, says why, and keeps the last value`, async ({
     page,
   }) => {
@@ -172,7 +173,7 @@ for (const typed of ["0,27", "-0,27", "", "abc", "1,2,3"]) {
 
     await expect(field(page, "Eg")).toHaveAttribute("aria-invalid", "true");
     await expect(page.getByRole("alert")).toContainText(
-      "Eg: enter a number from -0,26 to 0,26",
+      "Eg: enter a number from -1,03 to 1,03",
     );
     expect(await stored(page, "dpb_s_rho")).toEqual({
       band_gap: 580.225906078,
@@ -203,8 +204,8 @@ test("numbers show a decimal comma, and take a comma or a point", async ({
   await open(page);
 
   await expect(field(page, "m₂/m₁")).toHaveValue("1,01");
-  await expect(page.getByText("0,9", { exact: true })).toBeVisible();
-  await expect(page.getByText("1,1", { exact: true })).toBeVisible();
+  // Eg's slider ends at its fit bound of 12000 K.
+  await expect(page.getByText("1,03", { exact: true })).toBeVisible();
 
   await field(page, "Eg").fill("0,12");
   await field(page, "Eg").blur();
@@ -224,13 +225,13 @@ test("a message about a number is tied to its field", async ({ page }) => {
   await field(page, "EF").blur();
 
   await expect(field(page, "EF")).toHaveAccessibleDescription(
-    /Fermi energy.*enter a number from -0,26 to 0,26/,
+    /Fermi energy.*enter a number from -0,3 to 0,3/,
   );
 });
 
 test("ionized amplitude controls retain their values", async ({ page }) => {
   await open(page);
-  await choose(page, "SPB");
+  await bands(page, 1);
   await choose(page, "S + ρ");
   await chooseScattering(page, /Ionized impurities/);
   await field(page, "A").fill("42000");
@@ -255,10 +256,11 @@ test("the keyboard moves by the description's step", async ({ page }) => {
   await slider(page, "A").press("Shift+PageUp");
   await expect(field(page, "A")).toHaveValue("49000");
   await slider(page, "A").press("PageDown");
+  // The ends are the fit bounds, 0.1 to 10⁷ S/m.
   await slider(page, "A").press("Home");
-  await expect(field(page, "A")).toHaveValue("0");
+  await expect(field(page, "A")).toHaveValue("0,1");
   await slider(page, "A").press("End");
-  await expect(field(page, "A")).toHaveValue("1000000");
+  await expect(field(page, "A")).toHaveValue("10000000");
 });
 
 test("a value between steps stays, and a step moves on from it", async ({
@@ -299,11 +301,12 @@ test("dragging moves by whole control units, not by the step", async ({
 
   await page.mouse.click(box.x + box.width * 0.4, box.y + box.height / 2);
 
-  // With its step of 1 as a grid, only 0.5, 1.5 and so on could be reached.
+  // About 4.06 over the fit bounds of 0.1 to 10. With its step of 1 as a grid, only 0.1, 1.1 and
+  // so on could be reached.
   const value = Number((await field(page, "G").inputValue()).replace(",", "."));
-  expect(value).not.toBe(1);
-  expect(value).toBeGreaterThan(1);
-  expect(value).toBeLessThan(1.2);
+  expect(value).not.toBe(4.1);
+  expect(value).toBeGreaterThan(3.9);
+  expect(value).toBeLessThan(4.09);
   expect(value * 100).toBeCloseTo(Math.round(value * 100), 6);
 });
 
@@ -322,7 +325,7 @@ test("values follow to another fit mode and model, by parameter", async ({
   page,
 }) => {
   await open(page);
-  await choose(page, "SPB");
+  await bands(page, 1);
   await field(page, "EF").fill("0,06");
   await field(page, "EF").blur();
 
@@ -333,13 +336,13 @@ test("values follow to another fit mode and model, by parameter", async ({
   await field(page, "EF").fill("0,05");
   await field(page, "EF").blur();
 
-  await choose(page, "DPB");
+  await bands(page, 2);
   await expect(field(page, "EF")).toHaveValue("0,05");
   await expect(field(page, "m₂/m₁")).toHaveValue("1,01");
   await field(page, "EF").fill("0,04");
   await field(page, "EF").blur();
 
-  await choose(page, "SPB");
+  await bands(page, 1);
   await expect(field(page, "EF")).toHaveValue("0,04");
 });
 
@@ -446,12 +449,12 @@ test("a change of model says what it took along, and that E_F counts from anothe
   page,
 }) => {
   await open(page);
-  await choose(page, "SPB");
+  await bands(page, 1);
 
   await expect(
     page.getByRole("status").filter({ hasText: "taken from DPB" }),
   ).toHaveText(
-    "EF taken from DPB, with any bounds and holds. EF counts from the band edge in SPB and from the top of band 1 in DPB, so check it.",
+    "EF taken from DPB, with any bounds and holds. EF counts from the band edge in SPB and SKB and from the top of band 1 in DPB, so check it.",
   );
   await choose(page, "S + ρ");
   await expect(page.getByText(/taken from DPB/)).toHaveCount(0);

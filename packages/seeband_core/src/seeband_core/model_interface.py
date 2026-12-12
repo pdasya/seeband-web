@@ -12,6 +12,8 @@ from typing import Literal, Protocol, get_args, runtime_checkable
 import numpy as np
 
 Quantity = Literal["seebeck", "resistivity", "hall"]
+# Where an S + ρ (+ R_H) fit on the engine takes its band parameters from (`FitRequest`).
+BandParametersFrom = Literal["joint", "seebeck"]
 ParameterRole = Literal["fitted", "fixed"]
 CurveKind = Literal[
     "measured",
@@ -102,6 +104,10 @@ class ParameterSpec:
     `exploration_by_branch`, it bounds the magnitude, on the branch of the start value's sign, as a
     fit keeps a signed mass on that branch. For a fixed parameter it is the range a typed value may
     take beyond the control's.
+
+    `held_by_default` asks a client to start a fitted parameter held at its value, which the
+    researcher may free, such as SKB's Kane gap: a known input of the material more often than a
+    quantity transport determines.
     """
 
     name: str
@@ -120,6 +126,7 @@ class ParameterSpec:
     display_unit: str | None = None
     display_factor: float = 1.0
     display_step: float | None = None
+    held_by_default: bool = False
 
     @property
     def shown_unit(self) -> str:
@@ -332,15 +339,21 @@ class BandStructure:
     """The fixed structure of an explicit multiband model: one type and valley count per band.
 
     Band i of the model's parameters is entry i here. Types are "vb" or "cb"; valley counts are
-    positive integers excluding spin. A fit never changes either.
+    positive integers excluding spin; shapes are "parabolic" or "kane". A fit changes none.
     """
 
     types: tuple[str, ...]
     valleys: tuple[int, ...]
+    # Each band's shape, "parabolic" or "kane"; empty means every band is parabolic.
+    shapes: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if len(self.types) != len(self.valleys):
             raise ValueError("Band structure needs one type and one valley count per band")
+        if self.shapes and len(self.shapes) != len(self.types):
+            raise ValueError("Band structure needs one shape per band, or none")
+        if any(shape not in ("parabolic", "kane") for shape in self.shapes):
+            raise ValueError("Band shapes are parabolic or kane")
         if any(t not in ("vb", "cb") for t in self.types):
             raise ValueError("Band types are vb or cb")
         if any(isinstance(n, bool) or not isinstance(n, int) or n < 1 for n in self.valleys):
@@ -421,7 +434,13 @@ class FitRequest:
     `relative_errors`, `budget_s`, `starts` and `seed` are for `fit-engine-v1` only: the relative
     error ε of each quantity (a quantity left out takes its default, see `fit_engine`), the time
     budget shared by all starts in seconds, the number of Latin-hypercube starts and their seed.
-    None takes the engine's defaults. `measured_points` gives, for interpolated data, how many
+    None takes the engine's defaults. `band_parameters_from` "seebeck" fits S + ρ or
+    S + ρ + R_H on the engine in two steps, in desktop SeeBand's order: S alone sets the band
+    parameters (`two_step_fit.band_parameters`: E_F, band offsets, mass ratios, the Kane gap) with
+    every band scattering alike, then all quantities set the rest with those held
+    (`two_step_fit.fit_in_two_steps`); "joint" fits every quantity at once. Other fits (S-only,
+    legacy DPB, other algorithms) take "joint" only.
+    `measured_points` gives, for interpolated data, how many
     measured points each quantity has in the fit range: the fit then counts that quantity as that
     many points, not as the interpolated ones, which are not independent measurements.
     """
@@ -444,6 +463,7 @@ class FitRequest:
     starts: int | None = None
     seed: int | None = None
     measured_points: Mapping[Quantity, int] | None = None
+    band_parameters_from: BandParametersFrom = "joint"
 
 
 @dataclass(frozen=True)
@@ -461,6 +481,10 @@ IdentificationReason = Literal[
     "error_above_half_bound_width",
     "correlation_above_0_99",
     "no_derivative",
+    "band_unseen",
+    "band_probe_failed",
+    "partner_at_bound",
+    "partner_loose_at_bound",
 ]
 NoiseModel = Literal["residual_rms_per_quantity", "stated_errors_scaled_by_residuals"]
 
@@ -483,6 +507,25 @@ class ParameterIdentifiability:
 
 
 @dataclass(frozen=True)
+class TemperatureRange:
+    """What the points of one temperature range contribute at a fit result.
+
+    `lower_k` and `upper_k` bound the range, both included at the ends of the data, lower included
+    otherwise. `points` counts every quantity's points in it. `information_share` is its share of
+    the fit's information, the sum of its points' leverages over the number of parameters assessed.
+    `error_growth` is, for each assessed parameter, its standard error with the range's points left
+    out over its standard error with them, under the same noise levels; None where leaving them out
+    leaves the parameters undetermined. Like the standard errors, these are local and conditional.
+    """
+
+    lower_k: float
+    upper_k: float
+    points: int
+    information_share: float
+    error_growth: Mapping[str, float | None]
+
+
+@dataclass(frozen=True)
 class Identifiability:
     """Local identifiability at a fit result; see `seeband_core.identifiability`.
 
@@ -490,7 +533,8 @@ class Identifiability:
     bound. `singular_values` are those of the full column-scaled, standardised Jacobian, largest
     first. `correlations` is over the parameters left after the rank test, in `assessed` order, and
     is empty when there are fewer than two. `noise` is the standard deviation of each quantity, in
-    its core unit.
+    its core unit, under `residual_rms_per_quantity`; under `stated_errors_scaled_by_residuals` it
+    is the dimensionless factor (at least 1) on that quantity's stated errors.
     """
 
     parameters: tuple[str, ...]
@@ -502,6 +546,9 @@ class Identifiability:
     assessed: tuple[str, ...]
     correlations: tuple[tuple[float, ...], ...]
     by_parameter: Mapping[str, ParameterIdentifiability]
+    # Which temperatures determine each assessed parameter, lowest range first; empty where no
+    # temperatures were given or nothing was assessed.
+    by_temperature: tuple[TemperatureRange, ...] = ()
 
     @property
     def weakly_identified(self) -> tuple[str, ...]:
@@ -535,6 +582,9 @@ class FitDiagnostics:
     held, by more than the stationarity tolerance. The fit stopped where the bound holds it, a
     conditional stage optimum, not necessarily the best fit inside the bounds. Other stages can
     get worse past the bound, and with noisy data noise alone can make a bound active.
+
+    `stated_errors` is χ² under the documented default errors for a verified fit that ended at
+    curves it could calculate (see `StatedErrorChi2`); None for the engine, which reports its own.
     """
 
     termination: str
@@ -550,6 +600,35 @@ class FitDiagnostics:
     identifiability: Identifiability | None = None
     bound_limited: tuple[str, ...] = ()
     engine: "EngineReport | None" = None
+    stated_errors: "StatedErrorChi2 | None" = None
+
+
+@dataclass(frozen=True)
+class StatedErrorChi2:
+    """χ² of a verified fit's returned curves under the documented default errors.
+
+    The verified method minimises its own stage objectives, not this χ²; it is reported so that its
+    results can be judged on the same scale as `fit-engine-v1`'s. `errors` holds ε of each quantity
+    and `error_floors` the absolute floor a in SI units, with σ² = (ε·y)² + a² (`fit_engine.
+    error_model`). σ is taken from the measured value y, not from the curve as the engine does
+    after its fit: a curve far from the data would otherwise widen its own errors, capping each
+    point near (1/ε)². The errors are treated as independent on every point. A ρ or R_H measured
+    as 0 at every point has no error scale and is left out of every other field; `left_out` names
+    it. `points_counted` holds each quantity's points as counted: with interpolated data and
+    `FitRequest.measured_points`, min(n, m) of n interpolated points from m measured ones, each
+    residual weighing m/n in χ² as in the engine. `dof` is the number of points counted less the
+    number of fitted parameters, including any at a bound; `reduced_chi2` is None without degrees
+    of freedom.
+    """
+
+    errors: Mapping[Quantity, float]
+    error_floors: Mapping[Quantity, float]
+    chi2: float
+    dof: int
+    reduced_chi2: float | None
+    chi2_by_quantity: Mapping[Quantity, float]
+    left_out: tuple[Quantity, ...] = ()
+    points_counted: Mapping[Quantity, int] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -579,6 +658,37 @@ class FitAlternative:
     start: str
 
 
+ProfileLimit = Literal["chi2", "bound", "domain", "budget"]
+
+
+@dataclass(frozen=True)
+class ProfileRange:
+    """The values of one parameter that the data allow, from its χ² profile: the parameter held at
+    each value of `points` and every other free parameter refitted there, χ² under the error model
+    of the best solution. `lower` and `upper` are the furthest values on each side of the best
+    whose χ² stays within `threshold` (the report's `delta_chi2`) of the best. Each side's limit
+    says why it ends: `chi2` where χ² rises past the threshold; `bound` at the parameter's bound,
+    or at 0 for two bands of one type with equal valleys, whose other side is the same fit
+    relabelled, with χ² still within it, so the data allow more than the bound lets the fit reach;
+    `domain` where the model has no result further out and `budget` where the time for the profile
+    ran out, so the scan stopped there and says nothing of what lies beyond.
+    `points` holds each value held and its χ², in core units, in increasing value. Each side
+    steps out from the furthest of the best and the alternatives within the threshold, refitting
+    from the previous point, so it can miss a lower minimum elsewhere: its range is the least the
+    data allow, not the most. Between the best and such an alternative it is not scanned, so the
+    range can include values there that are not within the threshold, as a span between minima
+    does. `lower_chi2` is the lowest χ²
+    the profile met, which is below the best's only where the search missed that point."""
+
+    lower: float
+    upper: float
+    lower_limit: ProfileLimit
+    upper_limit: ProfileLimit
+    threshold: float
+    points: tuple[tuple[float, float], ...]
+    lower_chi2: float
+
+
 @dataclass(frozen=True)
 class EngineReport:
     """What `fit-engine-v1` did, so that a run can be repeated exactly and judged.
@@ -600,7 +710,14 @@ class EngineReport:
     point. An alternative with status `not_refined` is a coarse minimum evaluated on every point but
     not refined there; refining could only lower its χ². `span_between_minima` gives, for each
     parameter in `varies_between_minima`, the range over the best and the alternatives, in place of
-    its standard error, which `parameter_errors` then leaves out.
+    its standard error, which `parameter_errors` then leaves out. `profiles` gives, for each band
+    offset that is not fully identified, the range of values the data allow (`ProfileRange`).
+    `band_parameters_from` "seebeck" says the band parameters came from S, in a two-step fit: an
+    S step (band parameters free, every band scattering alike) and then a step on all of the
+    mode's quantities (the others free, the band parameters held). `seebeck_step` is the S step's
+    report and `profiles` its band-offset profiles, conditional on equal scattering; χ²,
+    alternatives and errors here are the second step's, conditional on the band parameters named
+    in `conditional_on`.
     """
 
     error_model: Literal["relative", "absolute"]
@@ -628,6 +745,10 @@ class EngineReport:
     sigma_from: Literal["model", "stated"] = "stated"
     multistart_incomplete: bool = False
     refinements_outside_domain: int = 0
+    profiles: Mapping[str, ProfileRange] = field(default_factory=dict)
+    band_parameters_from: BandParametersFrom = "joint"
+    seebeck_step: "EngineReport | None" = None
+    conditional_on: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -716,7 +837,8 @@ class Model(Protocol):
         """Run a fit. The callback is apart from the request, which stays picklable for a worker.
 
         The callback runs once per iteration of an iterative mode (on fit-engine-v1, once per
-        iteration that lowers its stage's χ²), and never for a single-pass mode. An error it raises
+        iteration that lowers its stage's χ², and for others at most about 20 times a second), and
+        never for a single-pass mode. An error it raises
         other than `FitStopped` reaches the caller; on fit-engine-v1 that one does too.
         """
         ...

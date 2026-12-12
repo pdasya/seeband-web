@@ -290,6 +290,7 @@
           "calc_scale": 1,
           "fit_start_source": ["seeband.py:4892"],
           "calc_source": ["seeband.py:3526"],
+          "web_fit_bounds": { "lower": 0.1, "upper": 1e7, "reason": "D33" },
           "default_fit_bounds": {
             "lower": 1,
             "upper": 10000000.0,
@@ -368,6 +369,11 @@
           "calc_scale": 1,
           "fit_start_source": ["seeband.py:4892"],
           "calc_source": ["seeband.py:3526"],
+          "web_fit_bounds": {
+            "lower": 0.0003,
+            "upper": 100000,
+            "reason": "D33"
+          },
           "default_fit_bounds": {
             "lower": 1,
             "upper": 10000000.0,
@@ -461,7 +467,7 @@
             "upper": 300,
             "source": ["seeband.py:4931"]
           },
-          "web_fit_bounds": { "lower": -3, "upper": 3, "reason": "D3" },
+          "web_fit_bounds": { "lower": -100, "upper": 100, "reason": "D35" },
           "bounds_origin": "slider_range",
           "editable": true,
           "edit_source": ["seeband.py:4487"],
@@ -540,6 +546,7 @@
           "calc_scale": 1,
           "fit_start_source": ["seeband.py:4927"],
           "calc_source": ["seeband.py:3558"],
+          "web_fit_bounds": { "lower": 0.1, "upper": 1e7, "reason": "D33" },
           "default_fit_bounds": {
             "lower": 1,
             "upper": 10000000.0,
@@ -618,6 +625,11 @@
           "calc_scale": 1,
           "fit_start_source": ["seeband.py:4927"],
           "calc_source": ["seeband.py:3558"],
+          "web_fit_bounds": {
+            "lower": 0.0003,
+            "upper": 100000,
+            "reason": "D33"
+          },
           "default_fit_bounds": {
             "lower": 1,
             "upper": 10000000.0,
@@ -734,6 +746,11 @@
             "upper": 3000,
             "source": ["seeband.py:4965", "seeband.py:4966"]
           },
+          "web_fit_bounds": {
+            "lower": -12000,
+            "upper": 12000,
+            "reason": "D33"
+          },
           "bounds_origin": "slider_range",
           "editable": true,
           "edit_source": ["seeband.py:4503"]
@@ -765,6 +782,11 @@
             "lower": -3000,
             "upper": 3000,
             "source": ["seeband.py:4965", "seeband.py:4966"]
+          },
+          "web_fit_bounds": {
+            "lower": -3481.35,
+            "upper": 3481.35,
+            "reason": "D33"
           },
           "bounds_origin": "slider_range",
           "editable": true,
@@ -879,6 +901,11 @@
             "upper": 3000,
             "source": ["seeband.py:5001", "seeband.py:5002"]
           },
+          "web_fit_bounds": {
+            "lower": -12000,
+            "upper": 12000,
+            "reason": "D33"
+          },
           "bounds_origin": "slider_range",
           "editable": true,
           "edit_source": ["seeband.py:4522"]
@@ -911,6 +938,11 @@
             "upper": 3000,
             "source": ["seeband.py:5001", "seeband.py:5002"]
           },
+          "web_fit_bounds": {
+            "lower": -3481.35,
+            "upper": 3481.35,
+            "reason": "D33"
+          },
           "bounds_origin": "slider_range",
           "editable": true,
           "edit_source": ["seeband.py:4525"]
@@ -938,6 +970,7 @@
           "calc_scale": 1,
           "fit_start_source": ["seeband.py:5003"],
           "calc_source": ["seeband.py:3622", "seeband.py:3623"],
+          "web_fit_bounds": { "lower": 0.1, "upper": 1e7, "reason": "D33" },
           "default_fit_bounds": {
             "lower": 0,
             "upper": 1000000.0,
@@ -970,6 +1003,7 @@
           "calc_scale": 0.01,
           "fit_start_source": ["seeband.py:5003"],
           "calc_source": ["seeband.py:3622", "seeband.py:3623"],
+          "web_fit_bounds": { "lower": 0.1, "upper": 10, "reason": "D33" },
           "default_fit_bounds": {
             "lower": 0.9,
             "upper": 1.1,
@@ -1094,6 +1128,11 @@
           "calc_scale": 1,
           "fit_start_source": ["seeband.py:5003"],
           "calc_source": ["seeband.py:3622", "seeband.py:3623"],
+          "web_fit_bounds": {
+            "lower": 0.0003,
+            "upper": 100000,
+            "reason": "D33"
+          },
           "default_fit_bounds": {
             "lower": 0,
             "upper": 100000.0,
@@ -1126,6 +1165,7 @@
           "calc_scale": 0.01,
           "fit_start_source": ["seeband.py:5003"],
           "calc_source": ["seeband.py:3622", "seeband.py:3623"],
+          "web_fit_bounds": { "lower": 0.1, "upper": 10, "reason": "D33" },
           "default_fit_bounds": {
             "lower": 0.5,
             "upper": 2,
@@ -1270,6 +1310,11 @@
             "upper": 3000,
             "source": ["seeband.py:5045", "seeband.py:5046"]
           },
+          "web_fit_bounds": {
+            "lower": -12000,
+            "upper": 12000,
+            "reason": "D33"
+          },
           "bounds_origin": "slider_range",
           "editable": true,
           "edit_source": ["seeband.py:4555"]
@@ -1302,6 +1347,11 @@
             "upper": 3000,
             "source": ["seeband.py:5045", "seeband.py:5046"]
           },
+          "web_fit_bounds": {
+            "lower": -3481.35,
+            "upper": 3481.35,
+            "reason": "D33"
+          },
           "bounds_origin": "slider_range",
           "editable": true,
           "edit_source": ["seeband.py:4558"]
@@ -1329,6 +1379,7 @@
           "calc_scale": 1,
           "fit_start_source": ["seeband.py:5047"],
           "calc_source": ["seeband.py:3667", "seeband.py:3668"],
+          "web_fit_bounds": { "lower": 0.1, "upper": 1e7, "reason": "D33" },
           "default_fit_bounds": {
             "lower": 0,
             "upper": 1000000.0,
@@ -1361,6 +1412,7 @@
           "calc_scale": 0.01,
           "fit_start_source": ["seeband.py:5047"],
           "calc_source": ["seeband.py:3667", "seeband.py:3668"],
+          "web_fit_bounds": { "lower": 0.1, "upper": 10, "reason": "D33" },
           "default_fit_bounds": {
             "lower": 0.9,
             "upper": 1.1,
@@ -1485,6 +1537,11 @@
           "calc_scale": 1,
           "fit_start_source": ["seeband.py:5047"],
           "calc_source": ["seeband.py:3667", "seeband.py:3668"],
+          "web_fit_bounds": {
+            "lower": 0.0003,
+            "upper": 100000,
+            "reason": "D33"
+          },
           "default_fit_bounds": {
             "lower": 0,
             "upper": 100000.0,
@@ -1517,11 +1574,7 @@
           "calc_scale": 0.01,
           "fit_start_source": ["seeband.py:5047"],
           "calc_source": ["seeband.py:3667", "seeband.py:3668"],
-          "web_fit_bounds": {
-            "lower": 0.5,
-            "upper": 2,
-            "reason": "D1"
-          },
+          "web_fit_bounds": { "lower": 0.1, "upper": 10, "reason": "D33" },
           "default_fit_bounds": {
             "lower": 50,
             "upper": 200,
@@ -1563,6 +1616,7 @@
             "upper": 10,
             "source": ["seeband.py:5050"]
           },
+          "web_fit_bounds": { "lower": 0.01, "upper": 100, "reason": "D35" },
           "bounds_origin": "slider_range",
           "editable": true,
           "edit_source": ["seeband.py:4565"],
@@ -1923,6 +1977,36 @@
         "seeband.py:1136",
         "seeband.py:1140"
       ]
+    },
+    {
+      "id": "D33",
+      "title": "Default fit bounds follow physical ranges",
+      "desktop": "DPB B is bounded to 0.9 to 1.1 and G, C, D to 0.5 to 2; A and F start at 0; SPB A and F reach 1e7; a one-branch mass reaches 0; the DPB gap and Fermi energy are bounded to -3000 to 3000 K.",
+      "web": "Defaults follow the physical range of each parameter: A 0.1 to 1e7 S/m and F 3e-4 to 1e5 S/(m K) in every model, DPB B and G 0.1 to 10 (this replaces D1's 0.5 to 2 for G), ionized explicit B from 1e-4, the legacy DPB gap -12000 to 12000 K, about ±1 eV, and the legacy DPB Fermi energy -3481.35 to 3481.35 K, ±0.3 eV. A one-branch SPB mass keeps at least 0.005 mₑ (0.01 since D35), an SPB Fermi energy keeps the mass's sign with at least 0.1 K, and a legacy |m_eff| at least 0.001; a floor replaces only a bound at or across 0, so a bound the user sets on the branch below it stays, and a start nearer 0 keeps its branch from there. C and D keep the desktop's bounds. Bounds stay editable.",
+      "resolved_by": "Physical limits report (2026-12-07)",
+      "source": [
+        "seeband.py:5006",
+        "seeband.py:5007",
+        "seeband.py:5048",
+        "seeband.py:812",
+        "seeband.py:816"
+      ]
+    },
+    {
+      "id": "D34",
+      "title": "Explicit DPB E_F reaches band 2, and C and D may pick one mechanism",
+      "desktop": "E_F is bounded to -3000 to 3000 K from band 1 and C and D to 0.5 to 2.",
+      "web": "In explicit DPB, E_F is bounded to -38000 to 38000 K, the band-offset range plus the desktop's 3000 K into the band, so an n-type sample with a gap above 0.26 eV can put E_F at its conduction band. C and D are bounded to 0.001 to 1000, so a band may scatter by acoustic phonons or by disorder alone. The two-band comparison of 2026-12-07 found these bounds limiting on Si:P, Fe2VAl and BiCuSeO. Legacy DPB keeps the desktop's C and D. On the fit engine a band 1 far from E_F is checked as band 2 is. Bounds stay editable.",
+      "resolved_by": "#364",
+      "source": ["seeband.py:5006", "seeband.py:5007", "seeband.py:5048"]
+    },
+    {
+      "id": "D35",
+      "title": "Masses reach 0.01 to 100 mₑ",
+      "desktop": "The fitted SPB mass (S + rho + R_H) is bounded by its slider range, passed raw as ±300 (web ±3 mₑ under D3), and the DPB single-valley mass m1 to 0.1 to 10 mₑ.",
+      "web": "The fitted SPB mass is bounded to -100 to 100 mₑ, on the start's branch with at least 0.01 mₑ (this replaces D33's 0.005 mₑ floor), and the fitted DPB m1, legacy and explicit, to 0.01 to 100 mₑ: the project owner's window for single-valley masses, as in TPB. Mass ratios, sliders of held masses and the legacy m_eff bounds keep their ranges. Bounds stay editable.",
+      "resolved_by": "Project owner's decision (2026-12-09)",
+      "source": ["seeband.py:4931", "seeband.py:5050"]
     }
   ]
 }

@@ -147,7 +147,7 @@ test("a fit sends its start values and data, and the bounds it accepted", async 
   ]);
   // The description's, accepted as shown (#260).
   expect(bodies[0]?.bounds).toMatchObject({
-    band_gap: { lower: -3000, upper: 3000 },
+    band_gap: { lower: -12000, upper: 12000 },
   });
   expect(bodies[0]?.held).toBeUndefined();
 });
@@ -455,14 +455,14 @@ test("a value beyond the control's range shows, with the slider at its end", asy
 
   await send(page, {
     type: "done",
-    result: { ...RESULT, parameters: { band_gap: 9000 } },
+    result: { ...RESULT, parameters: { band_gap: 15000 } },
   });
 
-  // 9000 K, beyond the slider's 3000 K.
-  await expect(field(page, "Eg")).toHaveValue("0,78");
+  // 15000 K, beyond the slider's 12000 K.
+  await expect(field(page, "Eg")).toHaveValue("1,29");
   await expect(slider(page, "Eg")).toHaveAttribute(
     "aria-valuenow",
-    "0.25851999786435537",
+    "1.0340799914574215",
   );
 });
 

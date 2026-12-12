@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 import type { FitModeDescription } from "@/model/selection";
 import {
   Table,
@@ -19,7 +21,10 @@ function signed(value: number, digits: number): string {
   return `${value > 0 ? "+" : value < 0 ? "−" : ""}${shortNumber(Math.abs(value), digits)}`;
 }
 
-/** The engine's iterations, newest first, folded until opened. Nothing for a fit that sent none. */
+/**
+ * The engine's iterations, newest first, folded until opened. Nothing for a fit that sent none.
+ * Its rows are drawn only while it is open: a fit can send thousands, many each second.
+ */
 export function IterationLog({
   trace,
   mode,
@@ -27,12 +32,20 @@ export function IterationLog({
   trace: readonly IterationPoint[];
   mode: FitModeDescription | undefined;
 }) {
+  const [open, setOpen] = useState(false);
   if (trace.length === 0) {
     return null;
   }
-  const rows = logRows(trace, mode);
+  const rows = open ? logRows(trace, mode) : [];
   return (
-    <details className="mt-3 text-xs" data-testid="iteration-log">
+    <details
+      className="mt-3 text-xs"
+      data-testid="iteration-log"
+      open={open}
+      onToggle={(event) => {
+        setOpen(event.currentTarget.open);
+      }}
+    >
       <summary className="cursor-pointer font-medium text-foreground">
         {text.title(trace.length)}
       </summary>

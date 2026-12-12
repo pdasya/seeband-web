@@ -21,8 +21,9 @@ def _modes() -> list[FitMode]:
     return [
         mode
         for description in (
-            # Three bands have no exploration preset yet; their bounds come from #282's TDD.
-            *(d for d in registry.descriptions() if d.id != "tpb"),
+            # Band compositions (three bands, Kane + parabolic) have no exploration preset yet;
+            # their bounds come from #282's TDD.
+            *(d for d in registry.descriptions() if d.id not in ("tpb", "kpb")),
             explicit_dpb_description(),
             explicit_dpb_description(True),
         )
@@ -47,9 +48,10 @@ def _spec(model: str, mode: str, name: str) -> ParameterSpec:
     )
 
 
-def test_the_historical_energy_bound_is_a_quarter_electronvolt() -> None:
+def test_the_legacy_gap_bound_is_about_an_electronvolt() -> None:
+    # D33: ±12000 K instead of the desktop's quarter electronvolt, so PbTe-size gaps fit.
     assert _ev(_spec("dpb", "dpb_s", "band_gap").fit_bounds) == pytest.approx(
-        (-0.25852, 0.25852), abs=5e-6
+        (-1.03408, 1.03408), abs=5e-6
     )
 
 
@@ -67,8 +69,9 @@ def test_masses_amplitudes_and_weights_take_the_issue_ranges() -> None:
         "m1": (0.005, 100),
         "m_eff": (0.001, 1000),
         "mass_ratio": (0.001, 1000),
-        "A": (1e-6, 1e10),
-        "F": (1e-6 / 300, 1e10 / 300),
+        # D33: the physical amplitude envelope, the same as the default bounds.
+        "A": (0.1, 1e7),
+        "F": (3e-4, 1e5),
         "B": (1e-4, 1e4),
         "G": (1e-4, 1e4),
     }
@@ -102,10 +105,11 @@ def test_spb_amplitudes_take_a_researchers_bounds() -> None:
 
 
 def test_the_preset_leaves_the_historical_defaults_and_control_ranges() -> None:
-    # Default bounds and the control ranges, which the guesses read, are those of the desktop.
-    assert _spec("dpb", "dpb_s", "band_gap").fit_bounds == Bounds(-3000, 3000)
-    assert _spec("spb", "spb_s_rho_rh", "band_mass").fit_bounds == Bounds(-3, 3)
-    assert _spec("dpb", "dpb_s_rho_rh", "m1").fit_bounds == Bounds(0.1, 10)
+    # Default bounds are the desktop's, D33's or D35's; the control ranges, which the guesses read,
+    # are the desktop's.
+    assert _spec("dpb", "dpb_s", "band_gap").fit_bounds == Bounds(-12000, 12000)
+    assert _spec("spb", "spb_s_rho_rh", "band_mass").fit_bounds == Bounds(-100, 100)
+    assert _spec("dpb", "dpb_s_rho_rh", "m1").fit_bounds == Bounds(0.01, 100)
     for model, mode, name in (
         ("spb", "spb_s", "fermi_energy"),
         ("dpb", "dpb_s", "band_gap"),

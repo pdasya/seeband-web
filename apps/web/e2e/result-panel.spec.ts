@@ -1,3 +1,4 @@
+import { bands } from "./support/bands";
 import { expect, test, type Page } from "@playwright/test";
 import type { ModelDescription } from "../src/model/selection";
 
@@ -129,7 +130,7 @@ test("the metrics, and the table with values and bounds, as the design has them"
   await expect(iterations(page)).toContainText("limit 1000");
 
   await expect(row(page, "Eg")).toContainText("0,09 eV");
-  await expect(row(page, "Eg")).toContainText("-0,26 … 0,26");
+  await expect(row(page, "Eg")).toContainText("-1,03 … 1,03");
   await expect(row(page, "m₂/m₁")).toContainText("1,01");
   await expect(row(page, "m₂/m₁")).toContainText("-3 … 3");
   // Only what this scattering uses.
@@ -158,7 +159,7 @@ test("a parameter a fit does not change says so instead of bounds", async ({
 }) => {
   await open(page);
 
-  await choose(page, "SPB");
+  await bands(page, 1);
   await choose(page, "S");
 
   await expect(row(page, "m")).toContainText("1,01 mₑ");

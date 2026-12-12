@@ -35,7 +35,7 @@ from seeband_core.model_scales import (
     display_range,
 )
 
-from seeband_api.request_checks import THREE_BAND_MODEL, Parameterization
+from seeband_api.request_checks import COMPOSITION_BANDS, Parameterization
 from seeband_api.routing import api_router
 
 # Clients revalidate, as a client holding old descriptions could offer a mode that is now disabled.
@@ -85,6 +85,10 @@ class ParameterResponse(BaseModel):
     start and [-upper, -lower] for a negative one. For a `fixed` parameter, it is the range a typed
     value may take beyond `display_range`, of either sign with `exploration_by_branch`. Left out
     where there is no preset.
+
+    `held_by_default` asks a client to start this fitted parameter held at its value, which the
+    researcher may free: SKB's Kane gap, a known input of the material more often than a quantity
+    transport determines.
     """
 
     name: str
@@ -103,6 +107,7 @@ class ParameterResponse(BaseModel):
     bounds_editable: bool
     exploration_bounds: BoundsResponse | None = None
     exploration_by_branch: bool = False
+    held_by_default: bool = False
 
 
 class DegeneracyResponse(BaseModel):
@@ -241,6 +246,7 @@ def _parameter(spec: ParameterSpec) -> ParameterResponse:
         bounds_editable=spec.bounds_editable,
         exploration_bounds=_bounds(spec.exploration_bounds),
         exploration_by_branch=spec.exploration_by_branch,
+        held_by_default=spec.held_by_default,
     )
 
 
@@ -332,16 +338,18 @@ def build_models_response(descriptions: Iterable[ModelDescription]) -> ModelsRes
 
 @cache
 def _registry_response(parameterization: Parameterization = "legacy_fermi") -> ModelsResponse:
-    """The models that take `parameterization`: `band_composition_v1` lists only three bands, and
-    the others list SPB and DPB, with DPB in that parameterization."""
+    """The models that take `parameterization`: `band_composition_v1` lists only three bands and
+    Kane + parabolic bands, and the others list the rest, with DPB in that parameterization."""
     if parameterization == "band_composition_v1":
-        return build_models_response(d for d in registry.descriptions() if d.id == THREE_BAND_MODEL)
+        return build_models_response(
+            d for d in registry.descriptions() if d.id in COMPOSITION_BANDS
+        )
     return build_models_response(
         explicit_dpb_description(parameterization == "explicit_fermi_v1")
         if d.id == "dpb" and parameterization != "legacy_fermi"
         else d
         for d in registry.descriptions()
-        if d.id != THREE_BAND_MODEL
+        if d.id not in COMPOSITION_BANDS
     )
 
 

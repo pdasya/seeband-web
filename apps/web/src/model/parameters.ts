@@ -118,7 +118,10 @@ export function entryRange(parameter: ParameterDescription): {
   };
 }
 
-/** The control of a parameter with bounds of the user's, as on the desktop they set its range. */
+/**
+ * The control of a parameter over the bounds a fit uses: the user's, as on the desktop they set its
+ * range, or else the description's fit bounds.
+ */
 export function withCustomRange(
   parameter: ParameterDescription,
   bounds: FitBounds | undefined,

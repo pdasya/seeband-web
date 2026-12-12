@@ -72,14 +72,21 @@ Parameterization = Literal[
 assert set(get_args(DpbParameterization)) < set(get_args(Parameterization))
 # The model that takes `band_composition_v1`, and how many bands it has.
 THREE_BAND_MODEL = "tpb"
+# The single Kane band (P37, #283): acoustic phonons, fit-engine-v1 only.
+KANE_MODEL = "skb"
+# One Kane and one parabolic band (P38, #284): band_composition_v1 with two bands, one of them Kane.
+KANE_PARABOLIC_MODEL = "kpb"
+COMPOSITION_BANDS = {THREE_BAND_MODEL: 3, KANE_PARABOLIC_MODEL: 2}
 THREE_BANDS = 3
 
 
 class BandInput(BaseModel):
-    """One band of a composition: its type, `vb` or `cb`, and its valley count without spin."""
+    """One band of a composition: its type, `vb` or `cb`, its valley count without spin, and its
+    shape. Only the Kane and parabolic model (`kpb`) takes a `kane` band, exactly one."""
 
     type: Literal["vb", "cb"]
     valleys: Annotated[int, Field(ge=1, le=64, strict=True)]
+    shape: Literal["parabolic", "kane"] = "parabolic"
 
 
 class BandInputs(BaseModel):
@@ -100,15 +107,29 @@ class BandInputs(BaseModel):
         if self.bands is None:
             return None
         return BandStructure(
-            tuple(band.type for band in self.bands), tuple(band.valleys for band in self.bands)
+            tuple(band.type for band in self.bands),
+            tuple(band.valleys for band in self.bands),
+            tuple(band.shape for band in self.bands),
         )
 
     def explicit_settings(self) -> ExplicitBands | None:
-        if self.parameterization == "band_composition_v1" or self.model == THREE_BAND_MODEL:
-            if self.parameterization != "band_composition_v1" or self.model != THREE_BAND_MODEL:
-                raise ValueError("Three bands, and only they, use band_composition_v1")
-            if self.bands is None or len(self.bands) != THREE_BANDS:
-                raise ValueError("Three bands need a type and valley count for each of 3 bands")
+        if self.parameterization == "band_composition_v1" or self.model in COMPOSITION_BANDS:
+            if self.parameterization != "band_composition_v1" or self.model not in (
+                COMPOSITION_BANDS
+            ):
+                raise ValueError(
+                    "Three bands and Kane + parabolic bands, and only they, use band_composition_v1"
+                )
+            count = COMPOSITION_BANDS[self.model]
+            if self.bands is None or len(self.bands) != count:
+                raise ValueError(
+                    f"This model needs a type and valley count for each of {count} bands"
+                )
+            kane = sum(band.shape == "kane" for band in self.bands)
+            if self.model == THREE_BAND_MODEL and kane:
+                raise ValueError("Three bands are parabolic only")
+            if self.model == KANE_PARABOLIC_MODEL and kane != 1:
+                raise ValueError("Kane + parabolic bands need exactly one Kane band")
             if any(
                 value is not None
                 for value in (
@@ -267,7 +288,7 @@ def find_mode(
 
 def check_scattering(scattering: str | None, fit_mode: FitMode) -> list[ErrorDetail]:
     if scattering is None:
-        if fit_mode.scattering and fit_mode.id not in ("spb_s", "dpb_s"):
+        if fit_mode.scattering and fit_mode.id not in ("spb_s", "dpb_s", "skb_s", "kpb_s"):
             return [invalid("missing_scattering", "This mode needs one", ["scattering"])]
     elif scattering not in fit_mode.scattering:
         return [invalid("unknown_scattering", "This mode has no such type", ["scattering"])]

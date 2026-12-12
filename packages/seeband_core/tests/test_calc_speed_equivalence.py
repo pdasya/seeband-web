@@ -324,6 +324,10 @@ def test_a_fit_whose_solves_fail_on_the_way_is_the_same_to_the_bit(
     assert failed_before > 0
     assert failures > 0
     if mode_id == "dpb_s_rho" and scattering == "acPh":
+        # Recorded: the fit runs out of evaluations with the failures. With D33's bounds and E_F
+        # ±3000 K the full-budget fit converged; since #362's E_F ±3481.35 K it uses all of
+        # `_MAX_EVALUATIONS` and stops at iteration_limit, with every parameter within 1e-4 of
+        # the fit without failures, which converges.
         assert before[0][0] == "iteration_limit"
         assert before[0][-1] == "evaluation_budget"
     assert now == before

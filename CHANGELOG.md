@@ -2,6 +2,300 @@
 
 ## Unreleased
 
+- SKB and Kane + parabolic results now carry the known issue
+  `kane_gap_below_bipolar_limit` when E_K is below 10 k_B·T at the highest
+  temperature: the single Kane band leaves out carriers across the gap, which
+  matter below about 6–10 k_B·T (Gibbs et al. 2015); the project owner chose
+  the upper end. The E_K bounds stay 0.02–5 eV. The flag is a rough guide: the
+  effect depends on doping. The Kane + parabolic weight issue now also states
+  the literature form, b₂ = (Ξ₁/Ξ₂)², for isotropic valleys with fixed masses
+  and gap (Chasapis et al. 2015), and its limit; it is still not confirmed by a
+  physicist. SKB fits now also report `interpolation_extrapolates`, as the
+  other engine models do.
+- SPB, TPB, SKB and Kane + parabolic fits of S + ρ and S + ρ + R_H now run in
+  two steps too, as explicit DPB has since #375 (desktop SeeBand's order): S
+  alone sets the band parameters with every band scattering alike, then ρ (and
+  R_H) set the rest with those held. Band parameters: E_F (SPB); E_F and the Kane
+  gap when unlocked (SKB); E_F, both band edges and both mass ratios, with
+  b₂ = b₃ = 1 and equal rᵢ in the S step (TPB); E_F, the offset, m₂/m₁ and the
+  Kane gap when unlocked, with b₂ = 1 (Kane + parabolic). The band-1 mass, which
+  only sets n, comes from R_H; ionized impurities keep their started bᵢ, and a
+  held weight keeps its value. In one band the scattering does not enter S, so
+  the S step is the S-only fit exactly; with more bands it is the S-only fit at
+  equal weights. The note under the results table now names the parameters that
+  came from S, and says "with the band weights as started" for ionized
+  impurities, whose band parameters then depend on the started bᵢ (equal
+  impurities in isotropic valleys would mean bᵢ = Mᵢ², #247; left to a
+  physicist, as for DPB). A held crossover (C or D, rᵢ) sets the free ones of its
+  group in the S step. A fit with every non-band parameter held, which leaves ρ
+  nothing to set, is one joint fit instead, so that ρ and R_H are never left out.
+  The S step's band-offset ranges are now scanned after the second step, from a
+  refit of S that starts at its solution with its other minima: during the S
+  step they had left the live feed silent mid-fit for up to 18 s on TPB
+  (Starrydata SnTe); now the wait comes after the result, as in a joint fit.
+  Reduced χ² is left out when no degrees of freedom remain (DPB had clamped them to 1). The app sends
+  `band_parameters_from: seebeck` for these modes on the engine; the API accepts
+  it for every S + ρ (+ R_H) engine fit (explicit DPB only, for DPB), and the
+  code is shared (`two_step_fit`). On seven Starrydata samples (SnTe, PbSe,
+  Mg₂Si₀.₃Sn₀.₇, S, ρ, R_H): SPB and SKB E_F moved by at most 0.005 eV from the
+  joint fit, and their fits took 0.5–1.8 s instead of 1–5 s; TPB and Kane +
+  parabolic band parameters moved a lot, with S fitted closer but ρ and R_H far
+  worse than in the joint fit (ρ χ² up to 100 times higher), as bands fixed by S
+  alone must.
+
+- New model Kane + parabolic bands, `kpb` (#284): two bands through
+  band_composition_v1, one Kane and one parabolic, each VB or CB with its own
+  valley count, acoustic phonons only, fitted on fit-engine-v1 in S, S + ρ and
+  S + ρ + R_H. Band 2 is weighed by a constant b₂ as B in explicit DPB (held at
+  1 in S only, fitted 0.1–10 with ρ); this weight is not yet confirmed by a
+  physicist, and every result carries that as a known issue. In the app, with
+  two bands, Kane can be chosen on either band (shown as SKB + SPB); three
+  bands stay parabolic only. Sessions of it save as version 3, with each band's
+  shape. Also fixed: a session with an SKB fit by the engine was refused on
+  opening.
+- Band compositions (TPB, Kane + parabolic) with a wide gap and no net
+  doping no longer fall back to the slow chemical-potential solve at every
+  temperature where n and p both underflow: the fast solve now checks such a
+  root in logarithms, as the exact one does. At 2000 temperatures from 10 K
+  across a 20000 K gap the solve fell from about 0.8 s to 0.26 s; μ agrees with
+  the exact solve to 4e-12 K, so curves are unchanged within the tolerance.
+- New model SKB, single Kane band (P37, part of #283): one non-parabolic band
+  with E(1 + E/E_K) = ħ²k²/2m and acoustic-phonon scattering with equal
+  deformation potentials of the coupled bands (Lin and Liu 2022), fitted on
+  fit-engine-v1 in S, S + ρ and S + ρ + R_H. The Kane gap E_K is held by default
+  at the user's value and can be unlocked (fit bounds 0.02–5 eV). In the app,
+  Model now lists the bands as rows, one line per band (type VB/CB, shape
+  "Par."/Kane, valley count N), with Add band and Remove last band; one band is SPB or SKB, two
+  explicit DPB and three TPB (parabolic only). Explanatory lines under the Model controls were removed. Model ids and
+  saved sessions are unchanged. Not yet confirmed by a physicist.
+- Explicit DPB fits of S + ρ and S + ρ + R_H now run in two steps, in desktop
+  SeeBand's order: S alone sets m₂/m₁, the band offset and E_F, with both
+  bands scattering alike (B = 1, equal C and D; ionized impurities keep the
+  start's B), as the S-only mode assumes; then all quantities set A, B, C, D
+  (and m₁ when free) with those held. Desktop SeeBand reaches much the same by
+  bounding B to 0.9–1.1. In one joint fit, ρ's temperature dependence, which
+  grain boundaries, porosity or contacts can set, could move the gap far from
+  what S says: on YbMgZnBi₀.₂Sb₁.₈ (acPhDis, 400–800 K) the joint fit ended at
+  Δ = −0.11 eV and m₂/m₁ = 0.04, the two-step fit at Δ = 0.295 eV and
+  m₂/m₁ = 3.1, with ρ's RMSE 6 % instead of 3.6 %. Across nine
+  YbMg₂₋ₓZnₓBi₀.₂Sb₁.₈ samples its gaps are within 0.05 eV of the desktop's
+  (local runs on 700c48a). That shows agreement with the desktop, not that the
+  data pin the gap: the gap range below still applies. Weights the user holds
+  keep their value in the S step. The band parameters take the S step's status,
+  error, spread between solutions and gap range, the others' errors are
+  conditional on them (`conditional_on`), the degrees of freedom count them,
+  and a note under the results table says so. The S step shows
+  in the live feed as the quick pass, and exports say "Two steps". The API's
+  `band_parameters_from` chooses `seebeck` or `joint` (the API default, and
+  the only choice for the verified fit).
+- Engine fits (explicit DPB, TPB) now report the range of a band offset the data
+  allow when they do not fully determine it, in the results table's "± or range"
+  column in place of a local error. The engine scans the offset's χ² profile
+  after the fit: it holds the offset at values stepping out from the best (and
+  from the other solutions within Δχ²), refits every other free parameter at
+  each, and keeps those within the same Δχ² as the other solutions. An end that
+  reached the offset's bound, the model's domain or the scan's 20 s limit is
+  shown open (≤ or ≥). Two bands of one type with equal valleys scan only the
+  canonical side of 0, and a scan that finds a lower χ² than the fit says so. Parameters, χ² and statuses are unchanged; the scan adds
+  a few seconds to such fits (3.6 s on a measured DPB S + ρ acPhDis fit of
+  YbMgZnBi₀.₂Sb₁.₈, whose Δ the joint fit's data allow from −1.56 eV up to the
+  3.02 eV bound), and the live feed waits while it runs.
+- Engine fits (SPB, explicit DPB, TPB) no longer sit still on screen while
+  the engine refines a start that is worse than an earlier one. The engine now
+  sends, besides every iteration that lowers its stage's χ², any other
+  iteration at most 20 times a second, and a TPB fit's two-band subset runs
+  show their refinements on every point too (as the quick pass, each on its
+  own line). In one run each, the longest time without an update fell from
+  19.8 s to 0.3 s on Fe₂VAl (explicit DPB, S + ρ + R_H, acPh) and from 7.5 s
+  to 0.2 s on a TPB test fit. Solver iterations, χ² and results are unchanged
+  for fits that finish within their time budget; a fit the budget cuts can, as
+  before, end at a slightly different point, as reports take a little of it. χ² on screen now
+  rises where such a start begins, and the iteration log, which lists these
+  iterations too, draws its rows only while it is open. On engine fits, Stop
+  keeps the iteration with the lowest χ² so far in the last one's stage and
+  run (as before, when every update lowered χ²), not the worse start being
+  refined when stopped, and says so; the Fit header shows that iteration's χ²
+  outside the quick pass. Other iterative fits keep their last values. The
+  quick-pass tooltip and the log note name TPB's two-band runs.
+- Default mass bounds follow the project owner's window of 0.01–100 mₑ (D35):
+  a fitted SPB mass (S + ρ + R_H) is bounded to ±100 mₑ (was ±3), on the sign
+  of its start and at least 0.01 mₑ from 0 (was 0.005), and a fitted DPB m₁,
+  legacy and explicit, to 0.01–100 mₑ (was 0.1–10). Mass ratios, held masses'
+  sliders and the legacy m_eff bounds are unchanged. TPB's ionized-impurity bᵢ
+  now has the default bounds 0.1–10 of the other scattering laws (was
+  10⁻⁴–10⁴), which hold the equal-impurity benchmark bᵢ = Mᵢ² only for mass
+  ratios of about 0.32–3.2; explicit DPB's ionized B keeps 10⁻⁴–10⁴. Bounds stay
+  editable.
+- TPB fits: E_F's default bounds are ±38000 K, as in explicit DPB (were ±3000 K,
+  which held degenerate samples such as SnTe at the bound). The engine also
+  starts TPB from the best fits of its two two-band subsets (band 2 or band 3
+  moved 30·T_max out and held, 30 % of the budget together); their iterations
+  show as the quick pass under "without band 2/3". On 8 SnTe and Na-doped PbSe
+  samples TPB had ended worse than explicit DPB on 5; it now ends at or below
+  DPB's χ² on 7 and within 0.6 % on the 8th. A band 1 the curves do not see now
+  leaves E_F, the offsets, m₁, the mass ratios, weights and amplitude not
+  determined. For every engine model, an energy (E_F, an offset) that another
+  minimum puts more than a tenth of max(|E|, T_max) away is not determined; the
+  tenth of the bound interval no longer also has to be exceeded.
+- TPB: band 1's single-valley mass m₁ now ranges 0.01–100 mₑ (slider and,
+  with Hall, the default fit bounds; was 0.1–10), the project owner's window
+  for masses, matching the mass ratios mᵢ/m₁ (0.01–100). bᵢ (0.1–10) and rᵢ
+  (0–10) are unchanged. SPB and DPB bounds are unchanged.
+- With C or D at its upper bound, the fit engine now tests the trade-off its
+  partners have with it before reporting them: (A, C) × k, with B / k when B is
+  free or D × k when B is held and D is at its upper bound too; (B, D) × k for
+  D. If k = 1/2 raises χ² by less than 1, the partners are not determined
+  (`partner_at_bound`); if only k = 0.9 does not, they are weakly determined
+  (`partner_loose_at_bound`),
+  with no error, since any error there is conditional on the bound. Before, A
+  was flagged whenever C sat at 10³ and 300 K·C passed 10 T_max, also when B was
+  held and band 2's σ, which goes with A·B, still pinned A, and never below
+  that threshold, where a user bound of C ≤ 100 gave A and B errors of 2 %
+  though the data leave them loose by tens of percent (reviews of #364 and
+  #369). On noise-free data with C = 10³ and B held, A now comes back estimated
+  (within 0.1 % of the truth; its error is conditional on C's bound and on B).
+  With B free, A and B stay not determined. A probe that cannot be calculated
+  flags the partners, the cautious side.
+
+- While a fit runs, the charts' model curves and the parameter values and
+  sliders glide to each new iteration instead of jumping (an exponential glide,
+  time constant 0.3 s, ending exactly on its target within 1.5 s). The charts
+  glide on to the result when the fit ends; the parameter controls show the
+  stored values as soon as they unlock. Frames between two iterations blend the
+  two computed states for the eye only. The Result panel and RMSE show only
+  computed answers, so a chart's RMSE can belong to the curve it is still
+  gliding to. With reduced motion the page jumps as before. Layout and engine
+  are unchanged.
+- A fit on interpolated data no longer shows the χ²/dof tile, from the engine or
+  the verified method: interpolation fits a smooth polynomial through the
+  measurements, so χ² against it stays well below 1 for a correct model (0.13
+  to 0.39 per counted point in a synthetic 5 %-noise simulation, where 1 is expected) and
+  does not test the noise. Other solutions' χ²/n per quantity reads "not tested"
+  there too. The API still reports χ².
+- Legacy DPB results (and any fit with the verified method) show the χ²/dof
+  tile that engine fits have, with χ² under the documented 5/5/10 % errors
+  (σ from the measured values) and a sentence that the fit minimised its own
+  step objectives, not this χ². The compensated-data corner that still reads
+  as converged shows χ²/dof in the hundreds, Fe2VAl S+ρ+R_H about 3 × 10⁶.
+  The API gains `diagnostics.stated_errors`. The verified method now takes
+  `measured_points` too: interpolated data count as their measured points in
+  that χ², the standard errors and the band 2 probe, as on the engine, where
+  before every interpolated point counted and the errors were too small.
+- Explicit DPB fits may put E_F anywhere within ±38000 K of band 1, the
+  band-offset range plus 3000 K, instead of ±3000 K, and their C and D, each
+  band's τ_ac/τ_dis at 300 K, range from 10⁻³ to 10³
+  instead of 0.5–2 (D34). In a two-band comparison of the example samples
+  (2026-12-07; own fitter, website and desktop with the same gap windows),
+  ±3000 K kept n-type samples with a gap above 0.26 eV out of their
+  conduction band (Si:P: χ²/dof 161 at the iteration limit, 3.3 with E_F at the
+  CB edge), and 0.5–2 kept both mechanisms in both bands where the data want
+  one band purely acoustic or purely disordered: on one common objective,
+  Fe₂VAl acPhDis 7.3 against 1.5 and BiCuSeO 856–874 3.0–7.4 against
+  0.14–1.7. Under acPh, where no C or D applies, the engine reached the
+  independent fitter's minimum within 20 % in 69 of 76 fits. Legacy DPB keeps
+  the desktop's C and D. A value at either end is reported at its bound, as
+  before. A band 1 more than 15 k_B·T_max from E_F on its empty side, as in an
+  n-type fit with E_F in the
+  conduction band, is probed like band 2: E_F and the offset move together
+  100 k_B·T_max further, and both are reported not determined if χ² rises by
+  less than 1, each quantity scaled as its errors are. Where C ends at its
+  upper bound with 300 K·C above 10 T_max, band 1 fixes only A/C, so A is
+  reported not determined (`partner_at_bound`), and so is B, since band 2's σ
+  goes with A·B; with D there, B is. This holds for SPB acPhDis too (A with C).
+  With B free, just inside the bound the assessment already finds them not
+  determined; with B held, A can be fixed by band 2 and the rule is cautious. Known
+  limit: on noise-free p-type acPhDis data with C = 10³, D = 10⁻³ the engine
+  settles at E_F 34900 K inside band 1 with a 35000 K band overlap (χ²/dof
+  5.5), where the true point is inside the bounds and fits to χ² 0 from a
+  narrower E_F box. How deep E_F may lie in a band depends on the material, so
+  no limit is built in: narrow the E_F bounds to the expected range, as for the
+  gap (decided 2026-12-08).
+
+- A verified fit with more than one quantity (legacy DPB, and SPB or
+  explicit DPB on the verified method) whose stages undo one another is
+  reported stalled (`stages_conflict`) instead of converged, with the last
+  sweep's values: at the end of each sweep the fit keeps χ² over all
+  quantities under the documented 5/5/10 % errors, and an audited end more
+  than 2× the best earlier sweep end (plus 1) means a later sweep undid a
+  better one. On the Examples (153 legacy DPB fits from the default start)
+  this changed 6 results: Fe2VAl S+ρ+R_H under acPh, dis and acPhDis, and
+  BCSO 856, 858 and 873 S+ρ under acPhDis; the recorded golden D1 call on
+  Fe2VAl changed too. A fit that settles poorly from its first sweep is still
+  converged. The compensated-data test accepts each outcome its
+  rounding-sensitive fit reaches, with a named stop reason, and checks the
+  E_F-in-gap issue on the plateau and the active bounds off it.
+
+- A fitted parameter's slider spans the bounds the next fit uses, the user's or
+  the default fit bounds, instead of the desktop's control range. Since the
+  default bounds follow the physical ranges (D33), B and G are fitted in
+  0.1–10 and A in 0.1–10⁷ S/m, but their sliders still showed 0.9–1.1, 0.5–2
+  and 1000–10⁶, so a fit could end at its bound (B = 10) with the slider stuck
+  at 1.1. A value can now also be typed anywhere within those bounds.
+
+- Verified-fit standard errors (legacy DPB, and SPB or explicit DPB fitted
+  with the verified method) use the documented default errors (5 % S and ρ,
+  10 % R_H, with the engine's floors), scaled up by the residuals and never
+  down, instead of the residuals alone: on smooth data every error used to
+  shrink with the residuals, so a gap at 11000 K came back ±10⁻⁶ K. The
+  stability profiles use the same errors. A legacy band 2 more than
+  15 k_B·T_max beyond E_F on its empty side is moved 100 k_B·T_max further
+  out (30 and 15 if that cannot be calculated); if χ² rises by less than 1,
+  each quantity's part scaled as its errors are, E_g, m₂/m₁, B, G and D are
+  reported not determined (`band_unseen`), and where no move can be
+  calculated, not assessed (`band_probe_failed`). The engine's own far-band
+  check uses the same per-quantity scaling, its details panel now agrees with
+  the status, and a probe it cannot calculate leaves the offset not assessed
+  instead of counting it as seen. On the demo, E_g of the S-only fit has a
+  2.6 % error instead of below 1 %. Known limit: verified fits on
+  interpolated data still count every interpolated point.
+
+- Default fit bounds follow each parameter's physical range (D33, from the
+  physical limits report of 2026-12-07). A is 0.1–10⁷ S/m in every model (A is
+  σ_E0 ≈ 302 S/m × the weighted mobility in cm²/(V·s)) and F 3×10⁻⁴–10⁵
+  S/(m·K); the TPB and exploration amplitudes no longer span 16 decades, and
+  DPB's A and F no longer start at 0. DPB B and G are 0.1–10, as TPB's bᵢ
+  (the squared ratio of deformation or alloy potentials), in place of 0.9–1.1
+  and 0.5–2. The explicit ionized B starts at 10⁻⁴ instead of 0. On one carrier
+  branch an SPB band mass keeps at least 0.005 mₑ, an SPB Fermi energy keeps
+  the mass's sign from 0.1 K (a start off that branch still fails as having no
+  μ(T) root), and a legacy |m_eff| at least 0.001. These positive intervals
+  are searched on the engine's log coordinate. The legacy DPB gap is
+  ±12000 K (about ±1 eV) instead of ±3000 K; the legacy DPB E_F is
+  ±0.3 eV (±3481 K) instead of ±3000 K, so an n-type legacy fit with a gap
+  above about 0.3 eV needs wider E_F bounds. C, D and rᵢ keep their bounds. A held or start value outside the new bounds is
+  refused as before, and every control value lies inside them. On the legacy
+  DPB the floor ends the escape of shrinking band 2 to 0: the Si:P golden fit
+  now stops at its iteration limit (S error 0.62, was 0.18 with band 2
+  removed, and B or G and the gap at their bounds), and compensated legacy
+  fits report the gap and E_F as not determined instead of stalling. In the
+  review's S13b case, near bipolar onset, sequential S fits from the net start
+  now push the gap to about 10000 K, where band 2 changes no curve: none of 40
+  draws is recovered (38 were with ±3000 K), and each reports the gap as not
+  determined or stops at its iteration limit. A
+  floor replaces only a bound at or across 0: a bound the user puts on the
+  branch below it stays, and a start nearer 0 than the floor keeps its branch
+  from there, so bounds stay editable and `collapsed_m_eff` still reports a
+  band 2 the user lets collapse. Engine fits search an interval of one sign
+  over a decade in log|v|, negative ones too, so p- and n-type data get the
+  same search.
+
+- Engine fits (SPB, explicit DPB, TPB) report a free band offset as not
+  determined when its band lies more than 15 k_B·T_max on its empty side of
+  the 0 K Fermi energy and moving it 100 k_B·T_max further out raises χ² by
+  less than 1. Distance alone does not settle it: with a shallow E_F, μ(T)
+  moves several k_B·T into the gap, and a heavy or strongly weighted band's
+  tail still changes the curves by percent; such a band stays determined.
+
+- The Results page shows, folded under the fit parameters, which
+  temperatures set each parameter of a converged engine fit: for five
+  temperature ranges (geometric between the lowest and highest measured
+  temperature), how much each standard error would grow without that range's
+  points (∞ only for a parameter the rest cannot set), and the range's share
+  of the fit's information. Ranges with fewer points than parameters join a
+  neighbour; interpolated data get none, as each value depends on every
+  measurement. It comes from the same local, conditional assessment as the ±
+  values, says nothing about how well the model fits, and changes no fit.
+  Fits keep every point.
 - Charts of temperature draw the model curve from 1 K to the last measured
   temperature (or the fit range's top, if higher), so the model's behaviour
   beyond a restricted fit range is visible (#353). The part outside the fit

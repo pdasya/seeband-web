@@ -1,4 +1,8 @@
-import { bandInputs, hasValidValleys, isThreeBand } from "@/model/composition";
+import {
+  bandInputs,
+  hasValidValleys,
+  isComposition,
+} from "@/model/composition";
 import {
   heldForFit,
   isExplicitDpb,
@@ -15,6 +19,7 @@ import {
   fitModeOf,
   type FitModeDescription,
   type ModelDescription,
+  heldOf,
 } from "@/model/selection";
 import {
   fitData,
@@ -52,14 +57,15 @@ export type FitBlocker =
 type InputBlocker = Exclude<FitBlocker, { reason: "start_outside_bounds" }>;
 
 /**
- * The method the app asks for. Three bands, SPB and explicit DPB fit by the shared engine. DPB in
+ * The method the app asks for. Three bands, Kane + parabolic, SPB, SKB and explicit DPB fit by the shared engine. DPB in
  * the legacy parameters (m_eff, band gap) stays on the verified method, which the engine refuses.
  */
 export function fitAlgorithm(
   selection: Pick<Selection, "model" | "parameterization">,
 ): "fit-engine-v1" | "verified-sequential-v2" {
-  return isThreeBand(selection) ||
+  return isComposition(selection) ||
     selection.model === "spb" ||
+    selection.model === "skb" ||
     isExplicitDpb(selection)
     ? "fit-engine-v1"
     : "verified-sequential-v2";
@@ -117,7 +123,7 @@ export function fitRequest(
   }
 
   const measurements: FitRequest["measurements"] = {};
-  // Interpolated points are not independent measurements: the shared engine counts each quantity
+  // Interpolated points are not independent measurements: both fit methods count each quantity
   // as its measured points in the range.
   const measuredPoints: Partial<Record<Quantity, number>> = {};
   const notInterpolated: Quantity[] = [];
@@ -159,7 +165,7 @@ export function fitRequest(
     .filter(({ role }) => role === "fitted")
     .map(({ name }) => name);
   // Sorted, so that the order of the clicks does not make another request.
-  const held = heldForFit(selection, state.held[mode.id] ?? [])
+  const held = heldForFit(selection, heldOf(state.held, mode))
     .filter((name) => fitted.includes(name))
     .sort();
   if (fitted.length > 0 && held.length === fitted.length) {
@@ -202,12 +208,28 @@ export function fitRequest(
           }),
       extrapolated,
       measurements,
-      ...(algorithm === "fit-engine-v1" &&
-      Object.keys(measuredPoints).length > 0
+      ...(Object.keys(measuredPoints).length > 0
         ? { measured_points: measuredPoints }
+        : {}),
+      // As desktop SeeBand: S alone sets the bands, the other quantities the scattering.
+      ...(bandsFromSeebeck(selection, mode.id)
+        ? { band_parameters_from: "seebeck" as const }
         : {}),
     },
   };
+}
+
+/**
+ * Fits of S with ρ (and R_H) on the shared engine take their band parameters from S alone, as
+ * desktop SeeBand does: every model but legacy DPB, which fits on the verified method.
+ */
+export function bandsFromSeebeck(
+  selection: Pick<Selection, "model" | "parameterization">,
+  modeId: string,
+): boolean {
+  return (
+    fitAlgorithm(selection) === "fit-engine-v1" && /_s_rho(_rh)?$/.test(modeId)
+  );
 }
 
 /**

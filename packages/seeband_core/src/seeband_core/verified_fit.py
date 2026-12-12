@@ -5,6 +5,7 @@ are scaled by the historical stage factors, never by sample-dependent weights.
 Free inverse amplitudes are eliminated by bounded linear least squares.
 """
 
+import dataclasses
 from collections import OrderedDict
 from collections.abc import Callable, Mapping
 from functools import lru_cache
@@ -14,8 +15,8 @@ import numpy as np
 from scipy.optimize import least_squares, minimize_scalar
 
 from seeband_core import math_module as mm
-from seeband_core.fit_module import _dpb_branch_bounds
-from seeband_core.identifiability import assess
+from seeband_core.fit_module import _dpb_branch_bounds, branch_bounds
+from seeband_core.identifiability import assess, scaled_rise
 from seeband_core.known_issues import active_issue_ids, fermi_energy_in_gap
 from seeband_core.model_interface import (
     QUANTITY_UNITS,
@@ -27,10 +28,15 @@ from seeband_core.model_interface import (
     FitResult,
     FitStatus,
     FitStopped,
+    Identifiability,
+    Identification,
+    IdentificationReason,
     IterationCallback,
     IterationUpdate,
+    ParameterIdentifiability,
     Quantity,
     ResidualDiagnostics,
+    StatedErrorChi2,
 )
 
 # sqrt(eps) is the natural relative floor for a least-squares objective audit.
@@ -41,6 +47,11 @@ _AUDIT_RTOL = float(np.sqrt(np.finfo(float).eps))
 _STATIONARITY_TOL = float(np.finfo(float).eps ** 0.25)
 _DERIVATIVE_RTOL = _STATIONARITY_TOL / 4
 _MAX_EVALUATIONS = 12000
+# Physical floors on a one-branch SPB fit (D33, D35): the smallest single-band mass a
+# parabolic band takes, in mₑ, and a 0 K Fermi energy of 0.1 K, about 10¹⁴ cm⁻³ at 1 mₑ. Each keeps
+# the branch interval positive, so the fit engine searches it on a log coordinate.
+SPB_MASS_FLOOR_ME = 0.01
+SPB_FERMI_ENERGY_FLOOR_K = 0.1
 _SCALE: dict[Quantity, float] = {"seebeck": 1e6, "resistivity": 1e8, "hall": 1e10}
 
 
@@ -487,6 +498,14 @@ class _Engine:
         self._root_provider: _CheckedRootProvider | None = _CheckedRootProvider()
         if not 0 < self.n < np.inf:
             raise ValueError("Band degeneracies must be positive")
+        for quantity, count in (request.measured_points or {}).items():
+            if (
+                quantity not in self.mode.quantities
+                or not isinstance(count, int)
+                or isinstance(count, bool)
+                or count < 1
+            ):
+                raise ValueError(f"Measured points of {quantity} must be a positive count")
         for name in self.fitted:
             b = self.bound(name)
             if not b.lower <= self.values[name] <= b.upper:
@@ -514,9 +533,17 @@ class _Engine:
             lo, hi = _dpb_branch_bounds(self.request.start[name], ([b.lower], [b.upper]))
             return Bounds(float(lo[0]), float(hi[0]))
         if name == "band_mass":
-            if self.request.start[name] < 0:
-                return Bounds(b.lower, min(b.upper, 0.0))
-            return Bounds(max(b.lower, 0.0), b.upper)
+            low, high = branch_bounds(b.lower, b.upper, self.request.start[name], SPB_MASS_FLOOR_ME)
+            return Bounds(low, high)
+        if name == "fermi_energy" and self.mode.id.startswith("spb"):
+            # SPB has a μ(T) root only for sign(m)·E_F > 0: keep E_F on the mass's branch. A start
+            # off the branch keeps its bounds, so that it fails as having no μ(T) root, the reason.
+            sign = -1.0 if self.request.start.get("band_mass", 1.0) < 0 else 1.0
+            start = self.request.start[name]
+            if sign * start <= 0:
+                return b
+            low, high = branch_bounds(b.lower, b.upper, start, SPB_FERMI_ENERGY_FLOOR_K)
+            return Bounds(low, high)
         return b
 
     def _uncached_prediction(
@@ -1150,8 +1177,10 @@ class _Engine:
         unidentified: set[str] = set()
         at_bounds = self.at_bounds()
         bound_limited: set[str] = set()
+        curves: dict[Quantity, np.ndarray] = {}
         for q in self.mode.quantities:
             predicted = final_prediction(q, self.values)
+            curves[q] = predicted
             delta = predicted - self.data[q][1]
             magnitude = float(np.linalg.norm(self.data[q][1]))
             residuals[q] = ResidualDiagnostics(
@@ -1232,21 +1261,50 @@ class _Engine:
         )
         found = None
         if status == "converged":
-            found = assess(
-                lambda p: {
-                    q: final_prediction(q, self.values | dict(p)) - self.data[q][1]
-                    for q in self.mode.quantities
-                },
-                self.values,
-                [n for n in sorted(self.free) if n not in at_bounds],
-                {n: self.bound(n) for n in self.free},
+            # The engine's documented errors (5 % S and ρ, 10 % R_H, with its floors), from the
+            # model's curves: the residuals can scale them up, never down, so smooth or noise-free
+            # data do not shrink every standard error with their residuals (D33).
+            sigma = _documented_sigma(
+                {q: final_prediction(q, self.values) for q in self.mode.quantities},
                 {q: self.data[q][1] for q in self.mode.quantities},
+            )
+
+            # A quantity of n interpolated points from m measured ones counts as m points: each
+            # residual weighs m/n, as in the engine (`assess` takes the counts).
+            weight = {
+                q: np.sqrt(min(n, (self.request.measured_points or {}).get(q, n)) / n)
+                for q in self.mode.quantities
+                for n in (len(self.data[q][1]),)
+            }
+
+            def whitened(p: Mapping[str, float]) -> dict[Quantity, np.ndarray]:
+                return {
+                    q: weight[q]
+                    * (final_prediction(q, self.values | dict(p)) - self.data[q][1])
+                    / sigma[q]
+                    for q in self.mode.quantities
+                }
+
+            assessed = [n for n in sorted(self.free) if n not in at_bounds]
+            found = assess(
+                whitened,
+                self.values,
+                assessed,
+                {n: self.bound(n) for n in self.free},
+                {q: self.data[q][1] / sigma[q] for q in self.mode.quantities},
                 domain_errors=(mm.ChemicalPotentialError, NonFiniteModelError),
                 scale_floors=dict.fromkeys(
                     ("fermi_energy", "band_gap", "band_offset_k"),
                     max(float(np.max(self.data[q][0])) for q in self.mode.quantities),
                 ),
+                noise_floor=1.0,
+                counts=self.request.measured_points,
             )
+            if self.request.explicit_bands is None and "band_gap" in assessed:
+                found = _with_unseen_band_2(found, whitened, self.values, assessed, self.data)
+                unidentified.update(
+                    n for n, p in found.by_parameter.items() if "band_unseen" in p.reasons
+                )
         return FitResult(
             dict(self.values),
             status,
@@ -1267,6 +1325,9 @@ class _Engine:
                 tuple(sorted(unidentified)),
                 identifiability=found,
                 bound_limited=tuple(n for n in at_bounds if n in bound_limited),
+                stated_errors=_stated_error_chi2(
+                    curves, self.data, len(self.free), self.request.measured_points
+                ),
             ),
         )
 
@@ -1423,6 +1484,7 @@ def fit_verified(
         engine.coupled_density_start()
         history: list[np.ndarray] = []
         sweeps = _SweepAcceleration(engine)
+        conflict = _StageConflict(engine)
         for iteration in range(1, (mode.max_iterations or 1) + 1):
             sweep_start = dict(engine.values)
             uncertified_improvement = False
@@ -1443,6 +1505,7 @@ def fit_verified(
             if uncertified_improvement:
                 return engine.result("stalled", "derivative_search_stall", False)
             final = dict(engine.values)
+            conflict.record(final)
             consistent = True
             for q in mode.quantities:
                 before = engine.predict(q, final) * _SCALE[q] - engine.data[q][1] * _SCALE[q]
@@ -1457,6 +1520,8 @@ def fit_verified(
                 engine.optimality[q] = stationarity
                 if gain > _AUDIT_RTOL * max(1.0, old) or stationarity > _STATIONARITY_TOL:
                     consistent = False
+            if consistent and conflict.undone():
+                return engine.result("stalled", "stages_conflict", False)
             if consistent:
                 return engine.result("converged", "conditional_stage_optima", True)
             vector = np.array([final[n] for n in sorted(engine.free)])
@@ -1479,6 +1544,54 @@ def fit_verified(
         return _failed(request, engine, error)
     assert callback_error is not None
     raise callback_error
+
+
+STAGE_CONFLICT_RATIO = 2.0
+
+
+class _StageConflict:
+    """Whether the stages, each at its own conditional optimum, have undone one another.
+
+    Each stage fits only its own parameters, so a later stage can move the shared ones where an
+    earlier quantity fits much worse, and the sweep can settle there with every stage at its
+    conditional optimum and the data as a whole badly missed. At the end of each sweep this keeps
+    χ² over every quantity under the documented default errors (`fit_engine.error_model`, σ from
+    the data, so the same σ for every sweep), and a settled end is undone when its χ² is above
+    `STAGE_CONFLICT_RATIO` times the best earlier sweep end, plus 1. The fit then returns the last
+    sweep's values, as a stalled result. S always has its absolute floor; a ρ or R_H measured as
+    exactly 0 at every point has no error scale and is left out. Every verified fit with more than
+    one quantity has the check, SPB and explicit DPB as well as legacy DPB.
+    """
+
+    def __init__(self, engine: _Engine) -> None:
+        from seeband_core.fit_engine import error_model
+
+        self.engine = engine
+        errors = error_model(tuple(engine.mode.quantities))
+        self.sigma: dict[Quantity, np.ndarray] = {}
+        for q in engine.mode.quantities:
+            data = np.asarray(engine.data[q][1], dtype=float)
+            sigma = errors.sigma(q, data, data)
+            if np.all(sigma > 0):
+                self.sigma[q] = sigma
+        self.ends: list[float] = []
+
+    def chi2(self, values: Mapping[str, float]) -> float:
+        total = 0.0
+        for q, sigma in self.sigma.items():
+            r = (self.engine.predict(q, values) - self.engine.data[q][1]) / sigma
+            total += float(np.dot(r, r))
+        return total
+
+    def record(self, values: Mapping[str, float]) -> None:
+        if len(self.engine.mode.quantities) > 1:
+            self.ends.append(self.chi2(values))
+
+    def undone(self) -> bool:
+        earlier = [c for c in self.ends[:-1] if np.isfinite(c)]
+        if not earlier or not np.isfinite(self.ends[-1]):
+            return False
+        return self.ends[-1] > STAGE_CONFLICT_RATIO * min(earlier) + 1.0
 
 
 def fitted_bounds(request: FitRequest, mode: FitMode) -> dict[str, Bounds]:
@@ -1580,3 +1693,117 @@ def evaluate(
         )
         for q in selected
     }
+
+
+# A band 2 past this many T_max on its empty side of E_F is probed (`band_composition`), by moving
+# it `DISTANT_BAND_PUSH`·T_max further out, or failing that, these shorter pushes.
+_PROBE_PUSHES = (100.0, 30.0, 15.0)
+# The parameters a band 2 the data do not see leaves undetermined, where they are assessed.
+_BAND_2_PARAMETERS = ("band_gap", "m_eff", "B", "G", "D")
+
+
+def _stated_error_chi2(
+    curves: Mapping[Quantity, np.ndarray],
+    data: Mapping[Quantity, tuple[np.ndarray, np.ndarray]],
+    fitted: int,
+    measured: Mapping[Quantity, int] | None = None,
+) -> StatedErrorChi2 | None:
+    """χ² of the returned `curves` under the documented default errors; None where a curve is not
+    finite. A quantity of n interpolated points from m measured ones (`measured`) counts as
+    min(n, m) points, each residual weighing m/n in χ², as in the engine. See `StatedErrorChi2`."""
+    from seeband_core.fit_engine import error_model
+
+    if not all(np.all(np.isfinite(c)) for c in curves.values()):
+        return None
+    errors = error_model(tuple(curves))
+    by_quantity: dict[Quantity, float] = {}
+    counted: dict[Quantity, int] = {}
+    for q, curve in curves.items():
+        values = np.asarray(data[q][1], dtype=float)
+        if q != "seebeck" and not np.any(values):
+            continue  # a ρ or R_H measured as 0 at every point has no error scale
+        sigma = errors.sigma(q, values, values)
+        r = (curve - values) / sigma
+        counted[q] = min(len(values), int((measured or {}).get(q, len(values))))
+        by_quantity[q] = float(np.dot(r, r)) * counted[q] / len(values)
+    chi2 = float(sum(by_quantity.values()))
+    dof = sum(counted.values()) - fitted
+    return StatedErrorChi2(
+        {q: float(errors.values[q]) for q in by_quantity},
+        {q: errors.floor(q, np.asarray(data[q][1], dtype=float)) for q in by_quantity},
+        chi2,
+        dof,
+        chi2 / dof if dof > 0 else None,
+        by_quantity,
+        tuple(q for q in curves if q not in by_quantity),
+        counted,
+    )
+
+
+def _documented_sigma(
+    predicted: Mapping[Quantity, np.ndarray], data: Mapping[Quantity, np.ndarray]
+) -> dict[Quantity, np.ndarray]:
+    """σ of each point under the engine's documented default errors, from the model's curves
+    with the floors from the data (`fit_engine.error_model`)."""
+    from seeband_core.fit_engine import error_model
+
+    errors = error_model(tuple(predicted))
+    return {
+        q: errors.sigma(q, np.asarray(predicted[q], dtype=float), np.asarray(data[q], dtype=float))
+        for q in predicted
+    }
+
+
+def _with_unseen_band_2(
+    found: Identifiability,
+    whitened: Callable[[Mapping[str, float]], Mapping[Quantity, np.ndarray]],
+    values: Mapping[str, float],
+    assessed: list[str],
+    data: Mapping[Quantity, tuple[np.ndarray, np.ndarray]],
+) -> Identifiability:
+    """`found`, with band 2's parameters not determined where the data do not see band 2.
+
+    Band 2 of a legacy DPB fit (band 1 a valence band at 0, band 2 at `band_gap` of the type of
+    sign(m_eff)) is a candidate past `DISTANT_BAND_REACH`·T_max on its empty side of the 0 K E_F.
+    It is unseen when moving it further out raises χ² by less than 1, each quantity's part under
+    the errors the assessment scaled for it (`identifiability.scaled_rise`). A probe that fails
+    at every push leaves those parameters not assessed. Local errors at the fit are flat in that
+    direction to rounding, so without the probe such a gap could get a small error on smooth
+    data.
+    """
+    from seeband_core.band_composition import distant_bands
+
+    t_max = max(float(np.max(t)) for t, _ in data.values())
+    sign = 1.0 if values["m_eff"] > 0 else -1.0
+    far = distant_bands((-1.0, sign), (0.0, values["band_gap"]), values["fermi_energy"], t_max)
+    if not far[1]:
+        return found
+
+    errors = (mm.ChemicalPotentialError, NonFiniteModelError, ArithmeticError, ValueError)
+    rise = None
+    try:
+        here = {q: np.asarray(r, dtype=float) for q, r in whitened(values).items()}
+    except errors:
+        here = None
+    if here is not None and all(np.all(np.isfinite(r)) for r in here.values()):
+        for push in _PROBE_PUSHES:
+            moved = {**values, "band_gap": values["band_gap"] + sign * push * t_max}
+            try:
+                there = {q: np.asarray(r, dtype=float) for q, r in whitened(moved).items()}
+            except errors:
+                continue
+            if all(np.all(np.isfinite(r)) for r in there.values()):
+                rise = scaled_rise(here, there, found.noise)
+                break
+    if rise is not None and rise >= 1.0:
+        return found
+    identification: Identification = "not_determined" if rise is not None else "not_assessed"
+    reason: IdentificationReason = "band_unseen" if rise is not None else "band_probe_failed"
+    by_parameter = dict(found.by_parameter)
+    for name in _BAND_2_PARAMETERS:
+        if name in assessed and name in by_parameter:
+            before = by_parameter[name]
+            by_parameter[name] = ParameterIdentifiability(
+                identification, (*before.reasons, reason), None, None
+            )
+    return dataclasses.replace(found, by_parameter=by_parameter)

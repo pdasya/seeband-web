@@ -7,10 +7,12 @@ import {
   visibleParameters,
 } from "@/model/parameters";
 import type { FitModeDescription } from "@/model/selection";
-import type { FitState } from "@/session/store";
+import type { FitRun, FitState } from "@/session/store";
 import { STRINGS } from "@/strings";
 
 export type EngineReport = components["schemas"]["EngineReport"];
+export type StatedErrorChi2 = components["schemas"]["StatedErrorChi2"];
+type ProfileRange = components["schemas"]["ProfileRange"];
 type AlternativeStatus =
   "refined" | "stalled" | "cut_short" | "not_refined" | "exact_twin";
 
@@ -41,25 +43,73 @@ function withUnit(value: string, unit: string): string {
   return shownUnit === undefined ? value : `${value} ${shownUnit}`;
 }
 
-/** χ²/dof as the tile shows it, with what it says about the stated errors. */
-export function reducedChi2(report: EngineReport): {
+/**
+ * χ² under the documented errors of a finished verified fit, which minimised its own stage
+ * objectives, or null for an engine fit, which reports its own, and for any other result.
+ */
+export function statedErrorChi2(fit: FitState): StatedErrorChi2 | null {
+  if (fit.status !== "done" || fit.result.status === "failed") {
+    return null;
+  }
+  const diagnostics = fit.result.diagnostics;
+  if (!diagnostics || diagnostics.engine) {
+    return null;
+  }
+  return diagnostics.stated_errors ?? null;
+}
+
+/** The documented errors a verified fit's χ² is under, as "5 % S, 5 % ρ, 10 % R_H". */
+function errorsText(report: StatedErrorChi2): string {
+  const symbol = (quantity: string) =>
+    text.quantitySymbols[quantity] ?? quantity;
+  const errors = Object.entries(report.errors)
+    .map(([quantity, value]) =>
+      text.quantityError(
+        formatNumber(Number((value * 100).toPrecision(3))),
+        symbol(quantity),
+      ),
+    )
+    .join(", ");
+  const left = report.left_out ?? [];
+  return left.length === 0
+    ? errors
+    : `${errors}; ${text.leftOut(left.map(symbol).join(", "))}`;
+}
+
+/**
+ * χ²/dof as the tile shows it, with what it says about the stated errors. A verified fit's
+ * `stated` χ² also says which errors those are and that the fit did not minimise it, so a large
+ * value can also mean the fit stopped away from its minimum.
+ */
+export function reducedChi2(
+  report: EngineReport | StatedErrorChi2,
+  stated = false,
+): {
   value: string;
   detail: string;
 } {
   const chi2 = shown(report.chi2);
-  if (report.reduced_chi2 === null) {
-    return { value: STRINGS.results.noValue, detail: text.noDof(chi2) };
+  const errors = stated ? errorsText(report as StatedErrorChi2) : "";
+  if (report.reduced_chi2 === null || report.reduced_chi2 === undefined) {
+    return {
+      value: STRINGS.results.noValue,
+      detail: stated ? text.chi2VerifiedNoDof(chi2, errors) : text.noDof(chi2),
+    };
   }
   const reduced = report.reduced_chi2;
   const reading =
     reduced < CHI2_LOW
       ? text.chi2Below
       : reduced > CHI2_HIGH
-        ? text.chi2Above
+        ? stated
+          ? text.chi2AboveVerified
+          : text.chi2Above
         : text.chi2Near;
   return {
     value: formatNumber(Number(reduced.toPrecision(2))),
-    detail: text.chi2Detail(chi2, report.dof, reading),
+    detail: stated
+      ? text.chi2VerifiedDetail(chi2, report.dof, errors, reading)
+      : text.chi2Detail(chi2, report.dof, reading),
   };
 }
 
@@ -78,8 +128,19 @@ export function uncertainties(
     return found;
   }
   const spans = report.span_between_minima ?? {};
+  const profiles = report.profiles ?? {};
   const errors = fit.result.parameter_errors;
   for (const parameter of visibleParameters(mode, scattering)) {
+    const range = profileText(profiles[parameter.name], (v) =>
+      coreToDisplay(parameter, v),
+    );
+    if (range !== null) {
+      found.set(parameter.name, {
+        text: withUnit(range, parameter.display_unit),
+        varies: false,
+      });
+      continue;
+    }
     const span = spans[parameter.name];
     const error = errors[parameter.name];
     const ends = span?.map((v) => coreToDisplay(parameter, v));
@@ -103,6 +164,38 @@ export function uncertainties(
     }
   }
   return found;
+}
+
+/**
+ * The range of values the data allow, from a parameter's χ² profile, in the units the user sees:
+ * an end where the profile stopped before χ² rose past the threshold (at a bound, outside the
+ * model's domain or out of time) is open, "≤" or "≥" it. Null without a profile.
+ */
+function profileText(
+  profile: ProfileRange | undefined,
+  toDisplay: (value: number) => number,
+): string | null {
+  if (profile === undefined) {
+    return null;
+  }
+  const ends = [
+    { value: toDisplay(profile.lower), open: profile.lower_limit !== "chi2" },
+    { value: toDisplay(profile.upper), open: profile.upper_limit !== "chi2" },
+  ];
+  if (!ends.every(({ value }) => Number.isFinite(value))) {
+    return null;
+  }
+  // A display unit can reverse the order, so the open marks follow the values.
+  const [first, second] = ends as [
+    (typeof ends)[number],
+    (typeof ends)[number],
+  ];
+  const [low, high] =
+    first.value <= second.value ? [first, second] : [second, first];
+  return text.span(
+    low.open ? text.atMost(shown(low.value)) : shown(low.value),
+    high.open ? text.atLeast(shown(high.value)) : shown(high.value),
+  );
 }
 
 export interface SolutionColumn {
@@ -229,6 +322,7 @@ export function solutionTable(
 export function searchFacts(
   report: EngineReport,
   symbol: (quantity: string) => string,
+  interpolated = false,
 ): { label: string; value: string }[] {
   const quantities = Object.keys(report.errors);
   const percent = (value: number) =>
@@ -257,8 +351,13 @@ export function searchFacts(
     { label: text.errors, value: errors },
     {
       label: text.chi2PerQuantity,
+      // χ² against interpolated data, a smooth curve, does not test the noise.
       value: adequacy
-        .map(([q, a]) => text.chi2Points(symbol(q), shown(a.chi2), a.points))
+        .map(([q, a]) =>
+          interpolated
+            ? text.noRuns(symbol(q))
+            : text.chi2Points(symbol(q), shown(a.chi2), a.points),
+        )
         .join(" · "),
     },
     {
@@ -273,4 +372,86 @@ export function searchFacts(
         .join(" · "),
     },
   ];
+}
+
+/**
+ * The χ²/dof tile of a finished fit, or null when there is none to show. Interpolated data are a
+ * smooth curve through the measurements, so χ² against them stays well below 1 for a correct model
+ * and says nothing about the noise: such a fit shows no tile.
+ */
+export function fitChi2(
+  fit: FitState,
+  interpolated: boolean,
+): { value: string; detail: string } | null {
+  if (interpolated) {
+    return null;
+  }
+  const engine = engineReport(fit);
+  if (engine !== null) {
+    return reducedChi2(engine);
+  }
+  const stated = statedErrorChi2(fit);
+  return stated === null ? null : reducedChi2(stated, true);
+}
+
+/**
+ * Whether `fit` was made on interpolated data: as the session's runs recorded it when the fit
+ * started, as the switch can move while a fit runs; otherwise, as for a restored fit, the switch.
+ */
+export function fitInterpolated(
+  fit: FitState,
+  runs: readonly FitRun[],
+  switchedOn: boolean,
+): boolean {
+  if (fit.status !== "done") {
+    return switchedOn;
+  }
+  const run = runs.find(({ result }) => result === fit.result);
+  return run === undefined ? switchedOn : run.interpolation.enabled;
+}
+
+// The scattering weights and crossovers a two-step fit's S step sets alike, unless held.
+const WEIGHTS = new Set([
+  "B",
+  "G",
+  "C",
+  "D",
+  "b2.weight",
+  "b3.weight",
+  "b1.crossover_ratio",
+  "b2.crossover_ratio",
+  "b3.crossover_ratio",
+]);
+
+/**
+ * What a two-step fit took from S alone, named by the symbols of the result table's `rows`, or
+ * null for any other fit. With more than one band it says how they were weighted in the S step:
+ * alike, as started for ionized impurities, or with the weights the user held.
+ */
+export function twoStepNote(
+  engine: EngineReport,
+  rows: readonly { name: string; symbol: string }[],
+  bands: number,
+  scattering: string | null,
+  held: readonly string[],
+): string | null {
+  if (engine.band_parameters_from !== "seebeck") return null;
+  const fromS = new Set(engine.conditional_on ?? []);
+  const symbols = rows
+    .filter((row) => fromS.has(row.name))
+    .map((row) => row.symbol);
+  const weights =
+    scattering === "ionized"
+      ? "started"
+      : held.some((name) => WEIGHTS.has(name))
+        ? "held"
+        : "alike";
+  return STRINGS.results.engineTwoStepNote(
+    symbols.length === 0
+      ? STRINGS.results.engineTwoStepBands
+      : STRINGS.results.engineTwoStepList(symbols),
+    symbols.length === 0 ? 2 : symbols.length,
+    bands,
+    weights,
+  );
 }

@@ -3,38 +3,20 @@ import { STRINGS } from "@/strings";
 
 const text = STRINGS.explicitDpb;
 
-/** New sessions specify the common Fermi energy independently of carrier sign. */
+/**
+ * What only an archived or migrated DPB session has: its fixed-density note and the original
+ * result. Band types and valley counts are in the band rows.
+ */
 export function ExplicitDpbControls() {
   const selection = useSessionStore((state) => state.selection);
-  const setSelection = useSessionStore((state) => state.setSelection);
   const archivedDensity = selection.parameterization === "explicit_density_v1";
-  const configuration = selection.bandConfiguration ?? "vb_cb";
+  if (!archivedDensity && !selection.legacySource) return null;
   return (
     <div className="flex flex-col gap-2">
-      <span className="text-xs text-muted-foreground">
-        {archivedDensity ? text.archivedDensity : text.fermiRepresentation}
-      </span>
-      <label className="text-[13px] font-medium">
-        {text.configuration}
-        <select
-          className="mt-1 block w-full rounded-md border bg-background p-2"
-          value={configuration}
-          disabled={archivedDensity}
-          onChange={(event) =>
-            setSelection({
-              bandConfiguration: event.target.value as typeof configuration,
-            })
-          }
-        >
-          {Object.entries(text.configurations).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
-      {!archivedDensity && (
-        <span className="text-xs text-muted-foreground">{text.fermiHint}</span>
+      {archivedDensity && (
+        <span className="text-xs text-muted-foreground">
+          {text.archivedDensity}
+        </span>
       )}
       {selection.legacySource && (
         <details className="text-xs">

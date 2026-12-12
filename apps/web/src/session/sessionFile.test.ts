@@ -569,6 +569,80 @@ test("three bands save as version 3, with their bands, and reopen", async () => 
   }
 });
 
+test("Kane + parabolic saves as version 3, with one Kane band, and reopens", async () => {
+  const state = session();
+  state.selection = {
+    ...state.selection,
+    model: "kpb",
+    parameterization: "explicit_fermi_v1",
+    bandConfiguration: "vb_cb",
+    bands: [
+      { type: "cb", valleys: 4, shape: "parabolic" },
+      { type: "vb", valleys: 1, shape: "kane" },
+    ],
+    fitMode: "kpb_s",
+    scattering: "acPh",
+  };
+  state.customBounds = {};
+  state.fit = { status: "idle" };
+  const file = await sessionFile(
+    state,
+    { appVersion: "new", apiVersion: "new", saved: "2026-12-11" },
+    () => null,
+  );
+  expect(file.version).toBe(3);
+  const loaded = await readSessionFile(JSON.stringify(file));
+  if (!("session" in loaded)) throw new Error(loaded.problem);
+  expect(restoredSession(loaded.session.content).selection.bands).toEqual(
+    state.selection.bands,
+  );
+  // No Kane band, two Kane bands, or three bands are not Kane + parabolic.
+  for (const bands of [
+    [
+      { type: "cb", valleys: 4, shape: "parabolic" },
+      { type: "vb", valleys: 1, shape: "parabolic" },
+    ],
+    [
+      { type: "cb", valleys: 4, shape: "kane" },
+      { type: "vb", valleys: 1, shape: "kane" },
+    ],
+    [
+      { type: "cb", valleys: 4, shape: "kane" },
+      { type: "vb", valleys: 1 },
+      { type: "vb", valleys: 1 },
+    ],
+  ] as const) {
+    const copy = structuredClone(file);
+    copy.content.selection.bands = bands.map((band) => ({ ...band }));
+    copy.checksum = await checksum(copy.content);
+    expect(await readSessionFile(JSON.stringify(copy))).toEqual({
+      problem: "invalid",
+    });
+  }
+});
+
+test("a single Kane band fit by the engine saves and reopens", async () => {
+  const state = session();
+  state.selection = {
+    ...state.selection,
+    model: "skb",
+    fitMode: "skb_s",
+    scattering: "acPh",
+  };
+  state.customBounds = {};
+  state.fit = { status: "idle" };
+  const file = await sessionFile(
+    state,
+    { appVersion: "new", apiVersion: "new", saved: "2026-12-11" },
+    () => null,
+  );
+  // The engine is SKB's method, so a fit by it is no reason to refuse the file.
+  (file.content.selection as { algorithm?: string }).algorithm =
+    "fit-engine-v1";
+  file.checksum = await checksum(file.content);
+  expect("session" in (await readSessionFile(JSON.stringify(file)))).toBe(true);
+});
+
 test.each([
   ["spb", "ionized"],
   ["spb", "dis"],

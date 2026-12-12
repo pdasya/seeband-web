@@ -2,9 +2,18 @@
 
 # The Boltzmann constant in eV/K, k_B/e, with which an energy in K is shown in eV.
 from seeband_core.constants import BOLTZMANN_EV_PER_K as BOLTZMANN_EV_PER_K
-from seeband_core.model_interface import FitMode, ParameterSpec, ValueRange
+from seeband_core.model_interface import Bounds, FitMode, ParameterSpec, ValueRange
 
 ENERGY_DISPLAY_UNIT = "eV"
+# The physical envelope of the conductivity amplitudes in every model (D33, physical ranges). A is
+# Kang and Snyder's σ_E0 ≈ 302 S/m × μ_w[cm²/(V·s)] at 300 K, with μ_w from about 10⁻³ to 3×10³ and
+# ionized A = 3σ_E0, so 0.1–10⁷ S/m; F ≈ σ_E0(300 K)/300 K, 3×10⁻⁴–3×10⁴ S/(m·K); the upper end is
+# 10⁵, the F control's maximum, so that every value a control gives lies inside the bounds.
+AMPLITUDE_BOUNDS: dict[str, Bounds] = {"A": Bounds(0.1, 1e7), "F": Bounds(3e-4, 1e5)}
+# With ρ, explicit DPB's ionized band weight holds the equal-impurity benchmark B = M² over the
+# whole mass-ratio range 0.01–100 (TDD §11, #247); 0 removes a band, outside the model. Log space.
+# TPB's ionized bᵢ use 0.1–10 instead (the project owner's window, 2026-12-09).
+IONIZED_WEIGHT_BOUNDS = Bounds(1e-4, 1e4)
 # A step of 0.01 eV, to which values show: the desktop's 1 K, about 0.086 meV, is too fine to read.
 ENERGY_DISPLAY_STEP_EV = 0.01
 

@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
 import { IterationLog } from "@/model/IterationLog";
@@ -61,6 +61,11 @@ test("the log gives each move in its display unit", () => {
     ],
   } as unknown as FitModeDescription;
   render(<IterationLog trace={QUICK} mode={mode} />);
+  // Folded, it draws no rows: a fit can send thousands.
+  expect(screen.queryByText(/ eV$/)).toBeNull();
+  const log = screen.getByTestId("iteration-log") as HTMLDetailsElement;
+  log.open = true;
+  fireEvent(log, new Event("toggle"));
   expect(screen.getByRole("region").getAttribute("tabindex")).toBe("0");
   expect(screen.getByText(/ eV$/)).toBeTruthy();
 });

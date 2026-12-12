@@ -80,7 +80,12 @@ interpolated points are not independent measurements.
 
 ## One band: the Seebeck coefficient
 
-Choose **SPB** and the fit mode **S**. For a single parabolic band, S depends
+Model lists the bands as rows: each has its type (**VB** or **CB**) and, with
+one or two bands, its shape (**Parabolic** or **Kane**); **Add band** and
+**Remove last band** set how many there are. The label beside the panel's title
+names the model they give: SPB, SKB, DPB or TPB.
+
+Keep one band, **Parabolic** (SPB), and the fit mode **S**. For a single parabolic band, S depends
 only on the Fermi energy $E_F$ and on the sign of the band mass m, which makes
 the band a conduction (m > 0) or a valence band (m < 0). The size of m does
 not change S, so it is not fitted in this mode.
@@ -132,8 +137,8 @@ beside it instead of narrowing its bounds.
 **Wide exploration bounds**, in the same dialog, sets every bound it lists to
 a wide numerical allowance for a first look at a sample: band-edge separation
 ±5 eV, $E_F$ ±8 eV, masses 0,005–100 $m_e$ on the sign of their start,
-$|m_2/m_1|$ 0,001–1000, A $10^{-6}$–$10^{10}$ S/m, F the same divided by
-300 K, B and G $10^{-4}$–$10^{4}$. Each slider follows, so a 3 eV gap can be
+$|m_2/m_1|$ 0,001–1000, A 0,1–$10^{7}$ S/m (the default, already the physical
+range of real materials), F $3\times10^{-4}$–$10^{5}$ S/(m·K), B and G $10^{-4}$–$10^{4}$. Each slider follows, so a 3 eV gap can be
 entered. These ranges say nothing about your sample: whether a parabolic band
 applies, which bounds suit it and how many valleys it has remain your
 judgment. Far from the defaults, deep Fermi-integral tails and the
@@ -143,9 +148,35 @@ $N_1$, $N_2$ stay as they are, and **Default bounds** or **Reset** restores
 the historical bounds. A fixed SPB mass can be typed up to 100 $m_e$ of
 either sign, beyond its slider.
 
+In S + ρ and S + ρ + $R_H$, SPB fits in two steps, in desktop SeeBand's order
+(see [Two bands](#two-bands-seebeck-resistivity-and-hall)): S alone sets $E_F$,
+then ρ sets A (with C, or F) and $R_H$ the mass, with $E_F$ held; with one band
+these do not change S. If you hold every parameter but the band ones, there is
+nothing left for ρ, and the fit takes all the data at once.
+
+## One Kane band
+
+Choose **Kane** for one band (SKB): a non-parabolic band with the dispersion
+$E(1+E/E_K)=\hbar^2k^2/2m$ and acoustic-phonon scattering only. Its parameters
+are those of SPB plus the Kane gap $E_K$ in eV, which is held at the value you
+enter; unlock it to fit it. See [Conventions](/conventions/#single-kane-band).
+With ρ it fits in two steps, as SPB does: S alone sets $E_F$ and, when unlocked,
+$E_K$; then ρ sets A and $R_H$ the mass, which do not change S.
+
+With two bands, choose **Kane** on the band that is Kane: the other stays
+parabolic, and choosing Kane on it moves the Kane band there. The types of the
+two bands are then free, and band 2 is weighed against band 1 by a constant
+$b_2$, as in DPB, which a physicist has not yet confirmed. Choosing
+**Parabolic** on the Kane band goes back to DPB. Three bands are parabolic
+only. See [Conventions](/conventions/#kane-and-parabolic-bands). With ρ, Kane +
+parabolic fits in two steps as DPB does: S alone sets $E_F$, the offset,
+$m_2/m_1$ and, when unlocked, $E_K$, with $b_2 = 1$; then all the data set A,
+$b_2$ and the mass $m_1$. That $b_2 = 1$ means equal scattering rests on the
+same unconfirmed constant weight.
+
 ## Two bands: Seebeck, resistivity and Hall
 
-Choose **DPB** and the fit mode **S + ρ + $R_H$**. The two-band model has a
+Add a second band (DPB) and choose the fit mode **S + ρ + $R_H$**. The two-band model has a
 valence band 1, with its top at zero, and a band 2 at $E_g$. Its parameters
 are:
 
@@ -157,6 +188,20 @@ are:
 - for mixed acoustic phonons and alloy disorder, A and B plus dimensionless C
   and D, the crossover temperatures divided by 300 K;
 - $m_1$, the density-of-states mass of band 1, which only $R_H$ sets; it is the single-valley mass when $N_1 = 1$.
+
+In S + ρ and S + ρ + $R_H$, the fit runs in two steps, in desktop SeeBand's
+order. First, S alone sets $m_2/m_1$, $E_g$ and $E_F$, assuming both bands
+scatter alike (B = G = 1, and for mixed scattering the same C and D; with
+ionized impurities, the B you set; a weight you hold keeps its value), as the
+S-only mode does; S cannot tell how far band 2 is from how strongly it conducts, so
+something has to fix that. Then ρ (and $R_H$) set A, B, C and D, with S still in
+the fit and the three band parameters held. ρ can thus change B, C and D but
+never the gap. Where it moves B, C or D far from equal scattering, the S curve
+fits less well than in the first step, which its RMSE shows. The parameter
+table gives the band parameters the status, error and range of the S step;
+the errors of the others assume those band parameters, and the degrees of
+freedom count all of them. A note under the table and the results file say
+when a fit ran in two steps. The live feed shows the S step as the quick pass.
 
 Choose the scattering mechanism under **Scattering**: acoustic phonons, alloy
 disorder, their combination **Acoustic phonons + alloy disorder (acPhDis)**,
@@ -230,10 +275,10 @@ and the band edges are exact.
 
 ## Three bands
 
-Choose **TPB** (triple parabolic band) for three parabolic bands. Each band has a row under Model:
-its type, **VB** or **CB**, and its valley count $N_i$ excluding spin, a
-positive integer that is not fitted. A new choice starts from VB, CB and VB
-with one valley each. The parameters, relative to band 1, are:
+Add a third band for TPB (triple parabolic band), which is parabolic only. Each band's row
+gives its type, **VB** or **CB**, and its valley count $N_i$ excluding spin, a
+positive integer that is not fitted. The third band starts as VB with one
+valley; bands 1 and 2 keep their types and counts. The parameters, relative to band 1, are:
 
 - $E_F$, the Fermi energy at T = 0, from the edge of band 1;
 - $E_2 - E_1$ and $E_3 - E_1$, the edges of bands 2 and 3;
@@ -244,13 +289,25 @@ with one valley each. The parameters, relative to band 1, are:
   acoustic phonons and alloy disorder together, also
   $r_1$, $r_2$ and $r_3$, the crossover ratio of each band.
 
-Three bands fit every quantity of the mode at once, on the shared fit engine.
-With ionized impurities, $b_2$ and $b_3$ search 10⁻⁴ to 10⁴ by default, so
-that they can reach $M_i^2$, the value for equal, unscreened impurities in
-isotropic valleys. That range lets $b_i$ and the mass ratio trade off, so
-without Hall a fitted mass ratio depends on the bounds of $b_i$; hold $b_i$ or
-narrow it when you have a reason to. The fit starts from your values and from
-eight points spread over the bounds, so start $b_i$ near the value you expect.
+Three bands fit on the shared fit engine. In S + ρ and S + ρ + $R_H$ they fit
+in two steps, as DPB does: S alone sets $E_F$, the two band edges and the two
+mass ratios, with every band scattering alike ($b_2 = b_3 = 1$, and for mixed
+scattering equal $r_i$; with ionized impurities, the $b_i$ you set; a value you
+hold keeps it, and a held $r_i$ sets the others), as S only does. Then all the
+data, S with ρ (and $R_H$), set A (or F), $b_2$, $b_3$, the $r_i$ and $m_1$,
+with the band parameters held. $b_i$ and the mass ratio trade off in S, which
+is why the first step fixes $b_i$: the edges and mass ratios are those for
+equal scattering, and with ionized impurities those for the $b_i$ you set
+(equal impurities in isotropic valleys would mean $b_i = M_i^2$). In a fit
+that takes the bands from all the data at once (the API's `joint`), a mass
+ratio without Hall depends on the bounds of $b_i$ instead.
+With ionized impurities, $b_2$ and $b_3$ search 0,1 to 10 by default, as for
+the other scattering laws. $M_i^2$, the value for equal, unscreened impurities
+in isotropic valleys, lies inside only for mass ratios of about 0,32 to 3,2, so
+widen the bounds for a band much lighter or heavier than band 1. A $b_i$ marked
+at its bound is held there by ρ; widening that bound, or holding $b_i$ at a value
+you have a reason for, is the remedy. The fit starts from your values and from
+eight points spread over the bounds.
 Their equations and the meaning of
 $b_i$ wait for a physicist's confirmation
 ([#282](https://github.com/pdasya/seeband-web/issues/282)); see
@@ -305,15 +362,34 @@ of these says that a value is right.
 TPB, SPB and explicit DPB fits run on the shared fit engine, and their results
 add three things. DPB in the legacy parameters (m_eff, band gap) keeps the
 verified method, which the engine does not take. A **χ²/dof**
-tile gives χ² under the stated errors over its degrees of freedom. Well below 1
+tile gives χ² under the stated errors over its degrees of freedom; a fit on
+interpolated data shows none, since χ² against a smooth curve through the
+measurements stays well below 1 for a correct model and does not test the fit
+against the measurement noise. Well below 1
 (under 0,5), the residuals are smaller than those errors, which are typical
 spreads, not this sample's noise; well above 1 (over 2), the model or those
 errors do not describe the data; in between, the residuals are about the size
-of the errors, which alone does not test the model. The parameters table gains
+of the errors, which alone does not test the model. A legacy DPB fit shows the
+same tile, under the documented errors (5 % of S and ρ, 10 % of $R_H$, with the
+engine's floors, σ from
+the measured values): the verified method minimised its own step objectives,
+not this χ², so the tile puts its result on a scale comparable to the engine's,
+not identical to it (the engine takes σ from its curves). The two are close
+while the residuals are within the errors; for a large misfit this χ² can far
+exceed the engine's, whose σ widens with an overshooting curve. A large value can
+also mean the fit stopped away from this χ²'s minimum. The parameters table gains
 a **± or range** column: one local standard error, conditional on the model,
 the stated errors and any held or bound parameters, or, where solutions
 disagree, the range of the value across them, marked "differs between
-solutions". **Other solutions** puts the best solution beside every other
+solutions". A band offset (Δ in DPB, the band edges in TPB) that the data do not
+fully determine shows instead the range of values they allow: the engine holds
+the offset at a series of values, refits every other free parameter at each,
+and keeps those whose χ² stays within the same Δχ² of the best. An end marked
+"≤" or "≥" is where the scan stopped with χ² still within it: at the offset's
+bound, where the data allow even more than the bound lets the fit reach, or
+outside the model's domain or out of time, where it says nothing of what lies
+beyond. In a two-step fit the range is that of the S step.
+**Other solutions** puts the best solution beside every other
 minimum the search found within its Δχ², which χ² alone does not rule out. A
 parameter is shaded where it differs from the best by more than twice its
 standard error, or by more than 10 % where none is known. Each solution is
@@ -334,9 +410,16 @@ correlated above 0,99. A parameter is not determined when some combination of
 parameters has no effect on the data (smallest to largest singular value below
 10⁻⁸) or its relative standard error is above 100 %, and weakly determined
 when that error is above 10 %, above half its bound width, or it correlates
-above 0,99 with another. The noise of each quantity is estimated from its own
-residuals, so a poor model inflates it; these errors are local estimates under
-that assumption, not confidence intervals. $E_F$ and $E_g$ are measured against
+above 0,99 with another. The noise of each quantity is the documented default
+error (5 % of S and ρ, 10 % of $R_H$, with the engine's floors), scaled up by
+the residuals where they are larger and never down, so a poor model inflates
+it and smooth data do not shrink it to nothing (interpolated data count as
+the measured points in the range); these errors
+are local estimates under that assumption, not confidence intervals. On
+legacy DPB, a band 2 more than 15 $k_BT_{\max}$ beyond $E_F$ on its empty side is
+moved 100 $k_BT_{\max}$ further out: if that raises χ² by less than 1, with each
+quantity's part scaled as its errors are, the data do not see it, and $E_g$, m₂/m₁ and band 2's weights are not
+determined. $E_F$ and $E_g$ are measured against
 the highest measured temperature when they are closer to 0 K than that, as
 their origin is arbitrary. A parameter at a bound is left out, and every error
 and correlation then holds it, and any held parameter, where it is, so they can

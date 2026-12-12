@@ -20,9 +20,11 @@ from seeband_core.model_interface import (
     ValueRange,
 )
 from seeband_core.model_scales import (
+    AMPLITUDE_BOUNDS,
     BOLTZMANN_EV_PER_K,
     ENERGY_DISPLAY_STEP_EV,
     ENERGY_DISPLAY_UNIT,
+    IONIZED_WEIGHT_BOUNDS,
 )
 
 MODEL_NAMES = {"SPB": "Single parabolic band", "DPB": "Double parabolic band"}
@@ -149,8 +151,6 @@ _MODE_MEANINGS = {
 # sample and how many valleys it has stay the researcher's judgment. Energies are given in eV and
 # kept in K. The historical ±3000 K is ±0.25852 eV.
 _EV_IN_K = 1 / BOLTZMANN_EV_PER_K
-# Conductivity normalizations at 300 K, and the alloy term F, whose 1/T law gives A/300 K at 300 K.
-_CONDUCTIVITY_S_PER_M = Bounds(1e-6, 1e10)
 EXPLORATION_BOUNDS: dict[str, Bounds] = {
     # Signed band-edge separation: negative is an overlap only for a valence and a conduction band.
     "band_gap": Bounds(-5 * _EV_IN_K, 5 * _EV_IN_K),
@@ -162,8 +162,9 @@ EXPLORATION_BOUNDS: dict[str, Bounds] = {
     # A practical range of the mass ratio |R| = |m₂/m₁|.
     "m_eff": Bounds(0.001, 1000),
     "mass_ratio": Bounds(0.001, 1000),
-    "A": _CONDUCTIVITY_S_PER_M,
-    "F": Bounds(_CONDUCTIVITY_S_PER_M.lower / 300, _CONDUCTIVITY_S_PER_M.upper / 300),
+    # The physical amplitude envelope; the exploration preset spans no more than physics allows.
+    "A": AMPLITUDE_BOUNDS["A"],
+    "F": AMPLITUDE_BOUNDS["F"],
     "B": Bounds(1e-4, 1e4),
     "G": Bounds(1e-4, 1e4),
 }
@@ -269,6 +270,11 @@ def load_desktop_descriptions() -> dict[str, ModelDescription]:
     }
 
 
+EXPLICIT_OFFSET_LIMIT_K = 35000
+EXPLICIT_FERMI_ENERGY_LIMIT_K = EXPLICIT_OFFSET_LIMIT_K + 3000
+EXPLICIT_SCATTERING_RATIO_BOUNDS = Bounds(1e-3, 1e3)
+
+
 @cache
 def explicit_dpb_description(fermi_energy: bool = False) -> ModelDescription:
     """Controls for explicit band configurations with fixed density or a fitted Fermi energy."""
@@ -291,8 +297,8 @@ def explicit_dpb_description(fermi_energy: bool = False) -> ModelDescription:
                 )
             elif p.name in ("A", "F"):
                 # Explicit curves need a positive amplitude: zero conductivity has no finite
-                # resistivity, so the slider starts at its first positive step. The fit bounds keep
-                # 0, where the fit profiles the amplitude before its first prediction.
+                # resistivity, so the slider starts at its first positive step. The fit bounds are
+                # the physical amplitude envelope (D33).
                 parameters.append(
                     replace(
                         p,
@@ -307,15 +313,37 @@ def explicit_dpb_description(fermi_energy: bool = False) -> ModelDescription:
                         p,
                         name="band_offset_k",
                         meaning="Band offset E₂ − E₁",
-                        value_range=ValueRange(-35000, 35000, 10, 1000),
-                        fit_bounds=Bounds(-35000, 35000),
+                        value_range=ValueRange(
+                            -EXPLICIT_OFFSET_LIMIT_K, EXPLICIT_OFFSET_LIMIT_K, 10, 1000
+                        ),
+                        fit_bounds=Bounds(-EXPLICIT_OFFSET_LIMIT_K, EXPLICIT_OFFSET_LIMIT_K),
                     )
                 )
             elif p.name == "fermi_energy":
                 if fermi_energy:
                     parameters.append(
-                        replace(p, meaning="Zero-temperature Fermi energy relative to band 1")
+                        replace(
+                            p,
+                            meaning="Zero-temperature Fermi energy relative to band 1",
+                            # E_F is measured from band 1, so it must reach band 2 anywhere in
+                            # the offset range and 3000 K into it, as the desktop's ±3000 K
+                            # reaches into band 1 (D34). The legacy ±3000 K kept n-type vb_cb
+                            # fits with a gap above 0.26 eV out of their conduction band.
+                            value_range=replace(
+                                p.value_range,
+                                minimum=-EXPLICIT_FERMI_ENERGY_LIMIT_K,
+                                maximum=EXPLICIT_FERMI_ENERGY_LIMIT_K,
+                            ),
+                            fit_bounds=Bounds(
+                                -EXPLICIT_FERMI_ENERGY_LIMIT_K, EXPLICIT_FERMI_ENERGY_LIMIT_K
+                            ),
+                        )
                     )
+            elif p.name in ("C", "D"):
+                # tau_ac/tau_dis per band at 300 K runs from pure acoustic phonons (1e-3:
+                # disorder takes over below 0.3 K) to pure disorder (1e3: above 3e5 K), so a band
+                # may keep one mechanism (D34). 0.5-2 forced both mechanisms into both bands.
+                parameters.append(replace(p, fit_bounds=EXPLICIT_SCATTERING_RATIO_BOUNDS))
             else:
                 parameters.append(p)
         if "hall" not in mode.quantities:
@@ -333,7 +361,8 @@ def explicit_dpb_description(fermi_energy: bool = False) -> ModelDescription:
             display_scale=1,
             fit_scale=1,
             calc_scale=1,
-            fit_bounds=None if mode.id == "dpb_s" else Bounds(0, 10000),
+            # 0 removes band 2, outside the model: the floor is 10⁻⁴, explicit DPB's ionized (D33).
+            fit_bounds=None if mode.id == "dpb_s" else IONIZED_WEIGHT_BOUNDS,
             bounds_editable=mode.id != "dpb_s",
         )
         modes.append(

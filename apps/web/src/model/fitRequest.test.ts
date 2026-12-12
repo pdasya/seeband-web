@@ -15,6 +15,7 @@ import {
   fitRequest,
   countsIterations,
   fitAlgorithm,
+  bandsFromSeebeck,
   startsOutsideBounds,
 } from "@/model/fitRequest";
 import type { ModelDescription } from "@/model/selection";
@@ -292,7 +293,7 @@ describe("bounds of the user's", () => {
   ) => fitRequest({ ...STATE, customBounds, ...extra } as never, models);
   const GAP = { band_gap: { lower: 500, upper: 1500 } };
 
-  const DESCRIBED_GAP = { lower: -3000, upper: 3000 };
+  const DESCRIBED_GAP = { lower: -12000, upper: 12000 };
   const boundsOf = (answer: ReturnType<typeof withBounds>) => {
     if (!("request" in answer)) {
       throw new Error("blocked");
@@ -422,6 +423,7 @@ test("legacy DPB asks for the verified method, the rest for the engine", () => {
   if (!("request" in verified)) throw new Error("blocked");
   expect(verified.request.algorithm).toBe("verified-sequential-v2");
   expect(fitAlgorithm({ model: "spb" })).toBe("fit-engine-v1");
+  expect(fitAlgorithm({ model: "skb" })).toBe("fit-engine-v1");
   expect(fitAlgorithm({ model: "tpb" })).toBe("fit-engine-v1");
   expect(fitAlgorithm({ model: "dpb" })).toBe("verified-sequential-v2");
   expect(
@@ -770,4 +772,51 @@ test("only a fit by the verified method counts iterations", () => {
   expect(countsIterations(idle, legacy)).toBe(true);
   expect(countsIterations(done("fit-engine-v1"), legacy)).toBe(false);
   expect(countsIterations(done("verified-sequential-v2"), explicit)).toBe(true);
+});
+
+test("a legacy DPB fit also counts interpolated data as their measured points", () => {
+  const state = {
+    ...STATE,
+    interpolation: {
+      ...STATE.interpolation,
+      enabled: true,
+      values: Object.fromEntries(
+        (["seebeck", "resistivity"] as const).map((quantity) => [
+          quantity,
+          {
+            temperature_k: [100, 200, 300],
+            values: [1e-4, 1e-4, 1e-4],
+            extrapolated: false,
+          },
+        ]),
+      ),
+    },
+  };
+  const built = fitRequest(state as typeof STATE, models);
+  if (!("request" in built)) throw new Error("blocked");
+  expect(built.request.algorithm).toBe("verified-sequential-v2");
+  expect(built.request.measured_points).toEqual({ seebeck: 1, resistivity: 1 });
+});
+
+describe("bandsFromSeebeck", () => {
+  test("takes bands from S alone in S + ρ and S + ρ + R_H on the engine", () => {
+    const explicit = {
+      model: "dpb",
+      parameterization: "explicit_fermi_v1",
+    } as const;
+    expect(bandsFromSeebeck(explicit, "dpb_s_rho")).toBe(true);
+    expect(bandsFromSeebeck(explicit, "dpb_s_rho_rh")).toBe(true);
+    expect(bandsFromSeebeck(explicit, "dpb_s")).toBe(false);
+    for (const model of ["spb", "skb", "tpb", "kpb"] as const) {
+      const selection = {
+        model,
+        parameterization: "explicit_fermi_v1",
+      } as const;
+      expect(bandsFromSeebeck(selection, `${model}_s_rho`)).toBe(true);
+      expect(bandsFromSeebeck(selection, `${model}_s_rho_rh`)).toBe(true);
+      expect(bandsFromSeebeck(selection, `${model}_s`)).toBe(false);
+    }
+    // Legacy DPB fits on the verified method, which has no two-step fit.
+    expect(bandsFromSeebeck({ model: "dpb" }, "dpb_s_rho")).toBe(false);
+  });
 });

@@ -61,6 +61,9 @@ export function FitStatusBadge({
         <IterationTrend
           trace={traceOf(control.fit)}
           line={control.fit.status === "running"}
+          shown={
+            control.fit.status === "stopped" ? control.fit.kept : undefined
+          }
         />
       )}
       {missing !== null && (
@@ -219,8 +222,18 @@ export function FitMessages({
   );
 }
 
-/** The engine's termination, "converged from start" or "converged from lhs[k]", in words. */
+/**
+ * The engine's termination, "converged from start" or "converged from lhs[k]", in words. A
+ * two-step fit reports "S step: …; other step: …": it reads as the other step's when the S step
+ * converged.
+ */
 function engineTermination(termination: string, starts: number): string {
+  const steps = /^S step: (.+); other step: (.+)$/.exec(termination);
+  if (steps !== null) {
+    if (!/^converged from /.test(steps[1] ?? ""))
+      return text.diagnostics.otherTermination;
+    return engineTermination(steps[2] ?? "", starts);
+  }
   const from = /^converged from (.+)$/.exec(termination)?.[1];
   if (from === undefined) return text.diagnostics.otherTermination;
   const start = startText(from, starts);

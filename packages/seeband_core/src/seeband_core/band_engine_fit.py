@@ -30,12 +30,21 @@ The legacy DPB parameterization (m_eff, band_gap) stays on `verified-sequential-
 relabelling is not derived here, so the engine refuses it rather than report a twin as determined.
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
+from dataclasses import replace
+from typing import TYPE_CHECKING
 
 import numpy as np
 
 from seeband_core import math_module as mm
-from seeband_core.engine_fit import ALGORITHM, CallbackFailed, EngineFit, check_engine_options
+from seeband_core.band_composition import DISTANT_BAND_PUSH, distant_bands
+from seeband_core.engine_fit import (
+    ALGORITHM,
+    CallbackFailed,
+    EngineFit,
+    check_engine_options,
+    unit_coordinate,
+)
 from seeband_core.explicit_transport import fast_explicit_curves
 from seeband_core.fit_engine import OutsideDomain
 from seeband_core.fit_quality import CURVE_NAMES
@@ -49,6 +58,10 @@ from seeband_core.model_interface import (
     IterationCallback,
     Quantity,
 )
+
+if TYPE_CHECKING:
+    from seeband_core.band_models import DpbModel
+    from seeband_core.two_step_fit import StepOptions
 from seeband_core.verified_fit import (
     NonFiniteModelError,
     _CheckedRootProvider,
@@ -79,10 +92,18 @@ ENERGIES = ("fermi_energy", "band_gap", "band_offset_k")
 
 
 def fit_on_engine(
-    request: FitRequest, fit_mode: FitMode, on_iteration: IterationCallback | None = None
+    request: FitRequest,
+    fit_mode: FitMode,
+    on_iteration: IterationCallback | None = None,
+    *,
+    step: "StepOptions | None" = None,
 ) -> FitResult:
     """Fit `request` with `fit-engine-v1`. `fit_mode` holds this scattering's parameters, as
-    `fit_verified` takes it, and `_BandModel._check_fit` has passed."""
+    `fit_verified` takes it, and `_BandModel._check_fit` has passed. `step` makes it one step of
+    a two-step fit (`two_step_fit.StepOptions`), such as the S step on S alone."""
+    from seeband_core.two_step_fit import WHOLE_FIT
+
+    step = WHOLE_FIT if step is None else step
     dpb = fit_mode.id.startswith("dpb")
     if dpb and request.explicit_bands is None:
         raise ValueError("fit-engine-v1 fits DPB in the explicit parameterization only")
@@ -105,7 +126,7 @@ def fit_on_engine(
         if not (np.isfinite(limits.lower) and np.isfinite(limits.upper)):
             raise ValueError(f"The bounds of {name} must be finite")
     data: dict[Quantity, tuple[np.ndarray, np.ndarray]] = {}
-    for q in fit_mode.quantities:
+    for q in fit_mode.quantities if step.quantities is None else step.quantities:
         m = request.measurements[q]
         order = np.argsort(m.temperature_k, kind="stable")
         data[q] = (
@@ -115,6 +136,7 @@ def fit_on_engine(
     fit = _BandEngineFit(
         request, fit_mode, request.scattering, dict(request.start), free, bounds, data
     )
+    step.apply(fit)
     try:
         return fit.run(on_iteration)
     except CallbackFailed as failed:
@@ -143,6 +165,10 @@ def _failed(request: FitRequest, error: ValueError) -> FitResult:
 def _in_mode_order(fit_mode: FitMode, names: list[str]) -> list[str]:
     order = [spec.name for spec in fit_mode.parameters]
     return sorted(names, key=lambda n: order.index(n) if n in order else len(order))
+
+
+# Band signs (VB −1, CB +1) of bands 1 and 2 in each explicit configuration.
+_CONFIGURATION_SIGNS = {"vb_vb": (-1.0, -1.0), "vb_cb": (-1.0, 1.0), "cb_cb": (1.0, 1.0)}
 
 
 class _BandEngineFit(EngineFit):
@@ -266,6 +292,44 @@ class _BandEngineFit(EngineFit):
             out[q] = prediction
         return out
 
+    def bound_partner_moves(
+        self, values: Mapping[str, float], active: Sequence[str]
+    ) -> list[tuple[tuple[str, ...], dict[str, float]]]:
+        # acPhDis: f = T/(T + 300 K·C). Where 300 K·C ≫ T_max, f ≈ T/(300 K·C), so σ₁ fixes
+        # only A/C, and σ₂ = σ₁·B·(T+Θ₁)/(T+Θ₂) goes with A·B/D once D is there too. The scale
+        # k^e of each parameter in the trade-off: (A, C) × k with B / k when B is free, or with D
+        # × k when B is held and D is at its upper bound; for D alone, (B, D) × k. Held B with D
+        # inside pins A through band 2. The engine moves inward along it and flags the partners
+        # only if the curves do not see the move.
+        if self.scattering != "acPhDis":
+            return []
+
+        def at_upper(name: str) -> bool:
+            return name in active and unit_coordinate(self.bounds[name], float(values[name])) >= 0.5
+
+        moves: list[tuple[tuple[str, ...], dict[str, float]]] = []
+        if at_upper("C") and "A" in self.free:
+            if "B" in self.free:
+                moves.append((("A", "B"), {"C": 1.0, "A": 1.0, "B": -1.0}))
+            elif at_upper("D"):
+                moves.append((("A",), {"C": 1.0, "A": 1.0, "D": 1.0}))
+            else:
+                moves.append((("A",), {"C": 1.0, "A": 1.0}))
+        if at_upper("D") and "B" in self.free:
+            moves.append((("B",), {"D": 1.0, "B": 1.0}))
+        return moves
+
+    def profile_bounds(self, name: str) -> Bounds:
+        """Two bands of one type with equal valleys: the profile of the offset stays on the
+        canonical side of 0, as the search does, since the other side is the same fit relabelled."""
+        bound = self.bounds[name]
+        if name != "band_offset_k" or not self.canonical_labelling():
+            return bound
+        assert self.explicit is not None
+        if self.explicit.band_configuration == "vb_vb":
+            return Bounds(bound.lower, min(bound.upper, 0.0))
+        return Bounds(max(bound.lower, 0.0), bound.upper)
+
     def canonical_labelling(self) -> bool:
         return self._swappable and self.request.band_1_degeneracy == self.request.band_2_degeneracy
 
@@ -335,6 +399,50 @@ class _BandEngineFit(EngineFit):
             return False
         return fermi_energy_in_gap(values, self.explicit)
 
+    def distant_offsets(self, values: Mapping[str, float]) -> dict[str, float]:
+        # Explicit DPB with a Fermi energy only: with a fixed density there is no 0 K E_F to measure
+        # the distance from, and SPB has no offset.
+        if (
+            self.explicit is None
+            or "band_offset_k" not in self.free
+            or "fermi_energy" not in values
+        ):
+            return {}
+        signs = _CONFIGURATION_SIGNS[self.explicit.band_configuration]
+        offset = float(values["band_offset_k"])
+        far = distant_bands(signs, (0.0, offset), float(values["fermi_energy"]), self.energy_floor)
+        if not far[1]:
+            return {}
+        # Band 2's edge is the offset: moving it by sign·Δ empties that band further.
+        return {"band_offset_k": offset + signs[1] * DISTANT_BAND_PUSH * self.energy_floor}
+
+    def distant_shifts(
+        self, values: Mapping[str, float]
+    ) -> list[tuple[tuple[str, ...], dict[str, float]]]:
+        # Band 1's edge is the zero of both E_F and the offset, so moving it further out keeps
+        # E_F − offset and moves both by the same amount. Possible only with E_F (explicit DPB
+        # with a Fermi energy) and the offset both free.
+        if (
+            self.explicit is None
+            or "band_offset_k" not in self.free
+            or "fermi_energy" not in self.free
+        ):
+            return []
+        signs = _CONFIGURATION_SIGNS[self.explicit.band_configuration]
+        offset = float(values["band_offset_k"])
+        fermi = float(values["fermi_energy"])
+        far = distant_bands(signs, (0.0, offset), fermi, self.energy_floor)
+        if not far[0]:
+            return []
+        # Lowering s₁·E_F empties band 1: E_F and the offset both move by −s₁·Δ.
+        shift = -signs[0] * DISTANT_BAND_PUSH * self.energy_floor
+        return [
+            (
+                ("band_offset_k", "fermi_energy"),
+                {"band_offset_k": offset + shift, "fermi_energy": fermi + shift},
+            )
+        ]
+
     def issues(self, values: Mapping[str, float]) -> tuple[str, ...]:
         return active_issue_ids(
             self.mode,
@@ -346,4 +454,37 @@ class _BandEngineFit(EngineFit):
         )
 
 
-__all__ = ["ENERGIES", "fit_on_engine"]
+def fit_in_two_steps(
+    model: "DpbModel",
+    request: FitRequest,
+    on_iteration: IterationCallback | None = None,
+) -> FitResult:
+    """An explicit DPB S + ρ (+ R_H) fit on the engine in desktop SeeBand's order
+    (`two_step_fit.fit_in_two_steps`). S cannot tell band 2's distance from its weight (m₂/m₁ and B
+    trade off), so the S step fixes the weights as the S-only mode does; desktop SeeBand does much
+    the same with B bound to 0.9–1.1."""
+    from seeband_core import two_step_fit
+    from seeband_core.band_models import _fitted_names
+    from seeband_core.explicit_transport import reuse_explicit_potentials
+
+    fit_mode, _ = model._mode_and_scattering(
+        request.fit_mode, request.scattering, request.explicit_bands
+    )
+
+    def step_fit(
+        step: FitRequest, callback: IterationCallback | None, options: "StepOptions"
+    ) -> FitResult:
+        with reuse_explicit_potentials():
+            return fit_on_engine(step, fit_mode, callback, step=options)
+
+    return two_step_fit.fit_in_two_steps(
+        request,
+        fit_mode.id,
+        sorted(_fitted_names(fit_mode, request.scattering)),
+        step_fit,
+        lambda: model.fit(replace(request, band_parameters_from="joint"), on_iteration),
+        on_iteration,
+    )
+
+
+__all__ = ["ENERGIES", "fit_in_two_steps", "fit_on_engine"]

@@ -200,11 +200,11 @@ export function BoundsEditor({
   });
   const isExploring =
     presets.length > 0 &&
-    presets.every(
-      ({ parameter, preset }) =>
-        custom?.[parameter.name]?.lower === preset.lower &&
-        custom[parameter.name]?.upper === preset.upper,
-    );
+    presets.every(({ parameter, preset, defaults }) => {
+      // A preset equal to the defaults is stored as no custom bounds.
+      const bounds = custom?.[parameter.name] ?? defaults;
+      return bounds.lower === preset.lower && bounds.upper === preset.upper;
+    });
 
   if (editable.length === 0) {
     return null;

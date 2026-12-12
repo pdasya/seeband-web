@@ -1,4 +1,5 @@
 import { formatNumber } from "@/lib/numbers";
+import { compositionBands, isComposition } from "@/model/composition";
 import { quantityCurve } from "@/model/chartTabs";
 import {
   coreToDisplay,
@@ -48,9 +49,12 @@ export function fitEndNote(
     return text.endNotes.failed;
   }
   if (fit.status === "stopped") {
+    // An engine fit keeps its best iteration so far (`bestSoFar`), another its last values.
     return fit.lastParameters === null
       ? text.endNotes.stoppedAtStart
-      : text.endNotes.stopped;
+      : fit.kept === undefined
+        ? text.endNotes.stopped
+        : text.endNotes.stoppedBest;
   }
   if (fit.status !== "done") {
     return null;
@@ -125,13 +129,18 @@ const NOT_FOUND: readonly FoundStatus[] = [
   "not_determined",
 ];
 
-/** N₁ of the session: band 1's of three bands, else the two-band count, or null if not known. */
+/** N₁ of the session: band 1's of a band composition, else the two-band count, or null if not known. */
 function dosMassValleys(
   selection:
     Partial<Pick<Selection, "model" | "band1Degeneracy" | "bands">> | undefined,
 ): number | null {
   if (selection === undefined) return null;
-  if (selection.model === "tpb") return selection.bands?.[0]?.valleys ?? 1;
+  const { model = null, bands } = selection;
+  if (isComposition({ model })) {
+    return (
+      compositionBands({ model, ...(bands && { bands }) })[0]?.valleys ?? 1
+    );
+  }
   return selection.band1Degeneracy ?? null;
 }
 

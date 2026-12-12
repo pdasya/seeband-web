@@ -363,7 +363,8 @@ export interface components {
         };
         /**
          * BandInput
-         * @description One band of a composition: its type, `vb` or `cb`, and its valley count without spin.
+         * @description One band of a composition: its type, `vb` or `cb`, its valley count without spin, and its
+         *     shape. Only the Kane and parabolic model (`kpb`) takes a `kane` band, exactly one.
          */
         BandInput: {
             /**
@@ -373,6 +374,12 @@ export interface components {
             type: "vb" | "cb";
             /** Valleys */
             valleys: number;
+            /**
+             * Shape
+             * @default parabolic
+             * @enum {string}
+             */
+            shape?: "parabolic" | "kane";
         };
         /** BoundsInput */
         BoundsInput: {
@@ -801,7 +808,14 @@ export interface components {
          *     point. An alternative with status `not_refined` is a coarse minimum evaluated on every point but
          *     not refined there; refining could only lower its χ². `span_between_minima` gives, for each
          *     parameter in `varies_between_minima`, the range over the best and the alternatives, in place of
-         *     its standard error, which `parameter_errors` then leaves out.
+         *     its standard error, which `parameter_errors` then leaves out. `profiles` gives, for each band
+         *     offset that is not fully identified, the range of values the data allow (`ProfileRange`).
+         *     `band_parameters_from` "seebeck" says the band parameters came from S, in a two-step fit: an
+         *     S step (band parameters free, every band scattering alike) and then a step on all of the
+         *     mode's quantities (the others free, the band parameters held). `seebeck_step` is the S step's
+         *     report and `profiles` its band-offset profiles, conditional on equal scattering; χ²,
+         *     alternatives and errors here are the second step's, conditional on the band parameters named
+         *     in `conditional_on`.
          */
         EngineReport: {
             /**
@@ -878,6 +892,22 @@ export interface components {
              * @default 0
              */
             refinements_outside_domain?: number;
+            /** Profiles */
+            profiles?: {
+                [key: string]: components["schemas"]["ProfileRange"];
+            };
+            /**
+             * Band Parameters From
+             * @default joint
+             * @enum {string}
+             */
+            band_parameters_from?: "joint" | "seebeck";
+            seebeck_step?: components["schemas"]["EngineReport"] | null;
+            /**
+             * Conditional On
+             * @default []
+             */
+            conditional_on?: string[];
         };
         /**
          * ErrorDetail
@@ -995,22 +1025,35 @@ export interface components {
          *     `held` names fitted parameters to keep at their start values: the fit finds only the others.
          *     A name the mode does not fit, for the scattering type, or every fitted parameter, is refused.
          *
-         *     SPB and explicit DPB fit with `verified-sequential-v2`, the default, or `fit-engine-v1`;
-         *     legacy DPB with the first only. Three bands, `model` `tpb` with `band_composition_v1`, fit
-         *     with `fit-engine-v1` only. The engine solves one
-         *     bounded least-squares problem over every quantity of the mode, each residual divided by the
-         *     stated error of its point. The error is relative by default, `relative_errors` (S 0.05,
-         *     rho 0.05, R_H 0.10 of the model's value, added in quadrature to an absolute floor: 1 µV/K for
-         *     S, 2 % of the largest |R_H|, and 1 % of the largest magnitude times ε); a quantity left out
-         *     takes its default. These errors are treated as independent on every point. With interpolated
-         *     data, `measured_points` gives each quantity's measured point count in the range, and the fit
-         *     counts the quantity as that many points. `error_scales` instead gives absolute errors in SI
-         *     units, for every quantity of the mode. The engine refines the researcher's start and `starts`
-         *     Latin-hypercube points (default 8, seed `seed`, default 1) within one time budget of `budget_s`
-         *     seconds (default 150), and reports `budget_reached` with the best point reached when it runs
-         *     out. `accepted` records the error model, budget, starts and seed; `diagnostics.engine` holds
-         *     χ², χ²/dof, residual runs per quantity, the start counts, and other minima within the stated
-         *     Δχ². Other algorithms take none of these. A fit on the engine has no stability diagnostics.
+         *     SPB and explicit DPB fit with `verified-sequential-v2`, the default, or `fit-engine-v1`; legacy
+         *     DPB with the first only. Three bands, `model` `tpb` with `band_composition_v1`, fit with
+         *     `fit-engine-v1` only. The engine solves one bounded least-squares problem over every quantity of
+         *     the mode, each residual divided by the stated error of its point. The error is relative by
+         *     default, `relative_errors` (S 0.05, rho 0.05, R_H 0.10 of the model's value, added in quadrature
+         *     to an absolute floor: 1 µV/K for S, 2 % of the largest |R_H|, and 1 % of the largest magnitude
+         *     times ε); a quantity left out takes its default. These errors are treated as independent on
+         *     every point. With interpolated data, `measured_points` gives each quantity's measured point
+         *     count in the range, and the fit counts the quantity as that many points;
+         *     `verified-sequential-v2` takes it too, for its identifiability check and
+         *     `diagnostics.stated_errors`. `error_scales` instead gives absolute errors in SI units, for every
+         *     quantity of the mode. The engine refines the researcher's start and `starts` Latin-hypercube
+         *     points (default 8, seed `seed`, default 1) within one time budget of `budget_s` seconds (default
+         *     150), and reports `budget_reached` with the best point reached when it runs out. `accepted`
+         *     records the error model, budget, starts and seed; `diagnostics.engine` holds χ², χ²/dof,
+         *     residual runs per quantity, the start counts, other minima within the stated Δχ², and for each
+         *     band offset that is not fully identified the range of values within that Δχ² from its χ²
+         *     profile, which takes up to 20 s more of the budget. `band_parameters_from` `seebeck` fits an
+         *     S + ρ or S + ρ + R_H on the engine in two steps, in desktop SeeBand's order: S alone sets the
+         *     band parameters with every band scattering alike, and their statuses, errors and profiles come
+         *     from that step; then all quantities set the rest with those held. The band parameters are E_F
+         *     (SPB), m₂/m₁, the band offset and E_F (explicit DPB, with B = G = 1 and C = D in the S step),
+         *     E_F, the band offsets and mass ratios (TPB, with bᵢ = 1 and equal rᵢ), E_F and the Kane gap
+         *     (SKB), and E_F, the offset, the mass ratio and the Kane gap (Kane + parabolic, with b₂ = 1);
+         *     ionized impurities keep the start's weights, and held weights keep their value. Band masses
+         *     that only set n come from R_H. `joint`, the default, fits every quantity at once, and is the
+         *     only choice for other fits (S-only, legacy DPB, other algorithms). Other
+         *     algorithms take none of these but `measured_points`. A fit on the engine has no stability
+         *     diagnostics.
          * @example {
          *       "band_1_degeneracy": 1,
          *       "band_2_degeneracy": 1,
@@ -1129,6 +1172,12 @@ export interface components {
             measured_points?: {
                 [key: string]: number;
             } | null;
+            /**
+             * Band Parameters From
+             * @default joint
+             * @enum {string}
+             */
+            band_parameters_from?: "joint" | "seebeck";
         };
         /**
          * FitDiagnostics
@@ -1146,6 +1195,9 @@ export interface components {
          *     held, by more than the stationarity tolerance. The fit stopped where the bound holds it, a
          *     conditional stage optimum, not necessarily the best fit inside the bounds. Other stages can
          *     get worse past the bound, and with noisy data noise alone can make a bound active.
+         *
+         *     `stated_errors` is χ² under the documented default errors for a verified fit that ended at
+         *     curves it could calculate (see `StatedErrorChi2`); None for the engine, which reports its own.
          */
         FitDiagnostics: {
             /** Termination */
@@ -1189,6 +1241,7 @@ export interface components {
              */
             bound_limited?: string[];
             engine?: components["schemas"]["EngineReport"] | null;
+            stated_errors?: components["schemas"]["StatedErrorChi2"] | null;
         };
         /**
          * FitDone
@@ -1412,8 +1465,10 @@ export interface components {
          *
          *     `centre_status` is that of the refit from the given values, and `centre` its values; nothing
          *     else is assessed unless it is `converged`. `noise` is each quantity's standard deviation, in
-         *     its core unit, under `noise_model`; None when the centre fits exactly or did not converge, and
-         *     then no profile is drawn. `complete` is False when the time budget ended the work early.
+         *     its core unit, under `noise_model`, or under the stated errors the factor on them (each
+         *     point's σ is that factor times its documented error); None when the centre fits exactly or
+         *     did not converge, and then no profile is drawn. `complete` is False when the time budget ended
+         *     the work early.
          */
         FitStability: {
             /**
@@ -1613,6 +1668,12 @@ export interface components {
             measured_points?: {
                 [key: string]: number;
             } | null;
+            /**
+             * Band Parameters From
+             * @default joint
+             * @enum {string}
+             */
+            band_parameters_from?: "joint" | "seebeck";
             /** Values */
             values: {
                 [key: string]: number;
@@ -1824,7 +1885,8 @@ export interface components {
          *     bound. `singular_values` are those of the full column-scaled, standardised Jacobian, largest
          *     first. `correlations` is over the parameters left after the rank test, in `assessed` order, and
          *     is empty when there are fewer than two. `noise` is the standard deviation of each quantity, in
-         *     its core unit.
+         *     its core unit, under `residual_rms_per_quantity`; under `stated_errors_scaled_by_residuals` it
+         *     is the dimensionless factor (at least 1) on that quantity's stated errors.
          */
         Identifiability: {
             /** Parameters */
@@ -1852,6 +1914,11 @@ export interface components {
             by_parameter: {
                 [key: string]: components["schemas"]["ParameterIdentifiability"];
             };
+            /**
+             * By Temperature
+             * @default []
+             */
+            by_temperature?: components["schemas"]["TemperatureRange"][];
         };
         /**
          * InterpolatedResponse
@@ -2101,7 +2168,7 @@ export interface components {
              * Reasons
              * @default []
              */
-            reasons?: ("rank_deficient" | "error_above_100_percent" | "error_above_10_percent" | "error_above_half_bound_width" | "correlation_above_0_99" | "no_derivative")[];
+            reasons?: ("rank_deficient" | "error_above_100_percent" | "error_above_10_percent" | "error_above_half_bound_width" | "correlation_above_0_99" | "no_derivative" | "band_unseen" | "band_probe_failed" | "partner_at_bound" | "partner_loose_at_bound")[];
             /** Standard Error */
             standard_error?: number | null;
             /** Relative Error */
@@ -2173,6 +2240,10 @@ export interface components {
          *     start and [-upper, -lower] for a negative one. For a `fixed` parameter, it is the range a typed
          *     value may take beyond `display_range`, of either sign with `exploration_by_branch`. Left out
          *     where there is no preset.
+         *
+         *     `held_by_default` asks a client to start this fitted parameter held at its value, which the
+         *     researcher may free: SKB's Kane gap, a known input of the material more often than a quantity
+         *     transport determines.
          */
         ParameterResponse: {
             /** Name */
@@ -2208,6 +2279,11 @@ export interface components {
              * @default false
              */
             exploration_by_branch?: boolean;
+            /**
+             * Held By Default
+             * @default false
+             */
+            held_by_default?: boolean;
         };
         /**
          * ParseRequest
@@ -2306,6 +2382,50 @@ export interface components {
             delta_chi_square: number | null;
         };
         /**
+         * ProfileRange
+         * @description The values of one parameter that the data allow, from its χ² profile: the parameter held at
+         *     each value of `points` and every other free parameter refitted there, χ² under the error model
+         *     of the best solution. `lower` and `upper` are the furthest values on each side of the best
+         *     whose χ² stays within `threshold` (the report's `delta_chi2`) of the best. Each side's limit
+         *     says why it ends: `chi2` where χ² rises past the threshold; `bound` at the parameter's bound,
+         *     or at 0 for two bands of one type with equal valleys, whose other side is the same fit
+         *     relabelled, with χ² still within it, so the data allow more than the bound lets the fit reach;
+         *     `domain` where the model has no result further out and `budget` where the time for the profile
+         *     ran out, so the scan stopped there and says nothing of what lies beyond.
+         *     `points` holds each value held and its χ², in core units, in increasing value. Each side
+         *     steps out from the furthest of the best and the alternatives within the threshold, refitting
+         *     from the previous point, so it can miss a lower minimum elsewhere: its range is the least the
+         *     data allow, not the most. Between the best and such an alternative it is not scanned, so the
+         *     range can include values there that are not within the threshold, as a span between minima
+         *     does. `lower_chi2` is the lowest χ²
+         *     the profile met, which is below the best's only where the search missed that point.
+         */
+        ProfileRange: {
+            /** Lower */
+            lower: number;
+            /** Upper */
+            upper: number;
+            /**
+             * Lower Limit
+             * @enum {string}
+             */
+            lower_limit: "chi2" | "bound" | "domain" | "budget";
+            /**
+             * Upper Limit
+             * @enum {string}
+             */
+            upper_limit: "chi2" | "bound" | "domain" | "budget";
+            /** Threshold */
+            threshold: number;
+            /** Points */
+            points: [
+                number,
+                number
+            ][];
+            /** Lower Chi2 */
+            lower_chi2: number;
+        };
+        /**
          * QuantityAdequacy
          * @description How one quantity's residuals compare with its stated errors at the result.
          *
@@ -2381,6 +2501,52 @@ export interface components {
             unit: string;
         };
         /**
+         * StatedErrorChi2
+         * @description χ² of a verified fit's returned curves under the documented default errors.
+         *
+         *     The verified method minimises its own stage objectives, not this χ²; it is reported so that its
+         *     results can be judged on the same scale as `fit-engine-v1`'s. `errors` holds ε of each quantity
+         *     and `error_floors` the absolute floor a in SI units, with σ² = (ε·y)² + a² (`fit_engine.
+         *     error_model`). σ is taken from the measured value y, not from the curve as the engine does
+         *     after its fit: a curve far from the data would otherwise widen its own errors, capping each
+         *     point near (1/ε)². The errors are treated as independent on every point. A ρ or R_H measured
+         *     as 0 at every point has no error scale and is left out of every other field; `left_out` names
+         *     it. `points_counted` holds each quantity's points as counted: with interpolated data and
+         *     `FitRequest.measured_points`, min(n, m) of n interpolated points from m measured ones, each
+         *     residual weighing m/n in χ² as in the engine. `dof` is the number of points counted less the
+         *     number of fitted parameters, including any at a bound; `reduced_chi2` is None without degrees
+         *     of freedom.
+         */
+        StatedErrorChi2: {
+            /** Errors */
+            errors: {
+                [key: string]: number;
+            };
+            /** Error Floors */
+            error_floors: {
+                [key: string]: number;
+            };
+            /** Chi2 */
+            chi2: number;
+            /** Dof */
+            dof: number;
+            /** Reduced Chi2 */
+            reduced_chi2: number | null;
+            /** Chi2 By Quantity */
+            chi2_by_quantity: {
+                [key: string]: number;
+            };
+            /**
+             * Left Out
+             * @default []
+             */
+            left_out?: ("seebeck" | "resistivity" | "hall")[];
+            /** Points Counted */
+            points_counted?: {
+                [key: string]: number;
+            };
+        };
+        /**
          * SubRangeFit
          * @description A refit on `min_temperature_k` to `max_temperature_k`. `skipped` says why it has no fit.
          *
@@ -2407,6 +2573,31 @@ export interface components {
             /** By Parameter */
             by_parameter: {
                 [key: string]: components["schemas"]["RangeComparison"];
+            };
+        };
+        /**
+         * TemperatureRange
+         * @description What the points of one temperature range contribute at a fit result.
+         *
+         *     `lower_k` and `upper_k` bound the range, both included at the ends of the data, lower included
+         *     otherwise. `points` counts every quantity's points in it. `information_share` is its share of
+         *     the fit's information, the sum of its points' leverages over the number of parameters assessed.
+         *     `error_growth` is, for each assessed parameter, its standard error with the range's points left
+         *     out over its standard error with them, under the same noise levels; None where leaving them out
+         *     leaves the parameters undetermined. Like the standard errors, these are local and conditional.
+         */
+        TemperatureRange: {
+            /** Lower K */
+            lower_k: number;
+            /** Upper K */
+            upper_k: number;
+            /** Points */
+            points: number;
+            /** Information Share */
+            information_share: number;
+            /** Error Growth */
+            error_growth: {
+                [key: string]: number | null;
             };
         };
         /** ValueRangeResponse */
@@ -2512,7 +2703,7 @@ export interface operations {
                 headers: {
                     /** @example no-cache */
                     "Cache-Control"?: string;
-                    /** @example "a8543854973d54f129712deccbd37b8a" */
+                    /** @example "3bfa508efb05875a50c9cf1e1d88a223" */
                     ETag?: string;
                     [name: string]: unknown;
                 };

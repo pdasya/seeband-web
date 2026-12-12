@@ -43,9 +43,12 @@ import { ParameterStatusBadge } from "@/model/ParameterStatusBadge";
 import { OtherSolutions } from "@/model/OtherSolutions";
 import {
   engineReport,
-  reducedChi2,
+  fitChi2,
+  fitInterpolated,
+  twoStepNote,
   uncertainties,
 } from "@/model/engineSummary";
+import { compositionBands, isComposition } from "@/model/composition";
 import { unitSummary } from "@/model/runRecord";
 import {
   fitModeOf,
@@ -57,9 +60,15 @@ import { useExport } from "@/model/useExport";
 import { ReportCharts, ReportHeader, useReport } from "@/pages/Report";
 import { RunComparison } from "@/pages/RunComparison";
 import { useResultCurves, type LiveCalc } from "@/model/useLiveCurves";
-import { QUANTITIES, useSessionStore, type ChartTab } from "@/session/store";
+import {
+  QUANTITIES,
+  useSessionStore,
+  type ChartTab,
+  type Selection,
+} from "@/session/store";
 import { PageHeading, Panel } from "@/shell/layout";
 import { StatusBadge } from "@/shell/StatusBadge";
+import { TemperatureInformation } from "@/model/TemperatureInformation";
 import { STRINGS } from "@/strings";
 import { plainSubscripts, Subscripted } from "@/lib/subscripts";
 
@@ -347,6 +356,7 @@ export function ResultsPage() {
   const customBounds = useSessionStore((state) => state.customBounds);
   const held = useSessionStore((state) => state.held);
   const interpolation = useSessionStore((state) => state.interpolation);
+  const runs = useSessionStore((state) => state.runs);
   const numericalStart = useSessionStore((state) => state.fitStartNumerical);
   const startNet = useSessionStore((state) => state.fitStartNet);
 
@@ -435,7 +445,8 @@ export function ResultsPage() {
   });
   const iterations = fitIterations(fit);
   const engine = engineReport(fit);
-  const chi2 = engine === null ? null : reducedChi2(engine);
+  const interpolated = fitInterpolated(fit, runs, interpolation.enabled);
+  const chi2 = fitChi2(fit, interpolated);
   const spread = uncertainties(fit, mode, scattering);
   const endNote = fitEndNote(fit, mode.max_iterations ?? null);
   // Keyed by where each comes from, as two unknown issues can read the same.
@@ -633,13 +644,30 @@ export function ResultsPage() {
             {/* Beside the statuses it qualifies, rather than after the graphs. */}
             {hasFittedValues(fit) && (
               <p className="m-0 mt-3 text-xs text-muted-foreground">
-                {engine === null
-                  ? text.uncertaintyNote
-                  : engine.multistart_incomplete === true
-                    ? `${text.engineUncertaintyNote} ${text.engineIncompleteNote}`
-                    : text.engineUncertaintyNote}
+                {engine === null ? (
+                  text.uncertaintyNote
+                ) : (
+                  <Subscripted
+                    text={[
+                      text.engineUncertaintyNote,
+                      twoStepNote(
+                        engine,
+                        rows,
+                        bandCount(selection),
+                        scattering,
+                        fit.status === "done" ? (fit.result.held ?? []) : [],
+                      ),
+                      engine.multistart_incomplete === true
+                        ? text.engineIncompleteNote
+                        : null,
+                    ]
+                      .filter((note) => note !== null)
+                      .join(" ")}
+                  />
+                )}
               </p>
             )}
+            <TemperatureInformation fit={fit} />
           </Panel>
         </div>
         {/* The report leaves the log out. */}
@@ -659,7 +687,12 @@ export function ResultsPage() {
           </Panel>
         </div>
       </div>
-      <OtherSolutions fit={fit} mode={mode} scattering={scattering} />
+      <OtherSolutions
+        fit={fit}
+        mode={mode}
+        scattering={scattering}
+        interpolated={interpolated}
+      />
       {/* On paper, pictures of fixed size take the place of live charts, which do not resize. */}
       <ReportCharts charts={report.charts} />
       <RunComparison />
@@ -709,4 +742,10 @@ export function ResultsPage() {
       )}
     </div>
   );
+}
+
+/** The bands of the model chosen. */
+function bandCount(selection: Selection): number {
+  if (selection.model === "spb" || selection.model === "skb") return 1;
+  return isComposition(selection) ? compositionBands(selection).length : 2;
 }

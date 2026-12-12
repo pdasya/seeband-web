@@ -1074,7 +1074,9 @@ def test_budget_optimality_is_recomputed_at_returned_vector(monkeypatch):
     )
     assert result.status == "iteration_limit"
     assert result.parameters["fermi_energy"] == 2.0
-    assert result.diagnostics.optimality["seebeck"] == pytest.approx(1.0, rel=1e-7)
+    # E_F keeps the mass's branch from 0.1 K (D33), so the lower bound is 1.9 K away.
+    expected = (2.0 - verified_fit.SPB_FERMI_ENERGY_FLOOR_K) / 2.0
+    assert result.diagnostics.optimality["seebeck"] == pytest.approx(expected, rel=1e-7)
 
 
 def _recorded_d1_request():
@@ -1105,6 +1107,8 @@ def _recorded_d1_request():
 
 
 def test_recorded_d1_small_mass_point_has_validated_nonzero_log_derivative():
+    from dataclasses import replace
+
     from seeband_core import verified_fit
 
     request = _recorded_d1_request()
@@ -1118,7 +1122,11 @@ def test_recorded_d1_small_mass_point_has_validated_nonzero_log_derivative():
         m1=10.0,
     )
     mode = DpbModel().describe().fit_mode(request.fit_mode)
-    engine = verified_fit._Engine(request, mode)
+    # A lower bound of the user's on the branch replaces the floor |R| ≥ 0.001 (D33), so the
+    # recorded point below it is inside the search, as it was.
+    tiny = float(np.finfo(float).smallest_subnormal)
+    bounds = dict(request.bounds) | {"m_eff": Bounds(tiny, request.bounds["m_eff"].upper)}
+    engine = verified_fit._Engine(replace(request, bounds=bounds), mode)
     coordinate = verified_fit._Coordinates(["m_eff"], point, engine.bound)
 
     def residual(z):
@@ -1139,11 +1147,14 @@ def test_recorded_d1_small_mass_point_has_validated_nonzero_log_derivative():
     assert np.linalg.norm(jac[:, 0] - independent) / np.linalg.norm(independent) < 1e-3
 
 
-def test_recorded_d1_verified_converges_without_establishing_residual_adequacy():
+def test_recorded_d1_verified_stages_undo_each_other_without_residual_adequacy():
+    # Every stage ends at its conditional optimum, but the last sweep's χ² under the documented
+    # errors is about 1e11 against 4e4 after the first: R_H is missed by over 9000×. Before the
+    # stage-conflict check (2026-12-08) this read as converged.
     result = DpbModel().fit(_recorded_d1_request())
-    assert result.status == "converged"
-    assert result.diagnostics.stage_consistent
-    assert result.diagnostics.termination == "conditional_stage_optima"
+    assert result.status == "stalled"
+    assert not result.diagnostics.stage_consistent
+    assert result.diagnostics.termination == "stages_conflict"
     assert result.diagnostics.evaluations < 1000
     assert result.parameters["m_eff"] == pytest.approx(0.002540814, rel=2e-4)
     assert result.parameters["band_gap"] == pytest.approx(2377.275, rel=2e-4)

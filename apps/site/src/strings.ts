@@ -161,7 +161,13 @@ export const STRINGS = {
   },
   // The Guide's table of which parameters each fit mode fits, from the app's model descriptions.
   parametersByMode: {
-    models: { spb: "SPB", dpb: "DPB", tpb: "TPB" } as Record<string, string>,
+    models: {
+      spb: "SPB",
+      dpb: "DPB",
+      tpb: "TPB",
+      skb: "SKB",
+      kpb: "SKB + SPB",
+    } as Record<string, string>,
     caption: (model: string) => `${model}: parameters by fit mode`,
     parameter: "Parameter",
     // By the mode's id without its model, as `spb_s_rho` is `s_rho`.
@@ -192,6 +198,7 @@ export const STRINGS = {
       "b1.crossover_ratio": "r₁",
       "b2.crossover_ratio": "r₂",
       "b3.crossover_ratio": "r₃",
+      kane_gap_ev: "E_K",
     } as Record<string, string>,
   },
 };

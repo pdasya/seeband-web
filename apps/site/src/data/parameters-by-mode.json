@@ -992,5 +992,278 @@
         ]
       }
     ]
+  },
+  {
+    "model": "skb",
+    "modes": [
+      "skb_s",
+      "skb_s_rho",
+      "skb_s_rho_rh"
+    ],
+    "rows": [
+      {
+        "name": "band_mass",
+        "cells": [
+          [
+            {
+              "state": "manual",
+              "scattering": null
+            }
+          ],
+          [
+            {
+              "state": "manual",
+              "scattering": null
+            }
+          ],
+          [
+            {
+              "state": "fit",
+              "scattering": null
+            }
+          ]
+        ]
+      },
+      {
+        "name": "fermi_energy",
+        "cells": [
+          [
+            {
+              "state": "fit",
+              "scattering": null
+            }
+          ],
+          [
+            {
+              "state": "fit",
+              "scattering": null
+            }
+          ],
+          [
+            {
+              "state": "fit",
+              "scattering": null
+            }
+          ]
+        ]
+      },
+      {
+        "name": "kane_gap_ev",
+        "cells": [
+          [
+            {
+              "state": "fit",
+              "scattering": null
+            }
+          ],
+          [
+            {
+              "state": "fit",
+              "scattering": null
+            }
+          ],
+          [
+            {
+              "state": "fit",
+              "scattering": null
+            }
+          ]
+        ]
+      },
+      {
+        "name": "A",
+        "cells": [
+          [
+            {
+              "state": "hidden",
+              "scattering": null
+            }
+          ],
+          [
+            {
+              "state": "fit",
+              "scattering": null
+            }
+          ],
+          [
+            {
+              "state": "fit",
+              "scattering": null
+            }
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "model": "kpb",
+    "modes": [
+      "kpb_s",
+      "kpb_s_rho",
+      "kpb_s_rho_rh"
+    ],
+    "rows": [
+      {
+        "name": "fermi_energy",
+        "cells": [
+          [
+            {
+              "state": "fit",
+              "scattering": null
+            }
+          ],
+          [
+            {
+              "state": "fit",
+              "scattering": null
+            }
+          ],
+          [
+            {
+              "state": "fit",
+              "scattering": null
+            }
+          ]
+        ]
+      },
+      {
+        "name": "b2.edge_offset_k",
+        "cells": [
+          [
+            {
+              "state": "fit",
+              "scattering": null
+            }
+          ],
+          [
+            {
+              "state": "fit",
+              "scattering": null
+            }
+          ],
+          [
+            {
+              "state": "fit",
+              "scattering": null
+            }
+          ]
+        ]
+      },
+      {
+        "name": "b1.mass_me",
+        "cells": [
+          [
+            {
+              "state": "manual",
+              "scattering": null
+            }
+          ],
+          [
+            {
+              "state": "manual",
+              "scattering": null
+            }
+          ],
+          [
+            {
+              "state": "fit",
+              "scattering": null
+            }
+          ]
+        ]
+      },
+      {
+        "name": "b2.mass_ratio",
+        "cells": [
+          [
+            {
+              "state": "fit",
+              "scattering": null
+            }
+          ],
+          [
+            {
+              "state": "fit",
+              "scattering": null
+            }
+          ],
+          [
+            {
+              "state": "fit",
+              "scattering": null
+            }
+          ]
+        ]
+      },
+      {
+        "name": "b2.weight",
+        "cells": [
+          [
+            {
+              "state": "manual",
+              "scattering": null
+            }
+          ],
+          [
+            {
+              "state": "fit",
+              "scattering": null
+            }
+          ],
+          [
+            {
+              "state": "fit",
+              "scattering": null
+            }
+          ]
+        ]
+      },
+      {
+        "name": "kane_gap_ev",
+        "cells": [
+          [
+            {
+              "state": "fit",
+              "scattering": null
+            }
+          ],
+          [
+            {
+              "state": "fit",
+              "scattering": null
+            }
+          ],
+          [
+            {
+              "state": "fit",
+              "scattering": null
+            }
+          ]
+        ]
+      },
+      {
+        "name": "A",
+        "cells": [
+          [
+            {
+              "state": "hidden",
+              "scattering": null
+            }
+          ],
+          [
+            {
+              "state": "fit",
+              "scattering": null
+            }
+          ],
+          [
+            {
+              "state": "fit",
+              "scattering": null
+            }
+          ]
+        ]
+      }
+    ]
   }
 ]

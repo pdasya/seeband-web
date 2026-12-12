@@ -3,14 +3,20 @@ import { describe, expect, test } from "vitest";
 
 import {
   engineReport,
+  fitChi2,
+  fitInterpolated,
   reducedChi2,
   searchFacts,
+  statedErrorChi2,
   solutionTable,
   startText,
+  twoStepNote,
   uncertainties,
+  type EngineReport,
 } from "@/model/engineSummary";
+import { STRINGS } from "@/strings";
 import { done, ENGINE, mode, RESULT } from "@/model/engineE7.fixture";
-import type { FitResult, FitState } from "@/session/store";
+import type { FitResult, FitRun, FitState } from "@/session/store";
 
 describe("engineReport", () => {
   test("is the engine's report of a finished fit, and nothing for any other", () => {
@@ -43,6 +49,30 @@ describe("reducedChi2", () => {
     );
   });
 
+  test("says for a verified fit which errors χ² is under and that the fit did not minimise it", () => {
+    const stated = {
+      errors: { seebeck: 0.05, resistivity: 0.05 },
+      error_floors: { seebeck: 1e-6, resistivity: 1e-9 },
+      chi2: 1359.4,
+      dof: 555,
+      reduced_chi2: 2.449,
+      chi2_by_quantity: { seebeck: 577.9, resistivity: 781.5 },
+    };
+    const { value, detail } = reducedChi2(stated, true);
+    expect(value).toBe("2,4");
+    expect(detail).toContain("555 degrees of freedom");
+    expect(detail).toContain("documented errors (5 % S, 5 % ρ)");
+    expect(detail).toContain("not this χ²");
+    expect(detail).toContain("stopped away from this χ²'s minimum");
+    expect(reducedChi2(ENGINE).detail).not.toContain("not this χ²");
+    expect(
+      reducedChi2({ ...stated, left_out: ["hall"] }, true).detail,
+    ).toContain("R_H measured as 0 at every point, not counted");
+    expect(
+      reducedChi2({ ...stated, reduced_chi2: null, dof: 0 }, true).detail,
+    ).toContain("not this χ²");
+  });
+
   test("has no value without degrees of freedom", () => {
     expect(reducedChi2({ ...ENGINE, reduced_chi2: null, dof: 0 }).value).toBe(
       "—",
@@ -65,6 +95,38 @@ describe("uncertainties", () => {
     // Neither a span nor an error: nothing to show.
     expect(found.has("b3.weight")).toBe(false);
     expect(uncertainties({ status: "idle" }, mode, "acPh").size).toBe(0);
+  });
+
+  test("gives a band offset's profile range in place of its span or error, open at a bound", () => {
+    const profiled = {
+      ...done,
+      result: {
+        ...RESULT,
+        diagnostics: {
+          ...RESULT.diagnostics,
+          engine: {
+            ...ENGINE,
+            profiles: {
+              "b3.edge_offset_k": {
+                lower: -18101.4,
+                upper: 34999.0,
+                lower_limit: "chi2",
+                upper_limit: "bound",
+                threshold: 4,
+                points: [],
+                lower_chi2: 12.6,
+              },
+            },
+          },
+        },
+      },
+    } as FitState;
+    expect(
+      uncertainties(profiled, mode, "acPh").get("b3.edge_offset_k"),
+    ).toEqual({
+      text: "-1,56 to ≥ 3,016 eV",
+      varies: false,
+    });
   });
 });
 
@@ -148,4 +210,128 @@ test("startText names the user's start and each Latin-hypercube start from 1", (
   expect(startText("start", 9)).toBe("from your start");
   expect(startText("lhs[0]", 9)).toBe("start 1 of 8");
   expect(startText("other", 9)).toBe("other");
+});
+
+describe("statedErrorChi2", () => {
+  const stated = {
+    errors: { seebeck: 0.05 },
+    error_floors: { seebeck: 1e-6 },
+    chi2: 4,
+    dof: 2,
+    reduced_chi2: 2,
+    chi2_by_quantity: { seebeck: 4 },
+  };
+  const verified = (status: string, engine: unknown): FitState =>
+    ({
+      status: "done",
+      result: {
+        ...RESULT,
+        status,
+        diagnostics: { ...RESULT.diagnostics, engine, stated_errors: stated },
+      },
+    }) as unknown as FitState;
+
+  test("is the verified fit's χ² under the documented errors, whatever its status", () => {
+    expect(statedErrorChi2(verified("converged", null))).toBe(stated);
+    expect(statedErrorChi2(verified("stalled", null))).toBe(stated);
+  });
+
+  test("is nothing for an engine fit, a failed fit or no fit", () => {
+    expect(statedErrorChi2(verified("converged", ENGINE))).toBeNull();
+    expect(statedErrorChi2(verified("failed", null))).toBeNull();
+    expect(statedErrorChi2({ status: "idle" })).toBeNull();
+  });
+});
+
+describe("fitChi2", () => {
+  test("an engine fit shows its χ²/dof, but not on interpolated data", () => {
+    expect(fitChi2(done, false)).toEqual(reducedChi2(ENGINE));
+    expect(fitChi2(done, true)).toBeNull();
+  });
+
+  test("no finished fit has no tile", () => {
+    expect(fitChi2({ status: "idle" }, false)).toBeNull();
+  });
+});
+
+describe("fitInterpolated", () => {
+  const run = (enabled: boolean) =>
+    ({ result: RESULT, interpolation: { enabled } }) as unknown as FitRun;
+
+  test("a finished fit takes the switch as it was when the fit started", () => {
+    expect(fitInterpolated(done, [run(true)], false)).toBe(true);
+    expect(fitInterpolated(done, [run(false)], true)).toBe(false);
+  });
+
+  test("a fit the runs do not hold, as a restored one, takes the switch", () => {
+    expect(fitInterpolated(done, [], true)).toBe(true);
+    expect(fitInterpolated(done, [], false)).toBe(false);
+  });
+});
+
+test("χ² per quantity is not tested on interpolated data", () => {
+  const facts = (interpolated: boolean) =>
+    searchFacts(ENGINE, (q) => q, interpolated).find(
+      ({ label }) => label === STRINGS.results.engine.chi2PerQuantity,
+    )?.value;
+  expect(facts(false)).not.toContain("not tested");
+  expect(facts(true)).toMatch(/not tested/);
+});
+
+describe("twoStepNote", () => {
+  const rows = [
+    { name: "fermi_energy", symbol: "E_F" },
+    { name: "band_offset_k", symbol: "Δ" },
+    { name: "mass_ratio", symbol: "m_2/m_1" },
+    { name: "A", symbol: "A" },
+  ];
+  test("names what S set, in the table's order", () => {
+    const engine: EngineReport = {
+      ...ENGINE,
+      band_parameters_from: "seebeck",
+      conditional_on: ["mass_ratio", "band_offset_k", "fermi_energy"],
+    };
+    expect(twoStepNote(engine, rows, 2, "acPh", [])).toBe(
+      "E_F, Δ and m_2/m_1 come from S alone, assuming every band scatters alike; the other values and their ± take them as fixed.",
+    );
+  });
+  test("one band, one parameter", () => {
+    const engine: EngineReport = {
+      ...ENGINE,
+      band_parameters_from: "seebeck",
+      conditional_on: ["fermi_energy"],
+    };
+    expect(twoStepNote(engine, rows, 1, "acPh", [])).toBe(
+      "E_F comes from S alone; the other values and their ± take it as fixed.",
+    );
+  });
+  test("ionized impurities keep the weights as started", () => {
+    const engine: EngineReport = {
+      ...ENGINE,
+      band_parameters_from: "seebeck",
+      conditional_on: ["fermi_energy"],
+    };
+    expect(twoStepNote(engine, rows, 3, "ionized", [])).toBe(
+      "E_F comes from S alone, with the bands' channel factors as started; the other values and their ± take it as fixed.",
+    );
+  });
+  test("held weights", () => {
+    const engine: EngineReport = {
+      ...ENGINE,
+      band_parameters_from: "seebeck",
+      conditional_on: ["fermi_energy", "band_offset_k"],
+    };
+    expect(twoStepNote(engine, rows, 2, "acPh", ["B"])).toBe(
+      "E_F and Δ come from S alone, with the held weights kept and the others alike; the other values and their ± take them as fixed.",
+    );
+  });
+  test("a generic note without the parameters", () => {
+    const engine: EngineReport = { ...ENGINE, band_parameters_from: "seebeck" };
+    expect(twoStepNote(engine, rows, 1, "acPh", [])).toBe(
+      "The band parameters come from S alone; the other values and their ± take them as fixed.",
+    );
+  });
+  test("nothing for a joint fit", () => {
+    expect(twoStepNote(ENGINE, rows, 2, "acPh", [])).toBeNull();
+  });
 });
