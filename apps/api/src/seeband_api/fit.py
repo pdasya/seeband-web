@@ -15,7 +15,6 @@ from fastapi import Depends, Request
 from fastapi.sse import EventSourceResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from seeband_core import __version__ as CORE_VERSION
-from seeband_core.band_engine_fit import TWO_STEP_MODES
 from seeband_core.fit_engine import DEFAULT_BUDGET_S, DEFAULT_SEED, DEFAULT_STARTS, error_model
 from seeband_core.interpolation import in_fit_range
 from seeband_core.model_interface import (
@@ -31,6 +30,7 @@ from seeband_core.model_interface import (
     ParameterStatus,
     Quantity,
 )
+from seeband_core.two_step_fit import TWO_STEP_REFUSAL, two_step_mode
 
 from seeband_api.errors import (
     INTERNAL_ERROR_CODE,
@@ -131,11 +131,15 @@ class FitApiRequest(BandInputs):
     residual runs per quantity, the start counts, other minima within the stated Δχ², and for each
     band offset that is not fully identified the range of values within that Δχ² from its χ²
     profile, which takes up to 20 s more of the budget. `band_parameters_from` `seebeck` fits an
-    explicit DPB S + ρ or S + ρ + R_H on the engine in two steps, in desktop SeeBand's order: S
-    alone sets m₂/m₁, the band offset and E_F with both bands scattering alike (B = G = 1, C = D;
-    ionized impurities keep the start's B), and their statuses, errors and profiles come from that
-    step; then all quantities set the rest with those held; `joint`, the default, fits every
-    quantity at once, and is the only choice for other fits. Other
+    S + ρ or S + ρ + R_H on the engine in two steps, in desktop SeeBand's order: S alone sets the
+    band parameters with every band scattering alike, and their statuses, errors and profiles come
+    from that step; then all quantities set the rest with those held. The band parameters are E_F
+    (SPB), m₂/m₁, the band offset and E_F (explicit DPB, with B = G = 1 and C = D in the S step),
+    E_F, the band offsets and mass ratios (TPB, with bᵢ = 1 and equal rᵢ), E_F and the Kane gap
+    (SKB), and E_F, the offset, the mass ratio and the Kane gap (Kane + parabolic, with b₂ = 1);
+    ionized impurities keep the start's weights, and held weights keep their value. Band masses
+    that only set n come from R_H. `joint`, the default, fits every quantity at once, and is the
+    only choice for other fits (S-only, legacy DPB, other algorithms). Other
     algorithms take none of these but `measured_points`. A fit on the engine has no stability
     diagnostics."""
 
@@ -685,15 +689,13 @@ def _to_core_request(body: FitApiRequest, max_points: int) -> tuple[str, FitRequ
             ]
     if body.band_parameters_from == "seebeck" and not (
         body.algorithm == "fit-engine-v1"
-        and body.model == "dpb"
-        and body.explicit_settings() is not None
-        and fit_mode.id in TWO_STEP_MODES
+        and (body.model != "dpb" or body.explicit_settings() is not None)
+        and two_step_mode(fit_mode.id)
     ):
         details.append(
             invalid(
                 "unsupported_band_parameters_from",
-                "Band parameters from S alone need an explicit DPB S + ρ or S + ρ + R_H fit"
-                " on fit-engine-v1",
+                TWO_STEP_REFUSAL,
                 ["band_parameters_from"],
             )
         )

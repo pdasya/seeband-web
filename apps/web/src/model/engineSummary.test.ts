@@ -10,7 +10,9 @@ import {
   statedErrorChi2,
   solutionTable,
   startText,
+  twoStepNote,
   uncertainties,
+  type EngineReport,
 } from "@/model/engineSummary";
 import { STRINGS } from "@/strings";
 import { done, ENGINE, mode, RESULT } from "@/model/engineE7.fixture";
@@ -274,4 +276,62 @@ test("χ² per quantity is not tested on interpolated data", () => {
     )?.value;
   expect(facts(false)).not.toContain("not tested");
   expect(facts(true)).toMatch(/not tested/);
+});
+
+describe("twoStepNote", () => {
+  const rows = [
+    { name: "fermi_energy", symbol: "E_F" },
+    { name: "band_offset_k", symbol: "Δ" },
+    { name: "mass_ratio", symbol: "m_2/m_1" },
+    { name: "A", symbol: "A" },
+  ];
+  test("names what S set, in the table's order", () => {
+    const engine: EngineReport = {
+      ...ENGINE,
+      band_parameters_from: "seebeck",
+      conditional_on: ["mass_ratio", "band_offset_k", "fermi_energy"],
+    };
+    expect(twoStepNote(engine, rows, 2, "acPh", [])).toBe(
+      "E_F, Δ and m_2/m_1 come from S alone, assuming every band scatters alike; the other values and their ± take them as fixed.",
+    );
+  });
+  test("one band, one parameter", () => {
+    const engine: EngineReport = {
+      ...ENGINE,
+      band_parameters_from: "seebeck",
+      conditional_on: ["fermi_energy"],
+    };
+    expect(twoStepNote(engine, rows, 1, "acPh", [])).toBe(
+      "E_F comes from S alone; the other values and their ± take it as fixed.",
+    );
+  });
+  test("ionized impurities keep the weights as started", () => {
+    const engine: EngineReport = {
+      ...ENGINE,
+      band_parameters_from: "seebeck",
+      conditional_on: ["fermi_energy"],
+    };
+    expect(twoStepNote(engine, rows, 3, "ionized", [])).toBe(
+      "E_F comes from S alone, with the bands' channel factors as started; the other values and their ± take it as fixed.",
+    );
+  });
+  test("held weights", () => {
+    const engine: EngineReport = {
+      ...ENGINE,
+      band_parameters_from: "seebeck",
+      conditional_on: ["fermi_energy", "band_offset_k"],
+    };
+    expect(twoStepNote(engine, rows, 2, "acPh", ["B"])).toBe(
+      "E_F and Δ come from S alone, with the held weights kept and the others alike; the other values and their ± take them as fixed.",
+    );
+  });
+  test("a generic note without the parameters", () => {
+    const engine: EngineReport = { ...ENGINE, band_parameters_from: "seebeck" };
+    expect(twoStepNote(engine, rows, 1, "acPh", [])).toBe(
+      "The band parameters come from S alone; the other values and their ± take them as fixed.",
+    );
+  });
+  test("nothing for a joint fit", () => {
+    expect(twoStepNote(ENGINE, rows, 2, "acPh", [])).toBeNull();
+  });
 });

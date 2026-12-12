@@ -2,6 +2,37 @@
 
 ## Unreleased
 
+- SPB, TPB, SKB and Kane + parabolic fits of S + ρ and S + ρ + R_H now run in
+  two steps too, as explicit DPB has since #375 (desktop SeeBand's order): S
+  alone sets the band parameters with every band scattering alike, then ρ (and
+  R_H) set the rest with those held. Band parameters: E_F (SPB); E_F and the Kane
+  gap when unlocked (SKB); E_F, both band edges and both mass ratios, with
+  b₂ = b₃ = 1 and equal rᵢ in the S step (TPB); E_F, the offset, m₂/m₁ and the
+  Kane gap when unlocked, with b₂ = 1 (Kane + parabolic). The band-1 mass, which
+  only sets n, comes from R_H; ionized impurities keep their started bᵢ, and a
+  held weight keeps its value. In one band the scattering does not enter S, so
+  the S step is the S-only fit exactly; with more bands it is the S-only fit at
+  equal weights. The note under the results table now names the parameters that
+  came from S, and says "with the band weights as started" for ionized
+  impurities, whose band parameters then depend on the started bᵢ (equal
+  impurities in isotropic valleys would mean bᵢ = Mᵢ², #247; left to a
+  physicist, as for DPB). A held crossover (C or D, rᵢ) sets the free ones of its
+  group in the S step. A fit with every non-band parameter held, which leaves ρ
+  nothing to set, is one joint fit instead, so that ρ and R_H are never left out.
+  The S step's band-offset ranges are now scanned after the second step, from a
+  refit of S that starts at its solution with its other minima: during the S
+  step they had left the live feed silent mid-fit for up to 18 s on TPB
+  (Starrydata SnTe); now the wait comes after the result, as in a joint fit.
+  Reduced χ² is left out when no degrees of freedom remain (DPB had clamped them to 1). The app sends
+  `band_parameters_from: seebeck` for these modes on the engine; the API accepts
+  it for every S + ρ (+ R_H) engine fit (explicit DPB only, for DPB), and the
+  code is shared (`two_step_fit`). On seven Starrydata samples (SnTe, PbSe,
+  Mg₂Si₀.₃Sn₀.₇, S, ρ, R_H): SPB and SKB E_F moved by at most 0.005 eV from the
+  joint fit, and their fits took 0.5–1.8 s instead of 1–5 s; TPB and Kane +
+  parabolic band parameters moved a lot, with S fitted closer but ρ and R_H far
+  worse than in the joint fit (ρ χ² up to 100 times higher), as bands fixed by S
+  alone must.
+
 - New model Kane + parabolic bands, `kpb` (#284): two bands through
   band_composition_v1, one Kane and one parabolic, each VB or CB with its own
   valley count, acoustic phonons only, fitted on fit-engine-v1 in S, S + ρ and
@@ -46,7 +77,7 @@
   and a note under the results table says so. The S step shows
   in the live feed as the quick pass, and exports say "Two steps". The API's
   `band_parameters_from` chooses `seebeck` or `joint` (the API default, and
-  the only choice for SPB, TPB and the verified fit).
+  the only choice for the verified fit).
 - Engine fits (explicit DPB, TPB) now report the range of a band offset the data
   allow when they do not fully determine it, in the results table's "± or range"
   column in place of a local error. The engine scans the offset's χ² profile

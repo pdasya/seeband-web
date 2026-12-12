@@ -54,6 +54,7 @@ from seeband_core.model_interface import (
 )
 from seeband_core.parameter_status import parameter_statuses
 from seeband_core.transport import SCATTERING_LAMBDA
+from seeband_core.two_step_fit import TWO_STEP_REFUSAL
 
 # Any, because calls here spread lists of mixed arguments that mypy cannot match to a signature.
 _CORE: Any = fit_module.PB_fit()
@@ -779,8 +780,32 @@ class SpbModel(_BandModel):
             request.fit_mode, request.scattering, request.explicit_bands
         )
         self._check_fit(request, fit_mode)
-        if request.band_parameters_from != "joint":
-            raise ValueError("Band parameters from S alone need an explicit DPB fit")
+        if request.band_parameters_from == "seebeck":
+            from seeband_core import two_step_fit
+            from seeband_core.band_engine_fit import fit_on_engine
+
+            if request.algorithm != "fit-engine-v1" or not two_step_fit.two_step_mode(fit_mode.id):
+                raise ValueError(TWO_STEP_REFUSAL)
+
+            def step_fit(
+                step: FitRequest,
+                callback: IterationCallback | None,
+                options: two_step_fit.StepOptions,
+            ) -> FitResult:
+                return fit_on_engine(step, fit_mode, callback, step=options)
+
+            return two_step_fit.fit_in_two_steps(
+                request,
+                fit_mode.id,
+                sorted(_fitted_names(fit_mode, request.scattering)),
+                step_fit,
+                lambda: fit_on_engine(
+                    dataclasses.replace(request, band_parameters_from="joint"),
+                    fit_mode,
+                    on_iteration,
+                ),
+                on_iteration,
+            )
         if request.algorithm == "fit-engine-v1":
             from seeband_core.band_engine_fit import fit_on_engine
 
@@ -865,17 +890,15 @@ class DpbModel(_BandModel):
         from seeband_core.verified_fit import fit_verified
 
         if request.band_parameters_from == "seebeck":
-            from seeband_core.band_engine_fit import TWO_STEP_MODES, fit_in_two_steps
+            from seeband_core.band_engine_fit import fit_in_two_steps
+            from seeband_core.two_step_fit import two_step_mode
 
             if (
                 request.algorithm != "fit-engine-v1"
                 or request.explicit_bands is None
-                or fit_mode.id not in TWO_STEP_MODES
+                or not two_step_mode(fit_mode.id)
             ):
-                raise ValueError(
-                    "Band parameters from S alone need an explicit DPB S + ρ or S + ρ + R_H fit"
-                    " on fit-engine-v1"
-                )
+                raise ValueError(TWO_STEP_REFUSAL)
             return fit_in_two_steps(self, request, on_iteration)
         if request.algorithm == "fit-engine-v1":
             from seeband_core.band_engine_fit import fit_on_engine
