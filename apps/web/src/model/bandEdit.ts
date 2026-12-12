@@ -10,8 +10,9 @@ import type { BandShape, BandType } from "@/model/composition";
  * Energies count from band 1's edge on the electron energy axis, masses and transport weights
  * relative to band 1's, in every model. When band 1 goes, or explicit DPB needs its valence band
  * first, another band becomes the reference: its edge, mass and weight become the zero and the
- * units, so that every band keeps its absolute edge, mass and weight. The conductivity scales (A,
- * F) stay as they were: they are start values of band 1's channel, which the fit sets.
+ * units, so that every band keeps its absolute edge, mass and weight. The conductivity scale (A,
+ * or F for alloy disorder) is band 1's channel, A·(N/N₁)·b·m₁/m for each band, so it becomes the
+ * new reference band's, as the core's own relabelling of three bands does.
  */
 
 export interface Band {
@@ -40,6 +41,10 @@ interface Reading {
   massMe?: number | undefined;
   /** The Kane gap, in eV, of the Kane band. */
   kaneGapEv?: number | undefined;
+  /** A, or F for alloy disorder: band 1's conductivity scale. */
+  amplitude?: number | undefined;
+  /** Band 1's valley count, which the scale counts other bands' valleys against. */
+  firstValleys?: number | undefined;
 }
 
 export interface BandEdit {
@@ -77,11 +82,28 @@ export const MAX_BANDS = 3;
 const finite = (value: number | undefined): number | undefined =>
   value !== undefined && Number.isFinite(value) ? value : undefined;
 
+/** The conductivity scale is F for alloy disorder and A otherwise, in every model. */
+const amplitudeName = (scattering: string | null) =>
+  scattering === "dis" ? "F" : "A";
+
 /** The weight of band 2 in explicit DPB is G for alloy disorder and B otherwise. */
 const dpbWeight = (scattering: string | null) =>
   scattering === "dis" ? "G" : "B";
 
 function read(
+  model: string,
+  bands: readonly Band[],
+  values: Readonly<Record<string, number>>,
+  scattering: string | null,
+): Reading {
+  return {
+    ...readBands(model, bands, values, scattering),
+    amplitude: finite(values[amplitudeName(scattering)]),
+    firstValleys: bands[0]?.valleys,
+  };
+}
+
+function readBands(
   model: string,
   bands: readonly Band[],
   values: Readonly<Record<string, number>>,
@@ -182,6 +204,15 @@ function rebased(reading: Reading, reference: number): Reading {
     })),
     fermiK: minus(reading.fermiK, base.edgeK),
     massMe: times(reading.massMe, base.massRatio),
+    // The new band 1's channel, A·(N_ref/N₁)·b_ref/M_ref, so that each band's channel stays.
+    amplitude: times(
+      reading.amplitude,
+      over(
+        times(base.valleys, base.weight),
+        times(reading.firstValleys, base.massRatio),
+      ),
+    ),
+    firstValleys: base.valleys,
   };
 }
 
@@ -196,6 +227,7 @@ function write(
   };
   const [first, second] = reading.bands;
   set("fermi_energy", reading.fermiK);
+  set(amplitudeName(scattering), reading.amplitude);
   if (model === "spb" || model === "skb") {
     // The sign of the one band's mass is its type. Its N valleys go into its density-of-states
     // mass, N^(2/3) times one valley's (TDD §15.5), as one band has no valley count.

@@ -37,6 +37,8 @@ describe("removeBand", () => {
       bands: [band("vb", 2), band("vb", 4)],
       values: {
         fermi_energy: 200,
+        // Band 1 stays, and so does its channel's scale.
+        A: 4e4,
         m1: 0.5,
         mass_ratio: 4,
         band_offset_k: -1400,
@@ -73,6 +75,8 @@ describe("removeBand", () => {
       m1: 1,
       mass_ratio: 2,
       B: 2,
+      // Band 2's channel, A·(N₂/N₁)·b₂/M₂ = 4e4 · (1/2) · 3/2, as the core relabels it.
+      A: 3e4,
       C: 1.2,
       D: 1.3,
     });
@@ -89,6 +93,8 @@ describe("removeBand", () => {
       m1: 0.5 * 4,
       mass_ratio: 2 / 4,
       B: 3 / 6,
+      // Band 3's channel: 4e4 · (4/2) · 6/4.
+      A: 1.2e5,
     });
   });
 
