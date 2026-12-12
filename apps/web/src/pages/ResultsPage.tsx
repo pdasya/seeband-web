@@ -313,6 +313,7 @@ function MoreGraph({
         xAxisTitle={chartText.temperatureAxis}
         xAxisSpan={null}
         yAxisTitle={view.yAxisTitle}
+        yLimit={view.yLimit ?? null}
         description={view.description}
         failedText={chartText.failed}
         beyondFitRange={beyondFitRange(fitRange)}

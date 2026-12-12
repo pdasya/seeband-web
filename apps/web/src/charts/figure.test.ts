@@ -536,3 +536,39 @@ test("a point between non-finite neighbours is marked too", () => {
   );
   expect(data[0]).toMatchObject({ marker: { size: [0, 6, 0] } });
 });
+
+describe("the y axis's limit", () => {
+  const curve = (values: number[]) => ({
+    id: "model",
+    label: "Model",
+    temperatureK: values.map((_, at) => 100 * (at + 1)),
+    values,
+  });
+
+  test("a curve far past the plausible span is cut at it, and the rest keep their scale", () => {
+    const range = buildFigure(
+      {
+        ...INPUT,
+        curves: [curve([-200, -150, -1e9])],
+        yLimit: { min: -3000, max: 3000 },
+      },
+      THEME,
+    ).layout.yaxis?.range as [number, number];
+    expect(range[0]).toBeGreaterThanOrEqual(-3500);
+    expect(range[1]).toBeLessThanOrEqual(500);
+  });
+
+  test("within the span, the axis follows the curves as before", () => {
+    const limited = buildFigure(
+      {
+        ...INPUT,
+        curves: [curve([-200, -150])],
+        yLimit: { min: -3000, max: 3000 },
+      },
+      THEME,
+    ).layout.yaxis?.range;
+    const free = buildFigure({ ...INPUT, curves: [curve([-200, -150])] }, THEME)
+      .layout.yaxis?.range;
+    expect(limited).toEqual(free);
+  });
+});
