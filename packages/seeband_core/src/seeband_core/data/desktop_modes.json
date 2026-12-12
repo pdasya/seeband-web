@@ -2007,6 +2007,14 @@
       "web": "The fitted SPB mass is bounded to -100 to 100 mₑ, on the start's branch with at least 0.01 mₑ (this replaces D33's 0.005 mₑ floor), and the fitted DPB m1, legacy and explicit, to 0.01 to 100 mₑ: the project owner's window for single-valley masses, as in TPB. Mass ratios, sliders of held masses and the legacy m_eff bounds keep their ranges. Bounds stay editable.",
       "resolved_by": "Project owner's decision (2026-12-09)",
       "source": ["seeband.py:4931", "seeband.py:5050"]
+    },
+    {
+      "id": "D36",
+      "title": "E_F and band offsets of several bands span ±3 eV",
+      "desktop": "E_F is bounded to -3000 to 3000 K from band 1, and the DPB gap to -3000 to 3000 K.",
+      "web": "In explicit DPB, TPB and Kane + parabolic, E_F and the band offsets are bounded to ±3 eV (about ±34813 K), for the slider, the bounds dialog and a fit alike. This narrows D34's E_F of -38000 to 38000 K and the offsets' -35000 to 35000 K: with band 2 above 2.74 eV, E_F reaches less than 0.26 eV into it, so an n-type sample with a gap near 2.9 eV, such as In2O3 or rutile TiO2, ends at the bound, which Result marks. Single-band and legacy DPB bounds stay. Bounds stay editable. A physicist has not confirmed this range.",
+      "resolved_by": "Project owner's decision (2026-12-12)",
+      "source": ["seeband.py:5006", "seeband.py:5007", "seeband.py:5048"]
     }
   ]
 }

@@ -274,8 +274,14 @@ def load_desktop_descriptions() -> dict[str, ModelDescription]:
     }
 
 
-EXPLICIT_OFFSET_LIMIT_K = 35000
-EXPLICIT_FERMI_ENERGY_LIMIT_K = EXPLICIT_OFFSET_LIMIT_K + 3000
+# E_F and the band offsets of every model with more than one band span ±3 eV (D36), the owner's
+# choice of one range for the slider, the bounds dialog and a fit. It narrows D34's E_F of the
+# offset range plus 3000 K into band 2 (±38000 K): with band 2 above 2.74 eV, E_F reaches less
+# than 0.26 eV into it, and a fit there ends at its bound, which Result marks. Bounds stay
+# editable. A physicist has not confirmed this range.
+ENERGY_LIMIT_K = 3 * _EV_IN_K
+EXPLICIT_OFFSET_LIMIT_K = ENERGY_LIMIT_K
+EXPLICIT_FERMI_ENERGY_LIMIT_K = ENERGY_LIMIT_K
 EXPLICIT_SCATTERING_RATIO_BOUNDS = Bounds(1e-3, 1e3)
 
 
@@ -329,10 +335,10 @@ def explicit_dpb_description(fermi_energy: bool = False) -> ModelDescription:
                         replace(
                             p,
                             meaning="Zero-temperature Fermi energy relative to band 1",
-                            # E_F is measured from band 1, so it must reach band 2 anywhere in
-                            # the offset range and 3000 K into it, as the desktop's ±3000 K
-                            # reaches into band 1 (D34). The legacy ±3000 K kept n-type vb_cb
-                            # fits with a gap above 0.26 eV out of their conduction band.
+                            # E_F is measured from band 1, so it must reach band 2 across the
+                            # offset range (D34, narrowed to ±3 eV by D36). The legacy ±3000 K
+                            # kept n-type vb_cb fits with a gap above 0.26 eV out of their
+                            # conduction band.
                             value_range=replace(
                                 p.value_range,
                                 minimum=-EXPLICIT_FERMI_ENERGY_LIMIT_K,

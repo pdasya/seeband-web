@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- E_F and the band offsets of explicit DPB, TPB and Kane + parabolic are
+  bounded to ±3 eV (about ±34813 K) by default, for the slider, the bounds
+  dialog and a fit alike (D36, project owner, 2026-12-12). This narrows E_F
+  from ±38000 K (D34) and the offsets from ±35000 K: with band 2 above about
+  2.74 eV, E_F now reaches less than 0.26 eV into it, so a fit of such a sample
+  may end at the bound, which Result marks. Single-band and legacy DPB bounds
+  are unchanged, and bounds stay editable. A physicist has not confirmed this
+  range. No formula changes; a fit whose E_F and offsets stayed within ±3 eV
+  is unchanged.
 - Two-band fits (explicit DPB with E_F, Kane + parabolic) now also start from
   each band alone, and TPB from band 1 alone besides its two-band subsets, so a
   fit started in a band overlap can reach the one-band basin. In two-step fits,

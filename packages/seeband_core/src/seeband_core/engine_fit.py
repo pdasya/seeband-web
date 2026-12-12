@@ -885,8 +885,9 @@ class EngineFit:
                 # Without an error, the change must also be a tenth of the bound interval, in the
                 # solver's coordinate, so that round-off at a bound of 0 is not a difference. An
                 # energy's scale is at least T_max, which already keeps round-off out, and its
-                # interval can span tens of thousands of kelvin (E_F ±38000 K), where a tenth of
-                # it would hide minima eV apart; so an energy needs only the change in kelvin.
+                # interval can span tens of thousands of kelvin (E_F ±3 eV, about ±34800 K), where
+                # a tenth of it would hide minima eV apart; so an energy needs only the change in
+                # kelvin.
                 energy = name in self.energies
                 scale = max(abs(float(values[name])), self.energy_floor if energy else 0.0)
                 b = self.bounds[name]

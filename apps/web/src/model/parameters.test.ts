@@ -9,7 +9,6 @@ import {
   entryRange,
   explorationBounds,
   withCustomRange,
-  withEnergyBounds,
   coreToDisplay,
   isShownValue,
   displayToCore,
@@ -550,48 +549,5 @@ describe("sliderStep", () => {
   test("a step of whole control units stays where it is no coarser", () => {
     const amplitude = all.find(({ name }) => name === "A");
     expect(amplitude && sliderStep(amplitude)).toBe(1);
-  });
-});
-
-describe("withEnergyBounds", () => {
-  // E_F in K, shown in eV.
-  const fermi = (lower: number, upper: number, name = "fermi_energy") =>
-    ({
-      name,
-      display_unit: "eV",
-      display_factor: 8.617333262e-5,
-      display_scale: 1,
-      fit_scale: 1,
-      bounds_editable: true,
-      fit_bounds: { lower, upper },
-      display_range: {
-        minimum: lower * 8.617333262e-5,
-        maximum: upper * 8.617333262e-5,
-        step: 0.01,
-        default: 0,
-      },
-    }) as unknown as ParameterDescription;
-
-  test("E_F and band offsets default to ±3 eV inside wider bounds, for the fit and the slider", () => {
-    for (const name of ["fermi_energy", "band_offset_k", "b2.edge_offset_k"]) {
-      const bounded = withEnergyBounds(fermi(-38000, 38000, name));
-      expect(
-        coreToDisplay(bounded, bounded.fit_bounds?.upper ?? 0),
-      ).toBeCloseTo(3, 6);
-      expect(
-        coreToDisplay(bounded, bounded.fit_bounds?.lower ?? 0),
-      ).toBeCloseTo(-3, 6);
-      expect(bounded.display_range).toMatchObject({ minimum: -3, maximum: 3 });
-    }
-  });
-
-  test("narrower bounds stay, and other parameters are left alone", () => {
-    expect(withEnergyBounds(fermi(-3000, 3000)).fit_bounds).toEqual({
-      lower: -3000,
-      upper: 3000,
-    });
-    expect(
-      withEnergyBounds(fermi(-38000, 38000, "kane_gap_ev")).fit_bounds,
-    ).toEqual({ lower: -38000, upper: 38000 });
   });
 });
