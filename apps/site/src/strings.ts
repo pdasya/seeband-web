@@ -67,8 +67,6 @@ export const STRINGS = {
       // A band's name, and its kind, which a phone leaves out for room.
       band1: ["band 1", " · valence"],
       band2: ["band 2", " · conduction"],
-      caption:
-        "Schematic, not to scale, of one DPB case. Energies are measured from the top of band 1, a valence band; here band 2 is a conduction band starting at E_g, with E_F in the gap. With m₂/m₁ < 0, band 2 is a second valence band, and E_g < 0 means the bands overlap. E_F can also lie inside a band.",
     },
     how: {
       title: "How it works",

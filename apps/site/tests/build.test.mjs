@@ -174,7 +174,7 @@ test("the overview says where data go, and promises only what the app does", () 
     main,
     /<svg[^>]*role="img"[^>]*aria-label="Schematic of one DPB case/,
   );
-  assert.match(text, /Schematic, not to scale/);
+  assert.doesNotMatch(text, /Schematic, not to scale/);
   assert.match(main, /href="\/fit\?demo=1"/);
   assert.match(main, /href="\/results-changed\/"/);
 });
