@@ -33,10 +33,14 @@ const NO_REFERENCE_LINES: readonly ReferenceLine[] = [];
  * Saves the chart as drawn, at twice its size on screen and named after it, with its legend, which
  * the page shows beside the drawing. A faded part beyond the fit range has no entry of its own.
  */
-async function saveImage(element: HTMLDivElement | null, name: string) {
+async function saveImage(
+  element: HTMLDivElement | null,
+  name: string,
+): Promise<boolean> {
   const drawn = element as
     (HTMLDivElement & { data?: Data[]; layout?: Partial<Layout> }) | null;
-  if (drawn?.data === undefined || drawn.layout === undefined) return;
+  // Not drawn yet, or the drawing failed: nothing to save.
+  if (drawn?.data === undefined || drawn.layout === undefined) return false;
   const plotly = await loadPlotly();
   const width = drawn.clientWidth;
   const height = drawn.clientHeight + LEGEND_HEIGHT_PX;
@@ -67,6 +71,7 @@ async function saveImage(element: HTMLDivElement | null, name: string) {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "")}.png`;
   link.click();
+  return true;
 }
 
 /** Saves the chart its `plotRef` draws as a picture; its tooltip says so. */
@@ -78,23 +83,38 @@ export function SaveImageButton({
   /** The chart's name, for the file and a screen reader. */
   name: string;
 }) {
+  const [failed, setFailed] = useState(false);
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="flex-none text-muted-foreground"
-          aria-label={plainSubscripts(STRINGS.chart.saveImage(name))}
-          onClick={() => {
-            void saveImage(plotRef.current, name);
-          }}
-        >
-          <SaveIcon aria-hidden="true" />
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{STRINGS.chart.saveImageHint}</TooltipContent>
-    </Tooltip>
+    <>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="flex-none text-muted-foreground"
+            aria-label={plainSubscripts(STRINGS.chart.saveImage(name))}
+            onClick={() => {
+              setFailed(false);
+              saveImage(plotRef.current, name).then(
+                (saved) => {
+                  setFailed(!saved);
+                },
+                () => {
+                  setFailed(true);
+                },
+              );
+            }}
+          >
+            <SaveIcon aria-hidden="true" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>{STRINGS.chart.saveImageHint}</TooltipContent>
+      </Tooltip>
+      {/* Always there, so a screen reader hears a failure when it comes. */}
+      <span role="status" className="text-xs text-destructive empty:hidden">
+        {failed ? STRINGS.chart.saveImageFailed : ""}
+      </span>
+    </>
   );
 }
 
