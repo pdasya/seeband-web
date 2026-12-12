@@ -291,12 +291,6 @@ function MoreGraph({
           <DownloadIcon aria-hidden="true" />
         </Button>
       </div>
-      {(derived.stale === true ||
-        (total !== null && measured.stale === true)) && (
-        <p className="m-0 text-xs text-muted-foreground">
-          {STRINGS.calculation.previous}
-        </p>
-      )}
       {failed !== null && (
         <p role="alert" className="m-0 text-xs text-destructive">
           <Subscripted text={failureText(failed)} />

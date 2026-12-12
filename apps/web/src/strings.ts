@@ -55,8 +55,6 @@ export const STRINGS = {
       `${temperatures.join("; ")} K`,
     affectedRange: (first: string, last: string, count: number) =>
       `${first}–${last} K (${count} affected temperatures)`,
-    previous:
-      "Showing the previous calculation while the current values are unavailable.",
     reasons: {
       zero_measured_value:
         "A measured value is zero, so the percentage RMSE is undefined.",
