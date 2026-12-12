@@ -5,7 +5,11 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import contract from "../../../../packages/api-client/openapi.json";
 import { apiClient } from "@/api/client";
-import { ParametersPanel } from "@/model/ParametersPanel";
+import {
+  FERMI_IN_GAP,
+  multibandSeebeckOnly,
+  ParametersPanel,
+} from "@/model/ParametersPanel";
 import type { ModelDescription } from "@/model/selection";
 import { useSessionStore } from "@/session/store";
 
@@ -22,9 +26,13 @@ const MODELS = Object.values(
     .examples,
 )[0]?.value;
 assert(MODELS);
+const THREE_BAND_MODELS =
+  contract.paths["/api/models"].get.responses["200"].content["application/json"]
+    .examples.band_composition.value;
 const original = useSessionStore.getState();
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   useSessionStore.setState(original, true);
 });
 
@@ -106,7 +114,11 @@ test("ionized S-only structural B stays editable, with a closed lock set by the 
 const note = (pattern: RegExp) => (_: string, element: Element | null) =>
   element?.tagName === "P" && pattern.test(element.textContent ?? "");
 
-function explicitPanel(bandConfiguration: "vb_vb" | "vb_cb" | "cb_cb") {
+function explicitPanel(
+  bandConfiguration: "vb_vb" | "vb_cb" | "cb_cb",
+  liveIssues: readonly string[] = [],
+  quantities?: ModelDescription["fit_modes"][number]["quantities"],
+) {
   assert(MODELS);
   const source = (MODELS.models as ModelDescription[]).find(
     (model) => model.id === "dpb",
@@ -130,6 +142,7 @@ function explicitPanel(bandConfiguration: "vb_vb" | "vb_cb" | "cb_cb") {
           {
             ...mode,
             band_2_edge: "band_offset_k",
+            ...(quantities && { quantities }),
             parameters: [
               { ...mass, name: "mass_ratio" },
               { ...gap, name: "band_offset_k" },
@@ -155,10 +168,87 @@ function explicitPanel(bandConfiguration: "vb_vb" | "vb_cb" | "cb_cb") {
   });
   render(
     <QueryClientProvider client={query}>
-      <ParametersPanel />
+      <ParametersPanel liveIssues={liveIssues} />
     </QueryClientProvider>,
   );
 }
+
+const caution = () =>
+  screen.queryByText(
+    /^Seebeck data alone can leave several band parameters undetermined\./,
+  );
+const inGapCue = () =>
+  screen.queryByText(
+    note(
+      /^With these band edges, every EF inside the gap gives the same S, ρ and RH, so no data set it there\.$/,
+    ),
+  );
+
+test("S alone with two bands cautions above the fields", () => {
+  vi.spyOn(apiClient, "getDpbParameterDomain");
+  explicitPanel("vb_cb");
+  const shown = caution();
+  assert(shown);
+  // Above the first field.
+  expect(
+    shown.compareDocumentPosition(screen.getByRole("textbox", { name: "EF" })) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(inGapCue()).toBeNull();
+  // Beside the panel's own, only E_F has a status line, there before it has anything to say.
+  expect(screen.getAllByRole("status")).toHaveLength(2);
+});
+
+test.each(["fermi_energy_in_gap", "three_band_fermi_energy_in_gap"])(
+  "S alone says under E_F when %s puts it in the gap",
+  (issue) => {
+    vi.spyOn(apiClient, "getDpbParameterDomain");
+    explicitPanel("vb_cb", [issue]);
+    const cue = inGapCue();
+    assert(cue);
+    expect(cue.closest('[role="status"]')).not.toBeNull();
+  },
+);
+
+test("no cue for another issue, and none outside S alone", () => {
+  vi.spyOn(apiClient, "getDpbParameterDomain");
+  explicitPanel("vb_cb", ["collapsed_m_eff"]);
+  expect(inGapCue()).toBeNull();
+  cleanup();
+  explicitPanel("vb_cb", ["fermi_energy_in_gap"], ["seebeck", "resistivity"]);
+  expect(caution()).toBeNull();
+  expect(inGapCue()).toBeNull();
+  // Only the panel's own.
+  expect(screen.queryAllByRole("status")).toHaveLength(1);
+});
+
+test("every in-gap issue the server describes gives the cue", () => {
+  // The descriptions' issues of E_F in a gap, which the client lists as it has no other way to
+  // tell them: a new one would get no cue.
+  const ids = [MODELS, THREE_BAND_MODELS].flatMap((example) =>
+    (example.models as ModelDescription[]).flatMap((model) =>
+      model.fit_modes.flatMap((mode) => mode.known_issues.map(({ id }) => id)),
+    ),
+  );
+  const inGap = ids.filter((id) => id.includes("in_gap"));
+  expect(inGap.length).toBeGreaterThan(0);
+  expect(inGap.filter((id) => !FERMI_IN_GAP.includes(id))).toEqual([]);
+});
+
+test("the caution is for S alone with more than one band", () => {
+  expect(
+    multibandSeebeckOnly({ quantities: ["seebeck"], band_2_edge: "band_gap" }),
+  ).toBe(true);
+  expect(
+    multibandSeebeckOnly({
+      quantities: ["seebeck", "resistivity"],
+      band_2_edge: "band_gap",
+    }),
+  ).toBe(false);
+  expect(
+    multibandSeebeckOnly({ quantities: ["seebeck"], band_2_edge: null }),
+  ).toBe(false);
+});
 
 test("two valence bands show the admissible E_F from the server", async () => {
   const domain = vi
