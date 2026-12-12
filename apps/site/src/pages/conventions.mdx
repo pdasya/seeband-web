@@ -419,7 +419,7 @@ minimum found on the coarse points but not refined still counts, since
 refining could only improve it. When the budget leaves starts unrefined, no
 parameter is reported better than weakly identified.
 The electronic thermal conductivity $\kappa_e = L\sigma T$ leaves out the
-bipolar term, as for two bands
+bipolar term, which is reported as $\kappa_\mathrm{bip}$, as for two bands
 ([#312](https://github.com/pdasya/seeband-web/issues/312)); with bands of both
 types it can be large.
 
@@ -684,22 +684,35 @@ alloy disorder and 4 for ionized impurities, and to
 $L_0 = \tfrac{\pi^2}{3}(k_B/e)^2 = 2.443 \times 10^{-8}\ \mathrm{W\,\Omega/K^2}$
 when degenerate.
 
-The electronic thermal conductivity is $\kappa_e = L\,\sigma\,T$ for SPB, and for
-DPB
+The electronic thermal conductivity is $\kappa_e = L\,\sigma\,T$. For several
+bands, with $w_i = \sigma_i/\sigma$, $L = \sum_i w_iL_i$ is the band part and
+leaves out the bipolar part, which SeeBand reports on its own
+([#312](https://github.com/pdasya/seeband-web/issues/312)):
 
 $$
-\kappa_e = T\,(L_1\sigma_1 + L_2\sigma_2)
-+ T\,\frac{\sigma_1\sigma_2}{\sigma_1 + \sigma_2}\,(S_1 - S_2)^2,
+\kappa_\mathrm{bip} = \sigma T \sum_i w_i\,(S_i - S)^2,
+\qquad S = \sum_i w_i S_i,
 $$
 
-where the second term is the interband contribution and $S_i$ is each band's own S.
-The core evaluates this term without forming a product of two small
-conductivities. The chart shows absolute $L = \kappa_e/(\sigma T)$ on a $10^{-8}$ W·Ω/K² scale.
-Text exports give each value directly in W·Ω/K². The two band curves show the
-intrinsic $L_i$. With $w_i=\sigma_i/\sigma$, the total is
-$w_1L_1+w_2L_2+w_1w_2(S_1-S_2)^2$. Electron and hole thermopowers have
-opposite signs, so the last term can raise the total above both band curves and
-above $L_0$. See [Thesberg et al.](https://doi.org/10.1103/PhysRevB.95.125206).
+which for two bands is $\sigma T\,w_1w_2(S_1 - S_2)^2$ (Price 1956), with $S_i$ each
+band's own S. $\kappa_e + \kappa_\mathrm{bip}$ is the open-circuit electronic thermal
+conductivity, the desktop's two-band $\kappa_e$. DPB, explicit DPB, TPB and Kane +
+parabolic report it; SPB and SKB have one band and none. The core evaluates the
+two-band term without forming a product of two small conductivities.
+Electron and hole thermopowers have opposite signs, so with a conduction and a
+valence band $\kappa_\mathrm{bip}$ can exceed $\kappa_e$ well above the S maximum.
+Two bands of one type give a small term of the same form, which SeeBand includes.
+
+The term assumes that electrons and holes recombine fast enough to stay in local
+equilibrium, that every band scatters by the same law, and that there is no
+electron–hole drag. It grows fastest well past the S maximum, which is where a
+two-band fit is least certain, so it is a model estimate only as good as the fit;
+it cannot be measured on its own. See [Price](https://doi.org/10.1103/PhysRev.104.1223),
+[Gong et al.](https://pmc.ncbi.nlm.nih.gov/articles/PMC4650813/) and
+[Thesberg et al.](https://doi.org/10.1103/PhysRevB.95.125206).
+
+The chart shows $L$ on a $10^{-8}$ W·Ω/K² scale, with each band's own $L_i$.
+Text exports give each value directly in W·Ω/K².
 SeeBand offers this chart in modes with resistivity.
 
 ## Which data fit which parameters
