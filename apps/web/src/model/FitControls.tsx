@@ -209,7 +209,6 @@ export function FitMessages({
           </AlertDescription>
         </Alert>
       )}
-      <NumericalDiagnostics fit={control.fit} />
       {failure !== null && (
         <Alert variant="destructive">
           <AlertCircleIcon aria-hidden="true" />
