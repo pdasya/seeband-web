@@ -390,7 +390,9 @@ test("demo data say so on the results", async ({ page }) => {
   await stub(page);
   await page.route("**/api/demo", (route) => route.fulfill({ json: DEMO }));
   await page.goto("/fit?demo=1");
-  await expect(page.getByText(/^Synthetic data/)).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Clear demo data" }),
+  ).toBeVisible();
   await finishWith(page);
   await toResults(page);
 

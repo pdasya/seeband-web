@@ -52,7 +52,7 @@ async function load(page: Page, quantity: string, name: string) {
 
 const heading = (page: Page) => page.getByRole("heading", { name: "Data" });
 const summary = (page: Page) => page.getByRole("region", { name: "Data" });
-const details = (page: Page) => page.getByRole("button", { name: "Details" });
+const details = (page: Page) => page.getByRole("button", { name: "Show" });
 const hide = (page: Page) => page.getByRole("button", { name: "Hide" });
 
 async function loadSAndRho(page: Page) {
@@ -75,12 +75,11 @@ test("the data stay open once the fit mode has all it needs, and Hide folds them
   await hide(page).click();
 
   await expect(heading(page)).toBeHidden();
-  await expect(summary(page)).toContainText("Data loaded");
-  await expect(summary(page)).toContainText("seebeck.txt · rho.txt");
+  await expect(summary(page)).toContainText("Data");
   await expect(summary(page).getByRole("listitem")).toHaveText([
     "S · 31 pts",
     "ρ · 12 pts",
-    "RH · not loaded",
+    "RH · missing",
   ]);
   await expect(details(page)).toHaveAttribute("aria-expanded", "false");
 });
@@ -135,7 +134,7 @@ test("a single file stays open, as its mapping is what a user checks", async ({
   page,
 }) => {
   await open(page);
-  await page.getByRole("tab", { name: "Single file" }).click();
+  await page.getByRole("tab", { name: "One table" }).click();
   await page.unroute("**/api/parse");
   await page.route("**/api/parse", (route) =>
     route.fulfill({

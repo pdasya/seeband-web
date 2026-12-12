@@ -84,18 +84,21 @@ test("fresh DPB transport curves respond to mass ratio and survive measurements 
     {
       quantity: "seebeck",
       symbol: "S",
+      title: "Seebeck coefficient",
       header: "T S",
       values: [0.0001, 0.0002, 0.0003],
     },
     {
       quantity: "resistivity",
       symbol: "ρ",
+      title: "Resistivity",
       header: "T rho",
       values: [0.00001, 0.00002, 0.00003],
     },
     {
       quantity: "hall",
       symbol: "RH",
+      title: "Hall coefficient",
       header: "T RH",
       values: [-0.000001, -0.000002, -0.000003],
     },
@@ -124,7 +127,7 @@ test("fresh DPB transport curves respond to mass ratio and survive measurements 
   for (const measurement of measurements) {
     await page
       .getByRole("button", {
-        name: `Remove file ${measurement.symbol}`,
+        name: `Remove ${measurement.title} file`,
         exact: true,
       })
       .click();

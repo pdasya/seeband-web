@@ -86,10 +86,10 @@ async function loadSeebeck(page: Page, text = "T S\n100 100\n") {
 }
 
 const seebeckUnit = (page: Page) =>
-  page.getByRole("combobox", { name: "Unit of Seebeck coefficient" });
+  page.getByRole("combobox", { name: "Seebeck coefficient unit" });
 const temperatureUnit = (page: Page) =>
   page.getByRole("combobox", {
-    name: "Unit of Temperature, Seebeck coefficient",
+    name: "Temperature unit, Seebeck coefficient",
   });
 
 async function pick(
@@ -230,7 +230,7 @@ test("a table shows the first value in SI next to its unit", async ({
     parsedS("K", "uV/K"),
   );
   await page.goto("/fit");
-  await page.getByRole("tab", { name: "Single file" }).click();
+  await page.getByRole("tab", { name: "One table" }).click();
   await page
     .locator('input[type="file"]')
     .first()

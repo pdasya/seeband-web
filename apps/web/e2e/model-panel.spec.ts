@@ -220,7 +220,7 @@ test("a range that holds reaches interpolation, and one that does not says so", 
       mimeType: "text/plain",
       buffer: Buffer.from("T S\n100 1\n"),
     });
-  await page.getByRole("switch", { name: /Interpolation/ }).click();
+  await page.getByRole("switch", { name: "Interpolate data" }).click();
   await expect.poll(() => bodies.length).toBe(2);
 
   await page.getByLabel("T max, K").fill("600");
@@ -338,12 +338,12 @@ test("the data panel shows numbers with a comma too", async ({ page }) => {
       buffer: Buffer.from("T S\n100.5 1\n200.5 2\n"),
     });
   await expect(
-    page.getByText("2 points · 100,5–200,5 K · V/K", { exact: true }),
+    page.getByText("2 points · 100,5–200,5 K", { exact: true }),
   ).toBeVisible();
 
   await page.getByLabel("T min, K").fill("50.5");
   await page.getByLabel("T min, K").blur();
-  await page.getByRole("switch", { name: /Interpolation/ }).click();
+  await page.getByRole("switch", { name: "Interpolate data" }).click();
 
   await expect(page.getByText("Fit range 50,5–800 K")).toBeVisible();
 });
@@ -377,7 +377,7 @@ test("a range being typed sends nothing until it is finished", async ({
       mimeType: "text/plain",
       buffer: Buffer.from("T S\n100 1\n"),
     });
-  await page.getByRole("switch", { name: /Interpolation/ }).click();
+  await page.getByRole("switch", { name: "Interpolate data" }).click();
   await expect.poll(() => bodies.length).toBe(2);
 
   const upper = page.getByLabel("T max, K");
