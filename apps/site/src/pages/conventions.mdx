@@ -382,8 +382,8 @@ since only band 2's mass $m_1\cdot m_2/m_1$, prefactor and filling then reach
 the curves. The band kept is filled as deeply as the start filled its majority
 band, so that a subset does not start with $E_F$ in the gap. Two bands of one
 type in explicit DPB take band 1 alone only: band 2 alone is its relabelling.
-These starts let a two-band fit reach the one-band basin from a start in band
-overlap: on synthetic one-band DPB data, a start with the CB 800 K below the VB
+These starts let a two-band fit started in band overlap reach the one-band
+basin: on synthetic one-band DPB data, a start with the CB 800 K below the VB
 edge ended at χ² ≈ 3·10⁵ without them and at ≈ 0 with them. No formula, bound
 or datum changes, and a negative gap (overlap, a semimetal) stays allowed. At the
 start's $E_F$ that band then holds no carriers at 0 K and, where a band of each
@@ -413,16 +413,24 @@ time budget of 150 s. A fit whose best solution runs out of time returns the
 best point it reached as _Time budget reached_, never a converged result. When
 the budget only leaves other starts unrefined, the result says that a better
 minimum may exist. In a two-step fit (S sets the band parameters, then ρ and
-$R_H$ the rest), the S step's alternatives, its other minima within
-Δχ² = 4·max(1, χ²/dof), are band solutions S cannot tell apart. The second step
-then runs from the best and up to two of them, splitting its budget, and keeps
-the one with the lowest χ² over every quantity (project owner, 2026-12-12); the
-result says when that is not the best of S, and its band values, statuses and
-errors are those of the chosen S minimum. Where S separates the solutions by
-more than the window, S alone still decides. On the 36 n-PbTe/PbSe Kane +
-parabolic fits this lowered χ²/ν on 6 (Pei n-PbTe 1.8·10¹⁹ cm⁻³ from 70 to 3.7,
-the valence band leaving the overlap) and raised it on none; 6 overlap
-solutions remain where S prefers them beyond the window. Bands of the same
+$R_H$ the rest), the S step's refined alternatives, its other converged minima
+within Δχ² = 4·max(1, χ²/dof) that put a band parameter elsewhere (an energy
+by more than a tenth of its value or of $T_{\max}$, another parameter by a
+tenth), are band solutions S does not separate. The
+second step then runs from the best and up to two of them, splitting its
+budget, and keeps the one with the lowest χ² over every quantity, every
+candidate scored with σ from the measured values (the engine's own relative σ
+comes from each fit's curves and would favour curves that overshoot); project
+owner, 2026-12-12. The result says when that is not the best of S and gives
+the S χ² given up. Its band values are those the second step was fitted at;
+statuses and errors come from a refit of S there, and a band value that refit
+moves by more than 0.1 % is reported not determined. The choice rests on the
+model of ρ and $R_H$: the scattering law and, in Kane + parabolic, the
+unconfirmed constant weight $b_2$. Where S separates the solutions by more than
+the window, S alone decides; the window widens with χ²/dof, so it is a working
+rule, not a test. Since the best of S is always among the candidates, that score over all data
+does not rise, apart from the shorter budget each candidate gets; the S χ²
+rises within the window when another wins. Bands of the same
 type and valley count can be relabelled exactly: the Fermi energy and edges
 shift with the new band 1, masses and $b_i$ rescale to it, and the amplitude
 keeps each band's conductivity prefactor. Every solution is therefore put in

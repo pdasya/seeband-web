@@ -856,9 +856,10 @@ def lone_band_starts(
     The band left out goes `SUBSET_REACH`·T onto its empty side of E_F (above it for a CB, sign
     +1, below it for a VB, sign −1). The band kept takes the larger filling s·(E_F − edge) of the
     two at the start, so that a start whose carriers sit in the other band does not become an
-    intrinsic one with E_F in the gap. Band 1 is the energy zero: band 2 alone moves E_F and the
-    offset together, and needs E_F free (`fermi_bounds_k`, None if E_F is held); band 1 alone
-    moves E_F only if it is free."""
+    intrinsic one with E_F in the gap; a start with E_F in the gap keeps band 2's filling. Band 1
+    alone with E_F held and band 1 empty is left out, as nothing could fill it. Band 1 is the
+    energy zero: band 2 alone moves E_F and the offset together, and needs E_F free
+    (`fermi_bounds_k`, None if E_F is held); band 1 alone moves E_F only if it is free."""
     s1, s2 = signs
     filling = max(s1 * fermi_energy_k, s2 * (fermi_energy_k - edge_offset_k))
     found: dict[int, tuple[float, float]] = {}
@@ -870,7 +871,9 @@ def lone_band_starts(
     if fermi_bounds_k is not None and filling > 0:
         fermi = clamp(s1 * filling, fermi_bounds_k)
     edge = subset_edge(fermi, s2, *offset_bounds_k, temperature_k)
-    if edge is not None:
+    # A band 1 kept with no carriers at 0 K and E_F held could never fill: no subset then. Where
+    # E_F (band 1 alone) or the offset (band 2 alone) is free, the subset fit can fill it.
+    if edge is not None and (fermi_bounds_k is not None or s1 * fermi > 0):
         found[1] = (fermi, edge)
     if fermi_bounds_k is not None:
         fermi = clamp(-s1 * SUBSET_REACH * temperature_k, fermi_bounds_k)

@@ -335,8 +335,11 @@ def test_where_s_cannot_choose_between_band_solutions_rho_chooses():
                 return _engine_result(step.start, 3.1)
             return _engine_result(step.start | overlap, 3.0, [(step.start | one_band, 3.1)])
         second.append(step.start["band_offset_k"])
-        chi2 = 500.0 if step.start["band_offset_k"] == overlap["band_offset_k"] else 20.0
-        return _engine_result(step.start | {"A": 2e4}, chi2)
+        on_data = 500.0 if step.start["band_offset_k"] == overlap["band_offset_k"] else 20.0
+        options.score_sink.append(on_data)
+        # The engine's own χ², σ from each fit's curves, would rank them the other way: the
+        # choice goes by σ from the data.
+        return _engine_result(step.start | {"A": 2e4}, 1000.0 / on_data)
 
     request = _request()
     result = two_step_fit.fit_in_two_steps(
@@ -345,8 +348,11 @@ def test_where_s_cannot_choose_between_band_solutions_rho_chooses():
     assert second == [overlap["band_offset_k"], one_band["band_offset_k"]]
     for name, value in one_band.items():
         assert result.parameters[name] == value, name
-    assert result.diagnostics.engine.chi2 == 20.0
+    assert result.diagnostics.engine.chi2 == 50.0
     assert "ρ and R_H chose" in (result.message or "")
+    assert "S χ² 3.1 against 3" in result.message
+    # The profiles' refit, at the chosen minimum, finds no lower S χ²: no "better minimum" note.
+    assert "lower χ²" not in result.message
 
 
 def test_where_s_has_one_band_solution_the_second_step_runs_once():
@@ -365,3 +371,28 @@ def test_where_s_has_one_band_solution_the_second_step_runs_once():
     )
     assert len(calls) == 1
     assert "chose" not in (result.message or "")
+
+
+def test_the_tie_note_stays_when_the_profiles_are_cut_short():
+    from seeband_core import two_step_fit
+
+    overlap = {"mass_ratio": 100.0, "band_offset_k": -800.0, "fermi_energy": 100.0}
+    one_band = {"mass_ratio": 1.0, "band_offset_k": 18000.0, "fermi_energy": -300.0}
+
+    def step_fit(step, callback, options):
+        if options.quantities == ("seebeck",):
+            if step.starts == 0 and options.profiles:  # the profiles' refit, cut by the budget
+                return dataclasses.replace(_engine_result(step.start, 2.0), status="budget_reached")
+            if step.starts == 0:
+                return _engine_result(step.start, 3.1)
+            return _engine_result(step.start | overlap, 3.0, [(step.start | one_band, 3.1)])
+        on_data = 500.0 if step.start["band_offset_k"] == overlap["band_offset_k"] else 20.0
+        options.score_sink.append(on_data)
+        return _engine_result(step.start, on_data)
+
+    result = two_step_fit.fit_in_two_steps(
+        _request(), "dpb_s_rho", [*BAND, "A", "B"], step_fit, lambda: None
+    )
+    assert "ρ and R_H chose" in result.message
+    assert "cut the scan" in result.message
+    assert "lower χ²" not in result.message

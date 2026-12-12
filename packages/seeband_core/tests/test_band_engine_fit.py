@@ -502,8 +502,15 @@ def test_the_band_kept_alone_takes_the_start_s_majority_filling():
     starts = lone_band_starts((-1.0, 1.0), 2500.0, 2000.0, (-38000, 38000), (-35000, 35000), 600.0)
     assert starts[1] == pytest.approx((-500.0, -500.0 + 30 * 600.0))
     assert starts[2] == pytest.approx((30 * 600.0, 30 * 600.0 - 500.0))
-    # A held E_F: band 1 alone keeps it, and band 2 alone cannot move band 1 away.
-    held = lone_band_starts((-1.0, 1.0), 2500.0, 2000.0, None, (-35000, 35000), 600.0)
-    assert held == {1: (2500.0, pytest.approx(2500.0 + 30 * 600.0))}
+    # A held E_F: band 2 alone cannot move band 1 away, and band 1 alone at this E_F would hold
+    # no carriers, so neither subset; with p-type carriers, band 1 alone keeps E_F.
+    assert lone_band_starts((-1.0, 1.0), 2500.0, 2000.0, None, (-35000, 35000), 600.0) == {}
+    held = lone_band_starts((-1.0, 1.0), -300.0, 2000.0, None, (-35000, 35000), 600.0)
+    assert held == {1: (-300.0, pytest.approx(-300.0 + 30 * 600.0))}
+    # E_F in the gap at the start: band 2 keeps its (empty) filling, which its free edge can
+    # change; band 1 alone keeps E_F, which is free.
+    gap = lone_band_starts((-1.0, 1.0), 500.0, 2000.0, (-5e4, 5e4), (-35000, 35000), 600.0)
+    assert gap[2] == pytest.approx((18000.0, 19500.0))
+    assert gap[1] == pytest.approx((500.0, 18500.0))
     # Bounds that keep the other band within reach give no subset.
     assert lone_band_starts((-1.0, 1.0), 2500.0, 2000.0, (-3000, 3000), (-3000, 3000), 600.0) == {}
