@@ -140,12 +140,6 @@ export const STRINGS = {
       "Eligible to fit: a fit may move it. Lock it to keep its value.",
     heldByYou: "Held: a fit keeps this value. Unlock it to let a fit move it.",
     setByMode: (symbol: string) => `${symbol}: set manually in this mode`,
-    // Above the fields of every S-only mode with two or three bands (TDD §6.2), in the glossary's words.
-    multibandSeebeckCaution:
-      "Seebeck data alone can leave several band parameters undetermined. Use independent measurements or hold parameters you know.",
-    // Under E_F while the server finds it above every valence band and below every conduction band (TDD §6.2).
-    fermiInGap:
-      "With these band edges, every E_F inside the gap gives the same S, ρ and R_H, so no data set it there.",
     setByModeHint:
       "Set manually in this mode: this fit mode does not fit it and uses the value you set. Where it still enters the model, the result depends on that value. A mode with more data may fit it.",
     carried: (symbols: string, model: string) =>
@@ -254,20 +248,12 @@ export const STRINGS = {
     addBand: "Add band",
     // The band cards of the Model block.
     bandCard: {
-      typeNames: { vb: "valence", cb: "conduction" },
-      shapeNames: { parabolic: "parabolic", kane: "Kane" },
-      summary: (type: string, shape: string, valleys: number | null) =>
-        valleys === null
-          ? `${type} · ${shape}`
-          : `${type} · ${shape} · N = ${String(valleys)}`,
       remove: (band: number) => `Remove band ${String(band)}`,
       lastBand: "At least one band is required",
       bandLimit: (limit: number) =>
         `The models take at most ${String(limit)} bands`,
       increase: (band: number) => `Increase N of band ${String(band)}`,
       decrease: (band: number) => `Decrease N of band ${String(band)}`,
-      kaneNote: "Kane: adds the Kane gap E_K to Parameters.",
-      fitSettings: "Fit settings",
       newReference: {
         title: (band: number) => `Remove band ${String(band)}?`,
         description: (reference: number) =>
@@ -287,6 +273,13 @@ export const STRINGS = {
       acPhDis: "Acoustic phonons + alloy disorder (acPhDis)",
       ionized: "Ionized impurities",
     },
+    // In the Model block's narrow select: the short name, then what it means.
+    scatteringOptions: {
+      acPh: "acPh · acoustic phonons",
+      dis: "dis · alloy disorder",
+      acPhDis: "acPhDis · both",
+      ionized: "ionized · ionized impurities",
+    },
     disabledReason: "not available until a known error is fixed.",
     disabledReasons: {},
     degeneracyHint:
@@ -294,8 +287,9 @@ export const STRINGS = {
     degeneracyInvalid:
       "N₁ and N₂ must be positive integers. The last valid value stays in use.",
     range: "Fit range, K",
-    rangeMin: "Lower bound, K",
-    rangeMax: "Upper bound, K",
+    rangeShort: "T, K",
+    rangeMin: "T min, K",
+    rangeMax: "T max, K",
     rangeInvalid:
       "The lower bound must be below the upper, and both above 0 K. The last valid range stays in use.",
   },

@@ -87,12 +87,23 @@ function modeLabel(mode: FitModeDescription): string {
   return mode.quantities.map(quantitySymbol).join(" + ");
 }
 
+/** The same, without spaces, where a segment is narrow; its name keeps them. */
+function compactModeLabel(mode: FitModeDescription): string {
+  return mode.quantities.map(quantitySymbol).join("+");
+}
+
 function disabledReason(mode: FitModeDescription): string {
   const issue = mode.known_issues.find(({ id }) =>
     mode.disabled_by.includes(id),
   );
   const known: Record<string, string> = text.disabledReasons;
   return (issue && known[issue.message_key]) ?? text.disabledReason;
+}
+
+/** A scattering choice with its short name first, as narrow as the select is. */
+function scatteringOption(id: string): string {
+  const known: Record<string, string> = text.scatteringOptions;
+  return known[id] ?? scatteringLabel(id);
 }
 
 function scatteringLabel(id: string): string {
@@ -131,6 +142,7 @@ function ChoiceGroup({
   label,
   hideLabel = false,
   compact = false,
+  segmented = false,
   value,
   onChange,
   options,
@@ -139,6 +151,8 @@ function ChoiceGroup({
   hideLabel?: boolean;
   /** Smaller items, for a band row. */
   compact?: boolean;
+  /** Segments on a muted track, the chosen one raised: the band cards' and fit settings' style. */
+  segmented?: boolean;
   value: string | null;
   onChange: (value: string) => void;
   options: readonly {
@@ -156,8 +170,10 @@ function ChoiceGroup({
     <Group label={label} hideLabel={hideLabel}>
       <ToggleGroup
         type="single"
-        variant="outline"
-        className="w-full"
+        variant={segmented ? "default" : "outline"}
+        className={
+          segmented ? "w-full gap-0.5 rounded-md bg-muted p-0.5" : "w-full"
+        }
         aria-label={plainSubscripts(label)}
         value={value ?? ""}
         onValueChange={(next) => {
@@ -180,7 +196,12 @@ function ChoiceGroup({
                 option.hint === undefined ? undefined : `${hintId}-${option.id}`
               }
               // A tooltip's trigger sets its own data-state, so being chosen shows from aria-checked.
-              className={`flex-auto aria-checked:bg-accent aria-checked:text-accent-foreground${compact ? " h-8 px-1.5 text-[13px]" : ""}`}
+              className={
+                segmented
+                  ? // zinc-600 on the muted track keeps 4.5:1; the chosen segment is white.
+                    "h-7 min-w-0 flex-1 px-1.5 text-[13px] font-medium text-zinc-600 hover:bg-transparent hover:text-foreground aria-checked:bg-background aria-checked:text-foreground aria-checked:shadow-sm data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm data-[spacing=0]:rounded-sm data-[spacing=0]:first:rounded-sm data-[spacing=0]:last:rounded-sm"
+                  : `flex-auto aria-checked:bg-accent aria-checked:text-accent-foreground${compact ? " h-8 px-1.5 text-[13px]" : ""}`
+              }
             >
               <Subscripted text={option.label} />
             </ToggleGroupItem>
@@ -357,9 +378,13 @@ function FitRangeFields({
     }
   };
   return (
-    <Group label={text.range}>
-      <div className="grid grid-cols-2 gap-3">
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center gap-1.5">
+        <span className="text-[13px] whitespace-nowrap text-muted-foreground">
+          {text.rangeShort}
+        </span>
         <Input
+          className="h-8 min-w-0 flex-1 px-2 text-[13px]"
           inputMode="decimal"
           autoComplete="off"
           aria-describedby={invalid ? errorId : undefined}
@@ -373,7 +398,11 @@ function FitRangeFields({
           onBlur={commit}
           onKeyDown={commitOnEnter}
         />
+        <span aria-hidden="true" className="text-[13px] text-muted-foreground">
+          –
+        </span>
         <Input
+          className="h-8 min-w-0 flex-1 px-2 text-[13px]"
           inputMode="decimal"
           autoComplete="off"
           aria-describedby={invalid ? errorId : undefined}
@@ -393,7 +422,7 @@ function FitRangeFields({
           {text.rangeInvalid}
         </span>
       )}
-    </Group>
+    </div>
   );
 }
 
@@ -419,7 +448,10 @@ function Explained({
   );
 }
 
-/** N of a band: − and + step it, and its field takes a typed count. */
+/**
+ * N of a band: − and + step it, and its field takes a typed count, which reaches the session on
+ * leaving the field or on Enter. The three are joined, 24 px high.
+ */
 function ValleyStepper({
   band,
   value,
@@ -436,17 +468,37 @@ function ValleyStepper({
   onCommit: (value: number) => void;
 }) {
   const card = text.bandCard;
+  const [draft, setDraft] = useState(formatNumber(value));
+  const [shown, setShown] = useState(value);
+  // A value set elsewhere, as by a step, starts the field again.
+  if (shown !== value) {
+    setShown(value);
+    setDraft(formatNumber(value));
+  }
   const step = (by: number) => {
     const next = Math.min(MAX_VALLEYS, Math.max(1, value + by));
+    onInvalidChange(false);
     if (next !== value) onCommit(next);
   };
+  const commit = () => {
+    const parsed = positiveOrNull(draft);
+    const number =
+      parsed !== null && Number.isInteger(parsed) && parsed <= MAX_VALLEYS
+        ? parsed
+        : null;
+    onInvalidChange(number === null);
+    if (number !== null) {
+      setDraft(formatNumber(number));
+      if (number !== value) onCommit(number);
+    }
+  };
+  const button =
+    "inline-flex size-7 shrink-0 items-center justify-center border border-input bg-background text-foreground outline-none hover:bg-accent focus-visible:z-10 focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50 [&_svg]:size-3.5";
   return (
-    <div className="ml-auto flex items-center gap-1">
-      <Button
+    <div className="flex shrink-0 items-center">
+      <button
         type="button"
-        variant="outline"
-        size="icon"
-        className="size-8"
+        className={`${button} rounded-l-md`}
         aria-label={card.decrease(band)}
         disabled={value <= 1}
         onClick={() => {
@@ -454,25 +506,27 @@ function ValleyStepper({
         }}
       >
         <MinusIcon aria-hidden="true" />
-      </Button>
-      <DegeneracyField
-        // A value set by a step starts the field again.
-        key={value}
-        label={`N${SUBSCRIPT_DIGITS[band - 1] ?? String(band)}`}
-        value={value}
-        invalid={invalid}
-        errorId={errorId}
-        compact
-        onInvalidChange={onInvalidChange}
-        onCommit={(next) => {
-          onCommit(Math.min(MAX_VALLEYS, next));
+      </button>
+      <input
+        className="h-7 w-8 border-y border-input bg-background text-center font-mono text-[13px] outline-none focus-visible:z-10 focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive"
+        inputMode="numeric"
+        autoComplete="off"
+        aria-label={`N${SUBSCRIPT_DIGITS[band - 1] ?? String(band)}`}
+        aria-invalid={invalid}
+        aria-describedby={invalid ? errorId : undefined}
+        value={draft}
+        onChange={(event) => {
+          setDraft(event.target.value);
+          onInvalidChange(false);
+        }}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") commit();
         }}
       />
-      <Button
+      <button
         type="button"
-        variant="outline"
-        size="icon"
-        className="size-8"
+        className={`${button} rounded-r-md`}
         aria-label={card.increase(band)}
         disabled={value >= MAX_VALLEYS}
         onClick={() => {
@@ -480,7 +534,7 @@ function ValleyStepper({
         }}
       >
         <PlusIcon aria-hidden="true" />
-      </Button>
+      </button>
     </div>
   );
 }
@@ -602,11 +656,14 @@ function BandCards({
     switchTo(edit.model, selectionOf(edit));
     const state = useSessionStore.getState();
     const fitMode = state.selection.fitMode;
-    if (fitMode !== null && Object.keys(edit.values).length > 0)
-      state.setParameters(fitMode, {
-        ...state.parameters[fitMode],
-        ...edit.values,
-      });
+    if (fitMode === null) return;
+    // An added band's own values go, so that it starts from the model's defaults.
+    const kept = Object.fromEntries(
+      Object.entries(state.parameters[fitMode] ?? {}).filter(
+        ([name]) => !edit.fresh.includes(name),
+      ),
+    );
+    state.setParameters(fitMode, { ...kept, ...edit.values });
   };
 
   /** Two bands as a composition, with the Kane band at `kaneAt`. */
@@ -802,7 +859,7 @@ function BandCards({
       : null;
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-2">
       {types.map((type, index) => {
         const number = index + 1;
         const shape = shapes[index] ?? "parabolic";
@@ -812,30 +869,49 @@ function BandCards({
           <section
             key={index}
             aria-label={compositionText.band(number)}
-            className="flex flex-col gap-2 rounded-lg border p-2.5"
+            className="flex flex-col gap-2 rounded-md border p-2"
           >
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <span
                 aria-hidden="true"
                 className="size-2.5 shrink-0 rounded-full"
                 style={{ backgroundColor: colorVar(bandColor(index)) }}
               />
-              <span className="text-sm font-semibold whitespace-nowrap">
+              <span className="flex-1 text-[13px] font-semibold whitespace-nowrap">
                 {compositionText.band(number)}
               </span>
-              <span className="ml-auto min-w-0 truncate text-xs text-muted-foreground">
-                {card.summary(
-                  type === null ? "—" : card.typeNames[type],
-                  card.shapeNames[shape],
-                  shown,
-                )}
-              </span>
+              {shown !== null && (
+                <>
+                  <span
+                    aria-hidden="true"
+                    className="text-[13px] text-muted-foreground"
+                  >
+                    N
+                  </span>
+                  <ValleyStepper
+                    band={number}
+                    value={shown}
+                    invalid={invalid[index] === true}
+                    errorId={errorId}
+                    onInvalidChange={(next) => {
+                      setInvalid((current) =>
+                        current.map((value, at) =>
+                          at === index ? next : value,
+                        ),
+                      );
+                    }}
+                    onCommit={(value) => {
+                      setValleys(index, value);
+                    }}
+                  />
+                </>
+              )}
               <Explained reason={removeReason}>
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="size-7 aria-disabled:opacity-50"
+                  className="size-7 text-muted-foreground aria-disabled:opacity-50"
                   aria-label={card.remove(number)}
                   aria-disabled={removeReason !== null}
                   onClick={() => {
@@ -846,81 +922,55 @@ function BandCards({
                 </Button>
               </Explained>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="w-24">
-                <ChoiceGroup
-                  label={text.bandType(number)}
-                  hideLabel
-                  compact
-                  value={type}
-                  onChange={(next) => {
-                    setType(index, next as BandType);
-                  }}
-                  options={(["vb", "cb"] as const).map((option) => ({
-                    id: option,
-                    label: compositionText.types[option],
-                    disabled:
-                      fixedTypes ||
-                      (count === 2 &&
-                        !kane &&
-                        configurationOf(
-                          index === 0 ? option : (types[0] ?? "vb"),
-                          index === 1 ? option : (types[1] ?? "cb"),
-                        ) === null),
-                  }))}
-                />
-              </div>
-              <div className="w-28">
-                <ChoiceGroup
-                  label={text.bandShape(number)}
-                  hideLabel
-                  compact
-                  value={shape}
-                  onChange={(next) => {
-                    setShape(index, next as BandShape);
-                  }}
-                  options={(["parabolic", "kane"] as const).map((option) => ({
-                    id: option,
-                    label: text.shapeShort[option],
-                    ariaLabel: text.shapes[option],
-                    ...(option === "kane" && !kaneOffered && count > 1
-                      ? {
-                          hint:
-                            count >= MAX_BANDS
-                              ? text.kaneThreeBands
-                              : text.kaneUnavailable,
-                        }
-                      : {}),
-                    disabled:
-                      option === "kane"
-                        ? !kaneOffered
-                        : count === 1 &&
-                          !available.has(modelForBands(1, option)),
-                  }))}
-                />
-              </div>
-              {shown !== null && (
-                <ValleyStepper
-                  band={number}
-                  value={shown}
-                  invalid={invalid[index] === true}
-                  errorId={errorId}
-                  onInvalidChange={(next) => {
-                    setInvalid((current) =>
-                      current.map((value, at) => (at === index ? next : value)),
-                    );
-                  }}
-                  onCommit={(value) => {
-                    setValleys(index, value);
-                  }}
-                />
-              )}
+            <div className="grid grid-cols-2 gap-1.5">
+              <ChoiceGroup
+                label={text.bandType(number)}
+                hideLabel
+                segmented
+                value={type}
+                onChange={(next) => {
+                  setType(index, next as BandType);
+                }}
+                options={(["vb", "cb"] as const).map((option) => ({
+                  id: option,
+                  label: compositionText.types[option],
+                  disabled:
+                    fixedTypes ||
+                    (count === 2 &&
+                      !kane &&
+                      configurationOf(
+                        index === 0 ? option : (types[0] ?? "vb"),
+                        index === 1 ? option : (types[1] ?? "cb"),
+                      ) === null),
+                }))}
+              />
+              <ChoiceGroup
+                label={text.bandShape(number)}
+                hideLabel
+                segmented
+                value={shape}
+                onChange={(next) => {
+                  setShape(index, next as BandShape);
+                }}
+                options={(["parabolic", "kane"] as const).map((option) => ({
+                  id: option,
+                  label: text.shapeShort[option],
+                  ariaLabel: text.shapes[option],
+                  ...(option === "kane" && !kaneOffered && count > 1
+                    ? {
+                        hint:
+                          count >= MAX_BANDS
+                            ? text.kaneThreeBands
+                            : text.kaneUnavailable,
+                      }
+                    : {}),
+                  disabled:
+                    option === "kane"
+                      ? !kaneOffered
+                      : count === 1 && !available.has(modelForBands(1, option)),
+                }))}
+              />
             </div>
-            {shape === "kane" && (
-              <p className="m-0 rounded-md bg-violet-50 px-2 py-1 text-xs text-violet-900">
-                <Subscripted text={card.kaneNote} />
-              </p>
-            )}
           </section>
         );
       })}
@@ -935,7 +985,7 @@ function BandCards({
         <Button
           type="button"
           variant="outline"
-          className="h-9 w-full border-dashed bg-muted/50 aria-disabled:opacity-50"
+          className="h-8 w-full border-dashed bg-muted/50 text-[13px] font-medium aria-disabled:opacity-50"
           aria-disabled={addReason !== null}
           onClick={() => {
             if (addReason === null) addOne();
@@ -1025,19 +1075,16 @@ function ModelControls({ models }: { models: readonly ModelDescription[] }) {
   }
 
   return (
-    <div className="mt-3 flex flex-col gap-4">
+    <div className="mt-3 flex flex-col gap-2">
       <BandCards models={models} switchTo={switchTo} />
       {offersExplicitDpb(model) && <ExplicitDpbControls />}
 
-      <div className="border-t pt-3">
-        <h3 className="m-0 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-          {text.bandCard.fitSettings}
-        </h3>
-      </div>
-
-      <div className="flex flex-col gap-1.5">
+      {/* The fit settings, whose controls name themselves. */}
+      <div className="flex flex-col gap-2 border-t pt-2">
         <ChoiceGroup
           label={text.fitMode}
+          hideLabel
+          segmented
           value={mode?.id ?? null}
           onChange={(id) => {
             const next = settingsFor(model, {
@@ -1055,7 +1102,8 @@ function ModelControls({ models }: { models: readonly ModelDescription[] }) {
           }}
           options={model.fit_modes.map((candidate) => ({
             id: candidate.id,
-            label: modeLabel(candidate),
+            label: compactModeLabel(candidate),
+            ariaLabel: plainSubscripts(modeLabel(candidate)),
             disabled: candidate.disabled,
           }))}
         />
@@ -1064,37 +1112,38 @@ function ModelControls({ models }: { models: readonly ModelDescription[] }) {
             {`${modeLabel(disabled)}: ${disabledReason(disabled)}`}
           </span>
         ))}
-      </div>
 
-      {mode !== undefined && mode.scattering.length > 0 && (
-        <Group label={text.scattering}>
+        {mode !== undefined && mode.scattering.length > 0 && (
           <Select
             value={selection.scattering ?? ""}
             onValueChange={(scattering) => {
               setSelection({ scattering });
             }}
           >
-            <SelectTrigger className="w-full" aria-label={text.scattering}>
+            <SelectTrigger
+              className="h-8 w-full text-[13px]"
+              aria-label={text.scattering}
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               {mode.scattering.map((id) => (
-                <SelectItem key={id} value={id}>
-                  {scatteringLabel(id)}
+                <SelectItem key={id} value={id} className="text-[13px]">
+                  {scatteringOption(id)}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
-        </Group>
-      )}
+        )}
 
-      <FitRangeFields
-        minK={selection.minTemperatureK}
-        maxK={selection.maxTemperatureK}
-        onCommit={(minTemperatureK, maxTemperatureK) => {
-          setSelection({ minTemperatureK, maxTemperatureK });
-        }}
-      />
+        <FitRangeFields
+          minK={selection.minTemperatureK}
+          maxK={selection.maxTemperatureK}
+          onCommit={(minTemperatureK, maxTemperatureK) => {
+            setSelection({ minTemperatureK, maxTemperatureK });
+          }}
+        />
+      </div>
     </div>
   );
 }
