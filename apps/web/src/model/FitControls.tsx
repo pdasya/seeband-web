@@ -11,7 +11,6 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
-  boundLimited,
   boundLimitedText,
   fitBadge,
   fitBlockerText,
@@ -23,14 +22,8 @@ import { guessBadge, guessMessages } from "@/model/guessStatus";
 import type { useFitControl } from "@/model/useFitControl";
 import type { useGuess } from "@/model/useGuess";
 import { StatusBadge } from "@/shell/StatusBadge";
-import type { FitState } from "@/session/store";
-import { parameterSymbol } from "@/model/parameters";
-import { formatNumber } from "@/lib/numbers";
 import { STRINGS } from "@/strings";
 import { Subscripted } from "@/lib/subscripts";
-import { FitStabilityCheck } from "@/model/FitStabilityCheck";
-import { IdentifiabilityDetails } from "@/model/IdentifiabilityDetails";
-import { engineReport, startText } from "@/model/engineSummary";
 import { IterationTrend } from "@/model/IterationTrend";
 import { traceOf } from "@/model/iterationTrace";
 
@@ -216,117 +209,6 @@ export function FitMessages({
             <Subscripted text={failure} />
           </AlertDescription>
         </Alert>
-      )}
-    </>
-  );
-}
-
-/**
- * The engine's termination, "converged from start" or "converged from lhs[k]", in words. A
- * two-step fit reports "S step: …; other step: …": it reads as the other step's when the S step
- * converged.
- */
-function engineTermination(termination: string, starts: number): string {
-  const steps = /^S step: (.+); other step: (.+)$/.exec(termination);
-  if (steps !== null) {
-    if (!/^converged from /.test(steps[1] ?? ""))
-      return text.diagnostics.otherTermination;
-    return engineTermination(steps[2] ?? "", starts);
-  }
-  const from = /^converged from (.+)$/.exec(termination)?.[1];
-  if (from === undefined) return text.diagnostics.otherTermination;
-  const start = startText(from, starts);
-  return text.diagnostics.engineTermination(
-    from === "start" ? start : `from ${start}`,
-  );
-}
-
-export function NumericalDiagnostics({ fit }: { fit: FitState }) {
-  const diagnostics = fit.status === "done" ? fit.result.diagnostics : null;
-  const reasons: Record<string, string> = text.diagnostics.terminationReasons;
-  const limited = boundLimited(fit);
-  const engine = engineReport(fit);
-  return (
-    <>
-      {diagnostics != null && (
-        <details className="text-xs text-muted-foreground">
-          <summary>{text.diagnostics.title}</summary>
-          <p>
-            {text.diagnostics.termination(
-              reasons[diagnostics.termination] ??
-                (engine === null
-                  ? text.diagnostics.otherTermination
-                  : engineTermination(
-                      diagnostics.termination,
-                      engine.starts_requested,
-                    )),
-            )}
-          </p>
-          {/* The joint methods have no stages to agree. */}
-          {fit.status === "done" &&
-            fit.result.algorithm !== "joint-least-squares-v1" &&
-            fit.result.algorithm !== "fit-engine-v1" && (
-              <p>
-                {diagnostics.stage_consistent
-                  ? text.diagnostics.consistent
-                  : text.diagnostics.inconsistent}
-              </p>
-            )}
-          <p>
-            {/* The engine counts its starts outside the model's domain where recoveries go. */}
-            {engine === null
-              ? text.diagnostics.effort(
-                  diagnostics.evaluations,
-                  diagnostics.recoveries,
-                )
-              : text.diagnostics.engineEffort(
-                  diagnostics.evaluations,
-                  engine.starts_outside_domain,
-                )}
-          </p>
-          <p>{text.diagnostics.residualInputs}</p>
-          {Object.entries(diagnostics.residuals).map(([quantity, residual]) => (
-            <p key={quantity}>
-              <Subscripted
-                text={text.diagnostics.residual(
-                  STRINGS.data.quantities[
-                    quantity as keyof typeof STRINGS.data.quantities
-                  ].symbol,
-                  formatNumber(residual.rmse),
-                  residual.unit,
-                  residual.relative_l2 == null
-                    ? text.diagnostics.unavailable
-                    : formatNumber(residual.relative_l2),
-                )}
-              />
-            </p>
-          ))}
-          {limited !== null && (
-            <p>
-              <Subscripted text={text.diagnostics.boundLimitedShort(limited)} />
-            </p>
-          )}
-          {diagnostics.unidentified.length > 0 && (
-            <p>
-              <Subscripted
-                text={text.diagnostics.unidentified(
-                  diagnostics.unidentified.map(parameterSymbol).join(", "),
-                )}
-              />
-            </p>
-          )}
-          {diagnostics.identifiability != null && (
-            <>
-              <IdentifiabilityDetails found={diagnostics.identifiability} />
-              {/* The check refits stage by stage, so the API takes only verified fits. */}
-              {fit.status === "done" &&
-                fit.result.algorithm === "verified-sequential-v2" && (
-                  <FitStabilityCheck result={fit.result} />
-                )}
-            </>
-          )}
-          <p>{text.diagnostics.notAssessed}</p>
-        </details>
       )}
     </>
   );
