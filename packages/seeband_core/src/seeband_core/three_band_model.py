@@ -41,7 +41,6 @@ from seeband_core import fit_warnings
 from seeband_core import math_module as mm
 from seeband_core.band_composition import (
     DISTANT_BAND_PUSH,
-    DISTANT_BAND_REACH,
     BandComposition,
     ChemicalPotentials,
     ParabolicBand,
@@ -51,6 +50,7 @@ from seeband_core.band_composition import (
     fermi_energy_in_gap,
     near_coincident_edges,
     potential_key,
+    subset_edge,
 )
 from seeband_core.band_models import (
     LORENZ_BIPOLAR_CURVE,
@@ -103,8 +103,6 @@ _QUANTITY_KEYS: dict[Quantity, str] = {
 _TWIN_RTOL = 1e-9
 _POTENTIALS_KEPT = 8
 _ENERGIES = ("fermi_energy", "b2.edge_offset_k", "b3.edge_offset_k")
-# How far onto its empty side a subset fit (`_EngineFit.subsets`) moves a band, in units of T_max.
-SUBSET_REACH = 30.0
 _AMPLITUDE = {"acPh": "A", "acPhDis": "A", "dis": "F", "ionized": "A"}
 
 
@@ -867,25 +865,33 @@ class _EngineFit(EngineFit):
         return [(names, {n: float(values[n]) + shift for n in energies})]
 
     def subsets(self) -> list[EngineFit]:
-        # Each two-band subset: band j moved SUBSET_REACH·T_max onto its empty side of the start's
-        # E_F, where it holds no carriers at 0 K and, with a band of each type left, changes the
-        # curves by about 1e-10 or less; held there with its mass, weight and crossover. Its best
-        # solution starts the three-band fit in that two-band basin. Bands 2 and 3 alone, without
-        # band 1, have no subset: band 1 is the energy zero.
+        # Each two-band subset, and band 1 alone: each band left out moved SUBSET_REACH·T_max onto
+        # its empty side of the start's E_F, where it holds no carriers at 0 K and, with a band of
+        # each type left, changes the curves by about 1e-10 or less; held there with its mass,
+        # weight and crossover. Each subset's best solution starts the three-band fit in that
+        # basin, so that the fit has a start where the bands it can do without are out of reach.
+        # Bands 2 and 3 alone, without band 1, have no subset: band 1 is the energy zero.
         assert self.structure is not None
-        found: list[EngineFit] = []
-        reach = SUBSET_REACH * self.energy_floor
+        fermi = float(self.start["fermi_energy"])
+        far: dict[int, float] = {}
         for j in (2, 3):
             offset = f"b{j}.edge_offset_k"
             if offset not in self.free:
                 continue
             sign = 1.0 if self.structure.types[j - 1] == "cb" else -1.0
             limits = self.bounds[offset]
-            fermi = float(self.start["fermi_energy"])
-            far = min(max(fermi + sign * reach, limits.lower), limits.upper)
-            if sign * (far - fermi) < DISTANT_BAND_REACH * self.energy_floor:
+            edge = subset_edge(fermi, sign, limits.lower, limits.upper, self.energy_floor)
+            if edge is not None:
+                far[j] = edge
+        found: list[EngineFit] = []
+        for left_out in ([2], [3], [2, 3]):
+            if not all(j in far for j in left_out):
                 continue
-            band = {offset, f"b{j}.mass_ratio", f"b{j}.weight", f"b{j}.crossover_ratio"}
+            band = {
+                f"b{j}.{name}"
+                for j in left_out
+                for name in ("edge_offset_k", "mass_ratio", "weight", "crossover_ratio")
+            }
             free = [name for name in self.free if name not in band]
             if not free:
                 continue
@@ -893,12 +899,12 @@ class _EngineFit(EngineFit):
                 self.request,
                 self.mode,
                 self.scattering,
-                self.start | {offset: far},
+                self.start | {f"b{j}.edge_offset_k": far[j] for j in left_out},
                 free,
                 {name: self.bounds[name] for name in free},
                 self.data,
             )
-            subset.label = f"without band {j}"
+            subset.label = "band 1 alone" if len(left_out) == 2 else f"without band {left_out[0]}"
             found.append(subset)
         return found
 

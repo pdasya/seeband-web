@@ -748,9 +748,15 @@ def test_the_two_band_subsets_move_one_band_out_of_reach_and_hold_it():
     )
     fit = _engine_fit_of(request)
     subsets = fit.subsets()
-    assert len(subsets) == 2
+    assert [s.label for s in subsets] == ["without band 2", "without band 3", "band 1 alone"]
     t_max = float(T.max())
-    for j, subset in zip((2, 3), subsets, strict=True):
+    alone = subsets[2]
+    assert not {"b2.edge_offset_k", "b3.edge_offset_k", "b2.mass_ratio", "b3.mass_ratio"} & set(
+        alone.free
+    )
+    assert alone.start["b2.edge_offset_k"] == subsets[0].start["b2.edge_offset_k"]
+    assert alone.start["b3.edge_offset_k"] == subsets[1].start["b3.edge_offset_k"]
+    for j, subset in zip((2, 3), subsets[:2], strict=True):
         band = {f"b{j}.edge_offset_k", f"b{j}.mass_ratio", f"b{j}.weight"}
         assert not band & set(subset.free)
         sign = 1 if MIXED.types[j - 1] == "cb" else -1
@@ -762,6 +768,11 @@ def test_the_two_band_subsets_move_one_band_out_of_reach_and_hold_it():
         without = fit.predict(subset.start)
         for q in without:
             np.testing.assert_allclose(without[q], with_band[q], rtol=1e-8)
+    # Band 1 alone: both bands out of reach leave band 1's own curves.
+    further = fit.predict(alone.start | {"b2.edge_offset_k": 2e5, "b3.edge_offset_k": -2e5})
+    alone_curves = fit.predict(alone.start)
+    for q in alone_curves:
+        np.testing.assert_allclose(alone_curves[q], further[q], rtol=1e-8)
     # A held offset, or one whose bounds cannot reach far enough, gives no subset.
     held = _engine_fit_of(replace(request, held=request.held | {"b2.edge_offset_k"}))
     assert len(held.subsets()) == 1
@@ -885,9 +896,10 @@ def test_the_iteration_feed_keeps_each_run_apart_and_counts_on():
     )
     updates = []
     MODEL.fit(request, updates.append)
-    subset = [u for u in updates if u.start and u.start.startswith("without band")]
+    labels = ("without band 2", "without band 3", "band 1 alone")
+    subset = [u for u in updates if u.start and u.start.startswith(labels)]
     assert subset and all(u.stage == "quick" for u in subset)
-    assert {u.start.split(":")[0] for u in subset} == {"without band 2", "without band 3"}
+    assert {u.start.split(":")[0] for u in subset} == set(labels)
     # A subset's refinements on every point are sent too, as the quick pass of their own line.
     assert any(u.start.split(":")[1] in ("all", "final") for u in subset)
     iterations = [u.iteration for u in updates if u.stage != "result"]

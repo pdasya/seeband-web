@@ -369,11 +369,23 @@ each side, σ being the stated or default errors at the measured values. Two ban
 halve $R_H$ by moving carriers between them, so they are left out. Dopants that
 ionize with temperature add carriers too, so the text names both causes.
 
-The engine starts from the researcher's values, from the best solutions of two
-two-band subset fits, and from 8 Latin-hypercube points in the solver's
-coordinates, with a fixed seed it records. A subset fit moves band 2 or band 3
-$30\,T_{\max}$ onto its empty side of the start's $E_F$ and holds it there with
-its mass, weight and crossover; the two share 30 % of the budget. At the
+The engine starts from the researcher's values, from the best solutions of
+three subset fits (each two-band pair, and band 1 alone), and from 8 Latin-hypercube points in the solver's
+coordinates, with a fixed seed it records. A subset fit moves band 2, band 3
+or both $30\,T_{\max}$ onto their empty side of the start's $E_F$ and holds
+them there with their mass, weight and crossover; the three share 30 % of the budget.
+Explicit DPB with $E_F$ and Kane + parabolic run the same way with two subsets,
+each band alone. Band 1 alone holds band 2 out of reach; band 2 alone moves
+band 1, the energy zero, out of reach by moving $E_F$ and the offset together,
+and holds $E_F$, $m_1$, the amplitude (and band 1's crossover or Kane gap),
+since only band 2's mass $m_1\cdot m_2/m_1$, prefactor and filling then reach
+the curves. The band kept is filled as deeply as the start filled its majority
+band, so that a subset does not start with $E_F$ in the gap. Two bands of one
+type in explicit DPB take band 1 alone only: band 2 alone is its relabelling.
+These starts let a two-band fit started in band overlap reach the one-band
+basin: on synthetic one-band DPB data, a start with the CB 800 K below the VB
+edge ended at χ² ≈ 3·10⁵ without them and at ≈ 0 with them. No formula, bound
+or datum changes, and a negative gap (overlap, a semimetal) stays allowed. At the
 start's $E_F$ that band then holds no carriers at 0 K and, where a band of each
 type remains, changes the curves by about $10^{-10}$ or less. It is not
 negligible everywhere: when band 1 is barely filled, μ falls far enough below
@@ -400,7 +412,25 @@ three best distinct minima are then refined on every point, all within one
 time budget of 150 s. A fit whose best solution runs out of time returns the
 best point it reached as _Time budget reached_, never a converged result. When
 the budget only leaves other starts unrefined, the result says that a better
-minimum may exist. Bands of the same
+minimum may exist. In a two-step fit (S sets the band parameters, then ρ and
+$R*H$ the rest), the S step's refined alternatives, its other refined minima (not coarse ones)
+within Δχ² = 4·max(1, χ²/dof) that put a band parameter elsewhere (an energy
+by more than a tenth of its value or of $T*{\max}$, another parameter by a
+tenth), are band solutions S does not separate. The
+second step then runs from the best and up to two of them, splitting its
+budget, and keeps the one with the lowest χ² over every quantity, every
+candidate scored with σ from the measured values (the engine's own relative σ
+comes from each fit's curves and would favour curves that overshoot); project
+owner, 2026-12-12. The result says when that is not the best of S and gives
+the S χ² given up. Its band values are those the second step was fitted at;
+statuses and errors come from a refit of S there, and a band value that refit
+moves by more than 0.1 % is reported not determined. The choice rests on the
+model of ρ and $R_H$: the scattering law and, in Kane + parabolic, the
+unconfirmed constant weight $b_2$. Where S separates the solutions by more than
+the window, S alone decides; the window widens with χ²/dof, so it is a working
+rule, not a test. Since the best of S is always among the candidates, that score over all data
+does not rise, apart from the shorter budget each candidate gets; the S χ²
+rises within the window when another wins. Bands of the same
 type and valley count can be relabelled exactly: the Fermi energy and edges
 shift with the new band 1, masses and $b_i$ rescale to it, and the amplitude
 keeps each band's conductivity prefactor. Every solution is therefore put in

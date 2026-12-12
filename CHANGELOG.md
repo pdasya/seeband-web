@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Two-band fits (explicit DPB with E_F, Kane + parabolic) now also start from
+  each band alone, and TPB from band 1 alone besides its two-band subsets, so a
+  fit started in a band overlap can reach the one-band basin. In two-step fits,
+  where S fits several band solutions about equally well (refined minima within
+  the fit's Δχ² window), ρ and R_H choose among the best three by the χ² of
+  every quantity, scored with σ from the data, and the result says so with the
+  S χ² given up (project owner, 2026-12-12). That choice depends on the
+  scattering law and, in Kane + parabolic, on the unconfirmed constant weight
+  b₂. No formula, bound or datum changes; a negative gap stays allowed.
 - DPB, explicit DPB, TPB and Kane + parabolic now report the bipolar thermal
   conductivity κ_bip = σT·Σwᵢ(Sᵢ − S)² beside κ_e = LσT (#312), so κ_e + κ_bip
   is the open-circuit electronic thermal conductivity, the desktop's two-band

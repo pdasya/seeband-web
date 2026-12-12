@@ -37,7 +37,11 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from seeband_core import math_module as mm
-from seeband_core.band_composition import DISTANT_BAND_PUSH, distant_bands
+from seeband_core.band_composition import (
+    DISTANT_BAND_PUSH,
+    distant_bands,
+    lone_band_starts,
+)
 from seeband_core.engine_fit import (
     ALGORITHM,
     CallbackFailed,
@@ -443,6 +447,58 @@ class _BandEngineFit(EngineFit):
                 {"band_offset_k": offset + shift, "fermi_energy": fermi + shift},
             )
         ]
+
+    def subsets(self) -> list[EngineFit]:
+        # Explicit DPB with a Fermi energy: each band alone, so that the fit has a start where it
+        # can do without the other band, as SPB would fit it (`lone_band_starts`). Band 1 alone:
+        # band 2 held out of reach with its mass ratio, weight and crossover. Band 2 alone: band 1,
+        # the energy zero, out of reach by moving E_F and the offset together; E_F, m₁ and band 1's
+        # amplitude and crossover held, since then only band 2's mass m₁·m₂/m₁, its prefactor A·B
+        # and E_F − offset reach the curves. Two bands of one type: band 2 alone is band 1 alone
+        # relabelled (`_swap`), so band 1 alone only.
+        offset = "band_offset_k"
+        if (
+            self.explicit is None
+            or not self.mode.id.startswith("dpb")
+            or offset not in self.free
+            or "fermi_energy" not in self.start
+        ):
+            return []
+        signs = _CONFIGURATION_SIGNS[self.explicit.band_configuration]
+        limits = self.bounds[offset]
+        fermi_limits = self.bounds.get("fermi_energy") if "fermi_energy" in self.free else None
+        starts = lone_band_starts(
+            signs,
+            float(self.start["fermi_energy"]),
+            float(self.start[offset]),
+            None if fermi_limits is None else (fermi_limits.lower, fermi_limits.upper),
+            (limits.lower, limits.upper),
+            self.energy_floor,
+        )
+        amplitude, weight = ("F", "G") if self.scattering == "dis" else ("A", "B")
+        holds = {1: {offset, "mass_ratio", weight, "D"}, 2: {"fermi_energy", "m1", amplitude, "C"}}
+        moves = [
+            (f"band {k} alone", {"fermi_energy": e[0], offset: e[1]}, holds[k])
+            for k, e in starts.items()
+            if k == 1 or signs[0] != signs[1]
+        ]
+        found: list[EngineFit] = []
+        for label, moved, held in moves:
+            free = [name for name in self.free if name not in held]
+            if not free:
+                continue
+            subset = _BandEngineFit(
+                self.request,
+                self.mode,
+                self.scattering,
+                self.start | moved,
+                free,
+                {name: self.bounds[name] for name in free},
+                self.data,
+            )
+            subset.label = label
+            found.append(subset)
+        return found
 
     def issues(self, values: Mapping[str, float]) -> tuple[str, ...]:
         return active_issue_ids(

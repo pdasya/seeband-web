@@ -3,6 +3,7 @@
 import numpy as np
 import pytest
 from seeband_core import math_module as mm
+from seeband_core.band_composition import lone_band_starts
 from seeband_core.band_engine_fit import _BandEngineFit
 from seeband_core.fit_quality import CURVE_NAMES
 from seeband_core.model_catalog import registry
@@ -404,3 +405,112 @@ def test_the_last_update_of_an_engine_fit_is_its_result():
         assert last.stage in ("final", "result")
         assert [u.stage for u in seen].count("result") <= 1
         assert all(u.start is not None for u in seen)
+
+
+def _one_band_vb_cb(truth, start):
+    settings = ExplicitBands("vb_cb")
+    mode_id = "dpb_s_rho_rh"
+    mode = explicit_dpb_description(True).fit_mode(mode_id)
+    _, data = _explicit_data(mode_id, default_start(mode) | truth, settings, "acPh", 1, 1)
+    bounds = {s.name: s.fit_bounds for s in mode.parameters if s.role == "fitted"}
+    request = FitRequest(
+        mode_id,
+        data,
+        default_start(mode) | truth | start,
+        bounds,
+        "acPh",
+        1,
+        1,
+        explicit_bands=settings,
+        relative_errors={q: 1e-3 for q in data},
+        **ONE_START,
+    )
+    fit_mode, _ = registry.get("dpb")._mode_and_scattering(mode_id, "acPh", settings)
+    free = [s.name for s in fit_mode.parameters if s.role == "fitted"]
+    arrays = {q: (m.temperature_k, m.values) for q, m in data.items()}
+    adapter = _BandEngineFit(
+        request, fit_mode, "acPh", dict(request.start), free, {n: bounds[n] for n in free}, arrays
+    )
+    return request, adapter
+
+
+def test_each_band_alone_is_a_subset_with_the_other_band_out_of_reach():
+    truth = {"m1": 0.8, "mass_ratio": 1.0, "band_offset_k": 3000.0, "fermi_energy": -500.0}
+    start = {"band_offset_k": 2000.0, "fermi_energy": -100.0}
+    _, fit = _one_band_vb_cb(truth, start)
+    alone_1, alone_2 = fit.subsets()
+    assert (alone_1.label, alone_2.label) == ("band 1 alone", "band 2 alone")
+    t_max = float(T.max())
+    # Band 1 alone: the CB 30·T_max above E_F, held with its mass ratio and weight.
+    assert alone_1.start["band_offset_k"] - start["fermi_energy"] == pytest.approx(30 * t_max)
+    assert not {"band_offset_k", "mass_ratio", "B"} & set(alone_1.free)
+    # Band 2 alone: the VB edge (the zero) 30·T_max below E_F, and the CB filled as deeply as the
+    # start filled its majority band (the VB, 100 K), so that it does not start intrinsic. E_F, m₁
+    # and A held: only band 2's mass, prefactor and filling reach the curves.
+    assert alone_2.start["fermi_energy"] == pytest.approx(30 * t_max)
+    assert alone_2.start["fermi_energy"] - alone_2.start["band_offset_k"] == pytest.approx(100.0)
+    assert not {"fermi_energy", "m1", "A"} & set(alone_2.free)
+    assert {"band_offset_k", "mass_ratio", "B"} <= set(alone_2.free)
+    further = {
+        "fermi_energy": 1e5,
+        "band_offset_k": alone_2.start["band_offset_k"] + 1e5 - 30 * t_max,
+    }
+    for subset, push in ((alone_1, {"band_offset_k": 1e5}), (alone_2, further)):
+        near, far = fit.predict(subset.start), fit.predict(subset.start | push)
+        for q in near:
+            scale = float(np.max(np.abs(near[q])))
+            np.testing.assert_allclose(near[q], far[q], rtol=1e-8, atol=1e-8 * scale, err_msg=q)
+
+
+def test_two_bands_of_one_type_have_band_1_alone_only():
+    fit = _adapter(
+        "dpb_s",
+        {"m1": 1.0, "mass_ratio": 2.0, "band_offset_k": -250.0, "fermi_energy": -400.0},
+        ExplicitBands("vb_vb"),
+        "acPh",
+        1,
+        1,
+        ["fermi_energy", "band_offset_k", "mass_ratio", "m1"],
+    )
+    assert [s.label for s in fit.subsets()] == ["band 1 alone"]
+
+
+def test_one_band_data_from_a_start_in_band_overlap_come_back_through_the_band_1_subset():
+    # One VB, the CB 30000 K above it. From a start with the CB 800 K below the VB edge (overlap),
+    # the fit without subsets ends at χ² ≈ 3e5, m₂/m₁ at 100 and the CB at its lower bound (checked
+    # by returning no subsets); band 1 alone starts it where the data are, at χ² ≈ 0.
+    truth = {
+        "m1": 0.8,
+        "mass_ratio": 1.0,
+        "band_offset_k": 30000.0,
+        "fermi_energy": -500.0,
+        "A": 5e4,
+        "B": 1.0,
+    }
+    start = {"band_offset_k": -800.0, "fermi_energy": -100.0, "m1": 0.4, "mass_ratio": 3.0}
+    request, _ = _one_band_vb_cb(truth, start | {"A": 2e4})
+    result = registry.get("dpb").fit(request)
+    assert result.diagnostics is not None and result.diagnostics.engine is not None
+    assert result.diagnostics.engine.chi2 < 1e-6
+    assert result.parameters["fermi_energy"] == pytest.approx(-500.0, rel=1e-4)
+    assert result.parameters["m1"] == pytest.approx(0.8, rel=1e-4)
+
+
+def test_the_band_kept_alone_takes_the_start_s_majority_filling():
+    # An n-type VB + CB start: the CB holds the carriers, 500 K deep. Band 1 alone (the VB) is
+    # filled as deeply, not left with E_F in the gap; band 2 alone keeps its 500 K.
+    starts = lone_band_starts((-1.0, 1.0), 2500.0, 2000.0, (-38000, 38000), (-35000, 35000), 600.0)
+    assert starts[1] == pytest.approx((-500.0, -500.0 + 30 * 600.0))
+    assert starts[2] == pytest.approx((30 * 600.0, 30 * 600.0 - 500.0))
+    # A held E_F: band 2 alone cannot move band 1 away, and band 1 alone at this E_F would hold
+    # no carriers, so neither subset; with p-type carriers, band 1 alone keeps E_F.
+    assert lone_band_starts((-1.0, 1.0), 2500.0, 2000.0, None, (-35000, 35000), 600.0) == {}
+    held = lone_band_starts((-1.0, 1.0), -300.0, 2000.0, None, (-35000, 35000), 600.0)
+    assert held == {1: (-300.0, pytest.approx(-300.0 + 30 * 600.0))}
+    # E_F in the gap at the start: band 2 keeps its (empty) filling, which its free edge can
+    # change; band 1 alone keeps E_F, which is free.
+    gap = lone_band_starts((-1.0, 1.0), 500.0, 2000.0, (-5e4, 5e4), (-35000, 35000), 600.0)
+    assert gap[2] == pytest.approx((18000.0, 19500.0))
+    assert gap[1] == pytest.approx((500.0, 18500.0))
+    # Bounds that keep the other band within reach give no subset.
+    assert lone_band_starts((-1.0, 1.0), 2500.0, 2000.0, (-3000, 3000), (-3000, 3000), 600.0) == {}

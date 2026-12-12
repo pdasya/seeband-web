@@ -277,3 +277,183 @@ def test_spb_on_the_verified_fit_refuses_bands_from_s():
     )
     with pytest.raises(ValueError, match="S alone"):
         registry.get("spb").fit(request)
+
+
+def _engine_result(parameters, chi2, alternatives=()):
+    from seeband_core.model_interface import EngineReport, FitAlternative, FitDiagnostics, FitResult
+
+    engine = EngineReport(
+        error_model="relative",
+        errors={},
+        relative_floor_fraction=None,
+        chi2=chi2,
+        dof=10,
+        reduced_chi2=chi2 / 10,
+        adequacy={},
+        seed=0,
+        budget_s=1.0,
+        elapsed_s=0.0,
+        starts_requested=0,
+        starts_outside_domain=0,
+        starts_refined=1,
+        starts_not_reached=0,
+        refinements_not_reached=0,
+        best_start="start",
+        relabelled=False,
+        delta_chi2=4.0,
+        alternatives=tuple(FitAlternative(dict(a), c, "converged", "lhs") for a, c in alternatives),
+        varies_between_minima=(),
+    )
+    diagnostics = FitDiagnostics(
+        termination="done",
+        stage_consistent=True,
+        objectives={},
+        optimality={},
+        evaluations=1,
+        recoveries=0,
+        residuals={},
+        unidentified=(),
+        engine=engine,
+    )
+    return FitResult(
+        dict(parameters), "converged", algorithm="fit-engine-v1", diagnostics=diagnostics
+    )
+
+
+def test_where_s_cannot_choose_between_band_solutions_rho_chooses():
+    # The S step finds an overlap minimum and, within its Δχ², a one-band one; ρ fits the second
+    # far better. The fit keeps the second, says so, and reports its band values.
+    from seeband_core import two_step_fit
+
+    overlap = {"mass_ratio": 100.0, "band_offset_k": -800.0, "fermi_energy": 100.0}
+    one_band = {"mass_ratio": 1.0, "band_offset_k": 18000.0, "fermi_energy": -300.0}
+    second = []
+
+    def step_fit(step, callback, options):
+        if options.quantities == ("seebeck",):
+            if step.starts == 0:  # the refit at a chosen minimum, or the profiles' refit
+                return _engine_result(step.start, 3.1)
+            return _engine_result(step.start | overlap, 3.0, [(step.start | one_band, 3.1)])
+        second.append(step.start["band_offset_k"])
+        on_data = 500.0 if step.start["band_offset_k"] == overlap["band_offset_k"] else 20.0
+        options.score_sink.append(on_data)
+        # The engine's own χ², σ from each fit's curves, would rank them the other way: the
+        # choice goes by σ from the data.
+        return _engine_result(step.start | {"A": 2e4}, 1000.0 / on_data)
+
+    request = _request()
+    result = two_step_fit.fit_in_two_steps(
+        request, "dpb_s_rho", [*BAND, "A", "B"], step_fit, lambda: None
+    )
+    assert second == [overlap["band_offset_k"], one_band["band_offset_k"]]
+    for name, value in one_band.items():
+        assert result.parameters[name] == value, name
+    assert result.diagnostics.engine.chi2 == 50.0
+    assert "ρ and R_H chose" in (result.message or "")
+    assert "S χ² 3.1 against 3" in result.message
+    # The profiles' refit, at the chosen minimum, finds no lower S χ²: no "better minimum" note.
+    assert "lower χ²" not in result.message
+
+
+def test_where_s_has_one_band_solution_the_second_step_runs_once():
+    from seeband_core import two_step_fit
+
+    calls = []
+
+    def step_fit(step, callback, options):
+        if options.quantities == ("seebeck",):
+            return _engine_result(step.start, 3.0)
+        calls.append(step.start)
+        return _engine_result(step.start, 20.0)
+
+    result = two_step_fit.fit_in_two_steps(
+        _request(), "dpb_s_rho", [*BAND, "A", "B"], step_fit, lambda: None
+    )
+    assert len(calls) == 1
+    assert "chose" not in (result.message or "")
+
+
+def test_the_tie_note_stays_when_the_profiles_are_cut_short():
+    from seeband_core import two_step_fit
+
+    overlap = {"mass_ratio": 100.0, "band_offset_k": -800.0, "fermi_energy": 100.0}
+    one_band = {"mass_ratio": 1.0, "band_offset_k": 18000.0, "fermi_energy": -300.0}
+
+    def step_fit(step, callback, options):
+        if options.quantities == ("seebeck",):
+            if step.starts == 0 and options.profiles:  # the profiles' refit, cut by the budget
+                return dataclasses.replace(_engine_result(step.start, 2.0), status="budget_reached")
+            if step.starts == 0:
+                return _engine_result(step.start, 3.1)
+            return _engine_result(step.start | overlap, 3.0, [(step.start | one_band, 3.1)])
+        on_data = 500.0 if step.start["band_offset_k"] == overlap["band_offset_k"] else 20.0
+        options.score_sink.append(on_data)
+        return _engine_result(step.start, on_data)
+
+    result = two_step_fit.fit_in_two_steps(
+        _request(), "dpb_s_rho", [*BAND, "A", "B"], step_fit, lambda: None
+    )
+    assert "ρ and R_H chose" in result.message
+    assert "cut the scan" in result.message
+    assert "lower χ²" not in result.message
+
+
+def _tie_fake(second_status="converged", refit_status="converged", extra=()):
+    overlap = {"mass_ratio": 100.0, "band_offset_k": -800.0, "fermi_energy": 100.0}
+    one_band = {"mass_ratio": 1.0, "band_offset_k": 18000.0, "fermi_energy": -300.0}
+    seconds = []
+
+    def step_fit(step, callback, options):
+        if options.quantities == ("seebeck",):
+            if step.starts == 0 and not options.profiles:
+                return dataclasses.replace(_engine_result(step.start, 3.1), status=refit_status)
+            if step.starts == 0:
+                return _engine_result(step.start, 3.1)
+            alternatives = [(step.start | one_band, 3.1), *((step.start | e, 3.2) for e in extra)]
+            return _engine_result(step.start | overlap, 3.0, alternatives)
+        seconds.append(step.start["band_offset_k"])
+        if options.score_sink is not None:
+            options.score_sink.append(500.0 if len(seconds) == 1 else 20.0)
+        status = second_status if len(seconds) == 1 else "converged"
+        return dataclasses.replace(_engine_result(step.start, 20.0), status=status)
+
+    return step_fit, seconds, one_band
+
+
+def test_a_stopped_second_step_ends_the_tie_break():
+    from seeband_core import two_step_fit
+
+    step_fit, seconds, _ = _tie_fake(second_status="stopped")
+    result = two_step_fit.fit_in_two_steps(
+        _request(), "dpb_s_rho", [*BAND, "A", "B"], step_fit, lambda: None
+    )
+    assert len(seconds) == 1
+    assert result.status == "stopped"
+
+
+def test_a_failed_refit_keeps_the_chosen_bands_not_determined():
+    from seeband_core import two_step_fit
+
+    step_fit, _, one_band = _tie_fake(refit_status="failed")
+    result = two_step_fit.fit_in_two_steps(
+        _request(), "dpb_s_rho", [*BAND, "A", "B"], step_fit, lambda: None
+    )
+    for name, value in one_band.items():
+        assert result.parameters[name] == value
+        assert result.parameter_status[name] == "not_determined"
+
+
+def test_at_most_three_distinct_band_solutions_are_tried():
+    from seeband_core import two_step_fit
+
+    near_one_band = {"mass_ratio": 1.02, "band_offset_k": 18100.0, "fermi_energy": -301.0}
+    others = [
+        {"mass_ratio": 5.0, "band_offset_k": 9000.0, "fermi_energy": -200.0},
+        {"mass_ratio": 0.2, "band_offset_k": 30000.0, "fermi_energy": -100.0},
+    ]
+    step_fit, seconds, _ = _tie_fake(extra=[near_one_band, *others])
+    two_step_fit.fit_in_two_steps(
+        _request(), "dpb_s_rho", [*BAND, "A", "B"], step_fit, lambda: None
+    )
+    # The best, the one-band solution and the first other one; the near twin is the same solution.
+    assert seconds == [-800.0, 18000.0, 9000.0]

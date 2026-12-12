@@ -16,6 +16,7 @@ from seeband_core.kane_model import GAP_BELOW_BIPOLAR_LIMIT
 from seeband_core.kane_parabolic_model import (
     UNCONFIRMED_WEIGHT,
     KaneParabolicModel,
+    _EngineFit,
     composition_from,
 )
 from seeband_core.model_interface import BandStructure, CurveRequest, FitRequest, Measurement
@@ -259,3 +260,92 @@ def test_a_wide_gap_intrinsic_composition_takes_the_fast_solve(gap_ev, monkeypat
     monkeypatch.setattr(band_composition._ChargeBalance, "solve", no_fallback)
     fast = chemical_potentials(composition, temperatures, fast=True)
     np.testing.assert_allclose(fast.mu_k, exact.mu_k, atol=1e-8)
+
+
+def _kpb_request(structure, truth, start, temperatures):
+    mode = "kpb_s_rho_rh"
+    values = MODEL.measured_values(
+        mode, truth, temperatures, "acPh", structure, ("seebeck", "resistivity", "hall")
+    )
+    fit_mode = MODEL.describe().fit_mode(mode)
+    bounds = {s.name: s.fit_bounds for s in fit_mode.parameters if s.role == "fitted"}
+    return FitRequest(
+        mode,
+        {q: Measurement(temperatures, v) for q, v in values.items()},
+        start,
+        bounds=bounds,
+        scattering="acPh",
+        held=frozenset({"kane_gap_ev"}),
+        algorithm="fit-engine-v1",
+        band_structure=structure,
+        starts=0,
+        budget_s=120.0,
+        relative_errors={q: 1e-3 for q in values},
+    )
+
+
+def test_each_band_alone_holds_what_the_curves_cannot_see_without_the_other():
+    structure = BandStructure(("cb", "vb"), (4, 4), ("kane", "parabolic"))
+    start = {
+        "fermi_energy": 300.0,
+        "b2.edge_offset_k": 1500.0,
+        "b1.mass_me": 0.5,
+        "b2.mass_ratio": 3.0,
+        "b2.weight": 1.0,
+        "kane_gap_ev": 0.3,
+        "A": 1e5,
+    }
+    temperatures = np.linspace(300.0, 600.0, 10)
+    request = _kpb_request(structure, start, start, temperatures)
+    free = [n for n in request.bounds if n not in request.held]
+    data = {q: (m.temperature_k, m.values) for q, m in request.measurements.items()}
+    fit = _EngineFit(
+        request,
+        MODEL.describe().fit_mode(request.fit_mode),
+        "acPh",
+        dict(start),
+        free,
+        request.bounds,
+        data,
+    )
+    alone_1, alone_2 = fit.subsets()
+    assert (alone_1.label, alone_2.label) == ("band 1 alone", "band 2 alone")
+    # Band 1 alone (the Kane CB, SKB): the VB 30·T_max below E_F, held with its mass and weight.
+    assert alone_1.start["fermi_energy"] - alone_1.start["b2.edge_offset_k"] == pytest.approx(
+        30 * 600.0
+    )
+    assert not {"b2.edge_offset_k", "b2.mass_ratio", "b2.weight"} & set(alone_1.free)
+    # Band 2 alone (the parabolic VB, SPB): the Kane CB, the zero, 30·T_max above E_F; band 1's
+    # mass and A held.
+    assert alone_2.start["fermi_energy"] == pytest.approx(-30 * 600.0)
+    assert not {"fermi_energy", "b1.mass_me", "A"} & set(alone_2.free)
+    assert {"b2.edge_offset_k", "b2.mass_ratio", "b2.weight"} <= set(alone_2.free)
+
+
+def test_one_kane_band_comes_back_through_its_subset_without_the_parabolic_band():
+    # Only the Kane CB (band 2) carries anything, the parabolic VB 15000 K below. From a start in
+    # band overlap, the fit without subsets stops at its iteration limit (checked by returning no
+    # subsets); band 2 alone starts it where the data are.
+    structure = BandStructure(("vb", "cb"), (4, 4), ("parabolic", "kane"))
+    truth = {
+        "fermi_energy": 16000.0,
+        "b2.edge_offset_k": 15400.0,
+        "b1.mass_me": 1.0,
+        "b2.mass_ratio": 0.3,
+        "b2.weight": 1.0,
+        "kane_gap_ev": 0.3,
+        "A": 1.5e5,
+    }
+    start = truth | {
+        "fermi_energy": 200.0,
+        "b2.edge_offset_k": 500.0,
+        "b2.mass_ratio": 1.0,
+        "A": 1e5,
+    }
+    result = MODEL.fit(_kpb_request(structure, truth, start, np.linspace(300.0, 600.0, 10)))
+    assert result.diagnostics is not None and result.diagnostics.engine is not None
+    assert result.diagnostics.engine.chi2 < 1e-10
+    # Only band 2's mass m₁·m₂/m₁ and filling are measured.
+    p = result.parameters
+    assert p["b1.mass_me"] * p["b2.mass_ratio"] == pytest.approx(0.3, rel=1e-4)
+    assert p["fermi_energy"] - p["b2.edge_offset_k"] == pytest.approx(600.0, rel=1e-4)
