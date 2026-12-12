@@ -21,7 +21,12 @@ KEYS = {"seebeck": "seebeck_v_per_k", "resistivity": "resistivity_ohm_m", "hall"
 
 
 def _issues(
-    residuals: dict, chi2: dict, runs_z: dict, counted: dict | None = None, data=None
+    residuals: dict,
+    chi2: dict,
+    runs_z: dict,
+    counted: dict | None = None,
+    data=None,
+    at_minimum: bool = True,
 ) -> tuple[str, ...]:
     data = data or {q: (T[: r.size], np.ones(r.size)) for q, r in residuals.items()}
     return fw.quality_issues(
@@ -32,7 +37,8 @@ def _issues(
         runs_z,
         counted or {q: r.size for q, r in residuals.items()},
         {q: False for q in residuals},
-        one_type=False,
+        single_band=False,
+        at_minimum=at_minimum,
     )
 
 
@@ -60,6 +66,12 @@ def test_a_trend_needs_both_a_large_chi2_and_long_runs(
     residuals = np.where(np.arange(16) % 2 == 0, 1.0, -1.0)  # mixed signs: z alone decides
     issues = _issues({"seebeck": residuals}, {"seebeck": chi2}, {"seebeck": z})
     assert (fw.misses_trend_id("seebeck") in issues) is fires
+
+
+def test_a_trend_is_not_judged_on_a_search_cut_short() -> None:
+    residuals = np.ones(16)
+    issues = _issues({"hall": residuals}, {"hall": 160.0}, {"hall": None}, at_minimum=False)
+    assert issues == ()
 
 
 @pytest.mark.parametrize(("points", "fires"), [(5, False), (6, True)])
@@ -94,9 +106,31 @@ def test_a_seebeck_that_turns_over_adds_carriers() -> None:
     assert _added(seebeck=-turning)
 
 
+def test_a_phonon_drag_peak_at_low_temperature_is_not_a_turnover() -> None:
+    # A peak in the coldest quarter, then a diffusion S rising to the hot end.
+    t = np.linspace(10, 300, 40)
+    drag = 400 * np.exp(-(((t - 30) / 15) ** 2)) + 0.5 * t
+    assert not _added(seebeck=drag * 1e-6)
+
+
 def test_a_sign_change_beyond_the_errors_adds_carriers() -> None:
     assert _added(seebeck=np.linspace(-50e-6, 80e-6, 9))
     assert not _added(seebeck=np.linspace(1e-6, 80e-6, 9))
+
+
+def test_noise_around_a_small_seebeck_is_no_sign_change() -> None:
+    # S → 0 at low temperature with a 1 µV/K floor: single points cross 0 by noise alone.
+    rng = np.random.default_rng(7)
+    t = np.linspace(2, 100, 50)
+    true = 0.05e-6 * t
+    sigma = np.hypot(0.05 * true, 1e-6)
+    fired = sum(
+        fw.carriers_added(
+            {"seebeck": (t, true + sigma * rng.standard_normal(t.size))}, {"seebeck": sigma}
+        )
+        for _ in range(500)
+    )
+    assert fired <= 10
 
 
 def test_short_series_are_not_judged() -> None:
@@ -153,7 +187,9 @@ def test_every_engine_mode_declares_the_cautions_it_can_carry() -> None:
             ids = {i.id for i in fit_mode.known_issues}
             for q in fit_mode.quantities:
                 assert {fw.few_points_id(q), fw.misses_trend_id(q)} <= ids, fit_mode.id
-            assert fw.DATA_SUGGEST_BIPOLAR in ids, fit_mode.id
+            # Two bands of one type can halve R_H or turn S over by themselves.
+            single = description.id in ("spb", "skb")
+            assert (fw.DATA_SUGGEST_BIPOLAR in ids) is single, fit_mode.id
 
 
 def test_a_curve_never_carries_a_fit_caution() -> None:

@@ -1106,7 +1106,7 @@ export const STRINGS = {
       "known_issue.kane_gap_below_bipolar_limit":
         "E_K is below 10 k_BT at the highest temperature. Carriers across the gap, which the model leaves out, may change S, ρ and R_H, most in lightly doped samples.",
       "known_issue.kane_gap_fitted_below_bipolar_limit":
-        "The fitted E_K is below 10 k_BT at the highest temperature. A free E_K here can stand in for carriers across the gap or a mass that changes with temperature, so it may not be the real gap.",
+        "The fitted E_K is below 10 k_BT at the highest temperature. A free E_K here can stand in for a mass or gap that changes with temperature, so it may not be the real gap.",
       "known_issue.few_points_seebeck":
         "S has only one or two points. The fit can match them exactly, so they do not test the model and its uncertainties rest on them.",
       "known_issue.few_points_resistivity":
@@ -1120,7 +1120,7 @@ export const STRINGS = {
       "known_issue.misses_trend_hall":
         "The model misses the temperature trend of R_H: χ² per point is above 2 and the misfit keeps one sign over long runs.",
       "known_issue.data_suggest_bipolar":
-        "|R_H| falls or |S| turns over as temperature rises. Bands of one type with fixed doping cannot do this, so carriers are being added, across the gap or from dopants, which this model leaves out.",
+        "|R_H| falls more than twofold, |S| turns over, or S or R_H changes sign. One band at fixed doping cannot do this: carriers may be added across the gap or from dopants, which this model leaves out.",
       "known_issue.three_band_near_coincident_edges":
         "All three bands are of one type, with edges closer than the energy of the highest temperature. Their masses, weights and any amplitude can trade off almost freely, so the data may not set them separately.",
     },

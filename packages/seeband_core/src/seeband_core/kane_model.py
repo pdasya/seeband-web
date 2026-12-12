@@ -82,10 +82,11 @@ GAP_EXPLORATION = Bounds(0.005, 20.0)
 # search range.
 BIPOLAR_GAP_THERMAL_ENERGIES = 10.0
 GAP_BELOW_BIPOLAR_LIMIT = "kane_gap_below_bipolar_limit"
-# The same, where the fit set E_K: a free gap there can take up what the single band leaves out,
-# such as carriers across the gap or a mass or gap that changes with temperature, so the fitted
+# The same, where the fit set E_K: a lower E_K steepens S(T), ρ(T) and r_H(T), so a free gap can
+# take up a mass or gap that rises with temperature, which the model holds fixed, and the fitted
 # value need not be the real gap (blind PbTe test, 2026-12-12: a free E_K fell to 0.02–0.17 eV
-# against about 0.3 eV in the literature).
+# against about 0.3 eV in the literature). It cannot take up carriers across the gap, which
+# flatten S and lower ρ and |R_H| (physics review, PR 381).
 GAP_FITTED_BELOW_BIPOLAR_LIMIT = "kane_gap_fitted_below_bipolar_limit"
 _MODES: dict[str, tuple[str, tuple[Quantity, ...]]] = {
     "skb_s": ("spb_s", ("seebeck",)),
@@ -167,13 +168,13 @@ def fitted_bipolar_issue(
     return KnownIssue(
         id=GAP_FITTED_BELOW_BIPOLAR_LIMIT,
         severity="caution",
-        fixed_by="#312",
+        fixed_by=fit_warnings.CHECKS_ISSUE,
         fit_modes=mode_ids,
         curve_kinds=curve_kinds,
         affects_fit=True,
         explanation="The fit set E_K below 10 k_B·T at the highest temperature. A free E_K there "
-        "can take up carriers across the gap or a mass or gap that changes with temperature, which "
-        "the single band leaves out, so the fitted value need not be the real gap.",
+        "can take up a mass or gap that changes with temperature, which the model holds fixed, so "
+        "the fitted value need not be the real gap; carriers across the gap are left out too.",
     )
 
 
@@ -441,6 +442,7 @@ class _SkbEngineFit(EngineFit):
     """SKB as a `fit_engine.FitProblem`; `EngineFit` makes the result."""
 
     energies = ("fermi_energy",)
+    single_band = True
     # μ(T) is solved to 1e-13 in ln n and the quadrature is exact to about 1e-12.
     fine_tolerance = 1e-10
 
@@ -488,10 +490,6 @@ class _SkbEngineFit(EngineFit):
                 raise OutsideDomain
             out[q] = prediction
         return out
-
-    def one_carrier_type(self, values: Mapping[str, float]) -> bool:
-        del values
-        return True  # one band
 
     def issues(self, values: Mapping[str, float]) -> tuple[str, ...]:
         return with_fitted_gap(

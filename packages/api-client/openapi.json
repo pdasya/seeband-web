@@ -817,7 +817,7 @@
                                   "id": "data_suggest_bipolar",
                                   "severity": "caution",
                                   "message_key": "known_issue.data_suggest_bipolar",
-                                  "fixed_by": "#312",
+                                  "fixed_by": "#380",
                                   "scattering": [],
                                   "curve_kinds": [
                                     "measured"
@@ -1217,7 +1217,7 @@
                                   "id": "data_suggest_bipolar",
                                   "severity": "caution",
                                   "message_key": "known_issue.data_suggest_bipolar",
-                                  "fixed_by": "#312",
+                                  "fixed_by": "#380",
                                   "scattering": [],
                                   "curve_kinds": [
                                     "measured"
@@ -1661,7 +1661,7 @@
                                   "id": "data_suggest_bipolar",
                                   "severity": "caution",
                                   "message_key": "known_issue.data_suggest_bipolar",
-                                  "fixed_by": "#312",
+                                  "fixed_by": "#380",
                                   "scattering": [],
                                   "curve_kinds": [
                                     "measured"
@@ -2023,19 +2023,6 @@
                                   "columns": [
                                     "seebeck_v_per_k"
                                   ],
-                                  "affects_fit": true,
-                                  "condition": "fit_result"
-                                },
-                                {
-                                  "id": "data_suggest_bipolar",
-                                  "severity": "caution",
-                                  "message_key": "known_issue.data_suggest_bipolar",
-                                  "fixed_by": "#312",
-                                  "scattering": [],
-                                  "curve_kinds": [
-                                    "measured"
-                                  ],
-                                  "columns": [],
                                   "affects_fit": true,
                                   "condition": "fit_result"
                                 }
@@ -2649,19 +2636,6 @@
                                   "columns": [
                                     "resistivity_ohm_m"
                                   ],
-                                  "affects_fit": true,
-                                  "condition": "fit_result"
-                                },
-                                {
-                                  "id": "data_suggest_bipolar",
-                                  "severity": "caution",
-                                  "message_key": "known_issue.data_suggest_bipolar",
-                                  "fixed_by": "#312",
-                                  "scattering": [],
-                                  "curve_kinds": [
-                                    "measured"
-                                  ],
-                                  "columns": [],
                                   "affects_fit": true,
                                   "condition": "fit_result"
                                 }
@@ -3377,19 +3351,6 @@
                                   ],
                                   "affects_fit": true,
                                   "condition": "fit_result"
-                                },
-                                {
-                                  "id": "data_suggest_bipolar",
-                                  "severity": "caution",
-                                  "message_key": "known_issue.data_suggest_bipolar",
-                                  "fixed_by": "#312",
-                                  "scattering": [],
-                                  "curve_kinds": [
-                                    "measured"
-                                  ],
-                                  "columns": [],
-                                  "affects_fit": true,
-                                  "condition": "fit_result"
                                 }
                               ],
                               "stages": [
@@ -3650,7 +3611,7 @@
                                   "id": "kane_gap_fitted_below_bipolar_limit",
                                   "severity": "caution",
                                   "message_key": "known_issue.kane_gap_fitted_below_bipolar_limit",
-                                  "fixed_by": "#312",
+                                  "fixed_by": "#380",
                                   "scattering": [],
                                   "curve_kinds": [
                                     "measured",
@@ -3696,7 +3657,7 @@
                                   "id": "data_suggest_bipolar",
                                   "severity": "caution",
                                   "message_key": "known_issue.data_suggest_bipolar",
-                                  "fixed_by": "#312",
+                                  "fixed_by": "#380",
                                   "scattering": [],
                                   "curve_kinds": [
                                     "measured"
@@ -3967,7 +3928,7 @@
                                   "id": "kane_gap_fitted_below_bipolar_limit",
                                   "severity": "caution",
                                   "message_key": "known_issue.kane_gap_fitted_below_bipolar_limit",
-                                  "fixed_by": "#312",
+                                  "fixed_by": "#380",
                                   "scattering": [],
                                   "curve_kinds": [
                                     "measured",
@@ -4043,7 +4004,7 @@
                                   "id": "data_suggest_bipolar",
                                   "severity": "caution",
                                   "message_key": "known_issue.data_suggest_bipolar",
-                                  "fixed_by": "#312",
+                                  "fixed_by": "#380",
                                   "scattering": [],
                                   "curve_kinds": [
                                     "measured"
@@ -4319,7 +4280,7 @@
                                   "id": "kane_gap_fitted_below_bipolar_limit",
                                   "severity": "caution",
                                   "message_key": "known_issue.kane_gap_fitted_below_bipolar_limit",
-                                  "fixed_by": "#312",
+                                  "fixed_by": "#380",
                                   "scattering": [],
                                   "curve_kinds": [
                                     "measured",
@@ -4425,7 +4386,7 @@
                                   "id": "data_suggest_bipolar",
                                   "severity": "caution",
                                   "message_key": "known_issue.data_suggest_bipolar",
-                                  "fixed_by": "#312",
+                                  "fixed_by": "#380",
                                   "scattering": [],
                                   "curve_kinds": [
                                     "measured"
@@ -4980,19 +4941,6 @@
                                   "columns": [
                                     "seebeck_v_per_k"
                                   ],
-                                  "affects_fit": true,
-                                  "condition": "fit_result"
-                                },
-                                {
-                                  "id": "data_suggest_bipolar",
-                                  "severity": "caution",
-                                  "message_key": "known_issue.data_suggest_bipolar",
-                                  "fixed_by": "#312",
-                                  "scattering": [],
-                                  "curve_kinds": [
-                                    "measured"
-                                  ],
-                                  "columns": [],
                                   "affects_fit": true,
                                   "condition": "fit_result"
                                 }
@@ -5726,19 +5674,6 @@
                                   "columns": [
                                     "resistivity_ohm_m"
                                   ],
-                                  "affects_fit": true,
-                                  "condition": "fit_result"
-                                },
-                                {
-                                  "id": "data_suggest_bipolar",
-                                  "severity": "caution",
-                                  "message_key": "known_issue.data_suggest_bipolar",
-                                  "fixed_by": "#312",
-                                  "scattering": [],
-                                  "curve_kinds": [
-                                    "measured"
-                                  ],
-                                  "columns": [],
                                   "affects_fit": true,
                                   "condition": "fit_result"
                                 }
@@ -6509,19 +6444,6 @@
                                   ],
                                   "affects_fit": true,
                                   "condition": "fit_result"
-                                },
-                                {
-                                  "id": "data_suggest_bipolar",
-                                  "severity": "caution",
-                                  "message_key": "known_issue.data_suggest_bipolar",
-                                  "fixed_by": "#312",
-                                  "scattering": [],
-                                  "curve_kinds": [
-                                    "measured"
-                                  ],
-                                  "columns": [],
-                                  "affects_fit": true,
-                                  "condition": "fit_result"
                                 }
                               ],
                               "stages": [],
@@ -6887,7 +6809,7 @@
                                   "id": "kane_gap_fitted_below_bipolar_limit",
                                   "severity": "caution",
                                   "message_key": "known_issue.kane_gap_fitted_below_bipolar_limit",
-                                  "fixed_by": "#312",
+                                  "fixed_by": "#380",
                                   "scattering": [],
                                   "curve_kinds": [
                                     "measured",
@@ -6930,19 +6852,6 @@
                                   "columns": [
                                     "seebeck_v_per_k"
                                   ],
-                                  "affects_fit": true,
-                                  "condition": "fit_result"
-                                },
-                                {
-                                  "id": "data_suggest_bipolar",
-                                  "severity": "caution",
-                                  "message_key": "known_issue.data_suggest_bipolar",
-                                  "fixed_by": "#312",
-                                  "scattering": [],
-                                  "curve_kinds": [
-                                    "measured"
-                                  ],
-                                  "columns": [],
                                   "affects_fit": true,
                                   "condition": "fit_result"
                                 }
@@ -7341,7 +7250,7 @@
                                   "id": "kane_gap_fitted_below_bipolar_limit",
                                   "severity": "caution",
                                   "message_key": "known_issue.kane_gap_fitted_below_bipolar_limit",
-                                  "fixed_by": "#312",
+                                  "fixed_by": "#380",
                                   "scattering": [],
                                   "curve_kinds": [
                                     "measured",
@@ -7414,19 +7323,6 @@
                                   "columns": [
                                     "resistivity_ohm_m"
                                   ],
-                                  "affects_fit": true,
-                                  "condition": "fit_result"
-                                },
-                                {
-                                  "id": "data_suggest_bipolar",
-                                  "severity": "caution",
-                                  "message_key": "known_issue.data_suggest_bipolar",
-                                  "fixed_by": "#312",
-                                  "scattering": [],
-                                  "curve_kinds": [
-                                    "measured"
-                                  ],
-                                  "columns": [],
                                   "affects_fit": true,
                                   "condition": "fit_result"
                                 }
@@ -7830,7 +7726,7 @@
                                   "id": "kane_gap_fitted_below_bipolar_limit",
                                   "severity": "caution",
                                   "message_key": "known_issue.kane_gap_fitted_below_bipolar_limit",
-                                  "fixed_by": "#312",
+                                  "fixed_by": "#380",
                                   "scattering": [],
                                   "curve_kinds": [
                                     "measured",
@@ -7935,19 +7831,6 @@
                                   ],
                                   "affects_fit": true,
                                   "condition": "fit_result"
-                                },
-                                {
-                                  "id": "data_suggest_bipolar",
-                                  "severity": "caution",
-                                  "message_key": "known_issue.data_suggest_bipolar",
-                                  "fixed_by": "#312",
-                                  "scattering": [],
-                                  "curve_kinds": [
-                                    "measured"
-                                  ],
-                                  "columns": [],
-                                  "affects_fit": true,
-                                  "condition": "fit_result"
                                 }
                               ],
                               "stages": [],
@@ -7976,7 +7859,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "example": "\"c09da1d4627d3017bcac689aa7737ffe\""
+                "example": "\"e31fb58ed73c152e100910acde274d8f\""
               }
             }
           },

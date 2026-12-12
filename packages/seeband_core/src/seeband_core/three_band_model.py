@@ -324,7 +324,7 @@ def describe_three_bands() -> ModelDescription:
                 scattering=SCATTERING,
                 default_scattering="acPh",
                 curve_kinds=kinds,
-                known_issues=issues + fit_warnings.declared((mode_id,), observed, True),
+                known_issues=issues + fit_warnings.declared((mode_id,), observed, False),
                 unavailable_curves=unavailable,
                 # No Hall data, no absolute mass: carrier concentrations follow the assumed m₁.
                 relative_curve_kinds=()
@@ -895,11 +895,6 @@ class _EngineFit(EngineFit):
             subset.label = f"without band {j}"
             found.append(subset)
         return found
-
-    def one_carrier_type(self, values: Mapping[str, float]) -> bool:
-        del values
-        assert self.structure is not None
-        return len(set(self.structure.types)) == 1
 
     def issues(self, values: Mapping[str, float]) -> tuple[str, ...]:
         temperatures = np.concatenate([t for t, _ in self.data.values()])

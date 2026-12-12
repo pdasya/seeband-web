@@ -3,18 +3,18 @@
 ## Unreleased
 
 - Engine fits now add cautions that a converged status cannot give: a quantity
-  with one or two points, which the fit matches exactly (`few_points_<q>`); a
-  quantity the model misses systematically, with χ² per point above 2 and
-  residuals of one sign over long runs (`misses_trend_<q>`); and, where every
-  band is of one type, data that add carriers with temperature, as |R_H|
-  falling more than twofold or |S| turning over (`data_suggest_bipolar`). A
-  fitted Kane gap below 10 k_B·T_max now carries
-  `kane_gap_fitted_below_bipolar_limit`, which says the value may not be the
-  real gap, in place of the held gap's caution. No formula, bound or fitted
-  number changes. On the 80 n-PbTe/PbSe test fits, the single Hall point shows
-  on 32 and the bipolar caution only on Pb1.01Te; on noisy synthetic single-band
-  data the trend caution fired on about 3 % of quantities, the bipolar one on
-  none.
+  with one or two points, which the fit matches exactly (`few_points_<q>`); on a
+  converged result, a quantity the model misses systematically, with χ² per
+  point above 2 and residuals of one sign over long runs (`misses_trend_<q>`);
+  and, in SPB and SKB, data that add carriers with temperature: |R_H| falling
+  more than twofold, |S| turning over or S or R_H changing sign beyond the
+  stated errors (`data_suggest_bipolar`). A fitted Kane gap below
+  10 k_B·T_max now carries `kane_gap_fitted_below_bipolar_limit`, which says it
+  may stand in for a mass or gap that changes with temperature, in place of the
+  held gap's caution. No formula, bound or fitted number changes. On the 80
+  n-PbTe/PbSe test fits, the single Hall point shows on 32 and the bipolar
+  caution only on Pb1.01Te; on synthetic single-band data with noise as stated,
+  neither the trend nor the bipolar caution fired in 150 fits but once.
 - SKB and Kane + parabolic results now carry the known issue
   `kane_gap_below_bipolar_limit` when E_K is below 10 k_B·T at the highest
   temperature: the single Kane band leaves out carriers across the gap, which

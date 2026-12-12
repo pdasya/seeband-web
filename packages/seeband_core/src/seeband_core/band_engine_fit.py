@@ -189,6 +189,7 @@ class _BandEngineFit(EngineFit):
         super().__init__(request, fit_mode, scattering, start, free, bounds, data)
         self.explicit: ExplicitBands | None = request.explicit_bands
         self.ratio = request.band_2_degeneracy / request.band_1_degeneracy
+        self.single_band = not fit_mode.id.startswith("dpb")
         # Exact reuse of successful SPB and legacy μ(T) roots, keyed by every input, as in the
         # verified fit; explicit DPB reuses its roots through `reuse_explicit_potentials`.
         self._roots = _CheckedRootProvider()
@@ -442,14 +443,6 @@ class _BandEngineFit(EngineFit):
                 {"band_offset_k": offset + shift, "fermi_energy": fermi + shift},
             )
         ]
-
-    def one_carrier_type(self, values: Mapping[str, float]) -> bool:
-        if not self.mode.id.startswith("dpb"):
-            return True  # SPB: one band
-        if self.explicit is not None:
-            return self.explicit.band_configuration != "vb_cb"
-        # Legacy DPB: band 2 is of the other type for m_eff > 0, as `fermi_energy_in_gap` reads it.
-        return float(values.get("m_eff", 0.0)) < 0
 
     def issues(self, values: Mapping[str, float]) -> tuple[str, ...]:
         return active_issue_ids(

@@ -268,7 +268,7 @@ def describe_kane_parabolic() -> ModelDescription:
                 scattering=SCATTERING,
                 default_scattering="acPh",
                 curve_kinds=_S_ONLY_KINDS if only_s else _ALL_KINDS,
-                known_issues=issues + fit_warnings.declared((mode_id,), observed, True),
+                known_issues=issues + fit_warnings.declared((mode_id,), observed, False),
                 unavailable_curves=(
                     (
                         UnavailableCurve("seebeck", "same_as_measured"),
@@ -633,11 +633,6 @@ class _EngineFit(EngineFit):
         )
         names = tuple(n for n in (*_ENERGIES, *relative) if n in self.free)
         return [(names, {n: float(values[n]) + shift for n in _ENERGIES})]
-
-    def one_carrier_type(self, values: Mapping[str, float]) -> bool:
-        del values
-        assert self.structure is not None
-        return len(set(self.structure.types)) == 1
 
     def issues(self, values: Mapping[str, float]) -> tuple[str, ...]:
         return with_fitted_gap(

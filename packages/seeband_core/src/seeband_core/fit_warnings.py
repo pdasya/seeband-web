@@ -9,17 +9,22 @@ whether the model can describe them. These checks read the result against the da
 - `misses_trend_<q>`: a quantity the model misses systematically. χ² per point is above
   `TREND_CHI2_PER_POINT`, the χ²/dof the results read as above the stated errors, and its
   residuals keep one sign over long runs in temperature: a runs score at or below `TREND_RUNS_Z`
-  (about 2.3 % one-sided for independent signs), or one sign on all of at least
+  (2–5 % for independent signs, depending on the count), or one sign on all of at least
   `ONE_SIGN_POINTS` points (probability 2^(1−n), 3 % at 6). A large χ² alone can be errors stated
-  too small; runs of one sign show a shape the model does not have.
-- `data_suggest_bipolar`: in a model whose bands are all of one type, the data show carriers
-  being added with temperature, which one carrier type at fixed doping cannot give. |R_H| falls
-  by more than `HALL_FALL` between the lowest and the highest temperature (one band at fixed
-  density changes R_H only through r_H, between 1 and 3π/8 for acoustic scattering of a parabolic
-  band and below 2 for ionized impurities), |S| is lower over the hottest quarter of the points
-  than over an earlier quarter by more than `TURNOVER_ERRORS` standard errors of the difference
-  under the stated errors, or S or R_H changes sign by more than its stated error. Dopants that
-  ionize with temperature can also add carriers, so the text names both.
+  too small; runs of one sign show a shape the model does not have. Judged only on a converged
+  (or not determined) result: residuals of a search cut short say where it stopped, not what the
+  model misses.
+- `data_suggest_bipolar`: in a single-band model (SPB, SKB), the data show carriers added with
+  temperature, which one band at fixed doping cannot give. |R_H| falls by more than `HALL_FALL`
+  between the lowest and the highest temperature (at fixed density r_H, between 1 and 3π/8 for
+  acoustic scattering of a parabolic band and below 2 for ionized impurities, rises with T, in
+  SKB too), |S| over the hottest quarter of the points is below the quarter before it by more
+  than `TURNOVER_ERRORS` standard errors of the difference, or S or R_H changes sign, with at
+  least `SIGN_RUN` consecutive points beyond `SIGN_ERRORS` errors on each side. σ here is the
+  stated error of the data, not of the model, so every model reads the same data alike. Two
+  bands of one type are left out: carriers moving between them change R_H as Σσᵢ²Rᵢ/σ² and can
+  halve it, and band-dependent crossovers can turn S over (physics review, PR 381). Dopants that
+  ionize with temperature also add carriers, so the text names both causes as possible.
 
 None is a known error of a formula: each says what the data and the result show, so none has a
 fix. Text a user sees comes from `message_key`, through i18n.
@@ -38,10 +43,10 @@ ONE_SIGN_POINTS = 6
 HALL_FALL = 2.0
 TURNOVER_POINTS = 3
 TURNOVER_BLOCKS = 4
-TURNOVER_ERRORS = 2.5
+TURNOVER_ERRORS = 2.0
+SIGN_RUN = 3
+SIGN_ERRORS = 2.0
 DATA_SUGGEST_BIPOLAR = "data_suggest_bipolar"
-# The issue that brings carriers across the gap into the models.
-_BIPOLAR_ISSUE = "#312"
 # The issue that introduced these checks: they describe the data and the result, so nothing fixes
 # them.
 CHECKS_ISSUE = "#380"
@@ -61,10 +66,10 @@ def misses_trend_id(quantity: Quantity) -> str:
 
 
 def declared(
-    mode_ids: tuple[str, ...], quantities: tuple[Quantity, ...], one_type_possible: bool
+    mode_ids: tuple[str, ...], quantities: tuple[Quantity, ...], single_band: bool
 ) -> tuple[KnownIssue, ...]:
     """The cautions a fit in `mode_ids` can carry, for each of its `quantities`; the bipolar one
-    only where the model can have bands of one type alone."""
+    only in a single-band model."""
     issues = []
     for q in quantities:
         issues.append(
@@ -94,26 +99,26 @@ def declared(
                 "residuals keep one sign over long runs in temperature.",
             )
         )
-    if one_type_possible:
+    if single_band:
         issues.append(
             KnownIssue(
                 id=DATA_SUGGEST_BIPOLAR,
                 severity="caution",
-                fixed_by=_BIPOLAR_ISSUE,
+                fixed_by=CHECKS_ISSUE,
                 fit_modes=mode_ids,
                 curve_kinds=("measured",),
                 affects_fit=True,
                 condition="fit_result",
-                explanation="The bands are all of one type, and |R_H| falls more than twofold, |S| "
-                "turns over, or S or R_H changes sign: carriers are added with temperature.",
+                explanation="One band, and |R_H| falls more than twofold, |S| turns over, or S or "
+                "R_H changes sign: carriers may be added with temperature.",
             )
         )
     return tuple(issues)
 
 
-def _trend(residuals: np.ndarray, runs_z: float | None, chi2: float) -> bool:
+def _trend(residuals: np.ndarray, runs_z: float | None, chi2: float, counted: int) -> bool:
     n = residuals.size
-    if n == 0 or chi2 <= TREND_CHI2_PER_POINT * n:
+    if n == 0 or chi2 <= TREND_CHI2_PER_POINT * counted:
         return False
     if runs_z is not None:
         return runs_z <= TREND_RUNS_Z
@@ -121,38 +126,44 @@ def _trend(residuals: np.ndarray, runs_z: float | None, chi2: float) -> bool:
     return signs.size >= ONE_SIGN_POINTS and bool(np.all(signs == signs[0]))
 
 
+def _run_beyond(beyond: np.ndarray) -> bool:
+    """Whether `beyond` holds `SIGN_RUN` consecutive true values."""
+    run = 0
+    for flag in beyond:
+        run = run + 1 if flag else 0
+        if run >= SIGN_RUN:
+            return True
+    return False
+
+
 def _changes_sign(values: np.ndarray, sigma: np.ndarray) -> bool:
-    clear = np.abs(values) > sigma
-    return bool(np.any(values[clear] > 0) and np.any(values[clear] < 0))
+    """A sign change that noise near 0 cannot make: runs of `SIGN_RUN` points beyond
+    `SIGN_ERRORS`·σ on each side."""
+    return _run_beyond(values > SIGN_ERRORS * sigma) and _run_beyond(values < -SIGN_ERRORS * sigma)
 
 
 def _turns_over(size: np.ndarray, sigma: np.ndarray) -> bool:
-    """Whether |S| falls at the top of the range beyond its errors. The points, in temperature
+    """Whether |S| falls at the top of the range beyond its errors: the points, in temperature
     order, are cut into `TURNOVER_BLOCKS` blocks of equal size from the hot end, each of at least
-    `TURNOVER_POINTS` points; |S| turns over when the mean of the hottest block is below that of
-    an earlier one by more than `TURNOVER_ERRORS` standard errors of the difference. Fixed blocks,
-    not the measured peak, so that a high point from noise cannot select itself; the threshold
-    allows for the comparisons with each earlier block (Bonferroni, about 2 % one-sided)."""
+    `TURNOVER_POINTS` points, and the mean of the hottest is below that of the block before it by
+    more than `TURNOVER_ERRORS` standard errors of the difference (2.3 % one-sided). Fixed blocks,
+    not the measured peak, so that a high point from noise cannot select itself; the neighbouring
+    block only, so that a phonon-drag peak at low temperature is not read as a turnover."""
     width = size.size // TURNOVER_BLOCKS
     if width < TURNOVER_POINTS:
         return False
-    blocks = [
-        slice(size.size - (k + 1) * width, size.size - k * width) for k in range(TURNOVER_BLOCKS)
-    ]
-    hot = blocks[0]
-    for block in blocks[1:]:
-        difference = np.mean(size[block]) - np.mean(size[hot])
-        error = np.sqrt(np.sum(sigma[block] ** 2) + np.sum(sigma[hot] ** 2)) / width
-        if difference > TURNOVER_ERRORS * error:
-            return True
-    return False
+    hot, before = slice(size.size - width, None), slice(size.size - 2 * width, size.size - width)
+    difference = np.mean(size[before]) - np.mean(size[hot])
+    error = np.sqrt(np.sum(sigma[before] ** 2) + np.sum(sigma[hot] ** 2)) / width
+    return bool(difference > TURNOVER_ERRORS * error)
 
 
 def carriers_added(
     data: Mapping[Quantity, tuple[np.ndarray, np.ndarray]],
     sigma: Mapping[Quantity, np.ndarray],
 ) -> bool:
-    """Whether S or R_H show carriers added with temperature (`data_suggest_bipolar`)."""
+    """Whether S or R_H show carriers added with temperature (`data_suggest_bipolar`), with
+    `sigma` the stated errors of the data."""
     for q in ("seebeck", "hall"):
         if q not in data:
             continue
@@ -174,25 +185,31 @@ def carriers_added(
 def quality_issues(
     data: Mapping[Quantity, tuple[np.ndarray, np.ndarray]],
     residuals: Mapping[Quantity, np.ndarray],
-    sigma: Mapping[Quantity, np.ndarray],
+    data_sigma: Mapping[Quantity, np.ndarray],
     chi2: Mapping[Quantity, float],
     runs_z: Mapping[Quantity, float | None],
     counted: Mapping[Quantity, int],
     interpolated: Mapping[Quantity, bool],
-    one_type: bool,
+    single_band: bool,
+    at_minimum: bool,
 ) -> tuple[str, ...]:
     """The cautions that apply to a result: per quantity, then the bipolar one.
 
-    `counted` is the number of measured points of each quantity, which interpolation can make
-    fewer than those fitted; the trend is not judged on interpolated points, as the signs of
-    their residuals are not independent."""
+    `data_sigma` holds the stated errors of the data. `counted` is the number of measured points
+    of each quantity, which interpolation can make fewer than those fitted; the trend is not judged
+    on interpolated points, whose residual signs are not independent, nor unless `at_minimum`, a
+    converged or not-determined result."""
     issues: list[str] = []
     for q, d in residuals.items():
         if counted[q] <= FEW_POINTS:
             issues.append(few_points_id(q))
-        elif not interpolated[q] and _trend(np.asarray(d, dtype=float), runs_z[q], chi2[q]):
+        elif (
+            at_minimum
+            and not interpolated[q]
+            and _trend(np.asarray(d, dtype=float), runs_z[q], chi2[q], counted[q])
+        ):
             issues.append(misses_trend_id(q))
-    if one_type and carriers_added(data, sigma):
+    if single_band and carriers_added(data, data_sigma):
         issues.append(DATA_SUGGEST_BIPOLAR)
     return tuple(issues)
 
@@ -203,6 +220,8 @@ __all__ = [
     "FEW_POINTS",
     "HALL_FALL",
     "ONE_SIGN_POINTS",
+    "SIGN_ERRORS",
+    "SIGN_RUN",
     "TREND_CHI2_PER_POINT",
     "TURNOVER_POINTS",
     "TURNOVER_BLOCKS",

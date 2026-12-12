@@ -236,11 +236,8 @@ class EngineFit:
         del values
         return ()
 
-    def one_carrier_type(self, values: Mapping[str, float]) -> bool:
-        """Whether every band at `values` is of one type, so that the model has no carriers of the
-        other sign (`fit_warnings.DATA_SUGGEST_BIPOLAR`)."""
-        del values
-        return False
+    # One band, with no carriers of another band or type (`fit_warnings.DATA_SUGGEST_BIPOLAR`).
+    single_band: bool = False
 
     # Whether a result reports the χ² profiles of its band offsets (`profiled`); a caller that
     # refits the same problem again, such as a two-step fit's rounds, can leave them to the last.
@@ -646,12 +643,13 @@ class EngineFit:
         issues = self.issues(values) + quality_issues(
             self.data,
             ordered,
-            sigma,
+            {q: self.errors.sigma(q, y, y) for q, (_, y) in self.data.items()},
             chi2_by_quantity,
             {q: a.runs_z for q, a in adequacy.items()},
             {q: a.points for q, a in adequacy.items()},
             interpolated,
-            self.one_carrier_type(values),
+            self.single_band,
+            at_minimum=status in ("converged", "not_determined"),
         )
         messages: dict[str, str] = {
             "not_determined": "Parameters not uniquely determined",

@@ -389,6 +389,10 @@ def _two_step_result(
     # The second step holds the band parameters, so its issues read E_K as held: the S step
     # fitted it unless the user held it.
     issues = other.known_issues
+    if s_result.status not in ("converged", "not_determined"):
+        # The band parameters come from an S step cut short: residuals then say where it
+        # stopped, not what the model misses (`fit_warnings.quality_issues`).
+        issues = tuple(i for i in issues if not i.startswith("misses_trend_"))
     if "kane_gap_ev" in band:
         from seeband_core.kane_model import with_fitted_gap
 

@@ -241,7 +241,9 @@ def _fit_mode(entry: dict[str, Any]) -> FitMode:
         ),
         curve_kinds=CURVE_KINDS[entry["id"]],
         known_issues=issues_for_mode(entry["id"])
-        + fit_warnings.declared((entry["id"],), FIT_MODE_QUANTITIES[entry["fit_mode"]], True),
+        + fit_warnings.declared(
+            (entry["id"],), FIT_MODE_QUANTITIES[entry["fit_mode"]], entry["id"].startswith("spb")
+        ),
         unavailable_curves=tuple(
             UnavailableCurve(kind, reason) for kind, reason in UNAVAILABLE_CURVES[entry["id"]]
         ),
@@ -382,7 +384,6 @@ def explicit_dpb_description(fermi_energy: bool = False) -> ModelDescription:
                     in ("collapsed_m_eff", "hall_dis_no_reference", "interpolation_extrapolates")
                     or (fermi_energy and i.id == "fermi_energy_in_gap")
                     or i.fixed_by == fit_warnings.CHECKS_ISSUE
-                    or i.id == fit_warnings.DATA_SUGGEST_BIPOLAR
                 ),
                 stages=tuple(
                     replace(
