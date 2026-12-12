@@ -464,7 +464,10 @@ across the gap, and they matter once $E_K$ is within about 6–10 $k_BT$
 [Pei et al.](https://doi.org/10.1039/c2ee21536e) use SKB for n-PbTe only below
 about 600 K). A curve or fit with $E_K<6\,k_BT_{\max}$, at the highest
 temperature of the curve or of the fitted data, carries the known issue
-`kane_gap_below_bipolar_limit`, in SKB and in Kane and parabolic bands.
+`kane_gap_below_bipolar_limit`, in SKB and in Kane and parabolic bands. It is a
+rough guide: the effect depends on doping (large in lightly doped samples,
+small in degenerate ones), and the gap the minority carriers cross may not be
+$E_K$.
 
 ## Kane and parabolic bands
 
@@ -487,9 +490,11 @@ potentials of the Kane-coupled bands, Ravich's acoustic Kane rate keeps the
 parabolic prefactor $\sigma_{E0}\propto N\,C_l/(m\,\Xi^2)$, so
 $b_2=(\Xi_1/\Xi_2)^2$: the form of the Kane plus parabolic models of
 [Chasapis et al., PRB 91, 085207 (2015)](https://doi.org/10.1103/PhysRevB.91.085207)
-(PbSe) and Pei et al. (PbTe). It is constant only while the masses and $E_K$
-are; those papers let the Kane mass and gap grow with T, which this model
-does not, and every result says so (known issue
+(PbSe), with $m$ the inertial mass, which equals the mass here only for
+isotropic valleys. It is constant only while the masses and $E_K$ are;
+Chasapis et al. let the Kane mass and gap grow with T, which this model does
+not. No physicist has confirmed it for this code, and every result says so
+(known issue
 `kane_parabolic_weight_unconfirmed`). On p-PbSe, with the gap and the
 density-of-states masses fixed at published values and S and $R_H$ fitted, no
 constant weight reproduced the high-temperature Hall downturn; Chasapis et
