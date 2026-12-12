@@ -572,26 +572,27 @@ describe("withEnergyBounds", () => {
       },
     }) as unknown as ParameterDescription;
 
-  test("E_F and band offsets default to ±3 eV inside wider bounds, for the fit and the slider", () => {
+  test("E_F and band offsets slide over ±3 eV inside wider ranges, and a fit keeps the description's bounds", () => {
     for (const name of ["fermi_energy", "band_offset_k", "b2.edge_offset_k"]) {
       const bounded = withEnergyBounds(fermi(-38000, 38000, name));
-      expect(
-        coreToDisplay(bounded, bounded.fit_bounds?.upper ?? 0),
-      ).toBeCloseTo(3, 6);
-      expect(
-        coreToDisplay(bounded, bounded.fit_bounds?.lower ?? 0),
-      ).toBeCloseTo(-3, 6);
       expect(bounded.display_range).toMatchObject({ minimum: -3, maximum: 3 });
+      expect(bounded.fit_bounds).toEqual({ lower: -38000, upper: 38000 });
+      // A value is typed as far as the fit may take it, past the slider.
+      expect(typedDisplayValue(bounded, "3,2")).toBeCloseTo(3.2, 6);
+      expect(typedDisplayValue(bounded, "3,4")).toBeNull();
     }
   });
 
-  test("narrower bounds stay, and other parameters are left alone", () => {
-    expect(withEnergyBounds(fermi(-3000, 3000)).fit_bounds).toEqual({
-      lower: -3000,
-      upper: 3000,
+  test("narrower ranges stay, and other parameters are left alone", () => {
+    expect(withEnergyBounds(fermi(-3000, 3000)).display_range).toMatchObject({
+      minimum: -3000 * 8.617333262e-5,
+      maximum: 3000 * 8.617333262e-5,
     });
     expect(
-      withEnergyBounds(fermi(-38000, 38000, "kane_gap_ev")).fit_bounds,
-    ).toEqual({ lower: -38000, upper: 38000 });
+      withEnergyBounds(fermi(-38000, 38000, "kane_gap_ev")).display_range,
+    ).toMatchObject({
+      minimum: -38000 * 8.617333262e-5,
+      maximum: 38000 * 8.617333262e-5,
+    });
   });
 });
