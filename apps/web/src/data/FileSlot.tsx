@@ -269,7 +269,7 @@ export function FileSlot({ quantity }: { quantity: Quantity }) {
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label={plainSubscripts(`${text.remove} ${names.symbol}`)}
+              aria-label={text.removeFileOf(names.title)}
               onClick={onRemove}
             >
               <XIcon aria-hidden="true" />

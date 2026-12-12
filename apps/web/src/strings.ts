@@ -546,6 +546,8 @@ export const STRINGS = {
     /** The name of a unit select whose unit is SI only because nothing named one. */
     unitAssumedOf: (name: string, unit: string) =>
       `Unit of ${name}: ${unit}, assumed`,
+    unitAssumedNamed: (name: string, unit: string) =>
+      `${name}: ${unit}, assumed`,
     firstRow: (values: string) => `First row: ${values}`,
     temperatureRanges: {
       title: "Check the unit of T",

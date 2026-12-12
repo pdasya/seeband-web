@@ -59,24 +59,26 @@ export function UnitSelect({
       <SelectTrigger
         ref={ref}
         size="sm"
+        data-prefix={prefix === undefined ? undefined : `${prefix} `}
         // Dashed and muted, as the unit is the placeholder: the card's note says why.
         className={cn(
           "w-full font-mono",
-          prefix !== undefined && "h-7 min-w-0 px-2 text-xs",
+          // The prefix is drawn, not text, so the control's text stays its unit.
+          prefix !== undefined &&
+            "h-7 min-w-0 justify-start px-2 text-xs before:text-muted-foreground before:content-[attr(data-prefix)] [&>svg]:ml-auto",
           assumed && "border-dashed",
         )}
         // The name replaces the shown unit for a screen reader, so it names the unit too.
         aria-label={plainSubscripts(
-          assumed
-            ? text.unitAssumedOf(ariaLabel ?? label, text.units[value])
-            : (ariaLabel ?? text.unitOf(label)),
+          ariaLabel === undefined
+            ? assumed
+              ? text.unitAssumedOf(label, text.units[value])
+              : text.unitOf(label)
+            : assumed
+              ? text.unitAssumedNamed(ariaLabel, text.units[value])
+              : ariaLabel,
         )}
       >
-        {prefix !== undefined && (
-          <span aria-hidden="true" className="text-muted-foreground">
-            {prefix}
-          </span>
-        )}
         <SelectValue placeholder={text.units[value]} />
       </SelectTrigger>
       <SelectContent>
