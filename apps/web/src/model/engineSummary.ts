@@ -409,3 +409,25 @@ export function fitInterpolated(
   const run = runs.find(({ result }) => result === fit.result);
   return run === undefined ? switchedOn : run.interpolation.enabled;
 }
+
+/**
+ * What a two-step fit took from S alone, named by the symbols of the result table's `rows`, or
+ * null for any other fit. With more than one band it says they were weighted alike.
+ */
+export function twoStepNote(
+  engine: EngineReport,
+  rows: readonly { name: string; symbol: string }[],
+  bands: number,
+): string | null {
+  if (engine.band_parameters_from !== "seebeck") return null;
+  const fromS = new Set(engine.conditional_on ?? []);
+  const symbols = rows
+    .filter((row) => fromS.has(row.name))
+    .map((row) => row.symbol);
+  if (symbols.length === 0) return null;
+  return STRINGS.results.engineTwoStepNote(
+    STRINGS.results.engineTwoStepList(symbols),
+    symbols.length,
+    bands,
+  );
+}

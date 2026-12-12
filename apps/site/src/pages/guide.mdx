@@ -146,19 +146,28 @@ $N_1$, $N_2$ stay as they are, and **Default bounds** or **Reset** restores
 the historical bounds. A fixed SPB mass can be typed up to 100 $m_e$ of
 either sign, beyond its slider.
 
+In S + ρ and S + ρ + $R_H$, SPB fits in two steps, in desktop SeeBand's order
+(see [Two bands](#two-bands-seebeck-resistivity-and-hall)): S alone sets $E_F$,
+then ρ sets A (with C, or F) and $R_H$ the mass, with $E_F$ held.
+
 ## One Kane band
 
 Choose **Kane** for one band (SKB): a non-parabolic band with the dispersion
 $E(1+E/E_K)=\hbar^2k^2/2m$ and acoustic-phonon scattering only. Its parameters
 are those of SPB plus the Kane gap $E_K$ in eV, which is held at the value you
 enter; unlock it to fit it. See [Conventions](/conventions/#single-kane-band).
+With ρ it fits in two steps, as SPB does: S alone sets $E_F$ and, when unlocked,
+$E_K$; then ρ sets A and $R_H$ the mass.
 
 With two bands, choose **Kane** on the band that is Kane: the other stays
 parabolic, and choosing Kane on it moves the Kane band there. The types of the
 two bands are then free, and band 2 is weighed against band 1 by a constant
 $b_2$, as in DPB, which a physicist has not yet confirmed. Choosing
 **Parabolic** on the Kane band goes back to DPB. Three bands are parabolic
-only. See [Conventions](/conventions/#kane-and-parabolic-bands).
+only. See [Conventions](/conventions/#kane-and-parabolic-bands). With ρ, Kane +
+parabolic fits in two steps as DPB does: S alone sets $E_F$, the offset,
+$m_2/m_1$ and, when unlocked, $E_K$, with $b_2 = 1$; then ρ sets A and $b_2$,
+and $R_H$ the mass $m_1$.
 
 ## Two bands: Seebeck, resistivity and Hall
 
@@ -275,15 +284,20 @@ valley; bands 1 and 2 keep their types and counts. The parameters, relative to b
   acoustic phonons and alloy disorder together, also
   $r_1$, $r_2$ and $r_3$, the crossover ratio of each band.
 
-Three bands fit every quantity of the mode at once, on the shared fit engine.
+Three bands fit on the shared fit engine. In S + ρ and S + ρ + $R_H$ they fit
+in two steps, as DPB does: S alone sets $E_F$, the two band edges and the two
+mass ratios, with every band scattering alike ($b_2 = b_3 = 1$, and for mixed
+scattering equal $r_i$; with ionized impurities, the $b_i$ you set; a value you
+hold keeps it), as S only does. Then ρ sets A (or F), $b_2$, $b_3$ and the
+$r_i$, and $R_H$ sets $m_1$, with the band parameters held. $b_i$ and the mass
+ratio trade off in S, which is why the first step fixes $b_i$.
 With ionized impurities, $b_2$ and $b_3$ search 0.1 to 10 by default, as for
 the other scattering laws. $M_i^2$, the value for equal, unscreened impurities
 in isotropic valleys, lies inside only for mass ratios of about 0.32 to 3.2, so
-widen the bounds for a band much lighter or heavier than band 1. $b_i$ and the
-mass ratio trade off, so without Hall a fitted mass ratio depends on the bounds
-of $b_i$: a $b_i$ marked at its bound pushes the mass ratio, and widening that
-bound, or holding $b_i$ at a value you have a reason for, is the remedy. The fit starts from your values and from
-eight points spread over the bounds, so start $b_i$ near the value you expect.
+widen the bounds for a band much lighter or heavier than band 1. A $b_i$ marked
+at its bound is held there by ρ; widening that bound, or holding $b_i$ at a value
+you have a reason for, is the remedy. The fit starts from your values and from
+eight points spread over the bounds.
 Their equations and the meaning of
 $b_i$ wait for a physicist's confirmation
 ([#282](https://github.com/pdasya/seeband-web/issues/282)); see

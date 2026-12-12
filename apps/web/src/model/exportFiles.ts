@@ -208,7 +208,13 @@ export function exportHeader(context: ExportContext): string[] {
         ]),
     ...(context.fit.status === "done" &&
     context.fit.result.diagnostics?.engine?.band_parameters_from === "seebeck"
-      ? [fitText.algorithm.bandsFromSeebeck]
+      ? [
+          fitText.algorithm.bandsFromSeebeck(
+            (context.fit.result.diagnostics.engine.conditional_on ?? []).join(
+              ", ",
+            ),
+          ),
+        ]
       : []),
     ...(context.fit.status === "done" && context.fit.result.diagnostics != null
       ? [

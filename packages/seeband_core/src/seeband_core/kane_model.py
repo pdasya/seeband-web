@@ -19,7 +19,7 @@ refusing the other mechanisms is a choice of scope, not physics.
 """
 
 import dataclasses
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from math import isfinite, sqrt
 
 import numpy as np
@@ -233,7 +233,37 @@ class SkbModel:
         )
 
     def fit(self, request: FitRequest, on_iteration: IterationCallback | None = None) -> FitResult:
-        """One fit on fit-engine-v1; `on_iteration` hears of each iteration that lowers χ²."""
+        """One fit on fit-engine-v1; `on_iteration` hears of iterations as `EngineFit.run` says.
+        `band_parameters_from` "seebeck" fits S + ρ (+ R_H) in two steps
+        (`two_step_fit.fit_in_two_steps`)."""
+        if request.band_parameters_from == "seebeck":
+            from seeband_core import two_step_fit
+
+            fit_mode = self._mode(request.fit_mode, request.scattering)
+            if request.algorithm != ENGINE_ALGORITHM or not two_step_fit.two_step_mode(fit_mode.id):
+                raise ValueError(two_step_fit.TWO_STEP_REFUSAL)
+            joint = dataclasses.replace(request, band_parameters_from="joint")
+            return two_step_fit.fit_in_two_steps(
+                request,
+                fit_mode.id,
+                [spec.name for spec in fit_mode.parameters if spec.role == "fitted"],
+                self._fit_once,
+                lambda: self._fit_once(joint, on_iteration),
+                on_iteration,
+            )
+        return self._fit_once(request, on_iteration)
+
+    def _fit_once(
+        self,
+        request: FitRequest,
+        on_iteration: IterationCallback | None = None,
+        quantities: Sequence[Quantity] | None = None,
+        profile_offsets: bool = True,
+        subsets: bool = True,
+    ) -> FitResult:
+        """One fit of `quantities`, a subset of the mode's (None for all), with the mode's model;
+        `profile_offsets` False leaves out the band offsets' χ² profiles, `subsets` False the
+        model's subset fits (`EngineFit.use_subsets`)."""
         if request.algorithm != ALGORITHM:
             raise ValueError("The single Kane band fits with fit-engine-v1 only")
         fit_mode = self._mode(request.fit_mode, request.scattering)
@@ -275,7 +305,7 @@ class SkbModel:
                 raise ValueError(f"Fit mode {fit_mode.id} needs {quantity} measurements")
         check_engine_options(request, fit_mode.quantities)
         data = {}
-        for q in fit_mode.quantities:
+        for q in fit_mode.quantities if quantities is None else quantities:
             m = request.measurements[q]
             order = np.argsort(m.temperature_k, kind="stable")
             data[q] = (
@@ -283,9 +313,10 @@ class SkbModel:
                 np.asarray(m.values, dtype=float)[order],
             )
         try:
-            return _SkbEngineFit(request, fit_mode, "acPh", start, free, bounds, data).run(
-                on_iteration
-            )
+            fit = _SkbEngineFit(request, fit_mode, "acPh", start, free, bounds, data)
+            fit.profile_offsets = profile_offsets
+            fit.use_subsets = subsets
+            return fit.run(on_iteration)
         except CallbackFailed as failed:
             raise failed.error from None
 

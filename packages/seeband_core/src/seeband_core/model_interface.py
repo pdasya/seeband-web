@@ -12,7 +12,7 @@ from typing import Literal, Protocol, get_args, runtime_checkable
 import numpy as np
 
 Quantity = Literal["seebeck", "resistivity", "hall"]
-# Where an explicit DPB fit on the engine takes its band parameters from (`FitRequest`).
+# Where an S + ρ (+ R_H) fit on the engine takes its band parameters from (`FitRequest`).
 BandParametersFrom = Literal["joint", "seebeck"]
 ParameterRole = Literal["fitted", "fixed"]
 CurveKind = Literal[
@@ -434,11 +434,12 @@ class FitRequest:
     `relative_errors`, `budget_s`, `starts` and `seed` are for `fit-engine-v1` only: the relative
     error ε of each quantity (a quantity left out takes its default, see `fit_engine`), the time
     budget shared by all starts in seconds, the number of Latin-hypercube starts and their seed.
-    None takes the engine's defaults. `band_parameters_from` "seebeck" fits an explicit DPB
-    S + ρ or S + ρ + R_H on the engine in two steps, in desktop SeeBand's order: S alone sets the
-    band parameters (m₂/m₁, the band offset and E_F) with both bands scattering alike, then all
-    quantities set the rest with those held (`band_engine_fit.fit_in_two_steps`); "joint" fits
-    every quantity at once. Other fits take "joint" only.
+    None takes the engine's defaults. `band_parameters_from` "seebeck" fits S + ρ or
+    S + ρ + R_H on the engine in two steps, in desktop SeeBand's order: S alone sets the band
+    parameters (`two_step_fit.band_parameters`: E_F, band offsets, mass ratios, the Kane gap) with
+    every band scattering alike, then all quantities set the rest with those held
+    (`two_step_fit.fit_in_two_steps`); "joint" fits every quantity at once. Other fits (S-only,
+    legacy DPB, other algorithms) take "joint" only.
     `measured_points` gives, for interpolated data, how many
     measured points each quantity has in the fit range: the fit then counts that quantity as that
     many points, not as the interpolated ones, which are not independent measurements.
@@ -712,7 +713,7 @@ class EngineReport:
     its standard error, which `parameter_errors` then leaves out. `profiles` gives, for each band
     offset that is not fully identified, the range of values the data allow (`ProfileRange`).
     `band_parameters_from` "seebeck" says the band parameters came from S, in a two-step fit: an
-    S step (band parameters free, both bands scattering alike) and then a step on all of the
+    S step (band parameters free, every band scattering alike) and then a step on all of the
     mode's quantities (the others free, the band parameters held). `seebeck_step` is the S step's
     report and `profiles` its band-offset profiles, conditional on equal scattering; χ²,
     alternatives and errors here are the second step's, conditional on the band parameters named

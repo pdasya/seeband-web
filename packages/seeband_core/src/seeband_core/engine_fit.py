@@ -238,6 +238,9 @@ class EngineFit:
     # Whether a result reports the χ² profiles of its band offsets (`profiled`); a caller that
     # refits the same problem again, such as a two-step fit's rounds, can leave them to the last.
     profile_offsets: bool = True
+    # Whether `run` starts with the subset fits (`subsets`); a refit from a known solution, such as
+    # the one a two-step fit profiles its S step from, leaves them out.
+    use_subsets: bool = True
 
     def profile_bounds(self, name: str) -> Bounds:
         """The interval a profile of `name` scans: its bounds, or less where the model's canonical
@@ -311,7 +314,7 @@ class EngineFit:
         # quick pass, so that the feed never joins two problems or two stages in one line and never
         # sits still while a subset refines; iteration numbers run on across all the runs.
         hints: list[Mapping[str, float]] = []
-        subsets = self.subsets()
+        subsets = self.subsets() if self.use_subsets else []
         subsets_cut = False
         reported = [0, 0]  # iterations of the runs before this one, the last of this run
 

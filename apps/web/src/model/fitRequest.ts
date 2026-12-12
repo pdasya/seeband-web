@@ -219,14 +219,16 @@ export function fitRequest(
   };
 }
 
-/** Explicit DPB fits of S with ρ (and R_H) take their band parameters from S alone. */
+/**
+ * Fits of S with ρ (and R_H) on the shared engine take their band parameters from S alone, as
+ * desktop SeeBand does: every model but legacy DPB, which fits on the verified method.
+ */
 export function bandsFromSeebeck(
   selection: Pick<Selection, "model" | "parameterization">,
   modeId: string,
 ): boolean {
   return (
-    isExplicitDpb(selection) &&
-    (modeId === "dpb_s_rho" || modeId === "dpb_s_rho_rh")
+    fitAlgorithm(selection) === "fit-engine-v1" && /_s_rho(_rh)?$/.test(modeId)
   );
 }
 

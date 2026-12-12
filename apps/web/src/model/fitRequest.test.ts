@@ -799,7 +799,7 @@ test("a legacy DPB fit also counts interpolated data as their measured points", 
 });
 
 describe("bandsFromSeebeck", () => {
-  test("takes explicit DPB bands from S alone in S + ρ and S + ρ + R_H only", () => {
+  test("takes bands from S alone in S + ρ and S + ρ + R_H on the engine", () => {
     const explicit = {
       model: "dpb",
       parameterization: "explicit_fermi_v1",
@@ -807,11 +807,16 @@ describe("bandsFromSeebeck", () => {
     expect(bandsFromSeebeck(explicit, "dpb_s_rho")).toBe(true);
     expect(bandsFromSeebeck(explicit, "dpb_s_rho_rh")).toBe(true);
     expect(bandsFromSeebeck(explicit, "dpb_s")).toBe(false);
-    expect(
-      bandsFromSeebeck(
-        { model: "spb", parameterization: "explicit_fermi_v1" },
-        "spb_s_rho",
-      ),
-    ).toBe(false);
+    for (const model of ["spb", "skb", "tpb", "kpb"] as const) {
+      const selection = {
+        model,
+        parameterization: "explicit_fermi_v1",
+      } as const;
+      expect(bandsFromSeebeck(selection, `${model}_s_rho`)).toBe(true);
+      expect(bandsFromSeebeck(selection, `${model}_s_rho_rh`)).toBe(true);
+      expect(bandsFromSeebeck(selection, `${model}_s`)).toBe(false);
+    }
+    // Legacy DPB fits on the verified method, which has no two-step fit.
+    expect(bandsFromSeebeck({ model: "dpb" }, "dpb_s_rho")).toBe(false);
   });
 });

@@ -10,7 +10,9 @@ import {
   statedErrorChi2,
   solutionTable,
   startText,
+  twoStepNote,
   uncertainties,
+  type EngineReport,
 } from "@/model/engineSummary";
 import { STRINGS } from "@/strings";
 import { done, ENGINE, mode, RESULT } from "@/model/engineE7.fixture";
@@ -274,4 +276,36 @@ test("χ² per quantity is not tested on interpolated data", () => {
     )?.value;
   expect(facts(false)).not.toContain("not tested");
   expect(facts(true)).toMatch(/not tested/);
+});
+
+describe("twoStepNote", () => {
+  const rows = [
+    { name: "fermi_energy", symbol: "E_F" },
+    { name: "band_offset_k", symbol: "Δ" },
+    { name: "mass_ratio", symbol: "m_2/m_1" },
+    { name: "A", symbol: "A" },
+  ];
+  test("names what S set, in the table's order", () => {
+    const engine: EngineReport = {
+      ...ENGINE,
+      band_parameters_from: "seebeck",
+      conditional_on: ["mass_ratio", "band_offset_k", "fermi_energy"],
+    };
+    expect(twoStepNote(engine, rows, 2)).toBe(
+      "E_F, Δ and m_2/m_1 come from S alone, with every band weighted alike; the other values and their ± take them as fixed.",
+    );
+  });
+  test("one band, one parameter", () => {
+    const engine: EngineReport = {
+      ...ENGINE,
+      band_parameters_from: "seebeck",
+      conditional_on: ["fermi_energy"],
+    };
+    expect(twoStepNote(engine, rows, 1)).toBe(
+      "E_F comes from S alone; the other values and their ± take it as fixed.",
+    );
+  });
+  test("nothing for a joint fit", () => {
+    expect(twoStepNote(ENGINE, rows, 2)).toBeNull();
+  });
 });
