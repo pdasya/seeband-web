@@ -92,6 +92,14 @@ test("ionized S-only structural B stays editable, with a closed lock set by the 
   fireEvent.change(field, { target: { value: "9" } });
   fireEvent.blur(field);
   expect(useSessionStore.getState().parameters.dpb_s?.B).toBe(9);
+
+  // A held row's lock keeps its pressed state, which its style reads, under its tooltip.
+  const [hold] = screen.getAllByRole("button", { name: /^Hold / });
+  assert(hold);
+  expect(hold.getAttribute("data-state")).toBe("off");
+  fireEvent.click(hold);
+  expect(hold.getAttribute("aria-pressed")).toBe("true");
+  expect(hold.getAttribute("data-state")).toBe("on");
 });
 
 // E_F is drawn with a subscript, so the note is matched by its whole text.

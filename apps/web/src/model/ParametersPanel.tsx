@@ -178,24 +178,28 @@ function ParameterControl({
           )}
         </div>
         {/* The value stays editable while held: it is the value the fit keeps. */}
+        {/* A span triggers the tooltip: as the trigger, the Toggle would take the tooltip's
+            data-state and lose its pressed style, and while a fit disables it, it takes no hover. */}
         {held !== undefined && (
           <Tooltip>
             <TooltipTrigger asChild>
-              <Toggle
-                variant="outline"
-                size="sm"
-                className="ml-auto size-7 min-w-7"
-                disabled={disabled}
-                pressed={held.value}
-                onPressedChange={held.onChange}
-                aria-label={plainSubscripts(text.hold(label))}
-              >
-                {held.value ? (
-                  <LockIcon aria-hidden="true" />
-                ) : (
-                  <LockOpenIcon aria-hidden="true" />
-                )}
-              </Toggle>
+              <span className="ml-auto inline-flex">
+                <Toggle
+                  variant="outline"
+                  size="sm"
+                  className="size-7 min-w-7"
+                  disabled={disabled}
+                  pressed={held.value}
+                  onPressedChange={held.onChange}
+                  aria-label={plainSubscripts(text.hold(label))}
+                >
+                  {held.value ? (
+                    <LockIcon aria-hidden="true" />
+                  ) : (
+                    <LockOpenIcon aria-hidden="true" />
+                  )}
+                </Toggle>
+              </span>
             </TooltipTrigger>
             <TooltipContent className="max-w-64">
               {held.value ? text.heldByYou : text.eligibleToFit}
