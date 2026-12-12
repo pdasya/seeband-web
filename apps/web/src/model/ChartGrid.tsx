@@ -274,8 +274,14 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
           <SaveImageButton plotRef={plotRef} name={text.tabs[tab]} />
         )}
         <div className="ml-auto flex items-center gap-2 text-xs whitespace-nowrap text-muted-foreground">
-          {/* In the head, so a chart keeps its height while it waits. */}
-          <span role="status">{busy ? text.updating : ""}</span>
+          {/* In the head, so a chart keeps its height while it waits. It keeps the room of its
+              word while empty, so that its coming and going moves nothing beside it. */}
+          <span
+            role="status"
+            className="inline-block min-w-[4.25rem] text-right"
+          >
+            {busy ? text.updating : ""}
+          </span>
           <span className="font-mono whitespace-normal">
             <Subscripted text={metric} />
           </span>
