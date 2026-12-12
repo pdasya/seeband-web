@@ -39,12 +39,10 @@ export function DataPanel({
   action,
   onFinish,
   openSession,
-  sessionDetails,
 }: {
   action?: ReactNode;
-  /** The Open session button and what it says, which the folded row shares. */
+  /** The Open session button, which the folded row shares. */
   openSession?: ReactNode;
-  sessionDetails?: ReactNode;
   /** Folds the block as Hide does, once the data are in. */
   onFinish?: () => void;
 }) {
@@ -119,7 +117,6 @@ export function DataPanel({
           </TabsContent>
         </Tabs>
         <DemoNotice />
-        {sessionDetails}
         <InterpolationSwitch
           trail={
             onFinish !== undefined && (

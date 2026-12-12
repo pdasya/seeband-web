@@ -133,7 +133,6 @@ export function DataBar() {
           <div hidden={!open}>
             <DataPanel
               openSession={openSession}
-              sessionDetails={open ? sessionDetails : null}
               action={toggle(panelToggle)}
               onFinish={() => {
                 // As Hide does, so focus lands on Show in the folded row.
@@ -208,7 +207,8 @@ export function DataBar() {
               {toggle(barToggle)}
             </section>
           )}
-          {!open && sessionDetails}
+          {/* In one place, open or folded, so its notes are not built again when it folds. */}
+          {sessionDetails}
         </>
       )}
     </SessionOpen>
