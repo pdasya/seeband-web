@@ -145,7 +145,7 @@ export function DataBar() {
           {!open && (
             <section
               aria-label={text.title}
-              className="flex min-h-[58px] flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border bg-card px-3 py-2.5 shadow-card"
+              className="flex min-h-[64px] flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border bg-card px-3 py-2.5 shadow-card"
             >
               <span
                 className={cn(
