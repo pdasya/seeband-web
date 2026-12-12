@@ -1,3 +1,4 @@
+import { bandColor, bandOfCurve, FERMI_COLOR } from "@/model/bandColors";
 import { issueReason, issueTemperatures } from "@/model/calcIssues";
 import type {
   BandDiagramResponse,
@@ -761,6 +762,12 @@ function compositionBandLabel(
       );
 }
 
+function curveColorOf(name: string): Pick<ChartCurve, "color"> {
+  const band = bandOfCurve(name);
+  if (band !== null) return { color: bandColor(band) };
+  return name.startsWith("fermi_energy") ? { color: FERMI_COLOR } : {};
+}
+
 /** What a tab shows, from the answers and session. It calculates nothing but units. */
 function bandDiagramView(
   mode: FitModeDescription | undefined,
@@ -826,6 +833,8 @@ function bandDiagramView(
         temperatureK: wavevector,
         values: energies(values, energy),
         dashed: name.startsWith("fermi_energy"),
+        // Each band in the colour of its Model card, whatever order the server sends them in.
+        ...curveColorOf(name),
       })),
     note: notes.join(" "),
   };
