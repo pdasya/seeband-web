@@ -98,7 +98,7 @@ def test_migrated_curves_match_legacy_transport(sign, scattering):
             .calculate(CurveRequest("dpb_s_rho_rh", old_p, 100.0, 800.0, 3, scattering, kind, 2, 6))
             .curves
         )
-        # `calculate` adds the comparison curves and drops the bipolar ones for both alike.
+        # `calculate` adds the comparison and bipolar curves for both alike.
         added = REFERENCE_CURVES | BIPOLAR_CURVES
         expected = {k: v for k, v in expected.items() if k not in added}
         actual = explicit_curves(

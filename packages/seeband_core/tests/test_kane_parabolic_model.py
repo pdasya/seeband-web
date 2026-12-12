@@ -159,6 +159,35 @@ def test_every_result_says_the_weight_is_unconfirmed():
     assert GAP_BELOW_BIPOLAR_LIMIT not in MODEL.calculate(wide).known_issues
 
 
+def test_a_kane_conduction_band_with_a_parabolic_valence_band_reports_bipolar_heat():
+    """#312: KPB returns κ_bip = Σwᵢ(Sᵢ − S)²σT; with a CB + VB pair across a 0.3 eV gap, the
+    minority holes make κ_bip grow faster than κ_e as T rises."""
+    request = CurveRequest(
+        "kpb_s_rho",
+        {
+            "fermi_energy": 1200.0,
+            "b2.edge_offset_k": -3500.0,
+            "b1.mass_me": 0.25,
+            "b2.mass_ratio": 4.0,
+            "b2.weight": 1.0,
+            "kane_gap_ev": 0.3,
+            "A": 5e4,
+        },
+        300.0,
+        700.0,
+        5,
+        "acPh",
+        "lorenz_number",
+        band_structure=BandStructure(("cb", "vb"), (4, 4), ("kane", "parabolic")),
+    )
+    kappa = MODEL.calculate(dataclasses.replace(request, kind="thermal_conductivity")).curves
+    bipolar = kappa["thermal_conductivity_bipolar_w_per_m_k"]
+    electronic = kappa["thermal_conductivity_w_per_m_k"]
+    assert "lorenz_number_bipolar_w_ohm_per_k2" not in MODEL.calculate(request).curves
+    assert np.all(bipolar > 0)
+    assert np.all(np.diff(bipolar / electronic) > 0)
+
+
 def test_the_joint_fit_recovers_a_kane_valence_band_and_a_heavy_one():
     structure = BandStructure(("vb", "vb"), (1, 4), ("kane", "parabolic"))
     truth = {

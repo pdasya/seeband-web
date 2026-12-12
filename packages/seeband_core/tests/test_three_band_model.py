@@ -143,6 +143,29 @@ def test_every_curve_kind_comes_from_one_forward_calculation(scattering):
         )
 
 
+@pytest.mark.parametrize("scattering", ["acPh", "dis", "acPhDis", "ionized"])
+def test_the_bipolar_curves_are_the_spread_of_band_seebeck(scattering):
+    """#312: κ_bip = (ΣwᵢSᵢ² − S²)σT, from the public by-band curves; L_bip is not reported.
+
+    `seebeck_by_band` gives wᵢSᵢ and `electrical_conductivity_by_band` σᵢ, so ΣwᵢSᵢ² =
+    Σ(wᵢSᵢ)²/wᵢ. For two bands this is Price's w₁w₂(S₁ − S₂)².
+    """
+    weighted = np.array(list(curves("tpb_s_rho", "seebeck_by_band", scattering).curves.values()))
+    sigma = np.array(
+        list(curves("tpb_s_rho", "electrical_conductivity_by_band", scattering).curves.values())
+    )
+    w = sigma / sigma.sum(axis=0)
+    s = weighted.sum(axis=0)
+    expected = (np.sum(weighted**2 / w, axis=0) - s**2) * sigma.sum(axis=0) * T
+    assert "lorenz_number_bipolar_w_ohm_per_k2" not in curves(
+        "tpb_s_rho", "lorenz_number", scattering
+    ).curves
+    kappa = curves("tpb_s_rho", "thermal_conductivity", scattering).curves
+    np.testing.assert_allclose(
+        kappa["thermal_conductivity_bipolar_w_per_m_k"], expected, rtol=1e-8, atol=1e-12
+    )
+
+
 def test_s_only_offers_its_curves_and_refuses_the_others():
     measured = curves("tpb_s").curves
     assert list(measured) == ["seebeck_v_per_k"]

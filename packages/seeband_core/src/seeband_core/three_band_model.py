@@ -51,7 +51,12 @@ from seeband_core.band_composition import (
     near_coincident_edges,
     potential_key,
 )
-from seeband_core.band_models import LORENZ_CURVE, lorenz_limit_curves
+from seeband_core.band_models import (
+    LORENZ_BIPOLAR_CURVE,
+    LORENZ_CURVE,
+    THERMAL_BIPOLAR_CURVE,
+    lorenz_limit_curves,
+)
 from seeband_core.engine_fit import ALGORITHM as ENGINE_ALGORITHM
 from seeband_core.engine_fit import CallbackFailed, EngineFit, check_engine_options
 from seeband_core.fit_engine import OutsideDomain
@@ -601,11 +606,12 @@ def _select(
             for i, band in enumerate(ids)
         }
     if kind == "thermal_conductivity":
-        # κ_e = LσT; L leaves out the bipolar part, as for two bands.
+        # κ_e = LσT; L leaves out the bipolar part Σwᵢ(Sᵢ − S)², reported as κ_bip = L_bip σT
+        # (#312), so κ_e + κ_bip is the open-circuit electronic thermal conductivity.
+        sigma_t = curves["electrical_conductivity_s_per_m"] * t
         return {
-            "thermal_conductivity_w_per_m_k": curves["electrical_conductivity_s_per_m"]
-            * curves["lorenz_number_w_ohm_per_k2"]
-            * t
+            "thermal_conductivity_w_per_m_k": sigma_t * curves["lorenz_number_w_ohm_per_k2"],
+            THERMAL_BIPOLAR_CURVE: sigma_t * curves[LORENZ_BIPOLAR_CURVE],
         }
     if kind == "lorenz_number":
         return (

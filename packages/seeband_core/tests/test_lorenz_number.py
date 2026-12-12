@@ -10,6 +10,7 @@ from seeband_core.band_models import (
     LORENZ_BIPOLAR_CURVE,
     LORENZ_CURVE,
     LORENZ_LIMIT_CURVES,
+    THERMAL_BIPOLAR_CURVE,
     THERMAL_SOMMERFELD_CURVE,
 )
 from seeband_core.math_module import e, kB
@@ -368,20 +369,36 @@ def test_sommerfeld_kappa_is_l0_sigma_t_beside_the_model_kappa(model_id, scatter
 
 
 @pytest.mark.parametrize("scattering", ["acPh", "dis", "acPhDis", "ionized"])
-def test_calculate_reports_no_bipolar_curves(scattering):
-    """L and κ_e leave the bipolar part out, and SeeBand does not report it for now."""
+def test_calculate_reports_kappa_bip_and_keeps_l_bip_inside(scattering):
+    """#312: `calculate` returns κ_bip = L_bip σT with κ_e (Price 1956), and not L_bip."""
     model = registry.get("dpb")
     fit_mode = model.describe().fit_mode("dpb_s_rho")
+    parameters = default_start(fit_mode) | {"C": 0.1, "D": 5.0}
+
+    def request(kind):
+        return CurveRequest(fit_mode.id, parameters, 100, 800, 3, scattering, kind)
+
+    kappa = model.calculate(request("thermal_conductivity")).curves
+    assert LORENZ_BIPOLAR_CURVE not in model.calculate(request("lorenz_number")).curves
+    lorenz = model._calculate_with_bipolar(request("lorenz_number")).curves
+    sigma = np.asarray(
+        model.calculate(request("electrical_conductivity")).curves["electrical_conductivity_s_per_m"]
+    )
+    t = np.array([100.0, 450.0, 800.0])
+    bipolar = np.asarray(lorenz[LORENZ_BIPOLAR_CURVE])
+    assert (bipolar >= 0).all()
+    np.testing.assert_allclose(kappa[THERMAL_BIPOLAR_CURVE], bipolar * sigma * t, rtol=1e-12)
+    # κ_e + κ_bip is the open-circuit κ_e of (L + L_bip)σT, the desktop's two-band κ_e.
+    np.testing.assert_allclose(
+        np.asarray(kappa["thermal_conductivity_w_per_m_k"]) + kappa[THERMAL_BIPOLAR_CURVE],
+        (np.asarray(lorenz[LORENZ_CURVE]) + bipolar) * sigma * t,
+        rtol=1e-12,
+    )
+
+
+def test_one_band_reports_no_bipolar_curves():
+    model = registry.get("spb")
+    fit_mode = model.describe().fit_mode("spb_s_rho")
     for kind in ("lorenz_number", "thermal_conductivity"):
-        result = model.calculate(
-            CurveRequest(
-                fit_mode.id,
-                default_start(fit_mode) | {"C": 0.1, "D": 5.0},
-                100,
-                800,
-                3,
-                scattering,
-                kind,  # type: ignore[arg-type]
-            )
-        )
-        assert not BIPOLAR_CURVES & set(result.curves)
+        request = CurveRequest(fit_mode.id, default_start(fit_mode), 100, 800, 3, "acPh", kind)
+        assert not BIPOLAR_CURVES & set(model.calculate(request).curves)

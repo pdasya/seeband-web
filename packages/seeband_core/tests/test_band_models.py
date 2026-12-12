@@ -152,6 +152,13 @@ def test_every_curve_runs(
             "lorenz_number_nondegenerate_limit_w_ohm_per_k2",
         ]
         if kind == "lorenz_number"
+        # κ_e, for two bands κ_bip (#312), then κ_e with the Sommerfeld L₀.
+        else [
+            "thermal_conductivity_w_per_m_k",
+            "thermal_conductivity_bipolar_w_per_m_k",
+            "thermal_conductivity_sommerfeld_w_per_m_k",
+        ]
+        if kind == "thermal_conductivity" and model_id == "dpb"
         else CURVE_NAMES[kind]
     )
     assert list(result.curves) == expected
