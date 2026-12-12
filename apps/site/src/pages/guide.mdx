@@ -203,7 +203,7 @@ freedom count all of them. A note under the table and the results file say
 when a fit ran in two steps. The live feed shows the S step as the quick pass.
 
 Choose the scattering mechanism under **Scattering**: acoustic phonons, alloy
-disorder, their combination **Acoustic phonons + alloy disorder (acPhDis)**,
+disorder, their combination **Acoustic phonons + alloy disorder**,
 or ionized impurities. One selection applies over the whole range.
 Mixed scattering combines the two rates by Matthiessen's rule. S-only hides
 and ignores A, B, C and D; their values, bounds and held settings remain
@@ -473,7 +473,8 @@ get worse past the bound. The test does not compare the residuals with the
 noise of your data, which the fit does not know, and with noisy data noise
 alone can make a bound active. Widen the bound if the parameter's physics
 allows it, or try other starts. On the noise-free synthetic sample of #265
-with bounds at 60–140 % of the truth, an acPhDis fit of S and ρ from ±5 %
+with bounds at 60–140 % of the truth, a fit of S and ρ with acoustic phonons
+and alloy disorder together from ±5 %
 starts ends this way, with B and D at their bounds and relative residuals of
 1,3–1,9 %, although the truth lies inside the bounds; with bounds at 20–300 %
 the same starts recover the truth. With the truth on B's bound and noise-free

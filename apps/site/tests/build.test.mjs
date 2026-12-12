@@ -265,7 +265,10 @@ test("Conventions renders its formulas, lists its sections and ties issues to th
     assert.match(conventions, new RegExp(`<code>${id}</code>`), id);
   }
   assert.match(conventions, /<h2 id="band-diagram">Band diagram<\/h2>/);
-  assert.match(textOfPage(conventions), /acPhDis[^.]*Matthiessen/);
+  assert.match(
+    textOfPage(conventions),
+    /Mixed acoustic phonons and alloy disorder[^.]*Matthiessen/,
+  );
 });
 
 test("the user guide is a page of the site, with its screenshots and corrections", () => {
@@ -309,7 +312,7 @@ test("the guide lists the parameters of each fit mode, as the app's descriptions
   // Ionized S shows the structural B to enter.
   assert.match(
     text,
-    /B Set manually in this mode \(ionized\) Eligible to fit \(acPh, acPhDis, ionized\)/,
+    /B Set manually in this mode \(ionized impurities\) Eligible to fit \(acoustic phonons, acoustic phonons \+ alloy disorder, ionized impurities\)/,
   );
   // Each column is headed by its mode, and each row by a symbol the strings name, not an id.
   assert.match(

@@ -273,14 +273,8 @@ export const STRINGS = {
     bands: "Number of bands",
     fitMode: "Fit mode",
     scattering: "Scattering",
+    // The mechanisms by name, everywhere they show; their ids stay in data and files only.
     scatteringNames: {
-      acPh: "Acoustic phonons (acPh)",
-      dis: "Alloy disorder (dis)",
-      acPhDis: "Acoustic phonons + alloy disorder (acPhDis)",
-      ionized: "Ionized impurities",
-    },
-    // In the Model block's select: the mechanisms by name, without their abbreviations.
-    scatteringOptions: {
       acPh: "Acoustic phonons",
       dis: "Alloy disorder",
       acPhDis: "Acoustic phonons + alloy disorder",

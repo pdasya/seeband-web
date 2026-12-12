@@ -167,14 +167,14 @@ test("a fit sums up: status, KPIs and each parameter with its status", async ({
       .filter({ hasText: /^Numerically settled/ }),
   ).toHaveText("Numerically settled");
   await expect(
-    page.getByText("DPB · acPh · S + ρ · range 50–800 K", { exact: true }),
+    page.getByText("DPB · Acoustic phonons · S + ρ · range 50–800 K", {
+      exact: true,
+    }),
   ).toBeVisible();
 
   await expect(kpi(page, "Model")).toContainText("DPB");
   await expect(kpi(page, "Model")).toContainText("Double parabolic band");
-  await expect(kpi(page, "Scattering")).toContainText(
-    "Acoustic phonons (acPh)",
-  );
+  await expect(kpi(page, "Scattering")).toContainText("Acoustic phonons");
   await expect(kpi(page, "RMSE S")).toContainText("111 µV/K");
   await expect(kpi(page, "RMSE ρ")).toContainText("22 %");
   await expect(kpi(page, "RMSE RH")).toHaveCount(0);
@@ -583,8 +583,8 @@ test("two fits with other scattering compare side by side after a value changed"
     runs.getByRole("row").filter({
       has: page.getByRole("cell", { name: label, exact: true }),
     });
-  await expect(cells("Scattering")).toContainText("Acoustic phonons (acPh)");
-  await expect(cells("Scattering")).toContainText("Alloy disorder (dis)");
+  await expect(cells("Scattering")).toContainText("Acoustic phonons");
+  await expect(cells("Scattering")).toContainText("Alloy disorder");
   await expect(cells("Core version").getByRole("cell")).toHaveText([
     "Core version",
     "0.3.0",

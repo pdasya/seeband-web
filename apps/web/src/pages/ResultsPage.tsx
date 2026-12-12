@@ -94,7 +94,7 @@ function Kpi({
 }: {
   label: string;
   value: ReactNode;
-  detail: string;
+  detail?: string;
 }) {
   return (
     <div className="min-w-0 flex-[1_1_180px] rounded-xl border bg-card px-4 py-3.5 shadow-card">
@@ -104,9 +104,11 @@ function Kpi({
       <dd className="m-0 text-[22px] font-semibold tracking-[-0.02em] tabular-nums">
         {value}
       </dd>
-      <dd className="m-0 text-xs text-muted-foreground">
-        <Subscripted text={detail} />
-      </dd>
+      {detail !== undefined && (
+        <dd className="m-0 text-xs text-muted-foreground">
+          <Subscripted text={detail} />
+        </dd>
+      )}
     </div>
   );
 }
@@ -418,7 +420,7 @@ export function ResultsPage() {
     [
       demo.length > 0 ? dataText.demoSource : null,
       modelLabel(model.id),
-      scattering,
+      scattering === null ? null : scatteringName(scattering),
       text.modeLabel(
         mode.quantities.map((quantity) => dataText.quantities[quantity].symbol),
       ),
@@ -535,11 +537,7 @@ export function ResultsPage() {
           detail={model.name}
         />
         {scattering !== null && (
-          <Kpi
-            label={text.scattering}
-            value={scattering}
-            detail={scatteringName(scattering)}
-          />
+          <Kpi label={text.scattering} value={scatteringName(scattering)} />
         )}
         {mode.quantities.map((quantity) => {
           const rmse = measured.result?.rmse?.[quantity];

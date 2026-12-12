@@ -90,11 +90,11 @@ reports the tested range.
 
 For each pure mechanism the relaxation time is $\tau \propto T^{\beta} E^{\lambda - 1/2}$. The selected scattering law applies over the whole temperature range.
 
-| Mechanism                 | λ   | β   | Explicit T factor of σ |
-| ------------------------- | --- | --- | ---------------------- |
-| Acoustic phonons (`acPh`) | 0   | −1  | $T^0\,F_0(\eta)$       |
-| Alloy disorder (`dis`)    | 0   | 0   | $T^1\,F_0(\eta)$       |
-| Ionized impurities        | 2   | 0   | $T^3\,F_2(\eta)$       |
+| Mechanism          | λ   | β   | Explicit T factor of σ |
+| ------------------ | --- | --- | ---------------------- |
+| Acoustic phonons   | 0   | −1  | $T^0\,F_0(\eta)$       |
+| Alloy disorder     | 0   | 0   | $T^1\,F_0(\eta)$       |
+| Ionized impurities | 2   | 0   | $T^3\,F_2(\eta)$       |
 
 σ also depends on T through η: a nondegenerate band at fixed density gives
 $\sigma \propto T^{-3/2}$ for acoustic phonons, $T^{-1/2}$ for alloy disorder and
@@ -102,7 +102,7 @@ $T^{3/2}$ for ionized impurities.
 
 The ionized option is the power law $\tau \propto E^{3/2}$, with no screening
 or impurity-ionization model. Mixed acoustic phonons and alloy disorder
-(`acPhDis`) is a separate selection that combines the two scattering rates
+is a separate selection that combines the two scattering rates
 by Matthiessen's rule. Its dimensionless C and D are crossover temperatures
 divided by 300 K. Mixed S-only does not use A, B, C or D. Saved mixed sessions keep
 their scattering selection. In the mixed rows below, $f_i=T/(T+\Theta_i)$ with $\Theta_1=300C$ K and $\Theta_2=300D$ K.
@@ -297,7 +297,8 @@ $T_{\times,i}=300\,\mathrm{K}\cdot r_i$ the two rates are equal, which halves
 the band's acoustic-only conductivity. The three-band model weighs S-only by
 the same conductivity fractions as the modes with ρ, with $b_i$ and $r_i$ held,
 so one set of parameters gives one S(T) in every mode. Desktop SeeBand, which
-has no three-band model, weighs its acPh + dis S-only bands by
+has no three-band model, weighs its S-only bands for acoustic phonons with
+alloy disorder by
 $(N_i/N_1)F_0(\eta_i)/M_i$ instead, ignoring $b_i$ and $r_i$; the core keeps
 that sum for one and two bands.
 

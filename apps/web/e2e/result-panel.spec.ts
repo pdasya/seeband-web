@@ -121,7 +121,7 @@ test("the metrics, and the table with values and bounds, as the design has them"
   await open(page);
 
   await expect(
-    page.getByText("DPB · acPh · range 50–800 K", { exact: true }),
+    page.getByText("DPB · Acoustic phonons · range 50–800 K", { exact: true }),
   ).toBeVisible();
   await expect(metric(page, "RMSE, S")).toContainText("111 µV/K");
   await expect(metric(page, "RMSE, ρ")).toContainText("22 %");
@@ -144,7 +144,7 @@ test("a single-pass mode has no iterations, also after a fit", async ({
 
   await choose(page, "S");
   await expect(
-    page.getByText("DPB · acPh · range 50–800 K", { exact: true }),
+    page.getByText("DPB · Acoustic phonons · range 50–800 K", { exact: true }),
   ).toBeVisible();
   await expect(page.getByText("Iterations")).toHaveCount(0);
   await expect(page.getByText(/limit \d/)).toHaveCount(0);

@@ -177,6 +177,13 @@ export const STRINGS = {
       hidden: "—",
     },
     hiddenName: "Hidden",
+    // The mechanisms a cell names, by name rather than id.
+    scatteringNames: {
+      acPh: "acoustic phonons",
+      dis: "alloy disorder",
+      acPhDis: "acoustic phonons + alloy disorder",
+      ionized: "ionized impurities",
+    } as Record<string, string>,
     // How the Fit screen writes each parameter.
     symbols: {
       band_mass: "m*/mₑ",

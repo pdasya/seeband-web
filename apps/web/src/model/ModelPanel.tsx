@@ -101,12 +101,6 @@ function disabledReason(mode: FitModeDescription): string {
   return (issue && known[issue.message_key]) ?? text.disabledReason;
 }
 
-/** A scattering choice as the Model block's select names it. */
-function scatteringOption(id: string): string {
-  const known: Record<string, string> = text.scatteringOptions;
-  return known[id] ?? scatteringLabel(id);
-}
-
 function scatteringLabel(id: string): string {
   const known: Record<string, string> = text.scatteringNames;
   return known[id] ?? id;
@@ -1124,7 +1118,7 @@ function ModelControls({ models }: { models: readonly ModelDescription[] }) {
               <SelectContent>
                 {mode.scattering.map((id) => (
                   <SelectItem key={id} value={id} className="text-[13px]">
-                    {scatteringOption(id)}
+                    {scatteringLabel(id)}
                   </SelectItem>
                 ))}
               </SelectContent>
