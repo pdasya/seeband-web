@@ -45,6 +45,7 @@ describe("removeBand", () => {
         D: 1.3,
       },
       newReference: null,
+      fresh: [],
     });
   });
 
@@ -152,6 +153,8 @@ describe("addBand", () => {
       bands: [band("vb"), band("cb")],
       values: { fermi_energy: -30, m1: 0.7, C: 2 },
       newReference: null,
+      // Band 2 starts from DPB's defaults, not from what DPB held before.
+      fresh: ["mass_ratio", "band_offset_k", "B", "D"],
     });
   });
 
@@ -180,6 +183,12 @@ describe("addBand", () => {
       "b1.mass_me": 0.3,
       "b2.edge_offset_k": 500,
     });
+    expect(edit?.fresh).toEqual([
+      "b3.edge_offset_k",
+      "b3.mass_ratio",
+      "b3.weight",
+      "b3.crossover_ratio",
+    ]);
   });
 
   test("not past three bands", () => {

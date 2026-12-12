@@ -51,6 +51,25 @@ export interface BandEdit {
   values: Record<string, number>;
   /** The former number (1-based) of the band that is now band 1, when it is not the old band 1. */
   newReference: number | null;
+  /** The parameters of an added band, which start from the new model's defaults. */
+  fresh: string[];
+}
+
+/** The names of band `index`'s own values (0-based, not band 1) in `model`. */
+function bandNames(
+  model: string,
+  index: number,
+  scattering: string | null,
+): string[] {
+  if (model === "dpb")
+    return ["mass_ratio", "band_offset_k", dpbWeight(scattering), "D"];
+  if (model === "tpb" || model === "kpb") {
+    const prefix = `b${String(index + 1)}.`;
+    return ["edge_offset_k", "mass_ratio", "weight", "crossover_ratio"].map(
+      (name) => prefix + name,
+    );
+  }
+  return [];
 }
 
 export const MAX_BANDS = 3;
@@ -247,6 +266,7 @@ function finish(
     bands: bands.map(({ type, shape, valleys }) => ({ type, shape, valleys })),
     values: write(model, newReading, scattering),
     newReference: formerReference === 1 ? null : formerReference,
+    fresh: [],
   };
 }
 
@@ -293,7 +313,7 @@ export function addBand(
   ];
   const type =
     modelOfBands(next) === "dpb" && last?.type === "cb" ? "cb" : opposite;
-  return finish(
+  const edit = finish(
     {
       ...reading,
       // Three bands are parabolic only, so a Kane band becomes parabolic, and its gap stays behind.
@@ -309,4 +329,9 @@ export function addBand(
     bands.map((_, at) => at + 1),
     scattering,
   );
+  // The new band is the last, as no reference changes on adding one.
+  return {
+    ...edit,
+    fresh: bandNames(edit.model, edit.bands.length - 1, scattering),
+  };
 }
