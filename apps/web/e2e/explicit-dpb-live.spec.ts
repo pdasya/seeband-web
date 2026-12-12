@@ -382,7 +382,9 @@ test("mixed transport drafts and locks survive S-only and session export", async
   await page.goto("/fit");
   await expect(bandRow(page, 2)).toBeVisible();
   await page.getByRole("combobox", { name: "Scattering" }).click();
-  await page.getByRole("option", { name: /acPhDis/ }).click();
+  await page
+    .getByRole("option", { name: "Acoustic phonons + alloy disorder" })
+    .click();
   const c = page.getByRole("textbox", { name: "C", exact: true });
   const d = page.getByRole("textbox", { name: "D", exact: true });
   await c.fill("1.2");
@@ -424,7 +426,7 @@ test("mixed transport drafts and locks survive S-only and session export", async
     );
   await expect(
     page.getByRole("combobox", { name: "Scattering" }),
-  ).toContainText("acPhDis");
+  ).toContainText("Acoustic phonons + alloy disorder");
   await page.getByRole("radio", { name: "S + ρ", exact: true }).click();
   await expect(c).toHaveValue("1,2");
   await expect(d).toHaveValue("1,4");

@@ -35,7 +35,7 @@ import { fitModeOf } from "@/model/selection";
 import type { LiveCalc, LiveCurves } from "@/model/useLiveCurves";
 import { useSessionStore, type ChartTab } from "@/session/store";
 import { STRINGS } from "@/strings";
-import { Subscripted } from "@/lib/subscripts";
+import { plainSubscripts, Subscripted } from "@/lib/subscripts";
 
 const { chart: text } = STRINGS;
 
@@ -248,7 +248,8 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
       <h2 id={labelId} className="sr-only">
         {text.panelLabel(index + 1)}
       </h2>
-      <div className="flex flex-wrap items-center gap-2">
+      {/* One line, whatever it says, so the chart below never moves. */}
+      <div className="flex min-w-0 items-center gap-2">
         <Select
           value={tab}
           onValueChange={(value) => {
@@ -257,7 +258,7 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
         >
           <SelectTrigger
             size="sm"
-            className="min-w-0 font-semibold"
+            className="flex-none font-semibold"
             aria-label={text.panelSelect(index + 1)}
           >
             <SelectValue />
@@ -273,16 +274,20 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
         {view.empty === null && (
           <SaveImageButton plotRef={plotRef} name={text.tabs[tab]} />
         )}
-        <div className="ml-auto flex items-center gap-2 text-xs whitespace-nowrap text-muted-foreground">
+        <div className="ml-auto flex min-w-0 items-center gap-2 text-xs whitespace-nowrap text-muted-foreground">
           {/* In the head, so a chart keeps its height while it waits. It keeps the room of its
               word while empty, so that its coming and going moves nothing beside it. */}
           <span
             role="status"
-            className="inline-block min-w-[4.25rem] text-right"
+            className="inline-block min-w-[4.25rem] flex-none text-right"
           >
             {busy ? text.updating : ""}
           </span>
-          <span className="font-mono whitespace-normal">
+          {/* Cut short where the row is narrow; its whole text on hover. */}
+          <span
+            className="min-w-0 truncate font-mono"
+            title={plainSubscripts(metric)}
+          >
             <Subscripted text={metric} />
           </span>
         </div>

@@ -32,8 +32,9 @@ export function FitPanel({
       <div className="ml-auto flex flex-wrap gap-2">
         <FitActions control={control} guess={guess} />
       </div>
-      {/* What the buttons say, under them; nothing at all while they say nothing. */}
-      <div className="flex basis-full flex-col gap-2 empty:hidden">
+      {/* What the buttons say, under them; nothing at all while they say nothing. Its live regions
+          stay in the page, empty, so it takes back the row's gap instead of being hidden. */}
+      <div className="flex basis-full flex-col gap-2 empty:hidden [&:not(:has(*:not(:empty)))]:absolute">
         <FitMessages control={control} guess={guess} />
       </div>
     </section>
