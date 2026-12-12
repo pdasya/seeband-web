@@ -601,6 +601,7 @@ export const STRINGS = {
       hall: "Hall coefficient R_H(T)",
       chemical_potential: "Chemical potential μ(T)",
       thermal_conductivity: "Thermal conductivity κ_e(T)",
+      bipolar_thermal_conductivity: "Bipolar thermal conductivity κ_bip(T)",
       lorenz_number: "Lorenz number L(T)",
       bands: "Band contributions",
       carrier_concentration: "Carrier concentration by band",
@@ -641,8 +642,9 @@ export const STRINGS = {
       energy: (unit: string) => `E, ${unit}`,
       conductivity: "σ, S/m",
       thermalConductivity: "κ_e, W/(m·K)",
+      thermalConductivityBipolar: "κ, W/(m·K)",
       lorenz: "L / (10⁻⁸ W·Ω/K²)",
-      carrierConcentration: "n (holes < 0), cm⁻³",
+      carrierConcentration: "|n|, cm⁻³",
     },
     quantityTabs: {
       seebeck: {
@@ -702,6 +704,16 @@ export const STRINGS = {
     thermalConductivitySommerfeld: "κ_e = L₀σT, L₀ constant",
     thermalConductivityDescription:
       "Chart of κ_e against temperature, from the model L and from the constant L₀",
+    thermalConductivityBipolar: "κ_bip",
+    thermalConductivityWithBipolar: "κ_e + κ_bip",
+    thermalConductivityBipolarDescription:
+      "Chart of the model's bipolar thermal conductivity, and of κ_e + κ_bip, against temperature",
+    thermalConductivityBipolarNote:
+      "Model estimate of the heat carried between bands with different S, Σwᵢ(Sᵢ − S)²σT; least certain far above the S maximum. The lattice part is not modelled.",
+    oneBandNoBipolar: {
+      title: "One band",
+      text: "A single band carries no bipolar heat.",
+    },
     lorenz: "L",
     lorenzDegenerate: "degenerate limit",
     lorenzNondegenerate: "nondegenerate limit",
@@ -716,7 +728,9 @@ export const STRINGS = {
     thermalConductivityNote:
       "The electronic part only, without the bipolar part; the lattice part is not modelled. The dashed line uses the constant L₀ = 2.44 × 10⁻⁸ W·Ω/K² with the same σ, for comparison.",
     carrierConcentrationDescription:
-      "Chart of the carrier concentration of each band against temperature. Electron densities are positive and hole densities negative.",
+      "Chart of the carrier concentration of each band against temperature, as its magnitude on a log axis. The legend says whether a band holds holes or electrons.",
+    carriersOfBand: (band: string, carriers: "holes" | "electrons") =>
+      carriers === "holes" ? `${band}, holes (h⁺)` : `${band}, electrons (e⁻)`,
     carrierConcentrationRelative:
       "With no R_H data, n uses m₁ = 1, so its size is not measured. Compare the bands, not the values.",
     carrierConcentrationRelativeThreeBands:
@@ -1250,6 +1264,8 @@ export const STRINGS = {
         "Nondegenerate limit of one band's Lorenz number [W*Ohm/K^2]",
       thermal_conductivity_sommerfeld_w_per_m_k:
         "Electronic thermal conductivity with constant L0 [W/(m*K)]",
+      thermal_conductivity_bipolar_w_per_m_k:
+        "Bipolar thermal conductivity [W/(m*K)]",
       seebeck_v_per_k: "Total Seebeck coefficient [V/K]",
       seebeck_band_1_v_per_k: "Seebeck coefficient of band 1 [V/K]",
       seebeck_band_2_v_per_k: "Seebeck coefficient of band 2 [V/K]",

@@ -138,6 +138,9 @@ def test_derived_curve_exception_preserves_other_temperatures(monkeypatch):
     answer = _to_response(calculate("dpb", replace(request(), kind="thermal_conductivity"), {}, 50))
     values = answer.curves["thermal_conductivity_w_per_m_k"]
     assert values[0] is not None and values[1] is None and values[2] is not None
+    # Two bands keep κ_bip in a partial result too, with the same gap (#312).
+    bipolar = answer.curves["thermal_conductivity_bipolar_w_per_m_k"]
+    assert bipolar[0] is not None and bipolar[1] is None and bipolar[2] is not None
     assert answer.issues[0].quantity == "thermal_conductivity_w_per_m_k"
     assert answer.issues[0].temperature_k == [200.0]
 

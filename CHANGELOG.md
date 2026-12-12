@@ -11,6 +11,13 @@
   S χ² given up (project owner, 2026-12-12). That choice depends on the
   scattering law and, in Kane + parabolic, on the unconfirmed constant weight
   b₂. No formula, bound or datum changes; a negative gap stays allowed.
+- DPB, explicit DPB, TPB and Kane + parabolic now report the bipolar thermal
+  conductivity κ_bip = σT·Σwᵢ(Sᵢ − S)² beside κ_e = LσT (#312), so κ_e + κ_bip
+  is the open-circuit electronic thermal conductivity, the desktop's two-band
+  κ_e. The core computed the two-band term since #308 but did not return it.
+  κ_e, L and every fit are unchanged. The bipolar Lorenz number L_bip is not
+  reported (the project owner's choice). The Conventions page no longer says
+  that κ_e includes the bipolar part, which it has not since #311.
 - Engine fits now add cautions that a converged status cannot give: a quantity
   with one or two points, which the fit matches exactly (`few_points_<q>`); on a
   converged result, a quantity the model misses systematically, with χ² per

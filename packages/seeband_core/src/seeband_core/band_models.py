@@ -81,7 +81,8 @@ LORENZ_BAND_CURVES = (
     "lorenz_number_band_1_w_ohm_per_k2",
     "lorenz_number_band_2_w_ohm_per_k2",
 )
-# For two bands, w₁w₂(S₁ − S₂)², which the bipolar heat current carries. L leaves it out.
+# L_bip = Σwᵢ(Sᵢ − S)², for two bands w₁w₂(S₁ − S₂)² (Price 1956), which the bipolar heat
+# current carries. L leaves it out.
 LORENZ_BIPOLAR_CURVE = "lorenz_number_bipolar_w_ohm_per_k2"
 # The limits of one band's L: (π²/3)(k/e)² when degenerate, (λ + 2)(k/e)² when nondegenerate.
 LORENZ_LIMIT_CURVES = (
@@ -91,10 +92,11 @@ LORENZ_LIMIT_CURVES = (
 
 # κ_e = L₀σT with the Sommerfeld L₀, beside the model's κ_e = LσT.
 THERMAL_SOMMERFELD_CURVE = "thermal_conductivity_sommerfeld_w_per_m_k"
-# For two bands, κ_bip = L_bip σT, which κ_e = LσT leaves out. κ_e + κ_bip is the open-circuit
-# electronic thermal conductivity. Neither bipolar curve is reported for now.
+# κ_bip = L_bip σT, which κ_e = LσT leaves out. κ_e + κ_bip is the open-circuit electronic
+# thermal conductivity, the desktop's two-band κ_e (#312).
 THERMAL_BIPOLAR_CURVE = "thermal_conductivity_bipolar_w_per_m_k"
-# Kept inside the core for checks, and left out of what `calculate` returns.
+# Computed by every model with more than one band; `calculate` reports κ_bip and keeps L_bip
+# inside the core for checks (the project owner's choice, 2026-12-12).
 BIPOLAR_CURVES = frozenset({LORENZ_BIPOLAR_CURVE, THERMAL_BIPOLAR_CURVE})
 # Curves for comparison that `calculate` adds, and the desktop never had.
 REFERENCE_CURVES = frozenset({*LORENZ_LIMIT_CURVES, THERMAL_SOMMERFELD_CURVE})
@@ -421,18 +423,16 @@ class _BandModel:
 
     @_reusing_chemical_potential
     def calculate(self, request: CurveRequest) -> CurveResult:
-        """The model's curves with the reference curves of L and κ_e, without bipolar parts.
-
-        L and κ_e leave the bipolar part out, and SeeBand does not report it for now.
-        """
+        """The model's curves with the reference curves of L and κ_e and, for two bands, the
+        bipolar κ_bip = L_bip σT that κ_e leaves out (#312). L_bip itself stays in the core."""
         result = self._calculate_with_bipolar(request)
-        if not BIPOLAR_CURVES & set(result.curves):
+        if LORENZ_BIPOLAR_CURVE not in result.curves:
             return result
-        curves = {k: v for k, v in result.curves.items() if k not in BIPOLAR_CURVES}
+        curves = {k: v for k, v in result.curves.items() if k != LORENZ_BIPOLAR_CURVE}
         return dataclasses.replace(result, curves=curves)
 
     def _calculate_with_bipolar(self, request: CurveRequest) -> CurveResult:
-        """As `calculate`, with the two-band L_bip and κ_bip = L_bip σT that it leaves out.
+        """The curves of `calculate`, with the two-band L_bip that it leaves out.
 
         κ_e + κ_bip is the open-circuit electronic thermal conductivity, as in the desktop.
         """
