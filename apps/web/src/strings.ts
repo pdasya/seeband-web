@@ -141,7 +141,7 @@ export const STRINGS = {
     heldByYou: "Held: a fit keeps this value. Unlock it to let a fit move it.",
     setByMode: (symbol: string) => `${symbol}: set manually in this mode`,
     setByModeHint:
-      "Set manually in this mode: this fit mode cannot determine it from its data, so it uses the value as you set it. A mode with more data may fit it.",
+      "Set manually in this mode: this fit mode does not fit it and uses the value you set. Where it still enters the model, the result depends on that value. A mode with more data may fit it.",
     carried: (symbols: string, model: string) =>
       `${symbols} taken from ${model}, with any bounds and holds.`,
     fermiReference:
