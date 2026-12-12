@@ -53,7 +53,6 @@ export const STRINGS = {
     lead: "SeeBand Web fits band models to measured S(T), ρ(T) and R_H(T): one, two or three parabolic bands (SPB, DPB, TPB), a single Kane band (SKB), or a Kane band with a parabolic band (SKB + SPB). It shows the fitted parameters, the curves calculated from them and how far those are from your data.",
     startFit: "Start a fit",
     readConventions: "Read the conventions",
-    ctaNote: "Calculations run on the server · synthetic demo data included",
     figure: {
       label:
         "Schematic of one DPB case: a valence band 1 with its top at zero, a conduction band 2 starting at E_g, and E_F between them",
