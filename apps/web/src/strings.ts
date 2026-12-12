@@ -694,9 +694,9 @@ export const STRINGS = {
     thermalConductivityBipolar: "κ_bip",
     thermalConductivityWithBipolar: "κ_e + κ_bip",
     thermalConductivityBipolarDescription:
-      "Chart of the bipolar thermal conductivity, and of κ_e + κ_bip, against temperature",
+      "Chart of the model's bipolar thermal conductivity, and of κ_e + κ_bip, against temperature",
     thermalConductivityBipolarNote:
-      "Heat carried between bands with different S, κ_bip = Σwᵢ(Sᵢ − S)²σT; least certain far above the S maximum.",
+      "Model estimate of the heat carried between bands with different S, Σwᵢ(Sᵢ − S)²σT; least certain far above the S maximum. The lattice part is not modelled.",
     oneBandNoBipolar: {
       title: "One band",
       text: "A single band carries no bipolar heat.",
@@ -717,7 +717,7 @@ export const STRINGS = {
     carrierConcentrationDescription:
       "Chart of the carrier concentration of each band against temperature, as its magnitude on a log axis. The legend says whether a band holds holes or electrons.",
     carriersOfBand: (band: string, carriers: "holes" | "electrons") =>
-      carriers === "holes" ? `${band}, holes (+)` : `${band}, electrons (−)`,
+      carriers === "holes" ? `${band}, holes (h⁺)` : `${band}, electrons (e⁻)`,
     carrierConcentrationRelative:
       "With no R_H data, n uses m₁ = 1, so its size is not measured. Compare the bands, not the values.",
     carrierConcentrationRelativeThreeBands:

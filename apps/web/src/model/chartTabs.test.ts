@@ -764,8 +764,8 @@ describe("the additional graphs", () => {
     expect(view("dpb_s_rho").note).toMatch(/uses m₁ = 1/);
     expect(view("dpb_s_rho_rh").note).toBeNull();
     expect(view("dpb_s_rho_rh").curves.map(({ label }) => label)).toEqual([
-      "band 1, holes (+)",
-      "band 2, electrons (−)",
+      "band 1, holes (h⁺)",
+      "band 2, electrons (e⁻)",
     ]);
     // Magnitudes on a log axis, as holes come negative.
     expect(view("dpb_s_rho_rh").yAxisLog).toBe(true);
