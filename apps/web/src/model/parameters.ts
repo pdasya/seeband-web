@@ -107,14 +107,6 @@ export function entryRange(parameter: ParameterDescription): {
 } {
   const preset = parameter.exploration_bounds;
   const { minimum, maximum } = parameter.display_range;
-  // E_F and the band offsets slide over ±3 eV, and are typed as far as a fit may take them.
-  const bounds = parameter.fit_bounds;
-  if (hasEnergyBound(parameter.name) && bounds != null) {
-    return {
-      minimum: Math.min(minimum, coreToDisplay(parameter, bounds.lower)),
-      maximum: Math.max(maximum, coreToDisplay(parameter, bounds.upper)),
-    };
-  }
   if (parameter.role !== "fixed" || preset == null) {
     return { minimum, maximum };
   }
@@ -130,10 +122,10 @@ export function entryRange(parameter: ParameterDescription): {
  * The control of a parameter over the bounds a fit uses: the user's, as on the desktop they set its
  * range, or else the description's fit bounds.
  */
-/** The slider span in eV of E_F and the band offsets, inside any wider description's. */
+/** The default bound in eV of E_F and the band offsets, inside any wider description's. */
 export const ENERGY_BOUND_EV = 3;
 
-/** E_F and the band offsets E_i − E_1, whose sliders span ±3 eV. */
+/** E_F and the band offsets E_i − E_1, whose default bounds are ±3 eV. */
 function hasEnergyBound(name: string): boolean {
   return (
     name === "fermi_energy" ||
@@ -143,10 +135,9 @@ function hasEnergyBound(name: string): boolean {
 }
 
 /**
- * E_F or a band offset with its slider spanning ±3 eV where the description's range is wider. Only
- * the slider: a fit keeps the description's bounds, as D34 widened E_F to ±38000 K (3,27 eV) so it
- * can reach into a band 2 near 3 eV. Narrower ranges, as one band's ±0,26 eV, stay, and bounds a
- * user sets replace the span as any others.
+ * E_F or a band offset with default fit bounds of ±3 eV where the description's are wider, and its
+ * slider as wide: so the slider, the bounds dialog, a fit and Result agree. Narrower bounds, as
+ * one band's ±0,26 eV, stay; bounds a user sets replace these as any others.
  */
 export function withEnergyBounds(
   parameter: ParameterDescription,
@@ -159,9 +150,18 @@ export function withEnergyBounds(
     bounds == null
   )
     return parameter;
+  const lower = Math.max(
+    bounds.lower,
+    displayToCore(parameter, -ENERGY_BOUND_EV),
+  );
+  const upper = Math.min(
+    bounds.upper,
+    displayToCore(parameter, ENERGY_BOUND_EV),
+  );
   const { minimum, maximum } = parameter.display_range;
   return {
     ...parameter,
+    fit_bounds: { ...bounds, lower, upper },
     display_range: {
       ...parameter.display_range,
       minimum: Math.max(minimum, -ENERGY_BOUND_EV),
