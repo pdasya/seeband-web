@@ -9,6 +9,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { useModels } from "@/api/queries";
 import { Button } from "@/components/ui/button";
 import { DataPanel } from "@/data/DataPanel";
+import { SessionOpen } from "@/data/SessionOpen";
 import { DemoTry } from "@/data/DemoNotice";
 import { slotCheck } from "@/data/firstRowCheck";
 import { sessionMismatches } from "@/data/temperatureRanges";
@@ -98,79 +99,91 @@ export function DataBar() {
   const temperatureHint = sessionMismatches(data).length > 0;
   const anyLoaded = QUANTITIES.some((quantity) => data[quantity] !== undefined);
   return (
-    <>
-      <div hidden={!open}>
-        <DataPanel
-          action={toggle(panelToggle)}
-          onFinish={() => {
-            // As Hide does, so focus lands on Show in the folded row.
-            pressed.current = true;
-            setOpen(false);
-          }}
-        />
-      </div>
-      {!open && (
-        <section
-          aria-label={text.title}
-          className="flex min-h-[58px] flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border bg-card px-3 py-2.5 shadow-card"
-        >
-          <span
-            className={cn(
-              "flex size-8 flex-none items-center justify-center rounded-md",
-              anyLoaded ? "bg-green-50 text-green-700" : "bg-muted",
-            )}
-          >
-            {anyLoaded ? (
-              <CheckIcon className="size-4" aria-hidden="true" />
-            ) : (
-              <UploadIcon className="size-4" aria-hidden="true" />
-            )}
-          </span>
-          <span className="text-[13px] font-semibold">{text.title}</span>
-          <ul className="m-0 flex flex-[1_1_auto] list-none flex-wrap gap-1.5 p-0">
-            {QUANTITIES.map((quantity) => {
-              const points = data[quantity]?.measurement.points;
-              const symbol =
-                text.quantities[loadedAs(quantity, data[quantity])].symbol;
-              const doubt = points !== undefined && doubted(quantity);
-              return (
-                <li
-                  key={quantity}
-                  className={cn(
-                    "inline-flex items-center gap-1 rounded-full border px-2.5 py-px text-xs font-medium",
-                    points === undefined
-                      ? "text-muted-foreground"
-                      : doubt
-                        ? "border-warning-border bg-warning-background text-warning-badge-foreground"
-                        : "border-green-200 bg-green-50 text-green-800",
-                  )}
-                >
-                  {doubt && (
+    // One opener of sessions for the block, open or folded, so its dialog and notes are one.
+    <SessionOpen>
+      {(openSession, sessionDetails) => (
+        <>
+          <div hidden={!open}>
+            <DataPanel
+              openSession={openSession}
+              sessionDetails={open ? sessionDetails : null}
+              action={toggle(panelToggle)}
+              onFinish={() => {
+                // As Hide does, so focus lands on Show in the folded row.
+                pressed.current = true;
+                setOpen(false);
+              }}
+            />
+          </div>
+          {!open && (
+            <section
+              aria-label={text.title}
+              className="flex min-h-[58px] flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border bg-card px-3 py-2.5 shadow-card"
+            >
+              <span
+                className={cn(
+                  "flex size-8 flex-none items-center justify-center rounded-md",
+                  anyLoaded ? "bg-green-50 text-green-700" : "bg-muted",
+                )}
+              >
+                {anyLoaded ? (
+                  <CheckIcon className="size-4" aria-hidden="true" />
+                ) : (
+                  <UploadIcon className="size-4" aria-hidden="true" />
+                )}
+              </span>
+              <span className="text-[13px] font-semibold">{text.title}</span>
+              <ul className="m-0 flex flex-[1_1_auto] list-none flex-wrap gap-1.5 p-0">
+                {QUANTITIES.map((quantity) => {
+                  const points = data[quantity]?.measurement.points;
+                  const symbol =
+                    text.quantities[loadedAs(quantity, data[quantity])].symbol;
+                  const doubt = points !== undefined && doubted(quantity);
+                  return (
+                    <li
+                      key={quantity}
+                      className={cn(
+                        "inline-flex items-center gap-1 rounded-full border px-2.5 py-px text-xs font-medium",
+                        points === undefined
+                          ? "text-muted-foreground"
+                          : doubt
+                            ? "border-warning-border bg-warning-background text-warning-badge-foreground"
+                            : "border-green-200 bg-green-50 text-green-800",
+                      )}
+                    >
+                      {doubt && (
+                        <TriangleAlertIcon
+                          className="size-3"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <Subscripted
+                        text={
+                          points === undefined
+                            ? text.bar.notLoaded(symbol)
+                            : doubt
+                              ? text.bar.checkUnit(symbol)
+                              : text.bar.points(symbol, points)
+                        }
+                      />
+                    </li>
+                  );
+                })}
+                {temperatureHint && (
+                  <li className="inline-flex items-center gap-1 rounded-full border border-warning-border bg-warning-background px-2.5 py-px text-xs font-medium text-warning-badge-foreground">
                     <TriangleAlertIcon className="size-3" aria-hidden="true" />
-                  )}
-                  <Subscripted
-                    text={
-                      points === undefined
-                        ? text.bar.notLoaded(symbol)
-                        : doubt
-                          ? text.bar.checkUnit(symbol)
-                          : text.bar.points(symbol, points)
-                    }
-                  />
-                </li>
-              );
-            })}
-            {temperatureHint && (
-              <li className="inline-flex items-center gap-1 rounded-full border border-warning-border bg-warning-background px-2.5 py-px text-xs font-medium text-warning-badge-foreground">
-                <TriangleAlertIcon className="size-3" aria-hidden="true" />
-                {text.bar.checkTemperature}
-              </li>
-            )}
-          </ul>
-          <DemoTry />
-          {toggle(barToggle)}
-        </section>
+                    {text.bar.checkTemperature}
+                  </li>
+                )}
+              </ul>
+              <DemoTry />
+              {openSession}
+              {toggle(barToggle)}
+            </section>
+          )}
+          {!open && sessionDetails}
+        </>
       )}
-    </>
+    </SessionOpen>
   );
 }

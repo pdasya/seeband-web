@@ -12,7 +12,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DemoNotice, DemoTry } from "@/data/DemoNotice";
 import { FileSlot } from "@/data/FileSlot";
 import { InterpolationSwitch } from "@/data/InterpolationSwitch";
-import { SessionOpen } from "@/data/SessionOpen";
 import { SingleFilePanel } from "@/data/SingleFilePanel";
 import { TemperatureRangeWarning } from "@/data/TemperatureRangeWarning";
 import { QUANTITIES, useSessionStore, type DataMode } from "@/session/store";
@@ -39,8 +38,13 @@ function useNoDropOutsideSlots() {
 export function DataPanel({
   action,
   onFinish,
+  openSession,
+  sessionDetails,
 }: {
   action?: ReactNode;
+  /** The Open session button and what it says, which the folded row shares. */
+  openSession?: ReactNode;
+  sessionDetails?: ReactNode;
   /** Folds the block as Hide does, once the data are in. */
   onFinish?: () => void;
 }) {
@@ -53,101 +57,94 @@ export function DataPanel({
   );
   const hintId = useId();
   return (
-    <SessionOpen>
-      {(openSession, sessionDetails) => (
-        <section
-          aria-labelledby="data-title"
-          className="rounded-xl border bg-card shadow-card"
+    <section
+      aria-labelledby="data-title"
+      className="rounded-xl border bg-card shadow-card"
+    >
+      <div className="flex flex-col gap-3 p-5">
+        <Tabs
+          value={mode}
+          onValueChange={(value) => {
+            setMode(value as DataMode);
+          }}
+          className="gap-3"
         >
-          <div className="flex flex-col gap-3 p-5">
-            <Tabs
-              value={mode}
-              onValueChange={(value) => {
-                setMode(value as DataMode);
-              }}
-              className="gap-3"
+          {/* One line: the title, the source of the data, and what acts on the whole block. */}
+          <div className="flex flex-wrap items-center gap-2">
+            <h2
+              id="data-title"
+              className="m-0 text-base font-semibold tracking-[-0.01em]"
             >
-              {/* One line: the title, the source of the data, and what acts on the whole block. */}
-              <div className="flex flex-wrap items-center gap-2">
-                <h2
-                  id="data-title"
-                  className="m-0 text-base font-semibold tracking-[-0.01em]"
+              {data.title}
+            </h2>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  aria-label={data.unitsHint}
+                  className="-ml-1 inline-flex size-6 items-center justify-center rounded-full text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 >
-                  {data.title}
-                </h2>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button
-                      type="button"
-                      aria-label={data.unitsHint}
-                      className="-ml-1 inline-flex size-6 items-center justify-center rounded-full text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                    >
-                      <InfoIcon className="size-3.5" aria-hidden="true" />
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent className="max-w-64">
-                    {data.unitsHint}
-                  </TooltipContent>
-                </Tooltip>
-                <TabsList className="h-8" aria-label={data.source.label}>
-                  <TabsTrigger value="separate" className="px-2.5 text-xs">
-                    {data.source.separate}
-                  </TabsTrigger>
-                  <TabsTrigger value="single" className="px-2.5 text-xs">
-                    {data.source.single}
-                  </TabsTrigger>
-                </TabsList>
-                <div className="ml-auto flex flex-wrap items-center gap-1.5">
-                  <DemoTry />
-                  {openSession}
-                  {action}
-                </div>
-              </div>
-              <TabsContent
-                value="separate"
-                className="grid grid-cols-1 items-stretch gap-2 md:grid-cols-3"
-              >
-                <FileSlot quantity="seebeck" />
-                <FileSlot quantity="resistivity" />
-                <FileSlot quantity="hall" />
-                <TemperatureRangeWarning className="md:col-span-3" />
-              </TabsContent>
-              <TabsContent value="single">
-                <SingleFilePanel />
-              </TabsContent>
-            </Tabs>
-            <DemoNotice />
-            {sessionDetails}
-            <InterpolationSwitch
-              trail={
-                onFinish !== undefined && (
-                  <div className="ml-auto flex items-center gap-2">
-                    {!anyLoaded && (
-                      <span
-                        id={hintId}
-                        className="text-xs text-muted-foreground"
-                      >
-                        {data.finishNeedsData}
-                      </span>
-                    )}
-                    {/* Unit warnings do not stop it: they stay on the slots and the folded row. */}
-                    <Button
-                      size="sm"
-                      className="h-8 text-[13px]"
-                      disabled={!anyLoaded}
-                      aria-describedby={anyLoaded ? undefined : hintId}
-                      onClick={onFinish}
-                    >
-                      <CheckIcon aria-hidden="true" />
-                      {data.finish}
-                    </Button>
-                  </div>
-                )
-              }
-            />
+                  <InfoIcon className="size-3.5" aria-hidden="true" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent className="max-w-64">
+                {data.unitsHint}
+              </TooltipContent>
+            </Tooltip>
+            <TabsList className="h-8" aria-label={data.source.label}>
+              <TabsTrigger value="separate" className="px-2.5 text-xs">
+                {data.source.separate}
+              </TabsTrigger>
+              <TabsTrigger value="single" className="px-2.5 text-xs">
+                {data.source.single}
+              </TabsTrigger>
+            </TabsList>
+            <div className="ml-auto flex flex-wrap items-center gap-1.5">
+              <DemoTry />
+              {openSession}
+              {action}
+            </div>
           </div>
-        </section>
-      )}
-    </SessionOpen>
+          <TabsContent
+            value="separate"
+            className="grid grid-cols-1 items-stretch gap-2 md:grid-cols-3"
+          >
+            <FileSlot quantity="seebeck" />
+            <FileSlot quantity="resistivity" />
+            <FileSlot quantity="hall" />
+            <TemperatureRangeWarning className="md:col-span-3" />
+          </TabsContent>
+          <TabsContent value="single">
+            <SingleFilePanel />
+          </TabsContent>
+        </Tabs>
+        <DemoNotice />
+        {sessionDetails}
+        <InterpolationSwitch
+          trail={
+            onFinish !== undefined && (
+              <div className="ml-auto flex items-center gap-2">
+                {!anyLoaded && (
+                  <span id={hintId} className="text-xs text-muted-foreground">
+                    {data.finishNeedsData}
+                  </span>
+                )}
+                {/* Unit warnings do not stop it: they stay on the slots and the folded row. */}
+                <Button
+                  size="sm"
+                  className="h-8 text-[13px]"
+                  disabled={!anyLoaded}
+                  aria-describedby={anyLoaded ? undefined : hintId}
+                  onClick={onFinish}
+                >
+                  <CheckIcon aria-hidden="true" />
+                  {data.finish}
+                </Button>
+              </div>
+            )
+          }
+        />
+      </div>
+    </section>
   );
 }
