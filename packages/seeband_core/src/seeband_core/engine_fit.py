@@ -273,7 +273,7 @@ class EngineFit:
         for q, (_, y) in self.data.items():
             sigma = self.errors.sigma(q, y, y)
             total += float(np.sum(((np.asarray(predicted[q]) - y) / sigma) ** 2))
-        return total
+        return total if np.isfinite(total) else float("inf")
 
     def subsets(self) -> list["EngineFit"]:
         """Smaller fits of the same model whose best solutions start this one, such as the two-band

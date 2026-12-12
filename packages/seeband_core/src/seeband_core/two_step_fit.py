@@ -34,6 +34,7 @@ from seeband_core.model_interface import (
     FitResult,
     IterationCallback,
     IterationUpdate,
+    ParameterStatus,
     ProfileRange,
     Quantity,
 )
@@ -105,7 +106,7 @@ _MISSED_MINIMUM = "The scan of a band offset found a lower χ²"
 _PROFILES_MISSING = "The time budget cut the scan of the band offsets' ranges short"
 # How many of the S step's equally good band solutions the second step tries (`fit_in_two_steps`).
 TIE_CANDIDATES = 3
-# The most time the refit of S at a chosen minimum other than the best takes, in s.
+# The most time the refit of S at a chosen minimum other than the best may take, in s.
 TIE_REFIT_S = 10.0
 # A band value the refit of S moves by more than this, relative (or absolute below 1), is reported
 # not determined: the second step was fitted at the value before that move.
@@ -273,7 +274,7 @@ def fit_in_two_steps(
     candidates: list[Mapping[str, float]] = [s_result.parameters]
     if s_engine is not None:
         t_max = max(float(max(m.temperature_k)) for m in request.measurements.values())
-        candidates += [
+        found_alternatives = [
             a.parameters
             for a in s_engine.alternatives
             # A refined minimum: a coarse witness (`not_refined`) or a point the budget cut is not
@@ -281,8 +282,12 @@ def fit_in_two_steps(
             # band out of reach, which the refit at a chosen minimum reports.
             if a.status not in ("not_refined", "budget_reached")
             and all(n in a.parameters for n in band)
-            and _another_band_solution(a.parameters, s_result.parameters, band, t_max)
-        ][: TIE_CANDIDATES - 1]
+        ]
+        for a in found_alternatives:
+            if len(candidates) < TIE_CANDIDATES and all(
+                _another_band_solution(a, c, band, t_max) for c in candidates
+            ):
+                candidates.append(a)
     # The refit of S at a minimum other than the best gets its own slice, set aside first.
     refit_s = min(TIE_REFIT_S, 0.1 * budget) if len(candidates) > 1 else 0.0
     other: FitResult | None = None
@@ -312,9 +317,13 @@ def fit_in_two_steps(
             score = 0.0 if len(candidates) == 1 else float("inf")
         if other is None or score < best_score:
             other, chosen, best_score = attempt, i, score
+        if attempt.status in ("failed", "stopped"):
+            # A stop or failure ends the fit, as in a single second step.
+            other, chosen = attempt, i
+            break
     assert other is not None
     notes: list[str] = []
-    if chosen > 0:
+    if chosen > 0 and other.status not in ("failed", "stopped"):
         best_s_chi2 = None if s_engine is None else s_engine.chi2
         # The S step's own result at the chosen minimum, for its status and errors: a refit from
         # it with no other starts, which ends there within the engine's tolerance.
@@ -323,11 +332,23 @@ def fit_in_two_steps(
                 s_request,
                 start=dict(s_request.start) | {n: float(candidates[chosen][n]) for n in band},
                 starts=0,
-                budget_s=max(left(reserve), 1e-3),
+                budget_s=max(min(left(reserve), TIE_REFIT_S), 1e-3),
             ),
             relay("S refit:", (counted[0], time.monotonic() - began)),
             StepOptions(quantities=("seebeck",), subsets=False, profiles=False),
         )
+        if refit.status in ("failed", "stopped"):
+            # No S result at the chosen minimum: its band values are the result, and nothing
+            # says how well S determines them.
+            unknown: dict[str, ParameterStatus] = {n: "not_determined" for n in band}
+            refit = replace(
+                s_result,
+                parameter_status=unknown
+                | {n: v for n, v in s_result.parameter_status.items() if n not in band},
+                parameter_errors={
+                    n: e for n, e in s_result.parameter_errors.items() if n not in band
+                },
+            )
         # The second step was fitted at the chosen minimum itself, so its band values are the
         # result. A band parameter the refit moved off it lies along a flat direction of S: its
         # error does not describe the value reported, so it is not determined.
