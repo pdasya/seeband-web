@@ -362,14 +362,6 @@ function FitRangeFields({
   const errorId = useId();
   const [minDraft, setMinDraft] = useState(formatNumber(minK));
   const [maxDraft, setMaxDraft] = useState(formatNumber(maxK));
-  // A range set elsewhere, as by dragging an end on a chart, shows in the field it changed; the
-  // other keeps what is being typed in it.
-  const [shown, setShown] = useState({ minK, maxK });
-  if (shown.minK !== minK || shown.maxK !== maxK) {
-    if (shown.minK !== minK) setMinDraft(formatNumber(minK));
-    if (shown.maxK !== maxK) setMaxDraft(formatNumber(maxK));
-    setShown({ minK, maxK });
-  }
   const [invalid, setInvalid] = useState(false);
   // Both together, as the two bounds only mean something as a pair.
   const commit = () => {
@@ -1141,6 +1133,8 @@ function ModelControls({ models }: { models: readonly ModelDescription[] }) {
         )}
 
         <FitRangeFields
+          // A range set elsewhere, as by dragging its ends on a chart, starts the fields again.
+          key={`${String(selection.minTemperatureK)}-${String(selection.maxTemperatureK)}`}
           minK={selection.minTemperatureK}
           maxK={selection.maxTemperatureK}
           onCommit={(minTemperatureK, maxTemperatureK) => {
