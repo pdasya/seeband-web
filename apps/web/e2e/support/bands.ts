@@ -7,7 +7,7 @@ const rows = (page: Page) =>
 export const bandRow = (page: Page, band: number) =>
   page.getByRole("radiogroup", { name: `Band ${String(band)} type` });
 
-/** Adds or removes bands until there are `count`: 1 is SPB or SKB, 2 DPB and 3 TPB. */
+/** Adds bands, or removes the last, until there are `count`: 1 is SPB or SKB, 2 DPB and 3 TPB. */
 export async function bands(page: Page, count: number) {
   // A change of model renders in more than one step, so each try reads the rows again.
   await expect(async () => {
@@ -15,9 +15,13 @@ export async function bands(page: Page, count: number) {
     if (now === count) return;
     await page
       .getByRole("button", {
-        name: now < count ? "Add band" : "Remove last band",
+        name: now < count ? "Add band" : `Remove band ${String(now)}`,
       })
       .click({ timeout: 2000 });
+    // A removal that makes another band the reference asks first.
+    const confirm = page.getByRole("alertdialog");
+    if (await confirm.isVisible())
+      await confirm.getByRole("button", { name: "Remove band" }).click();
     await expect(rows(page)).toHaveCount(count, { timeout: 1000 });
   }).toPass({ timeout: 15000 });
 }

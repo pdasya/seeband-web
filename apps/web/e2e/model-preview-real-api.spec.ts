@@ -166,7 +166,7 @@ for (const branch of [
 
 const shape = (page: Page, band: number, name: "Parabolic" | "Kane") =>
   page
-    .getByRole("radiogroup", { name: `Band ${String(band)} shape` })
+    .getByRole("radiogroup", { name: `Band ${String(band)} dispersion` })
     .getByRole("radio", { name, exact: true });
 
 test("either of two bands can be the Kane band, with finite curves, and three bands are parabolic only", async ({
@@ -229,10 +229,11 @@ test("either of two bands can be the Kane band, with finite curves, and three ba
   await expectCurves(page);
   await expect(page.getByRole("alert")).toHaveCount(0);
 
-  // Three bands have no shape choice.
+  // Three bands are parabolic only: Kane is there on each card, and cannot be chosen.
   await bands(page, 3);
   await expect(label("TPB")).toBeVisible();
-  await expect(page.getByRole("radio", { name: "Kane" })).toHaveCount(0);
+  for (const band of [1, 2, 3])
+    await expect(shape(page, band, "Kane")).toBeDisabled();
   await bands(page, 2);
   await expect(label("DPB")).toBeVisible();
 

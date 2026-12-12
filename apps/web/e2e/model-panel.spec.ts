@@ -2,7 +2,7 @@ import { bands, bandRow } from "./support/bands";
 import { expect, test, type Page, type Route } from "@playwright/test";
 
 import { fitBadges } from "./support/fitScreen";
-import { serveModels } from "./support/models";
+import { serveModels, THREE_BAND_MODELS } from "./support/models";
 
 async function open(page: Page) {
   await serveModels(page);
@@ -55,18 +55,18 @@ test("starts as the design does, with options from the API", async ({
   // Legacy DPB has no explicit band types, so neither of its bands can be Kane.
   await expect(
     page
-      .getByRole("radiogroup", { name: "Band 1 shape" })
+      .getByRole("radiogroup", { name: "Band 1 dispersion" })
       .getByRole("radio", { name: "Kane" }),
   ).toBeDisabled();
   await expect(
     page
-      .getByRole("radiogroup", { name: "Band 1 shape" })
+      .getByRole("radiogroup", { name: "Band 1 dispersion" })
       .getByRole("radio", { name: "Parabolic" }),
   ).toBeChecked();
   // The chosen one looks chosen.
   const background = (name: string) =>
     page
-      .getByRole("radiogroup", { name: "Band 1 shape" })
+      .getByRole("radiogroup", { name: "Band 1 dispersion" })
       .getByRole("radio", { name, exact: true })
       .evaluate((item) => getComputedStyle(item).backgroundColor);
   expect(await background("Parabolic")).not.toBe(await background("Kane"));
@@ -495,7 +495,7 @@ test("the band rows have no visible group label, and each choice keeps its name"
   await expect(page.getByText("Bands", { exact: true })).toHaveCount(0);
   await expect(bandRow(page, 1)).toBeVisible();
   await expect(
-    page.getByRole("radiogroup", { name: "Band 2 shape" }),
+    page.getByRole("radiogroup", { name: "Band 2 dispersion" }),
   ).toBeVisible();
   await expect(page.getByText("Fit mode", { exact: true })).toBeVisible();
 });
@@ -522,4 +522,106 @@ test("mixed scattering and ionized impurities are separate choices in both model
       page.getByRole("combobox", { name: "Scattering" }),
     ).toContainText("Ionized impurities");
   }
+});
+
+/** The registry's models, and three bands where they are asked for, as the API lists them. */
+async function openWithThreeBands(page: Page) {
+  await serveModels(page);
+  await page.route(
+    /\/api\/models\?parameterization=band_composition_v1$/,
+    (route) => route.fulfill({ json: THREE_BAND_MODELS }),
+  );
+  await page.goto("/fit");
+  await expect(bandRow(page, 2)).toBeVisible();
+}
+
+const card = (page: Page, band: number) =>
+  page.getByRole("region", { name: `Band ${String(band)}`, exact: true });
+const badge = (page: Page) =>
+  page
+    .locator("section")
+    .filter({ has: page.getByRole("heading", { name: "Model" }) })
+    .locator('[data-slot="badge"]');
+
+test("one card per band, and the badge names the model they make", async ({
+  page,
+}) => {
+  await openWithThreeBands(page);
+  for (const [count, name] of [
+    [1, "SPB"],
+    [2, "DPB"],
+    [3, "TPB"],
+  ] as const) {
+    await bands(page, count);
+    await expect(page.getByRole("region", { name: /^Band \d$/ })).toHaveCount(
+      count,
+    );
+    await expect(badge(page)).toHaveText(name);
+  }
+  // Three is the limit, and the button says why it does nothing.
+  const add = page.getByRole("button", { name: "Add band" });
+  await expect(add).toHaveAttribute("aria-disabled", "true");
+  await add.hover();
+  await expect(page.getByRole("tooltip")).toContainText("at most 3 bands");
+  // A card says its band's type in words, not only by colour.
+  await expect(card(page, 2)).toContainText(/conduction · parabolic · N = 1/);
+  await expect(card(page, 3)).toContainText(/valence · parabolic · N = 1/);
+});
+
+test("the last band cannot go, and says so", async ({ page }) => {
+  await openWithThreeBands(page);
+  await bands(page, 1);
+  const remove = page.getByRole("button", { name: "Remove band 1" });
+  await expect(remove).toHaveAttribute("aria-disabled", "true");
+  await remove.focus();
+  await expect(page.getByRole("tooltip")).toHaveText(
+    "At least one band is required",
+  );
+  await remove.press("Enter");
+  await expect(card(page, 1)).toBeVisible();
+});
+
+test("Kane adds its gap to Parameters and a note to its card, and Par. takes both away", async ({
+  page,
+}) => {
+  await openWithThreeBands(page);
+  await bands(page, 1);
+  const note = card(page, 1).getByText(/^Kane: adds the Kane gap EK/);
+  await expect(note).toHaveCount(0);
+  // By keyboard: focus the Kane option and press Space.
+  const kane = page
+    .getByRole("radiogroup", { name: "Band 1 dispersion" })
+    .getByRole("radio", { name: "Kane" });
+  await kane.focus();
+  await kane.press("Space");
+  await expect(note).toBeVisible();
+  await expect(badge(page)).toHaveText("SKB");
+  await expect(
+    page.getByRole("textbox", { name: "EK", exact: true }),
+  ).toBeVisible();
+
+  await page
+    .getByRole("radiogroup", { name: "Band 1 dispersion" })
+    .getByRole("radio", { name: "Parabolic" })
+    .click();
+  await expect(note).toHaveCount(0);
+  await expect(
+    page.getByRole("textbox", { name: "EK", exact: true }),
+  ).toHaveCount(0);
+});
+
+test("N steps with − and + between 1 and 64", async ({ page }) => {
+  await openWithThreeBands(page);
+  await bands(page, 3);
+  const less = page.getByRole("button", { name: "Decrease N of band 2" });
+  const more = page.getByRole("button", { name: "Increase N of band 2" });
+  await expect(less).toBeDisabled();
+  await more.press("Enter");
+  await more.click();
+  await expect(card(page, 2)).toContainText("N = 3");
+  await expect(card(page, 2).getByRole("textbox", { name: "N₂" })).toHaveValue(
+    "3",
+  );
+  await less.click();
+  await expect(card(page, 2)).toContainText("N = 2");
 });
