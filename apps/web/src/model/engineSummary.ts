@@ -410,27 +410,48 @@ export function fitInterpolated(
   return run === undefined ? switchedOn : run.interpolation.enabled;
 }
 
+// The scattering weights and crossovers a two-step fit's S step sets alike, unless held.
+const WEIGHTS = new Set([
+  "B",
+  "G",
+  "C",
+  "D",
+  "b2.weight",
+  "b3.weight",
+  "b1.crossover_ratio",
+  "b2.crossover_ratio",
+  "b3.crossover_ratio",
+]);
+
 /**
  * What a two-step fit took from S alone, named by the symbols of the result table's `rows`, or
- * null for any other fit. With more than one band it says how they were weighted: alike, or for
- * ionized impurities as started.
+ * null for any other fit. With more than one band it says how they were weighted in the S step:
+ * alike, as started for ionized impurities, or with the weights the user held.
  */
 export function twoStepNote(
   engine: EngineReport,
   rows: readonly { name: string; symbol: string }[],
   bands: number,
   scattering: string | null,
+  held: readonly string[],
 ): string | null {
   if (engine.band_parameters_from !== "seebeck") return null;
   const fromS = new Set(engine.conditional_on ?? []);
   const symbols = rows
     .filter((row) => fromS.has(row.name))
     .map((row) => row.symbol);
-  if (symbols.length === 0) return null;
+  const weights =
+    scattering === "ionized"
+      ? "started"
+      : held.some((name) => WEIGHTS.has(name))
+        ? "held"
+        : "alike";
   return STRINGS.results.engineTwoStepNote(
-    STRINGS.results.engineTwoStepList(symbols),
-    symbols.length,
+    symbols.length === 0
+      ? STRINGS.results.engineTwoStepBands
+      : STRINGS.results.engineTwoStepList(symbols),
+    symbols.length === 0 ? 2 : symbols.length,
     bands,
-    scattering === "ionized",
+    weights,
   );
 }

@@ -764,7 +764,7 @@ export const STRINGS = {
       unknown: "Unknown",
       provenance: (algorithm: string) => `Fitting method: ${algorithm}`,
       bandsFromSeebeck: (names: string) =>
-        `Two steps: ${names} from S alone with every band scattering alike (ionized impurities: weights as started), then the other parameters with those held`,
+        `Two steps: ${names === "" ? "band parameters" : names} from S alone, assuming every band scatters alike (ionized impurities and held weights: as started or held), then the other parameters with those held`,
     },
     diagnostics: {
       title: "Numerical diagnostics",
@@ -991,7 +991,7 @@ export const STRINGS = {
       quick: "Quick pass",
       stages: {
         quick:
-          "the quick pass, on a few points of each curve, or a two-band run of a three-band fit",
+          "the quick pass, on a few points of each curve, a two-band run of a three-band fit, or the S step of a two-step fit",
         all: "on all points",
         final: "on all points, errors from the best curves",
         result: "the result",
@@ -1001,7 +1001,7 @@ export const STRINGS = {
     },
     iterationLog: {
       title: (count: number) => `Iteration log (${String(count)})`,
-      note: "Each row is an iteration of the start being refined: every one that set its stage's lowest χ² so far, and others up to 20 a second. χ² compares only within a stage: the quick pass fits a few points of each curve, and the final stage takes the errors from the best curves, so χ² jumps where a stage begins. It also rises where a start begins that is worse than an earlier one. For three bands, the quick pass also shows the two-band runs; their χ² compares only within one run and one of its stages, which the start label names.",
+      note: "Each row is an iteration of the start being refined: every one that set its stage's lowest χ² so far, and others up to 20 a second. χ² compares only within a stage: the quick pass fits a few points of each curve, and the final stage takes the errors from the best curves, so χ² jumps where a stage begins. It also rises where a start begins that is worse than an earlier one. For three bands, the quick pass also shows the two-band runs; their χ² compares only within one run and one of its stages, which the start label names. In a fit of S with ρ, the quick pass also shows the S step, on S alone.",
       columns: {
         iteration: "Iteration",
         chi2: "χ²",
@@ -1479,18 +1479,21 @@ export const STRINGS = {
       symbols: string,
       count: number,
       bands: number,
-      ionized: boolean,
+      weights: "alike" | "started" | "held",
     ) => {
       const how =
         bands < 2
           ? ""
-          : ionized
-            ? ", with the band weights as started"
-            : ", with every band scattering alike";
+          : {
+              alike: ", assuming every band scatters alike",
+              started: ", with the bands' channel factors as started",
+              held: ", with the held weights kept and the others alike",
+            }[weights];
       return count === 1
         ? `${symbols} comes from S alone${how}; the other values and their ± take it as fixed.`
         : `${symbols} come from S alone${how}; the other values and their ± take them as fixed.`;
     },
+    engineTwoStepBands: "The band parameters",
     engineIncompleteNote:
       "The time budget left some starts or minima unrefined, so a better solution may exist, and no value is shown as better than weakly determined.",
     // What the shared fit engine reports: the quality of the fit and the other solutions it found.

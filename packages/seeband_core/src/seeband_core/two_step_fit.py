@@ -95,6 +95,8 @@ TWO_STEP_REFUSAL = (
 SEEBECK_STEP_SHARE = 0.3
 # How a band offset's χ² profile says it found a lower χ² than the fit (`EngineFit.run`).
 _MISSED_MINIMUM = "The scan of a band offset found a lower χ²"
+# Where the time budget left the band offsets' ranges unscanned or cut short.
+_PROFILES_MISSING = "The time budget cut the scan of the band offsets' ranges short"
 # Worse statuses first: a two-step fit has the worse of its steps' statuses.
 _STATUS_ORDER = (
     "failed",
@@ -268,14 +270,19 @@ def fit_in_two_steps(
             StepOptions(quantities=("seebeck",), subsets=False, hints=alternatives),
         )
         found = None if profiled.diagnostics is None else profiled.diagnostics.engine
+        if found is None or profiled.status == "budget_reached":
+            # Said, so that no range shown does not read as offsets the data pin down.
+            notes = [_PROFILES_MISSING]
         if found is not None:
             profiles = found.profiles
             # A scan or refit that found a lower χ² says so, as in a one-step fit.
-            notes = [
+            notes += [
                 m for m in (profiled.message or "").split(". ") if m.startswith(_MISSED_MINIMUM)
             ]
-            if not notes and found.chi2 < s_engine.chi2 - 1e-6 * (1.0 + s_engine.chi2):
-                notes = [_MISSED_MINIMUM + " than the fit: a better minimum exists"]
+            if not any(n.startswith(_MISSED_MINIMUM) for n in notes) and found.chi2 < (
+                s_engine.chi2 - 1e-6 * (1.0 + s_engine.chi2)
+            ):
+                notes.append(_MISSED_MINIMUM + " than the fit: a better minimum exists")
     return _two_step_result(request, s_result, other, band, profiles, notes)
 
 
@@ -294,17 +301,14 @@ def _two_step_result(
     """One result from a two-step fit's S step and other step (`fit_in_two_steps`), with the S
     step's band-offset `profiles` and their `notes` where they were computed apart from it."""
     if other is None or other.status in ("failed", "stopped"):
+        # A failed or stopped step ends the fit: the start values with what the step reached.
         base = s_result if other is None else other
-        failed = s_result.status in ("failed", "stopped") or other is not None
-        if failed:
-            return replace(
-                base,
-                parameters=dict(request.start)
-                | (dict(base.parameters) if base.status != "failed" else {}),
-                held=tuple(sorted(request.held)),
-            )
-        # Nothing but the band parameters to fit: the S step is the fit.
-        return replace(s_result, held=tuple(sorted(request.held)))
+        return replace(
+            base,
+            parameters=dict(request.start)
+            | (dict(base.parameters) if base.status != "failed" else {}),
+            held=tuple(sorted(request.held)),
+        )
     statuses = [s_result.status, other.status]
     status = min(statuses, key=lambda s: _STATUS_ORDER.index(s) if s in _STATUS_ORDER else 0)
     parameters = dict(other.parameters) | {n: float(s_result.parameters[n]) for n in band}

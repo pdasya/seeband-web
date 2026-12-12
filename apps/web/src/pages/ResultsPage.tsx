@@ -655,6 +655,7 @@ export function ResultsPage() {
                         rows,
                         bandCount(selection),
                         scattering,
+                        fit.status === "done" ? (fit.result.held ?? []) : [],
                       ),
                       engine.multistart_incomplete === true
                         ? text.engineIncompleteNote

@@ -23,7 +23,7 @@
   refit of S that starts at its solution with its other minima: during the S
   step they had left the live feed silent mid-fit for up to 18 s on TPB
   (Starrydata SnTe); now the wait comes after the result, as in a joint fit.
-  Reduced χ² is left out when no degrees of freedom remain. The app sends
+  Reduced χ² is left out when no degrees of freedom remain (DPB had clamped them to 1). The app sends
   `band_parameters_from: seebeck` for these modes on the engine; the API accepts
   it for every S + ρ (+ R_H) engine fit (explicit DPB only, for DPB), and the
   code is shared (`two_step_fit`). On seven Starrydata samples (SnTe, PbSe,
