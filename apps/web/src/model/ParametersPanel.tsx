@@ -36,7 +36,6 @@ import { fitAssumptions } from "@/model/fitAssumptions";
 import { useFitMotion, useGlidingValues } from "@/model/useGlide";
 import {
   fitModeOf,
-  modelLabel,
   type FitModeDescription,
   defaultHeld,
   heldOf,
@@ -369,7 +368,6 @@ export function ParametersPanel() {
   const setHeld = useSessionStore((state) => state.setHeld);
   const setSelection = useSessionStore((state) => state.setSelection);
   const active = useSessionStore((state) => isFitActive(state.fit));
-  const carried = useSessionStore((state) => state.carryNotice);
 
   const model = data?.models.find(({ id }) => id === selection.model);
   const mode = fitModeOf(model, selection.fitMode);
@@ -392,19 +390,6 @@ export function ParametersPanel() {
           ({ parameter, bounds }) => [parameter.name, bounds] as const,
         ),
   );
-  // Said after a change of model, as values that follow from the other model are easy to miss.
-  const notice =
-    carried === null
-      ? null
-      : [
-          text.carried(
-            carried.names.map(parameterSymbol).join(", "),
-            modelLabel(carried.fromModel),
-          ),
-          ...(carried.names.includes("fermi_energy")
-            ? [text.fermiReference]
-            : []),
-        ].join(" ");
 
   return (
     <Panel
@@ -415,12 +400,6 @@ export function ParametersPanel() {
         )
       }
     >
-      <p
-        role="status"
-        className="m-0 text-xs text-muted-foreground empty:hidden"
-      >
-        <Subscripted text={notice} />
-      </p>
       {mode !== undefined && (
         <div className="mt-2 flex flex-col gap-3">
           {visibleParameters(mode, selection.scattering).map((parameter) => (
