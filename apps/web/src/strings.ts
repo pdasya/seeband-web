@@ -246,12 +246,36 @@ export const STRINGS = {
     },
     bandRows: "Bands",
     bandType: (band: number) => `Band ${String(band)} type`,
-    bandShape: (band: number) => `Band ${String(band)} shape`,
+    bandShape: (band: number) => `Band ${String(band)} dispersion`,
     shapes: { parabolic: "Parabolic", kane: "Kane" },
     shapeShort: { parabolic: "Par.", kane: "Kane" },
     kaneUnavailable: "Kane: not for archived DPB",
+    kaneThreeBands: "Kane: one or two bands only; three bands are parabolic",
     addBand: "Add band",
-    removeBand: "Remove last band",
+    // The band cards of the Model block.
+    bandCard: {
+      typeNames: { vb: "valence", cb: "conduction" },
+      shapeNames: { parabolic: "parabolic", kane: "Kane" },
+      summary: (type: string, shape: string, valleys: number | null) =>
+        valleys === null
+          ? `${type} · ${shape}`
+          : `${type} · ${shape} · N = ${String(valleys)}`,
+      remove: (band: number) => `Remove band ${String(band)}`,
+      lastBand: "At least one band is required",
+      bandLimit: (limit: number) =>
+        `The models take at most ${String(limit)} bands`,
+      increase: (band: number) => `Increase N of band ${String(band)}`,
+      decrease: (band: number) => `Decrease N of band ${String(band)}`,
+      kaneNote: "Kane: adds the Kane gap E_K to Parameters.",
+      fitSettings: "Fit settings",
+      newReference: {
+        title: (band: number) => `Remove band ${String(band)}?`,
+        description: (reference: number) =>
+          `Band ${String(reference)} becomes the reference band. Energies are re-measured from its edge.`,
+        confirm: "Remove band",
+        cancel: "Cancel",
+      },
+    },
     loading: "Loading the models…",
     loadFailed: "The models could not be loaded. Reload the page to try again.",
     bands: "Number of bands",

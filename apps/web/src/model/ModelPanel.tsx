@@ -2,6 +2,7 @@ import { ExplicitDpbControls } from "@/model/ExplicitDpbControls";
 import {
   compositionBands,
   KANE_PARABOLIC_MODEL,
+  MAX_VALLEYS,
   THREE_BAND_MODEL,
   type BandType,
   type CompositionBand,
@@ -18,11 +19,30 @@ import {
   type BandShape,
 } from "@/model/bandRows";
 import { parameterValues } from "@/model/parameters";
-import { AlertCircleIcon, PlusIcon } from "lucide-react";
+import {
+  addBand,
+  MAX_BANDS,
+  removeBand,
+  type Band,
+  type BandEdit,
+} from "@/model/bandEdit";
+import { bandColor, colorVar } from "@/model/bandColors";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { AlertCircleIcon, MinusIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 
 import { useModels } from "@/api/queries";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatNumber, parseNumber } from "@/lib/numbers";
@@ -382,7 +402,112 @@ function FitRangeFields({
  * choose the model: one band is SPB or SKB, two explicit DPB or Kane + parabolic (one Kane band,
  * #284), and three TPB, which is parabolic only.
  */
-function BandRows({
+/** A control that explains on hover or focus why it does nothing, as a disabled one takes neither. */
+function Explained({
+  reason,
+  children,
+}: {
+  reason: string | null;
+  children: React.ReactElement;
+}) {
+  if (reason === null) return children;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent>{reason}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/** N of a band: − and + step it, and its field takes a typed count. */
+function ValleyStepper({
+  band,
+  value,
+  invalid,
+  errorId,
+  onInvalidChange,
+  onCommit,
+}: {
+  band: number;
+  value: number;
+  invalid: boolean;
+  errorId: string;
+  onInvalidChange: (invalid: boolean) => void;
+  onCommit: (value: number) => void;
+}) {
+  const card = text.bandCard;
+  const step = (by: number) => {
+    const next = Math.min(MAX_VALLEYS, Math.max(1, value + by));
+    if (next !== value) onCommit(next);
+  };
+  return (
+    <div className="ml-auto flex items-center gap-1">
+      <Button
+        type="button"
+        variant="outline"
+        size="icon"
+        className="size-8"
+        aria-label={card.decrease(band)}
+        disabled={value <= 1}
+        onClick={() => {
+          step(-1);
+        }}
+      >
+        <MinusIcon aria-hidden="true" />
+      </Button>
+      <DegeneracyField
+        // A value set by a step starts the field again.
+        key={value}
+        label={`N${SUBSCRIPT_DIGITS[band - 1] ?? String(band)}`}
+        value={value}
+        invalid={invalid}
+        errorId={errorId}
+        compact
+        onInvalidChange={onInvalidChange}
+        onCommit={(next) => {
+          onCommit(Math.min(MAX_VALLEYS, next));
+        }}
+      />
+      <Button
+        type="button"
+        variant="outline"
+        size="icon"
+        className="size-8"
+        aria-label={card.increase(band)}
+        disabled={value >= MAX_VALLEYS}
+        onClick={() => {
+          step(1);
+        }}
+      >
+        <PlusIcon aria-hidden="true" />
+      </Button>
+    </div>
+  );
+}
+
+/** The selection a set of bands needs beside its model, as `switchTo` takes it. */
+function selectionOf(edit: BandEdit): Partial<Selection> {
+  const [first, second] = edit.bands;
+  if (edit.model === "dpb")
+    return {
+      parameterization: "explicit_fermi_v1",
+      bandConfiguration:
+        configurationOf(first?.type ?? "vb", second?.type ?? "cb") ?? "vb_cb",
+      band1Degeneracy: first?.valleys ?? 1,
+      band2Degeneracy: second?.valleys ?? 1,
+    };
+  if (edit.model === THREE_BAND_MODEL || edit.model === KANE_PARABOLIC_MODEL)
+    return {
+      bands: edit.bands.map(({ type, valleys, shape }) => ({
+        type,
+        valleys,
+        shape,
+      })),
+    };
+  return {};
+}
+
+function BandCards({
   models,
   switchTo,
 }: {
@@ -393,14 +518,20 @@ function BandRows({
   const parameters = useSessionStore((state) => state.parameters);
   const setSelection = useSessionStore((state) => state.setSelection);
   const errorId = useId();
+  const card = text.bandCard;
   const [invalid, setInvalid] = useState<readonly boolean[]>([
     false,
     false,
     false,
   ]);
+  // A removal that makes another band the reference waits for a yes.
+  const [pending, setPending] = useState<{
+    band: number;
+    edit: BandEdit;
+  } | null>(null);
   const available = new Set(models.map(({ id }) => id));
   const dpb = models.find(({ id }) => id === "dpb");
-  // Two bands get their types from the rows only where the API offers explicit DPB, and not in an
+  // Two bands get their types from the cards only where the API offers explicit DPB, and not in an
   // archived or legacy session, which keeps its own.
   const explicitTypes =
     dpb !== undefined &&
@@ -445,6 +576,38 @@ function BandRows({
       : count === 2 &&
         available.has(KANE_PARABOLIC_MODEL) &&
         (kane || explicitTypes);
+
+  /**
+   * The bands as `bandEdit` reads them, where the session's values have the names it knows: one
+   * band, explicit DPB and band compositions. Archived and legacy DPB keep their own way.
+   */
+  const editable: Band[] | null =
+    fixedTypes || types.some((type) => type === null)
+      ? null
+      : types.map((type, at) => ({
+          type: type ?? "vb",
+          shape: shapes[at] ?? "parabolic",
+          valleys: count === 1 ? 1 : (valleys[at] ?? 1),
+        }));
+  /** An edit the models can take: explicit DPB only where the API offers it. */
+  const usable = (edit: BandEdit | null) =>
+    edit !== null &&
+    available.has(edit.model) &&
+    (edit.model !== "dpb" || explicitTypes)
+      ? edit
+      : null;
+
+  /** The new bands, then each band's values in the new model's names, in its current mode. */
+  const apply = (edit: BandEdit) => {
+    switchTo(edit.model, selectionOf(edit));
+    const state = useSessionStore.getState();
+    const fitMode = state.selection.fitMode;
+    if (fitMode !== null && Object.keys(edit.values).length > 0)
+      state.setParameters(fitMode, {
+        ...state.parameters[fitMode],
+        ...edit.values,
+      });
+  };
 
   /** Two bands as a composition, with the Kane band at `kaneAt`. */
   const twoBands = (kaneAt: number): CompositionBand[] =>
@@ -552,10 +715,10 @@ function BandRows({
       });
   };
 
-  const addBand = () => {
+  /** Archived and legacy DPB sessions keep their own bands, as before the cards. */
+  const addKeptBand = () => {
     const [first, second] = types;
     if (count === 1) {
-      // Archived and legacy DPB sessions keep their own bands.
       switchTo(
         "dpb",
         explicitTypes
@@ -566,15 +729,24 @@ function BandRows({
           : {},
       );
     } else if (count === 2) {
-      // Three bands are parabolic only, so a Kane band becomes parabolic.
       switchTo("tpb", {
         bands: [
           { type: first ?? "vb", valleys: valleys[0] ?? 1 },
           { type: second ?? "cb", valleys: valleys[1] ?? 1 },
-          { type: "vb", valleys: 1 },
+          { type: second === "vb" ? "cb" : "vb", valleys: 1 },
         ],
       });
     }
+  };
+
+  const addOne = () => {
+    const edit = usable(
+      editable === null
+        ? null
+        : addBand(modelId, editable, values, selection.scattering),
+    );
+    if (edit === null) addKeptBand();
+    else apply(edit);
   };
 
   /** Two bands back to explicit DPB, which orders VB before CB. */
@@ -606,95 +778,133 @@ function BandRows({
     }
   };
 
-  const removeBand = () => {
-    const [first, second] = types;
-    if (count === 3) {
-      // Band 1 keeps its type; a CB band 1 needs a CB band 2 in explicit DPB.
-      const configuration =
-        configurationOf(first ?? "vb", second ?? "cb") ??
-        (first === "cb" ? "cb_cb" : "vb_cb");
-      switchTo("dpb", {
-        ...(explicitTypes
-          ? {
-              parameterization: "explicit_fermi_v1" as const,
-              bandConfiguration: configuration,
-            }
-          : {}),
-        band1Degeneracy: composition[0]?.valleys ?? 1,
-        band2Degeneracy: composition[1]?.valleys ?? 1,
-      });
-    } else if (count === 2) {
-      // One band comes back as it was left, as each model keeps its own values; band 1 keeps its
-      // shape.
-      switchTo(modelForBands(1, shapes[0] ?? "parabolic"));
-    }
+  /** Archived and legacy DPB go back to one band as it was left, which keeps its own values. */
+  const removeKeptBand = () => {
+    switchTo(modelForBands(1, shapes[0] ?? "parabolic"));
   };
 
+  const remove = (index: number) => {
+    const edit = usable(
+      editable === null
+        ? null
+        : removeBand(modelId, editable, values, selection.scattering, index),
+    );
+    if (edit === null) removeKeptBand();
+    else if (edit.newReference === null) apply(edit);
+    else setPending({ band: index + 1, edit });
+  };
+
+  const atLimit = count >= MAX_BANDS;
+  const addReason = atLimit
+    ? card.bandLimit(MAX_BANDS)
+    : !available.has(modelForBands(count + 1, "parabolic"))
+      ? card.bandLimit(count)
+      : null;
+
   return (
-    <Group label={text.bandRows} hideLabel>
-      <div className="flex flex-col gap-2">
-        <div className="grid grid-cols-[auto_minmax(0,1fr)_minmax(0,1.2fr)_auto] items-center gap-x-1.5 gap-y-2">
-          {types.map((type, index) => (
-            <div key={index} className="contents">
-              <span className="text-[13px] font-medium whitespace-nowrap">
-                {compositionText.band(index + 1)}
-              </span>
-              <ChoiceGroup
-                label={text.bandType(index + 1)}
-                hideLabel
-                value={type}
-                onChange={(next) => {
-                  setType(index, next as BandType);
-                }}
-                options={(["vb", "cb"] as const).map((option) => ({
-                  id: option,
-                  label: compositionText.types[option],
-                  disabled:
-                    fixedTypes ||
-                    (count === 2 &&
-                      !kane &&
-                      configurationOf(
-                        index === 0 ? option : (types[0] ?? "vb"),
-                        index === 1 ? option : (types[1] ?? "cb"),
-                      ) === null),
-                }))}
+    <div className="flex flex-col gap-3">
+      {types.map((type, index) => {
+        const number = index + 1;
+        const shape = shapes[index] ?? "parabolic";
+        const shown = count === 1 ? null : (valleys[index] ?? 1);
+        const removeReason = count <= 1 ? card.lastBand : null;
+        return (
+          <section
+            key={index}
+            aria-label={compositionText.band(number)}
+            className="flex flex-col gap-2 rounded-lg border p-2.5"
+          >
+            <div className="flex items-center gap-2">
+              <span
+                aria-hidden="true"
+                className="size-2.5 shrink-0 rounded-full"
+                style={{ backgroundColor: colorVar(bandColor(index)) }}
               />
-              {count >= 3 ? (
-                // Three bands are parabolic only, so the shape is stated, not chosen.
-                <span className="flex h-9 items-center px-2 text-sm text-muted-foreground">
-                  {text.shapeShort.parabolic}
-                </span>
-              ) : (
-                <ChoiceGroup
-                  label={text.bandShape(index + 1)}
-                  hideLabel
-                  value={shapes[index] ?? "parabolic"}
-                  onChange={(shape) => {
-                    setShape(index, shape as BandShape);
+              <span className="text-sm font-semibold whitespace-nowrap">
+                {compositionText.band(number)}
+              </span>
+              <span className="ml-auto min-w-0 truncate text-xs text-muted-foreground">
+                {card.summary(
+                  type === null ? "—" : card.typeNames[type],
+                  card.shapeNames[shape],
+                  shown,
+                )}
+              </span>
+              <Explained reason={removeReason}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-7 aria-disabled:opacity-50"
+                  aria-label={card.remove(number)}
+                  aria-disabled={removeReason !== null}
+                  onClick={() => {
+                    if (removeReason === null) remove(index);
                   }}
-                  options={(["parabolic", "kane"] as const).map((shape) => ({
-                    id: shape,
-                    label: text.shapeShort[shape],
-                    ariaLabel: text.shapes[shape],
-                    ...(shape === "kane" && !kaneOffered && count > 1
-                      ? { hint: text.kaneUnavailable }
-                      : {}),
+                >
+                  <Trash2Icon aria-hidden="true" />
+                </Button>
+              </Explained>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="w-24">
+                <ChoiceGroup
+                  label={text.bandType(number)}
+                  hideLabel
+                  compact
+                  value={type}
+                  onChange={(next) => {
+                    setType(index, next as BandType);
+                  }}
+                  options={(["vb", "cb"] as const).map((option) => ({
+                    id: option,
+                    label: compositionText.types[option],
                     disabled:
-                      shape === "kane"
-                        ? !kaneOffered
-                        : !available.has(modelForBands(1, shape)),
+                      fixedTypes ||
+                      (count === 2 &&
+                        !kane &&
+                        configurationOf(
+                          index === 0 ? option : (types[0] ?? "vb"),
+                          index === 1 ? option : (types[1] ?? "cb"),
+                        ) === null),
                   }))}
                 />
-              )}
-              {count > 1 && (
-                <DegeneracyField
-                  // A new set of bands starts its field from its own value.
-                  key={`${modelId}-${String(valleys[index])}`}
-                  label={`N${SUBSCRIPT_DIGITS[index] ?? String(index + 1)}`}
-                  value={valleys[index] ?? 1}
+              </div>
+              <div className="w-28">
+                <ChoiceGroup
+                  label={text.bandShape(number)}
+                  hideLabel
+                  compact
+                  value={shape}
+                  onChange={(next) => {
+                    setShape(index, next as BandShape);
+                  }}
+                  options={(["parabolic", "kane"] as const).map((option) => ({
+                    id: option,
+                    label: text.shapeShort[option],
+                    ariaLabel: text.shapes[option],
+                    ...(option === "kane" && !kaneOffered && count > 1
+                      ? {
+                          hint:
+                            count >= MAX_BANDS
+                              ? text.kaneThreeBands
+                              : text.kaneUnavailable,
+                        }
+                      : {}),
+                    disabled:
+                      option === "kane"
+                        ? !kaneOffered
+                        : count === 1 &&
+                          !available.has(modelForBands(1, option)),
+                  }))}
+                />
+              </div>
+              {shown !== null && (
+                <ValleyStepper
+                  band={number}
+                  value={shown}
                   invalid={invalid[index] === true}
                   errorId={errorId}
-                  compact
                   onInvalidChange={(next) => {
                     setInvalid((current) =>
                       current.map((value, at) => (at === index ? next : value)),
@@ -706,41 +916,64 @@ function BandRows({
                 />
               )}
             </div>
-          ))}
-        </div>
-        <div className="flex items-center justify-between">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={
-              count >= 3 ||
-              !available.has(modelForBands(count + 1, "parabolic"))
-            }
-            onClick={addBand}
-          >
-            <PlusIcon aria-hidden="true" />
-            {text.addBand}
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={count <= 1}
-            onClick={removeBand}
-          >
-            {text.removeBand}
-          </Button>
-        </div>
-        {invalid.some(Boolean) && (
-          <span id={errorId} role="alert" className="text-xs text-destructive">
-            {count === 2 && !kane
-              ? text.degeneracyInvalid
-              : compositionText.valleysInvalid}
-          </span>
-        )}
-      </div>
-    </Group>
+            {shape === "kane" && (
+              <p className="m-0 rounded-md bg-violet-50 px-2 py-1 text-xs text-violet-900">
+                <Subscripted text={card.kaneNote} />
+              </p>
+            )}
+          </section>
+        );
+      })}
+      {invalid.some(Boolean) && (
+        <span id={errorId} role="alert" className="text-xs text-destructive">
+          {count === 2 && !kane
+            ? text.degeneracyInvalid
+            : compositionText.valleysInvalid}
+        </span>
+      )}
+      <Explained reason={addReason}>
+        <Button
+          type="button"
+          variant="outline"
+          className="h-9 w-full border-dashed bg-muted/50 aria-disabled:opacity-50"
+          aria-disabled={addReason !== null}
+          onClick={() => {
+            if (addReason === null) addOne();
+          }}
+        >
+          <PlusIcon aria-hidden="true" />
+          {text.addBand}
+        </Button>
+      </Explained>
+      <AlertDialog
+        open={pending !== null}
+        onOpenChange={(open) => {
+          if (!open) setPending(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {card.newReference.title(pending?.band ?? 1)}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {card.newReference.description(pending?.edit.newReference ?? 2)}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{card.newReference.cancel}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (pending !== null) apply(pending.edit);
+                setPending(null);
+              }}
+            >
+              {card.newReference.confirm}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
   );
 }
 
@@ -793,8 +1026,14 @@ function ModelControls({ models }: { models: readonly ModelDescription[] }) {
 
   return (
     <div className="mt-3 flex flex-col gap-4">
-      <BandRows models={models} switchTo={switchTo} />
+      <BandCards models={models} switchTo={switchTo} />
       {offersExplicitDpb(model) && <ExplicitDpbControls />}
+
+      <div className="border-t pt-3">
+        <h3 className="m-0 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+          {text.bandCard.fitSettings}
+        </h3>
+      </div>
 
       <div className="flex flex-col gap-1.5">
         <ChoiceGroup
@@ -891,9 +1130,12 @@ export function ModelPanel() {
       title={text.title}
       action={
         selected !== null && (
-          <span className="text-[13px] font-semibold text-muted-foreground">
+          <Badge
+            variant="outline"
+            className="rounded-full font-mono text-xs text-foreground"
+          >
             {modelLabel(selected, selectedBands)}
-          </span>
+          </Badge>
         )
       }
     >
