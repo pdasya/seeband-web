@@ -38,7 +38,12 @@ export function FitPage() {
           {/* Side by side and of one size where both fit, one under the other where they do not. */}
           <div className="grid grid-cols-[repeat(auto-fit,minmax(294px,1fr))] gap-3">
             <ParametersPanel
-              liveIssues={live.measured.result?.known_issues ?? []}
+              liveIssues={
+                // Only an answer to the values on screen says what they leave undetermined.
+                live.measured.busy || live.measured.stale === true
+                  ? []
+                  : (live.measured.result?.known_issues ?? [])
+              }
             />
             <ModelPanel />
           </div>

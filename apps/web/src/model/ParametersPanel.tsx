@@ -91,7 +91,10 @@ function ParameterControl({
   held?: { value: boolean; onChange: (held: boolean) => void } | undefined;
   /** Where the model has a finite chemical potential, when that limits this control. */
   limit?: string | null | undefined;
-  /** What the current values leave undetermined about this parameter. */
+  /**
+   * What the current values leave undetermined about this parameter: null for none yet, and
+   * undefined for a parameter that never has one.
+   */
   cue?: string | null | undefined;
 }) {
   const id = useId();
@@ -299,12 +302,15 @@ function ParameterControl({
           <Subscripted text={limit} />
         </p>
       )}
-      <p
-        role="status"
-        className="m-0 text-xs text-muted-foreground empty:hidden"
-      >
-        {cue != null && <Subscripted text={cue} />}
-      </p>
+      {/* Mounted only for a field that can have a cue, so that it is announced when it fills. */}
+      {cue !== undefined && (
+        <p
+          role="status"
+          className="m-0 text-xs text-muted-foreground empty:hidden"
+        >
+          {cue !== null && <Subscripted text={cue} />}
+        </p>
+      )}
       {invalid && (
         <span id={errorId} role="alert" className="text-xs text-destructive">
           <Subscripted
@@ -366,10 +372,12 @@ function unitOf({ display_unit: unit }: ParameterDescription): string {
   return unit === "K" || unit === "eV" ? unit : "";
 }
 
-/** The parameters of the chosen fit mode. All of them come from its description. */
 // The known issues of a live calculation that put E_F in a gap between bands of both types, where
 // every E_F gives the same curves: DPB's, and that of three bands and of Kane + parabolic.
-const FERMI_IN_GAP = ["fermi_energy_in_gap", "three_band_fermi_energy_in_gap"];
+export const FERMI_IN_GAP = [
+  "fermi_energy_in_gap",
+  "three_band_fermi_energy_in_gap",
+];
 
 /** Whether only Seebeck data fit a model of two or three bands, which can leave them undetermined. */
 export function multibandSeebeckOnly(mode: {
@@ -383,10 +391,14 @@ export function multibandSeebeckOnly(mode: {
   );
 }
 
+/** The parameters of the chosen fit mode. All of them come from its description. */
 export function ParametersPanel({
   liveIssues = [],
 }: {
-  /** The known issues of the live curves of the values on screen. */
+  /**
+   * The known issues of the live curves, only while they answer the values on screen: none while
+   * a newer request is on its way or the last one failed.
+   */
   liveIssues?: readonly string[];
 } = {}) {
   const { data } = useModels();
@@ -472,12 +484,11 @@ export function ParametersPanel({
               }
               limit={parameter.name === "fermi_energy" ? fermiLimit : null}
               cue={
-                parameter.name === "fermi_energy" &&
-                mode !== undefined &&
-                multibandSeebeckOnly(mode) &&
-                liveIssues.some((id) => FERMI_IN_GAP.includes(id))
-                  ? text.fermiInGap
-                  : null
+                parameter.name !== "fermi_energy" || !multibandSeebeckOnly(mode)
+                  ? undefined
+                  : liveIssues.some((id) => FERMI_IN_GAP.includes(id))
+                    ? text.fermiInGap
+                    : null
               }
               onChange={(value) => {
                 setParameter(mode.id, parameter.name, value);
