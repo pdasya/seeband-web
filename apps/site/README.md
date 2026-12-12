@@ -10,12 +10,12 @@ pnpm --filter @seeband/site test      # builds the site and checks its output
 pnpm --filter @seeband/site serve     # builds it and previews it on port 4321, for the app's dev:all
 ```
 
-| Path             | Holds                                                                                       |
-| ---------------- | ------------------------------------------------------------------------------------------- |
-| `src/strings.ts` | every string the site shows                                                                 |
-| `src/layouts`    | `Base.astro`, with the shared header and footer; `Prose.astro` for formulas                 |
+| Path             | Holds                                                                                 |
+| ---------------- | ------------------------------------------------------------------------------------- |
+| `src/strings.ts` | every string the site shows                                                           |
+| `src/layouts`    | `Base.astro`, with the shared header and footer; `Prose.astro` for formulas           |
 | `src/pages`      | one file per page; `conventions.mdx` and `guide.mdx` (MDX), `changelog.md` (Markdown) |
-| `markdown.mjs`   | remark-math and rehype-katex, which render formulas when the site is built                  |
+| `markdown.mjs`   | remark-math and rehype-katex, which render formulas when the site is built            |
 
 **English only for now**, at `/`. Another language would get its own routes, and the shared header's language switch would then need to link to the page in that language, as a static page cannot read the language cookie.
 

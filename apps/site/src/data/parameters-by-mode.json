@@ -1,7 +1,11 @@
 [
   {
     "model": "spb",
-    "modes": ["spb_s", "spb_s_rho", "spb_s_rho_rh"],
+    "modes": [
+      "spb_s",
+      "spb_s_rho",
+      "spb_s_rho_rh"
+    ],
     "rows": [
       {
         "name": "band_mass",
@@ -61,21 +65,33 @@
           [
             {
               "state": "fit",
-              "scattering": ["acPh", "acPhDis", "ionized"]
+              "scattering": [
+                "acPh",
+                "acPhDis",
+                "ionized"
+              ]
             },
             {
               "state": "hidden",
-              "scattering": ["dis"]
+              "scattering": [
+                "dis"
+              ]
             }
           ],
           [
             {
               "state": "fit",
-              "scattering": ["acPh", "acPhDis", "ionized"]
+              "scattering": [
+                "acPh",
+                "acPhDis",
+                "ionized"
+              ]
             },
             {
               "state": "hidden",
-              "scattering": ["dis"]
+              "scattering": [
+                "dis"
+              ]
             }
           ]
         ]
@@ -92,21 +108,33 @@
           [
             {
               "state": "hidden",
-              "scattering": ["acPh", "acPhDis", "ionized"]
+              "scattering": [
+                "acPh",
+                "acPhDis",
+                "ionized"
+              ]
             },
             {
               "state": "fit",
-              "scattering": ["dis"]
+              "scattering": [
+                "dis"
+              ]
             }
           ],
           [
             {
               "state": "hidden",
-              "scattering": ["acPh", "acPhDis", "ionized"]
+              "scattering": [
+                "acPh",
+                "acPhDis",
+                "ionized"
+              ]
             },
             {
               "state": "fit",
-              "scattering": ["dis"]
+              "scattering": [
+                "dis"
+              ]
             }
           ]
         ]
@@ -123,21 +151,33 @@
           [
             {
               "state": "hidden",
-              "scattering": ["acPh", "dis", "ionized"]
+              "scattering": [
+                "acPh",
+                "dis",
+                "ionized"
+              ]
             },
             {
               "state": "fit",
-              "scattering": ["acPhDis"]
+              "scattering": [
+                "acPhDis"
+              ]
             }
           ],
           [
             {
               "state": "hidden",
-              "scattering": ["acPh", "dis", "ionized"]
+              "scattering": [
+                "acPh",
+                "dis",
+                "ionized"
+              ]
             },
             {
               "state": "fit",
-              "scattering": ["acPhDis"]
+              "scattering": [
+                "acPhDis"
+              ]
             }
           ]
         ]
@@ -146,7 +186,11 @@
   },
   {
     "model": "dpb",
-    "modes": ["dpb_s", "dpb_s_rho", "dpb_s_rho_rh"],
+    "modes": [
+      "dpb_s",
+      "dpb_s_rho",
+      "dpb_s_rho_rh"
+    ],
     "rows": [
       {
         "name": "mass_ratio",
@@ -246,31 +290,49 @@
           [
             {
               "state": "hidden",
-              "scattering": ["acPh", "dis", "acPhDis"]
+              "scattering": [
+                "acPh",
+                "dis",
+                "acPhDis"
+              ]
             },
             {
               "state": "manual",
-              "scattering": ["ionized"]
+              "scattering": [
+                "ionized"
+              ]
             }
           ],
           [
             {
               "state": "fit",
-              "scattering": ["acPh", "acPhDis", "ionized"]
+              "scattering": [
+                "acPh",
+                "acPhDis",
+                "ionized"
+              ]
             },
             {
               "state": "hidden",
-              "scattering": ["dis"]
+              "scattering": [
+                "dis"
+              ]
             }
           ],
           [
             {
               "state": "fit",
-              "scattering": ["acPh", "acPhDis", "ionized"]
+              "scattering": [
+                "acPh",
+                "acPhDis",
+                "ionized"
+              ]
             },
             {
               "state": "hidden",
-              "scattering": ["dis"]
+              "scattering": [
+                "dis"
+              ]
             }
           ]
         ]
@@ -287,21 +349,33 @@
           [
             {
               "state": "fit",
-              "scattering": ["acPh", "acPhDis", "ionized"]
+              "scattering": [
+                "acPh",
+                "acPhDis",
+                "ionized"
+              ]
             },
             {
               "state": "hidden",
-              "scattering": ["dis"]
+              "scattering": [
+                "dis"
+              ]
             }
           ],
           [
             {
               "state": "fit",
-              "scattering": ["acPh", "acPhDis", "ionized"]
+              "scattering": [
+                "acPh",
+                "acPhDis",
+                "ionized"
+              ]
             },
             {
               "state": "hidden",
-              "scattering": ["dis"]
+              "scattering": [
+                "dis"
+              ]
             }
           ]
         ]
@@ -318,21 +392,33 @@
           [
             {
               "state": "hidden",
-              "scattering": ["acPh", "acPhDis", "ionized"]
+              "scattering": [
+                "acPh",
+                "acPhDis",
+                "ionized"
+              ]
             },
             {
               "state": "fit",
-              "scattering": ["dis"]
+              "scattering": [
+                "dis"
+              ]
             }
           ],
           [
             {
               "state": "hidden",
-              "scattering": ["acPh", "acPhDis", "ionized"]
+              "scattering": [
+                "acPh",
+                "acPhDis",
+                "ionized"
+              ]
             },
             {
               "state": "fit",
-              "scattering": ["dis"]
+              "scattering": [
+                "dis"
+              ]
             }
           ]
         ]
@@ -349,21 +435,33 @@
           [
             {
               "state": "hidden",
-              "scattering": ["acPh", "acPhDis", "ionized"]
+              "scattering": [
+                "acPh",
+                "acPhDis",
+                "ionized"
+              ]
             },
             {
               "state": "fit",
-              "scattering": ["dis"]
+              "scattering": [
+                "dis"
+              ]
             }
           ],
           [
             {
               "state": "hidden",
-              "scattering": ["acPh", "acPhDis", "ionized"]
+              "scattering": [
+                "acPh",
+                "acPhDis",
+                "ionized"
+              ]
             },
             {
               "state": "fit",
-              "scattering": ["dis"]
+              "scattering": [
+                "dis"
+              ]
             }
           ]
         ]
@@ -380,21 +478,33 @@
           [
             {
               "state": "hidden",
-              "scattering": ["acPh", "dis", "ionized"]
+              "scattering": [
+                "acPh",
+                "dis",
+                "ionized"
+              ]
             },
             {
               "state": "fit",
-              "scattering": ["acPhDis"]
+              "scattering": [
+                "acPhDis"
+              ]
             }
           ],
           [
             {
               "state": "hidden",
-              "scattering": ["acPh", "dis", "ionized"]
+              "scattering": [
+                "acPh",
+                "dis",
+                "ionized"
+              ]
             },
             {
               "state": "fit",
-              "scattering": ["acPhDis"]
+              "scattering": [
+                "acPhDis"
+              ]
             }
           ]
         ]
@@ -411,21 +521,33 @@
           [
             {
               "state": "hidden",
-              "scattering": ["acPh", "dis", "ionized"]
+              "scattering": [
+                "acPh",
+                "dis",
+                "ionized"
+              ]
             },
             {
               "state": "fit",
-              "scattering": ["acPhDis"]
+              "scattering": [
+                "acPhDis"
+              ]
             }
           ],
           [
             {
               "state": "hidden",
-              "scattering": ["acPh", "dis", "ionized"]
+              "scattering": [
+                "acPh",
+                "dis",
+                "ionized"
+              ]
             },
             {
               "state": "fit",
-              "scattering": ["acPhDis"]
+              "scattering": [
+                "acPhDis"
+              ]
             }
           ]
         ]
@@ -434,7 +556,11 @@
   },
   {
     "model": "tpb",
-    "modes": ["tpb_s", "tpb_s_rho", "tpb_s_rho_rh"],
+    "modes": [
+      "tpb_s",
+      "tpb_s_rho",
+      "tpb_s_rho_rh"
+    ],
     "rows": [
       {
         "name": "fermi_energy",
@@ -626,31 +752,49 @@
           [
             {
               "state": "hidden",
-              "scattering": ["acPh", "dis", "ionized"]
+              "scattering": [
+                "acPh",
+                "dis",
+                "ionized"
+              ]
             },
             {
               "state": "manual",
-              "scattering": ["acPhDis"]
+              "scattering": [
+                "acPhDis"
+              ]
             }
           ],
           [
             {
               "state": "hidden",
-              "scattering": ["acPh", "dis", "ionized"]
+              "scattering": [
+                "acPh",
+                "dis",
+                "ionized"
+              ]
             },
             {
               "state": "fit",
-              "scattering": ["acPhDis"]
+              "scattering": [
+                "acPhDis"
+              ]
             }
           ],
           [
             {
               "state": "hidden",
-              "scattering": ["acPh", "dis", "ionized"]
+              "scattering": [
+                "acPh",
+                "dis",
+                "ionized"
+              ]
             },
             {
               "state": "fit",
-              "scattering": ["acPhDis"]
+              "scattering": [
+                "acPhDis"
+              ]
             }
           ]
         ]
@@ -661,31 +805,49 @@
           [
             {
               "state": "hidden",
-              "scattering": ["acPh", "dis", "ionized"]
+              "scattering": [
+                "acPh",
+                "dis",
+                "ionized"
+              ]
             },
             {
               "state": "manual",
-              "scattering": ["acPhDis"]
+              "scattering": [
+                "acPhDis"
+              ]
             }
           ],
           [
             {
               "state": "hidden",
-              "scattering": ["acPh", "dis", "ionized"]
+              "scattering": [
+                "acPh",
+                "dis",
+                "ionized"
+              ]
             },
             {
               "state": "fit",
-              "scattering": ["acPhDis"]
+              "scattering": [
+                "acPhDis"
+              ]
             }
           ],
           [
             {
               "state": "hidden",
-              "scattering": ["acPh", "dis", "ionized"]
+              "scattering": [
+                "acPh",
+                "dis",
+                "ionized"
+              ]
             },
             {
               "state": "fit",
-              "scattering": ["acPhDis"]
+              "scattering": [
+                "acPhDis"
+              ]
             }
           ]
         ]
@@ -696,31 +858,49 @@
           [
             {
               "state": "hidden",
-              "scattering": ["acPh", "dis", "ionized"]
+              "scattering": [
+                "acPh",
+                "dis",
+                "ionized"
+              ]
             },
             {
               "state": "manual",
-              "scattering": ["acPhDis"]
+              "scattering": [
+                "acPhDis"
+              ]
             }
           ],
           [
             {
               "state": "hidden",
-              "scattering": ["acPh", "dis", "ionized"]
+              "scattering": [
+                "acPh",
+                "dis",
+                "ionized"
+              ]
             },
             {
               "state": "fit",
-              "scattering": ["acPhDis"]
+              "scattering": [
+                "acPhDis"
+              ]
             }
           ],
           [
             {
               "state": "hidden",
-              "scattering": ["acPh", "dis", "ionized"]
+              "scattering": [
+                "acPh",
+                "dis",
+                "ionized"
+              ]
             },
             {
               "state": "fit",
-              "scattering": ["acPhDis"]
+              "scattering": [
+                "acPhDis"
+              ]
             }
           ]
         ]
@@ -737,21 +917,33 @@
           [
             {
               "state": "fit",
-              "scattering": ["acPh", "acPhDis", "ionized"]
+              "scattering": [
+                "acPh",
+                "acPhDis",
+                "ionized"
+              ]
             },
             {
               "state": "hidden",
-              "scattering": ["dis"]
+              "scattering": [
+                "dis"
+              ]
             }
           ],
           [
             {
               "state": "fit",
-              "scattering": ["acPh", "acPhDis", "ionized"]
+              "scattering": [
+                "acPh",
+                "acPhDis",
+                "ionized"
+              ]
             },
             {
               "state": "hidden",
-              "scattering": ["dis"]
+              "scattering": [
+                "dis"
+              ]
             }
           ]
         ]
@@ -768,21 +960,33 @@
           [
             {
               "state": "hidden",
-              "scattering": ["acPh", "acPhDis", "ionized"]
+              "scattering": [
+                "acPh",
+                "acPhDis",
+                "ionized"
+              ]
             },
             {
               "state": "fit",
-              "scattering": ["dis"]
+              "scattering": [
+                "dis"
+              ]
             }
           ],
           [
             {
               "state": "hidden",
-              "scattering": ["acPh", "acPhDis", "ionized"]
+              "scattering": [
+                "acPh",
+                "acPhDis",
+                "ionized"
+              ]
             },
             {
               "state": "fit",
-              "scattering": ["dis"]
+              "scattering": [
+                "dis"
+              ]
             }
           ]
         ]
@@ -791,7 +995,11 @@
   },
   {
     "model": "skb",
-    "modes": ["skb_s", "skb_s_rho", "skb_s_rho_rh"],
+    "modes": [
+      "skb_s",
+      "skb_s_rho",
+      "skb_s_rho_rh"
+    ],
     "rows": [
       {
         "name": "band_mass",
@@ -889,7 +1097,11 @@
   },
   {
     "model": "kpb",
-    "modes": ["kpb_s", "kpb_s_rho", "kpb_s_rho_rh"],
+    "modes": [
+      "kpb_s",
+      "kpb_s_rho",
+      "kpb_s_rho_rh"
+    ],
     "rows": [
       {
         "name": "fermi_energy",
