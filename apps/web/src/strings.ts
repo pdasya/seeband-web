@@ -142,10 +142,6 @@ export const STRINGS = {
     setByMode: (symbol: string) => `${symbol}: set manually in this mode`,
     setByModeHint:
       "Set manually in this mode: this fit mode does not fit it and uses the value you set. Where it still enters the model, the result depends on that value. A mode with more data may fit it.",
-    carried: (symbols: string, model: string) =>
-      `${symbols} taken from ${model}, with any bounds and holds.`,
-    fermiReference:
-      "E_F counts from the band edge in SPB and SKB and from the top of band 1 in DPB, so check it.",
     about: (symbol: string) => `About ${symbol}`,
     // The admissible E_F of two bands of one type, rounded inward to 4 digits, with its unit.
     fermiBelow: (value: string) =>
@@ -238,6 +234,15 @@ export const STRINGS = {
       kpbKaneSecond: "SPB + SKB",
       tpb: "TPB",
     },
+    // What each abbreviation stands for, on the Model badge's tooltip.
+    modelNames: {
+      spb: "Single parabolic band",
+      skb: "Single Kane band",
+      dpb: "Double parabolic band",
+      kpb: "Single Kane band + single parabolic band",
+      kpbKaneSecond: "Single parabolic band + single Kane band",
+      tpb: "Triple parabolic band",
+    },
     bandRows: "Bands",
     bandType: (band: number) => `Band ${String(band)} type`,
     bandShape: (band: number) => `Band ${String(band)} dispersion`,
@@ -273,12 +278,12 @@ export const STRINGS = {
       acPhDis: "Acoustic phonons + alloy disorder (acPhDis)",
       ionized: "Ionized impurities",
     },
-    // In the Model block's narrow select: the short name, then what it means.
+    // In the Model block's select: the mechanisms by name, without their abbreviations.
     scatteringOptions: {
-      acPh: "acPh · acoustic phonons",
-      dis: "dis · alloy disorder",
-      acPhDis: "acPhDis · both",
-      ionized: "ionized · ionized impurities",
+      acPh: "Acoustic phonons",
+      dis: "Alloy disorder",
+      acPhDis: "Acoustic phonons + alloy disorder",
+      ionized: "Ionized impurities",
     },
     disabledReason: "not available until a known error is fixed.",
     disabledReasons: {},
@@ -287,7 +292,6 @@ export const STRINGS = {
     degeneracyInvalid:
       "N₁ and N₂ must be positive integers. The last valid value stays in use.",
     range: "Fit range, K",
-    rangeShort: "T, K",
     rangeMin: "T min, K",
     rangeMax: "T max, K",
     rangeInvalid:

@@ -62,6 +62,7 @@ import {
 import {
   firstModel,
   modelLabel,
+  modelName,
   offersExplicitDpb,
   fitModeOf,
   settingsFor,
@@ -100,7 +101,7 @@ function disabledReason(mode: FitModeDescription): string {
   return (issue && known[issue.message_key]) ?? text.disabledReason;
 }
 
-/** A scattering choice with its short name first, as narrow as the select is. */
+/** A scattering choice as the Model block's select names it. */
 function scatteringOption(id: string): string {
   const known: Record<string, string> = text.scatteringOptions;
   return known[id] ?? scatteringLabel(id);
@@ -378,13 +379,10 @@ function FitRangeFields({
     }
   };
   return (
-    <div className="flex flex-col gap-1">
-      <div className="flex items-center gap-1.5">
-        <span className="text-[13px] whitespace-nowrap text-muted-foreground">
-          {text.rangeShort}
-        </span>
+    <Group label={text.range}>
+      <div className="grid grid-cols-2 gap-3">
         <Input
-          className="h-8 min-w-0 flex-1 px-2 text-[13px]"
+          className="h-8 px-2 text-[13px]"
           inputMode="decimal"
           autoComplete="off"
           aria-describedby={invalid ? errorId : undefined}
@@ -398,11 +396,8 @@ function FitRangeFields({
           onBlur={commit}
           onKeyDown={commitOnEnter}
         />
-        <span aria-hidden="true" className="text-[13px] text-muted-foreground">
-          –
-        </span>
         <Input
-          className="h-8 min-w-0 flex-1 px-2 text-[13px]"
+          className="h-8 px-2 text-[13px]"
           inputMode="decimal"
           autoComplete="off"
           aria-describedby={invalid ? errorId : undefined}
@@ -422,7 +417,7 @@ function FitRangeFields({
           {text.rangeInvalid}
         </span>
       )}
-    </div>
+    </Group>
   );
 }
 
@@ -1079,11 +1074,10 @@ function ModelControls({ models }: { models: readonly ModelDescription[] }) {
       <BandCards models={models} switchTo={switchTo} />
       {offersExplicitDpb(model) && <ExplicitDpbControls />}
 
-      {/* The fit settings, whose controls name themselves. */}
-      <div className="flex flex-col gap-2 border-t pt-2">
+      {/* The fit settings, each under its name. */}
+      <div className="flex flex-col gap-3 border-t pt-3">
         <ChoiceGroup
           label={text.fitMode}
-          hideLabel
           segmented
           value={mode?.id ?? null}
           onChange={(id) => {
@@ -1114,26 +1108,28 @@ function ModelControls({ models }: { models: readonly ModelDescription[] }) {
         ))}
 
         {mode !== undefined && mode.scattering.length > 0 && (
-          <Select
-            value={selection.scattering ?? ""}
-            onValueChange={(scattering) => {
-              setSelection({ scattering });
-            }}
-          >
-            <SelectTrigger
-              className="h-8 w-full text-[13px]"
-              aria-label={text.scattering}
+          <Group label={text.scattering}>
+            <Select
+              value={selection.scattering ?? ""}
+              onValueChange={(scattering) => {
+                setSelection({ scattering });
+              }}
             >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {mode.scattering.map((id) => (
-                <SelectItem key={id} value={id} className="text-[13px]">
-                  {scatteringOption(id)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+              <SelectTrigger
+                className="h-8 w-full text-[13px]"
+                aria-label={text.scattering}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {mode.scattering.map((id) => (
+                  <SelectItem key={id} value={id} className="text-[13px]">
+                    {scatteringOption(id)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Group>
         )}
 
         <FitRangeFields
@@ -1145,6 +1141,29 @@ function ModelControls({ models }: { models: readonly ModelDescription[] }) {
         />
       </div>
     </div>
+  );
+}
+
+/**
+ * The model the bands make, by its abbreviation; hover or focus says what it stands for, which a
+ * screen reader hears as its description.
+ */
+function ModelBadge({ label, name }: { label: string; name: string | null }) {
+  const badge = (
+    <Badge
+      variant="outline"
+      tabIndex={name === null ? undefined : 0}
+      className="rounded-full font-mono text-xs text-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+    >
+      {label}
+    </Badge>
+  );
+  if (name === null) return badge;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{badge}</TooltipTrigger>
+      <TooltipContent>{name}</TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -1179,12 +1198,10 @@ export function ModelPanel() {
       title={text.title}
       action={
         selected !== null && (
-          <Badge
-            variant="outline"
-            className="rounded-full font-mono text-xs text-foreground"
-          >
-            {modelLabel(selected, selectedBands)}
-          </Badge>
+          <ModelBadge
+            label={modelLabel(selected, selectedBands)}
+            name={modelName(selected, selectedBands)}
+          />
         )
       }
     >
