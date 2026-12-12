@@ -75,7 +75,7 @@ test("has its pages in English, as static HTML", () => {
   }
   assert.match(
     page("index.html"),
-    /<h1>Parabolic band models for transport measurements<\/h1>/,
+    /<h1>Band models for transport measurements<\/h1>/,
   );
   assert.match(page("index.html"), /<link rel="icon" href="\/favicon.svg"/);
   assert.match(page("index.html"), /<link rel="icon" href="\/favicon.ico"/);
