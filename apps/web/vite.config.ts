@@ -28,7 +28,7 @@ const siteProxy =
         [
           "^/$",
           "^/conventions(/|$)",
-          "^/results-changed(/|$)",
+          "^/changelog(/|$)",
           "^/guide(/|$)",
           "^/examples(/|$)",
           "^/_astro/",

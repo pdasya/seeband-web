@@ -142,7 +142,7 @@ test("a symbol's index is drawn lowered in text, and is plain in a name", () => 
   for (const path of [
     "index.html",
     "guide/index.html",
-    "results-changed/index.html",
+    "changelog/index.html",
     "examples/awi32/index.html",
     "examples/si-p/index.html",
   ]) {
@@ -176,7 +176,7 @@ test("the overview says where data go, and promises only what the app does", () 
   );
   assert.doesNotMatch(text, /Schematic, not to scale/);
   assert.match(main, /href="\/fit\?demo=1"/);
-  assert.match(main, /href="\/results-changed\/"/);
+  assert.match(main, /href="\/changelog\/"/);
 });
 
 test("the overview's structure holds together", () => {
@@ -196,7 +196,7 @@ test("the overview's structure holds together", () => {
   assert.match(html, /class="table-scroll"[^>]*tabindex="0"/);
 });
 
-test("has the Conventions and results-changed pages, linked from the header", () => {
+test("has the Conventions and changelog pages, linked from the header", () => {
   for (const path of ["index.html", "conventions/index.html"]) {
     assert.match(
       page(path),
@@ -214,10 +214,13 @@ test("has the Conventions and results-changed pages, linked from the header", ()
     conventions,
     /<h2[^>]*>Thermal conductivity and Lorenz number<\/h2>/,
   );
-  assert.match(conventions, /href="\/results-changed\/"/);
-  assert.match(page("results-changed/index.html"), /<table>/);
+  // The changelog starts with the first release; the prototype's are not in it.
+  assert.match(
+    textOf(mainOf(page("changelog/index.html"))),
+    /No releases yet\./,
+  );
   // Links into the repository go to GitHub, as relative paths do not exist on the site.
-  for (const path of ["conventions/index.html", "results-changed/index.html"]) {
+  for (const path of ["conventions/index.html"]) {
     assert.doesNotMatch(page(path), /href="\.\.?\//, path);
     assert.match(
       page(path),
