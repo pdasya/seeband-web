@@ -1,6 +1,6 @@
 import { rmseIssueText } from "@/model/calcIssues";
 import { AlertCircleIcon } from "lucide-react";
-import { useCallback, useId, useMemo } from "react";
+import { useId, useMemo } from "react";
 
 import type { ApiError } from "@/api/errors";
 import { carrierValidationMessage } from "@/model/explicitDpb";
@@ -188,21 +188,6 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
   const fitRange = useMemo((): ChartFitRange | null => {
     return minK === null || maxK === null ? null : { minK, maxK };
   }, [minK, maxK]);
-  // An end of the fit range dragged on a chart of temperature sets it, as the Model block's fields do.
-  const setSelection = useSessionStore((state) => state.setSelection);
-  const onFitRange = useCallback(
-    (draggedMin?: number, draggedMax?: number) => {
-      if (minK === null || maxK === null) return;
-      const ends = [draggedMin ?? minK, draggedMax ?? maxK].map((value) =>
-        Math.max(1, Math.round(value)),
-      );
-      const low = Math.min(...ends);
-      const high = Math.max(...ends);
-      if (high > low && (low !== minK || high !== maxK))
-        setSelection({ minTemperatureK: low, maxTemperatureK: high });
-    },
-    [minK, maxK, setSelection],
-  );
 
   // Only what this chart draws. An RMSE has its own note, and other curves end with their chart.
   const usesMeasured =
@@ -319,7 +304,6 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
         xAxisSpan={view.xAxis?.span ?? null}
         yAxisTitle={view.yAxisTitle}
         yLimit={view.yLimit ?? null}
-        onFitRange={view.xAxis === undefined ? onFitRange : undefined}
         description={view.description}
         failedText={text.failed}
         beyondFitRange={beyondFitRange(fitRange)}

@@ -631,9 +631,6 @@ export const STRINGS = {
     },
   },
   chart: {
-    // The fit range's ends on a chart of temperature, to drag or move with the arrow keys.
-    fitRangeStart: "Fit range start, K",
-    fitRangeEnd: "Fit range end, K",
     temperatureAxis: "T, K",
     failed: "The chart could not be shown. Try reloading the page.",
     // The model curve beyond the fit range, which was not fitted there (#353).

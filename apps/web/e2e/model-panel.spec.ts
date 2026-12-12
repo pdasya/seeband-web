@@ -640,37 +640,3 @@ test("N steps with − and + between 1 and 64", async ({ page }) => {
   await less.click();
   await expect(valleys).toHaveValue("2");
 });
-
-test("the fit range's ends on a chart set it, and follow its fields", async ({
-  page,
-}) => {
-  await open(page);
-  const end = page.getByRole("slider", { name: "Fit range end, K" }).first();
-  const start = page
-    .getByRole("slider", { name: "Fit range start, K" })
-    .first();
-  await expect(end).toHaveAttribute("aria-valuenow", "800");
-
-  // Dragged left, the end sets T max where it is let go.
-  const box = await end.boundingBox();
-  if (box === null) throw new Error("no handle");
-  const y = box.y + box.height / 2;
-  await page.mouse.move(box.x + box.width / 2, y);
-  await page.mouse.down();
-  await page.mouse.move(box.x - 80, y, { steps: 8 });
-  await page.mouse.up();
-  const max = Number(await page.getByLabel("T max, K").inputValue());
-  expect(max).toBeLessThan(800);
-  expect(max).toBeGreaterThan(50);
-
-  // By keyboard: 10 K a step, 50 K with Shift.
-  await start.focus();
-  await page.keyboard.press("ArrowRight");
-  await page.keyboard.press("Shift+ArrowRight");
-  await expect(page.getByLabel("T min, K")).toHaveValue("110");
-
-  // A range typed in the Model block moves the ends.
-  await page.getByLabel("T max, K").fill("600");
-  await page.getByLabel("T max, K").press("Enter");
-  await expect(end).toHaveAttribute("aria-valuenow", "600");
-});
