@@ -46,6 +46,8 @@ export interface FigureInput {
   /** False for an axis with a title only: no values, units or tick marks. */
   xAxisScale?: boolean | undefined;
   yAxisTitle: string;
+  /** A logarithmic y axis: values that are not positive leave a gap. */
+  yAxisLog?: boolean | undefined;
   /** For an axis that is not temperature: its span, once known. */
   xAxisSpan?: readonly [number, number] | null | undefined;
   /** Added to a curve's name where it lies beyond the fit range, as its hover text. */
@@ -162,6 +164,28 @@ function yAxisTicks(
     dtick: step,
     tick0: 0,
   };
+}
+
+// A log axis spans at most this many decades below its largest value, so that a density that
+// falls towards zero at low temperature does not squeeze the rest into the top of the chart.
+const LOG_AXIS_DECADES = 7;
+
+function logAxisRange(input: FigureInput): { range?: [number, number] } {
+  const positive = input.curves
+    .flatMap((curve) => curve.values)
+    .filter(
+      (value): value is number =>
+        value !== null && Number.isFinite(value) && value > 0,
+    );
+  if (positive.length === 0) return {};
+  const high = Math.log10(Math.max(...positive));
+  const low = Math.max(
+    Math.log10(Math.min(...positive)),
+    high - LOG_AXIS_DECADES,
+  );
+  // Plotly takes a log axis range in decades; a little room above and below the curves.
+  const pad = Math.max((high - low) * 0.05, 0.1);
+  return { range: [low - pad, high + pad] };
 }
 
 function outsideRangeShapes(
@@ -394,7 +418,13 @@ export function buildFigure(
       zeroline: false,
       tickfont: tickFont,
       automargin: true,
-      ...yAxisTicks(input),
+      ...(input.yAxisLog === true
+        ? {
+            type: "log" as const,
+            exponentformat: "power" as const,
+            ...logAxisRange(input),
+          }
+        : yAxisTicks(input)),
     },
     shapes: [
       ...(fitRange === null ? [] : outsideRangeShapes(fitRange, maxK, theme)),

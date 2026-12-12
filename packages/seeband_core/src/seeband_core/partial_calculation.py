@@ -107,6 +107,7 @@ def partial_curve(
         LORENZ_BAND_CURVES,
         LORENZ_CURVE,
         LORENZ_LIMIT_CURVES,
+        THERMAL_BIPOLAR_CURVE,
         THERMAL_SOMMERFELD_CURVE,
         DpbModel,
         SpbModel,
@@ -159,6 +160,8 @@ def partial_curve(
                 if request.kind == "lorenz_number" and isinstance(model, DpbModel)
                 else (LORENZ_CURVE, *LORENZ_LIMIT_CURVES)
                 if request.kind == "lorenz_number"
+                else (*_CURVE_NAMES[request.kind], THERMAL_BIPOLAR_CURVE, THERMAL_SOMMERFELD_CURVE)
+                if request.kind == "thermal_conductivity" and isinstance(model, DpbModel)
                 else (*_CURVE_NAMES[request.kind], THERMAL_SOMMERFELD_CURVE)
                 if request.kind == "thermal_conductivity"
                 else _CURVE_NAMES[request.kind]
