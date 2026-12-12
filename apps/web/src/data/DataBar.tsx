@@ -27,6 +27,28 @@ import { Subscripted } from "@/lib/subscripts";
 
 const { data: text } = STRINGS;
 
+// Whether the Data block is open, as the user left it: a preference of this browser only, never
+// any data.
+const OPEN_KEY = "seeband:data-open";
+
+function storedOpen(): boolean | null {
+  try {
+    const value = localStorage.getItem(OPEN_KEY);
+    return value === null ? null : value === "true";
+  } catch {
+    // Storage can be blocked, as in a private window: the block then opens as it would.
+    return null;
+  }
+}
+
+function storeOpen(open: boolean) {
+  try {
+    localStorage.setItem(OPEN_KEY, String(open));
+  } catch {
+    // Not kept, as above; the block still works.
+  }
+}
+
 /**
  * The data, which fold into one line on Hide once separate files give the fit mode all it needs,
  * and open again when it lacks some. A page opened with complete data starts folded.
@@ -51,7 +73,12 @@ export function DataBar() {
     mode.quantities.every((quantity) => data[quantity] !== undefined) &&
     !QUANTITIES.some((quantity) => hasOpenUnitDoubt(data[quantity]));
 
-  const [open, setOpen] = useState(!complete);
+  // As the user left it last, in this browser; with no choice yet, open unless the data are in.
+  const [open, setOpen] = useState(() => storedOpen() ?? !complete);
+  const choose = (next: boolean) => {
+    setOpen(next);
+    storeOpen(next);
+  };
   // Data a user has just entered stay in view, so the panel folds only on Hide. It opens again as
   // the data stop being complete, as a user then needs them.
   const [wasComplete, setWasComplete] = useState(complete);
@@ -81,7 +108,7 @@ export function DataBar() {
       aria-expanded={open}
       onClick={() => {
         pressed.current = true;
-        setOpen(!open);
+        choose(!open);
       }}
     >
       {open ? text.bar.hide : text.bar.details}
@@ -111,7 +138,7 @@ export function DataBar() {
               onFinish={() => {
                 // As Hide does, so focus lands on Show in the folded row.
                 pressed.current = true;
-                setOpen(false);
+                choose(false);
               }}
             />
           </div>

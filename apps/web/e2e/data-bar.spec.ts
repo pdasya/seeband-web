@@ -160,3 +160,25 @@ test("a single file stays open, as its mapping is what a user checks", async ({
   await expect(heading(page)).toBeVisible();
   await expect(details(page)).toHaveCount(0);
 });
+
+test("the block stays open or folded as it was left, after a reload", async ({
+  page,
+}) => {
+  await serveModels(page);
+  await page.goto("/fit");
+  await hide(page).click();
+  await expect(heading(page)).toBeHidden();
+  await expect(summary(page)).toBeVisible();
+
+  await page.reload();
+  await expect(summary(page)).toBeVisible();
+  await expect(heading(page)).toBeHidden();
+  // Open session stays in the folded row.
+  await expect(
+    summary(page).getByRole("button", { name: "Open session" }),
+  ).toBeVisible();
+
+  await details(page).click();
+  await page.reload();
+  await expect(heading(page)).toBeVisible();
+});
