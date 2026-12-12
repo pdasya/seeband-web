@@ -1,7 +1,7 @@
 import { bands } from "./support/bands";
 import { expect, test, type Page } from "@playwright/test";
 
-import { serveModels } from "./support/models";
+import { CALC, serveModels } from "./support/models";
 
 async function open(page: Page) {
   await serveModels(page);
@@ -413,6 +413,51 @@ test("leaving a field unchanged keeps a result and the exact value", async ({
 
   await slider(page, "Eg").press("ArrowRight");
   await expect.poll(fitStatus).toBe("idle");
+});
+
+test("S alone with two bands cautions above the fields, and says when E_F is in the gap", async ({
+  page,
+}) => {
+  await open(page);
+  // After serveModels' own, so that it answers: the server says E_F is in the gap for E_F at or above 0 K, as for a positive gap.
+  await page.route("**/api/calc", (route) => {
+    const { parameters } = route.request().postDataJSON() as {
+      parameters: Record<string, number>;
+    };
+    return route.fulfill({
+      json: {
+        ...CALC,
+        known_issues:
+          (parameters.fermi_energy ?? -1) >= 0 ? ["fermi_energy_in_gap"] : [],
+      },
+    });
+  });
+  const caution = page.getByText(
+    /^Seebeck data alone can leave several band parameters undetermined\./,
+  );
+  const cue = page.getByText(
+    "With these band edges, every EF inside the gap gives the same curves.",
+  );
+  // S + ρ has data on more than the bands.
+  await expect(caution).toHaveCount(0);
+
+  await choose(page, "S");
+  await expect(caution).toBeVisible();
+  await expect(cue).toHaveCount(0);
+  await field(page, "EF").fill("0,05");
+  await field(page, "EF").blur();
+  await expect(cue).toBeVisible();
+  await field(page, "EF").fill("-0,01");
+  await field(page, "EF").blur();
+  await expect(cue).toHaveCount(0);
+  // The caution stays while a value is held.
+  await page
+    .getByRole("button", { name: "Hold EF at its value in a fit" })
+    .click();
+  await expect(caution).toBeVisible();
+
+  await choose(page, "S + ρ");
+  await expect(caution).toHaveCount(0);
 });
 
 test.describe("on a touch screen", () => {

@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import contract from "../../../../packages/api-client/openapi.json";
 import { apiClient } from "@/api/client";
-import { ParametersPanel } from "@/model/ParametersPanel";
+import { multibandSeebeckOnly, ParametersPanel } from "@/model/ParametersPanel";
 import type { ModelDescription } from "@/model/selection";
 import { useSessionStore } from "@/session/store";
 
@@ -106,7 +106,10 @@ test("ionized S-only structural B stays editable, with a closed lock set by the 
 const note = (pattern: RegExp) => (_: string, element: Element | null) =>
   element?.tagName === "P" && pattern.test(element.textContent ?? "");
 
-function explicitPanel(bandConfiguration: "vb_vb" | "vb_cb" | "cb_cb") {
+function explicitPanel(
+  bandConfiguration: "vb_vb" | "vb_cb" | "cb_cb",
+  liveIssues: readonly string[] = [],
+) {
   assert(MODELS);
   const source = (MODELS.models as ModelDescription[]).find(
     (model) => model.id === "dpb",
@@ -155,10 +158,50 @@ function explicitPanel(bandConfiguration: "vb_vb" | "vb_cb" | "cb_cb") {
   });
   render(
     <QueryClientProvider client={query}>
-      <ParametersPanel />
+      <ParametersPanel liveIssues={liveIssues} />
     </QueryClientProvider>,
   );
 }
+
+test("S alone with two bands cautions above the fields, and says when E_F is in the gap", () => {
+  const domain = vi.spyOn(apiClient, "getDpbParameterDomain");
+  explicitPanel("vb_cb");
+  const caution = screen.getByText(
+    /^Seebeck data alone can leave several band parameters undetermined\./,
+  );
+  // Above the first field.
+  expect(
+    caution.compareDocumentPosition(
+      screen.getByRole("textbox", { name: "EF" }),
+    ) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(screen.queryByText(note(/every EF inside the gap/))).toBeNull();
+  cleanup();
+  explicitPanel("vb_cb", ["fermi_energy_in_gap"]);
+  expect(
+    screen.getByText(
+      note(
+        /^With these band edges, every EF inside the gap gives the same curves\.$/,
+      ),
+    ),
+  ).toBeTruthy();
+  domain.mockRestore();
+});
+
+test("the caution is for S alone with more than one band", () => {
+  expect(
+    multibandSeebeckOnly({ quantities: ["seebeck"], band_2_edge: "band_gap" }),
+  ).toBe(true);
+  expect(
+    multibandSeebeckOnly({
+      quantities: ["seebeck", "resistivity"],
+      band_2_edge: "band_gap",
+    }),
+  ).toBe(false);
+  expect(
+    multibandSeebeckOnly({ quantities: ["seebeck"], band_2_edge: null }),
+  ).toBe(false);
+});
 
 test("two valence bands show the admissible E_F from the server", async () => {
   const domain = vi
