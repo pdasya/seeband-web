@@ -697,6 +697,16 @@ def test_value_that_is_not_finite_comes_back_as_null() -> None:
     assert _to_response(result).parameters == {"m_eff": None, "band_gap": 5.0}
 
 
+@pytest.mark.parametrize("mass", ["m1", "b1.mass_me"])
+def test_a_result_with_the_band_1_mass_gives_its_dos_mass_of_all_valleys(mass: str) -> None:
+    result = FitResult({mass: 0.5, "fermi_energy": 0.1}, "converged")
+
+    # Eight valleys: 8^(2/3) = 4.
+    assert _to_response(result, None, 8.0).derived == {"dos_mass_1_me": pytest.approx(2.0)}
+    assert _to_response(result).derived == {}
+    assert _to_response(FitResult({"band_gap": 5.0}, "converged"), None, 8.0).derived == {}
+
+
 def test_unexpected_failure_of_a_task_is_an_event_without_its_text(
     capsys: pytest.CaptureFixture[str],
 ) -> None:

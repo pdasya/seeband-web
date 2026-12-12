@@ -29,7 +29,7 @@ from math import isfinite, sqrt
 
 import numpy as np
 
-from seeband_core import kane_band
+from seeband_core import fit_warnings, kane_band
 from seeband_core import math_module as mm
 from seeband_core.band_composition import (
     DISTANT_BAND_PUSH,
@@ -51,7 +51,9 @@ from seeband_core.kane_model import (
     GAP_BOUNDS,
     GAP_EXPLORATION,
     bipolar_issue,
+    fitted_bipolar_issue,
     gap_below_bipolar_limit,
+    with_fitted_gap,
 )
 from seeband_core.model_descriptions import EXPLICIT_FERMI_ENERGY_LIMIT_K
 from seeband_core.model_interface import (
@@ -253,6 +255,7 @@ def describe_kane_parabolic() -> ModelDescription:
         _weight_issue(tuple(quantities)),
         _in_gap_issue(tuple(quantities)),
         bipolar_issue(tuple(quantities), _ALL_KINDS),
+        fitted_bipolar_issue(tuple(quantities), _ALL_KINDS),
     )
     modes = []
     for mode_id, observed in quantities.items():
@@ -265,7 +268,7 @@ def describe_kane_parabolic() -> ModelDescription:
                 scattering=SCATTERING,
                 default_scattering="acPh",
                 curve_kinds=_S_ONLY_KINDS if only_s else _ALL_KINDS,
-                known_issues=issues,
+                known_issues=issues + fit_warnings.declared((mode_id,), observed, False),
                 unavailable_curves=(
                     (
                         UnavailableCurve("seebeck", "same_as_measured"),
@@ -632,10 +635,13 @@ class _EngineFit(EngineFit):
         return [(names, {n: float(values[n]) + shift for n in _ENERGIES})]
 
     def issues(self, values: Mapping[str, float]) -> tuple[str, ...]:
-        return _issues(
-            composition_from(self.structure, values),
-            max(float(t.max()) for t, _ in self.data.values()),
-            self.request.extrapolated,
+        return with_fitted_gap(
+            _issues(
+                composition_from(self.structure, values),
+                max(float(t.max()) for t, _ in self.data.values()),
+                self.request.extrapolated,
+            ),
+            GAP in self.free,
         )
 
 

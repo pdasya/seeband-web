@@ -1,7 +1,7 @@
 import { bands } from "./support/bands";
 import { expect, test, type Page } from "@playwright/test";
 
-import { serveModels } from "./support/models";
+import { CALC, serveModels } from "./support/models";
 
 async function open(page: Page) {
   await serveModels(page);
@@ -413,6 +413,84 @@ test("leaving a field unchanged keeps a result and the exact value", async ({
 
   await slider(page, "Eg").press("ArrowRight");
   await expect.poll(fitStatus).toBe("idle");
+});
+
+test("S alone with two bands cautions above the fields, and says when E_F is in the gap", async ({
+  page,
+}) => {
+  await open(page);
+  // After serveModels' own, so that it answers. E_F at or above 0 K is in the gap, as for a
+  // positive gap. Once `holding`, answers wait for the test, to see the cue while one is due.
+  let holding = false;
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/calc", async (route) => {
+    const { parameters } = route.request().postDataJSON() as {
+      parameters: Record<string, number>;
+    };
+    const inGap = (parameters.fermi_energy ?? -1) >= 0;
+    if (holding) await held;
+    await route.fulfill({
+      json: { ...CALC, known_issues: inGap ? ["fermi_energy_in_gap"] : [] },
+    });
+  });
+  const caution = page.getByText(
+    /^Seebeck data alone can leave several band parameters undetermined\./,
+  );
+  const cue = page.getByText(
+    "With these band edges, every EF inside the gap gives the same S, ρ and RH, so no data set it there.",
+  );
+  // S + ρ has data on more than the bands.
+  await expect(caution).toHaveCount(0);
+
+  await choose(page, "S");
+  await expect(caution).toBeVisible();
+  await field(page, "EF").fill("0,05");
+  await field(page, "EF").blur();
+  await expect(cue).toBeVisible();
+  // Out of the gap: the cue goes as soon as the curves are asked for, not when they arrive.
+  holding = true;
+  await field(page, "EF").fill("-0,01");
+  await field(page, "EF").blur();
+  await expect(cue).toHaveCount(0);
+  release();
+  await expect(cue).toHaveCount(0);
+  // The caution stays while a value is held.
+  await page
+    .getByRole("button", { name: "Hold EF at its value in a fit" })
+    .click();
+  await expect(caution).toBeVisible();
+
+  await choose(page, "S + ρ");
+  await expect(caution).toHaveCount(0);
+});
+
+test("a failed request for the curves ends the in-gap cue", async ({
+  page,
+}) => {
+  await open(page);
+  let fail = false;
+  await page.route("**/api/calc", (route) =>
+    fail
+      ? route.fulfill({
+          status: 500,
+          json: { code: "internal", message: "x", details: [] },
+        })
+      : route.fulfill({
+          json: { ...CALC, known_issues: ["fermi_energy_in_gap"] },
+        }),
+  );
+  const cue = page.getByText(/every EF inside the gap/);
+  await choose(page, "S");
+  await field(page, "EF").fill("0,05");
+  await field(page, "EF").blur();
+  await expect(cue).toBeVisible();
+  fail = true;
+  await field(page, "EF").fill("0,06");
+  await field(page, "EF").blur();
+  await expect(cue).toHaveCount(0);
 });
 
 test.describe("on a touch screen", () => {

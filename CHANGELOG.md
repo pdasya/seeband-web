@@ -9,6 +9,19 @@
   κ_e, L and every fit are unchanged. The bipolar Lorenz number L_bip is not
   reported (the project owner's choice). The Conventions page no longer says
   that κ_e includes the bipolar part, which it has not since #311.
+- Engine fits now add cautions that a converged status cannot give: a quantity
+  with one or two points, which the fit matches exactly (`few_points_<q>`); on a
+  converged result, a quantity the model misses systematically, with χ² per
+  point above 2 and residuals of one sign over long runs (`misses_trend_<q>`);
+  and, in SPB and SKB, data that add carriers with temperature: |R_H| falling
+  more than twofold, |S| turning over or S or R_H changing sign beyond the
+  stated errors (`data_suggest_bipolar`). A fitted Kane gap below
+  10 k_B·T_max now carries `kane_gap_fitted_below_bipolar_limit`, which says it
+  may stand in for a mass or gap that changes with temperature, in place of the
+  held gap's caution. No formula, bound or fitted number changes. On the 80
+  n-PbTe/PbSe test fits, the single Hall point shows on 32 and the bipolar
+  caution only on Pb1.01Te; in 110 SPB and SKB fits of synthetic data with noise
+  as stated, the trend caution fired once and the bipolar caution never.
 - SKB and Kane + parabolic results now carry the known issue
   `kane_gap_below_bipolar_limit` when E_K is below 10 k_B·T at the highest
   temperature: the single Kane band leaves out carriers across the gap, which

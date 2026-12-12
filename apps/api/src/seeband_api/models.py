@@ -353,6 +353,11 @@ def _registry_response(parameterization: Parameterization = "legacy_fermi") -> M
     )
 
 
+def models_response(parameterization: Parameterization = "legacy_fermi") -> ModelsResponse:
+    """What `GET /api/models` answers for `parameterization`, for tools that write from it."""
+    return _registry_response(parameterization)
+
+
 def _registry_etag(parameterization: Parameterization = "legacy_fermi") -> str:
     body = _registry_response(parameterization).model_dump_json(exclude_none=True)
     return f'"{sha256(body.encode()).hexdigest()[:32]}"'

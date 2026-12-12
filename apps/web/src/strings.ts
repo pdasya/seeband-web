@@ -135,6 +135,19 @@ export const STRINGS = {
     fixed: "not fitted",
     held: "held",
     hold: (symbol: string) => `Hold ${symbol} at its value in a fit`,
+    // The three states of a row's fit lock (TDD §15.4), in the glossary's words.
+    eligibleToFit:
+      "Eligible to fit: a fit may move it. Lock it to keep its value.",
+    heldByYou: "Held: a fit keeps this value. Unlock it to let a fit move it.",
+    setByMode: (symbol: string) => `${symbol}: set manually in this mode`,
+    // Above the fields of every S-only mode with two or three bands (TDD §6.2), in the glossary's words.
+    multibandSeebeckCaution:
+      "Seebeck data alone can leave several band parameters undetermined. Use independent measurements or hold parameters you know.",
+    // Under E_F while the server finds it above every valence band and below every conduction band (TDD §6.2).
+    fermiInGap:
+      "With these band edges, every E_F inside the gap gives the same S, ρ and R_H, so no data set it there.",
+    setByModeHint:
+      "Set manually in this mode: this fit mode does not fit it and uses the value you set. Where it still enters the model, the result depends on that value. A mode with more data may fit it.",
     carried: (symbols: string, model: string) =>
       `${symbols} taken from ${model}, with any bounds and holds.`,
     fermiReference:
@@ -1077,6 +1090,10 @@ export const STRINGS = {
     },
     rmse: "RMSE",
     degeneracySymbol: "N₁, N₂",
+    // The DOS mass of all N₁ valleys of band 1, which the server derives from m₁ (TDD §15.5).
+    dosMassSymbol: "m_DOS",
+    dosMassMeaning: (valleys: string | null) =>
+      `DOS mass of all ${valleys ?? "N₁"} equivalent valleys of band 1, N₁^(2/3)|m₁|, derived from m₁`,
     degeneracyMeaning: "band degeneracies",
     degeneracyOf: (band: 1 | 2) =>
       `band degeneracies ${band === 1 ? "N₁" : "N₂"}`,
@@ -1119,6 +1136,22 @@ export const STRINGS = {
         "The Kane band and the parabolic band are weighed by one constant b₂, as in DPB. This holds while the masses and E_K do not change with temperature. A physicist has not confirmed it.",
       "known_issue.kane_gap_below_bipolar_limit":
         "E_K is below 10 k_BT at the highest temperature. Carriers across the gap, which the model leaves out, may change S, ρ and R_H, most in lightly doped samples.",
+      "known_issue.kane_gap_fitted_below_bipolar_limit":
+        "The fitted E_K is below 10 k_BT at the highest temperature. A free E_K here can stand in for a mass or gap that changes with temperature, so it may not be the real gap.",
+      "known_issue.few_points_seebeck":
+        "S has only one or two points. The fit can match them exactly, so they do not test the model and its uncertainties rest on them.",
+      "known_issue.few_points_resistivity":
+        "ρ has only one or two points. The fit can match them exactly, so they do not test the model and its uncertainties rest on them.",
+      "known_issue.few_points_hall":
+        "R_H has only one or two points. The fit can match them exactly, so they do not test the model and its uncertainties rest on them.",
+      "known_issue.misses_trend_seebeck":
+        "The model misses the temperature trend of S: χ² per point is above 2 and the misfit keeps one sign over long runs.",
+      "known_issue.misses_trend_resistivity":
+        "The model misses the temperature trend of ρ: χ² per point is above 2 and the misfit keeps one sign over long runs.",
+      "known_issue.misses_trend_hall":
+        "The model misses the temperature trend of R_H: χ² per point is above 2 and the misfit keeps one sign over long runs.",
+      "known_issue.data_suggest_bipolar":
+        "|R_H| falls more than twofold, |S| turns over, or S or R_H changes sign. One band at fixed doping cannot do this: carriers may be added across the gap or from dopants, which this model leaves out.",
       "known_issue.three_band_near_coincident_edges":
         "All three bands are of one type, with edges closer than the energy of the highest temperature. Their masses, weights and any amplitude can trade off almost freely, so the data may not set them separately.",
     },
@@ -1481,6 +1514,7 @@ export const STRINGS = {
       },
       free: "not fitted yet",
       freeAfterFailure: "not fitted: the fit failed",
+      derived: "derived, not fitted",
       fixed: "fixed",
       held: "held",
       needs: (symbols: string) => `needs ${symbols}`,

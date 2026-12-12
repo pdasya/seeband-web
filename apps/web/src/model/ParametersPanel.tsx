@@ -79,6 +79,7 @@ function ParameterControl({
   onChange,
   held,
   limit,
+  cue,
 }: {
   parameter: ParameterDescription;
   /** While a fit moves the values, as it would overwrite a change. */
@@ -90,6 +91,11 @@ function ParameterControl({
   held?: { value: boolean; onChange: (held: boolean) => void } | undefined;
   /** Where the model has a finite chemical potential, when that limits this control. */
   limit?: string | null | undefined;
+  /**
+   * What the current values leave undetermined about this parameter: null for none yet, and
+   * undefined for a parameter that never has one.
+   */
+  cue?: string | null | undefined;
 }) {
   const id = useId();
   const hintId = useId();
@@ -182,22 +188,54 @@ function ParameterControl({
           )}
         </div>
         {/* The value stays editable while held: it is the value the fit keeps. */}
+        {/* A span triggers the tooltip: as the trigger, the Toggle would take the tooltip's
+            data-state and lose its pressed style, and while a fit disables it, it takes no hover. */}
         {held !== undefined && (
-          <Toggle
-            variant="outline"
-            size="sm"
-            className="ml-auto size-7 min-w-7"
-            disabled={disabled}
-            pressed={held.value}
-            onPressedChange={held.onChange}
-            aria-label={plainSubscripts(text.hold(label))}
-          >
-            {held.value ? (
-              <LockIcon aria-hidden="true" />
-            ) : (
-              <LockOpenIcon aria-hidden="true" />
-            )}
-          </Toggle>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="ml-auto inline-flex">
+                <Toggle
+                  variant="outline"
+                  size="sm"
+                  className="size-7 min-w-7"
+                  disabled={disabled}
+                  pressed={held.value}
+                  onPressedChange={held.onChange}
+                  aria-label={plainSubscripts(text.hold(label))}
+                >
+                  {held.value ? (
+                    <LockIcon aria-hidden="true" />
+                  ) : (
+                    <LockOpenIcon aria-hidden="true" />
+                  )}
+                </Toggle>
+              </span>
+            </TooltipTrigger>
+            <TooltipContent className="max-w-64">
+              {held.value ? text.heldByYou : text.eligibleToFit}
+            </TooltipContent>
+          </Tooltip>
+        )}
+        {/* Set by the mode: closed, and focusable so that its reason can be read, but not a toggle. */}
+        {parameter.role === "fixed" && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                aria-disabled="true"
+                aria-label={plainSubscripts(text.setByMode(label))}
+                onClick={(event) => {
+                  event.preventDefault();
+                }}
+                className="ml-auto inline-flex size-7 min-w-7 cursor-not-allowed items-center justify-center rounded-md border bg-muted text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              >
+                <LockIcon className="size-4" aria-hidden="true" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent className="max-w-64">
+              {text.setByModeHint}
+            </TooltipContent>
+          </Tooltip>
         )}
         <Input
           id={id}
@@ -264,6 +302,15 @@ function ParameterControl({
           <Subscripted text={limit} />
         </p>
       )}
+      {/* Mounted only for a field that can have a cue, so that it is announced when it fills. */}
+      {cue !== undefined && (
+        <p
+          role="status"
+          className="m-0 text-xs text-muted-foreground empty:hidden"
+        >
+          {cue !== null && <Subscripted text={cue} />}
+        </p>
+      )}
       {invalid && (
         <span id={errorId} role="alert" className="text-xs text-destructive">
           <Subscripted
@@ -325,8 +372,35 @@ function unitOf({ display_unit: unit }: ParameterDescription): string {
   return unit === "K" || unit === "eV" ? unit : "";
 }
 
+// The known issues of a live calculation that put E_F in a gap between bands of both types, where
+// every E_F gives the same curves: DPB's, and that of three bands and of Kane + parabolic.
+export const FERMI_IN_GAP = [
+  "fermi_energy_in_gap",
+  "three_band_fermi_energy_in_gap",
+];
+
+/** Whether only Seebeck data fit a model of two or three bands, which can leave them undetermined. */
+export function multibandSeebeckOnly(mode: {
+  quantities: readonly string[];
+  band_2_edge?: string | null | undefined;
+}): boolean {
+  return (
+    mode.band_2_edge != null &&
+    mode.quantities.length === 1 &&
+    mode.quantities[0] === "seebeck"
+  );
+}
+
 /** The parameters of the chosen fit mode. All of them come from its description. */
-export function ParametersPanel() {
+export function ParametersPanel({
+  liveIssues = [],
+}: {
+  /**
+   * The known issues of the live curves, only while they answer the values on screen: none while
+   * a newer request is on its way or the last one failed.
+   */
+  liveIssues?: readonly string[];
+} = {}) {
   const { data } = useModels();
   const selection = useSessionStore((state) => state.selection);
   const saved = useSessionStore((state) => state.parameters);
@@ -389,6 +463,11 @@ export function ParametersPanel() {
       >
         <Subscripted text={notice} />
       </p>
+      {mode !== undefined && multibandSeebeckOnly(mode) && (
+        <p className="mt-2 mb-0 rounded-md border px-3 py-2 text-xs text-muted-foreground">
+          {text.multibandSeebeckCaution}
+        </p>
+      )}
       {mode !== undefined && (
         <div className="mt-2 flex flex-col gap-3">
           {visibleParameters(mode, selection.scattering).map((parameter) => (
@@ -404,6 +483,13 @@ export function ParametersPanel() {
                 shownValues[parameter.name] ?? parameter.core_range.default
               }
               limit={parameter.name === "fermi_energy" ? fermiLimit : null}
+              cue={
+                parameter.name !== "fermi_energy" || !multibandSeebeckOnly(mode)
+                  ? undefined
+                  : liveIssues.some((id) => FERMI_IN_GAP.includes(id))
+                    ? text.fermiInGap
+                    : null
+              }
               onChange={(value) => {
                 setParameter(mode.id, parameter.name, value);
               }}

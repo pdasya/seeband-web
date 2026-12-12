@@ -159,4 +159,46 @@ export const STRINGS = {
     original:
       "Based on SeeBand by Michael Parzer and Alexander Riss, MIT licence",
   },
+  // The Guide's table of which parameters each fit mode fits, from the app's model descriptions.
+  parametersByMode: {
+    models: {
+      spb: "SPB",
+      dpb: "DPB",
+      tpb: "TPB",
+      skb: "SKB",
+      kpb: "SKB + SPB",
+    } as Record<string, string>,
+    caption: (model: string) => `${model}: parameters by fit mode`,
+    parameter: "Parameter",
+    // By the mode's id without its model, as `spb_s_rho` is `s_rho`.
+    modes: { s: "S", s_rho: "S + ρ", s_rho_rh: "S + ρ + R_H" } as Record<
+      string,
+      string
+    >,
+    states: {
+      fit: "Eligible to fit",
+      manual: "Set manually in this mode",
+      hidden: "—",
+    },
+    hiddenName: "Hidden",
+    // How the Fit screen writes each parameter.
+    symbols: {
+      band_mass: "m*/mₑ",
+      fermi_energy: "E_F",
+      mass_ratio: "m₂/m₁",
+      band_offset_k: "Δ",
+      m1: "m₁",
+      "b2.edge_offset_k": "E₂ − E₁",
+      "b3.edge_offset_k": "E₃ − E₁",
+      "b1.mass_me": "m₁",
+      "b2.mass_ratio": "m₂/m₁",
+      "b3.mass_ratio": "m₃/m₁",
+      "b2.weight": "b₂",
+      "b3.weight": "b₃",
+      "b1.crossover_ratio": "r₁",
+      "b2.crossover_ratio": "r₂",
+      "b3.crossover_ratio": "r₃",
+      kane_gap_ev: "E_K",
+    } as Record<string, string>,
+  },
 };

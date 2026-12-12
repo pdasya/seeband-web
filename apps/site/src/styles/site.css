@@ -328,6 +328,22 @@ h1 {
   outline-offset: 2px;
 }
 
+/* Read by screen readers only. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.table-caption {
+  padding-bottom: 8px;
+  font-weight: 600;
+  text-align: left;
+}
+
 .inputs {
   width: 100%;
   border-collapse: collapse;
