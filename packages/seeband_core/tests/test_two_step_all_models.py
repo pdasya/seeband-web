@@ -207,9 +207,11 @@ def test_the_band_parameters_come_from_s_alone(case):
         assert engine.conditional_on == tuple(band)
         assert engine.seebeck_step is not None
         assert result.held == tuple(sorted(held))
-    # ρ does not move the band parameters, but it moves the conductivity amplitude.
+    # ρ does not move the band parameters, but it moves the conductivity amplitude. The S steps
+    # are the same fit, but a subset fit the time budget cuts can hand them starts that differ
+    # with the machine's speed, so they agree to the engine's fine tolerance (1e-9), not bitwise.
     for n in band:
-        assert flatter.parameters[n] == clean.parameters[n], n
+        assert flatter.parameters[n] == pytest.approx(clean.parameters[n], rel=1e-8, abs=1e-6), n
     assert flatter.parameters["A"] != pytest.approx(clean.parameters["A"], rel=1e-3)
 
 

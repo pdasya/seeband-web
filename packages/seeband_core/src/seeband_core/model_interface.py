@@ -58,6 +58,7 @@ IssueCondition = Literal[
     "fermi_energy_in_gap",
     "fermi_energy_outside_band",
     "interpolation_extrapolated",
+    "fit_result",
 ]
 
 ALL_CURVE_KINDS: tuple[CurveKind, ...] = get_args(CurveKind)
@@ -144,7 +145,8 @@ class Degeneracy:
 class KnownIssue:
     """A known error of the calculations, and where it applies.
 
-    `scattering` is empty for every type. `condition` limits it to some inputs. `columns` names the
+    `scattering` is empty for every type. `condition` limits it to some inputs; `fit_result` marks
+    one only a fit sets, from its residuals and data (`fit_warnings`). `columns` names the
     curves of a kind that it changes, and is empty for all of them. `fixed_by` is the issue that
     removes it. `affects_band_diagram` applies it only to the band diagram.
     `explanation` is for developers, and a user sees `message_key` through i18n.

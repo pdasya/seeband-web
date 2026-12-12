@@ -36,10 +36,11 @@ const { report: text, chart: chartText, data: dataText } = STRINGS;
 /** The charts of a report: the measured quantities with their fit, then the additional graphs. */
 const ADDITIONAL: readonly ChartTab[] = [
   "chemical_potential",
-  "conductivity",
-  "thermal_conductivity",
   "bands",
   "carrier_concentration",
+  "lorenz_number",
+  "thermal_conductivity",
+  "bipolar_thermal_conductivity",
 ];
 
 export interface ReportChart {
@@ -161,6 +162,7 @@ export function useReport({
               referenceLines: view.referenceLines,
               xAxisTitle: chartText.temperatureAxis,
               yAxisTitle: view.yAxisTitle,
+              yAxisLog: view.yAxisLog,
             }),
           );
           // Paper has no hover, so the caption says what the faded line is.

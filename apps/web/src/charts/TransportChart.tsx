@@ -123,6 +123,8 @@ export interface TransportChartProps {
   yAxisTitle: string;
   /** The y axis's widest span, past which curves are cut. */
   yLimit?: YLimit | null | undefined;
+  /** A logarithmic y axis, for values that span decades. */
+  yAxisLog?: boolean | undefined;
   /** What a screen reader says about the chart, as it cannot read the drawing. */
   description: string;
   /** Shown if Plotly cannot load, or cannot draw this data. */
@@ -218,6 +220,7 @@ function Plot({
   xAxisSpan,
   yAxisTitle,
   yLimit,
+  yAxisLog,
   description,
   failedText,
   outsideRangeLabel,
@@ -235,6 +238,7 @@ function Plot({
   xAxisSpan?: readonly [number, number] | null | undefined;
   yAxisTitle: string;
   yLimit?: YLimit | null | undefined;
+  yAxisLog?: boolean | undefined;
   description: string;
   failedText: string;
   outsideRangeLabel: string | undefined;
@@ -284,6 +288,7 @@ function Plot({
       xAxisScale,
       xAxisSpan,
       yAxisTitle,
+      yAxisLog,
       outsideRangeLabel,
       yLimit,
     }),
@@ -297,6 +302,7 @@ function Plot({
       xAxisScale,
       xAxisSpan,
       yAxisTitle,
+      yAxisLog,
       outsideRangeLabel,
       yLimit,
     ],
@@ -379,6 +385,7 @@ export function TransportChart({
   xAxisSpan,
   yAxisTitle,
   yLimit,
+  yAxisLog,
   description,
   failedText,
   beyondFitRange,
@@ -409,6 +416,7 @@ export function TransportChart({
         xAxisSpan={xAxisSpan}
         yAxisTitle={yAxisTitle}
         yLimit={yLimit}
+        yAxisLog={yAxisLog}
         description={
           beyondFitRange !== undefined && hasCurveBeyond(curves, fitRange)
             ? `${description}. ${beyondFitRange.description}`

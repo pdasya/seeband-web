@@ -42,6 +42,7 @@ from seeband_core.fit_engine import (
     to_unit_coordinate,
 )
 from seeband_core.fit_engine import run as run_engine
+from seeband_core.fit_warnings import quality_issues
 from seeband_core.identifiability import assess, scaled_rise
 from seeband_core.model_interface import (
     QUANTITY_UNITS,
@@ -235,6 +236,9 @@ class EngineFit:
         del values
         return ()
 
+    # One band, with no carriers of another band or type (`fit_warnings.DATA_SUGGEST_BIPOLAR`).
+    single_band: bool = False
+
     # Whether a result reports the χ² profiles of its band offsets (`profiled`); a caller that
     # refits the same problem again, such as a two-step fit's rounds, can leave them to the last.
     profile_offsets: bool = True
@@ -252,6 +256,24 @@ class EngineFit:
 
     # A subset fit's name in the iteration feed (`subsets`).
     label: str = ""
+    # Where `run` puts the best solution's `chi2_on_data_sigma`, for a caller that compares fits
+    # with different curves (`two_step_fit.fit_in_two_steps`); None leaves it out.
+    score_sink: list[float] | None = None
+
+    def chi2_on_data_sigma(self, values: Mapping[str, float]) -> float:
+        """χ² of `values` over every quantity with σ from the measured values rather than from the
+        curves, so that fits with different curves are scored alike: the engine's own χ² takes a
+        relative σ from each fit's own curves, which favours curves that overshoot. inf outside
+        the domain."""
+        try:
+            predicted = self.predict(values)
+        except OutsideDomain:
+            return float("inf")
+        total = 0.0
+        for q, (_, y) in self.data.items():
+            sigma = self.errors.sigma(q, y, y)
+            total += float(np.sum(((np.asarray(predicted[q]) - y) / sigma) ** 2))
+        return total if np.isfinite(total) else float("inf")
 
     def subsets(self) -> list["EngineFit"]:
         """Smaller fits of the same model whose best solutions start this one, such as the two-band
@@ -368,6 +390,10 @@ class EngineFit:
         )
         outcome = replace(outcome, elapsed_s=time.monotonic() - began)
         best = outcome.best
+        if self.score_sink is not None:
+            self.score_sink.append(
+                float("inf") if best is None else self.chi2_on_data_sigma(best.values)
+            )
         if on_iteration is not None and best is not None:
             # The result can differ from the last iteration reported: errors taken from the best
             # curves rescore it, a canonical labelling swaps bands, a budget cut keeps a point that
@@ -590,10 +616,14 @@ class EngineFit:
             q: float(np.sum((d / sigma[q] * weight.get(q, 1.0)) ** 2)) for q, d in final.items()
         }
         adequacy = {}
+        interpolated: dict[Quantity, bool] = {}
+        ordered: dict[Quantity, np.ndarray] = {}
         for q, d in final.items():
             order = np.argsort(self.data[q][0], kind="stable")
-            runs, expected, z = runs_test(np.asarray(d)[order])
-            if (self.request.measured_points or {}).get(q, len(d)) < len(d):
+            ordered[q] = np.asarray(d)[order]
+            runs, expected, z = runs_test(ordered[q])
+            interpolated[q] = (self.request.measured_points or {}).get(q, len(d)) < len(d)
+            if interpolated[q]:
                 z = None  # interpolated residuals are not independent signs
             if chi2_by_quantity[q] <= _EXACT_CHI2_PER_POINT * len(d):
                 z = None  # the signs of round-off carry no information
@@ -632,7 +662,17 @@ class EngineFit:
             refinements_outside_domain=outcome.starts.refinements_outside_domain,
             profiles=profiles,
         )
-        issues = self.issues(values)
+        issues = self.issues(values) + quality_issues(
+            self.data,
+            ordered,
+            {q: self.errors.sigma(q, y, y) for q, (_, y) in self.data.items()},
+            chi2_by_quantity,
+            {q: a.runs_z for q, a in adequacy.items()},
+            {q: a.points for q, a in adequacy.items()},
+            interpolated,
+            self.single_band,
+            at_minimum=status in ("converged", "not_determined"),
+        )
         messages: dict[str, str] = {
             "not_determined": "Parameters not uniquely determined",
             "budget_reached": "The time budget ran out; this is the best point reached",

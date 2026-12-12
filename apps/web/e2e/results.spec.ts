@@ -716,7 +716,10 @@ test("a start from the neural net says which net", async ({ page }) => {
 const DERIVED: Record<string, Record<string, number[]>> = {
   chemical_potential: { chemical_potential_k: [-100, 0, 100] },
   electrical_conductivity: { electrical_conductivity_s_per_m: [1e5, 8e4, 6e4] },
-  thermal_conductivity: { thermal_conductivity_w_per_m_k: [0.5, 1, 1.5] },
+  thermal_conductivity: {
+    thermal_conductivity_w_per_m_k: [0.5, 1, 1.5],
+    thermal_conductivity_bipolar_w_per_m_k: [0.1, 0.4, 1.2],
+  },
   lorenz_number: {
     lorenz_number_w_ohm_per_k2: [3e-8, 5e-8, 4e-8],
     lorenz_number_band_1_w_ohm_per_k2: [2e-8, 2.2e-8, 2.3e-8],
@@ -778,10 +781,11 @@ test("the additional graphs draw each curve the mode offers", async ({
 
   for (const name of [
     "Chemical potential μ(T)",
-    "Conductivity σ(T)",
-    "Thermal conductivity κe(T)",
     "Band contributions",
     "Carrier concentration by band",
+    "Lorenz number L(T)",
+    "Thermal conductivity κe(T)",
+    "Bipolar thermal conductivity κbip(T)",
   ]) {
     await expect(
       graph(page, name).locator(".scatterlayer .trace path.js-line").first(),
@@ -795,6 +799,11 @@ test("the additional graphs draw each curve the mode offers", async ({
   );
   await expect(graph(page, "Lorenz number")).toContainText("L / (10⁻⁸ W·Ω/K²)");
   await expect(graph(page, "Lorenz number")).not.toContainText("L / L₀");
+  await expect(graph(page, "Bipolar thermal conductivity")).toContainText(
+    "between bands with different S",
+  );
+  // σ(T) is a chart of its own above, not one of these.
+  await expect(graph(page, "Conductivity σ(T)")).toHaveCount(0);
   // DPB S + ρ has no R_H data to size n.
   await expect(graph(page, "Carrier concentration")).toContainText(
     "uses m₁ = 1",
@@ -812,7 +821,7 @@ test("a measured S warning follows its total into the band graph", async ({
   await toResults(page);
 
   for (const name of [
-    "Conductivity σ(T)",
+    "Bipolar thermal conductivity",
     "Thermal conductivity",
     "Lorenz number",
   ]) {
@@ -823,11 +832,11 @@ test("a measured S warning follows its total into the band graph", async ({
   await expect(
     graph(page, "Chemical potential").getByText("unreliable"),
   ).toHaveCount(0);
-  // The total of S drawn with the bands has its own flag, and σ, which does not draw it, has not.
+  // The total of S drawn with the bands has its own flag, and κ_bip, which does not draw it, has not.
   await expect(graph(page, "Band contributions")).toContainText(
     "Unreliable: A known error applies to this result.",
   );
-  await expect(graph(page, "Conductivity σ(T)")).not.toContainText(
+  await expect(graph(page, "Bipolar thermal conductivity")).not.toContainText(
     "A known error applies to this result.",
   );
   await expect(graph(page, "Band contributions")).not.toContainText(
@@ -847,7 +856,7 @@ test("in S mode, the graphs that need ρ say so, and nothing is asked for them",
   await toResults(page);
 
   for (const name of [
-    "Conductivity σ(T)",
+    "Bipolar thermal conductivity",
     "Thermal conductivity",
     "Lorenz number",
   ]) {
@@ -856,7 +865,7 @@ test("in S mode, the graphs that need ρ say so, and nothing is asked for them",
   // A graph the mode does not offer has nothing to download.
   await expect(
     page.getByRole("button", {
-      name: "Download the data of Conductivity σ(T)",
+      name: /^Download the data of Bipolar thermal conductivity/,
     }),
   ).toBeDisabled();
   // Once the others are drawn, their requests are all out.
@@ -1518,10 +1527,10 @@ test("Report (PDF) prints the results with each chart as a picture, and only the
     )
     .toBe(1);
 
-  // S and ρ of the mode, then the five additional graphs.
+  // S and ρ of the mode, then the six additional graphs.
   // Hidden on screen, so by their text rather than their role.
   const pictures = page.locator('img[alt^="Chart: "]');
-  await expect(pictures).toHaveCount(7);
+  await expect(pictures).toHaveCount(8);
   await expect(pictures.first()).toHaveAttribute(
     "src",
     /^data:image\/png;base64,/,
@@ -1585,7 +1594,7 @@ test("a report names each chart the mode does not draw, and why", async ({
   const report = page.locator('section[aria-label="Charts"]');
   await expect(page.locator('img[alt^="Chart: "]').first()).toBeAttached();
   await expect(report).toContainText(
-    "Conductivity σ(T): not drawn. Needs ρ(T):",
+    "Lorenz number L(T): not drawn. Needs ρ(T):",
   );
   await expect(report).toContainText(
     "Thermal conductivity κe(T): not drawn. Needs ρ(T):",

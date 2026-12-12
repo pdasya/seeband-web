@@ -29,7 +29,7 @@ from math import isfinite, sqrt
 
 import numpy as np
 
-from seeband_core import kane_band
+from seeband_core import fit_warnings, kane_band
 from seeband_core import math_module as mm
 from seeband_core.band_composition import (
     DISTANT_BAND_PUSH,
@@ -40,6 +40,7 @@ from seeband_core.band_composition import (
     composition_curves,
     distant_bands,
     fermi_energy_in_gap,
+    lone_band_starts,
     potential_key,
 )
 from seeband_core.engine_fit import ALGORITHM as ENGINE_ALGORITHM
@@ -51,7 +52,9 @@ from seeband_core.kane_model import (
     GAP_BOUNDS,
     GAP_EXPLORATION,
     bipolar_issue,
+    fitted_bipolar_issue,
     gap_below_bipolar_limit,
+    with_fitted_gap,
 )
 from seeband_core.model_descriptions import EXPLICIT_FERMI_ENERGY_LIMIT_K
 from seeband_core.model_interface import (
@@ -253,6 +256,7 @@ def describe_kane_parabolic() -> ModelDescription:
         _weight_issue(tuple(quantities)),
         _in_gap_issue(tuple(quantities)),
         bipolar_issue(tuple(quantities), _ALL_KINDS),
+        fitted_bipolar_issue(tuple(quantities), _ALL_KINDS),
     )
     modes = []
     for mode_id, observed in quantities.items():
@@ -265,7 +269,7 @@ def describe_kane_parabolic() -> ModelDescription:
                 scattering=SCATTERING,
                 default_scattering="acPh",
                 curve_kinds=_S_ONLY_KINDS if only_s else _ALL_KINDS,
-                known_issues=issues,
+                known_issues=issues + fit_warnings.declared((mode_id,), observed, False),
                 unavailable_curves=(
                     (
                         UnavailableCurve("seebeck", "same_as_measured"),
@@ -631,11 +635,63 @@ class _EngineFit(EngineFit):
         names = tuple(n for n in (*_ENERGIES, *relative) if n in self.free)
         return [(names, {n: float(values[n]) + shift for n in _ENERGIES})]
 
+    def subsets(self) -> list[EngineFit]:
+        # Each band alone, so that the fit has a start where it can do without the other band, as
+        # SKB or SPB would fit it (`lone_band_starts`). Band 1 alone: band 2 held out of reach with
+        # its mass, weight and, if it is the Kane band, E_K. Band 2 alone: band 1, the energy zero,
+        # out of reach by moving E_F and band 2's edge together; E_F, band 1's mass, A and band 1's
+        # E_K held, since then only band 2's mass m₁·m₂/m₁, its prefactor A·b₂ and E_F − offset
+        # reach the curves.
+        assert self.structure is not None
+        offset = "b2.edge_offset_k"
+        if offset not in self.free:
+            return []
+        kane_first = self.structure.shapes[0] == "kane"
+        s1, s2 = (1.0 if t == "cb" else -1.0 for t in self.structure.types)
+        limits = self.bounds[offset]
+        fermi_limits = self.bounds.get("fermi_energy") if "fermi_energy" in self.free else None
+        starts = lone_band_starts(
+            (s1, s2),
+            float(self.start["fermi_energy"]),
+            float(self.start[offset]),
+            None if fermi_limits is None else (fermi_limits.lower, fermi_limits.upper),
+            (limits.lower, limits.upper),
+            self.energy_floor,
+        )
+        holds = {
+            1: {offset, "b2.mass_ratio", "b2.weight", *(() if kane_first else (GAP,))},
+            2: {"fermi_energy", "b1.mass_me", "A", *((GAP,) if kane_first else ())},
+        }
+        moves = [
+            (f"band {k} alone", {"fermi_energy": e[0], offset: e[1]}, holds[k])
+            for k, e in starts.items()
+        ]
+        found: list[EngineFit] = []
+        for label, moved, held in moves:
+            free = [name for name in self.free if name not in held]
+            if not free:
+                continue
+            subset = _EngineFit(
+                self.request,
+                self.mode,
+                self.scattering,
+                self.start | moved,
+                free,
+                {name: self.bounds[name] for name in free},
+                self.data,
+            )
+            subset.label = label
+            found.append(subset)
+        return found
+
     def issues(self, values: Mapping[str, float]) -> tuple[str, ...]:
-        return _issues(
-            composition_from(self.structure, values),
-            max(float(t.max()) for t, _ in self.data.values()),
-            self.request.extrapolated,
+        return with_fitted_gap(
+            _issues(
+                composition_from(self.structure, values),
+                max(float(t.max()) for t, _ in self.data.values()),
+                self.request.extrapolated,
+            ),
+            GAP in self.free,
         )
 
 

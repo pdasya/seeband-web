@@ -350,11 +350,42 @@ that the residuals are as large as the stated errors, and the fit reports it
 with each quantity's own sum and a count of residual sign runs, which flags a
 trend the model misses.
 
-The engine starts from the researcher's values, from the best solutions of two
-two-band subset fits, and from 8 Latin-hypercube points in the solver's
-coordinates, with a fixed seed it records. A subset fit moves band 2 or band 3
-$30\,T_{\max}$ onto its empty side of the start's $E_F$ and holds it there with
-its mass, weight and crossover; the two share 30 % of the budget. At the
+A converged result can still fail to test the model or to describe the data,
+so an engine fit adds cautions that read the result against the data
+([#380](https://github.com/pdasya/seeband-web/issues/380)).
+`few_points_<q>`: a quantity with one or two measured points, which the fit can
+match exactly, so they test nothing and the uncertainty of what they set rests
+on them. `misses_trend_<q>`, on a converged or not-determined result only: χ²
+per point above 2 (where the $\chi^2/\text{dof}$ reading turns to "above the
+stated errors") together with residuals that keep one sign, a runs score at or
+below −2 or one sign on all of at least 6 points ($2^{1-n}$ = 3 %);
+interpolated points are not judged. `data_suggest_bipolar`, in SPB and SKB only:
+$|R_H|$ falls more than twofold between the lowest and the highest temperature
+(at fixed density $r_H$ only rises with T, from 1 to $3\pi/8$ for acoustic
+scattering of a parabolic band), $|S|$ over the hottest quarter of the points
+is below the quarter before it by more than 2 standard errors of the
+difference, or S or $R_H$ changes sign with 3 consecutive points beyond 2σ on
+each side, σ being the stated or default errors at the measured values. Two bands of one type can
+halve $R_H$ by moving carriers between them, so they are left out. Dopants that
+ionize with temperature add carriers too, so the text names both causes.
+
+The engine starts from the researcher's values, from the best solutions of
+three subset fits (each two-band pair, and band 1 alone), and from 8 Latin-hypercube points in the solver's
+coordinates, with a fixed seed it records. A subset fit moves band 2, band 3
+or both $30\,T_{\max}$ onto their empty side of the start's $E_F$ and holds
+them there with their mass, weight and crossover; the three share 30 % of the budget.
+Explicit DPB with $E_F$ and Kane + parabolic run the same way with two subsets,
+each band alone. Band 1 alone holds band 2 out of reach; band 2 alone moves
+band 1, the energy zero, out of reach by moving $E_F$ and the offset together,
+and holds $E_F$, $m_1$, the amplitude (and band 1's crossover or Kane gap),
+since only band 2's mass $m_1\cdot m_2/m_1$, prefactor and filling then reach
+the curves. The band kept is filled as deeply as the start filled its majority
+band, so that a subset does not start with $E_F$ in the gap. Two bands of one
+type in explicit DPB take band 1 alone only: band 2 alone is its relabelling.
+These starts let a two-band fit started in band overlap reach the one-band
+basin: on synthetic one-band DPB data, a start with the CB 800 K below the VB
+edge ended at χ² ≈ 3·10⁵ without them and at ≈ 0 with them. No formula, bound
+or datum changes, and a negative gap (overlap, a semimetal) stays allowed. At the
 start's $E_F$ that band then holds no carriers at 0 K and, where a band of each
 type remains, changes the curves by about $10^{-10}$ or less. It is not
 negligible everywhere: when band 1 is barely filled, μ falls far enough below
@@ -381,7 +412,25 @@ three best distinct minima are then refined on every point, all within one
 time budget of 150 s. A fit whose best solution runs out of time returns the
 best point it reached as _Time budget reached_, never a converged result. When
 the budget only leaves other starts unrefined, the result says that a better
-minimum may exist. Bands of the same
+minimum may exist. In a two-step fit (S sets the band parameters, then ρ and
+$R*H$ the rest), the S step's refined alternatives, its other refined minima (not coarse ones)
+within Δχ² = 4·max(1, χ²/dof) that put a band parameter elsewhere (an energy
+by more than a tenth of its value or of $T*{\max}$, another parameter by a
+tenth), are band solutions S does not separate. The
+second step then runs from the best and up to two of them, splitting its
+budget, and keeps the one with the lowest χ² over every quantity, every
+candidate scored with σ from the measured values (the engine's own relative σ
+comes from each fit's curves and would favour curves that overshoot); project
+owner, 2026-12-12. The result says when that is not the best of S and gives
+the S χ² given up. Its band values are those the second step was fitted at;
+statuses and errors come from a refit of S there, and a band value that refit
+moves by more than 0.1 % is reported not determined. The choice rests on the
+model of ρ and $R_H$: the scattering law and, in Kane + parabolic, the
+unconfirmed constant weight $b_2$. Where S separates the solutions by more than
+the window, S alone decides; the window widens with χ²/dof, so it is a working
+rule, not a test. Since the best of S is always among the candidates, that score over all data
+does not rise, apart from the shorter budget each candidate gets; the S χ²
+rises within the window when another wins. Bands of the same
 type and valley count can be relabelled exactly: the Fermi energy and edges
 shift with the new band 1, masses and $b_i$ rescale to it, and the amplitude
 keeps each band's conductivity prefactor. Every solution is therefore put in
@@ -419,7 +468,7 @@ minimum found on the coarse points but not refined still counts, since
 refining could only improve it. When the budget leaves starts unrefined, no
 parameter is reported better than weakly identified.
 The electronic thermal conductivity $\kappa_e = L\sigma T$ leaves out the
-bipolar term, as for two bands
+bipolar term, which is reported as $\kappa_\mathrm{bip}$, as for two bands
 ([#312](https://github.com/pdasya/seeband-web/issues/312)); with bands of both
 types it can be large.
 
@@ -464,7 +513,12 @@ across the gap, and they matter once $E_K$ is within about 6–10 $k_BT$
 [Pei et al.](https://doi.org/10.1039/c2ee21536e) use SKB for n-PbTe only below
 about 600 K); the flag takes the upper end. A curve or fit with $E_K<10\,k_BT_{\max}$, at the highest
 temperature of the curve or of the fitted data, carries the known issue
-`kane_gap_below_bipolar_limit`, in SKB and in Kane and parabolic bands. It is a
+`kane_gap_below_bipolar_limit`, in SKB and in Kane and parabolic bands, or
+`kane_gap_fitted_below_bipolar_limit` where the fit set $E_K$: a lower $E_K$
+steepens S(T) and $r_H(T)$, so a free gap can take up a band-edge mass that
+rises with temperature (with the gap, as in PbTe), and the fitted value need not be the real gap (on
+n-PbTe, a free $E_K$ fell to 0.02–0.17 eV against about 0.3 eV in the
+literature). It is a
 rough guide: the effect depends on doping (large in lightly doped samples,
 small in degenerate ones), and the gap the minority carriers cross may not be
 $E_K$.
@@ -684,22 +738,35 @@ alloy disorder and 4 for ionized impurities, and to
 $L_0 = \tfrac{\pi^2}{3}(k_B/e)^2 = 2.443 \times 10^{-8}\ \mathrm{W\,\Omega/K^2}$
 when degenerate.
 
-The electronic thermal conductivity is $\kappa_e = L\,\sigma\,T$ for SPB, and for
-DPB
+The electronic thermal conductivity is $\kappa_e = L\,\sigma\,T$. For several
+bands, with $w_i = \sigma_i/\sigma$, $L = \sum_i w_iL_i$ is the band part and
+leaves out the bipolar part, which SeeBand reports on its own
+([#312](https://github.com/pdasya/seeband-web/issues/312)):
 
 $$
-\kappa_e = T\,(L_1\sigma_1 + L_2\sigma_2)
-+ T\,\frac{\sigma_1\sigma_2}{\sigma_1 + \sigma_2}\,(S_1 - S_2)^2,
+\kappa_\mathrm{bip} = \sigma T \sum_i w_i\,(S_i - S)^2,
+\qquad S = \sum_i w_i S_i,
 $$
 
-where the second term is the interband contribution and $S_i$ is each band's own S.
-The core evaluates this term without forming a product of two small
-conductivities. The chart shows absolute $L = \kappa_e/(\sigma T)$ on a $10^{-8}$ W·Ω/K² scale.
-Text exports give each value directly in W·Ω/K². The two band curves show the
-intrinsic $L_i$. With $w_i=\sigma_i/\sigma$, the total is
-$w_1L_1+w_2L_2+w_1w_2(S_1-S_2)^2$. Electron and hole thermopowers have
-opposite signs, so the last term can raise the total above both band curves and
-above $L_0$. See [Thesberg et al.](https://doi.org/10.1103/PhysRevB.95.125206).
+which for two bands is $\sigma T\,w_1w_2(S_1 - S_2)^2$ (Price 1956), with $S_i$ each
+band's own S. $\kappa_e + \kappa_\mathrm{bip}$ is the open-circuit electronic thermal
+conductivity, the desktop's two-band $\kappa_e$. DPB, explicit DPB, TPB and Kane +
+parabolic report it; SPB and SKB have one band and none. The core evaluates the
+two-band term without forming a product of two small conductivities.
+Electron and hole thermopowers have opposite signs, so with a conduction and a
+valence band $\kappa_\mathrm{bip}$ can exceed $\kappa_e$ well above the S maximum.
+Two bands of one type give a term of the same form, usually smaller, which SeeBand includes.
+
+The term assumes that the carriers of all bands stay in local equilibrium with one
+another, through recombination or interband scattering, and that there is no
+carrier drag between bands. It grows fastest well past the S maximum, which is where a
+two-band fit is least certain, so it is a model estimate only as good as the fit;
+it cannot be measured on its own. See [Price](https://doi.org/10.1103/PhysRev.104.1223),
+[“Conductivity-limiting bipolar thermal conductivity in semiconductors”](https://pmc.ncbi.nlm.nih.gov/articles/PMC4650813/) and
+[Thesberg et al.](https://doi.org/10.1103/PhysRevB.95.125206).
+
+The chart shows $L$ on a $10^{-8}$ W·Ω/K² scale, with each band's own $L_i$.
+Text exports give each value directly in W·Ω/K².
 SeeBand offers this chart in modes with resistivity.
 
 ## Which data fit which parameters
