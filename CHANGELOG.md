@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- SKB and Kane + parabolic results now carry the known issue
+  `kane_gap_below_bipolar_limit` when E_K is below 10 k_B·T at the highest
+  temperature: the single Kane band leaves out carriers across the gap, which
+  matter below about 6–10 k_B·T (Gibbs et al. 2015); the project owner chose
+  the upper end. The E_K bounds stay 0.02–5 eV. The flag is a rough guide: the
+  effect depends on doping. The Kane + parabolic weight issue now also states
+  the literature form, b₂ = (Ξ₁/Ξ₂)², for isotropic valleys with fixed masses
+  and gap (Chasapis et al. 2015), and its limit; it is still not confirmed by a
+  physicist. SKB fits now also report `interpolation_extrapolates`, as the
+  other engine models do.
 - SPB, TPB, SKB and Kane + parabolic fits of S + ρ and S + ρ + R_H now run in
   two steps too, as explicit DPB has since #375 (desktop SeeBand's order): S
   alone sets the band parameters with every band scattering alike, then ρ (and

@@ -50,6 +50,7 @@ from seeband_core.model_interface import (
     FitRequest,
     FitResult,
     IterationCallback,
+    KnownIssue,
     ModelDescription,
     ParameterSpec,
     Quantity,
@@ -70,6 +71,17 @@ GAP_BOUNDS = Bounds(0.02, 5.0)
 # The wide exploration preset (P31, #261) of E_K, a numerical allowance for a first look: from a
 # gap of a few meV to one where any measured window sees a parabolic band.
 GAP_EXPLORATION = Bounds(0.005, 20.0)
+# One band has no carriers across E_K, so a gap within a few k_B·T of the highest temperature
+# leaves out the bipolar conduction it must carry. Bipolar terms are negligible only above about
+# 6–10 k_B·T (Gibbs, Kim, Wang and Snyder, Appl. Phys. Lett. 106 (2015), doi:10.1063/1.4905922;
+# Pei et al., Energy Environ. Sci. 5, 7963 (2012), use SKB for n-PbTe, E_K ≈ 0.3 eV, only below
+# about 600 K). The flag uses the upper end, 10 k_B·T_max (the project owner, 2026-12-12). It is a
+# rough guide: two equal-mass parabolic bands at 6 k_B·T lose most of S at η = −3 and under 2 % at
+# η = 0, and still 5 % at η = −3 at 10 k_B·T (physics review, PR 376); the real minority gap can
+# also differ from E_K. The Kane dispersion itself has no such limit, so the bounds of E_K stay a
+# search range.
+BIPOLAR_GAP_THERMAL_ENERGIES = 10.0
+GAP_BELOW_BIPOLAR_LIMIT = "kane_gap_below_bipolar_limit"
 _MODES: dict[str, tuple[str, tuple[Quantity, ...]]] = {
     "skb_s": ("spb_s", ("seebeck",)),
     "skb_s_rho": ("spb_s_rho", ("seebeck", "resistivity")),
@@ -124,6 +136,26 @@ def _gap_spec() -> ParameterSpec:
     )
 
 
+def gap_below_bipolar_limit(gap_ev: float, max_temperature_k: float) -> bool:
+    """Whether E_K is below 10 k_B·T_max, where the band across the gap would carry carriers."""
+    return gap_ev * kane_band.KANE_GAP_K_PER_EV < BIPOLAR_GAP_THERMAL_ENERGIES * max_temperature_k
+
+
+def bipolar_issue(mode_ids: tuple[str, ...], curve_kinds: tuple[CurveKind, ...]) -> KnownIssue:
+    return KnownIssue(
+        id=GAP_BELOW_BIPOLAR_LIMIT,
+        severity="caution",
+        fixed_by="#312",
+        fit_modes=mode_ids,
+        curve_kinds=curve_kinds,
+        affects_fit=True,
+        explanation="E_K is below 10 k_B·T at the highest temperature. Carriers across the Kane "
+        "gap, which the model leaves out, may then change S, ρ and R_H (bipolar conduction, "
+        "#312). How much depends on doping: strongly in lightly doped samples, little in "
+        "degenerate ones, and not at all if E_K is not the gap the minority carriers cross.",
+    )
+
+
 def _parameters(spb_mode: FitMode) -> tuple[ParameterSpec, ...]:
     """SPB's acoustic parameters, with their units, scales and bounds, and the Kane gap."""
     specs = []
@@ -139,6 +171,7 @@ def _parameters(spb_mode: FitMode) -> tuple[ParameterSpec, ...]:
 def describe_kane_band() -> ModelDescription:
     spb = load_desktop_descriptions()["spb"]
     modes = []
+    issues = (bipolar_issue(tuple(_MODES), _FIT_KINDS),)
     for mode_id, (spb_id, quantities) in _MODES.items():
         only_s = quantities == ("seebeck",)
         modes.append(
@@ -150,6 +183,7 @@ def describe_kane_band() -> ModelDescription:
                 default_scattering="acPh",
                 curve_kinds=_S_ONLY_KINDS if only_s else _FIT_KINDS,
                 unavailable_curves=_SINGLE_BAND + (_NEEDS_RESISTIVITY if only_s else ()),
+                known_issues=issues,
             )
         )
     return ModelDescription(
@@ -185,7 +219,7 @@ class SkbModel:
         t = np.linspace(request.min_temperature_k, request.max_temperature_k, request.points)
         parameters = _with_amplitude(fit_mode, request.parameters)
         curves = kane_band.curves(t, parameters)
-        issues = ("interpolation_extrapolates",) if request.extrapolated else ()
+        issues = _issues(parameters[GAP], request.max_temperature_k, request.extrapolated)
         return CurveResult(t, _select(request.kind, fit_mode, curves, t), issues)
 
     def measured_values(
@@ -329,6 +363,13 @@ def _on_branch(name: str, limits: Bounds, start: Mapping[str, float]) -> Bounds:
     return limits
 
 
+def _issues(gap_ev: float, max_temperature_k: float, extrapolated: bool) -> tuple[str, ...]:
+    issues = [GAP_BELOW_BIPOLAR_LIMIT] if gap_below_bipolar_limit(gap_ev, max_temperature_k) else []
+    if extrapolated:
+        issues.append("interpolation_extrapolates")
+    return tuple(issues)
+
+
 def _with_amplitude(fit_mode: FitMode, parameters: Mapping[str, float]) -> dict[str, float]:
     """Core-unit parameters, without A in S alone, where σ is not part of the mode."""
     names = ("band_mass", "fermi_energy", GAP) + (
@@ -415,5 +456,17 @@ class _SkbEngineFit(EngineFit):
             out[q] = prediction
         return out
 
+    def issues(self, values: Mapping[str, float]) -> tuple[str, ...]:
+        return _issues(float(values[GAP]), float(self.grid[-1]), self.request.extrapolated)
 
-__all__ = ["GAP", "GAP_BOUNDS", "MODEL_ID", "SkbModel", "describe_kane_band"]
+
+__all__ = [
+    "GAP",
+    "GAP_BELOW_BIPOLAR_LIMIT",
+    "GAP_BOUNDS",
+    "MODEL_ID",
+    "SkbModel",
+    "bipolar_issue",
+    "describe_kane_band",
+    "gap_below_bipolar_limit",
+]

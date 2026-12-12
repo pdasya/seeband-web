@@ -1102,7 +1102,9 @@ export const STRINGS = {
       "known_issue.three_band_fermi_energy_in_gap":
         "The bands are of both types and the 0 K Fermi energy fills none of them. The transport data cannot determine where E_F is in this gap: with the other parameters fixed, every value in it gives the same S, ρ and R_H.",
       "known_issue.kane_parabolic_weight_unconfirmed":
-        "The Kane band and the parabolic band are weighed by one constant b₂, as in DPB. A physicist has not yet confirmed this weight.",
+        "The Kane band and the parabolic band are weighed by one constant b₂, as in DPB. This holds while the masses and E_K do not change with temperature. A physicist has not confirmed it.",
+      "known_issue.kane_gap_below_bipolar_limit":
+        "E_K is below 10 k_BT at the highest temperature. Carriers across the gap, which the model leaves out, may change S, ρ and R_H, most in lightly doped samples.",
       "known_issue.three_band_near_coincident_edges":
         "All three bands are of one type, with edges closer than the energy of the highest temperature. Their masses, weights and any amplitude can trade off almost freely, so the data may not set them separately.",
     },

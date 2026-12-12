@@ -3191,7 +3191,24 @@
                               ],
                               "disabled": false,
                               "disabled_by": [],
-                              "known_issues": [],
+                              "known_issues": [
+                                {
+                                  "id": "kane_gap_below_bipolar_limit",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.kane_gap_below_bipolar_limit",
+                                  "fixed_by": "#312",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured",
+                                    "chemical_potential",
+                                    "electrical_conductivity",
+                                    "thermal_conductivity",
+                                    "lorenz_number"
+                                  ],
+                                  "columns": [],
+                                  "affects_fit": true
+                                }
+                              ],
                               "stages": []
                             },
                             {
@@ -3432,7 +3449,24 @@
                               ],
                               "disabled": false,
                               "disabled_by": [],
-                              "known_issues": [],
+                              "known_issues": [
+                                {
+                                  "id": "kane_gap_below_bipolar_limit",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.kane_gap_below_bipolar_limit",
+                                  "fixed_by": "#312",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured",
+                                    "chemical_potential",
+                                    "electrical_conductivity",
+                                    "thermal_conductivity",
+                                    "lorenz_number"
+                                  ],
+                                  "columns": [],
+                                  "affects_fit": true
+                                }
+                              ],
                               "stages": []
                             },
                             {
@@ -3678,7 +3712,24 @@
                               ],
                               "disabled": false,
                               "disabled_by": [],
-                              "known_issues": [],
+                              "known_issues": [
+                                {
+                                  "id": "kane_gap_below_bipolar_limit",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.kane_gap_below_bipolar_limit",
+                                  "fixed_by": "#312",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured",
+                                    "chemical_potential",
+                                    "electrical_conductivity",
+                                    "thermal_conductivity",
+                                    "lorenz_number"
+                                  ],
+                                  "columns": [],
+                                  "affects_fit": true
+                                }
+                              ],
                               "stages": []
                             }
                           ]
@@ -5887,6 +5938,26 @@
                                   ],
                                   "columns": [],
                                   "affects_fit": true
+                                },
+                                {
+                                  "id": "kane_gap_below_bipolar_limit",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.kane_gap_below_bipolar_limit",
+                                  "fixed_by": "#312",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured",
+                                    "seebeck",
+                                    "seebeck_by_band",
+                                    "chemical_potential",
+                                    "electrical_conductivity",
+                                    "electrical_conductivity_by_band",
+                                    "thermal_conductivity",
+                                    "carrier_concentration_by_band",
+                                    "lorenz_number"
+                                  ],
+                                  "columns": [],
+                                  "affects_fit": true
                                 }
                               ],
                               "stages": [],
@@ -6244,6 +6315,26 @@
                                   "severity": "caution",
                                   "message_key": "known_issue.three_band_fermi_energy_in_gap",
                                   "fixed_by": "#284",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured",
+                                    "seebeck",
+                                    "seebeck_by_band",
+                                    "chemical_potential",
+                                    "electrical_conductivity",
+                                    "electrical_conductivity_by_band",
+                                    "thermal_conductivity",
+                                    "carrier_concentration_by_band",
+                                    "lorenz_number"
+                                  ],
+                                  "columns": [],
+                                  "affects_fit": true
+                                },
+                                {
+                                  "id": "kane_gap_below_bipolar_limit",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.kane_gap_below_bipolar_limit",
+                                  "fixed_by": "#312",
                                   "scattering": [],
                                   "curve_kinds": [
                                     "measured",
@@ -6634,6 +6725,26 @@
                                   ],
                                   "columns": [],
                                   "affects_fit": true
+                                },
+                                {
+                                  "id": "kane_gap_below_bipolar_limit",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.kane_gap_below_bipolar_limit",
+                                  "fixed_by": "#312",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured",
+                                    "seebeck",
+                                    "seebeck_by_band",
+                                    "chemical_potential",
+                                    "electrical_conductivity",
+                                    "electrical_conductivity_by_band",
+                                    "thermal_conductivity",
+                                    "carrier_concentration_by_band",
+                                    "lorenz_number"
+                                  ],
+                                  "columns": [],
+                                  "affects_fit": true
                                 }
                               ],
                               "stages": [],
@@ -6662,7 +6773,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "example": "\"d6b3795ff23ae8818ffd5896732909d5\""
+                "example": "\"3bfa508efb05875a50c9cf1e1d88a223\""
               }
             }
           },
