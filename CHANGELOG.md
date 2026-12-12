@@ -13,8 +13,8 @@
   may stand in for a mass or gap that changes with temperature, in place of the
   held gap's caution. No formula, bound or fitted number changes. On the 80
   n-PbTe/PbSe test fits, the single Hall point shows on 32 and the bipolar
-  caution only on Pb1.01Te; on synthetic single-band data with noise as stated,
-  neither the trend nor the bipolar caution fired in 150 fits but once.
+  caution only on Pb1.01Te; in 110 SPB and SKB fits of synthetic data with noise
+  as stated, the trend caution fired once and the bipolar caution never.
 - SKB and Kane + parabolic results now carry the known issue
   `kane_gap_below_bipolar_limit` when E_K is below 10 k_B·T at the highest
   temperature: the single Kane band leaves out carriers across the gap, which

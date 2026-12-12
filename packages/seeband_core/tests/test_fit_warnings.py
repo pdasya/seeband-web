@@ -239,3 +239,37 @@ def test_a_fitted_kane_gap_below_the_bipolar_limit_says_it_was_fitted(mode: str)
     fitted = _skb_fit(mode, frozenset())
     assert GAP_FITTED_BELOW_BIPOLAR_LIMIT in fitted.known_issues
     assert GAP_BELOW_BIPOLAR_LIMIT not in fitted.known_issues
+
+
+def test_explicit_dpb_keeps_the_per_quantity_cautions_and_not_the_bipolar_one() -> None:
+    from seeband_core.model_descriptions import explicit_dpb_description
+
+    for fermi in (False, True):
+        for fit_mode in explicit_dpb_description(fermi).fit_modes:
+            ids = {i.id for i in fit_mode.known_issues}
+            for q in fit_mode.quantities:
+                assert {fw.few_points_id(q), fw.misses_trend_id(q)} <= ids, fit_mode.id
+            assert fw.DATA_SUGGEST_BIPOLAR not in ids
+
+
+@pytest.mark.parametrize(
+    ("s_status", "kept"), [("converged", True), ("not_determined", True), ("budget_reached", False)]
+)
+def test_a_two_step_fit_judges_no_trend_after_an_s_step_cut_short(
+    s_status: str, kept: bool
+) -> None:
+    from seeband_core.model_interface import FitResult
+    from seeband_core.two_step_fit import _two_step_result
+
+    start = {"fermi_energy": 100.0, "A": 4e4}
+    request = FitRequest("spb_s_rho", {}, start, {}, "acPh", algorithm="fit-engine-v1")
+    s_step = FitResult(dict(start), s_status, algorithm="fit-engine-v1")  # type: ignore[arg-type]
+    other = FitResult(
+        dict(start),
+        "converged",
+        known_issues=(fw.misses_trend_id("seebeck"), fw.few_points_id("hall")),
+        algorithm="fit-engine-v1",
+    )
+    issues = _two_step_result(request, s_step, other, ["fermi_energy"]).known_issues
+    assert (fw.misses_trend_id("seebeck") in issues) is kept
+    assert fw.few_points_id("hall") in issues

@@ -21,9 +21,9 @@ whether the model can describe them. These checks read the result against the da
   SKB too), |S| over the hottest quarter of the points is below the quarter before it by more
   than `TURNOVER_ERRORS` standard errors of the difference, or S or R_H changes sign, with at
   least `SIGN_RUN` consecutive points beyond `SIGN_ERRORS` errors on each side. σ here is the
-  stated error of the data, not of the model, so every model reads the same data alike. Two
-  bands of one type are left out: carriers moving between them change R_H as Σσᵢ²Rᵢ/σ² and can
-  halve it, and band-dependent crossovers can turn S over (physics review, PR 381). Dopants that
+  stated (or default) error at the measured values, not at the model's, so every model reads the
+  same data alike. Two bands of one type are left out: carriers moving between them change R_H
+  as Σσᵢ²Rᵢ/σ² and can halve it, and band-dependent crossovers can turn S over (physics review, PR 381). Dopants that
   ionize with temperature also add carriers, so the text names both causes as possible.
 
 None is a known error of a formula: each says what the data and the result show, so none has a

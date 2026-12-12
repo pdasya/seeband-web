@@ -82,7 +82,7 @@ GAP_EXPLORATION = Bounds(0.005, 20.0)
 # search range.
 BIPOLAR_GAP_THERMAL_ENERGIES = 10.0
 GAP_BELOW_BIPOLAR_LIMIT = "kane_gap_below_bipolar_limit"
-# The same, where the fit set E_K: a lower E_K steepens S(T), ρ(T) and r_H(T), so a free gap can
+# The same, where the fit set E_K: a lower E_K steepens S(T) and r_H(T), so a free gap can
 # take up a mass or gap that rises with temperature, which the model holds fixed, and the fitted
 # value need not be the real gap (blind PbTe test, 2026-12-12: a free E_K fell to 0.02–0.17 eV
 # against about 0.3 eV in the literature). It cannot take up carriers across the gap, which
