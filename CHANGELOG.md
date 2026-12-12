@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- SKB and Kane + parabolic results now carry the known issue
+  `kane_gap_below_bipolar_limit` when E_K is below 6 k_B·T at the highest
+  temperature: the single Kane band leaves out carriers across the gap, which
+  matter below about 6–10 k_B·T (Gibbs et al. 2015). The E_K bounds stay
+  0.02–5 eV. The Kane + parabolic weight issue now states the literature form,
+  b₂ = (Ξ₁/Ξ₂)² with fixed masses and gap (Chasapis et al. 2015), and its
+  limit, instead of "not confirmed". SKB fits now also report
+  `interpolation_extrapolates`, as the other engine models do.
 - New model Kane + parabolic bands, `kpb` (#284): two bands through
   band_composition_v1, one Kane and one parabolic, each VB or CB with its own
   valley count, acoustic phonons only, fitted on fit-engine-v1 in S, S + ρ and

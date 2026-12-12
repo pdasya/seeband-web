@@ -457,6 +457,15 @@ the curves of one band determine it poorly, so it should come from optics or
 band-structure work. Unlocked, it is fitted within 0.02–5 eV. Other bounds are
 those of SPB. SKB fits only with `fit-engine-v1`.
 
+The Kane dispersion has no lower limit on $E_K$ of its own; the 0.02–5 eV
+bounds are a search range. The limit is the single band: it has no carriers
+across the gap, and they matter once $E_K$ is within about 6–10 $k_BT$
+([Gibbs et al., Appl. Phys. Lett. 106 (2015)](https://doi.org/10.1063/1.4905922);
+[Pei et al.](https://doi.org/10.1039/c2ee21536e) use SKB for n-PbTe only below
+about 600 K). A curve or fit with $E_K<6\,k_BT_{\max}$, at the highest
+temperature of the curve or of the fitted data, carries the known issue
+`kane_gap_below_bipolar_limit`, in SKB and in Kane and parabolic bands.
+
 ## Kane and parabolic bands
 
 Model `kpb` (#284) takes two bands through `band_composition_v1`, one of them
@@ -473,13 +482,18 @@ parabolic band removed it equals SKB.
 Band 2 is weighed against band 1 by one constant $b_2$, as $B$ in explicit
 DPB, whichever of the two is Kane: $\sigma_2/\sigma_1$ carries
 $(N_2/N_1)(b_2/M_2)$, with $b_2$
-held at 1 in S only and fitted within 0.1–10 with ρ. **A physicist has not
-confirmed this weight**, and every result says so (known issue
-`kane_parabolic_weight_unconfirmed`). A Kane band's relaxation time depends on
-energy differently from a parabolic band's, so one constant may not describe
-their ratio at every temperature; on p-PbSe, with the gap and the
+held at 1 in S only and fitted within 0.1–10 with ρ. With equal deformation
+potentials of the Kane-coupled bands, Ravich's acoustic Kane rate keeps the
+parabolic prefactor $\sigma_{E0}\propto N\,C_l/(m\,\Xi^2)$, so
+$b_2=(\Xi_1/\Xi_2)^2$: the form of the Kane plus parabolic models of
+[Chasapis et al., PRB 91, 085207 (2015)](https://doi.org/10.1103/PhysRevB.91.085207)
+(PbSe) and Pei et al. (PbTe). It is constant only while the masses and $E_K$
+are; those papers let the Kane mass and gap grow with T, which this model
+does not, and every result says so (known issue
+`kane_parabolic_weight_unconfirmed`). On p-PbSe, with the gap and the
 density-of-states masses fixed at published values and S and $R_H$ fitted, no
-constant weight reproduced the high-temperature Hall downturn.
+constant weight reproduced the high-temperature Hall downturn; Chasapis et
+al. fit a band ratio that falls with T there.
 
 Masses here are single-valley masses, as in three bands: band 1's
 $m_1$ and band 2's $m_2/m_1$, with the density-of-states mass $N^{2/3}m$.

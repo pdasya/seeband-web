@@ -25,7 +25,8 @@ One band may be a Kane band (#284, P38): `kane_gap_ev` > 0 gives it the dispersi
 E(1 + E/E_K) = ħ²k²/2mᵢ and the acoustic rate of `kane_band` (Lin and Liu 2022, K = Ξ_v/Ξ_c = 1),
 with acoustic phonons only. Its density is Cᵢ = Gᵢ(k_BT)^{3/2}·(2/3)V(ηᵢ, εᵢ), εᵢ = T/E_K, and its
 channel 3J₀(ηᵢ, εᵢ) takes the place of F₀(ηᵢ), which it equals as E_K → ∞. The weight is the same
-constant (Nᵢ/N₁)bᵢ/Mᵢ (the project owner's choice, 2026-12-11): not confirmed by a physicist, and
+constant (Nᵢ/N₁)bᵢ/Mᵢ (the project owner's choice, 2026-12-11), b = (Ξ₁/Ξᵢ)² as in the literature's
+multiband models with fixed masses and gap (Chasapis et al., PRB 91, 085207 (2015)), and
 on p-PbSe no constant weight reproduced the high-temperature Hall downturn (#284).
 
 Ionized impurities use the #247 weight for every band. For three bands it was checked against an

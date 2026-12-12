@@ -1,5 +1,7 @@
 """#284: one Kane band and one parabolic band, with a constant relative weight B as in DPB."""
 
+import dataclasses
+
 import numpy as np
 import pytest
 from seeband_core import kane_band
@@ -10,6 +12,7 @@ from seeband_core.band_composition import (
     chemical_potentials,
     composition_curves,
 )
+from seeband_core.kane_model import GAP_BELOW_BIPOLAR_LIMIT
 from seeband_core.kane_parabolic_model import (
     UNCONFIRMED_WEIGHT,
     KaneParabolicModel,
@@ -150,7 +153,10 @@ def test_every_result_says_the_weight_is_unconfirmed():
     )
     result = MODEL.calculate(request)
     assert UNCONFIRMED_WEIGHT in result.known_issues
+    assert GAP_BELOW_BIPOLAR_LIMIT in result.known_issues  # 0.3 eV < 6 k_B·800 K
     assert np.isfinite(result.curves["resistivity_ohm_m"]).all()
+    wide = dataclasses.replace(request, parameters=request.parameters | {"kane_gap_ev": 0.5})
+    assert GAP_BELOW_BIPOLAR_LIMIT not in MODEL.calculate(wide).known_issues
 
 
 def test_the_joint_fit_recovers_a_kane_valence_band_and_a_heavy_one():

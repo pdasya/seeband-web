@@ -16,7 +16,7 @@ import pytest
 from scipy.integrate import quad
 from seeband_core import kane_band as kb
 from seeband_core import math_module as mm
-from seeband_core.kane_model import GAP_BOUNDS, SkbModel
+from seeband_core.kane_model import GAP_BELOW_BIPOLAR_LIMIT, GAP_BOUNDS, SkbModel
 from seeband_core.model_interface import CurveRequest, FitRequest, Measurement
 from seeband_core.verified_fit import _evaluate_quantity
 
@@ -270,3 +270,32 @@ def test_degenerate_limit_is_metallic(eps: float) -> None:
     moments = kb.moments(np.array([400.0]), np.array([eps]))
     assert moments.hall_factor[0] == pytest.approx(1.0, abs=2e-3)
     assert moments.variance[0] == pytest.approx(math.pi**2 / 3, rel=1e-3)
+
+
+@pytest.mark.parametrize(
+    ("gap_ev", "max_t", "flagged"),
+    [(0.02, 800.0, True), (0.3, 570.0, False), (0.3, 590.0, True), (0.5, 800.0, False)],
+)
+def test_a_gap_below_six_thermal_energies_is_flagged(
+    gap_ev: float, max_t: float, flagged: bool
+) -> None:
+    # 6 k_B·T at 580 K is 0.300 eV.
+    result = SkbModel().calculate(
+        CurveRequest("skb_s_rho_rh", TRUE | {"kane_gap_ev": gap_ev}, 100, max_t, 5, "acPh")
+    )
+    assert (GAP_BELOW_BIPOLAR_LIMIT in result.known_issues) is flagged
+    issue = next(
+        i
+        for i in SkbModel().describe().fit_mode("skb_s").known_issues
+        if i.id == GAP_BELOW_BIPOLAR_LIMIT
+    )
+    assert issue.severity == "caution" and issue.affects_fit
+
+
+def test_a_fit_reports_the_bipolar_limit_at_its_highest_temperature() -> None:
+    # 0.18 eV is 2.6 k_B·T at 800 K, the highest fitted temperature; 1 eV is 14.5.
+    assert TRUE["kane_gap_ev"] * kb.KANE_GAP_K_PER_EV < 6 * FIT_T.max() < kb.KANE_GAP_K_PER_EV
+    result, _, _ = _fit("skb_s", frozenset({"kane_gap_ev"}))
+    assert GAP_BELOW_BIPOLAR_LIMIT in result.known_issues
+    result, _, _ = _fit("skb_s", frozenset({"kane_gap_ev"}), kane_gap_ev=1.0)
+    assert GAP_BELOW_BIPOLAR_LIMIT not in result.known_issues

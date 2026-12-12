@@ -7,7 +7,10 @@ changes them. Band 1 is the reference: its edge is 0 K and its mass ratio and we
 
 The weight is the constant relative channel factor b₂ of explicit DPB and TPB (the project owner's
 choice, 2026-12-11, #284): σᵢ = A·(Nᵢ/N₁)(bᵢ/Mᵢ)·Tᵢ with T = 3J₀ for the Kane band and F₀ for the
-parabolic one. It has not been confirmed by a physicist. On p-PbSe no constant weight reproduced
+parabolic one. With Ξ_v = Ξ_c, Ravich's acoustic Kane rate keeps the parabolic prefactor
+σ_E0 ∝ N·C_l/(m·Ξ²), so b₂ = (Ξ₁/Ξ₂)², as in the multiband models of Chasapis et al. (PbSe, PRB 91,
+085207 (2015)) and Pei et al. (PbTe). Those let the Kane mass and gap grow with T, which a
+constant b₂ with fixed m and E_K cannot follow. On p-PbSe no constant weight reproduced
 the high-temperature Hall downturn (#284), so a poor fit there is a valid result. Scattering is
 acoustic phonons only, as the Kane rate is derived for them alone. E_K is held at the researcher's
 value by default, as in SKB.
@@ -39,7 +42,14 @@ from seeband_core.band_composition import (
 from seeband_core.engine_fit import ALGORITHM as ENGINE_ALGORITHM
 from seeband_core.engine_fit import CallbackFailed, EngineFit, check_engine_options
 from seeband_core.fit_engine import OutsideDomain
-from seeband_core.kane_model import GAP, GAP_BOUNDS, GAP_EXPLORATION
+from seeband_core.kane_model import (
+    GAP,
+    GAP_BELOW_BIPOLAR_LIMIT,
+    GAP_BOUNDS,
+    GAP_EXPLORATION,
+    bipolar_issue,
+    gap_below_bipolar_limit,
+)
 from seeband_core.model_descriptions import EXPLICIT_FERMI_ENERGY_LIMIT_K
 from seeband_core.model_interface import (
     BandDiagramRequest,
@@ -205,9 +215,12 @@ def _weight_issue(mode_ids: tuple[str, ...]) -> KnownIssue:
         fit_modes=mode_ids,
         curve_kinds=_ALL_KINDS,
         affects_fit=True,
-        explanation="The Kane and parabolic bands are weighed by one constant factor b₂, which "
-        "a physicist has not confirmed. On p-PbSe, with the gap and masses fixed at published "
-        "values, no constant weight reproduced the high-temperature Hall downturn.",
+        explanation="The Kane and parabolic bands are weighed by one constant factor b₂, "
+        "(Ξ₁/Ξ₂)², the standard acoustic multiband form (Chasapis et al., PRB 91, 085207 "
+        "(2015); Pei et al., EES 5, 7963 (2012)). It holds only with masses and E_K fixed in "
+        "temperature; in real Kane bands both grow with T, so the ratio drifts. On p-PbSe, with "
+        "the gap and masses fixed at published values, no constant weight reproduced the "
+        "high-temperature Hall downturn.",
     )
 
 
@@ -231,7 +244,11 @@ def describe_kane_parabolic() -> ModelDescription:
         "kpb_s_rho": ("seebeck", "resistivity"),
         "kpb_s_rho_rh": ("seebeck", "resistivity", "hall"),
     }
-    issues = (_weight_issue(tuple(quantities)), _in_gap_issue(tuple(quantities)))
+    issues = (
+        _weight_issue(tuple(quantities)),
+        _in_gap_issue(tuple(quantities)),
+        bipolar_issue(tuple(quantities), _ALL_KINDS),
+    )
     modes = []
     for mode_id, observed in quantities.items():
         only_s = mode_id == "kpb_s"
@@ -307,10 +324,15 @@ def composition_from(
     return BandComposition(tuple(bands), value("fermi_energy"), value("b1.mass_me"))
 
 
-def _issues(composition: BandComposition, extrapolated: bool = False) -> tuple[str, ...]:
+def _issues(
+    composition: BandComposition, max_temperature_k: float, extrapolated: bool = False
+) -> tuple[str, ...]:
     issues = [UNCONFIRMED_WEIGHT]
     if fermi_energy_in_gap(composition):
         issues.append(FERMI_ENERGY_IN_GAP)
+    kane = next(band for band in composition.bands if band.kane)
+    if gap_below_bipolar_limit(kane.kane_gap_ev, max_temperature_k):
+        issues.append(GAP_BELOW_BIPOLAR_LIMIT)
     if extrapolated:
         issues.append("interpolation_extrapolates")
     return tuple(issues)
@@ -353,7 +375,7 @@ class KaneParabolicModel:
         return CurveResult(
             t,
             _select(request.kind, fit_mode, curves, composition, t, scattering),
-            _issues(composition, request.extrapolated),
+            _issues(composition, request.max_temperature_k, request.extrapolated),
         )
 
     def measured_values(
@@ -575,7 +597,11 @@ class _EngineFit(EngineFit):
         return [(names, {n: float(values[n]) + shift for n in _ENERGIES})]
 
     def issues(self, values: Mapping[str, float]) -> tuple[str, ...]:
-        return _issues(composition_from(self.structure, values), self.request.extrapolated)
+        return _issues(
+            composition_from(self.structure, values),
+            max(float(t.max()) for t, _ in self.data.values()),
+            self.request.extrapolated,
+        )
 
 
 __all__ = [
