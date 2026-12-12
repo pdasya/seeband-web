@@ -382,7 +382,9 @@ def test_calculate_reports_kappa_bip_and_keeps_l_bip_inside(scattering):
     assert LORENZ_BIPOLAR_CURVE not in model.calculate(request("lorenz_number")).curves
     lorenz = model._calculate_with_bipolar(request("lorenz_number")).curves
     sigma = np.asarray(
-        model.calculate(request("electrical_conductivity")).curves["electrical_conductivity_s_per_m"]
+        model.calculate(request("electrical_conductivity")).curves[
+            "electrical_conductivity_s_per_m"
+        ]
     )
     t = np.array([100.0, 450.0, 800.0])
     bipolar = np.asarray(lorenz[LORENZ_BIPOLAR_CURVE])

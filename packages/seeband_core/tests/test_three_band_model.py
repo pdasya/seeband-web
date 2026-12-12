@@ -157,9 +157,10 @@ def test_the_bipolar_curves_are_the_spread_of_band_seebeck(scattering):
     w = sigma / sigma.sum(axis=0)
     s = weighted.sum(axis=0)
     expected = (np.sum(weighted**2 / w, axis=0) - s**2) * sigma.sum(axis=0) * T
-    assert "lorenz_number_bipolar_w_ohm_per_k2" not in curves(
-        "tpb_s_rho", "lorenz_number", scattering
-    ).curves
+    assert (
+        "lorenz_number_bipolar_w_ohm_per_k2"
+        not in curves("tpb_s_rho", "lorenz_number", scattering).curves
+    )
     kappa = curves("tpb_s_rho", "thermal_conductivity", scattering).curves
     np.testing.assert_allclose(
         kappa["thermal_conductivity_bipolar_w_per_m_k"], expected, rtol=1e-8, atol=1e-12
