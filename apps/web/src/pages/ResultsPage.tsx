@@ -264,28 +264,31 @@ function MoreGraph({
             </Badge>
           ))}
         </h3>
-        {view.empty === null && (
-          <SaveImageButton plotRef={plotRef} name={chartText.tabs[tab]} />
-        )}
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={plainSubscripts(exportText.graph(chartText.tabs[tab]))}
-          disabled={answer === null || exported === null}
-          onClick={() => {
-            if (answer !== null && exported !== null) {
-              void onExport(
-                tab,
-                answer.temperature_k,
-                exported,
-                issues.map(({ id }) => id),
-                answer.core_version,
-              );
-            }
-          }}
-        >
-          <DownloadIcon aria-hidden="true" />
-        </Button>
+        {/* Saving the picture and the data, side by side at the end. */}
+        <div className="flex flex-none items-center gap-0.5">
+          {view.empty === null && (
+            <SaveImageButton plotRef={plotRef} name={chartText.tabs[tab]} />
+          )}
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={plainSubscripts(exportText.graph(chartText.tabs[tab]))}
+            disabled={answer === null || exported === null}
+            onClick={() => {
+              if (answer !== null && exported !== null) {
+                void onExport(
+                  tab,
+                  answer.temperature_k,
+                  exported,
+                  issues.map(({ id }) => id),
+                  answer.core_version,
+                );
+              }
+            }}
+          >
+            <DownloadIcon aria-hidden="true" />
+          </Button>
+        </div>
       </div>
       {failed !== null && (
         <p role="alert" className="m-0 text-xs text-destructive">
