@@ -155,17 +155,18 @@ function yAxisTicks(
   for (const curve of input.curves) {
     include(curve.values);
   }
-  include(input.measurements?.values ?? []);
-  include(input.interpolated?.values ?? []);
   include(input.referenceLines.map((line) => line.value));
-  if (low > high) {
-    return null;
-  }
   // Within the quantity's plausible span: a model far off is cut, not given the whole axis.
   const limit = input.yLimit;
-  if (limit != null) {
+  if (limit != null && low <= high) {
     low = Math.min(Math.max(low, limit.min), limit.max);
     high = Math.max(Math.min(high, limit.max), limit.min);
+  }
+  // Measurements always show in full, however far they lie from the usual span.
+  include(input.measurements?.values ?? []);
+  include(input.interpolated?.values ?? []);
+  if (low > high) {
+    return null;
   }
   // One value has no span to measure, so its size sets the step.
   const span = high - low || Math.abs(high) || 1;

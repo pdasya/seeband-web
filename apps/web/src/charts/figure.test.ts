@@ -596,4 +596,23 @@ describe("the y axis's limit", () => {
       .layout.yaxis?.range;
     expect(limited).toEqual(free);
   });
+
+  test("measured points past the span still set the axis, as they are data", () => {
+    const range = buildFigure(
+      {
+        ...INPUT,
+        curves: [curve([-200, -1e9])],
+        measurements: {
+          label: "M",
+          temperatureK: [100, 200],
+          values: [-200, 5000],
+        },
+        yLimit: { min: -3000, max: 3000 },
+      },
+      THEME,
+    ).layout.yaxis?.range as [number, number];
+    expect(range[1]).toBeGreaterThanOrEqual(5000);
+    // The model's far value is still cut at the span, on a round tick below it.
+    expect(range[0]).toBeGreaterThan(-10000);
+  });
 });
