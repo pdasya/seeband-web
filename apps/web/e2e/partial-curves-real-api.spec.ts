@@ -14,8 +14,8 @@ test("an intrinsic DPB keeps current S, resistivity and Hall points when its low
     await field.fill(value);
     await field.blur();
   };
-  await edit("Lower bound, K", "2");
-  await edit("Upper bound, K", "300");
+  await edit("T min, K", "2");
+  await edit("T max, K", "300");
   await edit("m₂/m₁", "1,2");
   await edit("Eg", "0,25");
   const measuredResponse = () =>

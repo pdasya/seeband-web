@@ -35,16 +35,9 @@ export function FitPage() {
           className="flex min-w-0 flex-col gap-3"
         >
           <FitPanel control={control} guess={guess} />
-          {/* Side by side and of one size where both fit, one under the other where they do not. */}
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(294px,1fr))] gap-3">
-            <ParametersPanel
-              liveIssues={
-                // Only an answer to the values on screen says what they leave undetermined.
-                live.measured.busy || live.measured.stale === true
-                  ? []
-                  : (live.measured.result?.known_issues ?? [])
-              }
-            />
+          {/* Side by side and of one size where both fit, one under the other on a narrow screen. */}
+          <div className="grid grid-cols-1 gap-3 min-[640px]:grid-cols-2">
+            <ParametersPanel />
             <ModelPanel />
           </div>
           <ResultPanel live={live} />

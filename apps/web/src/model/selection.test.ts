@@ -8,6 +8,7 @@ import {
   defaultHeld,
   firstModel,
   heldOf,
+  modelName,
   settingsFor,
   type ModelDescription,
 } from "@/model/selection";
@@ -79,7 +80,7 @@ describe("settingsFor", () => {
     };
     expect(
       settingsFor(withDisabledHall, { fitMode: "spb_s_rho_rh" }).fitMode,
-    ).toBe("spb_s");
+    ).toBe("spb_s_rho");
   });
 
   test("keeps the repaired SPB Hall mode when selected", () => {
@@ -88,8 +89,11 @@ describe("settingsFor", () => {
     );
   });
 
-  test("a mode of another model gives way", () => {
-    expect(settingsFor(spb, { fitMode: "dpb_s_rho" }).fitMode).toBe("spb_s");
+  test("a mode of another model gives way to S + ρ, where every model starts", () => {
+    expect(settingsFor(spb, { fitMode: "dpb_s_rho" }).fitMode).toBe(
+      "spb_s_rho",
+    );
+    expect(settingsFor(spb).fitMode).toBe("spb_s_rho");
   });
 
   test("keeps a scattering type the mode has, and otherwise takes its default", () => {
@@ -143,5 +147,21 @@ describe("held by default (SKB's Kane gap)", () => {
   test("other models start with nothing held", () => {
     for (const mode of [...spb.fit_modes, ...dpb.fit_modes])
       expect(defaultHeld(mode)).toEqual([]);
+  });
+});
+
+describe("modelName", () => {
+  test("says what each model's abbreviation stands for, Kane + parabolic in its order", () => {
+    expect(modelName("spb")).toBe("Single parabolic band");
+    expect(modelName("skb")).toBe("Single Kane band");
+    expect(modelName("dpb")).toBe("Double parabolic band");
+    expect(modelName("tpb")).toBe("Triple parabolic band");
+    expect(modelName("kpb", [{ shape: "kane" }, { shape: "parabolic" }])).toBe(
+      "Single Kane band + single parabolic band",
+    );
+    expect(modelName("kpb", [{ shape: "parabolic" }, { shape: "kane" }])).toBe(
+      "Single parabolic band + single Kane band",
+    );
+    expect(modelName("other")).toBeNull();
   });
 });

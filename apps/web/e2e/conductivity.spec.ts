@@ -71,8 +71,11 @@ async function loadRhoSlot(page: Page, name = "sigma.txt") {
 }
 
 const rhoSlot = (page: Page) => page.locator('[data-file-slot="resistivity"]');
+// The ρ | σ choice in the ρ slot: σ chosen reads the file as σ.
 const sigmaSwitch = (page: Page) =>
-  page.getByRole("switch", { name: "Load σ instead" });
+  page
+    .getByRole("radiogroup", { name: "Load resistivity or conductivity" })
+    .getByRole("radio", { name: "Conductivity" });
 
 test.beforeEach(async ({ page }) => {
   await serveModels(page);
@@ -147,15 +150,15 @@ for (const headerless of [false, true]) {
           .getByRole("combobox", { name: "Quantity for column Column 2" })
           .click();
         await page.getByRole("option", { name: "σ", exact: true }).click();
-        await page
-          .getByRole("combobox", { name: "Unit of Conductivity" })
-          .click();
+        await page.getByRole("combobox", { name: "Conductivity unit" }).click();
         await page.getByRole("option", { name: "S/cm", exact: true }).click();
         await expect(
-          page.getByRole("combobox", { name: "Unit of Conductivity" }),
+          page.getByRole("combobox", { name: "Conductivity unit" }),
         ).toHaveText("S/cm");
       }
-      await expect(rhoSlot(page).getByText(/read as ρ = 1\/σ/)).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Remove Conductivity file" }),
+      ).toBeVisible();
       await page
         .locator('[data-file-slot="seebeck"] input[type="file"]')
         .setInputFiles({
@@ -164,7 +167,7 @@ for (const headerless of [false, true]) {
           buffer: Buffer.from("T S\n100 1e-4\n200 1e-4\n"),
         });
       await openData(page);
-      await page.getByRole("switch", { name: /Interpolation/ }).click();
+      await page.getByRole("switch", { name: "Interpolate data" }).click();
       await expect
         .poll(() => bodies.filter((body) => body.interpolate !== undefined))
         .toHaveLength(2);
@@ -202,27 +205,23 @@ test("the ρ slot reads a file as σ once σ is chosen, and the card says ρ = 1
   const bodies = await serveParse(page, parsedSigma("S/m"));
   await page.goto("/fit");
 
-  // Inside the ρ slot, which stays level with the others; off reads ρ.
-  await expect(rhoSlot(page).getByRole("switch")).toHaveAccessibleName(
-    "Load σ instead",
-  );
+  // Inside the ρ slot, which stays level with the others; ρ is chosen first.
+  await expect(
+    rhoSlot(page).getByRole("radiogroup", {
+      name: "Load resistivity or conductivity",
+    }),
+  ).toBeVisible();
   await expect(sigmaSwitch(page)).not.toBeChecked();
   await expect(rhoSlot(page).getByText(/ρ = 1\/σ/)).toHaveCount(0);
   await sigmaSwitch(page).click();
   await expect(sigmaSwitch(page)).toBeChecked();
   await expect(rhoSlot(page).getByText("Conductivity")).toBeVisible();
-  // Before a file, the slot says what the fit will use, also to a screen reader.
-  await expect(sigmaSwitch(page)).toHaveAccessibleDescription(
-    "The fit uses ρ = 1/σ, which the server computes.",
-  );
   await loadRhoSlot(page);
 
-  await expect(
-    rhoSlot(page).getByText("2 points · 100–200 K · S/m · read as ρ = 1/σ"),
-  ).toBeVisible();
+  await expect(rhoSlot(page).getByText("2 points · 100–200 K")).toBeVisible();
   expect(bodies[0]?.expected).toBe("conductivity");
   await expect(
-    page.getByRole("combobox", { name: "Unit of Conductivity" }),
+    page.getByRole("combobox", { name: "Conductivity unit" }),
   ).toHaveText("S/m");
   // The bar of a closed panel names σ, which the slot holds.
   await page.getByRole("button", { name: "Hide" }).click();
@@ -239,11 +238,11 @@ test("choosing S/cm reads the σ column again in it", async ({ page }) => {
   await sigmaSwitch(page).click();
   await loadRhoSlot(page);
 
-  await page.getByRole("combobox", { name: "Unit of Conductivity" }).click();
+  await page.getByRole("combobox", { name: "Conductivity unit" }).click();
   await page.getByRole("option", { name: "S/cm", exact: true }).click();
 
   await expect(
-    page.getByRole("combobox", { name: "Unit of Conductivity" }),
+    page.getByRole("combobox", { name: "Conductivity unit" }),
   ).toHaveText("S/cm");
   expect(bodies[1]?.mapping).toEqual([
     { column: 0, role: "temperature", unit: "K" },
@@ -270,7 +269,7 @@ test("a σ of 0 is refused with its line, and loads nothing", async ({
     ),
   ).toBeVisible();
   await expect(
-    page.getByRole("combobox", { name: "Unit of Conductivity" }),
+    page.getByRole("combobox", { name: "Conductivity unit" }),
   ).toHaveCount(0);
 });
 
@@ -280,7 +279,9 @@ test("the charts name ρ from σ as 1/σ, and the RMSE compares with it", async 
   await serveParse(page, parsedSigma("S/m"));
   await page.goto("/fit");
   await loadRhoSlot(page, "sigma.txt");
-  await expect(rhoSlot(page).getByText(/read as ρ = 1\/σ/)).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Remove Conductivity file" }),
+  ).toBeVisible();
 
   await expect(page.getByText("1/σ of the σ data").first()).toBeVisible();
 });
@@ -334,7 +335,7 @@ test("a single table can map a column to σ, and not to both ρ and σ", async (
   };
   const bodies = await serveParse(page, table, sigma, both);
   await page.goto("/fit");
-  await page.getByRole("tab", { name: "Single file" }).click();
+  await page.getByRole("tab", { name: "One table" }).click();
   await page.locator('input[type="file"]').setInputFiles({
     name: "table.csv",
     mimeType: "text/plain",
@@ -383,7 +384,9 @@ test("a file with no header in the σ slot asks for its columns, naming σ", asy
     .click();
   await page.getByRole("option", { name: "σ", exact: true }).click();
 
-  await expect(rhoSlot(page).getByText(/read as ρ = 1\/σ/)).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Remove Conductivity file" }),
+  ).toBeVisible();
   expect(bodies[0]?.expected).toBe("conductivity");
   expect(bodies[1]?.mapping).toEqual([
     { column: 0, role: "temperature" },
@@ -407,7 +410,7 @@ test("after a ρ file with a header, the hidden switch reads the next file as ρ
   await page.goto("/fit");
   await sigmaSwitch(page).click();
   await loadRhoSlot(page, "rho.txt");
-  await expect(rhoSlot(page).getByText(/^2 points · .* Ω·m$/)).toBeVisible();
+  await expect(rhoSlot(page).getByText(/^2 points · .* K$/)).toBeVisible();
 
   // A file dropped on the loaded card goes as what the card shows, not as σ.
   const dataTransfer = await page.evaluateHandle(() => {
@@ -424,6 +427,8 @@ test("after a ρ file with a header, the hidden switch reads the next file as ρ
     .poll(() => bodies.map(({ expected }) => expected))
     .toEqual(["conductivity", "resistivity"]);
 
-  await rhoSlot(page).getByRole("button", { name: "Remove file ρ" }).click();
+  await rhoSlot(page)
+    .getByRole("button", { name: "Remove Resistivity file" })
+    .click();
   await expect(sigmaSwitch(page)).not.toBeChecked();
 });

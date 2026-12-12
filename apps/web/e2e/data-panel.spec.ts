@@ -105,12 +105,12 @@ test("a file becomes a card with its name, points and range, and can go", async 
   await choose(page, "my_S.txt");
 
   await expect(slots(page).getByText("my_S.txt")).toBeVisible();
-  await expect(
-    slots(page).getByText("3 points · 100–300 K · V/K"),
-  ).toBeVisible();
+  await expect(slots(page).getByText("3 points · 100–300 K")).toBeVisible();
   await expect(page.locator('input[type="file"]')).toHaveCount(2);
 
-  await page.getByRole("button", { name: "Remove file S" }).click();
+  await page
+    .getByRole("button", { name: "Remove Seebeck coefficient file" })
+    .click();
 
   await expect(slots(page).getByText("my_S.txt")).toHaveCount(0);
   await expect(page.locator('input[type="file"]')).toHaveCount(3);
@@ -438,7 +438,9 @@ test("focus stays in the slot through a choice and a removal", async ({
 
   await choose(page, "a.txt");
 
-  const remove = page.getByRole("button", { name: "Remove file S" });
+  const remove = page.getByRole("button", {
+    name: "Remove Seebeck coefficient file",
+  });
   await expect(remove).toBeFocused();
 
   await page.keyboard.press("Enter");
@@ -542,7 +544,9 @@ test("choosing the same file again reads it again", async ({ page }) => {
 
   await choose(page, "same.txt");
   await expect(slots(page).getByText("3 points")).toBeVisible();
-  await page.getByRole("button", { name: "Remove file S" }).click();
+  await page
+    .getByRole("button", { name: "Remove Seebeck coefficient file" })
+    .click();
   await choose(page, "same.txt");
 
   await expect(slots(page).getByText("3 points")).toBeVisible();
@@ -576,8 +580,8 @@ test("data stay when moving to another screen and back", async ({ page }) => {
 });
 
 test("a slot shows focus when reached with the keyboard", async ({ page }) => {
-  // The switch of the source and its panel come first.
-  await page.getByRole("tab", { name: "Separate files" }).focus();
+  // The header's controls come first, Hide last of them, then the panel of the source chosen.
+  await page.getByRole("button", { name: "Hide" }).focus();
   await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
 

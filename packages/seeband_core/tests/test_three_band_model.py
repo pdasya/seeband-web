@@ -704,16 +704,19 @@ def test_three_valence_bands_of_three_valley_counts_have_every_permutation_as_a_
 
 
 def test_the_fermi_energy_reaches_every_band_like_explicit_dpb():
-    # E_F is measured from band 1, so it must reach any band in the offset range and 3000 K into
-    # it; ±3000 K clipped degenerate samples such as SnTe, about 0.5 eV into the valence band.
+    # E_F is measured from band 1, so it must reach any band in the offset range; ±3000 K clipped
+    # degenerate samples such as SnTe, about 0.5 eV into the valence band. Both span ±3 eV (D36).
+    from seeband_core.constants import BOLTZMANN_EV_PER_K
     from seeband_core.model_descriptions import EXPLICIT_FERMI_ENERGY_LIMIT_K
 
+    limit = EXPLICIT_FERMI_ENERGY_LIMIT_K
+    assert limit * BOLTZMANN_EV_PER_K == pytest.approx(3.0)
     for mode in MODEL.describe().fit_modes:
         spec = next(p for p in mode.parameters if p.name == "fermi_energy")
-        limit = EXPLICIT_FERMI_ENERGY_LIMIT_K
         assert (spec.fit_bounds.lower, spec.fit_bounds.upper) == (-limit, limit)
-        edge = next(p for p in mode.parameters if p.name == "b2.edge_offset_k")
-        assert limit == edge.fit_bounds.upper + 3000
+        for name in ("b2.edge_offset_k", "b3.edge_offset_k"):
+            edge = next(p for p in mode.parameters if p.name == name)
+            assert (edge.fit_bounds.lower, edge.fit_bounds.upper) == (-limit, limit)
 
 
 def _engine_fit_of(request):

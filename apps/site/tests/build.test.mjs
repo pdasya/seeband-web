@@ -75,7 +75,7 @@ test("has its pages in English, as static HTML", () => {
   }
   assert.match(
     page("index.html"),
-    /<h1>Parabolic band models for transport measurements<\/h1>/,
+    /<h1>Band models for transport measurements<\/h1>/,
   );
   assert.match(page("index.html"), /<link rel="icon" href="\/favicon.svg"/);
   assert.match(page("index.html"), /<link rel="icon" href="\/favicon.ico"/);
@@ -142,7 +142,7 @@ test("a symbol's index is drawn lowered in text, and is plain in a name", () => 
   for (const path of [
     "index.html",
     "guide/index.html",
-    "results-changed/index.html",
+    "changelog/index.html",
     "examples/awi32/index.html",
     "examples/si-p/index.html",
   ]) {
@@ -174,9 +174,9 @@ test("the overview says where data go, and promises only what the app does", () 
     main,
     /<svg[^>]*role="img"[^>]*aria-label="Schematic of one DPB case/,
   );
-  assert.match(text, /Schematic, not to scale/);
+  assert.doesNotMatch(text, /Schematic, not to scale/);
   assert.match(main, /href="\/fit\?demo=1"/);
-  assert.match(main, /href="\/results-changed\/"/);
+  assert.match(main, /href="\/changelog\/"/);
 });
 
 test("the overview's structure holds together", () => {
@@ -196,7 +196,7 @@ test("the overview's structure holds together", () => {
   assert.match(html, /class="table-scroll"[^>]*tabindex="0"/);
 });
 
-test("has the Conventions and results-changed pages, linked from the header", () => {
+test("has the Conventions and changelog pages, linked from the header", () => {
   for (const path of ["index.html", "conventions/index.html"]) {
     assert.match(
       page(path),
@@ -214,10 +214,13 @@ test("has the Conventions and results-changed pages, linked from the header", ()
     conventions,
     /<h2[^>]*>Thermal conductivity and Lorenz number<\/h2>/,
   );
-  assert.match(conventions, /href="\/results-changed\/"/);
-  assert.match(page("results-changed/index.html"), /<table>/);
+  // The changelog starts with the first release; the prototype's are not in it.
+  assert.match(
+    textOf(mainOf(page("changelog/index.html"))),
+    /No releases yet\./,
+  );
   // Links into the repository go to GitHub, as relative paths do not exist on the site.
-  for (const path of ["conventions/index.html", "results-changed/index.html"]) {
+  for (const path of ["conventions/index.html"]) {
     assert.doesNotMatch(page(path), /href="\.\.?\//, path);
     assert.match(
       page(path),
@@ -262,7 +265,10 @@ test("Conventions renders its formulas, lists its sections and ties issues to th
     assert.match(conventions, new RegExp(`<code>${id}</code>`), id);
   }
   assert.match(conventions, /<h2 id="band-diagram">Band diagram<\/h2>/);
-  assert.match(textOfPage(conventions), /acPhDis[^.]*Matthiessen/);
+  assert.match(
+    textOfPage(conventions),
+    /Mixed acoustic phonons and alloy disorder[^.]*Matthiessen/,
+  );
 });
 
 test("the user guide is a page of the site, with its screenshots and corrections", () => {
@@ -306,7 +312,7 @@ test("the guide lists the parameters of each fit mode, as the app's descriptions
   // Ionized S shows the structural B to enter.
   assert.match(
     text,
-    /B Set manually in this mode \(ionized\) Eligible to fit \(acPh, acPhDis, ionized\)/,
+    /B Set manually in this mode \(ionized impurities\) Eligible to fit \(acoustic phonons, acoustic phonons \+ alloy disorder, ionized impurities\)/,
   );
   // Each column is headed by its mode, and each row by a symbol the strings name, not an id.
   assert.match(

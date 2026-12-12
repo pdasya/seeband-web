@@ -98,10 +98,10 @@ async function load(page: Page, quantity: string, name = "s.txt") {
 }
 
 const seebeckUnit = (page: Page) =>
-  page.getByRole("combobox", { name: "Unit of Seebeck coefficient" });
+  page.getByRole("combobox", { name: "Seebeck coefficient unit" });
 const temperatureUnit = (page: Page) =>
   page.getByRole("combobox", {
-    name: "Unit of Temperature, Seebeck coefficient",
+    name: "Temperature unit, Seebeck coefficient",
   });
 
 const ASSUMED = /, assumed$/;
@@ -124,7 +124,7 @@ test("a unit nothing named is marked as assumed, and choosing one, even SI, remo
   await expect(seebeckUnit(page)).toHaveText("V/K");
   // The name replaces the text shown, so it names the unit as well.
   await expect(seebeckUnit(page)).toHaveAccessibleName(
-    "Unit of Seebeck coefficient: V/K, assumed",
+    "Seebeck coefficient unit: V/K, assumed",
   );
   await expect(temperatureUnit(page)).toHaveText("K");
   await expect(temperatureUnit(page)).toHaveAccessibleName(ASSUMED);
@@ -133,7 +133,7 @@ test("a unit nothing named is marked as assumed, and choosing one, even SI, remo
   await page.getByRole("option", { name: "V/K", exact: true }).click();
 
   await expect(seebeckUnit(page)).toHaveAccessibleName(
-    "Unit of Seebeck coefficient",
+    "Seebeck coefficient unit",
   );
   await expect(seebeckUnit(page)).toHaveText("V/K");
   await expect(temperatureUnit(page)).toHaveAccessibleName(ASSUMED);
@@ -184,7 +184,7 @@ test("a file card shows its first row as written, and in SI where the unit is an
   await expect(
     page.getByText(
       // As the file writes it, so that the user can find it there.
-      "First row: T 26.85 °C = 300 K in SI · S 1.0E+2 µV/K = 1,000e-4 V/K in SI",
+      "Row 1: T 26,85 °C = 300 K · S 1,0E+2 µV/K",
       { exact: true },
     ),
   ).toBeVisible();
@@ -216,7 +216,7 @@ test("a doubt about a unit says which way it likely went, and Hide leaves a warn
   const summary = page.getByRole("region", { name: "Data" });
   await expect(
     summary.getByRole("listitem").filter({ hasText: /^S/ }),
-  ).toHaveText("S · 2 pts · check the unit");
+  ).toHaveText("S · check unit");
 });
 
 test("separate files whose T is about 273 K apart are flagged, as °C read as K gives", async ({
@@ -264,7 +264,7 @@ test("a column of a single table read in SI by default is marked as assumed", as
     headers: ["T (K)", "S"],
   });
   await page.goto("/fit");
-  await page.getByRole("tab", { name: "Single file" }).click();
+  await page.getByRole("tab", { name: "One table" }).click();
   await page.locator('input[type="file"]').setInputFiles({
     name: "all.csv",
     mimeType: "text/plain",
@@ -295,7 +295,7 @@ test("the units of ρ come grouped by metre and centimetre, and µΩ·cm reads t
   await load(page, "resistivity", "rho.txt");
 
   const unitOfRho = page.getByRole("combobox", {
-    name: /^Unit of Resistivity/,
+    name: /^Resistivity unit/,
   });
   await unitOfRho.click();
   await expect(page.getByRole("group")).toHaveCount(2);
@@ -412,7 +412,7 @@ test("a single table's doubt is confirmed there too, and then a fit runs", async
   });
   await page.goto("/fit");
   await page.getByRole("radio", { name: "S", exact: true }).click();
-  await page.getByRole("tab", { name: "Single file" }).click();
+  await page.getByRole("tab", { name: "One table" }).click();
   await page.locator('input[type="file"]').setInputFiles({
     name: "all.csv",
     mimeType: "text/plain",
@@ -523,7 +523,7 @@ test("a single table keeps the confirmation of a column whose values do not chan
   await serveParse(page, table("V/K"), table("uV/K"));
   await page.goto("/fit");
   await page.getByRole("radio", { name: "S + ρ", exact: true }).click();
-  await page.getByRole("tab", { name: "Single file" }).click();
+  await page.getByRole("tab", { name: "One table" }).click();
   await page.locator('input[type="file"]').setInputFiles({
     name: "all.csv",
     mimeType: "text/plain",

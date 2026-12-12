@@ -1,4 +1,7 @@
-"""D34: explicit DPB E_F reaches band 2 anywhere in the offset range, and C and D span 1e-3-1e3."""
+"""D34, D36: explicit DPB E_F reaches band 2 anywhere in the ±3 eV offset range.
+
+C and D span 1e-3-1e3.
+"""
 
 import json
 from collections.abc import Iterator
@@ -7,6 +10,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from seeband_api.main import create_app
+from seeband_core.constants import BOLTZMANN_EV_PER_K
 
 TRUE = {
     "mass_ratio": 1.3,
@@ -42,9 +46,11 @@ def bounds(parameter: dict[str, Any]) -> tuple[float, float]:
 def test_explicit_fermi_energy_reaches_band_2_across_the_offset_range(
     client: TestClient, mode_id: str
 ) -> None:
+    # Both span ±3 eV (D36), so E_F reaches band 2 anywhere in the offset range.
     found = parameters(client, "explicit_fermi_v1", mode_id)
     offset = bounds(found["band_offset_k"])
-    assert bounds(found["fermi_energy"]) == (offset[0] - 3000, offset[1] + 3000)
+    assert bounds(found["fermi_energy"]) == offset
+    assert offset[1] * BOLTZMANN_EV_PER_K == pytest.approx(3.0)
 
 
 @pytest.mark.parametrize("mode_id", ["dpb_s_rho", "dpb_s_rho_rh"])

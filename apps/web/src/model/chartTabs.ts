@@ -1,3 +1,5 @@
+import { PLAUSIBLE } from "@/data/firstRowCheck";
+import { bandColor, bandOfCurve, FERMI_COLOR } from "@/model/bandColors";
 import { issueReason, issueTemperatures } from "@/model/calcIssues";
 import type {
   BandDiagramResponse,
@@ -6,6 +8,7 @@ import type {
 } from "@/api/client";
 import type {
   ChartCurve,
+  YLimit,
   ChartMeasurements,
   CurveColor,
   ReferenceLine,
@@ -45,6 +48,18 @@ const QUANTITY_TABS: Record<
     axis: text.axes.resistivity,
   },
   hall: { curve: "hall_m3_per_c", factor: 1, axis: text.axes.hall },
+};
+
+/**
+ * The y axis of S, ρ, R_H and σ spans at most what real samples give, in each chart's units, as the
+ * first-row check takes them: |S| ≤ 3000 µV/K, ρ ≤ 10⁶ µΩ·m, |R_H| ≤ 10⁴ cm³/C (10⁻² m³/C) and
+ * σ ≤ 10⁹ S/m. Within it the axis follows the curves; a model far off is cut at its edge.
+ */
+const Y_LIMITS: Record<Quantity | "conductivity", YLimit> = {
+  seebeck: { min: -PLAUSIBLE.seebeck.max, max: PLAUSIBLE.seebeck.max },
+  resistivity: { min: 0, max: PLAUSIBLE.resistivity.max },
+  hall: { min: -PLAUSIBLE.hall.max * 1e-6, max: PLAUSIBLE.hall.max * 1e-6 },
+  conductivity: { min: 0, max: PLAUSIBLE.conductivity.max },
 };
 
 /** How a chart draws a quantity: its column in a measured result, its factor and its axis. */
@@ -230,6 +245,8 @@ interface EmptyState {
 
 export interface ChartTabView {
   empty: EmptyState | null;
+  /** The quantity's plausible span on the y axis, for S, ρ, R_H and σ. */
+  yLimit?: YLimit | null;
   curves: ChartCurve[];
   measurements: ChartMeasurements | null;
   interpolated: ChartMeasurements | null;
@@ -314,7 +331,11 @@ function quantityView(
 ): ChartTabView {
   const { curve, factor, axis } = QUANTITY_TABS[quantity];
   const words = text.quantityTabs[quantity];
-  const base = { yAxisTitle: axis, description: words.description };
+  const base = {
+    yAxisTitle: axis,
+    description: words.description,
+    yLimit: Y_LIMITS[quantity],
+  };
   const data = state.data[quantity];
   const entry = data?.measurement;
   const inMode = mode?.quantities.includes(quantity) === true;
@@ -446,6 +467,7 @@ function conductivityView(
   const base = {
     yAxisTitle: text.axes.conductivity,
     description: text.conductivityDescription,
+    yLimit: Y_LIMITS.conductivity,
   };
   if (derivedKind("conductivity", mode) === null) {
     return {
@@ -854,6 +876,12 @@ function compositionBandLabel(
       );
 }
 
+function curveColorOf(name: string): Pick<ChartCurve, "color"> {
+  const band = bandOfCurve(name);
+  if (band !== null) return { color: bandColor(band) };
+  return name.startsWith("fermi_energy") ? { color: FERMI_COLOR } : {};
+}
+
 /** What a tab shows, from the answers and session. It calculates nothing but units. */
 function bandDiagramView(
   mode: FitModeDescription | undefined,
@@ -882,7 +910,6 @@ function bandDiagramView(
   if (diagram?.reference_mass_assumed === true) {
     notes.unshift(text.diagramReferenceMass);
   }
-  if (schematic) notes.unshift(text.diagramShape);
   return {
     ...NO_CHART,
     yAxisTitle: text.axes.energy(energy.unit),
@@ -919,6 +946,8 @@ function bandDiagramView(
         temperatureK: wavevector,
         values: energies(values, energy),
         dashed: name.startsWith("fermi_energy"),
+        // Each band in the colour of its Model card, whatever order the server sends them in.
+        ...curveColorOf(name),
       })),
     note: notes.join(" "),
   };

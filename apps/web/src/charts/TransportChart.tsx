@@ -1,7 +1,13 @@
-import { ChartLineIcon } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { ChartLineIcon, SaveIcon } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import {
   buildFigure,
   CHART_HEIGHT_PX,
@@ -12,13 +18,108 @@ import {
   type ChartFitRange,
   type ChartMeasurements,
   type ReferenceLine,
+  type YLimit,
   hasCurveBeyond,
 } from "@/charts/figure";
 import { loadPlotly, type PlotlyModule } from "@/charts/loadPlotly";
+import type { Data, Layout } from "plotly.js";
 import { plainSubscripts, Subscripted } from "@/lib/subscripts";
 import { measureSince } from "@/model/timing";
+import { STRINGS } from "@/strings";
 
 const NO_REFERENCE_LINES: readonly ReferenceLine[] = [];
+
+/**
+ * Saves the chart as drawn, at twice its size on screen and named after it, with its legend, which
+ * the page shows beside the drawing. A faded part beyond the fit range has no entry of its own.
+ */
+async function saveImage(
+  element: HTMLDivElement | null,
+  name: string,
+): Promise<boolean> {
+  const drawn = element as
+    (HTMLDivElement & { data?: Data[]; layout?: Partial<Layout> }) | null;
+  // Not drawn yet, or the drawing failed: nothing to save.
+  if (drawn?.data === undefined || drawn.layout === undefined) return false;
+  const plotly = await loadPlotly();
+  const width = drawn.clientWidth;
+  const height = drawn.clientHeight + LEGEND_HEIGHT_PX;
+  const url = await plotly.toImage(
+    {
+      data: drawn.data.map((trace) => ({
+        ...trace,
+        showlegend: !("opacity" in trace) || trace.opacity === 1,
+      })),
+      layout: {
+        ...drawn.layout,
+        width,
+        height,
+        showlegend: true,
+        legend: { orientation: "h", x: 0, y: 1, yanchor: "bottom" },
+        margin: {
+          ...drawn.layout.margin,
+          t: (drawn.layout.margin?.t ?? 10) + LEGEND_HEIGHT_PX,
+        },
+      },
+    },
+    { format: "png", width, height, scale: 2 },
+  );
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `seeband-${plainSubscripts(name)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")}.png`;
+  link.click();
+  return true;
+}
+
+/** Saves the chart its `plotRef` draws as a picture; its tooltip says so. */
+export function SaveImageButton({
+  plotRef,
+  name,
+}: {
+  plotRef: RefObject<HTMLDivElement | null>;
+  /** The chart's name, for the file and a screen reader. */
+  name: string;
+}) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="flex-none text-muted-foreground"
+            aria-label={plainSubscripts(STRINGS.chart.saveImage(name))}
+            onClick={() => {
+              setFailed(false);
+              saveImage(plotRef.current, name).then(
+                (saved) => {
+                  setFailed(!saved);
+                },
+                () => {
+                  setFailed(true);
+                },
+              );
+            }}
+          >
+            <SaveIcon aria-hidden="true" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>{STRINGS.chart.saveImageHint}</TooltipContent>
+      </Tooltip>
+      {/* Always there, so a screen reader hears a failure when it comes. */}
+      <span role="status" className="text-xs text-destructive empty:hidden">
+        {failed ? STRINGS.chart.saveImageFailed : ""}
+      </span>
+    </>
+  );
+}
+
+// Room above the drawing for the legend in a saved picture.
+const LEGEND_HEIGHT_PX = 28;
 
 interface EmptyState {
   title: string;
@@ -28,6 +129,8 @@ interface EmptyState {
 export interface TransportChartProps {
   /** When set, this shows instead of a chart, and Plotly does not load. */
   empty?: EmptyState | null;
+  /** The drawing's element, for a `SaveImageButton` beside the chart's title. */
+  plotRef?: RefObject<HTMLDivElement | null> | undefined;
   curves: readonly ChartCurve[];
   measurements?: ChartMeasurements | null;
   /** Shown and hidden together with the measurements, as they stand for them. */
@@ -38,6 +141,8 @@ export interface TransportChartProps {
   xAxisScale?: boolean | undefined;
   xAxisSpan?: readonly [number, number] | null | undefined;
   yAxisTitle: string;
+  /** The y axis's widest span, past which curves are cut. */
+  yLimit?: YLimit | null | undefined;
   /** A logarithmic y axis, for values that span decades. */
   yAxisLog?: boolean | undefined;
   /** What a screen reader says about the chart, as it cannot read the drawing. */
@@ -134,12 +239,14 @@ function Plot({
   xAxisScale,
   xAxisSpan,
   yAxisTitle,
+  yLimit,
   yAxisLog,
   description,
   failedText,
   outsideRangeLabel,
   timing,
   changedAtMs,
+  plotRef,
 }: {
   curves: readonly ChartCurve[];
   measurements: ChartMeasurements | null;
@@ -150,14 +257,17 @@ function Plot({
   xAxisScale?: boolean | undefined;
   xAxisSpan?: readonly [number, number] | null | undefined;
   yAxisTitle: string;
+  yLimit?: YLimit | null | undefined;
   yAxisLog?: boolean | undefined;
   description: string;
   failedText: string;
   outsideRangeLabel: string | undefined;
   timing?: string | undefined;
   changedAtMs?: number | null | undefined;
+  /** The drawing's element, for a picture of it. */
+  plotRef: RefObject<HTMLDivElement | null>;
 }) {
-  const container = useRef<HTMLDivElement>(null);
+  const container = plotRef;
   // Read when a drawing ends, so that a new time alone does not draw again.
   const changedAt = useRef<number | null>(null);
   const painted = useRef<number | null>(null);
@@ -200,6 +310,7 @@ function Plot({
       yAxisTitle,
       yAxisLog,
       outsideRangeLabel,
+      yLimit,
     }),
     [
       curves,
@@ -213,6 +324,7 @@ function Plot({
       yAxisTitle,
       yAxisLog,
       outsideRangeLabel,
+      yLimit,
     ],
   );
 
@@ -248,7 +360,7 @@ function Plot({
       .catch(() => {
         setFailed(true);
       });
-  }, [plotly, input, timing]);
+  }, [plotly, input, timing, container]);
 
   useEffect(() => {
     const element = container.current;
@@ -258,7 +370,7 @@ function Plot({
     return () => {
       plotly.purge(element);
     };
-  }, [plotly]);
+  }, [plotly, container]);
 
   if (failed) {
     return (
@@ -292,13 +404,17 @@ export function TransportChart({
   xAxisScale,
   xAxisSpan,
   yAxisTitle,
+  yLimit,
   yAxisLog,
   description,
   failedText,
   beyondFitRange,
   timing,
   changedAtMs,
+  plotRef: givenRef,
 }: TransportChartProps) {
+  const ownRef = useRef<HTMLDivElement>(null);
+  const plotRef = givenRef ?? ownRef;
   if (empty !== null) {
     return <ChartEmptyState title={empty.title} text={empty.text} />;
   }
@@ -319,6 +435,7 @@ export function TransportChart({
         xAxisScale={xAxisScale}
         xAxisSpan={xAxisSpan}
         yAxisTitle={yAxisTitle}
+        yLimit={yLimit}
         yAxisLog={yAxisLog}
         description={
           beyondFitRange !== undefined && hasCurveBeyond(curves, fitRange)
@@ -329,6 +446,7 @@ export function TransportChart({
         outsideRangeLabel={beyondFitRange?.label}
         timing={timing}
         changedAtMs={changedAtMs}
+        plotRef={plotRef}
       />
     </figure>
   );

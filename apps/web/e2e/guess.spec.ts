@@ -372,8 +372,8 @@ test("coming back to a tab does not guess again, or undo edits", async ({
   await field(page, "Eg").fill("0,06");
   await field(page, "Eg").blur();
 
-  await page.getByRole("tab", { name: "Single file" }).click();
-  await page.getByRole("tab", { name: "Separate files" }).click();
+  await page.getByRole("tab", { name: "One table" }).click();
+  await page.getByRole("tab", { name: "Separate" }).click();
   await expect(page.getByText(/^3 points/)).toBeVisible();
   await page.getByRole("link", { name: "Results", exact: true }).click();
   await page.getByRole("link", { name: "Model fit" }).click();

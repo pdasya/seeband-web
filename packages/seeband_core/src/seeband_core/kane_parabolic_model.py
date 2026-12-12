@@ -56,7 +56,7 @@ from seeband_core.kane_model import (
     gap_below_bipolar_limit,
     with_fitted_gap,
 )
-from seeband_core.model_descriptions import EXPLICIT_FERMI_ENERGY_LIMIT_K
+from seeband_core.model_descriptions import EXPLICIT_FERMI_ENERGY_LIMIT_K, EXPLICIT_OFFSET_LIMIT_K
 from seeband_core.model_interface import (
     BandDiagramRequest,
     BandDiagramResult,
@@ -162,7 +162,11 @@ def _parameters(mode_id: str) -> tuple[ParameterSpec, ...]:
             "Zero-temperature Fermi energy relative to band 1",
             ValueRange(-EXPLICIT_FERMI_ENERGY_LIMIT_K, EXPLICIT_FERMI_ENERGY_LIMIT_K, 1, -100),
         ),
-        _energy("b2.edge_offset_k", "Band offset E₂ − E₁", ValueRange(-35000, 35000, 10, 500)),
+        _energy(
+            "b2.edge_offset_k",
+            "Band offset E₂ − E₁",
+            ValueRange(-EXPLICIT_OFFSET_LIMIT_K, EXPLICIT_OFFSET_LIMIT_K, 10, 500),
+        ),
         _spec(
             "b1.mass_me",
             "Single-valley mass m₁ of band 1",

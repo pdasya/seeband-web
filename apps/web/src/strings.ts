@@ -55,8 +55,6 @@ export const STRINGS = {
       `${temperatures.join("; ")} K`,
     affectedRange: (first: string, last: string, count: number) =>
       `${first}–${last} K (${count} affected temperatures)`,
-    previous:
-      "Showing the previous calculation while the current values are unavailable.",
     reasons: {
       zero_measured_value:
         "A measured value is zero, so the percentage RMSE is undefined.",
@@ -140,24 +138,9 @@ export const STRINGS = {
       "Eligible to fit: a fit may move it. Lock it to keep its value.",
     heldByYou: "Held: a fit keeps this value. Unlock it to let a fit move it.",
     setByMode: (symbol: string) => `${symbol}: set manually in this mode`,
-    // Above the fields of every S-only mode with two or three bands (TDD §6.2), in the glossary's words.
-    multibandSeebeckCaution:
-      "Seebeck data alone can leave several band parameters undetermined. Use independent measurements or hold parameters you know.",
-    // Under E_F while the server finds it above every valence band and below every conduction band (TDD §6.2).
-    fermiInGap:
-      "With these band edges, every E_F inside the gap gives the same S, ρ and R_H, so no data set it there.",
     setByModeHint:
       "Set manually in this mode: this fit mode does not fit it and uses the value you set. Where it still enters the model, the result depends on that value. A mode with more data may fit it.",
-    carried: (symbols: string, model: string) =>
-      `${symbols} taken from ${model}, with any bounds and holds.`,
-    fermiReference:
-      "E_F counts from the band edge in SPB and SKB and from the top of band 1 in DPB, so check it.",
     about: (symbol: string) => `About ${symbol}`,
-    // The admissible E_F of two bands of one type, rounded inward to 4 digits, with its unit.
-    fermiBelow: (value: string) =>
-      `Transport needs E_F below ${value}. Above it both valence bands are full at T = 0, so the model has no holes.`,
-    fermiAbove: (value: string) =>
-      `Transport needs E_F above ${value}. Below it both conduction bands are empty at T = 0, so the model has no carriers.`,
     // How a parameter is written. Any other shows its name, so a new one needs no change here.
     symbols: {
       band_mass: "m",
@@ -234,6 +217,14 @@ export const STRINGS = {
     valleysRequired:
       "Each band needs a valley count that is a positive integer.",
   },
+  clearResults: {
+    button: "Clear results",
+    title: "Clear all results?",
+    description:
+      "The fit result and the earlier runs of this session go. Data, parameters and settings stay.",
+    confirm: "Clear results",
+    cancel: "Cancel",
+  },
   model: {
     title: "Model",
     modelLabels: {
@@ -244,23 +235,49 @@ export const STRINGS = {
       kpbKaneSecond: "SPB + SKB",
       tpb: "TPB",
     },
+    // What each abbreviation stands for, on the Model badge's tooltip.
+    modelNames: {
+      spb: "Single parabolic band",
+      skb: "Single Kane band",
+      dpb: "Double parabolic band",
+      kpb: "Single Kane band + single parabolic band",
+      kpbKaneSecond: "Single parabolic band + single Kane band",
+      tpb: "Triple parabolic band",
+    },
     bandRows: "Bands",
     bandType: (band: number) => `Band ${String(band)} type`,
-    bandShape: (band: number) => `Band ${String(band)} shape`,
+    bandShape: (band: number) => `Band ${String(band)} dispersion`,
     shapes: { parabolic: "Parabolic", kane: "Kane" },
     shapeShort: { parabolic: "Par.", kane: "Kane" },
     kaneUnavailable: "Kane: not for archived DPB",
+    kaneThreeBands: "Kane: one or two bands only; three bands are parabolic",
     addBand: "Add band",
-    removeBand: "Remove last band",
+    // The band cards of the Model block.
+    bandCard: {
+      remove: (band: number) => `Remove band ${String(band)}`,
+      lastBand: "At least one band is required",
+      bandLimit: (limit: number) =>
+        `The models take at most ${String(limit)} bands`,
+      increase: (band: number) => `Increase N of band ${String(band)}`,
+      decrease: (band: number) => `Decrease N of band ${String(band)}`,
+      newReference: {
+        title: (band: number) => `Remove band ${String(band)}?`,
+        description: (reference: number) =>
+          `Band ${String(reference)} becomes the reference band. Energies are re-measured from its edge.`,
+        confirm: "Remove band",
+        cancel: "Cancel",
+      },
+    },
     loading: "Loading the models…",
     loadFailed: "The models could not be loaded. Reload the page to try again.",
     bands: "Number of bands",
     fitMode: "Fit mode",
     scattering: "Scattering",
+    // The mechanisms by name, everywhere they show; their ids stay in data and files only.
     scatteringNames: {
-      acPh: "Acoustic phonons (acPh)",
-      dis: "Alloy disorder (dis)",
-      acPhDis: "Acoustic phonons + alloy disorder (acPhDis)",
+      acPh: "Acoustic phonons",
+      dis: "Alloy disorder",
+      acPhDis: "Acoustic phonons + alloy disorder",
       ionized: "Ionized impurities",
     },
     disabledReason: "not available until a known error is fixed.",
@@ -270,8 +287,8 @@ export const STRINGS = {
     degeneracyInvalid:
       "N₁ and N₂ must be positive integers. The last valid value stays in use.",
     range: "Fit range, K",
-    rangeMin: "Lower bound, K",
-    rangeMax: "Upper bound, K",
+    rangeMin: "T min, K",
+    rangeMax: "T max, K",
     rangeInvalid:
       "The lower bound must be below the upper, and both above 0 K. The last valid range stays in use.",
   },
@@ -355,15 +372,17 @@ export const STRINGS = {
       single:
         "One table: a column for T, and for each quantity, in the units its header names or the ones you choose. With neither: T in K, S in V/K, ρ in Ω·m or σ in S/m, R_H in m³/C.",
     },
-    dropHint: "Drop a file or browse",
+    dropHint: "Drop or browse",
     source: {
       label: "Data source",
-      separate: "Separate files",
-      single: "Single file",
+      separate: "Separate",
+      single: "One table",
     },
     interpolation: {
       title: "Interpolation",
       hint: "Chebyshev, degree 10, step ≈20 K",
+      toggle: "Interpolate",
+      toggleName: "Interpolate data",
       working: "Interpolating…",
       range: "Fit range",
       noRange: "The fit range is not known yet.",
@@ -415,15 +434,26 @@ export const STRINGS = {
     demoSource: "Demo data",
     bar: {
       loaded: "Data loaded",
-      details: "Details",
+      details: "Show",
       hide: "Hide",
       points: (symbol: string, points: number) =>
         `${symbol} · ${String(points)} pts`,
-      notLoaded: (symbol: string) => `${symbol} · not loaded`,
-      checkUnit: (symbol: string, points: number) =>
-        `${symbol} · ${String(points)} pts · check the unit`,
+      notLoaded: (symbol: string) => `${symbol} · missing`,
+      checkUnit: (symbol: string) => `${symbol} · check unit`,
       checkTemperature: "T · check the unit",
     },
+    // The Data block's slots and footer.
+    removeFileOf: (title: string) => `Remove ${title} file`,
+    temperatureUnitOf: (title: string) => `Temperature unit, ${title}`,
+    quantityUnitOf: (title: string) => `${title} unit`,
+    slotSummary: (points: number, low: string, high: string) =>
+      `${String(points)} points · ${low}–${high} K`,
+    // The first row in familiar units, to check the units chosen for it.
+    firstRowCheck: (values: string) => `Row 1: ${values}`,
+    unusualUnit: " — unusual, check unit",
+    unitsHint: "Units from the file header; otherwise K, V/K, Ω·m (S/m), m³/C",
+    finish: "Finish data loading",
+    finishNeedsData: "Load at least one file",
     demoLoading: "Loading the demo data…",
     demoFailed:
       "The demo data could not be loaded. Reload to try again, or load your own data.",
@@ -442,7 +472,7 @@ export const STRINGS = {
       "The column names of this file do not match its columns. Choose what its columns hold.",
     belowZeroForRho:
       "Some values are below 0, which a resistivity cannot have.",
-    readAsLabel: "Load σ instead",
+    readAsLabel: "Load resistivity or conductivity",
     readAsNote: "The fit uses ρ = 1/σ, which the server computes.",
     unitGroups: { metre: "Per metre", centimetre: "Per centimetre" },
     readAsInverse: "read as ρ = 1/σ",
@@ -503,6 +533,8 @@ export const STRINGS = {
     /** The name of a unit select whose unit is SI only because nothing named one. */
     unitAssumedOf: (name: string, unit: string) =>
       `Unit of ${name}: ${unit}, assumed`,
+    unitAssumedNamed: (name: string, unit: string) =>
+      `${name}: ${unit}, assumed`,
     firstRow: (values: string) => `First row: ${values}`,
     temperatureRanges: {
       title: "Check the unit of T",
@@ -586,6 +618,9 @@ export const STRINGS = {
     },
   },
   chart: {
+    saveImage: (name: string) => `Save ${name} as an image`,
+    saveImageHint: "Save as image",
+    saveImageFailed: "The chart could not be saved as an image.",
     temperatureAxis: "T, K",
     failed: "The chart could not be shown. Try reloading the page.",
     // The model curve beyond the fit range, which was not fitted there (#353).
@@ -630,7 +665,6 @@ export const STRINGS = {
     },
     wavevectorAxis: "k",
     diagramDescription: "Local parabolic band energies against wavevector",
-    diagramShape: "The diagram shows the shape of the bands; k has no scale.",
     diagramReferenceMass:
       "The curvature scale is illustrative. Without Hall data the size of band 1's mass is not set by the data, so it is assumed to be mₑ.",
     wavevectorWithUnit: (unit: string) => `k (${unit})`,
@@ -948,15 +982,11 @@ export const STRINGS = {
         "A fit stays within these bounds. The values shown are starting assumptions, not values for your sample: enter your own or accept them as they are.",
       valleys: "Valley multiplicities, N₁ and N₂",
       fixed: "fixed by this mode",
-      notEvidence:
-        "Accepting them records what the fit assumes. Neither valid inputs nor a converged fit show that the model describes the sample.",
       again:
         "The bounds or multiplicities changed since they were accepted, so Run fit asks again.",
       accept: "Accept and run fit",
       cancel: "Cancel",
       close: "Close",
-      pending:
-        "Run fit first asks you to accept the bounds and multiplicities.",
     },
     pageTitle: "Model fit",
     data: "Data",
@@ -1028,7 +1058,6 @@ export const STRINGS = {
     },
     iterationLog: {
       title: (count: number) => `Iteration log (${String(count)})`,
-      note: "Each row is an iteration of the start being refined: every one that set its stage's lowest χ² so far, and others up to 20 a second. χ² compares only within a stage: the quick pass fits a few points of each curve, and the final stage takes the errors from the best curves, so χ² jumps where a stage begins. It also rises where a start begins that is worse than an earlier one. For three bands, the quick pass also shows the two-band runs; their χ² compares only within one run and one of its stages, which the start label names. In a fit of S with ρ, the quick pass also shows the S step, on S alone.",
       columns: {
         iteration: "Iteration",
         chi2: "χ²",
@@ -1187,13 +1216,13 @@ export const STRINGS = {
     atBound: "at bound",
     atBoundNote:
       "A value at a bound may have been set by that bound, not by the data.",
-    moreGraphs: "More graphs",
     openResults: "Open results",
   },
   export: {
     data: "Data to file",
     parameters: "Parameters to file",
     graph: (graph: string) => `Download the data of ${graph}`,
+    saveAsData: "Save as data",
     failed:
       "The file could not be made, as the server did not answer. Try again.",
     dataFile: "seeband-data.txt",
@@ -1551,6 +1580,7 @@ export const STRINGS = {
     // What the shared fit engine reports: the quality of the fit and the other solutions it found.
     engine: {
       uncertaintyColumn: "± or range",
+      uncertaintyAbout: "What ± means",
       differs: "differs between solutions",
       reducedChi2: "χ²/dof",
       chi2Detail: (chi2: string, dof: number, reading: string) =>

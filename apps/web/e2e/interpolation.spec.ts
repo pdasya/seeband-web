@@ -74,13 +74,11 @@ async function loadSeebeck(page: Page, name = "s.txt") {
       mimeType: "text/plain",
       buffer: Buffer.from("T S\n100 1e-4\n"),
     });
-  await expect(
-    slots(page).getByText("3 points · 100–300 K · V/K"),
-  ).toBeVisible();
+  await expect(slots(page).getByText("3 points · 100–300 K")).toBeVisible();
 }
 
 const interpolationSwitch = (page: Page) =>
-  page.getByRole("switch", { name: /Interpolation/ });
+  page.getByRole("switch", { name: "Interpolate data" });
 
 test("a fit range beyond the measurements shows that interpolation was limited", async ({
   page,
@@ -163,9 +161,7 @@ test("turning it on asks for the default fit range, and off asks nothing", async
   await expect(page.getByText("Fit range 50–800 K")).toHaveCount(0);
   await page.waitForTimeout(500);
   expect(bodies).toHaveLength(2);
-  await expect(
-    slots(page).getByText("3 points · 100–300 K · V/K"),
-  ).toBeVisible();
+  await expect(slots(page).getByText("3 points · 100–300 K")).toBeVisible();
 });
 
 test("with no data, it asks nothing, and a new file is interpolated", async ({
@@ -360,7 +356,7 @@ test("a single file asks once, with its mapping", async ({ page }) => {
       ),
     }),
   );
-  await page.getByRole("tab", { name: "Single file" }).click();
+  await page.getByRole("tab", { name: "One table" }).click();
   await page.locator('input[type="file"]').setInputFiles({
     name: "all.csv",
     mimeType: "text/plain",
@@ -411,7 +407,9 @@ test("removing a file during the wait does not leave the panel waiting", async (
   await interpolationSwitch(page).click();
   await expect(page.getByText("Interpolating…")).toBeVisible();
 
-  await page.getByRole("button", { name: "Remove file S" }).click();
+  await page
+    .getByRole("button", { name: "Remove Seebeck coefficient file" })
+    .click();
 
   await expect(page.getByText("Interpolating…")).toHaveCount(0);
   await expect(page.getByText("Fit range 50–800 K")).toBeVisible();
@@ -505,7 +503,7 @@ test("a table with no data sends no request for values it cannot have", async ({
             }),
     }),
   );
-  await page.getByRole("tab", { name: "Single file" }).click();
+  await page.getByRole("tab", { name: "One table" }).click();
   await page.locator('input[type="file"]').setInputFiles({
     name: "all.csv",
     mimeType: "text/plain",

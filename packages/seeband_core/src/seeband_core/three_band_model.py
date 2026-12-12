@@ -61,7 +61,7 @@ from seeband_core.band_models import (
 from seeband_core.engine_fit import ALGORITHM as ENGINE_ALGORITHM
 from seeband_core.engine_fit import CallbackFailed, EngineFit, check_engine_options
 from seeband_core.fit_engine import OutsideDomain
-from seeband_core.model_descriptions import EXPLICIT_FERMI_ENERGY_LIMIT_K
+from seeband_core.model_descriptions import EXPLICIT_FERMI_ENERGY_LIMIT_K, EXPLICIT_OFFSET_LIMIT_K
 from seeband_core.model_interface import (
     BandDiagramRequest,
     BandDiagramResult,
@@ -175,13 +175,21 @@ def _parameters(mode_id: str) -> tuple[ParameterSpec, ...]:
         _energy(
             "fermi_energy",
             "Zero-temperature Fermi energy relative to band 1",
-            # As for explicit DPB (D34): E_F is measured from band 1, so it must reach any other
-            # band within the offset range and 3000 K into it. ±3000 K (0.26 eV) clipped
+            # As for explicit DPB (D34, D36): E_F is measured from band 1, so it must reach any
+            # other band within the ±3 eV offset range. ±3000 K (0.26 eV) clipped
             # degenerate samples such as SnTe, whose E_F lies about 0.5 eV into the valence band.
             ValueRange(-EXPLICIT_FERMI_ENERGY_LIMIT_K, EXPLICIT_FERMI_ENERGY_LIMIT_K, 1, 100),
         ),
-        _energy("b2.edge_offset_k", "Band offset E₂ − E₁", ValueRange(-35000, 35000, 10, 500)),
-        _energy("b3.edge_offset_k", "Band offset E₃ − E₁", ValueRange(-35000, 35000, 10, -500)),
+        _energy(
+            "b2.edge_offset_k",
+            "Band offset E₂ − E₁",
+            ValueRange(-EXPLICIT_OFFSET_LIMIT_K, EXPLICIT_OFFSET_LIMIT_K, 10, 500),
+        ),
+        _energy(
+            "b3.edge_offset_k",
+            "Band offset E₃ − E₁",
+            ValueRange(-EXPLICIT_OFFSET_LIMIT_K, EXPLICIT_OFFSET_LIMIT_K, 10, -500),
+        ),
         _plain(
             "b1.mass_me",
             "Single-valley mass m₁ of band 1",

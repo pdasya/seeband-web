@@ -624,6 +624,10 @@ test("a new value keeps the curve while waiting", async ({ page }) => {
 
 test("a tab says nothing about curves it does not draw", async ({ page }) => {
   await open(page);
+  // One band in S, as the model keeps it for when the test comes back to it.
+  await bands(page, 1);
+  await page.getByRole("radio", { name: "S", exact: true }).click();
+  await bands(page, 2);
   await load(page, 0);
   await expect(lines(page)).toHaveCount(1);
   const gate = hold();
@@ -907,4 +911,25 @@ test("with σ the only chart of the measured curves, its points still come", asy
         kind === undefined && "resistivity" in measurements,
     ),
   ).toBe(true);
+});
+
+test("each chart saves as a picture named after it", async ({ page }) => {
+  await open(page);
+  const save = page.getByRole("button", {
+    name: "Save Seebeck S(T) as an image",
+  });
+  await expect(save).toBeVisible();
+  await save.hover();
+  await expect(
+    page.getByRole("tooltip").filter({ hasText: "Save as image" }),
+  ).toBeVisible();
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    save.click(),
+  ]);
+  expect(download.suggestedFilename()).toBe("seeband-seebeck-s-t.png");
+  // One button for each chart with a drawing.
+  expect(
+    await page.getByRole("button", { name: /^Save .* as an image$/ }).count(),
+  ).toBeGreaterThanOrEqual(2);
 });

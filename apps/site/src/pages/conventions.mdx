@@ -9,9 +9,8 @@ current: conventions
 
 Units, formulas and assumptions of the parabolic band models, as the calculation
 core computes them. Formulas are checked against the core's code; where the
-core differs from the desktop SeeBand, the core is what is described here, and
-[Results that changed](/results-changed/) lists why. A physicist has not yet
-confirmed the corrections.
+core differs from the desktop SeeBand, the core is what is described here. A
+physicist has not yet confirmed the corrections.
 
 ## Explicit double parabolic bands
 
@@ -91,11 +90,11 @@ reports the tested range.
 
 For each pure mechanism the relaxation time is $\tau \propto T^{\beta} E^{\lambda - 1/2}$. The selected scattering law applies over the whole temperature range.
 
-| Mechanism                 | λ   | β   | Explicit T factor of σ |
-| ------------------------- | --- | --- | ---------------------- |
-| Acoustic phonons (`acPh`) | 0   | −1  | $T^0\,F_0(\eta)$       |
-| Alloy disorder (`dis`)    | 0   | 0   | $T^1\,F_0(\eta)$       |
-| Ionized impurities        | 2   | 0   | $T^3\,F_2(\eta)$       |
+| Mechanism          | λ   | β   | Explicit T factor of σ |
+| ------------------ | --- | --- | ---------------------- |
+| Acoustic phonons   | 0   | −1  | $T^0\,F_0(\eta)$       |
+| Alloy disorder     | 0   | 0   | $T^1\,F_0(\eta)$       |
+| Ionized impurities | 2   | 0   | $T^3\,F_2(\eta)$       |
 
 σ also depends on T through η: a nondegenerate band at fixed density gives
 $\sigma \propto T^{-3/2}$ for acoustic phonons, $T^{-1/2}$ for alloy disorder and
@@ -103,7 +102,7 @@ $T^{3/2}$ for ionized impurities.
 
 The ionized option is the power law $\tau \propto E^{3/2}$, with no screening
 or impurity-ionization model. Mixed acoustic phonons and alloy disorder
-(`acPhDis`) is a separate selection that combines the two scattering rates
+is a separate selection that combines the two scattering rates
 by Matthiessen's rule. Its dimensionless C and D are crossover temperatures
 divided by 300 K. Mixed S-only does not use A, B, C or D. Saved mixed sessions keep
 their scattering selection. In the mixed rows below, $f_i=T/(T+\Theta_i)$ with $\Theta_1=300C$ K and $\Theta_2=300D$ K.
@@ -298,7 +297,8 @@ $T_{\times,i}=300\,\mathrm{K}\cdot r_i$ the two rates are equal, which halves
 the band's acoustic-only conductivity. The three-band model weighs S-only by
 the same conductivity fractions as the modes with ρ, with $b_i$ and $r_i$ held,
 so one set of parameters gives one S(T) in every mode. Desktop SeeBand, which
-has no three-band model, weighs its acPh + dis S-only bands by
+has no three-band model, weighs its S-only bands for acoustic phonons with
+alloy disorder by
 $(N_i/N_1)F_0(\eta_i)/M_i$ instead, ignoring $b_i$ and $r_i$; the core keeps
 that sum for one and two bands.
 
@@ -397,7 +397,7 @@ refinements, so the result is not guaranteed to be at or below the subset's
 On 8 SnTe and Na-doped PbSe samples the Latin-hypercube starts alone ended
 worse than explicit DPB on 5; with the subset starts, at or below it on 7 and
 within 0.6 % on the 8th. $E_F$ is measured from band 1 and bounded to
-±38000 K, as in explicit DPB: the offset range plus 3000 K into any band;
+±3 eV (about ±34813 K), as in explicit DPB, the same range as the offsets;
 ±3000 K had held degenerate SnTe, with $E_F$ about 0.5 eV into the valence
 band, at its bound. Because $E_F$ can now lie far from band 1, the fit also
 moves band 1 further out (E*F and both offsets together): if the curves do not
@@ -405,7 +405,7 @@ see that, everything measured from band 1 ($E_F$, the offsets, $m_1$, the mass
 ratios, the weights and the amplitude) is reported not determined, as explicit
 DPB does. Two minima count as putting an energy elsewhere when they differ by
 more than a tenth of its value or of $T*{\max}$, whichever is larger, in
-kelvin, not by a tenth of its bound interval, which for ±38000 K would hide
+kelvin, not by a tenth of its bound interval, which for ±3 eV would hide
 minima an eV apart; this applies to the energies of every engine model. Each start is
 screened and refined briefly first on 8 evenly spread points of each quantity, and the
 three best distinct minima are then refined on every point, all within one
@@ -664,10 +664,14 @@ is the valence band at 0, so an n-type sample, with $E_F$ at or above the gap,
 fits only with a gap below about 0.3 eV unless $E_F$'s bounds are widened too. A
 legacy band 2 the data do not see is reported as not determined by the far-band
 probe (see Fitting methods), with interpolated data counted as their measured
-points. In explicit DPB, E_F is measured from band 1 and bounded
-to ±38000 K: the band-offset range of ±35000 K plus the desktop's 3000 K into
-the band. An n-type sample with a gap above 0.26 eV can then place E_F at its
-conduction band, which ±3000 K did not allow. Its C and D, each band's
+points. In explicit DPB, E_F is measured from band 1 and bounded,
+like the band offset, to ±3 eV (about ±34813 K, D36). An n-type sample with a
+gap above 0.26 eV can then place E_F at its conduction band, which ±3000 K did
+not allow; with a gap above about 2.74 eV, E_F reaches less than 0.26 eV into
+the band, and a fit there may end at the bound, which Result marks. The
+project owner chose ±3 eV for the slider, the bounds dialog and the fit alike,
+narrowing the earlier ±38000 K (D34); a physicist has not confirmed it. Bounds
+stay editable. Its C and D, each band's
 τ_ac/τ_dis at 300 K (disorder rate over acoustic rate), are bounded to
 10⁻³–10³ and searched in their logarithm by the fit engine, so a band may be scattered by
 acoustic phonons alone (C or D at 10⁻³, disorder only below 0.3 K) or by

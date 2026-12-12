@@ -1,9 +1,17 @@
-import { CheckIcon, ChevronDownIcon, TriangleAlertIcon } from "lucide-react";
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  TriangleAlertIcon,
+  UploadIcon,
+} from "lucide-react";
 import { useEffect, useRef, useState, type RefObject } from "react";
 
 import { useModels } from "@/api/queries";
 import { Button } from "@/components/ui/button";
 import { DataPanel } from "@/data/DataPanel";
+import { SessionOpen } from "@/data/SessionOpen";
+import { DemoTry } from "@/data/DemoNotice";
+import { slotCheck } from "@/data/firstRowCheck";
 import { sessionMismatches } from "@/data/temperatureRanges";
 import { cn } from "@/lib/utils";
 import { fitModeOf } from "@/model/selection";
@@ -18,6 +26,28 @@ import { STRINGS } from "@/strings";
 import { Subscripted } from "@/lib/subscripts";
 
 const { data: text } = STRINGS;
+
+// Whether the Data block is open, as the user left it: a preference of this browser only, never
+// any data.
+const OPEN_KEY = "seeband:data-open";
+
+function storedOpen(): boolean | null {
+  try {
+    const value = localStorage.getItem(OPEN_KEY);
+    return value === null ? null : value === "true";
+  } catch {
+    // Storage can be blocked, as in a private window: the block then opens as it would.
+    return null;
+  }
+}
+
+function storeOpen(open: boolean) {
+  try {
+    localStorage.setItem(OPEN_KEY, String(open));
+  } catch {
+    // Not kept, as above; the block still works.
+  }
+}
 
 /**
  * The data, which fold into one line on Hide once separate files give the fit mode all it needs,
@@ -43,7 +73,12 @@ export function DataBar() {
     mode.quantities.every((quantity) => data[quantity] !== undefined) &&
     !QUANTITIES.some((quantity) => hasOpenUnitDoubt(data[quantity]));
 
-  const [open, setOpen] = useState(!complete);
+  // As the user left it last, in this browser; with no choice yet, open unless the data are in.
+  const [open, setOpen] = useState(() => storedOpen() ?? !complete);
+  const choose = (next: boolean) => {
+    setOpen(next);
+    storeOpen(next);
+  };
   // Data a user has just entered stay in view, so the panel folds only on Hide. It opens again as
   // the data stop being complete, as a user then needs them.
   const [wasComplete, setWasComplete] = useState(complete);
@@ -73,7 +108,7 @@ export function DataBar() {
       aria-expanded={open}
       onClick={() => {
         pressed.current = true;
-        setOpen(!open);
+        choose(!open);
       }}
     >
       {open ? text.bar.hide : text.bar.details}
@@ -84,93 +119,98 @@ export function DataBar() {
     </Button>
   );
 
+  // A unit in doubt: the server's, which a user confirms, or a first row that looks like another unit.
   const doubted = (quantity: (typeof QUANTITIES)[number]) =>
-    hasOpenUnitDoubt(data[quantity]);
+    hasOpenUnitDoubt(data[quantity]) ||
+    slotCheck(quantity, data[quantity])?.unusual === true;
   const temperatureHint = sessionMismatches(data).length > 0;
-  const anyDoubt = QUANTITIES.some(doubted) || temperatureHint;
-  const names = [
-    ...new Set(
-      QUANTITIES.flatMap((quantity) => {
-        const source = data[quantity]?.source;
-        if (source === undefined) {
-          return [];
-        }
-        return [source.kind === "file" ? source.name : text.demoSource];
-      }),
-    ),
-  ];
+  const anyLoaded = QUANTITIES.some((quantity) => data[quantity] !== undefined);
   return (
-    <>
-      <div hidden={!open}>
-        <DataPanel action={toggle(panelToggle)} />
-      </div>
-      {!open && (
-        <section
-          aria-label={text.title}
-          className="flex flex-wrap items-center gap-x-3.5 gap-y-2 min-h-[58px] rounded-xl border bg-card px-3 py-2.5 shadow-card"
-        >
-          {/* A unit in doubt keeps its warning in view, as a fit from it is wrong by a factor. */}
-          <span
-            className={cn(
-              "flex size-8 flex-none items-center justify-center rounded-md",
-              anyDoubt
-                ? "bg-warning-background text-warning-badge-foreground"
-                : "bg-muted",
-            )}
-          >
-            {anyDoubt ? (
-              <TriangleAlertIcon className="size-4" aria-hidden="true" />
-            ) : (
-              <CheckIcon className="size-4" aria-hidden="true" />
-            )}
-          </span>
-          <div className="min-w-0 flex-[0_1_auto]">
-            <div className="text-[13px] font-semibold">{text.bar.loaded}</div>
-            <div className="truncate font-mono text-xs text-muted-foreground">
-              {names.join(" · ")}
-            </div>
+    // One opener of sessions for the block, open or folded, so its dialog and notes are one.
+    <SessionOpen>
+      {(openSession, sessionDetails) => (
+        <>
+          <div hidden={!open}>
+            <DataPanel
+              openSession={openSession}
+              action={toggle(panelToggle)}
+              onFinish={() => {
+                // As Hide does, so focus lands on Show in the folded row.
+                pressed.current = true;
+                choose(false);
+              }}
+            />
           </div>
-          <ul className="m-0 flex flex-[1_1_auto] list-none flex-wrap gap-1.5 p-0">
-            {QUANTITIES.map((quantity) => {
-              const points = data[quantity]?.measurement.points;
-              const symbol =
-                text.quantities[loadedAs(quantity, data[quantity])].symbol;
-              const doubt = points !== undefined && doubted(quantity);
-              return (
-                <li
-                  key={quantity}
-                  className={cn(
-                    "inline-flex items-center gap-1 rounded-full border px-2.5 py-px text-xs font-medium",
-                    doubt
-                      ? "border-warning-border bg-warning-background text-warning-badge-foreground"
-                      : "text-muted-foreground",
-                  )}
-                >
-                  {doubt && (
+          {!open && (
+            <section
+              aria-label={text.title}
+              className="flex min-h-[64px] flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border bg-card px-3 py-2.5 shadow-card"
+            >
+              <span
+                className={cn(
+                  "flex size-8 flex-none items-center justify-center rounded-md",
+                  anyLoaded ? "bg-green-50 text-green-700" : "bg-muted",
+                )}
+              >
+                {anyLoaded ? (
+                  <CheckIcon className="size-4" aria-hidden="true" />
+                ) : (
+                  <UploadIcon className="size-4" aria-hidden="true" />
+                )}
+              </span>
+              <span className="text-[13px] font-semibold">{text.title}</span>
+              <ul className="m-0 flex flex-[1_1_auto] list-none flex-wrap gap-1.5 p-0">
+                {QUANTITIES.map((quantity) => {
+                  const points = data[quantity]?.measurement.points;
+                  const symbol =
+                    text.quantities[loadedAs(quantity, data[quantity])].symbol;
+                  const doubt = points !== undefined && doubted(quantity);
+                  return (
+                    <li
+                      key={quantity}
+                      className={cn(
+                        "inline-flex items-center gap-1 rounded-full border px-2.5 py-px text-xs font-medium",
+                        points === undefined
+                          ? "text-muted-foreground"
+                          : doubt
+                            ? "border-warning-border bg-warning-background text-warning-badge-foreground"
+                            : "border-green-200 bg-green-50 text-green-800",
+                      )}
+                    >
+                      {doubt && (
+                        <TriangleAlertIcon
+                          className="size-3"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <Subscripted
+                        text={
+                          points === undefined
+                            ? text.bar.notLoaded(symbol)
+                            : doubt
+                              ? text.bar.checkUnit(symbol)
+                              : text.bar.points(symbol, points)
+                        }
+                      />
+                    </li>
+                  );
+                })}
+                {temperatureHint && (
+                  <li className="inline-flex items-center gap-1 rounded-full border border-warning-border bg-warning-background px-2.5 py-px text-xs font-medium text-warning-badge-foreground">
                     <TriangleAlertIcon className="size-3" aria-hidden="true" />
-                  )}
-                  <Subscripted
-                    text={
-                      points === undefined
-                        ? text.bar.notLoaded(symbol)
-                        : doubt
-                          ? text.bar.checkUnit(symbol, points)
-                          : text.bar.points(symbol, points)
-                    }
-                  />
-                </li>
-              );
-            })}
-            {temperatureHint && (
-              <li className="inline-flex items-center gap-1 rounded-full border border-warning-border bg-warning-background px-2.5 py-px text-xs font-medium text-warning-badge-foreground">
-                <TriangleAlertIcon className="size-3" aria-hidden="true" />
-                {text.bar.checkTemperature}
-              </li>
-            )}
-          </ul>
-          {toggle(barToggle)}
-        </section>
+                    {text.bar.checkTemperature}
+                  </li>
+                )}
+              </ul>
+              <DemoTry />
+              {openSession}
+              {toggle(barToggle)}
+            </section>
+          )}
+          {/* In one place, open or folded, so its notes are not built again when it folds. */}
+          {sessionDetails}
+        </>
       )}
-    </>
+    </SessionOpen>
   );
 }

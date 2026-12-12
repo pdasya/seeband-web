@@ -6,7 +6,7 @@ import {
   APP_FIT_URL,
   CONVENTIONS_URL,
   ORIGINAL_URL,
-  RESULTS_CHANGED_URL,
+  CHANGELOG_URL,
   STRINGS,
 } from "../strings";
 import { subscripts } from "../subscripts";
@@ -48,7 +48,6 @@ const application = {
             {text.readConventions}
           </a>
         </div>
-        <p class="note">{text.ctaNote}</p>
       </div>
       <BandFigure />
     </section>
@@ -93,7 +92,6 @@ const application = {
             </tbody>
           </table>
         </div>
-        {text.inputs.notes.map((note) => <p class="note" set:html={subscripts(note)} />)}
       </section>
       <section class="panel" aria-labelledby="outputs">
         <h2 id="outputs">{text.outputs.title}</h2>
@@ -111,7 +109,7 @@ const application = {
       <section class="panel" aria-labelledby="status">
         <h2 id="status">{text.status.title}</h2>
         <p>{text.status.text}</p>
-        <p><a href={RESULTS_CHANGED_URL}>{text.status.changed}</a></p>
+        <p><a href={CHANGELOG_URL}>{text.status.changed}</a></p>
       </section>
     </div>
 

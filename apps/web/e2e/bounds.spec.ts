@@ -518,13 +518,13 @@ test("bounds of another scattering neither go with a fit nor stop it", async ({
 }) => {
   await open(page);
   await page.getByRole("combobox", { name: "Scattering" }).click();
-  await page.getByRole("option", { name: /Alloy disorder/ }).click();
+  await page.getByRole("option", { name: /^Alloy disorder$/ }).click();
   await setBounds(page, "G", "1,5", "2");
   await expect(run(page)).toBeDisabled();
 
   await page.getByRole("combobox", { name: "Scattering" }).click();
   await page
-    .getByRole("option", { name: "Acoustic phonons (acPh)", exact: true })
+    .getByRole("option", { name: "Acoustic phonons", exact: true })
     .click();
   await expect(run(page)).toBeEnabled();
   await clickRun(page);

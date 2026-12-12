@@ -537,7 +537,7 @@ test("a slider moved during interpolation waits, and then the latest goes", asyn
       },
     });
   });
-  await page.getByRole("switch", { name: /Interpolation/ }).click();
+  await page.getByRole("switch", { name: "Interpolate data" }).click();
   await page.waitForTimeout(500);
 
   await eg(page).press("ArrowRight");
@@ -571,7 +571,7 @@ test("a failed interpolation says why there is no RMSE, and the curve still goes
     }),
   );
 
-  await page.getByRole("switch", { name: /Interpolation/ }).click();
+  await page.getByRole("switch", { name: "Interpolate data" }).click();
 
   await expect(page.getByText("no usable interpolated values")).toBeVisible();
   await expect(page.getByText("appears here once")).toHaveCount(0);
@@ -586,9 +586,9 @@ test("no points in the fit range say so, rather than ask for data", async ({
   await load(page);
   await expect.poll(() => bodies.length).toBe(1);
 
-  await page.getByLabel("Lower bound, K").fill("200");
-  await page.getByLabel("Upper bound, K").fill("300");
-  await page.getByLabel("Upper bound, K").blur();
+  await page.getByLabel("T min, K").fill("200");
+  await page.getByLabel("T max, K").fill("300");
+  await page.getByLabel("T max, K").blur();
 
   await expect(page.getByText("no points in the fit range")).toBeVisible();
   await expect(page.getByText("appears here once")).toHaveCount(0);
@@ -740,7 +740,7 @@ test("the range holds the request back while interpolated values are on their wa
   await expect.poll(() => bodies.length).toBe(1);
   hold = true;
 
-  await page.getByRole("switch", { name: /Interpolation/ }).click();
+  await page.getByRole("switch", { name: "Interpolate data" }).click();
   await page.waitForTimeout(500);
   expect(bodies).toHaveLength(1);
 
@@ -787,14 +787,14 @@ test("with interpolation, measured and interpolated points are apart", async ({
   await expect(legend("Interpolated")).toHaveCount(0);
   await expect(points).toHaveCount(3);
 
-  await page.getByRole("switch", { name: /Interpolation/ }).click();
+  await page.getByRole("switch", { name: "Interpolate data" }).click();
 
   // All 3 measured points stay, also the 2 outside the fit range, with the 4 interpolated.
   await expect(legend("Interpolated")).toBeVisible();
   await expect(legend("Measurements")).toBeVisible();
   await expect(points).toHaveCount(7);
 
-  await page.getByRole("switch", { name: /Interpolation/ }).click();
+  await page.getByRole("switch", { name: "Interpolate data" }).click();
   await expect(legend("Interpolated")).toHaveCount(0);
   await expect(points).toHaveCount(3);
 });
@@ -816,7 +816,7 @@ test("a failed interpolation leaves the measured points only", async ({
     }),
   );
 
-  await page.getByRole("switch", { name: /Interpolation/ }).click();
+  await page.getByRole("switch", { name: "Interpolate data" }).click();
 
   await expect(page.getByText("no usable interpolated values")).toBeVisible();
   await expect(page.locator(".scatterlayer .trace path.point")).toHaveCount(3);
@@ -889,9 +889,8 @@ test("current partial curves replace an earlier snapshot and keep isolated point
   await expect(
     chart(page).getByText(/model curve unavailable at 200; 500 K/),
   ).toBeVisible();
-  await expect(
-    chart(page).getByText(/RMSE, S: unavailable at 100 K/),
-  ).toBeVisible();
+  // The chart's head shows no RMSE.
+  await expect(chart(page).getByText(/RMSE/)).toHaveCount(0);
   await expect(page.getByText("108,4 µV/K", { exact: true })).toHaveCount(0);
   // Two adjacent finite values make a line; the isolated value has its own visible marker.
   // The model curve is the trace with a line; the measured points come before it.

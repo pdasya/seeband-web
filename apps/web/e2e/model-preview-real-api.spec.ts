@@ -84,18 +84,21 @@ test("fresh DPB transport curves respond to mass ratio and survive measurements 
     {
       quantity: "seebeck",
       symbol: "S",
+      title: "Seebeck coefficient",
       header: "T S",
       values: [0.0001, 0.0002, 0.0003],
     },
     {
       quantity: "resistivity",
       symbol: "ρ",
+      title: "Resistivity",
       header: "T rho",
       values: [0.00001, 0.00002, 0.00003],
     },
     {
       quantity: "hall",
       symbol: "RH",
+      title: "Hall coefficient",
       header: "T RH",
       values: [-0.000001, -0.000002, -0.000003],
     },
@@ -124,7 +127,7 @@ test("fresh DPB transport curves respond to mass ratio and survive measurements 
   for (const measurement of measurements) {
     await page
       .getByRole("button", {
-        name: `Remove file ${measurement.symbol}`,
+        name: `Remove ${measurement.title} file`,
         exact: true,
       })
       .click();
@@ -166,7 +169,7 @@ for (const branch of [
 
 const shape = (page: Page, band: number, name: "Parabolic" | "Kane") =>
   page
-    .getByRole("radiogroup", { name: `Band ${String(band)} shape` })
+    .getByRole("radiogroup", { name: `Band ${String(band)} dispersion` })
     .getByRole("radio", { name, exact: true });
 
 test("either of two bands can be the Kane band, with finite curves, and three bands are parabolic only", async ({
@@ -190,7 +193,7 @@ test("either of two bands can be the Kane band, with finite curves, and three ba
   // Kane takes acoustic phonons only, and E_K is a parameter.
   await expect(
     page.getByRole("combobox", { name: "Scattering" }),
-  ).toContainText("Acoustic phonons (acPh)");
+  ).toContainText("Acoustic phonons");
   await expect(
     page.getByRole("textbox", { name: "EK", exact: true }),
   ).toBeVisible();
@@ -229,10 +232,11 @@ test("either of two bands can be the Kane band, with finite curves, and three ba
   await expectCurves(page);
   await expect(page.getByRole("alert")).toHaveCount(0);
 
-  // Three bands have no shape choice.
+  // Three bands are parabolic only: Kane is there on each card, and cannot be chosen.
   await bands(page, 3);
   await expect(label("TPB")).toBeVisible();
-  await expect(page.getByRole("radio", { name: "Kane" })).toHaveCount(0);
+  for (const band of [1, 2, 3])
+    await expect(shape(page, band, "Kane")).toBeDisabled();
   await bands(page, 2);
   await expect(label("DPB")).toBeVisible();
 

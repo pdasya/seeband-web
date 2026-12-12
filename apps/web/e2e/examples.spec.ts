@@ -103,24 +103,26 @@ test("a desktop example, with no header and in SI, is marked as assumed and need
   await loadExample(page, name);
 
   const unitOfS = page.getByRole("combobox", {
-    name: /^Unit of Seebeck coefficient/,
+    name: /^Seebeck coefficient unit/,
   });
   await expect(unitOfS).toHaveAccessibleName(
-    "Unit of Seebeck coefficient: V/K, assumed",
+    "Seebeck coefficient unit: V/K, assumed",
   );
   await expect(page.getByText("Check the unit", { exact: true })).toHaveCount(
     0,
   );
   // The first row as the file writes it, which the real parser returns.
   await expect(
-    page.getByText(`First row: T ${temperature} K · S ${seebeck} V/K`, {
-      exact: true,
-    }),
+    page.getByText(
+      new RegExp(
+        `^Row 1: T ${(temperature ?? "").replace(".", ",")} K · S ${(seebeck ?? "").replace(".", ",").replace("-", "−")} V/K = `,
+      ),
+    ),
   ).toBeVisible();
 
   await unitOfS.click();
   await page.getByRole("option", { name: "V/K", exact: true }).click();
-  await expect(unitOfS).toHaveAccessibleName("Unit of Seebeck coefficient");
+  await expect(unitOfS).toHaveAccessibleName("Seebeck coefficient unit");
 
   await page.getByRole("button", { name: "Hide" }).click();
   await expect(
@@ -188,7 +190,7 @@ test("a single file maps its columns through the real parser", async ({
   page,
 }) => {
   await page.goto("/fit");
-  await page.getByRole("tab", { name: "Single file" }).click();
+  await page.getByRole("tab", { name: "One table" }).click();
   const table =
     "T,S,rho\n100,1e-4,1e-5\n200,2e-4,2e-5\n300,3e-4,3e-5\n400,4e-4,4e-5\n500,5e-4,5e-5\n600,6e-4,6e-5\n";
 
@@ -231,7 +233,7 @@ test("interpolation of an example through the real API has its flags", async ({
   await expect(slots(page).getByText(/\d+ points/)).toBeVisible();
 
   const parsed = page.waitForResponse("**/api/parse");
-  await page.getByRole("switch", { name: /Interpolation/ }).click();
+  await page.getByRole("switch", { name: "Interpolate data" }).click();
   const response = await parsed;
   expect(response.ok()).toBe(true);
   const result = (await response.json()) as Schemas["ParseResponse"];
@@ -246,12 +248,10 @@ test("interpolation of an example through the real API has its flags", async ({
     "S: the measured range limits interpolation to 50–750 K",
   );
 
-  await page.getByRole("switch", { name: /Interpolation/ }).click();
+  await page.getByRole("switch", { name: "Interpolate data" }).click();
 
   await expect(page.getByRole("alert")).toHaveCount(0);
-  await expect(
-    slots(page).getByText("30 points · 25–750 K · V/K"),
-  ).toBeVisible();
+  await expect(slots(page).getByText("30 points · 25–750 K")).toBeVisible();
 });
 
 test("the SPB Hall mode is selectable and draws its calculated coefficient", async ({
@@ -589,7 +589,9 @@ test.describe("real fits", () => {
   }) => {
     test.setTimeout(120_000);
     await page.goto("/fit?demo=1");
-    await expect(page.getByText(/^Synthetic data/)).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Clear demo data" }),
+    ).toBeVisible();
     await expect(
       page.locator("[data-file-slot]").getByText("Demo data"),
     ).toHaveCount(3);
@@ -597,7 +599,7 @@ test.describe("real fits", () => {
     await expect(chart(page).getByText("Measurements (demo)")).toBeVisible();
 
     // Its rows are sent again as text, and the real parser reads them.
-    await page.getByRole("switch", { name: /Interpolation/ }).click();
+    await page.getByRole("switch", { name: "Interpolate data" }).click();
     await expect(chart(page).getByText("Measurements (demo)")).toBeVisible();
     await expect(
       chart(page).getByText("Interpolated", { exact: true }),
@@ -605,12 +607,14 @@ test.describe("real fits", () => {
       timeout: 15_000,
     });
     await expect(page.getByRole("alert")).toHaveCount(0);
-    await page.getByRole("switch", { name: /Interpolation/ }).click();
+    await page.getByRole("switch", { name: "Interpolate data" }).click();
 
     await runEngineFit(page);
     await expect(page.getByRole("alert")).toHaveCount(0);
     await expect(page.getByText(/^Unreliable:/)).toHaveCount(0);
-    await expect(page.getByText(/^Synthetic data/)).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Clear demo data" }),
+    ).toBeVisible();
   });
 
   test("a ZIP of a real fit holds data and curves the real parser reads again", async ({
@@ -618,7 +622,9 @@ test.describe("real fits", () => {
   }) => {
     test.setTimeout(120_000);
     await page.goto("/fit?demo=1");
-    await expect(page.getByText(/^Synthetic data/)).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Clear demo data" }),
+    ).toBeVisible();
     await page.getByRole("radio", { name: "S + ρ", exact: true }).click();
     await runEngineFit(page);
     await page.getByRole("link", { name: "Results", exact: true }).click();
@@ -707,7 +713,9 @@ test.describe("real fits", () => {
   }) => {
     test.setTimeout(60_000);
     await page.goto("/fit?demo=1");
-    await expect(page.getByText(/^Synthetic data/)).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Clear demo data" }),
+    ).toBeVisible();
     await page.getByRole("radio", { name: "S", exact: true }).click();
     const ratio = page.getByRole("textbox", { name: "m₂/m₁", exact: true });
     await ratio.fill("1,2");

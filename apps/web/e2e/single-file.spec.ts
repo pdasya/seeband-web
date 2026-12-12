@@ -58,7 +58,7 @@ function parsed(overrides: object = {}) {
 async function openSingleFile(page: Page) {
   await serveModels(page);
   await page.goto("/fit");
-  await page.getByRole("tab", { name: "Single file" }).click();
+  await page.getByRole("tab", { name: "One table" }).click();
 }
 
 async function choose(page: Page, name = "all.csv", text = TABLE) {
@@ -110,21 +110,13 @@ test("the panel says what each source expects, with its units", async ({
   page,
 }) => {
   await page.goto("/fit");
-  await expect(
-    page.getByText("Each file: T and the value, in the units its header names"),
-  ).toBeVisible();
-
-  await page.getByRole("tab", { name: "Single file" }).click();
-
-  await expect(
-    page.getByText("One table: a column for T, and for each quantity"),
-  ).toBeVisible();
-  await expect(
-    page.getByText(
-      /or the ones you choose\. With neither: T in K, S in V\/K, ρ in Ω·m or σ in S\/m, RH in m³\/C\./,
-    ),
-  ).toBeVisible();
-  await expect(page.getByText("Each file: T and the value")).toHaveCount(0);
+  // The units a file is read in when its header names none, on the ⓘ by the title.
+  const units = page.getByRole("button", {
+    name: "Units from the file header; otherwise K, V/K, Ω·m (S/m), m³/C",
+  });
+  await expect(units).toBeVisible();
+  await page.getByRole("tab", { name: "One table" }).click();
+  await expect(units).toBeVisible();
 });
 
 test("the first read sends no mapping, so that the server suggests one", async ({
@@ -439,12 +431,12 @@ test("a file still being read does not come back after a change of source", asyn
 
   await choose(page);
   await expect(page.getByText("Reading…").first()).toBeVisible();
-  await page.getByRole("tab", { name: "Separate files" }).click();
+  await page.getByRole("tab", { name: "Separate" }).click();
   await page.waitForTimeout(700);
 
   expect(requests).toBe(0);
   await expect(page.locator('input[type="file"]')).toHaveCount(3);
-  await page.getByRole("tab", { name: "Single file" }).click();
+  await page.getByRole("tab", { name: "One table" }).click();
   await expect(page.getByText("A table with several columns")).toBeVisible();
 });
 
@@ -593,11 +585,11 @@ test("removing the file clears everything, and changing source keeps it", async 
 
   await choose(page);
   await expect(page.getByText("S · 3 points")).toBeVisible();
-  await page.getByRole("tab", { name: "Separate files" }).click();
+  await page.getByRole("tab", { name: "Separate" }).click();
 
   await expect(page.locator('input[type="file"]')).toHaveCount(3);
   await expect(fitBadges(page)).toHaveText("Missing data: S, ρ");
-  await page.getByRole("tab", { name: "Single file" }).click();
+  await page.getByRole("tab", { name: "One table" }).click();
   await expect(page.getByText("S · 3 points")).toBeVisible();
   await expect(slot(page).getByText("all.csv")).toBeVisible();
 });
@@ -636,16 +628,16 @@ test("each way keeps its own files, and only the open one counts", async ({
     });
   await expect(page.getByText("s.txt", { exact: true })).toBeVisible();
 
-  await page.getByRole("tab", { name: "Single file" }).click();
+  await page.getByRole("tab", { name: "One table" }).click();
   await expect(page.getByText("s.txt", { exact: true })).toHaveCount(0);
   await choose(page);
   await expect(page.getByText("S · 3 points")).toBeVisible();
 
-  await page.getByRole("tab", { name: "Separate files" }).click();
+  await page.getByRole("tab", { name: "Separate" }).click();
   await expect(page.getByText("s.txt", { exact: true })).toBeVisible();
   await expect(page.getByText("all.csv")).toHaveCount(0);
 
-  await page.getByRole("tab", { name: "Single file" }).click();
+  await page.getByRole("tab", { name: "One table" }).click();
   await expect(page.getByText("S · 3 points")).toBeVisible();
   await expect(page.getByText("s.txt", { exact: true })).toHaveCount(0);
 });
@@ -667,8 +659,8 @@ test("the chosen mapping stays when coming back", async ({ page }) => {
   await expect.poll(() => bodies.length).toBe(2);
   const requests = bodies.length;
 
-  await page.getByRole("tab", { name: "Separate files" }).click();
-  await page.getByRole("tab", { name: "Single file" }).click();
+  await page.getByRole("tab", { name: "Separate" }).click();
+  await page.getByRole("tab", { name: "One table" }).click();
 
   await expect(
     page.getByRole("combobox", { name: "Quantity for column R_H" }),
@@ -690,7 +682,7 @@ test("the table stays when moving to another screen and back", async ({
   await page.getByRole("link", { name: "Results", exact: true }).click();
   await page.getByRole("link", { name: "Model fit" }).click();
 
-  await expect(page.getByRole("tab", { name: "Single file" })).toHaveAttribute(
+  await expect(page.getByRole("tab", { name: "One table" })).toHaveAttribute(
     "aria-selected",
     "true",
   );

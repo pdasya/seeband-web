@@ -52,6 +52,14 @@ export interface FigureInput {
   xAxisSpan?: readonly [number, number] | null | undefined;
   /** Added to a curve's name where it lies beyond the fit range, as its hover text. */
   outsideRangeLabel?: string | undefined;
+  /** What the y axis may span at most, so a curve far off does not squeeze the rest. */
+  yLimit?: YLimit | null | undefined;
+}
+
+/** The plausible span of a quantity on its axis; what lies beyond is cut off. */
+export interface YLimit {
+  min: number;
+  max: number;
 }
 
 /** Colours and fonts from the tokens, as Plotly draws with values rather than CSS variables. */
@@ -147,9 +155,16 @@ function yAxisTicks(
   for (const curve of input.curves) {
     include(curve.values);
   }
+  include(input.referenceLines.map((line) => line.value));
+  // Within the quantity's plausible span: a model far off is cut, not given the whole axis.
+  const limit = input.yLimit;
+  if (limit != null && low <= high) {
+    low = Math.min(Math.max(low, limit.min), limit.max);
+    high = Math.max(Math.min(high, limit.max), limit.min);
+  }
+  // Measurements always show in full, however far they lie from the usual span.
   include(input.measurements?.values ?? []);
   include(input.interpolated?.values ?? []);
-  include(input.referenceLines.map((line) => line.value));
   if (low > high) {
     return null;
   }

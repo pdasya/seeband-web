@@ -49,7 +49,6 @@ export function IterationLog({
       <summary className="cursor-pointer font-medium text-foreground">
         {text.title(trace.length)}
       </summary>
-      <p className="mt-2 mb-0 text-muted-foreground">{text.note}</p>
       {/* Focusable, so that a keyboard can scroll it, also sideways on a phone. */}
       <div
         className="mt-2 max-h-72 overflow-auto"

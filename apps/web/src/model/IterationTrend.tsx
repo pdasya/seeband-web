@@ -4,7 +4,7 @@ import { STRINGS } from "@/strings";
 
 const { trend: text } = STRINGS.fit;
 const WIDTH = 44;
-const HEIGHT = 18;
+const HEIGHT = 28;
 
 /** Short enough for the header: an early χ² far from the data can be 1e40. */
 function compact(value: number): string {
@@ -56,7 +56,8 @@ export function IterationTrend({
           viewBox={`0 0 ${String(WIDTH)} ${String(HEIGHT)}`}
           role="img"
           aria-label={text.label(title)}
-          className="flex-none"
+          // The highest and lowest χ² lie on its edges, so their line and marker show past them.
+          className="flex-none overflow-visible"
         >
           {lines.segments.map(({ quick: grey, points }) => (
             <polyline

@@ -1,7 +1,7 @@
 ---
 // The hero's sketch (F8, option A): two parabolic bands, E_g and E_F. A sketch, not a calculation.
 import { STRINGS } from "../strings";
-import { plainSubscripts, subscripts } from "../subscripts";
+import { plainSubscripts } from "../subscripts";
 
 const text = STRINGS.home.figure;
 ---
@@ -43,5 +43,4 @@ const text = STRINGS.home.figure;
       {text.band2[0]}<tspan class="figure__kind">{text.band2[1]}</tspan>
     </text>
   </svg>
-  <figcaption set:html={subscripts(text.caption)} />
 </figure>

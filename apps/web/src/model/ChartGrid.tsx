@@ -1,13 +1,12 @@
-import { rmseIssueText } from "@/model/calcIssues";
 import { AlertCircleIcon } from "lucide-react";
-import { useId, useMemo } from "react";
+import { useId, useMemo, useRef } from "react";
 
 import type { ApiError } from "@/api/errors";
 import { carrierValidationMessage } from "@/model/explicitDpb";
 import { compositionBands, isComposition } from "@/model/composition";
 import { NETWORK_ERROR } from "@/api/errors";
 import { useModels } from "@/api/queries";
-import { TransportChart } from "@/charts/TransportChart";
+import { SaveImageButton, TransportChart } from "@/charts/TransportChart";
 import type { ChartFitRange } from "@/charts/figure";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -19,7 +18,6 @@ import {
 } from "@/components/ui/select";
 import { formatNumber } from "@/lib/numbers";
 import {
-  band2EdgeShown,
   bandGapForTab,
   compositionEdgesForTab,
   CHART_TABS,
@@ -30,7 +28,6 @@ import {
   isQuantityTab,
 } from "@/model/chartTabs";
 import { retriesByItself } from "@/model/latestOnly";
-import { rmseText } from "@/model/resultSummary";
 import { fitModeOf } from "@/model/selection";
 import type { LiveCalc, LiveCurves } from "@/model/useLiveCurves";
 import { useSessionStore, type ChartTab } from "@/session/store";
@@ -89,6 +86,7 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
   const { data: models } = useModels();
   const energy = models?.energy_display ?? ENERGY_IN_K;
   const tab = useSessionStore((state) => state.chartPanels[index] ?? "seebeck");
+  const plotRef = useRef<HTMLDivElement>(null);
   const setPanel = useSessionStore((state) => state.setChartPanel);
   const data = useSessionStore((state) => state.data);
   const interpolation = useSessionStore((state) => state.interpolation);
@@ -219,26 +217,6 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
     ? null
     : Math.min(...drawnFrom.map(({ changedAtMs }) => changedAtMs ?? 0));
 
-  // The hook keeps only the RMSE of the measurements the current request sends.
-  const rmse = isQuantityTab(tab) ? measured.result?.rmse?.[tab] : undefined;
-  // Shown as its field shows it, to the same step.
-  // E_g names the gap of two bands; three have two edge offsets, which Parameters shows.
-  const gap =
-    tab === "band_diagram" && !threeBand
-      ? band2EdgeShown(mode, parameters)
-      : undefined;
-  const rmseIssue = isQuantityTab(tab)
-    ? rmseIssueText(measured.result, tab)
-    : null;
-  const metric =
-    rmseIssue !== null
-      ? rmseIssue
-      : rmse !== undefined
-        ? `${STRINGS.fit.rmse} ${rmseText(rmse)}`
-        : gap !== undefined
-          ? text.bandGapMetric(formatNumber(gap), energy.unit)
-          : "";
-
   return (
     <section
       aria-labelledby={labelId}
@@ -247,7 +225,8 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
       <h2 id={labelId} className="sr-only">
         {text.panelLabel(index + 1)}
       </h2>
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      {/* One line, whatever it says, so the chart below never moves. */}
+      <div className="flex min-w-0 items-center gap-2">
         <Select
           value={tab}
           onValueChange={(value) => {
@@ -256,7 +235,7 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
         >
           <SelectTrigger
             size="sm"
-            className="min-w-0 font-semibold"
+            className="flex-none font-semibold"
             aria-label={text.panelSelect(index + 1)}
           >
             <SelectValue />
@@ -269,21 +248,20 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
             ))}
           </SelectContent>
         </Select>
-        <div className="flex items-center gap-2 text-xs whitespace-nowrap text-muted-foreground">
-          {/* In the head, so a chart keeps its height while it waits. */}
-          <span role="status">{busy ? text.updating : ""}</span>
-          <span className="font-mono whitespace-normal">
-            <Subscripted text={metric} />
+        {view.empty === null && (
+          <SaveImageButton plotRef={plotRef} name={text.tabs[tab]} />
+        )}
+        <div className="ml-auto flex min-w-0 items-center gap-2 text-xs whitespace-nowrap text-muted-foreground">
+          {/* In the head, so a chart keeps its height while it waits. It keeps the room of its
+              word while empty, so that its coming and going moves nothing beside it. */}
+          <span
+            role="status"
+            className="inline-block min-w-[4.25rem] flex-none text-right"
+          >
+            {busy ? text.updating : ""}
           </span>
         </div>
       </div>
-      {/* A failure alert below already says that the last curve stays. */}
-      {failures.length === 0 &&
-        drawnFrom.some(({ stale }) => stale === true) && (
-          <p className="m-0 text-xs text-muted-foreground">
-            {STRINGS.calculation.previous}
-          </p>
-        )}
       {failures.map((failure) => (
         <Alert key={failure} variant="destructive">
           <AlertCircleIcon aria-hidden="true" />
@@ -293,6 +271,7 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
         </Alert>
       ))}
       <TransportChart
+        plotRef={plotRef}
         empty={view.empty}
         curves={view.curves}
         measurements={view.measurements}
@@ -303,6 +282,7 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
         xAxisScale={view.xAxis?.scale ?? true}
         xAxisSpan={view.xAxis?.span ?? null}
         yAxisTitle={view.yAxisTitle}
+        yLimit={view.yLimit ?? null}
         yAxisLog={view.yAxisLog}
         description={view.description}
         failedText={text.failed}

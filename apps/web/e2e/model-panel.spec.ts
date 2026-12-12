@@ -2,7 +2,7 @@ import { bands, bandRow } from "./support/bands";
 import { expect, test, type Page, type Route } from "@playwright/test";
 
 import { fitBadges } from "./support/fitScreen";
-import { serveModels } from "./support/models";
+import { serveModels, THREE_BAND_MODELS } from "./support/models";
 
 async function open(page: Page) {
   await serveModels(page);
@@ -55,18 +55,18 @@ test("starts as the design does, with options from the API", async ({
   // Legacy DPB has no explicit band types, so neither of its bands can be Kane.
   await expect(
     page
-      .getByRole("radiogroup", { name: "Band 1 shape" })
+      .getByRole("radiogroup", { name: "Band 1 dispersion" })
       .getByRole("radio", { name: "Kane" }),
   ).toBeDisabled();
   await expect(
     page
-      .getByRole("radiogroup", { name: "Band 1 shape" })
+      .getByRole("radiogroup", { name: "Band 1 dispersion" })
       .getByRole("radio", { name: "Parabolic" }),
   ).toBeChecked();
   // The chosen one looks chosen.
   const background = (name: string) =>
     page
-      .getByRole("radiogroup", { name: "Band 1 shape" })
+      .getByRole("radiogroup", { name: "Band 1 dispersion" })
       .getByRole("radio", { name, exact: true })
       .evaluate((item) => getComputedStyle(item).backgroundColor);
   expect(await background("Parabolic")).not.toBe(await background("Kane"));
@@ -77,10 +77,10 @@ test("starts as the design does, with options from the API", async ({
   );
   await expect(
     page.getByRole("combobox", { name: "Scattering" }),
-  ).toContainText("Acoustic phonons (acPh)");
+  ).toContainText("Acoustic phonons");
   await expect(page.getByLabel("N₁")).toHaveValue("1");
-  await expect(page.getByLabel("Lower bound, K")).toHaveValue("50");
-  await expect(page.getByLabel("Upper bound, K")).toHaveValue("800");
+  await expect(page.getByLabel("T min, K")).toHaveValue("50");
+  await expect(page.getByLabel("T max, K")).toHaveValue("800");
 });
 
 test("SPB S + ρ + RH can be chosen after P4 and P12", async ({ page }) => {
@@ -127,9 +127,10 @@ test("each model keeps its own choices", async ({ page }) => {
   await page.getByLabel("N₂").fill("3");
   await page.getByLabel("N₂").blur();
 
+  // Every model starts in S + ρ.
   await bands(page, 1);
-  await expect(mode(page, "S")).toBeChecked();
-  await mode(page, "S + ρ").click();
+  await expect(mode(page, "S + ρ")).toBeChecked();
+  await mode(page, "S").click();
 
   await bands(page, 2);
   await expect(mode(page, "S + ρ + RH")).toBeChecked();
@@ -139,7 +140,7 @@ test("each model keeps its own choices", async ({ page }) => {
   await expect(page.getByLabel("N₂")).toHaveValue("3");
 
   await bands(page, 1);
-  await expect(mode(page, "S + ρ")).toBeChecked();
+  await expect(mode(page, "S")).toBeChecked();
 });
 
 test("pressing the chosen option keeps it", async ({ page }) => {
@@ -219,19 +220,19 @@ test("a range that holds reaches interpolation, and one that does not says so", 
       mimeType: "text/plain",
       buffer: Buffer.from("T S\n100 1\n"),
     });
-  await page.getByRole("switch", { name: /Interpolation/ }).click();
+  await page.getByRole("switch", { name: "Interpolate data" }).click();
   await expect.poll(() => bodies.length).toBe(2);
 
-  await page.getByLabel("Upper bound, K").fill("600");
-  await page.getByLabel("Upper bound, K").blur();
+  await page.getByLabel("T max, K").fill("600");
+  await page.getByLabel("T max, K").blur();
 
   await expect
     .poll(() => bodies.at(-1)?.interpolate)
     .toEqual({ min_temperature_k: 50, max_temperature_k: 600 });
 
   const before = bodies.length;
-  await page.getByLabel("Upper bound, K").fill("10");
-  await page.getByLabel("Upper bound, K").press("Enter");
+  await page.getByLabel("T max, K").fill("10");
+  await page.getByLabel("T max, K").press("Enter");
   await expect(page.getByRole("alert")).toContainText(
     "lower bound must be below the upper",
   );
@@ -337,12 +338,12 @@ test("the data panel shows numbers with a comma too", async ({ page }) => {
       buffer: Buffer.from("T S\n100.5 1\n200.5 2\n"),
     });
   await expect(
-    page.getByText("2 points · 100,5–200,5 K · V/K", { exact: true }),
+    page.getByText("2 points · 100,5–200,5 K", { exact: true }),
   ).toBeVisible();
 
-  await page.getByLabel("Lower bound, K").fill("50.5");
-  await page.getByLabel("Lower bound, K").blur();
-  await page.getByRole("switch", { name: /Interpolation/ }).click();
+  await page.getByLabel("T min, K").fill("50.5");
+  await page.getByLabel("T min, K").blur();
+  await page.getByRole("switch", { name: "Interpolate data" }).click();
 
   await expect(page.getByText("Fit range 50,5–800 K")).toBeVisible();
 });
@@ -350,16 +351,16 @@ test("the data panel shows numbers with a comma too", async ({ page }) => {
 test("a fractional range is kept", async ({ page }) => {
   await open(page);
 
-  await page.getByLabel("Lower bound, K").fill("50.5");
-  await page.getByLabel("Upper bound, K").fill("600.25");
-  await page.getByLabel("Upper bound, K").blur();
+  await page.getByLabel("T min, K").fill("50.5");
+  await page.getByLabel("T max, K").fill("600.25");
+  await page.getByLabel("T max, K").blur();
 
   await expect(page.getByRole("alert")).toHaveCount(0);
 
   await page.getByRole("link", { name: "Results", exact: true }).click();
   await page.getByRole("link", { name: "Model fit" }).click();
-  await expect(page.getByLabel("Lower bound, K")).toHaveValue("50,5");
-  await expect(page.getByLabel("Upper bound, K")).toHaveValue("600,25");
+  await expect(page.getByLabel("T min, K")).toHaveValue("50,5");
+  await expect(page.getByLabel("T max, K")).toHaveValue("600,25");
 });
 
 test("a range being typed sends nothing until it is finished", async ({
@@ -376,10 +377,10 @@ test("a range being typed sends nothing until it is finished", async ({
       mimeType: "text/plain",
       buffer: Buffer.from("T S\n100 1\n"),
     });
-  await page.getByRole("switch", { name: /Interpolation/ }).click();
+  await page.getByRole("switch", { name: "Interpolate data" }).click();
   await expect.poll(() => bodies.length).toBe(2);
 
-  const upper = page.getByLabel("Upper bound, K");
+  const upper = page.getByLabel("T max, K");
   await upper.clear();
   // On the way to 600, 6 is below the lower bound, and 60 is a valid range.
   await upper.pressSequentially("60");
@@ -431,7 +432,7 @@ test("leaving a field unchanged keeps a result, and changing one clears it", asy
   });
   expect(await fitStatus()).not.toBe("idle");
 
-  for (const label of ["N₁", "N₂", "Lower bound, K", "Upper bound, K"]) {
+  for (const label of ["N₁", "N₂", "T min, K", "T max, K"]) {
     await page.getByLabel(label).focus();
     await page.getByLabel(label).press("Enter");
     await page.getByLabel(label).blur();
@@ -448,13 +449,13 @@ test("the choices stay when moving to another screen and back", async ({
 }) => {
   await open(page);
   await mode(page, "S").click();
-  await page.getByLabel("Upper bound, K").fill("700");
+  await page.getByLabel("T max, K").fill("700");
 
   await page.getByRole("link", { name: "Results", exact: true }).click();
   await page.getByRole("link", { name: "Model fit" }).click();
 
   await expect(mode(page, "S")).toBeChecked();
-  await expect(page.getByLabel("Upper bound, K")).toHaveValue("700");
+  await expect(page.getByLabel("T max, K")).toHaveValue("700");
 });
 
 test("descriptions that cannot load say so", async ({ page }) => {
@@ -495,7 +496,7 @@ test("the band rows have no visible group label, and each choice keeps its name"
   await expect(page.getByText("Bands", { exact: true })).toHaveCount(0);
   await expect(bandRow(page, 1)).toBeVisible();
   await expect(
-    page.getByRole("radiogroup", { name: "Band 2 shape" }),
+    page.getByRole("radiogroup", { name: "Band 2 dispersion" }),
   ).toBeVisible();
   await expect(page.getByText("Fit mode", { exact: true })).toBeVisible();
 });
@@ -508,10 +509,12 @@ test("mixed scattering and ionized impurities are separate choices in both model
     await bands(page, count);
     await mode(page, "S").click();
     await page.getByRole("combobox", { name: "Scattering" }).click();
-    await page.getByRole("option", { name: /acPhDis/ }).click();
+    await page
+      .getByRole("option", { name: "Acoustic phonons + alloy disorder" })
+      .click();
     await expect(
       page.getByRole("combobox", { name: "Scattering" }),
-    ).toContainText("acPhDis");
+    ).toContainText("Acoustic phonons + alloy disorder");
     for (const name of ["A", "B", "C", "D"])
       await expect(
         page.getByRole("textbox", { name, exact: true }),
@@ -522,4 +525,118 @@ test("mixed scattering and ionized impurities are separate choices in both model
       page.getByRole("combobox", { name: "Scattering" }),
     ).toContainText("Ionized impurities");
   }
+});
+
+/** The registry's models, and three bands where they are asked for, as the API lists them. */
+async function openWithThreeBands(page: Page) {
+  await serveModels(page);
+  await page.route(
+    /\/api\/models\?parameterization=band_composition_v1$/,
+    (route) => route.fulfill({ json: THREE_BAND_MODELS }),
+  );
+  await page.goto("/fit");
+  await expect(bandRow(page, 2)).toBeVisible();
+}
+
+const checked = (page: Page, band: number, group: "type" | "dispersion") =>
+  page
+    .getByRole("radiogroup", { name: `Band ${String(band)} ${group}` })
+    .getByRole("radio", { checked: true });
+const card = (page: Page, band: number) =>
+  page.getByRole("region", { name: `Band ${String(band)}`, exact: true });
+const badge = (page: Page) =>
+  page
+    .locator("section")
+    .filter({ has: page.getByRole("heading", { name: "Model" }) })
+    .locator(".font-mono.rounded-full");
+
+test("one card per band, and the badge names the model they make", async ({
+  page,
+}) => {
+  await openWithThreeBands(page);
+  for (const [count, name] of [
+    [1, "SPB"],
+    [2, "DPB"],
+    [3, "TPB"],
+  ] as const) {
+    await bands(page, count);
+    await expect(page.getByRole("region", { name: /^Band \d$/ })).toHaveCount(
+      count,
+    );
+    await expect(badge(page)).toHaveText(name);
+  }
+  // Hover or focus says what it stands for, and a screen reader hears it as the description.
+  await badge(page).hover();
+  await expect(
+    page.getByRole("tooltip").filter({ hasText: "Triple parabolic band" }),
+  ).toBeVisible();
+  await expect(badge(page)).toHaveAccessibleDescription(
+    "Triple parabolic band",
+  );
+  // Three is the limit, and the button says why it does nothing.
+  const add = page.getByRole("button", { name: "Add band" });
+  await expect(add).toHaveAttribute("aria-disabled", "true");
+  await add.hover();
+  // A closing tooltip stays in the page while it fades, so each is found by its text.
+  await expect(
+    page.getByRole("tooltip").filter({ hasText: "at most 3 bands" }),
+  ).toBeVisible();
+  // A card's controls say its band's type and dispersion, not only its colour.
+  await expect(checked(page, 2, "type")).toHaveAccessibleName("CB");
+  await expect(checked(page, 3, "type")).toHaveAccessibleName("VB");
+  await expect(checked(page, 3, "dispersion")).toHaveAccessibleName(
+    "Parabolic",
+  );
+});
+
+test("the last band cannot go, and says so", async ({ page }) => {
+  await openWithThreeBands(page);
+  await bands(page, 1);
+  const remove = page.getByRole("button", { name: "Remove band 1" });
+  await expect(remove).toHaveAttribute("aria-disabled", "true");
+  await remove.focus();
+  await expect(page.getByRole("tooltip")).toHaveText(
+    "At least one band is required",
+  );
+  await remove.press("Enter");
+  await expect(card(page, 1)).toBeVisible();
+});
+
+test("Kane adds its gap to Parameters, and Par. takes it away", async ({
+  page,
+}) => {
+  await openWithThreeBands(page);
+  await bands(page, 1);
+  const gap = page.getByRole("textbox", { name: "EK", exact: true });
+  await expect(gap).toHaveCount(0);
+  // By keyboard: focus the Kane option and press Space.
+  const kane = page
+    .getByRole("radiogroup", { name: "Band 1 dispersion" })
+    .getByRole("radio", { name: "Kane" });
+  await kane.focus();
+  await kane.press("Space");
+  await expect(badge(page)).toHaveText("SKB");
+  await badge(page).hover();
+  await expect(page.getByRole("tooltip")).toHaveText("Single Kane band");
+  await expect(gap).toBeVisible();
+
+  await page
+    .getByRole("radiogroup", { name: "Band 1 dispersion" })
+    .getByRole("radio", { name: "Parabolic" })
+    .click();
+  await expect(gap).toHaveCount(0);
+});
+
+test("N steps with − and + between 1 and 64", async ({ page }) => {
+  await openWithThreeBands(page);
+  await bands(page, 3);
+  const less = page.getByRole("button", { name: "Decrease N of band 2" });
+  const more = page.getByRole("button", { name: "Increase N of band 2" });
+  await expect(less).toBeDisabled();
+  await more.press("Enter");
+  await more.click();
+  const valleys = card(page, 2).getByRole("textbox", { name: "N₂" });
+  await expect(valleys).toHaveValue("3");
+  await less.click();
+  await expect(valleys).toHaveValue("2");
 });

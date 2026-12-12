@@ -958,6 +958,42 @@ describe("earlier runs", () => {
     };
   }
 
+  test("clearing results drops the result and the runs, and keeps the data and values", () => {
+    state().setData("seebeck", DATA);
+    state().setSelection({
+      model: "dpb",
+      fitMode: "dpb_s",
+      scattering: "acPh",
+    });
+    fitTo("dpb_s", { m_eff: 0.5 })();
+    // Without the data, the earlier runs stay, which is what Clear results is for.
+    state().removeData("seebeck");
+    expect(state().runs).toHaveLength(1);
+    state().setData("seebeck", DATA);
+    fitTo("dpb_s", { m_eff: 0.6 })();
+    expect(state().fit.status).toBe("done");
+
+    state().clearResults();
+    expect(state().fit.status).toBe("idle");
+    expect(state().runs).toHaveLength(0);
+    expect(state().restored).toBeNull();
+    expect(state().data.seebeck).toBe(DATA);
+    expect(state().parameters.dpb_s?.m_eff).toBe(0.6);
+  });
+
+  test("clearing results leaves a fit on its way", () => {
+    state().setData("seebeck", DATA);
+    state().setSelection({
+      model: "dpb",
+      fitMode: "dpb_s",
+      scattering: "acPh",
+    });
+    fitTo("dpb_s", { m_eff: 0.5 });
+    const running = state().fit;
+    state().clearResults();
+    expect(state().fit).toBe(running);
+  });
+
   test("each finished fit is kept, with what it was asked and what it found", () => {
     state().setData("seebeck", DATA);
     state().setSelection({

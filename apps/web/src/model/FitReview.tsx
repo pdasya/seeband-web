@@ -136,9 +136,6 @@ export function FitReview({
               />
             </div>
           )}
-          <p className="m-0 text-xs text-muted-foreground">
-            {text.notEvidence}
-          </p>
           <DialogFooter>
             <Button
               variant="ghost"

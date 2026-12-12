@@ -24,15 +24,31 @@ export function heldOf(
 
 /** The short name the app shows for a model, such as SPB or TPB. */
 /** A model's short name; Kane + parabolic names its bands in order, so the Kane one shows. */
+/** The key of a model's label and name: Kane + parabolic names its bands in order. */
+function modelKey(
+  id: string,
+  bands?: readonly { shape?: "parabolic" | "kane" }[],
+): string {
+  return id === "kpb" && bands?.length === 2 && bands[1]?.shape === "kane"
+    ? "kpbKaneSecond"
+    : id;
+}
+
 export function modelLabel(
   id: string,
   bands?: readonly { shape?: "parabolic" | "kane" }[],
 ): string {
-  const labels = STRINGS.model.modelLabels;
-  if (id === "kpb" && bands?.length === 2 && bands[1]?.shape === "kane")
-    return labels.kpbKaneSecond;
-  const known: Record<string, string> = labels;
-  return known[id] ?? id.toUpperCase();
+  const known: Record<string, string> = STRINGS.model.modelLabels;
+  return known[modelKey(id, bands)] ?? id.toUpperCase();
+}
+
+/** What a model's abbreviation stands for, or null for a model with no name in the strings. */
+export function modelName(
+  id: string,
+  bands?: readonly { shape?: "parabolic" | "kane" }[],
+): string | null {
+  const known: Record<string, string> = STRINGS.model.modelNames;
+  return known[modelKey(id, bands)] ?? null;
 }
 
 // The design's first state. If a model goes, the first of the descriptions takes over.
@@ -71,6 +87,14 @@ export function settingsFor(
   const mode =
     usableMode(model, wanted?.fitMode) ??
     usableMode(model, FIRST_FIT_MODE) ??
+    // Every model starts in S + ρ, as DPB does, unless the user chose another mode for it.
+    model.fit_modes.find(
+      (candidate) =>
+        !candidate.disabled &&
+        candidate.quantities.length === 2 &&
+        candidate.quantities.includes("seebeck") &&
+        candidate.quantities.includes("resistivity"),
+    ) ??
     model.fit_modes.find((candidate) => !candidate.disabled);
   const scattering =
     wanted?.scattering != null && mode?.scattering.includes(wanted.scattering)

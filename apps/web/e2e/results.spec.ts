@@ -167,14 +167,14 @@ test("a fit sums up: status, KPIs and each parameter with its status", async ({
       .filter({ hasText: /^Numerically settled/ }),
   ).toHaveText("Numerically settled");
   await expect(
-    page.getByText("DPB · acPh · S + ρ · range 50–800 K", { exact: true }),
+    page.getByText("DPB · Acoustic phonons · S + ρ · range 50–800 K", {
+      exact: true,
+    }),
   ).toBeVisible();
 
   await expect(kpi(page, "Model")).toContainText("DPB");
   await expect(kpi(page, "Model")).toContainText("Double parabolic band");
-  await expect(kpi(page, "Scattering")).toContainText(
-    "Acoustic phonons (acPh)",
-  );
+  await expect(kpi(page, "Scattering")).toContainText("Acoustic phonons");
   await expect(kpi(page, "RMSE S")).toContainText("111 µV/K");
   await expect(kpi(page, "RMSE ρ")).toContainText("22 %");
   await expect(kpi(page, "RMSE RH")).toHaveCount(0);
@@ -300,7 +300,7 @@ test("an engine fit shows χ²/dof, an error or span per value, and the other so
   await expect(row(page, "Eg")).toContainText("± 0,001077 eV");
   await expect(row(page, "m₂/m₁")).toContainText("0,5 to 0,9");
   await expect(row(page, "m₂/m₁")).toContainText("differs between solutions");
-  await expect(page.getByText(/^± is one local standard error/)).toBeVisible();
+  await expect(page.getByText(/^± is one local standard error/)).toHaveCount(0);
 
   const solutions = page.getByRole("table", {
     name: "The best solution and the others",
@@ -390,7 +390,9 @@ test("demo data say so on the results", async ({ page }) => {
   await stub(page);
   await page.route("**/api/demo", (route) => route.fulfill({ json: DEMO }));
   await page.goto("/fit?demo=1");
-  await expect(page.getByText(/^Synthetic data/)).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Clear demo data" }),
+  ).toBeVisible();
   await finishWith(page);
   await toResults(page);
 
@@ -552,7 +554,9 @@ test("two fits with other scattering compare side by side after a value changed"
     parameters: { m_eff: 0.5, band_gap: 900, fermi_energy: -50, A: 4e4, B: 1 },
   });
   await page.getByRole("combobox", { name: "Scattering" }).click();
-  await page.getByRole("option", { name: "Alloy disorder (dis)" }).click();
+  await page
+    .getByRole("option", { name: "Alloy disorder", exact: true })
+    .click();
   await finishWith(page, {
     core_version: "0.3.1",
     parameters: { m_eff: 0.7, band_gap: 800, fermi_energy: -40, F: 3e4, G: 1 },
@@ -579,8 +583,8 @@ test("two fits with other scattering compare side by side after a value changed"
     runs.getByRole("row").filter({
       has: page.getByRole("cell", { name: label, exact: true }),
     });
-  await expect(cells("Scattering")).toContainText("Acoustic phonons (acPh)");
-  await expect(cells("Scattering")).toContainText("Alloy disorder (dis)");
+  await expect(cells("Scattering")).toContainText("Acoustic phonons");
+  await expect(cells("Scattering")).toContainText("Alloy disorder");
   await expect(cells("Core version").getByRole("cell")).toHaveText([
     "Core version",
     "0.3.0",
@@ -599,7 +603,9 @@ test("the run on screen is marked as the current result, and runs read in words"
   await openFit(page, serveCurves);
   await finishWith(page);
   await page.getByRole("combobox", { name: "Scattering" }).click();
-  await page.getByRole("option", { name: "Alloy disorder (dis)" }).click();
+  await page
+    .getByRole("option", { name: "Alloy disorder", exact: true })
+    .click();
   await finishWith(page);
   await toResults(page);
 
@@ -628,8 +634,8 @@ test("runs fit to another range say that their points differ", async ({
   await openFit(page, serveCurves);
   await finishWith(page);
   // The data have points at 100 and 200 K, so a range from 150 K leaves one out.
-  await page.getByLabel("Lower bound, K").fill("150");
-  await page.getByLabel("Lower bound, K").blur();
+  await page.getByLabel("T min, K").fill("150");
+  await page.getByLabel("T min, K").blur();
   await finishWith(page);
   await toResults(page);
 

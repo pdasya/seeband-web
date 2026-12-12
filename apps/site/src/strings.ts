@@ -8,7 +8,7 @@ export const APP_FIT_URL = "/fit";
 export const APP_RESULTS_URL = "/results";
 export const APP_DEMO_URL = "/fit?demo=1";
 export const CONVENTIONS_URL = "/conventions/";
-export const RESULTS_CHANGED_URL = "/results-changed/";
+export const CHANGELOG_URL = "/changelog/";
 export const GUIDE_URL = "/guide/";
 
 export const LANGUAGE = "en";
@@ -16,7 +16,7 @@ export const LANGUAGE = "en";
 export const LOCALE = "en_GB";
 // What robots.txt keeps search engines out of. Its rules match the start of a path, so a screen
 // is closed exactly, with and without a query or slash after it, and /results does not also close
-// /results-changed/. A new app screen needs its path here.
+// /results-…/. A new app screen needs its path here.
 export const APP_SCREENS = [APP_FIT_URL, APP_RESULTS_URL];
 // The API, and the app's licence texts, which are files, not pages. The app's /assets/ stay open,
 // as a search engine needs them to render its pages.
@@ -47,13 +47,12 @@ export const STRINGS = {
   home: {
     title: "SeeBand Web",
     description:
-      "Fit single and double parabolic band models to Seebeck, resistivity and Hall data against temperature.",
+      "Fit one, two or three parabolic bands, or Kane bands, to Seebeck, resistivity and Hall data against temperature.",
     eyebrow: "Thermoelectric transport analysis",
-    heading: "Parabolic band models for transport measurements",
-    lead: "SeeBand Web fits single parabolic band (SPB) and double parabolic band (DPB) models to measured S(T), ρ(T) and R_H(T), and shows the fitted parameters, the curves calculated from them and how far those are from your data.",
+    heading: "Band models for transport measurements",
+    lead: "SeeBand Web fits band models to measured S(T), ρ(T) and R_H(T): one, two or three parabolic bands (SPB, DPB, TPB), a single Kane band (SKB), or a Kane band with a parabolic band (SKB + SPB). It shows the fitted parameters, the curves calculated from them and how far those are from your data.",
     startFit: "Start a fit",
     readConventions: "Read the conventions",
-    ctaNote: "Calculations run on the server · synthetic demo data included",
     figure: {
       label:
         "Schematic of one DPB case: a valence band 1 with its top at zero, a conduction band 2 starting at E_g, and E_F between them",
@@ -67,8 +66,6 @@ export const STRINGS = {
       // A band's name, and its kind, which a phone leaves out for room.
       band1: ["band 1", " · valence"],
       band2: ["band 2", " · conduction"],
-      caption:
-        "Schematic, not to scale, of one DPB case. Energies are measured from the top of band 1, a valence band; here band 2 is a conduction band starting at E_g, with E_F in the gap. With m₂/m₁ < 0, band 2 is a second valence band, and E_g < 0 means the bands overlap. E_F can also lie inside a band.",
     },
     how: {
       title: "How it works",
@@ -79,11 +76,11 @@ export const STRINGS = {
         },
         {
           title: "Choose the model",
-          text: "One or two parabolic bands, a scattering mechanism and the fit range.",
+          text: "Up to three bands, each a valence or conduction band with its valley count, one of them Kane in a model of one or two bands; then the fit mode, the scattering mechanism and the fit range.",
         },
         {
           title: "Fit and review",
-          text: "Get the parameters, check the curves against the data and export the results.",
+          text: "Get the parameters and how each was found, check the curves against the data, and export the results or save each chart as a picture.",
         },
       ],
     },
@@ -101,33 +98,32 @@ export const STRINGS = {
         {
           quantity: "S(T)",
           unit: "V/K",
-          determines: "band parameters: E_F (SPB); m₂/m₁, E_g, E_F (DPB)",
+          determines:
+            "band parameters: E_F; with more bands, each band's edge and mass relative to band 1; the Kane gap E_K of a Kane band",
         },
         {
           quantity: "ρ(T) or σ(T)",
           unit: "Ω·m, S/m",
           determines:
-            "conductivity scale: A (acoustic phonons, ionized impurities) or F (alloy disorder); for DPB also B or G, band 2 relative to band 1",
+            "conductivity scale: A (acoustic phonons, ionized impurities) or F (alloy disorder); with more bands, each band's weight relative to band 1 (B or G in DPB, b₂ and b₃ otherwise)",
         },
         {
           quantity: "R_H(T)",
           unit: "m³/C",
-          determines: "absolute mass: m (SPB); m₁ (DPB)",
+          determines:
+            "absolute mass: m of one band; m₁ of band 1 with more bands",
         },
-      ],
-      notes: [
-        "Files may use other common units, such as µV/K, µΩ·cm or °C: each column's unit is read from its header or chosen when loading. With no unit given, values are read in SI.",
-        "In DPB with ρ, the S and ρ fits repeat until they agree. Whether the data pin a parameter down is shown for each fit.",
       ],
     },
     outputs: {
       title: "What you get",
       items: [
-        "Fitted parameters, with how each was found and any bound it reached",
+        "Fitted parameters, with how each was found, ± where the fit estimates it, the bounds it ran within and any bound it reached",
         "Model curves over the measurements, with the RMSE of each",
-        "Chemical potential μ(T); for DPB, carrier concentration per band, in absolute terms only with R_H data",
+        "For band 1 with several valleys, its density-of-states mass N₁²ᐟ³|m₁|, derived from a fitted m₁",
+        "Chemical potential μ(T) and the band diagram E(k); with more bands, carrier concentration per band, in absolute terms only with R_H data",
         "With ρ data: conductivity σ(T), electronic thermal conductivity κ_e(T) and the Lorenz number L(T)",
-        "Export of data, curves, parameters and a fit log",
+        "Export of data, curves, parameters and a fit log, and each chart as a PNG picture",
         "A session file to reopen later, and a comparison of earlier runs",
       ],
     },
@@ -137,8 +133,8 @@ export const STRINGS = {
     },
     status: {
       title: "Status",
-      text: "This is a prototype. Some known errors of the desktop SeeBand are corrected here, so results can differ from it on purpose, and a physicist has not yet confirmed the corrections. Other known limitations are flagged next to the results they affect. A fit that converges does not show that the model suits your sample: check the RMSE, the curves against the data, and any parameter at its bound.",
-      changed: "Results that changed",
+      text: "This is a prototype. Some known errors of the desktop SeeBand are corrected here, so results can differ from it on purpose, and a physicist has not yet confirmed the corrections, nor how a Kane band is weighed against a parabolic band. Other known limitations are flagged next to the results they affect. A fit that converges does not show that the model suits your sample: check the RMSE, the curves against the data, and any parameter at its bound.",
+      changed: "Changelog",
     },
     demo: {
       title: "No data at hand?",
@@ -181,6 +177,13 @@ export const STRINGS = {
       hidden: "—",
     },
     hiddenName: "Hidden",
+    // The mechanisms a cell names, by name rather than id.
+    scatteringNames: {
+      acPh: "acoustic phonons",
+      dis: "alloy disorder",
+      acPhDis: "acoustic phonons + alloy disorder",
+      ionized: "ionized impurities",
+    } as Record<string, string>,
     // How the Fit screen writes each parameter.
     symbols: {
       band_mass: "m*/mₑ",

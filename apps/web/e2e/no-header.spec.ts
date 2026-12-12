@@ -204,7 +204,7 @@ test("only T comes chosen, and the file waits for its quantity before any use", 
       { column: 1, role: "seebeck" },
     ]);
   await expect(
-    page.getByRole("button", { name: "Remove file S" }),
+    page.getByRole("button", { name: "Remove Seebeck coefficient file" }),
   ).toBeFocused();
 });
 
@@ -231,7 +231,7 @@ test("a choice of another quantity puts the file in its slot", async ({
   await expect(
     slot(page, "resistivity").getByText("01_Fe2VAl09Si01_rho.txt"),
   ).toBeVisible();
-  await expect(slot(page, "seebeck")).toContainText("Drop a file");
+  await expect(slot(page, "seebeck")).toContainText("Drop or browse");
   await expect(question(page)).toHaveCount(0);
   // The file's name is on the card while the choice is open too, so wait for the request.
   await expect
@@ -276,7 +276,7 @@ test("Try again reads the choice once the full slot is emptied", async ({
   await expect(page.getByText(/^The slot of Resistivity holds/)).toBeVisible();
   const reads = bodies.length;
 
-  await page.getByRole("button", { name: "Remove file ρ" }).click();
+  await page.getByRole("button", { name: "Remove Resistivity file" }).click();
   await page.getByRole("button", { name: "Try again" }).click();
 
   await expect(slot(page, "resistivity").getByText("x_rho.txt")).toBeVisible();
@@ -376,7 +376,7 @@ test("what the server finds wrong with a choice shows, and the file waits", asyn
   );
   await expect(question(page)).toBeVisible();
   await expect(role(page, 2)).toBeEnabled();
-  await expect(slot(page, "resistivity")).toContainText("Drop a file");
+  await expect(slot(page, "resistivity")).toContainText("Drop or browse");
 });
 
 test("a name of the slot's own quantity says nothing more", async ({
@@ -398,10 +398,12 @@ test("removing it instead leaves the slot empty, and counts no read", async ({
   await choose(page, "x_rho.txt");
   await expect(question(page)).toBeVisible();
 
-  await page.getByRole("button", { name: "Remove file S" }).click();
+  await page
+    .getByRole("button", { name: "Remove Seebeck coefficient file" })
+    .click();
 
   await expect(question(page)).toHaveCount(0);
-  await expect(slot(page, "seebeck")).toContainText("Drop a file");
+  await expect(slot(page, "seebeck")).toContainText("Drop or browse");
   expect(await fileReads(page)).toBe(0);
 });
 
@@ -467,7 +469,7 @@ test("interpolating sends the chosen columns again, not a guess", async ({
   await pick(page, 3, "S");
   await expect(slot(page, "seebeck").getByText("mine.txt")).toBeVisible();
 
-  await page.getByRole("switch", { name: /Interpolation/ }).click();
+  await page.getByRole("switch", { name: "Interpolate data" }).click();
 
   await expect.poll(() => bodies.at(-1)?.text).toBeDefined();
   await expect
@@ -488,7 +490,7 @@ test("a file with a header interpolates as before, by its quantity", async ({
   await choose(page, "theirs.txt", 0, true);
   await expect(slot(page, "seebeck").getByText("theirs.txt")).toBeVisible();
 
-  await page.getByRole("switch", { name: /Interpolation/ }).click();
+  await page.getByRole("switch", { name: "Interpolate data" }).click();
 
   await expect
     .poll(() => bodies.find((body) => "interpolate" in body))
@@ -521,7 +523,9 @@ test("a slot whose own file waits for a choice is not taken", async ({
   expect(await fileReads(page)).toBe(2);
 
   // Ending one choice leaves the other slot's file on its way.
-  await page.getByRole("button", { name: "Remove file S" }).click();
+  await page
+    .getByRole("button", { name: "Remove Seebeck coefficient file" })
+    .click();
   expect(await fileReads(page)).toBe(1);
   await expect(page.getByRole("link", { name: "Try demo data" })).toHaveCount(
     0,
@@ -546,7 +550,7 @@ test("values below 0 in the ρ slot leave the choice open, and S can take them",
   await pick(page, 2, "S");
 
   await expect(slot(page, "seebeck").getByText("n_type.txt")).toBeVisible();
-  await expect(slot(page, "resistivity")).toContainText("Drop a file");
+  await expect(slot(page, "resistivity")).toContainText("Drop or browse");
 });
 
 test("a header that does not fit says so, and its warning stays after the choice", async ({
@@ -584,11 +588,13 @@ test("the choice cannot change while it is read, and a removal then ends it", as
   await expect(role(page, 2)).toBeDisabled();
   await expect(role(page, 1)).toBeDisabled();
 
-  await page.getByRole("button", { name: "Remove file S" }).click();
+  await page
+    .getByRole("button", { name: "Remove Seebeck coefficient file" })
+    .click();
   gate.release();
   await page.waitForTimeout(300);
 
-  await expect(slot(page, "seebeck")).toContainText("Drop a file");
+  await expect(slot(page, "seebeck")).toContainText("Drop or browse");
   await expect(fitBadges(page)).toHaveText("Missing data: S, ρ");
   expect(await fileReads(page)).toBe(0);
 });
@@ -620,10 +626,10 @@ test("a switch of the way of loading ends a choice, and counts no read", async (
   await choose(page, "mine.txt");
   await expect(question(page)).toBeVisible();
 
-  await page.getByRole("tab", { name: "Single file" }).click();
-  await page.getByRole("tab", { name: "Separate files" }).click();
+  await page.getByRole("tab", { name: "One table" }).click();
+  await page.getByRole("tab", { name: "Separate" }).click();
 
   await expect(question(page)).toHaveCount(0);
-  await expect(slot(page, "seebeck")).toContainText("Drop a file");
+  await expect(slot(page, "seebeck")).toContainText("Drop or browse");
   expect(await fileReads(page)).toBe(0);
 });

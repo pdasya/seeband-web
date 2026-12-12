@@ -31,6 +31,8 @@ export function UnitSelect({
   disabled = false,
   onChange,
   ref,
+  ariaLabel,
+  prefix,
 }: {
   role: Role;
   value: Unit;
@@ -40,6 +42,10 @@ export function UnitSelect({
   disabled?: boolean;
   onChange: (unit: Unit) => void;
   ref?: Ref<HTMLButtonElement>;
+  /** The control's whole name, in place of one made from `label`. */
+  ariaLabel?: string;
+  /** Shown before the unit, as "T ·" in a file's card. */
+  prefix?: string;
 }) {
   return (
     <Select
@@ -53,13 +59,24 @@ export function UnitSelect({
       <SelectTrigger
         ref={ref}
         size="sm"
+        data-prefix={prefix === undefined ? undefined : `${prefix} `}
         // Dashed and muted, as the unit is the placeholder: the card's note says why.
-        className={cn("w-full font-mono", assumed && "border-dashed")}
+        className={cn(
+          "w-full font-mono",
+          // The prefix is drawn, not text, so the control's text stays its unit.
+          prefix !== undefined &&
+            "h-7 min-w-0 justify-start px-2 text-xs before:text-muted-foreground before:content-[attr(data-prefix)] [&>svg]:ml-auto",
+          assumed && "border-dashed",
+        )}
         // The name replaces the shown unit for a screen reader, so it names the unit too.
         aria-label={plainSubscripts(
-          assumed
-            ? text.unitAssumedOf(label, text.units[value])
-            : text.unitOf(label),
+          ariaLabel === undefined
+            ? assumed
+              ? text.unitAssumedOf(label, text.units[value])
+              : text.unitOf(label)
+            : assumed
+              ? text.unitAssumedNamed(ariaLabel, text.units[value])
+              : ariaLabel,
         )}
       >
         <SelectValue placeholder={text.units[value]} />

@@ -70,7 +70,8 @@ async function seeNotice(page: Page) {
   await expect(notice(page)).toBeVisible();
 }
 
-const notice = (page: Page) => page.getByText(/^Synthetic data/);
+const notice = (page: Page) =>
+  page.getByRole("button", { name: "Clear demo data" });
 const clear = (page: Page) =>
   page.getByRole("button", { name: "Clear demo data" });
 const slots = (page: Page) => page.locator("[data-file-slot]");
@@ -96,8 +97,8 @@ test("it opens the fit the demo was made for", async ({ page }) => {
   await expect(radio(page, "S + ρ + RH")).toBeChecked();
   await expect(
     page.getByRole("combobox", { name: "Scattering" }),
-  ).toContainText("acPh");
-  await expect(page.getByLabel("Lower bound, K")).toHaveValue("50");
+  ).toContainText("Acoustic phonons");
+  await expect(page.getByLabel("T min, K")).toHaveValue("50");
   await expect(page.getByRole("button", { name: "Run fit" })).toBeEnabled();
 });
 
@@ -162,7 +163,7 @@ test("the link is there only with no files, of either way of loading", async ({
   await expect(slots(page).getByText("mine.txt")).toBeVisible();
   await expect(link).toHaveCount(0);
 
-  await page.getByRole("tab", { name: "Single file" }).click();
+  await page.getByRole("tab", { name: "One table" }).click();
   await expect(link).toHaveCount(0);
 });
 
@@ -175,16 +176,17 @@ test("the link from the Single file tab goes to the slots, where interpolating w
     parses.push(route.request().postDataJSON());
     return route.fulfill({ json: PARSED });
   });
-  await page.getByRole("tab", { name: "Single file" }).click();
+  await page.getByRole("tab", { name: "One table" }).click();
 
   await page.getByRole("link", { name: "Try demo data" }).click();
 
-  await expect(
-    page.getByRole("tab", { name: "Separate files" }),
-  ).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Separate" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
   await expect(slots(page).getByText("Demo data")).toHaveCount(3);
 
-  await page.getByRole("switch", { name: /Interpolation/ }).click();
+  await page.getByRole("switch", { name: "Interpolate data" }).click();
   await expect.poll(() => parses.length).toBe(3);
 });
 
@@ -219,7 +221,7 @@ test("clearing moves focus to the first slot, for the keyboard", async ({
   await expect(slots(page).first().locator("input")).toBeFocused();
 
   // Only that once: a later change of the data leaves focus where the user took it.
-  const field = page.getByLabel("Lower bound, K");
+  const field = page.getByLabel("T min, K");
   await field.focus();
   await page.evaluate(async () => {
     const path = "/src/session/store.ts";
@@ -293,7 +295,7 @@ test("a demo that arrives during a read of a table leaves it alone", async ({
     await parseGate.held;
     await route.fulfill({ json: PARSED });
   });
-  await page.getByRole("tab", { name: "Single file" }).click();
+  await page.getByRole("tab", { name: "One table" }).click();
   await upload(page);
   await expect(page.getByText("mine.txt", { exact: true })).toBeVisible();
 
@@ -304,7 +306,7 @@ test("a demo that arrives during a read of a table leaves it alone", async ({
   parseGate.release();
 
   await expect(page.getByText(/^S · 2 points/)).toBeVisible();
-  await expect(page.getByRole("tab", { name: "Single file" })).toHaveAttribute(
+  await expect(page.getByRole("tab", { name: "One table" })).toHaveAttribute(
     "aria-selected",
     "true",
   );
@@ -440,10 +442,10 @@ test("the notice comes back with the data, after the other way of loading", asyn
   await open(page);
   await seeNotice(page);
 
-  await page.getByRole("tab", { name: "Single file" }).click();
+  await page.getByRole("tab", { name: "One table" }).click();
   await expect(notice(page)).toHaveCount(0);
 
-  await page.getByRole("tab", { name: "Separate files" }).click();
+  await page.getByRole("tab", { name: "Separate" }).click();
   await seeNotice(page);
   await expect(slots(page).getByText("Demo data")).toHaveCount(3);
 });
@@ -578,7 +580,7 @@ test("its data take the same paths as a file: guess, curve and interpolation", a
   // Loading it is no parse: only interpolating sends its text again.
   expect(parses).toEqual([]);
 
-  await page.getByRole("switch", { name: /Interpolation/ }).click();
+  await page.getByRole("switch", { name: "Interpolate data" }).click();
 
   await expect.poll(() => parses.length).toBe(3);
   expect(parses.map(({ expected }) => expected).sort()).toEqual([

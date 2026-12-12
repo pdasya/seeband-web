@@ -1,14 +1,20 @@
+import { ClearResults } from "@/model/ClearResults";
 import { rmseIssueText } from "@/model/calcIssues";
 import { DownloadIcon, InfoIcon, PrinterIcon } from "lucide-react";
-import { useId, useMemo, type ReactNode } from "react";
+import { useId, useMemo, useRef, type ReactNode } from "react";
 import { Link } from "react-router";
 import { countsIterations } from "@/model/fitRequest";
 import { limitedRanges } from "@/model/interpolatedRanges";
 
 import { useModels } from "@/api/queries";
-import { TransportChart } from "@/charts/TransportChart";
+import { SaveImageButton, TransportChart } from "@/charts/TransportChart";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import {
   Table,
   TableBody,
@@ -26,7 +32,6 @@ import {
   derivedKind,
   ENERGY_IN_K,
 } from "@/model/chartTabs";
-import { NumericalDiagnostics } from "@/model/FitControls";
 import { heldForFit } from "@/model/explicitDpb";
 import { fitLog, type LogStep } from "@/model/fitLog";
 import { fitBadge } from "@/model/fitStatus";
@@ -49,6 +54,7 @@ import {
   uncertainties,
 } from "@/model/engineSummary";
 import { compositionBands, isComposition } from "@/model/composition";
+import type { Selection } from "@/session/store";
 import { unitSummary } from "@/model/runRecord";
 import {
   fitModeOf,
@@ -60,12 +66,7 @@ import { useExport } from "@/model/useExport";
 import { ReportCharts, ReportHeader, useReport } from "@/pages/Report";
 import { RunComparison } from "@/pages/RunComparison";
 import { useResultCurves, type LiveCalc } from "@/model/useLiveCurves";
-import {
-  QUANTITIES,
-  useSessionStore,
-  type ChartTab,
-  type Selection,
-} from "@/session/store";
+import { QUANTITIES, useSessionStore, type ChartTab } from "@/session/store";
 import { PageHeading, Panel } from "@/shell/layout";
 import { StatusBadge } from "@/shell/StatusBadge";
 import { TemperatureInformation } from "@/model/TemperatureInformation";
@@ -96,7 +97,7 @@ function Kpi({
 }: {
   label: string;
   value: ReactNode;
-  detail: string;
+  detail?: string;
 }) {
   return (
     <div className="min-w-0 flex-[1_1_180px] rounded-xl border bg-card px-4 py-3.5 shadow-card">
@@ -106,9 +107,11 @@ function Kpi({
       <dd className="m-0 text-[22px] font-semibold tracking-[-0.02em] tabular-nums">
         {value}
       </dd>
-      <dd className="m-0 text-xs text-muted-foreground">
-        <Subscripted text={detail} />
-      </dd>
+      {detail !== undefined && (
+        <dd className="m-0 text-xs text-muted-foreground">
+          <Subscripted text={detail} />
+        </dd>
+      )}
     </div>
   );
 }
@@ -201,6 +204,7 @@ function MoreGraph({
   );
   const { data: models } = useModels();
   const energy = models?.energy_display ?? ENERGY_IN_K;
+  const plotRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   // The total of S of the bands, and the points of σ, come with the measured curves.
   const total =
@@ -280,38 +284,46 @@ function MoreGraph({
             </Badge>
           ))}
         </h3>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={plainSubscripts(exportText.graph(chartText.tabs[tab]))}
-          disabled={answer === null || exported === null}
-          onClick={() => {
-            if (answer !== null && exported !== null) {
-              void onExport(
-                tab,
-                answer.temperature_k,
-                exported,
-                issues.map(({ id }) => id),
-                answer.core_version,
-              );
-            }
-          }}
-        >
-          <DownloadIcon aria-hidden="true" />
-        </Button>
+        {/* Saving the picture and the data, side by side at the end. */}
+        <div className="flex flex-none items-center gap-0.5">
+          {view.empty === null && (
+            <SaveImageButton plotRef={plotRef} name={chartText.tabs[tab]} />
+          )}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={plainSubscripts(
+                  exportText.graph(chartText.tabs[tab]),
+                )}
+                disabled={answer === null || exported === null}
+                onClick={() => {
+                  if (answer !== null && exported !== null) {
+                    void onExport(
+                      tab,
+                      answer.temperature_k,
+                      exported,
+                      issues.map(({ id }) => id),
+                      answer.core_version,
+                    );
+                  }
+                }}
+              >
+                <DownloadIcon aria-hidden="true" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{exportText.saveAsData}</TooltipContent>
+          </Tooltip>
+        </div>
       </div>
-      {(derived.stale === true ||
-        (total !== null && measured.stale === true)) && (
-        <p className="m-0 text-xs text-muted-foreground">
-          {STRINGS.calculation.previous}
-        </p>
-      )}
       {failed !== null && (
         <p role="alert" className="m-0 text-xs text-destructive">
           <Subscripted text={failureText(failed)} />
         </p>
       )}
       <TransportChart
+        plotRef={plotRef}
         empty={view.empty}
         curves={view.curves}
         measurements={view.measurements}
@@ -322,6 +334,7 @@ function MoreGraph({
         xAxisTitle={chartText.temperatureAxis}
         xAxisSpan={null}
         yAxisTitle={view.yAxisTitle}
+        yLimit={view.yLimit ?? null}
         yAxisLog={view.yAxisLog}
         description={view.description}
         failedText={chartText.failed}
@@ -421,7 +434,7 @@ export function ResultsPage() {
     [
       demo.length > 0 ? dataText.demoSource : null,
       modelLabel(model.id),
-      scattering,
+      scattering === null ? null : scatteringName(scattering),
       text.modeLabel(
         mode.quantities.map((quantity) => dataText.quantities[quantity].symbol),
       ),
@@ -496,6 +509,7 @@ export function ResultsPage() {
         {...(badge === null ? {} : { status: <StatusBadge {...badge} /> })}
         actions={
           <>
+            <ClearResults />
             <ExportButtons exporter={exporter} />
             <Button
               disabled={report.preparing || !report.ready}
@@ -520,7 +534,6 @@ export function ResultsPage() {
             ? ""
             : reportText.waiting}
       </p>
-      <NumericalDiagnostics fit={fit} />
       {report.failed && (
         <p role="alert" className="m-0 text-xs text-destructive print:hidden">
           {reportText.failed}
@@ -538,11 +551,7 @@ export function ResultsPage() {
           detail={model.name}
         />
         {scattering !== null && (
-          <Kpi
-            label={text.scattering}
-            value={scattering}
-            detail={scatteringName(scattering)}
-          />
+          <Kpi label={text.scattering} value={scatteringName(scattering)} />
         )}
         {mode.quantities.map((quantity) => {
           const rmse = measured.result?.rmse?.[quantity];
@@ -603,7 +612,42 @@ export function ResultsPage() {
                     </TableHead>
                     {engine !== null && (
                       <TableHead className="text-right">
-                        {text.engine.uncertaintyColumn}
+                        {/* What ± means, and what it takes as fixed, kept to a hover so the table stays short. */}
+                        <span className="inline-flex items-center gap-1">
+                          {text.engine.uncertaintyColumn}
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <button
+                                type="button"
+                                className="inline-flex text-muted-foreground"
+                                aria-label={text.engine.uncertaintyAbout}
+                              >
+                                <InfoIcon
+                                  className="size-3.5"
+                                  aria-hidden="true"
+                                />
+                              </button>
+                            </TooltipTrigger>
+                            <TooltipContent className="max-w-80 text-left">
+                              <Subscripted
+                                text={[
+                                  text.engineUncertaintyNote,
+                                  twoStepNote(
+                                    engine,
+                                    rows,
+                                    bandCount(selection),
+                                    scattering,
+                                    fit.status === "done"
+                                      ? (fit.result.held ?? [])
+                                      : [],
+                                  ),
+                                ]
+                                  .filter((note) => note !== null)
+                                  .join(" ")}
+                              />
+                            </TooltipContent>
+                          </Tooltip>
+                        </span>
                       </TableHead>
                     )}
                     <TableHead className="text-right">
@@ -653,31 +697,14 @@ export function ResultsPage() {
               </Table>
             </div>
             {/* Beside the statuses it qualifies, rather than after the graphs. */}
-            {hasFittedValues(fit) && (
-              <p className="m-0 mt-3 text-xs text-muted-foreground">
-                {engine === null ? (
-                  text.uncertaintyNote
-                ) : (
-                  <Subscripted
-                    text={[
-                      text.engineUncertaintyNote,
-                      twoStepNote(
-                        engine,
-                        rows,
-                        bandCount(selection),
-                        scattering,
-                        fit.status === "done" ? (fit.result.held ?? []) : [],
-                      ),
-                      engine.multistart_incomplete === true
-                        ? text.engineIncompleteNote
-                        : null,
-                    ]
-                      .filter((note) => note !== null)
-                      .join(" ")}
-                  />
-                )}
-              </p>
-            )}
+            {hasFittedValues(fit) &&
+              (engine === null || engine.multistart_incomplete === true) && (
+                <p className="m-0 mt-3 text-xs text-muted-foreground">
+                  {engine === null
+                    ? text.uncertaintyNote
+                    : text.engineIncompleteNote}
+                </p>
+              )}
             <TemperatureInformation fit={fit} />
           </Panel>
         </div>
@@ -755,7 +782,7 @@ export function ResultsPage() {
   );
 }
 
-/** The bands of the model chosen. */
+/** How many bands the selection has, for how a two-step fit weighed them. */
 function bandCount(selection: Selection): number {
   if (selection.model === "spb" || selection.model === "skb") return 1;
   return isComposition(selection) ? compositionBands(selection).length : 2;

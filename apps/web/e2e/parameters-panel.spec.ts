@@ -1,7 +1,7 @@
 import { bands } from "./support/bands";
 import { expect, test, type Page } from "@playwright/test";
 
-import { CALC, serveModels } from "./support/models";
+import { serveModels } from "./support/models";
 
 async function open(page: Page) {
   await serveModels(page);
@@ -89,7 +89,7 @@ test("a parameter's meaning shows on its (i), not under it", async ({
 test("parameters follow the scattering type and fit mode", async ({ page }) => {
   await open(page);
 
-  await chooseScattering(page, /dis\)/);
+  await chooseScattering(page, /^Alloy disorder$/);
   await expect(field(page, "F")).toBeVisible();
   await expect(field(page, "G")).toBeVisible();
   await expect(field(page, "A")).toHaveCount(0);
@@ -114,12 +114,14 @@ test("the SPB mass spans both signs, and is marked as not fitted", async ({
 }) => {
   await open(page);
   await bands(page, 1);
+  await choose(page, "S");
 
-  await expect(field(page, "m*/mₑ")).toHaveValue("1,01");
+  // One band starts in S + ρ, whose m = -1, a valence band, S takes along.
+  await expect(field(page, "m*/mₑ")).toHaveValue("-1");
   const panel = page
     .locator("section")
     .filter({ has: page.getByRole("heading", { name: "Parameters" }) });
-  await expect(panel.getByText("CB", { exact: true })).toBeVisible();
+  await expect(panel.getByText("VB", { exact: true })).toBeVisible();
   await expect(slider(page, "m*/mₑ")).toHaveAttribute("aria-valuemin", "-3");
   await expect(slider(page, "m*/mₑ")).toHaveAttribute("aria-valuemax", "3");
   await expect(
@@ -129,13 +131,13 @@ test("the SPB mass spans both signs, and is marked as not fitted", async ({
       .getByText("not fitted"),
   ).toHaveCount(1);
 
-  await field(page, "m*/mₑ").fill("-2.5");
+  await field(page, "m*/mₑ").fill("2.5");
   await field(page, "m*/mₑ").press("Enter");
 
-  await expect(slider(page, "m*/mₑ")).toHaveAttribute("aria-valuenow", "-2.5");
-  await expect(panel.getByText("VB", { exact: true })).toBeVisible();
-  await expect(panel.getByText("CB", { exact: true })).toHaveCount(0);
-  expect(await stored(page, "spb_s")).toMatchObject({ band_mass: -2.5 });
+  await expect(slider(page, "m*/mₑ")).toHaveAttribute("aria-valuenow", "2.5");
+  await expect(panel.getByText("CB", { exact: true })).toBeVisible();
+  await expect(panel.getByText("VB", { exact: true })).toHaveCount(0);
+  expect(await stored(page, "spb_s")).toMatchObject({ band_mass: 2.5 });
 });
 
 test("a typed value counts on leaving the field, and moves the slider", async ({
@@ -279,7 +281,7 @@ test("a value between steps stays, and a step moves on from it", async ({
 test("G with RH keeps its default off the large step", async ({ page }) => {
   await open(page);
   await choose(page, "S + ρ + RH");
-  await chooseScattering(page, /dis\)/);
+  await chooseScattering(page, /^Alloy disorder$/);
 
   await expect(field(page, "G")).toHaveValue("1");
   await expect(slider(page, "G")).toHaveAttribute("aria-valuenow", "1");
@@ -292,7 +294,7 @@ test("dragging moves by whole control units, not by the step", async ({
 }) => {
   await open(page);
   await choose(page, "S + ρ + RH");
-  await chooseScattering(page, /dis\)/);
+  await chooseScattering(page, /^Alloy disorder$/);
   await slider(page, "G").scrollIntoViewIfNeeded();
   const box = await slider(page, "G").locator("..").locator("..").boundingBox();
   if (box === null) {
@@ -326,13 +328,16 @@ test("values follow to another fit mode and model, by parameter", async ({
 }) => {
   await open(page);
   await bands(page, 1);
+  await choose(page, "S");
   await field(page, "EF").fill("0,06");
   await field(page, "EF").blur();
 
-  // SPB S + ρ starts from m = -1 on its own, but takes the m shown in S.
+  // S + ρ takes the m and E_F shown in S.
+  await field(page, "m*/mₑ").fill("1,5");
+  await field(page, "m*/mₑ").blur();
   await choose(page, "S + ρ");
   await expect(field(page, "EF")).toHaveValue("0,06");
-  await expect(field(page, "m*/mₑ")).toHaveValue("1,01");
+  await expect(field(page, "m*/mₑ")).toHaveValue("1,5");
   await field(page, "EF").fill("0,05");
   await field(page, "EF").blur();
 
@@ -415,84 +420,6 @@ test("leaving a field unchanged keeps a result and the exact value", async ({
   await expect.poll(fitStatus).toBe("idle");
 });
 
-test("S alone with two bands cautions above the fields, and says when E_F is in the gap", async ({
-  page,
-}) => {
-  await open(page);
-  // After serveModels' own, so that it answers. E_F at or above 0 K is in the gap, as for a
-  // positive gap. Once `holding`, answers wait for the test, to see the cue while one is due.
-  let holding = false;
-  let release = () => {};
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  await page.route("**/api/calc", async (route) => {
-    const { parameters } = route.request().postDataJSON() as {
-      parameters: Record<string, number>;
-    };
-    const inGap = (parameters.fermi_energy ?? -1) >= 0;
-    if (holding) await held;
-    await route.fulfill({
-      json: { ...CALC, known_issues: inGap ? ["fermi_energy_in_gap"] : [] },
-    });
-  });
-  const caution = page.getByText(
-    /^Seebeck data alone can leave several band parameters undetermined\./,
-  );
-  const cue = page.getByText(
-    "With these band edges, every EF inside the gap gives the same S, ρ and RH, so no data set it there.",
-  );
-  // S + ρ has data on more than the bands.
-  await expect(caution).toHaveCount(0);
-
-  await choose(page, "S");
-  await expect(caution).toBeVisible();
-  await field(page, "EF").fill("0,05");
-  await field(page, "EF").blur();
-  await expect(cue).toBeVisible();
-  // Out of the gap: the cue goes as soon as the curves are asked for, not when they arrive.
-  holding = true;
-  await field(page, "EF").fill("-0,01");
-  await field(page, "EF").blur();
-  await expect(cue).toHaveCount(0);
-  release();
-  await expect(cue).toHaveCount(0);
-  // The caution stays while a value is held.
-  await page
-    .getByRole("button", { name: "Hold EF at its value in a fit" })
-    .click();
-  await expect(caution).toBeVisible();
-
-  await choose(page, "S + ρ");
-  await expect(caution).toHaveCount(0);
-});
-
-test("a failed request for the curves ends the in-gap cue", async ({
-  page,
-}) => {
-  await open(page);
-  let fail = false;
-  await page.route("**/api/calc", (route) =>
-    fail
-      ? route.fulfill({
-          status: 500,
-          json: { code: "internal", message: "x", details: [] },
-        })
-      : route.fulfill({
-          json: { ...CALC, known_issues: ["fermi_energy_in_gap"] },
-        }),
-  );
-  const cue = page.getByText(/every EF inside the gap/);
-  await choose(page, "S");
-  await field(page, "EF").fill("0,05");
-  await field(page, "EF").blur();
-  await expect(cue).toBeVisible();
-  fail = true;
-  await field(page, "EF").fill("0,06");
-  await field(page, "EF").blur();
-  await expect(cue).toHaveCount(0);
-});
-
 test.describe("on a touch screen", () => {
   test.use({ hasTouch: true });
 
@@ -521,19 +448,4 @@ test.describe("on a touch screen", () => {
     await page.getByRole("heading", { name: "Parameters" }).tap();
     await expect(tip).toHaveCount(0);
   });
-});
-
-test("a change of model says what it took along, and that E_F counts from another edge", async ({
-  page,
-}) => {
-  await open(page);
-  await bands(page, 1);
-
-  await expect(
-    page.getByRole("status").filter({ hasText: "taken from DPB" }),
-  ).toHaveText(
-    "EF taken from DPB, with any bounds and holds. EF counts from the band edge in SPB and SKB and from the top of band 1 in DPB, so check it.",
-  );
-  await choose(page, "S + ρ");
-  await expect(page.getByText(/taken from DPB/)).toHaveCount(0);
 });

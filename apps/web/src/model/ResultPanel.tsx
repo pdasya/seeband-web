@@ -1,3 +1,4 @@
+import { ClearResults } from "@/model/ClearResults";
 import { rmseIssueText } from "@/model/calcIssues";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
@@ -88,6 +89,12 @@ function Issues({ issues }: { issues: readonly ResultIssue[] }) {
   ));
 }
 
+/** A scattering mechanism by name, as the Model block shows it. */
+function scatteringName(id: string): string {
+  const known: Record<string, string> = STRINGS.model.scatteringNames;
+  return known[id] ?? id;
+}
+
 /** What the current values give, and what is known about them. */
 export function ResultPanel({ live }: { live: LiveCurves }) {
   const { result, error } = live.measured;
@@ -99,8 +106,6 @@ export function ResultPanel({ live }: { live: LiveCurves }) {
   const fitState = useSessionStore((state) => state.fit);
   const customBounds = useSessionStore((state) => state.customBounds);
   const held = useSessionStore((state) => state.held);
-  const setChartPanel = useSessionStore((state) => state.setChartPanel);
-  const panels = useSessionStore((state) => state.chartPanels);
   const exporter = useExport();
   const gaps = rmseGaps(
     { selection, parameters, data, interpolation },
@@ -142,7 +147,7 @@ export function ResultPanel({ live }: { live: LiveCurves }) {
   const { minTemperatureK: minK, maxTemperatureK: maxK } = selection;
   const subtitle = [
     model === undefined ? undefined : modelLabel(model.id, selection.bands),
-    selection.scattering,
+    selection.scattering === null ? null : scatteringName(selection.scattering),
     minK === null || maxK === null
       ? null
       : fit.rangeSummary(formatNumber(minK), formatNumber(maxK)),
@@ -160,22 +165,12 @@ export function ResultPanel({ live }: { live: LiveCurves }) {
     .filter((part) => part !== null && part !== undefined)
     .join(" · ");
 
-  // μ goes on the first chart without a measured quantity, and a chart that shows it already stays.
-  const openMoreGraphs = () => {
-    if (!panels.includes("chemical_potential")) {
-      const free = panels.findIndex(
-        (tab) => !(QUANTITIES as readonly string[]).includes(tab),
-      );
-      setChartPanel(
-        free === -1 ? panels.length - 1 : free,
-        "chemical_potential",
-      );
-    }
-    document.getElementById("charts")?.scrollIntoView({ block: "nearest" });
-  };
-
   return (
-    <Panel title={fit.result} {...(subtitle === "" ? {} : { subtitle })}>
+    <Panel
+      title={fit.result}
+      {...(subtitle === "" ? {} : { subtitle })}
+      action={<ClearResults />}
+    >
       {rows.length === 0 && !gaps.hasData && <Note>{fit.noRmse}</Note>}
       {rows.length === 0 && gaps.hasData && !explained && error !== null && (
         <Note>{fit.rmseFailed}</Note>
@@ -283,9 +278,6 @@ export function ResultPanel({ live }: { live: LiveCurves }) {
       <Issues issues={issues.filter(({ place }) => place === "fit")} />
       <IterationLog trace={traceOf(fitState)} mode={mode} />
       <div className="mt-4 flex flex-wrap gap-2">
-        <Button variant="secondary" onClick={openMoreGraphs}>
-          {fit.moreGraphs}
-        </Button>
         <Button variant="outline" asChild>
           <Link to="/results">{fit.openResults}</Link>
         </Button>
