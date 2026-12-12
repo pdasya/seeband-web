@@ -794,7 +794,7 @@ test("the additional graphs draw each curve the mode offers", async ({
   await expect(graph(page, "Lorenz number")).toContainText("L / (10⁻⁸ W·Ω/K²)");
   await expect(graph(page, "Lorenz number")).not.toContainText("L / L₀");
   await expect(graph(page, "Bipolar thermal conductivity")).toContainText(
-    "electron–hole pairs",
+    "between bands with different S",
   );
   // σ(T) is a chart of its own above, not one of these.
   await expect(graph(page, "Conductivity σ(T)")).toHaveCount(0);

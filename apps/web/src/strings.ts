@@ -696,7 +696,7 @@ export const STRINGS = {
     thermalConductivityBipolarDescription:
       "Chart of the bipolar thermal conductivity, and of κ_e + κ_bip, against temperature",
     thermalConductivityBipolarNote:
-      "Heat carried by electron–hole pairs, κ_bip = Σwᵢ(Sᵢ − S)²σT; least certain far above the S maximum.",
+      "Heat carried between bands with different S, κ_bip = Σwᵢ(Sᵢ − S)²σT; least certain far above the S maximum.",
     oneBandNoBipolar: {
       title: "One band",
       text: "A single band carries no bipolar heat.",

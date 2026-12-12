@@ -698,7 +698,6 @@ function lorenzView(
   });
 }
 
-// Without R_H data, the core sizes n with m₁ = 1, and the description marks the curve relative.
 /**
  * One band's carrier density as its magnitude, for a log axis, named by its carriers: the core
  * gives electron densities as positive and hole densities as negative.
@@ -733,6 +732,7 @@ function carrierMagnitude(
   ];
 }
 
+// Without R_H data, the core sizes n with m₁ = 1, and the description marks the curve relative.
 function carrierConcentrationView(
   mode: FitModeDescription | undefined,
   derived: CalcResponse | null,
