@@ -302,3 +302,106 @@ def test_a_held_weight_keeps_its_value_in_both_steps():
     )
     for n in ("fermi_energy", "b2.edge_offset_k", "b2.mass_ratio"):
         assert result.parameters[n] == pytest.approx(alone.parameters[n], rel=1e-6), n
+
+
+def test_tpb_recovers_bands_that_scatter_alike():
+    # Data from bands that do scatter alike (bᵢ = 1, equal rᵢ): the S step returns them.
+    model, mode, scattering, truth, start, bounds, held, structure = CASES["tpb"]
+    alike = truth | {"b3.weight": 1.0, "b2.crossover_ratio": 1.0, "b3.crossover_ratio": 1.0}
+    result = registry.get(model).fit(
+        FitRequest(
+            mode,
+            _data(model, mode, alike, scattering, structure),
+            start,
+            bounds,
+            scattering,
+            algorithm="fit-engine-v1",
+            band_structure=structure,
+            starts=2,
+            budget_s=60.0,
+            band_parameters_from="seebeck",
+        )
+    )
+    for n in band_parameters(mode):
+        assert result.parameters[n] == pytest.approx(alike[n], rel=1e-5, abs=0.05), n
+
+
+def test_with_every_other_parameter_held_the_fit_is_joint():
+    # Nothing for ρ and R_H to set: the fit must not leave them out, so it is one joint fit.
+    model, mode, scattering, truth, start, bounds, _, structure = CASES["spb"]
+    data = _flatter(_data(model, mode, truth, scattering, structure))
+    held = frozenset({"band_mass", "A", "C"})
+    request = FitRequest(
+        mode,
+        data,
+        start,
+        {"fermi_energy": bounds["fermi_energy"]},
+        scattering,
+        held=held,
+        algorithm="fit-engine-v1",
+        starts=2,
+        budget_s=30.0,
+        band_parameters_from="seebeck",
+    )
+    result = registry.get(model).fit(request)
+    joint = registry.get(model).fit(dataclasses.replace(request, band_parameters_from="joint"))
+    engine = result.diagnostics.engine
+    assert engine.band_parameters_from == "joint"
+    assert set(engine.adequacy) == {"seebeck", "resistivity", "hall"}
+    assert engine.chi2 == pytest.approx(joint.diagnostics.engine.chi2)
+
+
+def test_a_held_crossover_sets_the_others_in_the_s_step():
+    # One held rᵢ: the free ones take its value in the S step, so the bands still scatter alike;
+    # the S step is then the S-only fit with every rᵢ at that value.
+    model, mode, scattering, truth, start, bounds, _, structure = CASES["tpb"]
+    data = _data(model, mode, truth, scattering, structure)
+    held = frozenset({"b2.crossover_ratio"})
+    start = start | {"b2.crossover_ratio": 4.0}
+    result = registry.get(model).fit(
+        FitRequest(
+            mode,
+            data,
+            start,
+            {n: b for n, b in bounds.items() if n not in held},
+            scattering,
+            held=held,
+            algorithm="fit-engine-v1",
+            band_structure=structure,
+            starts=2,
+            budget_s=60.0,
+            band_parameters_from="seebeck",
+        )
+    )
+    s_mode = registry.get(model).describe().fit_mode("tpb_s")
+    declared = {spec.name for spec in s_mode.parameters}
+    band = band_parameters(mode)
+    same = {f"b{i}.crossover_ratio": 4.0 for i in (1, 2, 3)} | {"b2.weight": 1.0, "b3.weight": 1.0}
+    alone = registry.get(model).fit(
+        FitRequest(
+            "tpb_s",
+            {"seebeck": data["seebeck"]},
+            {n: v for n, v in (start | same).items() if n in declared},
+            {n: bounds[n] for n in band},
+            scattering,
+            algorithm="fit-engine-v1",
+            band_structure=structure,
+            starts=2,
+            budget_s=18.0,
+        )
+    )
+    assert result.parameters["b2.crossover_ratio"] == 4.0
+    for n in band:
+        assert result.parameters[n] == pytest.approx(alone.parameters[n], rel=1e-6, abs=1e-3), n
+
+
+def test_the_offset_ranges_take_in_the_s_steps_other_minima(case):
+    name, _, _, clean, _ = case
+    engine = clean.diagnostics.engine
+    s_step = engine.seebeck_step
+    for n, profile in engine.profiles.items():
+        assert profile.lower <= clean.parameters[n] <= profile.upper, n
+        span = s_step.span_between_minima.get(n)
+        if span is not None:
+            assert profile.lower <= span[0] + 1e-6 * abs(span[0]) + 1e-6, n
+            assert span[1] - 1e-6 * abs(span[1]) - 1e-6 <= profile.upper, n

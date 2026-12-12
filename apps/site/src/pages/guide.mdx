@@ -148,7 +148,9 @@ either sign, beyond its slider.
 
 In S + ρ and S + ρ + $R_H$, SPB fits in two steps, in desktop SeeBand's order
 (see [Two bands](#two-bands-seebeck-resistivity-and-hall)): S alone sets $E_F$,
-then ρ sets A (with C, or F) and $R_H$ the mass, with $E_F$ held.
+then ρ sets A (with C, or F) and $R_H$ the mass, with $E_F$ held; with one band
+these do not change S. If you hold every parameter but the band ones, there is
+nothing left for ρ, and the fit takes all the data at once.
 
 ## One Kane band
 
@@ -157,7 +159,7 @@ $E(1+E/E_K)=\hbar^2k^2/2m$ and acoustic-phonon scattering only. Its parameters
 are those of SPB plus the Kane gap $E_K$ in eV, which is held at the value you
 enter; unlock it to fit it. See [Conventions](/conventions/#single-kane-band).
 With ρ it fits in two steps, as SPB does: S alone sets $E_F$ and, when unlocked,
-$E_K$; then ρ sets A and $R_H$ the mass.
+$E_K$; then ρ sets A and $R_H$ the mass, which do not change S.
 
 With two bands, choose **Kane** on the band that is Kane: the other stays
 parabolic, and choosing Kane on it moves the Kane band there. The types of the
@@ -166,8 +168,9 @@ $b_2$, as in DPB, which a physicist has not yet confirmed. Choosing
 **Parabolic** on the Kane band goes back to DPB. Three bands are parabolic
 only. See [Conventions](/conventions/#kane-and-parabolic-bands). With ρ, Kane +
 parabolic fits in two steps as DPB does: S alone sets $E_F$, the offset,
-$m_2/m_1$ and, when unlocked, $E_K$, with $b_2 = 1$; then ρ sets A and $b_2$,
-and $R_H$ the mass $m_1$.
+$m_2/m_1$ and, when unlocked, $E_K$, with $b_2 = 1$; then all the data set A,
+$b_2$ and the mass $m_1$. That $b_2 = 1$ means equal scattering rests on the
+same unconfirmed constant weight.
 
 ## Two bands: Seebeck, resistivity and Hall
 
@@ -288,9 +291,14 @@ Three bands fit on the shared fit engine. In S + ρ and S + ρ + $R_H$ they fit
 in two steps, as DPB does: S alone sets $E_F$, the two band edges and the two
 mass ratios, with every band scattering alike ($b_2 = b_3 = 1$, and for mixed
 scattering equal $r_i$; with ionized impurities, the $b_i$ you set; a value you
-hold keeps it), as S only does. Then ρ sets A (or F), $b_2$, $b_3$ and the
-$r_i$, and $R_H$ sets $m_1$, with the band parameters held. $b_i$ and the mass
-ratio trade off in S, which is why the first step fixes $b_i$.
+hold keeps it, and a held $r_i$ sets the others), as S only does. Then all the
+data, S with ρ (and $R_H$), set A (or F), $b_2$, $b_3$, the $r_i$ and $m_1$,
+with the band parameters held. $b_i$ and the mass ratio trade off in S, which
+is why the first step fixes $b_i$: the edges and mass ratios are those for
+equal scattering, and with ionized impurities those for the $b_i$ you set
+(equal impurities in isotropic valleys would mean $b_i = M_i^2$). In a fit
+that takes the bands from all the data at once (the API's `joint`), a mass
+ratio without Hall depends on the bounds of $b_i$ instead.
 With ionized impurities, $b_2$ and $b_3$ search 0.1 to 10 by default, as for
 the other scattering laws. $M_i^2$, the value for equal, unscreened impurities
 in isotropic valleys, lies inside only for mass ratios of about 0.32 to 3.2, so

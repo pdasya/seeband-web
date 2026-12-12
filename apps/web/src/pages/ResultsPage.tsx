@@ -650,7 +650,12 @@ export function ResultsPage() {
                   <Subscripted
                     text={[
                       text.engineUncertaintyNote,
-                      twoStepNote(engine, rows, bandCount(selection)),
+                      twoStepNote(
+                        engine,
+                        rows,
+                        bandCount(selection),
+                        scattering,
+                      ),
                       engine.multistart_incomplete === true
                         ? text.engineIncompleteNote
                         : null,

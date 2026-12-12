@@ -19,7 +19,7 @@ refusing the other mechanisms is a choice of scope, not physics.
 """
 
 import dataclasses
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from math import isfinite, sqrt
 
 import numpy as np
@@ -56,6 +56,7 @@ from seeband_core.model_interface import (
     UnavailableCurve,
     ValueRange,
 )
+from seeband_core.two_step_fit import WHOLE_FIT, StepOptions
 from seeband_core.verified_fit import SPB_FERMI_ENERGY_FLOOR_K, SPB_MASS_FLOOR_ME
 
 MODEL_ID = "skb"
@@ -257,13 +258,9 @@ class SkbModel:
         self,
         request: FitRequest,
         on_iteration: IterationCallback | None = None,
-        quantities: Sequence[Quantity] | None = None,
-        profile_offsets: bool = True,
-        subsets: bool = True,
+        step: StepOptions = WHOLE_FIT,
     ) -> FitResult:
-        """One fit of `quantities`, a subset of the mode's (None for all), with the mode's model;
-        `profile_offsets` False leaves out the band offsets' χ² profiles, `subsets` False the
-        model's subset fits (`EngineFit.use_subsets`)."""
+        """One fit, or one step of a two-step fit as `step` says (`two_step_fit.StepOptions`)."""
         if request.algorithm != ALGORITHM:
             raise ValueError("The single Kane band fits with fit-engine-v1 only")
         fit_mode = self._mode(request.fit_mode, request.scattering)
@@ -305,7 +302,7 @@ class SkbModel:
                 raise ValueError(f"Fit mode {fit_mode.id} needs {quantity} measurements")
         check_engine_options(request, fit_mode.quantities)
         data = {}
-        for q in fit_mode.quantities if quantities is None else quantities:
+        for q in fit_mode.quantities if step.quantities is None else step.quantities:
             m = request.measurements[q]
             order = np.argsort(m.temperature_k, kind="stable")
             data[q] = (
@@ -314,8 +311,7 @@ class SkbModel:
             )
         try:
             fit = _SkbEngineFit(request, fit_mode, "acPh", start, free, bounds, data)
-            fit.profile_offsets = profile_offsets
-            fit.use_subsets = subsets
+            step.apply(fit)
             return fit.run(on_iteration)
         except CallbackFailed as failed:
             raise failed.error from None

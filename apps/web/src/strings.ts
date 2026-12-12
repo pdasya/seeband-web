@@ -764,7 +764,7 @@ export const STRINGS = {
       unknown: "Unknown",
       provenance: (algorithm: string) => `Fitting method: ${algorithm}`,
       bandsFromSeebeck: (names: string) =>
-        `Two steps: ${names} from S alone with every band weighted alike (ionized impurities: weights as started), then the other parameters with those held`,
+        `Two steps: ${names} from S alone with every band scattering alike (ionized impurities: weights as started), then the other parameters with those held`,
     },
     diagnostics: {
       title: "Numerical diagnostics",
@@ -1475,10 +1475,22 @@ export const STRINGS = {
       symbols.length > 1
         ? `${symbols.slice(0, -1).join(", ")} and ${symbols.at(-1) ?? ""}`
         : (symbols[0] ?? ""),
-    engineTwoStepNote: (symbols: string, count: number, bands: number) =>
-      count === 1
-        ? `${symbols} comes from S alone${bands > 1 ? ", with every band weighted alike" : ""}; the other values and their ± take it as fixed.`
-        : `${symbols} come from S alone${bands > 1 ? ", with every band weighted alike" : ""}; the other values and their ± take them as fixed.`,
+    engineTwoStepNote: (
+      symbols: string,
+      count: number,
+      bands: number,
+      ionized: boolean,
+    ) => {
+      const how =
+        bands < 2
+          ? ""
+          : ionized
+            ? ", with the band weights as started"
+            : ", with every band scattering alike";
+      return count === 1
+        ? `${symbols} comes from S alone${how}; the other values and their ± take it as fixed.`
+        : `${symbols} come from S alone${how}; the other values and their ± take them as fixed.`;
+    },
     engineIncompleteNote:
       "The time budget left some starts or minima unrefined, so a better solution may exist, and no value is shown as better than weakly determined.",
     // What the shared fit engine reports: the quality of the fit and the other solutions it found.

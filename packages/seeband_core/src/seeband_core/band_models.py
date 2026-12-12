@@ -9,7 +9,7 @@ import functools
 import logging
 import math
 import traceback
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping
 from numbers import Real
 from pathlib import Path
 from typing import Any
@@ -790,18 +790,9 @@ class SpbModel(_BandModel):
             def step_fit(
                 step: FitRequest,
                 callback: IterationCallback | None,
-                quantities: Sequence[Quantity] | None,
-                profiles: bool,
-                subsets: bool,
+                options: two_step_fit.StepOptions,
             ) -> FitResult:
-                return fit_on_engine(
-                    step,
-                    fit_mode,
-                    callback,
-                    quantities=quantities,
-                    profile_offsets=profiles,
-                    subsets=subsets,
-                )
+                return fit_on_engine(step, fit_mode, callback, step=options)
 
             return two_step_fit.fit_in_two_steps(
                 request,

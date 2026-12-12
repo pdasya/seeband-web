@@ -291,8 +291,8 @@ describe("twoStepNote", () => {
       band_parameters_from: "seebeck",
       conditional_on: ["mass_ratio", "band_offset_k", "fermi_energy"],
     };
-    expect(twoStepNote(engine, rows, 2)).toBe(
-      "E_F, Δ and m_2/m_1 come from S alone, with every band weighted alike; the other values and their ± take them as fixed.",
+    expect(twoStepNote(engine, rows, 2, "acPh")).toBe(
+      "E_F, Δ and m_2/m_1 come from S alone, with every band scattering alike; the other values and their ± take them as fixed.",
     );
   });
   test("one band, one parameter", () => {
@@ -301,11 +301,21 @@ describe("twoStepNote", () => {
       band_parameters_from: "seebeck",
       conditional_on: ["fermi_energy"],
     };
-    expect(twoStepNote(engine, rows, 1)).toBe(
+    expect(twoStepNote(engine, rows, 1, "acPh")).toBe(
       "E_F comes from S alone; the other values and their ± take it as fixed.",
     );
   });
+  test("ionized impurities keep the weights as started", () => {
+    const engine: EngineReport = {
+      ...ENGINE,
+      band_parameters_from: "seebeck",
+      conditional_on: ["fermi_energy"],
+    };
+    expect(twoStepNote(engine, rows, 3, "ionized")).toBe(
+      "E_F comes from S alone, with the band weights as started; the other values and their ± take it as fixed.",
+    );
+  });
   test("nothing for a joint fit", () => {
-    expect(twoStepNote(ENGINE, rows, 2)).toBeNull();
+    expect(twoStepNote(ENGINE, rows, 2, "acPh")).toBeNull();
   });
 });

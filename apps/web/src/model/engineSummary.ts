@@ -412,12 +412,14 @@ export function fitInterpolated(
 
 /**
  * What a two-step fit took from S alone, named by the symbols of the result table's `rows`, or
- * null for any other fit. With more than one band it says they were weighted alike.
+ * null for any other fit. With more than one band it says how they were weighted: alike, or for
+ * ionized impurities as started.
  */
 export function twoStepNote(
   engine: EngineReport,
   rows: readonly { name: string; symbol: string }[],
   bands: number,
+  scattering: string | null,
 ): string | null {
   if (engine.band_parameters_from !== "seebeck") return null;
   const fromS = new Set(engine.conditional_on ?? []);
@@ -429,5 +431,6 @@ export function twoStepNote(
     STRINGS.results.engineTwoStepList(symbols),
     symbols.length,
     bands,
+    scattering === "ionized",
   );
 }

@@ -9,14 +9,18 @@ steps with the weights free drifts along the trade-off between a band's distance
 Which parameters are band parameters is each model's (`band_parameters`): the Fermi energy, the
 band offsets and mass ratios, and the Kane gap, the parameters that set S at equal scattering.
 They exclude the band-1 mass, which only sets n and so R_H, and the amplitudes, weights and
-crossovers of scattering. The S step holds the scattering at the S-only modes' assumption, every
-band scattering alike (`equal_weights`; ionized impurities keep their started channel factors),
-which leaves the weights out of S. Weights the user holds keep their value in both steps.
+crossovers of scattering. The S step holds the scattering at the S-only modes' default
+assumption, every band scattering alike (`equal_weights`), which leaves the weights out of S.
+Ionized impurities keep their started channel factors instead, so their band parameters are
+conditional on those, as in the S-only mode; equal impurities in isotropic valleys would mean
+bᵢ = Mᵢ² (#247), which a physicist has yet to choose for this step. Weights the user holds keep
+their value in both steps, and a held crossover sets the others of its group.
 """
 
 import time
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING
 
 from seeband_core.fit_engine import DEFAULT_BUDGET_S
 from seeband_core.model_interface import (
@@ -27,6 +31,9 @@ from seeband_core.model_interface import (
     ProfileRange,
     Quantity,
 )
+
+if TYPE_CHECKING:
+    from seeband_core.engine_fit import EngineFit
 
 # The fit modes of each model that a two-step fit applies to: S with ρ, and S with ρ and R_H.
 TWO_STEP_MODES = (
@@ -73,6 +80,12 @@ _EQUAL_WEIGHTS = {
     "skb": {},
     "kpb": {"b2.weight": 1.0},
 }
+# Crossover ratios that scatter alike at a common value: where the user holds one, the others of
+# its group take its value in the S step.
+_CROSSOVER_GROUPS = (
+    ("C", "D"),
+    ("b1.crossover_ratio", "b2.crossover_ratio", "b3.crossover_ratio"),
+)
 # Why a request for a two-step fit is refused.
 TWO_STEP_REFUSAL = (
     "Band parameters from S alone need an S + ρ or S + ρ + R_H fit on fit-engine-v1, in the"
@@ -93,12 +106,28 @@ _STATUS_ORDER = (
     "converged",
 )
 
-# One step's fit: the request for the step, its iteration callback, the quantities it fits (None
-# for all of the mode's), whether it reports the band offsets' χ² profiles, and whether it runs the
-# model's subset fits first (`EngineFit.use_subsets`).
-StepFit = Callable[
-    [FitRequest, IterationCallback | None, Sequence[Quantity] | None, bool, bool], FitResult
-]
+
+@dataclass(frozen=True)
+class StepOptions:
+    """How a model runs one step of a two-step fit: the quantities it fits (None for all of the
+    mode's), whether it reports the band offsets' χ² profiles and runs its subset fits
+    (`EngineFit.profile_offsets`, `use_subsets`), and extra starts (`EngineFit.hints`)."""
+
+    quantities: tuple[Quantity, ...] | None = None
+    profiles: bool = True
+    subsets: bool = True
+    hints: tuple[Mapping[str, float], ...] = ()
+
+    def apply(self, fit: "EngineFit") -> None:
+        fit.profile_offsets = self.profiles
+        fit.use_subsets = self.subsets
+        fit.hints = self.hints
+
+
+# A fit that is not a step of a two-step fit.
+WHOLE_FIT = StepOptions()
+# One step's fit: the request for the step, its iteration callback and how to run it.
+StepFit = Callable[[FitRequest, IterationCallback | None, StepOptions], FitResult]
 
 
 def two_step_mode(mode_id: str) -> bool:
@@ -133,17 +162,21 @@ def fit_in_two_steps(
     `SEEBECK_STEP_SHARE` of the budget. The second step fits the other parameters to all of the
     mode's quantities, S included, with the band parameters held, from the request's start; where it
     moves the weights away from equal, the S curve it ends with differs from the S step's, which the
-    S residuals show. `joint_fit` is the fit when the user holds every band parameter.
+    S residuals show. `joint_fit` is the fit when the user holds every band parameter, or every
+    other one, so that no fit leaves ρ (and R_H) out.
 
     The result has the S step's values, statuses, errors and profiles for the band parameters and
     the second step's for the others, which are conditional on the band parameters
     (`EngineReport.conditional_on`); its status is the worse of the two steps'. The S step reaches
     `on_iteration` as the quick pass, labelled "S:" and carrying every parameter."""
+    from seeband_core.engine_fit import PROFILE_BUDGET_S
+
     names = band_parameters(mode_id)
     band = [n for n in names if n in fitted and n not in request.held]
     rest = [n for n in fitted if n not in names and n not in request.held]
-    if not band:
-        # Nothing for S to set: one fit of the other parameters is the fit.
+    if not band or not rest:
+        # Nothing for S to set, or nothing for ρ to set: one fit of every quantity is the fit, so
+        # that ρ (and R_H) are never left out of it. It reports itself as joint.
         return joint_fit()
     budget = DEFAULT_BUDGET_S if request.budget_s is None else float(request.budget_s)
     began = time.monotonic()
@@ -168,12 +201,20 @@ def fit_in_two_steps(
         return forward
 
     values = dict(request.start)
-    # Weights the user holds keep their value in both steps.
+    # Weights the user holds keep their value in both steps; a held crossover sets its group's.
     equal = {
         n: v
         for n, v in equal_weights(mode_id, request.scattering).items()
         if n in values and n not in request.held
     }
+    for group in _CROSSOVER_GROUPS:
+        held = [n for n in group if n in request.held and n in values]
+        for n in group:
+            if held and n in equal:
+                equal[n] = float(values[held[0]])
+    offsets = [n for n in band if "offset" in n]
+    # The profiles take up to `PROFILE_BUDGET_S` after the second step; keep that time for them.
+    reserve = min(PROFILE_BUDGET_S, 0.5 * budget) if offsets else 0.0
     s_request = replace(
         request,
         start=values | equal,
@@ -185,38 +226,37 @@ def fit_in_two_steps(
         budget_s=max(SEEBECK_STEP_SHARE * budget, 1e-3),
         band_parameters_from="joint",
     )
-    if not rest:
-        # Nothing but the band parameters to fit: the S step is the fit.
-        s_result = step_fit(s_request, relay("S:", (0, 0.0)), ("seebeck",), True, True)
-        return _two_step_result(request, s_result, None, band)
     # The band offsets' χ² profiles (`EngineFit._profile`) report no iterations, so the S step
     # leaves them to the end: the live feed keeps moving through the second step, and only the
     # wait after its result remains, as in a joint fit.
-    s_result = step_fit(s_request, relay("S:", (0, 0.0)), ("seebeck",), False, True)
+    s_result = step_fit(
+        s_request, relay("S:", (0, 0.0)), StepOptions(quantities=("seebeck",), profiles=False)
+    )
     if s_result.status in ("failed", "stopped"):
         return _two_step_result(request, s_result, None, band)
     values |= {n: float(s_result.parameters[n]) for n in band}
 
-    def left() -> float:
-        return max(budget - (time.monotonic() - began), 1e-3)
+    def left(keep: float = 0.0) -> float:
+        return max(budget - keep - (time.monotonic() - began), 1e-3)
 
     other_request = replace(
         request,
         start=values,
         held=frozenset(request.held | set(band)),
         bounds={n: b for n, b in request.bounds.items() if n not in band},
-        budget_s=left(),
+        budget_s=left(reserve),
         band_parameters_from="joint",
     )
-    other = step_fit(
-        other_request, relay(None, (counted[0], time.monotonic() - began)), None, True, True
-    )
+    other = step_fit(other_request, relay(None, (counted[0], time.monotonic() - began)), WHOLE_FIT)
     profiles = None
     notes: list[str] = []
-    if other.status not in ("failed", "stopped"):
-        # The profiles, from a refit of S at the S step's solution: it starts at that minimum, so
-        # it ends there within the engine's tolerance, and only its profiles are used. Silent, as
-        # its updates would draw the S step's curves over the result.
+    s_engine = None if s_result.diagnostics is None else s_result.diagnostics.engine
+    if other.status not in ("failed", "stopped") and offsets and s_engine is not None:
+        # The profiles, from a refit of S at the S step's solution with its other minima as starts,
+        # so that they enter the ranges: it starts at that minimum, so it ends there within the
+        # engine's tolerance, and only its profiles are used. Silent, as its updates would draw
+        # the S step's curves over the result.
+        alternatives = tuple(dict(a.parameters) for a in s_engine.alternatives)
         profiled = step_fit(
             replace(
                 s_request,
@@ -225,16 +265,17 @@ def fit_in_two_steps(
                 budget_s=left(),
             ),
             None,
-            ("seebeck",),
-            True,
-            False,
+            StepOptions(quantities=("seebeck",), subsets=False, hints=alternatives),
         )
-        if profiled.diagnostics is not None and profiled.diagnostics.engine is not None:
-            profiles = profiled.diagnostics.engine.profiles
-            # A scan that found a lower χ² says so, as in a one-step fit.
+        found = None if profiled.diagnostics is None else profiled.diagnostics.engine
+        if found is not None:
+            profiles = found.profiles
+            # A scan or refit that found a lower χ² says so, as in a one-step fit.
             notes = [
                 m for m in (profiled.message or "").split(". ") if m.startswith(_MISSED_MINIMUM)
             ]
+            if not notes and found.chi2 < s_engine.chi2 - 1e-6 * (1.0 + s_engine.chi2):
+                notes = [_MISSED_MINIMUM + " than the fit: a better minimum exists"]
     return _two_step_result(request, s_result, other, band, profiles, notes)
 
 
@@ -289,7 +330,7 @@ def _two_step_result(
         if engine is not None:
             # The band parameters were fitted to S, part of these data: count them in the
             # degrees of freedom. Their spread between minima is the S step's.
-            dof = max(engine.dof - len(band), 1)
+            dof = engine.dof - len(band)
             spans = dict(engine.span_between_minima) | {
                 n: span
                 for n, span in (first_engine.span_between_minima if first_engine else {}).items()
@@ -309,8 +350,10 @@ def _two_step_result(
             )
             engine = replace(
                 engine,
-                dof=dof,
-                reduced_chi2=engine.chi2 / dof if engine.reduced_chi2 is not None else None,
+                dof=max(dof, 0),
+                reduced_chi2=(
+                    engine.chi2 / dof if engine.reduced_chi2 is not None and dof > 0 else None
+                ),
                 span_between_minima=spans,
                 varies_between_minima=varies,
                 band_parameters_from="seebeck",
@@ -346,7 +389,8 @@ def _two_step_result(
         other,
         parameters=parameters,
         status=status,
-        message=". ".join(dict.fromkeys(messages)) or None,
+        message=". ".join(dict.fromkeys(part for m in messages for part in m.split(". ") if part))
+        or None,
         parameter_errors=errors,
         parameter_status=parameter_status,
         at_bounds=at_bounds,

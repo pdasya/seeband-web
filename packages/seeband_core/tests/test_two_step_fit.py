@@ -14,6 +14,7 @@ from seeband_core.model_interface import (
     FitRequest,
     Measurement,
 )
+from seeband_core.two_step_fit import StepOptions
 
 T = np.linspace(300.0, 700.0, 9)
 VB_CB = ExplicitBands("vb_cb")
@@ -92,7 +93,7 @@ def test_the_bands_are_the_s_fit_at_the_start_values_of_the_others():
             budget_s=18.0,
         ),
         fit_mode,
-        quantities=("seebeck",),
+        step=StepOptions(quantities=("seebeck",)),
     )
     for name in BAND:
         assert result.parameters[name] == pytest.approx(s_alone.parameters[name], rel=1e-6), name
@@ -134,7 +135,7 @@ def test_a_held_weight_keeps_its_value_in_the_s_step():
             budget_s=18.0,
         ),
         fit_mode,
-        quantities=("seebeck",),
+        step=StepOptions(quantities=("seebeck",)),
     )
     for name in BAND:
         assert result.parameters[name] == pytest.approx(s_alone.parameters[name], rel=1e-6), name

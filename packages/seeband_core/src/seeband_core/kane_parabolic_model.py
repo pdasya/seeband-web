@@ -19,7 +19,7 @@ not interchangeable (one is Kane), so there is no relabelling and no twin.
 
 import dataclasses
 from collections import OrderedDict
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from math import isfinite, sqrt
 
 import numpy as np
@@ -68,6 +68,7 @@ from seeband_core.model_scales import (
     ENERGY_DISPLAY_UNIT,
 )
 from seeband_core.three_band_model import FERMI_ENERGY_IN_GAP, _select
+from seeband_core.two_step_fit import WHOLE_FIT, StepOptions
 
 MODEL_ID = "kpb"
 ALGORITHM: FitAlgorithm = ENGINE_ALGORITHM
@@ -438,13 +439,9 @@ class KaneParabolicModel:
         self,
         request: FitRequest,
         on_iteration: IterationCallback | None = None,
-        quantities: Sequence[Quantity] | None = None,
-        profile_offsets: bool = True,
-        subsets: bool = True,
+        step: StepOptions = WHOLE_FIT,
     ) -> FitResult:
-        """One fit of `quantities`, a subset of the mode's (None for all), with the mode's model;
-        `profile_offsets` False leaves out the band offsets' χ² profiles, `subsets` False the
-        model's subset fits (`EngineFit.use_subsets`)."""
+        """One fit, or one step of a two-step fit as `step` says (`two_step_fit.StepOptions`)."""
         if request.algorithm != ENGINE_ALGORITHM:
             raise ValueError("Kane and parabolic bands fit with fit-engine-v1 only")
         fit_mode, scattering = self._mode(request.fit_mode, request.scattering)
@@ -486,13 +483,12 @@ class KaneParabolicModel:
                 np.asarray(request.measurements[q].temperature_k, dtype=float),
                 np.asarray(request.measurements[q].values, dtype=float),
             )
-            for q in (fit_mode.quantities if quantities is None else quantities)
+            for q in (fit_mode.quantities if step.quantities is None else step.quantities)
         }
         composition_from(request.band_structure, start)  # Check the structure before solving.
         try:
             fit = _EngineFit(request, fit_mode, scattering, start, free, bounds, data)
-            fit.profile_offsets = profile_offsets
-            fit.use_subsets = subsets
+            step.apply(fit)
             return fit.run(on_iteration)
         except CallbackFailed as failed:
             raise failed.error from None

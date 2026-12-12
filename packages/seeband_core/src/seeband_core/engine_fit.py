@@ -241,6 +241,9 @@ class EngineFit:
     # Whether `run` starts with the subset fits (`subsets`); a refit from a known solution, such as
     # the one a two-step fit profiles its S step from, leaves them out.
     use_subsets: bool = True
+    # Extra starts the multistart refines beside its own, such as the other minima of an earlier
+    # fit of the same problem.
+    hints: tuple[Mapping[str, float], ...] = ()
 
     def profile_bounds(self, name: str) -> Bounds:
         """The interval a profile of `name` scans: its bounds, or less where the model's canonical
@@ -313,7 +316,7 @@ class EngineFit:
         # this fit's, under their own start labels, with the stage in the label past their own
         # quick pass, so that the feed never joins two problems or two stages in one line and never
         # sits still while a subset refines; iteration numbers run on across all the runs.
-        hints: list[Mapping[str, float]] = []
+        hints: list[Mapping[str, float]] = list(self.hints)
         subsets = self.subsets() if self.use_subsets else []
         subsets_cut = False
         reported = [0, 0]  # iterations of the runs before this one, the last of this run

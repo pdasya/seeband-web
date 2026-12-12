@@ -61,6 +61,7 @@ from seeband_core.model_interface import (
 
 if TYPE_CHECKING:
     from seeband_core.band_models import DpbModel
+    from seeband_core.two_step_fit import StepOptions
 from seeband_core.verified_fit import (
     NonFiniteModelError,
     _CheckedRootProvider,
@@ -95,15 +96,14 @@ def fit_on_engine(
     fit_mode: FitMode,
     on_iteration: IterationCallback | None = None,
     *,
-    quantities: Sequence[Quantity] | None = None,
-    profile_offsets: bool = True,
-    subsets: bool = True,
+    step: "StepOptions | None" = None,
 ) -> FitResult:
     """Fit `request` with `fit-engine-v1`. `fit_mode` holds this scattering's parameters, as
-    `fit_verified` takes it, and `_BandModel._check_fit` has passed. `quantities`, a subset of the
-    mode's, fits only those, with the mode's model, as a two-step fit's S step does;
-    `profile_offsets` False leaves out the band offsets' χ² profiles, `subsets` False any subset
-    fits (`EngineFit.use_subsets`)."""
+    `fit_verified` takes it, and `_BandModel._check_fit` has passed. `step` makes it one step of
+    a two-step fit (`two_step_fit.StepOptions`), such as the S step on S alone."""
+    from seeband_core.two_step_fit import WHOLE_FIT
+
+    step = WHOLE_FIT if step is None else step
     dpb = fit_mode.id.startswith("dpb")
     if dpb and request.explicit_bands is None:
         raise ValueError("fit-engine-v1 fits DPB in the explicit parameterization only")
@@ -126,7 +126,7 @@ def fit_on_engine(
         if not (np.isfinite(limits.lower) and np.isfinite(limits.upper)):
             raise ValueError(f"The bounds of {name} must be finite")
     data: dict[Quantity, tuple[np.ndarray, np.ndarray]] = {}
-    for q in fit_mode.quantities if quantities is None else quantities:
+    for q in fit_mode.quantities if step.quantities is None else step.quantities:
         m = request.measurements[q]
         order = np.argsort(m.temperature_k, kind="stable")
         data[q] = (
@@ -136,8 +136,7 @@ def fit_on_engine(
     fit = _BandEngineFit(
         request, fit_mode, request.scattering, dict(request.start), free, bounds, data
     )
-    fit.profile_offsets = profile_offsets
-    fit.use_subsets = subsets
+    step.apply(fit)
     try:
         return fit.run(on_iteration)
     except CallbackFailed as failed:
@@ -473,21 +472,10 @@ def fit_in_two_steps(
     )
 
     def step_fit(
-        step: FitRequest,
-        callback: IterationCallback | None,
-        quantities: Sequence[Quantity] | None,
-        profiles: bool,
-        subsets: bool,
+        step: FitRequest, callback: IterationCallback | None, options: "StepOptions"
     ) -> FitResult:
         with reuse_explicit_potentials():
-            return fit_on_engine(
-                step,
-                fit_mode,
-                callback,
-                quantities=quantities,
-                profile_offsets=profiles,
-                subsets=subsets,
-            )
+            return fit_on_engine(step, fit_mode, callback, step=options)
 
     return two_step_fit.fit_in_two_steps(
         request,
