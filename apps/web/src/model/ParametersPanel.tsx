@@ -29,7 +29,6 @@ import {
   typedDisplayValue,
   visibleParameters,
   withCustomRange,
-  withEnergySliderRange,
   type ParameterDescription,
 } from "@/model/parameters";
 import { BoundsEditor } from "@/model/BoundsEditor";
@@ -408,9 +407,9 @@ export function ParametersPanel() {
               // A new mode or a reset starts its fields again.
               key={`${mode.id}:${parameter.name}:${String(resets)}`}
               disabled={active}
-              parameter={withEnergySliderRange(
-                withCustomRange(parameter, fitRanges.get(parameter.name)),
-                customBounds[mode.id]?.[parameter.name] !== undefined,
+              parameter={withCustomRange(
+                parameter,
+                fitRanges.get(parameter.name),
               )}
               value={
                 shownValues[parameter.name] ?? parameter.core_range.default

@@ -9,7 +9,7 @@ import {
   entryRange,
   explorationBounds,
   withCustomRange,
-  withEnergySliderRange,
+  withEnergyBounds,
   coreToDisplay,
   isShownValue,
   displayToCore,
@@ -553,51 +553,45 @@ describe("sliderStep", () => {
   });
 });
 
-describe("withEnergySliderRange", () => {
-  const fermi = (minimum: number, maximum: number) =>
+describe("withEnergyBounds", () => {
+  // E_F in K, shown in eV.
+  const fermi = (lower: number, upper: number, name = "fermi_energy") =>
     ({
-      name: "fermi_energy",
+      name,
       display_unit: "eV",
-      display_range: { minimum, maximum, step: 0.01, default: 0 },
+      display_factor: 8.617333262e-5,
+      display_scale: 1,
+      fit_scale: 1,
+      bounds_editable: true,
+      fit_bounds: { lower, upper },
+      display_range: {
+        minimum: lower * 8.617333262e-5,
+        maximum: upper * 8.617333262e-5,
+        step: 0.01,
+        default: 0,
+      },
     }) as unknown as ParameterDescription;
 
-  test("E_F's slider spans ±3 eV inside wider default bounds, and keeps narrower ones", () => {
-    expect(
-      withEnergySliderRange(fermi(-3.27, 3.27), false).display_range,
-    ).toMatchObject({
-      minimum: -3,
-      maximum: 3,
-    });
-    expect(
-      withEnergySliderRange(fermi(-0.26, 0.26), false).display_range,
-    ).toMatchObject({
-      minimum: -0.26,
-      maximum: 0.26,
-    });
-  });
-
-  test("the band offsets' sliders do too", () => {
-    for (const name of [
-      "band_offset_k",
-      "b2.edge_offset_k",
-      "b3.edge_offset_k",
-    ])
+  test("E_F and band offsets default to ±3 eV inside wider bounds, for the fit and the slider", () => {
+    for (const name of ["fermi_energy", "band_offset_k", "b2.edge_offset_k"]) {
+      const bounded = withEnergyBounds(fermi(-38000, 38000, name));
       expect(
-        withEnergySliderRange({ ...fermi(-3.02, 3.02), name }, false)
-          .display_range,
-      ).toMatchObject({ minimum: -3, maximum: 3 });
-    expect(
-      withEnergySliderRange({ ...fermi(-8, 8), name: "kane_gap_ev" }, false)
-        .display_range,
-    ).toMatchObject({ minimum: -8, maximum: 8 });
+        coreToDisplay(bounded, bounded.fit_bounds?.upper ?? 0),
+      ).toBeCloseTo(3, 6);
+      expect(
+        coreToDisplay(bounded, bounded.fit_bounds?.lower ?? 0),
+      ).toBeCloseTo(-3, 6);
+      expect(bounded.display_range).toMatchObject({ minimum: -3, maximum: 3 });
+    }
   });
 
-  test("bounds the user chose keep their span", () => {
-    expect(
-      withEnergySliderRange(fermi(-8, 8), true).display_range,
-    ).toMatchObject({
-      minimum: -8,
-      maximum: 8,
+  test("narrower bounds stay, and other parameters are left alone", () => {
+    expect(withEnergyBounds(fermi(-3000, 3000)).fit_bounds).toEqual({
+      lower: -3000,
+      upper: 3000,
     });
+    expect(
+      withEnergyBounds(fermi(-38000, 38000, "kane_gap_ev")).fit_bounds,
+    ).toEqual({ lower: -38000, upper: 38000 });
   });
 });

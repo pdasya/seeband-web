@@ -1,3 +1,4 @@
+import { withEnergyBounds } from "@/model/parameters";
 import { isComposition } from "@/model/composition";
 import { useSessionStore } from "@/session/store";
 import { QueryClient, queryOptions, useQuery } from "@tanstack/react-query";
@@ -66,7 +67,7 @@ export function useModels() {
   const data = useMemo(
     () =>
       settled && !failed
-        ? joinModels(listed.data, composition.data)
+        ? withEnergyDefaults(joinModels(listed.data, composition.data))
         : undefined,
     [settled, failed, listed.data, composition.data],
   );
@@ -83,6 +84,40 @@ export const compositionModelsQuery = queryOptions({
 });
 
 /** The models of the first list, then those of the second it does not have. */
+/** The descriptions with ±3 eV as the default bounds of E_F and the band offsets. */
+export function withEnergyDefaults(
+  response: ModelsResponse | undefined,
+): ModelsResponse | undefined {
+  if (response === undefined) return undefined;
+  return {
+    ...response,
+    // A partial description, as a test's, passes as it is.
+    models: response.models.map((model) => {
+      const modes: unknown = model.fit_modes;
+      if (!Array.isArray(modes)) return model;
+      return {
+        ...model,
+        fit_modes: model.fit_modes.map((mode) => ({
+          ...mode,
+          parameters: mode.parameters.map(withEnergyBounds),
+          ...(mode.parameter_overrides == null
+            ? {}
+            : {
+                parameter_overrides: Object.fromEntries(
+                  Object.entries(mode.parameter_overrides).map(
+                    ([scattering, list]) => [
+                      scattering,
+                      list.map(withEnergyBounds),
+                    ],
+                  ),
+                ),
+              }),
+        })),
+      };
+    }),
+  };
+}
+
 export function joinModels(
   listed: ModelsResponse | undefined,
   more: ModelsResponse | undefined,
