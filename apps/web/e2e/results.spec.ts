@@ -300,7 +300,7 @@ test("an engine fit shows χ²/dof, an error or span per value, and the other so
   await expect(row(page, "Eg")).toContainText("± 0,001077 eV");
   await expect(row(page, "m₂/m₁")).toContainText("0,5 to 0,9");
   await expect(row(page, "m₂/m₁")).toContainText("differs between solutions");
-  await expect(page.getByText(/^± is one local standard error/)).toBeVisible();
+  await expect(page.getByText(/^± is one local standard error/)).toHaveCount(0);
 
   const solutions = page.getByRole("table", {
     name: "The best solution and the others",
