@@ -1,8 +1,13 @@
-import { ChartLineIcon, ImageDownIcon } from "lucide-react";
+import { ChartLineIcon, SaveIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import {
   buildFigure,
   CHART_HEIGHT_PX,
@@ -64,6 +69,35 @@ async function saveImage(element: HTMLDivElement | null, name: string) {
   link.click();
 }
 
+/** Saves the chart its `plotRef` draws as a picture; its tooltip says so. */
+export function SaveImageButton({
+  plotRef,
+  name,
+}: {
+  plotRef: RefObject<HTMLDivElement | null>;
+  /** The chart's name, for the file and a screen reader. */
+  name: string;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="flex-none text-muted-foreground"
+          aria-label={plainSubscripts(STRINGS.chart.saveImage(name))}
+          onClick={() => {
+            void saveImage(plotRef.current, name);
+          }}
+        >
+          <SaveIcon aria-hidden="true" />
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{STRINGS.chart.saveImageHint}</TooltipContent>
+    </Tooltip>
+  );
+}
+
 // Room above the drawing for the legend in a saved picture.
 const LEGEND_HEIGHT_PX = 28;
 
@@ -75,8 +109,8 @@ interface EmptyState {
 export interface TransportChartProps {
   /** When set, this shows instead of a chart, and Plotly does not load. */
   empty?: EmptyState | null;
-  /** The chart's name, for a button that saves it as a PNG picture of what is on screen. */
-  imageName?: string | undefined;
+  /** The drawing's element, for a `SaveImageButton` beside the chart's title. */
+  plotRef?: RefObject<HTMLDivElement | null> | undefined;
   curves: readonly ChartCurve[];
   measurements?: ChartMeasurements | null;
   /** Shown and hidden together with the measurements, as they stand for them. */
@@ -350,35 +384,20 @@ export function TransportChart({
   beyondFitRange,
   timing,
   changedAtMs,
-  imageName,
+  plotRef: givenRef,
 }: TransportChartProps) {
-  const plotRef = useRef<HTMLDivElement>(null);
+  const ownRef = useRef<HTMLDivElement>(null);
+  const plotRef = givenRef ?? ownRef;
   if (empty !== null) {
     return <ChartEmptyState title={empty.title} text={empty.text} />;
   }
   return (
     <figure className="m-0 flex flex-col gap-2">
-      <div className="flex items-start justify-between gap-2">
-        <Legend
-          curves={curves}
-          measurementsLabel={measurements?.label ?? null}
-          interpolatedLabel={interpolated?.label ?? null}
-        />
-        {imageName !== undefined && (
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className="ml-auto flex-none text-muted-foreground"
-            aria-label={plainSubscripts(STRINGS.chart.saveImage(imageName))}
-            title={plainSubscripts(STRINGS.chart.saveImage(imageName))}
-            onClick={() => {
-              void saveImage(plotRef.current, imageName);
-            }}
-          >
-            <ImageDownIcon aria-hidden="true" />
-          </Button>
-        )}
-      </div>
+      <Legend
+        curves={curves}
+        measurementsLabel={measurements?.label ?? null}
+        interpolatedLabel={interpolated?.label ?? null}
+      />
       <Plot
         curves={curves}
         measurements={measurements}

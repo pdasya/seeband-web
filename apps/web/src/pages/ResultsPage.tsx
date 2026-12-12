@@ -1,13 +1,13 @@
 import { ClearResults } from "@/model/ClearResults";
 import { rmseIssueText } from "@/model/calcIssues";
 import { DownloadIcon, InfoIcon, PrinterIcon } from "lucide-react";
-import { useId, useMemo, type ReactNode } from "react";
+import { useId, useMemo, useRef, type ReactNode } from "react";
 import { Link } from "react-router";
 import { countsIterations } from "@/model/fitRequest";
 import { limitedRanges } from "@/model/interpolatedRanges";
 
 import { useModels } from "@/api/queries";
-import { TransportChart } from "@/charts/TransportChart";
+import { SaveImageButton, TransportChart } from "@/charts/TransportChart";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -193,6 +193,7 @@ function MoreGraph({
   );
   const { data: models } = useModels();
   const energy = models?.energy_display ?? ENERGY_IN_K;
+  const plotRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   // The total of S of the bands, and the points of σ, come with the measured curves.
   const total =
@@ -271,6 +272,9 @@ function MoreGraph({
             </Badge>
           ))}
         </h3>
+        {view.empty === null && (
+          <SaveImageButton plotRef={plotRef} name={chartText.tabs[tab]} />
+        )}
         <Button
           variant="ghost"
           size="icon-sm"
@@ -297,7 +301,7 @@ function MoreGraph({
         </p>
       )}
       <TransportChart
-        imageName={chartText.tabs[tab]}
+        plotRef={plotRef}
         empty={view.empty}
         curves={view.curves}
         measurements={view.measurements}

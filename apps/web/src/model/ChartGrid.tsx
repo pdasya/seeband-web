@@ -1,13 +1,13 @@
 import { rmseIssueText } from "@/model/calcIssues";
 import { AlertCircleIcon } from "lucide-react";
-import { useId, useMemo } from "react";
+import { useId, useMemo, useRef } from "react";
 
 import type { ApiError } from "@/api/errors";
 import { carrierValidationMessage } from "@/model/explicitDpb";
 import { compositionBands, isComposition } from "@/model/composition";
 import { NETWORK_ERROR } from "@/api/errors";
 import { useModels } from "@/api/queries";
-import { TransportChart } from "@/charts/TransportChart";
+import { SaveImageButton, TransportChart } from "@/charts/TransportChart";
 import type { ChartFitRange } from "@/charts/figure";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -89,6 +89,7 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
   const { data: models } = useModels();
   const energy = models?.energy_display ?? ENERGY_IN_K;
   const tab = useSessionStore((state) => state.chartPanels[index] ?? "seebeck");
+  const plotRef = useRef<HTMLDivElement>(null);
   const setPanel = useSessionStore((state) => state.setChartPanel);
   const data = useSessionStore((state) => state.data);
   const interpolation = useSessionStore((state) => state.interpolation);
@@ -247,7 +248,7 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
       <h2 id={labelId} className="sr-only">
         {text.panelLabel(index + 1)}
       </h2>
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Select
           value={tab}
           onValueChange={(value) => {
@@ -269,7 +270,10 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
             ))}
           </SelectContent>
         </Select>
-        <div className="flex items-center gap-2 text-xs whitespace-nowrap text-muted-foreground">
+        {view.empty === null && (
+          <SaveImageButton plotRef={plotRef} name={text.tabs[tab]} />
+        )}
+        <div className="ml-auto flex items-center gap-2 text-xs whitespace-nowrap text-muted-foreground">
           {/* In the head, so a chart keeps its height while it waits. */}
           <span role="status">{busy ? text.updating : ""}</span>
           <span className="font-mono whitespace-normal">
@@ -286,7 +290,7 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
         </Alert>
       ))}
       <TransportChart
-        imageName={text.tabs[tab]}
+        plotRef={plotRef}
         empty={view.empty}
         curves={view.curves}
         measurements={view.measurements}

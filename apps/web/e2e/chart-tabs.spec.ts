@@ -918,6 +918,10 @@ test("each chart saves as a picture named after it", async ({ page }) => {
     name: "Save Seebeck S(T) as an image",
   });
   await expect(save).toBeVisible();
+  await save.hover();
+  await expect(
+    page.getByRole("tooltip").filter({ hasText: "Save as image" }),
+  ).toBeVisible();
   const [download] = await Promise.all([
     page.waitForEvent("download"),
     save.click(),
