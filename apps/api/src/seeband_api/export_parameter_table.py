@@ -15,12 +15,13 @@ import json
 from pathlib import Path
 from typing import Any, Literal
 
-from seeband_api.models import FitModeResponse, ParameterResponse, _registry_response
+from seeband_api.models import FitModeResponse, ParameterResponse, models_response
 from seeband_api.request_checks import Parameterization
 
 State = Literal["fit", "manual", "hidden"]
 
-# The models the Fit screen offers, each in the parameterization it uses.
+# The models the Fit screen offers, each in the parameterization it uses. A test checks that every
+# model of the registry is here.
 MODELS: tuple[tuple[str, Parameterization], ...] = (
     ("spb", "explicit_fermi_v1"),
     ("dpb", "explicit_fermi_v1"),
@@ -59,7 +60,7 @@ def _cell(mode: FitModeResponse, name: str) -> list[dict[str, Any]]:
 def parameter_table() -> list[dict[str, Any]]:
     table = []
     for model_id, parameterization in MODELS:
-        model = next(m for m in _registry_response(parameterization).models if m.id == model_id)
+        model = next(m for m in models_response(parameterization).models if m.id == model_id)
         modes = [mode for mode in model.fit_modes if not mode.disabled]
         names: list[str] = []
         for mode in modes:
