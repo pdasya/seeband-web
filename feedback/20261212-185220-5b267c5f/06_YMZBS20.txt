@@ -1,0 +1,15 @@
+# 06_YMZBS20: YbMg0Zn2Bi0.2Sb1.8 (x = 2 in YbMg2-xZnxBi0.2Sb1.8)
+# Combined from 06_YMZBS20_see.txt and 06_YMZBS20_rho.txt (2SPB analysis folder, SI units, values unchanged; same T grid, no interpolation).
+# Room-temperature Hall n_H (from Illia) is not in this file: the app needs a value in every row and at least 2 Hall points.
+T (K)	S (V/K)	rho (Ohm*m)
+303	0.000101	8.65e-06
+323	0.000101	8.98e-06
+373	0.000114	9.99e-06
+423	0.000125	1.11e-05
+473	0.000136	1.23e-05
+523	0.000145	1.37e-05
+573	0.00015	1.52e-05
+623	0.000154	1.65e-05
+673	0.000161	1.76e-05
+723	0.000156	1.84e-05
+773	0.000148	1.85e-05
