@@ -824,6 +824,60 @@ def fermi_energy_in_gap(composition: BandComposition) -> bool:
 # band `DISTANT_BAND_PUSH`·T_max further out and comparing χ² (`engine_fit`).
 DISTANT_BAND_REACH = 15.0
 DISTANT_BAND_PUSH = 100.0
+# How far onto its empty side a subset fit (`EngineFit.subsets`) moves a band, in units of T_max.
+SUBSET_REACH = 30.0
+
+
+def subset_edge(
+    fermi_energy_k: float, sign: float, lower_k: float, upper_k: float, temperature_k: float
+) -> float | None:
+    """Where a subset fit puts a band's edge to take the band out: `SUBSET_REACH`·T on its empty
+    side of the 0 K Fermi energy (above it for a CB, sign +1, below it for a VB, sign −1), within
+    the edge's bounds. None if the bounds keep it within `DISTANT_BAND_REACH`·T, where the band
+    could still show."""
+    far = min(max(fermi_energy_k + sign * SUBSET_REACH * temperature_k, lower_k), upper_k)
+    if sign * (far - fermi_energy_k) < DISTANT_BAND_REACH * temperature_k:
+        return None
+    return far
+
+
+def lone_band_starts(
+    signs: tuple[float, float],
+    fermi_energy_k: float,
+    edge_offset_k: float,
+    fermi_bounds_k: tuple[float, float] | None,
+    offset_bounds_k: tuple[float, float],
+    temperature_k: float,
+) -> dict[int, tuple[float, float]]:
+    """The 0 K Fermi energy and band 2's edge offset that start a subset fit of each band of two
+    alone (`EngineFit.subsets`), by band number; a band missing where the bounds cannot take the
+    other band `DISTANT_BAND_REACH`·T out of reach.
+
+    The band left out goes `SUBSET_REACH`·T onto its empty side of E_F (above it for a CB, sign
+    +1, below it for a VB, sign −1). The band kept takes the larger filling s·(E_F − edge) of the
+    two at the start, so that a start whose carriers sit in the other band does not become an
+    intrinsic one with E_F in the gap. Band 1 is the energy zero: band 2 alone moves E_F and the
+    offset together, and needs E_F free (`fermi_bounds_k`, None if E_F is held); band 1 alone
+    moves E_F only if it is free."""
+    s1, s2 = signs
+    filling = max(s1 * fermi_energy_k, s2 * (fermi_energy_k - edge_offset_k))
+    found: dict[int, tuple[float, float]] = {}
+
+    def clamp(value: float, bounds: tuple[float, float]) -> float:
+        return min(max(value, bounds[0]), bounds[1])
+
+    fermi = fermi_energy_k
+    if fermi_bounds_k is not None and filling > 0:
+        fermi = clamp(s1 * filling, fermi_bounds_k)
+    edge = subset_edge(fermi, s2, *offset_bounds_k, temperature_k)
+    if edge is not None:
+        found[1] = (fermi, edge)
+    if fermi_bounds_k is not None:
+        fermi = clamp(-s1 * SUBSET_REACH * temperature_k, fermi_bounds_k)
+        if -s1 * fermi >= DISTANT_BAND_REACH * temperature_k:
+            kept = fermi - s2 * filling if filling > 0 else edge_offset_k + fermi - fermi_energy_k
+            found[2] = (fermi, clamp(kept, offset_bounds_k))
+    return found
 
 
 def distant_bands(
