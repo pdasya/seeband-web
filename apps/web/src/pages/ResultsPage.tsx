@@ -11,6 +11,11 @@ import { SaveImageButton, TransportChart } from "@/charts/TransportChart";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
   Table,
   TableBody,
   TableCell,
@@ -269,25 +274,32 @@ function MoreGraph({
           {view.empty === null && (
             <SaveImageButton plotRef={plotRef} name={chartText.tabs[tab]} />
           )}
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={plainSubscripts(exportText.graph(chartText.tabs[tab]))}
-            disabled={answer === null || exported === null}
-            onClick={() => {
-              if (answer !== null && exported !== null) {
-                void onExport(
-                  tab,
-                  answer.temperature_k,
-                  exported,
-                  issues.map(({ id }) => id),
-                  answer.core_version,
-                );
-              }
-            }}
-          >
-            <DownloadIcon aria-hidden="true" />
-          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={plainSubscripts(
+                  exportText.graph(chartText.tabs[tab]),
+                )}
+                disabled={answer === null || exported === null}
+                onClick={() => {
+                  if (answer !== null && exported !== null) {
+                    void onExport(
+                      tab,
+                      answer.temperature_k,
+                      exported,
+                      issues.map(({ id }) => id),
+                      answer.core_version,
+                    );
+                  }
+                }}
+              >
+                <DownloadIcon aria-hidden="true" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{exportText.saveAsData}</TooltipContent>
+          </Tooltip>
         </div>
       </div>
       {failed !== null && (

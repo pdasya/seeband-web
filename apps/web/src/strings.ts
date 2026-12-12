@@ -1202,6 +1202,7 @@ export const STRINGS = {
     data: "Data to file",
     parameters: "Parameters to file",
     graph: (graph: string) => `Download the data of ${graph}`,
+    saveAsData: "Save as data",
     failed:
       "The file could not be made, as the server did not answer. Try again.",
     dataFile: "seeband-data.txt",
