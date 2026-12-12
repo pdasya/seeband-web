@@ -1053,7 +1053,6 @@ export const STRINGS = {
     },
     iterationLog: {
       title: (count: number) => `Iteration log (${String(count)})`,
-      note: "Each row is an iteration of the start being refined: every one that set its stage's lowest χ² so far, and others up to 20 a second. χ² compares only within a stage: the quick pass fits a few points of each curve, and the final stage takes the errors from the best curves, so χ² jumps where a stage begins. It also rises where a start begins that is worse than an earlier one. For three bands, the quick pass also shows the two-band runs; their χ² compares only within one run and one of its stages, which the start label names. In a fit of S with ρ, the quick pass also shows the S step, on S alone.",
       columns: {
         iteration: "Iteration",
         chi2: "χ²",
