@@ -97,7 +97,7 @@ test("Run fit first shows the bounds and N₁, N₂ as starting assumptions, and
     page.getByText(
       "Run fit first asks you to accept the bounds and multiplicities.",
     ),
-  ).toBeVisible();
+  ).toHaveCount(0);
 
   await run(page).click();
 

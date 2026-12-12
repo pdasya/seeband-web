@@ -973,15 +973,11 @@ export const STRINGS = {
         "A fit stays within these bounds. The values shown are starting assumptions, not values for your sample: enter your own or accept them as they are.",
       valleys: "Valley multiplicities, N₁ and N₂",
       fixed: "fixed by this mode",
-      notEvidence:
-        "Accepting them records what the fit assumes. Neither valid inputs nor a converged fit show that the model describes the sample.",
       again:
         "The bounds or multiplicities changed since they were accepted, so Run fit asks again.",
       accept: "Accept and run fit",
       cancel: "Cancel",
       close: "Close",
-      pending:
-        "Run fit first asks you to accept the bounds and multiplicities.",
     },
     pageTitle: "Model fit",
     data: "Data",

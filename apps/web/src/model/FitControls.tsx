@@ -79,7 +79,7 @@ export function FitStatusBadge({
 const BLOCKER_ID = "fit-blocker";
 
 /**
- * Why Run fit cannot be pressed, in words, or that it first asks to accept the assumptions;
+ * Why Run fit cannot be pressed, in words, or that the accepted assumptions changed;
  * missing data show as a badge instead.
  */
 function blockerMessage(control: Control): string | null {
@@ -87,11 +87,7 @@ function blockerMessage(control: Control): string | null {
     return null;
   }
   if (control.blocker === null) {
-    return control.changedSinceAccepted
-      ? text.review.again
-      : control.unreviewed
-        ? text.review.pending
-        : null;
+    return control.changedSinceAccepted ? text.review.again : null;
   }
   return control.blocker.reason !== "missing_data"
     ? fitBlockerText(control.blocker)
