@@ -57,6 +57,7 @@ from seeband_core.model_interface import (
     UnavailableCurve,
     ValueRange,
 )
+from seeband_core.two_step_fit import WHOLE_FIT, StepOptions
 from seeband_core.verified_fit import SPB_FERMI_ENERGY_FLOOR_K, SPB_MASS_FLOOR_ME
 
 MODEL_ID = "skb"
@@ -73,12 +74,13 @@ GAP_EXPLORATION = Bounds(0.005, 20.0)
 # One band has no carriers across E_K, so a gap within a few k_B·T of the highest temperature
 # leaves out the bipolar conduction it must carry. Bipolar terms are negligible only above about
 # 6–10 k_B·T (Gibbs, Kim, Wang and Snyder, Appl. Phys. Lett. 106 (2015), doi:10.1063/1.4905922;
-# Pei et al., Energy Environ. Sci. 5, 7963 (2012), use SKB for n-PbTe,
-# E_K ≈ 0.3 eV, only below about 600 K). The flag uses the lower end, 6 k_B·T_max. It is a rough
-# guide: at 6 k_B·T two equal-mass parabolic bands lose most of S at η = −3 and under 2 % at η = 0
-# (physics review, PR 376), and the real minority gap can differ from E_K. The Kane dispersion
-# itself has no such limit, so the bounds of E_K stay a search range.
-BIPOLAR_GAP_THERMAL_ENERGIES = 6.0
+# Pei et al., Energy Environ. Sci. 5, 7963 (2012), use SKB for n-PbTe, E_K ≈ 0.3 eV, only below
+# about 600 K). The flag uses the upper end, 10 k_B·T_max (the project owner, 2026-12-12). It is a
+# rough guide: two equal-mass parabolic bands at 6 k_B·T lose most of S at η = −3 and under 2 % at
+# η = 0, and still 5 % at η = −3 at 10 k_B·T (physics review, PR 376); the real minority gap can
+# also differ from E_K. The Kane dispersion itself has no such limit, so the bounds of E_K stay a
+# search range.
+BIPOLAR_GAP_THERMAL_ENERGIES = 10.0
 GAP_BELOW_BIPOLAR_LIMIT = "kane_gap_below_bipolar_limit"
 _MODES: dict[str, tuple[str, tuple[Quantity, ...]]] = {
     "skb_s": ("spb_s", ("seebeck",)),
@@ -135,7 +137,7 @@ def _gap_spec() -> ParameterSpec:
 
 
 def gap_below_bipolar_limit(gap_ev: float, max_temperature_k: float) -> bool:
-    """Whether E_K is below 6 k_B·T_max, where the band across the gap would carry carriers."""
+    """Whether E_K is below 10 k_B·T_max, where the band across the gap would carry carriers."""
     return gap_ev * kane_band.KANE_GAP_K_PER_EV < BIPOLAR_GAP_THERMAL_ENERGIES * max_temperature_k
 
 
@@ -147,7 +149,7 @@ def bipolar_issue(mode_ids: tuple[str, ...], curve_kinds: tuple[CurveKind, ...])
         fit_modes=mode_ids,
         curve_kinds=curve_kinds,
         affects_fit=True,
-        explanation="E_K is below 6 k_B·T at the highest temperature. Carriers across the Kane "
+        explanation="E_K is below 10 k_B·T at the highest temperature. Carriers across the Kane "
         "gap, which the model leaves out, may then change S, ρ and R_H (bipolar conduction, "
         "#312). How much depends on doping: strongly in lightly doped samples, little in "
         "degenerate ones, and not at all if E_K is not the gap the minority carriers cross.",
@@ -266,7 +268,33 @@ class SkbModel:
         )
 
     def fit(self, request: FitRequest, on_iteration: IterationCallback | None = None) -> FitResult:
-        """One fit on fit-engine-v1; `on_iteration` hears of each iteration that lowers χ²."""
+        """One fit on fit-engine-v1; `on_iteration` hears of iterations as `EngineFit.run` says.
+        `band_parameters_from` "seebeck" fits S + ρ (+ R_H) in two steps
+        (`two_step_fit.fit_in_two_steps`)."""
+        if request.band_parameters_from == "seebeck":
+            from seeband_core import two_step_fit
+
+            fit_mode = self._mode(request.fit_mode, request.scattering)
+            if request.algorithm != ENGINE_ALGORITHM or not two_step_fit.two_step_mode(fit_mode.id):
+                raise ValueError(two_step_fit.TWO_STEP_REFUSAL)
+            joint = dataclasses.replace(request, band_parameters_from="joint")
+            return two_step_fit.fit_in_two_steps(
+                request,
+                fit_mode.id,
+                [spec.name for spec in fit_mode.parameters if spec.role == "fitted"],
+                self._fit_once,
+                lambda: self._fit_once(joint, on_iteration),
+                on_iteration,
+            )
+        return self._fit_once(request, on_iteration)
+
+    def _fit_once(
+        self,
+        request: FitRequest,
+        on_iteration: IterationCallback | None = None,
+        step: StepOptions = WHOLE_FIT,
+    ) -> FitResult:
+        """One fit, or one step of a two-step fit as `step` says (`two_step_fit.StepOptions`)."""
         if request.algorithm != ALGORITHM:
             raise ValueError("The single Kane band fits with fit-engine-v1 only")
         fit_mode = self._mode(request.fit_mode, request.scattering)
@@ -308,7 +336,7 @@ class SkbModel:
                 raise ValueError(f"Fit mode {fit_mode.id} needs {quantity} measurements")
         check_engine_options(request, fit_mode.quantities)
         data = {}
-        for q in fit_mode.quantities:
+        for q in fit_mode.quantities if step.quantities is None else step.quantities:
             m = request.measurements[q]
             order = np.argsort(m.temperature_k, kind="stable")
             data[q] = (
@@ -316,9 +344,9 @@ class SkbModel:
                 np.asarray(m.values, dtype=float)[order],
             )
         try:
-            return _SkbEngineFit(request, fit_mode, "acPh", start, free, bounds, data).run(
-                on_iteration
-            )
+            fit = _SkbEngineFit(request, fit_mode, "acPh", start, free, bounds, data)
+            step.apply(fit)
+            return fit.run(on_iteration)
         except CallbackFailed as failed:
             raise failed.error from None
 

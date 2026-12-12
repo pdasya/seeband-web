@@ -763,8 +763,8 @@ export const STRINGS = {
     algorithm: {
       unknown: "Unknown",
       provenance: (algorithm: string) => `Fitting method: ${algorithm}`,
-      bandsFromSeebeck:
-        "Two steps: m₂/m₁, Δ and E_F from S alone with both bands weighted alike (ionized impurities: B as started), then the other parameters with those held",
+      bandsFromSeebeck: (names: string) =>
+        `Two steps: ${names === "" ? "band parameters" : names} from S alone, assuming every band scatters alike (ionized impurities and held weights: as started or held), then the other parameters with those held`,
     },
     diagnostics: {
       title: "Numerical diagnostics",
@@ -991,7 +991,7 @@ export const STRINGS = {
       quick: "Quick pass",
       stages: {
         quick:
-          "the quick pass, on a few points of each curve, or a two-band run of a three-band fit",
+          "the quick pass, on a few points of each curve, a two-band run of a three-band fit, or the S step of a two-step fit",
         all: "on all points",
         final: "on all points, errors from the best curves",
         result: "the result",
@@ -1001,7 +1001,7 @@ export const STRINGS = {
     },
     iterationLog: {
       title: (count: number) => `Iteration log (${String(count)})`,
-      note: "Each row is an iteration of the start being refined: every one that set its stage's lowest χ² so far, and others up to 20 a second. χ² compares only within a stage: the quick pass fits a few points of each curve, and the final stage takes the errors from the best curves, so χ² jumps where a stage begins. It also rises where a start begins that is worse than an earlier one. For three bands, the quick pass also shows the two-band runs; their χ² compares only within one run and one of its stages, which the start label names.",
+      note: "Each row is an iteration of the start being refined: every one that set its stage's lowest χ² so far, and others up to 20 a second. χ² compares only within a stage: the quick pass fits a few points of each curve, and the final stage takes the errors from the best curves, so χ² jumps where a stage begins. It also rises where a start begins that is worse than an earlier one. For three bands, the quick pass also shows the two-band runs; their χ² compares only within one run and one of its stages, which the start label names. In a fit of S with ρ, the quick pass also shows the S step, on S alone.",
       columns: {
         iteration: "Iteration",
         chi2: "χ²",
@@ -1104,7 +1104,7 @@ export const STRINGS = {
       "known_issue.kane_parabolic_weight_unconfirmed":
         "The Kane band and the parabolic band are weighed by one constant b₂, as in DPB. This holds while the masses and E_K do not change with temperature. A physicist has not confirmed it.",
       "known_issue.kane_gap_below_bipolar_limit":
-        "E_K is below 6 k_BT at the highest temperature. Carriers across the gap, which the model leaves out, may change S, ρ and R_H, most in lightly doped samples.",
+        "E_K is below 10 k_BT at the highest temperature. Carriers across the gap, which the model leaves out, may change S, ρ and R_H, most in lightly doped samples.",
       "known_issue.three_band_near_coincident_edges":
         "All three bands are of one type, with edges closer than the energy of the highest temperature. Their masses, weights and any amplitude can trade off almost freely, so the data may not set them separately.",
     },
@@ -1473,8 +1473,29 @@ export const STRINGS = {
       "The uncertainty of the values is not assessed. “Estimated” means only that the fit gave no sign of a problem with a value, not that the data determine it.",
     engineUncertaintyNote:
       "± is one local standard error, conditional on the model, the stated errors and any held or bound parameters. Where solutions disagree, the range across them is shown instead, since one standard error would understate it. Neither is a confidence interval.",
-    engineTwoStepNote:
-      "m₂/m₁, Δ and E_F come from S alone, with both bands weighted alike; the other values and their ± take them as fixed.",
+    engineTwoStepList: (symbols: readonly string[]) =>
+      symbols.length > 1
+        ? `${symbols.slice(0, -1).join(", ")} and ${symbols.at(-1) ?? ""}`
+        : (symbols[0] ?? ""),
+    engineTwoStepNote: (
+      symbols: string,
+      count: number,
+      bands: number,
+      weights: "alike" | "started" | "held",
+    ) => {
+      const how =
+        bands < 2
+          ? ""
+          : {
+              alike: ", assuming every band scatters alike",
+              started: ", with the bands' channel factors as started",
+              held: ", with the held weights kept and the others alike",
+            }[weights];
+      return count === 1
+        ? `${symbols} comes from S alone${how}; the other values and their ± take it as fixed.`
+        : `${symbols} come from S alone${how}; the other values and their ± take them as fixed.`;
+    },
+    engineTwoStepBands: "The band parameters",
     engineIncompleteNote:
       "The time budget left some starts or minima unrefined, so a better solution may exist, and no value is shown as better than weakly determined.",
     // What the shared fit engine reports: the quality of the fit and the other solutions it found.

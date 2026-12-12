@@ -1,4 +1,4 @@
-"""`band_parameters_from`: explicit DPB S + ρ with the bands from S alone, as desktop SeeBand."""
+"""`band_parameters_from`: S + ρ with the bands from S alone, as desktop SeeBand."""
 
 import json
 from collections.abc import Iterator
@@ -77,5 +77,55 @@ def test_bands_from_s_is_refused_outside_explicit_dpb_s_rho(client: TestClient) 
     body = _body(client) | {"algorithm": "verified-sequential-v2"}
     for name in ("starts", "budget_s"):
         body.pop(name)
+    response = client.post("/api/fit", json=body)
+    assert response.status_code == 422, response.text
+
+
+def test_spb_s_rho_takes_e_f_from_s(client: TestClient) -> None:
+    spb = {
+        "model": "spb",
+        "fit_mode": "spb_s_rho",
+        "scattering": "acPh",
+        "min_temperature_k": 300.0,
+        "max_temperature_k": 700.0,
+    }
+    truth = {"band_mass": -1.0, "fermi_energy": -800.0, "A": 3e4, "C": 1.0, "F": 1000.0}
+    curves = client.post(
+        "/api/calc", json=spb | {"parameters": truth, "points": 9, "kind": "measured"}
+    )
+    assert curves.status_code == 200, curves.text
+    found = curves.json()
+    t = found["temperature_k"]
+    rho = [v * 1.2 for v in found["curves"]["resistivity_ohm_m"]]
+    body = spb | {
+        "measurements": {
+            "seebeck": {"temperature_k": t, "values": found["curves"]["seebeck_v_per_k"]},
+            "resistivity": {"temperature_k": t, "values": rho},
+        },
+        "algorithm": "fit-engine-v1",
+        "start": truth | {"fermi_energy": -500.0},
+        "bounds": {
+            "fermi_energy": {"lower": -38000.0, "upper": -1.0},
+            "A": {"lower": 100.0, "upper": 1e7},
+        },
+        "starts": 2,
+        "budget_s": 30.0,
+        "band_parameters_from": "seebeck",
+    }
+    response = client.post("/api/fit", json=body)
+    assert response.status_code == 200, response.text
+    events = [
+        json.loads(line[6:]) for line in response.text.splitlines() if line.startswith("data: ")
+    ]
+    result = events[-1]["result"]
+    assert result["diagnostics"]["engine"]["band_parameters_from"] == "seebeck"
+    assert result["diagnostics"]["engine"]["conditional_on"] == ["fermi_energy"]
+    assert result["parameters"]["fermi_energy"] == pytest.approx(-800.0, abs=0.01)
+    assert result["parameters"]["A"] == pytest.approx(3e4 / 1.2, rel=1e-4)
+
+
+def test_bands_from_s_is_refused_for_s_only(client: TestClient) -> None:
+    body = _body(client) | {"fit_mode": "dpb_s"}
+    body["measurements"].pop("resistivity")
     response = client.post("/api/fit", json=body)
     assert response.status_code == 422, response.text

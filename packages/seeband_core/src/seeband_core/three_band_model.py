@@ -29,6 +29,7 @@ researcher can widen them. S-only holds it at the researcher's value, default 1.
 three-channel Boltzmann check (TDD §11) is in `tests/test_three_band_ionized.py`.
 """
 
+import dataclasses
 from collections import OrderedDict
 from collections.abc import Mapping
 from itertools import permutations
@@ -80,6 +81,7 @@ from seeband_core.model_scales import (
     BOLTZMANN_EV_PER_K,
     ENERGY_DISPLAY_UNIT,
 )
+from seeband_core.two_step_fit import WHOLE_FIT, StepOptions
 
 MODEL_ID = "tpb"
 ALGORITHM: FitAlgorithm = ENGINE_ALGORITHM
@@ -477,10 +479,38 @@ class ThreeBandModel:
         )
 
     def fit(self, request: FitRequest, on_iteration: IterationCallback | None = None) -> FitResult:
-        """One fit on fit-engine-v1; `on_iteration` hears of iterations as `EngineFit.run` says."""
+        """One fit on fit-engine-v1; `on_iteration` hears of iterations as `EngineFit.run` says.
+        `band_parameters_from` "seebeck" fits S + ρ (+ R_H) in two steps
+        (`two_step_fit.fit_in_two_steps`)."""
+        if request.band_parameters_from == "seebeck":
+            from seeband_core import two_step_fit
+
+            fit_mode, scattering = self._mode(request.fit_mode, request.scattering)
+            if request.algorithm != ENGINE_ALGORITHM or not two_step_fit.two_step_mode(fit_mode.id):
+                raise ValueError(two_step_fit.TWO_STEP_REFUSAL)
+            joint = dataclasses.replace(request, band_parameters_from="joint")
+            return two_step_fit.fit_in_two_steps(
+                request,
+                fit_mode.id,
+                [
+                    spec.name
+                    for spec in fit_mode.parameters_for(scattering)
+                    if spec.role == "fitted"
+                ],
+                self._fit_once,
+                lambda: self._fit_once(joint, on_iteration),
+                on_iteration,
+            )
+        return self._fit_once(request, on_iteration)
+
+    def _fit_once(
+        self,
+        request: FitRequest,
+        on_iteration: IterationCallback | None = None,
+        step: StepOptions = WHOLE_FIT,
+    ) -> FitResult:
+        """One fit, or one step of a two-step fit as `step` says (`two_step_fit.StepOptions`)."""
         fit_mode, scattering = self._mode(request.fit_mode, request.scattering)
-        if request.band_parameters_from != "joint":
-            raise ValueError("Band parameters from S alone need an explicit DPB fit")
         active = {spec.name: spec for spec in fit_mode.parameters_for(scattering)}
         start = dict(request.start)
         missing = [name for name in active if name not in start]
@@ -519,13 +549,13 @@ class ThreeBandModel:
                 np.asarray(request.measurements[q].temperature_k, dtype=float),
                 np.asarray(request.measurements[q].values, dtype=float),
             )
-            for q in fit_mode.quantities
+            for q in (fit_mode.quantities if step.quantities is None else step.quantities)
         }
         composition_from(request.band_structure, start)  # Check the structure before solving.
         try:
-            return _EngineFit(request, fit_mode, scattering, start, free, bounds, data).run(
-                on_iteration
-            )
+            fit = _EngineFit(request, fit_mode, scattering, start, free, bounds, data)
+            step.apply(fit)
+            return fit.run(on_iteration)
         except CallbackFailed as failed:
             raise failed.error from None
 

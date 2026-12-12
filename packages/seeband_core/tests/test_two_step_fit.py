@@ -1,4 +1,5 @@
-"""Explicit DPB S + ρ (+ R_H) in two steps, as desktop SeeBand: bands from S, the rest after."""
+"""Explicit DPB S + ρ (+ R_H) in two steps, as desktop SeeBand: bands from S, the rest after.
+The other models: `test_two_step_all_models.py`."""
 
 import dataclasses
 
@@ -13,6 +14,7 @@ from seeband_core.model_interface import (
     FitRequest,
     Measurement,
 )
+from seeband_core.two_step_fit import StepOptions
 
 T = np.linspace(300.0, 700.0, 9)
 VB_CB = ExplicitBands("vb_cb")
@@ -91,7 +93,7 @@ def test_the_bands_are_the_s_fit_at_the_start_values_of_the_others():
             budget_s=18.0,
         ),
         fit_mode,
-        quantities=("seebeck",),
+        step=StepOptions(quantities=("seebeck",)),
     )
     for name in BAND:
         assert result.parameters[name] == pytest.approx(s_alone.parameters[name], rel=1e-6), name
@@ -133,7 +135,7 @@ def test_a_held_weight_keeps_its_value_in_the_s_step():
             budget_s=18.0,
         ),
         fit_mode,
-        quantities=("seebeck",),
+        step=StepOptions(quantities=("seebeck",)),
     )
     for name in BAND:
         assert result.parameters[name] == pytest.approx(s_alone.parameters[name], rel=1e-6), name
@@ -264,14 +266,13 @@ def test_other_dpb_fits_refuse_bands_from_s(changes):
         registry.get("dpb").fit(request)
 
 
-def test_spb_refuses_bands_from_s():
+def test_spb_on_the_verified_fit_refuses_bands_from_s():
     request = FitRequest(
         "spb_s_rho",
         {k: v for k, v in _data("dpb_s_rho").items()},
         {"band_mass": -1.0, "fermi_energy": -300.0, "A": 3e4, "F": 1000.0},
         {"fermi_energy": Bounds(-3000.0, 3000.0), "A": Bounds(1.0, 1e7)},
         "acPh",
-        algorithm="fit-engine-v1",
         band_parameters_from="seebeck",
     )
     with pytest.raises(ValueError, match="S alone"):

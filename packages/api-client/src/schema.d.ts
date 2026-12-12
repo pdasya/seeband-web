@@ -811,7 +811,7 @@ export interface components {
          *     its standard error, which `parameter_errors` then leaves out. `profiles` gives, for each band
          *     offset that is not fully identified, the range of values the data allow (`ProfileRange`).
          *     `band_parameters_from` "seebeck" says the band parameters came from S, in a two-step fit: an
-         *     S step (band parameters free, both bands scattering alike) and then a step on all of the
+         *     S step (band parameters free, every band scattering alike) and then a step on all of the
          *     mode's quantities (the others free, the band parameters held). `seebeck_step` is the S step's
          *     report and `profiles` its band-offset profiles, conditional on equal scattering; χ²,
          *     alternatives and errors here are the second step's, conditional on the band parameters named
@@ -1043,11 +1043,15 @@ export interface components {
          *     residual runs per quantity, the start counts, other minima within the stated Δχ², and for each
          *     band offset that is not fully identified the range of values within that Δχ² from its χ²
          *     profile, which takes up to 20 s more of the budget. `band_parameters_from` `seebeck` fits an
-         *     explicit DPB S + ρ or S + ρ + R_H on the engine in two steps, in desktop SeeBand's order: S
-         *     alone sets m₂/m₁, the band offset and E_F with both bands scattering alike (B = G = 1, C = D;
-         *     ionized impurities keep the start's B), and their statuses, errors and profiles come from that
-         *     step; then all quantities set the rest with those held; `joint`, the default, fits every
-         *     quantity at once, and is the only choice for other fits. Other
+         *     S + ρ or S + ρ + R_H on the engine in two steps, in desktop SeeBand's order: S alone sets the
+         *     band parameters with every band scattering alike, and their statuses, errors and profiles come
+         *     from that step; then all quantities set the rest with those held. The band parameters are E_F
+         *     (SPB), m₂/m₁, the band offset and E_F (explicit DPB, with B = G = 1 and C = D in the S step),
+         *     E_F, the band offsets and mass ratios (TPB, with bᵢ = 1 and equal rᵢ), E_F and the Kane gap
+         *     (SKB), and E_F, the offset, the mass ratio and the Kane gap (Kane + parabolic, with b₂ = 1);
+         *     ionized impurities keep the start's weights, and held weights keep their value. Band masses
+         *     that only set n come from R_H. `joint`, the default, fits every quantity at once, and is the
+         *     only choice for other fits (S-only, legacy DPB, other algorithms). Other
          *     algorithms take none of these but `measured_points`. A fit on the engine has no stability
          *     diagnostics.
          * @example {

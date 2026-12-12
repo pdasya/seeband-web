@@ -45,8 +45,10 @@ import {
   engineReport,
   fitChi2,
   fitInterpolated,
+  twoStepNote,
   uncertainties,
 } from "@/model/engineSummary";
+import { compositionBands, isComposition } from "@/model/composition";
 import { unitSummary } from "@/model/runRecord";
 import {
   fitModeOf,
@@ -58,7 +60,12 @@ import { useExport } from "@/model/useExport";
 import { ReportCharts, ReportHeader, useReport } from "@/pages/Report";
 import { RunComparison } from "@/pages/RunComparison";
 import { useResultCurves, type LiveCalc } from "@/model/useLiveCurves";
-import { QUANTITIES, useSessionStore, type ChartTab } from "@/session/store";
+import {
+  QUANTITIES,
+  useSessionStore,
+  type ChartTab,
+  type Selection,
+} from "@/session/store";
 import { PageHeading, Panel } from "@/shell/layout";
 import { StatusBadge } from "@/shell/StatusBadge";
 import { TemperatureInformation } from "@/model/TemperatureInformation";
@@ -637,19 +644,27 @@ export function ResultsPage() {
             {/* Beside the statuses it qualifies, rather than after the graphs. */}
             {hasFittedValues(fit) && (
               <p className="m-0 mt-3 text-xs text-muted-foreground">
-                {engine === null
-                  ? text.uncertaintyNote
-                  : [
+                {engine === null ? (
+                  text.uncertaintyNote
+                ) : (
+                  <Subscripted
+                    text={[
                       text.engineUncertaintyNote,
-                      engine.band_parameters_from === "seebeck"
-                        ? text.engineTwoStepNote
-                        : null,
+                      twoStepNote(
+                        engine,
+                        rows,
+                        bandCount(selection),
+                        scattering,
+                        fit.status === "done" ? (fit.result.held ?? []) : [],
+                      ),
                       engine.multistart_incomplete === true
                         ? text.engineIncompleteNote
                         : null,
                     ]
                       .filter((note) => note !== null)
                       .join(" ")}
+                  />
+                )}
               </p>
             )}
             <TemperatureInformation fit={fit} />
@@ -727,4 +742,10 @@ export function ResultsPage() {
       )}
     </div>
   );
+}
+
+/** The bands of the model chosen. */
+function bandCount(selection: Selection): number {
+  if (selection.model === "spb" || selection.model === "skb") return 1;
+  return isComposition(selection) ? compositionBands(selection).length : 2;
 }
