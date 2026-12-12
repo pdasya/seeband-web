@@ -276,7 +276,10 @@ def fit_in_two_steps(
         candidates += [
             a.parameters
             for a in s_engine.alternatives
-            if a.status == "converged"
+            # A refined minimum: a coarse witness (`not_refined`) or a point the budget cut is not
+            # one. `stalled` and `not_determined` are kept: a one-band minimum is flat along the
+            # band out of reach, which the refit at a chosen minimum reports.
+            if a.status not in ("not_refined", "budget_reached")
             and all(n in a.parameters for n in band)
             and _another_band_solution(a.parameters, s_result.parameters, band, t_max)
         ][: TIE_CANDIDATES - 1]
