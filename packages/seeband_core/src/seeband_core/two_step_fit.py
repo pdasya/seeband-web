@@ -15,6 +15,12 @@ Ionized impurities keep their started channel factors instead, so their band par
 conditional on those, as in the S-only mode; equal impurities in isotropic valleys would mean
 bᵢ = Mᵢ² (#247), which a physicist has yet to choose for this step. Weights the user holds keep
 their value in both steps, and a held crossover sets the others of its group.
+
+Where S cannot tell band solutions apart, the S step's alternatives (its other minima within the
+engine's Δχ² window), the second step runs from the best and up to `TIE_CANDIDATES` − 1 of them,
+and ρ (and R_H) choose by the χ² of every quantity (project owner, 2026-12-12): on n-PbTe, S fits
+a band overlap with a heavy valence band and the one-band solution about equally, and only ρ and
+R_H separate them. Where S separates them by more than the window, S alone decides.
 """
 
 import time
@@ -97,6 +103,12 @@ SEEBECK_STEP_SHARE = 0.3
 _MISSED_MINIMUM = "The scan of a band offset found a lower χ²"
 # Where the time budget left the band offsets' ranges unscanned or cut short.
 _PROFILES_MISSING = "The time budget cut the scan of the band offsets' ranges short"
+# How many of the S step's equally good band solutions the second step tries (`fit_in_two_steps`).
+TIE_CANDIDATES = 3
+# Said where ρ (and R_H) chose the bands among S solutions S could not tell apart.
+_TIE_CHOSEN = (
+    "S fits several band solutions equally well; ρ and R_H chose one of them, not the best of S"
+)
 # Worse statuses first: a two-step fit has the worse of its steps' statuses.
 _STATUS_ORDER = (
     "failed",
@@ -236,29 +248,71 @@ def fit_in_two_steps(
     )
     if s_result.status in ("failed", "stopped"):
         return _two_step_result(request, s_result, None, band)
-    values |= {n: float(s_result.parameters[n]) for n in band}
 
     def left(keep: float = 0.0) -> float:
         return max(budget - keep - (time.monotonic() - began), 1e-3)
 
-    other_request = replace(
-        request,
-        start=values,
-        held=frozenset(request.held | set(band)),
-        bounds={n: b for n, b in request.bounds.items() if n not in band},
-        budget_s=left(reserve),
-        band_parameters_from="joint",
-    )
-    other = step_fit(other_request, relay(None, (counted[0], time.monotonic() - began)), WHOLE_FIT)
-    profiles = None
-    notes: list[str] = []
     s_engine = None if s_result.diagnostics is None else s_result.diagnostics.engine
+    # S sets the bands; where S cannot tell band solutions apart (the S step's alternatives, within
+    # its Δχ² window), the second step runs from each of the best few and ρ (and R_H) choose by
+    # the χ² of every quantity.
+    candidates: list[Mapping[str, float]] = [s_result.parameters]
+    if s_engine is not None:
+        candidates += [
+            a.parameters for a in s_engine.alternatives if all(n in a.parameters for n in band)
+        ][: TIE_CANDIDATES - 1]
+    other: FitResult | None = None
+    chosen = 0
+    for i, candidate in enumerate(candidates):
+        tried = values | {n: float(candidate[n]) for n in band}
+        attempt = step_fit(
+            replace(
+                request,
+                start=tried,
+                held=frozenset(request.held | set(band)),
+                bounds={n: b for n, b in request.bounds.items() if n not in band},
+                budget_s=left(reserve) / (len(candidates) - i),
+                band_parameters_from="joint",
+            ),
+            relay(None if i == 0 else f"S tie {i + 1}:", (counted[0], time.monotonic() - began)),
+            WHOLE_FIT,
+        )
+        if other is None or _total_chi2(attempt) < _total_chi2(other):
+            other, chosen = attempt, i
+    assert other is not None
+    notes: list[str] = []
+    if chosen > 0:
+        # The S step's own result at the chosen minimum: its status, errors and alternatives.
+        s_result = step_fit(
+            replace(
+                s_request,
+                start=dict(s_request.start) | {n: float(candidates[chosen][n]) for n in band},
+                starts=0,
+                budget_s=max(left(reserve), 1e-3),
+            ),
+            None,
+            StepOptions(quantities=("seebeck",), subsets=False, profiles=False),
+        )
+        # The second step was fitted at the chosen minimum itself: its band values are the result,
+        # and the refit gives their statuses and errors.
+        s_result = replace(
+            s_result,
+            parameters=dict(s_result.parameters) | {n: float(candidates[chosen][n]) for n in band},
+        )
+        s_engine = None if s_result.diagnostics is None else s_result.diagnostics.engine
+        notes.append(_TIE_CHOSEN)
+    values |= {n: float(s_result.parameters[n]) for n in band}
+    profiles = None
     if other.status not in ("failed", "stopped") and offsets and s_engine is not None:
         # The profiles, from a refit of S at the S step's solution with its other minima as starts,
         # so that they enter the ranges: it starts at that minimum, so it ends there within the
         # engine's tolerance, and only its profiles are used. Silent, as its updates would draw
         # the S step's curves over the result.
-        alternatives = tuple(dict(a.parameters) for a in s_engine.alternatives)
+        # Where ρ chose another S minimum, the S minima it passed over are not starts here: the
+        # refit would return to the best of S.
+        alternatives = (
+            tuple(dict(a.parameters) for a in s_engine.alternatives) if chosen == 0 else ()
+        )
         profiled = step_fit(
             replace(
                 s_request,
@@ -284,6 +338,14 @@ def fit_in_two_steps(
             ):
                 notes.append(_MISSED_MINIMUM + " than the fit: a better minimum exists")
     return _two_step_result(request, s_result, other, band, profiles, notes)
+
+
+def _total_chi2(result: FitResult) -> float:
+    """A second step's χ² of every quantity, inf where it has none (failed, stopped)."""
+    if result.status in ("failed", "stopped") or result.diagnostics is None:
+        return float("inf")
+    engine = result.diagnostics.engine
+    return float("inf") if engine is None else float(engine.chi2)
 
 
 def _only_seebeck[V](mapping: Mapping[Quantity, V] | None) -> dict[Quantity, V] | None:

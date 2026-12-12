@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Two-band fits (explicit DPB with E_F, Kane + parabolic) now also start from
+  each band alone, and TPB from band 1 alone besides its two-band subsets, so a
+  fit can always reach the one-band basin instead of ending in a band overlap
+  with m₂/m₁ at its bound. In two-step fits, where S fits several band solutions
+  equally well (within the fit's Δχ² window), ρ and R_H choose among the best
+  three by the χ² of every quantity, and the result says so (project owner,
+  2026-12-12). No formula, bound or datum changes; a negative gap stays allowed.
+  On 36 n-PbTe/PbSe Kane + parabolic fits χ²/ν fell on 6, rose on none.
 - Engine fits now add cautions that a converged status cannot give: a quantity
   with one or two points, which the fit matches exactly (`few_points_<q>`); on a
   converged result, a quantity the model misses systematically, with χ² per
