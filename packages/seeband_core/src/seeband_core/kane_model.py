@@ -75,10 +75,13 @@ GAP_EXPLORATION = Bounds(0.005, 20.0)
 # leaves out the bipolar conduction it must carry. Bipolar terms are negligible only above about
 # 6–10 k_B·T (Gibbs, Kim, Wang and Snyder, Appl. Phys. Lett. 106 (2015), doi:10.1063/1.4905922;
 # Pei et al., Energy Environ. Sci. 5, 7963 (2012), use SKB for n-PbTe, E_K ≈ 0.3 eV, only below
-# about 600 K). The flag uses the lower end, 6 k_B·T_max (the project owner, 2026-12-12; 10 k_B·T
-# flagged every n-PbTe/PbSe fit held at its literature gap of 0.30–0.36 eV, 2026-12-13). It is a
-# rough guide: two equal-mass parabolic bands at 6 k_B·T lose most of S at η = −3 and under 2 % at
-# η = 0, and still 5 % at η = −3 at 10 k_B·T (physics review, PR 376); the real minority gap can
+# about 600 K). The flag uses the lower end, 6 k_B·T_max (the project owner, 2026-12-12 and
+# 2026-12-13): two equal-mass parabolic bands at 6 k_B·T lose under 2 % of S at η ≥ 0 (degenerate
+# samples, where SKB is used), but 7 % at η = −1, 25 % with a minority band four times heavier,
+# and all of S at η = −3, midgap (physics reviews, PRs 376 and 386). A lightly doped sample at
+# 6–10 k_B·T_max is therefore not flagged although carriers across the gap can matter; the data
+# check `data_suggest_bipolar` covers part of that case. At 10 k_B·T every n-PbTe/PbSe fit held
+# at a literature gap of 0.30–0.36 eV was flagged. It is a rough guide: the real minority gap can
 # also differ from E_K. The Kane dispersion itself has no such limit, so the bounds of E_K stay a
 # search range.
 BIPOLAR_GAP_THERMAL_ENERGIES = 6.0

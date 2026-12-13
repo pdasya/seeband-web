@@ -511,8 +511,10 @@ bounds are a search range. The limit is the single band: it has no carriers
 across the gap, and they matter once $E_K$ is within about 6–10 $k_BT$
 ([Gibbs et al., Appl. Phys. Lett. 106 (2015)](https://doi.org/10.1063/1.4905922);
 [Pei et al.](https://doi.org/10.1039/c2ee21536e) use SKB for n-PbTe only below
-about 600 K); the flag takes the lower end (10 $k_BT$ flagged every n-PbTe and PbSe
-fit held at a literature gap of 0.30–0.36 eV up to 600 K; 0.30 eV is still flagged above 580 K). A curve or fit with $E_K<6\,k_BT_{\max}$, at the highest
+about 600 K); the flag takes the lower end. At 6 $k_BT$ carriers across the gap change S by under
+2 % in a degenerate sample ($\eta \ge 0$), where a single Kane band is used, but by 7–25 % at
+$\eta = -1$, so a lightly doped sample between 6 and 10 $k_BT_{\max}$ is not flagged although they
+can matter. A gap of 0.30 eV is flagged above 580 K. A curve or fit with $E_K<6\,k_BT_{\max}$, at the highest
 temperature of the curve or of the fitted data, carries the known issue
 `kane_gap_below_bipolar_limit`, in SKB and in Kane and parabolic bands, or
 `kane_gap_fitted_below_bipolar_limit` where the fit set $E_K$: a lower $E_K$

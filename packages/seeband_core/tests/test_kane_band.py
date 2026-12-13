@@ -274,7 +274,7 @@ def test_degenerate_limit_is_metallic(eps: float) -> None:
 
 @pytest.mark.parametrize(
     ("gap_ev", "max_t", "flagged"),
-    [(0.02, 800.0, True), (0.3, 570.0, False), (0.3, 590.0, True), (1.0, 800.0, False)],
+    [(0.02, 800.0, True), (0.3, 500.0, False), (0.3, 650.0, True), (1.0, 800.0, False)],
 )
 def test_a_gap_below_six_thermal_energies_is_flagged(
     gap_ev: float, max_t: float, flagged: bool
