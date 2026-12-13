@@ -49,9 +49,11 @@ export function isValidCarrierDensity(selection: Selection): boolean {
 }
 
 /**
- * The held parameters a fit sends. Explicit DPB holds m₁ in S and S + ρ, where nothing measured
- * depends on it, and fits it by default in S + ρ + R_H, where it sets n and so the size of R_H
- * (project owner, 2026-12-13); the padlock holds it there (`fitAbsoluteMass` false).
+ * The held parameters a fit sends. Explicit DPB holds m₁ in S and S + ρ. In S + ρ + R_H, with E_F
+ * as the parameter (explicit_fermi_v1), m₁ moves neither S nor ρ, only n and so R_H, and is
+ * fitted by default (project owner, 2026-12-13); the padlock holds it (`fitAbsoluteMass` false).
+ * An archived fixed-density session (explicit_density_v1), where m₁ also moves μ(T) and so S and
+ * ρ, keeps it held unless released (`fitAbsoluteMass` true), as before.
  */
 export function heldForFit(
   selection: Pick<
@@ -63,7 +65,9 @@ export function heldForFit(
   return isExplicitDpb(selection) &&
     !(
       selection.fitMode === "dpb_s_rho_rh" &&
-      selection.fitAbsoluteMass !== false
+      (selection.parameterization === "explicit_fermi_v1"
+        ? selection.fitAbsoluteMass !== false
+        : selection.fitAbsoluteMass === true)
     )
     ? [...new Set([...held, "m1"])].sort()
     : [...held];

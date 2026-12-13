@@ -14,6 +14,7 @@ const selection: Selection = {
   bandConfiguration: "cb_cb",
   netElectronDensityPerM3: 2e24,
 };
+const fixedDensity = selection;
 test("explicit request identity includes configuration and signed SI density", () => {
   expect(explicitDpbInputs(selection)).toEqual({
     parameterization: "explicit_density_v1",
@@ -22,7 +23,17 @@ test("explicit request identity includes configuration and signed SI density", (
   });
   expect(explicitDpbInputs({ ...selection, model: "spb" })).toEqual({});
 });
+test("fixed-density sessions hold absolute mass unless released", () => {
+  const hall = { ...selection, fitMode: "dpb_s_rho_rh" };
+  expect(heldForFit(hall, [])).toEqual(["m1"]);
+  expect(heldForFit({ ...hall, fitAbsoluteMass: true }, [])).toEqual([]);
+});
+
 test("absolute mass is held without R_H and fitted by default with it", () => {
+  const selection = {
+    ...fixedDensity,
+    parameterization: "explicit_fermi_v1" as const,
+  };
   expect(heldForFit(selection, [])).toEqual(["m1"]);
   expect(
     heldForFit({ ...selection, fitAbsoluteMass: true }, ["mass_ratio"]),

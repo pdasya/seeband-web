@@ -363,9 +363,11 @@ export function ParametersPanel() {
                         parameter.name,
                       ),
                       onChange: (next) => {
+                        // Only S + ρ + R_H fits m₁; S and S + ρ always hold it.
                         if (
                           selection.parameterization !== undefined &&
-                          parameter.name === "m1"
+                          parameter.name === "m1" &&
+                          mode.id === "dpb_s_rho_rh"
                         )
                           setSelection({ fitAbsoluteMass: !next });
                         setHeld(
