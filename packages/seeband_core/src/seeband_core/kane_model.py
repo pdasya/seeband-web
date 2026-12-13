@@ -75,12 +75,13 @@ GAP_EXPLORATION = Bounds(0.005, 20.0)
 # leaves out the bipolar conduction it must carry. Bipolar terms are negligible only above about
 # 6–10 k_B·T (Gibbs, Kim, Wang and Snyder, Appl. Phys. Lett. 106 (2015), doi:10.1063/1.4905922;
 # Pei et al., Energy Environ. Sci. 5, 7963 (2012), use SKB for n-PbTe, E_K ≈ 0.3 eV, only below
-# about 600 K). The flag uses the upper end, 10 k_B·T_max (the project owner, 2026-12-12). It is a
+# about 600 K). The flag uses the lower end, 6 k_B·T_max (the project owner, 2026-12-12; 10 k_B·T
+# flagged every n-PbTe/PbSe fit held at its literature gap of 0.30–0.36 eV, 2026-12-13). It is a
 # rough guide: two equal-mass parabolic bands at 6 k_B·T lose most of S at η = −3 and under 2 % at
 # η = 0, and still 5 % at η = −3 at 10 k_B·T (physics review, PR 376); the real minority gap can
 # also differ from E_K. The Kane dispersion itself has no such limit, so the bounds of E_K stay a
 # search range.
-BIPOLAR_GAP_THERMAL_ENERGIES = 10.0
+BIPOLAR_GAP_THERMAL_ENERGIES = 6.0
 GAP_BELOW_BIPOLAR_LIMIT = "kane_gap_below_bipolar_limit"
 # The same, where the fit set E_K: a lower E_K steepens S(T) and r_H(T), so a free gap can
 # take up a mass or gap that rises with temperature, which the model holds fixed, and the fitted
@@ -143,7 +144,7 @@ def _gap_spec() -> ParameterSpec:
 
 
 def gap_below_bipolar_limit(gap_ev: float, max_temperature_k: float) -> bool:
-    """Whether E_K is below 10 k_B·T_max, where the band across the gap would carry carriers."""
+    """Whether E_K is below 6 k_B·T_max, where the band across the gap would carry carriers."""
     return gap_ev * kane_band.KANE_GAP_K_PER_EV < BIPOLAR_GAP_THERMAL_ENERGIES * max_temperature_k
 
 
@@ -155,7 +156,7 @@ def bipolar_issue(mode_ids: tuple[str, ...], curve_kinds: tuple[CurveKind, ...])
         fit_modes=mode_ids,
         curve_kinds=curve_kinds,
         affects_fit=True,
-        explanation="E_K is below 10 k_B·T at the highest temperature. Carriers across the Kane "
+        explanation="E_K is below 6 k_B·T at the highest temperature. Carriers across the Kane "
         "gap, which the model leaves out, may then change S, ρ and R_H (bipolar conduction, "
         "#312). How much depends on doping: strongly in lightly doped samples, little in "
         "degenerate ones, and not at all if E_K is not the gap the minority carriers cross.",
@@ -172,7 +173,7 @@ def fitted_bipolar_issue(
         fit_modes=mode_ids,
         curve_kinds=curve_kinds,
         affects_fit=True,
-        explanation="The fit set E_K below 10 k_B·T at the highest temperature. A free E_K there "
+        explanation="The fit set E_K below 6 k_B·T at the highest temperature. A free E_K there "
         "can take up a mass or gap that changes with temperature, which the model holds fixed, so "
         "the fitted value need not be the real gap; carriers across the gap are left out too.",
     )

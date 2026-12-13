@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- The Kane gap cautions `kane_gap_below_bipolar_limit` and
+  `kane_gap_fitted_below_bipolar_limit` now fire below 6 k_B·T_max instead of
+  10, the lower end of the 6–10 k_B·T range (Gibbs et al. 2015) and the
+  project owner's original choice. At 10 they flagged every n-PbTe and PbSe fit
+  held at a literature gap of 0.30–0.36 eV; on the 20 test samples a gap held
+  at 0.35–0.36 eV is no longer flagged, 0.30 eV still is on the 14 measured up
+  to about 600 K (5.8 k_B·T), and every fitted gap of 0.02–0.23 eV still is.
+  No formula, bound or fitted number changes.
 - E_F and the band offsets of explicit DPB, TPB and Kane + parabolic are
   bounded to ±3 eV (about ±34813 K) by default, for the slider, the bounds
   dialog and a fit alike (D36, project owner, 2026-12-12). This narrows E_F

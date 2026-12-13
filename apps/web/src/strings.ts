@@ -1164,9 +1164,9 @@ export const STRINGS = {
       "known_issue.kane_parabolic_weight_unconfirmed":
         "The Kane band and the parabolic band are weighed by one constant b₂, as in DPB. This holds while the masses and E_K do not change with temperature. A physicist has not confirmed it.",
       "known_issue.kane_gap_below_bipolar_limit":
-        "E_K is below 10 k_BT at the highest temperature. Carriers across the gap, which the model leaves out, may change S, ρ and R_H, most in lightly doped samples.",
+        "E_K is below 6 k_BT at the highest temperature. Carriers across the gap, which the model leaves out, may change S, ρ and R_H, most in lightly doped samples.",
       "known_issue.kane_gap_fitted_below_bipolar_limit":
-        "The fitted E_K is below 10 k_BT at the highest temperature. A free E_K here can stand in for a mass or gap that changes with temperature, so it may not be the real gap.",
+        "The fitted E_K is below 6 k_BT at the highest temperature. A free E_K here can stand in for a mass or gap that changes with temperature, so it may not be the real gap.",
       "known_issue.few_points_seebeck":
         "S has only one or two points. The fit can match them exactly, so they do not test the model and its uncertainties rest on them.",
       "known_issue.few_points_resistivity":
