@@ -129,7 +129,7 @@ export const STRINGS = {
     },
     data: {
       title: "Your data",
-      text: "Calculations run on our server, so your measurements are sent to it. The server uses them only for the calculation you ask for and does not save them. Its logs record the route, status and duration of each request, not your data.",
+      text: "Calculations run on our server, so your measurements are sent to it. The server uses them only for the calculation you ask for and does not save them. Its logs record the route, status and duration of each request, not your data. Your browser keeps the session in its tab, so that it survives a move to these pages and back, until you close the tab.",
     },
     status: {
       title: "Status",
