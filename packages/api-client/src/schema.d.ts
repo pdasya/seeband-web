@@ -543,8 +543,8 @@ export interface components {
          *       },
          *       "rmse": {
          *         "seebeck": {
-         *           "unit": "uV/K",
-         *           "value": 3.395
+         *           "unit": "%",
+         *           "value": 2.799
          *         }
          *       },
          *       "temperature_k": [

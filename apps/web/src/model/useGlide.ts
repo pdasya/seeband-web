@@ -69,6 +69,14 @@ export function useFitMotion({ tail: withTail }: { tail: boolean }): boolean {
 }
 
 /**
+ * Whether the charts glide from one answer to the next: always, as a slider drag gets an answer only
+ * every few hundred milliseconds and a fit one at each iteration, but never with reduced motion.
+ */
+export function useChartMotion(): boolean {
+  return !useReducedMotion();
+}
+
+/**
  * `target`, reached by a glide from what was shown while `moving`, and at once otherwise. `mix`
  * returns null where the two cannot blend, and the target then shows at once.
  */

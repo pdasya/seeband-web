@@ -46,7 +46,7 @@ def test_hall_exception_preserves_other_quantities_and_temperatures(monkeypatch)
 def test_zero_observation_only_invalidates_its_rmse():
     measurements = {
         "resistivity": Measurement(np.array([200.0]), np.array([0.0])),
-        "seebeck": Measurement(np.array([200.0]), np.array([0.0])),
+        "seebeck": Measurement(np.array([200.0]), np.array([1e-4])),
     }
     answer = _to_response(calculate("dpb", request(), measurements, 50))
     assert answer.rmse["resistivity"].value is None
@@ -78,7 +78,7 @@ def test_rmse_failure_is_separate_from_curves(monkeypatch, failure):
     monkeypatch.setattr(verified_fit, "evaluate", fail_only_measured_hall)
     measurements = {
         "hall": Measurement(np.array([150.0, 250.0]), np.array([1e-9, 1e-9])),
-        "seebeck": Measurement(np.array([200.0]), np.array([0.0])),
+        "seebeck": Measurement(np.array([200.0]), np.array([1e-4])),
     }
     answer = _to_response(calculate("dpb", request(), measurements, 50))
     assert answer.curves == healthy.curves

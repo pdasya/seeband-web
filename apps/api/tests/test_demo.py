@@ -87,8 +87,8 @@ def test_true_parameters_over_the_described_defaults_give_a_curve_near_the_data(
     assert alone.status_code == 422
     assert merged.status_code == 200
     rmse = merged.json()["rmse"]["seebeck"]
-    # The data's noise on S is 1 µV/K.
-    assert rmse["unit"] == "uV/K"
+    # The data's noise on S is 1 µV/K, which comes to about 1,2 % of S over the demo's points.
+    assert rmse["unit"] == "%"
     assert rmse["value"] < 2.0
 
 

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The RMSE of S is a percent of each measured value, as those of ρ and R_H
+  were, in place of µV/K (project owner, 2026-12-13): one unit for every
+  quantity. A measured S of 0 now has no RMSE, as a measured ρ or R_H of 0
+  had none, and near a sign change of S the points with small values dominate
+  it. Fits, χ² and every fitted value are unchanged; only the RMSE shown and
+  exported for S changes.
 - The Kane gap cautions `kane_gap_below_bipolar_limit` and
   `kane_gap_fitted_below_bipolar_limit` now fire below 6 k_B·T_max instead of
   10, the lower end of the 6–10 k_B·T range (Gibbs et al. 2015), as the

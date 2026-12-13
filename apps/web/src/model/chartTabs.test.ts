@@ -7,6 +7,7 @@ import type { BandDiagramResponse, CalcResponse } from "@/api/client";
 import {
   band2EdgeShown,
   bandGapForTab,
+  CHART_TABS,
   chartTabView,
   compositionEdgesForTab,
   derivedKind,
@@ -113,6 +114,28 @@ describe("what a tab draws from the measured request", () => {
     expect(drawsMeasuredCurves("bands", mode("spb_s"), data)).toBe(false);
     expect(drawsMeasuredCurves("bands", mode("dpb_s"), data)).toBe(true);
   });
+});
+
+test("every chart has a span it is drawn within, each its own", () => {
+  const limits = CHART_TABS.map(
+    (tab) =>
+      chartTabView(tab, mode("dpb_s_rho_rh"), loaded(), null, null).yLimit,
+  );
+  for (const [at, limit] of limits.entries()) {
+    expect(limit, CHART_TABS[at]).toBeDefined();
+    expect(limit?.min, CHART_TABS[at]).toBeLessThan(limit?.max ?? 0);
+  }
+});
+
+test("a model curve wholly beyond its chart's span says so", () => {
+  const far = answer({ seebeck_v_per_k: [1] });
+  const near = answer({ seebeck_v_per_k: [1e-4] });
+  const noteOf = (measured: CalcResponse) =>
+    chartTabView("seebeck", mode("dpb_s_rho_rh"), loaded(), measured, null)
+      .note ?? "";
+  // 1 V/K is 10⁶ µV/K, past the span of ±3000 µV/K.
+  expect(noteOf(far)).toMatch(/beyond the span/);
+  expect(noteOf(near)).not.toMatch(/beyond the span/);
 });
 
 describe("tabs of quantities", () => {

@@ -27,17 +27,9 @@ function pointsInRange(
   });
 }
 
-// The RMSE of ρ and R_H is a percent of the data, which the API refuses at 0.
-function usablePoints(
-  data: FitData,
-  quantity: Quantity,
-  minK: number,
-  maxK: number,
-) {
-  const points = pointsInRange(data, minK, maxK);
-  return quantity === "seebeck"
-    ? points
-    : points.filter(({ value }) => value !== 0);
+// The RMSE of every quantity is a percent of the data, which the API refuses at 0.
+function usablePoints(data: FitData, minK: number, maxK: number) {
+  return pointsInRange(data, minK, maxK).filter(({ value }) => value !== 0);
 }
 
 type RequestState = Pick<
@@ -141,8 +133,7 @@ export function calcRequest(
   let extrapolated = false;
   for (const quantity of mode.quantities) {
     const data = fitData(state, quantity);
-    const points =
-      data === null ? [] : usablePoints(data, quantity, minK, maxK);
+    const points = data === null ? [] : usablePoints(data, minK, maxK);
     if (data !== null && points.length > 0) {
       measurements[quantity] = {
         temperature_k: points.map(({ temperature }) => temperature),
@@ -281,9 +272,7 @@ export function rmseGaps(
     const inRange = pointsInRange(data, minK, maxK);
     if (inRange.length === 0) {
       gaps.noPointsInRange.push(quantity);
-    } else if (
-      usablePoints(data, quantity, minK, maxK).length < inRange.length
-    ) {
+    } else if (usablePoints(data, minK, maxK).length < inRange.length) {
       gaps.zerosLeftOut.push(quantity);
     }
   }

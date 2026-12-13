@@ -23,13 +23,15 @@ const VARIANTS = {
 export function StatusBadge({
   status,
   detail,
+  className,
 }: {
   status: FitStatus;
   detail?: string;
+  className?: string;
 }) {
   const text = STRINGS.status[status];
   return (
-    <Badge variant={VARIANTS[status]}>
+    <Badge variant={VARIANTS[status]} className={className}>
       {detail === undefined ? text : `${text} ${detail}`}
     </Badge>
   );

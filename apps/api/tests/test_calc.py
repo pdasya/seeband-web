@@ -153,7 +153,7 @@ def test_rmse_is_that_of_the_core_on_the_grid_asked_for(client: TestClient) -> N
 
     assert response.status_code == 200
     assert response.json()["rmse"] == {
-        "seebeck": {"value": expected["seebeck"].value, "unit": "uV/K"},
+        "seebeck": {"value": expected["seebeck"].value, "unit": "%"},
         "resistivity": {"value": expected["resistivity"].value, "unit": "%"},
     }
 
@@ -414,7 +414,7 @@ def test_spb_large_reduced_potential_has_finite_seebeck_and_rmse(client: TestCli
     assert all(math.isfinite(value) and value < 0.0 for value in curve)
     rmse = response.json()["rmse"]["seebeck"]
     assert math.isfinite(rmse["value"])
-    assert rmse["unit"] == "uV/K"
+    assert rmse["unit"] == "%"
 
 
 @pytest.mark.parametrize(

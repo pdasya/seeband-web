@@ -1,9 +1,10 @@
 import type { CalcResponse } from "@/api/client";
 
 /**
- * While a fit runs, the charts and the parameter values glide to each new iteration instead of
- * jumping to it. What is drawn between two iterations blends the two computed states: it is not a
- * model result, and every glide ends exactly on the computed one.
+ * The charts glide to each new answer, of a fit's iteration or of a slider's move, and the parameter
+ * values to each iteration of a fit, instead of jumping to it. What is drawn between two answers
+ * blends the two computed states: it is not a model result, and every glide ends exactly on the
+ * computed one. Curves that cannot blend, on another temperature grid, show at once.
  */
 
 /** The time constant of a glide: after it, about 63 % of the way is gone. */

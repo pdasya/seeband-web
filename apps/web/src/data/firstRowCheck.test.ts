@@ -4,16 +4,18 @@ import {
   checkedText,
   checkValue,
   formatDisplay,
+  writtenNumber,
   isUnusual,
   PLAUSIBLE,
 } from "@/data/firstRowCheck";
 
 describe("formatDisplay", () => {
-  test("one decimal from 10, three below, with a comma and a real minus", () => {
-    expect(formatDisplay(-245.83)).toBe("−245,8");
+  test("two decimals at most, with a comma and a real minus", () => {
+    expect(formatDisplay(-245.834)).toBe("−245,83");
     expect(formatDisplay(300)).toBe("300");
-    expect(formatDisplay(1.23456)).toBe("1,235");
-    expect(formatDisplay(0.0123)).toBe("0,012");
+    expect(formatDisplay(1.23456)).toBe("1,23");
+    expect(formatDisplay(0.0123)).toBe("0,01");
+    expect(formatDisplay(-8.983315395)).toBe("−8,98");
   });
 
   test("an exponent below 0,01 and from 10⁵", () => {
@@ -58,15 +60,27 @@ describe("the first row's text", () => {
   test("shows the value as the file writes it in the unit chosen, then in familiar units", () => {
     expect(
       checkedText("S", "-2.458e-4", "V/K", checkValue("seebeck", -2.458e-4)),
-    ).toBe("S −2,458e−4 V/K = −245,8 µV/K");
+    ).toBe("S −2,46e−4 V/K = −245,8 µV/K");
     expect(
       checkedText("S", "-2.458e-4", "µV/K", checkValue("seebeck", -2.458e-10)),
-    ).toBe("S −2,458e−4 µV/K");
+    ).toBe("S −2,46e−4 µV/K");
     expect(checkedText("T", "300", "K", checkValue("temperature", 300))).toBe(
       "T 300 K",
     );
     expect(
       checkedText("T", "26.85", "°C", checkValue("temperature", 300)),
     ).toBe("T 26,85 °C = 300 K");
+  });
+
+  test("rounds what the file writes to two decimals, keeping its exponent form", () => {
+    // The desktop examples write 16 decimals.
+    expect(writtenNumber("25.0000000000000000")).toBe("25");
+    expect(writtenNumber("-8.983315395000000e-6")).toBe("−8,98e−6");
+    expect(writtenNumber("5.250014682999999e-7")).toBe("5,25e−7");
+    expect(writtenNumber("1.0e-3")).toBe("1e−3");
+    // Two decimals would show nothing of it, so it takes an exponent.
+    expect(writtenNumber("0.000008983")).toBe("8,98e−6");
+    expect(writtenNumber("12,345")).toBe("12,35");
+    expect(writtenNumber("n/a")).toBe("n/a");
   });
 });

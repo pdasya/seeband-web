@@ -380,7 +380,7 @@ export function FileSlot({ quantity }: { quantity: Quantity }) {
                 : "text-muted-foreground",
             )}
           >
-            {check?.line ?? ""}
+            <Subscripted text={check?.line ?? ""} />
           </p>
         </div>
         {hasOpenUnitDoubt(data) && data.unitDoubts !== undefined && (

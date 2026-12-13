@@ -62,6 +62,47 @@ const Y_LIMITS: Record<Quantity | "conductivity", YLimit> = {
   conductivity: { min: 0, max: PLAUSIBLE.conductivity.max },
 };
 
+/**
+ * The widest spans of the charts the model alone draws, in their axes' units, past which a curve
+ * is cut, as for the measured quantities. They are for drawing only: no value changes.
+ * - κ_e and κ: 0–10⁴ W/(m·K), past LσT at the largest σ of the data check (10⁹ S/m, about 7300 at
+ *   300 K).
+ * - L: 0–5 × 10⁻⁸ W·Ω/K², past the nondegenerate limit for ionized impurities, 4(k_B/e)² ≈ 2.97.
+ * - |n|: up to 10²⁷ cm⁻³, past a metal's 10²³ with the heaviest mass the bounds allow; no lower end,
+ *   as a minority band can lie decades below 10⁸ (the log axis keeps 7 decades below its top).
+ * - μ and E(k): ±15 eV, past the widest exploration bounds of E_F and the band offsets.
+ * A curve wholly beyond its span says so on its chart.
+ */
+const DERIVED_LIMITS = {
+  thermal: { min: 0, max: 1e4 },
+  lorenz: { min: 0, max: 5 },
+  carriers: { min: 0, max: 1e27 },
+} as const satisfies Record<string, YLimit>;
+const ENERGY_LIMIT_EV = 15;
+// eV per kelvin, the Boltzmann constant, to put the energy limit in the chart's unit.
+const BOLTZMANN_EV_PER_K = 8.617333262145179e-5;
+
+function energyLimit(energy: EnergyDisplay): YLimit {
+  const span = (ENERGY_LIMIT_EV / BOLTZMANN_EV_PER_K) * energy.per_kelvin;
+  return { min: -span, max: span };
+}
+
+/** Whether a model curve lies wholly beyond its chart's span, so that the chart cannot show it. */
+function beyondSpan(view: ChartTabView): boolean {
+  const limit = view.yLimit;
+  if (limit == null) return false;
+  return view.curves.some((curve) => {
+    const values = curve.values.filter(
+      (value): value is number => value !== null && Number.isFinite(value),
+    );
+    return (
+      values.length > 0 &&
+      (values.every((value) => value > limit.max) ||
+        values.every((value) => value < limit.min))
+    );
+  });
+}
+
 /** How a chart draws a quantity: its column in a measured result, its factor and its axis. */
 export function quantityChart(quantity: Quantity): {
   curve: string;
@@ -413,6 +454,7 @@ function chemicalPotentialView(
   const base = {
     yAxisTitle: text.axes.chemicalPotential(state.energy.unit),
     description: text.chemicalPotentialDescription,
+    yLimit: energyLimit(state.energy),
   };
   if (derivedKind("chemical_potential", mode) === null) {
     return {
@@ -543,12 +585,14 @@ function derivedView(
     note: string | null;
     referenceLines?: (result: CalcResponse | null) => ReferenceLine[];
     yAxisLog?: boolean;
+    yLimit?: YLimit;
   },
 ): ChartTabView {
   const base = {
     yAxisTitle: shown.yAxisTitle,
     description: shown.description,
     ...(shown.yAxisLog === true ? { yAxisLog: true } : {}),
+    ...(shown.yLimit === undefined ? {} : { yLimit: shown.yLimit }),
   };
   const kind = DERIVED_KINDS[tab];
   if (kind === undefined || derivedKind(tab, mode) === null) {
@@ -602,6 +646,7 @@ function thermalConductivityView(
       ),
     ],
     yAxisTitle: text.axes.thermalConductivity,
+    yLimit: DERIVED_LIMITS.thermal,
     description: text.thermalConductivityDescription,
     note: text.thermalConductivityNote,
   });
@@ -649,6 +694,7 @@ function bipolarThermalConductivityView(
       ];
     },
     yAxisTitle: text.axes.thermalConductivityBipolar,
+    yLimit: DERIVED_LIMITS.thermal,
     description: text.thermalConductivityBipolarDescription,
     note: text.thermalConductivityBipolarNote,
   });
@@ -709,6 +755,7 @@ function lorenzView(
       ),
     ],
     yAxisTitle: text.axes.lorenz,
+    yLimit: DERIVED_LIMITS.lorenz,
     description: text.lorenzDescription,
     // Why the total can lie above both bands, and what one band tends to.
     note:
@@ -775,6 +822,7 @@ function carrierConcentrationView(
         carrierMagnitude(result, name, label, color),
       ),
     yAxisLog: true,
+    yLimit: DERIVED_LIMITS.carriers,
     yAxisTitle: text.axes.carrierConcentration,
     description: text.carrierConcentrationDescription,
     note: relative
@@ -794,6 +842,7 @@ function bandsView(
   const base = {
     yAxisTitle: text.axes.seebeck,
     description: text.bandsDescription,
+    yLimit: Y_LIMITS.seebeck,
   };
   if (derivedKind("bands", mode) === null) {
     return {
@@ -913,6 +962,7 @@ function bandDiagramView(
   return {
     ...NO_CHART,
     yAxisTitle: text.axes.energy(energy.unit),
+    yLimit: energyLimit(energy),
     description: text.diagramDescription,
     empty: null,
     xAxis: {
@@ -1019,25 +1069,28 @@ export function chartTabView(
 ): ChartTabView {
   const view = baseChartTabView(tab, mode, state, measured, derived, diagram);
   if (view.empty !== null) return view;
-  const notes = [measured, derived].flatMap((result) =>
-    (result?.issues ?? []).flatMap((issue) => {
-      const curve = view.curves.find(({ id }) => id === issue.quantity);
-      return issue.scope !== "curve" || curve === undefined
-        ? []
-        : [
-            [
-              STRINGS.calculation.curveUnavailable(
-                curve.label === text.model ? view.yAxisTitle : curve.label,
-                issueTemperatures(issue.temperature_k),
-              ),
-              issueReason(issue.code),
-              ...(outsideFitRange(issue.temperature_k, state.fitRange)
-                ? [STRINGS.calculation.outsideFitRange]
-                : []),
-            ].join(" "),
-          ];
-    }),
-  );
+  const notes = [
+    ...(beyondSpan(view) ? [text.beyondSpan] : []),
+    ...[measured, derived].flatMap((result) =>
+      (result?.issues ?? []).flatMap((issue) => {
+        const curve = view.curves.find(({ id }) => id === issue.quantity);
+        return issue.scope !== "curve" || curve === undefined
+          ? []
+          : [
+              [
+                STRINGS.calculation.curveUnavailable(
+                  curve.label === text.model ? view.yAxisTitle : curve.label,
+                  issueTemperatures(issue.temperature_k),
+                ),
+                issueReason(issue.code),
+                ...(outsideFitRange(issue.temperature_k, state.fitRange)
+                  ? [STRINGS.calculation.outsideFitRange]
+                  : []),
+              ].join(" "),
+            ];
+      }),
+    ),
+  ];
   return notes.length === 0
     ? view
     : {

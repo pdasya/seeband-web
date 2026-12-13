@@ -46,7 +46,13 @@ export function FitStatusBadge({
   const missing = badge === null ? missingDataText(control.blocker) : null;
   return (
     <>
-      {badge !== null && <StatusBadge {...badge} />}
+      {/* A long status takes a second line rather than being cut off, as the row is narrow. */}
+      {badge !== null && (
+        <StatusBadge
+          {...badge}
+          className="min-w-0 shrink rounded-lg text-left leading-tight whitespace-normal"
+        />
+      )}
       {/* Only while a fit runs or after a stop: after a result the badge says how it ended, and
           the Result panel keeps the log. */}
       {(control.fit.status === "running" ||
