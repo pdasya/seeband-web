@@ -316,7 +316,7 @@ def test_calculation_through_real_workers_logs_no_values(tmp_path: Path) -> None
         result = response.json()
         assert result["curves"]["seebeck_v_per_k"]
         assert all(math.isfinite(value) for value in result["curves"]["seebeck_v_per_k"])
-        assert result["rmse"]["seebeck"]["unit"] == "uV/K"
+        assert result["rmse"]["seebeck"]["unit"] == "%"
         assert math.isfinite(result["rmse"]["seebeck"]["value"])
         # Few rows make the fit warn, and a Seebeck this large makes the prediction not finite.
         guess_seebeck = "1.123456789"

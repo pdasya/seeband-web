@@ -32,24 +32,22 @@ class Rmse:
 
 
 def rmse(quantity: Quantity, model_values: np.ndarray, measured_values: np.ndarray) -> Rmse:
-    """Return the root mean square difference: S in µV/K, rho and R_H as a percent of the data.
+    """Return the root mean square difference as a percent of the data, for S, rho and R_H alike.
 
-    A percent has no meaning at a measured value of 0, which is an error. Near a sign change of R_H,
-    points with tiny values dominate it.
+    One unit for every quantity, the project owner's choice. A percent has no meaning at a measured
+    value of 0, which is an error. Near a sign change of S or R_H, points with tiny values dominate
+    it.
     """
     if len(model_values) == 0 or len(model_values) != len(measured_values):
         raise ValueError("RMSE needs the same number of model and measured values")
     if not np.all(np.isfinite(measured_values)):
         raise ValueError("RMSE needs finite measured values")
-    unit = "uV/K" if quantity == "seebeck" else "%"
-    if quantity != "seebeck" and np.any(measured_values == 0):
+    unit = "%"
+    if np.any(measured_values == 0):
         raise ValueError("A relative RMSE needs measured values other than 0")
     if not np.all(np.isfinite(model_values)):
         return Rmse(None, unit)
-    if quantity == "seebeck":
-        difference = (model_values - measured_values) * 1e6
-    else:
-        difference = (model_values - measured_values) / measured_values * 100
+    difference = (model_values - measured_values) / measured_values * 100
     return Rmse(float(np.sqrt(np.mean(difference**2))), unit)
 
 

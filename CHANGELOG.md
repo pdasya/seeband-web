@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The RMSE of S is a percent of each measured value, as those of ρ and R_H
+  were, in place of µV/K (project owner, 2026-12-13): one unit for every
+  quantity. A measured S of 0 now has no RMSE, as a measured ρ or R_H of 0
+  had none, and near a sign change of S the points with small values dominate
+  it. Fits, χ² and every fitted value are unchanged; only the RMSE shown and
+  exported for S changes.
 - E_F and the band offsets of explicit DPB, TPB and Kane + parabolic are
   bounded to ±3 eV (about ±34813 K) by default, for the slider, the bounds
   dialog and a fit alike (D36, project owner, 2026-12-12). This narrows E_F

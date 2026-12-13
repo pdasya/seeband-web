@@ -28,14 +28,8 @@ def synthetic_seebeck() -> Measurement:
     return Measurement(TEMPERATURE_K, values)
 
 
-def test_seebeck_rmse_is_in_microvolts() -> None:
-    result = rmse("seebeck", np.array([1e-6, 3e-6]), np.array([0.0, 0.0]))
-    assert result.unit == "uV/K"
-    assert result.value == pytest.approx(np.sqrt(5.0))
-
-
-@pytest.mark.parametrize("quantity", ["resistivity", "hall"])
-def test_other_rmse_is_a_percent_of_the_data(quantity: Any) -> None:
+@pytest.mark.parametrize("quantity", ["seebeck", "resistivity", "hall"])
+def test_rmse_is_a_percent_of_the_data(quantity: Any) -> None:
     result = rmse(quantity, np.array([1.1, 1.8]), np.array([1.0, 2.0]))
     assert result == Rmse(pytest.approx(10.0), "%")  # type: ignore[arg-type]
 
@@ -54,7 +48,7 @@ def test_curve_rmse_works_for_manual_parameters_between_grid_points() -> None:
     model = registry.get("dpb")
     data = {"seebeck": synthetic_seebeck()}
     exact = curve_rmse(model, "dpb_s", DPB_TRUE, data)["seebeck"]
-    assert exact.unit == "uV/K"
+    assert exact.unit == "%"
     assert exact.value is not None
     assert exact.value < 0.05
     wrong = curve_rmse(model, "dpb_s", DPB_TRUE | {"fermi_energy": -300.0}, data)["seebeck"]
@@ -90,7 +84,7 @@ def test_builtin_rmse_does_not_interpolate_a_plot_grid(monkeypatch: pytest.Monke
     monkeypatch.setattr(type(model), "calculate", counted)
     result = curve_rmse(model, "dpb_s_rho", values, data, "acPh")
     assert calls == []
-    assert result["seebeck"] == Rmse(pytest.approx(0.0, abs=1e-9), "uV/K")  # type: ignore[arg-type]
+    assert result["seebeck"] == Rmse(pytest.approx(0.0, abs=1e-9), "%")  # type: ignore[arg-type]
     assert result["resistivity"] == Rmse(pytest.approx(0.0, abs=1e-9), "%")  # type: ignore[arg-type]
 
 
@@ -114,7 +108,7 @@ def test_nonfinite_preview_metric_is_unavailable_without_hiding_density_failures
     monkeypatch.setattr(verified_fit, "evaluate", evaluation)
     data = {"seebeck": synthetic_seebeck()}
     result = curve_rmse(registry.get("dpb"), "dpb_s", DPB_TRUE, data)
-    assert result["seebeck"] == Rmse(None, "uV/K")
+    assert result["seebeck"] == Rmse(None, "%")
     assert calls == [
         {
             "quantities": ("seebeck",),
@@ -149,15 +143,15 @@ def test_curve_rmse_passes_degeneracy_and_points_on() -> None:
     assert other > 1
 
 
-def test_percent_rmse_refuses_a_measured_zero_and_seebeck_does_not() -> None:
+@pytest.mark.parametrize("quantity", ["seebeck", "resistivity", "hall"])
+def test_percent_rmse_refuses_a_measured_zero(quantity: Any) -> None:
     with pytest.raises(ValueError, match="other than 0"):
-        rmse("hall", np.array([1.0]), np.array([0.0]))
-    assert rmse("seebeck", np.array([1e-6]), np.array([0.0])).value == pytest.approx(1.0)
+        rmse(quantity, np.array([1.0]), np.array([0.0]))
 
 
 @pytest.mark.parametrize("bad", [np.nan, np.inf])
 def test_rmse_of_values_that_are_not_finite(bad: float) -> None:
-    assert rmse("seebeck", np.array([bad]), np.array([1.0])) == Rmse(None, "uV/K")
+    assert rmse("seebeck", np.array([bad]), np.array([1.0])) == Rmse(None, "%")
     with pytest.raises(ValueError, match="finite measured"):
         rmse("seebeck", np.array([1.0]), np.array([bad]))
 
