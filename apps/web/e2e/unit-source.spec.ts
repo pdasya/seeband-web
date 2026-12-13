@@ -183,8 +183,8 @@ test("a file card shows its first row as written, and in SI where the unit is an
 
   await expect(
     page.getByText(
-      // As the file writes it, so that the user can find it there.
-      "Row 1: T 26,85 °C = 300 K · S 1,0E+2 µV/K",
+      // As the file writes it, to two decimals, so that the user can find it there.
+      "Row 1: T 26,85 °C = 300 K · S 1e2 µV/K",
       { exact: true },
     ),
   ).toBeVisible();
