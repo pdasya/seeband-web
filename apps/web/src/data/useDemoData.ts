@@ -132,7 +132,7 @@ export async function applyDemo(
             legacySource: undefined,
             band1Degeneracy: band1,
             band2Degeneracy: band2,
-            fitAbsoluteMass: false,
+            fitAbsoluteMass: undefined,
           }
         : {}),
     });

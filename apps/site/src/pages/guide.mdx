@@ -229,8 +229,9 @@ the fit log's first step does, here 400–700 K. The fit of S is the most
 delicate step, as its parameters set the electronic structure, so a good start
 matters. The fit range stays as you set it for one band, so set it back to 50
 and 800 K, the range of the run below, and leave **Interpolation** off. With
-explicit bands, $m_1$ is held unless you release its padlock; the run below
-releases it, so that $R_H$ can set it. Press **Run fit**, and accept the bounds
+explicit bands, $m_1$ is held in S and S + ρ, where nothing measured depends
+on it, and fitted in S + ρ + $R_H$, so that $R_H$ sets it; its padlock holds
+it at your value instead. Press **Run fit**, and accept the bounds
 and multiplicities the first fit asks about.
 
 <figure>
