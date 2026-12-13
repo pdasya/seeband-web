@@ -127,6 +127,17 @@ test("every chart has a span it is drawn within, each its own", () => {
   }
 });
 
+test("a model curve wholly beyond its chart's span says so", () => {
+  const far = answer({ seebeck_v_per_k: [1] });
+  const near = answer({ seebeck_v_per_k: [1e-4] });
+  const noteOf = (measured: CalcResponse) =>
+    chartTabView("seebeck", mode("dpb_s_rho_rh"), loaded(), measured, null)
+      .note ?? "";
+  // 1 V/K is 10⁶ µV/K, past the span of ±3000 µV/K.
+  expect(noteOf(far)).toMatch(/beyond the span/);
+  expect(noteOf(near)).not.toMatch(/beyond the span/);
+});
+
 describe("tabs of quantities", () => {
   test("supported quantities show model curves without measurements", () => {
     const measured = answer({

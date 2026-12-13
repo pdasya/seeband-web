@@ -620,6 +620,8 @@ export const STRINGS = {
   chart: {
     saveImage: (name: string) => `Save ${name} as an image`,
     saveImageHint: "Save as image",
+    beyondSpan:
+      "A model curve lies beyond the span this chart draws, far past what real samples give, so it does not show.",
     saveImageFailed: "The chart could not be saved as an image.",
     temperatureAxis: "T, K",
     failed: "The chart could not be shown. Try reloading the page.",
