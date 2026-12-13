@@ -1,9 +1,12 @@
 import { ApiError, NETWORK_ERROR } from "@/api/errors";
 import { measureSince } from "@/model/timing";
 
-// Until the values rest, or at the latest at the longer delay, so that a curve follows a long drag.
+// Until the values rest, or at the latest at the shorter delay, so that a curve follows a drag as
+// closely as the server answers: with one request at a time, a drag sends the latest values as soon
+// as the last answer is in. The server's limit holds a minute's requests, which a drag of some
+// seconds uses only part of, and a 429 tries again by itself.
 export const DEBOUNCE_MS = 250;
-export const MAX_WAIT_MS = 300;
+export const MAX_WAIT_MS = 60;
 // Past the API's own limit on a calculation. With one request at a time, a stuck one would block
 // every later change.
 export const STUCK_AFTER_MS = 60_000;
