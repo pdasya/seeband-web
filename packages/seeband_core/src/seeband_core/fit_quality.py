@@ -94,7 +94,7 @@ def curve_rmse(
             )[quantity]
             results[quantity] = (
                 Rmse(None, "%")
-                if quantity != "seebeck" and np.any(measurement.values == 0)
+                if np.any(measurement.values == 0)
                 else rmse(quantity, values, measurement.values)
             )
         return results
@@ -128,7 +128,7 @@ def curve_rmse(
             # fit diagnostics supply absolute RMSE and safe relative L2 instead.
             results[quantity] = (
                 Rmse(None, "%")
-                if quantity != "seebeck" and np.any(measurement.values == 0)
+                if np.any(measurement.values == 0)
                 else rmse(quantity, values, measurement.values)
             )
         return results

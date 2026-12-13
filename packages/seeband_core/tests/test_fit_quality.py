@@ -206,3 +206,10 @@ def test_the_recorded_case_of_e_f_at_its_bound_is_flagged() -> None:
         )
     )
     assert "fermi_energy" in result.at_bounds
+
+
+@pytest.mark.filterwarnings("ignore")
+def test_curve_rmse_of_s_has_none_at_a_measured_zero_as_rho_has() -> None:
+    model = registry.get("dpb")
+    data = {"seebeck": Measurement(np.array([200.0, 300.0]), np.array([0.0, 1e-4]))}
+    assert curve_rmse(model, "dpb_s", DPB_TRUE, data)["seebeck"] == Rmse(None, "%")
