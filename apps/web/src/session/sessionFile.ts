@@ -7,10 +7,12 @@ import {
 } from "@/model/composition";
 import { isExplicitDpb } from "@/model/explicitDpb";
 import {
+  MAX_RUNS,
   QUANTITIES,
   type ChartTab,
   type DataMode,
   type FitResult,
+  type FitRun,
   type ModelSettings,
   type NetRange,
   type RestoredSession,
@@ -71,6 +73,11 @@ export interface SessionContent {
   };
   /** The last finished fit, with the request that made it, or null with none. */
   fit: { request: FitRequest | null; result: FitResult } | null;
+  /**
+   * The session's earlier runs, oldest first, each with the data, settings and result it had, to
+   * compare on Results. Absent in files saved before runs were kept, and when there are none.
+   */
+  runs?: readonly FitRun[];
 }
 
 /** Version 3 holds three bands by composition; versions 2 and 4 require explicit DPB identity. */
@@ -188,6 +195,14 @@ export async function sessionFile(
       numerical: state.fitStartNumerical,
     },
     fit: done === null ? null : { request, result: done },
+    ...(state.runs.length === 0
+      ? {}
+      : {
+          runs: state.runs.map((run) => ({
+            ...run,
+            interpolation: { ...run.interpolation, loading: false },
+          })),
+        }),
   };
   return {
     format: SESSION_FORMAT,
@@ -403,6 +418,38 @@ const isRequest = shape({
   ),
 });
 
+const isInterpolated = shape({
+  temperature_k: arrayOf(isNumber, MAX_POINTS),
+  values: arrayOf(orNull(isNumber), MAX_POINTS),
+  extrapolated: isBoolean,
+  range_limited: isBoolean,
+  measured_points_in_range: isInteger,
+  underdetermined: isBoolean,
+});
+
+const isRun = shape({
+  number: isInteger,
+  finishedAt: isString,
+  selection: isSelection,
+  parameters: recordOf(isNumber),
+  start: orNull(recordOf(isNumber)),
+  customBounds: recordOf(shape({ lower: isNumber, upper: isNumber })),
+  held: arrayOf(isString),
+  data: isData,
+  interpolation: shape({
+    enabled: isBoolean,
+    values: (value) =>
+      isObject(value) &&
+      Object.entries(value).every(
+        ([quantity, entry]) => isQuantity(quantity) && isInterpolated(entry),
+      ),
+    failed: arrayOf(isQuantity),
+    failure: orNull(isString),
+    failureReasons: optional(isObject),
+  }),
+  result: isResult,
+});
+
 const isContent = shape({
   ionizedBInputs: optional(isBoolean),
   dataMode: oneOf("separate", "single"),
@@ -432,6 +479,7 @@ const isContent = shape({
     numerical: isBoolean,
   }),
   fit: orNull(shape({ request: orNull(isRequest), result: isResult })),
+  runs: optional(arrayOf(isRun, MAX_RUNS)),
 });
 
 const isSessionFile = shape({
@@ -586,6 +634,11 @@ export function restoredSession(content: SessionContent): RestoredSession {
     fitStart: content.fitStart,
     result: fit?.result ?? null,
     request: fit?.request ?? null,
+    runs: (content.runs ?? []).map((run) => ({
+      ...run,
+      selection: currentSelection(run.selection),
+      interpolation: { ...run.interpolation, loading: false },
+    })),
   };
 }
 

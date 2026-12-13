@@ -14,6 +14,7 @@ import { sha256, sha256Hex } from "@/session/sha256";
 import {
   createSessionStore,
   type FitResult,
+  type FitRun,
   type SessionData,
   type SessionState,
 } from "@/session/store";
@@ -149,6 +150,69 @@ test("a saved session loads back into a new one as it was, its fit not run again
   }
   expect(after.interpolation.enabled).toBe(true);
   expect(after.restored?.request).toEqual(REQUEST);
+});
+
+test("every run of the session is saved and opens again, to compare on Results", async () => {
+  const base = session();
+  const run = (number: number, gap: number): FitRun => ({
+    number,
+    finishedAt: `2026-12-13T10:0${String(number)}:00.000Z`,
+    selection: base.selection,
+    parameters: { m_eff: 0.5, band_gap: gap, fermi_energy: -50 },
+    start: { m_eff: 1, band_gap: 1000, fermi_energy: -50 },
+    customBounds: { band_gap: { lower: 500, upper: 1500 } },
+    held: ["fermi_energy"],
+    data: { seebeck: SEEBECK },
+    interpolation: { ...base.interpolation, loading: true },
+    result: { ...RESULT, parameters: { ...RESULT.parameters, band_gap: gap } },
+  });
+  const runs = [run(1, 800), run(2, 900), run(3, 950)];
+  const file = await opened(await saved({ ...base, runs }));
+  expect(file.content.runs).toHaveLength(3);
+
+  const after = restoredInto(file).getState();
+  expect(after.runs.map(({ number }) => number)).toEqual([1, 2, 3]);
+  expect(after.runs.map(({ result }) => result.parameters.band_gap)).toEqual([
+    800, 900, 950,
+  ]);
+  // Nothing was loading when the file was read.
+  expect(after.runs.every(({ interpolation }) => !interpolation.loading)).toBe(
+    true,
+  );
+});
+
+test("a session without runs saves no runs, and an older file opens with none", async () => {
+  const file = await opened(await saved());
+  expect(file.content).not.toHaveProperty("runs");
+  expect(restoredInto(file).getState().runs).toEqual([]);
+});
+
+test("a damaged run is refused, as any other field", async () => {
+  const text = await saved({
+    ...session(),
+    runs: [
+      {
+        number: 1,
+        finishedAt: "x",
+        selection: session().selection,
+        parameters: {},
+        start: null,
+        customBounds: {},
+        held: [],
+        data: {},
+        interpolation: session().interpolation,
+        result: RESULT,
+      },
+    ],
+  });
+  const broken = JSON.parse(text) as SessionFile;
+  const [first] = broken.content.runs as unknown as { number: string }[];
+  if (first === undefined) throw new Error("no run saved");
+  first.number = "one";
+  broken.checksum = await checksum(broken.content);
+  expect(await readSessionFile(JSON.stringify(broken))).toEqual({
+    problem: "invalid",
+  });
 });
 
 test("saved guess origins survive restoration while legacy starts remain manual", async () => {
