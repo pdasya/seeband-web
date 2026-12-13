@@ -146,6 +146,19 @@ export async function sessionFile(
   versions: { appVersion: string; apiVersion: string | null; saved: string },
   fitRequestOf: (state: SessionState) => FitRequest | null,
 ): Promise<SessionFile> {
+  const file = uncheckedSessionFile(state, versions, fitRequestOf);
+  return { ...file, checksum: await checksum(file.content) };
+}
+
+/**
+ * The session as a file at once, without its checksum, which needs an asynchronous digest: for the
+ * tab's own copy, which a page about to go must write at once.
+ */
+export function uncheckedSessionFile(
+  state: SessionState,
+  versions: { appVersion: string; apiVersion: string | null; saved: string },
+  fitRequestOf: (state: SessionState) => FitRequest | null,
+): SessionFile {
   const done = state.fit.status === "done" ? state.fit.result : null;
   const kept =
     done !== null && state.restored?.result === done
@@ -214,7 +227,7 @@ export async function sessionFile(
     saved: versions.saved,
     appVersion: versions.appVersion,
     apiVersion: versions.apiVersion,
-    checksum: await checksum(content),
+    checksum: "",
     content,
   };
 }
@@ -497,6 +510,8 @@ const isSessionFile = shape({
  */
 export async function readSessionFile(
   text: string,
+  // The tab's own copy has no checksum: the app wrote it, and checks every field as for a file.
+  { verifyChecksum = true }: { verifyChecksum?: boolean } = {},
 ): Promise<{ session: SessionFile } | { problem: SessionFileProblem }> {
   if (text.length > MAX_SESSION_BYTES) {
     return { problem: "too_large" };
@@ -549,7 +564,10 @@ export async function readSessionFile(
       !Number.isInteger(selected.band2Degeneracy))
   )
     return { problem: "invalid" };
-  if ((await checksum(session.content)) !== session.checksum) {
+  if (
+    verifyChecksum &&
+    (await checksum(session.content)) !== session.checksum
+  ) {
     return { problem: "checksum" };
   }
   return { session };

@@ -623,6 +623,26 @@ test("a reload keeps the files of the tab, without asking", async ({
   await expect(page.getByText("s.txt", { exact: true })).toBeVisible();
 });
 
+test("a reload at once after a change keeps it too, as the page writes on its way out", async ({
+  page,
+}) => {
+  await page.route("**/api/parse", (route) =>
+    route.fulfill({ json: PARSED_FOR_RELOAD }),
+  );
+  await page
+    .locator('input[type="file"]')
+    .first()
+    .setInputFiles({
+      name: "s.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("T S\n100 1\n"),
+    });
+  await expect(page.getByText(/^1 points/)).toBeVisible();
+
+  await reloadAsAUserWould(page);
+  await expect(page.getByText("s.txt", { exact: true })).toBeVisible();
+});
+
 test("where the tab cannot keep its files, a reload asks first, and with none it does not", async ({
   page,
 }) => {
