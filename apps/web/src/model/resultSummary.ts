@@ -123,6 +123,8 @@ export const DOS_MASS = "dos_mass_1";
 const SINGLE_VALLEY_MASSES = ["m1", "b1.mass_me"];
 // How a fit may report a mass that it did not find.
 const NOT_FOUND: readonly FoundStatus[] = [
+  // A mass at its bound was set by the bound, not by the data.
+  "at_bound",
   "fixed",
   "held",
   "not_assessed",
@@ -203,13 +205,15 @@ export function parameterRows(
   );
   // The DOS mass of all N₁ valleys, which the server derives from m₁. With one valley it is m₁.
   // Only a mass the fit found gives a result: one the mode sets, the user holds, or a failed or
-  // undetermined fit leaves is the value entered, not a result.
+  // undetermined fit leaves is the value entered, and one at its bound the bound's, not a result.
   const dosMass =
     fit.status === "done" ? fit.result.derived?.dos_mass_1_me : undefined;
   const valleys = dosMassValleys(selection);
   const mass = rows.find((row) => SINGLE_VALLEY_MASSES.includes(row.name));
   const massFound =
-    mass?.status.kind === "found" && !NOT_FOUND.includes(mass.status.status);
+    mass?.status.kind === "found" &&
+    !NOT_FOUND.includes(mass.status.status) &&
+    !mass.atBound;
   if (dosMass !== undefined && valleys !== 1 && massFound) {
     rows.push({
       name: DOS_MASS,

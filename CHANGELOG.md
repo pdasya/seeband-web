@@ -21,7 +21,8 @@
   them samples whose R_H has the opposite sign to S (|R_H| in the source):
   there m₁ shrinks |R_H|, which lowers χ² with σ from the data but raises it
   with σ from the curve. Fe₂VAl: χ²/dof 55.6 → 34.6 (acPh) and 40.6 → 2.05
-  (acPhDis), m₁ ≈ 2.4 mₑ.
+  (acPhDis), m₁ ≈ 2.4 mₑ. Results no longer derives the DOS mass of N₁ valleys
+  from an m₁ at its bound, which the bound set.
 - E_F and the band offsets of explicit DPB, TPB and Kane + parabolic are
   bounded to ±3 eV (about ±34813 K) by default, for the slider, the bounds
   dialog and a fit alike (D36, project owner, 2026-12-12). This narrows E_F
