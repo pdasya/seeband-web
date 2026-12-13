@@ -89,9 +89,9 @@ the model the bands make: SPB, SKB (one Kane band), DPB, SKB + SPB (a Kane and
 a parabolic band) or TPB. Energies and masses are measured from band 1;
 removing band 1 makes another band the reference and asks first.
 
-- **Fit mode** chooses the data a fit uses: S, S + ρ or S + ρ + $R_H$. S sets
-  the band structure; ρ adds the conductivity scale; only $R_H$ sets the
-  absolute mass.
+- **Fit mode** chooses the data a fit uses: S, S + ρ or S + ρ + $R_H$. S
+  constrains $E_F$, the band offsets and the mass ratios, often not uniquely;
+  ρ adds the conductivity scale; only $R_H$ sets the absolute mass.
 - **Scattering** is acoustic phonons, alloy disorder, both together, or
   ionized impurities, over the whole range.
 - **Fit range, K** limits the points the fit uses; the charts shade the rest.
@@ -154,8 +154,8 @@ With one parabolic band, S depends only on $E_F$; the size of the mass does not
 change it, so it is not fitted. Set the fit range to 5–240 K: at higher
 temperatures more bands take part, which one band cannot describe. The fit
 gives $E_F$ ≈ 0,05 eV, inside the conduction band, with an RMSE of
-10 %. The RMSE is a percent of each measured value, so the points near 0 K,
-where S is small, weigh most in it. Above 240 K the curve leaves the data, as expected.
+10 %. The RMSE is a percent of each measured value, so the coldest points,
+where S is small, weigh most in it: here 25 K, where S is −9 µV/K. Above 240 K the curve leaves the data, as expected.
 
 ### Two bands on S, ρ and $R_H$
 
@@ -177,7 +177,9 @@ where S is small, weigh most in it. Above 240 K the curve leaves the data, as ex
 With a valence band 1 and a conduction band 2 (DPB), the fit mode
 S + ρ + $R_H$, acoustic phonons, 50–800 K and $m_1$ free to fit, the fit ends
 **Numerically settled**. Band 2 lies 0,05 eV above band 1 and $E_F$ = 0,11 eV,
-inside band 2; $m_2/m_1$ = 1,19, B = 0,97 and $m_1$ = 10,8 $m_e$.
+inside band 2; $m_2/m_1$ = 1,19, B = 0,97 and $m_1$ = 10,8 $m_e$. Only $R_H$
+sets $m_1$, and the model misses $R_H$, so $m_1$ holds only as far as this model
+does.
 
 - **S** is followed closely: RMSE 5,3 %.
 - **ρ** misses its temperature trend (RMSE 10 %): with acoustic phonons
@@ -207,15 +209,17 @@ scattering mechanisms on this sample.
   <figcaption>The results of the DPB fit.</figcaption>
 </figure>
 
-- **χ²/dof** compares the residuals with the stated errors (5 % of S and ρ,
-  10 % of $R_H$). Well above 1, the model or those errors do not describe the
+- **χ²/dof** compares the residuals with the stated errors: 5 % of the model's
+  S and ρ and 10 % of its $R_H$, each with a floor, such as 1 µV/K for S and
+  2 % of the largest $|R_H|$, so that values near 0 do not dominate it. Well above 1, the model or those errors do not describe the
   data; well below 1, the residuals are smaller than those errors.
 - **± or range** is one local standard error, conditional on the model, the
   errors and any held or bound parameter, or the range of a value across
   solutions that disagree. It is not a confidence interval.
 - **Status** says what the fit can tell about each value: estimated, at
-  bound, weakly determined, not determined, held or fixed. None says a value
-  is right.
+  bound, weakly determined, not determined, did not move from its start, not
+  assessed, held or fixed. A value that did not move may not be set by the
+  data at all. None says a value is right.
 - **Fit log** lists the solver runs in order and how the fit ended. Where a
   fit takes the band parameters from S alone first, the log and the ± column
   say so, and the other values take those as fixed.
