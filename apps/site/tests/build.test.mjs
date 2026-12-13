@@ -295,40 +295,6 @@ test("the user guide is a page of the site, with its screenshots and corrections
   assert.doesNotMatch(guide, /katex-error/);
 });
 
-test("the guide lists the parameters of each fit mode, as the app's descriptions say", () => {
-  const guide = page("guide/index.html");
-  for (const model of ["SPB", "DPB", "TPB"]) {
-    assert.match(
-      guide,
-      new RegExp(`<caption[^>]*>${model}: parameters by fit mode</caption>`),
-    );
-  }
-  const text = textOf(mainOf(guide));
-  // m₁ of DPB: set manually without Hall, fitted with it.
-  assert.match(
-    text,
-    /m₁ Set manually in this mode Set manually in this mode Eligible to fit/,
-  );
-  // Ionized S shows the structural B to enter.
-  assert.match(
-    text,
-    /B Set manually in this mode \(ionized impurities\) Eligible to fit \(acoustic phonons, acoustic phonons \+ alloy disorder, ionized impurities\)/,
-  );
-  // Each column is headed by its mode, and each row by a symbol the strings name, not an id.
-  assert.match(
-    guide,
-    /<th scope="col">S<\/th><th scope="col">S \+ ρ<\/th><th scope="col">S \+ ρ \+ R<sub>H<\/sub><\/th>/,
-  );
-  for (const [, row] of guide.matchAll(/<th scope="row">(.*?)<\/th>/g)) {
-    assert.doesNotMatch(textOf(row), /[._]/, row);
-  }
-  // A hidden parameter is a dash to the eye and a word to a screen reader.
-  assert.match(
-    guide,
-    /<span aria-hidden="true">—<\/span><span class="visually-hidden">Hidden<\/span>/,
-  );
-});
-
 test("the worked examples are pages of the site, each with its screenshots and limits", () => {
   const index = page("examples/index.html");
   assert.match(page("guide/index.html"), /<a href="\/examples\/">/);

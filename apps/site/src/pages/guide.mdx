@@ -5,8 +5,6 @@ description: How to load transport data, choose a band model, fit it to Seebeck,
 current: guide
 ---
 
-import ParametersByMode from "../components/ParametersByMode.astro";
-
 # User guide
 
 SeeBand Web fits band models to measured Seebeck coefficient S(T),
@@ -114,13 +112,6 @@ gives their RMSE against the data.
   $E_F$ and the band offsets span ±3 eV by default.
 - **Initial guess** proposes start values from the data. It does not change
   held parameters or bounds.
-
-Which parameters each fit mode fits, from the same model descriptions as the
-app. **Eligible to fit** means a fit may move the value unless you hold it;
-**Set manually in this mode** means the mode uses the value you enter; —
-means the mode does not use it.
-
-<ParametersByMode />
 
 ## 4. Fit
 
