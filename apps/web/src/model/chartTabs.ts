@@ -62,6 +62,28 @@ const Y_LIMITS: Record<Quantity | "conductivity", YLimit> = {
   conductivity: { min: 0, max: PLAUSIBLE.conductivity.max },
 };
 
+/**
+ * The widest spans of the charts the model alone draws, in their axes' units, past which a curve
+ * is cut, as for the measured quantities. They are for drawing only: no value changes.
+ * - κ_e and κ: 0–1000 W/(m·K), past the electronic part of the best metals (Ag, Cu about 400).
+ * - L: 0–5 × 10⁻⁸ W·Ω/K², past the nondegenerate limit for ionized impurities (about 3.3).
+ * - |n|: 10⁸–10²⁴ cm⁻³, past the electron density of metals (about 10²³).
+ * - μ and E(k): ±5 eV, past the ±3 eV of E_F and the band offsets.
+ */
+const DERIVED_LIMITS = {
+  thermal: { min: 0, max: 1000 },
+  lorenz: { min: 0, max: 5 },
+  carriers: { min: 1e8, max: 1e24 },
+} as const satisfies Record<string, YLimit>;
+const ENERGY_LIMIT_EV = 5;
+// eV per kelvin, the Boltzmann constant, to put the energy limit in the chart's unit.
+const BOLTZMANN_EV_PER_K = 8.617333262145179e-5;
+
+function energyLimit(energy: EnergyDisplay): YLimit {
+  const span = (ENERGY_LIMIT_EV / BOLTZMANN_EV_PER_K) * energy.per_kelvin;
+  return { min: -span, max: span };
+}
+
 /** How a chart draws a quantity: its column in a measured result, its factor and its axis. */
 export function quantityChart(quantity: Quantity): {
   curve: string;
@@ -413,6 +435,7 @@ function chemicalPotentialView(
   const base = {
     yAxisTitle: text.axes.chemicalPotential(state.energy.unit),
     description: text.chemicalPotentialDescription,
+    yLimit: energyLimit(state.energy),
   };
   if (derivedKind("chemical_potential", mode) === null) {
     return {
@@ -543,12 +566,14 @@ function derivedView(
     note: string | null;
     referenceLines?: (result: CalcResponse | null) => ReferenceLine[];
     yAxisLog?: boolean;
+    yLimit?: YLimit;
   },
 ): ChartTabView {
   const base = {
     yAxisTitle: shown.yAxisTitle,
     description: shown.description,
     ...(shown.yAxisLog === true ? { yAxisLog: true } : {}),
+    ...(shown.yLimit === undefined ? {} : { yLimit: shown.yLimit }),
   };
   const kind = DERIVED_KINDS[tab];
   if (kind === undefined || derivedKind(tab, mode) === null) {
@@ -602,6 +627,7 @@ function thermalConductivityView(
       ),
     ],
     yAxisTitle: text.axes.thermalConductivity,
+    yLimit: DERIVED_LIMITS.thermal,
     description: text.thermalConductivityDescription,
     note: text.thermalConductivityNote,
   });
@@ -649,6 +675,7 @@ function bipolarThermalConductivityView(
       ];
     },
     yAxisTitle: text.axes.thermalConductivityBipolar,
+    yLimit: DERIVED_LIMITS.thermal,
     description: text.thermalConductivityBipolarDescription,
     note: text.thermalConductivityBipolarNote,
   });
@@ -709,6 +736,7 @@ function lorenzView(
       ),
     ],
     yAxisTitle: text.axes.lorenz,
+    yLimit: DERIVED_LIMITS.lorenz,
     description: text.lorenzDescription,
     // Why the total can lie above both bands, and what one band tends to.
     note:
@@ -775,6 +803,7 @@ function carrierConcentrationView(
         carrierMagnitude(result, name, label, color),
       ),
     yAxisLog: true,
+    yLimit: DERIVED_LIMITS.carriers,
     yAxisTitle: text.axes.carrierConcentration,
     description: text.carrierConcentrationDescription,
     note: relative
@@ -794,6 +823,7 @@ function bandsView(
   const base = {
     yAxisTitle: text.axes.seebeck,
     description: text.bandsDescription,
+    yLimit: Y_LIMITS.seebeck,
   };
   if (derivedKind("bands", mode) === null) {
     return {
@@ -913,6 +943,7 @@ function bandDiagramView(
   return {
     ...NO_CHART,
     yAxisTitle: text.axes.energy(energy.unit),
+    yLimit: energyLimit(energy),
     description: text.diagramDescription,
     empty: null,
     xAxis: {
