@@ -5,7 +5,7 @@ import { ModelPanel } from "@/model/ModelPanel";
 import { ParametersPanel } from "@/model/ParametersPanel";
 import { ResultPanel } from "@/model/ResultPanel";
 import { useFitControl } from "@/model/useFitControl";
-import { useGlidingCurves, useFitMotion } from "@/model/useGlide";
+import { useChartMotion, useGlidingCurves } from "@/model/useGlide";
 import { useGuess } from "@/model/useGuess";
 import { useLiveCurves } from "@/model/useLiveCurves";
 import { STRINGS } from "@/strings";
@@ -17,8 +17,9 @@ import { STRINGS } from "@/strings";
 export function FitPage() {
   const { fit } = STRINGS;
   const live = useLiveCurves();
-  // While a fit runs, the charts glide to each iteration; the Result panel shows computed answers.
-  const drawn = useGlidingCurves(live, useFitMotion({ tail: true }));
+  // The charts glide to each answer, of a fit's iteration or of a slider's move, so that they move
+  // smoothly between answers; the Result panel shows computed answers.
+  const drawn = useGlidingCurves(live, useChartMotion());
   const control = useFitControl();
   const guess = useGuess();
   return (
