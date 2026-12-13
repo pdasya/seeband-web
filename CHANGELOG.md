@@ -8,6 +8,17 @@
   had none, and near a sign change of S the points with small values dominate
   it. Fits, χ² and every fitted value are unchanged; only the RMSE shown and
   exported for S changes.
+- The Kane gap cautions `kane_gap_below_bipolar_limit` and
+  `kane_gap_fitted_below_bipolar_limit` now fire below 6 k_B·T_max instead of
+  10, the lower end of the 6–10 k_B·T range (Gibbs et al. 2015), as the
+  project owner chose. At 6 k_B·T carriers across the gap change S by under 2 %
+  in a degenerate sample (η ≥ 0) but by 7–25 % at η = −1, so a lightly doped
+  sample between 6 and 10 k_B·T_max is no longer flagged. At 10 every n-PbTe
+  and PbSe fit held at a literature gap of 0.30–0.36 eV was flagged; on the 20
+  test samples a gap held at 0.35–0.36 eV is no longer flagged, 0.30 eV still
+  is on the 14 measured to 580–604 K (5.8–6.0 k_B·T), and every fitted gap of
+  0.02–0.23 eV still is (the one free gap that ended at the 5 eV bound never
+  was). No formula, bound or fitted number changes.
 - E_F and the band offsets of explicit DPB, TPB and Kane + parabolic are
   bounded to ±3 eV (about ±34813 K) by default, for the slider, the bounds
   dialog and a fit alike (D36, project owner, 2026-12-12). This narrows E_F
@@ -40,17 +51,17 @@
   and, in SPB and SKB, data that add carriers with temperature: |R_H| falling
   more than twofold, |S| turning over or S or R_H changing sign beyond the
   stated errors (`data_suggest_bipolar`). A fitted Kane gap below
-  10 k_B·T_max now carries `kane_gap_fitted_below_bipolar_limit`, which says it
+  6 k_B·T_max now carries `kane_gap_fitted_below_bipolar_limit`, which says it
   may stand in for a mass or gap that changes with temperature, in place of the
   held gap's caution. No formula, bound or fitted number changes. On the 80
   n-PbTe/PbSe test fits, the single Hall point shows on 32 and the bipolar
   caution only on Pb1.01Te; in 110 SPB and SKB fits of synthetic data with noise
   as stated, the trend caution fired once and the bipolar caution never.
 - SKB and Kane + parabolic results now carry the known issue
-  `kane_gap_below_bipolar_limit` when E_K is below 10 k_B·T at the highest
-  temperature: the single Kane band leaves out carriers across the gap, which
-  matter below about 6–10 k_B·T (Gibbs et al. 2015); the project owner chose
-  the upper end. The E_K bounds stay 0.02–5 eV. The flag is a rough guide: the
+  `kane_gap_below_bipolar_limit` when E_K is below 6 k_B·T at the highest
+  temperature (first 10, lowered as above): the single Kane band leaves out
+  carriers across the gap, which matter below about 6–10 k_B·T (Gibbs et al.
+  2015). The E_K bounds stay 0.02–5 eV. The flag is a rough guide: the
   effect depends on doping. The Kane + parabolic weight issue now also states
   the literature form, b₂ = (Ξ₁/Ξ₂)², for isotropic valleys with fixed masses
   and gap (Chasapis et al. 2015), and its limit; it is still not confirmed by a
