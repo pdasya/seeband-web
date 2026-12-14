@@ -1,0 +1,47 @@
+{
+  "page": "/fit",
+  "app_version": "0.0.0",
+  "model": "tpb",
+  "fit_mode": "tpb_s_rho",
+  "scattering": "acPhDis",
+  "parameterization": "explicit_fermi_v1",
+  "bands": [
+    {
+      "type": "vb",
+      "valleys": 1,
+      "shape": "parabolic"
+    },
+    {
+      "type": "cb",
+      "valleys": 1,
+      "shape": "parabolic"
+    },
+    {
+      "type": "vb",
+      "valleys": 1,
+      "shape": "parabolic"
+    }
+  ],
+  "band_configuration": "vb_cb",
+  "degeneracy": [
+    1,
+    1
+  ],
+  "fit_range_k": [
+    1,
+    1000
+  ],
+  "fit_status": "idle",
+  "loaded": {
+    "seebeck": {
+      "loaded_as": "seebeck",
+      "points": 17,
+      "source": "file"
+    },
+    "resistivity": {
+      "loaded_as": "resistivity",
+      "points": 17,
+      "source": "file"
+    }
+  }
+}
