@@ -552,7 +552,7 @@ parabolic band removed it equals SKB.
 Band 2 is weighed against band 1 by one constant $b_2$, as $B$ in explicit
 DPB, whichever of the two is Kane: $\sigma_2/\sigma_1$ carries
 $(N_2/N_1)(b_2/M_2)$, with $b_2$
-held at 1 in S only and fitted within 0.1–10 with ρ. With equal deformation
+held in S only at the entered value (1 by default) and fitted within 0.1–10 with ρ. With equal deformation
 potentials of the Kane-coupled bands, Ravich's acoustic Kane rate keeps the
 parabolic prefactor $\sigma_{E0}\propto N\,C_l/(m\,\Xi^2)$, so
 $b_2=(\Xi_1/\Xi_2)^2$: the form of the Kane plus parabolic models of
@@ -592,7 +592,8 @@ $$
 A Kane band is drawn with its own dispersion, $E(1+E/E_K)=\hbar^2k^2/2m$, not
 with a parabola. Explicit DPB, TPB and Kane + parabolic draw the single-valley
 mass of each band. The single-band models SPB and SKB draw the
-density-of-states mass of all valleys that $R_H$ sets: with $N$ equivalent
+density-of-states mass of all valleys that $R_H$ sets (without Hall data, $|m|=m_e$,
+as below): with $N$ equivalent
 valleys, one valley is narrower, $m_b=m/N^{2/3}$, so for $N>1$ their curve is
 too flat for one valley. Every curve is an isotropic valley of the same volume;
 an elongated valley's curvature depends on direction.
@@ -996,7 +997,7 @@ the size of an effect in the cases tested, not a bound for every sample.
   energy dependence would. Brooks–Herring is itself a Born approximation, valid
   when the screening length $r_0$ is well below the Bohr radius $r_B$ or the
   carrier energy well above the Bohr energy (Askerov (10.37)–(10.38)). At
-  $\varepsilon_r=12$, $m=m_e$ and $10^{19}$ cm⁻³, $r_0/r_B=2.2$ and the mean energy
+  $\varepsilon_r=12$, $m=m_e$, $10^{19}$ cm⁻³ and 300 K, $r_0/r_B=2.2$ and the mean energy
   is 0.4 of the Bohr energy, so neither holds; with a lighter mass or a larger
   $\varepsilon_r$ it is better founded.
 - There is no interband scattering. From S, ρ and $R_H$ it cannot be told apart
@@ -1037,8 +1038,8 @@ the size of an effect in the cases tested, not a bound for every sample.
   instead of 2.71 and $\Delta$ at −0.075 to −0.079 eV, with 5.6–11.6 µV/K RMS: a
   too heavy band 2 stands in for the approaching band.
 - Band weight. Band 2 conducts in proportion to $(N_2/N_1)B/M$, and S finds the
-  bands at $B=1$: S-only holds B at 1 (at the entered B for ionized
-  impurities), and the app's two-step fit with ρ fits S at $B=1$ before ρ fits
+  bands at $B=1$: S-only holds B at 1 (in explicit DPB, at the entered B
+  for ionized impurities), and the app's two-step fit with ρ fits S at $B=1$ before ρ fits
   B. For PbTe-like bands ($M=2.714$, $\Delta=-0.100$ eV, $N$ = 4 and 12,
   $3\times10^{19}$ cm⁻³, 300–700 K, acoustic phonons), a true B of 0.3–3 gave
   $\Delta$ from −0.113 to −0.076 eV at $B=1$ with S residuals below 0.4 µV/K.
@@ -1131,12 +1132,14 @@ $M=2.884$, $\Delta=-0.050$ eV) at 300 K.
   near 1 after a two-step fit does not confirm $b_2=1$.
 - The partner band. With both bands of one type, carriers across the Kane gap
   are left out, as in SKB. With a Kane band and a parabolic band of the other
-  type, those carriers are in the model, but the band across the gap, which the
+  type whose edge is placed at the Kane gap, those carriers are in the model (the
+  model does not tie that edge to $E_K$), but the band across the gap, which the
   Kane band couples to, is treated as parabolic although it is nonparabolic too. For
   a direct gap of 0.3 eV, masses of $0.1\,m_e$, four valleys each and
   $n=10^{18}$ cm⁻³, S is −323, −92 and +86 µV/K at 400, 600 and 800 K against
   −324, −158 and −40 µV/K with both bands Kane. The known issue
-  `kane_gap_below_bipolar_limit` describes the first case. A heavy parabolic band
+  `kane_gap_below_bipolar_limit` is raised in both cases, and its text, carriers
+  across the gap left out, fits the first. A heavy parabolic band
   beside a Kane band, such as the heavy holes of InSb or HgTe, suits the model.
 - With valley anisotropy $K_a=10$ a band's $R_H$ contribution is 22 % too
   large; the mass factor itself is absorbed in $b_2$.
