@@ -107,7 +107,8 @@ or impurity-ionization model, so the Brooks–Herring logarithm is constant; the
 [model limitations](#model-limitations) give its size. Mixed acoustic phonons and alloy disorder
 is a separate selection that combines the two scattering rates
 by Matthiessen's rule. Its dimensionless C and D are crossover temperatures
-divided by 300 K. Mixed S-only does not use A, B, C or D. Saved mixed sessions keep
+divided by 300 K. Mixed S-only does not use A. Explicit DPB S-only holds B, C and D at the
+entered values (1, 0 and 0 by default); signed-mass DPB S-only does not use them. Saved mixed sessions keep
 their scattering selection. In the mixed rows below, $f_i=T/(T+\Theta_i)$ with $\Theta_1=300C$ K and $\Theta_2=300D$ K.
 The defaults differ between the models, as on the desktop. SPB starts at C = 100,
 so $\Theta_1$ = 30 000 K and alloy disorder dominates over the whole range. DPB
@@ -650,14 +651,15 @@ $$
 S = \frac{F_\lambda(\eta_1)\,S_1 + w\,F_\lambda(\eta_2)\,S_2}{F_\lambda(\eta_1) + w\,F_\lambda(\eta_2)}
 $$
 
-| Mode and mechanism                  | Weight w            |
-| ----------------------------------- | ------------------- |
-| S only, except explicit ionized DPB | $1/\lvert r \rvert$ |
-| S only, explicit ionized DPB        | $NB/M$ (B held)     |
-| S + ρ, acoustic phonons or ionized  | $B/\lvert r \rvert$ |
-| S + ρ, alloy disorder               | $G/\lvert r \rvert$ |
+| Mode and mechanism                 | Weight w                |
+| ---------------------------------- | ----------------------- |
+| S only, signed-mass DPB            | $1/\lvert r \rvert$     |
+| S only, explicit DPB               | $NB/M$ or $NG/M$ (held) |
+| S + ρ, acoustic phonons or ionized | $B/\lvert r \rvert$     |
+| S + ρ, alloy disorder              | $G/\lvert r \rvert$     |
 
-For mixed scattering in modes with resistivity, $w=(B/\lvert r\rvert) f_2/f_1$.
+For mixed scattering in modes with resistivity and in explicit DPB S-only, $w$ is multiplied by
+$f_2/f_1$; signed-mass S-only leaves $f$ out.
 
 The band contributions on the charts are the weighted terms, which add up to S,
 not each band's own S.
@@ -880,7 +882,7 @@ bounds, it is held by a bound, or a held parameter rules the swap out; the other
 labelling may then appear as an alternative. With different counts the twin is
 reported as an alternative, and every parameter it moves is not determined:
 which band has the extra valleys is open. In S-only the weight of band 2 is
-fixed at $N_2B/(N_1M)$ with B held (1 except for ionized impurities), so
+fixed at $N_2B/(N_1M)$ with B (G for alloy disorder) held at the entered value, 1 by default, so
 different valley counts have no twin there. A free band offset whose band lies
 more than 15 k*B·T_max on its empty side of the 0 K Fermi energy (above it for a
 conduction band, below it for a valence band) is not determined when moving it
@@ -1041,8 +1043,8 @@ the size of an effect in the cases tested, not a bound for every sample.
   instead of 2.71 and $\Delta$ at −0.075 to −0.079 eV, with 5.6–11.6 µV/K RMS: a
   too heavy band 2 stands in for the approaching band.
 - Band weight. Band 2 conducts in proportion to $(N_2/N_1)B/M$, and S finds the
-  bands at $B=1$: S-only holds B at 1 (in explicit DPB, at the entered B
-  for ionized impurities), and the app's two-step fit with ρ fits S at $B=1$ before ρ fits
+  bands at $B=1$: S-only holds B at 1 (in explicit DPB, at the entered B,
+  1 by default), and the app's two-step fit with ρ fits S at $B=1$ before ρ fits
   B. For PbTe-like bands ($M=2.714$, $\Delta=-0.100$ eV, $N$ = 4 and 12,
   $3\times10^{19}$ cm⁻³, 300–700 K, acoustic phonons), a true B of 0.3–3 gave
   $\Delta$ from −0.113 to −0.076 eV at $B=1$ with S residuals below 0.4 µV/K.

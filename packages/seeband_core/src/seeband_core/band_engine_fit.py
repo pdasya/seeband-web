@@ -336,7 +336,16 @@ class _BandEngineFit(EngineFit):
         return Bounds(max(bound.lower, 0.0), bound.upper)
 
     def canonical_labelling(self) -> bool:
-        return self._swappable and self.request.band_1_degeneracy == self.request.band_2_degeneracy
+        if not (
+            self._swappable and self.request.band_1_degeneracy == self.request.band_2_degeneracy
+        ):
+            return False
+        # A held weight other than 1, or held unequal crossovers, tells the bands apart: the swap
+        # is then another fit, not a relabelling, so neither side of 0 may be left out.
+        held = {n: v for n, v in self.start.items() if n not in self.free}
+        weight = held.get("G" if self.scattering == "dis" else "B", 1.0)
+        crossovers = self.scattering == "acPhDis" and "C" in held and "D" in held
+        return weight == 1.0 and not (crossovers and held["C"] != held["D"])
 
     def canonical(self, values: Mapping[str, float]) -> Mapping[str, float]:
         """Equal valley counts: band 1 is the edge nearest the gap, so `band_offset_k` ≤ 0 for two

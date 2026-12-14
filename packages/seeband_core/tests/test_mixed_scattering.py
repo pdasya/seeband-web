@@ -48,14 +48,19 @@ def test_bandwise_resistivities_add_at_and_away_from_reference_temperature(model
 
 
 @pytest.mark.parametrize("explicit", [False, True])
-def test_s_only_is_structural_and_ignores_all_mixed_amplitudes(explicit):
+def test_s_only_ignores_amplitudes_and_explicit_s_only_uses_held_weights(explicit):
     model = registry.get("dpb")
     mode = (
         explicit_dpb_description().fit_mode("dpb_s")
         if explicit
         else model.describe().fit_mode("dpb_s")
     )
-    assert not {p.name for p in mode.parameters_for("acPhDis")} & {"A", "B", "C", "D"}
+    names = {p.name for p in mode.parameters_for("acPhDis")}
+    if explicit:
+        # Explicit S-only holds B, C and D at the researcher's values and leaves A out.
+        assert {"B", "C", "D"} <= names and "A" not in names
+    else:
+        assert not names & {"A", "B", "C", "D"}
     p = default_start(mode)
     if explicit:
         p |= dict(m1=1.2, mass_ratio=1.7, band_offset_k=800)
@@ -72,7 +77,13 @@ def test_s_only_is_structural_and_ignores_all_mixed_amplitudes(explicit):
     )
     before = model.calculate(req)
     after = model.calculate(replace(req, parameters=p | dict(A=1e9, B=3, C=0.5, D=8)))
-    np.testing.assert_array_equal(before.curves["seebeck_v_per_k"], after.curves["seebeck_v_per_k"])
+    s_before, s_after = before.curves["seebeck_v_per_k"], after.curves["seebeck_v_per_k"]
+    if not explicit:
+        np.testing.assert_array_equal(s_before, s_after)
+        return
+    assert not np.allclose(s_before, s_after, rtol=1e-6, atol=0)
+    only_a = model.calculate(replace(req, parameters=p | dict(A=1e9)))
+    np.testing.assert_array_equal(s_before, only_a.curves["seebeck_v_per_k"])
 
 
 @pytest.mark.parametrize("model_id,explicit", [("spb", False), ("dpb", False), ("dpb", True)])

@@ -538,6 +538,61 @@ test("new explicit sessions retain user S-only B and wide rho defaults on reopen
   ).toEqual({ problem: "invalid" });
 });
 
+test("S-only band weights are inputs in new files and 1, 1, 0, 0 in older ones", async () => {
+  const state = session();
+  state.selection = {
+    ...state.selection,
+    model: "dpb",
+    parameterization: "explicit_fermi_v1",
+    bandConfiguration: "vb_cb",
+    scattering: "acPhDis",
+    fitMode: "dpb_s",
+  };
+  state.parameters = { dpb_s: { B: 3, G: 2, C: 0.5, D: 4 } };
+  state.customBounds = {};
+  const file = await sessionFile(
+    state,
+    { appVersion: "new", apiVersion: "new", saved: "2026-12-14" },
+    () => null,
+  );
+  expect(file.content.sOnlyWeightInputs).toBe(true);
+  const loaded = await readSessionFile(JSON.stringify(file));
+  if (!("session" in loaded)) throw new Error(loaded.problem);
+  expect(restoredSession(loaded.session.content).parameters.dpb_s).toEqual({
+    B: 3,
+    G: 2,
+    C: 0.5,
+    D: 4,
+  });
+  // An older file's S-only fit left them out, so it opens with the values it used.
+  delete file.content.sOnlyWeightInputs;
+  const old = restoredSession(file.content);
+  expect(old.parameters.dpb_s).toEqual({ B: 1, G: 1, C: 0, D: 0 });
+  expect(file.content.parameters.dpb_s).toEqual({ B: 3, G: 2, C: 0.5, D: 4 });
+  // With ionized impurities S-only already used its B.
+  file.content.selection = { ...file.content.selection, scattering: "ionized" };
+  expect(restoredSession(file.content).parameters.dpb_s?.B).toBe(3);
+  // Only the values the file has are reset; a missing one takes the mode's default as before.
+  file.content.selection = { ...file.content.selection, scattering: "acPh" };
+  file.content.parameters = { dpb_s: { B: 3, m1: 2 } };
+  expect(restoredSession(file.content).parameters.dpb_s).toEqual({
+    B: 1,
+    m1: 2,
+  });
+  // Another model's session takes the scattering from DPB's saved settings.
+  file.content.selection = { ...file.content.selection, model: "tpb" };
+  file.content.savedModelSettings = {
+    ...file.content.savedModelSettings,
+    dpb: {
+      fitMode: "dpb_s",
+      scattering: "ionized",
+      band1Degeneracy: 1,
+      band2Degeneracy: 1,
+    },
+  };
+  expect(restoredSession(file.content).parameters.dpb_s?.B).toBe(3);
+});
+
 test("three bands save as version 3, with their bands, and reopen", async () => {
   const state = session();
   state.selection = {

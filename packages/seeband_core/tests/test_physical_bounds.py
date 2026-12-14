@@ -94,7 +94,8 @@ def test_every_model_takes_the_same_amplitude_envelope():
 def test_explicit_ionized_weight_starts_above_zero():
     for mode in explicit_dpb_description().fit_modes:
         for scattering, overrides in mode.parameter_overrides:
-            assert scattering == "ionized"
+            if scattering != "ionized":
+                continue
             weight = next(p for p in overrides if p.name == "B")
             if mode.id != "dpb_s":
                 assert weight.fit_bounds == IONIZED_WEIGHT_BOUNDS

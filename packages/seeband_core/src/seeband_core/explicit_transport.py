@@ -766,11 +766,8 @@ def _curves_from_potentials(
     law = SCATTERING_LAWS["acPh" if scattering == "acPhDis" else scattering]
     only_s = fit_mode == "dpb_s"
     amplitude = 1.0 if only_s else parameters.get("F" if scattering == "dis" else "A", 1.0)
-    relative = (
-        1.0
-        if only_s and scattering != "ionized"
-        else parameters.get("G" if scattering == "dis" else "B", 1.0)
-    )
+    # S-only holds the weight at the researcher's value, default 1, as tpb_s and kpb_s do.
+    relative = parameters.get("G" if scattering == "dis" else "B", 1.0)
     if not isfinite(amplitude) or amplitude <= 0 or not isfinite(relative) or relative < 0:
         raise ValueError("Conductivity amplitude must be positive and relative weight nonnegative")
     weights = np.array([1.0, n2 / n1 * relative / parameters["mass_ratio"]])
@@ -815,7 +812,7 @@ def _curves_from_potentials(
     logs = np.asarray(log_f).T
     log_weights = np.full(2, -np.inf)
     np.log(weights, out=log_weights, where=weights > 0)
-    if scattering == "acPhDis" and not only_s:
+    if scattering == "acPhDis":
         # Bandwise Matthiessen law. C/D are dimensionless acoustic/disorder
         # ratios at 300 K; the two mechanisms share the same energy exponent.
         ratios = np.array([parameters.get("C", 0.0), parameters.get("D", 0.0)])

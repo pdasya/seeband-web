@@ -880,12 +880,13 @@ class DpbModel(_BandModel):
         fit_mode, scattering = self._mode_and_scattering(
             request.fit_mode, request.scattering, request.explicit_bands
         )
-        if (
-            request.explicit_bands is not None
-            and scattering == "ionized"
-            and fit_mode.id == "dpb_s"
-        ):
-            request = dataclasses.replace(request, start={"B": 1.0} | dict(request.start))
+        if request.explicit_bands is not None and scattering is not None and fit_mode.id == "dpb_s":
+            held = {
+                p.name: p.value_range.default
+                for p in fit_mode.parameters_for(scattering)
+                if p.name in ("B", "G", "C", "D")
+            }
+            request = dataclasses.replace(request, start=held | dict(request.start))
         self._check_fit(request, fit_mode)
         from seeband_core.verified_fit import fit_verified
 
