@@ -63,7 +63,7 @@ Fermi energy is a T = 0 parameter, so the non-degenerate limit may be unreachabl
 ## Two bands
 
 - σ = σ1 + σ2, S = (σ1 S1 + σ2 S2)/σ, R_H = (R1 σ1² + R2 σ2²)/σ² (Putley sum, `docs/dpb-hall-prefactor.md`).
-- κ_e is the sum of L_i σ_i T plus the bipolar term σ1 σ2 (S1 - S2)² T / σ.
+- κ_e is the sum of L_i σ_i T. The bipolar term κ_bip = σ1 σ2 (S1 - S2)² T / σ is reported separately.
 - Per-band contributions `dpb_indCont_*` sum to the total; a band's own S does not.
 - The weights σ_i/σ are computed in log space and must stay positive for either sign of `m_eff` (`_dpb_conductivity_weights`, `docs/dpb-positive-weights.md`).
 - DPB must reduce to SPB when band 2 carries nothing, for example a very large `band_gap`. Fix `m1` when testing R_H n e.

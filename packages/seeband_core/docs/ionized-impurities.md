@@ -58,10 +58,13 @@ normalization is r*m1*N^(5/3), equivalent to the N^(-5/2)*|r|^(-3/2)
 factor relative to band 1. Carrier statistics and root certification do not
 change with the scattering choice.
 
-Open-circuit electronic thermal conductivity includes the bipolar term:
+The electronic thermal conductivity leaves out the bipolar term, which is
+reported separately:
 
 kappa_e=T*(L_1*sigma_1+L_2*sigma_2)
-+T*sigma_1*sigma_2/(sigma_1+sigma_2)*(S_1-S_2)^2.
+kappa_bip=T*sigma_1*sigma_2/(sigma_1+sigma_2)*(S_1-S_2)^2.
+
+Their sum is the open-circuit electronic thermal conductivity.
 
 The plotted Seebeck contributions are w_i*S_i, rather than each band's
 standalone S_i. Carrier densities without Hall remain relative reference values.

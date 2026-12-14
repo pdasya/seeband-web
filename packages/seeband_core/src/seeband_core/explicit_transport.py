@@ -1,8 +1,7 @@
 """Explicit parabolic bands at fixed signed carrier excess D=n-p in m^-3.
 
 Curvature signs, positive single-valley masses and carrier charges are separate.
-The constants match the published transport kernels, including their inherited
-k_B (density differs by about 5.2e-7 from current-SI reference quadrature).
+The constants are those of `constants.py` (CODATA 2022).
 Only the explicit parameterization uses this module; legacy predictions stay intact.
 """
 

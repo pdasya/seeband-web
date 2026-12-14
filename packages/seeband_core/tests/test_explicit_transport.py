@@ -61,7 +61,6 @@ def test_absolute_density_matches_independent_roots_and_grid_order(configuration
     actual = explicit_curves(settings, "dpb_s", p, t, None, 2, 6, "chemical_potential")
     mu = actual["chemical_potential_k"]
     expected = [REFERENCE["solve"](bands, doping, ti)[0] for ti in t]
-    # Current-SI oracle differs from inherited k_B by ~5.2e-7 in populations.
     np.testing.assert_allclose(mu, expected, atol=5e-4, rtol=1e-7)
     reorder = np.array([2, 0, 1, 0])
     reordered = explicit_curves(settings, "dpb_s", p, t[reorder], None, 2, 6, "chemical_potential")[

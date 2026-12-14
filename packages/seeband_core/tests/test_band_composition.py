@@ -722,3 +722,23 @@ def test_relative_masses_move_mu_at_fixed_b_over_m_as_the_design_records():
     assert (b["resistivity_ohm_m"] / a["resistivity_ohm_m"])[-1] - 1 == pytest.approx(
         0.13061, abs=1e-5
     )
+
+
+def test_the_bipolar_term_divides_by_the_total_conductivity():
+    """L_bip = Σwᵢ(Sᵢ − S)² equals Σᵢ<ⱼ wᵢwⱼ(Sᵢ − Sⱼ)² with wᵢ = σᵢ/σ, the total σ. A sum of
+    two-band terms, each divided by its own σᵢ + σⱼ, is too large for three bands."""
+    bands = (
+        ParabolicBand("b1", "vb", 4),
+        ParabolicBand("b2", "vb", 12, -580.0, 2.7),
+        ParabolicBand("b3", "cb", 4, 2000.0, 1.0),
+    )
+    curves = composition_curves(
+        BandComposition(bands, -400.0, 0.14), np.array([300.0, 600.0, 800.0]), "acPh", "s_rho", 1e5
+    )
+    w = [curves[f"b{i}.conductivity_fraction"] for i in (1, 2, 3)]
+    s = [curves[f"b{i}.seebeck_v_per_k"] for i in (1, 2, 3)]
+    pairs = [(0, 1), (0, 2), (1, 2)]
+    total = sum(w[i] * w[j] * (s[i] - s[j]) ** 2 for i, j in pairs)
+    np.testing.assert_allclose(curves["lorenz_number_bipolar_w_ohm_per_k2"], total, rtol=1e-12)
+    pairwise = sum(w[i] * w[j] / (w[i] + w[j]) * (s[i] - s[j]) ** 2 for i, j in pairs)
+    assert np.all(pairwise > total * (1 + 1e-6))

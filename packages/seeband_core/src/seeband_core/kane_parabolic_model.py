@@ -10,8 +10,9 @@ choice, 2026-12-11, #284): σᵢ = A·(Nᵢ/N₁)(bᵢ/Mᵢ)·Tᵢ with T = 3J�
 parabolic one. With Ξ_v = Ξ_c, Ravich's acoustic Kane rate keeps the parabolic prefactor
 σ_E0 ∝ N·C_l/(m·Ξ²), so b₂ = (Ξ₁/Ξ₂)², as in the multiband models of Chasapis et al. (PbSe, PRB 91,
 085207 (2015)), with m the inertial mass, equal to the mass here only for isotropic valleys
-(the L valleys of PbSe and PbTe are not). Chasapis et al. let the Kane mass and gap grow with T,
-which a constant b₂ with fixed m and E_K cannot follow. No physicist has confirmed it for this
+(the L valleys of PbSe and PbTe are not). Chasapis et al. did not keep the ratio constant: they
+refitted the light-to-heavy conductivity ratio at every temperature, which a constant b₂ with
+fixed m and E_K cannot follow. No physicist has confirmed it for this
 code. On p-PbSe no constant weight reproduced
 the high-temperature Hall downturn (#284), so a poor fit there is a valid result. Scattering is
 acoustic phonons only, as the Kane rate is derived for them alone. E_K is held at the researcher's
@@ -230,9 +231,10 @@ def _weight_issue(mode_ids: tuple[str, ...]) -> KnownIssue:
         "(Ξ₁/Ξ₂)², the acoustic multiband form of Chasapis et al., PRB 91, 085207 (2015), for "
         "isotropic valleys; no physicist has confirmed it here. It holds only with masses and E_K "
         "fixed in "
-        "temperature; in real Kane bands both grow with T, so the ratio drifts. On p-PbSe, with "
-        "the gap and masses fixed at published values, no constant weight reproduced the "
-        "high-temperature Hall downturn.",
+        "temperature; in real Kane bands both grow with T, so the ratio drifts. Chasapis et al. "
+        "did not keep the ratio constant: they refitted the light-to-heavy conductivity ratio at "
+        "every temperature. On p-PbSe, with the gap and masses fixed at published values, no "
+        "constant weight reproduced the high-temperature Hall downturn.",
     )
 
 

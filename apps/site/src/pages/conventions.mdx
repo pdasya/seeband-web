@@ -32,8 +32,10 @@ all Fermi energies between the band edges give the same transport curves.
 
 The total Seebeck coefficient is conductivity-weighted and each weak-field
 Hall contribution is weighted by the square of its conductivity fraction.
-The electronic thermal conductivity includes the interband term whenever
-the single-band Seebeck coefficients differ. The scattering choices
+The electronic thermal conductivity $\kappa_e$ is the sum of the two band parts.
+The interband (bipolar) term is reported separately as $\kappa_\mathrm{bip}$ and is
+nonzero whenever the single-band Seebeck coefficients differ, so a measured $\kappa$
+gives $\kappa_L=\kappa-\kappa_e-\kappa_\mathrm{bip}$. The scattering choices
 are acoustic phonons, alloy disorder, their combination and ionized impurities. Use manual
 starting values and bounds for the explicit model.
 
@@ -101,7 +103,8 @@ $\sigma \propto T^{-3/2}$ for acoustic phonons, $T^{-1/2}$ for alloy disorder an
 $T^{3/2}$ for ionized impurities.
 
 The ionized option is the power law $\tau \propto E^{3/2}$, with no screening
-or impurity-ionization model. Mixed acoustic phonons and alloy disorder
+or impurity-ionization model, so the Brooks–Herring logarithm is constant; the
+[model limitations](#model-limitations) give its size. Mixed acoustic phonons and alloy disorder
 is a separate selection that combines the two scattering rates
 by Matthiessen's rule. Its dimensionless C and D are crossover temperatures
 divided by 300 K. Mixed S-only does not use A, B, C or D. Saved mixed sessions keep
@@ -549,7 +552,7 @@ parabolic band removed it equals SKB.
 Band 2 is weighed against band 1 by one constant $b_2$, as $B$ in explicit
 DPB, whichever of the two is Kane: $\sigma_2/\sigma_1$ carries
 $(N_2/N_1)(b_2/M_2)$, with $b_2$
-held at 1 in S only and fitted within 0.1–10 with ρ. With equal deformation
+held in S only at the entered value (1 by default) and fitted within 0.1–10 with ρ. With equal deformation
 potentials of the Kane-coupled bands, Ravich's acoustic Kane rate keeps the
 parabolic prefactor $\sigma_{E0}\propto N\,C_l/(m\,\Xi^2)$, so
 $b_2=(\Xi_1/\Xi_2)^2$: the form of the Kane plus parabolic models of
@@ -561,8 +564,13 @@ not. No physicist has confirmed it for this code, and every result says so
 (known issue
 `kane_parabolic_weight_unconfirmed`). On p-PbSe, with the gap and the
 density-of-states masses fixed at published values and S and $R_H$ fitted, no
-constant weight reproduced the high-temperature Hall downturn; Chasapis et
-al. fit a band ratio that falls with T there.
+constant weight reproduced the high-temperature Hall downturn. Chasapis et
+al. did not keep the ratio constant: they refitted the light-to-heavy
+conductivity ratio at every temperature. Expressed as this model's $b_2$ with
+their masses, it is 0.49–0.88 at 300 K and 2.4–3.4 at 900 K (project owner's
+review, 2026-12-14). $b_2(T)$ is not offered: a power law fits these values
+poorly, and a drifting $b_2$ could stand in for terms the model lacks, such as
+interband scattering.
 
 Masses here are single-valley masses, as in three bands: band 1's
 $m_1$ and band 2's $m_2/m_1$, with the density-of-states mass $N^{2/3}m$.
@@ -573,13 +581,22 @@ one band is Kane, $E_K$ is held by default as in SKB, and `kpb` fits only with
 
 ## Band diagram
 
-The live diagram draws the local parabolic approximation for each band.
-The wavevector $k$ is measured in $\mathrm{nm}^{-1}$ relative to the band
-extremum. For a signed single-valley mass $m_b$,
+The live diagram draws each band against the wavevector $k$, in
+$\mathrm{nm}^{-1}$ from the band extremum. A parabolic band with signed mass
+$m_b$ is drawn as
 
 $$
 E(k)=E_0+\frac{\hbar^2 k^2}{2m_b}.
 $$
+
+A Kane band is drawn with its own dispersion, $E(1+E/E_K)=\hbar^2k^2/2m$, not
+with a parabola. Explicit DPB, TPB and Kane + parabolic draw the single-valley
+mass of each band. The single-band models SPB and SKB draw the
+density-of-states mass of all valleys that $R_H$ sets (without Hall data, $|m|=m_e$,
+as below): with $N$ equivalent
+valleys, one valley is narrower, $m_b=m/N^{2/3}$, so for $N>1$ their curve is
+too flat for one valley. Every curve is an isotropic valley of the same volume;
+an elongated valley's curvature depends on direction.
 
 The sign of $m_b$ sets the direction of the curvature. In the historical signed-mass DPB diagram, band 1
 opens down from 0 and band 2 starts at $E_g$. For modes with Hall data, the
@@ -763,7 +780,15 @@ $$
 $$
 
 which for two bands is $\sigma T\,w_1w_2(S_1 - S_2)^2$ (Price 1956), with $S_i$ each
-band's own S. $\kappa_e + \kappa_\mathrm{bip}$ is the open-circuit electronic thermal
+band's own S. With any number of bands
+
+$$
+\kappa_\mathrm{bip}=\frac{T}{\sigma}\sum_{i<j}\sigma_i\sigma_j(S_i-S_j)^2,
+$$
+
+with the total $\sigma$. A sum of two-band terms, each divided by its own
+$\sigma_i+\sigma_j$, as a pairwise sum can be read, is too large for three bands; a
+test holds the code to the total $\sigma$. $\kappa_e + \kappa_\mathrm{bip}$ is the open-circuit electronic thermal
 conductivity, the desktop's two-band $\kappa_e$. DPB, explicit DPB, TPB and Kane +
 parabolic report it; SPB and SKB have one band and none. The core evaluates the
 two-band term without forming a product of two small conductivities.
@@ -780,6 +805,11 @@ it cannot be measured on its own. See [Price](https://doi.org/10.1103/PhysRev.10
 [Thesberg et al.](https://doi.org/10.1103/PhysRevB.95.125206).
 
 The chart shows $L$ on a $10^{-8}$ W·Ω/K² scale, with each band's own $L_i$.
+Its grey lines are $L_0$ and a parabolic band's nondegenerate limit $(\lambda+2)(k_B/e)^2$,
+2 for acoustic phonons. A Kane band's nondegenerate limit is lower and falls as
+$k_BT/E_K$ grows: for $E_K=0.3$ eV it is 1.80 $(k_B/e)^2$ at 300 K and 1.51 at
+900 K. In SKB and Kane + parabolic a correct $L$ can therefore lie below the lower
+line.
 Text exports give each value directly in W·Ω/K².
 SeeBand offers this chart in modes with resistivity.
 
@@ -943,24 +973,178 @@ impurities the model does not contain.
 
 ## Model limitations
 
-These are assumptions of the approach, not errors:
+These are assumptions of the approach, not errors. A model that leaves out an
+effect the sample has can still fit it closely: in each case below the residuals
+were small while a parameter was far off, so a good fit does not show that the
+parameters are physical. The numbers come from synthetic tests in the project
+owner's model reviews of 2026-12-14 (main `049ea41`): curves calculated with the
+effect included, then fitted by this code, without noise unless stated. They give
+the size of an effect in the cases tested, not a bound for every sample.
 
-- Bands are strictly parabolic, at most two, and $E_g$ and the masses do not
-  depend on temperature.
+### All models
+
+- Band edges, offsets, $E_K$ and masses do not change with temperature. In PbTe
+  the two valence bands approach each other by about $4\times10^{-4}$ eV/K, the
+  gap grows at about the same rate, and the Kane band-edge mass grows with the
+  gap (Ravich et al.; Askerov). A fit then makes up for it with other
+  parameters, as the sections below show.
 - One scattering mechanism applies over the whole range. There is no residual
   resistivity: with acoustic phonons, ρ follows the carriers alone.
-- From S alone SPB determines only $E_F$; the absolute mass comes from $R_H$. In
-  DPB, N is set by the user, not fitted; from S it nearly trades off with R and
-  $E_g$, so results hold for the N chosen.
-- Lattice thermal conductivity is not modelled. SPB often holds only over a
-  narrow temperature range.
+- Ionized impurities use the power law $\tau\propto E^{3/2}$: the
+  Brooks–Herring factor $\ln(1+\xi)-\xi/(1+\xi)$, with $\xi=8m\varepsilon r_0^2/\hbar^2$,
+  is held constant and, with several bands, equal in each. A constant factor
+  cancels in S, L and $r_H$, so no choice of a mean energy repairs it; only its
+  energy dependence would. Brooks–Herring is itself a Born approximation, valid
+  when the screening length $r_0$ is well below the Bohr radius $r_B$ or the
+  carrier energy well above the Bohr energy (Askerov (10.37)–(10.38)). At
+  $\varepsilon_r=12$, $m=m_e$, $10^{19}$ cm⁻³ and 300 K, $r_0/r_B=2.2$ and the mean energy
+  is 0.4 of the Bohr energy, so neither holds; with a lighter mass or a larger
+  $\varepsilon_r$ it is better founded.
+- There is no interband scattering. From S, ρ and $R_H$ it cannot be told apart
+  from a band weight ($B$, $b_i$).
+- Valleys are isotropic. An elongated valley enters through its mean mass
+  $(m_1m_2m_3)^{1/3}$, and its Hall factor $3K_a(K_a+2)/(2K_a+1)^2$, with $K_a$ the
+  ratio of its masses, is left out: for $K_a$ = 2, 4 and 10 the Hall mass of one
+  band comes out 2.8, 8.2 and 14.5 % too large.
+- Lattice thermal conductivity is not modelled.
 - The carrier excess is fixed by the zero-temperature $E_F$. There are no
   dopant levels, so no freeze-out at low temperature and no defect formation
   at high temperature.
-- Transport is Boltzmann transport in the weak-field limit, with isotropic
-  bands. It does not hold when the mean free path approaches the lattice
-  spacing ($k_F \ell \lesssim 1$), or when $\mu B \gtrsim 1$ in high-mobility
-  semimetals.
+- Transport is Boltzmann transport in the weak-field limit. It does not hold
+  when the mean free path approaches the lattice spacing ($k_F \ell \lesssim 1$),
+  or when $\mu B \gtrsim 1$ in high-mobility semimetals.
+
+### SPB
+
+- From S alone SPB determines only $E_F$; the absolute mass comes from $R_H$. It
+  is the density-of-states mass of all valleys, $N^{2/3}m_b$; the valley count
+  is not a parameter. SPB often holds only over a narrow temperature range.
+- Ionized impurities, $m=m_e$, one valley, 300 K: the constant logarithm
+  overstates $|S|$ by 4, 10, 27 and 28 % at $10^{18}$, $10^{19}$, $10^{20}$ and
+  $10^{21}$ cm⁻³ for $\varepsilon_r=12$, and by 17 and 11 % at $10^{20}$ cm⁻³ for
+  $\varepsilon_r$ = 30 and 100. A fit of S(T) with the full logarithm
+  (100–800 K, 30 points, $\varepsilon_r=12$, $E_F$ = 1500 K) matched within
+  0.9 µV/K RMS but gave $E_F$ = 2042 K, a carrier density 1.6 times too large at
+  the same mass (1859 K and 1.4 times for $\varepsilon_r=30$).
+
+### Explicit and legacy DPB
+
+- N is set by the user, not fitted; from S it nearly trades off with the mass
+  ratio and the offset, so results hold for the N chosen.
+- Constant offset. For PbTe-like valence bands ($m_1=0.14\,m_e$, $N_1=4$,
+  $m_2=0.38\,m_e$, $N_2=12$, $\Delta=-0.05$ eV at 300 K) approaching each other at
+  $4\times10^{-4}$ eV/K, a constant offset gives $|S|$ 14–20 % low at 400–600 K. A
+  fit of S (300–600 K, 16 points, carrier density known) put $m_2/m_1$ at 8.2–9.1
+  instead of 2.71 and $\Delta$ at −0.075 to −0.079 eV, with 5.6–11.6 µV/K RMS: a
+  too heavy band 2 stands in for the approaching band.
+- Band weight. Band 2 conducts in proportion to $(N_2/N_1)B/M$, and S finds the
+  bands at $B=1$: S-only holds B at 1 (in explicit DPB, at the entered B
+  for ionized impurities), and the app's two-step fit with ρ fits S at $B=1$ before ρ fits
+  B. For PbTe-like bands ($M=2.714$, $\Delta=-0.100$ eV, $N$ = 4 and 12,
+  $3\times10^{19}$ cm⁻³, 300–700 K, acoustic phonons), a true B of 0.3–3 gave
+  $\Delta$ from −0.113 to −0.076 eV at $B=1$ with S residuals below 0.4 µV/K.
+  With 1 % noise the ρ step then returned B = 0.81–0.83 for a true 0.3 and
+  1.30–1.45 for a true 3. Held at the true B, both steps return the true bands.
+  A joint fit came closer, but there ρ came from the same model; a grain-boundary
+  part of ρ would go into the band parameters (shown for TPB below).
+- Ionized impurities. The heavier band's logarithm is larger, so it conducts
+  less than the model assumes. For $m_1=0.2\,m_e$, $M=4$, one valley each,
+  $\Delta=-0.05$ eV, $B=M^2$ and 300 K, the constant logarithm overstates $|S|$
+  by 9–56 % at $\varepsilon_r=12$ and 7–34 % at $\varepsilon_r=30$ over
+  $10^{18}$–$10^{20}$ cm⁻³. Fits of S (100–800 K, $\varepsilon_r=12$) gave
+  $\Delta$ = −0.082 to −0.168 eV for the true −0.050; at $10^{20}$ cm⁻³ the offset
+  came out 2.4–3.4 times too large with S residuals of 0.1–0.3 µV/K.
+
+### Three parabolic bands
+
+The tests used PbTe-like bands: light holes ($N=4$, $m_1=0.14\,m_e$), heavy holes
+($N=12$, $M_2=2.71$, $E_2=-0.050$ eV) and electrons ($N=4$, $M_3=1$,
+$E_3=+0.310$ eV), at a fixed excess $p-n$.
+
+- Bands from S. With ρ, the app fits S alone at $b_2=b_3=1$, then the rest.
+  With S, ρ and $R_H$ (100–800 K, 2 % noise, $10^{19}$ and
+  $3\times10^{19}$ cm⁻³), one S curve did not fix the five band parameters even
+  at the true $b=1$: $M_2$ = 0.90–4.2, $E_2$ = −0.120 to −0.043 eV and $p$ 0.43–1.5
+  of the true value. With true $(b_2,b_3)$ of (3, 0.5) or (0.4, 2), $E_2$ reached
+  +0.074 eV and $p$ 0.33–7.2 times the true value. A noise-free fit at (0.4, 2)
+  was reported converged with $R_H$ off by 53 % and $b_2$ at its bound 0.1; it
+  carried `misses_trend` cautions. A joint fit recovered the bands ($E_2$ within
+  6 meV, $p$ 0.87–0.99), but with a grain-boundary-like factor on ρ (+94 % at
+  100 K, +20 % at 300 K, +12 % at 800 K) it matched S and ρ within 2–3 % while
+  moving $E_3$ to 0.338–0.411 eV and $p$ to 0.45–0.75, without a `misses_trend`
+  caution; the two-step fits carried it in all eight.
+- Constant offsets. With heavy holes approaching and the gap growing, each at
+  $4\times10^{-4}$ eV/K, S-only fits (300–600 K) put $M_2$ at its bound 100 with S
+  within 0.1–1.1 % and $p$ 11 to over 1000 times too large; joint fits gave
+  $M_2$ = 8.4–10.1 with $b_2$ and $b_3$ at their bounds 10 and 0.1. A mass ratio or
+  weight at a bound is the sign. The slopes also change $\kappa_\mathrm{bip}/\kappa_e$
+  at 600 K and $3\times10^{19}$ cm⁻³ from 0.90 to 1.93.
+- Ionized impurities, $\varepsilon_r=12$, $b_i=M_i^2$, all three bands
+  screening: the constant logarithm overstates $|S|$ by 8–83 % over
+  $10^{18}$–$10^{20}$ cm⁻³ and 300–600 K (11 and 29 % at $10^{19}$ and
+  $10^{20}$ cm⁻³ for $\varepsilon_r=100$, 300 K). Fits of S gave $E_2$ = −0.098
+  and −0.161 eV for the true −0.050, the latter with S residuals below 0.1 %.
+  Equal impurities give $b_i=M_i^2$, while S finds the bands at $b_i=1$: on data
+  with $b_i=M_i^2$, that put $E_2$ at +0.077 eV and $E_3$ at 1.04 eV at
+  $10^{20}$ cm⁻³; held at $M_i^2$, the offsets came within 1 meV of the
+  true values at $10^{19}$–$3\times10^{19}$ cm⁻³ ($E_2$ 12 meV and $E_3$ 54 meV off at
+  $10^{20}$ cm⁻³), and from S alone the
+  masses stay undetermined at $3\times10^{19}$ cm⁻³ and above, as the fit reports.
+
+### Single Kane band
+
+- $m$ and $E_K$ are constant. With $m=0.25\,m_e$ and $E_K=0.30$ eV at 300 K, the gap
+  growing at $4\times10^{-4}$ eV/K and the mass with it, a constant pair gives
+  $|S|$ at 600 K 12–21 % low for $n=5\times10^{18}$–$5\times10^{19}$ cm⁻³. Fits of
+  S, ρ and $R_H$ (300–600 K, 16 points) with $E_K$ held at 0.30 eV gave
+  $m=0.30\,m_e$ and $n$ within 6 %; with $E_K$ free it fell to 0.12–0.18 eV and
+  $n$ was off by 33–67 %. That is why $E_K$ is held by default.
+- Both coupled bands have equal deformation potentials, $K=\Xi_v/\Xi_c=1$. At
+  $E_K=0.3$ eV and 300 K, $K=1.5$ lowers $|S|$ by 4 % at $\eta=3$, 15 % at $\eta=6$
+  and 36 % at $\eta=10$, and by at most about 2 % at $\eta\le0$. S, ρ and $R_H$ do
+  not separate K from $E_K$.
+- Only acoustic phonons scatter. In PbTe, PbSe and PbS polar optical scattering
+  is stronger below about $4\times10^{18}$, $9\times10^{18}$ and
+  $1.1\times10^{19}$ cm⁻³ (Ravich et al., 77–300 K).
+- One band: carriers across the gap are left out (see
+  [Single Kane band](#single-kane-band)).
+
+### Kane and parabolic bands
+
+The tests used p-PbTe-like bands: a light Kane band ($N_1=4$,
+$m_1=0.0992\,m_e$, $E_K=0.31$ eV) and a heavy parabolic band ($N_2=12$,
+$M=2.884$, $\Delta=-0.050$ eV) at 300 K.
+
+- Constant $\Delta$, $E_K$ and masses. With the bands approaching and the gap
+  growing, each at $4\times10^{-4}$ eV/K, $|S|$ comes out 17–22 % low at
+  400–600 K, and $R_H(T)$ lacks the maximum near 430 K that Ravich et al.
+  describe. Joint fits of S, ρ and $R_H$ (300–600 K, $E_K$ held, true $b_2=1$)
+  gave $M$ = 8.6 and 11.9 with $b_2$ at its bound 10 and $p$ 1.8 and 3.5 times
+  too large at $10^{19}$ and $3\times10^{19}$ cm⁻³; S-only fits put $M$ at
+  73–100 and still matched S within 0.5 µV/K at $10^{20}$ cm⁻³. One slope alone
+  does not remove this.
+- Bands from S. S-only holds $b_2$ at its entered value (1 by default), and the
+  two-step fit finds the bands from S at $b_2=1$ unless another $b_2$ is held.
+  For a true $b_2$ of 0.3–3 at $3\times10^{19}$ cm⁻³, S-only at $b_2=1$ gave
+  $M$ from 6.5 to 1.6 (true 2.88) and $p$ from 9.4 to $1.4\times10^{19}$ cm⁻³, with
+  $\Delta$ within 3 meV and S residuals below 0.1 µV/K. With 1 % noise the second
+  step returned $b_2$ near 1 in three of four fits with a true $b_2=3$, so $b_2$
+  near 1 after a two-step fit does not confirm $b_2=1$.
+- The partner band. With both bands of one type, carriers across the Kane gap
+  are left out, as in SKB. With a Kane band and a parabolic band of the other
+  type whose edge is placed at the Kane gap, those carriers are in the model (the
+  model does not tie that edge to $E_K$), but the band across the gap, which the
+  Kane band couples to, is treated as parabolic although it is nonparabolic too. For
+  a direct gap of 0.3 eV, masses of $0.1\,m_e$, four valleys each and
+  $n=10^{18}$ cm⁻³, S is −323, −92 and +86 µV/K at 400, 600 and 800 K against
+  −324, −158 and −40 µV/K with both bands Kane. The known issue
+  `kane_gap_below_bipolar_limit` is raised in both cases, and its text, carriers
+  across the gap left out, fits the first. A heavy parabolic band
+  beside a Kane band, such as the heavy holes of InSb or HgTe, suits the model.
+- With valley anisotropy $K_a=10$ a band's $R_H$ contribution is 22 % too
+  large; the mass factor itself is absorbed in $b_2$.
+
+### Undetermined regimes with two bands
 
 Some parameter regimes are computed correctly but leave parameters
 undetermined. A fit there returns its start for those parameters:

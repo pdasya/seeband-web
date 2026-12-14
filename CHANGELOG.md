@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- Documentation only, from the project owner's five model reviews of
+  2026-12-14 (DPB, SKB, SPB, Kane + parabolic, TPB on main `049ea41`), which
+  found no formula errors. Conventions now say that $\kappa_e$ leaves out
+  $\kappa_\mathrm{bip}$ in explicit DPB too, as the code always did (also fixed in
+  `ionized-impurities.md` and the transport-physics skill), give the
+  $\kappa_\mathrm{bip}$ of any number of bands over the total σ, draw a Kane band
+  with its own dispersion and SPB and SKB with the density-of-states mass, say
+  that the nondegenerate grey L line is a parabolic band's, and that Chasapis
+  et al. refitted their band ratio at every temperature. Model limitations now
+  have a section per model with the reviews' synthetic numbers: offsets,
+  $E_K$ and masses constant in T, the constant Brooks–Herring logarithm, bands
+  found from S at weight 1, the parabolic partner of a Kane band of the other
+  type, K = 1 and isotropic valleys. `spb-hall-fit.md` no longer describes the
+  η > 700 cutoff that P14 removed; stale k_B and `band_composition` docstrings
+  are corrected. The caution `kane_parabolic_weight_unconfirmed` adds the
+  Chasapis sentence. A new test holds three-band $\kappa_\mathrm{bip}$ to the
+  total σ. No calculated value changes.
+
 - Explicit DPB S + ρ + R_H now fits m₁ by default (project owner,
   2026-12-13); its padlock still holds it. With E_F as the parameter, m₁ moves
   neither S nor ρ, only n and so R_H: held at 1 mₑ, the second step of the

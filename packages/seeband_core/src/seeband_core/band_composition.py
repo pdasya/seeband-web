@@ -1,8 +1,8 @@
 """One to three explicit parabolic bands from a zero-temperature Fermi energy (P36, #282).
 
 This is the forward model of the band-composition design (TDD v0.7, #272) for parabolic bands:
-SPB, the explicit two-band core and three parabolic bands (TPB) in one calculation. No model,
-fit or API uses it yet.
+SPB, the explicit two-band core and three parabolic bands (TPB) in one calculation. The models
+`tpb` and `kpb` use it.
 
 Conventions, all in core units (energies E/k_B in K, masses in m_e, SI elsewhere):
 
@@ -15,8 +15,9 @@ Conventions, all in core units (energies E/k_B in K, masses in m_e, SI elsewhere
   The weight (Nᵢ/N₁)bᵢ/Mᵢ is the two-band P18 normalization extended to a third band: an
   empirical relative channel factor, not a measured conductivity ratio (TDD §4, §11).
 - With acPh + dis, band i also carries T/(T + 300 K·rᵢ), rᵢ = τ_ac,ᵢ/τ_dis,ᵢ at 300 K (the old C
-  and D), in the modes with ρ. S-only then follows the desktop structural sum
-  gᵢ = (Nᵢ/N₁)F₀(ηᵢ)/Mᵢ and ignores bᵢ and rᵢ (TDD §14).
+  and D), in the modes with ρ. With `structural_s_only`, S-only follows the desktop structural sum
+  gᵢ = (Nᵢ/N₁)F₀(ηᵢ)/Mᵢ and ignores bᵢ and rᵢ (TDD §14). The models `tpb` and `kpb` turn this
+  off: their S-only uses the same bᵢ and rᵢ as their modes with ρ.
 - With a single mechanism, S-only uses the researcher's bᵢ (default 1), which stay fixed.
 - S = ΣwᵢSᵢ, R_H = Σwᵢ²R_H,ᵢ and L = ΣwᵢLᵢ with wᵢ = σᵢ/Σσⱼ. The bipolar part Σwᵢ(Sᵢ − S)² is
   reported separately, as in the two-band core.
