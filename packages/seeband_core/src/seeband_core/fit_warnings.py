@@ -23,7 +23,8 @@ whether the model can describe them. These checks read the result against the da
   least `SIGN_RUN` consecutive points beyond `SIGN_ERRORS` errors on each side. σ here is the
   stated (or default) error at the measured values, not at the model's, so every model reads the
   same data alike. The turnover is also judged with the scatter of the S points themselves
-  (`point_scatter`, at least `SCATTER_FLOOR` of |S|), and either judgement suffices: a stated
+  (`point_scatter`, at least `SCATTER_FLOOR` of |S| and the engine's 1 µV/K floor), and either
+  judgement suffices: a stated
   error such as the default 5 % is mostly a scale error that every point shares, which cannot
   bend the curve, so it hid a 12 % fall of S past 771 K on 930 K data (Pb0.98Na0.02Te). The
   scatter alone would miss a few turnovers on noisy files, so it adds to the stated errors' test
@@ -40,6 +41,7 @@ from collections.abc import Mapping
 
 import numpy as np
 
+from seeband_core.fit_engine import ABSOLUTE_FLOORS
 from seeband_core.model_interface import KnownIssue, Quantity
 
 FEW_POINTS = 2
@@ -50,8 +52,10 @@ HALL_FALL = 2.0
 TURNOVER_POINTS = 3
 TURNOVER_BLOCKS = 4
 TURNOVER_ERRORS = 2.0
-# The fewest S points whose scatter is estimated, and its floor as a fraction of |S|: a reading
-# limit for digitized curves, whose points lie on a smooth line.
+# The fewest S points whose scatter is estimated (the turnover itself needs TURNOVER_BLOCKS ×
+# TURNOVER_POINTS = 12), and its floor as a fraction of |S|: a reading limit for digitized curves,
+# whose points lie on a smooth line. The engine's absolute S error floor (1 µV/K) also bounds it,
+# so a rounded or digitized S near 0 cannot turn over by one step of its last digit.
 SCATTER_POINTS = 5
 SCATTER_FLOOR = 0.005
 SIGN_RUN = 3
@@ -170,16 +174,22 @@ def _turns_over(size: np.ndarray, sigma: np.ndarray) -> bool:
 
 def point_scatter(temperature: np.ndarray, values: np.ndarray) -> float | None:
     """The scatter of single points, from each point's distance to the straight line through its
-    two neighbours, in temperature order: 1.4826 × the median absolute deviation, over √1.5 for
-    the neighbours' own scatter. A smooth curve leaves only its curvature over two steps, so a
-    turnover does not raise it much. None below `SCATTER_POINTS` points or with repeated
-    temperatures."""
+    two neighbours, in temperature order. With equal independent errors σ that distance has
+    variance σ²(1 + w² + (1 − w)²), w the point's fraction of the way between its neighbours
+    (1.5σ² at equal spacing), so each distance is divided by that factor's root; then 1.4826 ×
+    their median absolute deviation. Constant curvature shifts every distance alike and cancels.
+    None below `SCATTER_POINTS` points, with repeated temperatures or with values that are not
+    finite."""
     t, y = np.asarray(temperature, dtype=float), np.asarray(values, dtype=float)
-    if y.size < SCATTER_POINTS or np.any(np.diff(t) <= 0):
+    if (
+        y.size < SCATTER_POINTS
+        or not (np.all(np.isfinite(t)) and np.all(np.isfinite(y)))
+        or np.any(np.diff(t) <= 0)
+    ):
         return None
-    line = y[:-2] + (y[2:] - y[:-2]) * (t[1:-1] - t[:-2]) / (t[2:] - t[:-2])
-    off = y[1:-1] - line
-    return float(1.4826 * np.median(np.abs(off - np.median(off))) / np.sqrt(1.5))
+    w = (t[1:-1] - t[:-2]) / (t[2:] - t[:-2])
+    off = (y[1:-1] - (y[:-2] + (y[2:] - y[:-2]) * w)) / np.sqrt(1.0 + w**2 + (1.0 - w) ** 2)
+    return float(1.4826 * np.median(np.abs(off - np.median(off))))
 
 
 def carriers_added(
@@ -204,7 +214,8 @@ def carriers_added(
         if q == "seebeck" and _turns_over(size, s):
             return True
         scatter = point_scatter(t[order], size) if q == "seebeck" else None
-        if scatter is not None and _turns_over(size, np.maximum(scatter, SCATTER_FLOOR * size)):
+        floor = np.maximum(SCATTER_FLOOR * size, ABSOLUTE_FLOORS["seebeck"])
+        if scatter is not None and _turns_over(size, np.maximum(scatter, floor)):
             return True
     return False
 

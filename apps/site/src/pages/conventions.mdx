@@ -367,8 +367,10 @@ is below the quarter before it by more than 2 standard errors of the
 difference, or S or $R_H$ changes sign with 3 consecutive points beyond 2σ on
 each side, σ being the stated or default errors at the measured values. The
 turnover is also judged with the scatter of the S points themselves (1.4826 ×
-the median distance of each point from the line through its two neighbours,
-over √1.5, at least 0.5 % of $|S|$), and either judgement suffices: a stated
+the median absolute deviation of each point's distance from the line through
+its two neighbours, each distance divided by $\sqrt{1+w^2+(1-w)^2}$ with $w$ the
+point's fraction of the way between them; at least 0.5 % of $|S|$ and
+1 µV/K; skipped where temperatures repeat), and either judgement suffices: a stated
 error such as the default 5 % is mostly a scale error that every point shares,
 and it hid a 12 % fall of S past 771 K in Pb0.98Na0.02Te. Two bands of one type can
 halve $R_H$ by moving carriers between them, so they are left out. Dopants that
