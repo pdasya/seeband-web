@@ -48,6 +48,7 @@ from seeband_core.engine_fit import ALGORITHM as ENGINE_ALGORITHM
 from seeband_core.engine_fit import CallbackFailed, EngineFit, check_engine_options
 from seeband_core.fit_engine import OutsideDomain
 from seeband_core.kane_model import (
+    BIPOLAR_GAP_THERMAL_ENERGIES,
     GAP,
     GAP_BELOW_BIPOLAR_LIMIT,
     GAP_BOUNDS,
@@ -265,10 +266,11 @@ def _partner_issue(mode_ids: tuple[str, ...]) -> KnownIssue:
         curve_kinds=_ALL_KINDS,
         affects_fit=True,
         explanation="E_K is below 6 k_B·T at the highest temperature, and the parabolic band is of "
-        "the other type, so the model has carriers across a gap. If that band is the one across "
-        "the Kane gap, it should be nonparabolic too: with a 0.3 eV gap, masses of 0.1 mₑ, four "
-        "valleys each and n = 10¹⁸ cm⁻³, S at 800 K is +86 µV/K here and −40 µV/K with both bands "
-        "Kane. A heavy band beside the Kane band, as in InSb or HgTe, suits the model.",
+        "the other type with its edge within 6 k_B·T of the Kane band, so the model has these "
+        "carriers. If that band is the one across the Kane gap, it should be nonparabolic too: "
+        "with a 0.3 eV gap, masses of 0.1 mₑ, four valleys each and n = 10¹⁸ cm⁻³, S at 800 K is "
+        "+86 µV/K here and −40 µV/K with both bands Kane. A heavy band beside the Kane band, as in "
+        "InSb or HgTe, suits the model.",
     )
 
 
@@ -360,6 +362,18 @@ def composition_from(
     return BandComposition(tuple(bands), value("fermi_energy"), value("b1.mass_me"))
 
 
+def _partner_near(composition: BandComposition, max_temperature_k: float) -> bool:
+    """Whether the parabolic band is of the other type and its edge within 6 k_B·T_max of the Kane
+    band's (or past it), so that it holds the carriers across a small gap. The model does not tie
+    that edge to E_K: a far partner leaves the band across the Kane gap out, as one type does."""
+    if len({band.type for band in composition.bands}) < 2:
+        return False
+    kane = next(i for i, band in enumerate(composition.bands) if band.kane)
+    signs, edges = composition.signs, composition.edges_k
+    gap_k = signs[kane] * (edges[kane] - edges[1 - kane])
+    return bool(gap_k < BIPOLAR_GAP_THERMAL_ENERGIES * max_temperature_k)
+
+
 def _issues(
     composition: BandComposition, max_temperature_k: float, extrapolated: bool = False
 ) -> tuple[str, ...]:
@@ -368,8 +382,11 @@ def _issues(
         issues.append(FERMI_ENERGY_IN_GAP)
     kane = next(band for band in composition.bands if band.kane)
     if gap_below_bipolar_limit(kane.kane_gap_ev, max_temperature_k):
-        mixed = len({band.type for band in composition.bands}) > 1
-        issues.append(PARABOLIC_PARTNER if mixed else GAP_BELOW_BIPOLAR_LIMIT)
+        issues.append(
+            PARABOLIC_PARTNER
+            if _partner_near(composition, max_temperature_k)
+            else GAP_BELOW_BIPOLAR_LIMIT
+        )
     if extrapolated:
         issues.append("interpolation_extrapolates")
     return tuple(issues)

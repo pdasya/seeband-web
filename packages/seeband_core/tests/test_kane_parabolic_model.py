@@ -167,6 +167,11 @@ def test_every_result_says_the_weight_is_unconfirmed():
     issues = MODEL.calculate(mixed).known_issues
     assert PARABOLIC_PARTNER in issues
     assert GAP_BELOW_BIPOLAR_LIMIT not in issues
+    # A partner far from the Kane band leaves the band across the Kane gap out, as one type does.
+    far = dataclasses.replace(mixed, parameters=mixed.parameters | {"b2.edge_offset_k": 20000.0})
+    issues = MODEL.calculate(far).known_issues
+    assert GAP_BELOW_BIPOLAR_LIMIT in issues
+    assert PARABOLIC_PARTNER not in issues
 
 
 def test_a_kane_conduction_band_with_a_parabolic_valence_band_reports_bipolar_heat():

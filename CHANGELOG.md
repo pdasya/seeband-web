@@ -3,14 +3,16 @@
 ## Unreleased
 
 - Kane + parabolic bands of both types (a Kane band and a parabolic band of
-  the other type) with $E_K<6\,k_BT_{\max}$ now carry the caution
+  the other type, its edge within 6 $k_BT_{\max}$ of the Kane band's) with
+  $E_K<6\,k_BT_{\max}$ now carry the caution
   `kane_parabolic_partner_band` in place of `kane_gap_below_bipolar_limit`
   (project owner, 2026-12-14). The old text said the carriers across the gap
   are left out, but there the parabolic band carries them; the error is that
   this band, if it is the one across the Kane gap, should be nonparabolic too
   (S at 800 K +86 against −40 µV/K with both bands Kane, 0.3 eV gap, synthetic).
   With $E_K$ fitted, `kane_gap_fitted_below_bipolar_limit` is added beside it,
-  and its core explanation no longer says the carriers are left out.
+  and its core explanation says that only a band of the other type near the
+  Kane band holds the carriers across the gap.
   No calculated value changes.
 
 - Documentation only, from the project owner's five model reviews of
