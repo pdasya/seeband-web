@@ -49,6 +49,8 @@ type SavedSingleFile = Pick<SingleFile, "name" | "text" | "mapping" | "table">;
 export interface SessionContent {
   /** Explicit user B semantics; absent in historical v1/v2 files. */
   ionizedBInputs?: boolean;
+  /** S-only B, G, C and D are user inputs; absent in files saved before they were. */
+  sOnlyWeightInputs?: boolean;
   dataMode: DataMode;
   data: Partial<Record<Quantity, SessionData>>;
   /** The files of the way of loading not in use, which count again when the user goes back. */
@@ -184,6 +186,7 @@ export function uncheckedSessionFile(
     !isComposition(state.selection)
       ? {}
       : { ionizedBInputs: true }),
+    sOnlyWeightInputs: true,
     dataMode: state.dataMode,
     data: state.data,
     otherSource:
@@ -465,6 +468,7 @@ const isRun = shape({
 
 const isContent = shape({
   ionizedBInputs: optional(isBoolean),
+  sOnlyWeightInputs: optional(isBoolean),
   dataMode: oneOf("separate", "single"),
   data: isData,
   otherSource: orNull(shape({ data: isData, singleFile: isSingleFile })),
@@ -671,6 +675,40 @@ export function currentSelection(selection: Selection): Selection {
 export function historicalIonizedControls(
   content: SessionContent,
   explicitDpb = content.selection.parameterization !== undefined,
+) {
+  const controls = historicalBandWeights(content, explicitDpb);
+  return {
+    ...controls,
+    parameters: historicalSOnlyWeights(content, controls.parameters),
+  };
+}
+
+// Before S-only took B, G, C and D as inputs it used 1, 1, 0 and 0 (B as given for ionized), so
+// an older file opens with those values and its S-only curves stay as they were.
+function historicalSOnlyWeights(
+  content: SessionContent,
+  parameters: SessionContent["parameters"],
+): SessionContent["parameters"] {
+  const saved = parameters.dpb_s;
+  if (content.sOnlyWeightInputs === true || saved === undefined)
+    return parameters;
+  const scattering =
+    content.selection.model === "dpb"
+      ? content.selection.scattering
+      : content.savedModelSettings.dpb?.scattering;
+  const before: Record<string, number> = { G: 1, C: 0, D: 0 };
+  if (scattering !== "ionized") before.B = 1;
+  const reset = Object.fromEntries(
+    Object.entries(before).filter(([name]) => saved[name] !== undefined),
+  );
+  return Object.keys(reset).length === 0
+    ? parameters
+    : { ...parameters, dpb_s: { ...saved, ...reset } };
+}
+
+function historicalBandWeights(
+  content: SessionContent,
+  explicitDpb: boolean,
 ) {
   const scattering =
     content.selection.model === "dpb"

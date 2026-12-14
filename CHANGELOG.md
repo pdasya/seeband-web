@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Explicit DPB S-only now weighs band 2 by the B (G for alloy disorder) and C, D the
+  researcher enters, as the modes with ρ and TPB and KPB S-only do, instead of
+  ignoring them for every mechanism but ionized impurities. The values are held,
+  never fitted from S; the defaults 1, 0 and 0 give the same curves and fits as
+  before, and session files saved earlier open with those values.
 - Documentation only, from the project owner's five model reviews of
   2026-12-14 (DPB, SKB, SPB, Kane + parabolic, TPB on main `049ea41`), which
   found no formula errors. Conventions now say that $\kappa_e$ leaves out

@@ -54,7 +54,9 @@ def test_ionized_metadata_has_fixed_s_weight_and_broad_rho_bounds():
                 assert weight.fit_bounds.upper >= 1e4
             other = {p.name: p for p in mode.parameters_for("acPh")}
             if mode.id == "dpb_s":
-                assert "B" not in other
+                # S-only holds every law's weight at the researcher's value, default 1.
+                assert other["B"].role == "fixed" and other["B"].fit_bounds is None
+                assert other["B"].value_range.default == 1
             else:
                 assert other["B"].fit_bounds.upper == 10
 
@@ -142,3 +144,29 @@ def test_ionized_fit_recovers_mass_squared_benchmark_with_metadata_bounds(mode_i
     assert result.status == "converged", (result.message, result.diagnostics)
     assert result.parameters["B"] == pytest.approx(4, rel=1e-5)
     assert "B" not in result.at_bounds
+
+
+@pytest.mark.parametrize(
+    "law,weights",
+    [("acPh", {"B": 2.0}), ("dis", {"G": 2.0}), ("acPhDis", {"B": 2.0, "C": 0.5, "D": 2.0})],
+)
+def test_s_only_weighs_s_as_the_resistivity_mode_does(law, weights):
+    request = CurveRequest(
+        "dpb_s",
+        dict(m1=0.14, mass_ratio=2.7, band_offset_k=-1160.0) | weights,
+        300,
+        700,
+        5,
+        law,
+        band_1_degeneracy=4,
+        band_2_degeneracy=12,
+        explicit_bands=ExplicitBands("vb_vb", -3e25),
+    )
+    with_rho = replace(
+        request, fit_mode="dpb_s_rho", parameters=dict(request.parameters) | {"A": 1e5, "F": 100.0}
+    )
+    model = registry.get("dpb")
+    s_only = model.calculate(request).curves["seebeck_v_per_k"]
+    np.testing.assert_array_equal(s_only, model.calculate(with_rho).curves["seebeck_v_per_k"])
+    equal = replace(request, parameters=dict(request.parameters) | dict.fromkeys(weights, 1.0))
+    assert not np.allclose(s_only, model.calculate(equal).curves["seebeck_v_per_k"], rtol=1e-6)

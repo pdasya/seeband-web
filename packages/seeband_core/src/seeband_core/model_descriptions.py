@@ -375,12 +375,45 @@ def explicit_dpb_description(fermi_energy: bool = False) -> ModelDescription:
             fit_bounds=None if mode.id == "dpb_s" else IONIZED_WEIGHT_BOUNDS,
             bounds_editable=mode.id != "dpb_s",
         )
+        # S alone cannot tell band 2's weight: S-only holds it at the researcher's value.
+        held_weights: tuple[tuple[str, tuple[ParameterSpec, ...]], ...] = ()
+        if mode.id == "dpb_s":
+            rho = {p.name: p for p in desktop.fit_modes[1].parameters}
+            held_weights = tuple(
+                (
+                    law,
+                    tuple(
+                        with_exploration(
+                            replace(
+                                rho[name],
+                                role="fixed",
+                                scattering=(law,),
+                                value_range=ValueRange(0, 10000, 0.0001, default),
+                                display_scale=1,
+                                fit_scale=1,
+                                calc_scale=1,
+                                fit_bounds=None,
+                                bounds_editable=False,
+                            )
+                        )
+                        for name, default in held
+                    ),
+                )
+                for law, held in (
+                    ("acPh", (("B", 1.0),)),
+                    ("dis", (("G", 1.0),)),
+                    ("acPhDis", (("B", 1.0), ("C", 0.0), ("D", 0.0))),
+                )
+            )
         modes.append(
             replace(
                 mode,
                 # Renamed parameters take the preset of their own name and meaning.
                 parameters=tuple(with_exploration(p) for p in parameters),
-                parameter_overrides=(("ionized", (with_exploration(ionized_weight),)),),
+                parameter_overrides=(
+                    ("ionized", (with_exploration(ionized_weight),)),
+                    *held_weights,
+                ),
                 band_2_edge="band_offset_k",
                 relative_curve_kinds=(),
                 known_issues=tuple(

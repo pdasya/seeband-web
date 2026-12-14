@@ -260,21 +260,9 @@ def test_two_bands_reproduce_the_explicit_core(configuration, ef_k, scattering):
         rtol=1e-12,
         atol=1e-30,
     )
-    # S-only: the explicit core holds B = 1 for acPh, dis and acPhDis and uses B for ionized.
-    weight = 0.8 if scattering == "ionized" else 1.0
-    only_s = BandComposition(
-        (composition.bands[0], replace(composition.bands[1], relative_weight=weight)), ef_k, 1.7
-    )
-    old_s = explicit_curves(
-        ExplicitBands(configuration),
-        "dpb_s",
-        _explicit_parameters(scattering, ef_k, weight),
-        T,
-        scattering,
-        2,
-        6,
-    )
-    new_s = composition_curves(only_s, T, scattering, "s")
+    # S-only weighs the bands by the held B (or G) and C/D, as TPB and KPB S-only do.
+    old_s = explicit_curves(ExplicitBands(configuration), "dpb_s", p, T, scattering, 2, 6)
+    new_s = composition_curves(composition, T, scattering, "s", structural_s_only=False)
     np.testing.assert_allclose(new_s["seebeck_v_per_k"], old_s["seebeck_v_per_k"], rtol=1e-12)
 
 

@@ -234,7 +234,8 @@ def _two_vb_fit(n2, start, mode_id="dpb_s", budget=120.0):
         "band_offset_k": -250.0,
         "fermi_energy": -400.0,
         "A": 5e4,
-        "B": 1.2,
+        # S-only holds the weight at its default 1, where equal valleys swap as a relabelling.
+        "B": 1.0 if mode_id == "dpb_s" else 1.2,
     }
     _, data = _explicit_data(mode_id, truth, settings, "acPh", 1, n2)
     bounds = {
