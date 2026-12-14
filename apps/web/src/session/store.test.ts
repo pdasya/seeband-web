@@ -260,6 +260,13 @@ describe("a fit", () => {
   });
 });
 
+test("an unset absolute-mass flag replaces a stored one", () => {
+  const store = createSessionStore();
+  store.getState().setSelection({ fitAbsoluteMass: false });
+  store.getState().setSelection({ fitAbsoluteMass: undefined });
+  expect(store.getState().selection.fitAbsoluteMass).toBeUndefined();
+});
+
 describe("held parameters", () => {
   test("are kept for each mode, once each, and a reset releases those of its mode", () => {
     state().setHeld("dpb_s", "band_gap", true);

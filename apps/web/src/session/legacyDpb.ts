@@ -63,7 +63,7 @@ export function convertedSession(
       bandConfiguration: point.band_configuration,
       band1Degeneracy: band1,
       band2Degeneracy: band2,
-      fitAbsoluteMass: false,
+      fitAbsoluteMass: undefined,
       legacySource: historicalSource(
         session,
         hallMassConvention && {

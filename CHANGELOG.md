@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+- Explicit DPB S + ρ + R_H now fits m₁ by default (project owner,
+  2026-12-13); its padlock still holds it. With E_F as the parameter, m₁ moves
+  neither S nor ρ, only n and so R_H: held at 1 mₑ, the second step of the
+  two-step fit could match R_H only through B (G for disorder; C and D too for
+  acPhDis), which also shape S. The fitted m₁ holds for the valley count N₁,
+  scattering law and E_F used. S and S + ρ still hold m₁. Sessions saved with
+  the flag off, including demos and conversions saved before this change, keep
+  m₁ held; archived fixed-density sessions, where m₁ also moves μ(T), keep it
+  held unless released. The core, the API and every formula are unchanged.
+  On 49 two-step acoustic-phonon fits (34 Starrydata samples, Fe₂VAl, Si:P,
+  AWI32), χ²/dof as reported (σ from the fitted curve) fell in 35 and rose in
+  5, median ratio 0.61; with σ from the data (approximate, without point
+  weights) it fell in 38 and rose in 1 (SD51259_91841 vb_vb, ×1.6), median
+  ratio 0.39. R_H χ² per point fell from a median 119 to 6.2. The band
+  parameters from S are unchanged except in 9 fits where ρ and R_H chose
+  another S solution. m₁ reaches its upper bound of 100 mₑ in 9 fits, 5 of
+  them samples whose R_H has the opposite sign to S (|R_H| in the source):
+  there m₁ shrinks |R_H|, which lowers χ² with σ from the data but raises it
+  with σ from the curve. Fe₂VAl: χ²/dof 55.6 → 34.6 (acPh) and 40.6 → 2.05
+  (acPhDis), m₁ ≈ 2.4 mₑ. Results no longer derives the DOS mass of N₁ valleys
+  from an m₁ at its bound, which the bound set.
 - The bipolar caution `data_suggest_bipolar` now also judges a fall of |S| in
   the hottest quarter against the scatter of the S points themselves (at least
   0.5 % of |S| and 1 µV/K), as well as against the stated errors, and fires if

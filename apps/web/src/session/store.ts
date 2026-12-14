@@ -182,7 +182,8 @@ export interface Selection {
   carrierType?: "p" | "n" | undefined;
   bandConfiguration?: "vb_vb" | "vb_cb" | "cb_cb";
   netElectronDensityPerM3?: number | undefined;
-  fitAbsoluteMass?: boolean;
+  /** False holds m₁ in an explicit DPB S + ρ + R_H fit; unset or true fits it (`heldForFit`). */
+  fitAbsoluteMass?: boolean | undefined;
   /** Original verified session, including its fit, holds, units and bounds. */
   legacySource?: string | undefined;
   model: string | null;

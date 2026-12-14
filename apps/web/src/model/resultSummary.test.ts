@@ -481,6 +481,17 @@ describe("resultRows", () => {
         }),
       ),
     ).toBe(false);
+    // At its bound, the bound set it.
+    expect(
+      hasDosMass(
+        "dpb_s_rho_rh",
+        done({
+          parameter_status: { ...WITH_M1, m1: "at_bound" },
+          parameters,
+          derived,
+        }),
+      ),
+    ).toBe(false);
   });
 
   test("DPB S + ρ: fitted values, fixed degeneracies, and m₁ needs R_H", () => {

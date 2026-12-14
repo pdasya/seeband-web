@@ -185,6 +185,7 @@ test("ionized conversion preserves rho B holds and historical bounds", async () 
     net_electron_density_per_m3: 1e24,
     parameters: { mass_ratio: 2, band_offset_k: 600, m1: 1, B: 1.04 },
   };
+  file.content.selection.fitAbsoluteMass = false;
   const converted = convertedSession(file, point, 1, 1, -175);
   expect(converted.parameters.dpb_s_rho?.B).toBe(1.04);
   expect(converted.customBounds.dpb_s_rho?.B).toEqual({
@@ -193,6 +194,8 @@ test("ionized conversion preserves rho B holds and historical bounds", async () 
   });
   expect(converted.held.dpb_s_rho).toEqual(["B"]);
   expect(converted.ionizedBInputs).toBe(true);
+  // m₁ goes back to the default of the converted fit, fitted in S + ρ + R_H.
+  expect(converted.selection).toHaveProperty("fitAbsoluteMass", undefined);
   file.content.customBounds = {};
   file.content.held = {};
   expect(
