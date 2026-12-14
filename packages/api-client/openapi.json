@@ -6826,6 +6826,26 @@
                                   "affects_fit": true
                                 },
                                 {
+                                  "id": "kane_parabolic_partner_band",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.kane_parabolic_partner_band",
+                                  "fixed_by": "#284",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured",
+                                    "seebeck",
+                                    "seebeck_by_band",
+                                    "chemical_potential",
+                                    "electrical_conductivity",
+                                    "electrical_conductivity_by_band",
+                                    "thermal_conductivity",
+                                    "carrier_concentration_by_band",
+                                    "lorenz_number"
+                                  ],
+                                  "columns": [],
+                                  "affects_fit": true
+                                },
+                                {
                                   "id": "few_points_seebeck",
                                   "severity": "caution",
                                   "message_key": "known_issue.few_points_seebeck",
@@ -7251,6 +7271,26 @@
                                   "severity": "caution",
                                   "message_key": "known_issue.kane_gap_fitted_below_bipolar_limit",
                                   "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured",
+                                    "seebeck",
+                                    "seebeck_by_band",
+                                    "chemical_potential",
+                                    "electrical_conductivity",
+                                    "electrical_conductivity_by_band",
+                                    "thermal_conductivity",
+                                    "carrier_concentration_by_band",
+                                    "lorenz_number"
+                                  ],
+                                  "columns": [],
+                                  "affects_fit": true
+                                },
+                                {
+                                  "id": "kane_parabolic_partner_band",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.kane_parabolic_partner_band",
+                                  "fixed_by": "#284",
                                   "scattering": [],
                                   "curve_kinds": [
                                     "measured",
@@ -7727,6 +7767,26 @@
                                   "severity": "caution",
                                   "message_key": "known_issue.kane_gap_fitted_below_bipolar_limit",
                                   "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured",
+                                    "seebeck",
+                                    "seebeck_by_band",
+                                    "chemical_potential",
+                                    "electrical_conductivity",
+                                    "electrical_conductivity_by_band",
+                                    "thermal_conductivity",
+                                    "carrier_concentration_by_band",
+                                    "lorenz_number"
+                                  ],
+                                  "columns": [],
+                                  "affects_fit": true
+                                },
+                                {
+                                  "id": "kane_parabolic_partner_band",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.kane_parabolic_partner_band",
+                                  "fixed_by": "#284",
                                   "scattering": [],
                                   "curve_kinds": [
                                     "measured",

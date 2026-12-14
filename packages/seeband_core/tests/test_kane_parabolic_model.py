@@ -12,8 +12,9 @@ from seeband_core.band_composition import (
     chemical_potentials,
     composition_curves,
 )
-from seeband_core.kane_model import GAP_BELOW_BIPOLAR_LIMIT
+from seeband_core.kane_model import GAP_BELOW_BIPOLAR_LIMIT, GAP_FITTED_BELOW_BIPOLAR_LIMIT
 from seeband_core.kane_parabolic_model import (
+    PARABOLIC_PARTNER,
     UNCONFIRMED_WEIGHT,
     KaneParabolicModel,
     _EngineFit,
@@ -158,6 +159,14 @@ def test_every_result_says_the_weight_is_unconfirmed():
     assert np.isfinite(result.curves["resistivity_ohm_m"]).all()
     wide = dataclasses.replace(request, parameters=request.parameters | {"kane_gap_ev": 1.0})
     assert GAP_BELOW_BIPOLAR_LIMIT not in MODEL.calculate(wide).known_issues
+    # A partner of the other type carries the carriers across a gap, so the caution says so.
+    mixed = dataclasses.replace(
+        request, band_structure=BandStructure(("vb", "cb"), (1, 4), ("kane", "parabolic"))
+    )
+    mixed = dataclasses.replace(mixed, parameters=mixed.parameters | {"b2.edge_offset_k": 3500.0})
+    issues = MODEL.calculate(mixed).known_issues
+    assert PARABOLIC_PARTNER in issues
+    assert GAP_BELOW_BIPOLAR_LIMIT not in issues
 
 
 def test_a_kane_conduction_band_with_a_parabolic_valence_band_reports_bipolar_heat():
@@ -349,3 +358,30 @@ def test_one_kane_band_comes_back_through_its_subset_without_the_parabolic_band(
     p = result.parameters
     assert p["b1.mass_me"] * p["b2.mass_ratio"] == pytest.approx(0.3, rel=1e-4)
     assert p["fermi_energy"] - p["b2.edge_offset_k"] == pytest.approx(600.0, rel=1e-4)
+
+
+def test_a_fitted_gap_with_a_partner_of_the_other_type_keeps_both_cautions():
+    structure = BandStructure(("cb", "vb"), (4, 4), ("kane", "parabolic"))
+    start = {
+        "fermi_energy": 300.0,
+        "b2.edge_offset_k": -3500.0,
+        "b1.mass_me": 0.5,
+        "b2.mass_ratio": 3.0,
+        "b2.weight": 1.0,
+        "kane_gap_ev": 0.3,
+        "A": 1e5,
+    }
+    request = _kpb_request(structure, start, start, np.linspace(300.0, 800.0, 6))
+    data = {q: (m.temperature_k, m.values) for q, m in request.measurements.items()}
+    fit_mode = MODEL.describe().fit_mode(request.fit_mode)
+
+    def issues(free):
+        fit = _EngineFit(request, fit_mode, "acPh", dict(start), free, request.bounds, data)
+        return fit.issues(start)
+
+    held = issues([n for n in request.bounds if n != "kane_gap_ev"])
+    assert PARABOLIC_PARTNER in held
+    assert not {GAP_BELOW_BIPOLAR_LIMIT, GAP_FITTED_BELOW_BIPOLAR_LIMIT} & set(held)
+    fitted = issues(list(request.bounds))
+    assert {PARABOLIC_PARTNER, GAP_FITTED_BELOW_BIPOLAR_LIMIT} <= set(fitted)
+    assert GAP_BELOW_BIPOLAR_LIMIT not in fitted

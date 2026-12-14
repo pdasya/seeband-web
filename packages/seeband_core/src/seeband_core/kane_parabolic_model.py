@@ -52,6 +52,7 @@ from seeband_core.kane_model import (
     GAP_BELOW_BIPOLAR_LIMIT,
     GAP_BOUNDS,
     GAP_EXPLORATION,
+    GAP_FITTED_BELOW_BIPOLAR_LIMIT,
     bipolar_issue,
     fitted_bipolar_issue,
     gap_below_bipolar_limit,
@@ -99,6 +100,9 @@ _QUANTITY_KEYS: dict[Quantity, str] = {
 _POTENTIALS_KEPT = 8
 _ENERGIES = ("fermi_energy", "b2.edge_offset_k")
 UNCONFIRMED_WEIGHT = "kane_parabolic_weight_unconfirmed"
+# E_K below 6 k_B·T_max with a parabolic band of the other type: the carriers across the gap are
+# in the model, but in a parabolic band (review of 2026-12-14).
+PARABOLIC_PARTNER = "kane_parabolic_partner_band"
 _ALL_KINDS: tuple[CurveKind, ...] = (
     "measured",
     "seebeck",
@@ -252,6 +256,22 @@ def _in_gap_issue(mode_ids: tuple[str, ...]) -> KnownIssue:
     )
 
 
+def _partner_issue(mode_ids: tuple[str, ...]) -> KnownIssue:
+    return KnownIssue(
+        id=PARABOLIC_PARTNER,
+        severity="caution",
+        fixed_by="#284",
+        fit_modes=mode_ids,
+        curve_kinds=_ALL_KINDS,
+        affects_fit=True,
+        explanation="E_K is below 6 k_B·T at the highest temperature, and the parabolic band is of "
+        "the other type, so the model has carriers across a gap. If that band is the one across "
+        "the Kane gap, it should be nonparabolic too: with a 0.3 eV gap, masses of 0.1 mₑ, four "
+        "valleys each and n = 10¹⁸ cm⁻³, S at 800 K is +86 µV/K here and −40 µV/K with both bands "
+        "Kane. A heavy band beside the Kane band, as in InSb or HgTe, suits the model.",
+    )
+
+
 def describe_kane_parabolic() -> ModelDescription:
     quantities: dict[str, tuple[Quantity, ...]] = {
         "kpb_s": ("seebeck",),
@@ -263,6 +283,7 @@ def describe_kane_parabolic() -> ModelDescription:
         _in_gap_issue(tuple(quantities)),
         bipolar_issue(tuple(quantities), _ALL_KINDS),
         fitted_bipolar_issue(tuple(quantities), _ALL_KINDS),
+        _partner_issue(tuple(quantities)),
     )
     modes = []
     for mode_id, observed in quantities.items():
@@ -347,7 +368,8 @@ def _issues(
         issues.append(FERMI_ENERGY_IN_GAP)
     kane = next(band for band in composition.bands if band.kane)
     if gap_below_bipolar_limit(kane.kane_gap_ev, max_temperature_k):
-        issues.append(GAP_BELOW_BIPOLAR_LIMIT)
+        mixed = len({band.type for band in composition.bands}) > 1
+        issues.append(PARABOLIC_PARTNER if mixed else GAP_BELOW_BIPOLAR_LIMIT)
     if extrapolated:
         issues.append("interpolation_extrapolates")
     return tuple(issues)
@@ -691,14 +713,19 @@ class _EngineFit(EngineFit):
         return found
 
     def issues(self, values: Mapping[str, float]) -> tuple[str, ...]:
-        return with_fitted_gap(
+        fitted = GAP in self.free
+        issues = with_fitted_gap(
             _issues(
                 composition_from(self.structure, values),
                 max(float(t.max()) for t, _ in self.data.values()),
                 self.request.extrapolated,
             ),
-            GAP in self.free,
+            fitted,
         )
+        if fitted and PARABOLIC_PARTNER in issues:
+            # A fitted E_K below the limit is still worth its own caution beside the partner's.
+            issues = (*issues, GAP_FITTED_BELOW_BIPOLAR_LIMIT)
+        return issues
 
 
 __all__ = [

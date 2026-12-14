@@ -178,7 +178,7 @@ def fitted_bipolar_issue(
         affects_fit=True,
         explanation="The fit set E_K below 6 k_B·T at the highest temperature. A free E_K there "
         "can take up a mass or gap that changes with temperature, which the model holds fixed, so "
-        "the fitted value need not be the real gap; carriers across the gap are left out too.",
+        "the fitted value need not be the real gap; carriers across the gap matter too.",
     )
 
 
