@@ -22,7 +22,12 @@ whether the model can describe them. These checks read the result against the da
   than `TURNOVER_ERRORS` standard errors of the difference, or S or R_H changes sign, with at
   least `SIGN_RUN` consecutive points beyond `SIGN_ERRORS` errors on each side. σ here is the
   stated (or default) error at the measured values, not at the model's, so every model reads the
-  same data alike. Two bands of one type are left out: carriers moving between them change R_H
+  same data alike. The turnover is also judged with the scatter of the S points themselves
+  (`point_scatter`, at least `SCATTER_FLOOR` of |S|), and either judgement suffices: a stated
+  error such as the default 5 % is mostly a scale error that every point shares, which cannot
+  bend the curve, so it hid a 12 % fall of S past 771 K on 930 K data (Pb0.98Na0.02Te). The
+  scatter alone would miss a few turnovers on noisy files, so it adds to the stated errors' test
+  and replaces nothing. Two bands of one type are left out: carriers moving between them change R_H
   as Σσᵢ²Rᵢ/σ² and can halve it, and band-dependent crossovers can turn S over (physics review,
   PR 381). Dopants that ionize with temperature also add carriers, so the text names both causes
   as possible.
@@ -45,6 +50,10 @@ HALL_FALL = 2.0
 TURNOVER_POINTS = 3
 TURNOVER_BLOCKS = 4
 TURNOVER_ERRORS = 2.0
+# The fewest S points whose scatter is estimated, and its floor as a fraction of |S|: a reading
+# limit for digitized curves, whose points lie on a smooth line.
+SCATTER_POINTS = 5
+SCATTER_FLOOR = 0.005
 SIGN_RUN = 3
 SIGN_ERRORS = 2.0
 DATA_SUGGEST_BIPOLAR = "data_suggest_bipolar"
@@ -159,6 +168,20 @@ def _turns_over(size: np.ndarray, sigma: np.ndarray) -> bool:
     return bool(difference > TURNOVER_ERRORS * error)
 
 
+def point_scatter(temperature: np.ndarray, values: np.ndarray) -> float | None:
+    """The scatter of single points, from each point's distance to the straight line through its
+    two neighbours, in temperature order: 1.4826 × the median absolute deviation, over √1.5 for
+    the neighbours' own scatter. A smooth curve leaves only its curvature over two steps, so a
+    turnover does not raise it much. None below `SCATTER_POINTS` points or with repeated
+    temperatures."""
+    t, y = np.asarray(temperature, dtype=float), np.asarray(values, dtype=float)
+    if y.size < SCATTER_POINTS or np.any(np.diff(t) <= 0):
+        return None
+    line = y[:-2] + (y[2:] - y[:-2]) * (t[1:-1] - t[:-2]) / (t[2:] - t[:-2])
+    off = y[1:-1] - line
+    return float(1.4826 * np.median(np.abs(off - np.median(off))) / np.sqrt(1.5))
+
+
 def carriers_added(
     data: Mapping[Quantity, tuple[np.ndarray, np.ndarray]],
     sigma: Mapping[Quantity, np.ndarray],
@@ -179,6 +202,9 @@ def carriers_added(
         if q == "hall" and size[-1] > 0 and size[0] / size[-1] > HALL_FALL:
             return True
         if q == "seebeck" and _turns_over(size, s):
+            return True
+        scatter = point_scatter(t[order], size) if q == "seebeck" else None
+        if scatter is not None and _turns_over(size, np.maximum(scatter, SCATTER_FLOOR * size)):
             return True
     return False
 
@@ -220,6 +246,8 @@ __all__ = [
     "DATA_SUGGEST_BIPOLAR",
     "FEW_POINTS",
     "HALL_FALL",
+    "SCATTER_FLOOR",
+    "SCATTER_POINTS",
     "ONE_SIGN_POINTS",
     "SIGN_ERRORS",
     "SIGN_RUN",
@@ -229,6 +257,7 @@ __all__ = [
     "TURNOVER_ERRORS",
     "TREND_RUNS_Z",
     "carriers_added",
+    "point_scatter",
     "declared",
     "few_points_id",
     "misses_trend_id",
