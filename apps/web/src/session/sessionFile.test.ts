@@ -572,6 +572,25 @@ test("S-only band weights are inputs in new files and 1, 1, 0, 0 in older ones",
   // With ionized impurities S-only already used its B.
   file.content.selection = { ...file.content.selection, scattering: "ionized" };
   expect(restoredSession(file.content).parameters.dpb_s?.B).toBe(3);
+  // Only the values the file has are reset; a missing one takes the mode's default as before.
+  file.content.selection = { ...file.content.selection, scattering: "acPh" };
+  file.content.parameters = { dpb_s: { B: 3, m1: 2 } };
+  expect(restoredSession(file.content).parameters.dpb_s).toEqual({
+    B: 1,
+    m1: 2,
+  });
+  // Another model's session takes the scattering from DPB's saved settings.
+  file.content.selection = { ...file.content.selection, model: "tpb" };
+  file.content.savedModelSettings = {
+    ...file.content.savedModelSettings,
+    dpb: {
+      fitMode: "dpb_s",
+      scattering: "ionized",
+      band1Degeneracy: 1,
+      band2Degeneracy: 1,
+    },
+  };
+  expect(restoredSession(file.content).parameters.dpb_s?.B).toBe(3);
 });
 
 test("three bands save as version 3, with their bands, and reopen", async () => {

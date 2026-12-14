@@ -273,6 +273,42 @@ def test_two_valence_bands_of_equal_valleys_come_back_in_canonical_order():
     assert result.diagnostics.engine.relabelled
 
 
+def test_a_held_weight_other_than_one_keeps_both_sides_of_the_offset_profile():
+    # Equal valleys, but B = 3 held tells the bands apart: the truth lies on the side of 0 that
+    # would be a relabelling at B = 1, and its offset profile must reach it.
+    settings = ExplicitBands("vb_vb")
+    mode = explicit_dpb_description(True).fit_mode("dpb_s")
+    truth = default_start(mode) | {
+        "m1": 1.0,
+        "mass_ratio": 0.5,
+        "band_offset_k": 250.0,
+        "fermi_energy": -150.0,
+        "B": 3.0,
+    }
+    _, data = _explicit_data("dpb_s", truth, settings, "acPh", 1, 1)
+    request = FitRequest(
+        "dpb_s",
+        data,
+        truth | {"mass_ratio": 1.0, "band_offset_k": -200.0, "fermi_energy": -300.0},
+        {
+            "mass_ratio": Bounds(0.01, 100.0),
+            "band_offset_k": Bounds(-3000.0, 3000.0),
+            "fermi_energy": Bounds(-3000.0, 3000.0),
+        },
+        "acPh",
+        1,
+        1,
+        explicit_bands=settings,
+        relative_errors={q: 1e-3 for q in data},
+        algorithm="fit-engine-v1",
+        budget_s=120.0,
+    )
+    result = registry.get("dpb").fit(request)
+    assert result.parameters["band_offset_k"] == pytest.approx(250.0, rel=1e-6)
+    profile = result.diagnostics.engine.profiles["band_offset_k"]
+    assert profile.lower < 250.0 < profile.upper
+
+
 def test_s_only_fixes_the_weight_so_different_valleys_have_no_twin():
     # In S-only the band-2 weight is N₂/(N₁M) with B = 1, which a swap of unequal valleys breaks.
     _, result = _two_vb_fit(2, {"mass_ratio": 1.8, "band_offset_k": -230.0, "fermi_energy": -380.0})

@@ -4,8 +4,9 @@ Core 0.4.2 offers `acPh`, `dis`, `acPhDis` and `ionized` in every SPB/DPB fit mo
 including S-only. `acPhDis` retains the mixed acoustic/alloy mechanism; its inputs
 must not be relabelled as ionized impurity results. Its per-band conductivity
 factors are T/(T + 300 C) and B T/(T + 300 D), with dimensionless C/D at 300 K.
-S-only retains the desktop structural model, independent of A/B/C/D; ionized
-explicit DPB uses its separately declared empirical B override. SPB C displays
+Signed-mass DPB and SPB S-only retain the desktop structural model, independent
+of A/B/C/D. Explicit DPB S-only holds the entered B (G for alloy disorder), C and
+D, default 1, 1, 0, 0, and weighs S as the modes with resistivity do. SPB C displays
 the actual core ratio in both resistivity modes, matching DPB; historical session
 values and calculations are unchanged. See the [desktop display deviation](desktop-modes.md#how-to-read-the-scales).
 

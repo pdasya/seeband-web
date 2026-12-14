@@ -706,10 +706,7 @@ function historicalSOnlyWeights(
     : { ...parameters, dpb_s: { ...saved, ...reset } };
 }
 
-function historicalBandWeights(
-  content: SessionContent,
-  explicitDpb: boolean,
-) {
+function historicalBandWeights(content: SessionContent, explicitDpb: boolean) {
   const scattering =
     content.selection.model === "dpb"
       ? content.selection.scattering
