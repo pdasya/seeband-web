@@ -1167,6 +1167,8 @@ export const STRINGS = {
         "The Kane band and the parabolic band are weighed by one constant b₂, as in DPB. This holds while the masses, E_K and the ratio of deformation potentials do not change with temperature. For p-PbSe, Chasapis et al. had to change the band ratio with temperature. A physicist has not confirmed the constant b₂.",
       "known_issue.kane_gap_below_bipolar_limit":
         "E_K is below 6 k_BT at the highest temperature. Carriers across the gap, which the model leaves out, may change S, ρ and R_H, most in lightly doped samples.",
+      "known_issue.kane_parabolic_partner_band":
+        "E_K is below 6 k_BT at the highest temperature. The parabolic band is of the other type and within 6 k_BT of the Kane band, so the model has carriers across a gap. If that band is the one across the Kane gap, it should be nonparabolic too, and S, ρ and R_H may be off, most in lightly doped samples.",
       "known_issue.kane_gap_fitted_below_bipolar_limit":
         "The fitted E_K is below 6 k_BT at the highest temperature. A free E_K here can stand in for a mass or gap that changes with temperature, so it may not be the real gap.",
       "known_issue.few_points_seebeck":

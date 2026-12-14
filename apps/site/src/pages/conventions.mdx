@@ -526,8 +526,11 @@ about 600 K); the flag takes the lower end. At 6 $k_BT$ carriers across the gap 
 $\eta = -1$, so a lightly doped sample between 6 and 10 $k_BT_{\max}$ is not flagged although they
 can matter. A gap of 0.30 eV is flagged above 580 K. A curve or fit with $E_K<6\,k_BT_{\max}$, at the highest
 temperature of the curve or of the fitted data, carries the known issue
-`kane_gap_below_bipolar_limit`, in SKB and in Kane and parabolic bands, or
-`kane_gap_fitted_below_bipolar_limit` where the fit set $E_K$: a lower $E_K$
+`kane_gap_below_bipolar_limit`, in SKB and in Kane and parabolic bands of one
+type, `kane_parabolic_partner_band` in Kane and parabolic bands of both types whose
+edges are also within 6 $k_BT_{\max}$ (see [Model limitations](#model-limitations)), and
+`kane_gap_fitted_below_bipolar_limit` in place of the first, or beside the
+second, where the fit set $E_K$: a lower $E_K$
 steepens S(T) and $r_H(T)$, so a free gap can take up a band-edge mass that
 rises with temperature (with the gap, as in PbTe), and the fitted value need not be the real gap (on
 n-PbTe, a free $E_K$ fell to 0.02–0.17 eV against about 0.3 eV in the
@@ -1137,9 +1140,11 @@ $M=2.884$, $\Delta=-0.050$ eV) at 300 K.
   Kane band couples to, is treated as parabolic although it is nonparabolic too. For
   a direct gap of 0.3 eV, masses of $0.1\,m_e$, four valleys each and
   $n=10^{18}$ cm⁻³, S is −323, −92 and +86 µV/K at 400, 600 and 800 K against
-  −324, −158 and −40 µV/K with both bands Kane. The known issue
-  `kane_gap_below_bipolar_limit` is raised in both cases, and its text, carriers
-  across the gap left out, fits the first. A heavy parabolic band
+  −324, −158 and −40 µV/K with both bands Kane. With
+  $E_K<6\,k_BT_{\max}$, the second case carries the known issue
+  `kane_parabolic_partner_band` when the parabolic edge is also within
+  6 $k_BT_{\max}$ of the Kane band (or past it); otherwise, and in the first
+  case, `kane_gap_below_bipolar_limit`. A heavy parabolic band
   beside a Kane band, such as the heavy holes of InSb or HgTe, suits the model.
 - With valley anisotropy $K_a=10$ a band's $R_H$ contribution is 22 % too
   large; the mass factor itself is absorbed in $b_2$.
