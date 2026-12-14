@@ -43,11 +43,10 @@ Positive mass represents electrons and negative mass represents holes.
   from the 0 K density: points failing that guard are NaN. That looser guard is
   not the solver's root certificate. The earlier P4 workaround sorted Hall
   temperatures to manage sequential-root dependence; P8 removed that dependence.
-- **Reduced potential above 700.** The Hall wrapper masks a point as NaN when
-  `sign(m) μ(T)/T` exceeds 700, as the Fermi integrals of order −½ and 0
-  overflow near 709. A fit with a nonfinite point fails. If the solver's
-  bracketing or evaluation reaches an overflow-invalid domain before a root is
-  certified, it raises `ChemicalPotentialError` and the calculation aborts.
+- **Large reduced potentials.** The Hall integrals are evaluated in scaled form and
+  combined in log space, so there is no cutoff at `sign(m) μ(T)/T` = 700. A point is
+  NaN only if its chemical potential fails the density guard above. If the solver
+  cannot certify a root, it raises `ChemicalPotentialError` and the calculation aborts.
 - **Start mass.** A mass of 0, or a start on a branch the bounds leave empty,
   fails with "The start values do not fit the bounds.". A start whose sign
   disagrees with the median sign of the R_H data fails with "The sign of the
@@ -118,7 +117,8 @@ jumps and underflow remain explicit limitations, as described in the
 1e-8 residual check are therefore redundant. No separate Hall solver or
 blanket rejection based on |E_F|/T is needed. The existing per-point check
 uses the actual `sign(m) μ(T)/T` and keeps the established NaN behavior for
-transport outside its numerical range.
+transport outside its numerical range. The overflow cutoff at 700 was removed
+in P14 (#105).
 
 The retained draft tests extend coverage to singleton and duplicate
 Hall-temperature batches, both carrier signs and multi-temperature
