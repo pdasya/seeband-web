@@ -61,9 +61,9 @@ describe("changes", () => {
     const { calls, sender } = setUp();
 
     sender.change("a", false);
-    await vi.advanceTimersByTimeAsync(100);
+    await vi.advanceTimersByTimeAsync(MAX_WAIT_MS / 3);
     sender.change("b", false);
-    await vi.advanceTimersByTimeAsync(100);
+    await vi.advanceTimersByTimeAsync(MAX_WAIT_MS / 3);
     expect(calls).toHaveLength(0);
 
     await vi.advanceTimersByTimeAsync(DEBOUNCE_MS);

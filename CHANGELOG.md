@@ -23,6 +23,25 @@
   with σ from the curve. Fe₂VAl: χ²/dof 55.6 → 34.6 (acPh) and 40.6 → 2.05
   (acPhDis), m₁ ≈ 2.4 mₑ. Results no longer derives the DOS mass of N₁ valleys
   from an m₁ at its bound, which the bound set.
+- The bipolar caution `data_suggest_bipolar` now also judges a fall of |S| in
+  the hottest quarter against the scatter of the S points themselves (at least
+  0.5 % of |S| and 1 µV/K), as well as against the stated errors, and fires if
+  either test does. The default 5 % error is mostly a scale error that every
+  point shares, so it hid real turnovers: a 12 % fall of S past 771 K on
+  Pb0.98Na0.02Te (Zhao et al. 2013) carried no caution. On every S(T) curve in
+  Starrydata (35,708), the caution now fires on 7,609 instead of 6,184. The
+  1,425 new ones fall a median 10 % from their peak (5th percentile 3 %), and 3
+  of them have S dipping and rising again rather than a single peak. 14 of 395
+  ZEM-3 lab files are added, and none is lost anywhere. On a flat S with 1 %
+  noise the new test fires on 3–5 % of draws, more on short files (synthetic).
+  The scatter test is skipped where temperatures repeat. No fit, fitted value
+  or χ² changes.
+- The RMSE of S is a percent of each measured value, as those of ρ and R_H
+  were, in place of µV/K (project owner, 2026-12-13): one unit for every
+  quantity. A measured S of 0 now has no RMSE, as a measured ρ or R_H of 0
+  had none, and near a sign change of S the points with small values dominate
+  it. Fits, χ² and every fitted value are unchanged; only the RMSE shown and
+  exported for S changes.
 - The Kane gap cautions `kane_gap_below_bipolar_limit` and
   `kane_gap_fitted_below_bipolar_limit` now fire below 6 k_B·T_max instead of
   10, the lower end of the 6–10 k_B·T range (Gibbs et al. 2015), as the

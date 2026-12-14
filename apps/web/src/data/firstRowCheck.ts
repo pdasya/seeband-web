@@ -47,16 +47,26 @@ const MINUS = "−";
  * with a decimal comma and a real minus sign.
  */
 export function formatDisplay(value: number): string {
+  return roundedNumber(
+    value,
+    value !== 0 && (Math.abs(value) < 0.01 || Math.abs(value) >= 1e5),
+  );
+}
+
+/**
+ * A number to two decimals, of its mantissa when `exponential`, with a decimal comma and real minus
+ * signs. Trailing zeros go, so 300 K reads 300 and not 300,00.
+ */
+function roundedNumber(value: number, exponential: boolean): string {
   if (value === 0) return "0";
   const size = Math.abs(value);
   let text: string;
-  if (size < 0.01 || size >= 1e5) {
+  if (exponential) {
     const [mantissa = "", exponent = "0"] = size.toExponential(2).split("e");
     const power = Number(exponent);
-    text = `${mantissa}e${power < 0 ? MINUS : ""}${String(Math.abs(power))}`;
+    text = `${String(Number(mantissa))}e${power < 0 ? MINUS : ""}${String(Math.abs(power))}`;
   } else {
-    // Trailing zeros go, so 300 K reads 300 and not 300,0.
-    text = String(Number(size.toFixed(size >= 10 ? 1 : 3)));
+    text = String(Number(size.toFixed(2)));
   }
   return `${value < 0 ? MINUS : ""}${text.replace(".", ",")}`;
 }
@@ -81,9 +91,21 @@ export function checkValue(role: CheckedRole, si: number): CheckedValue {
   return { role, value, unusual: isUnusual(role, value) };
 }
 
-/** A number as the file writes it, with a decimal comma and real minus signs. */
+/**
+ * A number as the file writes it, to two decimals: in its exponent form when the file uses one, or
+ * when two decimals would show nothing of it. Text that is not a number stays as written.
+ */
 export function writtenNumber(written: string): string {
-  return written.trim().replace(".", ",").replaceAll("-", MINUS);
+  const text = written.trim();
+  const value = Number(text.replace(",", "."));
+  if (text === "" || !Number.isFinite(value)) {
+    return text.replace(".", ",").replaceAll("-", MINUS);
+  }
+  const size = Math.abs(value);
+  return roundedNumber(
+    value,
+    /e/i.test(text) || (size !== 0 && (size < 0.01 || size >= 1e5)),
+  );
 }
 
 /**
@@ -97,7 +119,7 @@ export function checkedText(
   checked: CheckedValue,
 ): string {
   const familiar = `${formatDisplay(checked.value)} ${DISPLAY_UNITS[checked.role].unit}`;
-  // In the familiar unit already, the number is the file's own.
+  // In the familiar unit already, the number is the file's own, rounded.
   return unit === DISPLAY_UNITS[checked.role].unit
     ? `${symbol} ${writtenNumber(written)} ${unit}`
     : `${symbol} ${writtenNumber(written)} ${unit} = ${familiar}`;

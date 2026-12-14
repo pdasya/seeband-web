@@ -193,10 +193,22 @@ function logAxisRange(input: FigureInput): { range?: [number, number] } {
         value !== null && Number.isFinite(value) && value > 0,
     );
   if (positive.length === 0) return {};
-  const high = Math.log10(Math.max(...positive));
-  const low = Math.max(
-    Math.log10(Math.min(...positive)),
-    high - LOG_AXIS_DECADES,
+  // Within the quantity's plausible span, as on a linear axis.
+  const limit = input.yLimit;
+  const top = limit != null && limit.max > 0 ? Math.log10(limit.max) : Infinity;
+  const bottom =
+    limit != null && limit.min > 0 ? Math.log10(limit.min) : -Infinity;
+  const high = Math.max(
+    Math.min(Math.log10(Math.max(...positive)), top),
+    bottom,
+  );
+  const low = Math.min(
+    Math.max(
+      Math.log10(Math.min(...positive)),
+      high - LOG_AXIS_DECADES,
+      bottom,
+    ),
+    high,
   );
   // Plotly takes a log axis range in decades; a little room above and below the curves.
   const pad = Math.max((high - low) * 0.05, 0.1);

@@ -2,6 +2,8 @@ import { ApiError, NETWORK_ERROR } from "@/api/errors";
 import { measureSince } from "@/model/timing";
 
 // Until the values rest, or at the latest at the longer delay, so that a curve follows a long drag.
+// The charts glide between the answers, so a drag stays smooth at about three answers a second,
+// well within the server's limit of 10 calculations a second for a client.
 export const DEBOUNCE_MS = 250;
 export const MAX_WAIT_MS = 300;
 // Past the API's own limit on a calculation. With one request at a time, a stuck one would block

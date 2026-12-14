@@ -24,6 +24,20 @@
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
+  /* Every control that acts on a click shows the hand, which Tailwind 4 no longer gives buttons.
+     In the base layer, so a component's own cursor class, such as on a disabled control, wins. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"]:not([aria-disabled="true"]),
+  [role="radio"]:not([aria-disabled="true"]),
+  [role="checkbox"]:not([aria-disabled="true"]),
+  [role="switch"]:not([aria-disabled="true"]),
+  [role="option"]:not([aria-disabled="true"]),
+  [role="menuitem"]:not([aria-disabled="true"]),
+  summary,
+  input[type="file"]::file-selector-button {
+    cursor: pointer;
+  }
 }
 
 /* A printed report: the page's content alone, on white, in sections that do not split. */

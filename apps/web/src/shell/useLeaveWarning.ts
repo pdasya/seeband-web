@@ -3,11 +3,12 @@ import { useEffect } from "react";
 import { holdsFiles, useSessionStore } from "@/session/store";
 
 /**
- * Files are kept in memory only, so a reload or closing the tab loses them. The browser asks first,
- * in its own words, as a page cannot set the text.
+ * The tab keeps its session (`useTabSession`), so a reload or a move to the site's pages loses
+ * nothing. Where the tab cannot keep it, as with storage blocked or full, files live in memory only,
+ * and the browser asks first, in its own words, as a page cannot set the text.
  */
-export function useLeaveWarning() {
-  const warn = useSessionStore(holdsFiles);
+export function useLeaveWarning(kept: boolean) {
+  const warn = useSessionStore(holdsFiles) && !kept;
 
   useEffect(() => {
     if (!warn) {

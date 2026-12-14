@@ -594,9 +594,65 @@ test("a slot shows focus when reached with the keyboard", async ({ page }) => {
   expect(outline).toBe("solid");
 });
 
-test("a reload with files asks first, and with none it does not", async ({
+test("a reload keeps the files of the tab, without asking", async ({
   page,
 }) => {
+  const dialogs: string[] = [];
+  page.on("dialog", (dialog) => {
+    dialogs.push(dialog.type());
+    void dialog.accept();
+  });
+  await page.route("**/api/parse", (route) =>
+    route.fulfill({ json: PARSED_FOR_RELOAD }),
+  );
+  await page.getByRole("heading", { name: "Data" }).click();
+  await page
+    .locator('input[type="file"]')
+    .first()
+    .setInputFiles({
+      name: "s.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("T S\n100 1\n"),
+    });
+  await expect(page.getByText(/^1 points/)).toBeVisible();
+  // The tab keeps it half a second after the last change.
+  await page.waitForTimeout(800);
+
+  await reloadAsAUserWould(page);
+  expect(dialogs).toEqual([]);
+  await expect(page.getByText("s.txt", { exact: true })).toBeVisible();
+});
+
+test("a reload at once after a change keeps it too, as the page writes on its way out", async ({
+  page,
+}) => {
+  await page.route("**/api/parse", (route) =>
+    route.fulfill({ json: PARSED_FOR_RELOAD }),
+  );
+  await page
+    .locator('input[type="file"]')
+    .first()
+    .setInputFiles({
+      name: "s.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("T S\n100 1\n"),
+    });
+  await expect(page.getByText(/^1 points/)).toBeVisible();
+
+  await reloadAsAUserWould(page);
+  await expect(page.getByText("s.txt", { exact: true })).toBeVisible();
+});
+
+test("where the tab cannot keep its files, a reload asks first, and with none it does not", async ({
+  page,
+}) => {
+  // As with storage blocked or full.
+  await page.addInitScript(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException("full", "QuotaExceededError");
+    };
+  });
+  await page.reload();
   const dialogs: string[] = [];
   page.on("dialog", (dialog) => {
     dialogs.push(dialog.type());
@@ -629,6 +685,12 @@ test("a reload with files asks first, and with none it does not", async ({
 });
 
 test("removing the last file ends the question", async ({ page }) => {
+  await page.addInitScript(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException("full", "QuotaExceededError");
+    };
+  });
+  await page.reload();
   const dialogs: string[] = [];
   page.on("dialog", (dialog) => {
     dialogs.push(dialog.type());

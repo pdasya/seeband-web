@@ -4,6 +4,7 @@ import { Outlet, useLocation, useNavigationType } from "react-router";
 import { useInterpolation } from "@/data/useInterpolation";
 import { AppHeader } from "@/shell/AppHeader";
 import { useLeaveWarning } from "@/shell/useLeaveWarning";
+import { useTabSession } from "@/session/useTabSession";
 import { STRINGS } from "@/strings";
 
 const MAIN_ID = "main";
@@ -13,7 +14,7 @@ export function AppShell() {
   const { pathname, hash } = useLocation();
   const navigation = useNavigationType();
   useInterpolation();
-  useLeaveWarning();
+  useLeaveWarning(useTabSession());
   const main = useRef<HTMLElement>(null);
   const shownPath = useRef(pathname);
 

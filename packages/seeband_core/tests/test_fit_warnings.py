@@ -106,6 +106,72 @@ def test_a_seebeck_that_turns_over_adds_carriers() -> None:
     assert _added(seebeck=-turning)
 
 
+def _peaked_seebeck() -> tuple[np.ndarray, np.ndarray]:
+    """A smooth |S| that peaks at 771 K and falls 12 % by 930 K, as Pb0.98Na0.02Te
+    (Zhao et al. 2013, Starrydata 7974/161): 26 points from 300 K."""
+    t = np.linspace(300, 930, 26)
+    rise = 75e-6 + (258e-6 - 75e-6) * np.sin(np.pi / 2 * np.minimum(t - 300, 471) / 471)
+    fall = np.where(t > 771, 258e-6 * 0.12 * ((t - 771) / 159) ** 2, 0.0)
+    return t, rise - fall
+
+
+def test_a_turnover_hidden_by_a_shared_stated_error_is_found_from_the_scatter() -> None:
+    t, s = _peaked_seebeck()
+    stated = 0.05 * s
+    # The stated 5 % alone does not separate the hottest quarter from the one before it.
+    assert not fw._turns_over(s, stated)
+    assert fw.carriers_added({"seebeck": (t, -s)}, {"seebeck": stated})
+
+
+def test_point_scatter_reads_the_noise_of_single_points() -> None:
+    rng = np.random.default_rng(3)
+    t = np.linspace(300, 900, 40)
+    smooth = 100e-6 + 0.2e-6 * (t - 300)
+    estimates = [
+        fw.point_scatter(t, smooth + 2e-6 * rng.standard_normal(t.size)) for _ in range(200)
+    ]
+    assert np.median(estimates) == pytest.approx(2e-6, rel=0.15)
+    # Unequal steps: each distance is scaled by its own variance factor, so no bias.
+    uneven = np.sort(rng.uniform(300, 900, 40))
+    estimates = [
+        fw.point_scatter(uneven, 100e-6 + 2e-6 * rng.standard_normal(uneven.size))
+        for _ in range(400)
+    ]
+    assert np.median(estimates) == pytest.approx(2e-6, rel=0.1)
+    assert fw.point_scatter(t[:4], smooth[:4]) is None
+    assert fw.point_scatter(np.repeat(t[:10], 2), np.repeat(smooth[:10], 2)) is None
+    assert fw.point_scatter(t, np.where(t > 600, np.nan, smooth)) is None
+
+
+def test_the_scatter_test_reads_unsorted_points_in_temperature_order() -> None:
+    t, s = _peaked_seebeck()
+    shuffled = np.random.default_rng(4).permutation(t.size)
+    assert fw.carriers_added({"seebeck": (t[shuffled], -s[shuffled])}, {"seebeck": 0.05 * s})
+
+
+def test_one_rounding_step_of_a_seebeck_near_zero_is_no_turnover() -> None:
+    # 1e-9 V/K stepping down by 1 % at the hot end, with no scatter: below the 1 µV/K floor.
+    t = np.linspace(300, 900, 24)
+    s = np.where(t > 750, 0.99e-9, 1e-9)
+    assert not fw.carriers_added({"seebeck": (t, s)}, {"seebeck": 0.05 * s})
+
+
+def test_a_flat_noisy_seebeck_rarely_reads_as_a_turnover() -> None:
+    # No turnover at all: the scatter test then fires near its one-sided 2.3 % level, more on
+    # short files, whose scatter estimate is itself noisy (about 5 % at 12 points).
+    rng = np.random.default_rng(5)
+    t = np.linspace(300, 900, 25)
+    flat = np.full(t.size, 200e-6)
+    fired = sum(
+        fw.carriers_added(
+            {"seebeck": (t, flat * (1 + 0.01 * rng.standard_normal(t.size)))},
+            {"seebeck": 0.05 * flat},
+        )
+        for _ in range(1000)
+    )
+    assert fired <= 60
+
+
 def test_a_phonon_drag_peak_at_low_temperature_is_not_a_turnover() -> None:
     # A peak in the coldest quarter, then a diffusion S rising to the hot end.
     t = np.linspace(10, 300, 40)

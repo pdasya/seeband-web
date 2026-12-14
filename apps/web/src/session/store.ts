@@ -513,6 +513,8 @@ export interface RestoredSession {
   result: FitResult | null;
   /** The request that made `result`, kept as it was so that saving again keeps it too. */
   request: Schemas["FitApiRequest"] | null;
+  /** The runs the file kept, oldest first; none from a file saved before runs were kept. */
+  runs?: readonly FitRun[];
 }
 
 /** Where a restored session came from, which the fit screen names. */
@@ -830,8 +832,8 @@ export const createSessionStore = () =>
             request: session.request,
             stale: false,
           },
-          // The runs of the session left behind were of other data and settings.
-          runs: [],
+          // The file's own runs; those of the session left behind were of other data and settings.
+          runs: session.runs ?? [],
         }));
       },
       restoredFitStale: () => {

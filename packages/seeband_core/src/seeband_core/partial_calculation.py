@@ -327,9 +327,9 @@ def partial_rmse(
         results = {}
     issues = []
     for quantity, measurement in measurements.items():
-        unit = "uV/K" if quantity == "seebeck" else "%"
+        unit = "%"
         zeros = measurement.values == 0
-        if quantity != "seebeck" and np.any(zeros):
+        if np.any(zeros):
             results[quantity] = Rmse(None, unit)
             issues.append(
                 CalculationIssue(

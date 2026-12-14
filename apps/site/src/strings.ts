@@ -129,7 +129,7 @@ export const STRINGS = {
     },
     data: {
       title: "Your data",
-      text: "Calculations run on our server, so your measurements are sent to it. The server uses them only for the calculation you ask for and does not save them. Its logs record the route, status and duration of each request, not your data.",
+      text: "Calculations run on our server, so your measurements are sent to it. The server uses them only for the calculation you ask for and does not save them. Its logs record the route, status and duration of each request, not your data. Your browser keeps the session in its tab, so that it survives a move to these pages and back, until you close the tab.",
     },
     status: {
       title: "Status",
@@ -154,54 +154,5 @@ export const STRINGS = {
     contact: "Questions and problems: GitHub issues",
     original:
       "Based on SeeBand by Michael Parzer and Alexander Riss, MIT licence",
-  },
-  // The Guide's table of which parameters each fit mode fits, from the app's model descriptions.
-  parametersByMode: {
-    models: {
-      spb: "SPB",
-      dpb: "DPB",
-      tpb: "TPB",
-      skb: "SKB",
-      kpb: "SKB + SPB",
-    } as Record<string, string>,
-    caption: (model: string) => `${model}: parameters by fit mode`,
-    parameter: "Parameter",
-    // By the mode's id without its model, as `spb_s_rho` is `s_rho`.
-    modes: { s: "S", s_rho: "S + ρ", s_rho_rh: "S + ρ + R_H" } as Record<
-      string,
-      string
-    >,
-    states: {
-      fit: "Eligible to fit",
-      manual: "Set manually in this mode",
-      hidden: "—",
-    },
-    hiddenName: "Hidden",
-    // The mechanisms a cell names, by name rather than id.
-    scatteringNames: {
-      acPh: "acoustic phonons",
-      dis: "alloy disorder",
-      acPhDis: "acoustic phonons + alloy disorder",
-      ionized: "ionized impurities",
-    } as Record<string, string>,
-    // How the Fit screen writes each parameter.
-    symbols: {
-      band_mass: "m*/mₑ",
-      fermi_energy: "E_F",
-      mass_ratio: "m₂/m₁",
-      band_offset_k: "Δ",
-      m1: "m₁",
-      "b2.edge_offset_k": "E₂ − E₁",
-      "b3.edge_offset_k": "E₃ − E₁",
-      "b1.mass_me": "m₁",
-      "b2.mass_ratio": "m₂/m₁",
-      "b3.mass_ratio": "m₃/m₁",
-      "b2.weight": "b₂",
-      "b3.weight": "b₃",
-      "b1.crossover_ratio": "r₁",
-      "b2.crossover_ratio": "r₂",
-      "b3.crossover_ratio": "r₃",
-      kane_gap_ev: "E_K",
-    } as Record<string, string>,
   },
 };

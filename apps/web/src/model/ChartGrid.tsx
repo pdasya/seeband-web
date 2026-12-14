@@ -248,9 +248,6 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
             ))}
           </SelectContent>
         </Select>
-        {view.empty === null && (
-          <SaveImageButton plotRef={plotRef} name={text.tabs[tab]} />
-        )}
         <div className="ml-auto flex min-w-0 items-center gap-2 text-xs whitespace-nowrap text-muted-foreground">
           {/* In the head, so a chart keeps its height while it waits. It keeps the room of its
               word while empty, so that its coming and going moves nothing beside it. */}
@@ -260,6 +257,10 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
           >
             {busy ? text.updating : ""}
           </span>
+          {/* At the right end, as on Results, with nothing else left on the right. */}
+          {view.empty === null && (
+            <SaveImageButton plotRef={plotRef} name={text.tabs[tab]} />
+          )}
         </div>
       </div>
       {failures.map((failure) => (

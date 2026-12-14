@@ -63,6 +63,26 @@ test("a log y axis takes powers of ten and no linear ticks", () => {
   expect(tail[0]).toBeCloseTo(12 - 0.35, 2);
 });
 
+test("a log y axis keeps within its limit, as a linear one does", () => {
+  const curve = {
+    id: "n",
+    label: "n",
+    temperatureK: [100, 200],
+    values: [1e20, 1e30],
+  };
+  const [, high] = buildFigure(
+    {
+      ...INPUT,
+      curves: [curve],
+      yAxisLog: true,
+      yLimit: { min: 1e8, max: 1e24 },
+    },
+    THEME,
+  ).layout.yaxis?.range as [number, number];
+  // 10³⁰ cm⁻³ is cut at 10²⁴, plus the padding of the axis.
+  expect(high).toBeLessThan(24.5);
+});
+
 test("uses the decimal comma of the rest of the app", () => {
   expect(buildFigure(INPUT, THEME).layout.separators).toBe(",");
 });

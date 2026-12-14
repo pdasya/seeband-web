@@ -12,6 +12,18 @@ import type { FitEvent } from "../src/api/fitStream";
 import { chart, show, fitBadges } from "./support/fitScreen";
 
 // Against a real API, as the mock's answers do not depend on the file. See the README.
+/** A number of an example file as Row 1 shows it: two decimals, in exponent form if written so. */
+function twoDecimals(written: string | undefined): string {
+  const value = Number(written);
+  const text = /e/i.test(written ?? "")
+    ? value
+        .toExponential(2)
+        .replace(/^(-?[\d.]+?)\.?0*e/, "$1e")
+        .replace("e+", "e")
+    : String(Number(value.toFixed(2)));
+  return text.replace(".", ",").replaceAll("-", "−");
+}
+
 test.skip(
   process.env.SEEBAND_API_TARGET === undefined,
   "Needs a real API, through SEEBAND_API_TARGET",
@@ -111,11 +123,11 @@ test("a desktop example, with no header and in SI, is marked as assumed and need
   await expect(page.getByText("Check the unit", { exact: true })).toHaveCount(
     0,
   );
-  // The first row as the file writes it, which the real parser returns.
+  // The first row as the file writes it, which the real parser returns, to two decimals.
   await expect(
     page.getByText(
       new RegExp(
-        `^Row 1: T ${(temperature ?? "").replace(".", ",")} K · S ${(seebeck ?? "").replace(".", ",").replace("-", "−")} V/K = `,
+        `^Row 1: T ${twoDecimals(temperature)} K · S ${twoDecimals(seebeck)} V/K = `,
       ),
     ),
   ).toBeVisible();
