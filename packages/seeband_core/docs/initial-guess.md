@@ -41,10 +41,11 @@ Retraining is deferred until data collection is complete; see
 ## Input domain and quality
 
 SPB assumes E_F lies inside the band at T = 0 (#106).
-Rows below E_F,max / 700 (about 4.29 K) are omitted with a warning to avoid
-existing lambda=0 F0 overflow. The same conservative input cutoff remains
-for ionized estimates, whose transport evaluator uses stable moments. At least three usable
-distinct temperatures must remain. Unsupported signals return a typed reason:
+Every row is used. The former cutoff at E_F,max / 700 (about 4.29 K), and its
+warning `low_temperature_omitted`, guarded against an F0 overflow that the scaled
+Fermi integrals removed: S stays finite and within 2·10⁻⁶ of the Mott value at
+2 K and E_F = 3000 K, for acoustic phonons and ionized impurities alike. At least
+three distinct temperatures are needed. Unsupported signals return a typed reason:
 sign_change, zero_seebeck, or too_few_temperatures.
 
 The response includes RMS error in V/K, a bound warning, and a residual warning

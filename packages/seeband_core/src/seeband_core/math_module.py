@@ -938,8 +938,8 @@ def spb_see_vs_temp(
     temp_array : numpy.ndarray
         Numpy array containing all temperatures
     fermi_energy : float
-        Fitting parameter, representing the position of the Fermi energy with respect to the maximum
-        of the band
+        Fitting parameter, representing the position of the Fermi energy with respect to the band
+        edge: the minimum of a conduction band (m > 0), the maximum of a valence band (m < 0)
     band_mass : float
         Mass of the band
     scal_fac : float
@@ -1175,7 +1175,8 @@ def spb_hall_vs_temp(
     T : numpy.ndarray
         Numpy array containing all temperatures
     fermi_energy : float
-        Position of the Fermi energy with respect to the maximum of the band
+        Position of the Fermi energy with respect to the band edge: the minimum of a conduction
+        band, the maximum of a valence band
     mass_sign : float
         Sign of the band mass; -1 vor valence band, +1 for conduction band
     scal_fac : float

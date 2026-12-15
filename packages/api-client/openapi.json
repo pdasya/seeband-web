@@ -15658,8 +15658,7 @@
                 "underdetermined_fit",
                 "m_eff_rounds_to_zero",
                 "estimate_at_bound",
-                "large_estimate_residual",
-                "low_temperature_omitted"
+                "large_estimate_residual"
               ]
             },
             "type": "array",
@@ -15712,8 +15711,7 @@
                 "underdetermined_fit",
                 "m_eff_rounds_to_zero",
                 "estimate_at_bound",
-                "large_estimate_residual",
-                "low_temperature_omitted"
+                "large_estimate_residual"
               ]
             },
             "type": "array",
@@ -15750,8 +15748,7 @@
                 "underdetermined_fit",
                 "m_eff_rounds_to_zero",
                 "estimate_at_bound",
-                "large_estimate_residual",
-                "low_temperature_omitted"
+                "large_estimate_residual"
               ]
             },
             "type": "array",
@@ -15936,8 +15933,7 @@
                 "underdetermined_fit",
                 "m_eff_rounds_to_zero",
                 "estimate_at_bound",
-                "large_estimate_residual",
-                "low_temperature_omitted"
+                "large_estimate_residual"
               ]
             },
             "type": "array",
@@ -16608,8 +16604,7 @@
                 "underdetermined_fit",
                 "m_eff_rounds_to_zero",
                 "estimate_at_bound",
-                "large_estimate_residual",
-                "low_temperature_omitted"
+                "large_estimate_residual"
               ]
             },
             "type": "array",

@@ -231,8 +231,7 @@ a different definition from B.
 The calculation core can compute one to three explicit parabolic bands from
 one zero-temperature Fermi energy
 ([#282](https://github.com/pdasya/seeband-web/issues/282)). The API offers
-three bands as the model `tpb`, and the app as **TPB** (triple parabolic band) in Model; a physicist has not yet confirmed its equations or the
-meaning of $b_i$. Each band has a type (VB or CB), a signed edge offset from
+three bands as the model `tpb`, and the app as **TPB** (triple parabolic band) in Model. Each band has a type (VB or CB), a signed edge offset from
 band 1, a single-valley mass $m_i=m_1M_i$ (by default $m_1$ within 0.01–100 $m_e$, fitted only with Hall, and $M_i$ within 0.01–100) and a positive integer valley count
 $N_i$ excluding spin. One chemical potential μ(T) keeps the carrier excess
 that $E_F$ sets at T = 0 at every temperature, and every declared band
@@ -538,7 +537,8 @@ n-PbTe, a free $E_K$ fell to 0.02–0.17 eV against about 0.3 eV in the
 literature). It is a
 rough guide: the effect depends on doping (large in lightly doped samples,
 small in degenerate ones), and the gap the minority carriers cross may not be
-$E_K$.
+$E_K$. The first and third also say that a Kane-band Hall factor above 2 is not
+reliable (see [Model limitations](#model-limitations)).
 
 ## Kane and parabolic bands
 
@@ -684,8 +684,10 @@ isotropic valleys B is about the squared ratio of the bands' deformation
 potentials and G of their alloy scattering potentials, which stay within a
 factor of about 3 of each other. A value at its bound is marked so and is not
 determined by the data. A is bounded to 0.1–10⁷ S/m and F to 3×10⁻⁴–10⁵
-S/(m·K) in every model: A is the transport coefficient σ_E0 ≈ 302 S/m × μ_w,
-with μ_w the weighted mobility in cm²/(V·s) at 300 K. A fitted SPB mass is
+S/(m·K) in every model: with acoustic phonons A is the transport coefficient
+σ_E0 ≈ 302 S/m × μ_w, with μ_w the weighted mobility in cm²/(V·s) at 300 K.
+For ionized impurities A = 3σ_E0, the factor λ + 1 of the general formula, and
+with acoustic phonons and alloy disorder together A is the phonon part only. A fitted SPB mass is
 bounded to ±100 $m_e$, on the sign of its start and at least 0.01 $m_e$ from 0,
 and a fitted DPB $m_1$, legacy and explicit, to 0.01–100 $m_e$, the project
 owner's window for single-valley masses, as in TPB (D35; the desktop used ±3
@@ -812,9 +814,11 @@ it cannot be measured on its own. See [Price](https://doi.org/10.1103/PhysRev.10
 The chart shows $L$ on a $10^{-8}$ W·Ω/K² scale, with each band's own $L_i$.
 Its grey lines are $L_0$ and a parabolic band's nondegenerate limit $(\lambda+2)(k_B/e)^2$,
 2 for acoustic phonons. A Kane band's nondegenerate limit is lower and falls as
-$k_BT/E_K$ grows: for $E_K=0.3$ eV it is 1.80 $(k_B/e)^2$ at 300 K and 1.51 at
-900 K. In SKB and Kane + parabolic a correct $L$ can therefore lie below the lower
-line.
+$\varepsilon=k_BT/E_K$ grows: the variance of $x$ with weight $e^{-x}z/Q$, $z=x(1+\varepsilon x)$,
+$Q=(1+2\varepsilon x)^2+2$, the $\eta\to-\infty$ limit of the Kane $L$. For $E_K=0.3$ eV it
+is 1.80 $(k_B/e)^2$ at 300 K and 1.51 at 900 K. SKB draws this limit as the lower grey
+curve, at the current $E_K$ and each temperature. Kane + parabolic keeps the parabolic
+line, labelled so, and a correct $L$ there can lie below it.
 Text exports give each value directly in W·Ω/K².
 SeeBand offers this chart in modes with resistivity.
 
@@ -1006,7 +1010,12 @@ the size of an effect in the cases tested, not a bound for every sample.
   is 0.4 of the Bohr energy, so neither holds; with a lighter mass or a larger
   $\varepsilon_r$ it is better founded.
 - There is no interband scattering. From S, ρ and $R_H$ it cannot be told apart
-  from a band weight ($B$, $b_i$).
+  from a band weight ($B$, $b_i$). It matters most where two bands come within a
+  few $k_BT$ of each other, or cross, in the data range, such as the L and Σ
+  valence bands of PbTe near 400 K and in SnTe (Ravich et al.): its rate then
+  changes with temperature, which one constant weight cannot follow, and it
+  changes L (Ravich et al. report an increase for the light and heavy holes of
+  PbTe; the sign is not general). Treat a mass ratio and offset fitted there as approximate.
 - Valleys are isotropic. An elongated valley enters through its mean mass
   $(m_1m_2m_3)^{1/3}$, and its Hall factor $3K_a(K_a+2)/(2K_a+1)^2$, with $K_a$ the
   ratio of its masses, is left out: for $K_a$ = 2, 4 and 10 the Hall mass of one
@@ -1050,6 +1059,11 @@ the size of an effect in the cases tested, not a bound for every sample.
   $\Delta$ from −0.113 to −0.076 eV at $B=1$ with S residuals below 0.4 µV/K.
   With 1 % noise the ρ step then returned B = 0.81–0.83 for a true 0.3 and
   1.30–1.45 for a true 3. Held at the true B, both steps return the true bands.
+  So B near 1 after a two-step fit does not confirm $B=1$: the bands were found
+  assuming it. Likewise the mass ratio from S holds only at the B held: B and M
+  trade off in S, and on synthetic data with B free S and ρ together no longer
+  fixed the ratio; $R_H$ restored it for a valence and a conduction band, while
+  two bands of one type kept a second minimum.
   A joint fit came closer, but there ρ came from the same model; a grain-boundary
   part of ρ would go into the band parameters (shown for TPB below).
 - Ionized impurities. The heavier band's logarithm is larger, so it conducts
@@ -1077,7 +1091,11 @@ $E_3=+0.310$ eV), at a fixed excess $p-n$.
   6 meV, $p$ 0.87–0.99), but with a grain-boundary-like factor on ρ (+94 % at
   100 K, +20 % at 300 K, +12 % at 800 K) it matched S and ρ within 2–3 % while
   moving $E_3$ to 0.338–0.411 eV and $p$ to 0.45–0.75, without a `misses_trend`
-  caution; the two-step fits carried it in all eight.
+  caution; the two-step fits carried it in all eight. A weight that the second
+  step changes by more than about 10 % shows that the bands from S were found at
+  the wrong weights, but weights near 1 do not confirm equal weights: in three of
+  twelve two-step fits with true $(b_2,b_3)$ = (3, 0.5) the first step had already
+  moved $M_2$ and the second returned $b$ of 0.9–1.
 - Constant offsets. With heavy holes approaching and the gap growing, each at
   $4\times10^{-4}$ eV/K, S-only fits (300–600 K) put $M_2$ at its bound 100 with S
   within 0.1–1.1 % and $p$ 11 to over 1000 times too large; joint fits gave
@@ -1113,6 +1131,17 @@ $E_3=+0.310$ eV), at a fixed excess $p-n$.
   $1.1\times10^{19}$ cm⁻³ (Ravich et al., 77–300 K).
 - One band: carriers across the gap are left out (see
   [Single Kane band](#single-kane-band)).
+- The Hall factor. With acoustic phonons alone the Kane band's $r_H$ grows as
+  $k_BT/E_K$ when nondegenerate, about linearly near 2 and as its square once
+  $E_K\ll k_BT$ (Ravich (A.5), Askerov (15.4)), and passes 2
+  at $E_K\approx4.5\,k_BT$ (2.0 nondegenerate, 1.9 at $\eta=0$); the limit
+  $1\le r_H\lesssim2$ holds for a parabolic band only. It is the model's exact
+  value, and the code does not clip it, since that would break $R_H$'s tie to S
+  and σ. It comes from the few carriers near the band edge, where impurity and
+  polar optical scattering dominate: a small share of impurity scattering
+  brings $r_H$ back towards 1. In such a narrow gap intrinsic carriers matter
+  too. The caution for $E_K<6\,k_BT_{\max}$ says so; for PbTe-like gaps
+  (0.3 eV at 300 K) $r_H$ stays within 1.0–1.43, 1.43 nondegenerate.
 
 ### Kane and parabolic bands
 

@@ -15,7 +15,7 @@ from seeband_core.model_catalog import registry
 from seeband_core.model_interface import Measurement
 from seeband_core.model_scales import control_value, core_range
 
-EstimateWarning = Literal["low_temperature_omitted", "estimate_at_bound", "large_estimate_residual"]
+EstimateWarning = Literal["estimate_at_bound", "large_estimate_residual"]
 EstimateReason = Literal["too_few_temperatures", "sign_change", "zero_seebeck"]
 
 
@@ -42,10 +42,9 @@ def single_band_guess(
     Measurement(temperature_k, seebeck_v_per_k).check("seebeck")
     order = np.argsort(temperature_k, kind="stable")
     t, s = temperature_k[order], seebeck_v_per_k[order]
-    ef_max = core_range(registry.get(model_id).describe().fit_modes[0].parameters[1]).maximum
-    safe = t >= ef_max / 700
-    warnings: list[EstimateWarning] = [] if np.all(safe) else ["low_temperature_omitted"]
-    t, s = t[safe], s[safe]
+    # Every row is used: the Fermi integrals are scaled, so S stays finite and Mott-like down to
+    # well below 1 K at the largest E_F, for phonons and ionized impurities alike.
+    warnings: list[EstimateWarning] = []
     if len(np.unique(t)) < 3:
         return NumericalEstimate(reason="too_few_temperatures", warnings=warnings)
     if np.any(s > 0) and np.any(s < 0):
@@ -81,10 +80,7 @@ def single_band_guess(
         raise ValueError("No finite SPB estimate")
     values = {"band_mass": sign, "fermi_energy": sign * float(np.exp(result.x[0]))}
     values = {name: control_value(specs[name], value) for name, value in values.items()}
-    full_t, full_s = (
-        temperature_k[temperature_k >= ef_max / 700],
-        seebeck_v_per_k[temperature_k >= ef_max / 700],
-    )
+    full_t, full_s = temperature_k, seebeck_v_per_k
     order = np.argsort(full_t)
     errors = predict(full_t[order], values["fermi_energy"]) - full_s[order]
     rmse = float(np.sqrt(np.mean(errors**2)))

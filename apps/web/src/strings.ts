@@ -753,10 +753,15 @@ export const STRINGS = {
     lorenz: "L",
     lorenzDegenerate: "degenerate limit",
     lorenzNondegenerate: "nondegenerate limit",
+    lorenzNondegenerateParabolic: "nondegenerate limit, parabolic band",
     lorenzDescription:
       "Chart of the Lorenz number against temperature, in 10⁻⁸ W·Ω/K²",
     lorenzNote:
       "L = κ_e/(σT). It tends to L₀ = π²/3 (k_B/e)² = 2.44 × 10⁻⁸ W·Ω/K² for a degenerate band, and for a nondegenerate one to 2 (k_B/e)² = 1.49 × 10⁻⁸ W·Ω/K² with acoustic phonons or alloy disorder and to 4 (k_B/e)² = 2.97 × 10⁻⁸ W·Ω/K² with ionized impurities.",
+    lorenzKaneNote:
+      "L = κ_e/(σT). It tends to L₀ = π²/3 (k_B/e)² = 2.44 × 10⁻⁸ W·Ω/K² for a degenerate band. The lower grey curve is the nondegenerate limit at this E_K: 2 (k_B/e)² for a parabolic band, and lower as k_BT/E_K grows.",
+    lorenzKaneParabolicNote:
+      "The solid line is L = w₁L₁ + w₂L₂, each band's own L, the dashed lines, weighted by wᵢ = σᵢ/σ. It leaves out the bipolar heat current. The upper grey line is the degenerate limit of any band, the lower one, 2 (k_B/e)², the nondegenerate limit of a parabolic band. The Kane band's limit is lower and falls as k_BT/E_K grows, so its L and the total can lie below this line.",
     lorenzTwoBandsNote:
       "The solid line is L = w₁L₁ + w₂L₂, each band's own L, the dashed lines, weighted by wᵢ = σᵢ/σ. It leaves out the bipolar heat current. The grey lines are one band's degenerate and nondegenerate limits.",
     lorenzThreeBandsNote:
@@ -1030,8 +1035,6 @@ export const STRINGS = {
         "The estimate reached a search bound; inspect the curve before fitting.",
       large_estimate_residual:
         "The estimated curve has an RMS residual above 20% of the measured RMS signal. This is a quality heuristic, not a band-count diagnosis.",
-      low_temperature_omitted:
-        "Very low-temperature rows were omitted to avoid overflow in the existing SPB formula.",
       unsorted_temperature:
         "The rows were not in order of T, so they were sorted first.",
       underdetermined_fit:
@@ -1166,11 +1169,11 @@ export const STRINGS = {
       "known_issue.kane_parabolic_weight_unconfirmed":
         "The Kane band and the parabolic band are weighed by one constant b₂, as in DPB. This holds while the masses, E_K and the ratio of deformation potentials do not change with temperature. For p-PbSe, Chasapis et al. had to change the band ratio with temperature. A physicist has not confirmed the constant b₂.",
       "known_issue.kane_gap_below_bipolar_limit":
-        "E_K is below 6 k_BT at the highest temperature. Carriers across the gap, which the model leaves out, may change S, ρ and R_H, most in lightly doped samples.",
+        "E_K is below 6 k_BT at the highest temperature. Carriers across the gap, which the model leaves out, may change S, ρ and R_H, most in lightly doped samples. The Kane band's Hall factor also passes 2 below about 4.5 k_BT: treat r_H above 2, and the density from R_H, as unreliable.",
       "known_issue.kane_parabolic_partner_band":
         "E_K is below 6 k_BT at the highest temperature. The parabolic band is of the other type and within 6 k_BT of the Kane band, so the model has carriers across a gap. If that band is the one across the Kane gap, it should be nonparabolic too, and S, ρ and R_H may be off, most in lightly doped samples.",
       "known_issue.kane_gap_fitted_below_bipolar_limit":
-        "The fitted E_K is below 6 k_BT at the highest temperature. A free E_K here can stand in for a mass or gap that changes with temperature, so it may not be the real gap.",
+        "The fitted E_K is below 6 k_BT at the highest temperature. A free E_K here can stand in for a mass or gap that changes with temperature, so it may not be the real gap. The Kane band's Hall factor also passes 2 below about 4.5 k_BT: treat r_H above 2, and the density from R_H, as unreliable.",
       "known_issue.few_points_seebeck":
         "S has only one or two points. The fit can match them exactly, so they do not test the model and its uncertainties rest on them.",
       "known_issue.few_points_resistivity":
