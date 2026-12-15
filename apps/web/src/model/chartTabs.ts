@@ -612,7 +612,10 @@ function derivedView(
   };
 }
 
-/** A constant curve from the server, such as a limit of L, as a horizontal line. */
+/**
+ * A limit from the server, such as one of L: a horizontal line when it is constant, else a curve
+ * in the same style, such as a Kane band's nondegenerate L, which changes with T.
+ */
 function referenceOf(
   result: CalcResponse | null,
   name: string,
@@ -620,12 +623,37 @@ function referenceOf(
   label: string,
   labelBelow = false,
 ): ReferenceLine[] {
-  const value = result?.curves[name]?.find(
+  const values = result?.curves[name];
+  const finite = (values ?? []).filter(
     (entry): entry is number => entry !== null && Number.isFinite(entry),
   );
-  return value === undefined
-    ? []
-    : [{ value: value * factor, label, ...(labelBelow ? { labelBelow } : {}) }];
+  const first = finite[0];
+  const last = finite.at(-1);
+  if (
+    result === null ||
+    values === undefined ||
+    first === undefined ||
+    last === undefined
+  ) {
+    return [];
+  }
+  const below = labelBelow ? { labelBelow } : {};
+  const constant = finite.every(
+    (entry) => Math.abs(entry - first) <= 1e-12 * Math.abs(first),
+  );
+  return constant
+    ? [{ value: first * factor, label, ...below }]
+    : [
+        {
+          value: last * factor,
+          label,
+          ...below,
+          curve: {
+            temperatureK: result.temperature_k,
+            values: scaled(values, factor),
+          },
+        },
+      ];
 }
 
 function thermalConductivityView(
@@ -725,6 +753,10 @@ function lorenzView(
   bandsOf?: readonly CompositionBand[],
 ): ChartTabView {
   const bands = derived?.curves[LORENZ_BAND_1] !== undefined;
+  // A Kane band's nondegenerate limit falls below the parabolic 2 (k_B/e)²: SKB draws its own,
+  // and Kane + parabolic keeps the parabolic line, named so.
+  const kane = mode?.id.startsWith("skb_") === true;
+  const kaneParabolic = mode?.id.startsWith("kpb_") === true;
   return derivedView("lorenz_number", mode, derived, {
     curves: (result) => [
       ...curveOf(result, LORENZ, 1e8, text.lorenz, {
@@ -749,7 +781,9 @@ function lorenzView(
         result,
         LORENZ_NONDEGENERATE,
         1e8,
-        text.lorenzNondegenerate,
+        kaneParabolic
+          ? text.lorenzNondegenerateParabolic
+          : text.lorenzNondegenerate,
         // Nondegenerate bands lie on this line, so its label goes under it.
         true,
       ),
@@ -761,9 +795,13 @@ function lorenzView(
     note:
       derived?.curves[LORENZ_BAND_3] !== undefined
         ? text.lorenzThreeBandsNote
-        : bands
-          ? text.lorenzTwoBandsNote
-          : text.lorenzNote,
+        : kaneParabolic
+          ? text.lorenzKaneParabolicNote
+          : bands
+            ? text.lorenzTwoBandsNote
+            : kane
+              ? text.lorenzKaneNote
+              : text.lorenzNote,
   });
 }
 

@@ -494,6 +494,37 @@ test("a reference line can put its label under it", () => {
   ]);
 });
 
+test("a reference curve is drawn in the line's style, labelled at its last point", () => {
+  const { data, layout } = buildFigure(
+    {
+      ...INPUT,
+      referenceLines: [
+        {
+          value: 1.2,
+          label: "limit",
+          labelBelow: true,
+          curve: { temperatureK: [300, 600], values: [1.34, 1.2] },
+        },
+      ],
+    },
+    THEME,
+  );
+
+  expect(layout.shapes).toEqual([]);
+  expect(data).toMatchObject([
+    {
+      x: [300, 600],
+      y: [1.34, 1.2],
+      showlegend: false,
+      hoverinfo: "skip",
+      line: { color: THEME.axis, dash: "dash", width: 1 },
+    },
+  ]);
+  expect(layout.annotations).toMatchObject([
+    { xref: "x", x: 600, y: 1.2, yanchor: "top", text: "limit" },
+  ]);
+});
+
 test("the figure does not share arrays with its input", () => {
   const temperatureK = [100];
   const { data } = buildFigure(

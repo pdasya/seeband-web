@@ -151,6 +151,18 @@ def gap_below_bipolar_limit(gap_ev: float, max_temperature_k: float) -> bool:
     return gap_ev * kane_band.KANE_GAP_K_PER_EV < BIPOLAR_GAP_THERMAL_ENERGIES * max_temperature_k
 
 
+# With acoustic phonons alone the nondegenerate Kane Hall factor grows with ε = k_BT/E_K, about
+# linearly near 2 and as 3.2ε² for ε ≫ 1 (Ravich (A.5); Askerov (15.4)), and passes 2 at
+# E_K ≈ 4.5 k_BT, inside the 6 k_BT
+# cautions. It is the model's exact value, not clipped: clipping would break R_H's tie to S and σ.
+_HALL_FACTOR_NOTE = (
+    "With acoustic phonons alone the Kane band's Hall factor also grows with k_B·T/E_K and "
+    "passes 2 below about 4.5 k_B·T. That comes from the few carriers near the band edge, where "
+    "impurity and polar optical scattering, left out here, dominate: treat r_H above 2, and the "
+    "carrier density from R_H, as unreliable."
+)
+
+
 def bipolar_issue(mode_ids: tuple[str, ...], curve_kinds: tuple[CurveKind, ...]) -> KnownIssue:
     return KnownIssue(
         id=GAP_BELOW_BIPOLAR_LIMIT,
@@ -162,7 +174,8 @@ def bipolar_issue(mode_ids: tuple[str, ...], curve_kinds: tuple[CurveKind, ...])
         explanation="E_K is below 6 k_B·T at the highest temperature. Carriers across the Kane "
         "gap, which the model leaves out, may then change S, ρ and R_H (bipolar conduction, "
         "#312). How much depends on doping: strongly in lightly doped samples, little in "
-        "degenerate ones, and not at all if E_K is not the gap the minority carriers cross.",
+        "degenerate ones, and not at all if E_K is not the gap the minority carriers cross. "
+        + _HALL_FACTOR_NOTE,
     )
 
 
@@ -179,7 +192,7 @@ def fitted_bipolar_issue(
         explanation="The fit set E_K below 6 k_B·T at the highest temperature. A free E_K there "
         "can take up a mass or gap that changes with temperature, which the model holds fixed, so "
         "the fitted value need not be the real gap; carriers across the gap matter too, and only a "
-        "band of the other type near the Kane band holds them.",
+        "band of the other type near the Kane band holds them. " + _HALL_FACTOR_NOTE,
     )
 
 
@@ -259,7 +272,7 @@ class SkbModel:
         parameters = _with_amplitude(fit_mode, request.parameters)
         curves = kane_band.curves(t, parameters)
         issues = _issues(parameters[GAP], request.max_temperature_k, request.extrapolated)
-        return CurveResult(t, _select(request.kind, fit_mode, curves, t), issues)
+        return CurveResult(t, _select(request.kind, fit_mode, curves, t, parameters[GAP]), issues)
 
     def measured_values(
         self,
@@ -421,7 +434,11 @@ def _with_amplitude(fit_mode: FitMode, parameters: Mapping[str, float]) -> dict[
 
 
 def _select(
-    kind: CurveKind, fit_mode: FitMode, curves: Mapping[str, np.ndarray], t: np.ndarray
+    kind: CurveKind,
+    fit_mode: FitMode,
+    curves: Mapping[str, np.ndarray],
+    t: np.ndarray,
+    gap_ev: float,
 ) -> dict[str, np.ndarray]:
     if kind == "measured":
         return {_QUANTITY_KEYS[q]: curves[_QUANTITY_KEYS[q]] for q in fit_mode.quantities}
@@ -437,9 +454,12 @@ def _select(
             THERMAL_SOMMERFELD_CURVE: sommerfeld * sigma_t,
         }
     if kind == "lorenz_number":
-        # The nondegenerate limit of a parabolic acoustic band, (λ + 2)(k/e)² with λ = 0, and the
-        # Sommerfeld value: a Kane band's L stays between them only at small ε.
-        return {LORENZ_CURVE: curves["lorenz_w_ohm_per_k2"]} | lorenz_limit_curves(t, "acPh")
+        # The Sommerfeld value holds for any band. The nondegenerate limit of a Kane band falls
+        # from the parabolic 2(k_B/e)² as ε = k_BT/E_K grows, so it depends on T and on E_K.
+        limits = lorenz_limit_curves(t, "acPh")
+        eps = t / (gap_ev * kane_band.KANE_GAP_K_PER_EV)
+        limits[LORENZ_LIMIT_CURVES[1]] = kane_band.nondegenerate_lorenz(eps) * (mm.kB / mm.e) ** 2
+        return {LORENZ_CURVE: curves["lorenz_w_ohm_per_k2"]} | limits
     raise ValueError(f"Unknown curve kind {kind}")
 
 

@@ -40,7 +40,23 @@ def test_mott_limit_with_low_temperature_row(ef):
     s = -(np.pi**2 / 3) * Boltzmann / elementary_charge * t / ef
     estimate = single_band_guess("spb", t, s)
     assert estimate["fermi_energy"] == pytest.approx(ef, rel=0.04)
-    assert "low_temperature_omitted" in estimate.warnings
+    assert estimate.warnings == []
+
+
+@pytest.mark.parametrize("scattering", [None, "ionized"])
+def test_data_from_2_to_4_k_are_used(scattering):
+    # Below the former E_F,max/700 = 4.29 K cutoff, which left too few temperatures here.
+    t = np.array([2.0, 2.5, 3.0, 3.5, 4.0])
+    if scattering == "ionized":
+        from seeband_core.transport import ionized_transport
+
+        s = ionized_transport(t, {"fermi_energy": -800.0, "band_mass": -1.0}, "spb_s")["seebeck"]
+    else:
+        s = math_module.spb_see_vs_temp(t, -800.0, -1.0)
+    estimate = single_band_guess("spb", t, s, scattering)
+    assert estimate.reason is None
+    assert estimate["fermi_energy"] == pytest.approx(-800.0, rel=1e-3)
+    assert estimate.warnings == []
 
 
 def test_bound_and_large_residual_are_reported():

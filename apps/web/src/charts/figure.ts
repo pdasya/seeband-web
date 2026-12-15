@@ -29,10 +29,16 @@ export interface ChartFitRange {
 }
 
 export interface ReferenceLine {
+  /** The line's height, or for a curve its value at the last point, where the label goes. */
   value: number;
   label: string;
   /** Puts the label under the line, so it stays clear of curves that lie on it. */
   labelBelow?: boolean;
+  /** A reference that changes with temperature, drawn in the same style as a line. */
+  curve?: {
+    temperatureK: readonly number[];
+    values: readonly (number | null)[];
+  };
 }
 
 export interface FigureInput {
@@ -156,6 +162,9 @@ function yAxisTicks(
     include(curve.values);
   }
   include(input.referenceLines.map((line) => line.value));
+  for (const line of input.referenceLines) {
+    include(line.curve?.values ?? []);
+  }
   // Within the quantity's plausible span: a model far off is cut, not given the whole axis.
   const limit = input.yLimit;
   if (limit != null && low <= high) {
@@ -317,6 +326,17 @@ function isInside(temperatureK: number, fitRange: ChartFitRange | null) {
   );
 }
 
+/** The temperature of a reference curve's last finite value, where its label goes. */
+function lastTemperature(curve: NonNullable<ReferenceLine["curve"]>): number {
+  for (let point = curve.values.length - 1; point >= 0; point -= 1) {
+    const value = curve.values[point];
+    if (value !== null && value !== undefined && Number.isFinite(value)) {
+      return curve.temperatureK[point] ?? 0;
+    }
+  }
+  return curve.temperatureK.at(-1) ?? 0;
+}
+
 /** Turns what a chart shows into Plotly's terms. It calculates nothing about the physics. */
 export function buildFigure(
   input: FigureInput,
@@ -455,22 +475,26 @@ export function buildFigure(
     },
     shapes: [
       ...(fitRange === null ? [] : outsideRangeShapes(fitRange, maxK, theme)),
-      ...input.referenceLines.map((line): Partial<Shape> => ({
-        type: "line",
-        layer: "above",
-        xref: "paper",
-        yref: "y",
-        x0: 0,
-        x1: 1,
-        y0: line.value,
-        y1: line.value,
-        line: { color: theme.axis, width: 1, dash: "dash" },
-      })),
+      ...input.referenceLines
+        .filter((line) => line.curve === undefined)
+        .map((line): Partial<Shape> => ({
+          type: "line",
+          layer: "above",
+          xref: "paper",
+          yref: "y",
+          x0: 0,
+          x1: 1,
+          y0: line.value,
+          y1: line.value,
+          line: { color: theme.axis, width: 1, dash: "dash" },
+        })),
     ],
     annotations: input.referenceLines.map((line) => ({
-      xref: "paper",
+      // A curve's label goes at its last point, a line's at the right edge.
+      ...(line.curve === undefined
+        ? { xref: "paper" as const, x: 1 }
+        : { xref: "x" as const, x: lastTemperature(line.curve) }),
       yref: "y",
-      x: 1,
       y: line.value,
       xanchor: "right",
       yanchor: line.labelBelow === true ? "top" : "bottom",
@@ -493,8 +517,28 @@ export function buildFigure(
             marker: { size: 5, color: theme.curves.orange },
           },
         ];
+  const references: Data[] = input.referenceLines.flatMap((line) =>
+    line.curve === undefined
+      ? []
+      : [
+          {
+            type: "scatter",
+            mode: "lines",
+            name: plotlySubscripts(line.label),
+            x: [...line.curve.temperatureK],
+            y: [...line.curve.values],
+            connectgaps: false,
+            showlegend: false,
+            hoverinfo: "skip",
+            line: { color: theme.axis, width: 1, dash: "dash" },
+          } satisfies Data,
+        ],
+  );
   // Model lines last, so that the hollow markers, filled with the background, do not cut them.
-  return { data: [...interpolated, ...points, ...lines], layout };
+  return {
+    data: [...references, ...interpolated, ...points, ...lines],
+    layout,
+  };
 }
 
 export const PLOT_CONFIG: Partial<Config> = {

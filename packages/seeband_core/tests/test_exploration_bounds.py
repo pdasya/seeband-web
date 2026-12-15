@@ -120,13 +120,13 @@ def test_the_preset_leaves_the_historical_defaults_and_control_ranges() -> None:
 
 
 def test_the_spb_guess_keeps_samples_below_133_k() -> None:
-    # Were the 8 eV ceiling the guess's maximum E_F, its maximum/700 filter would drop T < 133 K.
+    # The 8 eV ceiling is not the guess's maximum E_F, and no row is dropped at low T.
     t = np.linspace(20.0, 300.0, 15)
     s = math_module.spb_see_vs_temp(t, -400.0, -1.0)
 
     result = single_band_guess("spb", t, s)
 
-    assert "low_temperature_omitted" not in result.warnings
+    assert result.warnings == []
     assert result["fermi_energy"] == pytest.approx(-400.0, abs=1)
 
 
