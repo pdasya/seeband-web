@@ -1035,8 +1035,6 @@ export const STRINGS = {
         "The estimate reached a search bound; inspect the curve before fitting.",
       large_estimate_residual:
         "The estimated curve has an RMS residual above 20% of the measured RMS signal. This is a quality heuristic, not a band-count diagnosis.",
-      low_temperature_omitted:
-        "Very low-temperature rows were omitted to avoid overflow in the existing SPB formula.",
       unsorted_temperature:
         "The rows were not in order of T, so they were sorted first.",
       underdetermined_fit:

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- The SPB initial guess uses every row. It no longer drops rows below
+  E_F,max / 700 (about 4.29 K) with the warning `low_temperature_omitted`, which
+  is gone from the API: that cutoff guarded an F0 overflow the scaled Fermi
+  integrals removed (S is finite and within 2·10⁻⁶ of the Mott value at 2 K and
+  E_F = 3000 K). Data from 2 to 4 K, which used to return
+  `too_few_temperatures`, now give an estimate. Starting values change only for
+  files with rows below 4.29 K; fits are unchanged.
+
 - SKB's L chart draws the nondegenerate limit of a Kane band at the current
   $E_K$ and each temperature, a grey curve, in place of the parabolic
   $2(k_B/e)^2$ line: the curve `lorenz_number_nondegenerate_limit_w_ohm_per_k2`

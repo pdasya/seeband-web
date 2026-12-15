@@ -35,7 +35,6 @@ GuessWarning = Literal[
     "m_eff_rounds_to_zero",
     "estimate_at_bound",
     "large_estimate_residual",
-    "low_temperature_omitted",
 ]
 
 _NET_RANGE_EXAMPLE = {"min_temperature_k": 400.0, "max_temperature_k": 700.0}

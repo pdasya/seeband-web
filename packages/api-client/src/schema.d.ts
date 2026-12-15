@@ -1732,7 +1732,7 @@ export interface components {
                 [key: string]: number;
             };
             /** Warnings */
-            warnings: ("unsorted_temperature" | "underdetermined_fit" | "m_eff_rounds_to_zero" | "estimate_at_bound" | "large_estimate_residual" | "low_temperature_omitted")[];
+            warnings: ("unsorted_temperature" | "underdetermined_fit" | "m_eff_rounds_to_zero" | "estimate_at_bound" | "large_estimate_residual")[];
         };
         /**
          * GuessNoNet
@@ -1758,7 +1758,7 @@ export interface components {
             /** Available Ranges */
             available_ranges: components["schemas"]["NetRange"][];
             /** Warnings */
-            warnings: ("unsorted_temperature" | "underdetermined_fit" | "m_eff_rounds_to_zero" | "estimate_at_bound" | "large_estimate_residual" | "low_temperature_omitted")[];
+            warnings: ("unsorted_temperature" | "underdetermined_fit" | "m_eff_rounds_to_zero" | "estimate_at_bound" | "large_estimate_residual")[];
         };
         /**
          * GuessNotFinite
@@ -1774,7 +1774,7 @@ export interface components {
             status: "not_finite";
             net_range: components["schemas"]["NetRange"];
             /** Warnings */
-            warnings: ("unsorted_temperature" | "underdetermined_fit" | "m_eff_rounds_to_zero" | "estimate_at_bound" | "large_estimate_residual" | "low_temperature_omitted")[];
+            warnings: ("unsorted_temperature" | "underdetermined_fit" | "m_eff_rounds_to_zero" | "estimate_at_bound" | "large_estimate_residual")[];
         };
         /**
          * GuessRequest
@@ -1847,7 +1847,7 @@ export interface components {
              */
             reason: "sign_change" | "too_few_temperatures" | "zero_seebeck" | "scattering_not_supported";
             /** Warnings */
-            warnings: ("unsorted_temperature" | "underdetermined_fit" | "m_eff_rounds_to_zero" | "estimate_at_bound" | "large_estimate_residual" | "low_temperature_omitted")[];
+            warnings: ("unsorted_temperature" | "underdetermined_fit" | "m_eff_rounds_to_zero" | "estimate_at_bound" | "large_estimate_residual")[];
         };
         /**
          * HealthResponse
@@ -2122,7 +2122,7 @@ export interface components {
                 [key: string]: number;
             };
             /** Warnings */
-            warnings: ("unsorted_temperature" | "underdetermined_fit" | "m_eff_rounds_to_zero" | "estimate_at_bound" | "large_estimate_residual" | "low_temperature_omitted")[];
+            warnings: ("unsorted_temperature" | "underdetermined_fit" | "m_eff_rounds_to_zero" | "estimate_at_bound" | "large_estimate_residual")[];
         };
         /**
          * ParameterDomain
