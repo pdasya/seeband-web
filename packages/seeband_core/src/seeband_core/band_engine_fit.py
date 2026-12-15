@@ -264,7 +264,13 @@ class _BandEngineFit(EngineFit):
         density = density_at_potential(
             cfg, values, float(values["fermi_energy"]), REFERENCE_TEMPERATURE_K, *self._n()
         )
-        out["fermi_energy"] = fermi_energy_at_density(cfg, values, density, *self._n())
+        energy = fermi_energy_at_density(cfg, values, density, *self._n())
+        limits = self._fermi_limits
+        if limits is not None:
+            # The search keeps the density within the bounds' densities; what lies past them is
+            # the root's rounding.
+            energy = min(max(energy, limits.lower), limits.upper)
+        out["fermi_energy"] = energy
         return out
 
     def _density_settings(self, values: Mapping[str, float]) -> ExplicitBands:
@@ -321,11 +327,6 @@ class _BandEngineFit(EngineFit):
             values = self.to_external(internal)
         except (ValueError, ArithmeticError):
             return result
-        limits = self._fermi_limits
-        if limits is not None:
-            # The search kept the density within the bounds' densities; what lies past them is
-            # the root's rounding.
-            values["fermi_energy"] = min(max(values["fermi_energy"], limits.lower), limits.upper)
         errors = dict(result.parameter_errors)
         if "fermi_energy" in errors:
             # Delta method along μ alone: dE_F(0)/dμ at the other parameters' values.
