@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Explicit DPB S + ρ + $R_H$ two-step fits: where the S solution leaves band 1
+  empty at μ(T) at every measured temperature and band 2 not, the second step
+  now fits $m_2/m_1$ with $m_1$ held at its start, instead of fitting $m_1$
+  with the S step's $m_2/m_1$, which S does not see there and leaves anywhere.
+  The data then fix only band 2's mass $m_2$; $m_1$ and $m_2/m_1$ are reported
+  not determined. On 53 Hall fits (16 literature samples, Examples, Hattori
+  p-PbTe) the rule fired on 2: Mg₃Sb₂ ionized χ² 426 → 215 (band overlap
+  replaced by one conduction band, $m_2$ 0.18 as before), Mg₂(Si,Sn) acPhDis
+  unchanged χ² with $m_1$ no longer 68.7 $m_e$ "estimated"; the other 51 are
+  unchanged. S-only and S + ρ fits are unchanged.
+
 - Explicit DPB S-only now weighs band 2 by the B (G for alloy disorder) and C, D the
   researcher enters, as the modes with ρ and TPB and KPB S-only do, instead of
   ignoring them for every mechanism but ionized impurities. The values are held,

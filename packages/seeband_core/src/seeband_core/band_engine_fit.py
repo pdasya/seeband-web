@@ -39,6 +39,7 @@ import numpy as np
 from seeband_core import math_module as mm
 from seeband_core.band_composition import (
     DISTANT_BAND_PUSH,
+    DISTANT_BAND_REACH,
     distant_bands,
     lone_band_starts,
 )
@@ -49,7 +50,7 @@ from seeband_core.engine_fit import (
     check_engine_options,
     unit_coordinate,
 )
-from seeband_core.explicit_transport import fast_explicit_curves
+from seeband_core.explicit_transport import explicit_curves, fast_explicit_curves
 from seeband_core.fit_engine import OutsideDomain
 from seeband_core.fit_quality import CURVE_NAMES
 from seeband_core.known_issues import active_issue_ids, fermi_energy_in_gap
@@ -543,6 +544,27 @@ def fit_in_two_steps(
         with reuse_explicit_potentials():
             return fit_on_engine(step, fit_mode, callback, step=options)
 
+    temperatures = np.unique(
+        np.concatenate(
+            [np.asarray(m.temperature_k, dtype=float) for m in request.measurements.values()]
+        )
+    )
+
+    def empty_band(values: Mapping[str, float]) -> tuple[tuple[str, ...], tuple[str, ...]]:
+        # Band 1 empty at μ(T) over the measured range, band 2 not: S sees only
+        # E_F − Δ, and ρ and R_H see band 2's mass m₁·m₂/m₁ and its prefactor, not m₁ or how the
+        # mass splits (m₁·k, m₂/m₁ / k, B / k changes no curve). The second step then fits m₂/m₁
+        # with m₁ held at its start, so that R_H sets band 2's mass along one direction. Only with
+        # R_H: without it ρ sees band 2's mass only with its weight, as B/(m₂/m₁).
+        if fit_mode.id != "dpb_s_rho_rh" or request.explicit_bands is None:
+            return (), ()
+        eta = band_reduced_potentials(request, values, temperatures)
+        if eta is None:
+            return (), ()
+        if (eta[:, 0] < -DISTANT_BAND_REACH).all() and (eta[:, 1] >= -DISTANT_BAND_REACH).any():
+            return ("mass_ratio",), ("m1",)
+        return (), ()
+
     return two_step_fit.fit_in_two_steps(
         request,
         fit_mode.id,
@@ -550,7 +572,36 @@ def fit_in_two_steps(
         step_fit,
         lambda: model.fit(replace(request, band_parameters_from="joint"), on_iteration),
         on_iteration,
+        empty_band,
     )
 
 
-__all__ = ["ENERGIES", "fit_in_two_steps", "fit_on_engine"]
+def band_reduced_potentials(
+    request: FitRequest, values: Mapping[str, float], temperatures: np.ndarray
+) -> np.ndarray | None:
+    """Each explicit DPB band's reduced chemical potential sᵢ(μ − Eᵢ)/k_BT at `temperatures`, one
+    row per temperature, from the μ(T) of the reported curves; None where `values` have no μ(T)."""
+    assert request.explicit_bands is not None
+    if not {"fermi_energy", "band_offset_k", "m1", "mass_ratio"} <= set(values):
+        return None
+    signs = np.asarray(_CONFIGURATION_SIGNS[request.explicit_bands.band_configuration])
+    try:
+        with np.errstate(all="ignore"):
+            mu = explicit_curves(
+                request.explicit_bands,
+                "dpb_s",
+                values,
+                temperatures,
+                None,
+                request.band_1_degeneracy,
+                request.band_2_degeneracy,
+                kind="chemical_potential",
+            )["chemical_potential_k"]
+    except (*_DOMAIN_ERRORS, ValueError):
+        return None
+    edges = np.array([0.0, float(values["band_offset_k"])])
+    eta: np.ndarray = signs * (np.asarray(mu, dtype=float)[:, None] - edges) / temperatures[:, None]
+    return eta
+
+
+__all__ = ["ENERGIES", "band_reduced_potentials", "fit_in_two_steps", "fit_on_engine"]
