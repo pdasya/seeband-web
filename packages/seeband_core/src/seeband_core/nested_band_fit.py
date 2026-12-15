@@ -10,7 +10,9 @@ determined. This fit replaces that search, and nothing else:
 2. Band 2's offset and mass ratio are set on a grid (`GAPS_EV` for a valence and a conduction band,
    which may not overlap; `SHIFTS_EV` for two bands of one type, which may cross; `RATIOS`), and at
    each point the two-step fit finds the rest with those two held, from the far fit's majority
-   band mass and Fermi level.
+   band mass and Fermi level. Every other grid value is tried first; then every neighbour of a
+   point inside the χ² window of step 4, until none is left. Each point solves its own μ(T), so
+   its result does not depend on the points before it.
 3. The point with the lowest χ² of S and R_H is chosen: S (and R_H) set the band layout, ρ only
    the scattering (project owner, 2026-12-11 and 2026-12-15). Band 2 is kept only if it lowers
    that χ² below the far fit's by more than 3 ln N (BIC for the offset, the ratio and B).
@@ -23,11 +25,13 @@ Grid values outside the request's bounds are skipped; a parameter the user holds
 
 import dataclasses
 import math
+import time
 from collections.abc import Callable, Mapping
 
 import numpy as np
 
 from seeband_core import math_module as mm
+from seeband_core.explicit_transport import independent_explicit_potentials
 from seeband_core.model_interface import (
     FitRequest,
     FitResult,
@@ -97,6 +101,18 @@ def _points_of(request: FitRequest, quantities: tuple[Quantity, ...]) -> int:
     )
 
 
+def _window(best: float, dof: int) -> float:
+    """The χ² of S (+ R_H) up to which a grid point is as good as the best."""
+    return best + 4 * max(1.0, best / dof)
+
+
+def _coarse(n_offsets: int, n_ratios: int) -> list[tuple[int, int]]:
+    """Every other offset, both ends included, by every other ratio from the second."""
+    offsets = sorted(set(range(0, n_offsets, 2)) | {n_offsets - 1})
+    ratios = list(range(1, n_ratios, 2)) or [0]
+    return [(i, j) for i in offsets for j in ratios]
+
+
 def fit_nested(
     request: FitRequest,
     mode_id: str,
@@ -140,9 +156,12 @@ def fit_nested(
             starts=starts,
             budget_s=point_budget,
         )
-        return two_step(step)
+        # Each point solves its own μ(T) roots, so no point depends on the ones before it.
+        with mm.independent_chemical_potential(), independent_explicit_potentials():
+            return two_step(step)
 
     iteration = 0
+    began = time.perf_counter()
 
     def report(result: FitResult, score: float) -> None:
         nonlocal iteration
@@ -155,7 +174,14 @@ def fit_nested(
                 f" x {result.parameters['mass_ratio']:.3g}"
             )
             on_iteration(
-                IterationUpdate(iteration, dict(result.parameters), score, None, None, point)
+                IterationUpdate(
+                    iteration,
+                    dict(result.parameters),
+                    score,
+                    None,
+                    time.perf_counter() - began,
+                    point,
+                )
             )
 
     # 1. Band 2 far away: the one-band model inside DPB.
@@ -173,33 +199,60 @@ def fit_nested(
         (n2 ** (2 / 3)) * far_ratio if band2_major else n1 ** (2 / 3)
     )
 
-    # 2. The grid.
+    # 2. The grid: a coarse pass, then every neighbour of a point inside the χ² window, until
+    # no point inside it has a neighbour left to try. Where the window is one connected region,
+    # that finds the same choice and window as the full grid at about half its cost.
+    quantities: tuple[Quantity, ...] = ("seebeck", "hall")
+    dof = max(_points_of(request, quantities) - 4, 1)
     rows: list[tuple[float, float, float, FitResult]] = []
-    for offset in offsets:
-        for ratio in ratios:
-            band2_major, edge = _majority(configuration, n_type, offset)
-            start = dict(far_fit.parameters) | {"band_offset_k": offset, "mass_ratio": ratio}
-            start["fermi_energy"] = edge + depth
-            if fitted_m1:
-                m1 = mass_dos / (n2 ** (2 / 3) * ratio if band2_major else n1 ** (2 / 3))
-                lo, hi = request.bounds["m1"].lower, request.bounds["m1"].upper
-                start["m1"] = float(np.clip(m1, lo * 1.01, hi * 0.99))
-            fb = request.bounds.get("fermi_energy")
-            if fb is not None:
-                start["fermi_energy"] = float(
-                    np.clip(start["fermi_energy"], fb.lower + 1.0, fb.upper - 1.0)
-                )
-            try:
-                result = run(start, POINT_STARTS)
-            except ValueError:  # a start the model refuses, e.g. same-type bands left empty
-                continue
-            score = _score(result)
-            report(result, score)
-            if math.isfinite(score):
-                rows.append((offset, ratio, score, result))
+    by_point: dict[tuple[int, int], float] = {}
+
+    def evaluate(i: int, j: int) -> None:
+        by_point[(i, j)] = math.inf
+        offset, ratio = offsets[i], ratios[j]
+        band2_major, edge = _majority(configuration, n_type, offset)
+        start = dict(far_fit.parameters) | {"band_offset_k": offset, "mass_ratio": ratio}
+        start["fermi_energy"] = edge + depth
+        if fitted_m1:
+            m1 = mass_dos / (n2 ** (2 / 3) * ratio if band2_major else n1 ** (2 / 3))
+            lo, hi = request.bounds["m1"].lower, request.bounds["m1"].upper
+            start["m1"] = float(np.clip(m1, lo * 1.01, hi * 0.99))
+        fb = request.bounds.get("fermi_energy")
+        if fb is not None:
+            start["fermi_energy"] = float(
+                np.clip(start["fermi_energy"], fb.lower + 1.0, fb.upper - 1.0)
+            )
+        try:
+            result = run(start, POINT_STARTS)
+        except ValueError:  # a start the model refuses, e.g. same-type bands left empty
+            return
+        score = _score(result)
+        report(result, score)
+        if math.isfinite(score):
+            by_point[(i, j)] = score
+            rows.append((offset, ratio, score, result))
+
+    for i, j in _coarse(len(offsets), len(ratios)):
+        evaluate(i, j)
+    while rows:
+        window = _window(min(r[2] for r in rows), dof)
+        todo = sorted(
+            {
+                (i + di, j + dj)
+                for (i, j), score in by_point.items()
+                if score <= window
+                for di in (-1, 0, 1)
+                for dj in (-1, 0, 1)
+                if 0 <= i + di < len(offsets) and 0 <= j + dj < len(ratios)
+            }
+            - by_point.keys()
+        )
+        if not todo:
+            break
+        for i, j in todo:
+            evaluate(i, j)
 
     # 3. Choose, and keep band 2 only if it pays for itself.
-    quantities: tuple[Quantity, ...] = ("seebeck", "hall")
     threshold = 3 * math.log(max(_points_of(request, quantities), 2))
     best = min(rows, key=lambda r: r[2]) if rows else None
     keep = best is not None and best[2] < far_score - threshold
@@ -208,8 +261,7 @@ def fit_nested(
     statuses = dict(chosen.parameter_status)
     held_out = {n for n in ("band_offset_k", "mass_ratio") if n not in request.held}
     if keep:
-        dof = max(_points_of(request, quantities) - 4, 1)
-        window = chosen_score + 4 * max(1.0, chosen_score / dof)
+        window = _window(chosen_score, dof)
         near = [r for r in rows if r[2] <= window]
         found = {"band_offset_k": [r[0] for r in near], "mass_ratio": [r[1] for r in near]}
         for name, grid in (("band_offset_k", offsets), ("mass_ratio", ratios)):
