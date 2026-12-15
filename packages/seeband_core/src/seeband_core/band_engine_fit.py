@@ -49,7 +49,13 @@ from seeband_core.engine_fit import (
     check_engine_options,
     unit_coordinate,
 )
-from seeband_core.explicit_transport import fast_explicit_curves
+from seeband_core.explicit_transport import (
+    density_at_potential,
+    fast_explicit_curves,
+    fermi_energy_at_density,
+    potential_at_density,
+    zero_temperature_density,
+)
 from seeband_core.fit_engine import OutsideDomain
 from seeband_core.fit_quality import CURVE_NAMES
 from seeband_core.known_issues import active_issue_ids, fermi_energy_in_gap
@@ -60,6 +66,7 @@ from seeband_core.model_interface import (
     FitRequest,
     FitResult,
     IterationCallback,
+    IterationUpdate,
     Quantity,
 )
 
@@ -93,6 +100,11 @@ _DOMAIN_MESSAGES = (
 # A relabelled solution must give the same curves to this relative tolerance.
 _TWIN_RTOL = 1e-9
 ENERGIES = ("fermi_energy", "band_gap", "band_offset_k")
+# Explicit DPB with a Fermi energy searches the chemical potential at this temperature in place of
+# the T = 0 Fermi energy (the parameter it reports): the same curves, but a lightly doped sample's
+# E_F(0) lies within a fraction of a kelvin of a band edge, where no start of the search lands,
+# while its μ(300 K) sits a few k_B·T inside the gap, where S places it.
+REFERENCE_TEMPERATURE_K = 300.0
 
 
 def fit_on_engine(
@@ -189,6 +201,8 @@ class _BandEngineFit(EngineFit):
         free: list[str],
         bounds: Mapping[str, Bounds],
         data: Mapping[Quantity, tuple[np.ndarray, np.ndarray]],
+        *,
+        internal: bool = False,
     ) -> None:
         super().__init__(request, fit_mode, scattering, start, free, bounds, data)
         self.explicit: ExplicitBands | None = request.explicit_bands
@@ -208,6 +222,110 @@ class _BandEngineFit(EngineFit):
             and self.explicit.band_configuration in ("vb_vb", "cb_cb")
             and fit_mode.id.startswith("dpb")
         )
+        # In the search, "fermi_energy" holds μ(REFERENCE_TEMPERATURE_K); outside it, E_F(0).
+        self.potential_coordinate = (
+            self.explicit is not None
+            and self.explicit.uses_fermi_energy
+            and fit_mode.id.startswith("dpb")
+            and "fermi_energy" in start
+        )
+        if self.potential_coordinate and not internal:
+            self.start = self.to_internal(self.start)
+
+    def _n(self) -> tuple[float, float]:
+        return float(self.request.band_1_degeneracy), float(self.request.band_2_degeneracy)
+
+    def to_internal(self, values: Mapping[str, float]) -> dict[str, float]:
+        """`values` with E_F(0) replaced by μ at the reference temperature, same curves."""
+        out = dict(values)
+        if not self.potential_coordinate or "fermi_energy" not in values:
+            return out
+        assert self.explicit is not None
+        cfg = self.explicit.band_configuration
+        density = zero_temperature_density(
+            cfg, values, float(values["fermi_energy"]), *self._n(), resolve_compensation=True
+        )
+        out["fermi_energy"] = potential_at_density(
+            cfg, values, density, REFERENCE_TEMPERATURE_K, *self._n()
+        )
+        return out
+
+    def to_external(self, values: Mapping[str, float]) -> dict[str, float]:
+        """`values` with μ at the reference temperature replaced by E_F(0), same curves."""
+        out = dict(values)
+        if not self.potential_coordinate or "fermi_energy" not in values:
+            return out
+        assert self.explicit is not None
+        cfg = self.explicit.band_configuration
+        density = density_at_potential(
+            cfg, values, float(values["fermi_energy"]), REFERENCE_TEMPERATURE_K, *self._n()
+        )
+        out["fermi_energy"] = fermi_energy_at_density(cfg, values, density, *self._n())
+        return out
+
+    def _density_settings(self, values: Mapping[str, float]) -> ExplicitBands:
+        assert self.explicit is not None
+        cfg = self.explicit.band_configuration
+        density = density_at_potential(
+            cfg, values, float(values["fermi_energy"]), REFERENCE_TEMPERATURE_K, *self._n()
+        )
+        carrier = self.explicit.carrier_type
+        if (
+            (carrier == "n" and density < 0)
+            or (carrier == "p" and density > 0)
+            or (cfg != "vb_cb" and density == 0)
+        ):
+            raise mm.NoFiniteChemicalPotentialError(
+                0.0,
+                "chemical potential gives no carriers of the band type",
+                code="fermi_energy_carrier_mismatch",
+            )
+        return ExplicitBands(cfg, density)
+
+    def run(self, on_iteration: IterationCallback | None = None) -> FitResult:
+        if not self.potential_coordinate:
+            return super().run(on_iteration)
+        self.hints = tuple(self.to_internal(h) for h in self.hints)
+        relay = None
+        if on_iteration is not None:
+            callback = on_iteration
+
+            def relay(update: IterationUpdate) -> None:
+                callback(replace(update, parameters=self.to_external(update.parameters)))
+
+        result = super().run(relay)
+        return self._external_result(result)
+
+    def _external_result(self, result: FitResult) -> FitResult:
+        internal = dict(result.parameters)
+        try:
+            values = self.to_external(internal)
+        except (ValueError, ArithmeticError):
+            return result
+        errors = dict(result.parameter_errors)
+        if "fermi_energy" in errors:
+            # Delta method along μ alone: dE_F(0)/dμ at the other parameters' values.
+            step = max(1e-3 * abs(errors["fermi_energy"]), 1e-6)
+            try:
+                up = self.to_external(internal | {"fermi_energy": internal["fermi_energy"] + step})
+                slope = (up["fermi_energy"] - values["fermi_energy"]) / step
+                errors["fermi_energy"] = abs(slope) * errors["fermi_energy"]
+            except (ValueError, ArithmeticError):
+                errors.pop("fermi_energy")
+        diagnostics = result.diagnostics
+        if diagnostics is not None and diagnostics.engine is not None:
+            engine = diagnostics.engine
+            alternatives = []
+            for a in engine.alternatives:
+                try:
+                    alternatives.append(replace(a, parameters=self.to_external(a.parameters)))
+                except (ValueError, ArithmeticError):
+                    alternatives.append(a)
+            diagnostics = replace(
+                diagnostics,
+                engine=replace(engine, alternatives=tuple(alternatives)),
+            )
+        return replace(result, parameters=values, parameter_errors=errors, diagnostics=diagnostics)
 
     def predict(
         self,
@@ -267,8 +385,13 @@ class _BandEngineFit(EngineFit):
             key = (q, temperatures.tobytes())
             try:
                 with np.errstate(all="ignore"):
+                    settings = (
+                        self._density_settings(values)
+                        if self.potential_coordinate
+                        else self.explicit
+                    )
                     curves, mu = fast_explicit_curves(
-                        self.explicit,
+                        settings,
                         self.mode.id,
                         values,
                         temperatures,
@@ -411,7 +534,13 @@ class _BandEngineFit(EngineFit):
     def fermi_energy_in_gap(self, values: Mapping[str, float]) -> bool:
         if not self.mode.id.startswith("dpb"):
             return False
-        return fermi_energy_in_gap(values, self.explicit)
+        return fermi_energy_in_gap(self._external_or_same(values), self.explicit)
+
+    def _external_or_same(self, values: Mapping[str, float]) -> Mapping[str, float]:
+        try:
+            return self.to_external(values)
+        except (ValueError, ArithmeticError):
+            return values
 
     def distant_offsets(self, values: Mapping[str, float]) -> dict[str, float]:
         # Explicit DPB with a Fermi energy only: with a fixed density there is no 0 K E_F to measure
@@ -424,7 +553,8 @@ class _BandEngineFit(EngineFit):
             return {}
         signs = _CONFIGURATION_SIGNS[self.explicit.band_configuration]
         offset = float(values["band_offset_k"])
-        far = distant_bands(signs, (0.0, offset), float(values["fermi_energy"]), self.energy_floor)
+        fermi = float(self._external_or_same(values)["fermi_energy"])
+        far = distant_bands(signs, (0.0, offset), fermi, self.energy_floor)
         if not far[1]:
             return {}
         # Band 2's edge is the offset: moving it by sign·Δ empties that band further.
@@ -445,7 +575,8 @@ class _BandEngineFit(EngineFit):
         signs = _CONFIGURATION_SIGNS[self.explicit.band_configuration]
         offset = float(values["band_offset_k"])
         fermi = float(values["fermi_energy"])
-        far = distant_bands(signs, (0.0, offset), fermi, self.energy_floor)
+        external = float(self._external_or_same(values)["fermi_energy"])
+        far = distant_bands(signs, (0.0, offset), external, self.energy_floor)
         if not far[0]:
             return []
         # Lowering s₁·E_F empties band 1: E_F and the offset both move by −s₁·Δ.
@@ -504,6 +635,7 @@ class _BandEngineFit(EngineFit):
                 free,
                 {name: self.bounds[name] for name in free},
                 self.data,
+                internal=True,
             )
             subset.label = label
             found.append(subset)
@@ -513,7 +645,7 @@ class _BandEngineFit(EngineFit):
         return active_issue_ids(
             self.mode,
             self.scattering,
-            values,
+            self._external_or_same(values),
             self.ratio,
             extrapolated=self.request.extrapolated,
             explicit_bands=self.explicit,
