@@ -780,6 +780,10 @@ class SpbModel(_BandModel):
             request.fit_mode, request.scattering, request.explicit_bands
         )
         self._check_fit(request, fit_mode)
+        if request.band_parameters_from == "nested":
+            from seeband_core.nested_band_fit import NESTED_REFUSAL
+
+            raise ValueError(NESTED_REFUSAL)
         if request.band_parameters_from == "seebeck":
             from seeband_core import two_step_fit
             from seeband_core.band_engine_fit import fit_on_engine

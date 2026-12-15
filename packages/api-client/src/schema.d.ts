@@ -901,7 +901,7 @@ export interface components {
              * @default joint
              * @enum {string}
              */
-            band_parameters_from?: "joint" | "seebeck";
+            band_parameters_from?: "joint" | "seebeck" | "nested";
             seebeck_step?: components["schemas"]["EngineReport"] | null;
             /**
              * Conditional On
@@ -1050,7 +1050,11 @@ export interface components {
          *     E_F, the band offsets and mass ratios (TPB, with bᵢ = 1 and equal rᵢ), E_F and the Kane gap
          *     (SKB), and E_F, the offset, the mass ratio and the Kane gap (Kane + parabolic, with b₂ = 1);
          *     ionized impurities keep the start's weights, and held weights keep their value. Band masses
-         *     that only set n come from R_H. `joint`, the default, fits every quantity at once, and is the
+         *     that only set n come from R_H. `nested` (experimental, explicit DPB S + ρ or S + ρ + R_H on the
+         *     engine) fits band 1 alone with band 2 far away, then runs the two-step fit at each point of a
+         *     grid of band 2 offsets and mass ratios, and keeps the point with the lowest χ² of S and R_H,
+         *     or the one-band fit when band 2 does not pay for itself; it streams one event per grid point,
+         *     with no stage. `joint`, the default, fits every quantity at once, and is the
          *     only choice for other fits (S-only, legacy DPB, other algorithms). Other
          *     algorithms take none of these but `measured_points`. A fit on the engine has no stability
          *     diagnostics.
@@ -1177,7 +1181,7 @@ export interface components {
              * @default joint
              * @enum {string}
              */
-            band_parameters_from?: "joint" | "seebeck";
+            band_parameters_from?: "joint" | "seebeck" | "nested";
         };
         /**
          * FitDiagnostics
@@ -1673,7 +1677,7 @@ export interface components {
              * @default joint
              * @enum {string}
              */
-            band_parameters_from?: "joint" | "seebeck";
+            band_parameters_from?: "joint" | "seebeck" | "nested";
             /** Values */
             values: {
                 [key: string]: number;

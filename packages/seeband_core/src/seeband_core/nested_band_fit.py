@@ -219,7 +219,10 @@ def fit_nested(
             statuses[name] = "estimated" if inside else "not_determined"
         message = chosen.message
     else:
-        for name in held_out | {"B", "G"}:
+        # The grid held the offset and the ratio, not the user: neither is known.
+        for name in held_out:
+            statuses[name] = "not_determined"
+        for name in ("B", "G"):
             if name in statuses and statuses[name] not in ("fixed", "held"):
                 statuses[name] = "not_determined"
         message = BAND_2_NOT_NEEDED
