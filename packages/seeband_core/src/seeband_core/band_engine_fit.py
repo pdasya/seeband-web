@@ -321,6 +321,11 @@ class _BandEngineFit(EngineFit):
             values = self.to_external(internal)
         except (ValueError, ArithmeticError):
             return result
+        limits = self._fermi_limits
+        if limits is not None:
+            # The search kept the density within the bounds' densities; what lies past them is
+            # the root's rounding.
+            values["fermi_energy"] = min(max(values["fermi_energy"], limits.lower), limits.upper)
         errors = dict(result.parameter_errors)
         if "fermi_energy" in errors:
             # Delta method along μ alone: dE_F(0)/dμ at the other parameters' values.
