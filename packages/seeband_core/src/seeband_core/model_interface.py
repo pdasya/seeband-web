@@ -13,7 +13,7 @@ import numpy as np
 
 Quantity = Literal["seebeck", "resistivity", "hall"]
 # Where an S + ρ (+ R_H) fit on the engine takes its band parameters from (`FitRequest`).
-BandParametersFrom = Literal["joint", "seebeck"]
+BandParametersFrom = Literal["joint", "seebeck", "nested"]
 ParameterRole = Literal["fitted", "fixed"]
 CurveKind = Literal[
     "measured",
@@ -440,8 +440,10 @@ class FitRequest:
     S + ρ + R_H on the engine in two steps, in desktop SeeBand's order: S alone sets the band
     parameters (`two_step_fit.band_parameters`: E_F, band offsets, mass ratios, the Kane gap) with
     every band scattering alike, then all quantities set the rest with those held
-    (`two_step_fit.fit_in_two_steps`); "joint" fits every quantity at once. Other fits (S-only,
-    legacy DPB, other algorithms) take "joint" only.
+    (`two_step_fit.fit_in_two_steps`); "joint" fits every quantity at once. "nested" (explicit
+    DPB S + ρ (+ R_H) only, experimental) fits band 2 far away first, then sets its offset and
+    mass ratio on a grid of two-step fits and keeps it only where S and R_H need it
+    (`nested_band_fit`). Other fits (S-only, legacy DPB, other algorithms) take "joint" only.
     `measured_points` gives, for interpolated data, how many
     measured points each quantity has in the fit range: the fit then counts that quantity as that
     many points, not as the interpolated ones, which are not independent measurements.

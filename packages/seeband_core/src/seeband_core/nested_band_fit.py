@@ -1,0 +1,251 @@
+"""Nested explicit DPB fit: one band first, then a grid over the second band (experimental).
+
+The two-step fit (`two_step_fit`) lets a multistart find band 2's offset, mass ratio and E_F from
+S alone. On published samples (fit-physics benchmark, 2026-12-15) that search often ends at a mass
+ratio bound, or with the bands of a semiconductor overlapping, while reporting the band layout as
+determined. This fit replaces that search, and nothing else:
+
+1. Band 2 is put far away (`FAR_EV` from band 1), which is the single-band model inside DPB, and
+   the two-step fit finds E_F, m1 and the scattering for it.
+2. Band 2's offset and mass ratio are set on a grid (`GAPS_EV` for a valence and a conduction band,
+   which may not overlap; `SHIFTS_EV` for two bands of one type, which may cross; `RATIOS`), and at
+   each point the two-step fit finds the rest with those two held, from the far fit's majority
+   band mass and Fermi level.
+3. The point with the lowest χ² of S and R_H is chosen: S (and R_H) set the band layout, ρ only
+   the scattering (project owner, 2026-12-11 and 2026-12-15). Band 2 is kept only if it lowers
+   that χ² below the far fit's by more than 3 ln N (BIC for the offset, the ratio and B).
+   Otherwise the answer is the far fit, with band 2 reported not determined.
+4. The offset and the ratio are `estimated` when every grid value within the χ² window of the best
+   lies inside the grid, and `not_determined` when that window reaches an edge of the grid.
+
+Grid values outside the request's bounds are skipped; a parameter the user holds keeps its value.
+"""
+
+import dataclasses
+import math
+from collections.abc import Callable, Mapping
+
+import numpy as np
+
+from seeband_core import math_module as mm
+from seeband_core.model_interface import (
+    FitRequest,
+    FitResult,
+    IterationCallback,
+    IterationUpdate,
+)
+
+# Band 2's distance in the single-band (far) fit, eV: past any band a fit window sees, inside the
+# default E_F bounds with room for E_F beyond the far majority edge.
+FAR_EV = 2.0
+# Gap between a valence and a conduction band, eV (no overlap).
+GAPS_EV = (0.03, 0.06, 0.1, 0.15, 0.2, 0.3, 0.45, 0.65, 0.9, 1.3)
+# How much deeper band 2 lies than band 1 for two bands of one type, eV (negative: band 2 above).
+SHIFTS_EV = (-0.2, -0.1, -0.05, 0.0, 0.05, 0.1, 0.15, 0.2, 0.3, 0.45, 0.7)
+# Mass ratio m2/m1 of single-valley masses.
+RATIOS = (0.1, 0.25, 0.5, 1.0, 2.0, 4.0, 10.0)
+# Starts and budget of the fit at each grid point (its start comes from the far fit).
+POINT_STARTS = 2
+POINT_BUDGET_S = 10.0
+NESTED_MODES = ("dpb_s_rho", "dpb_s_rho_rh")
+NESTED_REFUSAL = (
+    "A nested band fit needs an explicit DPB S + ρ or S + ρ + R_H fit with the Fermi energy on"
+    " fit-engine-v1"
+)
+BAND_2_NOT_NEEDED = "Band 2 does not lower the χ² of S and R_H enough to be kept"
+
+K_PER_EV = mm.e / mm.kB
+TwoStepFit = Callable[[FitRequest], FitResult]
+
+
+def _points(configuration: str) -> tuple[list[float], float]:
+    """Band 2 offsets on the grid and the far offset, K, in the explicit parameterization."""
+    if configuration == "vb_cb":
+        return [g * K_PER_EV for g in GAPS_EV], FAR_EV * K_PER_EV
+    deeper = -1.0 if configuration == "vb_vb" else 1.0
+    return [deeper * d * K_PER_EV for d in SHIFTS_EV], deeper * FAR_EV * K_PER_EV
+
+
+def _majority(configuration: str, n_type: bool, offset: float) -> tuple[bool, float]:
+    """Whether band 2 holds the majority carriers, and the majority band edge, K."""
+    if configuration == "vb_cb":
+        return n_type, offset if n_type else 0.0
+    if configuration == "cb_cb":
+        return offset < 0, min(0.0, offset)
+    return offset > 0, max(0.0, offset)
+
+
+def _inside(request: FitRequest, name: str, value: float) -> bool:
+    b = request.bounds.get(name)
+    return b is None or b.lower <= value <= b.upper
+
+
+def _score(result: FitResult) -> float:
+    if result.diagnostics is None or result.status == "failed":
+        return math.inf
+    o = result.diagnostics.objectives
+    return float(o.get("seebeck", math.inf)) + float(o.get("hall", 0.0))
+
+
+def _points_of(request: FitRequest, quantities: tuple[str, ...]) -> int:
+    counted = request.measured_points or {}
+    return sum(
+        int(counted.get(q, len(request.measurements[q].temperature_k)))
+        for q in quantities
+        if q in request.measurements
+    )
+
+
+def fit_nested(
+    request: FitRequest,
+    mode_id: str,
+    two_step: TwoStepFit,
+    on_iteration: IterationCallback | None = None,
+) -> FitResult:
+    """Fit an explicit DPB S + ρ (+ R_H) request as described in the module docstring.
+
+    `two_step` runs one two-step fit (`band_parameters_from` "seebeck") of a request."""
+    bands = request.explicit_bands
+    if (
+        mode_id not in NESTED_MODES
+        or request.algorithm != "fit-engine-v1"
+        or bands is None
+        or not bands.uses_fermi_energy
+    ):
+        raise ValueError(NESTED_REFUSAL)
+    configuration = bands.band_configuration
+    seebeck = np.asarray(request.measurements["seebeck"].values, float)
+    n_type = float(np.median(seebeck)) < 0
+    n1, n2 = request.band_1_degeneracy, request.band_2_degeneracy
+    held_offset = "band_offset_k" in request.held
+    held_ratio = "mass_ratio" in request.held
+    offsets, far = _points(configuration)
+    if held_offset:
+        offsets = [request.start["band_offset_k"]]
+    ratios = [request.start["mass_ratio"]] if held_ratio else list(RATIOS)
+    offsets = [o for o in offsets if _inside(request, "band_offset_k", o)]
+    ratios = [r for r in ratios if _inside(request, "mass_ratio", r)]
+    fitted_m1 = "m1" in request.start and "m1" not in request.held and "m1" in request.bounds
+    point_held = request.held | {"band_offset_k", "mass_ratio"}
+    point_budget = min(request.budget_s or POINT_BUDGET_S, POINT_BUDGET_S)
+
+    def run(start: Mapping[str, float], starts: int | None) -> FitResult:
+        step = dataclasses.replace(
+            request,
+            start=dict(start),
+            held=frozenset(point_held),
+            bounds={k: v for k, v in request.bounds.items() if k not in point_held},
+            band_parameters_from="seebeck",
+            starts=starts,
+            budget_s=point_budget,
+        )
+        return two_step(step)
+
+    iteration = 0
+
+    def report(result: FitResult, score: float) -> None:
+        nonlocal iteration
+        iteration += 1
+        if on_iteration is not None:
+            # One event per grid point, with the S (+ R_H) score that chooses the point. It has
+            # no solver stage, and `start` names the point, so each event is a jump, not a step.
+            point = (
+                f"grid {result.parameters['band_offset_k'] / K_PER_EV:.3f} eV"
+                f" x {result.parameters['mass_ratio']:.3g}"
+            )
+            on_iteration(
+                IterationUpdate(iteration, dict(result.parameters), score, None, None, point)
+            )
+
+    # 1. Band 2 far away: the one-band model inside DPB.
+    far_offset = request.start["band_offset_k"] if held_offset else far
+    far_ratio = request.start["mass_ratio"] if held_ratio else 1.0
+    band2_major, edge = _majority(configuration, n_type, far_offset)
+    start = dict(request.start) | {"band_offset_k": far_offset, "mass_ratio": far_ratio}
+    step_e = abs(request.start.get("fermi_energy", 100.0)) or 100.0
+    start["fermi_energy"] = edge + (step_e if n_type else -step_e)
+    far_fit = run(start, None)
+    far_score = _score(far_fit)
+    report(far_fit, far_score)
+    depth = far_fit.parameters["fermi_energy"] - edge
+    mass_dos = far_fit.parameters.get("m1", 1.0) * (
+        (n2 ** (2 / 3)) * far_ratio if band2_major else n1 ** (2 / 3)
+    )
+
+    # 2. The grid.
+    rows: list[tuple[float, float, float, FitResult]] = []
+    for offset in offsets:
+        for ratio in ratios:
+            band2_major, edge = _majority(configuration, n_type, offset)
+            start = dict(far_fit.parameters) | {"band_offset_k": offset, "mass_ratio": ratio}
+            start["fermi_energy"] = edge + depth
+            if fitted_m1:
+                m1 = mass_dos / (n2 ** (2 / 3) * ratio if band2_major else n1 ** (2 / 3))
+                lo, hi = request.bounds["m1"].lower, request.bounds["m1"].upper
+                start["m1"] = float(np.clip(m1, lo * 1.01, hi * 0.99))
+            fb = request.bounds.get("fermi_energy")
+            if fb is not None:
+                start["fermi_energy"] = float(
+                    np.clip(start["fermi_energy"], fb.lower + 1.0, fb.upper - 1.0)
+                )
+            try:
+                result = run(start, POINT_STARTS)
+            except ValueError:  # a start the model refuses, e.g. same-type bands left empty
+                continue
+            score = _score(result)
+            report(result, score)
+            if math.isfinite(score):
+                rows.append((offset, ratio, score, result))
+
+    # 3. Choose, and keep band 2 only if it pays for itself.
+    quantities = ("seebeck", "hall")
+    threshold = 3 * math.log(max(_points_of(request, quantities), 2))
+    best = min(rows, key=lambda r: r[2]) if rows else None
+    keep = best is not None and best[2] < far_score - threshold
+    chosen = best[3] if keep and best is not None else far_fit
+    chosen_score = best[2] if keep and best is not None else far_score
+    statuses = dict(chosen.parameter_status)
+    held_out = {n for n in ("band_offset_k", "mass_ratio") if n not in request.held}
+    if keep:
+        dof = max(_points_of(request, quantities) - 4, 1)
+        window = chosen_score + 4 * max(1.0, chosen_score / dof)
+        near = [r for r in rows if r[2] <= window]
+        for name, index, grid in (("band_offset_k", 0, offsets), ("mass_ratio", 1, ratios)):
+            if name not in held_out:
+                continue
+            values = sorted({r[index] for r in near})
+            edges = (min(grid), max(grid))
+            inside = len(grid) > 1 and values[0] != edges[0] and values[-1] != edges[1]
+            statuses[name] = "estimated" if inside else "not_determined"
+        message = chosen.message
+    else:
+        for name in held_out | {"B", "G"}:
+            if name in statuses and statuses[name] not in ("fixed", "held"):
+                statuses[name] = "not_determined"
+        message = BAND_2_NOT_NEEDED
+    determined = keep and all(statuses.get(n) == "estimated" for n in held_out)
+    status = chosen.status
+    if status == "converged" and not determined:
+        status = "not_determined"
+    diagnostics = chosen.diagnostics
+    if diagnostics is not None:
+        diagnostics = dataclasses.replace(
+            diagnostics,
+            termination=(
+                f"nested grid of {len(rows)} band 2 layouts, chosen by the χ² of S and R_H"
+                f" ({'band 2 kept' if keep else 'band 2 not needed'}); at the choice: "
+                + diagnostics.termination
+            ),
+        )
+    return dataclasses.replace(
+        chosen,
+        status=status,
+        message=message,
+        held=tuple(h for h in chosen.held if h not in held_out),
+        at_bounds=tuple(a for a in chosen.at_bounds if a not in held_out),
+        parameter_status=statuses,
+        diagnostics=diagnostics,
+    )
+
+
+__all__ = ["NESTED_MODES", "NESTED_REFUSAL", "fit_nested"]

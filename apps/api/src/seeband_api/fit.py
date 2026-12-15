@@ -31,6 +31,7 @@ from seeband_core.model_interface import (
     ParameterStatus,
     Quantity,
 )
+from seeband_core.nested_band_fit import NESTED_MODES, NESTED_REFUSAL
 from seeband_core.two_step_fit import TWO_STEP_REFUSAL, two_step_mode
 
 from seeband_api.errors import (
@@ -706,6 +707,19 @@ def _to_core_request(body: FitApiRequest, max_points: int) -> tuple[str, FitRequ
             invalid(
                 "unsupported_band_parameters_from",
                 TWO_STEP_REFUSAL,
+                ["band_parameters_from"],
+            )
+        )
+    if body.band_parameters_from == "nested" and not (
+        body.algorithm == "fit-engine-v1"
+        and body.model == "dpb"
+        and body.explicit_settings() is not None
+        and fit_mode.id in NESTED_MODES
+    ):
+        details.append(
+            invalid(
+                "unsupported_band_parameters_from",
+                NESTED_REFUSAL,
                 ["band_parameters_from"],
             )
         )

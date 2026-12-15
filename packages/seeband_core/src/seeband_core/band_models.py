@@ -890,6 +890,15 @@ class DpbModel(_BandModel):
         self._check_fit(request, fit_mode)
         from seeband_core.verified_fit import fit_verified
 
+        if request.band_parameters_from == "nested":
+            from seeband_core.nested_band_fit import fit_nested
+
+            return fit_nested(
+                request,
+                fit_mode.id,
+                lambda step: self.fit(step),
+                on_iteration,
+            )
         if request.band_parameters_from == "seebeck":
             from seeband_core.band_engine_fit import fit_in_two_steps
             from seeband_core.two_step_fit import two_step_mode
