@@ -48,7 +48,10 @@ async function saveImage(
     {
       data: drawn.data.map((trace) => ({
         ...trace,
-        showlegend: !("opacity" in trace) || trace.opacity === 1,
+        // A trace kept out of the legend on screen, such as a limit of L, stays out of it here.
+        showlegend:
+          !("showlegend" in trace && trace.showlegend === false) &&
+          (!("opacity" in trace) || trace.opacity === 1),
       })),
       layout: {
         ...drawn.layout,

@@ -151,11 +151,12 @@ def gap_below_bipolar_limit(gap_ev: float, max_temperature_k: float) -> bool:
     return gap_ev * kane_band.KANE_GAP_K_PER_EV < BIPOLAR_GAP_THERMAL_ENERGIES * max_temperature_k
 
 
-# With acoustic phonons alone the Kane band's Hall factor grows as (k_BT/E_K)² when
-# nondegenerate (Ravich (A.5); Askerov (15.4)) and passes 2 at E_K ≈ 4.5 k_BT, inside the 6 k_BT
+# With acoustic phonons alone the nondegenerate Kane Hall factor grows with ε = k_BT/E_K, about
+# linearly near 2 and as 3.2ε² for ε ≫ 1 (Ravich (A.5); Askerov (15.4)), and passes 2 at
+# E_K ≈ 4.5 k_BT, inside the 6 k_BT
 # cautions. It is the model's exact value, not clipped: clipping would break R_H's tie to S and σ.
 _HALL_FACTOR_NOTE = (
-    "With acoustic phonons alone the Kane band's Hall factor also grows as (k_B·T/E_K)² and "
+    "With acoustic phonons alone the Kane band's Hall factor also grows with k_B·T/E_K and "
     "passes 2 below about 4.5 k_B·T. That comes from the few carriers near the band edge, where "
     "impurity and polar optical scattering, left out here, dominate: treat r_H above 2, and the "
     "carrier density from R_H, as unreliable."

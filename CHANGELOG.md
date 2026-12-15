@@ -27,8 +27,8 @@
   impurities and as the phonon part with mixed scattering; add interband
   scattering near band crossings, weights near 1 after a two-step fit and the
   mass ratio from S at the held B to Model limitations, and the Kane Hall
-  factor to SKB's; and no longer say that a physicist has not confirmed TPB's
-  equations (the project owner, 2026-12-15, after the formula check against
+  factor to SKB's; and Conventions and the guide no longer say that a physicist
+  has not confirmed TPB's equations (its $b_i$ stay empirical factors; the project owner, 2026-12-15, after the formula check against
   Kireev and Askerov). The SPB S and Hall docstrings measure $E_F$ from the band
   edge, not its maximum. No calculated value changes.
 
