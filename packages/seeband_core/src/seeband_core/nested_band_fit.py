@@ -10,9 +10,10 @@ determined. This fit replaces that search, and nothing else:
 2. Band 2's offset and mass ratio are set on a grid (`GAPS_EV` for a valence and a conduction band,
    which may not overlap; `SHIFTS_EV` for two bands of one type, which may cross; `RATIOS`), and at
    each point the two-step fit finds the rest with those two held, from the far fit's majority
-   band mass and Fermi level. Every other grid value is tried first; then every neighbour of a
-   point inside the χ² window of step 4, until none is left. Each point solves its own μ(T), so
-   its result does not depend on the points before it.
+   band mass and Fermi level. Every other grid value (both ends included) is tried first; then
+   every neighbour of a point within `EXPLORE_WIDTHS` widths of the χ² window of step 4, until
+   none is left. Each point solves its own μ(T), so its result does not depend on the points
+   before it.
 3. The point with the lowest χ² of S and R_H is chosen: S (and R_H) set the band layout, ρ only
    the scattering (project owner, 2026-12-11 and 2026-12-15). Band 2 is kept only if it lowers
    that χ² below the far fit's by more than 3 ln N (BIC for the offset, the ratio and B).
@@ -52,6 +53,8 @@ RATIOS = (0.1, 0.25, 0.5, 1.0, 2.0, 4.0, 10.0)
 # Starts and budget of the fit at each grid point (its start comes from the far fit).
 POINT_STARTS = 2
 POINT_BUDGET_S = 10.0
+# The adaptive grid tries every neighbour of a point within this many window widths of the best.
+EXPLORE_WIDTHS = 3.0
 NESTED_MODES = ("dpb_s_rho", "dpb_s_rho_rh")
 NESTED_REFUSAL = (
     "A nested band fit needs an explicit DPB S + ρ or S + ρ + R_H fit with the Fermi energy on"
@@ -101,16 +104,18 @@ def _points_of(request: FitRequest, quantities: tuple[Quantity, ...]) -> int:
     )
 
 
-def _window(best: float, dof: int) -> float:
-    """The χ² of S (+ R_H) up to which a grid point is as good as the best."""
-    return best + 4 * max(1.0, best / dof)
+def _window(best: float, dof: int, widths: float = 1.0) -> float:
+    """The χ² of S (+ R_H) up to which a grid point is as good as the best (one width)."""
+    return best + widths * 4 * max(1.0, best / dof)
 
 
 def _coarse(n_offsets: int, n_ratios: int) -> list[tuple[int, int]]:
-    """Every other offset, both ends included, by every other ratio from the second."""
-    offsets = sorted(set(range(0, n_offsets, 2)) | {n_offsets - 1})
-    ratios = list(range(1, n_ratios, 2)) or [0]
-    return [(i, j) for i in offsets for j in ratios]
+    """Every other offset and every other ratio, both ends of each included."""
+
+    def every_other(n: int) -> list[int]:
+        return sorted(set(range(0, n, 2)) | {n - 1})
+
+    return [(i, j) for i in every_other(n_offsets) for j in every_other(n_ratios)]
 
 
 def fit_nested(
@@ -235,7 +240,8 @@ def fit_nested(
     for i, j in _coarse(len(offsets), len(ratios)):
         evaluate(i, j)
     while rows:
-        window = _window(min(r[2] for r in rows), dof)
+        # Wider than the window, so that a second valley the coarse pass only grazed is found.
+        window = _window(min(r[2] for r in rows), dof, EXPLORE_WIDTHS)
         todo = sorted(
             {
                 (i + di, j + dj)
