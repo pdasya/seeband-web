@@ -34,6 +34,7 @@ from seeband_core.model_interface import (
     FitResult,
     IterationCallback,
     IterationUpdate,
+    ParameterIdentifiability,
     ParameterStatus,
     ProfileRange,
     Quantity,
@@ -152,9 +153,21 @@ class StepOptions:
 WHOLE_FIT = StepOptions()
 # One step's fit: the request for the step, its iteration callback and how to run it.
 StepFit = Callable[[FitRequest, IterationCallback | None, StepOptions], FitResult]
-# At a band solution of the S step: the band parameters the second step fits in place of S, and the
-# other parameters it holds at their start instead (`fit_in_two_steps`).
-EmptyBand = Callable[[Mapping[str, float]], tuple[Sequence[str], Sequence[str]]]
+
+
+@dataclass(frozen=True)
+class EmptyBandMove:
+    """At a band solution with a band no data see (`fit_in_two_steps`): the band parameters the
+    second step fits in place of S (`freed`), the other parameters it holds at their start instead
+    (`held`), and those whose fitted value then follows the held start (`follows`)."""
+
+    freed: tuple[str, ...] = ()
+    held: tuple[str, ...] = ()
+    follows: tuple[str, ...] = ()
+
+
+# At a set of values: what an empty band changes, or nothing (an empty `EmptyBandMove`).
+EmptyBand = Callable[[Mapping[str, float]], EmptyBandMove]
 
 
 def two_step_mode(mode_id: str) -> bool:
@@ -202,8 +215,10 @@ def fit_in_two_steps(
     neither that band's mass nor the mass ratio that carries the other band's mass on it, and the
     S step ends the ratio anywhere. `empty_band` names, at that solution, the band parameters the
     second step fits in place of S and the parameters it holds at their start instead, so that the
-    data set the occupied band's mass along one direction; both are reported not determined, since
-    the data fix only their product (`_two_step_result`)."""
+    data set the occupied band's mass along one direction. Where the band is still unseen at the
+    result, the freed and held parameters and those that follow the held start are reported not
+    determined (the data fix only combinations of them), unless at a bound; where the second step
+    made the band visible, the held start is a condition of the result (`conditional_on`)."""
     from seeband_core.engine_fit import PROFILE_BUDGET_S
 
     names = band_parameters(mode_id)
@@ -305,13 +320,13 @@ def fit_in_two_steps(
     best_score = float("inf")
     chosen = 0
     # Per candidate: the band parameters its second step fits and the others it holds instead.
-    released: list[tuple[list[str], list[str]]] = []
+    released: list[tuple[list[str], list[str], tuple[str, ...]]] = []
     for i, candidate in enumerate(candidates):
         tried = values | {n: float(candidate[n]) for n in band}
-        freed, kept = empty_band(tried) if empty_band is not None else ((), ())
-        freed = [n for n in freed if n in band]
-        kept = [n for n in kept if n in rest] if freed else []
-        released.append((freed, kept))
+        move = empty_band(tried) if empty_band is not None else EmptyBandMove()
+        freed = [n for n in move.freed if n in band]
+        kept = [n for n in move.held if n in rest] if freed else []
+        released.append((freed, kept, move.held))
         step_held = (set(band) - set(freed)) | set(kept)
         scores: list[float] = []
         attempt = step_fit(
@@ -387,7 +402,7 @@ def fit_in_two_steps(
             else f" (S χ² {s_engine.chi2:.3g} against {best_s_chi2:.3g})"
         )
         notes.append(_TIE_CHOSEN + given_up)
-    freed, kept = released[chosen]
+    freed, kept, conditions = released[chosen]
     s_band = [n for n in band if n not in freed]
     values |= {n: float(s_result.parameters[n]) for n in s_band}
     profiles = None
@@ -428,17 +443,71 @@ def fit_in_two_steps(
             ):
                 notes.append(_MISSED_MINIMUM + " than the fit: a better minimum exists")
     result = _two_step_result(request, s_result, other, s_band, profiles, notes)
-    if freed and result.status not in ("failed", "stopped"):
-        # The data fix only the occupied band's mass, the product of the two: neither factor is
-        # determined, and neither has an error. The held one keeps its start value.
-        split = {*freed, *kept}
-        undetermined: dict[str, ParameterStatus] = dict.fromkeys(split, "not_determined")
-        result = replace(
-            result,
-            parameter_status=dict(result.parameter_status) | undetermined,
-            parameter_errors={n: e for n, e in result.parameter_errors.items() if n not in split},
-        )
+    if freed and empty_band is not None and result.status not in ("failed", "stopped"):
+        result = _with_empty_band(result, freed, kept, conditions, empty_band(result.parameters))
     return result
+
+
+def _with_empty_band(
+    result: FitResult,
+    freed: Sequence[str],
+    kept: Sequence[str],
+    conditions: Sequence[str],
+    at_result: EmptyBandMove,
+) -> FitResult:
+    """`result` of a second step that fitted `freed` in place of S with `kept` held at its start.
+
+    Where the band is still unseen at the result and a start was held, the data fix only
+    combinations of the freed, held and following parameters: each is not determined, without an
+    error (a parameter at a bound stays at_bound, since the bound then limits the combination), and
+    the result is not determined. Otherwise the freed parameters keep the second step's statuses,
+    conditional on what was held: the user's own hold, or a start the second step made matter."""
+    held = [n for n in conditions if n in result.held or n in kept]
+    unseen = bool(at_result.freed) and bool(kept)
+    engine = None if result.diagnostics is None else result.diagnostics.engine
+    if not unseen:
+        if engine is None or result.diagnostics is None or not held:
+            return result
+        engine = replace(
+            engine, conditional_on=tuple(dict.fromkeys((*engine.conditional_on, *held)))
+        )
+        status = dict(result.parameter_status)
+        for n in kept:
+            status[n] = "not_determined"
+        return replace(
+            result,
+            parameter_status=status,
+            diagnostics=replace(result.diagnostics, engine=engine),
+        )
+    split = list(
+        dict.fromkeys((*freed, *kept, *(n for n in at_result.follows if n in result.parameters)))
+    )
+    split = [n for n in split if n not in result.held]
+    status = dict(result.parameter_status)
+    for n in split:
+        status[n] = "at_bound" if n in result.at_bounds else "not_determined"
+    diagnostics = result.diagnostics
+    if diagnostics is not None:
+        identifiability = diagnostics.identifiability
+        if identifiability is not None:
+            unseen_entry = ParameterIdentifiability("not_determined", ("band_unseen",))
+            identifiability = replace(
+                identifiability,
+                by_parameter=dict(identifiability.by_parameter)
+                | {n: unseen_entry for n in split if n not in result.at_bounds},
+            )
+        diagnostics = replace(
+            diagnostics,
+            unidentified=tuple(dict.fromkeys((*diagnostics.unidentified, *split))),
+            identifiability=identifiability,
+        )
+    return replace(
+        result,
+        status="not_determined" if result.status == "converged" else result.status,
+        parameter_status=status,
+        parameter_errors={n: e for n, e in result.parameter_errors.items() if n not in split},
+        diagnostics=diagnostics,
+    )
 
 
 def _another_band_solution(

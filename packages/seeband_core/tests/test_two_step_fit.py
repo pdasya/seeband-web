@@ -459,12 +459,9 @@ def test_at_most_three_distinct_band_solutions_are_tried():
     assert seconds == [-800.0, 18000.0, 9000.0]
 
 
-def test_an_empty_band_moves_its_mass_ratio_to_the_second_step():
-    # At the S solution band 1 is empty: S leaves m₂/m₁ anywhere. The second step fits it with m₁
-    # held at its start, and both are reported not determined, without errors: the data fix only
-    # band 2's mass, their product. The ratio is not conditional on the bands, and the degrees of
-    # freedom count it in place of m₁.
+def _empty_band_fit(empty_band, *, held=frozenset(), ratio_status="estimated", at_bounds=()):
     from seeband_core import two_step_fit
+    from seeband_core.model_interface import Identifiability, ParameterIdentifiability
 
     seconds = []
 
@@ -472,22 +469,54 @@ def test_an_empty_band_moves_its_mass_ratio_to_the_second_step():
         if options.quantities == ("seebeck",):
             return _engine_result(step.start | {"mass_ratio": 40.0}, 3.0)
         seconds.append(step)
-        result = _engine_result(step.start | {"mass_ratio": 0.4, "A": 2e4}, 20.0)
+        result = _engine_result(step.start | {"mass_ratio": 0.4, "A": 2e4, "B": 0.8}, 20.0)
+        identified = ParameterIdentifiability("identified", (), 0.01, 0.025)
+        identifiability = Identifiability(
+            ("mass_ratio", "A", "B"),
+            (1.0,),
+            False,
+            "residual_rms_per_quantity",
+            {},
+            True,
+            ("mass_ratio", "A", "B"),
+            (),
+            {"mass_ratio": identified, "A": identified, "B": identified},
+        )
         return dataclasses.replace(
             result,
-            parameter_status={"mass_ratio": "estimated", "A": "estimated"},
-            parameter_errors={"mass_ratio": 0.01, "A": 10.0},
+            parameter_status={"mass_ratio": ratio_status, "A": "estimated", "B": "estimated"},
+            parameter_errors={"mass_ratio": 0.01, "A": 10.0, "B": 0.1},
+            at_bounds=tuple(at_bounds),
+            diagnostics=dataclasses.replace(result.diagnostics, identifiability=identifiability),
         )
 
-    def empty_band(values):
-        assert values["mass_ratio"] == 40.0  # asked at the S solution
-        return ("mass_ratio",), ("m1",)
-
-    request = _request("dpb_s_rho_rh", held=frozenset(), bounds=BOUNDS | {"m1": Bounds(0.01, 10)})
+    request = _request("dpb_s_rho_rh", held=held, bounds=BOUNDS | {"m1": Bounds(0.01, 10)})
+    fitted = [n for n in [*BAND, "A", "B", "m1"]]
     result = two_step_fit.fit_in_two_steps(
-        request, "dpb_s_rho_rh", [*BAND, "A", "B", "m1"], step_fit, lambda: None, None, empty_band
+        request, "dpb_s_rho_rh", fitted, step_fit, lambda: None, None, empty_band
     )
-    (second,) = seconds
+    return seconds, result
+
+
+def _move(*names):
+    from seeband_core.two_step_fit import EmptyBandMove
+
+    return EmptyBandMove(("mass_ratio",), ("m1",), ("B",)) if not names else EmptyBandMove()
+
+
+def test_an_empty_band_moves_its_mass_ratio_to_the_second_step():
+    # Band 1 empty at the S solution and at the result: S leaves m₂/m₁ anywhere, so the second step
+    # fits it with m₁ held at its start. The data fix only m₁·m₂/m₁ and A·B/(m₂/m₁): m₂/m₁, m₁ and
+    # B are not determined, without errors, and so is the fit. The ratio is not conditional on the
+    # bands, and the degrees of freedom count it in place of m₁.
+    asked = []
+
+    def empty_band(values):
+        asked.append(values["mass_ratio"])
+        return _move()
+
+    (second,), result = _empty_band_fit(empty_band)
+    assert asked == [40.0, 0.4]  # at the S solution, then at the result
     assert "mass_ratio" not in second.held
     assert {"band_offset_k", "fermi_energy", "m1"} <= second.held
     assert "m1" not in second.bounds
@@ -495,63 +524,100 @@ def test_an_empty_band_moves_its_mass_ratio_to_the_second_step():
     assert second.start["mass_ratio"] == 40.0
     assert result.parameters["mass_ratio"] == 0.4
     assert result.parameters["m1"] == TRUTH["m1"]
-    assert result.parameter_status["mass_ratio"] == "not_determined"
-    assert result.parameter_status["m1"] == "not_determined"
+    for name in ("mass_ratio", "m1", "B"):
+        assert result.parameter_status[name] == "not_determined"
+        assert name not in result.parameter_errors
+        assert name in result.diagnostics.unidentified
+    by_parameter = result.diagnostics.identifiability.by_parameter
+    assert by_parameter["mass_ratio"].reasons == ("band_unseen",)
+    assert by_parameter["A"].identification == "identified"
     assert result.parameter_status["A"] == "estimated"
-    assert "mass_ratio" not in result.parameter_errors
     assert result.parameter_errors["A"] == 10.0
+    assert result.status == "not_determined"
     engine = result.diagnostics.engine
     assert engine.conditional_on == ("band_offset_k", "fermi_energy")
     assert engine.dof == 10 - 2
 
 
-def test_without_an_empty_band_the_second_step_holds_every_band_parameter():
-    from seeband_core import two_step_fit
-
-    seconds = []
-
-    def step_fit(step, callback, options):
-        if options.quantities == ("seebeck",):
-            return _engine_result(step.start | {"mass_ratio": 40.0}, 3.0)
-        seconds.append(step)
-        return _engine_result(step.start | {"mass_ratio": 0.4}, 20.0)
-
-    result = two_step_fit.fit_in_two_steps(
-        _request("dpb_s_rho_rh", held=frozenset()),
-        "dpb_s_rho_rh",
-        [*BAND, "A", "B", "m1"],
-        step_fit,
-        lambda: None,
-        None,
-        lambda values: ((), ("m1",)),  # nothing freed: m₁ is not held either
+def test_a_mass_ratio_at_its_bound_stays_at_bound():
+    # m₂ is then limited by the m₁ start times the bound: the status says so.
+    _, result = _empty_band_fit(
+        lambda values: _move(), ratio_status="at_bound", at_bounds=("mass_ratio",)
     )
-    assert set(BAND) <= seconds[0].held
-    assert "m1" not in seconds[0].held
+    assert result.parameter_status["mass_ratio"] == "at_bound"
+    assert result.parameter_status["m1"] == "not_determined"
+
+
+def test_where_the_second_step_makes_band_1_visible_the_held_start_is_a_condition():
+    # Band 1 empty at the S solution, not at the result: m₁ matters, so the ratio keeps the second
+    # step's status, conditional on the m₁ start, which is not determined.
+    _, result = _empty_band_fit(
+        lambda values: _move() if values["mass_ratio"] == 40.0 else _move("none")
+    )
+    assert result.parameter_status["mass_ratio"] == "estimated"
+    assert result.parameter_status["B"] == "estimated"
+    assert result.parameter_status["m1"] == "not_determined"
+    assert result.diagnostics.engine.conditional_on == ("band_offset_k", "fermi_energy", "m1")
+    assert result.status == "converged"
+
+
+def test_a_mass_ratio_against_a_held_m1_is_conditional_on_it():
+    # The user holds m₁: m₂/m₁ = m₂/m₁(held) is determined given that value.
+    (second,), result = _empty_band_fit(lambda values: _move(), held=frozenset({"m1"}))
+    assert "mass_ratio" not in second.held
+    assert result.parameter_status["mass_ratio"] == "estimated"
+    assert result.parameter_errors["mass_ratio"] == 0.01
+    assert result.diagnostics.engine.conditional_on == ("band_offset_k", "fermi_energy", "m1")
+
+
+def test_without_an_empty_band_the_second_step_holds_every_band_parameter():
+    from seeband_core.two_step_fit import EmptyBandMove
+
+    # Nothing freed: m₁ is not held either.
+    (second,), result = _empty_band_fit(lambda values: EmptyBandMove((), ("m1",), ("B",)))
+    assert set(BAND) <= second.held
+    assert "m1" not in second.held
     assert result.parameters["mass_ratio"] == 40.0
     assert result.diagnostics.engine.conditional_on == BAND
 
 
 # 300–700 K. Edges and Fermi energies in K: a gap of 20000 K is 1.7 eV.
 @pytest.mark.parametrize(
-    ("mode", "configuration", "fermi_energy", "band_offset_k", "moved"),
+    ("mode", "configuration", "changes", "moved"),
     [
-        # n-type, E_F in the conduction band 1.7 eV above the valence band: band 1 empty at every T.
-        ("dpb_s_rho_rh", "vb_cb", 20200.0, 20000.0, ("mass_ratio",)),
-        # E_F in the gap at 0 K: no net carriers, μ(T) sits mid-gap and both bands are reached.
-        # The 0 K Fermi energy alone calls band 1 out of reach here (the rejected rule).
-        ("dpb_s_rho_rh", "vb_cb", 19800.0, 20000.0, ()),
+        # n-type, E_F in the conduction band 1.7 eV above the valence band: band 1 empty.
+        ("dpb_s_rho_rh", "vb_cb", {"fermi_energy": 20200.0, "band_offset_k": 20000.0}, True),
+        # E_F in the gap at 0 K: no net carriers, so band 1 holds as many as band 2 (the 0 K
+        # Fermi energy alone calls band 1 out of reach here: the rejected rule).
+        ("dpb_s_rho_rh", "vb_cb", {"fermi_energy": 19800.0, "band_offset_k": 20000.0}, False),
+        # The same with a light band 2, which moves μ(T) toward it and band 1's η below −15.
+        (
+            "dpb_s_rho_rh",
+            "vb_cb",
+            {"fermi_energy": 19800.0, "band_offset_k": 20000.0, "mass_ratio": 0.01},
+            False,
+        ),
+        # Barely doped near the bipolar onset: band 1 carries a fifth of σ at 700 K.
+        ("dpb_s_rho_rh", "vb_cb", {"fermi_energy": 21000.05, "band_offset_k": 21000.0}, False),
+        # Band 1 empty but band 2's weight tiny (B/(m₂/m₁) = 1e-6): band 1 still conducts.
+        (
+            "dpb_s_rho_rh",
+            "vb_cb",
+            {"fermi_energy": 11000.0, "band_offset_k": 10800.0, "B": 1e-4, "mass_ratio": 100.0},
+            False,
+        ),
         # A small gap: band 1 is reached at high T although E_F lies in band 2.
-        ("dpb_s_rho_rh", "vb_cb", 3200.0, 3000.0, ()),
+        ("dpb_s_rho_rh", "vb_cb", {"fermi_energy": 3200.0, "band_offset_k": 3000.0}, False),
         # Band 2 empty, band 1 carries: S sets band 1, and m₂/m₁ stays with S.
-        ("dpb_s_rho_rh", "vb_cb", -300.0, 30000.0, ()),
+        ("dpb_s_rho_rh", "vb_cb", {"fermi_energy": -300.0, "band_offset_k": 30000.0}, False),
         # Two valence bands, band 2 above band 1 and E_F in band 2 only: band 1 empty.
-        ("dpb_s_rho_rh", "vb_vb", 19800.0, 20000.0, ("mass_ratio",)),
+        ("dpb_s_rho_rh", "vb_vb", {"fermi_energy": 19800.0, "band_offset_k": 20000.0}, True),
         # Without R_H, ρ sees band 2's mass only with its weight: nothing moves.
-        ("dpb_s_rho", "vb_cb", 20200.0, 20000.0, ()),
+        ("dpb_s_rho", "vb_cb", {"fermi_energy": 20200.0, "band_offset_k": 20000.0}, False),
     ],
 )
-def test_dpb_moves_the_mass_ratio_only_where_band_1_is_empty_at_every_temperature(
-    monkeypatch, mode, configuration, fermi_energy, band_offset_k, moved
+def test_dpb_moves_the_mass_ratio_only_where_band_1_is_unseen_at_every_temperature(
+    monkeypatch, mode, configuration, changes, moved
 ):
     from seeband_core import band_composition, band_engine_fit, two_step_fit
 
@@ -561,16 +627,30 @@ def test_dpb_moves_the_mass_ratio_only_where_band_1_is_empty_at_every_temperatur
         seen["empty_band"] = empty_band
 
     monkeypatch.setattr(two_step_fit, "fit_in_two_steps", capture)
-    explicit = ExplicitBands(configuration)
-    band_engine_fit.fit_in_two_steps(registry.get("dpb"), _request(mode, explicit_bands=explicit))
-    values = TRUTH | {
-        "fermi_energy": fermi_energy,
-        "band_offset_k": band_offset_k,
-        "mass_ratio": 40.0,
-    }
-    freed, kept = seen["empty_band"](values)
-    assert tuple(freed) == moved
-    assert tuple(kept) == (("m1",) if moved else ())
-    if configuration == "vb_cb" and fermi_energy == 19800.0:
-        far = band_composition.distant_bands((-1, 1), (0.0, band_offset_k), fermi_energy, 700.0)
+    band_engine_fit.fit_in_two_steps(
+        registry.get("dpb"), _request(mode, explicit_bands=ExplicitBands(configuration))
+    )
+    move = seen["empty_band"](TRUTH | {"mass_ratio": 40.0} | changes)
+    if moved:
+        assert move == two_step_fit.EmptyBandMove(("mass_ratio",), ("m1",), ("B",))
+    else:
+        assert move == two_step_fit.EmptyBandMove()
+    if configuration == "vb_cb" and changes["fermi_energy"] == 19800.0:
+        far = band_composition.distant_bands((-1, 1), (0.0, 20000.0), 19800.0, 700.0)
         assert far.tolist() == [True, False]
+
+
+def test_with_band_1_unseen_the_split_of_band_2_mass_changes_no_curve():
+    # The invariance the rule rests on, at the curves: (m₁·k, m₂/m₁ / k, B / k) and (A·k, B / k),
+    # to the μ(T) root tolerance.
+    from seeband_core.explicit_transport import explicit_curves
+
+    values = TRUTH | {"fermi_energy": 20200.0, "band_offset_k": 20000.0, "mass_ratio": 0.5}
+    base = explicit_curves(VB_CB, "dpb_s_rho_rh", values, T, "acPh", 1.0, 1.0)
+    for k in (0.1, 7.0):
+        moved = values | {"m1": k, "mass_ratio": 0.5 / k, "B": 1.0 / k}
+        rescaled = values | {"A": values["A"] * k, "B": 1.0 / k}
+        for twin in (moved, rescaled):
+            curves = explicit_curves(VB_CB, "dpb_s_rho_rh", twin, T, "acPh", 1.0, 1.0)
+            for name, expected in base.items():
+                np.testing.assert_allclose(curves[name], expected, rtol=1e-8)

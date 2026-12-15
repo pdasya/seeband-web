@@ -32,6 +32,7 @@ relabelling is not derived here, so the engine refuses it rather than report a t
 
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
+from math import exp
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -50,7 +51,11 @@ from seeband_core.engine_fit import (
     check_engine_options,
     unit_coordinate,
 )
-from seeband_core.explicit_transport import explicit_curves, fast_explicit_curves
+from seeband_core.explicit_transport import (
+    density_settings,
+    explicit_curves,
+    fast_explicit_curves,
+)
 from seeband_core.fit_engine import OutsideDomain
 from seeband_core.fit_quality import CURVE_NAMES
 from seeband_core.known_issues import active_issue_ids, fermi_energy_in_gap
@@ -66,7 +71,7 @@ from seeband_core.model_interface import (
 
 if TYPE_CHECKING:
     from seeband_core.band_models import DpbModel
-    from seeband_core.two_step_fit import StepOptions
+    from seeband_core.two_step_fit import EmptyBandMove, StepOptions
 from seeband_core.verified_fit import (
     NonFiniteModelError,
     _CheckedRootProvider,
@@ -550,20 +555,22 @@ def fit_in_two_steps(
         )
     )
 
-    def empty_band(values: Mapping[str, float]) -> tuple[tuple[str, ...], tuple[str, ...]]:
-        # Band 1 empty at μ(T) over the measured range, band 2 not: S sees only
-        # E_F − Δ, and ρ and R_H see band 2's mass m₁·m₂/m₁ and its prefactor, not m₁ or how the
-        # mass splits (m₁·k, m₂/m₁ / k, B / k changes no curve). The second step then fits m₂/m₁
-        # with m₁ held at its start, so that R_H sets band 2's mass along one direction. Only with
-        # R_H: without it ρ sees band 2's mass only with its weight, as B/(m₂/m₁).
+    weight = "G" if request.scattering == "dis" else "B"
+    unseen = exp(-DISTANT_BAND_REACH)
+
+    def empty_band(values: Mapping[str, float]) -> "EmptyBandMove":
+        # Band 1 holds a negligible share of the carriers (so m₁ does not reach μ(T)) and of the
+        # conductivity (so it reaches neither S, ρ nor R_H) at every measured temperature: S then
+        # sees only E_F − Δ, and ρ and R_H band 2's mass m₁·m₂/m₁ and prefactor A·B/(m₂/m₁).
+        # (m₁·k, m₂/m₁ / k, B / k) changes no curve, so the second step fits m₂/m₁ with m₁ held at
+        # its start, R_H sets band 2's mass along one direction, and B follows the held m₁. Only
+        # with R_H: without it ρ sees band 2's mass only with its weight, as B/(m₂/m₁).
         if fit_mode.id != "dpb_s_rho_rh" or request.explicit_bands is None:
-            return (), ()
-        eta = band_reduced_potentials(request, values, temperatures)
-        if eta is None:
-            return (), ()
-        if (eta[:, 0] < -DISTANT_BAND_REACH).all() and (eta[:, 1] >= -DISTANT_BAND_REACH).any():
-            return ("mass_ratio",), ("m1",)
-        return (), ()
+            return two_step_fit.EmptyBandMove()
+        shares = band_1_shares(request, values, temperatures)
+        if shares is None or (shares[0] >= unseen).any() or (shares[1] >= unseen).any():
+            return two_step_fit.EmptyBandMove()
+        return two_step_fit.EmptyBandMove(("mass_ratio",), ("m1",), (weight,))
 
     return two_step_fit.fit_in_two_steps(
         request,
@@ -576,32 +583,51 @@ def fit_in_two_steps(
     )
 
 
-def band_reduced_potentials(
+def band_1_shares(
     request: FitRequest, values: Mapping[str, float], temperatures: np.ndarray
-) -> np.ndarray | None:
-    """Each explicit DPB band's reduced chemical potential sᵢ(μ − Eᵢ)/k_BT at `temperatures`, one
-    row per temperature, from the μ(T) of the reported curves; None where `values` have no μ(T)."""
+) -> tuple[np.ndarray, np.ndarray] | None:
+    """Explicit DPB band 1's carriers over the net density |n − p| and its share of σ at each of
+    `temperatures`, from the reported curves at `values` (their weights included); None where
+    `values` have no result or no net carriers (then band 1 holds as many carriers as band 2)."""
     assert request.explicit_bands is not None
     if not {"fermi_energy", "band_offset_k", "m1", "mass_ratio"} <= set(values):
         return None
-    signs = np.asarray(_CONFIGURATION_SIGNS[request.explicit_bands.band_configuration])
+    n1, n2 = request.band_1_degeneracy, request.band_2_degeneracy
     try:
         with np.errstate(all="ignore"):
-            mu = explicit_curves(
+            net = density_settings(request.explicit_bands, values, n1, n2)
+            density = net.net_electron_density_per_m3
+            if density is None or not np.isfinite(density) or density == 0:
+                return None
+            carriers = explicit_curves(
                 request.explicit_bands,
                 "dpb_s",
                 values,
                 temperatures,
                 None,
-                request.band_1_degeneracy,
-                request.band_2_degeneracy,
-                kind="chemical_potential",
-            )["chemical_potential_k"]
+                n1,
+                n2,
+                kind="carrier_concentration_by_band",
+            )["carrier_concentration_band_1_per_cm3"]
+            sigma = explicit_curves(
+                request.explicit_bands,
+                "dpb_s_rho_rh",
+                values,
+                temperatures,
+                request.scattering,
+                n1,
+                n2,
+                kind="electrical_conductivity_by_band",
+            )
     except (*_DOMAIN_ERRORS, ValueError):
         return None
-    edges = np.array([0.0, float(values["band_offset_k"])])
-    eta: np.ndarray = signs * (np.asarray(mu, dtype=float)[:, None] - edges) / temperatures[:, None]
-    return eta
+    band_1 = np.asarray(sigma["electrical_conductivity_band_1_s_per_m"], dtype=float)
+    total = band_1 + np.asarray(sigma["electrical_conductivity_band_2_s_per_m"], dtype=float)
+    population: np.ndarray = np.abs(np.asarray(carriers, dtype=float)) * 1e6 / abs(density)
+    share: np.ndarray = band_1 / total
+    if not (np.isfinite(population).all() and np.isfinite(share).all()):
+        return None
+    return population, share
 
 
-__all__ = ["ENERGIES", "band_reduced_potentials", "fit_in_two_steps", "fit_on_engine"]
+__all__ = ["ENERGIES", "band_1_shares", "fit_in_two_steps", "fit_on_engine"]
