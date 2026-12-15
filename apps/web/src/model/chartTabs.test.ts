@@ -746,6 +746,42 @@ describe("the additional graphs", () => {
       expect(view.referenceLines[1]?.value).toBeCloseTo(1.49, 12);
     });
 
+    test("SKB draws its nondegenerate limit as a curve that falls with T", () => {
+      const view = at("skb_s_rho", {
+        lorenz_number_w_ohm_per_k2: [1.4e-8, 1.3e-8],
+        lorenz_number_degenerate_limit_w_ohm_per_k2: [2.44e-8, 2.44e-8],
+        lorenz_number_nondegenerate_limit_w_ohm_per_k2: [1.336e-8, 1.208e-8],
+      });
+      const [degenerate, nondegenerate] = view.referenceLines;
+      expect(degenerate?.curve).toBeUndefined();
+      expect(nondegenerate?.label).toBe("nondegenerate limit");
+      expect(nondegenerate?.labelBelow).toBe(true);
+      expect(nondegenerate?.curve?.temperatureK).toEqual([100, 200]);
+      expect(nondegenerate?.curve?.values[0]).toBeCloseTo(1.336, 12);
+      expect(nondegenerate?.curve?.values[1]).toBeCloseTo(1.208, 12);
+      // The label goes at the last point.
+      expect(nondegenerate?.value).toBeCloseTo(1.208, 12);
+      expect(view.note).toContain("nondegenerate limit at this E_K");
+    });
+
+    test("Kane + parabolic names its lower line as the parabolic band's", () => {
+      const view = at("kpb_s_rho", {
+        lorenz_number_w_ohm_per_k2: [1.6e-8, 1.7e-8],
+        lorenz_number_band_1_w_ohm_per_k2: [1.4e-8, 1.4e-8],
+        lorenz_number_band_2_w_ohm_per_k2: [1.9e-8, 1.9e-8],
+        lorenz_number_degenerate_limit_w_ohm_per_k2: [2.44e-8, 2.44e-8],
+        lorenz_number_nondegenerate_limit_w_ohm_per_k2: [1.49e-8, 1.49e-8],
+      });
+      expect(view.referenceLines.map(({ label }) => label)).toEqual([
+        "degenerate limit",
+        "nondegenerate limit, parabolic band",
+      ]);
+      expect(
+        view.referenceLines.every(({ curve }) => curve === undefined),
+      ).toBe(true);
+      expect(view.note).toContain("Kane band's limit is lower");
+    });
+
     test("is asked for where κ_e is, and says why not where it is not", () => {
       for (const id of [
         "spb_s_rho",

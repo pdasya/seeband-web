@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+- SKB's L chart draws the nondegenerate limit of a Kane band at the current
+  $E_K$ and each temperature, a grey curve, in place of the parabolic
+  $2(k_B/e)^2$ line: the curve `lorenz_number_nondegenerate_limit_w_ohm_per_k2`
+  of SKB now holds the η → −∞ limit of the Kane L (1.80 $(k_B/e)^2$ at 0.3 eV and
+  300 K, 2 as $E_K\to\infty$; new `kane_band.nondegenerate_lorenz`, checked
+  against an independent quadrature). Kane + parabolic keeps the parabolic
+  line, now labelled "nondegenerate limit, parabolic band", with its own note.
+  L, κ_e and every fit are unchanged.
+
+- Documentation and cautions only, from the project owner's combined report of
+  2026-12-15. The cautions `kane_gap_below_bipolar_limit` and
+  `kane_gap_fitted_below_bipolar_limit` also say that the Kane band's Hall factor
+  passes 2 below about 4.5 $k_BT$ with acoustic phonons alone and is then not
+  reliable; $r_H$ is not clipped. Conventions now give A as 3σ_E0 for ionized
+  impurities and as the phonon part with mixed scattering; add interband
+  scattering near band crossings, weights near 1 after a two-step fit and the
+  mass ratio from S at the held B to Model limitations, and the Kane Hall
+  factor to SKB's; and no longer say that a physicist has not confirmed TPB's
+  equations (the project owner, 2026-12-15, after the formula check against
+  Kireev and Askerov). The SPB S and Hall docstrings measure $E_F$ from the band
+  edge, not its maximum. No calculated value changes.
+
 - Explicit DPB S-only now weighs band 2 by the B (G for alloy disorder) and C, D the
   researcher enters, as the modes with ρ and TPB and KPB S-only do, instead of
   ignoring them for every mechanism but ionized impurities. The values are held,

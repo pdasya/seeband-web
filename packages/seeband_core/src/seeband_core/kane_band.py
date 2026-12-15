@@ -138,6 +138,19 @@ def moments(eta: np.ndarray, eps: np.ndarray) -> KaneMoments:
     )
 
 
+# Deep enough in the tail that every moment has reached its η → −∞ value to rounding.
+_NONDEGENERATE_ETA = -40.0
+
+
+def nondegenerate_lorenz(eps: np.ndarray) -> np.ndarray:
+    """L/(k_B/e)² for η → −∞ at ε = k_BT/E_K: the variance of x with weight e^(−x)·z/Q.
+
+    It is 2 at ε = 0, the parabolic acoustic value, and falls as ε grows (1.80 at ε = 0.086).
+    """
+    eps = np.asarray(eps, dtype=float)
+    return moments(np.full(eps.shape, _NONDEGENERATE_ETA), eps).variance
+
+
 def check_parameters(band_mass: float, fermi_energy_k: float, kane_gap_ev: float) -> None:
     for name, value in (
         ("band_mass", band_mass),
@@ -288,6 +301,7 @@ __all__ = [
     "density_terms",
     "dispersion_k",
     "moments",
+    "nondegenerate_lorenz",
     "reduced_fermi_levels",
     "zero_temperature_density_per_m3",
 ]

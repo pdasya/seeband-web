@@ -299,3 +299,52 @@ def test_a_fit_reports_the_bipolar_limit_at_its_highest_temperature() -> None:
     assert GAP_BELOW_BIPOLAR_LIMIT in result.known_issues
     result, _, _ = _fit("skb_s", frozenset({"kane_gap_ev"}), kane_gap_ev=1.0)
     assert GAP_BELOW_BIPOLAR_LIMIT not in result.known_issues
+
+
+def _nondegenerate_lorenz_by_quadrature(eps: float) -> float:
+    """The variance of x under e^(−x)·x(1 + εx)/((1 + 2εx)² + 2), by adaptive quadrature."""
+
+    def moment(power: int) -> float:
+        def f(x: float) -> float:
+            return math.exp(-x) * x * (1 + eps * x) / ((1 + 2 * eps * x) ** 2 + 2) * x**power
+
+        return quad(f, 0, 200, epsabs=0, epsrel=1e-13, limit=500)[0]
+
+    mean = moment(1) / moment(0)
+    return moment(2) / moment(0) - mean**2
+
+
+@pytest.mark.parametrize("eps", [0.0, 0.0862, 0.172, 0.5, 3.0])
+def test_the_nondegenerate_lorenz_limit_is_that_of_an_independent_quadrature(eps: float) -> None:
+    limit = kb.nondegenerate_lorenz(np.array([eps]))[0]
+    assert limit == pytest.approx(_nondegenerate_lorenz_by_quadrature(eps), rel=1e-9)
+
+
+def test_the_nondegenerate_lorenz_limit_falls_with_the_gap() -> None:
+    # 2 for a parabolic band; 1.80 at 0.3 eV and 300 K; Ravich's ε → ∞ tail lies lower still.
+    limit = kb.nondegenerate_lorenz(np.array([0.0, 0.0862, 0.5]))
+    np.testing.assert_allclose(limit, [2.0, 1.79883, 1.32734], atol=1e-5)
+
+
+def test_the_lorenz_chart_draws_the_kane_nondegenerate_limit() -> None:
+    """The lower grey curve is the Kane limit at this E_K and T; a nondegenerate L lies on it."""
+    nondegenerate = TRUE | {"fermi_energy": 20.0, "kane_gap_ev": 0.3}
+    result = SkbModel().calculate(
+        CurveRequest("skb_s_rho_rh", nondegenerate, 300, 600, 2, "acPh", kind="lorenz_number")
+    )
+    unit = (mm.kB / mm.e) ** 2
+    limit = result.curves["lorenz_number_nondegenerate_limit_w_ohm_per_k2"] / unit
+    np.testing.assert_allclose(limit, [1.799, 1.627], atol=1e-3)
+    lorenz = result.curves["lorenz_number_w_ohm_per_k2"] / unit
+    assert np.all(lorenz >= limit) and np.all(lorenz - limit < 5e-3)
+    degenerate = result.curves["lorenz_number_degenerate_limit_w_ohm_per_k2"] / unit
+    np.testing.assert_allclose(degenerate, math.pi**2 / 3)
+    # An infinite gap gives back the parabolic 2 (k_B/e)².
+    parabolic = SkbModel().calculate(
+        CurveRequest(
+            "skb_s_rho_rh", TRUE | {"kane_gap_ev": 1e7}, 300, 600, 2, "acPh", kind="lorenz_number"
+        )
+    )
+    np.testing.assert_allclose(
+        parabolic.curves["lorenz_number_nondegenerate_limit_w_ohm_per_k2"] / unit, 2.0, rtol=1e-6
+    )
