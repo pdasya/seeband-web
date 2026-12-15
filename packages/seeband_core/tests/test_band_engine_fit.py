@@ -501,7 +501,7 @@ def test_each_band_alone_is_a_subset_with_the_other_band_out_of_reach():
         "band_offset_k": alone_2.start["band_offset_k"] + 1e5 - 30 * t_max,
     }
     for subset, push in ((alone_1, {"band_offset_k": 1e5}), (alone_2, further)):
-        near, far = fit.predict(subset.start), fit.predict(subset.start | push)
+        near, far = subset.predict(subset.start), subset.predict(subset.start | push)
         for q in near:
             scale = float(np.max(np.abs(near[q])))
             np.testing.assert_allclose(near[q], far[q], rtol=1e-8, atol=1e-8 * scale, err_msg=q)

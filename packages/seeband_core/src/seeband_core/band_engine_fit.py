@@ -228,7 +228,11 @@ class _BandEngineFit(EngineFit):
             and self.explicit.uses_fermi_energy
             and fit_mode.id.startswith("dpb")
             and "fermi_energy" in start
+            # A held E_F(0) stays E_F(0); a subset holds the μ its parent searches.
+            and ("fermi_energy" in free or internal)
         )
+        # A lone-band subset moves the other band out of reach, so its E_F(0) is not the user's.
+        self._fermi_limits = None if internal else bounds.get("fermi_energy")
         if self.potential_coordinate and not internal:
             self.start = self.to_internal(self.start)
 
@@ -269,6 +273,21 @@ class _BandEngineFit(EngineFit):
         density = density_at_potential(
             cfg, values, float(values["fermi_energy"]), REFERENCE_TEMPERATURE_K, *self._n()
         )
+        limits = self._fermi_limits
+        if limits is not None:
+            # The bounds the user set are on E_F(0); the net density grows with E_F(0) at fixed
+            # bands, so E_F(0) lies within them where the density lies between theirs.
+            ends = [
+                zero_temperature_density(cfg, values, e, *self._n(), resolve_compensation=True)
+                for e in (limits.lower, limits.upper)
+            ]
+            slack = 1e-9 * max(abs(ends[0]), abs(ends[1]), 1.0)
+            if not min(ends) - slack <= density <= max(ends) + slack:
+                raise mm.NoFiniteChemicalPotentialError(
+                    0.0,
+                    "chemical potential gives an E_F(0) outside its bounds",
+                    code="fermi_energy_outside_bounds",
+                )
         carrier = self.explicit.carrier_type
         if (
             (carrier == "n" and density < 0)
