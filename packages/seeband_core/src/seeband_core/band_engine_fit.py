@@ -30,6 +30,7 @@ The legacy DPB parameterization (m_eff, band_gap) stays on `verified-sequential-
 relabelling is not derived here, so the engine refuses it rather than report a twin as determined.
 """
 
+import os
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from typing import TYPE_CHECKING
@@ -105,6 +106,8 @@ ENERGIES = ("fermi_energy", "band_gap", "band_offset_k")
 # E_F(0) lies within a fraction of a kelvin of a band edge, where no start of the search lands,
 # while its μ(300 K) sits a few k_B·T inside the gap, where S places it.
 REFERENCE_TEMPERATURE_K = 300.0
+# EXPERIMENT (not for merge): "mu" puts the user's E_F bounds on μ(300 K) itself.
+_MU_BOUNDS = os.environ.get("SEEBAND_MU_BOUNDS") == "mu"
 
 
 def fit_on_engine(
@@ -131,8 +134,15 @@ def fit_on_engine(
             raise ValueError(f"The bounds of {name} must be finite")
     # The verified fit's own checks of the start and its carrier-branch bounds, which it reports
     # as a failed fit with the same fixed text.
+    checked = request
+    spec = next((p for p in fit_mode.parameters if p.name == "fermi_energy"), None)
+    lim = request.bounds.get("fermi_energy") or (spec.fit_bounds if spec is not None else None)
+    if _MU_BOUNDS and lim is not None and "fermi_energy" in request.start:
+        # Bounds are on μ(300 K); a start E_F(0) from an earlier step may lie past them.
+        e = min(max(request.start["fermi_energy"], lim.lower), lim.upper)
+        checked = replace(request, start=dict(request.start) | {"fermi_energy": e})
     try:
-        branch = fitted_bounds(request, fit_mode)
+        branch = fitted_bounds(checked, fit_mode)
     except ValueError as error:
         return _failed(request, error)
     fitted = sorted(branch)
@@ -232,9 +242,13 @@ class _BandEngineFit(EngineFit):
             and ("fermi_energy" in free or internal)
         )
         # A lone-band subset moves the other band out of reach, so its E_F(0) is not the user's.
-        self._fermi_limits = None if internal else bounds.get("fermi_energy")
+        self._fermi_limits = None if internal or _MU_BOUNDS else bounds.get("fermi_energy")
         if self.potential_coordinate and not internal:
             self.start = self.to_internal(self.start)
+            if _MU_BOUNDS and "fermi_energy" in bounds:
+                lim = bounds["fermi_energy"]
+                mu = min(max(self.start["fermi_energy"], lim.lower), lim.upper)
+                self.start = dict(self.start) | {"fermi_energy": mu}
 
     def _n(self) -> tuple[float, float]:
         return float(self.request.band_1_degeneracy), float(self.request.band_2_degeneracy)
