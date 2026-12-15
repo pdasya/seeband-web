@@ -205,11 +205,14 @@ def test_engine_predictions_are_the_public_curves_to_the_fast_model_accuracy():
         band_2_degeneracy=2.0,
         explicit_bands=settings,
     )
-    predicted = fit.predict(point)
+    # The search holds μ(300 K) where the request holds E_F(0) (`REFERENCE_TEMPERATURE_K`).
+    internal = fit.to_internal(point)
+    assert fit.to_external(internal)["fermi_energy"] == pytest.approx(point["fermi_energy"])
+    predicted = fit.predict(internal)
     for q, values in found.items():
         _close(predicted[q], values, q)
     subset = {q: np.array([1, 4, 6]) for q in predicted}
-    part = fit.predict(point, subset)
+    part = fit.predict(internal, subset)
     for q in part:
         expected = evaluate(
             "dpb",
@@ -478,14 +481,19 @@ def test_each_band_alone_is_a_subset_with_the_other_band_out_of_reach():
     alone_1, alone_2 = fit.subsets()
     assert (alone_1.label, alone_2.label) == ("band 1 alone", "band 2 alone")
     t_max = float(T.max())
-    # Band 1 alone: the CB 30·T_max above E_F, held with its mass ratio and weight.
-    assert alone_1.start["band_offset_k"] - start["fermi_energy"] == pytest.approx(30 * t_max)
+    # The search holds μ(300 K) in place of E_F(0): the subsets are placed from it.
+    mu = fit.start["fermi_energy"]
+    assert fit.to_external(fit.start)["fermi_energy"] == pytest.approx(start["fermi_energy"])
+    # Band 1 alone: the CB 30·T_max above μ, held with its mass ratio and weight.
+    assert alone_1.start["band_offset_k"] - mu == pytest.approx(30 * t_max)
     assert not {"band_offset_k", "mass_ratio", "B"} & set(alone_1.free)
     # Band 2 alone: the VB edge (the zero) 30·T_max below E_F, and the CB filled as deeply as the
     # start filled its majority band (the VB, 100 K), so that it does not start intrinsic. E_F, m₁
     # and A held: only band 2's mass, prefactor and filling reach the curves.
     assert alone_2.start["fermi_energy"] == pytest.approx(30 * t_max)
-    assert alone_2.start["fermi_energy"] - alone_2.start["band_offset_k"] == pytest.approx(100.0)
+    # In μ(300 K) a start μ in the gap still has carriers, so band 2 alone need not be filled at
+    # T = 0; it only has to sit below μ on the CB side.
+    assert alone_2.start["band_offset_k"] > alone_2.start["fermi_energy"] - 30 * t_max
     assert not {"fermi_energy", "m1", "A"} & set(alone_2.free)
     assert {"band_offset_k", "mass_ratio", "B"} <= set(alone_2.free)
     further = {
