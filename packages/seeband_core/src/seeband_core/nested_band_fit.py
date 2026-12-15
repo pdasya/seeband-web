@@ -33,6 +33,7 @@ from seeband_core.model_interface import (
     FitResult,
     IterationCallback,
     IterationUpdate,
+    Quantity,
 )
 
 # Band 2's distance in the single-band (far) fit, eV: past any band a fit window sees, inside the
@@ -87,7 +88,7 @@ def _score(result: FitResult) -> float:
     return float(o.get("seebeck", math.inf)) + float(o.get("hall", 0.0))
 
 
-def _points_of(request: FitRequest, quantities: tuple[str, ...]) -> int:
+def _points_of(request: FitRequest, quantities: tuple[Quantity, ...]) -> int:
     counted = request.measured_points or {}
     return sum(
         int(counted.get(q, len(request.measurements[q].temperature_k)))
@@ -198,7 +199,7 @@ def fit_nested(
                 rows.append((offset, ratio, score, result))
 
     # 3. Choose, and keep band 2 only if it pays for itself.
-    quantities = ("seebeck", "hall")
+    quantities: tuple[Quantity, ...] = ("seebeck", "hall")
     threshold = 3 * math.log(max(_points_of(request, quantities), 2))
     best = min(rows, key=lambda r: r[2]) if rows else None
     keep = best is not None and best[2] < far_score - threshold
@@ -210,10 +211,11 @@ def fit_nested(
         dof = max(_points_of(request, quantities) - 4, 1)
         window = chosen_score + 4 * max(1.0, chosen_score / dof)
         near = [r for r in rows if r[2] <= window]
-        for name, index, grid in (("band_offset_k", 0, offsets), ("mass_ratio", 1, ratios)):
+        found = {"band_offset_k": [r[0] for r in near], "mass_ratio": [r[1] for r in near]}
+        for name, grid in (("band_offset_k", offsets), ("mass_ratio", ratios)):
             if name not in held_out:
                 continue
-            values = sorted({r[index] for r in near})
+            values = sorted(set(found[name]))
             edges = (min(grid), max(grid))
             inside = len(grid) > 1 and values[0] != edges[0] and values[-1] != edges[1]
             statuses[name] = "estimated" if inside else "not_determined"
