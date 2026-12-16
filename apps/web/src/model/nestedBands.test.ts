@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { searchedBands } from "@/model/nestedBands";
+import { offsetSymbol, searchedBand, searchedBands } from "@/model/nestedBands";
 import { STRINGS } from "@/strings";
 
 const text = STRINGS.results.engine;
@@ -9,6 +9,19 @@ test("the searched bands default to 2 and 3 for a response without them", () => 
   expect(searchedBands({})).toEqual([2, 3]);
   expect(searchedBands({ bands_searched: [] })).toEqual([2, 3]);
   expect(searchedBands({ bands_searched: [1, 3] })).toEqual([1, 3]);
+});
+
+test("a two-band fit searched band 2 unless KPB's majority band was band 2", () => {
+  expect(searchedBand({})).toBe(2);
+  expect(searchedBand({ bands_searched: [1] })).toBe(1);
+  expect(STRINGS.results.log.nestedFar(1)).toBe("Band 1 far away");
+  expect(text.noneGrid(false, 1, "E₂ − E₁")).toBe(
+    "Band 1 is not needed, so no layout of it is reported.",
+  );
+  expect(offsetSymbol({ searched: { band_offset_k: [0, 1] } })).toBe("Δ");
+  expect(offsetSymbol({ searched: { "b2.edge_offset_k": [0, 1] } })).toBe(
+    "E₂ − E₁",
+  );
 });
 
 test("the other-solutions line claims no range for bands that did not settle", () => {

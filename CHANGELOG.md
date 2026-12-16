@@ -2,6 +2,39 @@
 
 ## Unreleased
 
+- KPB (Kane + parabolic) S + ρ (+ R_H) in the app now fits with
+  `band_parameters_from` "nested" (project owner, 2026-12-16), as DPB and TPB:
+  the band of the majority carrier type alone, then the other band placed on the
+  DPB grid of offset × mass ratio and kept only if it lowers the χ² of S (and
+  R_H) by 3 ln N × max(1, χ²/ν). E_K is not on the grid: it stays at the
+  researcher's value (held by default), or, freed, is fitted from S at each grid
+  point; a Kane band that is not kept has E_K not determined. The TPB nested
+  code now takes two or three bands (`fit_nested_bands`). When the band of the
+  majority type is band 2, band 1 is the one searched, and the fit log, search
+  line, Other solutions and export name it. On 52 KPB fits added to the
+  published-data benchmark (p-PbTe, SnTe, PbSe:Na, Sn₀.₉₄Mn₀.₀₆Te as Kane L +
+  parabolic Σ valence bands; n-PbTe/PbSe as Kane + parabolic conduction bands;
+  E_K held at literature gaps): physics score 65.4 → 79.1, hard fails 22 → 4,
+  false confidence 9 → 1, trustworthy 10 → 17, median χ²/ν 11.0 → 6.2, median
+  23 s per fit (10 s before). Most of the gain is the fit admitting what it does
+  not know: 44 of 52 fits end not determined (38 on main). The strict merge
+  gate fails: 31 improvements, 11 regressions, one of them new false confidence
+  (SnTe 5919: converged at χ²/ν 32 with a Σ mass a third of the literature's).
+  On p-PbTe without Hall data S still prefers a light band 2 at the ratio
+  grid's edge (not determined), Zhao 159 and 199 end converged with m_Σ/m_L = 1
+  against 1.8–4, and on n-PbTe a light second conduction band is kept in place
+  of the L band's mass and E_K rising with T, which a constant-E_K model cannot
+  follow: a kept band is kept by the χ² of S, not shown to exist.
+- Nested fits (DPB, TPB, KPB), review fixes that change statuses only: a band
+  is bracketed when its grid neighbours bracket the choice even if no grid point
+  lies within the χ² window (as DPB already did); the far bands of TPB and KPB
+  stay 2 eV away instead of being clipped to narrow bounds; with the anchor not
+  band 1, an unbracketed band 1 leaves E_F, m₁ and A not determined; a freed E_K
+  of an unbracketed Kane band is not determined; a window is open toward a
+  skipped grid point (overlapping bands, outside the bounds); a choice on a grid
+  point within rounding is bounded by its neighbours. The 52 KPB benchmark fits
+  are unchanged by these. Two-band texts write KPB's offset as E₂ − E₁, and the
+  export no longer lists grid-chosen offsets and ratios as taken from S alone.
 - Conventions adds "Typical values": the usual ranges of band masses, mass
   ratio, valley count, carrier density, gap, offset, A, F, bᵢ, rᵢ and $E_K$,
   with what a value far outside usually means. It is guidance only: no new
