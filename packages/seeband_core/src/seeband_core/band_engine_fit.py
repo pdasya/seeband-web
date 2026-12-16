@@ -30,6 +30,7 @@ The legacy DPB parameterization (m_eff, band_gap) stays on `verified-sequential-
 relabelling is not derived here, so the engine refuses it rather than report a twin as determined.
 """
 
+import time
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from typing import TYPE_CHECKING
@@ -517,6 +518,7 @@ class _BandEngineFit(EngineFit):
     def run(self, on_iteration: IterationCallback | None = None) -> FitResult:
         if not self.potential_coordinate:
             return super().run(on_iteration)
+        began = time.monotonic()
         hints = self.hints
         try:
             self.hints = tuple(self.to_internal(h) for h in hints)
@@ -540,6 +542,11 @@ class _BandEngineFit(EngineFit):
             # so the sign of S does not give the doping here (overlapping bands, or carriers
             # across the gap already dominating at the coolest point). Fit again without it.
             self.carrier_type, self.carrier_type_from_s = None, False
+            # The refit has what is left of the budget, and at least a quarter of it, so that
+            # the whole fit stays within 1.25 times the time asked for.
+            budget = self.options.budget_s
+            left = max(budget - (time.monotonic() - began), 0.25 * budget)
+            self.options = replace(self.options, budget_s=left)
             return self._noted(
                 self.run(on_iteration),
                 f"carrier type {inferred} from the sign of S dropped: its best fit had no net "
