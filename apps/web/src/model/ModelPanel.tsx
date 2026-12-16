@@ -45,6 +45,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { formatNumber, parseNumber } from "@/lib/numbers";
 import {
   Select,
@@ -59,6 +60,13 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import {
+  bulkLaw,
+  bulkLaws,
+  grainBoundariesOffered,
+  hasGrainBoundaries,
+  withGrainBoundaries,
+} from "@/model/grainBoundary";
 import {
   firstModel,
   modelLabel,
@@ -104,6 +112,43 @@ function disabledReason(mode: FitModeDescription): string {
 function scatteringLabel(id: string): string {
   const known: Record<string, string> = text.scatteringNames;
   return known[id] ?? id;
+}
+
+/**
+ * Grain boundaries on top of the chosen bulk law: off and disabled where the law has none, such
+ * as ionized impurities. Turning them on adds G_GB and E_b to the parameters.
+ */
+function GrainBoundarySwitch({
+  scattering,
+  offered,
+  onChange,
+}: {
+  scattering: string | null;
+  offered: readonly string[];
+  onChange: (scattering: string) => void;
+}) {
+  const id = useId();
+  const base = scattering === null ? null : bulkLaw(scattering, offered);
+  const available = base !== null && grainBoundariesOffered(base, offered);
+  return (
+    <div className="mt-2 flex items-center gap-2">
+      <Switch
+        id={id}
+        aria-label={text.grainBoundariesName}
+        checked={available && hasGrainBoundaries(scattering, offered)}
+        disabled={!available}
+        onCheckedChange={(on) => {
+          if (base !== null) onChange(withGrainBoundaries(base, on, offered));
+        }}
+      />
+      <label
+        htmlFor={id}
+        className={`text-xs whitespace-nowrap${available ? "" : " text-muted-foreground"}`}
+      >
+        {text.grainBoundaries}
+      </label>
+    </div>
+  );
 }
 
 function positiveOrNull(text: string): number | null {
@@ -1111,9 +1156,20 @@ function ModelControls({ models }: { models: readonly ModelDescription[] }) {
         {mode !== undefined && mode.scattering.length > 0 && (
           <Group label={text.scattering}>
             <Select
-              value={selection.scattering ?? ""}
-              onValueChange={(scattering) => {
-                setSelection({ scattering });
+              value={
+                selection.scattering === null
+                  ? ""
+                  : bulkLaw(selection.scattering, mode.scattering)
+              }
+              onValueChange={(base) => {
+                // The switch stays on where the new law has grain boundaries too.
+                const on = hasGrainBoundaries(
+                  selection.scattering,
+                  mode.scattering,
+                );
+                setSelection({
+                  scattering: withGrainBoundaries(base, on, mode.scattering),
+                });
               }}
             >
               <SelectTrigger
@@ -1123,13 +1179,24 @@ function ModelControls({ models }: { models: readonly ModelDescription[] }) {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {mode.scattering.map((id) => (
+                {bulkLaws(mode.scattering).map((id) => (
                   <SelectItem key={id} value={id} className="text-[13px]">
                     {scatteringLabel(id)}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
+            {mode.scattering.some(
+              (id) => bulkLaw(id, mode.scattering) !== id,
+            ) && (
+              <GrainBoundarySwitch
+                scattering={selection.scattering}
+                offered={mode.scattering}
+                onChange={(scattering) => {
+                  setSelection({ scattering });
+                }}
+              />
+            )}
           </Group>
         )}
 
