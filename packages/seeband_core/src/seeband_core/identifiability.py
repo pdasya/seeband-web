@@ -220,6 +220,32 @@ def assess(
     )
 
 
+def with_standard_error(
+    found: ParameterIdentifiability, standard_error: float, scale: float, width: float
+) -> ParameterIdentifiability:
+    """`found` for the same parameter in another coordinate, whose standard error is
+    `standard_error` and whose scale is `scale` (as `assess` takes it), with bounds `width` wide:
+    the error rules again, the correlation rule as assessed."""
+    relative = standard_error / scale
+    reasons: list[IdentificationReason] = []
+    if relative > UNDETERMINED_RELATIVE_ERROR:
+        reasons.append("error_above_100_percent")
+    elif relative > WEAK_RELATIVE_ERROR:
+        reasons.append("error_above_10_percent")
+    if np.isfinite(width) and standard_error > width / 2:
+        reasons.append("error_above_half_bound_width")
+    if "correlation_above_0_99" in found.reasons:
+        reasons.append("correlation_above_0_99")
+    identification: Identification = (
+        "not_determined"
+        if "error_above_100_percent" in reasons
+        else "weakly_identified"
+        if reasons
+        else "identified"
+    )
+    return ParameterIdentifiability(identification, tuple(reasons), standard_error, relative)
+
+
 def range_edges(lowest: float, highest: float, ranges: int = TEMPERATURE_RANGES) -> list[float]:
     """Edges of `ranges` ranges from `lowest` to `highest`, geometric where both are positive.
 

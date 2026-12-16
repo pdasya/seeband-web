@@ -30,7 +30,6 @@ The legacy DPB parameterization (m_eff, band_gap) stays on `verified-sequential-
 relabelling is not derived here, so the engine refuses it rather than report a twin as determined.
 """
 
-import os
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from typing import TYPE_CHECKING
@@ -59,6 +58,7 @@ from seeband_core.explicit_transport import (
 )
 from seeband_core.fit_engine import OutsideDomain
 from seeband_core.fit_quality import CURVE_NAMES
+from seeband_core.identifiability import with_standard_error
 from seeband_core.known_issues import active_issue_ids, fermi_energy_in_gap
 from seeband_core.model_interface import (
     Bounds,
@@ -66,8 +66,10 @@ from seeband_core.model_interface import (
     FitMode,
     FitRequest,
     FitResult,
+    Identifiability,
     IterationCallback,
     IterationUpdate,
+    ParameterIdentifiability,
     Quantity,
 )
 
@@ -104,10 +106,9 @@ ENERGIES = ("fermi_energy", "band_gap", "band_offset_k")
 # Explicit DPB with a Fermi energy searches the chemical potential at this temperature in place of
 # the T = 0 Fermi energy (the parameter it reports): the same curves, but a lightly doped sample's
 # E_F(0) lies within a fraction of a kelvin of a band edge, where no start of the search lands,
-# while its μ(300 K) sits a few k_B·T inside the gap, where S places it.
+# while its μ(300 K) sits a few k_B·T inside the gap, where S places it. The E_F bounds bound
+# μ(300 K): a bound on E_F(0) would be a wall inside the search box, which no solver can rest on.
 REFERENCE_TEMPERATURE_K = 300.0
-# EXPERIMENT (not for merge): "mu" puts the user's E_F bounds on μ(300 K) itself.
-_MU_BOUNDS = os.environ.get("SEEBAND_MU_BOUNDS") == "mu"
 
 
 def fit_on_engine(
@@ -136,11 +137,18 @@ def fit_on_engine(
     # as a failed fit with the same fixed text.
     checked = request
     spec = next((p for p in fit_mode.parameters if p.name == "fermi_energy"), None)
-    lim = request.bounds.get("fermi_energy") or (spec.fit_bounds if spec is not None else None)
-    if _MU_BOUNDS and lim is not None and "fermi_energy" in request.start:
-        # Bounds are on μ(300 K); a start E_F(0) from an earlier step may lie past them.
-        e = min(max(request.start["fermi_energy"], lim.lower), lim.upper)
-        checked = replace(request, start=dict(request.start) | {"fermi_energy": e})
+    fermi_limits = request.bounds.get("fermi_energy") or (spec.fit_bounds if spec else None)
+    if (
+        request.explicit_bands is not None
+        and dpb
+        and request.explicit_bands.uses_fermi_energy
+        and fermi_limits is not None
+        and "fermi_energy" in request.start
+    ):
+        # Its bounds bound μ(300 K), so E_F(0) may lie past them: a start from an earlier step,
+        # or one held. The search places its own start within them (`_BandEngineFit`).
+        energy = min(max(request.start["fermi_energy"], fermi_limits.lower), fermi_limits.upper)
+        checked = replace(request, start=dict(request.start) | {"fermi_energy": energy})
     try:
         branch = fitted_bounds(checked, fit_mode)
     except ValueError as error:
@@ -241,13 +249,12 @@ class _BandEngineFit(EngineFit):
             # A held E_F(0) stays E_F(0); a subset holds the μ its parent searches.
             and ("fermi_energy" in free or internal)
         )
-        # A lone-band subset moves the other band out of reach, so its E_F(0) is not the user's.
-        self._fermi_limits = None if internal or _MU_BOUNDS else bounds.get("fermi_energy")
         if self.potential_coordinate and not internal:
             self.start = self.to_internal(self.start)
-            if _MU_BOUNDS and "fermi_energy" in bounds:
-                lim = bounds["fermi_energy"]
-                mu = min(max(self.start["fermi_energy"], lim.lower), lim.upper)
+            limits = bounds.get("fermi_energy")
+            if limits is not None:
+                # An E_F(0) within its bounds can have a μ(300 K) just past them.
+                mu = min(max(self.start["fermi_energy"], limits.lower), limits.upper)
                 self.start = dict(self.start) | {"fermi_energy": mu}
 
     def _n(self) -> tuple[float, float]:
@@ -278,14 +285,62 @@ class _BandEngineFit(EngineFit):
         density = density_at_potential(
             cfg, values, float(values["fermi_energy"]), REFERENCE_TEMPERATURE_K, *self._n()
         )
-        energy = fermi_energy_at_density(cfg, values, density, *self._n())
-        limits = self._fermi_limits
-        if limits is not None:
-            # The search keeps the density within the bounds' densities; what lies past them is
-            # the root's rounding.
-            energy = min(max(energy, limits.lower), limits.upper)
-        out["fermi_energy"] = energy
+        out["fermi_energy"] = fermi_energy_at_density(cfg, values, density, *self._n())
         return out
+
+    def reported(self, values: Mapping[str, float]) -> dict[str, float]:
+        return dict(self._external_or_same(values))
+
+    def reported_identifiability(
+        self, identifiability: Identifiability, values: Mapping[str, float]
+    ) -> Identifiability:
+        found = identifiability.by_parameter.get("fermi_energy")
+        if (
+            not self.potential_coordinate
+            or found is None
+            or found.standard_error is None
+            or "fermi_energy" not in identifiability.assessed
+        ):
+            return identifiability
+        # Delta method: E_F(0) is a function of μ(300 K) and the band parameters, so its variance
+        # is gᵀΣg over every assessed parameter, g its gradient by central differences over a
+        # hundredth of each standard error, judged on E_F(0)'s own scale.
+        names = [
+            n
+            for n in identifiability.assessed
+            if identifiability.by_parameter[n].standard_error is not None
+        ]
+        errors = np.array(
+            [float(identifiability.by_parameter[n].standard_error or 0.0) for n in names]
+        )
+        order = list(identifiability.assessed)
+        if identifiability.correlations:
+            index = [order.index(n) for n in names]
+            correlation = np.asarray(identifiability.correlations, dtype=float)[
+                np.ix_(index, index)
+            ]
+        else:
+            correlation = np.eye(len(names))
+        try:
+            energy = self.to_external(values)["fermi_energy"]
+            gradient = []
+            for n, e in zip(names, errors, strict=True):
+                step = max(1e-2 * e, 1e-9 * max(abs(float(values[n])), 1.0))
+                up = self.to_external(dict(values) | {n: float(values[n]) + step})
+                down = self.to_external(dict(values) | {n: float(values[n]) - step})
+                gradient.append((up["fermi_energy"] - down["fermi_energy"]) / (2 * step))
+        except (ValueError, ArithmeticError):
+            reassessed = ParameterIdentifiability("not_assessed", ("no_derivative",))
+        else:
+            g = np.asarray(gradient) * errors
+            error = float(np.sqrt(max(g @ correlation @ g, 0.0)))
+            scale = max(abs(energy), self.energy_floor) or 1.0
+            limits = self.bounds["fermi_energy"]
+            reassessed = with_standard_error(found, error, scale, limits.upper - limits.lower)
+        return replace(
+            identifiability,
+            by_parameter=dict(identifiability.by_parameter) | {"fermi_energy": reassessed},
+        )
 
     def _density_settings(self, values: Mapping[str, float]) -> ExplicitBands:
         assert self.explicit is not None
@@ -293,21 +348,6 @@ class _BandEngineFit(EngineFit):
         density = density_at_potential(
             cfg, values, float(values["fermi_energy"]), REFERENCE_TEMPERATURE_K, *self._n()
         )
-        limits = self._fermi_limits
-        if limits is not None:
-            # The bounds the user set are on E_F(0); the net density grows with E_F(0) at fixed
-            # bands, so E_F(0) lies within them where the density lies between theirs.
-            ends = [
-                zero_temperature_density(cfg, values, e, *self._n(), resolve_compensation=True)
-                for e in (limits.lower, limits.upper)
-            ]
-            slack = 1e-9 * max(abs(ends[0]), abs(ends[1]), 1.0)
-            if not min(ends) - slack <= density <= max(ends) + slack:
-                raise mm.NoFiniteChemicalPotentialError(
-                    0.0,
-                    "chemical potential gives an E_F(0) outside its bounds",
-                    code="fermi_energy_outside_bounds",
-                )
         carrier = self.explicit.carrier_type
         if (
             (carrier == "n" and density < 0)
@@ -341,16 +381,7 @@ class _BandEngineFit(EngineFit):
             values = self.to_external(internal)
         except (ValueError, ArithmeticError):
             return result
-        errors = dict(result.parameter_errors)
-        if "fermi_energy" in errors:
-            # Delta method along μ alone: dE_F(0)/dμ at the other parameters' values.
-            step = max(1e-3 * abs(errors["fermi_energy"]), 1e-6)
-            try:
-                up = self.to_external(internal | {"fermi_energy": internal["fermi_energy"] + step})
-                slope = (up["fermi_energy"] - values["fermi_energy"]) / step
-                errors["fermi_energy"] = abs(slope) * errors["fermi_energy"]
-            except (ValueError, ArithmeticError):
-                errors.pop("fermi_energy")
+        # Errors and the span between minima are already in E_F(0) (`reported_identifiability`).
         diagnostics = result.diagnostics
         if diagnostics is not None and diagnostics.engine is not None:
             engine = diagnostics.engine
@@ -364,7 +395,7 @@ class _BandEngineFit(EngineFit):
                 diagnostics,
                 engine=replace(engine, alternatives=tuple(alternatives)),
             )
-        return replace(result, parameters=values, parameter_errors=errors, diagnostics=diagnostics)
+        return replace(result, parameters=values, diagnostics=diagnostics)
 
     def predict(
         self,
