@@ -25,6 +25,9 @@ CurveKind = Literal[
     "thermal_conductivity",
     "carrier_concentration_by_band",
     "lorenz_number",
+    "power_factor",
+    "hall_mobility",
+    "weighted_mobility",
 ]
 FitAlgorithm = Literal["verified-sequential-v2", "joint-least-squares-v1", "fit-engine-v1"]
 # `not_determined`: the solver converged, but the identifiability assessment at the result (#180)
@@ -398,12 +401,14 @@ class BandDiagramRequest:
 
 @dataclass(frozen=True, eq=False)
 class BandDiagramResult:
-    """Energy curves in K over wavevector in nm^-1."""
+    """Energy curves in K over wavevector in nm^-1, and the energy span in K to draw them in
+    (`diagram_window`); curves may run beyond that span, where the chart cuts them."""
 
     wavevector_nm_inv: np.ndarray
     curves: Mapping[str, np.ndarray]
     known_issues: tuple[str, ...] = ()
     reference_mass_assumed: bool = False
+    energy_window_k: tuple[float, float] | None = None
 
 
 @dataclass(frozen=True, eq=False)
@@ -788,6 +793,16 @@ class NestedGrid:
     window: Mapping[str, tuple[float, float]]
     window_open: Mapping[str, tuple[bool, bool]]
     elapsed_s: float
+    # A nested TPB fit's kept bands, by band number (empty for DPB, which says `band_2_kept`).
+    bands_kept: tuple[int, ...] = ()
+    # The model's number of bands: 2 for DPB, 3 for TPB.
+    bands: int = 2
+    # A nested TPB fit's two bands placed on the grids, by band number: 2 and 3 unless the band of
+    # the majority carrier type is not band 1 (empty for DPB).
+    bands_searched: tuple[int, ...] = ()
+    # False when TPB's two searched bands moved each other between grid searches, so their places
+    # are not settled and reported not determined.
+    settled: bool = True
 
 
 @dataclass(frozen=True)
