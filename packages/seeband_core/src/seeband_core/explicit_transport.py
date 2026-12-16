@@ -15,6 +15,7 @@ import numpy as np
 from scipy.optimize import brentq
 from scipy.special import logsumexp
 
+from seeband_core import grain_boundary as gb
 from seeband_core import math_module as mm
 from seeband_core.band_composition import _less, _log_fhalf_array, _logsumexp_rows
 from seeband_core.fermi_integrals import scaled_fermi_integral
@@ -736,6 +737,15 @@ def _explicit_curves(
     return curves, mu
 
 
+def _underflow_cause(grain: bool) -> str:
+    """Why σ left the floating-point range: carriers, or a grain-boundary barrier as well."""
+    return (
+        "conductivity underflows (carriers or grain-boundary barrier)"
+        if grain
+        else "carrier density underflows"
+    )
+
+
 def _curves_from_potentials(
     settings: ExplicitBands,
     fit_mode: str,
@@ -761,20 +771,27 @@ def _curves_from_potentials(
             f"carrier_concentration_band_{i + 1}_per_cm3": signs[i] * populations[:, i] * 1e-6
             for i in range(2)
         }
-    if scattering not in SCATTERING_LAWS and scattering != "acPhDis":
-        raise ValueError("Explicit bands support acPh, dis, acPhDis and ionized scattering")
-    law = SCATTERING_LAWS["acPh" if scattering == "acPhDis" else scattering]
+    if scattering not in SCATTERING_LAWS and scattering not in ("acPhDis", *gb.GB_SCATTERING):
+        raise ValueError(
+            "Explicit bands support acPh, dis, acPhDis, ionized and their grain-boundary laws"
+        )
+    grain = gb.has_grain_boundary(scattering)
+    base = gb.base_scattering(scattering)
+    mixed = base == "acPhDis"
+    dis = base == "dis"
+    law = SCATTERING_LAWS["acPh" if mixed else base]
     only_s = fit_mode == "dpb_s"
-    amplitude = 1.0 if only_s else parameters.get("F" if scattering == "dis" else "A", 1.0)
+    amplitude = 1.0 if only_s else parameters.get("F" if dis else "A", 1.0)
     # S-only holds the weight at the researcher's value, default 1, as tpb_s and kpb_s do.
-    relative = parameters.get("G" if scattering == "dis" else "B", 1.0)
+    relative = parameters.get("G" if dis else "B", 1.0)
     if not isfinite(amplitude) or amplitude <= 0 or not isfinite(relative) or relative < 0:
         raise ValueError("Conductivity amplitude must be positive and relative weight nonnegative")
-    weights = np.array([1.0, n2 / n1 * relative / parameters["mass_ratio"]])
+    mass_ratio = parameters["mass_ratio"]
+    weights = np.array([1.0, n2 / n1 * relative / mass_ratio])
     # The temperature law of sigma comes from the scattering law, as in transport.py: A for
     # acoustic, A*(T/300)^3 for ionized. Legacy dis is F*T, not normalized at 300 K.
     power = law.conductivity_temperature_power
-    factor = t**power if scattering == "dis" else (t / 300.0) ** power
+    factor = t**power if dis else (t / 300.0) ** power
     log_f, s_bands, l_bands, log_hall = [], [], [], []
     for i in range(2):
         eta = signs[i] * offsets[:, i] / t
@@ -812,7 +829,20 @@ def _curves_from_potentials(
     logs = np.asarray(log_f).T
     log_weights = np.full(2, -np.inf)
     np.log(weights, out=log_weights, where=weights > 0)
-    if scattering == "acPhDis":
+    if grain and not only_s:
+        # Grain boundaries join the band-wise Matthiessen sum with one G and E_b; band 2's ratio
+        # is G·B/M² (`grain_boundary`). S-only leaves them out: they act on ρ.
+        ratios = np.array([parameters.get("C", 0.0), parameters.get("D", 0.0)]) * mixed
+        ratio, barrier = gb.parameters_of(parameters)
+        doping = settings.net_electron_density_per_m3
+        majority = gb.majority_sign(np.asarray(signs), 0.0 if doping is None else doping)
+        scales = gb.band_scales(
+            np.array([1.0, relative]), np.array([1.0, mass_ratio]), np.asarray(signs), majority
+        )
+        log_weights = log_weights + gb.log_factors(
+            t, ratios, scales, ratio, barrier, gb.temperature_power(scattering)
+        )
+    elif mixed:
         # Bandwise Matthiessen law. C/D are dimensionless acoustic/disorder
         # ratios at 300 K; the two mechanisms share the same energy exponent.
         ratios = np.array([parameters.get("C", 0.0), parameters.get("D", 0.0)])
@@ -848,15 +878,16 @@ def _curves_from_potentials(
     if np.isfinite(log_total).all() and (
         (sigma == 0).any() or (np.isfinite(sigma).all() and not np.isfinite(hall_terms).all())
     ):
-        # Finite log-conductivities whose exponentials underflow: too few carriers to represent.
-        raise mm.NoCarriersError(None, "carrier density underflows; no representable transport")
+        # Finite log-conductivities whose exponentials underflow: too few carriers to represent,
+        # or, with grain boundaries, a barrier that suppresses σ beyond representation.
+        raise mm.NoCarriersError(None, f"{_underflow_cause(grain)}; no representable transport")
     if (sigma <= 0).any() or not np.isfinite(sigma).all() or not np.isfinite(hall_terms).all():
         raise mm.ChemicalPotentialError(None, "explicit transport scale is not representable")
     if kind == "measured":
         with np.errstate(over="ignore"):
             rho = 1 / sigma
         if not np.isfinite(rho).all():
-            raise mm.NoCarriersError(None, "carrier density underflows; resistivity overflows")
+            raise mm.NoCarriersError(None, f"{_underflow_cause(grain)}; resistivity overflows")
         output = {"seebeck_v_per_k": np.sum(seebeck_parts, axis=1), "resistivity_ohm_m": rho}
         if needs_hall:
             output["hall_m3_per_c"] = hall_terms @ -np.asarray(signs)

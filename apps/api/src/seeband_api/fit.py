@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from seeband_core import __version__ as CORE_VERSION
 from seeband_core.dos_mass import derived_masses
 from seeband_core.fit_engine import DEFAULT_BUDGET_S, DEFAULT_SEED, DEFAULT_STARTS, error_model
+from seeband_core.grain_boundary import has_grain_boundary
 from seeband_core.interpolation import in_fit_range
 from seeband_core.model_interface import (
     BandParametersFrom,
@@ -420,7 +421,11 @@ def _check_bounds(body: FitApiRequest, fit_mode: FitMode) -> list[ErrorDetail]:
             details.append(
                 invalid("parameter_not_fitted", "This fit does not fit it", ["bounds", name])
             )
-        elif body.scattering == "acPhDis" and name in ("C", "D") and body.bounds[name].lower < 0:
+        elif (
+            body.scattering in ("acPhDis", "acPhDisGB")
+            and name in ("C", "D")
+            and body.bounds[name].lower < 0
+        ):
             details.append(
                 invalid(
                     "negative_bound",
@@ -647,6 +652,11 @@ def _to_core_request(body: FitApiRequest, max_points: int) -> tuple[str, FitRequ
             invalid(
                 "unsupported_algorithm", "The single Kane band uses fit-engine-v1", ["algorithm"]
             )
+        )
+    elif body.algorithm != "fit-engine-v1" and has_grain_boundary(body.scattering):
+        # The staged algorithm's stages hold no grain-boundary parameter: it would leave them.
+        details.append(
+            invalid("unsupported_algorithm", "Grain boundaries use fit-engine-v1", ["algorithm"])
         )
     elif (
         body.algorithm == "fit-engine-v1"

@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 from seeband_core import band_models
 from seeband_core.band_models import parabolic_band
+from seeband_core.grain_boundary import GB_SCATTERING, has_grain_boundary
 from seeband_core.model_catalog import registry
 from seeband_core.model_interface import (
     BandDiagramRequest,
@@ -120,7 +121,8 @@ def test_a_new_process_gets_the_models_from_its_imports(tmp_path: Path) -> None:
 
 
 def test_every_combination_is_covered() -> None:
-    assert len(combinations()) == 24
+    # 24 SPB and DPB combinations, and SPB S + ρ (+ R_H) with acPhGB, disGB and acPhDisGB.
+    assert len(combinations()) == 30
 
 
 @pytest.mark.filterwarnings("ignore")
@@ -131,7 +133,7 @@ def test_every_curve_runs(
     model = registry.get(model_id)
     fit_mode = model.describe().fit_mode(fit_mode_id)
     result = model.calculate(
-        CurveRequest(fit_mode_id, default_start(fit_mode), 50, 800, 5, scattering, kind)
+        CurveRequest(fit_mode_id, default_start(fit_mode, scattering), 50, 800, 5, scattering, kind)
     )
     assert result.temperature_k.tolist() == np.linspace(50, 800, 5).tolist()
     expected = (
@@ -167,7 +169,12 @@ def test_every_curve_runs(
 
 
 WORKING_FITS = [
-    case for case in combinations() if case[1] != "spb_s_rho_rh" and case[2] != "ionized"
+    case
+    for case in combinations()
+    if case[1] != "spb_s_rho_rh"
+    and case[2] != "ionized"
+    # Grain boundaries fit on fit-engine-v1 only: test_grain_boundary.py.
+    and not has_grain_boundary(case[2])
 ]
 
 
@@ -179,7 +186,8 @@ def test_every_working_fit_returns_all_parameters_and_keeps_its_request(
     model = registry.get(model_id)
     fit_mode = model.describe().fit_mode(fit_mode_id)
     measurements = recorded_measurements(fit_mode)
-    start = default_start(fit_mode)
+    # A scattering add-on, such as grain boundaries, brings parameters of its own.
+    start = default_start(fit_mode, scattering)
     start_before = copy.deepcopy(start)
     values_before = {name: data.values.copy() for name, data in measurements.items()}
 
@@ -197,7 +205,7 @@ def test_every_working_fit_returns_all_parameters_and_keeps_its_request(
     assert start == start_before
     for name, data in measurements.items():
         assert np.array_equal(data.values, values_before[name])
-    for spec in fit_mode.parameters:
+    for spec in fit_mode.parameters_for(scattering):
         if spec.role == "fixed":
             assert result.parameters[spec.name] == start[spec.name]
 
@@ -668,7 +676,12 @@ def test_the_expected_tables_cover_every_mode_and_kind() -> None:
 
 @pytest.mark.parametrize(
     ("model_id", "fit_mode_id", "scattering", "kind"),
-    [case for case in curve_cases() if case[2] != "ionized" and case[3] not in _FROM_MOMENTS],
+    # Grain boundaries call the bulk law and scale its conductivity (test_grain_boundary).
+    [
+        case
+        for case in curve_cases()
+        if case[2] not in ("ionized", *GB_SCATTERING) and case[3] not in _FROM_MOMENTS
+    ],
 )
 def test_curves_call_the_core_as_written_here(
     monkeypatch: pytest.MonkeyPatch,

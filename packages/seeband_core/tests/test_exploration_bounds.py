@@ -91,7 +91,9 @@ def test_only_signed_masses_are_bounded_by_branch() -> None:
 def test_the_preset_is_offered_where_a_researcher_may_set_bounds() -> None:
     for spec in _specs():
         if spec.role == "fitted":
-            offered = spec.bounds_editable and spec.name not in ("C", "D")
+            # Scattering add-ons (C, D, grain-boundary G and E_b) keep their own physical bounds.
+            add_on = spec.name in ("C", "D", "gb_ratio", "gb_barrier_k")
+            offered = spec.bounds_editable and not add_on
             assert (spec.exploration_bounds is not None) == offered, spec.name
         else:
             # Only the fixed SPB mass, whose typed value may then reach 100 mₑ of either sign.

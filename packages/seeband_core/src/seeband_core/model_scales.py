@@ -33,9 +33,17 @@ def default_start_value(spec: ParameterSpec) -> float:
     return scale_value(spec.value_range.default, spec.fit_scale)
 
 
-def default_start(fit_mode: FitMode) -> dict[str, float]:
-    """Return every parameter of a mode, as a `start` for a fit or `parameters` for a curve."""
-    return {spec.name: default_start_value(spec) for spec in fit_mode.parameters}
+def default_start(fit_mode: FitMode, scattering: str | None = None) -> dict[str, float]:
+    """Return every parameter of a mode, as a `start` for a fit or `parameters` for a curve.
+
+    A scattering law that brings parameters of its own, such as grain boundaries, adds them to
+    the base parameters, which keep their base defaults whether or not that law uses them.
+    """
+    specs = {spec.name: spec for spec in fit_mode.parameters}
+    if scattering is not None:
+        extra = fit_mode.parameters_for(scattering)
+        specs |= {spec.name: spec for spec in extra if spec.name not in specs}
+    return {name: default_start_value(spec) for name, spec in specs.items()}
 
 
 def control_value(spec: ParameterSpec, value: float) -> float:

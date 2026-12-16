@@ -607,7 +607,10 @@
                                     "acPh",
                                     "dis",
                                     "acPhDis",
-                                    "ionized"
+                                    "ionized",
+                                    "acPhGB",
+                                    "disGB",
+                                    "acPhDisGB"
                                   ],
                                   "value_range": {
                                     "minimum": -300.0,
@@ -648,7 +651,10 @@
                                     "acPh",
                                     "dis",
                                     "acPhDis",
-                                    "ionized"
+                                    "ionized",
+                                    "acPhGB",
+                                    "disGB",
+                                    "acPhDisGB"
                                   ],
                                   "value_range": {
                                     "minimum": -3000.0,
@@ -853,7 +859,10 @@
                                     "acPh",
                                     "dis",
                                     "acPhDis",
-                                    "ionized"
+                                    "ionized",
+                                    "acPhGB",
+                                    "disGB",
+                                    "acPhDisGB"
                                   ],
                                   "value_range": {
                                     "minimum": -300.0,
@@ -894,7 +903,10 @@
                                     "acPh",
                                     "dis",
                                     "acPhDis",
-                                    "ionized"
+                                    "ionized",
+                                    "acPhGB",
+                                    "disGB",
+                                    "acPhDisGB"
                                   ],
                                   "value_range": {
                                     "minimum": -3000.0,
@@ -938,7 +950,9 @@
                                   "scattering": [
                                     "acPh",
                                     "acPhDis",
-                                    "ionized"
+                                    "ionized",
+                                    "acPhGB",
+                                    "acPhDisGB"
                                   ],
                                   "value_range": {
                                     "minimum": 0.0,
@@ -980,7 +994,8 @@
                                   "unit": "dimensionless",
                                   "role": "fitted",
                                   "scattering": [
-                                    "acPhDis"
+                                    "acPhDis",
+                                    "acPhDisGB"
                                   ],
                                   "value_range": {
                                     "minimum": 0.0,
@@ -1018,7 +1033,8 @@
                                   "unit": "unknown",
                                   "role": "fitted",
                                   "scattering": [
-                                    "dis"
+                                    "dis",
+                                    "disGB"
                                   ],
                                   "value_range": {
                                     "minimum": 0.0,
@@ -1055,12 +1071,250 @@
                                   "held_by_default": false
                                 }
                               ],
-                              "parameter_overrides": {},
+                              "parameter_overrides": {
+                                "acPhGB": [
+                                  {
+                                    "name": "gb_ratio",
+                                    "meaning": "Grain-boundary ratio G = μ₀/μ_GB of band 1 at 300 K",
+                                    "unit": "dimensionless",
+                                    "role": "fitted",
+                                    "scattering": [
+                                      "acPhGB"
+                                    ],
+                                    "value_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000.0,
+                                      "step": 0.01,
+                                      "default": 1.0
+                                    },
+                                    "display_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000.0,
+                                      "step": 0.01,
+                                      "default": 1.0
+                                    },
+                                    "core_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000.0,
+                                      "step": 0.01,
+                                      "default": 1.0
+                                    },
+                                    "display_scale": 1.0,
+                                    "fit_scale": 1.0,
+                                    "display_unit": "dimensionless",
+                                    "display_factor": 1.0,
+                                    "fit_bounds": {
+                                      "lower": 0.001,
+                                      "upper": 1000.0
+                                    },
+                                    "bounds_editable": true,
+                                    "exploration_by_branch": false,
+                                    "held_by_default": false
+                                  },
+                                  {
+                                    "name": "gb_barrier_k",
+                                    "meaning": "Grain-boundary barrier E_b",
+                                    "unit": "K",
+                                    "role": "fitted",
+                                    "scattering": [
+                                      "acPhGB"
+                                    ],
+                                    "value_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 3500.0,
+                                      "step": 10.0,
+                                      "default": 500.0
+                                    },
+                                    "display_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 0.30160666417508125,
+                                      "step": 0.0008617333262145179,
+                                      "default": 0.04308666631072589
+                                    },
+                                    "core_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 3500.0,
+                                      "step": 10.0,
+                                      "default": 500.0
+                                    },
+                                    "display_scale": 1.0,
+                                    "fit_scale": 1.0,
+                                    "display_unit": "eV",
+                                    "display_factor": 8.617333262145179e-05,
+                                    "fit_bounds": {
+                                      "lower": 0.0,
+                                      "upper": 3500.0
+                                    },
+                                    "bounds_editable": true,
+                                    "exploration_by_branch": false,
+                                    "held_by_default": false
+                                  }
+                                ],
+                                "disGB": [
+                                  {
+                                    "name": "gb_ratio",
+                                    "meaning": "Grain-boundary ratio G = μ₀/μ_GB of band 1 at 300 K",
+                                    "unit": "dimensionless",
+                                    "role": "fitted",
+                                    "scattering": [
+                                      "disGB"
+                                    ],
+                                    "value_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000.0,
+                                      "step": 0.01,
+                                      "default": 1.0
+                                    },
+                                    "display_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000.0,
+                                      "step": 0.01,
+                                      "default": 1.0
+                                    },
+                                    "core_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000.0,
+                                      "step": 0.01,
+                                      "default": 1.0
+                                    },
+                                    "display_scale": 1.0,
+                                    "fit_scale": 1.0,
+                                    "display_unit": "dimensionless",
+                                    "display_factor": 1.0,
+                                    "fit_bounds": {
+                                      "lower": 0.001,
+                                      "upper": 1000.0
+                                    },
+                                    "bounds_editable": true,
+                                    "exploration_by_branch": false,
+                                    "held_by_default": false
+                                  },
+                                  {
+                                    "name": "gb_barrier_k",
+                                    "meaning": "Grain-boundary barrier E_b",
+                                    "unit": "K",
+                                    "role": "fitted",
+                                    "scattering": [
+                                      "disGB"
+                                    ],
+                                    "value_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 3500.0,
+                                      "step": 10.0,
+                                      "default": 500.0
+                                    },
+                                    "display_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 0.30160666417508125,
+                                      "step": 0.0008617333262145179,
+                                      "default": 0.04308666631072589
+                                    },
+                                    "core_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 3500.0,
+                                      "step": 10.0,
+                                      "default": 500.0
+                                    },
+                                    "display_scale": 1.0,
+                                    "fit_scale": 1.0,
+                                    "display_unit": "eV",
+                                    "display_factor": 8.617333262145179e-05,
+                                    "fit_bounds": {
+                                      "lower": 0.0,
+                                      "upper": 3500.0
+                                    },
+                                    "bounds_editable": true,
+                                    "exploration_by_branch": false,
+                                    "held_by_default": false
+                                  }
+                                ],
+                                "acPhDisGB": [
+                                  {
+                                    "name": "gb_ratio",
+                                    "meaning": "Grain-boundary ratio G = μ₀/μ_GB of band 1 at 300 K",
+                                    "unit": "dimensionless",
+                                    "role": "fitted",
+                                    "scattering": [
+                                      "acPhDisGB"
+                                    ],
+                                    "value_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000.0,
+                                      "step": 0.01,
+                                      "default": 1.0
+                                    },
+                                    "display_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000.0,
+                                      "step": 0.01,
+                                      "default": 1.0
+                                    },
+                                    "core_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000.0,
+                                      "step": 0.01,
+                                      "default": 1.0
+                                    },
+                                    "display_scale": 1.0,
+                                    "fit_scale": 1.0,
+                                    "display_unit": "dimensionless",
+                                    "display_factor": 1.0,
+                                    "fit_bounds": {
+                                      "lower": 0.001,
+                                      "upper": 1000.0
+                                    },
+                                    "bounds_editable": true,
+                                    "exploration_by_branch": false,
+                                    "held_by_default": false
+                                  },
+                                  {
+                                    "name": "gb_barrier_k",
+                                    "meaning": "Grain-boundary barrier E_b",
+                                    "unit": "K",
+                                    "role": "fitted",
+                                    "scattering": [
+                                      "acPhDisGB"
+                                    ],
+                                    "value_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 3500.0,
+                                      "step": 10.0,
+                                      "default": 500.0
+                                    },
+                                    "display_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 0.30160666417508125,
+                                      "step": 0.0008617333262145179,
+                                      "default": 0.04308666631072589
+                                    },
+                                    "core_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 3500.0,
+                                      "step": 10.0,
+                                      "default": 500.0
+                                    },
+                                    "display_scale": 1.0,
+                                    "fit_scale": 1.0,
+                                    "display_unit": "eV",
+                                    "display_factor": 8.617333262145179e-05,
+                                    "fit_bounds": {
+                                      "lower": 0.0,
+                                      "upper": 3500.0
+                                    },
+                                    "bounds_editable": true,
+                                    "exploration_by_branch": false,
+                                    "held_by_default": false
+                                  }
+                                ]
+                              },
                               "scattering": [
                                 "acPh",
                                 "dis",
                                 "acPhDis",
-                                "ionized"
+                                "ionized",
+                                "acPhGB",
+                                "disGB",
+                                "acPhDisGB"
                               ],
                               "default_scattering": "acPh",
                               "iterative": false,
@@ -1263,7 +1517,10 @@
                                     "acPh",
                                     "dis",
                                     "acPhDis",
-                                    "ionized"
+                                    "ionized",
+                                    "acPhGB",
+                                    "disGB",
+                                    "acPhDisGB"
                                   ],
                                   "value_range": {
                                     "minimum": -300.0,
@@ -1308,7 +1565,10 @@
                                     "acPh",
                                     "dis",
                                     "acPhDis",
-                                    "ionized"
+                                    "ionized",
+                                    "acPhGB",
+                                    "disGB",
+                                    "acPhDisGB"
                                   ],
                                   "value_range": {
                                     "minimum": -3000.0,
@@ -1352,7 +1612,9 @@
                                   "scattering": [
                                     "acPh",
                                     "acPhDis",
-                                    "ionized"
+                                    "ionized",
+                                    "acPhGB",
+                                    "acPhDisGB"
                                   ],
                                   "value_range": {
                                     "minimum": 0.0,
@@ -1394,7 +1656,8 @@
                                   "unit": "dimensionless",
                                   "role": "fitted",
                                   "scattering": [
-                                    "acPhDis"
+                                    "acPhDis",
+                                    "acPhDisGB"
                                   ],
                                   "value_range": {
                                     "minimum": 0.0,
@@ -1432,7 +1695,8 @@
                                   "unit": "unknown",
                                   "role": "fitted",
                                   "scattering": [
-                                    "dis"
+                                    "dis",
+                                    "disGB"
                                   ],
                                   "value_range": {
                                     "minimum": 0.0,
@@ -1469,12 +1733,250 @@
                                   "held_by_default": false
                                 }
                               ],
-                              "parameter_overrides": {},
+                              "parameter_overrides": {
+                                "acPhGB": [
+                                  {
+                                    "name": "gb_ratio",
+                                    "meaning": "Grain-boundary ratio G = μ₀/μ_GB of band 1 at 300 K",
+                                    "unit": "dimensionless",
+                                    "role": "fitted",
+                                    "scattering": [
+                                      "acPhGB"
+                                    ],
+                                    "value_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000.0,
+                                      "step": 0.01,
+                                      "default": 1.0
+                                    },
+                                    "display_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000.0,
+                                      "step": 0.01,
+                                      "default": 1.0
+                                    },
+                                    "core_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000.0,
+                                      "step": 0.01,
+                                      "default": 1.0
+                                    },
+                                    "display_scale": 1.0,
+                                    "fit_scale": 1.0,
+                                    "display_unit": "dimensionless",
+                                    "display_factor": 1.0,
+                                    "fit_bounds": {
+                                      "lower": 0.001,
+                                      "upper": 1000.0
+                                    },
+                                    "bounds_editable": true,
+                                    "exploration_by_branch": false,
+                                    "held_by_default": false
+                                  },
+                                  {
+                                    "name": "gb_barrier_k",
+                                    "meaning": "Grain-boundary barrier E_b",
+                                    "unit": "K",
+                                    "role": "fitted",
+                                    "scattering": [
+                                      "acPhGB"
+                                    ],
+                                    "value_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 3500.0,
+                                      "step": 10.0,
+                                      "default": 500.0
+                                    },
+                                    "display_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 0.30160666417508125,
+                                      "step": 0.0008617333262145179,
+                                      "default": 0.04308666631072589
+                                    },
+                                    "core_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 3500.0,
+                                      "step": 10.0,
+                                      "default": 500.0
+                                    },
+                                    "display_scale": 1.0,
+                                    "fit_scale": 1.0,
+                                    "display_unit": "eV",
+                                    "display_factor": 8.617333262145179e-05,
+                                    "fit_bounds": {
+                                      "lower": 0.0,
+                                      "upper": 3500.0
+                                    },
+                                    "bounds_editable": true,
+                                    "exploration_by_branch": false,
+                                    "held_by_default": false
+                                  }
+                                ],
+                                "disGB": [
+                                  {
+                                    "name": "gb_ratio",
+                                    "meaning": "Grain-boundary ratio G = μ₀/μ_GB of band 1 at 300 K",
+                                    "unit": "dimensionless",
+                                    "role": "fitted",
+                                    "scattering": [
+                                      "disGB"
+                                    ],
+                                    "value_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000.0,
+                                      "step": 0.01,
+                                      "default": 1.0
+                                    },
+                                    "display_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000.0,
+                                      "step": 0.01,
+                                      "default": 1.0
+                                    },
+                                    "core_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000.0,
+                                      "step": 0.01,
+                                      "default": 1.0
+                                    },
+                                    "display_scale": 1.0,
+                                    "fit_scale": 1.0,
+                                    "display_unit": "dimensionless",
+                                    "display_factor": 1.0,
+                                    "fit_bounds": {
+                                      "lower": 0.001,
+                                      "upper": 1000.0
+                                    },
+                                    "bounds_editable": true,
+                                    "exploration_by_branch": false,
+                                    "held_by_default": false
+                                  },
+                                  {
+                                    "name": "gb_barrier_k",
+                                    "meaning": "Grain-boundary barrier E_b",
+                                    "unit": "K",
+                                    "role": "fitted",
+                                    "scattering": [
+                                      "disGB"
+                                    ],
+                                    "value_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 3500.0,
+                                      "step": 10.0,
+                                      "default": 500.0
+                                    },
+                                    "display_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 0.30160666417508125,
+                                      "step": 0.0008617333262145179,
+                                      "default": 0.04308666631072589
+                                    },
+                                    "core_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 3500.0,
+                                      "step": 10.0,
+                                      "default": 500.0
+                                    },
+                                    "display_scale": 1.0,
+                                    "fit_scale": 1.0,
+                                    "display_unit": "eV",
+                                    "display_factor": 8.617333262145179e-05,
+                                    "fit_bounds": {
+                                      "lower": 0.0,
+                                      "upper": 3500.0
+                                    },
+                                    "bounds_editable": true,
+                                    "exploration_by_branch": false,
+                                    "held_by_default": false
+                                  }
+                                ],
+                                "acPhDisGB": [
+                                  {
+                                    "name": "gb_ratio",
+                                    "meaning": "Grain-boundary ratio G = μ₀/μ_GB of band 1 at 300 K",
+                                    "unit": "dimensionless",
+                                    "role": "fitted",
+                                    "scattering": [
+                                      "acPhDisGB"
+                                    ],
+                                    "value_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000.0,
+                                      "step": 0.01,
+                                      "default": 1.0
+                                    },
+                                    "display_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000.0,
+                                      "step": 0.01,
+                                      "default": 1.0
+                                    },
+                                    "core_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000.0,
+                                      "step": 0.01,
+                                      "default": 1.0
+                                    },
+                                    "display_scale": 1.0,
+                                    "fit_scale": 1.0,
+                                    "display_unit": "dimensionless",
+                                    "display_factor": 1.0,
+                                    "fit_bounds": {
+                                      "lower": 0.001,
+                                      "upper": 1000.0
+                                    },
+                                    "bounds_editable": true,
+                                    "exploration_by_branch": false,
+                                    "held_by_default": false
+                                  },
+                                  {
+                                    "name": "gb_barrier_k",
+                                    "meaning": "Grain-boundary barrier E_b",
+                                    "unit": "K",
+                                    "role": "fitted",
+                                    "scattering": [
+                                      "acPhDisGB"
+                                    ],
+                                    "value_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 3500.0,
+                                      "step": 10.0,
+                                      "default": 500.0
+                                    },
+                                    "display_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 0.30160666417508125,
+                                      "step": 0.0008617333262145179,
+                                      "default": 0.04308666631072589
+                                    },
+                                    "core_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 3500.0,
+                                      "step": 10.0,
+                                      "default": 500.0
+                                    },
+                                    "display_scale": 1.0,
+                                    "fit_scale": 1.0,
+                                    "display_unit": "eV",
+                                    "display_factor": 8.617333262145179e-05,
+                                    "fit_bounds": {
+                                      "lower": 0.0,
+                                      "upper": 3500.0
+                                    },
+                                    "bounds_editable": true,
+                                    "exploration_by_branch": false,
+                                    "held_by_default": false
+                                  }
+                                ]
+                              },
                               "scattering": [
                                 "acPh",
                                 "dis",
                                 "acPhDis",
-                                "ionized"
+                                "ionized",
+                                "acPhGB",
+                                "disGB",
+                                "acPhDisGB"
                               ],
                               "default_scattering": "acPh",
                               "iterative": false,
@@ -1722,7 +2224,10 @@
                                     "acPh",
                                     "dis",
                                     "acPhDis",
-                                    "ionized"
+                                    "ionized",
+                                    "acPhGB",
+                                    "disGB",
+                                    "acPhDisGB"
                                   ],
                                   "value_range": {
                                     "minimum": -300.0,
@@ -1767,7 +2272,10 @@
                                     "acPh",
                                     "dis",
                                     "acPhDis",
-                                    "ionized"
+                                    "ionized",
+                                    "acPhGB",
+                                    "disGB",
+                                    "acPhDisGB"
                                   ],
                                   "value_range": {
                                     "minimum": -3000.0,
@@ -1812,7 +2320,10 @@
                                     "acPh",
                                     "dis",
                                     "acPhDis",
-                                    "ionized"
+                                    "ionized",
+                                    "acPhGB",
+                                    "disGB",
+                                    "acPhDisGB"
                                   ],
                                   "value_range": {
                                     "minimum": -3000.0,
@@ -2056,7 +2567,10 @@
                                     "acPh",
                                     "dis",
                                     "acPhDis",
-                                    "ionized"
+                                    "ionized",
+                                    "acPhGB",
+                                    "disGB",
+                                    "acPhDisGB"
                                   ],
                                   "value_range": {
                                     "minimum": -300.0,
@@ -2101,7 +2615,10 @@
                                     "acPh",
                                     "dis",
                                     "acPhDis",
-                                    "ionized"
+                                    "ionized",
+                                    "acPhGB",
+                                    "disGB",
+                                    "acPhDisGB"
                                   ],
                                   "value_range": {
                                     "minimum": -3000.0,
@@ -2146,7 +2663,10 @@
                                     "acPh",
                                     "dis",
                                     "acPhDis",
-                                    "ionized"
+                                    "ionized",
+                                    "acPhGB",
+                                    "disGB",
+                                    "acPhDisGB"
                                   ],
                                   "value_range": {
                                     "minimum": -3000.0,
@@ -2190,7 +2710,9 @@
                                   "scattering": [
                                     "acPh",
                                     "acPhDis",
-                                    "ionized"
+                                    "ionized",
+                                    "acPhGB",
+                                    "acPhDisGB"
                                   ],
                                   "value_range": {
                                     "minimum": 0.0,
@@ -2234,7 +2756,9 @@
                                   "scattering": [
                                     "acPh",
                                     "acPhDis",
-                                    "ionized"
+                                    "ionized",
+                                    "acPhGB",
+                                    "acPhDisGB"
                                   ],
                                   "value_range": {
                                     "minimum": 90.0,
@@ -2276,7 +2800,8 @@
                                   "unit": "dimensionless",
                                   "role": "fitted",
                                   "scattering": [
-                                    "acPhDis"
+                                    "acPhDis",
+                                    "acPhDisGB"
                                   ],
                                   "value_range": {
                                     "minimum": 50.0,
@@ -2314,7 +2839,8 @@
                                   "unit": "dimensionless",
                                   "role": "fitted",
                                   "scattering": [
-                                    "acPhDis"
+                                    "acPhDis",
+                                    "acPhDisGB"
                                   ],
                                   "value_range": {
                                     "minimum": 50.0,
@@ -2352,7 +2878,8 @@
                                   "unit": "unknown",
                                   "role": "fitted",
                                   "scattering": [
-                                    "dis"
+                                    "dis",
+                                    "disGB"
                                   ],
                                   "value_range": {
                                     "minimum": 0.0,
@@ -2394,7 +2921,8 @@
                                   "unit": "dimensionless",
                                   "role": "fitted",
                                   "scattering": [
-                                    "dis"
+                                    "dis",
+                                    "disGB"
                                   ],
                                   "value_range": {
                                     "minimum": 50.0,
@@ -2682,7 +3210,10 @@
                                     "acPh",
                                     "dis",
                                     "acPhDis",
-                                    "ionized"
+                                    "ionized",
+                                    "acPhGB",
+                                    "disGB",
+                                    "acPhDisGB"
                                   ],
                                   "value_range": {
                                     "minimum": -300.0,
@@ -2727,7 +3258,10 @@
                                     "acPh",
                                     "dis",
                                     "acPhDis",
-                                    "ionized"
+                                    "ionized",
+                                    "acPhGB",
+                                    "disGB",
+                                    "acPhDisGB"
                                   ],
                                   "value_range": {
                                     "minimum": -3000.0,
@@ -2772,7 +3306,10 @@
                                     "acPh",
                                     "dis",
                                     "acPhDis",
-                                    "ionized"
+                                    "ionized",
+                                    "acPhGB",
+                                    "disGB",
+                                    "acPhDisGB"
                                   ],
                                   "value_range": {
                                     "minimum": -3000.0,
@@ -2816,7 +3353,9 @@
                                   "scattering": [
                                     "acPh",
                                     "acPhDis",
-                                    "ionized"
+                                    "ionized",
+                                    "acPhGB",
+                                    "acPhDisGB"
                                   ],
                                   "value_range": {
                                     "minimum": 0.0,
@@ -2860,7 +3399,9 @@
                                   "scattering": [
                                     "acPh",
                                     "acPhDis",
-                                    "ionized"
+                                    "ionized",
+                                    "acPhGB",
+                                    "acPhDisGB"
                                   ],
                                   "value_range": {
                                     "minimum": 90.0,
@@ -2902,7 +3443,8 @@
                                   "unit": "dimensionless",
                                   "role": "fitted",
                                   "scattering": [
-                                    "acPhDis"
+                                    "acPhDis",
+                                    "acPhDisGB"
                                   ],
                                   "value_range": {
                                     "minimum": 50.0,
@@ -2940,7 +3482,8 @@
                                   "unit": "dimensionless",
                                   "role": "fitted",
                                   "scattering": [
-                                    "acPhDis"
+                                    "acPhDis",
+                                    "acPhDisGB"
                                   ],
                                   "value_range": {
                                     "minimum": 50.0,
@@ -2978,7 +3521,8 @@
                                   "unit": "unknown",
                                   "role": "fitted",
                                   "scattering": [
-                                    "dis"
+                                    "dis",
+                                    "disGB"
                                   ],
                                   "value_range": {
                                     "minimum": 0.0,
@@ -3020,7 +3564,8 @@
                                   "unit": "dimensionless",
                                   "role": "fitted",
                                   "scattering": [
-                                    "dis"
+                                    "dis",
+                                    "disGB"
                                   ],
                                   "value_range": {
                                     "minimum": 50.0,
@@ -3065,7 +3610,10 @@
                                     "acPh",
                                     "dis",
                                     "acPhDis",
-                                    "ionized"
+                                    "ionized",
+                                    "acPhGB",
+                                    "disGB",
+                                    "acPhDisGB"
                                   ],
                                   "value_range": {
                                     "minimum": 10.0,
@@ -5247,7 +5795,9 @@
                                   "scattering": [
                                     "acPh",
                                     "acPhDis",
-                                    "ionized"
+                                    "ionized",
+                                    "acPhGB",
+                                    "acPhDisGB"
                                   ],
                                   "value_range": {
                                     "minimum": 1000.0,
@@ -5285,7 +5835,8 @@
                                   "unit": "S/(m K)",
                                   "role": "fitted",
                                   "scattering": [
-                                    "dis"
+                                    "dis",
+                                    "disGB"
                                   ],
                                   "value_range": {
                                     "minimum": 1.0,
@@ -5323,7 +5874,8 @@
                                   "unit": "dimensionless",
                                   "role": "fitted",
                                   "scattering": [
-                                    "acPhDis"
+                                    "acPhDis",
+                                    "acPhDisGB"
                                   ],
                                   "value_range": {
                                     "minimum": 0.0,
@@ -5361,7 +5913,8 @@
                                   "unit": "dimensionless",
                                   "role": "fitted",
                                   "scattering": [
-                                    "acPhDis"
+                                    "acPhDis",
+                                    "acPhDisGB"
                                   ],
                                   "value_range": {
                                     "minimum": 0.0,
@@ -5399,7 +5952,8 @@
                                   "unit": "dimensionless",
                                   "role": "fitted",
                                   "scattering": [
-                                    "acPhDis"
+                                    "acPhDis",
+                                    "acPhDisGB"
                                   ],
                                   "value_range": {
                                     "minimum": 0.0,
@@ -5506,13 +6060,250 @@
                                     "exploration_by_branch": false,
                                     "held_by_default": false
                                   }
+                                ],
+                                "acPhGB": [
+                                  {
+                                    "name": "gb_ratio",
+                                    "meaning": "Grain-boundary ratio G = μ₀/μ_GB of band 1 at 300 K",
+                                    "unit": "dimensionless",
+                                    "role": "fitted",
+                                    "scattering": [
+                                      "acPhGB"
+                                    ],
+                                    "value_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000.0,
+                                      "step": 0.01,
+                                      "default": 1.0
+                                    },
+                                    "display_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000.0,
+                                      "step": 0.01,
+                                      "default": 1.0
+                                    },
+                                    "core_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000.0,
+                                      "step": 0.01,
+                                      "default": 1.0
+                                    },
+                                    "display_scale": 1.0,
+                                    "fit_scale": 1.0,
+                                    "display_unit": "dimensionless",
+                                    "display_factor": 1.0,
+                                    "fit_bounds": {
+                                      "lower": 0.001,
+                                      "upper": 1000.0
+                                    },
+                                    "bounds_editable": true,
+                                    "exploration_by_branch": false,
+                                    "held_by_default": false
+                                  },
+                                  {
+                                    "name": "gb_barrier_k",
+                                    "meaning": "Grain-boundary barrier E_b",
+                                    "unit": "K",
+                                    "role": "fitted",
+                                    "scattering": [
+                                      "acPhGB"
+                                    ],
+                                    "value_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 3500.0,
+                                      "step": 10.0,
+                                      "default": 500.0
+                                    },
+                                    "display_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 0.30160666417508125,
+                                      "step": 0.0008617333262145179,
+                                      "default": 0.04308666631072589
+                                    },
+                                    "core_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 3500.0,
+                                      "step": 10.0,
+                                      "default": 500.0
+                                    },
+                                    "display_scale": 1.0,
+                                    "fit_scale": 1.0,
+                                    "display_unit": "eV",
+                                    "display_factor": 8.617333262145179e-05,
+                                    "fit_bounds": {
+                                      "lower": 0.0,
+                                      "upper": 3500.0
+                                    },
+                                    "bounds_editable": true,
+                                    "exploration_by_branch": false,
+                                    "held_by_default": false
+                                  }
+                                ],
+                                "disGB": [
+                                  {
+                                    "name": "gb_ratio",
+                                    "meaning": "Grain-boundary ratio G = μ₀/μ_GB of band 1 at 300 K",
+                                    "unit": "dimensionless",
+                                    "role": "fitted",
+                                    "scattering": [
+                                      "disGB"
+                                    ],
+                                    "value_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000.0,
+                                      "step": 0.01,
+                                      "default": 1.0
+                                    },
+                                    "display_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000.0,
+                                      "step": 0.01,
+                                      "default": 1.0
+                                    },
+                                    "core_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000.0,
+                                      "step": 0.01,
+                                      "default": 1.0
+                                    },
+                                    "display_scale": 1.0,
+                                    "fit_scale": 1.0,
+                                    "display_unit": "dimensionless",
+                                    "display_factor": 1.0,
+                                    "fit_bounds": {
+                                      "lower": 0.001,
+                                      "upper": 1000.0
+                                    },
+                                    "bounds_editable": true,
+                                    "exploration_by_branch": false,
+                                    "held_by_default": false
+                                  },
+                                  {
+                                    "name": "gb_barrier_k",
+                                    "meaning": "Grain-boundary barrier E_b",
+                                    "unit": "K",
+                                    "role": "fitted",
+                                    "scattering": [
+                                      "disGB"
+                                    ],
+                                    "value_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 3500.0,
+                                      "step": 10.0,
+                                      "default": 500.0
+                                    },
+                                    "display_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 0.30160666417508125,
+                                      "step": 0.0008617333262145179,
+                                      "default": 0.04308666631072589
+                                    },
+                                    "core_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 3500.0,
+                                      "step": 10.0,
+                                      "default": 500.0
+                                    },
+                                    "display_scale": 1.0,
+                                    "fit_scale": 1.0,
+                                    "display_unit": "eV",
+                                    "display_factor": 8.617333262145179e-05,
+                                    "fit_bounds": {
+                                      "lower": 0.0,
+                                      "upper": 3500.0
+                                    },
+                                    "bounds_editable": true,
+                                    "exploration_by_branch": false,
+                                    "held_by_default": false
+                                  }
+                                ],
+                                "acPhDisGB": [
+                                  {
+                                    "name": "gb_ratio",
+                                    "meaning": "Grain-boundary ratio G = μ₀/μ_GB of band 1 at 300 K",
+                                    "unit": "dimensionless",
+                                    "role": "fitted",
+                                    "scattering": [
+                                      "acPhDisGB"
+                                    ],
+                                    "value_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000.0,
+                                      "step": 0.01,
+                                      "default": 1.0
+                                    },
+                                    "display_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000.0,
+                                      "step": 0.01,
+                                      "default": 1.0
+                                    },
+                                    "core_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000.0,
+                                      "step": 0.01,
+                                      "default": 1.0
+                                    },
+                                    "display_scale": 1.0,
+                                    "fit_scale": 1.0,
+                                    "display_unit": "dimensionless",
+                                    "display_factor": 1.0,
+                                    "fit_bounds": {
+                                      "lower": 0.001,
+                                      "upper": 1000.0
+                                    },
+                                    "bounds_editable": true,
+                                    "exploration_by_branch": false,
+                                    "held_by_default": false
+                                  },
+                                  {
+                                    "name": "gb_barrier_k",
+                                    "meaning": "Grain-boundary barrier E_b",
+                                    "unit": "K",
+                                    "role": "fitted",
+                                    "scattering": [
+                                      "acPhDisGB"
+                                    ],
+                                    "value_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 3500.0,
+                                      "step": 10.0,
+                                      "default": 500.0
+                                    },
+                                    "display_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 0.30160666417508125,
+                                      "step": 0.0008617333262145179,
+                                      "default": 0.04308666631072589
+                                    },
+                                    "core_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 3500.0,
+                                      "step": 10.0,
+                                      "default": 500.0
+                                    },
+                                    "display_scale": 1.0,
+                                    "fit_scale": 1.0,
+                                    "display_unit": "eV",
+                                    "display_factor": 8.617333262145179e-05,
+                                    "fit_bounds": {
+                                      "lower": 0.0,
+                                      "upper": 3500.0
+                                    },
+                                    "bounds_editable": true,
+                                    "exploration_by_branch": false,
+                                    "held_by_default": false
+                                  }
                                 ]
                               },
                               "scattering": [
                                 "acPh",
                                 "dis",
                                 "acPhDis",
-                                "ionized"
+                                "ionized",
+                                "acPhGB",
+                                "disGB",
+                                "acPhDisGB"
                               ],
                               "default_scattering": "acPh",
                               "iterative": false,
@@ -5985,7 +6776,9 @@
                                   "scattering": [
                                     "acPh",
                                     "acPhDis",
-                                    "ionized"
+                                    "ionized",
+                                    "acPhGB",
+                                    "acPhDisGB"
                                   ],
                                   "value_range": {
                                     "minimum": 1000.0,
@@ -6023,7 +6816,8 @@
                                   "unit": "S/(m K)",
                                   "role": "fitted",
                                   "scattering": [
-                                    "dis"
+                                    "dis",
+                                    "disGB"
                                   ],
                                   "value_range": {
                                     "minimum": 1.0,
@@ -6061,7 +6855,8 @@
                                   "unit": "dimensionless",
                                   "role": "fitted",
                                   "scattering": [
-                                    "acPhDis"
+                                    "acPhDis",
+                                    "acPhDisGB"
                                   ],
                                   "value_range": {
                                     "minimum": 0.0,
@@ -6099,7 +6894,8 @@
                                   "unit": "dimensionless",
                                   "role": "fitted",
                                   "scattering": [
-                                    "acPhDis"
+                                    "acPhDis",
+                                    "acPhDisGB"
                                   ],
                                   "value_range": {
                                     "minimum": 0.0,
@@ -6137,7 +6933,8 @@
                                   "unit": "dimensionless",
                                   "role": "fitted",
                                   "scattering": [
-                                    "acPhDis"
+                                    "acPhDis",
+                                    "acPhDisGB"
                                   ],
                                   "value_range": {
                                     "minimum": 0.0,
@@ -6244,13 +7041,250 @@
                                     "exploration_by_branch": false,
                                     "held_by_default": false
                                   }
+                                ],
+                                "acPhGB": [
+                                  {
+                                    "name": "gb_ratio",
+                                    "meaning": "Grain-boundary ratio G = μ₀/μ_GB of band 1 at 300 K",
+                                    "unit": "dimensionless",
+                                    "role": "fitted",
+                                    "scattering": [
+                                      "acPhGB"
+                                    ],
+                                    "value_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000.0,
+                                      "step": 0.01,
+                                      "default": 1.0
+                                    },
+                                    "display_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000.0,
+                                      "step": 0.01,
+                                      "default": 1.0
+                                    },
+                                    "core_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000.0,
+                                      "step": 0.01,
+                                      "default": 1.0
+                                    },
+                                    "display_scale": 1.0,
+                                    "fit_scale": 1.0,
+                                    "display_unit": "dimensionless",
+                                    "display_factor": 1.0,
+                                    "fit_bounds": {
+                                      "lower": 0.001,
+                                      "upper": 1000.0
+                                    },
+                                    "bounds_editable": true,
+                                    "exploration_by_branch": false,
+                                    "held_by_default": false
+                                  },
+                                  {
+                                    "name": "gb_barrier_k",
+                                    "meaning": "Grain-boundary barrier E_b",
+                                    "unit": "K",
+                                    "role": "fitted",
+                                    "scattering": [
+                                      "acPhGB"
+                                    ],
+                                    "value_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 3500.0,
+                                      "step": 10.0,
+                                      "default": 500.0
+                                    },
+                                    "display_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 0.30160666417508125,
+                                      "step": 0.0008617333262145179,
+                                      "default": 0.04308666631072589
+                                    },
+                                    "core_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 3500.0,
+                                      "step": 10.0,
+                                      "default": 500.0
+                                    },
+                                    "display_scale": 1.0,
+                                    "fit_scale": 1.0,
+                                    "display_unit": "eV",
+                                    "display_factor": 8.617333262145179e-05,
+                                    "fit_bounds": {
+                                      "lower": 0.0,
+                                      "upper": 3500.0
+                                    },
+                                    "bounds_editable": true,
+                                    "exploration_by_branch": false,
+                                    "held_by_default": false
+                                  }
+                                ],
+                                "disGB": [
+                                  {
+                                    "name": "gb_ratio",
+                                    "meaning": "Grain-boundary ratio G = μ₀/μ_GB of band 1 at 300 K",
+                                    "unit": "dimensionless",
+                                    "role": "fitted",
+                                    "scattering": [
+                                      "disGB"
+                                    ],
+                                    "value_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000.0,
+                                      "step": 0.01,
+                                      "default": 1.0
+                                    },
+                                    "display_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000.0,
+                                      "step": 0.01,
+                                      "default": 1.0
+                                    },
+                                    "core_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000.0,
+                                      "step": 0.01,
+                                      "default": 1.0
+                                    },
+                                    "display_scale": 1.0,
+                                    "fit_scale": 1.0,
+                                    "display_unit": "dimensionless",
+                                    "display_factor": 1.0,
+                                    "fit_bounds": {
+                                      "lower": 0.001,
+                                      "upper": 1000.0
+                                    },
+                                    "bounds_editable": true,
+                                    "exploration_by_branch": false,
+                                    "held_by_default": false
+                                  },
+                                  {
+                                    "name": "gb_barrier_k",
+                                    "meaning": "Grain-boundary barrier E_b",
+                                    "unit": "K",
+                                    "role": "fitted",
+                                    "scattering": [
+                                      "disGB"
+                                    ],
+                                    "value_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 3500.0,
+                                      "step": 10.0,
+                                      "default": 500.0
+                                    },
+                                    "display_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 0.30160666417508125,
+                                      "step": 0.0008617333262145179,
+                                      "default": 0.04308666631072589
+                                    },
+                                    "core_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 3500.0,
+                                      "step": 10.0,
+                                      "default": 500.0
+                                    },
+                                    "display_scale": 1.0,
+                                    "fit_scale": 1.0,
+                                    "display_unit": "eV",
+                                    "display_factor": 8.617333262145179e-05,
+                                    "fit_bounds": {
+                                      "lower": 0.0,
+                                      "upper": 3500.0
+                                    },
+                                    "bounds_editable": true,
+                                    "exploration_by_branch": false,
+                                    "held_by_default": false
+                                  }
+                                ],
+                                "acPhDisGB": [
+                                  {
+                                    "name": "gb_ratio",
+                                    "meaning": "Grain-boundary ratio G = μ₀/μ_GB of band 1 at 300 K",
+                                    "unit": "dimensionless",
+                                    "role": "fitted",
+                                    "scattering": [
+                                      "acPhDisGB"
+                                    ],
+                                    "value_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000.0,
+                                      "step": 0.01,
+                                      "default": 1.0
+                                    },
+                                    "display_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000.0,
+                                      "step": 0.01,
+                                      "default": 1.0
+                                    },
+                                    "core_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000.0,
+                                      "step": 0.01,
+                                      "default": 1.0
+                                    },
+                                    "display_scale": 1.0,
+                                    "fit_scale": 1.0,
+                                    "display_unit": "dimensionless",
+                                    "display_factor": 1.0,
+                                    "fit_bounds": {
+                                      "lower": 0.001,
+                                      "upper": 1000.0
+                                    },
+                                    "bounds_editable": true,
+                                    "exploration_by_branch": false,
+                                    "held_by_default": false
+                                  },
+                                  {
+                                    "name": "gb_barrier_k",
+                                    "meaning": "Grain-boundary barrier E_b",
+                                    "unit": "K",
+                                    "role": "fitted",
+                                    "scattering": [
+                                      "acPhDisGB"
+                                    ],
+                                    "value_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 3500.0,
+                                      "step": 10.0,
+                                      "default": 500.0
+                                    },
+                                    "display_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 0.30160666417508125,
+                                      "step": 0.0008617333262145179,
+                                      "default": 0.04308666631072589
+                                    },
+                                    "core_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 3500.0,
+                                      "step": 10.0,
+                                      "default": 500.0
+                                    },
+                                    "display_scale": 1.0,
+                                    "fit_scale": 1.0,
+                                    "display_unit": "eV",
+                                    "display_factor": 8.617333262145179e-05,
+                                    "fit_bounds": {
+                                      "lower": 0.0,
+                                      "upper": 3500.0
+                                    },
+                                    "bounds_editable": true,
+                                    "exploration_by_branch": false,
+                                    "held_by_default": false
+                                  }
                                 ]
                               },
                               "scattering": [
                                 "acPh",
                                 "dis",
                                 "acPhDis",
-                                "ionized"
+                                "ionized",
+                                "acPhGB",
+                                "disGB",
+                                "acPhDisGB"
                               ],
                               "default_scattering": "acPh",
                               "iterative": false,
@@ -7139,9 +8173,89 @@
                                   "held_by_default": false
                                 }
                               ],
-                              "parameter_overrides": {},
+                              "parameter_overrides": {
+                                "acPhGB": [
+                                  {
+                                    "name": "gb_ratio",
+                                    "meaning": "Grain-boundary ratio G = μ₀/μ_GB of band 1 at 300 K",
+                                    "unit": "dimensionless",
+                                    "role": "fitted",
+                                    "scattering": [
+                                      "acPhGB"
+                                    ],
+                                    "value_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000.0,
+                                      "step": 0.01,
+                                      "default": 1.0
+                                    },
+                                    "display_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000.0,
+                                      "step": 0.01,
+                                      "default": 1.0
+                                    },
+                                    "core_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000.0,
+                                      "step": 0.01,
+                                      "default": 1.0
+                                    },
+                                    "display_scale": 1.0,
+                                    "fit_scale": 1.0,
+                                    "display_unit": "dimensionless",
+                                    "display_factor": 1.0,
+                                    "fit_bounds": {
+                                      "lower": 0.001,
+                                      "upper": 1000.0
+                                    },
+                                    "bounds_editable": true,
+                                    "exploration_by_branch": false,
+                                    "held_by_default": false
+                                  },
+                                  {
+                                    "name": "gb_barrier_k",
+                                    "meaning": "Grain-boundary barrier E_b",
+                                    "unit": "K",
+                                    "role": "fitted",
+                                    "scattering": [
+                                      "acPhGB"
+                                    ],
+                                    "value_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 3500.0,
+                                      "step": 10.0,
+                                      "default": 500.0
+                                    },
+                                    "display_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 0.30160666417508125,
+                                      "step": 0.0008617333262145179,
+                                      "default": 0.04308666631072589
+                                    },
+                                    "core_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 3500.0,
+                                      "step": 10.0,
+                                      "default": 500.0
+                                    },
+                                    "display_scale": 1.0,
+                                    "fit_scale": 1.0,
+                                    "display_unit": "eV",
+                                    "display_factor": 8.617333262145179e-05,
+                                    "fit_bounds": {
+                                      "lower": 0.0,
+                                      "upper": 3500.0
+                                    },
+                                    "bounds_editable": true,
+                                    "exploration_by_branch": false,
+                                    "held_by_default": false
+                                  }
+                                ]
+                              },
                               "scattering": [
-                                "acPh"
+                                "acPh",
+                                "acPhGB"
                               ],
                               "default_scattering": "acPh",
                               "iterative": false,
@@ -7635,9 +8749,89 @@
                                   "held_by_default": false
                                 }
                               ],
-                              "parameter_overrides": {},
+                              "parameter_overrides": {
+                                "acPhGB": [
+                                  {
+                                    "name": "gb_ratio",
+                                    "meaning": "Grain-boundary ratio G = μ₀/μ_GB of band 1 at 300 K",
+                                    "unit": "dimensionless",
+                                    "role": "fitted",
+                                    "scattering": [
+                                      "acPhGB"
+                                    ],
+                                    "value_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000.0,
+                                      "step": 0.01,
+                                      "default": 1.0
+                                    },
+                                    "display_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000.0,
+                                      "step": 0.01,
+                                      "default": 1.0
+                                    },
+                                    "core_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000.0,
+                                      "step": 0.01,
+                                      "default": 1.0
+                                    },
+                                    "display_scale": 1.0,
+                                    "fit_scale": 1.0,
+                                    "display_unit": "dimensionless",
+                                    "display_factor": 1.0,
+                                    "fit_bounds": {
+                                      "lower": 0.001,
+                                      "upper": 1000.0
+                                    },
+                                    "bounds_editable": true,
+                                    "exploration_by_branch": false,
+                                    "held_by_default": false
+                                  },
+                                  {
+                                    "name": "gb_barrier_k",
+                                    "meaning": "Grain-boundary barrier E_b",
+                                    "unit": "K",
+                                    "role": "fitted",
+                                    "scattering": [
+                                      "acPhGB"
+                                    ],
+                                    "value_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 3500.0,
+                                      "step": 10.0,
+                                      "default": 500.0
+                                    },
+                                    "display_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 0.30160666417508125,
+                                      "step": 0.0008617333262145179,
+                                      "default": 0.04308666631072589
+                                    },
+                                    "core_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 3500.0,
+                                      "step": 10.0,
+                                      "default": 500.0
+                                    },
+                                    "display_scale": 1.0,
+                                    "fit_scale": 1.0,
+                                    "display_unit": "eV",
+                                    "display_factor": 8.617333262145179e-05,
+                                    "fit_bounds": {
+                                      "lower": 0.0,
+                                      "upper": 3500.0
+                                    },
+                                    "bounds_editable": true,
+                                    "exploration_by_branch": false,
+                                    "held_by_default": false
+                                  }
+                                ]
+                              },
                               "scattering": [
-                                "acPh"
+                                "acPh",
+                                "acPhGB"
                               ],
                               "default_scattering": "acPh",
                               "iterative": false,
@@ -7919,7 +9113,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "example": "\"e31fb58ed73c152e100910acde274d8f\""
+                "example": "\"dc57e338d5216cf92404374ca2d3bf08\""
               }
             }
           },
