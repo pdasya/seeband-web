@@ -207,6 +207,15 @@ export function exportHeader(context: ExportContext): string[] {
           ),
         ]),
     ...(context.fit.status === "done" &&
+    context.fit.result.diagnostics?.engine?.nested != null
+      ? [
+          fitText.algorithm.bandsFromGrid(
+            context.fit.result.diagnostics.engine.nested.points,
+            context.fit.result.diagnostics.engine.nested.band_2_kept,
+          ),
+        ]
+      : []),
+    ...(context.fit.status === "done" &&
     context.fit.result.diagnostics?.engine?.band_parameters_from === "seebeck"
       ? [
           fitText.algorithm.bandsFromSeebeck(

@@ -831,6 +831,8 @@ export const STRINGS = {
     algorithm: {
       unknown: "Unknown",
       provenance: (algorithm: string) => `Fitting method: ${algorithm}`,
+      bandsFromGrid: (points: number, kept: boolean) =>
+        `Band 2 chosen on a grid of ${String(points)} offsets and mass ratios by the χ² of S and R_H; ${kept ? "kept" : "not needed"}`,
       bandsFromSeebeck: (names: string) =>
         `Two steps: ${names === "" ? "band parameters" : names} from S alone, assuming every band scatters alike (ionized impurities and held weights: as started or held), then the other parameters with those held`,
     },
@@ -1045,6 +1047,8 @@ export const STRINGS = {
     stop: "Stop",
     queued: "waiting in the queue",
     atIteration: (iteration: number) => `iteration ${String(iteration)}`,
+    gridPoint: (point: number, offset: string, ratio: string) =>
+      `grid ${String(point)} · Δ ${offset} eV · m₂/m₁ ${ratio}`,
     stoppedAt: (iteration: number) => `at iteration ${String(iteration)}`,
     trend: {
       label: (stage: string) => `χ² by iteration, log scale; now ${stage}`,
@@ -1620,6 +1624,7 @@ export const STRINGS = {
       chi2Above:
         "Well above 1: the residuals are larger than the stated errors, so the model or those errors do not describe these data.",
       span: (low: string, high: string) => `${low} to ${high}`,
+      gridRange: (low: string, high: string) => `${low} … ${high} (grid)`,
       plusMinus: (error: string) => `± ${error}`,
       atMost: (value: string) => `≤ ${value}`,
       atLeast: (value: string) => `≥ ${value}`,
@@ -1660,6 +1665,10 @@ export const STRINGS = {
       notRefinedNote:
         "A solution that is not refined was found by the first pass and checked on every point. Refining it could only lower its χ².",
       search: "Search",
+      searchGrid: (points: number, refined: number, elapsed: string) =>
+        `Grid of ${String(points)} band 2 layouts, ${String(refined)} best refined, ${elapsed} s`,
+      noneGrid:
+        "Other band 2 layouts with a χ² as good are the ± range of Δ and m₂/m₁.",
       searchText: (
         refined: number,
         requested: number,
@@ -1695,6 +1704,18 @@ export const STRINGS = {
       fromNumerical: "Numerical estimate from S(T)",
       fromValues: "The values on the fit screen",
       stage: (symbol: string) => `Fit to ${symbol}`,
+      nestedFar: "Band 2 far away",
+      nestedFarText: "One band fitted alone",
+      nestedGrid: (points: number) =>
+        `Grid of ${String(points)} band 2 layouts`,
+      nestedGridText:
+        "Δ and m₂/m₁ held at each, the rest fitted from S, then ρ and R_H",
+      nestedRefined: (count: number) =>
+        `${String(count)} best ${count === 1 ? "minimum" : "minima"} refined`,
+      nestedRefinedText: "Δ and m₂/m₁ free between grid neighbours",
+      nestedChosen: (symbols: string) => `Chosen by χ² of ${symbols}`,
+      nestedKept: "Band 2 lowers it enough to be kept",
+      nestedNotNeeded: "Band 2 not needed: it does not lower it enough",
       finds: (symbols: string) => `Finds ${symbols}`,
       joint: (symbols: string) => `Fit to ${symbols} together`,
       search: (starts: number) =>

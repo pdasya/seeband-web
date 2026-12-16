@@ -213,10 +213,23 @@ export function fitRequest(
         : {}),
       // As desktop SeeBand: S alone sets the bands, the other quantities the scattering.
       ...(bandsFromSeebeck(selection, mode.id)
-        ? { band_parameters_from: "seebeck" as const }
+        ? { band_parameters_from: bandParametersFrom(selection) }
         : {}),
     },
   };
+}
+
+/**
+ * Explicit DPB chooses band 2 on a grid of offsets and mass ratios, by the χ² of S (and R_H), and
+ * every other model takes its band parameters from S alone (project owner, 2026-12-16).
+ */
+export function bandParametersFrom(
+  selection: Pick<Selection, "model" | "parameterization">,
+): "nested" | "seebeck" {
+  return selection.model === "dpb" &&
+    selection.parameterization === "explicit_fermi_v1"
+    ? "nested"
+    : "seebeck";
 }
 
 /**

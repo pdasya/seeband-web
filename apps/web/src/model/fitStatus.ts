@@ -1,3 +1,5 @@
+import { formatNumber } from "@/lib/numbers";
+import { BOLTZMANN_EV_PER_K } from "@/model/chartTabs";
 import { carrierValidationMessage } from "@/model/explicitDpb";
 import type { FitBlocker } from "@/model/fitRequest";
 import { parameterSymbol } from "@/model/parameters";
@@ -10,6 +12,27 @@ const { fit: text, data: dataText } = STRINGS;
 export interface FitBadge {
   status: FitStatus;
   detail?: string;
+}
+
+/** A nested DPB fit's grid point, from its last iteration: its number, Δ in eV and m₂/m₁. */
+function gridPoint(
+  fit: Extract<FitState, { status: "running" }>,
+): string | null {
+  const offset = fit.lastParameters?.band_offset_k;
+  const ratio = fit.lastParameters?.mass_ratio;
+  if (
+    fit.lastStart?.startsWith("grid ") !== true ||
+    fit.iteration === null ||
+    typeof offset !== "number" ||
+    typeof ratio !== "number"
+  ) {
+    return null;
+  }
+  return text.gridPoint(
+    fit.iteration,
+    formatNumber(Number((offset * BOLTZMANN_EV_PER_K).toPrecision(2))),
+    formatNumber(Number(ratio.toPrecision(2))),
+  );
 }
 
 function atIteration(iterative: boolean, iteration: number | null) {
@@ -27,6 +50,10 @@ export function fitBadge(fit: FitState, iterative: boolean): FitBadge | null {
       return { status: "running", detail: text.queued };
     case "running": {
       const iteration = atIteration(iterative, fit.iteration);
+      const grid = gridPoint(fit);
+      if (grid !== null) {
+        return { status: "running", detail: grid };
+      }
       return iteration === null
         ? { status: "running" }
         : { status: "running", detail: text.atIteration(iteration) };

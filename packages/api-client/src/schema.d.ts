@@ -810,6 +810,9 @@ export interface components {
          *     parameter in `varies_between_minima`, the range over the best and the alternatives, in place of
          *     its standard error, which `parameter_errors` then leaves out. `profiles` gives, for each band
          *     offset that is not fully identified, the range of values the data allow (`ProfileRange`).
+         *     `band_parameters_from` "nested" says a nested DPB fit chose band 2 on a grid (`nested`); the
+         *     rest of the report is the chosen two-step fit's, as for "seebeck", with the grid's parameters
+         *     in `conditional_on`.
          *     `band_parameters_from` "seebeck" says the band parameters came from S, in a two-step fit: an
          *     S step (band parameters free, every band scattering alike) and then a step on all of the
          *     mode's quantities (the others free, the band parameters held). `seebeck_step` is the S step's
@@ -908,6 +911,7 @@ export interface components {
              * @default []
              */
             conditional_on?: string[];
+            nested?: components["schemas"]["NestedGrid"] | null;
         };
         /**
          * ErrorDetail
@@ -2091,6 +2095,48 @@ export interface components {
             /** Models */
             models: components["schemas"]["ModelResponse"][];
             energy_display: components["schemas"]["EnergyDisplayResponse"];
+        };
+        /**
+         * NestedGrid
+         * @description How a nested explicit DPB fit (`band_parameters_from` "nested") chose band 2.
+         *
+         *     `points` grid layouts of band 2's offset and mass ratio were fitted in two steps, over
+         *     `searched` (offset in K, ratio) per parameter, and `refined` of the best grid valleys were
+         *     refined between their grid neighbours. `chi2_far` is the χ² of S (+ R_H) of the fit with band 2
+         *     far away, and `chi2_chosen` that of the choice; band 2 is kept (`band_2_kept`) when it lowers
+         *     that χ² by more than `chi2_threshold` (3 ln N). `window` gives, for each grid parameter of a
+         *     kept band 2, the range of grid values (and of the choice) whose χ² is within the window of the
+         *     choice; empty when band 2 is not kept. `elapsed_s` is the whole fit's time.
+         */
+        NestedGrid: {
+            /** Points */
+            points: number;
+            /** Refined */
+            refined: number;
+            /** Band 2 Kept */
+            band_2_kept: boolean;
+            /** Chi2 Far */
+            chi2_far: number;
+            /** Chi2 Chosen */
+            chi2_chosen: number;
+            /** Chi2 Threshold */
+            chi2_threshold: number;
+            /** Searched */
+            searched: {
+                [key: string]: [
+                    number,
+                    number
+                ];
+            };
+            /** Window */
+            window: {
+                [key: string]: [
+                    number,
+                    number
+                ];
+            };
+            /** Elapsed S */
+            elapsed_s: number;
         };
         /**
          * NetRange

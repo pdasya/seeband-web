@@ -229,6 +229,8 @@ export type FitState =
       lastParameters: IterationParameters | null;
       /** The engine's iterations so far; absent for a method that sends no χ². */
       trace?: readonly IterationPoint[];
+      /** The start the last iteration named, such as a nested fit's grid point. */
+      lastStart?: string | null;
     }
   | {
       status: "stopped";
@@ -664,6 +666,7 @@ function afterEvent(fit: FitState, event: FitEvent): FitState {
         status: "running",
         iteration: event.iteration,
         lastParameters: event.parameters,
+        ...(event.start == null ? {} : { lastStart: event.start }),
         ...(trace === undefined ? {} : { trace }),
       };
     }

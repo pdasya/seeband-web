@@ -75,6 +75,15 @@ def test_the_grid_finds_the_gap_of_a_known_answer():
     # The grid holds the offset at each point; the answer does not report it held.
     assert "band_offset_k" not in result.held
     assert "band 2 kept" in result.diagnostics.termination
+    engine = result.diagnostics.engine
+    assert engine.band_parameters_from == "nested"
+    assert "band_offset_k" in engine.conditional_on
+    grid = engine.nested
+    assert grid.band_2_kept and grid.points >= 2 and grid.refined >= 1
+    assert grid.chi2_chosen < grid.chi2_far - grid.chi2_threshold
+    low, high = grid.window["band_offset_k"]
+    assert low <= TRUTH["band_offset_k"] <= high
+    assert "mass_ratio" not in grid.searched  # held by the user
     # One event for the far fit and one for each grid point, each naming its point.
     assert len(updates) >= 2
     assert all(u.stage is None and u.start.startswith("grid ") for u in updates)
@@ -87,6 +96,8 @@ def test_a_band_2_out_of_reach_is_not_kept():
     assert result.parameter_status["band_offset_k"] == "not_determined"
     assert result.status != "converged"
     assert "band 2 not needed" in result.diagnostics.termination
+    grid = result.diagnostics.engine.nested
+    assert not grid.band_2_kept and grid.window == {}
 
 
 def test_the_legacy_algorithm_refuses_it():

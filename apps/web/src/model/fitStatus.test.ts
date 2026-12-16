@@ -30,6 +30,21 @@ const running = (iteration: number | null): FitState => ({
 });
 
 describe("fitBadge", () => {
+  test("a nested DPB grid point shows its number, Δ in eV and m₂/m₁", () => {
+    const fit: FitState = {
+      status: "running",
+      iteration: 12,
+      lastStart: "grid 0.150 eV x 0.25",
+      lastParameters: { band_offset_k: 1740.8, mass_ratio: 0.25 },
+    };
+    expect(fitBadge(fit, false)).toEqual({
+      status: "running",
+      detail: "grid 12 · Δ 0,15 eV · m₂/m₁ 0,25",
+    });
+    expect(fitBadge({ ...fit, lastStart: "lhs[2]" }, false)).toEqual({
+      status: "running",
+    });
+  });
   test.each<[FitState, boolean, object | null]>([
     [{ status: "idle" }, true, null],
     [

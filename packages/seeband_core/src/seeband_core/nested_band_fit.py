@@ -44,6 +44,7 @@ from seeband_core.model_interface import (
     FitResult,
     IterationCallback,
     IterationUpdate,
+    NestedGrid,
     Quantity,
 )
 
@@ -307,6 +308,7 @@ def fit_nested(
     # starts; the lowest χ² of S (+ R_H), grid point or refined, is the choice.
     best = min(rows, key=lambda r: r[2]) if rows else None
     refined_best: FitResult | None = None
+    refined_count = 0
     if best is not None:
         explore = _window(best[2], dof, EXPLORE_WIDTHS)
         index = {(offsets.index(r[0]), ratios.index(r[1])): r for r in rows}
@@ -325,6 +327,7 @@ def fit_nested(
         )[:REFINED_VALLEYS]
         for valley in valleys:
             refined = refine(valley[3], valley[0], valley[1])
+            refined_count += 1
             if refined is None or not math.isfinite(_score(refined)):
                 continue
             report(refined, _score(refined))
@@ -341,6 +344,7 @@ def fit_nested(
     chosen = best_fit if keep else far_fit
     chosen_score = best_score if keep else far_score
     held_out = {n for n in ("band_offset_k", "mass_ratio") if n not in request.held}
+    window_ranges: dict[str, tuple[float, float]] = {}
     if keep and best is not None:
         window = _window(chosen_score, dof)
         near = [r for r in rows if r[2] <= window]
@@ -354,6 +358,7 @@ def fit_nested(
             if name not in held_out:
                 continue
             values = sorted(set(found[name]))
+            window_ranges[name] = (float(values[0]), float(values[-1]))
             edges = (min(grid), max(grid))
             bracketed &= len(grid) > 1 and values[0] != edges[0] and values[-1] != edges[1]
         statuses = dict(chosen.parameter_status)
@@ -377,8 +382,32 @@ def fit_nested(
         status = "not_determined"
     diagnostics = chosen.diagnostics
     if diagnostics is not None:
+        nested_grid = NestedGrid(
+            points=len(by_point),
+            refined=refined_count,
+            band_2_kept=keep,
+            chi2_far=far_score,
+            chi2_chosen=chosen_score,
+            chi2_threshold=threshold,
+            searched={
+                name: (float(min(values)), float(max(values)))
+                for name, values in (("band_offset_k", offsets), ("mass_ratio", ratios))
+                if name in held_out
+            },
+            window=window_ranges,
+            elapsed_s=time.perf_counter() - began,
+        )
+        engine = diagnostics.engine
+        if engine is not None:
+            engine = dataclasses.replace(
+                engine,
+                band_parameters_from="nested",
+                conditional_on=tuple(dict.fromkeys((*sorted(held_out), *engine.conditional_on))),
+                nested=nested_grid,
+            )
         diagnostics = dataclasses.replace(
             diagnostics,
+            engine=engine,
             termination=(
                 f"nested grid of {len(rows)} band 2 layouts, chosen by the χ² of S and R_H"
                 f" ({'band 2 kept' if keep else 'band 2 not needed'}); at the choice: "
