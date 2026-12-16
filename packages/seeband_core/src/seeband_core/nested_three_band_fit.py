@@ -388,9 +388,8 @@ def fit_nested_bands(
     far_values = dict(request.start) | frame.to_parameters(
         layout_far, frame.majority_edge(layout_far) + (step_e if n_type else -step_e)
     )
-    for name in structural:
-        if name not in request.held:
-            far_values[name] = clip(name, far_values[name])
+    # The far bands' places are held by the search, not clipped to the user's bounds: a band pulled
+    # into reach by narrow bounds would make the one-band baseline a two-band fit.
     far_values["fermi_energy"] = clip("fermi_energy", far_values["fermi_energy"])
     far_hold = set(structural)
     for j in frame.others:
@@ -595,6 +594,7 @@ def fit_nested_bands(
 
     reported = structural - set(request.held)
     bracketed_bands: set[int] = set()
+    unbracketed: list[int] = []
     for band in frame.others:
         names = _anchor_names(frame, band)
         found = windows.get(band, first[band])
@@ -619,7 +619,9 @@ def fit_nested_bands(
             for di in (-1, 0, 1)
             for dk in (-1, 0, 1)
         )
-        bracketed = settled and bool(near) and not blocked
+        # The choice itself counts, as in DPB: a minimum sharper than the grid leaves no grid point
+        # in the window, yet the grid points around it still bracket it.
+        bracketed = settled and not blocked
         values = (
             [r[0] for r in near] + [chosen_layout[band][0]],
             [r[1] for r in near] + [chosen_layout[band][1]],
@@ -634,15 +636,20 @@ def fit_nested_bands(
             bracketed &= inside_grid
         if bracketed:
             bracketed_bands.add(band)
+        else:
+            unbracketed.append(band)
+            if shapes[band] == "kane":
+                # A freed E_K is conditional on the band's place, which the grid did not bracket.
+                not_known({KANE_GAP})
         for name in names:
             if name in reported:
                 statuses[name] = "estimated" if bracketed else "not_determined"
-    # With another anchor, TPB measures E_F, every offset and ratio, m₁ and the amplitude from
-    # band 1: without band 1 kept and placed, they rest on its placeholder.
+    # With another anchor, TPB and KPB measure E_F, every offset and ratio, m₁ and the amplitude
+    # from band 1: without band 1 kept and placed (bracketed), they rest on its placeholder.
     if anchor != 0 and 0 not in bracketed_bands:
-        not_known(reported)
-        if 0 not in kept:
-            not_known({"fermi_energy", "b1.mass_me", "A", "F"})
+        not_known(reported | {"fermi_energy", "b1.mass_me", "A", "F"})
+        if shapes[0] == "kane":
+            not_known({KANE_GAP})
     # What the search held, not the user, is free in the answer.
     released = set(chosen.held) - set(request.held)
     not_known({n for n in released if statuses.get(n) == "held"})
@@ -654,6 +661,13 @@ def fit_nested_bands(
         status = "not_determined"
     if len(kept) == len(frame.others):
         message = chosen.message
+        if unbracketed:
+            message = (
+                "The χ² window of "
+                + " and ".join(f"band {b + 1}" for b in unbracketed)
+                + " reaches the edge of its grid or a skipped grid point: its place is not"
+                " determined"
+            )
         if not settled:
             message = (
                 f"Bands {frame.others[0] + 1} and {frame.others[1] + 1} moved each other between"

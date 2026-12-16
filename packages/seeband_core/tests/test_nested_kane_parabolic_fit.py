@@ -127,3 +127,26 @@ def test_s_only_refuses_it():
     )
     with pytest.raises(ValueError, match=NESTED_KANE_PARABOLIC_REFUSAL[:20]):
         MODEL.fit(request)
+
+
+def test_the_majority_band_2_anchors_and_a_minimum_sharper_than_the_grid_is_estimated():
+    # p-type data with band 1 a Kane conduction band 0.3 eV above the parabolic valence band 2:
+    # band 2 anchors and band 1 is searched, with its ratio free and off the grid (3). No grid
+    # point lies in the χ² window of the exact choice, yet the grid brackets it (as in DPB).
+    structure = BandStructure(("cb", "vb"), (4, 4), ("kane", "parabolic"))
+    truth = TRUTH | {
+        "fermi_energy": -0.33 * K_PER_EV,
+        "b2.edge_offset_k": -0.3 * K_PER_EV,
+        "b1.mass_me": 0.1,
+        "b2.mass_ratio": 3.0,
+    }
+    request = dataclasses.replace(_request(truth, structure), held=frozenset({"kane_gap_ev"}))
+    result = MODEL.fit(request)
+    grid = result.diagnostics.engine.nested
+    assert grid.bands_searched == (1,) and grid.bands_kept == (1,)
+    assert result.status == "converged", result.message
+    assert result.parameters["b2.mass_ratio"] == pytest.approx(3.0, rel=1e-3)
+    assert result.parameter_status["b2.edge_offset_k"] == "estimated"
+    assert result.parameter_status["b2.mass_ratio"] == "estimated"
+    low, high = grid.window["b2.mass_ratio"]
+    assert low < 3.0 < high

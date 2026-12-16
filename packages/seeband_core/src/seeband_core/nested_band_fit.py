@@ -224,8 +224,9 @@ def grid_window(
         return abs(value - edge) <= 1e-6 * (abs(edge) or span or 1.0)
 
     values = [edges[0] if at(v, edges[0]) else edges[1] if at(v, edges[1]) else v for v in values]
-    below = [g for g in grid if g < values[0]]
-    above = [g for g in grid if g > values[-1]]
+    # A choice on a grid point, within rounding, is that point: its neighbours bound the window.
+    below = [g for g in grid if g < values[0] and not at(values[0], g)]
+    above = [g for g in grid if g > values[-1] and not at(values[-1], g)]
     window = (
         float(max(below)) if below else float(values[0]),
         float(min(above)) if above else float(values[-1]),
