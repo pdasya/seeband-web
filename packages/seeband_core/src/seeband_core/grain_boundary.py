@@ -20,9 +20,11 @@ E_b = 0 is acPhDis with cᵢ = G·qᵢ.
 One G and one E_b serve every band. Band i's ratio follows from the same grains and barrier:
 μ₀ ∝ bᵢ/Mᵢ^(5/2) for a band with relative acoustic weight bᵢ and single-valley mass ratio
 Mᵢ = |mᵢ|/|m₁|, and μ_GB ∝ Mᵢ^(−1/2), so qᵢ = bᵢ/Mᵢ² and q₁ = 1 (band-edge mass for a Kane
-band). Every band sees the same barrier from its own edge, by assumption: rigid bending gives
-carriers of the other sign a well, not a barrier, so for mixed band types the minority bands'
-boundary term is not what bending alone gives. E_b does not depend on T or doping.
+band). Bands bend together at a boundary: the bending that makes a barrier E_b for the majority
+carriers makes a well for the minority ones. Bands of the majority type, that of the net
+carriers (the doping; band 1's type if exactly compensated), all see E_b from their own edge;
+bands of the other type get no boundary term (qᵢ = 0), as in MBRT. E_b does not depend on T or
+doping. G stays band 1's ratio; where band 1 is a minority band, G·qᵢ applies to the others.
 
 The factor is taken energy independent, with the acoustic energy law; the barrier's energy
 filtering is left out. It then cancels in each band's S and Hall coefficient and acts on the
@@ -66,10 +68,27 @@ def check_parameters(ratio: float, barrier_k: float) -> None:
         raise ValueError("The grain-boundary barrier E_b must be finite and nonnegative")
 
 
-def band_scales(relative_weights: np.ndarray, mass_ratios: np.ndarray) -> np.ndarray:
-    """qᵢ = bᵢ/Mᵢ², each band's μ₀/μ_GB relative to band 1's at the same T."""
-    scales: np.ndarray = (
-        np.asarray(relative_weights, dtype=float) / np.asarray(mass_ratios, dtype=float) ** 2
+def majority_sign(signs: np.ndarray, net_electrons: float) -> int:
+    """The carrier type the barrier faces: that of the net carriers (+1 electrons, −1 holes), the
+    doping, which is the same at every T; band 1's type for an exactly compensated sample."""
+    if net_electrons > 0:
+        return 1
+    if net_electrons < 0:
+        return -1
+    return int(np.asarray(signs)[0])
+
+
+def band_scales(
+    relative_weights: np.ndarray, mass_ratios: np.ndarray, signs: np.ndarray, majority: int
+) -> np.ndarray:
+    """qᵢ = bᵢ/Mᵢ², each band's μ₀/μ_GB relative to band 1's at the same T, for bands of the
+    `majority` carrier type; 0 for the other type, which the bent bands give a well, not a
+    barrier."""
+    faces = np.asarray(signs) == majority
+    scales: np.ndarray = np.where(
+        faces,
+        np.asarray(relative_weights, dtype=float) / np.asarray(mass_ratios, dtype=float) ** 2,
+        0.0,
     )
     return scales
 

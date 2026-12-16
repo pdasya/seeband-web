@@ -112,33 +112,44 @@ def _explicit(scattering, kind="measured", configuration="vb_cb", **extra):
     return model.calculate(request).curves
 
 
-def test_explicit_dpb_boundary_reduces_to_acoustic_and_to_disorder():
-    off = _explicit("acPhGB", gb_ratio=0.0, gb_barrier_k=700.0)
-    bulk = _explicit("acPh")
+# Bands of the net carriers' type see the barrier, band i with q = b/M² (q₁ = 1); bands of the
+# other type, given a well by the same bending, none (q = 0).
+Q2 = 0.8 / 1.6**2
+N_TYPE = {}  # E_F(0) in the conduction band: electrons, so the valence band 1 has no term.
+P_TYPE = {"fermi_energy": -200.0}
+SAME_TYPE = {"configuration": "vb_vb", "fermi_energy": -200.0, "band_offset_k": 300.0}
+CONFIGURATIONS = [(N_TYPE, 0.0, Q2), (P_TYPE, 1.0, 0.0), (SAME_TYPE, 1.0, Q2)]
+
+
+@pytest.mark.parametrize(("setting", "q1", "q2"), CONFIGURATIONS)
+def test_explicit_dpb_boundary_reduces_to_acoustic_and_to_disorder(setting, q1, q2):
+    off = _explicit("acPhGB", gb_ratio=0.0, gb_barrier_k=700.0, **setting)
+    bulk = _explicit("acPh", **setting)
     for name, values in bulk.items():
         np.testing.assert_array_equal(off[name], values)
-    # E_b = 0 is acPhDis with C = G and D = G·B/M².
+    # E_b = 0 is acPhDis with C = G·q₁ and D = G·q₂.
     ratio = 0.4
-    flat = _explicit("acPhGB", gb_ratio=ratio, gb_barrier_k=0.0)
-    disorder = _explicit("acPhDis", C=ratio, D=ratio * 0.8 / 1.6**2)
+    flat = _explicit("acPhGB", gb_ratio=ratio, gb_barrier_k=0.0, **setting)
+    disorder = _explicit("acPhDis", C=ratio * q1, D=ratio * q2, **setting)
     for name, values in disorder.items():
         np.testing.assert_allclose(flat[name], values, rtol=1e-11)
 
 
-def test_explicit_dpb_boundary_keeps_each_band_seebeck_and_scales_its_conductivity():
+@pytest.mark.parametrize(("setting", "q1", "q2"), CONFIGURATIONS)
+def test_explicit_dpb_boundary_keeps_each_band_seebeck_and_scales_its_conductivity(setting, q1, q2):
     ratio, barrier = 0.6, 1200.0
     by_band = _explicit(
-        "acPhGB", "electrical_conductivity_by_band", gb_ratio=ratio, gb_barrier_k=barrier
+        "acPhGB", "electrical_conductivity_by_band", gb_ratio=ratio, gb_barrier_k=barrier, **setting
     )
-    bulk = _explicit("acPh", "electrical_conductivity_by_band")
-    scales = (1.0, 0.8 / 1.6**2)
+    bulk = _explicit("acPh", "electrical_conductivity_by_band", **setting)
+    scales = (q1, q2)
     for band, q in zip((1, 2), scales, strict=True):
         name = f"electrical_conductivity_band_{band}_s_per_m"
         expected = bulk[name] / (1.0 + q * seto_ratio(T, ratio, barrier))
         np.testing.assert_allclose(by_band[name], expected, rtol=1e-11)
     # Each band's own S is that of the bulk law: its contribution σᵢSᵢ/σ moves with σᵢ alone.
-    parts = _explicit("acPhGB", "seebeck_by_band", gb_ratio=ratio, gb_barrier_k=barrier)
-    bulk_parts = _explicit("acPh", "seebeck_by_band")
+    parts = _explicit("acPhGB", "seebeck_by_band", gb_ratio=ratio, gb_barrier_k=barrier, **setting)
+    bulk_parts = _explicit("acPh", "seebeck_by_band", **setting)
     total, bulk_total = sum(by_band.values()), sum(bulk.values())
     for band in (1, 2):
         sigma = f"electrical_conductivity_band_{band}_s_per_m"
@@ -180,9 +191,10 @@ def test_three_bands_boundary_reduces_to_acoustic_and_to_disorder():
         np.testing.assert_array_equal(off[name], values)
     ratio = 0.3
     flat = _tpb("acPhGB", gb_ratio=ratio, gb_barrier_k=0.0)
+    # Band 2 is a conduction band among valence bands: the bent bands give it a well, no term.
     crossovers = {
         "b1.crossover_ratio": ratio,
-        "b2.crossover_ratio": ratio * 1.3 / 0.7**2,
+        "b2.crossover_ratio": 0.0,
         "b3.crossover_ratio": ratio * 0.6 / 1.5**2,
     }
     for name, values in _tpb("acPhDis", **crossovers).items():
@@ -324,3 +336,17 @@ def test_the_engine_recovers_the_boundary_from_its_own_curves():
     assert result.status in ("converged", "not_determined")
     for name in ("A", "gb_ratio", "gb_barrier_k"):
         assert result.parameters[name] == pytest.approx(truth[name], rel=1e-3), name
+
+
+def test_three_bands_give_the_barrier_to_the_net_carriers_type():
+    # E_F(0) in the conduction band 2: electrons; the valence bands 1 and 3 get a well, no term.
+    n_type = {"fermi_energy": 900.0}
+    ratio = 0.3
+    flat = _tpb("acPhGB", gb_ratio=ratio, gb_barrier_k=0.0, **n_type)
+    crossovers = {
+        "b1.crossover_ratio": 0.0,
+        "b2.crossover_ratio": ratio * 1.3 / 0.7**2,
+        "b3.crossover_ratio": 0.0,
+    }
+    for name, values in _tpb("acPhDis", **crossovers, **n_type).items():
+        np.testing.assert_allclose(flat[name], values, rtol=1e-11)

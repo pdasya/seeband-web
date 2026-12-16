@@ -729,7 +729,8 @@ def composition_curves(
     if gb.has_grain_boundary(scattering) and not only_s:
         # Grain boundaries add a band-wise Matthiessen term to the crossovers (`grain_boundary`).
         # S-only leaves them out, as it leaves out the crossovers' effect on ρ.
-        scales = gb.band_scales(weights, ratios)
+        majority = gb.majority_sign(signs, zero_temperature_excess(composition))
+        scales = gb.band_scales(weights, ratios, signs, majority)
         log_weights = log_weights + gb.log_factors(
             t, crossovers, scales, composition.gb_ratio, composition.gb_barrier_k
         )

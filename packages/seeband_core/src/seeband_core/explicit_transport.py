@@ -832,7 +832,11 @@ def _curves_from_potentials(
         # is G·B/M² (`grain_boundary`). S-only leaves them out: they act on ρ.
         ratios = np.array([parameters.get("C", 0.0), parameters.get("D", 0.0)]) * mixed
         ratio, barrier = gb.parameters_of(parameters)
-        scales = gb.band_scales(np.array([1.0, relative]), np.array([1.0, mass_ratio]))
+        doping = settings.net_electron_density_per_m3
+        majority = gb.majority_sign(np.asarray(signs), 0.0 if doping is None else doping)
+        scales = gb.band_scales(
+            np.array([1.0, relative]), np.array([1.0, mass_ratio]), np.asarray(signs), majority
+        )
         log_weights = log_weights + gb.log_factors(t, ratios, scales, ratio, barrier)
     elif mixed:
         # Bandwise Matthiessen law. C/D are dimensionless acoustic/disorder
