@@ -307,7 +307,9 @@ class SkbModel:
         if mass == 0 or not gap > 0:
             raise ValueError("The band diagram needs a nonzero mass and a positive Kane gap")
         levels = [0.0, fermi]
-        extent = diagram_window.wavevector_extent_per_m(levels, [mass])
+        extent = diagram_window.wavevector_extent_per_m(
+            levels, [mass], gap * kane_band.KANE_GAP_K_PER_EV
+        )
         k = extent * np.linspace(-1.0, 1.0, 101)
         energy = kane_band.dispersion_k(k, mass, gap)
         if not np.all(np.isfinite(energy)):

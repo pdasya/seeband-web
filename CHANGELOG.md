@@ -8,9 +8,11 @@
   changing the heaviest band's mass ratio moved the other bands instead. Now one
   rule serves every model (`diagram_window.py`): the energy axis runs from the
   lowest band edge or E_F minus h to the highest plus h, h = max(spread, 0.1 eV),
-  within −5 to 10 eV, and curves past it are cut, so a very light band no longer
-  stretches it over tens of eV; a band of 1 mₑ (or of 4 × the lightest mass,
-  when every band is lighter than 0.25 mₑ) rises by h at the end of the k axis.
+  the margin stopping at −5 and 10 eV (a level past them stays in view), and
+  curves past it are cut, so a very light band no longer stretches it over tens
+  of eV; a band of 1 mₑ (or of 4 × the lightest mass, when every band is lighter
+  than 0.25 mₑ; a Kane band in SKB and KPB) rises by h at the end of the k axis,
+  so a degenerate E_F still meets a band of that mass.
   The k axis carries no numbers in any model, as the diagram is a sketch. The
   response gains `energy_window_k`. No transport number changes; SPB and SKB
   without R_H still draw |m| = mₑ.

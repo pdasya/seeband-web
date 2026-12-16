@@ -485,7 +485,12 @@ class KaneParabolicModel:
         edges, signs, masses = composition.edges_k, composition.signs, composition.masses_me
         ef = composition.fermi_energy_k
         levels = [*map(float, edges), float(ef)]
-        extent = diagram_window.wavevector_extent_per_m(levels, masses) / 1e10
+        kane_gap_k = next(
+            band.kane_gap_ev * kane_band.KANE_GAP_K_PER_EV
+            for band in composition.bands
+            if band.kane
+        )
+        extent = diagram_window.wavevector_extent_per_m(levels, masses, kane_gap_k) / 1e10
         k = extent * np.linspace(-1.0, 1.0, 101)
         curves: dict[str, np.ndarray] = {}
         with np.errstate(over="ignore", invalid="ignore"):
