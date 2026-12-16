@@ -1,0 +1,36 @@
+{
+  "page": "/fit",
+  "app_version": "0.0.0",
+  "model": "dpb",
+  "fit_mode": "dpb_s_rho_rh",
+  "scattering": "acPhDis",
+  "parameterization": "explicit_fermi_v1",
+  "bands": [
+    {
+      "type": "vb",
+      "valleys": 1,
+      "shape": "parabolic"
+    },
+    {
+      "type": "cb",
+      "valleys": 1,
+      "shape": "parabolic"
+    },
+    {
+      "type": "vb",
+      "valleys": 1,
+      "shape": "parabolic"
+    }
+  ],
+  "band_configuration": "vb_cb",
+  "degeneracy": [
+    1,
+    1
+  ],
+  "fit_range_k": [
+    200,
+    500
+  ],
+  "fit_status": "idle",
+  "loaded": {}
+}
