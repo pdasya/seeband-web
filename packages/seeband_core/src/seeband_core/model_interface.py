@@ -767,9 +767,10 @@ class NestedGrid:
     `searched` (offset in K, ratio) per parameter, and `refined` of the best grid valleys were
     refined between their grid neighbours. `chi2_far` is the χ² of S (+ R_H) of the fit with band 2
     far away, and `chi2_chosen` that of the choice; band 2 is kept (`band_2_kept`) when it lowers
-    that χ² by more than `chi2_threshold` (3 ln N times max(1, χ²/ν) of the choice). `window` gives, for each grid parameter of a
-    kept band 2, the range of grid values (and of the choice) whose χ² is within the window of the
-    choice; empty when band 2 is not kept. `elapsed_s` is the whole fit's time.
+    that χ² by more than `chi2_threshold` (3 ln N times max(1, χ²/ν) of the choice). `window`
+    gives, for each grid parameter of a kept band 2, the range of grid values (and of the choice)
+    whose χ² is within the window of the choice; empty when band 2 is not kept. `elapsed_s` is the
+    whole fit's time.
     """
 
     points: int
