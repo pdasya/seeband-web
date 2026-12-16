@@ -613,12 +613,14 @@ def fit_nested_bands(
         # A window next to a skipped grid point (outside the bounds, or overlapping bands) is
         # open there: the grid cannot say the χ² rises beyond it.
         index = {(found.edges.index(r[0]), found.ratios.index(r[1])) for r in near}
-        blocked = any(
-            (i + di, k + dk) in found.infeasible
+        skipped = [
+            (i, k, di, dk)
             for i, k in index
             for di in (-1, 0, 1)
             for dk in (-1, 0, 1)
-        )
+            if (i + di, k + dk) in found.infeasible
+        ]
+        blocked = bool(skipped)
         # The choice itself counts, as in DPB: a minimum sharper than the grid leaves no grid point
         # in the window, yet the grid points around it still bracket it.
         bracketed = settled and not blocked
@@ -632,6 +634,16 @@ def fit_nested_bands(
             if name not in reported:
                 continue
             span, opened, inside_grid = grid_window(grid, found_values)
+            # The window is open toward a skipped neighbour along this parameter's axis too.
+            axis = 0 if grid is found.edges else 1
+            for i, k, di, dk in skipped:
+                step = (di, dk)[axis]
+                if step == 0:
+                    continue
+                here = grid[(i, k)[axis]]
+                beyond = grid[(i, k)[axis] + step]
+                low = beyond < here
+                opened = (opened[0] or low, opened[1] or not low)
             window_ranges[name], window_open[name] = convert(band, name, span, opened)
             bracketed &= inside_grid
         if bracketed:
@@ -662,11 +674,13 @@ def fit_nested_bands(
     if len(kept) == len(frame.others):
         message = chosen.message
         if unbracketed:
+            which = " and ".join(str(b + 1) for b in unbracketed)
             message = (
-                "The χ² window of "
-                + " and ".join(f"band {b + 1}" for b in unbracketed)
-                + " reaches the edge of its grid or a skipped grid point: its place is not"
-                " determined"
+                f"Band {which}'s grid window reaches the edge of its grid or a skipped point:"
+                " its place is not determined"
+                if len(unbracketed) == 1
+                else f"Bands {which}: their grid windows reach the edge of their grids or a"
+                " skipped point, so their places are not determined"
             )
         if not settled:
             message = (

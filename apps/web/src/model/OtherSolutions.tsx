@@ -19,7 +19,7 @@ import {
 import type { FitModeDescription } from "@/model/selection";
 import type { FitState } from "@/session/store";
 import { Panel } from "@/shell/layout";
-import { searchedBand, searchedBands } from "@/model/nestedBands";
+import { offsetSymbol, searchedBand, searchedBands } from "@/model/nestedBands";
 import { STRINGS } from "@/strings";
 
 const text = STRINGS.results.engine;
@@ -88,6 +88,7 @@ export function OtherSolutions({
               : text.noneGrid(
                   report.nested.band_2_kept,
                   searchedBand(report.nested),
+                  offsetSymbol(report.nested),
                 )
             : text.none(deltaChi2, report.starts_refined)}
         </p>

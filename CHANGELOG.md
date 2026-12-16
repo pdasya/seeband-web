@@ -16,10 +16,25 @@
   parabolic Σ valence bands; n-PbTe/PbSe as Kane + parabolic conduction bands;
   E_K held at literature gaps): physics score 65.4 → 79.1, hard fails 22 → 4,
   false confidence 9 → 1, trustworthy 10 → 17, median χ²/ν 11.0 → 6.2, median
-  23 s per fit (10 s before). One fit gains false confidence (SnTe 5919:
-  converged at χ²/ν 32 with a light Σ mass), and on p-PbTe without Hall data S
-  still prefers a light band 2 at the ratio grid's edge, reported not
-  determined.
+  23 s per fit (10 s before). Most of the gain is the fit admitting what it does
+  not know: 44 of 52 fits end not determined (38 on main). The strict merge
+  gate fails: 31 improvements, 11 regressions, one of them new false confidence
+  (SnTe 5919: converged at χ²/ν 32 with a Σ mass a third of the literature's).
+  On p-PbTe without Hall data S still prefers a light band 2 at the ratio
+  grid's edge (not determined), Zhao 159 and 199 end converged with m_Σ/m_L = 1
+  against 1.8–4, and on n-PbTe a light second conduction band is kept in place
+  of the L band's mass and E_K rising with T, which a constant-E_K model cannot
+  follow: a kept band is kept by the χ² of S, not shown to exist.
+- Nested fits (DPB, TPB, KPB), review fixes that change statuses only: a band
+  is bracketed when its grid neighbours bracket the choice even if no grid point
+  lies within the χ² window (as DPB already did); the far bands of TPB and KPB
+  stay 2 eV away instead of being clipped to narrow bounds; with the anchor not
+  band 1, an unbracketed band 1 leaves E_F, m₁ and A not determined; a freed E_K
+  of an unbracketed Kane band is not determined; a window is open toward a
+  skipped grid point (overlapping bands, outside the bounds); a choice on a grid
+  point within rounding is bounded by its neighbours. The 52 KPB benchmark fits
+  are unchanged by these. Two-band texts write KPB's offset as E₂ − E₁, and the
+  export no longer lists grid-chosen offsets and ratios as taken from S alone.
 - TPB S + ρ (+ R_H) in the app now fits with `band_parameters_from` "nested"
   (project owner, 2026-12-16; fit log, search line and running badge say so,
   with no new controls): the single band of the majority type

@@ -1780,9 +1780,9 @@ export const STRINGS = {
         `Grid of ${String(points)} band ${String(band)} layouts, ${String(refined)} best refined, ${elapsed} s`,
       searchGrids: (points: number, refined: number, elapsed: string) =>
         `Grids of ${String(points)} band layouts, ${String(refined)} best refined, ${elapsed} s`,
-      noneGrid: (kept: boolean, band: number) =>
+      noneGrid: (kept: boolean, band: number, offset: string) =>
         kept
-          ? `Other band ${String(band)} layouts with a χ² as good are the ± range of Δ and m₂/m₁.`
+          ? `Other band ${String(band)} layouts with a χ² as good are the ± range of ${offset} and m₂/m₁.`
           : `Band ${String(band)} is not needed, so no layout of it is reported.`,
       noneGrids: (
         searched: readonly [number, number],
@@ -1835,11 +1835,12 @@ export const STRINGS = {
       nestedFarText: "One band fitted alone",
       nestedGrid: (points: number, band: number) =>
         `Grid of ${String(points)} band ${String(band)} layouts`,
-      nestedGridText:
-        "Δ and m₂/m₁ held at each, the rest fitted from S, then from all data",
+      nestedGridText: (offset: string) =>
+        `${offset} and m₂/m₁ held at each, the rest fitted from S, then from all data`,
       nestedRefined: (count: number) =>
         `${String(count)} best ${count === 1 ? "minimum" : "minima"} refined`,
-      nestedRefinedText: "Δ and m₂/m₁ free between grid neighbours",
+      nestedRefinedText: (offset: string) =>
+        `${offset} and m₂/m₁ free between grid neighbours`,
       nestedChosen: (symbols: string) => `Chosen by χ² of ${symbols}`,
       nestedKept: (band: number) =>
         `Band ${String(band)} lowers χ² enough to be kept`,
