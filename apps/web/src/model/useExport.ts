@@ -7,7 +7,11 @@ import { APP_VERSION, withCommit } from "@/lib/version";
 import { useModels } from "@/api/queries";
 import { strToU8, zipSync } from "fflate";
 
-import { DERIVED_KINDS_ASKED, ENERGY_IN_K } from "@/model/chartTabs";
+import {
+  CHART_ONLY_KINDS,
+  DERIVED_KINDS_ASKED,
+  ENERGY_IN_K,
+} from "@/model/chartTabs";
 import {
   csvFile,
   dataFile,
@@ -218,8 +222,10 @@ export function useExport() {
     }
     const { state, mode } = now;
     const kinds = withGraphs
-      ? DERIVED_KINDS_ASKED.filter((kind) =>
-          mode.curves.some((curve) => curve.kind === kind && curve.available),
+      ? DERIVED_KINDS_ASKED.filter(
+          (kind) =>
+            !CHART_ONLY_KINDS.includes(kind) &&
+            mode.curves.some((curve) => curve.kind === kind && curve.available),
         )
       : [];
     // Results also asks for live curves. Keep the export to one slot rather than submitting

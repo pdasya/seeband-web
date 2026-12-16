@@ -25,6 +25,9 @@ CurveKind = Literal[
     "thermal_conductivity",
     "carrier_concentration_by_band",
     "lorenz_number",
+    "power_factor",
+    "hall_mobility",
+    "weighted_mobility",
 ]
 FitAlgorithm = Literal["verified-sequential-v2", "joint-least-squares-v1", "fit-engine-v1"]
 # `not_determined`: the solver converged, but the identifiability assessment at the result (#180)
@@ -398,12 +401,14 @@ class BandDiagramRequest:
 
 @dataclass(frozen=True, eq=False)
 class BandDiagramResult:
-    """Energy curves in K over wavevector in nm^-1."""
+    """Energy curves in K over wavevector in nm^-1, and the energy span in K to draw them in
+    (`diagram_window`); curves may run beyond that span, where the chart cuts them."""
 
     wavevector_nm_inv: np.ndarray
     curves: Mapping[str, np.ndarray]
     known_issues: tuple[str, ...] = ()
     reference_mass_assumed: bool = False
+    energy_window_k: tuple[float, float] | None = None
 
 
 @dataclass(frozen=True, eq=False)

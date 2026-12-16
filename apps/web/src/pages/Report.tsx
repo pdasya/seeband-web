@@ -11,6 +11,7 @@ import { hasCurveBeyond } from "@/charts/figure";
 import { beyondFitRange } from "@/model/ChartGrid";
 import {
   bandGapForTab,
+  CHART_ONLY_KINDS,
   chartTabView,
   DERIVED_KINDS_ASKED,
   derivedKind,
@@ -208,6 +209,8 @@ export function useReport({
     measured.stale !== true &&
     DERIVED_KINDS_ASKED.every(
       (kind) =>
+        // Results does not draw these, so the report waits for none of them.
+        CHART_ONLY_KINDS.includes(kind) ||
         !mode.curves.some((curve) => curve.kind === kind && curve.available) ||
         (derived[kind].result !== null && derived[kind].stale !== true),
     );

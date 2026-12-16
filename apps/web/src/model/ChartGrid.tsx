@@ -1,14 +1,20 @@
-import { AlertCircleIcon } from "lucide-react";
-import { useId, useMemo, useRef } from "react";
+import { AlertCircleIcon, FileDownIcon } from "lucide-react";
+import { useId, useMemo, useRef, useState } from "react";
 
 import type { ApiError } from "@/api/errors";
 import { carrierValidationMessage } from "@/model/explicitDpb";
 import { compositionBands, isComposition } from "@/model/composition";
 import { NETWORK_ERROR } from "@/api/errors";
 import { useModels } from "@/api/queries";
-import { SaveImageButton, TransportChart } from "@/charts/TransportChart";
+import {
+  chartFileName,
+  SaveImageButton,
+  TransportChart,
+} from "@/charts/TransportChart";
 import type { ChartFitRange } from "@/charts/figure";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -16,7 +22,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { formatNumber } from "@/lib/numbers";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { formatNumber, parseNumber } from "@/lib/numbers";
+import { cn } from "@/lib/utils";
 import {
   bandGapForTab,
   compositionEdgesForTab,
@@ -26,13 +38,18 @@ import {
   drawsMeasuredCurves,
   ENERGY_IN_K,
   isQuantityTab,
+  PAIRED_POINT_TABS,
+  SWEEP_TABS,
+  type ChartTabView,
 } from "@/model/chartTabs";
+import { chartCsv } from "@/model/chartData";
+import { download } from "@/model/useExport";
 import { retriesByItself } from "@/model/latestOnly";
 import { fitModeOf } from "@/model/selection";
 import type { LiveCalc, LiveCurves } from "@/model/useLiveCurves";
 import { useSessionStore, type ChartTab } from "@/session/store";
 import { STRINGS } from "@/strings";
-import { Subscripted } from "@/lib/subscripts";
+import { plainSubscripts, Subscripted } from "@/lib/subscripts";
 
 const { chart: text } = STRINGS;
 
@@ -79,6 +96,112 @@ export function failureText(error: ApiError): string {
   }
 }
 
+/** The highest temperature the doping sweep takes, as the server limits it. */
+const SWEEP_MAX_K = 5000;
+
+/**
+ * The temperature of the Pisarenko and Jonker charts, taken when the field is left. Keyed by the
+ * temperature, so that a new one from elsewhere starts a new draft.
+ */
+function SweepTemperatureField({ temperatureK }: { temperatureK: number }) {
+  const setTemperature = useSessionStore((state) => state.setSweepTemperature);
+  const [draft, setDraft] = useState(formatNumber(temperatureK));
+  const [invalid, setInvalid] = useState(false);
+  const errorId = useId();
+  const commit = () => {
+    const value = parseNumber(draft);
+    if (value === null || value <= 0 || value > SWEEP_MAX_K) {
+      setInvalid(true);
+      return;
+    }
+    setInvalid(false);
+    if (value !== temperatureK) setTemperature(value);
+  };
+  return (
+    <label className="flex flex-none items-center gap-1 text-xs text-muted-foreground">
+      <span aria-hidden="true">{text.sweepTemperature}</span>
+      <Input
+        className="h-7 w-16 px-2 text-[13px]"
+        inputMode="decimal"
+        autoComplete="off"
+        aria-label={text.sweepTemperatureLabel}
+        aria-invalid={invalid}
+        aria-describedby={errorId}
+        title={invalid ? text.sweepTemperatureInvalid : undefined}
+        value={draft}
+        onChange={(event) => {
+          setDraft(event.target.value);
+          setInvalid(false);
+        }}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") commit();
+          if (event.key === "Escape") {
+            setDraft(formatNumber(temperatureK));
+            setInvalid(false);
+          }
+        }}
+      />
+      <span aria-hidden="true">{text.sweepTemperatureUnit}</span>
+      {/* Always there, so that a screen reader hears the reason when it comes; the chart keeps
+          its temperature meanwhile. */}
+      <span id={errorId} role="status" className="sr-only">
+        {invalid ? text.sweepTemperatureInvalid : ""}
+      </span>
+    </label>
+  );
+}
+
+/** Saves the numbers a derived chart draws as a CSV, beside its image. */
+function SaveDataButton({
+  view,
+  name,
+  xAxisTitle,
+}: {
+  view: ChartTabView;
+  name: string;
+  xAxisTitle: string;
+}) {
+  const plainName = plainSubscripts(name);
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="flex-none text-muted-foreground"
+          aria-label={text.saveData(plainName)}
+          onClick={() => {
+            download(
+              chartFileName(name, "csv"),
+              chartCsv(view, xAxisTitle),
+              "text/csv;charset=utf-8",
+            );
+          }}
+        >
+          <FileDownIcon aria-hidden="true" />
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{text.saveDataHint}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/** Whether a chart draws any number, so that its CSV is not a header alone. */
+function hasNumbers(view: ChartTabView): boolean {
+  return [
+    ...view.curves,
+    ...(view.measurements ? [view.measurements] : []),
+  ].some(({ values }) =>
+    values.some((value) => value !== null && Number.isFinite(value)),
+  );
+}
+
+/** The derived charts, which save their numbers too; the measured quantities have the exports. */
+function savesData(tab: ChartTab): boolean {
+  return !isQuantityTab(tab) && tab !== "band_diagram";
+}
+
 /** One chart of the grid, with its own choice of what it shows. */
 function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
   const { measured, diagram } = live;
@@ -92,6 +215,8 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
   const interpolation = useSessionStore((state) => state.interpolation);
   const parameters = useSessionStore((state) => state.parameters);
   const selection = useSessionStore((state) => state.selection);
+  const sweepTemperatureK = useSessionStore((state) => state.sweepTemperatureK);
+  const sweepTab = SWEEP_TABS.includes(tab);
   const minK = selection.minTemperatureK;
   const maxK = selection.maxTemperatureK;
 
@@ -105,10 +230,14 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
   // Only the measured quantities and the total of S draw the measured curves, so an answer for
   // them does not redraw the others.
   const measuredCurves =
-    isQuantityTab(tab) || tab === "bands" || tab === "conductivity"
+    isQuantityTab(tab) ||
+    tab === "bands" ||
+    tab === "conductivity" ||
+    PAIRED_POINT_TABS.includes(tab)
       ? measured.result
       : null;
   const diagramResult = tab === "band_diagram" ? diagram.result : null;
+  const sweepResult = sweepTab ? live.sweep.result : null;
   const threeBand = isComposition(selection);
   const compositionList = useMemo(
     () =>
@@ -144,6 +273,8 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
                   minK: selection.minTemperatureK,
                   maxK: selection.maxTemperatureK,
                 },
+          scattering: selection.scattering,
+          sweepTemperatureK,
           ...(threeBand
             ? {
                 parameterization: "band_composition_v1" as const,
@@ -162,6 +293,7 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
         measuredCurves,
         derived.result,
         diagramResult,
+        sweepResult,
       ),
     [
       tab,
@@ -175,6 +307,9 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
       measuredCurves,
       derived.result,
       diagramResult,
+      sweepResult,
+      selection.scattering,
+      sweepTemperatureK,
       selection.parameterization,
       selection.model,
       selection.bandConfiguration,
@@ -191,7 +326,8 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
   const usesMeasured =
     drawsMeasuredCurves(tab, mode, data) ||
     (isQuantityTab(tab) && view.curves.length > 0);
-  const onTab = tab === "band_diagram" ? diagram : derived;
+  const onTab =
+    tab === "band_diagram" ? diagram : sweepTab ? live.sweep : derived;
   // Each request the chart draws from says when it fails, so one failure hides no other.
   const failures = [
     ...new Set(
@@ -225,8 +361,14 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
       <h2 id={labelId} className="sr-only">
         {text.panelLabel(index + 1)}
       </h2>
-      {/* One line, whatever it says, so the chart below never moves. */}
-      <div className="flex min-w-0 items-center gap-2">
+      {/* One line, whatever it says, so the chart below never moves. A narrow chart with a
+          temperature field takes a second line for its right end, as long as it shows it. */}
+      <div
+        className={cn(
+          "flex min-w-0 items-center gap-2",
+          sweepTab && "flex-wrap",
+        )}
+      >
         <Select
           value={tab}
           onValueChange={(value) => {
@@ -248,7 +390,12 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
             ))}
           </SelectContent>
         </Select>
-        <div className="ml-auto flex min-w-0 items-center gap-2 text-xs whitespace-nowrap text-muted-foreground">
+        <div
+          className={cn(
+            "ml-auto flex items-center gap-2 text-xs whitespace-nowrap text-muted-foreground",
+            sweepTab ? "flex-none" : "min-w-0",
+          )}
+        >
           {/* In the head, so a chart keeps its height while it waits. It keeps the room of its
               word while empty, so that its coming and going moves nothing beside it. */}
           <span
@@ -258,6 +405,19 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
             {busy ? text.updating : ""}
           </span>
           {/* At the right end, as on Results, with nothing else left on the right. */}
+          {sweepTab && (
+            <SweepTemperatureField
+              key={sweepTemperatureK}
+              temperatureK={sweepTemperatureK}
+            />
+          )}
+          {view.empty === null && savesData(tab) && hasNumbers(view) && (
+            <SaveDataButton
+              view={view}
+              name={text.tabs[tab]}
+              xAxisTitle={view.xAxis?.title ?? text.temperatureAxis}
+            />
+          )}
           {view.empty === null && (
             <SaveImageButton plotRef={plotRef} name={text.tabs[tab]} />
           )}
@@ -282,6 +442,7 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
         xAxisTitle={view.xAxis?.title ?? text.temperatureAxis}
         xAxisScale={view.xAxis?.scale ?? true}
         xAxisSpan={view.xAxis?.span ?? null}
+        xAxisLog={view.xAxis?.log ?? false}
         yAxisTitle={view.yAxisTitle}
         yLimit={view.yLimit ?? null}
         yAxisLog={view.yAxisLog}

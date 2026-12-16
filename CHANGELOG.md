@@ -17,6 +17,35 @@
   rounding now counts as reaching it (PbSe:Na 73 vb_vb: m₂/m₁ = 10.0 at the
   grid end is not determined instead of estimated). `NestedGrid` gains
   `bands_kept`.
+- New charts in the Model fit selector, computed from the current bands and
+  parameters: power factor S²σ(T) with S²/ρ of the data (S interpolated onto the
+  ρ temperatures), Hall mobility μ_H = σ|R_H| with each band's drift mobility
+  (and its phonon and disorder parts under acPhDis), weighted mobility μ_w of each
+  parabolic band from σ_E0 beside Snyder's estimate from S and ρ, and Pisarenko
+  S(n_H) and Jonker S(σ) plots at a chosen temperature (300 K by default), where
+  only the doping changes, with a single-parabolic-band curve for comparison.
+  Mobilities take acPh, dis or acPhDis only; μ_w is not defined for a Kane band.
+  Core kinds `power_factor`, `hall_mobility`, `weighted_mobility`
+  (`derived_curves.py`) and `POST /api/doping-sweep` (`doping_sweep.py`);
+  `measured_points` adds the same quantities from the data. Every chart other
+  than S, ρ, R_H and the band diagram saves its numbers as CSV beside its image.
+  Pisarenko and Jonker sweep E_F on a grid that is logarithmic in the 0 K
+  density, so the nondegenerate and bipolar range is resolved. No existing curve
+  or fit changes; a log y axis now also makes room for measured points.
+- The band diagram (E(k)) now shows every band mass. Before, the k axis was
+  sized to the heaviest band, and all masses scale with m₁, so changing m₁ left
+  the picture exactly as it was (and in TPB/KPB changed only the k numbers);
+  changing the heaviest band's mass ratio moved the other bands instead. Now one
+  rule serves every model (`diagram_window.py`): the energy axis runs from the
+  lowest band edge or E_F minus h to the highest plus h, h = max(spread, 0.1 eV),
+  the margin stopping at −5 and 10 eV (a level past them stays in view), and
+  curves past it are cut, so a very light band no longer stretches it over tens
+  of eV; a band of 1 mₑ (or of 4 × the lightest mass, when every band is lighter
+  than 0.25 mₑ; a Kane band in SKB and KPB) rises by h at the end of the k axis,
+  so a degenerate E_F still meets a band of that mass.
+  The k axis carries no numbers in any model, as the diagram is a sketch. The
+  response gains `energy_window_k`. No transport number changes; SPB and SKB
+  without R_H still draw |m| = mₑ.
 
 - Parameter hints of A, F, B, G, C, D and the TPB/KPB bᵢ, rᵢ use the textbook
   names (Askerov, Fistul, Ravich), with the Kang–Snyder name where one exists:
