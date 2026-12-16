@@ -180,31 +180,20 @@ def assess(
         if len(assessed) > 1:
             correlations = tuple(tuple(float(v) for v in row) for row in correlation)
         for i, name in enumerate(assessed):
-            reasons: list[IdentificationReason] = []
-            error = relative = None
-            if errors_assessed:
-                error = float(spread[i] * scales[name])
-                relative = error / scales[name]
-                width = bounds[name].upper - bounds[name].lower
-                if relative is not None and relative > UNDETERMINED_RELATIVE_ERROR:
-                    reasons.append("error_above_100_percent")
-                elif relative is not None and relative > WEAK_RELATIVE_ERROR:
-                    reasons.append("error_above_10_percent")
-                if np.isfinite(width) and error > width / 2:
-                    reasons.append("error_above_half_bound_width")
             others = np.delete(np.abs(correlation[i]), i)
-            if others.size and float(np.max(others)) > WEAK_CORRELATION:
-                reasons.append("correlation_above_0_99")
-            identification: Identification = (
-                "not_determined"
-                if "error_above_100_percent" in reasons
-                else "weakly_identified"
-                if reasons
-                else "identified"
-            )
-            by_parameter[name] = ParameterIdentifiability(
-                identification, tuple(reasons), error, relative
-            )
+            correlated = bool(others.size and float(np.max(others)) > WEAK_CORRELATION)
+            if errors_assessed:
+                by_parameter[name] = with_standard_error(
+                    float(spread[i] * scales[name]),
+                    scales[name],
+                    bounds[name].upper - bounds[name].lower,
+                    correlated=correlated,
+                )
+            else:
+                by_parameter[name] = ParameterIdentifiability(
+                    "weakly_identified" if correlated else "identified",
+                    ("correlation_above_0_99",) if correlated else (),
+                )
     order = {name: i for i, name in enumerate(names)}
     return Identifiability(
         tuple(kept),

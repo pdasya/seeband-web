@@ -616,9 +616,14 @@ def test_a_lightly_doped_sample_is_found_from_a_start_in_the_gap():
     # refinement follows from the start.
     truth, request = _lightly_doped_n_type({"fermi_energy": 9000.0, "A": 2e4})
     result = registry.get("dpb").fit(request)
-    assert result.status in ("converged", "not_determined")
+    assert result.status == "converged"
     assert result.diagnostics is not None and result.diagnostics.engine is not None
     assert result.diagnostics.engine.chi2 < 1e-6
+    # Its error is that of E_F(0), carried over from μ(300 K): it moves with the CB edge, 0.3 K
+    # above it, so it has the edge's error and is correlated with it.
+    errors = result.parameter_errors
+    assert errors["fermi_energy"] == pytest.approx(errors["band_offset_k"], rel=1e-2)
+    assert result.parameter_status["fermi_energy"] == "weakly_identified"
     # E_F(0) is reported, not the μ(300 K) searched: 0.3 K above the edge to a hundredth of that.
     assert result.parameters["fermi_energy"] - result.parameters["band_offset_k"] == (
         pytest.approx(0.3, rel=1e-2)
@@ -632,8 +637,9 @@ def test_an_e_f_0_held_past_its_bounds_is_kept():
         {"fermi_energy": 36000.0, "band_offset_k": 30000.0}, held=("fermi_energy",)
     )
     result = registry.get("dpb").fit(request)
-    assert result.status != "failed"
+    assert result.status in ("converged", "not_determined")
     assert result.parameters["fermi_energy"] == 36000.0
+    assert "fermi_energy" not in result.parameter_errors
 
 
 def test_e_f_0_takes_its_error_from_every_parameter_it_depends_on():

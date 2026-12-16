@@ -258,7 +258,7 @@ class _BandEngineFit(EngineFit):
                 mu = min(max(self.start["fermi_energy"], limits.lower), limits.upper)
                 self.start = dict(self.start) | {"fermi_energy": mu}
 
-    def _n(self) -> tuple[float, float]:
+    def _degeneracies(self) -> tuple[float, float]:
         return float(self.request.band_1_degeneracy), float(self.request.band_2_degeneracy)
 
     def to_internal(self, values: Mapping[str, float]) -> dict[str, float]:
@@ -269,10 +269,14 @@ class _BandEngineFit(EngineFit):
         assert self.explicit is not None
         cfg = self.explicit.band_configuration
         density = zero_temperature_density(
-            cfg, values, float(values["fermi_energy"]), *self._n(), resolve_compensation=True
+            cfg,
+            values,
+            float(values["fermi_energy"]),
+            *self._degeneracies(),
+            resolve_compensation=True,
         )
         out["fermi_energy"] = potential_at_density(
-            cfg, values, density, REFERENCE_TEMPERATURE_K, *self._n()
+            cfg, values, density, REFERENCE_TEMPERATURE_K, *self._degeneracies()
         )
         return out
 
@@ -284,13 +288,17 @@ class _BandEngineFit(EngineFit):
         assert self.explicit is not None
         cfg = self.explicit.band_configuration
         density = density_at_potential(
-            cfg, values, float(values["fermi_energy"]), REFERENCE_TEMPERATURE_K, *self._n()
+            cfg,
+            values,
+            float(values["fermi_energy"]),
+            REFERENCE_TEMPERATURE_K,
+            *self._degeneracies(),
         )
-        out["fermi_energy"] = fermi_energy_at_density(cfg, values, density, *self._n())
+        out["fermi_energy"] = fermi_energy_at_density(cfg, values, density, *self._degeneracies())
         return out
 
     def reported(self, values: Mapping[str, float]) -> dict[str, float]:
-        return dict(self._external_or_same(values))
+        return self.to_external(values)
 
     def reported_identifiability(
         self, identifiability: Identifiability, values: Mapping[str, float]
@@ -317,7 +325,9 @@ class _BandEngineFit(EngineFit):
         if cfg == "vb_cb":
             try:
                 ends = [
-                    density_at_potential(cfg, values, m, REFERENCE_TEMPERATURE_K, *self._n())
+                    density_at_potential(
+                        cfg, values, m, REFERENCE_TEMPERATURE_K, *self._degeneracies()
+                    )
                     for m in (mu - 2 * sigma_mu, mu + 2 * sigma_mu)
                 ]
             except (ValueError, ArithmeticError):
@@ -335,7 +345,11 @@ class _BandEngineFit(EngineFit):
             return undetermined("depends_on_undetermined")
         # Delta method: the variance of E_F(0) is gᵀΣg over every assessed parameter, g its
         # gradient by central differences over a hundredth of each standard error.
-        names = [n for n in identifiability.assessed if by_parameter[n].standard_error is not None]
+        names = [
+            n
+            for n in identifiability.assessed
+            if n in by_parameter and by_parameter[n].standard_error is not None
+        ]
         errors = np.array([float(by_parameter[n].standard_error or 0.0) for n in names])
         order = list(identifiability.assessed)
         if identifiability.correlations:
@@ -383,7 +397,11 @@ class _BandEngineFit(EngineFit):
         assert self.explicit is not None
         cfg = self.explicit.band_configuration
         density = density_at_potential(
-            cfg, values, float(values["fermi_energy"]), REFERENCE_TEMPERATURE_K, *self._n()
+            cfg,
+            values,
+            float(values["fermi_energy"]),
+            REFERENCE_TEMPERATURE_K,
+            *self._degeneracies(),
         )
         carrier = self.explicit.carrier_type
         if (
@@ -401,7 +419,12 @@ class _BandEngineFit(EngineFit):
     def run(self, on_iteration: IterationCallback | None = None) -> FitResult:
         if not self.potential_coordinate:
             return super().run(on_iteration)
-        self.hints = tuple(self.to_internal(h) for h in self.hints)
+        hints = self.hints
+        try:
+            self.hints = tuple(self.to_internal(h) for h in hints)
+        except (ValueError, ArithmeticError):
+            # A hint with no carrier excess of its own is no start for this search.
+            self.hints = tuple(self.to_internal(h) for h in hints if self._convertible(h))
         relay = None
         if on_iteration is not None:
             callback = on_iteration
@@ -409,8 +432,18 @@ class _BandEngineFit(EngineFit):
             def relay(update: IterationUpdate) -> None:
                 callback(replace(update, parameters=self.to_external(update.parameters)))
 
-        result = super().run(relay)
+        try:
+            result = super().run(relay)
+        finally:
+            self.hints = hints
         return self._external_result(result)
+
+    def _convertible(self, values: Mapping[str, float]) -> bool:
+        try:
+            self.to_internal(values)
+        except (ValueError, ArithmeticError):
+            return False
+        return True
 
     def _external_result(self, result: FitResult) -> FitResult:
         internal = dict(result.parameters)
@@ -423,12 +456,13 @@ class _BandEngineFit(EngineFit):
         diagnostics = result.diagnostics
         if diagnostics is not None and diagnostics.engine is not None:
             engine = diagnostics.engine
+            # An alternative with no E_F(0) is left out rather than shown with its μ(300 K).
             alternatives = []
             for a in engine.alternatives:
                 try:
                     alternatives.append(replace(a, parameters=self.to_external(a.parameters)))
                 except (ValueError, ArithmeticError):
-                    alternatives.append(a)
+                    continue
             diagnostics = replace(
                 diagnostics,
                 engine=replace(engine, alternatives=tuple(alternatives)),
@@ -642,13 +676,7 @@ class _BandEngineFit(EngineFit):
     def fermi_energy_in_gap(self, values: Mapping[str, float]) -> bool:
         if not self.mode.id.startswith("dpb"):
             return False
-        return fermi_energy_in_gap(self._external_or_same(values), self.explicit)
-
-    def _external_or_same(self, values: Mapping[str, float]) -> Mapping[str, float]:
-        try:
-            return self.to_external(values)
-        except (ValueError, ArithmeticError):
-            return values
+        return fermi_energy_in_gap(self.to_external(values), self.explicit)
 
     def distant_offsets(self, values: Mapping[str, float]) -> dict[str, float]:
         # Explicit DPB with a Fermi energy only: with a fixed density there is no 0 K E_F to measure
@@ -661,7 +689,7 @@ class _BandEngineFit(EngineFit):
             return {}
         signs = _CONFIGURATION_SIGNS[self.explicit.band_configuration]
         offset = float(values["band_offset_k"])
-        fermi = float(self._external_or_same(values)["fermi_energy"])
+        fermi = float(self.to_external(values)["fermi_energy"])
         far = distant_bands(signs, (0.0, offset), fermi, self.energy_floor)
         if not far[1]:
             return {}
@@ -683,7 +711,7 @@ class _BandEngineFit(EngineFit):
         signs = _CONFIGURATION_SIGNS[self.explicit.band_configuration]
         offset = float(values["band_offset_k"])
         fermi = float(values["fermi_energy"])
-        external = float(self._external_or_same(values)["fermi_energy"])
+        external = float(self.to_external(values)["fermi_energy"])
         far = distant_bands(signs, (0.0, offset), external, self.energy_floor)
         if not far[0]:
             return []
@@ -753,7 +781,7 @@ class _BandEngineFit(EngineFit):
         return active_issue_ids(
             self.mode,
             self.scattering,
-            self._external_or_same(values),
+            self.to_external(values),
             self.ratio,
             extrapolated=self.request.extrapolated,
             explicit_bands=self.explicit,
