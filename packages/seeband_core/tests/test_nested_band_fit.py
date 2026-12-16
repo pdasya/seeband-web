@@ -124,3 +124,13 @@ def test_spb_refuses_it():
     )
     with pytest.raises(ValueError, match=NESTED_REFUSAL[:20]):
         spb.fit(request)
+
+
+def test_the_grid_takes_the_carrier_type_the_engine_pins():
+    """With the user's carrier type given, the far fit and the grid start on that side too."""
+    request = _request(TRUTH, explicit_bands=ExplicitBands("vb_cb", carrier_type="p"))
+    result = registry.get("dpb").fit(request)
+    grid = result.diagnostics.engine.nested
+    assert grid.band_2_kept
+    low, high = grid.window["band_offset_k"]
+    assert low <= TRUTH["band_offset_k"] <= high

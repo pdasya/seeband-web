@@ -38,6 +38,7 @@ from collections.abc import Callable, Mapping
 import numpy as np
 
 from seeband_core import math_module as mm
+from seeband_core.band_engine_fit import carrier_type_from_seebeck
 from seeband_core.explicit_transport import independent_explicit_potentials
 from seeband_core.model_interface import (
     Bounds,
@@ -156,8 +157,17 @@ def fit_nested(
     ):
         raise ValueError(NESTED_REFUSAL)
     configuration = bands.band_configuration
-    seebeck = np.asarray(request.measurements["seebeck"].values, float)
-    n_type = float(np.median(seebeck)) < 0
+    # The majority carrier type as the engine pins it: the user's, else the coolest lobe of S
+    # (`carrier_type_from_seebeck`, not for interpolated S), else the median sign of S.
+    measured = request.measurements["seebeck"]
+    carrier = bands.carrier_type
+    counted = (request.measured_points or {}).get("seebeck")
+    if carrier is None and (counted is None or counted >= len(measured.values)):
+        carrier = carrier_type_from_seebeck(measured.temperature_k, measured.values)
+    if carrier is None:
+        n_type = float(np.median(np.asarray(measured.values, float))) < 0
+    else:
+        n_type = carrier == "n"
     n1, n2 = request.band_1_degeneracy, request.band_2_degeneracy
     held_offset = "band_offset_k" in request.held
     held_ratio = "mass_ratio" in request.held
