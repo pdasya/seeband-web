@@ -1,10 +1,12 @@
 import { apiClient, type FitRequest } from "@/api/client";
 import { ApiError, NETWORK_ERROR } from "@/api/errors";
 import { fitRequest } from "@/model/fitRequest";
+import { visibleParameters } from "@/model/parameters";
 import type { ModelDescription } from "@/model/selection";
 import {
   useSessionStore,
   type GuessOutcome,
+  type HallSignConflict,
   type Measurement,
   type SessionState,
 } from "@/session/store";
@@ -16,7 +18,7 @@ function store() {
 }
 
 /** Legacy DPB (m_eff, band gap) fits on the verified method, which the start estimate does not use. */
-function isLegacyDpb(selection: SessionState["selection"]): boolean {
+export function isLegacyDpb(selection: SessionState["selection"]): boolean {
   return selection.model === "dpb" && selection.parameterization === undefined;
 }
 
@@ -82,9 +84,29 @@ export function startRequest(
       )
       .sort((a, b) => b.quantities.length - a.quantities.length),
   ];
+  // What the user typed in the mode on screen counts in a mode the estimate falls back to.
+  const selectedMode = state.selection.fitMode;
+  const typed =
+    selectedMode === null ? new Set<string>() : editedIn(state, selectedMode);
   for (const mode of order) {
+    const names = new Set(mode.parameters.map(({ name }) => name));
+    const carried = Object.fromEntries(
+      [...typed]
+        .filter((name) => mode.id !== selectedMode && names.has(name))
+        .flatMap((name) => {
+          const value = state.parameters[selectedMode ?? ""]?.[name];
+          return value === undefined ? [] : [[name, value]];
+        }),
+    );
     const built = fitRequest(
-      { ...state, selection: { ...state.selection, fitMode: mode.id } },
+      {
+        ...state,
+        parameters: {
+          ...state.parameters,
+          [mode.id]: { ...state.parameters[mode.id], ...carried },
+        },
+        selection: { ...state.selection, fitMode: mode.id },
+      },
       models,
     );
     if (
@@ -94,8 +116,12 @@ export function startRequest(
       continue;
     const request = built.request;
     if (intent === "requested") return request;
-    const edited = editedIn(state, mode.id);
-    const fitted = mode.parameters
+    const edited = new Set([
+      ...editedIn(state, mode.id),
+      ...Object.keys(carried),
+    ]);
+    // Only what this scattering shows: a value kept for another one is no part of this fit.
+    const fitted = visibleParameters(mode, state.selection.scattering)
       .filter(({ role }) => role === "fitted")
       .map(({ name }) => name);
     const held = [
@@ -149,6 +175,8 @@ export async function runGuess(
       chosen.model === selection.model &&
       chosen.bandConfiguration === selection.bandConfiguration &&
       chosen.bands === selection.bands &&
+      chosen.parameterization === selection.parameterization &&
+      chosen.carrierType === selection.carrierType &&
       chosen.minTemperatureK === selection.minTemperatureK &&
       chosen.maxTemperatureK === selection.maxTemperatureK &&
       // A change of mode is no edit: the answer still fills what is not the user's.
@@ -214,14 +242,20 @@ export async function runGuess(
         ),
       };
     });
-    const changed = modes.filter(({ fitMode, values }) =>
-      Object.entries(values).some(
-        ([name, value]) => store().parameters[fitMode]?.[name] !== value,
-      ),
+    // The start it was sent fits best: nothing new to put in any mode.
+    const changed = modes.filter(
+      ({ fitMode, values }) =>
+        answer.source !== "given" &&
+        Object.entries(values).some(
+          ([name, value]) => store().parameters[fitMode]?.[name] !== value,
+        ),
     );
-    const warnings = answer.hall_sign_conflict
-      ? (["hall_sign_conflict"] as const)
-      : [];
+    const conflict: HallSignConflict | null = !answer.hall_sign_conflict
+      ? null
+      : answer.carrier_type === "n"
+        ? "hall_positive_on_n"
+        : "hall_negative_on_p";
+    const warnings = conflict === null ? [] : [conflict];
     if (changed.length === 0) {
       store().guessFinished(
         { kind: "unchanged", warnings: [...warnings] },
@@ -250,11 +284,8 @@ export async function runGuess(
       }
     }
   } finally {
-    if (own.signal.aborted) {
-      seenByModel.get(model.id)?.delete(measurement);
-      if (lastByModel.get(model.id) === measurement)
-        lastByModel.delete(model.id);
-    }
+    // An estimate that never came leaves its loads new, so the next look at them tries again.
+    if (own.signal.aborted) forgetLoads(model.id);
     if (controller === own) {
       controller = null;
     }
@@ -275,6 +306,15 @@ export function dropGuess(): void {
 
 const seenByModel = new Map<string, WeakSet<Measurement>>();
 const lastByModel = new Map<string, Measurement>();
+
+/** Forgets the loads seen for a model, keyed `model` or `model:quantity`. */
+function forgetLoads(model: string): void {
+  for (const map of [seenByModel, lastByModel]) {
+    for (const key of [...map.keys()]) {
+      if (key === model || key.startsWith(`${model}:`)) map.delete(key);
+    }
+  }
+}
 
 /**
  * Whether a measurement just came from a new load. Coming back to a tab brings back the same

@@ -87,12 +87,23 @@ def test_one_band_mass_and_fermi_energy_take_the_sign_of_the_carrier_type_unless
     assert placed_start(held, "p")["band_mass"] == pytest.approx(1.01)
 
 
+def test_a_held_one_band_value_of_the_other_sign_keeps_the_whole_start() -> None:
+    # A mass and E_F of opposite signs have no μ root, so neither turns alone.
+    request = dataclasses.replace(
+        _seebeck([80e-6, 100e-6, 120e-6, 130e-6]),
+        start={"band_mass": 1.01, "fermi_energy": 100.0},
+        held=frozenset({"fermi_energy"}),
+    )
+    assert placed_start(request, "p") == {"band_mass": 1.01, "fermi_energy": 100.0}
+
+
 @pytest.mark.parametrize(
     ("configuration", "carrier", "fermi_energy"),
     [
         ("vb_cb", "n", 1000.0 + PLACEMENT_K),
         ("vb_cb", "p", -PLACEMENT_K),
-        ("vb_vb", "p", 1000.0 - PLACEMENT_K),
+        # Already below both VB edges, so p-type as it is: it stays.
+        ("vb_vb", "p", -100.0),
         ("cb_cb", "n", PLACEMENT_K),
         # No band of that type: E_F stays, so the fit shows the mismatch.
         ("cb_cb", "p", -100.0),
@@ -108,6 +119,32 @@ def test_fermi_energy_goes_inside_the_innermost_band_of_the_carrier_type(
         explicit_bands=ExplicitBands(configuration),  # type: ignore[arg-type]
     )
     assert placed_start(request, carrier)["fermi_energy"] == pytest.approx(fermi_energy)  # type: ignore[arg-type]
+
+
+def test_fermi_energy_above_the_vbs_moves_inside_the_highest() -> None:
+    request = FitRequest(
+        "dpb_s",
+        {},
+        {"mass_ratio": 1.0, "band_offset_k": 1000.0, "fermi_energy": 1500.0, "m1": 1.0},
+        explicit_bands=ExplicitBands("vb_vb"),
+    )
+    assert placed_start(request, "p")["fermi_energy"] == pytest.approx(1000.0 - PLACEMENT_K)
+
+
+@pytest.mark.parametrize("offset", [-2000.0, -300.0])
+def test_overlapping_bands_place_fermi_energy_on_the_side_of_the_carrier_type(
+    offset: float,
+) -> None:
+    # The CB edge lies below the VB edge (0 K): only above both are all carriers electrons at
+    # T = 0, and only below both all holes.
+    request = FitRequest(
+        "dpb_s",
+        {},
+        {"mass_ratio": 1.0, "band_offset_k": offset, "fermi_energy": -50.0, "m1": 1.0},
+        explicit_bands=ExplicitBands("vb_cb"),
+    )
+    assert placed_start(request, "n")["fermi_energy"] == pytest.approx(PLACEMENT_K)
+    assert placed_start(request, "p")["fermi_energy"] == pytest.approx(offset - PLACEMENT_K)
 
 
 def test_three_bands_place_fermi_energy_by_their_types() -> None:
@@ -171,3 +208,20 @@ def test_hall_sign_against_the_carrier_type_is_a_conflict() -> None:
     assert not hall_sign_conflict("p", positive)
     assert not hall_sign_conflict(None, positive)
     assert not hall_sign_conflict("n", None)
+
+
+def test_only_bands_of_one_type_are_asked_about_the_hall_sign() -> None:
+    from seeband_core.smart_start import _one_type
+
+    start = {"mass_ratio": 1.0, "band_offset_k": 1000.0, "fermi_energy": -100.0, "m1": 1.0}
+    one_band = _seebeck([-80e-6, -100e-6, -120e-6])
+    assert _one_type(one_band, one_band.start)
+    for configuration, expected in (("vb_vb", True), ("cb_cb", True), ("vb_cb", False)):
+        request = FitRequest(
+            "dpb_s",
+            {},
+            start,
+            explicit_bands=ExplicitBands(configuration),  # type: ignore[arg-type]
+        )
+        # A VB and a CB can give S and R_H opposite signs, so that is no conflict.
+        assert _one_type(request, start) is expected

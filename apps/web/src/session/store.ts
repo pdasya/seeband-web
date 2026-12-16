@@ -296,9 +296,34 @@ function filesToKeep({
   };
 }
 
-// `hall_sign_conflict`: R_H has the other sign than the carrier type S gives (`POST /api/start`).
+/**
+ * R_H has the other sign than the carrier type S gives, with bands of one type (`POST /api/start`):
+ * R_H > 0 on n-type S, or R_H < 0 on p-type.
+ */
+export type HallSignConflict = "hall_positive_on_n" | "hall_negative_on_p";
+export interface SignConflictSeen {
+  code: HallSignConflict;
+  seebeck: Measurement;
+  hallTemperatures: readonly number[];
+}
+
+/** The conflict an estimate that just ended found, against the data now loaded. */
+function conflictSeen(
+  state: SessionState,
+  outcome: GuessOutcome,
+  seebeck: Measurement,
+): SignConflictSeen | null {
+  const code = outcome.warnings.find(
+    (warning): warning is HallSignConflict =>
+      warning === "hall_positive_on_n" || warning === "hall_negative_on_p",
+  );
+  const hall = state.data.hall?.measurement;
+  return code === undefined || hall === undefined
+    ? null
+    : { code, seebeck, hallTemperatures: hall.temperature_k };
+}
 type GuessWarnings = (
-  Schemas["GuessFound"]["warnings"][number] | "hall_sign_conflict"
+  Schemas["GuessFound"]["warnings"][number] | HallSignConflict
 )[];
 export type NetRange = Schemas["NetRange"];
 
@@ -370,6 +395,11 @@ export interface SessionState {
   /** What each of the four charts shows. */
   chartPanels: readonly ChartTab[];
   guessPending: boolean;
+  /**
+   * The Hall sign conflict of the last estimate that ended, for the S and the R_H file it saw (R_H
+   * by its temperatures, which a flip keeps). An estimate on its way, failed or dropped leaves it.
+   */
+  hallSignConflict: SignConflictSeen | null;
   guess: GuessRecord | null;
   /** The net whose guess the last fit started from, or null if it started from other values. */
   fitStartNet: NetRange | null;
@@ -768,6 +798,7 @@ export const createSessionStore = () =>
       chartPanels: INITIAL_CHART_PANELS,
       guessPending: false,
       guess: null,
+      hallSignConflict: null,
       fitStartNet: null,
       fitStartNumerical: false,
       fitStartValues: null,
@@ -834,6 +865,7 @@ export const createSessionStore = () =>
           fitStartNumerical: session.fitStart.numerical,
           guess: null,
           guessPending: false,
+          hallSignConflict: null,
           slotsReading: [],
           savedModelSettings: session.savedModelSettings,
           // Fields being typed in start again from the restored values.
@@ -882,6 +914,7 @@ export const createSessionStore = () =>
       guessFinished: (outcome, model, measurement) => {
         set((state) => ({
           guessPending: false,
+          hallSignConflict: conflictSeen(state, outcome, measurement),
           guess: {
             unchanged: { kind: "unchanged", warnings: outcome.warnings },
             outcome,
@@ -910,6 +943,7 @@ export const createSessionStore = () =>
             parameterEdits: state.parameterEdits + 1,
             guessedParameters,
             guessPending: false,
+            hallSignConflict: conflictSeen(state, outcome, measurement),
             guess: {
               outcome,
               model,

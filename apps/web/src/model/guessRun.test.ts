@@ -114,6 +114,29 @@ describe("runGuess", () => {
     expect(currentGuess(state())?.kind).toBe("applied");
   });
 
+  test("an answer that keeps the start it was sent changes no mode", async () => {
+    vi.spyOn(apiClient, "postStart").mockResolvedValue({
+      ...ANSWER,
+      source: "given",
+    } as never);
+
+    await runGuess(spb, models, S);
+
+    expect(state().parameters.spb_s?.fermi_energy).toBeUndefined();
+    expect(currentGuess(state())?.kind).toBe("unchanged");
+  });
+
+  test("a Hall sign against S says which sign R_H has, by the carrier type", async () => {
+    vi.spyOn(apiClient, "postStart").mockResolvedValue({
+      ...ANSWER,
+      hall_sign_conflict: true,
+    } as never);
+
+    await runGuess(spb, models, S);
+
+    expect(currentGuess(state())?.warnings).toEqual(["hall_positive_on_n"]);
+  });
+
   test("the sign of a fixed one-band mass follows the answer, its size stays", async () => {
     state().setParameter("spb_s", "band_mass", 2.5);
     vi.spyOn(apiClient, "postStart").mockResolvedValue({
@@ -195,6 +218,28 @@ describe("startRequest", () => {
     expect(
       startRequest(useSessionStore.getState(), models, "requested")?.fit_mode,
     ).toBe("spb_s");
+  });
+
+  test("a value typed in the mode on screen counts in the mode it falls back to", () => {
+    useSessionStore.setState(useSessionStore.getInitialState(), true);
+    const S = rows(-1e-4, -1.2e-4, -1.4e-4);
+    useSessionStore.getState().setSelection({
+      model: "spb",
+      fitMode: "spb_s_rho_rh",
+      scattering: "acPh",
+      minTemperatureK: 300,
+      maxTemperatureK: 600,
+    });
+    useSessionStore.setState({ data: { seebeck: entry(S) } as never });
+    useSessionStore
+      .getState()
+      .setParameter("spb_s_rho_rh", "fermi_energy", 777);
+    const state = useSessionStore.getState();
+    expect(startRequest(state, models, "requested")?.start.fermi_energy).toBe(
+      777,
+    );
+    // E_F is all S fits with one band, so held there leaves nothing to estimate.
+    expect(startRequest(state, models, "automatic")).toBeNull();
   });
 
   test("gives nothing without S", () => {

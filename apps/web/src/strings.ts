@@ -542,6 +542,8 @@ export const STRINGS = {
     flipSign: "Flip sign",
     signFlipped: "Sign flipped",
     undoFlip: "Undo",
+    flipSignLabel: "Flip sign of R_H",
+    undoFlipLabel: "Undo sign flip of R_H",
     unitConfirmed:
       "You confirmed these values despite the unit check, so a fit uses them as they are.",
     /** The name of a unit select whose unit is SI only because nothing named one. */
@@ -1395,7 +1397,7 @@ export const STRINGS = {
       interpolationFailed: (quantities: string) =>
         `Interpolation failed for ${quantities}, so a fit cannot use their data until it works or is turned off`,
       signFlipped: (quantity: string) =>
-        `${quantity}: sign flipped by the user, the file as written`,
+        `${quantity}: values negated by the user; file unchanged`,
       points: (quantity: string, points: number, inRange: number | null) =>
         inRange === null
           ? `${quantity}: ${String(points)} measured points`

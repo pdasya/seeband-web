@@ -2580,7 +2580,8 @@ export interface components {
         /**
          * StartRequest
          * @description The body of `POST /api/fit`, and `hall_check`: R_H in m³/C where the fit mode does not fit
-         *     it, for the sign check only. Its points in the fit range count.
+         *     it, for the sign check only. Its points in the fit range count; it holds at most as many points
+         *     as a measurement.
          * @example {
          *       "band_1_degeneracy": 1,
          *       "band_2_degeneracy": 1,
@@ -2716,8 +2717,10 @@ export interface components {
          *     `carrier_type` is the one used, None where neither S nor the request gives one, and
          *     `carrier_type_from_s` says whether S gave it. `chi2` and `chi2_given` are the χ² of the answer
          *     and of the start sent, None where it has no curve. `hall_sign_conflict` says that R_H (of the
-         *     mode, or `hall_check`) has the other sign than that carrier type in its coolest lobe, which no
-         *     model fits: often the file holds |R_H| or another sign convention. The data stay as sent.
+         *     mode, or `hall_check`) has the other sign than the carrier type S gives, in its coolest lobe,
+         *     where the bands are all of one type: they cannot fit that, and often the file holds |R_H| or
+         *     another sign convention. Bands of both types can give S and R_H opposite signs, so it is
+         *     never set for them, nor for a carrier type the user chose. The data stay as sent.
          */
         StartResponse: {
             /** Values */

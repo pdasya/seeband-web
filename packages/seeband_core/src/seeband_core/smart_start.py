@@ -5,9 +5,10 @@ than from the default values. Two steps, the same for every model:
 
 1. The carrier type comes from the sign of S in its coolest lobe (`carrier_type_from_seebeck`), or
    from the carrier type the user chose. It puts a one-band model's band of that type
-   (`band_mass` > 0 for a CB, < 0 for a VB) and places E_F just inside the innermost band of that
-   type in a multiband model. A model with no band of that type keeps its E_F, so the fit shows the
-   mismatch rather than hiding it.
+   (`band_mass` > 0 for a CB, < 0 for a VB). In a multiband model it places E_F just past the
+   innermost band of that type and every band of the other type, so that at T = 0 only bands of
+   that type hold carriers, also where a VB and a CB overlap; an E_F already there stays. A model
+   with no band of that type keeps its E_F, so the fit shows the mismatch rather than hiding it.
 2. A pre-fit of the selected fit mode on a few evenly spread points of each quantity in the fit
    range, on the fit engine with a short budget. S sets the band parameters first, as the full
    fit does, where the mode has two steps.
@@ -41,8 +42,8 @@ PREFIT_POINTS = 5
 # The pre-fit's time budget in seconds, and its Latin-hypercube starts beside the placed start.
 PREFIT_BUDGET_S = 4.0
 PREFIT_STARTS = 2
-# How far inside the band E_F is placed when the carrier type moves it, in K: degenerate enough
-# that the band holds the carriers, close enough to its edge for a lightly doped sample.
+# How far past the last band edge E_F is placed when the carrier type moves it, in K: degenerate
+# enough that the band holds the carriers, close enough to its edge for a lightly doped sample.
 PLACEMENT_K = 100.0
 # Curve points for the χ² comparison, interpolated to the measured temperatures.
 _CURVE_POINTS = 241
@@ -73,9 +74,11 @@ class SmartStart:
 def hall_sign_conflict(carrier: CarrierType | None, hall: Measurement | None) -> bool:
     """Whether R_H has the other sign than the carrier type in its coolest lobe, by the same
     rule as S (`carrier_type_from_seebeck`): a measured R_H > 0 on n-type S, or R_H < 0 on
-    p-type. Every model gives R_H the sign of its carriers, so such data cannot be fitted as
-    they are; often the file holds |R_H| or another sign convention. It says so, and leaves the
-    data to the user."""
+    p-type. Bands of one type give R_H the sign of their carriers, so such data cannot be fitted
+    with them as they are; often the file holds |R_H| or another sign convention. Bands of both
+    types can give S and R_H opposite signs (R_H weighs each band by n μ², S by σ), so
+    `smart_start` asks this only of bands of one type. It says so, and leaves the data to the
+    user."""
     if carrier is None or hall is None:
         return False
     hall_type = carrier_type_from_seebeck(hall.temperature_k, hall.values)
@@ -127,30 +130,51 @@ def _band_signs_and_edges(
     return None
 
 
+def _one_type(request: FitRequest, start: Mapping[str, float]) -> bool:
+    """Whether every band of the start is of one type: one band, or VBs alone, or CBs alone."""
+    if "band_mass" in start:
+        return True
+    bands = _band_signs_and_edges(request, start)
+    return bands is not None and len(set(bands[0])) == 1
+
+
 def placed_start(request: FitRequest, carrier: CarrierType | None) -> dict[str, float]:
     """The start with its bands set for `carrier`: the sign of a one-band mass and its E_F, or E_F
-    inside the innermost band of that type. Held values, and an E_F with no band of that type,
-    stay."""
+    where only bands of that type hold carriers at T = 0. A held value stays; so does the whole
+    one-band start where a held value has the other sign, an E_F already on that side, and one
+    with no band of that type."""
     start = dict(request.start)
     if carrier is None:
         return start
     sign = 1.0 if carrier == "n" else -1.0
     if "band_mass" in start:
-        # One band: E_F has the sign of the mass, as the band's own energy axis turns with it.
-        for name in ("band_mass", "fermi_energy"):
-            if name in start and name not in request.held:
+        # One band: E_F has the sign of the mass, as the band's own energy axis turns with it. Both
+        # turn or neither, as a mass and E_F of opposite signs have no μ root.
+        names = [name for name in ("band_mass", "fermi_energy") if name in start]
+        if any(name in request.held and start[name] * sign < 0 for name in names):
+            return start
+        for name in names:
+            if name not in request.held:
                 start[name] = sign * abs(start[name])
         return start
     bands = _band_signs_and_edges(request, start)
     if bands is None or "fermi_energy" not in start or "fermi_energy" in request.held:
         return start
     signs, edges = bands
-    matching = [edge for s, edge in zip(signs, edges, strict=True) if s == sign]
-    if not matching:
+    own = [edge for s, edge in zip(signs, edges, strict=True) if s == sign]
+    other = [edge for s, edge in zip(signs, edges, strict=True) if s != sign]
+    if not own:
         return start
-    # The innermost band of the type: the lowest CB edge, or the highest VB edge.
-    edge = min(matching) if carrier == "n" else max(matching)
-    start["fermi_energy"] = edge + sign * PLACEMENT_K
+    # n: above the lowest CB edge and every VB edge, so that at T = 0 only CBs hold carriers, even
+    # where bands overlap; p: below the highest VB edge and every CB edge.
+    if carrier == "n":
+        limit = max([min(own), *other])
+        if start["fermi_energy"] <= limit:
+            start["fermi_energy"] = limit + PLACEMENT_K
+    else:
+        limit = min([max(own), *other])
+        if start["fermi_energy"] >= limit:
+            start["fermi_energy"] = limit - PLACEMENT_K
     return start
 
 
@@ -235,8 +259,13 @@ def smart_start(
     """Start values for `request`, whose measurements hold only the points in the fit range.
     `hall_check` is R_H in the fit range where the mode does not fit it, for the sign check."""
     carrier, from_s = carrier_type_of(request)
-    conflict = hall_sign_conflict(carrier, request.measurements.get("hall", hall_check))
     given = dict(request.start)
+    # Asked only where S gave the type, and of bands of one type, which cannot fit such data.
+    conflict = (
+        from_s
+        and _one_type(request, given)
+        and hall_sign_conflict(carrier, request.measurements.get("hall", hall_check))
+    )
     candidates: list[tuple[StartSource, dict[str, float]]] = [("given", given)]
     placed = placed_start(request, carrier)
     if placed != given:

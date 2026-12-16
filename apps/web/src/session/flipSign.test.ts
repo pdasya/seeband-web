@@ -43,3 +43,25 @@ test("interpolated values of a flipped quantity are flipped too", () => {
   );
   expect(fitData(state(), "hall")?.values).toEqual([-1e-7, -1.5e-7]);
 });
+
+test("a Hall sign conflict outlasts an estimate on its way and a flip", () => {
+  const seebeck = { temperature_k: [300, 400], values: [-1e-4, -2e-4] };
+  useSessionStore.setState({
+    data: {
+      ...state().data,
+      seebeck: { measurement: seebeck } as unknown as SessionData,
+    },
+  });
+  state().guessFinished(
+    { kind: "unchanged", warnings: ["hall_positive_on_n"] },
+    "spb",
+    seebeck as never,
+  );
+  state().guessStarted();
+  state().flipSign("hall");
+  state().guessDropped();
+  expect(state().hallSignConflict?.code).toBe("hall_positive_on_n");
+  expect(state().hallSignConflict?.hallTemperatures).toBe(
+    state().data.hall?.measurement.temperature_k,
+  );
+});

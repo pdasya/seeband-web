@@ -12,10 +12,15 @@ from pydantic import BaseModel
 from seeband_core.interpolation import in_fit_range
 from seeband_core.model_interface import CarrierType
 
-from seeband_api.fit import FitApiRequest, _to_core_request
+from seeband_api.fit import FitApiRequest, _refuse, _to_core_request
 from seeband_api.fit_runner import FitRunnerDep
 from seeband_api.fit_worker import run_start
-from seeband_api.request_checks import MaxPointsDep, MeasurementInput, to_measurements
+from seeband_api.request_checks import (
+    MaxPointsDep,
+    MeasurementInput,
+    to_measurements,
+    too_many_points,
+)
 from seeband_api.routing import api_router, too_many_requests
 
 router = api_router("start")
@@ -23,7 +28,8 @@ router = api_router("start")
 
 class StartRequest(FitApiRequest):
     """The body of `POST /api/fit`, and `hall_check`: R_H in m³/C where the fit mode does not fit
-    it, for the sign check only. Its points in the fit range count."""
+    it, for the sign check only. Its points in the fit range count; it holds at most as many points
+    as a measurement."""
 
     hall_check: MeasurementInput | None = None
 
@@ -36,8 +42,10 @@ class StartResponse(BaseModel):
     `carrier_type` is the one used, None where neither S nor the request gives one, and
     `carrier_type_from_s` says whether S gave it. `chi2` and `chi2_given` are the χ² of the answer
     and of the start sent, None where it has no curve. `hall_sign_conflict` says that R_H (of the
-    mode, or `hall_check`) has the other sign than that carrier type in its coolest lobe, which no
-    model fits: often the file holds |R_H| or another sign convention. The data stay as sent."""
+    mode, or `hall_check`) has the other sign than the carrier type S gives, in its coolest lobe,
+    where the bands are all of one type: they cannot fit that, and often the file holds |R_H| or
+    another sign convention. Bands of both types can give S and R_H opposite signs, so it is
+    never set for them, nor for a carrier type the user chose. The data stay as sent."""
 
     values: dict[str, float]
     source: Literal["prefit", "carrier_type", "given"]
@@ -56,6 +64,8 @@ class StartResponse(BaseModel):
 async def post_start(
     body: StartRequest, runner: FitRunnerDep, max_points: MaxPointsDep
 ) -> StartResponse:
+    if body.hall_check is not None and len(body.hall_check.temperature_k) > max_points:
+        raise _refuse([too_many_points(max_points, ["hall_check"])])
     model_id, request = _to_core_request(body, max_points)
     hall_check = None
     if body.hall_check is not None:

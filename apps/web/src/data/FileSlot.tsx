@@ -17,6 +17,7 @@ import { UnitSelect } from "@/data/UnitSelect";
 import { unitDoubtMessage, unitIsDefault, unitOf } from "@/data/units";
 import { useFileUpload, type UploadState } from "@/data/useFileUpload";
 import { cn } from "@/lib/utils";
+import { isLegacyDpb } from "@/model/guessRun";
 import {
   hasOpenUnitDoubt,
   loadedAs,
@@ -126,13 +127,16 @@ export function FileSlot({ quantity }: { quantity: Quantity }) {
   const confirmUnit = useSessionStore((state) => state.confirmUnit);
   const flipSign = useSessionStore((state) => state.flipSign);
   // The last start estimate found R_H against the carrier type of the S still on screen.
-  const signConflict = useSessionStore(
-    (state) =>
-      quantity === "hall" &&
-      state.guess !== null &&
-      state.guess.measurement === state.data.seebeck?.measurement &&
-      state.guess.outcome.warnings.includes("hall_sign_conflict"),
-  );
+  const signConflict = useSessionStore((state) => {
+    const seen = state.hallSignConflict;
+    return quantity === "hall" &&
+      seen !== null &&
+      !isLegacyDpb(state.selection) &&
+      seen.seebeck === state.data.seebeck?.measurement &&
+      seen.hallTemperatures === state.data.hall?.measurement.temperature_k
+      ? seen.code
+      : null;
+  });
   // Only ρ has another quantity a file can hold in its place.
   const [readAs, setReadAs] = useState<LoadedQuantity>(quantity);
   // A loaded file's header can say otherwise than the switch did, so the next file is read as
@@ -391,8 +395,11 @@ export function FileSlot({ quantity }: { quantity: Quantity }) {
           >
             <Subscripted text={check?.line ?? ""} />
           </p>
-          {(data.signFlipped === true || signConflict) && (
-            <div className="mt-2 flex items-center gap-2 text-xs">
+          {(data.signFlipped === true || signConflict !== null) && (
+            <div
+              role="status"
+              className="mt-2 flex flex-wrap items-center gap-2 text-xs"
+            >
               <p
                 className={cn(
                   "m-0",
@@ -406,8 +413,7 @@ export function FileSlot({ quantity }: { quantity: Quantity }) {
                     data.signFlipped === true
                       ? text.signFlipped
                       : text.hallSignNotice(
-                          data.measurement.values.reduce((a, b) => a + b, 0) >
-                            0,
+                          signConflict === "hall_positive_on_n",
                         )
                   }
                 />
@@ -415,6 +421,11 @@ export function FileSlot({ quantity }: { quantity: Quantity }) {
               <Button
                 variant="outline"
                 size="sm"
+                aria-label={
+                  data.signFlipped === true
+                    ? text.undoFlipLabel
+                    : text.flipSignLabel
+                }
                 onClick={() => {
                   flipSign(quantity);
                 }}

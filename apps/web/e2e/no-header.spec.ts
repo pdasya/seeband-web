@@ -1,7 +1,8 @@
+import { bands } from "./support/bands";
 import { expect, test, type Page, type Route } from "@playwright/test";
 
 import { fitBadges } from "./support/fitScreen";
-import { DEMO, serveModels } from "./support/models";
+import { DEMO, keptStart, serveModels } from "./support/models";
 
 interface ParseBody {
   text: string;
@@ -67,18 +68,12 @@ async function open(
   await serveModels(page);
   const bodies: ParseBody[] = [];
   const guesses: unknown[] = [];
-  await page.route("**/api/guess", (route) => {
-    guesses.push(route.request().postDataJSON());
-    return route.fulfill({
-      json: {
-        status: "no_net",
-        reason: "temperature_span",
-        first_temperature_k: 100,
-        last_temperature_k: 200,
-        available_ranges: [],
-        warnings: [],
-      },
-    });
+  await page.route("**/api/start", (route) => {
+    const body = route.request().postDataJSON() as {
+      start: Record<string, number>;
+    };
+    guesses.push(body);
+    return route.fulfill({ json: keptStart(body) });
   });
   await page.route("**/api/parse", async (route) => {
     const body = route.request().postDataJSON() as ParseBody;
@@ -171,6 +166,8 @@ test("only T comes chosen, and the file waits for its quantity before any use", 
   page,
 }) => {
   const { guesses, bodies } = await open(page);
+  // Legacy DPB has no estimate; one band has.
+  await bands(page, 1);
 
   await choose(page, "mine.txt");
 

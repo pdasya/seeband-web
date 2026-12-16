@@ -1,8 +1,8 @@
-import { bandRow } from "./support/bands";
+import { bandRow, bands } from "./support/bands";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { chart } from "./support/fitScreen";
 
-import { DEMO, MODELS, serveModels } from "./support/models";
+import { DEMO, keptStart, MODELS, serveModels } from "./support/models";
 
 const POINTS = String(DEMO.measurements.seebeck?.points);
 
@@ -554,18 +554,12 @@ test("its data take the same paths as a file: guess, curve and interpolation", a
   const parses: { text: string; expected: string }[] = [];
   await serveModels(page);
   await page.route("**/api/demo", (route) => route.fulfill({ json: DEMO }));
-  await page.route("**/api/guess", (route) => {
-    guesses.push(route.request().postDataJSON());
-    return route.fulfill({
-      json: {
-        status: "no_net",
-        reason: "temperature_span",
-        first_temperature_k: 100,
-        last_temperature_k: 200,
-        available_ranges: [],
-        warnings: [],
-      },
-    });
+  await page.route("**/api/start", (route) => {
+    const body = route.request().postDataJSON() as {
+      start: Record<string, number>;
+    };
+    guesses.push(body);
+    return route.fulfill({ json: keptStart(body) });
   });
   await page.route("**/api/parse", (route) => {
     parses.push(
@@ -576,6 +570,8 @@ test("its data take the same paths as a file: guess, curve and interpolation", a
 
   await page.goto("/fit?demo=1");
   await seeNotice(page);
+  // Legacy DPB has no estimate; one band estimates the demo's data.
+  await bands(page, 1);
   await expect.poll(() => guesses.length).toBe(1);
   // Loading it is no parse: only interpolating sends its text again.
   expect(parses).toEqual([]);

@@ -92,3 +92,14 @@ def test_a_hall_sign_against_s_is_reported_and_left_as_it_is(client: TestClient)
     flipped = {"temperature_k": T, "values": [-v for v in hall["values"]]}
     answer = client.post("/api/start", json=body | {"hall_check": flipped}).json()
     assert answer["hall_sign_conflict"] is False
+
+
+def test_hall_check_holds_no_more_points_than_a_measurement(client: TestClient) -> None:
+    limit = client.app.state.settings.max_points  # type: ignore[attr-defined]
+    temperature = [300.0 + 400.0 * i / limit for i in range(limit + 1)]
+    hall = {"temperature_k": temperature, "values": [1e-7] * len(temperature)}
+    body = _body(_seebeck(1.01, 400.0), {"band_mass": 1.01}) | {"hall_check": hall}
+    response = client.post("/api/start", json=body)
+    assert response.status_code == 422
+    assert response.json()["details"][0]["code"] == "too_many_points"
+    assert response.json()["details"][0]["location"] == ["body", "hall_check"]
