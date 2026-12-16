@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 from seeband_core import band_models
 from seeband_core.band_models import parabolic_band
-from seeband_core.grain_boundary import has_grain_boundary
+from seeband_core.grain_boundary import GB_SCATTERING, has_grain_boundary
 from seeband_core.model_catalog import registry
 from seeband_core.model_interface import (
     BandDiagramRequest,
@@ -121,8 +121,8 @@ def test_a_new_process_gets_the_models_from_its_imports(tmp_path: Path) -> None:
 
 
 def test_every_combination_is_covered() -> None:
-    # 24 SPB and DPB combinations, and SPB S + ρ (+ R_H) with acPhGB and acPhDisGB.
-    assert len(combinations()) == 28
+    # 24 SPB and DPB combinations, and SPB S + ρ (+ R_H) with acPhGB, disGB and acPhDisGB.
+    assert len(combinations()) == 30
 
 
 @pytest.mark.filterwarnings("ignore")
@@ -680,7 +680,7 @@ def test_the_expected_tables_cover_every_mode_and_kind() -> None:
     [
         case
         for case in curve_cases()
-        if case[2] not in ("ionized", "acPhGB", "acPhDisGB") and case[3] not in _FROM_MOMENTS
+        if case[2] not in ("ionized", *GB_SCATTERING) and case[3] not in _FROM_MOMENTS
     ],
 )
 def test_curves_call_the_core_as_written_here(

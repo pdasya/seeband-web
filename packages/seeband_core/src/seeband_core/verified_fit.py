@@ -192,7 +192,11 @@ def _evaluate_quantity(
             ratio, barrier = grain_boundary.parameters_of(p)
             crossover = p.get("C", 0.0) if base == "acPhDis" else 0.0
             log_factor = grain_boundary.spb_log_factor(
-                np.asarray(t, dtype=float), crossover, ratio, barrier
+                np.asarray(t, dtype=float),
+                crossover,
+                ratio,
+                barrier,
+                grain_boundary.temperature_power(scattering),
             )
             out = grain_boundary.scale_positive(out, -log_factor)
             if check_finite and not np.all(np.isfinite(out)):

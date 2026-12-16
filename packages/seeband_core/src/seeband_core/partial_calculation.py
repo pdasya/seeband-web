@@ -271,7 +271,8 @@ def partial_curve(
     # With a positive amplitude, infinite resistivity means no conducting carriers. A zero
     # amplitude is a model with no conduction at all, and stays a non-finite result.
     resistivity = curve.curves.get(CURVE_NAMES["resistivity"])
-    amplitude = request.parameters.get("F" if request.scattering == "dis" else "A", 1.0)
+    dis = grain_boundary.base_scattering(request.scattering) == "dis"
+    amplitude = request.parameters.get("F" if dis else "A", 1.0)
     if resistivity is not None and 0 < amplitude < np.inf:
         no_carriers.update(
             float(t)

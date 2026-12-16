@@ -1,21 +1,24 @@
-"""Grain-boundary scattering as an add-on to the acoustic laws (acPhGB, acPhDisGB).
+"""Grain-boundary scattering as an add-on to acoustic phonons, alloy disorder or both (acPhGB,
+disGB, acPhDisGB).
 
 Seto's thermionic-emission model gives the mobility across a grain-boundary barrier of height
 E_b, for grains of size L and carriers of mass m (J. Appl. Phys. 46, 5247 (1975)):
 
     μ_GB = L·e·(2π m k_B T)^(−1/2)·exp(−E_b / k_B T).
 
-It is energy independent, so in each band it combines with the bulk acoustic mobility prefactor
-μ₀ ∝ T^(−3/2) by Matthiessen's rule on mobilities, as the series grain/boundary picture does
-(MBRT, Agrawal et al., Cell Rep. Phys. Sci. 5, 101781 (2024)). The factor on each band's
-acoustic conductivity is then
+It is taken energy independent, so in each band it combines with the bulk law's mobility
+prefactor μ₀ by Matthiessen's rule on mobilities, as the series grain/boundary picture does
+(MBRT, Agrawal et al., Cell Rep. Phys. Sci. 5, 101781 (2024)). With acoustic phonons
+(μ₀ ∝ T^(−3/2)) the factor on each band's conductivity is
 
     gᵢ(T) = 1 / (1 + 300 K·cᵢ/T + G·qᵢ·(300 K/T)·exp(E_b/T − E_b/300 K)),
 
 with cᵢ the acPh + dis crossover of band i (0 in acPhGB), G = μ₀/μ_GB of band 1 at 300 K (μ₀ the
-acoustic mobility prefactor, not the drift mobility), and
-E_b in kelvin. With E_b = 0 the grain term has the T dependence of alloy disorder, so acPhGB at
-E_b = 0 is acPhDis with cᵢ = G·qᵢ.
+bulk mobility prefactor, not the drift mobility), and E_b in kelvin. With E_b = 0 the grain
+term has the T dependence of alloy disorder, so acPhGB at E_b = 0 is acPhDis with cᵢ = G·qᵢ.
+With alloy disorder alone (μ₀ ∝ T^(−1/2), as μ_GB) the power of 300 K/T is 0:
+gᵢ(T) = 1 / (1 + G·qᵢ·exp(E_b/T − E_b/300 K)); at E_b = 0 it is a constant that the amplitude F
+absorbs, so G is then undetermined.
 
 One G and one E_b serve every band. Band i's ratio follows from the same grains and barrier:
 μ₀ ∝ bᵢ/Mᵢ^(5/2) for a band with relative acoustic weight bᵢ and single-valley mass ratio
@@ -41,7 +44,7 @@ from seeband_core.model_interface import Bounds, ParameterSpec, ValueRange
 from seeband_core.model_scales import BOLTZMANN_EV_PER_K, ENERGY_DISPLAY_UNIT
 
 # Each grain-boundary law and the bulk law it adds the boundary to.
-GB_BASE: Mapping[str, str] = {"acPhGB": "acPh", "acPhDisGB": "acPhDis"}
+GB_BASE: Mapping[str, str] = {"acPhGB": "acPh", "disGB": "dis", "acPhDisGB": "acPhDis"}
 GB_SCATTERING = tuple(GB_BASE)
 # The parameters of the boundary term, in core units: G is dimensionless, E_b is in K.
 GB_RATIO = "gb_ratio"
@@ -59,6 +62,13 @@ def base_scattering(scattering: str | None) -> str | None:
     if scattering is None:
         return None
     return GB_BASE.get(scattering, scattering)
+
+
+def temperature_power(scattering: str | None) -> float:
+    """The power p of (300 K/T) in the boundary term relative to the bulk law's mobility
+    prefactor: μ₀/μ_GB ∝ T^(−p)·exp(E_b/T). Acoustic μ₀ ∝ T^(−3/2) gives p = 1; alloy disorder,
+    μ₀ ∝ T^(−1/2) like μ_GB, gives p = 0."""
+    return 0.0 if base_scattering(scattering) == "dis" else 1.0
 
 
 def check_parameters(ratio: float, barrier_k: float) -> None:
@@ -99,9 +109,11 @@ def log_factors(
     scales: np.ndarray,
     ratio: float,
     barrier_k: float,
+    power: float = 1.0,
 ) -> np.ndarray:
     """log gᵢ(T), shape (temperatures, bands), summed in log space so that exp(E_b/T) never
-    overflows at low T. `crossovers` are the acPh + dis cᵢ (zeros for acPhGB)."""
+    overflows at low T. `crossovers` are the acPh + dis cᵢ (zeros for acPhGB and disGB);
+    `power` is `temperature_power` of the law."""
     check_parameters(ratio, barrier_k)
     t = np.asarray(temperatures_k, dtype=float)[:, None]
     c = np.asarray(crossovers, dtype=float)[None, :]
@@ -112,7 +124,9 @@ def log_factors(
     with np.errstate(divide="ignore"):
         terms.append(np.log(REFERENCE_K * c / t))
         terms.append(
-            np.log(ratio * q) + np.log(REFERENCE_K / t) + barrier_k * (1.0 / t - 1.0 / REFERENCE_K)
+            np.log(ratio * q)
+            + power * np.log(REFERENCE_K / t)
+            + barrier_k * (1.0 / t - 1.0 / REFERENCE_K)
         )
     stacked = np.stack(np.broadcast_arrays(*terms))
     log_g: np.ndarray = -np.logaddexp.reduce(stacked, axis=0)
@@ -120,20 +134,28 @@ def log_factors(
 
 
 def spb_factor(
-    temperatures_k: np.ndarray, crossover: float, ratio: float, barrier_k: float
+    temperatures_k: np.ndarray,
+    crossover: float,
+    ratio: float,
+    barrier_k: float,
+    power: float = 1.0,
 ) -> np.ndarray:
     """g(T)/f(T): the grain-boundary factor relative to the bulk law alone, for one band, to
     multiply a conductivity that already holds the acPh + dis factor f = 1/(1 + 300 K·c/T)."""
-    factor: np.ndarray = np.exp(spb_log_factor(temperatures_k, crossover, ratio, barrier_k))
+    factor: np.ndarray = np.exp(spb_log_factor(temperatures_k, crossover, ratio, barrier_k, power))
     return factor
 
 
 def spb_log_factor(
-    temperatures_k: np.ndarray, crossover: float, ratio: float, barrier_k: float
+    temperatures_k: np.ndarray,
+    crossover: float,
+    ratio: float,
+    barrier_k: float,
+    power: float = 1.0,
 ) -> np.ndarray:
     """log(g/f) of `spb_factor`, finite where the factor itself would underflow at a few kelvin."""
     t = np.asarray(temperatures_k, dtype=float)
-    with_gb = log_factors(t, np.array([crossover]), np.ones(1), ratio, barrier_k)[:, 0]
+    with_gb = log_factors(t, np.array([crossover]), np.ones(1), ratio, barrier_k, power)[:, 0]
     bulk = log_factors(t, np.array([crossover]), np.ones(1), 0.0, 0.0)[:, 0]
     log_factor: np.ndarray = with_gb - bulk
     return log_factor
@@ -182,7 +204,7 @@ def parameter_specs(scattering: tuple[str, ...] = GB_SCATTERING) -> tuple[Parame
     return (
         ParameterSpec(
             name=GB_RATIO,
-            meaning="Grain-boundary ratio G = μ_ac/μ_GB of band 1 at 300 K",
+            meaning="Grain-boundary ratio G = μ₀/μ_GB of band 1 at 300 K",
             unit="dimensionless",
             role="fitted",
             scattering=scattering,
@@ -199,7 +221,7 @@ def parameter_specs(scattering: tuple[str, ...] = GB_SCATTERING) -> tuple[Parame
             unit="K",
             role="fitted",
             scattering=scattering,
-            value_range=ValueRange(0, 5000, 10, 500),
+            value_range=ValueRange(0, 3500, 10, 500),
             display_scale=1,
             fit_scale=1,
             calc_scale=1,

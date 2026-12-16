@@ -31,7 +31,7 @@ def test_explicit_metadata_exposes_overrides_without_changing_legacy(client):
     for model in legacy.json()["models"]:
         # Only the grain-boundary add-on brings parameters of its own there.
         for mode in model["fit_modes"]:
-            assert set(mode.get("parameter_overrides") or {}) <= {"acPhGB", "acPhDisGB"}
+            assert set(mode.get("parameter_overrides") or {}) <= {"acPhGB", "disGB", "acPhDisGB"}
 
 
 def test_explicit_s_ionized_accepts_optional_weight(client):

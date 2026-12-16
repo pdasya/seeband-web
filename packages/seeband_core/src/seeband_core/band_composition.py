@@ -678,7 +678,8 @@ def _amplitude_factor(scattering: str, temperatures_k: np.ndarray) -> np.ndarray
     law = SCATTERING_LAWS[_bulk_law(scattering)]
     power = law.conductivity_temperature_power
     # Legacy alloy disorder is F·T, not normalized at 300 K.
-    return temperatures_k**power if scattering == "dis" else (temperatures_k / 300.0) ** power
+    dis = gb.base_scattering(scattering) == "dis"
+    return temperatures_k**power if dis else (temperatures_k / 300.0) ** power
 
 
 def composition_curves(
@@ -694,7 +695,8 @@ def composition_curves(
 ) -> dict[str, np.ndarray]:
     """Every curve of the composition at once, from one μ(T) and one set of channel weights.
 
-    `amplitude` is A in S/m (acPh, acPhDis, ionized) or F in S/(m·K) (dis). S-only ignores it.
+    `amplitude` is A in S/m (acPh, acPhDis, ionized, and with grain boundaries) or F in S/(m·K)
+    (dis, disGB). S-only ignores it.
     `structural_s_only` keeps desktop SeeBand's acPh + dis S-only sum, which leaves out bᵢ and the
     crossovers. False weighs S-only by the same conductivity fractions as the modes with ρ.
     Keys carry their units; per-band keys use the band IDs. ρ is returned in the modes with ρ and
@@ -732,7 +734,12 @@ def composition_curves(
         majority = gb.majority_sign(signs, zero_temperature_excess(composition))
         scales = gb.band_scales(weights, ratios, signs, majority)
         log_weights = log_weights + gb.log_factors(
-            t, crossovers, scales, composition.gb_ratio, composition.gb_barrier_k
+            t,
+            crossovers,
+            scales,
+            composition.gb_ratio,
+            composition.gb_barrier_k,
+            gb.temperature_power(scattering),
         )
     elif mixed and not structural:
         log_weights = log_weights + np.log(t[:, None] / (t[:, None] + 300.0 * crossovers))

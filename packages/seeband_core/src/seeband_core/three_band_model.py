@@ -109,6 +109,7 @@ _AMPLITUDE = {
     "dis": "F",
     "ionized": "A",
     "acPhGB": "A",
+    "disGB": "F",
     "acPhDisGB": "A",
 }
 
@@ -237,7 +238,7 @@ def _parameters(mode_id: str) -> tuple[ParameterSpec, ...]:
                 "S/m",
                 ValueRange(1000, 1000000, 1000, 40000),
                 AMPLITUDE_BOUNDS["A"],
-                ("acPh", "acPhDis", "ionized", *grain_boundary.GB_SCATTERING),
+                ("acPh", "acPhDis", "ionized", "acPhGB", "acPhDisGB"),
             ),
             _plain(
                 "F",
@@ -245,7 +246,7 @@ def _parameters(mode_id: str) -> tuple[ParameterSpec, ...]:
                 "S/(m K)",
                 ValueRange(1, 100000, 1, 100),
                 AMPLITUDE_BOUNDS["F"],
-                ("dis",),
+                ("dis", "disGB"),
             ),
         ]
     # rᵢ = τ_ac/τ_dis of band i at 300 K, so its crossover is at T×ᵢ = 300 K·rᵢ; 0 is pure acoustic

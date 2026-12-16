@@ -351,6 +351,7 @@ def temperatures() -> np.ndarray:
 
 def registry_entries() -> list[tuple[str, str, str]]:
     """(model, mode, mechanism) of every registered mode and scattering law."""
+    from seeband_core.grain_boundary import GB_SCATTERING
     from seeband_core.model_catalog import registry
 
     return [
@@ -362,7 +363,7 @@ def registry_entries() -> list[tuple[str, str, str]]:
         for mechanism in mode.scattering
         # Grain boundaries add one energy-independent factor per band; test_grain_boundary checks
         # them against the bulk laws here.
-        if mechanism not in ("acPhGB", "acPhDisGB")
+        if mechanism not in GB_SCATTERING
     ]
 
 

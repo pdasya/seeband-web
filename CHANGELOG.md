@@ -2,9 +2,9 @@
 
 ## Unreleased
 
-- Grain-boundary scattering: new laws `acPhGB` and `acPhDisGB` add Seto's
-  thermionic boundary mobility to acoustic phonons (with or without alloy
-  disorder) by Matthiessen's rule in each band, with two new parameters,
+- Grain-boundary scattering: new laws `acPhGB`, `disGB` and `acPhDisGB` add
+  Seto's thermionic boundary mobility to acoustic phonons, alloy disorder or
+  both by Matthiessen's rule in each band, with two new parameters,
   `gb_ratio` (G, band 1's acoustic mobility prefactor over μ_GB at 300 K) and
   `gb_barrier_k` (E_b, K), one pair for all bands. Bands of the net carriers'
   type see the barrier; bands of the other type, which the same band bending

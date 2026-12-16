@@ -195,6 +195,8 @@ class _BandEngineFit(EngineFit):
         self.explicit: ExplicitBands | None = request.explicit_bands
         self.ratio = request.band_2_degeneracy / request.band_1_degeneracy
         self.single_band = not fit_mode.id.startswith("dpb")
+        # Alloy disorder, with or without grain boundaries: amplitude F and band-2 weight G.
+        self._disorder = grain_boundary.base_scattering(scattering) == "dis"
         # Exact reuse of successful SPB and legacy μ(T) roots, keyed by every input, as in the
         # verified fit; explicit DPB reuses its roots through `reuse_explicit_potentials`.
         self._roots = _CheckedRootProvider()
@@ -345,7 +347,7 @@ class _BandEngineFit(EngineFit):
         # A held weight other than 1, or held unequal crossovers, tells the bands apart: the swap
         # is then another fit, not a relabelling, so neither side of 0 may be left out.
         held = {n: v for n, v in self.start.items() if n not in self.free}
-        weight = held.get("G" if self.scattering == "dis" else "B", 1.0)
+        weight = held.get("G" if self._disorder else "B", 1.0)
         crossovers = (
             grain_boundary.base_scattering(self.scattering) == "acPhDis"
             and "C" in held
@@ -379,7 +381,7 @@ class _BandEngineFit(EngineFit):
         m1 = float(values["m1"])
         masses = (m1, m1 * float(values["mass_ratio"]))
         dos = [n[i] ** (2 / 3) * masses[i] for i in range(2)]
-        dis = self.scattering == "dis"
+        dis = self._disorder
         amplitude_name, weight_name = ("F", "G") if dis else ("A", "B")
         amplitude = float(values.get(amplitude_name, 1.0))
         weights = (1.0, float(values.get(weight_name, 1.0)))
@@ -495,7 +497,7 @@ class _BandEngineFit(EngineFit):
             (limits.lower, limits.upper),
             self.energy_floor,
         )
-        amplitude, weight = ("F", "G") if self.scattering == "dis" else ("A", "B")
+        amplitude, weight = ("F", "G") if self._disorder else ("A", "B")
         holds = {1: {offset, "mass_ratio", weight, "D"}, 2: {"fermi_energy", "m1", amplitude, "C"}}
         moves = [
             (f"band {k} alone", {"fermi_energy": e[0], offset: e[1]}, holds[k])

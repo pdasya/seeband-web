@@ -319,22 +319,25 @@ def test_the_staged_algorithm_refuses_grain_boundaries():
 
 
 @pytest.mark.filterwarnings("ignore")
-def test_the_engine_recovers_the_boundary_from_its_own_curves():
+@pytest.mark.parametrize(
+    ("law", "amplitude", "value"), [("acPhGB", "A", 6e4), ("disGB", "F", 100.0)]
+)
+def test_the_engine_recovers_the_boundary_from_its_own_curves(law, amplitude, value):
     mode = registry.get("spb").describe().fit_mode("spb_s_rho")
-    truth = default_start(mode, "acPhGB") | {
+    truth = default_start(mode, law) | {
         "band_mass": 1.3,
         "fermi_energy": 150.0,
-        "A": 6e4,
+        amplitude: value,
         "gb_ratio": 0.5,
         "gb_barrier_k": 600.0,
     }
-    model, data = _synthetic_spb("acPhGB", truth)
-    start = truth | {"A": 4e4, "gb_ratio": 1.0, "gb_barrier_k": 500.0}
+    model, data = _synthetic_spb(law, truth)
+    start = truth | {amplitude: 0.7 * value, "gb_ratio": 1.0, "gb_barrier_k": 500.0}
     result = model.fit(
-        FitRequest("spb_s_rho", data, start, scattering="acPhGB", algorithm="fit-engine-v1", seed=1)
+        FitRequest("spb_s_rho", data, start, scattering=law, algorithm="fit-engine-v1", seed=1)
     )
     assert result.status in ("converged", "not_determined")
-    for name in ("A", "gb_ratio", "gb_barrier_k"):
+    for name in (amplitude, "gb_ratio", "gb_barrier_k"):
         assert result.parameters[name] == pytest.approx(truth[name], rel=1e-3), name
 
 
@@ -350,3 +353,35 @@ def test_three_bands_give_the_barrier_to_the_net_carriers_type():
     }
     for name, values in _tpb("acPhDis", **crossovers, **n_type).items():
         np.testing.assert_allclose(flat[name], values, rtol=1e-11)
+
+
+def test_spb_boundary_on_alloy_disorder_has_no_temperature_power():
+    # μ_dis ∝ T^(−1/2) like μ_GB, so μ_dis/μ_GB = G·exp(E_b/T − E_b/300 K).
+    ratio, barrier = 0.7, 900.0
+    bulk = _spb("dis", F=100.0)
+    with_gb = _spb("disGB", F=100.0, gb_ratio=ratio, gb_barrier_k=barrier)
+    np.testing.assert_array_equal(with_gb["seebeck_v_per_k"], bulk["seebeck_v_per_k"])
+    expected = bulk["resistivity_ohm_m"] * (1.0 + ratio * np.exp(barrier / T - barrier / 300.0))
+    np.testing.assert_allclose(with_gb["resistivity_ohm_m"], expected, rtol=1e-12)
+
+
+def test_explicit_dpb_boundary_on_alloy_disorder_at_no_barrier_rescales_each_band():
+    # At E_b = 0 band i's factor is the constant 1/(1 + G·qᵢ): F/(1 + G) and a band-2 weight
+    # G_dis·(1 + G)/(1 + G·q₂) give the same curves.
+    ratio, weight = 0.4, 0.8
+    flat = _explicit("disGB", F=100.0, G=weight, gb_ratio=ratio, gb_barrier_k=0.0, **SAME_TYPE)
+    rescaled = _explicit(
+        "dis",
+        F=100.0 / (1.0 + ratio),
+        G=weight * (1.0 + ratio) / (1.0 + ratio * weight / 1.6**2),
+        **SAME_TYPE,
+    )
+    for name, values in rescaled.items():
+        np.testing.assert_allclose(flat[name], values, rtol=1e-11)
+
+
+def test_three_bands_offer_the_boundary_on_alloy_disorder():
+    mode = ThreeBandModel().describe().fit_mode("tpb_s_rho")
+    names = {spec.name for spec in mode.parameters_for("disGB")}
+    assert {"F", "gb_ratio", "gb_barrier_k"} <= names
+    assert "A" not in names

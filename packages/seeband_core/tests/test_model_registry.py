@@ -371,7 +371,7 @@ def test_scattering_options_are_kept(fit_mode_id: str) -> None:
     fit_mode = fit_mode_named(fit_mode_id)
     # Grain boundaries are an add-on of acPh and acPhDis, offered only with resistivity, and only
     # where the curves carry them: SPB and the explicit DPB, not the desktop DPB kernels.
-    grain = ("acPhGB", "acPhDisGB") if fit_mode_id.startswith("spb") else ()
+    grain = ("acPhGB", "disGB", "acPhDisGB") if fit_mode_id.startswith("spb") else ()
     assert fit_mode.scattering == ("acPh", "dis", "acPhDis", "ionized", *grain)
     assert fit_mode.default_scattering == "acPh"
 

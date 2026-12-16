@@ -773,15 +773,17 @@ def _curves_from_potentials(
         }
     if scattering not in SCATTERING_LAWS and scattering not in ("acPhDis", *gb.GB_SCATTERING):
         raise ValueError(
-            "Explicit bands support acPh, dis, acPhDis, ionized, acPhGB and acPhDisGB scattering"
+            "Explicit bands support acPh, dis, acPhDis, ionized and their grain-boundary laws"
         )
     grain = gb.has_grain_boundary(scattering)
-    mixed = gb.base_scattering(scattering) == "acPhDis"
-    law = SCATTERING_LAWS["acPh" if mixed or grain else scattering]
+    base = gb.base_scattering(scattering)
+    mixed = base == "acPhDis"
+    dis = base == "dis"
+    law = SCATTERING_LAWS["acPh" if mixed else base]
     only_s = fit_mode == "dpb_s"
-    amplitude = 1.0 if only_s else parameters.get("F" if scattering == "dis" else "A", 1.0)
+    amplitude = 1.0 if only_s else parameters.get("F" if dis else "A", 1.0)
     # S-only holds the weight at the researcher's value, default 1, as tpb_s and kpb_s do.
-    relative = parameters.get("G" if scattering == "dis" else "B", 1.0)
+    relative = parameters.get("G" if dis else "B", 1.0)
     if not isfinite(amplitude) or amplitude <= 0 or not isfinite(relative) or relative < 0:
         raise ValueError("Conductivity amplitude must be positive and relative weight nonnegative")
     mass_ratio = parameters["mass_ratio"]
@@ -789,7 +791,7 @@ def _curves_from_potentials(
     # The temperature law of sigma comes from the scattering law, as in transport.py: A for
     # acoustic, A*(T/300)^3 for ionized. Legacy dis is F*T, not normalized at 300 K.
     power = law.conductivity_temperature_power
-    factor = t**power if scattering == "dis" else (t / 300.0) ** power
+    factor = t**power if dis else (t / 300.0) ** power
     log_f, s_bands, l_bands, log_hall = [], [], [], []
     for i in range(2):
         eta = signs[i] * offsets[:, i] / t
@@ -837,7 +839,9 @@ def _curves_from_potentials(
         scales = gb.band_scales(
             np.array([1.0, relative]), np.array([1.0, mass_ratio]), np.asarray(signs), majority
         )
-        log_weights = log_weights + gb.log_factors(t, ratios, scales, ratio, barrier)
+        log_weights = log_weights + gb.log_factors(
+            t, ratios, scales, ratio, barrier, gb.temperature_power(scattering)
+        )
     elif mixed:
         # Bandwise Matthiessen law. C/D are dimensionless acoustic/disorder
         # ratios at 300 K; the two mechanisms share the same energy exponent.

@@ -163,7 +163,7 @@ _MOMENT_SCATTERING = frozenset({None, "acPh", "dis", "acPhDis"})
 
 def _amplitude_name(scattering: str | None) -> str:
     """The conductivity amplitude of a mechanism: F for alloy disorder, A otherwise."""
-    return "F" if scattering == "dis" else "A"
+    return "F" if grain_boundary.base_scattering(scattering) == "dis" else "A"
 
 
 def _measurement_arrays(
@@ -594,7 +594,13 @@ class _BandModel:
         ratio, barrier = grain_boundary.parameters_of(request.parameters)
         crossover = _value(request.parameters, "C") if base == "acPhDis" else 0.0
         # In log space: g/f can underflow at a few kelvin where ρ itself is still finite.
-        log_factor = grain_boundary.spb_log_factor(result.temperature_k, crossover, ratio, barrier)
+        log_factor = grain_boundary.spb_log_factor(
+            result.temperature_k,
+            crossover,
+            ratio,
+            barrier,
+            grain_boundary.temperature_power(scattering),
+        )
         curves = dict(result.curves)
         for name in ("electrical_conductivity_s_per_m", "thermal_conductivity_w_per_m_k"):
             if name in curves:

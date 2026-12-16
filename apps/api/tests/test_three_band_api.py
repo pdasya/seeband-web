@@ -77,7 +77,7 @@ def test_three_bands_are_listed_only_for_band_composition(client: TestClient) ->
     # Grain boundaries go with resistivity only.
     base = ["acPh", "dis", "acPhDis", "ionized"]
     assert modes[0]["scattering"] == base
-    assert all(m["scattering"] == [*base, "acPhGB", "acPhDisGB"] for m in modes[1:])
+    assert all(m["scattering"] == [*base, "acPhGB", "disGB", "acPhDisGB"] for m in modes[1:])
     assert listed.headers["ETag"] != client.get("/api/models").headers["ETag"]
 
 
