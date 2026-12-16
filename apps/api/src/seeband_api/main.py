@@ -29,6 +29,7 @@ from seeband_api.processes import start_fork_server
 from seeband_api.request_limits import RateLimiter, RequestLimitsMiddleware
 from seeband_api.request_logging import RequestLoggingMiddleware, configure_logging
 from seeband_api.settings import Settings
+from seeband_api.start import router as start_router
 from seeband_api.version import API_VERSION
 
 OPENAPI_PATH = "/api/openapi.json"
@@ -109,6 +110,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         "/api/parse": settings.parse_per_minute,
         "/api/guess": settings.guess_per_minute,
         "/api/fit": settings.fit_per_minute,
+        "/api/start": settings.fit_per_minute,
         "/api/fit/stability": settings.fit_per_minute,
         "/api/feedback": settings.feedback_per_minute,
     }
@@ -121,6 +123,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             (
                 "/api/calc",
                 "/api/fit",
+                "/api/start",
                 "/api/fit/stability",
                 "/api/guess",
                 "/api/band-diagram",
@@ -148,6 +151,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(band_diagram_router)
     app.include_router(parse_router)
     app.include_router(guess_router)
+    app.include_router(start_router)
     app.include_router(fit_router)
     app.include_router(fit_stability_router)
     app.include_router(demo_router)

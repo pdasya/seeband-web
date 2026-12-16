@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Start values come from the data, for every model but legacy DPB
+  (`POST /api/start`, `seeband_core.smart_start`). On each new file of S, ρ or
+  R_H, and on **Initial guess**, the carrier type comes from the sign of S in
+  its coolest lobe (or the one chosen): a one-band mass and its $E_F$ take that
+  sign, and a multiband $E_F$ goes 100 K inside the innermost band of that type.
+  Then a short fit of the selected mode on 5 points of each quantity in the fit
+  range refines the start. The answer is the lowest χ² of the given start, the
+  start with the carrier type and the pre-fit, on every point in the fit range,
+  so it is never worse there than what was on screen. Held values, and values
+  the user typed for an automatic run, stay. The web app no longer calls the
+  neural-net or numerical SPB guess.
+
 - Parameter hints of A, F, B, G, C, D and the TPB/KPB bᵢ, rᵢ use the textbook
   names (Askerov, Fistul, Ravich), with the Kang–Snyder name where one exists:
   A is the acoustic-phonon conductivity coefficient (the transport coefficient

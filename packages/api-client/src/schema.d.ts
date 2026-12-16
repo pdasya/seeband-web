@@ -158,6 +158,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Start */
+        post: operations["post_start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fit": {
         parameters: {
             query?: never;
@@ -2561,6 +2578,35 @@ export interface components {
             unit: string;
         };
         /**
+         * StartResponse
+         * @description Start values in core units, by the parameter names of the fit mode, every parameter of the
+         *     start included. `source` says which candidate has the lowest χ² on the points in the fit range,
+         *     with the engine's default errors: `given` the start sent, `carrier_type` that start with its
+         *     bands set for the carrier type, `prefit` a short fit on a few points of each quantity.
+         *     `carrier_type` is the one used, None where neither S nor the request gives one, and
+         *     `carrier_type_from_s` says whether S gave it. `chi2` and `chi2_given` are the χ² of the answer
+         *     and of the start sent, None where it has no curve.
+         */
+        StartResponse: {
+            /** Values */
+            values: {
+                [key: string]: number;
+            };
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "prefit" | "carrier_type" | "given";
+            /** Carrier Type */
+            carrier_type: ("p" | "n") | null;
+            /** Carrier Type From S */
+            carrier_type_from_s: boolean;
+            /** Chi2 */
+            chi2: number | null;
+            /** Chi2 Given */
+            chi2_given: number | null;
+        };
+        /**
          * StatedErrorChi2
          * @description χ² of a verified fit's returned curves under the documented default errors.
          *
@@ -3071,6 +3117,50 @@ export interface operations {
             503: {
                 headers: {
                     /** @example 2 */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    post_start: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FitApiRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StartResponse"];
+                };
+            };
+            /** @description Too many requests from this client, or for the server */
+            429: {
+                headers: {
+                    /** @example 5 */
                     "Retry-After"?: number;
                     [name: string]: unknown;
                 };

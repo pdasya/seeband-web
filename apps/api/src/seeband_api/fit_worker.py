@@ -6,6 +6,7 @@ from multiprocessing.connection import Connection
 from seeband_core.fit_stability import FitStability, StabilityProgress
 from seeband_core.model_catalog import registry
 from seeband_core.model_interface import FitRequest, FitResult, IterationUpdate
+from seeband_core.smart_start import SmartStart, smart_start
 
 from seeband_api.calc_worker import initialise_worker
 
@@ -57,3 +58,13 @@ def run_in_child(job: Connection, events: Connection) -> None:
     else:
         events.send(("result", result))
     events.close()
+
+
+def run_start(
+    model_id: str,
+    request: FitRequest,
+    send_iteration: Callable[[IterationUpdate], None],
+) -> SmartStart:
+    """Start values from the data (`seeband_core.smart_start`). It sends no iterations."""
+    del send_iteration
+    return smart_start(model_id, request)
