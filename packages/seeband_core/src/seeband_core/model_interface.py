@@ -788,6 +788,8 @@ class NestedGrid:
     window: Mapping[str, tuple[float, float]]
     window_open: Mapping[str, tuple[bool, bool]]
     elapsed_s: float
+    # A nested TPB fit's kept bands, by band number (empty for DPB, which says `band_2_kept`).
+    bands_kept: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)

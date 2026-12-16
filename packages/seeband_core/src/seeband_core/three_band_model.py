@@ -510,11 +510,15 @@ class ThreeBandModel:
     def fit(self, request: FitRequest, on_iteration: IterationCallback | None = None) -> FitResult:
         """One fit on fit-engine-v1; `on_iteration` hears of iterations as `EngineFit.run` says.
         `band_parameters_from` "seebeck" fits S + ρ (+ R_H) in two steps
-        (`two_step_fit.fit_in_two_steps`)."""
+        (`two_step_fit.fit_in_two_steps`), and "nested" places bands 2 and 3 on grids
+        (`nested_three_band_fit`)."""
         if request.band_parameters_from == "nested":
-            from seeband_core.nested_band_fit import NESTED_REFUSAL
+            from seeband_core.nested_three_band_fit import fit_nested_three_bands
 
-            raise ValueError(NESTED_REFUSAL)
+            fit_mode, _ = self._mode(request.fit_mode, request.scattering)
+            return fit_nested_three_bands(
+                request, fit_mode.id, lambda step: self.fit(step), on_iteration
+            )
         if request.band_parameters_from == "seebeck":
             from seeband_core import two_step_fit
 

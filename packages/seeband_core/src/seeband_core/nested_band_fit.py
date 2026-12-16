@@ -139,6 +139,88 @@ def _coarse(n_offsets: int, n_ratios: int) -> list[tuple[int, int]]:
     return [(i, j) for i in every_other(n_offsets) for j in every_other(n_ratios)]
 
 
+def adaptive_grid(
+    n_offsets: int, n_ratios: int, evaluate: Callable[[int, int], float], dof: int
+) -> dict[tuple[int, int], float]:
+    """The χ² of S (+ R_H) at the grid points an adaptive search visits, inf where a point failed.
+
+    A coarse pass (`_coarse`), then every neighbour of a point within `EXPLORE_WIDTHS` window
+    widths of the best, until none is left. Where the window is one connected region, that finds
+    the same choice and window as the full grid at about half its cost."""
+    by_point: dict[tuple[int, int], float] = {}
+    for i, j in _coarse(n_offsets, n_ratios):
+        by_point[(i, j)] = evaluate(i, j)
+    while True:
+        finite = [score for score in by_point.values() if math.isfinite(score)]
+        if not finite:
+            break
+        # Wider than the window, so that a second valley the coarse pass only grazed is found.
+        window = _window(min(finite), dof, EXPLORE_WIDTHS)
+        todo = sorted(
+            {
+                (i + di, j + dj)
+                for (i, j), score in by_point.items()
+                if score <= window
+                for di in (-1, 0, 1)
+                for dj in (-1, 0, 1)
+                if 0 <= i + di < n_offsets and 0 <= j + dj < n_ratios
+            }
+            - by_point.keys()
+        )
+        if not todo:
+            break
+        for i, j in todo:
+            by_point[(i, j)] = evaluate(i, j)
+    return by_point
+
+
+def grid_valleys(
+    by_point: Mapping[tuple[int, int], float], dof: int, limit: int = REFINED_VALLEYS
+) -> list[tuple[int, int]]:
+    """The best `limit` grid valleys: points no worse than any evaluated neighbour, within
+    `EXPLORE_WIDTHS` window widths of the best, best first."""
+    finite = [score for score in by_point.values() if math.isfinite(score)]
+    if not finite:
+        return []
+    explore = _window(min(finite), dof, EXPLORE_WIDTHS)
+    return sorted(
+        (
+            (i, j)
+            for (i, j), score in by_point.items()
+            if math.isfinite(score)
+            and score <= explore
+            and all(
+                by_point.get((i + di, j + dj), math.inf) >= score
+                for di in (-1, 0, 1)
+                for dj in (-1, 0, 1)
+            )
+        ),
+        key=lambda point: by_point[point],
+    )[:limit]
+
+
+def grid_window(
+    grid: list[float], values: list[float]
+) -> tuple[tuple[float, float], tuple[bool, bool], bool]:
+    """The range, open ends and bracketing of one grid parameter's χ² window.
+
+    `values` are the parameter's values (grid points and the choice) within the window. The χ²
+    window can reach up to one grid step past them: the range goes out to the grid neighbours
+    that bracket them, and is open at an end of the searched grid. Bracketed when the window
+    lies strictly inside the grid."""
+    values = sorted(set(values))
+    edges = (min(grid), max(grid))
+    below = [g for g in grid if g < values[0]]
+    above = [g for g in grid if g > values[-1]]
+    window = (
+        float(max(below)) if below else float(values[0]),
+        float(min(above)) if above else float(values[-1]),
+    )
+    opened = (values[0] <= edges[0], values[-1] >= edges[1])
+    bracketed = len(grid) > 1 and values[0] > edges[0] and values[-1] < edges[1]
+    return window, opened, bracketed
+
+
 def fit_nested(
     request: FitRequest,
     mode_id: str,
@@ -283,10 +365,8 @@ def fit_nested(
     )
     dof = max(_points_of(request, quantities) - 4, 1)
     rows: list[tuple[float, float, float, FitResult]] = []
-    by_point: dict[tuple[int, int], float] = {}
 
-    def evaluate(i: int, j: int) -> None:
-        by_point[(i, j)] = math.inf
+    def evaluate(i: int, j: int) -> float:
         offset, ratio = offsets[i], ratios[j]
         band2_major, edge = _majority(configuration, n_type, offset)
         start = dict(far_fit.parameters) | {"band_offset_k": offset, "mass_ratio": ratio}
@@ -303,33 +383,14 @@ def fit_nested(
         try:
             result = run(start, POINT_STARTS)
         except ValueError:  # a start the model refuses, e.g. same-type bands left empty
-            return
+            return math.inf
         score = _score(result)
         if math.isfinite(score):
             report(result, score)
-            by_point[(i, j)] = score
             rows.append((offset, ratio, score, result))
+        return score
 
-    for i, j in _coarse(len(offsets), len(ratios)):
-        evaluate(i, j)
-    while rows:
-        # Wider than the window, so that a second valley the coarse pass only grazed is found.
-        window = _window(min(r[2] for r in rows), dof, EXPLORE_WIDTHS)
-        todo = sorted(
-            {
-                (i + di, j + dj)
-                for (i, j), score in by_point.items()
-                if score <= window
-                for di in (-1, 0, 1)
-                for dj in (-1, 0, 1)
-                if 0 <= i + di < len(offsets) and 0 <= j + dj < len(ratios)
-            }
-            - by_point.keys()
-        )
-        if not todo:
-            break
-        for i, j in todo:
-            evaluate(i, j)
+    by_point = adaptive_grid(len(offsets), len(ratios), evaluate, dof)
 
     # 3. Refine the best grid valleys (local minima among their evaluated neighbours, within the
     # explored window) between their grid neighbours, with the offset and the ratio free and more
@@ -338,21 +399,8 @@ def fit_nested(
     refined_best: FitResult | None = None
     refined_count = 0
     if best is not None:
-        explore = _window(best[2], dof, EXPLORE_WIDTHS)
         index = {(offsets.index(r[0]), ratios.index(r[1])): r for r in rows}
-        valleys = sorted(
-            (
-                r
-                for (i, j), r in index.items()
-                if r[2] <= explore
-                and all(
-                    by_point.get((i + di, j + dj), math.inf) >= r[2]
-                    for di in (-1, 0, 1)
-                    for dj in (-1, 0, 1)
-                )
-            ),
-            key=lambda r: r[2],
-        )[:REFINED_VALLEYS]
+        valleys = [index[point] for point in grid_valleys(by_point, dof)]
         for valley in valleys:
             refined = refine(valley[3], valley[0], valley[1])
             if refined is None or not math.isfinite(_score(refined)):
@@ -391,18 +439,8 @@ def fit_nested(
         for name, grid in (("band_offset_k", offsets), ("mass_ratio", ratios)):
             if name not in held_out:
                 continue
-            values = sorted(set(found[name]))
-            edges = (min(grid), max(grid))
-            # The χ² window can reach up to one grid step past its values: give the range out to
-            # the grid neighbours that bracket them, open at an end of the searched grid.
-            below = [g for g in grid if g < values[0]]
-            above = [g for g in grid if g > values[-1]]
-            window_ranges[name] = (
-                float(max(below)) if below else float(values[0]),
-                float(min(above)) if above else float(values[-1]),
-            )
-            window_open[name] = (values[0] <= edges[0], values[-1] >= edges[1])
-            bracketed &= len(grid) > 1 and values[0] > edges[0] and values[-1] < edges[1]
+            window_ranges[name], window_open[name], inside = grid_window(grid, found[name])
+            bracketed &= inside
         statuses = dict(chosen.parameter_status)
         # A window that reaches an edge of the grid in either parameter leaves the minimum
         # unbracketed, and the other parameter's value is then only conditional on the edge.
