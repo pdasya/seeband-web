@@ -169,12 +169,14 @@ def test_a_majority_band_other_than_band_1_anchors_the_grids():
     assert result.status != "failed", result.message
     grid = result.diagnostics.engine.nested
     assert 3 in grid.bands_kept
-    # Band 3 is placed from band 2 and reported from band 1.
-    assert result.parameters["b3.edge_offset_k"] - result.parameters[
-        "b2.edge_offset_k"
-    ] == pytest.approx(0.1 * K_PER_EV, rel=1e-2)
-    assert result.parameters["b3.mass_ratio"] / result.parameters["b2.mass_ratio"] == (
-        pytest.approx(2.0, rel=1e-2)
+    # Band 3 is placed from band 2 and reported from band 1. The two conduction bands have one
+    # valley each, so which of them anchors is a labelling: the upper band lies 0.1 eV above the
+    # lower one with twice its mass, whichever band number it carries (S and ρ do not see m₁).
+    p = result.parameters
+    lower, upper = sorted(((p["b2.edge_offset_k"], 2), (p["b3.edge_offset_k"], 3)))
+    assert upper[0] - lower[0] == pytest.approx(0.1 * K_PER_EV, rel=1e-2)
+    assert p[f"b{upper[1]}.mass_ratio"] / p[f"b{lower[1]}.mass_ratio"] == pytest.approx(
+        2.0, rel=1e-2
     )
     # Band 1 is not kept, so what TPB measures from band 1 rests on its placeholder.
     assert grid.bands_kept == (3,) and grid.bands_searched == (1, 3)
@@ -200,3 +202,9 @@ def test_a_score_that_is_not_finite_counts_as_a_failed_point():
         return adaptive_grid(3, 3, lambda i, j: failure if (i, j) == (2, 2) else table[i, j], 9)
 
     assert with_failure(float("nan")) == with_failure(float("inf"))
+
+
+def test_a_choice_on_a_grid_point_within_rounding_is_bounded_by_its_neighbours():
+    grid = [-0.45, -0.3, -0.2, -0.1]
+    window, opened, bracketed = grid_window(grid, [-0.3 * (1 + 1e-15)])
+    assert window == (-0.45, -0.2) and opened == (False, False) and bracketed

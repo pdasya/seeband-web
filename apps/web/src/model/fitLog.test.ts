@@ -281,6 +281,44 @@ test("a nested DPB fit logs the far band, the grid, the refined minima and the c
   );
 });
 
+test("a nested KPB fit names band 1 when band 1 was the band searched", () => {
+  const result = done({
+    algorithm: "fit-engine-v1",
+    iterations: null,
+    diagnostics: {
+      engine: {
+        ...ENGINE,
+        errors: { seebeck: 0.05, resistivity: 0.05 },
+        nested: {
+          points: 30,
+          refined: 0,
+          band_2_kept: false,
+          chi2_far: 10,
+          chi2_chosen: 10,
+          chi2_threshold: 12,
+          searched: {
+            "b2.edge_offset_k": [-15000, -350],
+            "b2.mass_ratio": [0.1, 10],
+          },
+          window: {},
+          window_open: {},
+          elapsed_s: 20,
+          bands: 2,
+          bands_searched: [1],
+          bands_kept: [],
+        },
+      },
+    } as unknown as NonNullable<FitResult["diagnostics"]>,
+  });
+  const log = fitLog(modeOf("dpb_s_rho"), "acPh", result, null);
+  expect(log.map(({ title }) => title).slice(1, 3)).toEqual([
+    "Band 1 far away",
+    "Grid of 30 band 1 layouts",
+  ]);
+  expect(log[2]?.text).toContain("E₂ − E₁ and m₂/m₁ held at each");
+  expect(log[3]?.text).toBe("Band 1 not needed: it does not lower χ² enough");
+});
+
 test("a nested TPB fit logs both far bands, the grids and which bands it kept", () => {
   const nested = (kept: number[], settled = true, searched = [2, 3]) =>
     done({

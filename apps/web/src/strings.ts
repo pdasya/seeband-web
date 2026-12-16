@@ -909,8 +909,13 @@ export const STRINGS = {
     algorithm: {
       unknown: "Unknown",
       provenance: (algorithm: string) => `Fitting method: ${algorithm}`,
-      bandsFromGrid: (points: number, kept: boolean, symbols: string) =>
-        `Band 2 chosen on a grid of ${String(points)} offsets and mass ratios by the χ² of ${symbols}; ${kept ? "kept" : "not needed"}`,
+      bandsFromGrid: (
+        points: number,
+        kept: boolean,
+        symbols: string,
+        band: number,
+      ) =>
+        `Band ${String(band)} chosen on a grid of ${String(points)} offsets and mass ratios by the χ² of ${symbols}; ${kept ? "kept" : "not needed"}`,
       bandsFromGrids: (
         points: number,
         searched: readonly [number, number],
@@ -1766,14 +1771,19 @@ export const STRINGS = {
       notRefinedNote:
         "A solution that is not refined was found by the first pass and checked on every point. Refining it could only lower its χ².",
       search: "Search",
-      searchGrid: (points: number, refined: number, elapsed: string) =>
-        `Grid of ${String(points)} band 2 layouts, ${String(refined)} best refined, ${elapsed} s`,
+      searchGrid: (
+        points: number,
+        refined: number,
+        elapsed: string,
+        band: number,
+      ) =>
+        `Grid of ${String(points)} band ${String(band)} layouts, ${String(refined)} best refined, ${elapsed} s`,
       searchGrids: (points: number, refined: number, elapsed: string) =>
         `Grids of ${String(points)} band layouts, ${String(refined)} best refined, ${elapsed} s`,
-      noneGrid: (kept: boolean) =>
+      noneGrid: (kept: boolean, band: number, offset: string) =>
         kept
-          ? "Other band 2 layouts with a χ² as good are the ± range of Δ and m₂/m₁."
-          : "Band 2 is not needed, so no layout of it is reported.",
+          ? `Other band ${String(band)} layouts with a χ² as good are the ± range of ${offset} and m₂/m₁.`
+          : `Band ${String(band)} is not needed, so no layout of it is reported.`,
       noneGrids: (
         searched: readonly [number, number],
         kept: readonly number[],
@@ -1821,18 +1831,25 @@ export const STRINGS = {
       fromNumerical: "Numerical estimate from S(T)",
       fromValues: "The values on the fit screen",
       stage: (symbol: string) => `Fit to ${symbol}`,
-      nestedFar: "Band 2 far away",
+      nestedFar: (band: number) => `Band ${String(band)} far away`,
       nestedFarText: "One band fitted alone",
-      nestedGrid: (points: number) =>
-        `Grid of ${String(points)} band 2 layouts`,
-      nestedGridText:
-        "Δ and m₂/m₁ held at each, the rest fitted from S, then from all data",
+      nestedGrid: (points: number, band: number) =>
+        `Grid of ${String(points)} band ${String(band)} layouts`,
+      nestedGridText: (offset: string) =>
+        `${offset} and m₂/m₁ held at each, the rest fitted from S, then from all data`,
       nestedRefined: (count: number) =>
         `${String(count)} best ${count === 1 ? "minimum" : "minima"} refined`,
+<<<<<<< HEAD
       nestedRefinedText: "Δ and m₂/m₁ free, from the grid cell on to the next where the minimum lies past it",
+=======
+      nestedRefinedText: (offset: string) =>
+        `${offset} and m₂/m₁ free between grid neighbours`,
+>>>>>>> origin/main
       nestedChosen: (symbols: string) => `Chosen by χ² of ${symbols}`,
-      nestedKept: "Band 2 lowers χ² enough to be kept",
-      nestedNotNeeded: "Band 2 not needed: it does not lower χ² enough",
+      nestedKept: (band: number) =>
+        `Band ${String(band)} lowers χ² enough to be kept`,
+      nestedNotNeeded: (band: number) =>
+        `Band ${String(band)} not needed: it does not lower χ² enough`,
       nestedFarBoth: (searched: readonly [number, number]) =>
         `Bands ${String(searched[0])} and ${String(searched[1])} far away`,
       nestedGrids: (points: number) =>
