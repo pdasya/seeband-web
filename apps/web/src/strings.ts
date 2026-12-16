@@ -913,10 +913,12 @@ export const STRINGS = {
         `Band 2 chosen on a grid of ${String(points)} offsets and mass ratios by the χ² of ${symbols}; ${kept ? "kept" : "not needed"}`,
       bandsFromGrids: (
         points: number,
+        searched: readonly [number, number],
         kept: readonly number[],
+        settled: boolean,
         symbols: string,
       ) =>
-        `Bands 2 and 3 placed one at a time on grids of ${String(points)} offsets and mass ratios by the χ² of ${symbols}; kept: ${kept.length === 0 ? "none" : kept.join(", ")}`,
+        `Bands ${String(searched[0])} and ${String(searched[1])} placed one at a time on grids of ${String(points)} offsets and mass ratios by the χ² of ${symbols}; kept: ${kept.length === 0 ? "none" : kept.join(", ")}${settled ? "" : "; places not settled"}`,
       bandsFromSeebeck: (names: string) =>
         `Two steps: ${names === "" ? "band parameters" : names} from S alone, assuming every band scatters alike (ionized impurities and held weights: as started or held), then the other parameters with those held`,
     },
@@ -1767,15 +1769,23 @@ export const STRINGS = {
       searchGrid: (points: number, refined: number, elapsed: string) =>
         `Grid of ${String(points)} band 2 layouts, ${String(refined)} best refined, ${elapsed} s`,
       searchGrids: (points: number, refined: number, elapsed: string) =>
-        `Grids of ${String(points)} band layouts, ${String(refined)} refined, ${elapsed} s`,
+        `Grids of ${String(points)} band layouts, ${String(refined)} best refined, ${elapsed} s`,
       noneGrid: (kept: boolean) =>
         kept
           ? "Other band 2 layouts with a χ² as good are the ± range of Δ and m₂/m₁."
           : "Band 2 is not needed, so no layout of it is reported.",
-      noneGrids: (kept: number) =>
-        kept > 0
-          ? "Other layouts with a χ² as good are the ± ranges of Δ and mᵢ/m₁."
-          : "Bands 2 and 3 are not needed, so no layout of them is reported.",
+      noneGrids: (
+        searched: readonly [number, number],
+        kept: readonly number[],
+        settled: boolean,
+      ) =>
+        !settled
+          ? `Bands ${String(searched[0])} and ${String(searched[1])} moved each other between grids, so no layout of them is reported.`
+          : kept.length === 2
+            ? "Other layouts with a χ² as good are the ± ranges of Δ and mᵢ/m₁."
+            : kept.length === 1
+              ? `Other band ${String(kept[0])} layouts with a χ² as good are the ± range of its Δ and mass ratio.`
+              : `Bands ${String(searched[0])} and ${String(searched[1])} are not needed, so no layout of them is reported.`,
       searchText: (
         refined: number,
         requested: number,
@@ -1823,20 +1833,24 @@ export const STRINGS = {
       nestedChosen: (symbols: string) => `Chosen by χ² of ${symbols}`,
       nestedKept: "Band 2 lowers χ² enough to be kept",
       nestedNotNeeded: "Band 2 not needed: it does not lower χ² enough",
-      nestedFarBoth: "Bands 2 and 3 far away",
+      nestedFarBoth: (searched: readonly [number, number]) =>
+        `Bands ${String(searched[0])} and ${String(searched[1])} far away`,
       nestedGrids: (points: number) =>
         `Grids of ${String(points)} band layouts`,
       nestedGridsText:
         "One band at a time: its Δ and mᵢ/m₁ held at each point, the rest fitted from S, then from all data",
       nestedRefinedBoth: "Δ and mᵢ/m₁ free between grid neighbours",
-      nestedKeptBands: (kept: readonly number[]) =>
+      nestedKeptBands: (
+        searched: readonly [number, number],
+        kept: readonly number[],
+      ) =>
         kept.length === 2
-          ? "Bands 2 and 3 lower χ² enough to be kept"
+          ? `Bands ${String(searched[0])} and ${String(searched[1])} lower χ² enough to be kept`
           : kept.length === 1
-            ? `Band ${String(kept[0])} kept; band ${String(5 - (kept[0] ?? 0))} not needed`
-            : "Bands 2 and 3 not needed: one band is enough",
-      nestedUnsettled:
-        "Bands 2 and 3 kept, but they moved each other between grids: their places are not settled",
+            ? `Band ${String(kept[0])} kept; band ${String(searched.find((band) => band !== kept[0]) ?? searched[1])} not needed`
+            : `Bands ${String(searched[0])} and ${String(searched[1])} not needed: one band is enough`,
+      nestedUnsettled: (searched: readonly [number, number]) =>
+        `Bands ${String(searched[0])} and ${String(searched[1])} kept, but they moved each other between grids: their places are not settled`,
       finds: (symbols: string) => `Finds ${symbols}`,
       joint: (symbols: string) => `Fit to ${symbols} together`,
       search: (starts: number) =>

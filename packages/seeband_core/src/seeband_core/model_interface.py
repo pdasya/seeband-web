@@ -797,8 +797,11 @@ class NestedGrid:
     bands_kept: tuple[int, ...] = ()
     # The model's number of bands: 2 for DPB, 3 for TPB.
     bands: int = 2
-    # False when TPB's bands 2 and 3 moved each other between grid searches, so their places are
-    # not settled and reported not determined.
+    # A nested TPB fit's two bands placed on the grids, by band number: 2 and 3 unless the band of
+    # the majority carrier type is not band 1 (empty for DPB).
+    bands_searched: tuple[int, ...] = ()
+    # False when TPB's two searched bands moved each other between grid searches, so their places
+    # are not settled and reported not determined.
     settled: bool = True
 
 

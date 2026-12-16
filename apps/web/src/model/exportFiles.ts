@@ -20,6 +20,7 @@ import {
   type Selection,
   type SessionState,
 } from "@/session/store";
+import { searchedBands } from "@/model/nestedBands";
 import { STRINGS } from "@/strings";
 import type { LimitedRange } from "@/model/interpolatedRanges";
 
@@ -212,7 +213,9 @@ export function exportHeader(context: ExportContext): string[] {
           (context.fit.result.diagnostics.engine.nested.bands ?? 2) === 3
             ? fitText.algorithm.bandsFromGrids(
                 context.fit.result.diagnostics.engine.nested.points,
+                searchedBands(context.fit.result.diagnostics.engine.nested),
                 context.fit.result.diagnostics.engine.nested.bands_kept ?? [],
+                context.fit.result.diagnostics.engine.nested.settled !== false,
                 "hall" in context.fit.result.diagnostics.engine.errors
                   ? "S and R_H"
                   : "S",

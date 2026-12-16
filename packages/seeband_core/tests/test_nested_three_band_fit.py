@@ -82,7 +82,7 @@ def test_the_grids_find_the_heavy_band_and_leave_the_unseen_one_out():
         TRUTH["b3.edge_offset_k"], rel=1e-3
     )
     grid = result.diagnostics.engine.nested
-    assert grid.bands_kept == (3,) and grid.bands == 3
+    assert grid.bands_kept == (3,) and grid.bands == 3 and grid.bands_searched == (2, 3)
     assert grid.band_2_kept
     assert result.diagnostics.engine.band_parameters_from == "nested"
     # Band 2 is out of sight: not kept, so its place is not known and TPB is not needed.
@@ -177,7 +177,7 @@ def test_a_majority_band_other_than_band_1_anchors_the_grids():
         pytest.approx(2.0, rel=1e-2)
     )
     # Band 1 is not kept, so what TPB measures from band 1 rests on its placeholder.
-    assert grid.bands_kept == (3,)
+    assert grid.bands_kept == (3,) and grid.bands_searched == (1, 3)
     for name in ("fermi_energy", "b2.edge_offset_k", "b3.edge_offset_k", "b3.mass_ratio", "A"):
         assert result.parameter_status[name] == "not_determined", name
 

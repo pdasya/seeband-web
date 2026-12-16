@@ -2354,6 +2354,11 @@ export interface components {
              */
             bands?: number;
             /**
+             * Bands Searched
+             * @default []
+             */
+            bands_searched?: number[];
+            /**
              * Settled
              * @default true
              */

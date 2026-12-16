@@ -20539,6 +20539,14 @@
             "title": "Bands",
             "default": 2
           },
+          "bands_searched": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Bands Searched",
+            "default": []
+          },
           "settled": {
             "type": "boolean",
             "title": "Settled",

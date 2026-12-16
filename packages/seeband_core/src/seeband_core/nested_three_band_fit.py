@@ -594,7 +594,8 @@ def fit_nested_three_bands(
         message = chosen.message
         if not settled:
             message = (
-                "Bands 2 and 3 moved each other between grid searches: their places are not settled"
+                f"Bands {frame.others[0] + 1} and {frame.others[1] + 1} moved each other between"
+                " grid searches: their places are not settled"
             )
     elif kept:
         message = (
@@ -637,6 +638,7 @@ def fit_nested_three_bands(
             bands_kept=tuple(sorted(b + 1 for b in kept)),
             bands=BANDS,
             settled=settled,
+            bands_searched=tuple(sorted(b + 1 for b in frame.others)),
         )
         engine = diagnostics.engine
         if engine is not None:

@@ -48,7 +48,7 @@ export function fitBadge(fit: FitState, iterative: boolean): FitBadge | null {
       return { status: "running", detail: text.queued };
     case "running": {
       const iteration = atIteration(iterative, fit.iteration);
-      // A nested fit shows no counter: its events are not iterations.
+      // A nested fit (DPB or TPB) names its event instead of a counter: its events are not iterations.
       const nested = nestedDetail(fit);
       if (nested !== null) {
         return { status: "running", detail: nested };
