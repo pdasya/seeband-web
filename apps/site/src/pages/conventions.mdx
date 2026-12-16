@@ -921,7 +921,16 @@ judged on the distance from $E_F$ to the nearest band edge, at least
 $T_{\max}$, and minima are compared in $E_F$. $E_F$ is _not determined_ when
 μ(300 K) ± 2σ spans the intrinsic level of a valence and a conduction band
 (`doping_sign_undetermined`: n- or p-type is open), or when a band parameter
-it depends on is not determined (`depends_on_undetermined`). On 72 fits that
+it depends on is not determined (`depends_on_undetermined`). With a valence
+and a conduction band and no carrier type given, the sign of S in its coolest
+lobe sets it: the coolest run of points of one sign whose largest |S| is above
+three times the noise (the scatter of neighbouring points, from second
+differences). At low temperature the extrinsic carriers dominate; S turns over
+where carriers across the gap set in, and what follows belongs to the other
+band. A μ(300 K) on the other side of the intrinsic level then stands for the
+excess of the same size and the right sign, so the search folds there instead
+of ending at a wall, and the lone band of the other type is not tried, and the error of μ(300 K) spanning the intrinsic level leaves only
+how small the excess is open (`doping_level_undetermined`). On 72 fits that
 the change moved (394 ZEM-3 samples with S and ρ and 60 published samples), three
 seeds each, the search reached the lowest χ² found in 169 of 216 runs against 85
 of 216 searching $E_F$; n-Si went from χ²/ν 253 to 3.5. Where it gives a lower

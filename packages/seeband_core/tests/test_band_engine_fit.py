@@ -738,14 +738,16 @@ def test_a_tiny_excess_comes_back_on_the_filled_side_of_its_band_edge(configurat
     [
         ([120.0, 150.0, 170.0, 160.0], "p"),
         ([-80.0, -90.0, -60.0, -20.0], "n"),
-        # Turns positive at the hot end, where carriers across the gap take over: the cool end is
-        # the extrinsic one.
-        ([-50.0, -40.0, -10.0, 20.0, 60.0, 90.0, 110.0, 120.0], "n"),
-        ([0.0, 0.0, 10.0, 20.0], None),
+        # Turns positive at the hot end, where carriers across the gap take over: the coolest
+        # lobe is the extrinsic one, even where the later lobe is larger.
+        ([-50.0, -60.0, -40.0, 20.0, 60.0, 90.0, 110.0, 120.0], "n"),
+        # One noisy point of the other sign at T_min is no lobe.
+        ([0.5, -40.0, -80.0, -120.0, -140.0, -150.0, -145.0, -130.0], "n"),
+        ([0.0, 0.0, 0.0, 0.0], None),
         ([], None),
     ],
 )
-def test_the_carrier_type_comes_from_the_sign_of_s_at_the_cool_end(seebeck, carrier):
+def test_the_carrier_type_comes_from_the_coolest_lobe_of_s(seebeck, carrier):
     temperatures = np.linspace(300.0, 700.0, len(seebeck))[::-1]  # any order
     values = np.asarray(seebeck, dtype=float)[::-1]
     assert carrier_type_from_seebeck(temperatures, values) == carrier

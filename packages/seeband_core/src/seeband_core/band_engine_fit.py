@@ -206,20 +206,27 @@ def _in_mode_order(fit_mode: FitMode, names: list[str]) -> list[str]:
 def carrier_type_from_seebeck(
     temperature_k: "Sequence[float] | np.ndarray", seebeck: "Sequence[float] | np.ndarray"
 ) -> CarrierType | None:
-    """The carrier type the sign of S gives: the median S of the coolest quarter of the points
-    (at least one). Where S changes sign with temperature, the cool end is the extrinsic one,
-    before carriers across the gap take over; a median of zero gives none."""
+    """The carrier type the sign of S gives in its coolest lobe: the coolest run of points of
+    one sign whose largest |S| stands above three times the noise. At low temperature the
+    extrinsic carriers dominate; S turns over where carriers across the gap set in, and what
+    follows belongs to the other band. The noise is the scatter of neighbouring points, from
+    second differences (σ² = mean(Δ²S)²/6), so a lone noisy point near zero at T_min does not
+    set the type. None when no lobe stands above it."""
     t = np.asarray(temperature_k, dtype=float)
     s = np.asarray(seebeck, dtype=float)
     keep = np.isfinite(t) & np.isfinite(s)
-    t, s = t[keep], s[keep]
+    s = s[keep][np.argsort(t[keep], kind="stable")]
     if s.size == 0:
         return None
-    coolest = s[np.argsort(t, kind="stable")[: max(1, int(np.ceil(s.size / 4)))]]
-    middle = float(np.median(coolest))
-    if middle == 0.0:
-        return None
-    return "p" if middle > 0 else "n"
+    noise = float(np.sqrt(np.mean(np.diff(s, 2) ** 2) / 6.0)) if s.size > 3 else 0.0
+    signs = np.sign(s)
+    start = 0
+    for end in range(1, s.size + 1):
+        if end == s.size or signs[end] != signs[start]:
+            if signs[start] != 0 and float(np.max(np.abs(s[start:end]))) > 3.0 * noise:
+                return "p" if signs[start] > 0 else "n"
+            start = end
+    return None
 
 
 # Band signs (VB −1, CB +1) of bands 1 and 2 in each explicit configuration.
