@@ -113,6 +113,34 @@ class DopingSweepResponse(BaseModel):
     is that band's number from 1, null with no SPB curve.
     """
 
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "temperature_k": 300.0,
+                    "core_version": "0.4.2",
+                    "curves": {
+                        "fermi_energy_k": [-1200.0, -300.0, -0.3],
+                        "seebeck_v_per_k": [3.2e-5, 1.1e-4, 9.1e-4],
+                        "electrical_conductivity_s_per_m": [2.1e5, 4.4e4, 1.7e2],
+                        "hall_concentration_per_cm3": [2.0e20, 2.5e19, 2.6e16],
+                    },
+                    "spb": {
+                        "spb_seebeck_v_per_k": [1.0e-3, 1.1e-4, 1.4e-5],
+                        "spb_hall_concentration_per_cm3": [6.0e15, 2.5e19, 4.0e21],
+                        "spb_electrical_conductivity_s_per_m": [4.0e1, 4.4e4, 2.0e6],
+                    },
+                    "spb_band": 1,
+                    "point": {
+                        "seebeck_v_per_k": 1.2e-4,
+                        "electrical_conductivity_s_per_m": 4.0e4,
+                        "hall_concentration_per_cm3": 2.2e19,
+                    },
+                }
+            ]
+        }
+    )
+
     temperature_k: float
     core_version: str = Field(
         default=CORE_VERSION, description="Core software version for provenance, not certification."
@@ -163,7 +191,32 @@ def _to_response(outcome: SweepOutcome, point: SamplePoint | None, t: float) -> 
 @router.post(
     "/doping-sweep",
     responses={
-        422: {"model": ErrorResponse, "description": "Invalid request or no result"},
+        422: {
+            "model": ErrorResponse,
+            "description": "Invalid request or no result",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "calculation_failed": {
+                            "value": {
+                                "code": "calculation_failed",
+                                "message": (
+                                    "The calculation has no result for these parameters and "
+                                    "temperatures"
+                                ),
+                                "details": [
+                                    {
+                                        "location": ["parameters"],
+                                        "code": "no_sweep",
+                                        "message": "No point of the sweep has a result",
+                                    }
+                                ],
+                            }
+                        }
+                    }
+                }
+            },
+        },
         429: too_many_requests(("rate_limited", "client_calc_limit")),
         503: service_busy(),
     },

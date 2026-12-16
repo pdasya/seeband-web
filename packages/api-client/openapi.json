@@ -12676,6 +12676,23 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "calculation_failed": {
+                    "value": {
+                      "code": "calculation_failed",
+                      "message": "The calculation has no result for these parameters and temperatures",
+                      "details": [
+                        {
+                          "location": [
+                            "parameters"
+                          ],
+                          "code": "no_sweep",
+                          "message": "No point of the sweep has a result"
+                        }
+                      ]
+                    }
+                  }
                 }
               }
             }
@@ -17399,7 +17416,58 @@
           "point"
         ],
         "title": "DopingSweepResponse",
-        "description": "Curves along the doping coordinate, by name with its unit; null marks no value.\n\n`curves` holds the coordinate (`fermi_energy_k` or `net_electron_density_per_m3`), ascending\nfrom holes to electrons, on a grid that is logarithmic in the 0 K density (about `points`\npoints; repeats of one state and points with no result are left out),\n`seebeck_v_per_k`, with ρ `electrical_conductivity_s_per_m`, and with R_H\n`hall_concentration_per_cm3` = 1/(e|R_H|), null where R_H has the other sign than at the\nrequest's own doping or where n_H folds back towards the bipolar crossover. `spb` is one\nparabolic band for comparison (`spb_seebeck_v_per_k`,\n`spb_hall_concentration_per_cm3` and, in modes with ρ under acPh, dis or acPhDis,\n`spb_electrical_conductivity_s_per_m`): the density-of-states mass and σ_E0 of the first\nband whose carriers have the sign of the model's S, at the request's own doping; `spb_band`\nis that band's number from 1, null with no SPB curve."
+        "description": "Curves along the doping coordinate, by name with its unit; null marks no value.\n\n`curves` holds the coordinate (`fermi_energy_k` or `net_electron_density_per_m3`), ascending\nfrom holes to electrons, on a grid that is logarithmic in the 0 K density (about `points`\npoints; repeats of one state and points with no result are left out),\n`seebeck_v_per_k`, with ρ `electrical_conductivity_s_per_m`, and with R_H\n`hall_concentration_per_cm3` = 1/(e|R_H|), null where R_H has the other sign than at the\nrequest's own doping or where n_H folds back towards the bipolar crossover. `spb` is one\nparabolic band for comparison (`spb_seebeck_v_per_k`,\n`spb_hall_concentration_per_cm3` and, in modes with ρ under acPh, dis or acPhDis,\n`spb_electrical_conductivity_s_per_m`): the density-of-states mass and σ_E0 of the first\nband whose carriers have the sign of the model's S, at the request's own doping; `spb_band`\nis that band's number from 1, null with no SPB curve.",
+        "examples": [
+          {
+            "core_version": "0.4.2",
+            "curves": {
+              "electrical_conductivity_s_per_m": [
+                210000.0,
+                44000.0,
+                170.0
+              ],
+              "fermi_energy_k": [
+                -1200.0,
+                -300.0,
+                -0.3
+              ],
+              "hall_concentration_per_cm3": [
+                2e+20,
+                2.5e+19,
+                2.6e+16
+              ],
+              "seebeck_v_per_k": [
+                3.2e-05,
+                0.00011,
+                0.00091
+              ]
+            },
+            "point": {
+              "electrical_conductivity_s_per_m": 40000.0,
+              "hall_concentration_per_cm3": 2.2e+19,
+              "seebeck_v_per_k": 0.00012
+            },
+            "spb": {
+              "spb_electrical_conductivity_s_per_m": [
+                40.0,
+                44000.0,
+                2000000.0
+              ],
+              "spb_hall_concentration_per_cm3": [
+                6000000000000000.0,
+                2.5e+19,
+                4e+21
+              ],
+              "spb_seebeck_v_per_k": [
+                0.001,
+                0.00011,
+                1.4e-05
+              ]
+            },
+            "spb_band": 1,
+            "temperature_k": 300.0
+          }
+        ]
       },
       "EnergyDisplayResponse": {
         "properties": {

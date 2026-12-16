@@ -887,6 +887,55 @@ export interface components {
          *     `spb_electrical_conductivity_s_per_m`): the density-of-states mass and σ_E0 of the first
          *     band whose carriers have the sign of the model's S, at the request's own doping; `spb_band`
          *     is that band's number from 1, null with no SPB curve.
+         * @example {
+         *       "core_version": "0.4.2",
+         *       "curves": {
+         *         "electrical_conductivity_s_per_m": [
+         *           210000,
+         *           44000,
+         *           170
+         *         ],
+         *         "fermi_energy_k": [
+         *           -1200,
+         *           -300,
+         *           -0.3
+         *         ],
+         *         "hall_concentration_per_cm3": [
+         *           200000000000000000000,
+         *           25000000000000000000,
+         *           26000000000000000
+         *         ],
+         *         "seebeck_v_per_k": [
+         *           0.000032,
+         *           0.00011,
+         *           0.00091
+         *         ]
+         *       },
+         *       "point": {
+         *         "electrical_conductivity_s_per_m": 40000,
+         *         "hall_concentration_per_cm3": 22000000000000000000,
+         *         "seebeck_v_per_k": 0.00012
+         *       },
+         *       "spb": {
+         *         "spb_electrical_conductivity_s_per_m": [
+         *           40,
+         *           44000,
+         *           2000000
+         *         ],
+         *         "spb_hall_concentration_per_cm3": [
+         *           6000000000000000,
+         *           25000000000000000000,
+         *           4e+21
+         *         ],
+         *         "spb_seebeck_v_per_k": [
+         *           0.001,
+         *           0.00011,
+         *           0.000014
+         *         ]
+         *       },
+         *       "spb_band": 1,
+         *       "temperature_k": 300
+         *     }
          */
         DopingSweepResponse: {
             /** Temperature K */
