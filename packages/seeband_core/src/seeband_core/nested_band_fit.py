@@ -210,6 +210,17 @@ def grid_window(
     lies strictly inside the grid."""
     values = sorted(set(values))
     edges = (min(grid), max(grid))
+    # A refined value that stops at a grid end, within rounding, has reached it: the refinement's
+    # bounds there are the grid's, so its minimum may lie beyond.
+    tolerance = 1e-6 * max(abs(edges[0]), abs(edges[1]), 1e-300)
+    values = [
+        edges[0]
+        if abs(v - edges[0]) <= tolerance
+        else edges[1]
+        if abs(v - edges[1]) <= tolerance
+        else v
+        for v in values
+    ]
     below = [g for g in grid if g < values[0]]
     above = [g for g in grid if g > values[-1]]
     window = (
