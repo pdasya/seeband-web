@@ -692,6 +692,28 @@ function withFitValues(
   return { ...parameters, [fitMode]: { ...parameters[fitMode], ...finite } };
 }
 
+/**
+ * Values a fit moved are the fit's, not the user's, so that an estimate for the next file may
+ * replace them; a value the user typed that the fit left as it was, as when held, stays theirs.
+ */
+function withFitGuesses(
+  state: SessionState,
+  parameters: SessionState["parameters"],
+  fitMode: string | null,
+): SessionState["guessedParameters"] {
+  if (fitMode === null || parameters === state.parameters) {
+    return state.guessedParameters;
+  }
+  const before = state.parameters[fitMode] ?? {};
+  const guessed = { ...state.guessedParameters[fitMode] };
+  for (const [name, value] of Object.entries(parameters[fitMode] ?? {})) {
+    if (before[name] !== value || guessed[name] !== undefined) {
+      guessed[name] = value;
+    }
+  }
+  return { ...state.guessedParameters, [fitMode]: guessed };
+}
+
 function afterEvent(fit: FitState, event: FitEvent): FitState {
   switch (event.type) {
     case "started":
@@ -1356,6 +1378,7 @@ export const createSessionStore = () =>
           return {
             fit,
             parameters,
+            guessedParameters: withFitGuesses(state, parameters, mode),
             parameterEdits:
               parameters === state.parameters
                 ? state.parameterEdits

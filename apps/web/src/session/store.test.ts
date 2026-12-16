@@ -1212,3 +1212,18 @@ describe("setParameters", () => {
     expect(state().guessedParameters.spb_s).toBeUndefined();
   });
 });
+
+describe("values a fit writes", () => {
+  test("are the fit's, open to the next estimate; a typed value it left stays typed", () => {
+    state().setSelection({ fitMode: "dpb_s" });
+    state().setParameter("dpb_s", "band_gap", 500);
+    state().setParameter("dpb_s", "m_eff", 3);
+    const run = state().fitRequested("dpb_s");
+    state().fitEvent(run, { type: "started" });
+    state().fitEvent(run, {
+      type: "done",
+      result: { ...RESULT, parameters: { m_eff: 1, band_gap: 500 } },
+    });
+    expect(state().guessedParameters.dpb_s).toEqual({ m_eff: 1 });
+  });
+});
