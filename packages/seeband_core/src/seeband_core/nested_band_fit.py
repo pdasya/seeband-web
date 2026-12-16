@@ -344,7 +344,11 @@ def fit_nested(
     if keep and best is not None:
         window = _window(chosen_score, dof)
         near = [r for r in rows if r[2] <= window]
-        found = {"band_offset_k": [r[0] for r in near], "mass_ratio": [r[1] for r in near]}
+        # The choice itself counts too: a refined point can lie below every grid point's window.
+        found = {
+            "band_offset_k": [r[0] for r in near] + [chosen.parameters["band_offset_k"]],
+            "mass_ratio": [r[1] for r in near] + [chosen.parameters["mass_ratio"]],
+        }
         bracketed = True
         for name, grid in (("band_offset_k", offsets), ("mass_ratio", ratios)):
             if name not in held_out:
