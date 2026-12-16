@@ -116,12 +116,28 @@ class _Frame:
         """+1 for a conduction band, −1 for a valence band: the way its empty side lies."""
         return 1.0 if self.types[band] == "cb" else -1.0
 
-    def grid(self, band: int) -> list[float]:
-        """The band's edges from the anchor on its grid, K."""
+    def grid(self, band: int, layout: Layout, far: set[int]) -> list[float]:
+        """The band's edges from the anchor on its grid, K. A band of the anchor's type is shifted
+        from the anchor; a band of the other type lies a gap beyond the edge of the anchor's type
+        nearest the gap among the bands placed in `layout` (not `far`), so it never overlaps it."""
         if self.types[band] == self.types[self.anchor]:
             # Deeper into its own band is down for a VB, up for a CB.
             return [self.side(band) * d * K_PER_EV for d in SHIFTS_EV]
-        return [self.side(band) * g * K_PER_EV for g in GAPS_EV]
+        kind = self.types[self.anchor]
+        edges = [
+            layout[j][0]
+            for j in range(BANDS)
+            if j != band and j not in far and self.types[j] == kind
+        ]
+        reference = max(edges) if kind == "vb" else min(edges)
+        return [reference + self.side(band) * g * K_PER_EV for g in GAPS_EV]
+
+    def overlap(self, layout: Layout, far: set[int]) -> bool:
+        """Whether a conduction band edge of the placed bands lies below a valence band edge."""
+        placed = [j for j in range(BANDS) if j not in far]
+        cb = [layout[j][0] for j in placed if self.types[j] == "cb"]
+        vb = [layout[j][0] for j in placed if self.types[j] == "vb"]
+        return bool(cb and vb and min(cb) < max(vb))
 
     def far(self, band: int) -> float:
         return self.side(band) * FAR_EV * K_PER_EV
@@ -222,9 +238,9 @@ def fit_nested_three_bands(
         span = b.upper - b.lower
         return float(np.clip(value, b.lower + 1e-6 * span, b.upper - 1e-6 * span))
 
-    def grids(band: int) -> tuple[list[float], list[float]]:
+    def grids(band: int, layout: Layout, far: set[int]) -> tuple[list[float], list[float]]:
         """The band's grid of edges and of ratios, within the bounds and the user's holds."""
-        edges, ratios = frame.grid(band), list(RATIOS)
+        edges, ratios = frame.grid(band, layout, far), list(RATIOS)
         if anchor == 0:
             if _offset(band) in request.held:
                 edges = [float(request.start[_offset(band)])]
@@ -327,30 +343,30 @@ def fit_nested_three_bands(
     far_score = _score(far_fit)
     report(far_fit, far_score, "far")
 
-    def search(
-        band: int, base: FitResult, fixed: Layout, joint: int | None
-    ) -> tuple[
-        list[tuple[float, float, float, FitResult]], FitResult | None, list[float], list[float]
-    ]:
-        """Grid search of one band from `base`, the other bands at `fixed` (far bands hold their
-        weight and crossover). Its best valleys are refined, `joint` (a placed band) free too.
-        Returns the grid rows (edge, ratio, score, fit), the best refined fit, and the grids."""
-        edges, ratios = grids(band)
-        base_layout, base_fermi = frame.from_parameters(base.parameters)
-        depth = base_fermi - frame.majority_edge(base_layout)
+    def search(band: int, base: FitResult, far: set[int], joint: int | None) -> Search:
+        """Grid search of one band from `base`, every other band where `base` has it; the other
+        `far` bands hold their weight and crossover. Its best valleys are refined, with `joint`
+        (a placed band) free between its grid neighbours too."""
+        far = far - {band}
+        fixed, base_fermi = frame.from_parameters(base.parameters)
+        edges, ratios = grids(band, fixed, far | {band})
+        depth = base_fermi - frame.majority_edge(fixed)
         m_anchor = frame.anchor_mass(base.parameters)
         extra = set(structural)
-        for j in frame.others:
-            if j != band and fixed[j][0] == frame.far(j):
-                extra |= far_held(j)
-        placed = sum(1 for j in frame.others if j == band or fixed[j][0] != frame.far(j))
+        for j in far:
+            extra |= far_held(j)
+        placed = 2 - len(far)
         dof = max(n_points - 2 - 2 * placed, 1)
-        rows: list[tuple[float, float, float, FitResult]] = []
+        rows: Rows = []
+        infeasible: set[tuple[int, int]] = set()
 
         def evaluate(i: int, k: int) -> float:
             layout = dict(fixed) | {band: (edges[i], ratios[k])}
             values = values_at(base.parameters, layout, depth, m_anchor)
-            if any(not inside(n, values[n]) for n in structural if n not in request.held):
+            if frame.overlap(layout, far) or any(
+                not inside(n, values[n]) for n in structural if n not in request.held
+            ):
+                infeasible.add((i, k))
                 return math.inf
             values["fermi_energy"] = clip("fermi_energy", values["fermi_energy"])
             try:
@@ -371,31 +387,33 @@ def fit_nested_three_bands(
             row = index[point]
             boxes = {band: _neighbours(edges, ratios, row[0], row[1])}
             if joint is not None:
-                j_edges, j_ratios = grids(joint)
                 j_layout, _ = frame.from_parameters(row[3].parameters)
+                j_edges, j_ratios = grids(joint, j_layout, far | {joint})
                 boxes[joint] = _neighbours(j_edges, j_ratios, *j_layout[joint])
-            refined = refine(row[3], boxes, extra)
+            refined = refine(row[3], boxes, extra, far)
             if refined is None or not math.isfinite(_score(refined)):
                 continue
             counts["refined"] += 1
             report(refined, _score(refined), "refined")
             if refined_best is None or _score(refined) < _score(refined_best):
                 refined_best = refined
-        return rows, refined_best, edges, ratios
+        return Search(rows, refined_best, edges, ratios, infeasible, placed)
 
     def refine(
         point: FitResult,
         boxes: Mapping[int, tuple[tuple[float, float], tuple[float, float]]],
         extra: set[str],
+        far: set[int],
     ) -> FitResult | None:
         """The two-step fit from a grid point with the boxed bands' offsets and ratios free within
-        their grid neighbours (as a box in TPB's parameters)."""
+        their grid neighbours (as a box in TPB's parameters). None if the refined layout leaves a
+        band's box (a relabelling of two like bands) or makes the bands overlap."""
         layout, _ = frame.from_parameters(point.parameters)
-        # The parameters a boxed band moves: its own offset and ratio, or, when it is band 1 (the
-        # anchor elsewhere), every offset and ratio, which are measured from band 1.
-        moved = set()
+        # The parameters that carry a boxed band's place: its own offset and ratio, or, for band 1
+        # placed from another anchor, the anchor's.
+        moved: set[str] = set()
         for band in boxes:
-            moved |= structural if band == 0 else set(_band_names(band))
+            moved |= set(_anchor_names(frame, band))
         moved -= set(request.held)
         corners = []
         axes = [(band, side) for band in boxes for side in (0, 1)]
@@ -424,32 +442,33 @@ def fit_nested_three_bands(
             return None
         held = (set(extra) - set(bounds)) | (structural - set(bounds))
         try:
-            return run(dict(point.parameters), held, REFINE_STARTS, bounds)
+            refined = run(dict(point.parameters), held, REFINE_STARTS, bounds)
         except ValueError:
             return None
-
-    def best_of(rows: Rows, refined: FitResult | None) -> FitResult | None:
-        if not rows:
-            return refined
-        grid_best: FitResult = min(rows, key=lambda r: r[2])[3]
-        if refined is not None and _score(refined) <= _score(grid_best):
-            return refined
-        return grid_best
-
-    # 2. Each other band on its grid with the third band far away.
-    first: dict[int, tuple[Rows, FitResult | None, list[float], list[float]]] = {}
-    for band in frame.others:
-        first[band] = search(band, far_fit, layout_far, None)
-    choices = {band: best_of(found[0], found[1]) for band, found in first.items()}
-    candidates = {b: fit for b, fit in choices.items() if fit is not None}
+        found, _ = frame.from_parameters(refined.parameters)
+        if frame.overlap(found, far):
+            return None
+        for band, ((e_lo, e_hi), (r_lo, r_hi)) in boxes.items():
+            edge, ratio = found[band]
+            tolerance = 1e-6 * max(abs(e_lo), abs(e_hi), 1.0)
+            if not (e_lo - tolerance <= edge <= e_hi + tolerance):
+                return None
+            if not (r_lo * (1 - 1e-6) <= ratio <= r_hi * (1 + 1e-6)):
+                return None
+        return refined
 
     def threshold(score: float, placed: int) -> float:
         dof = max(n_points - 2 - 2 * placed, 1)
         scale = max(1.0, score / dof) if math.isfinite(score) else 1.0
         return 3 * math.log(max(n_points, 2)) * scale
 
+    # 2. Each other band on its grid with the third band far away.
+    first = {band: search(band, far_fit, set(frame.others), None) for band in frame.others}
+    candidates = {b: fit for b, found in first.items() if (fit := found.best()) is not None}
+
     kept: list[int] = []
-    windows: dict[int, tuple[Rows, list[float], list[float], float, int]] = {}
+    windows: dict[int, Search] = {}
+    settled = True
     chosen = far_fit
     chosen_score = far_score
     last_threshold = math.nan
@@ -461,29 +480,32 @@ def fit_nested_three_bands(
         if score_a < far_score - last_threshold:
             kept.append(band_a)
             chosen, chosen_score = fit_a, score_a
-            windows[band_a] = (first[band_a][0], first[band_a][2], first[band_a][3], score_a, 1)
+            windows[band_a] = first[band_a]
             # 3. The remaining band on its grid, the first band held at its choice.
             band_b = next(b for b in frame.others if b != band_a)
-            layout_a, _ = frame.from_parameters(fit_a.parameters)
-            fixed = dict(layout_a) | {band_b: (frame.far(band_b), 1.0)}
-            rows_b, refined_b, edges_b, ratios_b = search(band_b, fit_a, fixed, band_a)
-            fit_b = best_of(rows_b, refined_b)
+            found_b = search(band_b, fit_a, {band_b}, band_a)
+            fit_b = found_b.best()
             if fit_b is not None:
                 score_b = _score(fit_b)
                 last_threshold = threshold(score_b, 2)
                 if score_b < score_a - last_threshold:
                     kept.append(band_b)
                     chosen, chosen_score = fit_b, score_b
-                    windows[band_b] = (rows_b, edges_b, ratios_b, score_b, 2)
-                    # 4. The first band again, with the second at its choice.
-                    layout_b, _ = frame.from_parameters(fit_b.parameters)
-                    rows_a2, refined_a2, edges_a, ratios_a = search(
-                        band_a, fit_b, dict(layout_b), band_b
-                    )
-                    fit_a2 = best_of(rows_a2, refined_a2)
+                    windows[band_b] = found_b
+                    # 4. The first band again, with the second at its choice; if that moves the
+                    # first band, the second once more, so that each window is taken with the
+                    # other band at the final choice. A second move leaves the layout unsettled.
+                    found_a = search(band_a, fit_b, set(), band_b)
+                    windows[band_a] = found_a
+                    fit_a2 = found_a.best()
                     if fit_a2 is not None and _score(fit_a2) < chosen_score:
                         chosen, chosen_score = fit_a2, _score(fit_a2)
-                    windows[band_a] = (rows_a2, edges_a, ratios_a, chosen_score, 2)
+                        found_b2 = search(band_b, fit_a2, set(), band_a)
+                        windows[band_b] = found_b2
+                        fit_b2 = found_b2.best()
+                        if fit_b2 is not None and _score(fit_b2) < chosen_score:
+                            chosen, chosen_score = fit_b2, _score(fit_b2)
+                            settled = False
 
     # 5. Statuses: each kept band's window on its grid; a band not kept is not known.
     statuses = dict(chosen.parameter_status)
@@ -508,51 +530,72 @@ def fit_nested_three_bands(
             return (lo - e1, hi - e1), opened
         return (lo / m1, hi / m1), opened
 
+    def not_known(names: tuple[str, ...] | set[str]) -> None:
+        for name in names:
+            if name in statuses and statuses[name] != "fixed" and name not in request.held:
+                statuses[name] = "not_determined"
+
     reported = structural - set(request.held)
+    bracketed_bands: set[int] = set()
     for band in frame.others:
         names = _anchor_names(frame, band)
-        edges, ratios = grids(band)
-        for name, grid in zip(names, (edges, ratios), strict=True):
+        found = windows.get(band, first[band])
+        for name, grid in zip(names, (found.edges, found.ratios), strict=True):
             if name in reported and len(grid) > 0:
                 searched[name] = convert(
                     band, name, (float(min(grid)), float(max(grid))), (False, False)
                 )[0]
         if band not in kept:
-            for name in _all_names(frame, band):
-                if (
-                    name in statuses
-                    and statuses[name] not in ("fixed",)
-                    and (name not in request.held)
-                ):
-                    statuses[name] = "not_determined"
+            not_known(_all_names(frame, band))
             continue
-        rows, edges, ratios, score, placed = windows[band]
-        window = _window(chosen_score, max(n_points - 2 - 2 * placed, 1))
-        near = [r for r in rows if r[2] <= window]
-        found_edges = [r[0] for r in near] + [chosen_layout[band][0]]
-        found_ratios = [r[1] for r in near] + [chosen_layout[band][1]]
-        bracketed = True
-        for name, grid, values in zip(
-            names, (edges, ratios), (found_edges, found_ratios), strict=True
+        window = _window(chosen_score, max(n_points - 2 - 2 * found.placed, 1))
+        near = [r for r in found.rows if r[2] <= window]
+        # A window next to a skipped grid point (outside the bounds, or overlapping bands) is
+        # open there: the grid cannot say the χ² rises beyond it.
+        index = {(found.edges.index(r[0]), found.ratios.index(r[1])) for r in near}
+        blocked = any(
+            (i + di, k + dk) in found.infeasible
+            for i, k in index
+            for di in (-1, 0, 1)
+            for dk in (-1, 0, 1)
+        )
+        bracketed = settled and bool(near) and not blocked
+        values = (
+            [r[0] for r in near] + [chosen_layout[band][0]],
+            [r[1] for r in near] + [chosen_layout[band][1]],
+        )
+        for name, grid, found_values in zip(
+            names, (found.edges, found.ratios), values, strict=True
         ):
             if name not in reported:
                 continue
-            span, opened, inside_grid = grid_window(grid, values)
+            span, opened, inside_grid = grid_window(grid, found_values)
             window_ranges[name], window_open[name] = convert(band, name, span, opened)
             bracketed &= inside_grid
+        if bracketed:
+            bracketed_bands.add(band)
         for name in names:
             if name in reported:
                 statuses[name] = "estimated" if bracketed else "not_determined"
-    # Offsets and ratios the search held are free parameters of the answer.
-    for name in reported:
-        if statuses.get(name) == "held":
-            statuses[name] = "not_determined"
+    # With another anchor, TPB measures E_F, every offset and ratio, m₁ and the amplitude from
+    # band 1: without band 1 kept and placed, they rest on its placeholder.
+    if anchor != 0 and 0 not in bracketed_bands:
+        not_known(reported)
+        if 0 not in kept:
+            not_known({"fermi_energy", "b1.mass_me", "A", "F"})
+    # What the search held, not the user, is free in the answer.
+    released = set(chosen.held) - set(request.held)
+    not_known({n for n in released if statuses.get(n) == "held"})
     determined = len(kept) == 2 and all(statuses.get(n) == "estimated" for n in reported)
     status = chosen.status
     if status == "converged" and not determined:
         status = "not_determined"
     if len(kept) == 2:
         message = chosen.message
+        if not settled:
+            message = (
+                "Bands 2 and 3 moved each other between grid searches: their places are not settled"
+            )
     elif kept:
         message = (
             f"Band {next(b for b in frame.others if b not in kept) + 1} does not lower the χ² of"
@@ -563,11 +606,21 @@ def fit_nested_three_bands(
             f"Neither band {frame.others[0] + 1} nor band {frame.others[1] + 1} lowers the χ² of"
             f" {_chosen_by(quantities)} enough to be kept"
         )
-    searched_held = structural | {n for j in frame.others for n in far_held(j)}
-    released = searched_held - set(request.held)
-    for name in released:
-        if statuses.get(name) == "held":
-            statuses[name] = "not_determined"
+
+    def at_user_bound(name: str) -> bool:
+        b = request.bounds.get(name)
+        if b is None:
+            return False
+        value = float(chosen.parameters[name])
+        tolerance = 1e-9 * max(abs(b.lower), abs(b.upper), 1.0)
+        return abs(value - b.lower) <= tolerance or abs(value - b.upper) <= tolerance
+
+    # A structural value at its refinement box is at a grid neighbour, not at a bound the user set.
+    at_bounds = tuple(
+        a
+        for a in chosen.at_bounds
+        if a not in released and (a not in structural or at_user_bound(a))
+    )
     diagnostics = chosen.diagnostics
     if diagnostics is not None:
         nested_grid = NestedGrid(
@@ -607,10 +660,32 @@ def fit_nested_three_bands(
         status=status,
         message=message,
         held=tuple(h for h in chosen.held if h not in released),
-        at_bounds=tuple(a for a in chosen.at_bounds if a not in released),
+        at_bounds=at_bounds,
         parameter_status=statuses,
         diagnostics=diagnostics,
     )
+
+
+@dataclasses.dataclass(frozen=True)
+class Search:
+    """One band's grid search: the grid rows, the best refined fit, the grids, the grid points
+    skipped as outside the bounds or overlapping (by index), and how many bands were placed."""
+
+    rows: Rows
+    refined: FitResult | None
+    edges: list[float]
+    ratios: list[float]
+    infeasible: set[tuple[int, int]]
+    placed: int
+
+    def best(self) -> FitResult | None:
+        """The lowest χ² of S (+ R_H), refined or grid point."""
+        if not self.rows:
+            return self.refined
+        grid_best: FitResult = min(self.rows, key=lambda r: r[2])[3]
+        if self.refined is not None and _score(self.refined) <= _score(grid_best):
+            return self.refined
+        return grid_best
 
 
 def _neighbours(

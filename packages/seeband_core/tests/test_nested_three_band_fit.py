@@ -11,8 +11,8 @@ from seeband_core.model_interface import (
     FitRequest,
     Measurement,
 )
-from seeband_core.nested_band_fit import K_PER_EV, grid_window
-from seeband_core.nested_three_band_fit import NESTED_THREE_BAND_REFUSAL
+from seeband_core.nested_band_fit import GAPS_EV, K_PER_EV, adaptive_grid, grid_window
+from seeband_core.nested_three_band_fit import NESTED_THREE_BAND_REFUSAL, _Frame
 from seeband_core.three_band_model import ThreeBandModel
 
 MODEL = ThreeBandModel()
@@ -176,3 +176,27 @@ def test_a_majority_band_other_than_band_1_anchors_the_grids():
     assert result.parameters["b3.mass_ratio"] / result.parameters["b2.mass_ratio"] == (
         pytest.approx(2.0, rel=1e-2)
     )
+    # Band 1 is not kept, so what TPB measures from band 1 rests on its placeholder.
+    assert grid.bands_kept == (3,)
+    for name in ("fermi_energy", "b2.edge_offset_k", "b3.edge_offset_k", "b3.mass_ratio", "A"):
+        assert result.parameter_status[name] == "not_determined", name
+
+
+def test_a_gap_is_measured_from_the_placed_edge_nearest_it():
+    # Band 3, a valence band, sits 0.2 eV above the anchor (band 1): the conduction band's gaps
+    # start from band 3's edge, so no grid point puts it inside the valence bands.
+    frame = _Frame(("vb", "cb", "vb"), 0, False)
+    layout = {0: (0.0, 1.0), 1: (2 * K_PER_EV, 1.0), 2: (0.2 * K_PER_EV, 1.0)}
+    edges = frame.grid(1, layout, set())
+    assert edges[0] == pytest.approx((0.2 + GAPS_EV[0]) * K_PER_EV)
+    assert frame.overlap(layout | {1: (0.1 * K_PER_EV, 1.0)}, set())
+    assert not frame.overlap(layout | {1: (0.1 * K_PER_EV, 1.0)}, {2})
+
+
+def test_a_score_that_is_not_finite_counts_as_a_failed_point():
+    table = np.array([[3.0, 2.0, 5.0], [4.0, 1.0, 6.0], [7.0, 8.0, 9.0]])
+
+    def with_failure(failure: float):
+        return adaptive_grid(3, 3, lambda i, j: failure if (i, j) == (2, 2) else table[i, j], 9)
+
+    assert with_failure(float("nan")) == with_failure(float("inf"))

@@ -148,8 +148,14 @@ def adaptive_grid(
     widths of the best, until none is left. Where the window is one connected region, that finds
     the same choice and window as the full grid at about half its cost."""
     by_point: dict[tuple[int, int], float] = {}
+
+    def visit(i: int, j: int) -> None:
+        # A score that is not finite is a failed point, as before the search was shared.
+        score = evaluate(i, j)
+        by_point[(i, j)] = score if math.isfinite(score) else math.inf
+
     for i, j in _coarse(n_offsets, n_ratios):
-        by_point[(i, j)] = evaluate(i, j)
+        visit(i, j)
     while True:
         finite = [score for score in by_point.values() if math.isfinite(score)]
         if not finite:
@@ -170,7 +176,7 @@ def adaptive_grid(
         if not todo:
             break
         for i, j in todo:
-            by_point[(i, j)] = evaluate(i, j)
+            visit(i, j)
     return by_point
 
 
@@ -212,15 +218,12 @@ def grid_window(
     edges = (min(grid), max(grid))
     # A refined value that stops at a grid end, within rounding, has reached it: the refinement's
     # bounds there are the grid's, so its minimum may lie beyond.
-    tolerance = 1e-6 * max(abs(edges[0]), abs(edges[1]), 1e-300)
-    values = [
-        edges[0]
-        if abs(v - edges[0]) <= tolerance
-        else edges[1]
-        if abs(v - edges[1]) <= tolerance
-        else v
-        for v in values
-    ]
+    span = edges[1] - edges[0]
+
+    def at(value: float, edge: float) -> bool:
+        return abs(value - edge) <= 1e-6 * (abs(edge) or span or 1.0)
+
+    values = [edges[0] if at(v, edges[0]) else edges[1] if at(v, edges[1]) else v for v in values]
     below = [g for g in grid if g < values[0]]
     above = [g for g in grid if g > values[-1]]
     window = (
