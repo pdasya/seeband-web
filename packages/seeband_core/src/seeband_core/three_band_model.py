@@ -258,7 +258,8 @@ def _parameters(mode_id: str) -> tuple[ParameterSpec, ...]:
             "dimensionless",
             ValueRange(0, 100, 0.01, 1),
             Bounds(0, 10) if with_rho else None,
-            ("acPhDis", "acPhDisGB"),
+            # S-only offers no grain boundaries.
+            ("acPhDis", "acPhDisGB") if with_rho else ("acPhDis",),
         )
         for band in (1, 2, 3)
     ]
