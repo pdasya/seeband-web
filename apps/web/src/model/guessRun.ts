@@ -22,20 +22,13 @@ export function isLegacyDpb(selection: SessionState["selection"]): boolean {
   return selection.model === "dpb" && selection.parameterization === undefined;
 }
 
-/**
- * TPB's final fit lands in another place from another start, which the benchmark showed worse on
- * one sample in three it changed, so it keeps its start until its grid fit (as nested DPB's) lands.
- */
-export const NO_ESTIMATE_YET = new Set(["tpb"]);
-
-/** The selected model, when start values can be estimated for it: any but legacy DPB and TPB. */
+/** The selected model, when start values can be estimated for it: any but legacy DPB. */
 export function guessModel(
   models: readonly ModelDescription[] | undefined,
   selected = "dpb",
   selection?: SessionState["selection"],
 ): ModelDescription | undefined {
   if (selection !== undefined && isLegacyDpb(selection)) return undefined;
-  if (NO_ESTIMATE_YET.has(selected)) return undefined;
   return models?.find(({ id }) => id === selected);
 }
 

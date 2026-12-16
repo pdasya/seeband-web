@@ -57,9 +57,7 @@ export function useGuess() {
 
   const offered = model !== undefined;
   const title = !offered
-    ? selected === "tpb"
-      ? text.guessUnavailableTpb
-      : text.guessUnavailable
+    ? text.guessUnavailable
     : seebeck === undefined
       ? text.guessNeedsData
       : doubted

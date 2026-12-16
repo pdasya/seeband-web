@@ -2,8 +2,7 @@
 
 ## Unreleased
 
-- Start values come from the data, for every model but legacy DPB and TPB (TPB's fit
-  lands elsewhere from another start; it keeps its start until its grid fit)
+- Start values come from the data, for every model but legacy DPB
   (`POST /api/start`, `seeband_core.smart_start`). On each new file of S, ρ or
   R_H, and on **Initial guess**, the carrier type comes from the sign of S in
   its coolest lobe (or the one chosen): a one-band mass and its $E_F$ take that
