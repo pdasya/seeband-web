@@ -55,18 +55,20 @@ _DPB = {
         "short-range-disorder conductivity coefficient of band 1 per kelvin, σ₁ = F·T·F₀(η₁); "
         "F·T is the transport coefficient σ_E0"
     ),
-    ("B", "acPh"): "relative scattering factor of band 2: " + _WEIGHT_2.format(symbol="B"),
+    ("B", "acPh"): "relative scattering factor of band 2 (larger is weaker scattering): "
+    + _WEIGHT_2.format(symbol="B"),
     ("B", "acPhDis"): (
-        "relative acoustic scattering factor of band 2: "
+        "relative acoustic scattering factor of band 2 (larger is weaker scattering): "
         + _WEIGHT_2.format(symbol="B")
         + ", times (T + 300 K·C)/(T + 300 K·D)"
     ),
     ("B", "ionized"): (
-        "relative scattering factor of band 2: "
+        "relative scattering factor of band 2 (larger is weaker scattering): "
         + _WEIGHT_2.format(symbol="B")
         + "; B = M₂² if both bands see the same impurities"
     ),
-    ("G", "dis"): "relative scattering factor of band 2: " + _WEIGHT_2.format(symbol="G"),
+    ("G", "dis"): "relative scattering factor of band 2 (larger is weaker scattering): "
+    + _WEIGHT_2.format(symbol="G"),
     ("C", "acPhDis"): (
         "disorder-to-phonon scattering ratio of band 1 at 300 K; both scatter equally at "
         "300 K·C, and 0 is phonons only"
@@ -90,14 +92,17 @@ def _tpb() -> dict[tuple[str, str], str]:
     for band in ("2", "3"):
         i = band.translate(_SUBSCRIPTS)
         weight = f"its conductivity weight is (N{i}/N₁)·b{i}/M{i}, M{i} = m{i}/m₁"
-        table[(f"b{band}.weight", "acPh")] = f"relative scattering factor of band {band}: {weight}"
+        table[(f"b{band}.weight", "acPh")] = (
+            f"relative scattering factor of band {band} (larger is weaker scattering): {weight}"
+        )
         table[(f"b{band}.weight", "dis")] = table[(f"b{band}.weight", "acPh")]
         table[(f"b{band}.weight", "acPhDis")] = (
-            f"relative acoustic scattering factor of band {band}: {weight}, "
+            f"relative acoustic scattering factor of band {band} (larger is weaker scattering): "
+            f"{weight}, "
             f"times (T + 300 K·r₁)/(T + 300 K·r{i})"
         )
         table[(f"b{band}.weight", "ionized")] = (
-            f"relative scattering factor of band {band}: {weight}; "
+            f"relative scattering factor of band {band} (larger is weaker scattering): {weight}; "
             f"b{i} = M{i}² if all bands see the same impurities"
         )
     for band in ("1", "2", "3"):
@@ -126,8 +131,15 @@ KANE_PARABOLIC_WEIGHT = (
 )
 
 
+_BULK = "; bulk σ, without grain boundaries"
+
+
 def _text(table: dict[tuple[str, str], str], name: str, law: str | None) -> str | None:
-    return table.get((name, grain_boundary.base_scattering(law) or ""))
+    """The text of the bulk law, which a grain-boundary law marks as the bulk part."""
+    text = table.get((name, grain_boundary.base_scattering(law) or ""))
+    if text is None or not grain_boundary.has_grain_boundary(law) or "σ" not in text:
+        return text
+    return text + _BULK
 
 
 def with_meanings(mode: FitMode, model: str) -> FitMode:

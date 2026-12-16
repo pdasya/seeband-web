@@ -1148,6 +1148,52 @@
                                     "bounds_editable": true,
                                     "exploration_by_branch": false,
                                     "held_by_default": false
+                                  },
+                                  {
+                                    "name": "A",
+                                    "meaning": "acoustic-phonon conductivity coefficient, σ = A·F₀(η), independent of T; also known as the transport coefficient σ_E0; bulk σ, without grain boundaries",
+                                    "unit": "S/m",
+                                    "role": "fitted",
+                                    "scattering": [
+                                      "acPh",
+                                      "acPhDis",
+                                      "ionized",
+                                      "acPhGB",
+                                      "acPhDisGB"
+                                    ],
+                                    "value_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000000.0,
+                                      "step": 1000.0,
+                                      "default": 40000.0
+                                    },
+                                    "display_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000000.0,
+                                      "step": 1000.0,
+                                      "default": 40000.0
+                                    },
+                                    "core_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000000.0,
+                                      "step": 1000.0,
+                                      "default": 40000.0
+                                    },
+                                    "display_scale": 1.0,
+                                    "fit_scale": 1.0,
+                                    "display_unit": "S/m",
+                                    "display_factor": 1.0,
+                                    "fit_bounds": {
+                                      "lower": 0.1,
+                                      "upper": 10000000.0
+                                    },
+                                    "bounds_editable": true,
+                                    "exploration_bounds": {
+                                      "lower": 0.1,
+                                      "upper": 10000000.0
+                                    },
+                                    "exploration_by_branch": false,
+                                    "held_by_default": false
                                   }
                                 ],
                                 "disGB": [
@@ -1224,6 +1270,49 @@
                                       "upper": 3500.0
                                     },
                                     "bounds_editable": true,
+                                    "exploration_by_branch": false,
+                                    "held_by_default": false
+                                  },
+                                  {
+                                    "name": "F",
+                                    "meaning": "short-range-disorder conductivity coefficient per kelvin, σ = F·T·F₀(η); F·T is the transport coefficient σ_E0; bulk σ, without grain boundaries",
+                                    "unit": "S/(m K)",
+                                    "role": "fitted",
+                                    "scattering": [
+                                      "dis",
+                                      "disGB"
+                                    ],
+                                    "value_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 100000.0,
+                                      "step": 100.0,
+                                      "default": 4000.0
+                                    },
+                                    "display_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 100000.0,
+                                      "step": 100.0,
+                                      "default": 4000.0
+                                    },
+                                    "core_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 100000.0,
+                                      "step": 100.0,
+                                      "default": 4000.0
+                                    },
+                                    "display_scale": 1.0,
+                                    "fit_scale": 1.0,
+                                    "display_unit": "S/(m K)",
+                                    "display_factor": 1.0,
+                                    "fit_bounds": {
+                                      "lower": 0.0003,
+                                      "upper": 100000.0
+                                    },
+                                    "bounds_editable": true,
+                                    "exploration_bounds": {
+                                      "lower": 0.0003,
+                                      "upper": 100000.0
+                                    },
                                     "exploration_by_branch": false,
                                     "held_by_default": false
                                   }
@@ -1307,7 +1396,7 @@
                                   },
                                   {
                                     "name": "A",
-                                    "meaning": "acoustic-phonon conductivity coefficient without disorder, σ = A·F₀(η)·T/(T + 300 K·C)",
+                                    "meaning": "acoustic-phonon conductivity coefficient without disorder, σ = A·F₀(η)·T/(T + 300 K·C); bulk σ, without grain boundaries",
                                     "unit": "S/m",
                                     "role": "fitted",
                                     "scattering": [
@@ -1952,6 +2041,52 @@
                                     "bounds_editable": true,
                                     "exploration_by_branch": false,
                                     "held_by_default": false
+                                  },
+                                  {
+                                    "name": "A",
+                                    "meaning": "acoustic-phonon conductivity coefficient, σ = A·F₀(η), independent of T; also known as the transport coefficient σ_E0; bulk σ, without grain boundaries",
+                                    "unit": "S/m",
+                                    "role": "fitted",
+                                    "scattering": [
+                                      "acPh",
+                                      "acPhDis",
+                                      "ionized",
+                                      "acPhGB",
+                                      "acPhDisGB"
+                                    ],
+                                    "value_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000000.0,
+                                      "step": 1000.0,
+                                      "default": 40000.0
+                                    },
+                                    "display_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000000.0,
+                                      "step": 1000.0,
+                                      "default": 40000.0
+                                    },
+                                    "core_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 1000000.0,
+                                      "step": 1000.0,
+                                      "default": 40000.0
+                                    },
+                                    "display_scale": 1.0,
+                                    "fit_scale": 1.0,
+                                    "display_unit": "S/m",
+                                    "display_factor": 1.0,
+                                    "fit_bounds": {
+                                      "lower": 0.1,
+                                      "upper": 10000000.0
+                                    },
+                                    "bounds_editable": true,
+                                    "exploration_bounds": {
+                                      "lower": 0.1,
+                                      "upper": 10000000.0
+                                    },
+                                    "exploration_by_branch": false,
+                                    "held_by_default": false
                                   }
                                 ],
                                 "disGB": [
@@ -2028,6 +2163,49 @@
                                       "upper": 3500.0
                                     },
                                     "bounds_editable": true,
+                                    "exploration_by_branch": false,
+                                    "held_by_default": false
+                                  },
+                                  {
+                                    "name": "F",
+                                    "meaning": "short-range-disorder conductivity coefficient per kelvin, σ = F·T·F₀(η); F·T is the transport coefficient σ_E0; bulk σ, without grain boundaries",
+                                    "unit": "S/(m K)",
+                                    "role": "fitted",
+                                    "scattering": [
+                                      "dis",
+                                      "disGB"
+                                    ],
+                                    "value_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 100000.0,
+                                      "step": 100.0,
+                                      "default": 4000.0
+                                    },
+                                    "display_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 100000.0,
+                                      "step": 100.0,
+                                      "default": 4000.0
+                                    },
+                                    "core_range": {
+                                      "minimum": 0.0,
+                                      "maximum": 100000.0,
+                                      "step": 100.0,
+                                      "default": 4000.0
+                                    },
+                                    "display_scale": 1.0,
+                                    "fit_scale": 1.0,
+                                    "display_unit": "S/(m K)",
+                                    "display_factor": 1.0,
+                                    "fit_bounds": {
+                                      "lower": 0.0003,
+                                      "upper": 100000.0
+                                    },
+                                    "bounds_editable": true,
+                                    "exploration_bounds": {
+                                      "lower": 0.0003,
+                                      "upper": 100000.0
+                                    },
                                     "exploration_by_branch": false,
                                     "held_by_default": false
                                   }
@@ -2111,7 +2289,7 @@
                                   },
                                   {
                                     "name": "A",
-                                    "meaning": "acoustic-phonon conductivity coefficient without disorder, σ = A·F₀(η)·T/(T + 300 K·C)",
+                                    "meaning": "acoustic-phonon conductivity coefficient without disorder, σ = A·F₀(η)·T/(T + 300 K·C); bulk σ, without grain boundaries",
                                     "unit": "S/m",
                                     "role": "fitted",
                                     "scattering": [
@@ -3034,7 +3212,7 @@
                                 },
                                 {
                                   "name": "B",
-                                  "meaning": "relative scattering factor of band 2: its conductivity weight is (N₂/N₁)·B/M₂, M₂ = |m₂/m₁|",
+                                  "meaning": "relative scattering factor of band 2 (larger is weaker scattering): its conductivity weight is (N₂/N₁)·B/M₂, M₂ = |m₂/m₁|",
                                   "unit": "dimensionless",
                                   "role": "fitted",
                                   "scattering": [
@@ -3201,7 +3379,7 @@
                                 },
                                 {
                                   "name": "G",
-                                  "meaning": "relative scattering factor of band 2: its conductivity weight is (N₂/N₁)·G/M₂, M₂ = |m₂/m₁|",
+                                  "meaning": "relative scattering factor of band 2 (larger is weaker scattering): its conductivity weight is (N₂/N₁)·G/M₂, M₂ = |m₂/m₁|",
                                   "unit": "dimensionless",
                                   "role": "fitted",
                                   "scattering": [
@@ -3293,7 +3471,7 @@
                                   },
                                   {
                                     "name": "B",
-                                    "meaning": "relative acoustic scattering factor of band 2: its conductivity weight is (N₂/N₁)·B/M₂, M₂ = |m₂/m₁|, times (T + 300 K·C)/(T + 300 K·D)",
+                                    "meaning": "relative acoustic scattering factor of band 2 (larger is weaker scattering): its conductivity weight is (N₂/N₁)·B/M₂, M₂ = |m₂/m₁|, times (T + 300 K·C)/(T + 300 K·D)",
                                     "unit": "dimensionless",
                                     "role": "fitted",
                                     "scattering": [
@@ -3387,7 +3565,7 @@
                                   },
                                   {
                                     "name": "B",
-                                    "meaning": "relative scattering factor of band 2: its conductivity weight is (N₂/N₁)·B/M₂, M₂ = |m₂/m₁|; B = M₂² if both bands see the same impurities",
+                                    "meaning": "relative scattering factor of band 2 (larger is weaker scattering): its conductivity weight is (N₂/N₁)·B/M₂, M₂ = |m₂/m₁|; B = M₂² if both bands see the same impurities",
                                     "unit": "dimensionless",
                                     "role": "fitted",
                                     "scattering": [
@@ -3866,7 +4044,7 @@
                                 },
                                 {
                                   "name": "B",
-                                  "meaning": "relative scattering factor of band 2: its conductivity weight is (N₂/N₁)·B/M₂, M₂ = |m₂/m₁|",
+                                  "meaning": "relative scattering factor of band 2 (larger is weaker scattering): its conductivity weight is (N₂/N₁)·B/M₂, M₂ = |m₂/m₁|",
                                   "unit": "dimensionless",
                                   "role": "fitted",
                                   "scattering": [
@@ -4033,7 +4211,7 @@
                                 },
                                 {
                                   "name": "G",
-                                  "meaning": "relative scattering factor of band 2: its conductivity weight is (N₂/N₁)·G/M₂, M₂ = |m₂/m₁|",
+                                  "meaning": "relative scattering factor of band 2 (larger is weaker scattering): its conductivity weight is (N₂/N₁)·G/M₂, M₂ = |m₂/m₁|",
                                   "unit": "dimensionless",
                                   "role": "fitted",
                                   "scattering": [
@@ -4173,7 +4351,7 @@
                                   },
                                   {
                                     "name": "B",
-                                    "meaning": "relative acoustic scattering factor of band 2: its conductivity weight is (N₂/N₁)·B/M₂, M₂ = |m₂/m₁|, times (T + 300 K·C)/(T + 300 K·D)",
+                                    "meaning": "relative acoustic scattering factor of band 2 (larger is weaker scattering): its conductivity weight is (N₂/N₁)·B/M₂, M₂ = |m₂/m₁|, times (T + 300 K·C)/(T + 300 K·D)",
                                     "unit": "dimensionless",
                                     "role": "fitted",
                                     "scattering": [
@@ -4267,7 +4445,7 @@
                                   },
                                   {
                                     "name": "B",
-                                    "meaning": "relative scattering factor of band 2: its conductivity weight is (N₂/N₁)·B/M₂, M₂ = |m₂/m₁|; B = M₂² if both bands see the same impurities",
+                                    "meaning": "relative scattering factor of band 2 (larger is weaker scattering): its conductivity weight is (N₂/N₁)·B/M₂, M₂ = |m₂/m₁|; B = M₂² if both bands see the same impurities",
                                     "unit": "dimensionless",
                                     "role": "fitted",
                                     "scattering": [
@@ -5849,7 +6027,7 @@
                                 },
                                 {
                                   "name": "b2.weight",
-                                  "meaning": "Relative scattering factor of band 2: its conductivity weight is (N₂/N₁)·b₂/M₂, M₂ = m₂/m₁",
+                                  "meaning": "Relative scattering factor of band 2 (larger is weaker scattering): its conductivity weight is (N₂/N₁)·b₂/M₂, M₂ = m₂/m₁",
                                   "unit": "dimensionless",
                                   "role": "fixed",
                                   "scattering": [],
@@ -5881,7 +6059,7 @@
                                 },
                                 {
                                   "name": "b3.weight",
-                                  "meaning": "Relative scattering factor of band 3: its conductivity weight is (N₃/N₁)·b₃/M₃, M₃ = m₃/m₁",
+                                  "meaning": "Relative scattering factor of band 3 (larger is weaker scattering): its conductivity weight is (N₃/N₁)·b₃/M₃, M₃ = m₃/m₁",
                                   "unit": "dimensionless",
                                   "role": "fixed",
                                   "scattering": [],
@@ -6018,7 +6196,7 @@
                                 "acPhDis": [
                                   {
                                     "name": "b2.weight",
-                                    "meaning": "Relative acoustic scattering factor of band 2: its conductivity weight is (N₂/N₁)·b₂/M₂, M₂ = m₂/m₁, times (T + 300 K·r₁)/(T + 300 K·r₂)",
+                                    "meaning": "Relative acoustic scattering factor of band 2 (larger is weaker scattering): its conductivity weight is (N₂/N₁)·b₂/M₂, M₂ = m₂/m₁, times (T + 300 K·r₁)/(T + 300 K·r₂)",
                                     "unit": "dimensionless",
                                     "role": "fixed",
                                     "scattering": [],
@@ -6050,7 +6228,7 @@
                                   },
                                   {
                                     "name": "b3.weight",
-                                    "meaning": "Relative acoustic scattering factor of band 3: its conductivity weight is (N₃/N₁)·b₃/M₃, M₃ = m₃/m₁, times (T + 300 K·r₁)/(T + 300 K·r₃)",
+                                    "meaning": "Relative acoustic scattering factor of band 3 (larger is weaker scattering): its conductivity weight is (N₃/N₁)·b₃/M₃, M₃ = m₃/m₁, times (T + 300 K·r₁)/(T + 300 K·r₃)",
                                     "unit": "dimensionless",
                                     "role": "fixed",
                                     "scattering": [],
@@ -6084,7 +6262,7 @@
                                 "ionized": [
                                   {
                                     "name": "b2.weight",
-                                    "meaning": "Relative scattering factor of band 2: its conductivity weight is (N₂/N₁)·b₂/M₂, M₂ = m₂/m₁; b₂ = M₂² if all bands see the same impurities",
+                                    "meaning": "Relative scattering factor of band 2 (larger is weaker scattering): its conductivity weight is (N₂/N₁)·b₂/M₂, M₂ = m₂/m₁; b₂ = M₂² if all bands see the same impurities",
                                     "unit": "dimensionless",
                                     "role": "fixed",
                                     "scattering": [],
@@ -6116,7 +6294,7 @@
                                   },
                                   {
                                     "name": "b3.weight",
-                                    "meaning": "Relative scattering factor of band 3: its conductivity weight is (N₃/N₁)·b₃/M₃, M₃ = m₃/m₁; b₃ = M₃² if all bands see the same impurities",
+                                    "meaning": "Relative scattering factor of band 3 (larger is weaker scattering): its conductivity weight is (N₃/N₁)·b₃/M₃, M₃ = m₃/m₁; b₃ = M₃² if all bands see the same impurities",
                                     "unit": "dimensionless",
                                     "role": "fixed",
                                     "scattering": [],
@@ -6512,7 +6690,7 @@
                                 },
                                 {
                                   "name": "b2.weight",
-                                  "meaning": "Relative scattering factor of band 2: its conductivity weight is (N₂/N₁)·b₂/M₂, M₂ = m₂/m₁",
+                                  "meaning": "Relative scattering factor of band 2 (larger is weaker scattering): its conductivity weight is (N₂/N₁)·b₂/M₂, M₂ = m₂/m₁",
                                   "unit": "dimensionless",
                                   "role": "fitted",
                                   "scattering": [],
@@ -6548,7 +6726,7 @@
                                 },
                                 {
                                   "name": "b3.weight",
-                                  "meaning": "Relative scattering factor of band 3: its conductivity weight is (N₃/N₁)·b₃/M₃, M₃ = m₃/m₁",
+                                  "meaning": "Relative scattering factor of band 3 (larger is weaker scattering): its conductivity weight is (N₃/N₁)·b₃/M₃, M₃ = m₃/m₁",
                                   "unit": "dimensionless",
                                   "role": "fitted",
                                   "scattering": [],
@@ -6785,7 +6963,7 @@
                                 "ionized": [
                                   {
                                     "name": "b2.weight",
-                                    "meaning": "Relative scattering factor of band 2: its conductivity weight is (N₂/N₁)·b₂/M₂, M₂ = m₂/m₁; b₂ = M₂² if all bands see the same impurities",
+                                    "meaning": "Relative scattering factor of band 2 (larger is weaker scattering): its conductivity weight is (N₂/N₁)·b₂/M₂, M₂ = m₂/m₁; b₂ = M₂² if all bands see the same impurities",
                                     "unit": "dimensionless",
                                     "role": "fitted",
                                     "scattering": [],
@@ -6821,7 +6999,7 @@
                                   },
                                   {
                                     "name": "b3.weight",
-                                    "meaning": "Relative scattering factor of band 3: its conductivity weight is (N₃/N₁)·b₃/M₃, M₃ = m₃/m₁; b₃ = M₃² if all bands see the same impurities",
+                                    "meaning": "Relative scattering factor of band 3 (larger is weaker scattering): its conductivity weight is (N₃/N₁)·b₃/M₃, M₃ = m₃/m₁; b₃ = M₃² if all bands see the same impurities",
                                     "unit": "dimensionless",
                                     "role": "fitted",
                                     "scattering": [],
@@ -6974,6 +7152,48 @@
                                     "bounds_editable": true,
                                     "exploration_by_branch": false,
                                     "held_by_default": false
+                                  },
+                                  {
+                                    "name": "A",
+                                    "meaning": "Acoustic-phonon conductivity coefficient of band 1, σ₁ = A·F₀(η₁), independent of T; also known as the transport coefficient σ_E0; bulk σ, without grain boundaries",
+                                    "unit": "S/m",
+                                    "role": "fitted",
+                                    "scattering": [
+                                      "acPh",
+                                      "acPhDis",
+                                      "ionized",
+                                      "acPhGB",
+                                      "acPhDisGB"
+                                    ],
+                                    "value_range": {
+                                      "minimum": 1000.0,
+                                      "maximum": 1000000.0,
+                                      "step": 1000.0,
+                                      "default": 40000.0
+                                    },
+                                    "display_range": {
+                                      "minimum": 1000.0,
+                                      "maximum": 1000000.0,
+                                      "step": 1000.0,
+                                      "default": 40000.0
+                                    },
+                                    "core_range": {
+                                      "minimum": 1000.0,
+                                      "maximum": 1000000.0,
+                                      "step": 1000.0,
+                                      "default": 40000.0
+                                    },
+                                    "display_scale": 1.0,
+                                    "fit_scale": 1.0,
+                                    "display_unit": "S/m",
+                                    "display_factor": 1.0,
+                                    "fit_bounds": {
+                                      "lower": 0.1,
+                                      "upper": 10000000.0
+                                    },
+                                    "bounds_editable": true,
+                                    "exploration_by_branch": false,
+                                    "held_by_default": false
                                   }
                                 ],
                                 "disGB": [
@@ -7048,6 +7268,45 @@
                                     "fit_bounds": {
                                       "lower": 0.0,
                                       "upper": 3500.0
+                                    },
+                                    "bounds_editable": true,
+                                    "exploration_by_branch": false,
+                                    "held_by_default": false
+                                  },
+                                  {
+                                    "name": "F",
+                                    "meaning": "Short-range-disorder conductivity coefficient of band 1 per kelvin, σ₁ = F·T·F₀(η₁); F·T is the transport coefficient σ_E0; bulk σ, without grain boundaries",
+                                    "unit": "S/(m K)",
+                                    "role": "fitted",
+                                    "scattering": [
+                                      "dis",
+                                      "disGB"
+                                    ],
+                                    "value_range": {
+                                      "minimum": 1.0,
+                                      "maximum": 100000.0,
+                                      "step": 1.0,
+                                      "default": 100.0
+                                    },
+                                    "display_range": {
+                                      "minimum": 1.0,
+                                      "maximum": 100000.0,
+                                      "step": 1.0,
+                                      "default": 100.0
+                                    },
+                                    "core_range": {
+                                      "minimum": 1.0,
+                                      "maximum": 100000.0,
+                                      "step": 1.0,
+                                      "default": 100.0
+                                    },
+                                    "display_scale": 1.0,
+                                    "fit_scale": 1.0,
+                                    "display_unit": "S/(m K)",
+                                    "display_factor": 1.0,
+                                    "fit_bounds": {
+                                      "lower": 0.0003,
+                                      "upper": 100000.0
                                     },
                                     "bounds_editable": true,
                                     "exploration_by_branch": false,
@@ -7133,7 +7392,7 @@
                                   },
                                   {
                                     "name": "b2.weight",
-                                    "meaning": "Relative acoustic scattering factor of band 2: its conductivity weight is (N₂/N₁)·b₂/M₂, M₂ = m₂/m₁, times (T + 300 K·r₁)/(T + 300 K·r₂)",
+                                    "meaning": "Relative acoustic scattering factor of band 2 (larger is weaker scattering): its conductivity weight is (N₂/N₁)·b₂/M₂, M₂ = m₂/m₁, times (T + 300 K·r₁)/(T + 300 K·r₂)",
                                     "unit": "dimensionless",
                                     "role": "fitted",
                                     "scattering": [],
@@ -7169,7 +7428,7 @@
                                   },
                                   {
                                     "name": "b3.weight",
-                                    "meaning": "Relative acoustic scattering factor of band 3: its conductivity weight is (N₃/N₁)·b₃/M₃, M₃ = m₃/m₁, times (T + 300 K·r₁)/(T + 300 K·r₃)",
+                                    "meaning": "Relative acoustic scattering factor of band 3 (larger is weaker scattering): its conductivity weight is (N₃/N₁)·b₃/M₃, M₃ = m₃/m₁, times (T + 300 K·r₁)/(T + 300 K·r₃)",
                                     "unit": "dimensionless",
                                     "role": "fitted",
                                     "scattering": [],
@@ -7205,7 +7464,7 @@
                                   },
                                   {
                                     "name": "A",
-                                    "meaning": "Acoustic-phonon conductivity coefficient of band 1 without disorder, σ₁ = A·F₀(η₁)·T/(T + 300 K·r₁)",
+                                    "meaning": "Acoustic-phonon conductivity coefficient of band 1 without disorder, σ₁ = A·F₀(η₁)·T/(T + 300 K·r₁); bulk σ, without grain boundaries",
                                     "unit": "S/m",
                                     "role": "fitted",
                                     "scattering": [
@@ -7249,7 +7508,7 @@
                                 "acPhDis": [
                                   {
                                     "name": "b2.weight",
-                                    "meaning": "Relative acoustic scattering factor of band 2: its conductivity weight is (N₂/N₁)·b₂/M₂, M₂ = m₂/m₁, times (T + 300 K·r₁)/(T + 300 K·r₂)",
+                                    "meaning": "Relative acoustic scattering factor of band 2 (larger is weaker scattering): its conductivity weight is (N₂/N₁)·b₂/M₂, M₂ = m₂/m₁, times (T + 300 K·r₁)/(T + 300 K·r₂)",
                                     "unit": "dimensionless",
                                     "role": "fitted",
                                     "scattering": [],
@@ -7285,7 +7544,7 @@
                                   },
                                   {
                                     "name": "b3.weight",
-                                    "meaning": "Relative acoustic scattering factor of band 3: its conductivity weight is (N₃/N₁)·b₃/M₃, M₃ = m₃/m₁, times (T + 300 K·r₁)/(T + 300 K·r₃)",
+                                    "meaning": "Relative acoustic scattering factor of band 3 (larger is weaker scattering): its conductivity weight is (N₃/N₁)·b₃/M₃, M₃ = m₃/m₁, times (T + 300 K·r₁)/(T + 300 K·r₃)",
                                     "unit": "dimensionless",
                                     "role": "fitted",
                                     "scattering": [],
@@ -7765,7 +8024,7 @@
                                 },
                                 {
                                   "name": "b2.weight",
-                                  "meaning": "Relative scattering factor of band 2: its conductivity weight is (N₂/N₁)·b₂/M₂, M₂ = m₂/m₁",
+                                  "meaning": "Relative scattering factor of band 2 (larger is weaker scattering): its conductivity weight is (N₂/N₁)·b₂/M₂, M₂ = m₂/m₁",
                                   "unit": "dimensionless",
                                   "role": "fitted",
                                   "scattering": [],
@@ -7801,7 +8060,7 @@
                                 },
                                 {
                                   "name": "b3.weight",
-                                  "meaning": "Relative scattering factor of band 3: its conductivity weight is (N₃/N₁)·b₃/M₃, M₃ = m₃/m₁",
+                                  "meaning": "Relative scattering factor of band 3 (larger is weaker scattering): its conductivity weight is (N₃/N₁)·b₃/M₃, M₃ = m₃/m₁",
                                   "unit": "dimensionless",
                                   "role": "fitted",
                                   "scattering": [],
@@ -8038,7 +8297,7 @@
                                 "ionized": [
                                   {
                                     "name": "b2.weight",
-                                    "meaning": "Relative scattering factor of band 2: its conductivity weight is (N₂/N₁)·b₂/M₂, M₂ = m₂/m₁; b₂ = M₂² if all bands see the same impurities",
+                                    "meaning": "Relative scattering factor of band 2 (larger is weaker scattering): its conductivity weight is (N₂/N₁)·b₂/M₂, M₂ = m₂/m₁; b₂ = M₂² if all bands see the same impurities",
                                     "unit": "dimensionless",
                                     "role": "fitted",
                                     "scattering": [],
@@ -8074,7 +8333,7 @@
                                   },
                                   {
                                     "name": "b3.weight",
-                                    "meaning": "Relative scattering factor of band 3: its conductivity weight is (N₃/N₁)·b₃/M₃, M₃ = m₃/m₁; b₃ = M₃² if all bands see the same impurities",
+                                    "meaning": "Relative scattering factor of band 3 (larger is weaker scattering): its conductivity weight is (N₃/N₁)·b₃/M₃, M₃ = m₃/m₁; b₃ = M₃² if all bands see the same impurities",
                                     "unit": "dimensionless",
                                     "role": "fitted",
                                     "scattering": [],
@@ -8227,6 +8486,48 @@
                                     "bounds_editable": true,
                                     "exploration_by_branch": false,
                                     "held_by_default": false
+                                  },
+                                  {
+                                    "name": "A",
+                                    "meaning": "Acoustic-phonon conductivity coefficient of band 1, σ₁ = A·F₀(η₁), independent of T; also known as the transport coefficient σ_E0; bulk σ, without grain boundaries",
+                                    "unit": "S/m",
+                                    "role": "fitted",
+                                    "scattering": [
+                                      "acPh",
+                                      "acPhDis",
+                                      "ionized",
+                                      "acPhGB",
+                                      "acPhDisGB"
+                                    ],
+                                    "value_range": {
+                                      "minimum": 1000.0,
+                                      "maximum": 1000000.0,
+                                      "step": 1000.0,
+                                      "default": 40000.0
+                                    },
+                                    "display_range": {
+                                      "minimum": 1000.0,
+                                      "maximum": 1000000.0,
+                                      "step": 1000.0,
+                                      "default": 40000.0
+                                    },
+                                    "core_range": {
+                                      "minimum": 1000.0,
+                                      "maximum": 1000000.0,
+                                      "step": 1000.0,
+                                      "default": 40000.0
+                                    },
+                                    "display_scale": 1.0,
+                                    "fit_scale": 1.0,
+                                    "display_unit": "S/m",
+                                    "display_factor": 1.0,
+                                    "fit_bounds": {
+                                      "lower": 0.1,
+                                      "upper": 10000000.0
+                                    },
+                                    "bounds_editable": true,
+                                    "exploration_by_branch": false,
+                                    "held_by_default": false
                                   }
                                 ],
                                 "disGB": [
@@ -8301,6 +8602,45 @@
                                     "fit_bounds": {
                                       "lower": 0.0,
                                       "upper": 3500.0
+                                    },
+                                    "bounds_editable": true,
+                                    "exploration_by_branch": false,
+                                    "held_by_default": false
+                                  },
+                                  {
+                                    "name": "F",
+                                    "meaning": "Short-range-disorder conductivity coefficient of band 1 per kelvin, σ₁ = F·T·F₀(η₁); F·T is the transport coefficient σ_E0; bulk σ, without grain boundaries",
+                                    "unit": "S/(m K)",
+                                    "role": "fitted",
+                                    "scattering": [
+                                      "dis",
+                                      "disGB"
+                                    ],
+                                    "value_range": {
+                                      "minimum": 1.0,
+                                      "maximum": 100000.0,
+                                      "step": 1.0,
+                                      "default": 100.0
+                                    },
+                                    "display_range": {
+                                      "minimum": 1.0,
+                                      "maximum": 100000.0,
+                                      "step": 1.0,
+                                      "default": 100.0
+                                    },
+                                    "core_range": {
+                                      "minimum": 1.0,
+                                      "maximum": 100000.0,
+                                      "step": 1.0,
+                                      "default": 100.0
+                                    },
+                                    "display_scale": 1.0,
+                                    "fit_scale": 1.0,
+                                    "display_unit": "S/(m K)",
+                                    "display_factor": 1.0,
+                                    "fit_bounds": {
+                                      "lower": 0.0003,
+                                      "upper": 100000.0
                                     },
                                     "bounds_editable": true,
                                     "exploration_by_branch": false,
@@ -8386,7 +8726,7 @@
                                   },
                                   {
                                     "name": "b2.weight",
-                                    "meaning": "Relative acoustic scattering factor of band 2: its conductivity weight is (N₂/N₁)·b₂/M₂, M₂ = m₂/m₁, times (T + 300 K·r₁)/(T + 300 K·r₂)",
+                                    "meaning": "Relative acoustic scattering factor of band 2 (larger is weaker scattering): its conductivity weight is (N₂/N₁)·b₂/M₂, M₂ = m₂/m₁, times (T + 300 K·r₁)/(T + 300 K·r₂)",
                                     "unit": "dimensionless",
                                     "role": "fitted",
                                     "scattering": [],
@@ -8422,7 +8762,7 @@
                                   },
                                   {
                                     "name": "b3.weight",
-                                    "meaning": "Relative acoustic scattering factor of band 3: its conductivity weight is (N₃/N₁)·b₃/M₃, M₃ = m₃/m₁, times (T + 300 K·r₁)/(T + 300 K·r₃)",
+                                    "meaning": "Relative acoustic scattering factor of band 3 (larger is weaker scattering): its conductivity weight is (N₃/N₁)·b₃/M₃, M₃ = m₃/m₁, times (T + 300 K·r₁)/(T + 300 K·r₃)",
                                     "unit": "dimensionless",
                                     "role": "fitted",
                                     "scattering": [],
@@ -8458,7 +8798,7 @@
                                   },
                                   {
                                     "name": "A",
-                                    "meaning": "Acoustic-phonon conductivity coefficient of band 1 without disorder, σ₁ = A·F₀(η₁)·T/(T + 300 K·r₁)",
+                                    "meaning": "Acoustic-phonon conductivity coefficient of band 1 without disorder, σ₁ = A·F₀(η₁)·T/(T + 300 K·r₁); bulk σ, without grain boundaries",
                                     "unit": "S/m",
                                     "role": "fitted",
                                     "scattering": [
@@ -8502,7 +8842,7 @@
                                 "acPhDis": [
                                   {
                                     "name": "b2.weight",
-                                    "meaning": "Relative acoustic scattering factor of band 2: its conductivity weight is (N₂/N₁)·b₂/M₂, M₂ = m₂/m₁, times (T + 300 K·r₁)/(T + 300 K·r₂)",
+                                    "meaning": "Relative acoustic scattering factor of band 2 (larger is weaker scattering): its conductivity weight is (N₂/N₁)·b₂/M₂, M₂ = m₂/m₁, times (T + 300 K·r₁)/(T + 300 K·r₂)",
                                     "unit": "dimensionless",
                                     "role": "fitted",
                                     "scattering": [],
@@ -8538,7 +8878,7 @@
                                   },
                                   {
                                     "name": "b3.weight",
-                                    "meaning": "Relative acoustic scattering factor of band 3: its conductivity weight is (N₃/N₁)·b₃/M₃, M₃ = m₃/m₁, times (T + 300 K·r₁)/(T + 300 K·r₃)",
+                                    "meaning": "Relative acoustic scattering factor of band 3 (larger is weaker scattering): its conductivity weight is (N₃/N₁)·b₃/M₃, M₃ = m₃/m₁, times (T + 300 K·r₁)/(T + 300 K·r₃)",
                                     "unit": "dimensionless",
                                     "role": "fitted",
                                     "scattering": [],
@@ -10452,7 +10792,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "example": "\"50f78f7fabff929859e1b4d91f9174ca\""
+                "example": "\"ce68b9f0e5d68c60bc121cf4ee7287e2\""
               }
             }
           },
