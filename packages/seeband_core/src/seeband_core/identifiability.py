@@ -221,11 +221,11 @@ def assess(
 
 
 def with_standard_error(
-    found: ParameterIdentifiability, standard_error: float, scale: float, width: float
+    standard_error: float, scale: float, width: float, *, correlated: bool
 ) -> ParameterIdentifiability:
-    """`found` for the same parameter in another coordinate, whose standard error is
-    `standard_error` and whose scale is `scale` (as `assess` takes it), with bounds `width` wide:
-    the error rules again, the correlation rule as assessed."""
+    """A parameter's assessment from its `standard_error` in another coordinate, its `scale` (as
+    `assess` takes it) and its bounds' `width`: the rules of `assess`, with `correlated` whether
+    its |correlation| with another parameter is above `WEAK_CORRELATION`."""
     relative = standard_error / scale
     reasons: list[IdentificationReason] = []
     if relative > UNDETERMINED_RELATIVE_ERROR:
@@ -234,7 +234,7 @@ def with_standard_error(
         reasons.append("error_above_10_percent")
     if np.isfinite(width) and standard_error > width / 2:
         reasons.append("error_above_half_bound_width")
-    if "correlation_above_0_99" in found.reasons:
+    if correlated:
         reasons.append("correlation_above_0_99")
     identification: Identification = (
         "not_determined"

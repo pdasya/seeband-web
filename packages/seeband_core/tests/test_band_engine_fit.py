@@ -5,6 +5,7 @@ import pytest
 from seeband_core import math_module as mm
 from seeband_core.band_composition import lone_band_starts
 from seeband_core.band_engine_fit import _BandEngineFit
+from seeband_core.explicit_transport import fermi_energy_at_density, zero_temperature_density
 from seeband_core.fit_quality import CURVE_NAMES
 from seeband_core.model_catalog import registry
 from seeband_core.model_descriptions import explicit_dpb_description, load_desktop_descriptions
@@ -667,6 +668,52 @@ def test_e_f_0_takes_its_error_from_every_parameter_it_depends_on():
     expected = float(np.sqrt(g @ np.asarray(correlations) @ g))
     found = reported.by_parameter["fermi_energy"]
     assert found.standard_error == pytest.approx(expected, rel=1e-4)
-    assert found.relative_error == pytest.approx(expected / max(abs(energy), fit.energy_floor))
+    # Judged on the distance to the nearest band edge, at least T_max.
+    nearest = min(abs(energy), abs(energy - values["band_offset_k"]))
+    assert found.relative_error == pytest.approx(expected / max(nearest, fit.energy_floor))
+    # Its correlations are those of E_F(0), Σᵢ gᵢ Cᵢⱼ / σ, here with the offset.
+    assert reported.correlations[0][1] == pytest.approx((g[0] * rho + g[1]) / expected, rel=1e-6)
+    assert reported.correlations[1][2] == 0.0
     # The other parameters keep their assessment.
     assert reported.by_parameter["m1"] == assessed.by_parameter["m1"]
+
+
+def test_e_f_0_is_not_determined_when_the_error_of_mu_spans_the_intrinsic_level():
+    # VB + CB: E_F(0) jumps across the gap where the excess changes sign, so a μ(300 K) within 2σ
+    # of the intrinsic level leaves n- or p-type open.
+    truth = {"m1": 0.8, "mass_ratio": 1.0, "band_offset_k": 3000.0, "fermi_energy": -0.05}
+    _, fit = _one_band_vb_cb(truth, {})
+    values = fit.start
+    names = ("fermi_energy",)
+
+    def assessed(error):
+        return Identifiability(
+            names,
+            (1.0,),
+            False,
+            "stated_errors_scaled_by_residuals",
+            {},
+            True,
+            names,
+            (),
+            {"fermi_energy": ParameterIdentifiability("identified", (), error, 0.01)},
+        )
+
+    near = fit.reported_identifiability(assessed(5.0), values).by_parameter["fermi_energy"]
+    assert near.identification == "not_determined"
+    assert near.reasons == ("doping_sign_undetermined",)
+    assert near.standard_error is None
+    tight = fit.reported_identifiability(assessed(1e-4), values).by_parameter["fermi_energy"]
+    assert tight.identification != "not_determined"
+
+
+@pytest.mark.parametrize("configuration", ["cb_cb", "vb_cb", "vb_vb"])
+def test_a_tiny_excess_comes_back_on_the_filled_side_of_its_band_edge(configuration):
+    parameters = {"m1": 1.0, "mass_ratio": 1.0, "band_offset_k": 3000.0}
+    sign = -1.0 if configuration == "vb_vb" else 1.0
+    density = sign * 1e-12
+    energy = fermi_energy_at_density(configuration, parameters, density, 1.0, 1.0)
+    back = zero_temperature_density(
+        configuration, parameters, energy, 1.0, 1.0, resolve_compensation=True
+    )
+    assert back == pytest.approx(density, rel=1e-9)

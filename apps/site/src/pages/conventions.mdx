@@ -906,7 +906,9 @@ refused. A fit on the engine has no stability diagnostics.
 
 Explicit DPB with $E_F$ searches the chemical potential at 300 K, μ(300 K), in
 place of $E_F$ and reports $E_F$ (the 0 K Fermi energy) as before; each μ(300 K)
-gives one carrier excess and so one $E_F$, and the same curves. A lightly doped
+gives one carrier excess and so one $E_F$, and the same curves. With a valence
+and a conduction band, $E_F$ jumps across the gap where the excess changes
+sign, at the intrinsic μ(300 K); there the excess 0 is reported as midgap. A lightly doped
 sample's $E_F$ lies within a fraction of a kelvin of a band edge: for n-Si with
 4.8·10²⁰ m⁻³ (Agrawal et al. 2024 data) χ² of S is 38 at 0.03 meV above the edge
 and 4400 at 0.2 meV, while $E_F$ in the gap gives no carriers and a flat χ², so
@@ -915,7 +917,11 @@ about 50 meV wide at μ(300 K) = −0.28 eV below the edge. The $E_F$ bounds
 bound μ(300 K), so a reported $E_F$ can lie past them and "at bound" means
 μ(300 K) at its bound. The standard error of $E_F$ is that of μ(300 K) carried
 over every assessed parameter $E_F$ depends on (delta method, $g^\top\Sigma g$),
-judged on $E_F$'s own scale, and minima are compared in $E_F$. On 72 fits that
+judged on the distance from $E_F$ to the nearest band edge, at least
+$T_{\max}$, and minima are compared in $E_F$. $E_F$ is _not determined_ when
+μ(300 K) ± 2σ spans the intrinsic level of a valence and a conduction band
+(`doping_sign_undetermined`: n- or p-type is open), or when a band parameter
+it depends on is not determined (`depends_on_undetermined`). On 72 fits that
 the change moved (394 ZEM-3 samples with S and ρ and 60 published samples), three
 seeds each, the search reached the lowest χ² found in 169 of 216 runs against 85
 of 216 searching $E_F$; n-Si went from χ²/ν 253 to 3.5. Where it gives a lower

@@ -590,7 +590,26 @@ def fermi_energy_at_density(
         width *= 2
     else:
         raise mm.ChemicalPotentialError(0.0, "zero-temperature explicit density bracket failed")
-    return float(brentq(balance, -width, width, xtol=1e-11, rtol=4 * np.finfo(float).eps))
+    found = float(brentq(balance, -width, width, xtol=1e-11, rtol=4 * np.finfo(float).eps))
+    if density == 0:
+        return found
+    # A tiny excess lies within the root's tolerance of a band edge, and the root can land on the
+    # empty side of it. The band holding the excess alone gives it in closed form, n₀ ∝ |E_F|^{3/2}.
+    signs = _SIGNS[configuration]
+    carriers = [i for i in (0, 1) if signs[i] * density > 0]
+    if not carriers:
+        return found
+    # The band of the excess's type that fills first: the lowest CB, the highest VB.
+    first = min(carriers, key=lambda i: signs[i] * float(edges[i]))
+    s, edge = float(signs[first]), float(edges[first])
+    other = 1 - first
+    unit = zero_temperature_density(configuration, parameters, edge + s, n1, n2)
+    if unit * density > 0:
+        candidate = edge + s * float((density / unit) ** (2.0 / 3.0))
+        alone = signs[other] * (candidate - float(edges[other])) <= 0
+        if alone and (s * (found - edge) <= 0 or abs(balance(candidate)) < abs(balance(found))):
+            return candidate
+    return found
 
 
 def density_settings(

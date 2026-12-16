@@ -58,7 +58,7 @@ from seeband_core.explicit_transport import (
 )
 from seeband_core.fit_engine import OutsideDomain
 from seeband_core.fit_quality import CURVE_NAMES
-from seeband_core.identifiability import with_standard_error
+from seeband_core.identifiability import WEAK_CORRELATION, with_standard_error
 from seeband_core.known_issues import active_issue_ids, fermi_energy_in_gap
 from seeband_core.model_interface import (
     Bounds,
@@ -67,6 +67,7 @@ from seeband_core.model_interface import (
     FitRequest,
     FitResult,
     Identifiability,
+    IdentificationReason,
     IterationCallback,
     IterationUpdate,
     ParameterIdentifiability,
@@ -302,17 +303,40 @@ class _BandEngineFit(EngineFit):
             or "fermi_energy" not in identifiability.assessed
         ):
             return identifiability
-        # Delta method: E_F(0) is a function of μ(300 K) and the band parameters, so its variance
-        # is gᵀΣg over every assessed parameter, g its gradient by central differences over a
-        # hundredth of each standard error, judged on E_F(0)'s own scale.
-        names = [
-            n
-            for n in identifiability.assessed
-            if identifiability.by_parameter[n].standard_error is not None
-        ]
-        errors = np.array(
-            [float(identifiability.by_parameter[n].standard_error or 0.0) for n in names]
-        )
+        assert self.explicit is not None
+        cfg = self.explicit.band_configuration
+        mu, sigma_mu = float(values["fermi_energy"]), float(found.standard_error)
+        by_parameter = dict(identifiability.by_parameter)
+
+        def undetermined(reason: IdentificationReason) -> Identifiability:
+            by_parameter["fermi_energy"] = ParameterIdentifiability("not_determined", (reason,))
+            return replace(identifiability, by_parameter=by_parameter)
+
+        # E_F(0) jumps across the gap where the 300 K excess changes sign (VB + CB, at the
+        # intrinsic μ): within 2σ of it the data do not say n- or p-type, and no local error holds.
+        if cfg == "vb_cb":
+            try:
+                ends = [
+                    density_at_potential(cfg, values, m, REFERENCE_TEMPERATURE_K, *self._n())
+                    for m in (mu - 2 * sigma_mu, mu + 2 * sigma_mu)
+                ]
+            except (ValueError, ArithmeticError):
+                return undetermined("no_derivative")
+            if ends[0] * ends[1] <= 0:
+                return undetermined("doping_sign_undetermined")
+        # E_F(0) depends on the band parameters as well as on μ: one the data leave open leaves it
+        # open, whatever the error of μ.
+        if any(
+            n in self.free
+            and by_parameter.get(n) is not None
+            and by_parameter[n].identification == "not_determined"
+            for n in ("m1", "mass_ratio", "band_offset_k")
+        ):
+            return undetermined("depends_on_undetermined")
+        # Delta method: the variance of E_F(0) is gᵀΣg over every assessed parameter, g its
+        # gradient by central differences over a hundredth of each standard error.
+        names = [n for n in identifiability.assessed if by_parameter[n].standard_error is not None]
+        errors = np.array([float(by_parameter[n].standard_error or 0.0) for n in names])
         order = list(identifiability.assessed)
         if identifiability.correlations:
             index = [order.index(n) for n in names]
@@ -330,17 +354,30 @@ class _BandEngineFit(EngineFit):
                 down = self.to_external(dict(values) | {n: float(values[n]) - step})
                 gradient.append((up["fermi_energy"] - down["fermi_energy"]) / (2 * step))
         except (ValueError, ArithmeticError):
-            reassessed = ParameterIdentifiability("not_assessed", ("no_derivative",))
-        else:
-            g = np.asarray(gradient) * errors
-            error = float(np.sqrt(max(g @ correlation @ g, 0.0)))
-            scale = max(abs(energy), self.energy_floor) or 1.0
-            limits = self.bounds["fermi_energy"]
-            reassessed = with_standard_error(found, error, scale, limits.upper - limits.lower)
-        return replace(
-            identifiability,
-            by_parameter=dict(identifiability.by_parameter) | {"fermi_energy": reassessed},
+            return undetermined("no_derivative")
+        g = np.asarray(gradient) * errors
+        error = float(np.sqrt(max(g @ correlation @ g, 0.0)))
+        # Correlations of E_F(0) with the others, which replace those of μ in the matrix.
+        k = names.index("fermi_energy")
+        towards = (g @ correlation) / error if error > 0 else np.zeros(len(names))
+        towards[k] = 1.0
+        matrix = correlation.copy()
+        matrix[k, :] = towards
+        matrix[:, k] = towards
+        others = np.delete(np.abs(towards), k)
+        correlated = bool(others.size and float(np.max(others)) > WEAK_CORRELATION)
+        # Its scale, as for any energy with an arbitrary origin: the distance to the nearest band
+        # edge, at least T_max.
+        offset = float(values["band_offset_k"])
+        scale = max(min(abs(energy), abs(energy - offset)), self.energy_floor) or 1.0
+        limits = self.bounds["fermi_energy"]
+        by_parameter["fermi_energy"] = with_standard_error(
+            error, scale, limits.upper - limits.lower, correlated=correlated
         )
+        correlations = identifiability.correlations
+        if correlations and len(names) == len(order):
+            correlations = tuple(tuple(float(v) for v in row) for row in matrix)
+        return replace(identifiability, by_parameter=by_parameter, correlations=correlations)
 
     def _density_settings(self, values: Mapping[str, float]) -> ExplicitBands:
         assert self.explicit is not None
@@ -379,8 +416,9 @@ class _BandEngineFit(EngineFit):
         internal = dict(result.parameters)
         try:
             values = self.to_external(internal)
-        except (ValueError, ArithmeticError):
-            return result
+        except (ValueError, ArithmeticError) as error:
+            # Never report the searched μ(300 K) as E_F(0).
+            return _failed(self.request, ValueError(str(error)))
         # Errors and the span between minima are already in E_F(0) (`reported_identifiability`).
         diagnostics = result.diagnostics
         if diagnostics is not None and diagnostics.engine is not None:

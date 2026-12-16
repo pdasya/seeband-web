@@ -908,6 +908,10 @@ export const STRINGS = {
             "only its ratio with a crossover at its bound is fitted: the bound, not the data, sets it",
           partner_loose_at_bound:
             "moving it 10 % together with a crossover at its bound changes no curve beyond the noise: no error is shown, since it would depend on that bound",
+          doping_sign_undetermined:
+            "within its error the carriers could be electrons or holes: E_F at 0 K jumps across the gap there",
+          depends_on_undetermined:
+            "depends on a band parameter the data do not determine",
         },
         correlated: (first: string, second: string, value: string) =>
           `Correlation of ${first} and ${second}: ${value}`,
