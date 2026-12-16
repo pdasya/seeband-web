@@ -25,11 +25,11 @@ _SPB = {
     ),
     ("A", "ionized"): (
         "ionized-impurity conductivity coefficient at 300 K, σ = A·(T/300 K)³·F₂(η); equals "
-        "3σ_E0 at 300 K"
+        "3·σ_E0 at 300 K"
     ),
     ("F", "dis"): (
-        "short-range-disorder conductivity coefficient per kelvin, σ = F·T·F₀(η); F·T is the "
-        "transport coefficient σ_E0"
+        "short-range-disorder conductivity coefficient per kelvin (F·T is the transport "
+        "coefficient σ_E0): σ = F·T·F₀(η)"
     ),
     ("C", "acPhDis"): (
         "disorder-to-phonon scattering ratio at 300 K; both scatter equally at 300 K·C, and 0 is "
@@ -49,11 +49,11 @@ _DPB = {
     ),
     ("A", "ionized"): (
         "ionized-impurity conductivity coefficient of band 1 at 300 K, "
-        "σ₁ = A·(T/300 K)³·F₂(η₁); equals 3σ_E0 at 300 K"
+        "σ₁ = A·(T/300 K)³·F₂(η₁); equals 3·σ_E0 at 300 K"
     ),
     ("F", "dis"): (
-        "short-range-disorder conductivity coefficient of band 1 per kelvin, σ₁ = F·T·F₀(η₁); "
-        "F·T is the transport coefficient σ_E0"
+        "short-range-disorder conductivity coefficient of band 1 per kelvin (F·T is the "
+        "transport coefficient σ_E0): σ₁ = F·T·F₀(η₁)"
     ),
     ("B", "acPh"): "relative scattering factor of band 2 (larger is weaker scattering): "
     + _WEIGHT_2.format(symbol="B"),
@@ -65,7 +65,7 @@ _DPB = {
     ("B", "ionized"): (
         "relative scattering factor of band 2 (larger is weaker scattering): "
         + _WEIGHT_2.format(symbol="B")
-        + "; B = M₂² if both bands see the same impurities"
+        + "; B = M₂² for identical impurities and isotropic valleys"
     ),
     ("G", "dis"): "relative scattering factor of band 2 (larger is weaker scattering): "
     + _WEIGHT_2.format(symbol="G"),
@@ -103,7 +103,7 @@ def _tpb() -> dict[tuple[str, str], str]:
         )
         table[(f"b{band}.weight", "ionized")] = (
             f"relative scattering factor of band {band} (larger is weaker scattering): {weight}; "
-            f"b{i} = M{i}² if all bands see the same impurities"
+            f"b{i} = M{i}² for identical impurities and isotropic valleys"
         )
     for band in ("1", "2", "3"):
         i = band.translate(_SUBSCRIPTS)
@@ -118,7 +118,7 @@ TABLES: dict[str, dict[tuple[str, str], str]] = {"spb": _SPB, "dpb": _DPB, "tpb"
 
 # The Kane models support acoustic phonons alone, so their texts need no override.
 KANE_A = (
-    "acoustic-phonon conductivity coefficient, σ = 3A·J₀(η, k_BT/E_K); A·F₀(η) in the parabolic "
+    "acoustic-phonon conductivity coefficient, σ = 3A·J₀(η, k_B·T/E_K); A·F₀(η) in the parabolic "
     "limit, where A is the transport coefficient σ_E0"
 )
 KANE_PARABOLIC_A = (

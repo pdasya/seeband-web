@@ -1029,7 +1029,7 @@
                                 },
                                 {
                                   "name": "F",
-                                  "meaning": "short-range-disorder conductivity coefficient per kelvin, σ = F·T·F₀(η); F·T is the transport coefficient σ_E0",
+                                  "meaning": "short-range-disorder conductivity coefficient per kelvin (F·T is the transport coefficient σ_E0): σ = F·T·F₀(η)",
                                   "unit": "S/(m K)",
                                   "role": "fitted",
                                   "scattering": [
@@ -1275,7 +1275,7 @@
                                   },
                                   {
                                     "name": "F",
-                                    "meaning": "short-range-disorder conductivity coefficient per kelvin, σ = F·T·F₀(η); F·T is the transport coefficient σ_E0; bulk σ, without grain boundaries",
+                                    "meaning": "short-range-disorder conductivity coefficient per kelvin (F·T is the transport coefficient σ_E0): σ = F·T·F₀(η); bulk σ, without grain boundaries",
                                     "unit": "S/(m K)",
                                     "role": "fitted",
                                     "scattering": [
@@ -1492,7 +1492,7 @@
                                 "ionized": [
                                   {
                                     "name": "A",
-                                    "meaning": "ionized-impurity conductivity coefficient at 300 K, σ = A·(T/300 K)³·F₂(η); equals 3σ_E0 at 300 K",
+                                    "meaning": "ionized-impurity conductivity coefficient at 300 K, σ = A·(T/300 K)³·F₂(η); equals 3·σ_E0 at 300 K",
                                     "unit": "S/m",
                                     "role": "fitted",
                                     "scattering": [
@@ -1922,7 +1922,7 @@
                                 },
                                 {
                                   "name": "F",
-                                  "meaning": "short-range-disorder conductivity coefficient per kelvin, σ = F·T·F₀(η); F·T is the transport coefficient σ_E0",
+                                  "meaning": "short-range-disorder conductivity coefficient per kelvin (F·T is the transport coefficient σ_E0): σ = F·T·F₀(η)",
                                   "unit": "S/(m K)",
                                   "role": "fitted",
                                   "scattering": [
@@ -2168,7 +2168,7 @@
                                   },
                                   {
                                     "name": "F",
-                                    "meaning": "short-range-disorder conductivity coefficient per kelvin, σ = F·T·F₀(η); F·T is the transport coefficient σ_E0; bulk σ, without grain boundaries",
+                                    "meaning": "short-range-disorder conductivity coefficient per kelvin (F·T is the transport coefficient σ_E0): σ = F·T·F₀(η); bulk σ, without grain boundaries",
                                     "unit": "S/(m K)",
                                     "role": "fitted",
                                     "scattering": [
@@ -2385,7 +2385,7 @@
                                 "ionized": [
                                   {
                                     "name": "A",
-                                    "meaning": "ionized-impurity conductivity coefficient at 300 K, σ = A·(T/300 K)³·F₂(η); equals 3σ_E0 at 300 K",
+                                    "meaning": "ionized-impurity conductivity coefficient at 300 K, σ = A·(T/300 K)³·F₂(η); equals 3·σ_E0 at 300 K",
                                     "unit": "S/m",
                                     "role": "fitted",
                                     "scattering": [
@@ -3336,7 +3336,7 @@
                                 },
                                 {
                                   "name": "F",
-                                  "meaning": "short-range-disorder conductivity coefficient of band 1 per kelvin, σ₁ = F·T·F₀(η₁); F·T is the transport coefficient σ_E0",
+                                  "meaning": "short-range-disorder conductivity coefficient of band 1 per kelvin (F·T is the transport coefficient σ_E0): σ₁ = F·T·F₀(η₁)",
                                   "unit": "S/(m K)",
                                   "role": "fitted",
                                   "scattering": [
@@ -3519,7 +3519,7 @@
                                 "ionized": [
                                   {
                                     "name": "A",
-                                    "meaning": "ionized-impurity conductivity coefficient of band 1 at 300 K, σ₁ = A·(T/300 K)³·F₂(η₁); equals 3σ_E0 at 300 K",
+                                    "meaning": "ionized-impurity conductivity coefficient of band 1 at 300 K, σ₁ = A·(T/300 K)³·F₂(η₁); equals 3·σ_E0 at 300 K",
                                     "unit": "S/m",
                                     "role": "fitted",
                                     "scattering": [
@@ -3565,7 +3565,7 @@
                                   },
                                   {
                                     "name": "B",
-                                    "meaning": "relative scattering factor of band 2 (larger is weaker scattering): its conductivity weight is (N₂/N₁)·B/M₂, M₂ = |m₂/m₁|; B = M₂² if both bands see the same impurities",
+                                    "meaning": "relative scattering factor of band 2 (larger is weaker scattering): its conductivity weight is (N₂/N₁)·B/M₂, M₂ = |m₂/m₁|; B = M₂² for identical impurities and isotropic valleys",
                                     "unit": "dimensionless",
                                     "role": "fitted",
                                     "scattering": [
@@ -4168,7 +4168,7 @@
                                 },
                                 {
                                   "name": "F",
-                                  "meaning": "short-range-disorder conductivity coefficient of band 1 per kelvin, σ₁ = F·T·F₀(η₁); F·T is the transport coefficient σ_E0",
+                                  "meaning": "short-range-disorder conductivity coefficient of band 1 per kelvin (F·T is the transport coefficient σ_E0): σ₁ = F·T·F₀(η₁)",
                                   "unit": "S/(m K)",
                                   "role": "fitted",
                                   "scattering": [
@@ -4399,7 +4399,7 @@
                                 "ionized": [
                                   {
                                     "name": "A",
-                                    "meaning": "ionized-impurity conductivity coefficient of band 1 at 300 K, σ₁ = A·(T/300 K)³·F₂(η₁); equals 3σ_E0 at 300 K",
+                                    "meaning": "ionized-impurity conductivity coefficient of band 1 at 300 K, σ₁ = A·(T/300 K)³·F₂(η₁); equals 3·σ_E0 at 300 K",
                                     "unit": "S/m",
                                     "role": "fitted",
                                     "scattering": [
@@ -4445,7 +4445,7 @@
                                   },
                                   {
                                     "name": "B",
-                                    "meaning": "relative scattering factor of band 2 (larger is weaker scattering): its conductivity weight is (N₂/N₁)·B/M₂, M₂ = |m₂/m₁|; B = M₂² if both bands see the same impurities",
+                                    "meaning": "relative scattering factor of band 2 (larger is weaker scattering): its conductivity weight is (N₂/N₁)·B/M₂, M₂ = |m₂/m₁|; B = M₂² for identical impurities and isotropic valleys",
                                     "unit": "dimensionless",
                                     "role": "fitted",
                                     "scattering": [
@@ -5146,7 +5146,7 @@
                                 },
                                 {
                                   "name": "A",
-                                  "meaning": "acoustic-phonon conductivity coefficient, σ = 3A·J₀(η, k_BT/E_K); A·F₀(η) in the parabolic limit, where A is the transport coefficient σ_E0",
+                                  "meaning": "acoustic-phonon conductivity coefficient, σ = 3A·J₀(η, k_B·T/E_K); A·F₀(η) in the parabolic limit, where A is the transport coefficient σ_E0",
                                   "unit": "S/m",
                                   "role": "fitted",
                                   "scattering": [
@@ -5498,7 +5498,7 @@
                                 },
                                 {
                                   "name": "A",
-                                  "meaning": "acoustic-phonon conductivity coefficient, σ = 3A·J₀(η, k_BT/E_K); A·F₀(η) in the parabolic limit, where A is the transport coefficient σ_E0",
+                                  "meaning": "acoustic-phonon conductivity coefficient, σ = 3A·J₀(η, k_B·T/E_K); A·F₀(η) in the parabolic limit, where A is the transport coefficient σ_E0",
                                   "unit": "S/m",
                                   "role": "fitted",
                                   "scattering": [
@@ -6262,7 +6262,7 @@
                                 "ionized": [
                                   {
                                     "name": "b2.weight",
-                                    "meaning": "Relative scattering factor of band 2 (larger is weaker scattering): its conductivity weight is (N₂/N₁)·b₂/M₂, M₂ = m₂/m₁; b₂ = M₂² if all bands see the same impurities",
+                                    "meaning": "Relative scattering factor of band 2 (larger is weaker scattering): its conductivity weight is (N₂/N₁)·b₂/M₂, M₂ = m₂/m₁; b₂ = M₂² for identical impurities and isotropic valleys",
                                     "unit": "dimensionless",
                                     "role": "fixed",
                                     "scattering": [],
@@ -6294,7 +6294,7 @@
                                   },
                                   {
                                     "name": "b3.weight",
-                                    "meaning": "Relative scattering factor of band 3 (larger is weaker scattering): its conductivity weight is (N₃/N₁)·b₃/M₃, M₃ = m₃/m₁; b₃ = M₃² if all bands see the same impurities",
+                                    "meaning": "Relative scattering factor of band 3 (larger is weaker scattering): its conductivity weight is (N₃/N₁)·b₃/M₃, M₃ = m₃/m₁; b₃ = M₃² for identical impurities and isotropic valleys",
                                     "unit": "dimensionless",
                                     "role": "fixed",
                                     "scattering": [],
@@ -6804,7 +6804,7 @@
                                 },
                                 {
                                   "name": "F",
-                                  "meaning": "Short-range-disorder conductivity coefficient of band 1 per kelvin, σ₁ = F·T·F₀(η₁); F·T is the transport coefficient σ_E0",
+                                  "meaning": "Short-range-disorder conductivity coefficient of band 1 per kelvin (F·T is the transport coefficient σ_E0): σ₁ = F·T·F₀(η₁)",
                                   "unit": "S/(m K)",
                                   "role": "fitted",
                                   "scattering": [
@@ -6963,7 +6963,7 @@
                                 "ionized": [
                                   {
                                     "name": "b2.weight",
-                                    "meaning": "Relative scattering factor of band 2 (larger is weaker scattering): its conductivity weight is (N₂/N₁)·b₂/M₂, M₂ = m₂/m₁; b₂ = M₂² if all bands see the same impurities",
+                                    "meaning": "Relative scattering factor of band 2 (larger is weaker scattering): its conductivity weight is (N₂/N₁)·b₂/M₂, M₂ = m₂/m₁; b₂ = M₂² for identical impurities and isotropic valleys",
                                     "unit": "dimensionless",
                                     "role": "fitted",
                                     "scattering": [],
@@ -6999,7 +6999,7 @@
                                   },
                                   {
                                     "name": "b3.weight",
-                                    "meaning": "Relative scattering factor of band 3 (larger is weaker scattering): its conductivity weight is (N₃/N₁)·b₃/M₃, M₃ = m₃/m₁; b₃ = M₃² if all bands see the same impurities",
+                                    "meaning": "Relative scattering factor of band 3 (larger is weaker scattering): its conductivity weight is (N₃/N₁)·b₃/M₃, M₃ = m₃/m₁; b₃ = M₃² for identical impurities and isotropic valleys",
                                     "unit": "dimensionless",
                                     "role": "fitted",
                                     "scattering": [],
@@ -7035,7 +7035,7 @@
                                   },
                                   {
                                     "name": "A",
-                                    "meaning": "Ionized-impurity conductivity coefficient of band 1 at 300 K, σ₁ = A·(T/300 K)³·F₂(η₁); equals 3σ_E0 at 300 K",
+                                    "meaning": "Ionized-impurity conductivity coefficient of band 1 at 300 K, σ₁ = A·(T/300 K)³·F₂(η₁); equals 3·σ_E0 at 300 K",
                                     "unit": "S/m",
                                     "role": "fitted",
                                     "scattering": [
@@ -7275,7 +7275,7 @@
                                   },
                                   {
                                     "name": "F",
-                                    "meaning": "Short-range-disorder conductivity coefficient of band 1 per kelvin, σ₁ = F·T·F₀(η₁); F·T is the transport coefficient σ_E0; bulk σ, without grain boundaries",
+                                    "meaning": "Short-range-disorder conductivity coefficient of band 1 per kelvin (F·T is the transport coefficient σ_E0): σ₁ = F·T·F₀(η₁); bulk σ, without grain boundaries",
                                     "unit": "S/(m K)",
                                     "role": "fitted",
                                     "scattering": [
@@ -8138,7 +8138,7 @@
                                 },
                                 {
                                   "name": "F",
-                                  "meaning": "Short-range-disorder conductivity coefficient of band 1 per kelvin, σ₁ = F·T·F₀(η₁); F·T is the transport coefficient σ_E0",
+                                  "meaning": "Short-range-disorder conductivity coefficient of band 1 per kelvin (F·T is the transport coefficient σ_E0): σ₁ = F·T·F₀(η₁)",
                                   "unit": "S/(m K)",
                                   "role": "fitted",
                                   "scattering": [
@@ -8297,7 +8297,7 @@
                                 "ionized": [
                                   {
                                     "name": "b2.weight",
-                                    "meaning": "Relative scattering factor of band 2 (larger is weaker scattering): its conductivity weight is (N₂/N₁)·b₂/M₂, M₂ = m₂/m₁; b₂ = M₂² if all bands see the same impurities",
+                                    "meaning": "Relative scattering factor of band 2 (larger is weaker scattering): its conductivity weight is (N₂/N₁)·b₂/M₂, M₂ = m₂/m₁; b₂ = M₂² for identical impurities and isotropic valleys",
                                     "unit": "dimensionless",
                                     "role": "fitted",
                                     "scattering": [],
@@ -8333,7 +8333,7 @@
                                   },
                                   {
                                     "name": "b3.weight",
-                                    "meaning": "Relative scattering factor of band 3 (larger is weaker scattering): its conductivity weight is (N₃/N₁)·b₃/M₃, M₃ = m₃/m₁; b₃ = M₃² if all bands see the same impurities",
+                                    "meaning": "Relative scattering factor of band 3 (larger is weaker scattering): its conductivity weight is (N₃/N₁)·b₃/M₃, M₃ = m₃/m₁; b₃ = M₃² for identical impurities and isotropic valleys",
                                     "unit": "dimensionless",
                                     "role": "fitted",
                                     "scattering": [],
@@ -8369,7 +8369,7 @@
                                   },
                                   {
                                     "name": "A",
-                                    "meaning": "Ionized-impurity conductivity coefficient of band 1 at 300 K, σ₁ = A·(T/300 K)³·F₂(η₁); equals 3σ_E0 at 300 K",
+                                    "meaning": "Ionized-impurity conductivity coefficient of band 1 at 300 K, σ₁ = A·(T/300 K)³·F₂(η₁); equals 3·σ_E0 at 300 K",
                                     "unit": "S/m",
                                     "role": "fitted",
                                     "scattering": [
@@ -8609,7 +8609,7 @@
                                   },
                                   {
                                     "name": "F",
-                                    "meaning": "Short-range-disorder conductivity coefficient of band 1 per kelvin, σ₁ = F·T·F₀(η₁); F·T is the transport coefficient σ_E0; bulk σ, without grain boundaries",
+                                    "meaning": "Short-range-disorder conductivity coefficient of band 1 per kelvin (F·T is the transport coefficient σ_E0): σ₁ = F·T·F₀(η₁); bulk σ, without grain boundaries",
                                     "unit": "S/(m K)",
                                     "role": "fitted",
                                     "scattering": [
@@ -10792,7 +10792,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "example": "\"ce68b9f0e5d68c60bc121cf4ee7287e2\""
+                "example": "\"ff837ee48e13fc357d3eb716fcf2b8f8\""
               }
             }
           },

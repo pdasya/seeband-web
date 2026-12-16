@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
 
 /**
- * A one-letter symbol and its index written as `E_g`, `R_H` or `κ_e`, as the strings hold them,
+ * A one-letter symbol and its index written as `E_g`, `R_H`, `κ_e` or `σ_E0`, as the strings hold them,
  * after what comes before it. Not a name such as `fermi_energy`, whose letter before `_` follows
  * another. No lookbehind, which Safari before 16.4 cannot read at all.
  */
 const SUBSCRIPT =
-  /(^|[^\p{L}\p{N}_])(\p{L})_(\p{L}+|\p{N}+)(?![\p{L}\p{N}_])/gu;
+  /(^|[^\p{L}\p{N}_])(\p{L})_(\p{L}+\p{N}*|\p{N}+)(?![\p{L}\p{N}_])/gu;
 
 /** The text with each `E_g` drawn as E with a lowered g, in one span so that a flex row keeps it whole. */
 export function Subscripted({ text }: { text: string | null }): ReactNode {
