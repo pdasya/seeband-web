@@ -37,7 +37,7 @@ from math import isfinite, sqrt
 
 import numpy as np
 
-from seeband_core import fit_warnings, grain_boundary
+from seeband_core import fit_warnings, grain_boundary, parameter_meanings
 from seeband_core import math_module as mm
 from seeband_core.band_composition import (
     DISTANT_BAND_PUSH,
@@ -335,30 +335,25 @@ def describe_three_bands() -> ModelDescription:
             if only_s
             else ()
         )
-        modes.append(
-            FitMode(
-                id=mode_id,
-                quantities=observed,
-                parameters=_parameters(mode_id),
-                parameter_overrides=_ionized_overrides(mode_id)
-                + (() if only_s else grain_boundary.parameter_overrides()),
-                # Grain boundaries act on ρ alone, which S-only does not see.
-                scattering=tuple(
-                    law
-                    for law in SCATTERING
-                    if not (only_s and grain_boundary.has_grain_boundary(law))
-                ),
-                default_scattering="acPh",
-                curve_kinds=kinds,
-                known_issues=issues + fit_warnings.declared((mode_id,), observed, False),
-                unavailable_curves=unavailable,
-                # No Hall data, no absolute mass: carrier concentrations follow the assumed m₁.
-                relative_curve_kinds=()
-                if "hall" in observed
-                else ("carrier_concentration_by_band",),
-                band_2_edge="b2.edge_offset_k",
-            )
+        mode = FitMode(
+            id=mode_id,
+            quantities=observed,
+            parameters=_parameters(mode_id),
+            parameter_overrides=_ionized_overrides(mode_id)
+            + (() if only_s else grain_boundary.parameter_overrides()),
+            # Grain boundaries act on ρ alone, which S-only does not see.
+            scattering=tuple(
+                law for law in SCATTERING if not (only_s and grain_boundary.has_grain_boundary(law))
+            ),
+            default_scattering="acPh",
+            curve_kinds=kinds,
+            known_issues=issues + fit_warnings.declared((mode_id,), observed, False),
+            unavailable_curves=unavailable,
+            # No Hall data, no absolute mass: carrier concentrations follow the assumed m₁.
+            relative_curve_kinds=() if "hall" in observed else ("carrier_concentration_by_band",),
+            band_2_edge="b2.edge_offset_k",
         )
+        modes.append(parameter_meanings.with_meanings(mode, "tpb"))
     return ModelDescription(
         id=MODEL_ID,
         name="Triple parabolic band",
