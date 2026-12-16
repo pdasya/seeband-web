@@ -19,7 +19,11 @@ determined. This fit replaces that search, and nothing else:
    that χ² below the far fit's by more than 3 ln N (BIC for the offset, the ratio and B).
    Otherwise the answer is the far fit, with band 2 reported not determined.
 4. The offset and the ratio are `estimated` when every grid value within the χ² window of the best
-   lies inside the grid, and `not_determined` when that window reaches an edge of the grid.
+   lies inside the grid, and both are `not_determined` when that window reaches an edge of the grid
+   in either of them: the minimum is then not bracketed, and the other value is only conditional.
+5. From the chosen point, the two-step fit runs once more with the offset and the ratio free
+   between the point's grid neighbours. Its result replaces the grid point if it lowers the same
+   χ²; the statuses stay those of step 4.
 
 Grid values outside the request's bounds are skipped; a parameter the user holds keeps its value.
 """
@@ -34,6 +38,7 @@ import numpy as np
 from seeband_core import math_module as mm
 from seeband_core.explicit_transport import independent_explicit_potentials
 from seeband_core.model_interface import (
+    Bounds,
     FitRequest,
     FitResult,
     IterationCallback,
@@ -165,6 +170,41 @@ def fit_nested(
         with mm.independent_chemical_potential(), independent_explicit_potentials():
             return two_step(step)
 
+    def refine(point: FitResult, offset: float, ratio: float) -> FitResult | None:
+        """The two-step fit from a grid point, its offset and ratio free between its neighbours."""
+        free = {n for n in ("band_offset_k", "mass_ratio") if n not in request.held}
+        bounds = dict(request.bounds)
+        axes = (("band_offset_k", offsets, offset), ("mass_ratio", ratios, ratio))
+        for name, grid, value in axes:
+            if name not in free:
+                continue
+            k = grid.index(value)
+            lo, hi = sorted((grid[max(k - 1, 0)], grid[min(k + 1, len(grid) - 1)]))
+            if lo == hi:
+                free.discard(name)
+                continue
+            outer = request.bounds.get(name)
+            if outer is not None:
+                lo, hi = max(lo, outer.lower), min(hi, outer.upper)
+            bounds[name] = Bounds(lo, hi)
+        if not free:
+            return None
+        held = request.held | ({"band_offset_k", "mass_ratio"} - free)
+        step = dataclasses.replace(
+            request,
+            start=dict(point.parameters),
+            held=frozenset(held),
+            bounds={k: v for k, v in bounds.items() if k not in held},
+            band_parameters_from="seebeck",
+            starts=POINT_STARTS,
+            budget_s=point_budget,
+        )
+        try:
+            with mm.independent_chemical_potential(), independent_explicit_potentials():
+                return two_step(step)
+        except ValueError:
+            return None
+
     iteration = 0
     began = time.perf_counter()
 
@@ -264,21 +304,32 @@ def fit_nested(
     keep = best is not None and best[2] < far_score - threshold
     chosen = best[3] if keep and best is not None else far_fit
     chosen_score = best[2] if keep and best is not None else far_score
-    statuses = dict(chosen.parameter_status)
     held_out = {n for n in ("band_offset_k", "mass_ratio") if n not in request.held}
-    if keep:
+    if keep and best is not None:
         window = _window(chosen_score, dof)
         near = [r for r in rows if r[2] <= window]
         found = {"band_offset_k": [r[0] for r in near], "mass_ratio": [r[1] for r in near]}
+        bracketed = True
         for name, grid in (("band_offset_k", offsets), ("mass_ratio", ratios)):
             if name not in held_out:
                 continue
             values = sorted(set(found[name]))
             edges = (min(grid), max(grid))
-            inside = len(grid) > 1 and values[0] != edges[0] and values[-1] != edges[1]
-            statuses[name] = "estimated" if inside else "not_determined"
+            bracketed &= len(grid) > 1 and values[0] != edges[0] and values[-1] != edges[1]
+        # 3b. Refine the chosen point between its grid neighbours, with the offset and the ratio
+        # free. The refined point replaces the grid point only if it lowers the same χ².
+        refined = refine(best[3], best[0], best[1])
+        if refined is not None and _score(refined) <= chosen_score:
+            chosen, chosen_score = refined, _score(refined)
+            report(chosen, chosen_score)
+        statuses = dict(chosen.parameter_status)
+        # A window that reaches an edge of the grid in either parameter leaves the minimum
+        # unbracketed, and the other parameter's value is then only conditional on the edge.
+        for name in held_out:
+            statuses[name] = "estimated" if bracketed else "not_determined"
         message = chosen.message
     else:
+        statuses = dict(chosen.parameter_status)
         # The grid held the offset and the ratio, not the user: neither is known.
         for name in held_out:
             statuses[name] = "not_determined"
