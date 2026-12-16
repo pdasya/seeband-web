@@ -380,6 +380,10 @@ function quantityView(
   const data = state.data[quantity];
   const entry = data?.measurement;
   const inMode = mode?.quantities.includes(quantity) === true;
+  // R_H of the current values, which a mode that does not fit R_H still draws: the caller passes
+  // the answer of `hallFromParametersRequest` for it.
+  const fromValues =
+    !inMode && quantity === "hall" && measured?.curves[curve] !== undefined;
   if (entry === undefined && mode === undefined) {
     // The descriptions are still loading, or failed: no reason to say the mode lacks it.
     return { ...NO_CHART, ...base, empty: text.modelLoading };
@@ -392,7 +396,7 @@ function quantityView(
     // No request goes out, so nothing else would explain the empty chart.
     return { ...NO_CHART, ...base, empty: text.noModelCurve };
   }
-  if (entry === undefined && !inMode) {
+  if (entry === undefined && !inMode && !fromValues) {
     return {
       ...NO_CHART,
       ...base,
@@ -406,7 +410,8 @@ function quantityView(
     ...NO_CHART,
     ...base,
     empty: null,
-    curves: inMode ? curveOf(measured, curve, factor, text.model) : [],
+    curves:
+      inMode || fromValues ? curveOf(measured, curve, factor, text.model) : [],
     measurements:
       entry === undefined
         ? null
@@ -429,11 +434,13 @@ function quantityView(
             temperatureK: interpolated.temperature_k,
             values: scaled(interpolated.values, factor),
           },
-    note: !inMode
-      ? words.notInMode
-      : fromSigma
-        ? text.resistivityFromSigmaNote
-        : null,
+    note: fromValues
+      ? text.hallFromValuesNote
+      : !inMode
+        ? words.notInMode
+        : fromSigma
+          ? text.resistivityFromSigmaNote
+          : null,
   };
 }
 

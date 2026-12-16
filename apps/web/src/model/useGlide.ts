@@ -151,6 +151,7 @@ export function useGlidingCurves(
   moving: boolean,
 ): LiveCurves {
   const measured = useGlidingCalc(live.measured, moving);
+  const hall = useGlidingCalc(live.hall, moving);
   const { derived } = live;
   const chemical = useGlidingCalc(derived.chemical_potential, moving);
   const bands = useGlidingCalc(derived.seebeck_by_band, moving);
@@ -164,6 +165,7 @@ export function useGlidingCurves(
   return {
     ...live,
     measured,
+    hall,
     derived: {
       chemical_potential: chemical,
       seebeck_by_band: bands,

@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- The R_H chart draws the model in every fit mode. In S and S + ρ its curve is
+  the one S + ρ + $R_H$ would draw on a switch to it with the current values
+  (`hallFromParametersRequest`, a second `POST /api/calc` in that mode), with
+  the note "R_H from the current values. This fit mode does not fit R_H." It
+  has no RMSE, and nothing fits it. The API and the core are unchanged, and no
+  number changes. Conventions adds "Typical values" (usual ranges of masses,
+  mass ratio, valley count, carrier density, gap, offset, A, F, bᵢ, rᵢ and
+  $E_K$, with what a value far outside usually means; no new warning or bound)
+  and a paragraph on this R_H curve; the guide adds "Hall data, even one
+  point".
+
 - Parameter hints of A, F, B, G, C, D and the TPB/KPB bᵢ, rᵢ use the textbook
   names (Askerov, Fistul, Ravich), with the Kang–Snyder name where one exists:
   A is the acoustic-phonon conductivity coefficient (the transport coefficient

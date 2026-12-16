@@ -6,7 +6,12 @@ import {
 } from "@/model/composition";
 import type { BandDiagramRequest, CalcRequest } from "@/api/client";
 import { parameterValues } from "@/model/parameters";
-import { fitModeOf, type ModelDescription } from "@/model/selection";
+import {
+  fitModeOf,
+  type FitModeDescription,
+  type ModelDescription,
+} from "@/model/selection";
+import { carryParameters } from "@/session/carry";
 import {
   fitData,
   type FitData,
@@ -221,6 +226,74 @@ export function derivedRequest(
     request && {
       ...request,
       kind,
+      measurements: {},
+      extrapolated: false,
+    }
+  );
+}
+
+/**
+ * The model's mode that also fits R_H, for a mode that does not: the one whose quantities hold the
+ * current mode's and R_H, that takes the chosen scattering. Undefined if there is none.
+ */
+export function hallModeOf(
+  model: ModelDescription | undefined,
+  mode: FitModeDescription | undefined,
+  scattering: string | null,
+): FitModeDescription | undefined {
+  if (model === undefined || mode === undefined) return undefined;
+  if (mode.quantities.includes("hall")) return undefined;
+  return model.fit_modes.find(
+    (candidate) =>
+      candidate.quantities.includes("hall") &&
+      mode.quantities.every((quantity) =>
+        candidate.quantities.includes(quantity),
+      ) &&
+      !candidate.disabled &&
+      (scattering === null || candidate.scattering.includes(scattering)),
+  );
+}
+
+/**
+ * R_H of the current values in a mode that does not fit it: the curve that the mode which also
+ * fits R_H would draw on a switch to it now. Values the two modes share are the current ones; the
+ * others, such as m₁ of DPB or the scattering ratios of an S-only mode, are what that mode holds,
+ * or its defaults (`carryParameters`). It takes no measurements, so it has no RMSE: nothing fits
+ * it. Null where the mode fits R_H itself, or no mode of the model does.
+ */
+export function hallFromParametersRequest(
+  state: RequestState,
+  models: readonly ModelDescription[] | undefined,
+  span: CurveSpan = {},
+): CalcRequest | null {
+  const { selection } = state;
+  const model = models?.find(({ id }) => id === selection.model);
+  const mode = fitModeOf(model, selection.fitMode);
+  const hallMode = hallModeOf(model, mode, selection.scattering);
+  if (mode === undefined || hallMode === undefined) return null;
+  const { parameters } = carryParameters(
+    {
+      parameters: state.parameters,
+      customBounds: {},
+      held: {},
+      guessedParameters: {},
+      selection,
+    },
+    mode,
+    hallMode,
+  );
+  const request = calcRequest(
+    {
+      ...state,
+      selection: { ...selection, fitMode: hallMode.id },
+      parameters,
+    },
+    models,
+    span,
+  );
+  return (
+    request && {
+      ...request,
       measurements: {},
       extrapolated: false,
     }

@@ -104,9 +104,13 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
   const bandGapK = bandGapForTab(tab, mode, parameters);
   // Only the measured quantities and the total of S draw the measured curves, so an answer for
   // them does not redraw the others.
+  // A mode that does not fit R_H still draws R_H of the current values, from its own request.
+  const hallFromValues =
+    tab === "hall" && mode !== undefined && !mode.quantities.includes("hall");
+  const source = hallFromValues ? live.hall : measured;
   const measuredCurves =
     isQuantityTab(tab) || tab === "bands" || tab === "conductivity"
-      ? measured.result
+      ? source.result
       : null;
   const diagramResult = tab === "band_diagram" ? diagram.result : null;
   const threeBand = isComposition(selection);
@@ -195,22 +199,21 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
   // Each request the chart draws from says when it fails, so one failure hides no other.
   const failures = [
     ...new Set(
-      [...(usesMeasured ? [measured] : []), onTab].flatMap(
-        ({ error, result }) =>
-          error === null
-            ? []
-            : [
-                result === null
-                  ? failureText(error)
-                  : `${failureText(error)} ${text.lastCurveStays}`,
-              ],
+      [...(usesMeasured ? [source] : []), onTab].flatMap(({ error, result }) =>
+        error === null
+          ? []
+          : [
+              result === null
+                ? failureText(error)
+                : `${failureText(error)} ${text.lastCurveStays}`,
+            ],
       ),
     ),
   ];
-  const busy = (usesMeasured && measured.busy) || onTab.busy;
+  const busy = (usesMeasured && source.busy) || onTab.busy;
   // The chart shows the latest values once every curve it draws answers them: the earliest of
   // their times, or none while one still answers values already left.
-  const drawnFrom = [...(usesMeasured ? [measured] : []), onTab].filter(
+  const drawnFrom = [...(usesMeasured ? [source] : []), onTab].filter(
     ({ result }) => result !== null,
   );
   const changedAtMs = drawnFrom.some(({ changedAtMs }) => changedAtMs == null)
