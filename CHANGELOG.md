@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Charts no longer add a "model curve unavailable" note for a curve gap that
+  lies wholly outside the fit range, such as the 1 K end of ρ and R_H. The gap
+  stays in the curve; a gap inside the fit range keeps its note.
+
 - The SPB initial guess uses every row. It no longer drops rows below
   E_F,max / 700 (about 4.29 K) with the warning `low_temperature_omitted`, which
   is gone from the API: that cutoff guarded an F0 overflow the scaled Fermi
