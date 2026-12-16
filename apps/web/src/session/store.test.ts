@@ -1226,4 +1226,18 @@ describe("values a fit writes", () => {
     });
     expect(state().guessedParameters.dpb_s).toEqual({ m_eff: 1 });
   });
+
+  test("a typed value the fit moved is the fit's, also from a stopped fit's iteration", () => {
+    state().setSelection({ fitMode: "dpb_s" });
+    state().setParameter("dpb_s", "band_gap", 500);
+    const run = state().fitRequested("dpb_s");
+    state().fitEvent(run, { type: "started" });
+    state().fitEvent(run, {
+      type: "iteration",
+      iteration: 1,
+      parameters: { band_gap: 480 },
+    } as never);
+    state().fitStopped(run);
+    expect(state().guessedParameters.dpb_s).toEqual({ band_gap: 480 });
+  });
 });

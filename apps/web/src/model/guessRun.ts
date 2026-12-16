@@ -48,8 +48,10 @@ function sameRows(a: Measurement, b: Measurement): boolean {
   );
 }
 
-/** Parameters of a mode the user set by hand: an automatic estimate leaves them as they are. */
-/** The values of a mode the user typed: those no estimate or carried default gave. */
+/**
+ * The values of a mode the user typed, which an automatic estimate leaves as they are: those no
+ * estimate, fit or carried default gave.
+ */
 export function typedIn(state: SessionState, mode: string): Set<string> {
   const values = state.parameters[mode] ?? {};
   const guessed = state.guessedParameters[mode] ?? {};
