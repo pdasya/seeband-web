@@ -28,7 +28,6 @@ import {
   isQuantityTab,
 } from "@/model/chartTabs";
 import { retriesByItself } from "@/model/latestOnly";
-import { hallFromParametersRequest } from "@/model/liveCurves";
 import { fitModeOf } from "@/model/selection";
 import type { LiveCalc, LiveCurves } from "@/model/useLiveCurves";
 import { useSessionStore, type ChartTab } from "@/session/store";
@@ -96,28 +95,18 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
   const minK = selection.minTemperatureK;
   const maxK = selection.maxTemperatureK;
 
-  const model = models?.models.find(({ id }) => id === selection.model);
-  const mode = fitModeOf(model, selection.fitMode);
+  const mode = fitModeOf(
+    models?.models.find(({ id }) => id === selection.model),
+    selection.fitMode,
+  );
   const kind = derivedKind(tab, mode);
   const derived = kind === null ? NOTHING : live.derived[kind];
   const bandGapK = bandGapForTab(tab, mode, parameters);
   // Only the measured quantities and the total of S draw the measured curves, so an answer for
   // them does not redraw the others.
-  // A mode that does not fit R_H still draws R_H of the current values, from its own request:
-  // the same one that `useLiveCurves` sends, so the chart waits only where one goes out.
-  const hallFromValues = useMemo(
-    () =>
-      tab === "hall" &&
-      hallFromParametersRequest(
-        { selection, parameters, data, interpolation },
-        models?.models,
-      ) !== null,
-    [tab, selection, parameters, data, interpolation, models],
-  );
-  const source = hallFromValues ? live.hall : measured;
   const measuredCurves =
     isQuantityTab(tab) || tab === "bands" || tab === "conductivity"
-      ? source.result
+      ? measured.result
       : null;
   const diagramResult = tab === "band_diagram" ? diagram.result : null;
   const threeBand = isComposition(selection);
@@ -144,7 +133,6 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
           interpolation,
           bandGapK,
           energy,
-          hallFromValues,
           temperatureRangeSet:
             selection.minTemperatureK !== null &&
             selection.maxTemperatureK !== null,
@@ -182,7 +170,6 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
       interpolation,
       bandGapK,
       energy,
-      hallFromValues,
       selection.minTemperatureK,
       selection.maxTemperatureK,
       measuredCurves,
@@ -202,28 +189,28 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
 
   // Only what this chart draws. An RMSE has its own note, and other curves end with their chart.
   const usesMeasured =
-    hallFromValues ||
     drawsMeasuredCurves(tab, mode, data) ||
     (isQuantityTab(tab) && view.curves.length > 0);
   const onTab = tab === "band_diagram" ? diagram : derived;
   // Each request the chart draws from says when it fails, so one failure hides no other.
   const failures = [
     ...new Set(
-      [...(usesMeasured ? [source] : []), onTab].flatMap(({ error, result }) =>
-        error === null
-          ? []
-          : [
-              result === null
-                ? failureText(error)
-                : `${failureText(error)} ${text.lastCurveStays}`,
-            ],
+      [...(usesMeasured ? [measured] : []), onTab].flatMap(
+        ({ error, result }) =>
+          error === null
+            ? []
+            : [
+                result === null
+                  ? failureText(error)
+                  : `${failureText(error)} ${text.lastCurveStays}`,
+              ],
       ),
     ),
   ];
-  const busy = (usesMeasured && source.busy) || onTab.busy;
+  const busy = (usesMeasured && measured.busy) || onTab.busy;
   // The chart shows the latest values once every curve it draws answers them: the earliest of
   // their times, or none while one still answers values already left.
-  const drawnFrom = [...(usesMeasured ? [source] : []), onTab].filter(
+  const drawnFrom = [...(usesMeasured ? [measured] : []), onTab].filter(
     ({ result }) => result !== null,
   );
   const changedAtMs = drawnFrom.some(({ changedAtMs }) => changedAtMs == null)

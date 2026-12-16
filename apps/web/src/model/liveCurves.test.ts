@@ -8,7 +8,6 @@ import {
   bandDiagramRequest,
   bandDiagramScope,
   calcRequest,
-  hallFromParametersRequest,
   requestScope,
   rmseGaps,
 } from "@/model/liveCurves";
@@ -202,79 +201,6 @@ describe("calcRequest", () => {
       max_temperature_k: 800,
     });
     expect(calcRequest(STATE, models, { wide: true })?.points).toBeUndefined();
-  });
-});
-
-describe("hallFromParametersRequest", () => {
-  test("asks the mode that also fits R_H, with the current values and its own m₁", () => {
-    const request = hallFromParametersRequest(
-      {
-        ...STATE,
-        parameters: {
-          dpb_s_rho: { m_eff: 2, A: 5000 },
-          dpb_s_rho_rh: { m_eff: 3, A: 9000, m1: 0.4 },
-        },
-        data: { seebeck, hall: seebeck },
-      },
-      models,
-    );
-
-    expect(request).toMatchObject({
-      fit_mode: "dpb_s_rho_rh",
-      parameters: { m_eff: 2, A: 5000, m1: 0.4 },
-      // Nothing fits this curve, so it has no RMSE.
-      measurements: {},
-      extrapolated: false,
-    });
-  });
-
-  test("an S-only mode takes the defaults of what it does not have", () => {
-    const request = hallFromParametersRequest(
-      {
-        ...STATE,
-        selection: { ...STATE.selection, model: "spb", fitMode: "spb_s" },
-        parameters: { spb_s: { band_mass: 2.5 } },
-      },
-      models,
-    );
-
-    expect(request?.fit_mode).toBe("spb_s_rho_rh");
-    expect(request?.parameters.band_mass).toBe(2.5);
-    expect(request?.parameters).toHaveProperty("A");
-  });
-
-  test("after S alone, B is its default, as S alone assumes, and m₁ is the one held", () => {
-    const request = hallFromParametersRequest(
-      {
-        ...STATE,
-        selection: { ...STATE.selection, fitMode: "dpb_s" },
-        parameters: {
-          dpb_s: { m_eff: 2 },
-          dpb_s_rho_rh: { m_eff: 3, B: 10, m1: 0.4 },
-        },
-      },
-      models,
-    );
-
-    expect(request?.parameters).toMatchObject({ m_eff: 2, B: 1, m1: 0.4 });
-  });
-
-  test("is null in a mode that fits R_H, or with no range", () => {
-    expect(
-      hallFromParametersRequest(
-        {
-          ...STATE,
-          selection: { ...STATE.selection, fitMode: "dpb_s_rho_rh" },
-        },
-        models,
-      ),
-    ).toBeNull();
-    expect(
-      hallFromParametersRequest(
-        { ...STATE, selection: { ...STATE.selection, minTemperatureK: null } },
-        models,
-      ),
-    ).toBeNull();
   });
 });
 

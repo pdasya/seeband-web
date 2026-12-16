@@ -169,39 +169,6 @@ describe("tabs of quantities", () => {
     expect(view.curves).toEqual([]);
   });
 
-  test("R_H of the current values shows in a mode that does not fit it", () => {
-    const hall = answer({
-      seebeck_v_per_k: [1e-4],
-      resistivity_ohm_m: [2e-5],
-      hall_m3_per_c: [3e-9],
-    });
-    for (const id of ["dpb_s", "dpb_s_rho", "spb_s", "spb_s_rho"]) {
-      for (const state of [loaded(), loaded("hall")]) {
-        const view = chartTabView("hall", mode(id), state, hall, null);
-
-        expect(view.empty).toBeNull();
-        expect(view.curves[0]?.values[0]).toBe(3e-9);
-        expect(view.note).toBe(
-          "R_H that S + ρ + R_H gives for these values. The mass is held, not fitted.",
-        );
-      }
-    }
-  });
-
-  test("while R_H of the current values is on its way, the chart waits for it", () => {
-    const view = chartTabView(
-      "hall",
-      mode("dpb_s_rho"),
-      { ...loaded(), hallFromValues: true },
-      null,
-      null,
-    );
-
-    expect(view.empty).toBeNull();
-    expect(view.curves).toEqual([]);
-    expect(view.note).toContain("The mass is held, not fitted.");
-  });
-
   test("units are those of the axis", () => {
     const measured = answer({
       seebeck_v_per_k: [1e-4],

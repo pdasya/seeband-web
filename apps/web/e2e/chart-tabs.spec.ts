@@ -49,17 +49,12 @@ const parsedFor = (quantity: string) => ({
   interpolation_failure_reasons: {},
 });
 
-/**
- * The fit screen, with the requests of the selected mode in the array it returns. The tests stay
- * in modes without RH, so a request of an S + ρ + RH mode is RH of the current values, which
- * chart 3 asks for: it goes to `hallBodies` instead.
- */
-async function open(page: Page, hallBodies: CalcBody[] = []) {
+async function open(page: Page) {
   await serveModels(page);
   const bodies: CalcBody[] = [];
   await page.route("**/api/calc", (route) => {
     const body = route.request().postDataJSON() as CalcBody;
-    (body.fit_mode.endsWith("_s_rho_rh") ? hallBodies : bodies).push(body);
+    bodies.push(body);
     return route.fulfill({
       json: {
         temperature_k: [100, 300, 500],
@@ -135,20 +130,14 @@ test("each chart has a choice of what it shows, by name", async ({ page }) => {
 test("supported quantities preview curves and unsupported quantities explain why", async ({
   page,
 }) => {
-  const hallBodies: CalcBody[] = [];
-  await open(page, hallBodies);
+  await open(page);
 
   await expect(legend(page, "Model")).toBeVisible();
 
-  // A mode without RH still draws it, from the mode that fits it, with no data and no RMSE.
   await show(page, "Hall coefficient RH(T)");
-  await expect(legend(page, "Model")).toBeVisible();
   await expect(
-    chart(page).getByText(
-      "RH that S + ρ + RH gives for these values. The mass is held, not fitted.",
-    ),
+    chart(page).getByText("The RH model is not calculated in this fit mode."),
   ).toBeVisible();
-  expect(hallBodies.at(-1)?.measurements).toEqual({});
   await expect(chart(page).getByText(/not part of this prototype/)).toHaveCount(
     0,
   );
@@ -175,24 +164,22 @@ test("ρ and RH draw their own curves, units and points", async ({ page }) => {
   await expect(legend(page, "Measurements")).toHaveCount(0);
 });
 
-test("RH has a curve in every mode, fitted only in the mode with it", async ({
-  page,
-}) => {
+test("RH has a curve only in the mode with it", async ({ page }) => {
   await open(page);
   await load(page, 2);
   await show(page, "Hall coefficient RH(T)");
 
   await expect(yTitle(page)).toHaveText("RH, m³/C");
   await expect(legend(page, "Measurements")).toBeVisible();
-  await expect(legend(page, "Model")).toBeVisible();
+  await expect(legend(page, "Model")).toHaveCount(0);
   await expect(
-    chart(page).getByText(/The mass is held, not fitted/),
+    chart(page).getByText("The RH model is not calculated in this fit mode."),
   ).toBeVisible();
 
   await page.getByRole("radio", { name: "S + ρ + RH", exact: true }).click();
 
   await expect(legend(page, "Model")).toBeVisible();
-  await expect(page.getByText(/The mass is held, not fitted/)).toHaveCount(0);
+  await expect(page.getByText(/RH model is not calculated/)).toHaveCount(0);
 });
 
 test("μ needs no data, has band edges, and follows Eg", async ({ page }) => {
@@ -655,12 +642,11 @@ test("a tab says nothing about curves it does not draw", async ({ page }) => {
   await show(page, "Band contributions");
   await expect(page.getByText("DPB only")).toBeVisible();
 
-  // Well past the indicator's delay, which the next tab shows has come. Chart 3, on RH, waits
-  // for its own held request, so only this chart is asked.
+  // Well past the indicator's delay, which the next tab shows has come.
   await page.waitForTimeout(1000);
-  await expect(chart(page).getByText("Updating…")).toHaveCount(0);
+  await expect(page.getByText("Updating…")).toHaveCount(0);
   await show(page, "Seebeck S(T)");
-  await expect(chart(page).getByText("Updating…")).toBeVisible();
+  await expect(page.getByText("Updating…")).toBeVisible();
 
   gate.release();
   await expect(chart(page).getByRole("alert")).toContainText("no result");

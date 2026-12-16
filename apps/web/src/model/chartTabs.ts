@@ -323,8 +323,6 @@ export const ENERGY_IN_K: EnergyDisplay = { unit: "K", per_kelvin: 1 };
 type ViewState = Pick<SessionState, "data" | "interpolation"> & {
   /** False when no temperature range is set, so that no curve is requested. */
   temperatureRangeSet?: boolean;
-  /** R_H of the current values is asked for, in a mode that does not fit R_H. */
-  hallFromValues?: boolean;
   /** The fit range, so that a note on a gap beyond it can say the fit does not use it. */
   fitRange?: { minK: number; maxK: number } | null;
   bandGapK?: number | undefined;
@@ -382,12 +380,6 @@ function quantityView(
   const data = state.data[quantity];
   const entry = data?.measurement;
   const inMode = mode?.quantities.includes(quantity) === true;
-  // R_H of the current values, which a mode that does not fit R_H still draws: the caller passes
-  // the answer of `hallFromParametersRequest` for it.
-  const fromValues =
-    !inMode &&
-    quantity === "hall" &&
-    (state.hallFromValues === true || measured?.curves[curve] !== undefined);
   if (entry === undefined && mode === undefined) {
     // The descriptions are still loading, or failed: no reason to say the mode lacks it.
     return { ...NO_CHART, ...base, empty: text.modelLoading };
@@ -400,7 +392,7 @@ function quantityView(
     // No request goes out, so nothing else would explain the empty chart.
     return { ...NO_CHART, ...base, empty: text.noModelCurve };
   }
-  if (entry === undefined && !inMode && !fromValues) {
+  if (entry === undefined && !inMode) {
     return {
       ...NO_CHART,
       ...base,
@@ -414,8 +406,7 @@ function quantityView(
     ...NO_CHART,
     ...base,
     empty: null,
-    curves:
-      inMode || fromValues ? curveOf(measured, curve, factor, text.model) : [],
+    curves: inMode ? curveOf(measured, curve, factor, text.model) : [],
     measurements:
       entry === undefined
         ? null
@@ -438,13 +429,11 @@ function quantityView(
             temperatureK: interpolated.temperature_k,
             values: scaled(interpolated.values, factor),
           },
-    note: fromValues
-      ? text.hallFromValuesNote
-      : !inMode
-        ? words.notInMode
-        : fromSigma
-          ? text.resistivityFromSigmaNote
-          : null,
+    note: !inMode
+      ? words.notInMode
+      : fromSigma
+        ? text.resistivityFromSigmaNote
+        : null,
   };
 }
 

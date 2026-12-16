@@ -2,18 +2,12 @@
 
 ## Unreleased
 
-- The R_H chart draws the model in every fit mode. In S and S + ρ its curve is
-  $R_H$ as S + ρ + $R_H$ computes it for the current values
-  (`hallFromParametersRequest`, a second `POST /api/calc` in that mode): the
-  values the mode shows, $m_1$ as S + ρ + $R_H$ holds it, and after S alone the
-  defaults for the scattering parameters, which give the B = 1 that S alone
-  assumes. The note says "R_H that S + ρ + R_H gives for these values. The mass
-  is held, not fitted." It has no RMSE, and nothing fits it. The API and the
-  core are unchanged, and no number changes. Conventions adds "Typical values"
-  (usual ranges of masses, mass ratio, valley count, carrier density, gap,
-  offset, A, F, bᵢ, rᵢ and $E_K$, with what a value far outside usually means;
-  no new warning or bound) and a paragraph on this R_H curve; the guide adds
-  "Hall data, even one point".
+- Conventions adds "Typical values": the usual ranges of band masses, mass
+  ratio, valley count, carrier density, gap, offset, A, F, bᵢ, rᵢ and $E_K$,
+  with what a value far outside usually means. It is guidance only: no new
+  warning or bound, and no number changes. The guide adds "Hall data, even one
+  point": S and ρ do not set the size of a mass, and one room-temperature $R_H$
+  point fits it in S + ρ + $R_H$.
 
 - Parameter hints of A, F, B, G, C, D and the TPB/KPB bᵢ, rᵢ use the textbook
   names (Askerov, Fistul, Ravich), with the Kang–Snyder name where one exists:

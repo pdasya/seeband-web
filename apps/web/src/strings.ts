@@ -800,8 +800,6 @@ export const STRINGS = {
     measurements: "Measurements",
     measurementsDemo: "Measurements (demo)",
     measurementsFromSigma: "1/σ of the σ data",
-    hallFromValuesNote:
-      "R_H that S + ρ + R_H gives for these values. The mass is held, not fitted.",
     resistivityFromSigmaNote:
       "Points are 1/σ of the loaded σ data, which the server calculates. The fit and its RMSE use them as ρ.",
     interpolated: "Interpolated",

@@ -21,7 +21,6 @@ import {
   calcRequest,
   type CurveSpan,
   derivedRequest,
-  hallFromParametersRequest,
   requestScope,
 } from "@/model/liveCurves";
 import { fitModeOf } from "@/model/selection";
@@ -54,8 +53,6 @@ export interface LiveCurves {
   derived: Record<DerivedKind, LiveCalc>;
   /** The sketch of the bands, while a chart shows it. */
   diagram: LiveCalc<BandDiagramResponse>;
-  /** R_H of the current values in a mode that does not fit it, while a chart shows R_H. */
-  hall: LiveCalc;
 }
 
 interface Answers<Result> {
@@ -290,7 +287,7 @@ export function useLiveCurves(): LiveCurves {
   const panels = useSessionStore((state) => state.chartPanels);
 
   // Each kind of curve is asked for once, whichever charts show it, and only while one does.
-  const { measured, derived, diagram, hall } = useMemo(() => {
+  const { measured, derived, diagram } = useMemo(() => {
     const state = { selection, parameters, data, interpolation };
     const model = models?.models.find(({ id }) => id === selection.model);
     const mode = fitModeOf(model, selection.fitMode);
@@ -315,9 +312,6 @@ export function useLiveCurves(): LiveCurves {
     const diagramRequest = panels.includes("band_diagram")
       ? bandDiagramRequest(state, models?.models)
       : null;
-    const hallRequest = panels.includes("hall")
-      ? hallFromParametersRequest(state, models?.models, WIDE)
-      : null;
     return {
       measured: {
         body: measuredRequest && JSON.stringify(measuredRequest),
@@ -337,10 +331,6 @@ export function useLiveCurves(): LiveCurves {
         body: diagramRequest && JSON.stringify(diagramRequest),
         scope: diagramRequest && bandDiagramScope(diagramRequest),
       },
-      hall: {
-        body: hallRequest && JSON.stringify(hallRequest),
-        scope: hallRequest && requestScope(hallRequest),
-      },
     };
   }, [selection, parameters, data, interpolation, models, panels]);
   // New interpolated values are on their way, and the old ones are for another range.
@@ -359,7 +349,6 @@ export function useLiveCurves(): LiveCurves {
       false,
       "band_diagram",
     ),
-    hall: useLatest(CALC, hall.body, hall.scope, false, "hall_from_parameters"),
   };
 }
 

@@ -6,11 +6,7 @@ import {
 } from "@/model/composition";
 import type { BandDiagramRequest, CalcRequest } from "@/api/client";
 import { parameterValues } from "@/model/parameters";
-import {
-  fitModeOf,
-  type FitModeDescription,
-  type ModelDescription,
-} from "@/model/selection";
+import { fitModeOf, type ModelDescription } from "@/model/selection";
 import {
   fitData,
   type FitData,
@@ -225,77 +221,6 @@ export function derivedRequest(
     request && {
       ...request,
       kind,
-      measurements: {},
-      extrapolated: false,
-    }
-  );
-}
-
-/** The absolute mass of band 1 that only R_H sets in DPB. */
-const HALL_MASS = "m1";
-
-/**
- * The model's mode that also fits R_H, for a mode that does not: the one whose quantities hold the
- * current mode's and R_H, that takes the chosen scattering. Undefined if there is none.
- */
-export function hallModeOf(
-  model: ModelDescription | undefined,
-  mode: FitModeDescription | undefined,
-  scattering: string | null,
-): FitModeDescription | undefined {
-  if (model === undefined || mode === undefined) return undefined;
-  if (mode.quantities.includes("hall")) return undefined;
-  return model.fit_modes.find(
-    (candidate) =>
-      candidate.quantities.includes("hall") &&
-      mode.quantities.every((quantity) =>
-        candidate.quantities.includes(quantity),
-      ) &&
-      !candidate.disabled &&
-      (scattering === null || candidate.scattering.includes(scattering)),
-  );
-}
-
-/**
- * R_H of the current values in a mode that does not fit it, as the mode that also fits R_H
- * computes it. Every value the current mode has is the one it shows. Of the others, m₁ is the
- * one the R_H mode holds, or its default. The rest keep what the R_H mode holds after S + ρ, and
- * their defaults after S alone: S alone assumes equal scattering factors (B = 1), which the
- * defaults give. It takes no measurements, so it has no RMSE: nothing fits it. Null where the
- * mode fits R_H itself, or no mode of the model does.
- */
-export function hallFromParametersRequest(
-  state: RequestState,
-  models: readonly ModelDescription[] | undefined,
-  span: CurveSpan = {},
-): CalcRequest | null {
-  const { selection } = state;
-  const model = models?.find(({ id }) => id === selection.model);
-  const mode = fitModeOf(model, selection.fitMode);
-  const hallMode = hallModeOf(model, mode, selection.scattering);
-  if (mode === undefined || hallMode === undefined) return null;
-  const current = parameterValues(mode, state.parameters[mode.id], selection);
-  const held = state.parameters[hallMode.id] ?? {};
-  const seebeckOnly = mode.quantities.length === 1;
-  const values: Record<string, number> = {};
-  for (const [name, value] of Object.entries(held)) {
-    if (name === HALL_MASS || !seebeckOnly) values[name] = value;
-  }
-  const request = calcRequest(
-    {
-      ...state,
-      selection: { ...selection, fitMode: hallMode.id },
-      parameters: {
-        ...state.parameters,
-        [hallMode.id]: { ...values, ...current },
-      },
-    },
-    models,
-    span,
-  );
-  return (
-    request && {
-      ...request,
       measurements: {},
       extrapolated: false,
     }
