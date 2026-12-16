@@ -30,7 +30,7 @@ from math import isfinite, sqrt
 
 import numpy as np
 
-from seeband_core import fit_warnings, kane_band
+from seeband_core import fit_warnings, grain_boundary, kane_band, parameter_meanings
 from seeband_core import math_module as mm
 from seeband_core.band_composition import (
     DISTANT_BAND_PUSH,
@@ -91,7 +91,7 @@ from seeband_core.two_step_fit import WHOLE_FIT, StepOptions
 MODEL_ID = "kpb"
 ALGORITHM: FitAlgorithm = ENGINE_ALGORITHM
 BANDS = 2
-SCATTERING = ("acPh",)
+SCATTERING = ("acPh", "acPhGB")
 _MODE_KEYS = {"kpb_s": "s", "kpb_s_rho": "s_rho", "kpb_s_rho_rh": "s_rho_hall"}
 _QUANTITY_KEYS: dict[Quantity, str] = {
     "seebeck": "seebeck_v_per_k",
@@ -190,7 +190,7 @@ def _parameters(mode_id: str) -> tuple[ParameterSpec, ...]:
         # The constant relative weight B of band 2 (#284), as explicit DPB's: held in S-only.
         _spec(
             "b2.weight",
-            "Relative channel factor b₂ of band 2 (constant)",
+            parameter_meanings.KANE_PARABOLIC_WEIGHT,
             "dimensionless",
             ValueRange(0, 10000, 0.01, 1),
             Bounds(0.1, 10) if with_rho else None,
@@ -215,7 +215,7 @@ def _parameters(mode_id: str) -> tuple[ParameterSpec, ...]:
         specs.append(
             _spec(
                 "A",
-                "Conductivity normalization",
+                parameter_meanings.KANE_PARABOLIC_A,
                 "S/m",
                 ValueRange(1000, 1000000, 1000, 40000),
                 AMPLITUDE_BOUNDS["A"],
@@ -295,7 +295,11 @@ def describe_kane_parabolic() -> ModelDescription:
                 id=mode_id,
                 quantities=observed,
                 parameters=_parameters(mode_id),
-                scattering=SCATTERING,
+                # Grain boundaries act on ρ alone, which S-only does not see.
+                scattering=("acPh",) if only_s else SCATTERING,
+                parameter_overrides=(
+                    () if only_s else grain_boundary.parameter_overrides(("acPhGB",))
+                ),
                 default_scattering="acPh",
                 curve_kinds=_S_ONLY_KINDS if only_s else _ALL_KINDS,
                 known_issues=issues + fit_warnings.declared((mode_id,), observed, False),
@@ -359,7 +363,13 @@ def composition_from(
                 kane_gap_ev=gap if structure.shapes[i] == "kane" else 0.0,
             )
         )
-    return BandComposition(tuple(bands), value("fermi_energy"), value("b1.mass_me"))
+    return BandComposition(
+        tuple(bands),
+        value("fermi_energy"),
+        value("b1.mass_me"),
+        value(grain_boundary.GB_RATIO, 0.0),
+        value(grain_boundary.GB_BARRIER, 0.0),
+    )
 
 
 def _partner_near(composition: BandComposition, max_temperature_k: float) -> bool:
@@ -408,7 +418,10 @@ class KaneParabolicModel:
         if scattering is None:
             scattering = fit_mode.default_scattering
         if scattering not in fit_mode.scattering:
-            raise ValueError(f"A Kane band has acoustic-phonon scattering only, not {scattering}")
+            raise ValueError(
+                "A Kane band has acoustic-phonon scattering only, with or without grain"
+                f" boundaries, not {scattering}"
+            )
         assert scattering is not None
         return fit_mode, scattering
 
@@ -416,6 +429,7 @@ class KaneParabolicModel:
         fit_mode, scattering = self._mode(request.fit_mode, request.scattering)
         if request.kind not in fit_mode.curve_kinds:
             raise ValueError(f"Fit mode {fit_mode.id} has no curve {request.kind}")
+        grain_boundary.require(request.parameters, scattering)
         composition = composition_from(request.band_structure, request.parameters)
         t = np.linspace(request.min_temperature_k, request.max_temperature_k, request.points)
         curves = composition_curves(
@@ -488,6 +502,10 @@ class KaneParabolicModel:
         """One fit on fit-engine-v1; `on_iteration` hears of iterations as `EngineFit.run` says.
         `band_parameters_from` "seebeck" fits S + ρ (+ R_H) in two steps
         (`two_step_fit.fit_in_two_steps`)."""
+        if request.band_parameters_from == "nested":
+            from seeband_core.nested_band_fit import NESTED_REFUSAL
+
+            raise ValueError(NESTED_REFUSAL)
         if request.band_parameters_from == "seebeck":
             from seeband_core import two_step_fit
 

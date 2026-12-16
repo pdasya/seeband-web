@@ -810,6 +810,9 @@ export interface components {
          *     parameter in `varies_between_minima`, the range over the best and the alternatives, in place of
          *     its standard error, which `parameter_errors` then leaves out. `profiles` gives, for each band
          *     offset that is not fully identified, the range of values the data allow (`ProfileRange`).
+         *     `band_parameters_from` "nested" says a nested DPB fit chose band 2 on a grid (`nested`); the
+         *     rest of the report is the chosen two-step fit's, as for "seebeck", with the grid's parameters
+         *     in `conditional_on`.
          *     `band_parameters_from` "seebeck" says the band parameters came from S, in a two-step fit: an
          *     S step (band parameters free, every band scattering alike) and then a step on all of the
          *     mode's quantities (the others free, the band parameters held). `seebeck_step` is the S step's
@@ -901,13 +904,14 @@ export interface components {
              * @default joint
              * @enum {string}
              */
-            band_parameters_from?: "joint" | "seebeck";
+            band_parameters_from?: "joint" | "seebeck" | "nested";
             seebeck_step?: components["schemas"]["EngineReport"] | null;
             /**
              * Conditional On
              * @default []
              */
             conditional_on?: string[];
+            nested?: components["schemas"]["NestedGrid"] | null;
         };
         /**
          * ErrorDetail
@@ -1050,7 +1054,11 @@ export interface components {
          *     E_F, the band offsets and mass ratios (TPB, with bᵢ = 1 and equal rᵢ), E_F and the Kane gap
          *     (SKB), and E_F, the offset, the mass ratio and the Kane gap (Kane + parabolic, with b₂ = 1);
          *     ionized impurities keep the start's weights, and held weights keep their value. Band masses
-         *     that only set n come from R_H. `joint`, the default, fits every quantity at once, and is the
+         *     that only set n come from R_H. `nested` (experimental, explicit DPB S + ρ or S + ρ + R_H on the
+         *     engine) fits band 1 alone with band 2 far away, then runs the two-step fit at each point of a
+         *     grid of band 2 offsets and mass ratios, and keeps the point with the lowest χ² of S and R_H,
+         *     or the one-band fit when band 2 does not pay for itself; it streams one event per grid point,
+         *     with no stage. `joint`, the default, fits every quantity at once, and is the
          *     only choice for other fits (S-only, legacy DPB, other algorithms). Other
          *     algorithms take none of these but `measured_points`. A fit on the engine has no stability
          *     diagnostics.
@@ -1177,7 +1185,7 @@ export interface components {
              * @default joint
              * @enum {string}
              */
-            band_parameters_from?: "joint" | "seebeck";
+            band_parameters_from?: "joint" | "seebeck" | "nested";
         };
         /**
          * FitDiagnostics
@@ -1673,7 +1681,7 @@ export interface components {
              * @default joint
              * @enum {string}
              */
-            band_parameters_from?: "joint" | "seebeck";
+            band_parameters_from?: "joint" | "seebeck" | "nested";
             /** Values */
             values: {
                 [key: string]: number;
@@ -2089,6 +2097,58 @@ export interface components {
             energy_display: components["schemas"]["EnergyDisplayResponse"];
         };
         /**
+         * NestedGrid
+         * @description How a nested explicit DPB fit (`band_parameters_from` "nested") chose band 2.
+         *
+         *     `points` grid layouts of band 2's offset and mass ratio were fitted in two steps, over
+         *     `searched` (offset in K, ratio) per parameter, and `refined` of the best grid valleys were
+         *     refined between their grid neighbours. `chi2_far` is the χ² of S (+ R_H) of the fit with band 2
+         *     far away, and `chi2_chosen` that of the choice; band 2 is kept (`band_2_kept`) when it lowers
+         *     that χ² by more than `chi2_threshold` (3 ln N times max(1, χ²/ν) of the choice). `window`
+         *     gives, for each grid parameter of a kept band 2, the range from the grid neighbour below to the
+         *     one above the values (grid and choice) whose χ² is within the window of the choice, since the
+         *     window can reach up to one grid step past them; empty when band 2 is not kept. `window_open`
+         *     says, per end, that the window reached the end of the searched grid, so the range is open
+         *     there. `elapsed_s` is the whole fit's time.
+         */
+        NestedGrid: {
+            /** Points */
+            points: number;
+            /** Refined */
+            refined: number;
+            /** Band 2 Kept */
+            band_2_kept: boolean;
+            /** Chi2 Far */
+            chi2_far: number;
+            /** Chi2 Chosen */
+            chi2_chosen: number;
+            /** Chi2 Threshold */
+            chi2_threshold: number;
+            /** Searched */
+            searched: {
+                [key: string]: [
+                    number,
+                    number
+                ];
+            };
+            /** Window */
+            window: {
+                [key: string]: [
+                    number,
+                    number
+                ];
+            };
+            /** Window Open */
+            window_open: {
+                [key: string]: [
+                    boolean,
+                    boolean
+                ];
+            };
+            /** Elapsed S */
+            elapsed_s: number;
+        };
+        /**
          * NetRange
          * @description The temperature span a net needs, and the range of its input.
          */
@@ -2168,7 +2228,7 @@ export interface components {
              * Reasons
              * @default []
              */
-            reasons?: ("rank_deficient" | "error_above_100_percent" | "error_above_10_percent" | "error_above_half_bound_width" | "correlation_above_0_99" | "no_derivative" | "band_unseen" | "band_probe_failed" | "partner_at_bound" | "partner_loose_at_bound")[];
+            reasons?: ("rank_deficient" | "error_above_100_percent" | "error_above_10_percent" | "error_above_half_bound_width" | "correlation_above_0_99" | "no_derivative" | "band_unseen" | "band_probe_failed" | "partner_at_bound" | "partner_loose_at_bound" | "doping_sign_undetermined" | "doping_level_undetermined" | "depends_on_undetermined")[];
             /** Standard Error */
             standard_error?: number | null;
             /** Relative Error */
@@ -2703,7 +2763,7 @@ export interface operations {
                 headers: {
                     /** @example no-cache */
                     "Cache-Control"?: string;
-                    /** @example "e31fb58ed73c152e100910acde274d8f" */
+                    /** @example "ff837ee48e13fc357d3eb716fcf2b8f8" */
                     ETag?: string;
                     [name: string]: unknown;
                 };

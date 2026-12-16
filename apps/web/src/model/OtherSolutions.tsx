@@ -77,7 +77,9 @@ export function OtherSolutions({
       )}
       {others === 0 ? (
         <p className="m-0 mt-3 text-[13px]">
-          {text.none(deltaChi2, report.starts_refined)}
+          {report.nested !== null && report.nested !== undefined
+            ? text.noneGrid(report.nested.band_2_kept)
+            : text.none(deltaChi2, report.starts_refined)}
         </p>
       ) : (
         <>

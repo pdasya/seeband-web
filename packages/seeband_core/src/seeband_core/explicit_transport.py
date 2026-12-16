@@ -15,6 +15,7 @@ import numpy as np
 from scipy.optimize import brentq
 from scipy.special import logsumexp
 
+from seeband_core import grain_boundary as gb
 from seeband_core import math_module as mm
 from seeband_core.band_composition import _less, _log_fhalf_array, _logsumexp_rows
 from seeband_core.fermi_integrals import scaled_fermi_integral
@@ -529,6 +530,89 @@ def zero_temperature_density(
     return result
 
 
+def density_at_potential(
+    configuration: str,
+    parameters: Mapping[str, float],
+    mu_k: float,
+    temperature_k: float,
+    n1: float,
+    n2: float,
+) -> float:
+    """Signed n - p in m^-3 of both bands at chemical potential `mu_k` (K, from band 1's edge) and
+    `temperature_k`, with the DOS prefactors of the finite-T solver."""
+    signs, masses, valleys, edges = _bands(configuration, parameters, n1, n2)
+    if not (isfinite(mu_k) and isfinite(temperature_k) and temperature_k > 0):
+        raise ValueError("Chemical potential and temperature must be finite")
+    logs = _log_prefactors(masses, valleys) + 1.5 * log(temperature_k)
+    logs = logs + np.array(
+        [
+            _log_fhalf(float(s * (mu_k - e) / temperature_k))
+            for s, e in zip(signs, edges, strict=True)
+        ]
+    )
+    result = float(np.dot(signs, np.exp(logs)))
+    if not isfinite(result):
+        raise mm.NoCarriersError(None, "carrier density at the reference temperature overflows")
+    return result
+
+
+def potential_at_density(
+    configuration: str,
+    parameters: Mapping[str, float],
+    density: float,
+    temperature_k: float,
+    n1: float,
+    n2: float,
+) -> float:
+    """The chemical potential in K at `temperature_k` of the fixed excess `density`."""
+    _, masses, valleys, edges = _bands(configuration, parameters, n1, n2)
+    settings = ExplicitBands(configuration, float(density))  # type: ignore[arg-type]
+    with independent_explicit_potentials():
+        mu, _, _ = _potentials(settings, masses, valleys, edges, np.array([float(temperature_k)]))
+    return float(mu[0])
+
+
+def fermi_energy_at_density(
+    configuration: str, parameters: Mapping[str, float], density: float, n1: float, n2: float
+) -> float:
+    """The T = 0 Fermi energy in K whose excess is `density`: the inverse of
+    `zero_temperature_density`. Where a whole gap gives the excess 0 (VB + CB), its midpoint."""
+    _, _, _, edges = _bands(configuration, parameters, n1, n2)
+    if configuration == "vb_cb" and density == 0 and edges[1] >= 0:
+        return float(edges[1] / 2)
+    width = max(1.0, abs(float(edges[1])))
+
+    def balance(value: float) -> float:
+        return zero_temperature_density(configuration, parameters, value, n1, n2) - density
+
+    for _ in range(128):
+        if balance(-width) <= 0 <= balance(width):
+            break
+        width *= 2
+    else:
+        raise mm.ChemicalPotentialError(0.0, "zero-temperature explicit density bracket failed")
+    found = float(brentq(balance, -width, width, xtol=1e-11, rtol=4 * np.finfo(float).eps))
+    if density == 0:
+        return found
+    # A tiny excess lies within the root's tolerance of a band edge, and the root can land on the
+    # empty side of it. The band holding the excess alone gives it in closed form, n₀ ∝ |E_F|^{3/2}.
+    signs = _SIGNS[configuration]
+    carriers = [i for i in (0, 1) if signs[i] * density > 0]
+    if not carriers:
+        return found
+    # The band of the excess's type that fills first: the lowest CB, the highest VB.
+    first = min(carriers, key=lambda i: signs[i] * float(edges[i]))
+    s, edge = float(signs[first]), float(edges[first])
+    other = 1 - first
+    unit = zero_temperature_density(configuration, parameters, edge + s, n1, n2)
+    if unit * density > 0:
+        candidate = edge + s * float((density / unit) ** (2.0 / 3.0))
+        alone = signs[other] * (candidate - float(edges[other])) <= 0
+        if alone and (s * (found - edge) <= 0 or abs(balance(candidate)) < abs(balance(found))):
+            return candidate
+    return found
+
+
 def density_settings(
     settings: ExplicitBands, parameters: Mapping[str, float], n1: float, n2: float
 ) -> ExplicitBands:
@@ -736,6 +820,15 @@ def _explicit_curves(
     return curves, mu
 
 
+def _underflow_cause(grain: bool) -> str:
+    """Why σ left the floating-point range: carriers, or a grain-boundary barrier as well."""
+    return (
+        "conductivity underflows (carriers or grain-boundary barrier)"
+        if grain
+        else "carrier density underflows"
+    )
+
+
 def _curves_from_potentials(
     settings: ExplicitBands,
     fit_mode: str,
@@ -761,20 +854,27 @@ def _curves_from_potentials(
             f"carrier_concentration_band_{i + 1}_per_cm3": signs[i] * populations[:, i] * 1e-6
             for i in range(2)
         }
-    if scattering not in SCATTERING_LAWS and scattering != "acPhDis":
-        raise ValueError("Explicit bands support acPh, dis, acPhDis and ionized scattering")
-    law = SCATTERING_LAWS["acPh" if scattering == "acPhDis" else scattering]
+    if scattering not in SCATTERING_LAWS and scattering not in ("acPhDis", *gb.GB_SCATTERING):
+        raise ValueError(
+            "Explicit bands support acPh, dis, acPhDis, ionized and their grain-boundary laws"
+        )
+    grain = gb.has_grain_boundary(scattering)
+    base = gb.base_scattering(scattering)
+    mixed = base == "acPhDis"
+    dis = base == "dis"
+    law = SCATTERING_LAWS["acPh" if mixed else base]
     only_s = fit_mode == "dpb_s"
-    amplitude = 1.0 if only_s else parameters.get("F" if scattering == "dis" else "A", 1.0)
+    amplitude = 1.0 if only_s else parameters.get("F" if dis else "A", 1.0)
     # S-only holds the weight at the researcher's value, default 1, as tpb_s and kpb_s do.
-    relative = parameters.get("G" if scattering == "dis" else "B", 1.0)
+    relative = parameters.get("G" if dis else "B", 1.0)
     if not isfinite(amplitude) or amplitude <= 0 or not isfinite(relative) or relative < 0:
         raise ValueError("Conductivity amplitude must be positive and relative weight nonnegative")
-    weights = np.array([1.0, n2 / n1 * relative / parameters["mass_ratio"]])
+    mass_ratio = parameters["mass_ratio"]
+    weights = np.array([1.0, n2 / n1 * relative / mass_ratio])
     # The temperature law of sigma comes from the scattering law, as in transport.py: A for
     # acoustic, A*(T/300)^3 for ionized. Legacy dis is F*T, not normalized at 300 K.
     power = law.conductivity_temperature_power
-    factor = t**power if scattering == "dis" else (t / 300.0) ** power
+    factor = t**power if dis else (t / 300.0) ** power
     log_f, s_bands, l_bands, log_hall = [], [], [], []
     for i in range(2):
         eta = signs[i] * offsets[:, i] / t
@@ -812,7 +912,20 @@ def _curves_from_potentials(
     logs = np.asarray(log_f).T
     log_weights = np.full(2, -np.inf)
     np.log(weights, out=log_weights, where=weights > 0)
-    if scattering == "acPhDis":
+    if grain and not only_s:
+        # Grain boundaries join the band-wise Matthiessen sum with one G and E_b; band 2's ratio
+        # is G·B/M² (`grain_boundary`). S-only leaves them out: they act on ρ.
+        ratios = np.array([parameters.get("C", 0.0), parameters.get("D", 0.0)]) * mixed
+        ratio, barrier = gb.parameters_of(parameters)
+        doping = settings.net_electron_density_per_m3
+        majority = gb.majority_sign(np.asarray(signs), 0.0 if doping is None else doping)
+        scales = gb.band_scales(
+            np.array([1.0, relative]), np.array([1.0, mass_ratio]), np.asarray(signs), majority
+        )
+        log_weights = log_weights + gb.log_factors(
+            t, ratios, scales, ratio, barrier, gb.temperature_power(scattering)
+        )
+    elif mixed:
         # Bandwise Matthiessen law. C/D are dimensionless acoustic/disorder
         # ratios at 300 K; the two mechanisms share the same energy exponent.
         ratios = np.array([parameters.get("C", 0.0), parameters.get("D", 0.0)])
@@ -848,15 +961,16 @@ def _curves_from_potentials(
     if np.isfinite(log_total).all() and (
         (sigma == 0).any() or (np.isfinite(sigma).all() and not np.isfinite(hall_terms).all())
     ):
-        # Finite log-conductivities whose exponentials underflow: too few carriers to represent.
-        raise mm.NoCarriersError(None, "carrier density underflows; no representable transport")
+        # Finite log-conductivities whose exponentials underflow: too few carriers to represent,
+        # or, with grain boundaries, a barrier that suppresses σ beyond representation.
+        raise mm.NoCarriersError(None, f"{_underflow_cause(grain)}; no representable transport")
     if (sigma <= 0).any() or not np.isfinite(sigma).all() or not np.isfinite(hall_terms).all():
         raise mm.ChemicalPotentialError(None, "explicit transport scale is not representable")
     if kind == "measured":
         with np.errstate(over="ignore"):
             rho = 1 / sigma
         if not np.isfinite(rho).all():
-            raise mm.NoCarriersError(None, "carrier density underflows; resistivity overflows")
+            raise mm.NoCarriersError(None, f"{_underflow_cause(grain)}; resistivity overflows")
         output = {"seebeck_v_per_k": np.sum(seebeck_parts, axis=1), "resistivity_ohm_m": rho}
         if needs_hall:
             output["hall_m3_per_c"] = hall_terms @ -np.asarray(signs)
@@ -897,21 +1011,7 @@ def explicit_diagram(
             ef = 0.0
     else:
         assert doping is not None
-        width = max(1.0, abs(float(edges[1])))
-
-        def balance(value: float) -> float:
-            return (
-                zero_temperature_density(settings.band_configuration, parameters, value, n1, n2)
-                - doping
-            )
-
-        for _ in range(128):
-            if balance(-width) <= 0 <= balance(width):
-                break
-            width *= 2
-        else:
-            raise mm.ChemicalPotentialError(0.0, "zero-temperature explicit density bracket failed")
-        ef = brentq(balance, -width, width, xtol=1e-11, rtol=4 * np.finfo(float).eps)
+        ef = fermi_energy_at_density(settings.band_configuration, parameters, doping, n1, n2)
     energy_scale_k = max(300.0, abs(float(edges[1])), abs(ef) if ef is not None else 0.0)
     extent = sqrt(2 * float(max(masses)) * mm.me * mm.kB * energy_scale_k) / mm.hbar / 1e10
     k = extent * np.linspace(-1.0, 1.0, 101)

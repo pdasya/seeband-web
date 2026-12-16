@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from seeband_core import __version__ as CORE_VERSION
 from seeband_core.dos_mass import derived_masses
 from seeband_core.fit_engine import DEFAULT_BUDGET_S, DEFAULT_SEED, DEFAULT_STARTS, error_model
+from seeband_core.grain_boundary import has_grain_boundary
 from seeband_core.interpolation import in_fit_range
 from seeband_core.model_interface import (
     BandParametersFrom,
@@ -31,6 +32,7 @@ from seeband_core.model_interface import (
     ParameterStatus,
     Quantity,
 )
+from seeband_core.nested_band_fit import NESTED_MODES, NESTED_REFUSAL
 from seeband_core.two_step_fit import TWO_STEP_REFUSAL, two_step_mode
 
 from seeband_api.errors import (
@@ -139,7 +141,11 @@ class FitApiRequest(BandInputs):
     E_F, the band offsets and mass ratios (TPB, with bᵢ = 1 and equal rᵢ), E_F and the Kane gap
     (SKB), and E_F, the offset, the mass ratio and the Kane gap (Kane + parabolic, with b₂ = 1);
     ionized impurities keep the start's weights, and held weights keep their value. Band masses
-    that only set n come from R_H. `joint`, the default, fits every quantity at once, and is the
+    that only set n come from R_H. `nested` (experimental, explicit DPB S + ρ or S + ρ + R_H on the
+    engine) fits band 1 alone with band 2 far away, then runs the two-step fit at each point of a
+    grid of band 2 offsets and mass ratios, and keeps the point with the lowest χ² of S and R_H,
+    or the one-band fit when band 2 does not pay for itself; it streams one event per grid point,
+    with no stage. `joint`, the default, fits every quantity at once, and is the
     only choice for other fits (S-only, legacy DPB, other algorithms). Other
     algorithms take none of these but `measured_points`. A fit on the engine has no stability
     diagnostics."""
@@ -420,7 +426,11 @@ def _check_bounds(body: FitApiRequest, fit_mode: FitMode) -> list[ErrorDetail]:
             details.append(
                 invalid("parameter_not_fitted", "This fit does not fit it", ["bounds", name])
             )
-        elif body.scattering == "acPhDis" and name in ("C", "D") and body.bounds[name].lower < 0:
+        elif (
+            body.scattering in ("acPhDis", "acPhDisGB")
+            and name in ("C", "D")
+            and body.bounds[name].lower < 0
+        ):
             details.append(
                 invalid(
                     "negative_bound",
@@ -648,6 +658,11 @@ def _to_core_request(body: FitApiRequest, max_points: int) -> tuple[str, FitRequ
                 "unsupported_algorithm", "The single Kane band uses fit-engine-v1", ["algorithm"]
             )
         )
+    elif body.algorithm != "fit-engine-v1" and has_grain_boundary(body.scattering):
+        # The staged algorithm's stages hold no grain-boundary parameter: it would leave them.
+        details.append(
+            invalid("unsupported_algorithm", "Grain boundaries use fit-engine-v1", ["algorithm"])
+        )
     elif (
         body.algorithm == "fit-engine-v1"
         and body.model == "dpb"
@@ -706,6 +721,19 @@ def _to_core_request(body: FitApiRequest, max_points: int) -> tuple[str, FitRequ
             invalid(
                 "unsupported_band_parameters_from",
                 TWO_STEP_REFUSAL,
+                ["band_parameters_from"],
+            )
+        )
+    if body.band_parameters_from == "nested" and not (
+        body.algorithm == "fit-engine-v1"
+        and body.model == "dpb"
+        and body.explicit_settings() is not None
+        and fit_mode.id in NESTED_MODES
+    ):
+        details.append(
+            invalid(
+                "unsupported_band_parameters_from",
+                NESTED_REFUSAL,
                 ["band_parameters_from"],
             )
         )

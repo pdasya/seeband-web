@@ -122,7 +122,11 @@ def test_mixed_parameters_are_specific_to_resistivity_modes(
             else ({"C", "D"} if mode["id"].startswith("dpb") else {"C"})
         )
         assert {
-            spec["name"] for spec in mode["parameters"] if spec.get("scattering") == ["acPhDis"]
+            spec["name"]
+            for spec in mode["parameters"]
+            # The mixed ratios also apply with grain boundaries on top of acPhDis.
+            if "acPhDis" in spec.get("scattering", [])
+            and set(spec["scattering"]) <= {"acPhDis", "acPhDisGB"}
         } == expected
         assert "acPhDis" in mode["scattering"]
 

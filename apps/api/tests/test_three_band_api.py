@@ -74,7 +74,10 @@ def test_three_bands_are_listed_only_for_band_composition(client: TestClient) ->
     assert [m["id"] for m in listed.json()["models"]] == ["tpb", "kpb"]
     modes = listed.json()["models"][0]["fit_modes"]
     assert [m["id"] for m in modes] == ["tpb_s", "tpb_s_rho", "tpb_s_rho_rh"]
-    assert all(m["scattering"] == ["acPh", "dis", "acPhDis", "ionized"] for m in modes)
+    # Grain boundaries go with resistivity only.
+    base = ["acPh", "dis", "acPhDis", "ionized"]
+    assert modes[0]["scattering"] == base
+    assert all(m["scattering"] == [*base, "acPhGB", "disGB", "acPhDisGB"] for m in modes[1:])
     assert listed.headers["ETag"] != client.get("/api/models").headers["ETag"]
 
 
@@ -118,7 +121,10 @@ def test_ionized_is_calculated_with_the_owner_weight_bounds(client: TestClient) 
         assert "ionized" in mode["scattering"]
         overrides = {p["name"]: p for p in mode["parameter_overrides"].get("ionized", [])}
         if mode["id"] == "tpb_s":
-            assert overrides == {}
+            # S-only holds the weights as they are; ionized changes only their text.
+            base = {p["name"]: p for p in mode["parameters"]}
+            for name, spec in overrides.items():
+                assert spec == base[name] | {"meaning": spec["meaning"]}
         else:
             # The project owner's 0.1–10 (2026-12-09), as for the other scattering laws.
             assert overrides["b2.weight"]["fit_bounds"] == {"lower": 0.1, "upper": 10}

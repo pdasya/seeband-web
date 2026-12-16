@@ -29,7 +29,15 @@ def test_explicit_metadata_exposes_overrides_without_changing_legacy(client):
     legacy = client.get("/api/models")
     assert legacy.headers["etag"] != response.headers["etag"]
     for model in legacy.json()["models"]:
-        assert all(not mode.get("parameter_overrides") for mode in model["fit_modes"])
+        # Only the grain-boundary add-on brings parameters of its own there; the other laws
+        # override only the text of a base parameter.
+        for mode in model["fit_modes"]:
+            base = {p["name"]: p for p in mode["parameters"]}
+            for law, overrides in (mode.get("parameter_overrides") or {}).items():
+                if law in {"acPhGB", "disGB", "acPhDisGB"}:
+                    continue
+                for spec in overrides:
+                    assert spec == base[spec["name"]] | {"meaning": spec["meaning"]}
 
 
 def test_explicit_s_ionized_accepts_optional_weight(client):

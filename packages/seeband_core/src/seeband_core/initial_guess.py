@@ -10,7 +10,7 @@ from typing import Literal
 import numpy as np
 from scipy.optimize import least_squares
 
-from seeband_core import math_module
+from seeband_core import grain_boundary, math_module
 from seeband_core.model_catalog import registry
 from seeband_core.model_interface import Measurement
 from seeband_core.model_scales import control_value, core_range
@@ -64,7 +64,8 @@ def single_band_guess(
             return ionized_transport(at, {"fermi_energy": ef, "band_mass": sign}, "spb_s")[
                 "seebeck"
             ]
-        if scattering not in (None, "acPh", "dis", "acPhDis"):
+        # Grain boundaries change ρ alone, not one band's S.
+        if scattering not in (None, "acPh", "dis", "acPhDis", *grain_boundary.GB_SCATTERING):
             raise ValueError("Unknown scattering mechanism")
         return math_module.spb_see_vs_temp(at, ef, sign)
 

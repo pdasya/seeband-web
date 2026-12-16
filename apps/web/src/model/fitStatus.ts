@@ -12,6 +12,11 @@ export interface FitBadge {
   detail?: string;
 }
 
+/** A nested DPB fit's events are its far fit, grid points and refinements, not iterations. */
+function isNested(fit: Extract<FitState, { status: "running" }>): boolean {
+  return /^(far|grid|refined) /.test(fit.lastStart ?? "");
+}
+
 function atIteration(iterative: boolean, iteration: number | null) {
   return iterative && iteration !== null ? iteration : null;
 }
@@ -27,6 +32,10 @@ export function fitBadge(fit: FitState, iterative: boolean): FitBadge | null {
       return { status: "running", detail: text.queued };
     case "running": {
       const iteration = atIteration(iterative, fit.iteration);
+      // A nested fit shows no counter: its events are not iterations.
+      if (isNested(fit)) {
+        return { status: "running" };
+      }
       return iteration === null
         ? { status: "running" }
         : { status: "running", detail: text.atIteration(iteration) };

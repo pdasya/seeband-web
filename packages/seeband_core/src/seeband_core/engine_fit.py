@@ -185,6 +185,24 @@ class EngineFit:
         `OutsideDomain` where the model has no result."""
         raise NotImplementedError
 
+    def reported(self, values: Mapping[str, float]) -> dict[str, float]:
+        """`values` in the parameters the fit reports, where the search uses others for some of
+        them (explicit DPB searches μ(300 K) for E_F(0)). The same curves."""
+        return dict(values)
+
+    def profile_start(self, values: Mapping[str, float]) -> dict[str, float]:
+        """Of the search points with the same curves, the one a profile step starts from, where
+        the search space folds onto itself (explicit DPB with a carrier type). Identity here."""
+        return dict(values)
+
+    def reported_identifiability(
+        self, identifiability: Identifiability, values: Mapping[str, float]
+    ) -> Identifiability:
+        """`identifiability`, assessed in the search's coordinates at `values`, for the reported
+        parameters."""
+        del values
+        return identifiability
+
     def canonical_labelling(self) -> bool:
         """Whether `canonical` relabels anything; the engine skips it otherwise."""
         return False
@@ -456,6 +474,7 @@ class EngineFit:
                 if self.request.measured_points
                 else {q: t for q, (t, _) in self.data.items()},
             )
+            identifiability = self.reported_identifiability(identifiability, values)
             undetermined = identifiability.not_determined
             weak = identifiability.weakly_identified
             errors = {
@@ -469,7 +488,12 @@ class EngineFit:
             for t in self.exact_twins(values)
         )
         alternatives = (*outcome.alternatives, *twins)
-        varies = self._varies(values, alternatives, errors)
+        # Minima are compared in the reported parameters, whose errors these are.
+        reported_values = self.reported(values)
+        alternatives_reported = tuple(
+            replace(a, values=self.reported(a.values)) for a in alternatives
+        )
+        varies = self._varies(reported_values, alternatives_reported, errors)
         # An exact twin has the same curves, so any parameter it moves is not determined, however
         # small the move next to the bounds: the data cannot choose between the two.
         varies = tuple(
@@ -493,8 +517,12 @@ class EngineFit:
         # span between minima is reported instead.
         span = {
             n: (
-                min(float(values[n]), *(float(a.values[n]) for a in alternatives)),
-                max(float(values[n]), *(float(a.values[n]) for a in alternatives)),
+                min(
+                    float(reported_values[n]), *(float(a.values[n]) for a in alternatives_reported)
+                ),
+                max(
+                    float(reported_values[n]), *(float(a.values[n]) for a in alternatives_reported)
+                ),
             )
             for n in varies
         }
@@ -797,7 +825,7 @@ class EngineFit:
         def at(value: float, near: Mapping[str, float]) -> tuple[float, dict[str, float], bool]:
             """χ² with `name` held at `value`, the refitted values and whether the time ran out;
             χ² is inf where no start has a model result."""
-            start = {**near, name: value}
+            start = self.profile_start({**near, name: value})
             if time.monotonic() >= deadline:
                 return float("inf"), dict(near), True
             try:

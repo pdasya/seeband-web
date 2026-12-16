@@ -24,7 +24,7 @@ from math import isfinite, sqrt
 
 import numpy as np
 
-from seeband_core import fit_warnings, kane_band
+from seeband_core import fit_warnings, kane_band, parameter_meanings
 from seeband_core import math_module as mm
 from seeband_core.band_models import (
     LORENZ_CURVE,
@@ -124,7 +124,7 @@ _NEEDS_RESISTIVITY: tuple[UnavailableCurve, ...] = (
 _MEANINGS = {
     "band_mass": "band-edge density-of-states mass; the sign sets the carrier type",
     "fermi_energy": "Fermi energy at T = 0 from the band edge",
-    "A": "acoustic conductivity normalization, as in SPB",
+    "A": parameter_meanings.KANE_A,
 }
 
 
@@ -323,6 +323,10 @@ class SkbModel:
         """One fit on fit-engine-v1; `on_iteration` hears of iterations as `EngineFit.run` says.
         `band_parameters_from` "seebeck" fits S + ρ (+ R_H) in two steps
         (`two_step_fit.fit_in_two_steps`)."""
+        if request.band_parameters_from == "nested":
+            from seeband_core.nested_band_fit import NESTED_REFUSAL
+
+            raise ValueError(NESTED_REFUSAL)
         if request.band_parameters_from == "seebeck":
             from seeband_core import two_step_fit
 

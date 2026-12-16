@@ -68,7 +68,8 @@ def test_kane_parabolic_is_listed_only_for_band_composition(client: TestClient) 
     kpb = next(m for m in listed.json()["models"] if m["id"] == "kpb")
     assert [m["id"] for m in kpb["fit_modes"]] == ["kpb_s", "kpb_s_rho", "kpb_s_rho_rh"]
     for mode in kpb["fit_modes"]:
-        assert mode["scattering"] in ([], ["acPh"])
+        expected = ["acPh"] if mode["id"] == "kpb_s" else ["acPh", "acPhGB"]
+        assert mode["scattering"] in ([], expected)
 
 
 def test_the_calculation_is_that_of_the_core(client: TestClient) -> None:

@@ -63,8 +63,6 @@ export const STRINGS = {
         "Too few carriers at these temperatures for representable transport values.",
       calculation_failed: "The calculation failed for these values.",
     },
-    outsideFitRange:
-      "These temperatures are outside the fit range; the fit and RMSE do not use them.",
     curveUnavailable: (quantity: string, temperatures: string) =>
       `${quantity}: model curve unavailable at ${temperatures}. Gaps are left in the curve.`,
     rmseUnavailable: (quantity: string, temperatures: string) =>
@@ -162,6 +160,9 @@ export const STRINGS = {
       "b1.crossover_ratio": "r₁",
       "b2.crossover_ratio": "r₂",
       "b3.crossover_ratio": "r₃",
+      // Grain boundaries: G_GB apart from the DPB disorder ratio G.
+      gb_ratio: "G_GB",
+      gb_barrier_k: "E_b",
     },
     // A longer name for the control, where the symbol alone hides what the value is.
     labels: {
@@ -170,6 +171,9 @@ export const STRINGS = {
     // Hints that say more than the description's meaning.
     hints: {
       kane_gap_ev: "Kane gap, eV. Held by default; unlock to fit.",
+      gb_ratio:
+        "Grain-boundary strength: band 1's bulk mobility prefactor over μ_GB at 300 K.",
+      gb_barrier_k: "Grain-boundary barrier height, eV.",
       band_mass:
         "Effective mass ratio m*/mₑ. Its sign sets the band: m* > 0 is a conduction band (electrons), m* < 0 a valence band (holes).",
     } as Record<string, string>,
@@ -186,6 +190,7 @@ export const STRINGS = {
       eV: "in eV",
       dimensionless: "",
       unknown: "unit not known",
+      "S/(m K)": "S/(m·K)",
     },
     editBounds: "Edit bounds",
     boundsTitle: "Bounds of the fit",
@@ -279,7 +284,11 @@ export const STRINGS = {
       dis: "Alloy disorder",
       acPhDis: "Acoustic phonons + alloy disorder",
       ionized: "Ionized impurities",
+      acPhGB: "Acoustic phonons + grain boundaries",
+      disGB: "Alloy disorder + grain boundaries",
+      acPhDisGB: "Acoustic phonons + alloy disorder + grain boundaries",
     },
+    grainBoundaries: "Grain boundaries",
     disabledReason: "not available until a known error is fixed.",
     disabledReasons: {},
     degeneracyHint:
@@ -831,6 +840,8 @@ export const STRINGS = {
     algorithm: {
       unknown: "Unknown",
       provenance: (algorithm: string) => `Fitting method: ${algorithm}`,
+      bandsFromGrid: (points: number, kept: boolean, symbols: string) =>
+        `Band 2 chosen on a grid of ${String(points)} offsets and mass ratios by the χ² of ${symbols}; ${kept ? "kept" : "not needed"}`,
       bandsFromSeebeck: (names: string) =>
         `Two steps: ${names === "" ? "band parameters" : names} from S alone, assuming every band scatters alike (ionized impurities and held weights: as started or held), then the other parameters with those held`,
     },
@@ -908,6 +919,12 @@ export const STRINGS = {
             "only its ratio with a crossover at its bound is fitted: the bound, not the data, sets it",
           partner_loose_at_bound:
             "moving it 10 % together with a crossover at its bound changes no curve beyond the noise: no error is shown, since it would depend on that bound",
+          doping_sign_undetermined:
+            "within its error the carriers could be electrons or holes: E_F at 0 K jumps across the gap there",
+          doping_level_undetermined:
+            "within its error the net doping could be zero",
+          depends_on_undetermined:
+            "depends on a band parameter the data do not determine",
         },
         correlated: (first: string, second: string, value: string) =>
           `Correlation of ${first} and ${second}: ${value}`,
@@ -1418,6 +1435,7 @@ export const STRINGS = {
       eV: "eV",
       dimensionless: "",
       unknown: "unit not known",
+      "S/(m K)": "S/(m·K)",
     },
     quantityUnits: { seebeck: "V/K", resistivity: "Ohm*m", hall: "m^3/C" },
     dialogText:
@@ -1558,7 +1576,7 @@ export const STRINGS = {
     uncertaintyNote:
       "The uncertainty of the values is not assessed. “Estimated” means only that the fit gave no sign of a problem with a value, not that the data determine it.",
     engineUncertaintyNote:
-      "± is one local standard error, conditional on the model, the stated errors and any held or bound parameters. Where solutions disagree, the range across them is shown instead, since one standard error would understate it. Neither is a confidence interval.",
+      "± is one local standard error, conditional on the model, the stated errors and any held or bound parameters. Where solutions disagree, the range across them is shown instead, since one standard error would understate it. Neither is a confidence interval. A grid window is the range of grid values within Δχ² ≤ 4·max(1, χ²/ν) of the best.",
     engineTwoStepList: (symbols: readonly string[]) =>
       symbols.length > 1
         ? `${symbols.slice(0, -1).join(", ")} and ${symbols.at(-1) ?? ""}`
@@ -1620,6 +1638,13 @@ export const STRINGS = {
       chi2Above:
         "Well above 1: the residuals are larger than the stated errors, so the model or those errors do not describe these data.",
       span: (low: string, high: string) => `${low} to ${high}`,
+      gridRange: (
+        low: string,
+        high: string,
+        lowOpen: boolean,
+        highOpen: boolean,
+      ) =>
+        `${lowOpen ? "≤ " : ""}${low} … ${highOpen ? "≥ " : ""}${high} (grid window)`,
       plusMinus: (error: string) => `± ${error}`,
       atMost: (value: string) => `≤ ${value}`,
       atLeast: (value: string) => `≥ ${value}`,
@@ -1660,6 +1685,12 @@ export const STRINGS = {
       notRefinedNote:
         "A solution that is not refined was found by the first pass and checked on every point. Refining it could only lower its χ².",
       search: "Search",
+      searchGrid: (points: number, refined: number, elapsed: string) =>
+        `Grid of ${String(points)} band 2 layouts, ${String(refined)} best refined, ${elapsed} s`,
+      noneGrid: (kept: boolean) =>
+        kept
+          ? "Other band 2 layouts with a χ² as good are the ± range of Δ and m₂/m₁."
+          : "Band 2 is not needed, so no layout of it is reported.",
       searchText: (
         refined: number,
         requested: number,
@@ -1695,6 +1726,18 @@ export const STRINGS = {
       fromNumerical: "Numerical estimate from S(T)",
       fromValues: "The values on the fit screen",
       stage: (symbol: string) => `Fit to ${symbol}`,
+      nestedFar: "Band 2 far away",
+      nestedFarText: "One band fitted alone",
+      nestedGrid: (points: number) =>
+        `Grid of ${String(points)} band 2 layouts`,
+      nestedGridText:
+        "Δ and m₂/m₁ held at each, the rest fitted from S, then from all data",
+      nestedRefined: (count: number) =>
+        `${String(count)} best ${count === 1 ? "minimum" : "minima"} refined`,
+      nestedRefinedText: "Δ and m₂/m₁ free between grid neighbours",
+      nestedChosen: (symbols: string) => `Chosen by χ² of ${symbols}`,
+      nestedKept: "Band 2 lowers χ² enough to be kept",
+      nestedNotNeeded: "Band 2 not needed: it does not lower χ² enough",
       finds: (symbols: string) => `Finds ${symbols}`,
       joint: (symbols: string) => `Fit to ${symbols} together`,
       search: (starts: number) =>

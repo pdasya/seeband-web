@@ -238,3 +238,45 @@ test("an engine log leaves out the m₁ that explicit DPB holds for itself", () 
   expect(finds([])).toContain("m₁");
   expect(finds(["m1"])).not.toContain("m₁");
 });
+
+test("a nested DPB fit logs the far band, the grid, the refined minima and the choice", () => {
+  const nested = (kept: boolean) =>
+    done({
+      algorithm: "fit-engine-v1",
+      iterations: null,
+      diagnostics: {
+        engine: {
+          ...ENGINE,
+          errors: { seebeck: 0.05, resistivity: 0.05, hall: 0.1 },
+          nested: {
+            points: 40,
+            refined: kept ? 3 : 0,
+            band_2_kept: kept,
+            chi2_far: 120,
+            chi2_chosen: kept ? 30 : 118,
+            chi2_threshold: 12,
+            searched: {},
+            window: {},
+            window_open: {},
+            elapsed_s: 20,
+          },
+        },
+      } as unknown as NonNullable<FitResult["diagnostics"]>,
+    });
+  const kept = fitLog(modeOf("dpb_s_rho_rh"), "acPh", nested(true), null);
+  expect(kept.map(({ title }) => title)).toEqual([
+    "Start values",
+    "Band 2 far away",
+    "Grid of 40 band 2 layouts",
+    expect.stringContaining("3") as unknown as string,
+    "Chosen by χ² of S, R_H",
+    expect.any(String) as unknown as string,
+  ]);
+  expect(kept[4]?.text).toBe("Band 2 lowers χ² enough to be kept");
+  const dropped = fitLog(modeOf("dpb_s_rho_rh"), "acPh", nested(false), null);
+  expect(dropped).toHaveLength(5);
+  expect(dropped[3]?.title).toBe("Chosen by χ² of S, R_H");
+  expect(dropped[3]?.text).toBe(
+    "Band 2 not needed: it does not lower χ² enough",
+  );
+});

@@ -122,6 +122,35 @@ export function fitLog(
             ?.symbol ?? quantity,
       )
       .join(", ");
+    const grid = engine.nested;
+    if (grid !== null && grid !== undefined) {
+      const chosenBy = ["seebeck", "hall"]
+        .filter((quantity) => quantity in engine.errors)
+        .map(
+          (quantity) =>
+            dataText.quantities[quantity as keyof typeof dataText.quantities]
+              ?.symbol ?? quantity,
+        )
+        .join(", ");
+      return [
+        start,
+        { title: log.nestedFar, text: log.nestedFarText },
+        { title: log.nestedGrid(grid.points), text: log.nestedGridText },
+        ...(grid.refined > 0
+          ? [
+              {
+                title: log.nestedRefined(grid.refined),
+                text: log.nestedRefinedText,
+              },
+            ]
+          : []),
+        {
+          title: log.nestedChosen(chosenBy),
+          text: grid.band_2_kept ? log.nestedKept : log.nestedNotNeeded,
+        },
+        endOf(mode, fit, iterations),
+      ];
+    }
     return [
       {
         ...start,

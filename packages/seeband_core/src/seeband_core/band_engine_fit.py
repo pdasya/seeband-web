@@ -30,6 +30,7 @@ The legacy DPB parameterization (m_eff, band_gap) stays on `verified-sequential-
 relabelling is not derived here, so the engine refuses it rather than report a twin as determined.
 """
 
+import time
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from math import exp
@@ -37,6 +38,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from seeband_core import grain_boundary
 from seeband_core import math_module as mm
 from seeband_core.band_composition import (
     DISTANT_BAND_PUSH,
@@ -52,20 +54,30 @@ from seeband_core.engine_fit import (
     unit_coordinate,
 )
 from seeband_core.explicit_transport import (
+    density_at_potential,
     density_settings,
     explicit_curves,
     fast_explicit_curves,
+    fermi_energy_at_density,
+    potential_at_density,
+    zero_temperature_density,
 )
 from seeband_core.fit_engine import OutsideDomain
 from seeband_core.fit_quality import CURVE_NAMES
+from seeband_core.identifiability import WEAK_CORRELATION, with_standard_error
 from seeband_core.known_issues import active_issue_ids, fermi_energy_in_gap
 from seeband_core.model_interface import (
     Bounds,
+    CarrierType,
     ExplicitBands,
     FitMode,
     FitRequest,
     FitResult,
+    Identifiability,
+    IdentificationReason,
     IterationCallback,
+    IterationUpdate,
+    ParameterIdentifiability,
     Quantity,
 )
 
@@ -99,6 +111,12 @@ _DOMAIN_MESSAGES = (
 # A relabelled solution must give the same curves to this relative tolerance.
 _TWIN_RTOL = 1e-9
 ENERGIES = ("fermi_energy", "band_gap", "band_offset_k")
+# Explicit DPB with a Fermi energy searches the chemical potential at this temperature in place of
+# the T = 0 Fermi energy (the parameter it reports): the same curves, but a lightly doped sample's
+# E_F(0) lies within a fraction of a kelvin of a band edge, where no start of the search lands,
+# while its μ(300 K) sits a few k_B·T inside the gap, where S places it. The E_F bounds bound
+# μ(300 K): a bound on E_F(0) would be a wall inside the search box, which no solver can rest on.
+REFERENCE_TEMPERATURE_K = 300.0
 
 
 def fit_on_engine(
@@ -119,14 +137,28 @@ def fit_on_engine(
         raise ValueError("fit-engine-v1 fits DPB in the explicit parameterization only")
     check_engine_options(request, fit_mode.quantities)
     for name, limits in request.bounds.items():
-        if name in ("C", "D") and request.scattering != "acPhDis":
+        if name in ("C", "D") and grain_boundary.base_scattering(request.scattering) != "acPhDis":
             continue
         if not (np.isfinite(limits.lower) and np.isfinite(limits.upper)):
             raise ValueError(f"The bounds of {name} must be finite")
     # The verified fit's own checks of the start and its carrier-branch bounds, which it reports
     # as a failed fit with the same fixed text.
+    checked = request
+    spec = next((p for p in fit_mode.parameters if p.name == "fermi_energy"), None)
+    fermi_limits = request.bounds.get("fermi_energy") or (spec.fit_bounds if spec else None)
+    if (
+        request.explicit_bands is not None
+        and dpb
+        and request.explicit_bands.uses_fermi_energy
+        and fermi_limits is not None
+        and "fermi_energy" in request.start
+    ):
+        # Its bounds bound μ(300 K), so E_F(0) may lie past them: a start from an earlier step,
+        # or one held. The search places its own start within them (`_BandEngineFit`).
+        energy = min(max(request.start["fermi_energy"], fermi_limits.lower), fermi_limits.upper)
+        checked = replace(request, start=dict(request.start) | {"fermi_energy": energy})
     try:
-        branch = fitted_bounds(request, fit_mode)
+        branch = fitted_bounds(checked, fit_mode)
     except ValueError as error:
         return _failed(request, error)
     fitted = sorted(branch)
@@ -177,6 +209,43 @@ def _in_mode_order(fit_mode: FitMode, names: list[str]) -> list[str]:
     return sorted(names, key=lambda n: order.index(n) if n in order else len(order))
 
 
+def carrier_type_from_seebeck(
+    temperature_k: "Sequence[float] | np.ndarray", seebeck: "Sequence[float] | np.ndarray"
+) -> CarrierType | None:
+    """The carrier type the sign of S gives in its coolest lobe, a run of points of one sign.
+    At low temperature the extrinsic carriers dominate S in a gapped semiconductor; where S
+    changes sign at higher temperature, carriers across the gap have taken over. The coolest
+    lobe sets the type when its largest |S| stands above three times the noise. A single point
+    below that is passed over as noise at a sign change; a longer lobe below it, or fewer than
+    four points, gives None, never the type of a hotter lobe.
+
+    The noise is robust and allows uneven spacing: each inner point's distance from the line
+    through its neighbours, over its own standard deviation in units of σ (√(1 + w₁² + w₂²)),
+    with σ their median absolute value over 0.6745."""
+    t = np.asarray(temperature_k, dtype=float)
+    s = np.asarray(seebeck, dtype=float)
+    keep = np.isfinite(t) & np.isfinite(s)
+    order = np.argsort(t[keep], kind="stable")
+    t, s = t[keep][order], s[keep][order]
+    if s.size < 4 or np.any(np.diff(t) <= 0):
+        return None
+    left, right = t[2:] - t[1:-1], t[1:-1] - t[:-2]
+    w_before, w_after = left / (left + right), right / (left + right)
+    residual = s[1:-1] - (w_before * s[:-2] + w_after * s[2:])
+    noise = float(np.median(np.abs(residual) / np.sqrt(1.0 + w_before**2 + w_after**2)) / 0.6745)
+    signs = np.sign(s)
+    start = 0
+    for end in range(1, s.size + 1):
+        if end == s.size or signs[end] != signs[start]:
+            if signs[start] != 0:
+                if float(np.max(np.abs(s[start:end]))) > 3.0 * noise:
+                    return "p" if signs[start] > 0 else "n"
+                if end - start > 1:
+                    return None
+            start = end
+    return None
+
+
 # Band signs (VB −1, CB +1) of bands 1 and 2 in each explicit configuration.
 _CONFIGURATION_SIGNS = {"vb_vb": (-1.0, -1.0), "vb_cb": (-1.0, 1.0), "cb_cb": (1.0, 1.0)}
 
@@ -195,11 +264,15 @@ class _BandEngineFit(EngineFit):
         free: list[str],
         bounds: Mapping[str, Bounds],
         data: Mapping[Quantity, tuple[np.ndarray, np.ndarray]],
+        *,
+        internal: bool = False,
     ) -> None:
         super().__init__(request, fit_mode, scattering, start, free, bounds, data)
         self.explicit: ExplicitBands | None = request.explicit_bands
         self.ratio = request.band_2_degeneracy / request.band_1_degeneracy
         self.single_band = not fit_mode.id.startswith("dpb")
+        # Alloy disorder, with or without grain boundaries: amplitude F and band-2 weight G.
+        self._disorder = grain_boundary.base_scattering(scattering) == "dis"
         # Exact reuse of successful SPB and legacy μ(T) roots, keyed by every input, as in the
         # verified fit; explicit DPB reuses its roots through `reuse_explicit_potentials`.
         self._roots = _CheckedRootProvider()
@@ -214,6 +287,333 @@ class _BandEngineFit(EngineFit):
             and self.explicit.band_configuration in ("vb_vb", "cb_cb")
             and fit_mode.id.startswith("dpb")
         )
+        # In the search, "fermi_energy" holds μ(REFERENCE_TEMPERATURE_K); outside it, E_F(0).
+        self.potential_coordinate = (
+            self.explicit is not None
+            and self.explicit.uses_fermi_energy
+            and fit_mode.id.startswith("dpb")
+            and "fermi_energy" in start
+            # A held E_F(0) stays E_F(0); a subset holds the μ its parent searches.
+            and ("fermi_energy" in free or internal)
+        )
+        # VB + CB with no carrier type given: the sign of S sets it (`carrier_type_from_seebeck`),
+        # so the search does not wander to a minimum of the other carrier type across the gap.
+        self.carrier_type = self.explicit.carrier_type if self.explicit is not None else None
+        self.carrier_type_from_s = False
+        if (
+            self.potential_coordinate
+            and self.carrier_type is None
+            and self.explicit is not None
+            and self.explicit.band_configuration == "vb_cb"
+            and "seebeck" in request.measurements
+        ):
+            seebeck = request.measurements["seebeck"]
+            counted = (request.measured_points or {}).get("seebeck")
+            # Interpolated points carry no noise of their own, so no lobe can be judged on them.
+            if counted is None or counted >= len(seebeck.values):
+                self.carrier_type = carrier_type_from_seebeck(seebeck.temperature_k, seebeck.values)
+            self.carrier_type_from_s = self.carrier_type is not None
+        if self.potential_coordinate and not internal:
+            self.start = self.to_internal(self.start)
+            limits = bounds.get("fermi_energy")
+            if limits is not None:
+                # An E_F(0) within its bounds can have a μ(300 K) just past them.
+                mu = min(max(self.start["fermi_energy"], limits.lower), limits.upper)
+                self.start = dict(self.start) | {"fermi_energy": mu}
+
+    def _degeneracies(self) -> tuple[float, float]:
+        return float(self.request.band_1_degeneracy), float(self.request.band_2_degeneracy)
+
+    def to_internal(self, values: Mapping[str, float]) -> dict[str, float]:
+        """`values` with E_F(0) replaced by μ at the reference temperature, same curves."""
+        out = dict(values)
+        if not self.potential_coordinate or "fermi_energy" not in values:
+            return out
+        assert self.explicit is not None
+        cfg = self.explicit.band_configuration
+        density = zero_temperature_density(
+            cfg,
+            values,
+            float(values["fermi_energy"]),
+            *self._degeneracies(),
+            resolve_compensation=True,
+        )
+        out["fermi_energy"] = potential_at_density(
+            cfg, values, density, REFERENCE_TEMPERATURE_K, *self._degeneracies()
+        )
+        return out
+
+    def to_external(self, values: Mapping[str, float]) -> dict[str, float]:
+        """`values` with μ at the reference temperature replaced by E_F(0), same curves."""
+        out = dict(values)
+        if not self.potential_coordinate or "fermi_energy" not in values:
+            return out
+        assert self.explicit is not None
+        cfg = self.explicit.band_configuration
+        density = self._excess(values)
+        out["fermi_energy"] = fermi_energy_at_density(cfg, values, density, *self._degeneracies())
+        return out
+
+    def profile_start(self, values: Mapping[str, float]) -> dict[str, float]:
+        """`values` with a μ(300 K) on the folded side moved to its mirror on the side of the
+        carrier type: the same curves, but there μ follows the band of the majority carriers, so
+        that a profile of a band offset does not drag μ with the band of the other type."""
+        out = dict(values)
+        if (
+            not self.potential_coordinate
+            or self.explicit is None
+            or self.explicit.band_configuration != "vb_cb"
+            or self.carrier_type is None
+            or "fermi_energy" not in values
+        ):
+            return out
+        try:
+            raw = density_at_potential(
+                "vb_cb",
+                values,
+                float(values["fermi_energy"]),
+                REFERENCE_TEMPERATURE_K,
+                *self._degeneracies(),
+            )
+            if raw * {"n": 1.0, "p": -1.0}[self.carrier_type] >= 0:
+                return out
+            return self.to_internal(self.to_external(values))
+        except (ValueError, ArithmeticError):
+            return out
+
+    def _excess(self, values: Mapping[str, float]) -> float:
+        """The net excess n − p that the searched μ(300 K) stands for. With VB + CB and a carrier
+        type, a μ(300 K) on the other side of the intrinsic level stands for the excess of the
+        same size and the right sign: the search space folds there, continuously, rather than
+        ending at a wall inside its box that no solver can rest on."""
+        assert self.explicit is not None
+        cfg = self.explicit.band_configuration
+        density = density_at_potential(
+            cfg,
+            values,
+            float(values["fermi_energy"]),
+            REFERENCE_TEMPERATURE_K,
+            *self._degeneracies(),
+        )
+        sign = {"n": 1.0, "p": -1.0}.get(self.carrier_type or "")
+        if cfg == "vb_cb" and sign is not None:
+            return sign * abs(density)
+        return density
+
+    def reported(self, values: Mapping[str, float]) -> dict[str, float]:
+        return self.to_external(values)
+
+    def reported_identifiability(
+        self, identifiability: Identifiability, values: Mapping[str, float]
+    ) -> Identifiability:
+        found = identifiability.by_parameter.get("fermi_energy")
+        if (
+            not self.potential_coordinate
+            or found is None
+            or found.standard_error is None
+            or "fermi_energy" not in identifiability.assessed
+        ):
+            return identifiability
+        assert self.explicit is not None
+        cfg = self.explicit.band_configuration
+        mu, sigma_mu = float(values["fermi_energy"]), float(found.standard_error)
+        by_parameter = dict(identifiability.by_parameter)
+
+        def undetermined(reason: IdentificationReason) -> Identifiability:
+            by_parameter["fermi_energy"] = ParameterIdentifiability("not_determined", (reason,))
+            return replace(identifiability, by_parameter=by_parameter)
+
+        # E_F(0) jumps across the gap where the 300 K excess changes sign (VB + CB, at the
+        # intrinsic μ): within 2σ of it the data do not say n- or p-type, and no local error holds.
+        if cfg == "vb_cb":
+            try:
+                ends = [
+                    density_at_potential(
+                        cfg, values, m, REFERENCE_TEMPERATURE_K, *self._degeneracies()
+                    )
+                    for m in (mu - 2 * sigma_mu, mu + 2 * sigma_mu)
+                ]
+            except (ValueError, ArithmeticError):
+                return undetermined("no_derivative")
+            if ends[0] * ends[1] <= 0:
+                # With the carrier type set by S, the other side is out of the search: what is
+                # left open is how small the excess is, down to none.
+                return undetermined(
+                    "doping_level_undetermined"
+                    if self.carrier_type is not None
+                    else "doping_sign_undetermined"
+                )
+        # E_F(0) depends on the band parameters as well as on μ: one the data leave open leaves it
+        # open, whatever the error of μ.
+        if any(
+            n in self.free
+            and by_parameter.get(n) is not None
+            and by_parameter[n].identification == "not_determined"
+            for n in ("m1", "mass_ratio", "band_offset_k")
+        ):
+            return undetermined("depends_on_undetermined")
+        # Delta method: the variance of E_F(0) is gᵀΣg over every assessed parameter, g its
+        # gradient by central differences over a hundredth of each standard error.
+        names = [
+            n
+            for n in identifiability.assessed
+            if n in by_parameter and by_parameter[n].standard_error is not None
+        ]
+        errors = np.array([float(by_parameter[n].standard_error or 0.0) for n in names])
+        order = list(identifiability.assessed)
+        if identifiability.correlations:
+            index = [order.index(n) for n in names]
+            correlation = np.asarray(identifiability.correlations, dtype=float)[
+                np.ix_(index, index)
+            ]
+        else:
+            correlation = np.eye(len(names))
+        try:
+            energy = self.to_external(values)["fermi_energy"]
+            gradient = []
+            for n, e in zip(names, errors, strict=True):
+                step = max(1e-2 * e, 1e-9 * max(abs(float(values[n])), 1.0))
+                up = self.to_external(dict(values) | {n: float(values[n]) + step})
+                down = self.to_external(dict(values) | {n: float(values[n]) - step})
+                gradient.append((up["fermi_energy"] - down["fermi_energy"]) / (2 * step))
+        except (ValueError, ArithmeticError):
+            return undetermined("no_derivative")
+        g = np.asarray(gradient) * errors
+        error = float(np.sqrt(max(g @ correlation @ g, 0.0)))
+        # Correlations of E_F(0) with the others, which replace those of μ in the matrix.
+        k = names.index("fermi_energy")
+        towards = (g @ correlation) / error if error > 0 else np.zeros(len(names))
+        towards[k] = 1.0
+        matrix = correlation.copy()
+        matrix[k, :] = towards
+        matrix[:, k] = towards
+        others = np.delete(np.abs(towards), k)
+        correlated = bool(others.size and float(np.max(others)) > WEAK_CORRELATION)
+        # Its scale, as for any energy with an arbitrary origin: the distance to the nearest band
+        # edge, at least T_max.
+        offset = float(values["band_offset_k"])
+        scale = max(min(abs(energy), abs(energy - offset)), self.energy_floor) or 1.0
+        limits = self.bounds["fermi_energy"]
+        by_parameter["fermi_energy"] = with_standard_error(
+            error, scale, limits.upper - limits.lower, correlated=correlated
+        )
+        correlations = identifiability.correlations
+        if correlations and len(names) == len(order):
+            correlations = tuple(tuple(float(v) for v in row) for row in matrix)
+        return replace(identifiability, by_parameter=by_parameter, correlations=correlations)
+
+    def _density_settings(self, values: Mapping[str, float]) -> ExplicitBands:
+        assert self.explicit is not None
+        cfg = self.explicit.band_configuration
+        density = self._excess(values)
+        carrier = self.carrier_type
+        if (
+            (carrier == "n" and density < 0)
+            or (carrier == "p" and density > 0)
+            or (cfg != "vb_cb" and density == 0)
+        ):
+            raise mm.NoFiniteChemicalPotentialError(
+                0.0,
+                "chemical potential gives no carriers of the band type",
+                code="fermi_energy_carrier_mismatch",
+            )
+        return ExplicitBands(cfg, density)
+
+    def run(self, on_iteration: IterationCallback | None = None) -> FitResult:
+        if not self.potential_coordinate:
+            return super().run(on_iteration)
+        began = time.monotonic()
+        hints = self.hints
+        try:
+            self.hints = tuple(self.to_internal(h) for h in hints)
+        except (ValueError, ArithmeticError):
+            # A hint with no carrier excess of its own is no start for this search.
+            self.hints = tuple(self.to_internal(h) for h in hints if self._convertible(h))
+        relay = None
+        if on_iteration is not None:
+            callback = on_iteration
+
+            def relay(update: IterationUpdate) -> None:
+                callback(replace(update, parameters=self.to_external(update.parameters)))
+
+        try:
+            result = super().run(relay)
+        finally:
+            self.hints = hints
+        inferred = self.carrier_type if self.carrier_type_from_s else None
+        if inferred is not None and self._at_fold(result.parameters):
+            # The best fit with the type from S has no net excess: the data pull past the fold,
+            # so the sign of S does not give the doping here (overlapping bands, or carriers
+            # across the gap already dominating at the coolest point). Fit again without it.
+            self.carrier_type, self.carrier_type_from_s = None, False
+            # The refit has what is left of the budget, and at least a quarter of it, so that
+            # the whole fit stays within 1.25 times the time asked for.
+            budget = self.options.budget_s
+            left = max(budget - (time.monotonic() - began), 0.25 * budget)
+            self.options = replace(self.options, budget_s=left)
+            return self._noted(
+                self.run(on_iteration),
+                f"carrier type {inferred} from the sign of S dropped: its best fit had no net "
+                "excess",
+            )
+        result = self._external_result(result)
+        if inferred is not None:
+            return self._noted(result, f"carrier type {inferred} from the sign of S")
+        return result
+
+    def _at_fold(self, values: Mapping[str, float]) -> bool:
+        """Whether μ(300 K) sits at the intrinsic level, where `_excess` folds."""
+        assert self.explicit is not None
+        try:
+            intrinsic = potential_at_density(
+                self.explicit.band_configuration,
+                values,
+                0.0,
+                REFERENCE_TEMPERATURE_K,
+                *self._degeneracies(),
+            )
+        except (ValueError, ArithmeticError):
+            return False
+        # Well within k_B·T at 300 K: a minimum the fold holds, not one beside it.
+        return abs(float(values["fermi_energy"]) - intrinsic) < 1e-2 * REFERENCE_TEMPERATURE_K
+
+    @staticmethod
+    def _noted(result: FitResult, note: str) -> FitResult:
+        if result.diagnostics is None:
+            return result
+        termination = f"{result.diagnostics.termination}; {note}"
+        return replace(result, diagnostics=replace(result.diagnostics, termination=termination))
+
+    def _convertible(self, values: Mapping[str, float]) -> bool:
+        try:
+            self.to_internal(values)
+        except (ValueError, ArithmeticError):
+            return False
+        return True
+
+    def _external_result(self, result: FitResult) -> FitResult:
+        internal = dict(result.parameters)
+        try:
+            values = self.to_external(internal)
+        except (ValueError, ArithmeticError) as error:
+            # Never report the searched μ(300 K) as E_F(0).
+            return _failed(self.request, ValueError(str(error)))
+        # Errors and the span between minima are already in E_F(0) (`reported_identifiability`).
+        diagnostics = result.diagnostics
+        if diagnostics is not None and diagnostics.engine is not None:
+            engine = diagnostics.engine
+            # An alternative with no E_F(0) is left out rather than shown with its μ(300 K).
+            alternatives = []
+            for a in engine.alternatives:
+                try:
+                    alternatives.append(replace(a, parameters=self.to_external(a.parameters)))
+                except (ValueError, ArithmeticError):
+                    continue
+            diagnostics = replace(
+                diagnostics,
+                engine=replace(engine, alternatives=tuple(alternatives)),
+            )
+        return replace(result, parameters=values, diagnostics=diagnostics)
 
     def predict(
         self,
@@ -273,8 +673,13 @@ class _BandEngineFit(EngineFit):
             key = (q, temperatures.tobytes())
             try:
                 with np.errstate(all="ignore"):
+                    settings = (
+                        self._density_settings(values)
+                        if self.potential_coordinate
+                        else self.explicit
+                    )
                     curves, mu = fast_explicit_curves(
-                        self.explicit,
+                        settings,
                         self.mode.id,
                         values,
                         temperatures,
@@ -313,6 +718,7 @@ class _BandEngineFit(EngineFit):
         # inside pins A through band 2. The engine moves inward along it and flags the partners
         # only if the curves do not see the move.
         if self.scattering != "acPhDis":
+            # acPhDisGB: the boundary term breaks the A/C trade-off, as its T law differs.
             return []
 
         def at_upper(name: str) -> bool:
@@ -349,8 +755,12 @@ class _BandEngineFit(EngineFit):
         # A held weight other than 1, or held unequal crossovers, tells the bands apart: the swap
         # is then another fit, not a relabelling, so neither side of 0 may be left out.
         held = {n: v for n, v in self.start.items() if n not in self.free}
-        weight = held.get("G" if self.scattering == "dis" else "B", 1.0)
-        crossovers = self.scattering == "acPhDis" and "C" in held and "D" in held
+        weight = held.get("G" if self._disorder else "B", 1.0)
+        crossovers = (
+            grain_boundary.base_scattering(self.scattering) == "acPhDis"
+            and "C" in held
+            and "D" in held
+        )
         return weight == 1.0 and not (crossovers and held["C"] != held["D"])
 
     def canonical(self, values: Mapping[str, float]) -> Mapping[str, float]:
@@ -379,7 +789,7 @@ class _BandEngineFit(EngineFit):
         m1 = float(values["m1"])
         masses = (m1, m1 * float(values["mass_ratio"]))
         dos = [n[i] ** (2 / 3) * masses[i] for i in range(2)]
-        dis = self.scattering == "dis"
+        dis = self._disorder
         amplitude_name, weight_name = ("F", "G") if dis else ("A", "B")
         amplitude = float(values.get(amplitude_name, 1.0))
         weights = (1.0, float(values.get(weight_name, 1.0)))
@@ -401,6 +811,11 @@ class _BandEngineFit(EngineFit):
             )
         if "C" in values and "D" in values:
             mapped["C"], mapped["D"] = float(values["D"]), float(values["C"])
+        if grain_boundary.GB_RATIO in values:
+            # G is band 1's μ₀/μ_GB; band 2's is G·B/M² (`grain_boundary`).
+            mapped[grain_boundary.GB_RATIO] = (
+                float(values[grain_boundary.GB_RATIO]) * weights[1] / (masses[1] / m1) ** 2
+            )
         for name in values:
             if name not in self.free:
                 mapped[name] = values[name]
@@ -417,7 +832,7 @@ class _BandEngineFit(EngineFit):
     def fermi_energy_in_gap(self, values: Mapping[str, float]) -> bool:
         if not self.mode.id.startswith("dpb"):
             return False
-        return fermi_energy_in_gap(values, self.explicit)
+        return fermi_energy_in_gap(self.to_external(values), self.explicit)
 
     def distant_offsets(self, values: Mapping[str, float]) -> dict[str, float]:
         # Explicit DPB with a Fermi energy only: with a fixed density there is no 0 K E_F to measure
@@ -430,7 +845,8 @@ class _BandEngineFit(EngineFit):
             return {}
         signs = _CONFIGURATION_SIGNS[self.explicit.band_configuration]
         offset = float(values["band_offset_k"])
-        far = distant_bands(signs, (0.0, offset), float(values["fermi_energy"]), self.energy_floor)
+        fermi = float(self.to_external(values)["fermi_energy"])
+        far = distant_bands(signs, (0.0, offset), fermi, self.energy_floor)
         if not far[1]:
             return {}
         # Band 2's edge is the offset: moving it by sign·Δ empties that band further.
@@ -451,7 +867,8 @@ class _BandEngineFit(EngineFit):
         signs = _CONFIGURATION_SIGNS[self.explicit.band_configuration]
         offset = float(values["band_offset_k"])
         fermi = float(values["fermi_energy"])
-        far = distant_bands(signs, (0.0, offset), fermi, self.energy_floor)
+        external = float(self.to_external(values)["fermi_energy"])
+        far = distant_bands(signs, (0.0, offset), external, self.energy_floor)
         if not far[0]:
             return []
         # Lowering s₁·E_F empties band 1: E_F and the offset both move by −s₁·Δ.
@@ -490,12 +907,15 @@ class _BandEngineFit(EngineFit):
             (limits.lower, limits.upper),
             self.energy_floor,
         )
-        amplitude, weight = ("F", "G") if self.scattering == "dis" else ("A", "B")
+        amplitude, weight = ("F", "G") if self._disorder else ("A", "B")
         holds = {1: {offset, "mass_ratio", weight, "D"}, 2: {"fermi_energy", "m1", amplitude, "C"}}
+        # A lone band of the other carrier type cannot carry the sample's carriers.
+        carrier_sign = {"n": 1.0, "p": -1.0}.get(self.carrier_type or "")
         moves = [
             (f"band {k} alone", {"fermi_energy": e[0], offset: e[1]}, holds[k])
             for k, e in starts.items()
-            if k == 1 or signs[0] != signs[1]
+            if (k == 1 or signs[0] != signs[1])
+            and (carrier_sign is None or signs[k - 1] == carrier_sign)
         ]
         found: list[EngineFit] = []
         for label, moved, held in moves:
@@ -510,8 +930,11 @@ class _BandEngineFit(EngineFit):
                 free,
                 {name: self.bounds[name] for name in free},
                 self.data,
+                internal=True,
             )
             subset.label = label
+            subset.carrier_type = self.carrier_type
+            subset.carrier_type_from_s = self.carrier_type_from_s
             found.append(subset)
         return found
 
@@ -519,7 +942,7 @@ class _BandEngineFit(EngineFit):
         return active_issue_ids(
             self.mode,
             self.scattering,
-            values,
+            self.to_external(values),
             self.ratio,
             extrapolated=self.request.extrapolated,
             explicit_bands=self.explicit,
