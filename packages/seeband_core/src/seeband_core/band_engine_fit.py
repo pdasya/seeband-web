@@ -30,6 +30,7 @@ The legacy DPB parameterization (m_eff, band_gap) stays on `verified-sequential-
 relabelling is not derived here, so the engine refuses it rather than report a twin as determined.
 """
 
+import os
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from typing import TYPE_CHECKING
@@ -110,6 +111,7 @@ ENERGIES = ("fermi_energy", "band_gap", "band_offset_k")
 # while its μ(300 K) sits a few k_B·T inside the gap, where S places it. The E_F bounds bound
 # μ(300 K): a bound on E_F(0) would be a wall inside the search box, which no solver can rest on.
 REFERENCE_TEMPERATURE_K = 300.0
+LOGD_LOWER, LOGD_UPPER = 10.0, 23.0
 
 
 def fit_on_engine(
@@ -250,6 +252,23 @@ class _BandEngineFit(EngineFit):
             # A held E_F(0) stays E_F(0); a subset holds the μ its parent searches.
             and ("fermi_energy" in free or internal)
         )
+        # Experiment: SEEBAND_DOPING_COORD=logd searches log10|n - p| (cm^-3) instead of μ(300 K).
+        self.logd = self.potential_coordinate and os.environ.get("SEEBAND_DOPING_COORD") == "logd"
+        if self.logd:
+            cfg = self.explicit.band_configuration
+            carrier = self.explicit.carrier_type
+            if carrier is None:
+                # Carrier type from the sign of the measured Seebeck coefficient.
+                seebeck = next((v for q, (_, v) in data.items() if "seebeck" in str(q)), None)
+                carrier = "p" if seebeck is None or float(np.median(seebeck)) > 0 else "n"
+            self.doping_sign = {"vb_vb": -1.0, "cb_cb": 1.0}.get(
+                cfg, 1.0 if carrier == "n" else -1.0
+            )
+            self.energies = tuple(n for n in ENERGIES if n != "fermi_energy")
+            self.external_fermi_bounds = None if internal else bounds.get("fermi_energy")
+            if not internal:
+                self.bounds = dict(bounds) | {"fermi_energy": Bounds(LOGD_LOWER, LOGD_UPPER)}
+                bounds = self.bounds
         if self.potential_coordinate and not internal:
             self.start = self.to_internal(self.start)
             limits = bounds.get("fermi_energy")
@@ -271,6 +290,13 @@ class _BandEngineFit(EngineFit):
         density = zero_temperature_density(
             cfg, values, float(values["fermi_energy"]), *self._n(), resolve_compensation=True
         )
+        if self.logd:
+            if density * self.doping_sign <= 0:
+                out["fermi_energy"] = LOGD_LOWER
+            else:
+                v = float(np.log10(abs(density) / 1e6))
+                out["fermi_energy"] = min(max(v, LOGD_LOWER), LOGD_UPPER)
+            return out
         out["fermi_energy"] = potential_at_density(
             cfg, values, density, REFERENCE_TEMPERATURE_K, *self._n()
         )
@@ -283,11 +309,14 @@ class _BandEngineFit(EngineFit):
             return out
         assert self.explicit is not None
         cfg = self.explicit.band_configuration
-        density = density_at_potential(
+        density = self._logd_density(values) if self.logd else density_at_potential(
             cfg, values, float(values["fermi_energy"]), REFERENCE_TEMPERATURE_K, *self._n()
         )
         out["fermi_energy"] = fermi_energy_at_density(cfg, values, density, *self._n())
         return out
+
+    def _logd_density(self, values: Mapping[str, float]) -> float:
+        return self.doping_sign * 10.0 ** (float(values["fermi_energy"]) + 6.0)
 
     def reported(self, values: Mapping[str, float]) -> dict[str, float]:
         return dict(self._external_or_same(values))
@@ -314,7 +343,7 @@ class _BandEngineFit(EngineFit):
 
         # E_F(0) jumps across the gap where the 300 K excess changes sign (VB + CB, at the
         # intrinsic μ): within 2σ of it the data do not say n- or p-type, and no local error holds.
-        if cfg == "vb_cb":
+        if cfg == "vb_cb" and not self.logd:
             try:
                 ends = [
                     density_at_potential(cfg, values, m, REFERENCE_TEMPERATURE_K, *self._n())
@@ -382,10 +411,16 @@ class _BandEngineFit(EngineFit):
     def _density_settings(self, values: Mapping[str, float]) -> ExplicitBands:
         assert self.explicit is not None
         cfg = self.explicit.band_configuration
+        if self.logd:
+            return ExplicitBands(cfg, self._logd_density(values))
         density = density_at_potential(
             cfg, values, float(values["fermi_energy"]), REFERENCE_TEMPERATURE_K, *self._n()
         )
         carrier = self.explicit.carrier_type
+        if carrier is None and os.environ.get("SEEBAND_DOPING_COORD") == "mu_sign":
+            seebeck = next((v for q, (_, v) in self.data.items() if "seebeck" in str(q)), None)
+            if seebeck is not None:
+                carrier = "p" if float(np.median(seebeck)) > 0 else "n"
         if (
             (carrier == "n" and density < 0)
             or (carrier == "p" and density > 0)
@@ -616,7 +651,7 @@ class _BandEngineFit(EngineFit):
         mapped["m1"] = new_masses[0]
         mapped["mass_ratio"] = new_masses[1] / new_masses[0]
         mapped["band_offset_k"] = -offset
-        if "fermi_energy" in values:
+        if "fermi_energy" in values and not getattr(self, "logd", False):
             mapped["fermi_energy"] = float(values["fermi_energy"]) - offset
         if amplitude_name in values:
             mapped[amplitude_name] = new_amplitude
@@ -692,7 +727,7 @@ class _BandEngineFit(EngineFit):
         return [
             (
                 ("band_offset_k", "fermi_energy"),
-                {"band_offset_k": offset + shift, "fermi_energy": fermi + shift},
+                {"band_offset_k": offset + shift, "fermi_energy": fermi if self.logd else fermi + shift},
             )
         ]
 
@@ -715,9 +750,13 @@ class _BandEngineFit(EngineFit):
         signs = _CONFIGURATION_SIGNS[self.explicit.band_configuration]
         limits = self.bounds[offset]
         fermi_limits = self.bounds.get("fermi_energy") if "fermi_energy" in self.free else None
+        base = self.start
+        if self.logd:
+            fermi_limits = self.external_fermi_bounds if "fermi_energy" in self.free else None
+            base = self._external_or_same(self.start)
         starts = lone_band_starts(
             signs,
-            float(self.start["fermi_energy"]),
+            float(base["fermi_energy"]),
             float(self.start[offset]),
             None if fermi_limits is None else (fermi_limits.lower, fermi_limits.upper),
             (limits.lower, limits.upper),
@@ -735,6 +774,13 @@ class _BandEngineFit(EngineFit):
             free = [name for name in self.free if name not in held]
             if not free:
                 continue
+            if self.logd:
+                try:
+                    moved = dict(moved) | {
+                        "fermi_energy": self.to_internal(base | moved)["fermi_energy"]
+                    }
+                except (ValueError, ArithmeticError):
+                    continue
             subset = _BandEngineFit(
                 self.request,
                 self.mode,
