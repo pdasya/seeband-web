@@ -75,6 +75,12 @@ export interface SessionData {
    * the file or its unit changes, as those give new data.
    */
   unitConfirmed?: boolean | undefined;
+  /**
+   * The user flipped the sign of these values, as R_H files can hold |R_H| or another sign
+   * convention. The file's text stays as written; `measurement` and interpolated values carry
+   * the flip, and the run record says so.
+   */
+  signFlipped?: boolean | undefined;
 }
 
 /** Whether data have a doubt about their unit that the user has not confirmed, which stops a fit. */
@@ -298,7 +304,35 @@ function filesToKeep({
   };
 }
 
-type GuessWarnings = Schemas["GuessFound"]["warnings"];
+/**
+ * R_H has the other sign than the carrier type S gives, with bands of one type (`POST /api/start`):
+ * R_H > 0 on n-type S, or R_H < 0 on p-type.
+ */
+export type HallSignConflict = "hall_positive_on_n" | "hall_negative_on_p";
+export interface SignConflictSeen {
+  code: HallSignConflict;
+  seebeck: Measurement;
+  hallTemperatures: readonly number[];
+}
+
+/** The conflict an estimate that just ended found, against the data now loaded. */
+function conflictSeen(
+  state: SessionState,
+  outcome: GuessOutcome,
+  seebeck: Measurement,
+): SignConflictSeen | null {
+  const code = outcome.warnings.find(
+    (warning): warning is HallSignConflict =>
+      warning === "hall_positive_on_n" || warning === "hall_negative_on_p",
+  );
+  const hall = state.data.hall?.measurement;
+  return code === undefined || hall === undefined
+    ? null
+    : { code, seebeck, hallTemperatures: hall.temperature_k };
+}
+type GuessWarnings = (
+  Schemas["GuessFound"]["warnings"][number] | HallSignConflict
+)[];
 export type NetRange = Schemas["NetRange"];
 
 /** How the last initial guess ended. Only `applied` changed any value. */
@@ -371,6 +405,11 @@ export interface SessionState {
   /** The temperature of the Pisarenko and Jonker charts, in K. */
   sweepTemperatureK: number;
   guessPending: boolean;
+  /**
+   * The Hall sign conflict of the last estimate that ended, for the S and the R_H file it saw (R_H
+   * by its temperatures, which a flip keeps). An estimate on its way, failed or dropped leaves it.
+   */
+  hallSignConflict: SignConflictSeen | null;
   guess: GuessRecord | null;
   /** The net whose guess the last fit started from, or null if it started from other values. */
   fitStartNet: NetRange | null;
@@ -421,6 +460,8 @@ export interface SessionState {
     settings: ModelSettings,
     modes?: { from: FitModeDescription; to: FitModeDescription },
   ) => void;
+  /** Flips the sign of a quantity's values, or flips it back. */
+  flipSign: (quantity: Quantity) => void;
   setInterpolationEnabled: (enabled: boolean) => void;
   startInterpolation: () => void;
   stopInterpolation: () => void;
@@ -455,7 +496,15 @@ export interface SessionState {
     from: FitModeDescription,
     to: FitModeDescription,
   ) => void;
-  setParameters: (fitMode: string, values: Record<string, number>) => void;
+  /**
+   * `replaceable` names values an automatic estimate may still replace, as no one typed them: a
+   * band edit's values derived from defaults or estimates.
+   */
+  setParameters: (
+    fitMode: string,
+    values: Record<string, number>,
+    replaceable?: readonly string[],
+  ) => void;
   setParameter: (fitMode: string, name: string, value: number) => void;
   /** Back to the defaults of a fit mode, also for a number being typed. */
   resetParameters: (fitMode: string) => void;
@@ -643,6 +692,28 @@ function withFitValues(
   return { ...parameters, [fitMode]: { ...parameters[fitMode], ...finite } };
 }
 
+/**
+ * Values a fit moved are the fit's, not the user's, so that an estimate for the next file may
+ * replace them; a value the user typed that the fit left as it was, as when held, stays theirs.
+ */
+function withFitGuesses(
+  state: SessionState,
+  parameters: SessionState["parameters"],
+  fitMode: string | null,
+): SessionState["guessedParameters"] {
+  if (fitMode === null || parameters === state.parameters) {
+    return state.guessedParameters;
+  }
+  const before = state.parameters[fitMode] ?? {};
+  const guessed = { ...state.guessedParameters[fitMode] };
+  for (const [name, value] of Object.entries(parameters[fitMode] ?? {})) {
+    if (before[name] !== value || guessed[name] !== undefined) {
+      guessed[name] = value;
+    }
+  }
+  return { ...state.guessedParameters, [fitMode]: guessed };
+}
+
 function afterEvent(fit: FitState, event: FitEvent): FitState {
   switch (event.type) {
     case "started":
@@ -769,6 +840,7 @@ export const createSessionStore = () =>
       sweepTemperatureK: INITIAL_SWEEP_TEMPERATURE_K,
       guessPending: false,
       guess: null,
+      hallSignConflict: null,
       fitStartNet: null,
       fitStartNumerical: false,
       fitStartValues: null,
@@ -835,6 +907,7 @@ export const createSessionStore = () =>
           fitStartNumerical: session.fitStart.numerical,
           guess: null,
           guessPending: false,
+          hallSignConflict: null,
           slotsReading: [],
           savedModelSettings: session.savedModelSettings,
           // Fields being typed in start again from the restored values.
@@ -883,6 +956,7 @@ export const createSessionStore = () =>
       guessFinished: (outcome, model, measurement) => {
         set((state) => ({
           guessPending: false,
+          hallSignConflict: conflictSeen(state, outcome, measurement),
           guess: {
             unchanged: { kind: "unchanged", warnings: outcome.warnings },
             outcome,
@@ -911,6 +985,7 @@ export const createSessionStore = () =>
             parameterEdits: state.parameterEdits + 1,
             guessedParameters,
             guessPending: false,
+            hallSignConflict: conflictSeen(state, outcome, measurement),
             guess: {
               outcome,
               model,
@@ -999,7 +1074,21 @@ export const createSessionStore = () =>
           interpolation: {
             ...state.interpolation,
             loading: false,
-            values,
+            // The server reads the file as written; a sign the user flipped is flipped here.
+            values: Object.fromEntries(
+              Object.entries(values).map(([quantity, result]) => [
+                quantity,
+                state.data[quantity as Quantity]?.signFlipped === true &&
+                result !== undefined
+                  ? {
+                      ...result,
+                      values: result.values.map((value) =>
+                        value === null ? null : -value,
+                      ),
+                    }
+                  : result,
+              ]),
+            ),
             failed,
             failureReasons,
             failure,
@@ -1063,6 +1152,25 @@ export const createSessionStore = () =>
           fit: withoutOldResult(state.fit),
         }));
       },
+      flipSign: (quantity) => {
+        set((state) => {
+          const entry = state.data[quantity];
+          if (entry === undefined) return state;
+          const flipped: SessionData = {
+            ...entry,
+            measurement: {
+              ...entry.measurement,
+              values: entry.measurement.values.map((value) => -value),
+            },
+            signFlipped: entry.signFlipped !== true,
+          };
+          return {
+            data: { ...state.data, [quantity]: flipped },
+            interpolation: withoutValues(state.interpolation),
+            fit: withoutOldResult(state.fit),
+          };
+        });
+      },
       confirmUnit: (quantity) => {
         set((state) => {
           const entry = state.data[quantity];
@@ -1105,11 +1213,21 @@ export const createSessionStore = () =>
           carryNotice: null,
         }));
       },
-      setParameters: (fitMode, values) => {
+      setParameters: (fitMode, values, replaceable = []) => {
         set((state) => ({
           parameters: { ...state.parameters, [fitMode]: values },
           parameterEdits: state.parameterEdits + 1,
-          guessedParameters: withoutMode(state.guessedParameters, fitMode),
+          guessedParameters:
+            replaceable.length === 0
+              ? withoutMode(state.guessedParameters, fitMode)
+              : {
+                  ...state.guessedParameters,
+                  [fitMode]: Object.fromEntries(
+                    replaceable.flatMap((name) =>
+                      values[name] === undefined ? [] : [[name, values[name]]],
+                    ),
+                  ),
+                },
           fit: withoutOldResult(state.fit),
         }));
       },
@@ -1260,6 +1378,7 @@ export const createSessionStore = () =>
           return {
             fit,
             parameters,
+            guessedParameters: withFitGuesses(state, parameters, mode),
             parameterEdits:
               parameters === state.parameters
                 ? state.parameterEdits

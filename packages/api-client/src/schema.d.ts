@@ -175,6 +175,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Start */
+        post: operations["post_start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fit": {
         parameters: {
             query?: never;
@@ -2793,6 +2810,184 @@ export interface components {
             hall_concentration_per_cm3: number | null;
         };
         /**
+         * StartRequest
+         * @description The body of `POST /api/fit`, and `hall_check`: R_H in m³/C where the fit mode does not fit
+         *     it, for the sign check only. Its points in the fit range count; it holds at most as many points
+         *     as a measurement.
+         * @example {
+         *       "band_1_degeneracy": 1,
+         *       "band_2_degeneracy": 1,
+         *       "bounds": {
+         *         "band_gap": {
+         *           "lower": 0,
+         *           "upper": 4000
+         *         },
+         *         "fermi_energy": {
+         *           "lower": -3000,
+         *           "upper": 3000
+         *         },
+         *         "m_eff": {
+         *           "lower": -3,
+         *           "upper": 3
+         *         }
+         *       },
+         *       "fit_mode": "dpb_s",
+         *       "max_temperature_k": 500,
+         *       "measurements": {
+         *         "seebeck": {
+         *           "temperature_k": [
+         *             100,
+         *             200,
+         *             300,
+         *             400,
+         *             500
+         *           ],
+         *           "values": [
+         *             0.0002,
+         *             0.00023,
+         *             0.000089,
+         *             0.000038,
+         *             0.000021
+         *           ]
+         *         }
+         *       },
+         *       "min_temperature_k": 100,
+         *       "model": "dpb",
+         *       "start": {
+         *         "band_gap": 1000,
+         *         "fermi_energy": -100,
+         *         "m_eff": 1.01
+         *       }
+         *     }
+         */
+        StartRequest: {
+            /** Model */
+            model: string;
+            /**
+             * Parameterization
+             * @default legacy_fermi
+             * @enum {string}
+             */
+            parameterization?: "legacy_fermi" | "explicit_density_v1" | "explicit_fermi_v1" | "band_composition_v1";
+            /** Band Configuration */
+            band_configuration?: ("vb_vb" | "vb_cb" | "cb_cb") | null;
+            /** Net Electron Density Per M3 */
+            net_electron_density_per_m3?: number | null;
+            /** Carrier Type */
+            carrier_type?: ("p" | "n") | null;
+            /** Bands */
+            bands?: components["schemas"]["BandInput"][] | null;
+            /** Fit Mode */
+            fit_mode: string;
+            /** Scattering */
+            scattering?: string | null;
+            /** Start */
+            start: {
+                [key: string]: number;
+            };
+            /** Bounds */
+            bounds?: {
+                [key: string]: components["schemas"]["BoundsInput"];
+            };
+            /** Min Temperature K */
+            min_temperature_k: number;
+            /** Max Temperature K */
+            max_temperature_k: number;
+            /** Band 1 Degeneracy */
+            band_1_degeneracy?: number | null;
+            /** Band 2 Degeneracy */
+            band_2_degeneracy?: number | null;
+            /**
+             * Extrapolated
+             * @default false
+             */
+            extrapolated?: boolean;
+            /** Held */
+            held?: string[];
+            /** Measurements */
+            measurements: {
+                [key: string]: components["schemas"]["MeasurementInput"];
+            };
+            /**
+             * Algorithm
+             * @default verified-sequential-v2
+             * @enum {string}
+             */
+            algorithm?: "verified-sequential-v2" | "joint-least-squares-v1" | "fit-engine-v1";
+            /** Error Scales */
+            error_scales?: {
+                [key: string]: number;
+            } | null;
+            /** Relative Errors */
+            relative_errors?: {
+                [key: string]: number;
+            } | null;
+            /** Budget S */
+            budget_s?: number | null;
+            /** Starts */
+            starts?: number | null;
+            /** Seed */
+            seed?: number | null;
+            /** Measured Points */
+            measured_points?: {
+                [key: string]: number;
+            } | null;
+            /**
+             * Band Parameters From
+             * @default joint
+             * @enum {string}
+             */
+            band_parameters_from?: "joint" | "seebeck" | "nested";
+            hall_check?: components["schemas"]["MeasurementInput"] | null;
+        };
+        /**
+         * StartResponse
+         * @description Start values in core units, by the parameter names of the fit mode, every parameter of the
+         *     start included. `source` says which candidate has the lowest χ² on the points in the fit range,
+         *     with the engine's default errors: `given` the start sent, `carrier_type` that start with its
+         *     bands set for the carrier type, `prefit` a short fit on a few points of each quantity.
+         *     `carrier_type` is the one used, None where neither S nor the request gives one, and
+         *     `carrier_type_from_s` says whether S gave it. `chi2` and `chi2_given` are the χ² of the answer
+         *     and of the start sent, None where it has no curve. `hall_sign_conflict` says that R_H (of the
+         *     mode, or `hall_check`) has the other sign than the carrier type S gives, in its coolest lobe,
+         *     where the bands are all of one type: they cannot fit that, and often the file holds |R_H| or
+         *     another sign convention. Bands of both types can give S and R_H opposite signs, so it is
+         *     never set for them, nor for a carrier type the user chose. The data stay as sent.
+         * @example {
+         *       "carrier_type": "p",
+         *       "carrier_type_from_s": true,
+         *       "chi2": 3.2,
+         *       "chi2_given": 2900,
+         *       "hall_sign_conflict": false,
+         *       "source": "prefit",
+         *       "values": {
+         *         "band_mass": -1.01,
+         *         "fermi_energy": -420
+         *       }
+         *     }
+         */
+        StartResponse: {
+            /** Values */
+            values: {
+                [key: string]: number;
+            };
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "prefit" | "carrier_type" | "given";
+            /** Carrier Type */
+            carrier_type: ("p" | "n") | null;
+            /** Carrier Type From S */
+            carrier_type_from_s: boolean;
+            /** Chi2 */
+            chi2: number | null;
+            /** Chi2 Given */
+            chi2_given: number | null;
+            /** Hall Sign Conflict */
+            hall_sign_conflict: boolean;
+        };
+        /**
          * StatedErrorChi2
          * @description χ² of a verified fit's returned curves under the documented default errors.
          *
@@ -3367,6 +3562,50 @@ export interface operations {
             503: {
                 headers: {
                     /** @example 2 */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    post_start: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StartResponse"];
+                };
+            };
+            /** @description Too many requests from this client, or for the server */
+            429: {
+                headers: {
+                    /** @example 5 */
                     "Retry-After"?: number;
                     [name: string]: unknown;
                 };

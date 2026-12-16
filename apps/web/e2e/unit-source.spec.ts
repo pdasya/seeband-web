@@ -1,3 +1,4 @@
+import { bands } from "./support/bands";
 import { expect, test, type Page, type Route } from "@playwright/test";
 
 import { fakeFit, clickRun } from "./support/fakeFit";
@@ -328,11 +329,13 @@ test("a fit and a guess wait while a unit is in doubt, and run once the values a
     }),
   );
   const guesses: unknown[] = [];
-  await page.route("**/api/guess", (route) => {
+  await page.route("**/api/start", (route) => {
     guesses.push(route.request().postDataJSON());
     return route.fulfill({ status: 503, json: {} });
   });
   await page.goto("/fit");
+  // Legacy DPB has no estimate; one band has.
+  await bands(page, 1);
   await page.getByRole("radio", { name: "S", exact: true }).click();
   await load(page, "seebeck");
 

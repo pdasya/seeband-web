@@ -42,7 +42,7 @@ export function guessMessages(outcome: GuessOutcome | null): string[] {
     case "unchanged":
       return warnings;
     case "applied":
-      return outcome.netRange ? warnings : [text.guessNumerical, ...warnings];
+      return warnings;
     case "no_net":
       return [
         text.guessNoNet(

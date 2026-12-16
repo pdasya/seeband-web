@@ -109,6 +109,7 @@ function inputLines(state: RunState, mode: FitModeDescription): string[] {
       text.input(symbol, source, columns.join("; ")),
       text.points(symbol, temperatures.length, inRange),
       ...doubts,
+      ...(entry.signFlipped === true ? [text.signFlipped(symbol)] : []),
     ];
   });
 }

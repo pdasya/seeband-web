@@ -454,27 +454,33 @@ test("a guess outside the bounds shows, and stops Run as any value would", async
   page,
 }) => {
   await open(page);
-  await setBounds(page, "Eg", "0,08", "0,1");
-  await page.route("**/api/guess", (route) =>
-    route.fulfill({
+  await bands(page, 1);
+  await setBounds(page, "EF", "0,1", "0,2");
+  await page.route("**/api/start", (route) => {
+    const body = route.request().postDataJSON() as {
+      start: Record<string, number>;
+    };
+    return route.fulfill({
       json: {
-        status: "guess",
-        net_range: { min_temperature_k: 25, max_temperature_k: 750 },
-        prediction: { m_eff: 1.57, band_gap_k: 554, fermi_energy_k: 1170 },
-        start_values: { m_eff: 1.57, band_gap: 554, fermi_energy: 1170 },
-        warnings: [],
+        values: { ...body.start, band_mass: -1, fermi_energy: -700 },
+        source: "prefit",
+        carrier_type: "p",
+        carrier_type_from_s: true,
+        chi2: 3,
+        chi2_given: 3000,
+        hall_sign_conflict: false,
       },
-    }),
-  );
+    });
+  });
 
   await page.getByRole("button", { name: "Initial guess" }).click();
 
-  // 554 K.
-  await expect(value(page, "Eg")).toHaveValue("0,05");
-  await expect(row(page, "Eg")).toContainText("0,08 … 0,1");
+  // −700 K.
+  await expect(value(page, "EF")).toHaveValue("-0,06");
+  await expect(row(page, "EF")).toContainText("0,1 … 0,2");
   await expect(run(page)).toBeDisabled();
   await expect(
-    page.getByText("A fit cannot start outside its bounds: Eg."),
+    page.getByText("A fit cannot start outside its bounds: EF."),
   ).toBeVisible();
 });
 
