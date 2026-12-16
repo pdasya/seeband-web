@@ -1270,9 +1270,10 @@ export interface components {
          *     engine) fits band 1 alone with band 2 far away, then runs the two-step fit at each point of a
          *     grid of band 2 offsets and mass ratios, and keeps the point with the lowest χ² of S and R_H,
          *     or the one-band fit when band 2 does not pay for itself; TPB S + ρ (+ R_H) does the same for
-         *     bands 2 and 3, one band at a time (`nested_three_band_fit`). It streams one event per grid
-         *     point, with no stage. `joint`, the default, fits every quantity at once, and is the
-         *     only choice for other fits (S-only, legacy DPB, other algorithms). Other
+         *     bands 2 and 3, one band at a time, and KPB S + ρ (+ R_H) for the band that is not the anchor
+         *     (the band of the majority type), with E_K as requested (`nested_three_band_fit`). It streams
+         *     one event per grid point, with no stage. `joint`, the default, fits every quantity at once,
+         *     and is the only choice for other fits (S-only, legacy DPB, other algorithms). Other
          *     algorithms take none of these but `measured_points`. A fit on the engine has no stability
          *     diagnostics.
          * @example {

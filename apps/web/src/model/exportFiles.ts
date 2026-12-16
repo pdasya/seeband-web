@@ -20,7 +20,17 @@ import {
   type Selection,
   type SessionState,
 } from "@/session/store";
-import { searchedBands } from "@/model/nestedBands";
+import { searchedBand, searchedBands } from "@/model/nestedBands";
+
+// The parameters a nested fit places on its grids (DPB, TPB, KPB).
+const GRID_CHOSEN = new Set([
+  "band_offset_k",
+  "mass_ratio",
+  "b2.edge_offset_k",
+  "b2.mass_ratio",
+  "b3.edge_offset_k",
+  "b3.mass_ratio",
+]);
 import { STRINGS } from "@/strings";
 import type { LimitedRange } from "@/model/interpolatedRanges";
 
@@ -226,6 +236,7 @@ export function exportHeader(context: ExportContext): string[] {
                 "hall" in context.fit.result.diagnostics.engine.errors
                   ? "S and R_H"
                   : "S",
+                searchedBand(context.fit.result.diagnostics.engine.nested),
               ),
         ]
       : []),
@@ -235,9 +246,16 @@ export function exportHeader(context: ExportContext): string[] {
       context.fit.result.diagnostics?.engine?.band_parameters_from === "nested")
       ? [
           fitText.algorithm.bandsFromSeebeck(
-            (context.fit.result.diagnostics.engine.conditional_on ?? []).join(
-              ", ",
-            ),
+            // A nested fit chose the band offsets and mass ratios on its grids, not from S alone.
+            (context.fit.result.diagnostics.engine.conditional_on ?? [])
+              .filter(
+                (name) =>
+                  context.fit.status !== "done" ||
+                  context.fit.result.diagnostics?.engine
+                    ?.band_parameters_from !== "nested" ||
+                  !GRID_CHOSEN.has(name),
+              )
+              .join(", "),
           ),
         ]
       : []),

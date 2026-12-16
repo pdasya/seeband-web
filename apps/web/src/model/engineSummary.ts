@@ -1,6 +1,7 @@
 import type { components } from "@seeband/api-client";
 
 import { formatNumber } from "@/lib/numbers";
+import { searchedBand } from "@/model/nestedBands";
 import {
   coreToDisplay,
   parameterSymbol,
@@ -366,11 +367,14 @@ export function searchFacts(
       label: text.search,
       value:
         grid !== null && grid !== undefined
-          ? ((grid.bands ?? 2) === 3 ? text.searchGrids : text.searchGrid)(
-              grid.points,
-              grid.refined,
-              shown(grid.elapsed_s),
-            )
+          ? (grid.bands ?? 2) === 3
+            ? text.searchGrids(grid.points, grid.refined, shown(grid.elapsed_s))
+            : text.searchGrid(
+                grid.points,
+                grid.refined,
+                shown(grid.elapsed_s),
+                searchedBand(grid),
+              )
           : text.searchText(
               report.starts_refined,
               report.starts_requested,
