@@ -10,20 +10,21 @@ determined. This fit replaces that search, and nothing else:
 2. Band 2's offset and mass ratio are set on a grid (`GAPS_EV` for a valence and a conduction band,
    which may not overlap; `SHIFTS_EV` for two bands of one type, which may cross; `RATIOS`), and at
    each point the two-step fit finds the rest with those two held, from the far fit's majority
-   band mass and Fermi level. Every other grid value (both ends included) is tried first; then
-   every neighbour of a point within `EXPLORE_WIDTHS` widths of the χ² window of step 4, until
-   none is left. Each point solves its own μ(T), so its result does not depend on the points
-   before it.
-3. The point with the lowest χ² of S and R_H is chosen: S (and R_H) set the band layout, ρ only
-   the scattering (project owner, 2026-12-11 and 2026-12-15). Band 2 is kept only if it lowers
-   that χ² below the far fit's by more than 3 ln N (BIC for the offset, the ratio and B).
+   band mass and Fermi level, with no further starts. Every other grid value (both ends
+   included) is tried first; then every neighbour of a point within `EXPLORE_WIDTHS` widths of
+   the χ² window of step 5, until none is left. Each point solves its own μ(T), so its result
+   does not depend on the points before it.
+3. The best `REFINED_VALLEYS` grid valleys (points no worse than any evaluated neighbour, within
+   that explored range) are refined: the two-step fit runs again with `REFINE_STARTS` starts and
+   the offset and the ratio free between the valley's grid neighbours.
+4. The lowest χ² of S and R_H, grid point or refined, is chosen: S (and R_H) set the band layout,
+   ρ only the scattering (project owner, 2026-12-11 and 2026-12-15). Band 2 is kept only if it
+   lowers that χ² below the far fit's by more than 3 ln N (BIC for the offset, the ratio and B).
    Otherwise the answer is the far fit, with band 2 reported not determined.
-4. The offset and the ratio are `estimated` when every grid value within the χ² window of the best
-   lies inside the grid, and both are `not_determined` when that window reaches an edge of the grid
-   in either of them: the minimum is then not bracketed, and the other value is only conditional.
-5. From the chosen point, the two-step fit runs once more with the offset and the ratio free
-   between the point's grid neighbours. Its result replaces the grid point if it lowers the same
-   χ²; the statuses stay those of step 4.
+5. The offset and the ratio are `estimated` when every grid value within the χ² window of the
+   choice lies inside the grid, and both are `not_determined` when that window reaches an edge of
+   the grid in either of them: the minimum is then not bracketed, and the other value is only
+   conditional.
 
 Grid values outside the request's bounds are skipped; a parameter the user holds keeps its value.
 """
@@ -56,7 +57,10 @@ SHIFTS_EV = (-0.2, -0.1, -0.05, 0.0, 0.05, 0.1, 0.15, 0.2, 0.3, 0.45, 0.7)
 # Mass ratio m2/m1 of single-valley masses.
 RATIOS = (0.1, 0.25, 0.5, 1.0, 2.0, 4.0, 10.0)
 # Starts and budget of the fit at each grid point (its start comes from the far fit).
-POINT_STARTS = 2
+POINT_STARTS = 0
+# Starts of the refinement of each grid valley (step 5), and how many valleys are refined.
+REFINE_STARTS = 2
+REFINED_VALLEYS = 3
 POINT_BUDGET_S = 10.0
 # The adaptive grid tries every neighbour of a point within this many window widths of the best.
 EXPLORE_WIDTHS = 3.0
@@ -196,7 +200,7 @@ def fit_nested(
             held=frozenset(held),
             bounds={k: v for k, v in bounds.items() if k not in held},
             band_parameters_from="seebeck",
-            starts=POINT_STARTS,
+            starts=REFINE_STARTS,
             budget_s=point_budget,
         )
         try:
@@ -298,12 +302,44 @@ def fit_nested(
         for i, j in todo:
             evaluate(i, j)
 
-    # 3. Choose, and keep band 2 only if it pays for itself.
-    threshold = 3 * math.log(max(_points_of(request, quantities), 2))
+    # 3. Refine the best grid valleys (local minima among their evaluated neighbours, within the
+    # explored window) between their grid neighbours, with the offset and the ratio free and more
+    # starts; the lowest χ² of S (+ R_H), grid point or refined, is the choice.
     best = min(rows, key=lambda r: r[2]) if rows else None
-    keep = best is not None and best[2] < far_score - threshold
-    chosen = best[3] if keep and best is not None else far_fit
-    chosen_score = best[2] if keep and best is not None else far_score
+    refined_best: FitResult | None = None
+    if best is not None:
+        explore = _window(best[2], dof, EXPLORE_WIDTHS)
+        index = {(offsets.index(r[0]), ratios.index(r[1])): r for r in rows}
+        valleys = sorted(
+            (
+                r
+                for (i, j), r in index.items()
+                if r[2] <= explore
+                and all(
+                    by_point.get((i + di, j + dj), math.inf) >= r[2]
+                    for di in (-1, 0, 1)
+                    for dj in (-1, 0, 1)
+                )
+            ),
+            key=lambda r: r[2],
+        )[:REFINED_VALLEYS]
+        for valley in valleys:
+            refined = refine(valley[3], valley[0], valley[1])
+            if refined is None or not math.isfinite(_score(refined)):
+                continue
+            report(refined, _score(refined))
+            if refined_best is None or _score(refined) < _score(refined_best):
+                refined_best = refined
+    # 4. Keep band 2 only if it pays for itself.
+    threshold = 3 * math.log(max(_points_of(request, quantities), 2))
+    best_score = best[2] if best is not None else math.inf
+    if refined_best is not None and _score(refined_best) <= best_score:
+        best_fit, best_score = refined_best, _score(refined_best)
+    else:
+        best_fit = best[3] if best is not None else far_fit
+    keep = best is not None and best_score < far_score - threshold
+    chosen = best_fit if keep else far_fit
+    chosen_score = best_score if keep else far_score
     held_out = {n for n in ("band_offset_k", "mass_ratio") if n not in request.held}
     if keep and best is not None:
         window = _window(chosen_score, dof)
@@ -316,12 +352,6 @@ def fit_nested(
             values = sorted(set(found[name]))
             edges = (min(grid), max(grid))
             bracketed &= len(grid) > 1 and values[0] != edges[0] and values[-1] != edges[1]
-        # 3b. Refine the chosen point between its grid neighbours, with the offset and the ratio
-        # free. The refined point replaces the grid point only if it lowers the same χ².
-        refined = refine(best[3], best[0], best[1])
-        if refined is not None and _score(refined) <= chosen_score:
-            chosen, chosen_score = refined, _score(refined)
-            report(chosen, chosen_score)
         statuses = dict(chosen.parameter_status)
         # A window that reaches an edge of the grid in either parameter leaves the minimum
         # unbracketed, and the other parameter's value is then only conditional on the edge.
