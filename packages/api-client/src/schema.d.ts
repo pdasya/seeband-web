@@ -107,6 +107,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/doping-sweep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Doping Sweep */
+        post: operations["post_doping_sweep"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/band-diagram": {
         parameters: {
             query?: never;
@@ -487,7 +504,7 @@ export interface components {
              * @default measured
              * @enum {string}
              */
-            kind?: "measured" | "seebeck" | "seebeck_by_band" | "chemical_potential" | "electrical_conductivity" | "electrical_conductivity_by_band" | "thermal_conductivity" | "carrier_concentration_by_band" | "lorenz_number";
+            kind?: "measured" | "seebeck" | "seebeck_by_band" | "chemical_potential" | "electrical_conductivity" | "electrical_conductivity_by_band" | "thermal_conductivity" | "carrier_concentration_by_band" | "lorenz_number" | "power_factor" | "hall_mobility" | "weighted_mobility";
             /** Points */
             points?: number | null;
             /**
@@ -521,8 +538,12 @@ export interface components {
          *
          *     `known_issues` names known errors that apply to this result, as in `GET /api/models`. `rmse` is
          *     empty without measurements. `measured_points` holds points made from the measurements sent,
-         *     by name with its unit: `electrical_conductivity_s_per_m` is 1/rho, with null for a rho of 0 or
-         *     below. They use no model, so they go with the data the request sent, interpolated or not.
+         *     by name with its unit, at the rho temperatures: `electrical_conductivity_s_per_m` is 1/rho, with
+         *     null for a rho of 0 or below; with R_H, `hall_mobility_cm2_per_v_s` is |R_H|/rho; with S,
+         *     `power_factor_w_per_m_k2` is S²/rho and `weighted_mobility_snyder_cm2_per_v_s` is Snyder et
+         *     al. 2020, eq 1. S and R_H measured at other temperatures are interpolated linearly onto the rho
+         *     temperatures inside their own range, and null outside it. They use no model, so they go with
+         *     the data the request sent, interpolated or not.
          * @example {
          *       "core_version": "0.4.2",
          *       "curves": {
@@ -695,7 +716,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "measured" | "seebeck" | "seebeck_by_band" | "chemical_potential" | "electrical_conductivity" | "electrical_conductivity_by_band" | "thermal_conductivity" | "carrier_concentration_by_band" | "lorenz_number";
+            kind: "measured" | "seebeck" | "seebeck_by_band" | "chemical_potential" | "electrical_conductivity" | "electrical_conductivity_by_band" | "thermal_conductivity" | "carrier_concentration_by_band" | "lorenz_number" | "power_factor" | "hall_mobility" | "weighted_mobility";
             /** Available */
             available: boolean;
             /** Reason */
@@ -788,6 +809,167 @@ export interface components {
                 [key: string]: number;
             };
             noise: components["schemas"]["DemoNoise"];
+        };
+        /**
+         * DopingSweepRequest
+         * @description The model at one temperature as in `POST /api/calc`, with the doping swept.
+         *
+         *     `parameters` holds every parameter of the mode in core units. The doping coordinate is the
+         *     0 K Fermi energy `fermi_energy`, or for explicit DPB bands with a fixed density their net
+         *     electron density, on a grid the core chooses. `measurements`, when sent, give the sample's
+         *     own point at `temperature_k`, interpolated between the nearest measured temperatures.
+         * @example {
+         *       "band_configuration": "vb_cb",
+         *       "carrier_type": "p",
+         *       "fit_mode": "dpb_s_rho_rh",
+         *       "model": "dpb",
+         *       "parameterization": "explicit_fermi_v1",
+         *       "parameters": {
+         *         "A": 44000,
+         *         "B": 10,
+         *         "F": 1000,
+         *         "G": 1,
+         *         "band_offset_k": 1160,
+         *         "fermi_energy": -190,
+         *         "m1": 1.25,
+         *         "mass_ratio": 4
+         *       },
+         *       "scattering": "acPh",
+         *       "temperature_k": 300
+         *     }
+         */
+        DopingSweepRequest: {
+            /** Model */
+            model: string;
+            /**
+             * Parameterization
+             * @default legacy_fermi
+             * @enum {string}
+             */
+            parameterization?: "legacy_fermi" | "explicit_density_v1" | "explicit_fermi_v1" | "band_composition_v1";
+            /** Band Configuration */
+            band_configuration?: ("vb_vb" | "vb_cb" | "cb_cb") | null;
+            /** Net Electron Density Per M3 */
+            net_electron_density_per_m3?: number | null;
+            /** Carrier Type */
+            carrier_type?: ("p" | "n") | null;
+            /** Bands */
+            bands?: components["schemas"]["BandInput"][] | null;
+            /** Fit Mode */
+            fit_mode: string;
+            /** Scattering */
+            scattering?: string | null;
+            /** Parameters */
+            parameters: {
+                [key: string]: number;
+            };
+            /** Temperature K */
+            temperature_k: number;
+            /**
+             * Points
+             * @default 161
+             */
+            points?: number;
+            /**
+             * Band 1 Degeneracy
+             * @default 1
+             */
+            band_1_degeneracy?: number;
+            /**
+             * Band 2 Degeneracy
+             * @default 1
+             */
+            band_2_degeneracy?: number;
+            /** Measurements */
+            measurements?: {
+                [key: string]: components["schemas"]["MeasurementInput"];
+            };
+        };
+        /**
+         * DopingSweepResponse
+         * @description Curves along the doping coordinate, by name with its unit; null marks no value.
+         *
+         *     `curves` holds the coordinate (`fermi_energy_k` or `net_electron_density_per_m3`), ascending
+         *     from holes to electrons, on a grid that is logarithmic in the 0 K density (about `points`
+         *     points; repeats of one state and points with no result are left out),
+         *     `seebeck_v_per_k`, with ρ `electrical_conductivity_s_per_m`, and with R_H
+         *     `hall_concentration_per_cm3` = 1/(e|R_H|), null where R_H has the other sign than at the
+         *     request's own doping or where n_H folds back towards the bipolar crossover. `spb` is one
+         *     parabolic band for comparison (`spb_seebeck_v_per_k`,
+         *     `spb_hall_concentration_per_cm3` and, in modes with ρ under acPh, dis or acPhDis,
+         *     `spb_electrical_conductivity_s_per_m`): the density-of-states mass and σ_E0 of the first
+         *     band whose carriers have the sign of the model's S, at the request's own doping; `spb_band`
+         *     is that band's number from 1, null with no SPB curve.
+         * @example {
+         *       "core_version": "0.4.2",
+         *       "curves": {
+         *         "electrical_conductivity_s_per_m": [
+         *           210000,
+         *           44000,
+         *           170
+         *         ],
+         *         "fermi_energy_k": [
+         *           -1200,
+         *           -300,
+         *           -0.3
+         *         ],
+         *         "hall_concentration_per_cm3": [
+         *           200000000000000000000,
+         *           25000000000000000000,
+         *           26000000000000000
+         *         ],
+         *         "seebeck_v_per_k": [
+         *           0.000032,
+         *           0.00011,
+         *           0.00091
+         *         ]
+         *       },
+         *       "point": {
+         *         "electrical_conductivity_s_per_m": 40000,
+         *         "hall_concentration_per_cm3": 22000000000000000000,
+         *         "seebeck_v_per_k": 0.00012
+         *       },
+         *       "spb": {
+         *         "spb_electrical_conductivity_s_per_m": [
+         *           40,
+         *           44000,
+         *           2000000
+         *         ],
+         *         "spb_hall_concentration_per_cm3": [
+         *           6000000000000000,
+         *           25000000000000000000,
+         *           4e+21
+         *         ],
+         *         "spb_seebeck_v_per_k": [
+         *           0.001,
+         *           0.00011,
+         *           0.000014
+         *         ]
+         *       },
+         *       "spb_band": 1,
+         *       "temperature_k": 300
+         *     }
+         */
+        DopingSweepResponse: {
+            /** Temperature K */
+            temperature_k: number;
+            /**
+             * Core Version
+             * @description Core software version for provenance, not certification.
+             * @default 0.4.2
+             */
+            core_version?: string;
+            /** Curves */
+            curves: {
+                [key: string]: (number | null)[];
+            };
+            /** Spb */
+            spb: {
+                [key: string]: (number | null)[];
+            };
+            /** Spb Band */
+            spb_band: number | null;
+            point: components["schemas"]["SamplePoint"] | null;
         };
         /**
          * EnergyDisplayResponse
@@ -1350,7 +1532,7 @@ export interface components {
             max_iterations?: number | null;
             degeneracy?: components["schemas"]["DegeneracyResponse"] | null;
             /** Curve Kinds */
-            curve_kinds: ("measured" | "seebeck" | "seebeck_by_band" | "chemical_potential" | "electrical_conductivity" | "electrical_conductivity_by_band" | "thermal_conductivity" | "carrier_concentration_by_band" | "lorenz_number")[];
+            curve_kinds: ("measured" | "seebeck" | "seebeck_by_band" | "chemical_potential" | "electrical_conductivity" | "electrical_conductivity_by_band" | "thermal_conductivity" | "carrier_concentration_by_band" | "lorenz_number" | "power_factor" | "hall_mobility" | "weighted_mobility")[];
             /** Curves */
             curves: components["schemas"]["CurveAvailabilityResponse"][];
             /** Disabled */
@@ -2015,7 +2197,7 @@ export interface components {
             /** Scattering */
             scattering: string[];
             /** Curve Kinds */
-            curve_kinds: ("measured" | "seebeck" | "seebeck_by_band" | "chemical_potential" | "electrical_conductivity" | "electrical_conductivity_by_band" | "thermal_conductivity" | "carrier_concentration_by_band" | "lorenz_number")[];
+            curve_kinds: ("measured" | "seebeck" | "seebeck_by_band" | "chemical_potential" | "electrical_conductivity" | "electrical_conductivity_by_band" | "thermal_conductivity" | "carrier_concentration_by_band" | "lorenz_number" | "power_factor" | "hall_mobility" | "weighted_mobility")[];
             /** Columns */
             columns: string[];
             /** Affects Fit */
@@ -2574,6 +2756,21 @@ export interface components {
             unit: string;
         };
         /**
+         * SamplePoint
+         * @description The measurements at the sweep's temperature, in SI, with n_H = 1/(e|R_H|) in cm⁻³. Null
+         *     where a quantity was not sent or that temperature is outside its measured range. n_H takes
+         *     |R_H| whatever its sign, as a point to compare with, while the model's n_H is for its own
+         *     carrier type only.
+         */
+        SamplePoint: {
+            /** Seebeck V Per K */
+            seebeck_v_per_k: number | null;
+            /** Electrical Conductivity S Per M */
+            electrical_conductivity_s_per_m: number | null;
+            /** Hall Concentration Per Cm3 */
+            hall_concentration_per_cm3: number | null;
+        };
+        /**
          * StatedErrorChi2
          * @description χ² of a verified fit's returned curves under the documented default errors.
          *
@@ -2776,7 +2973,7 @@ export interface operations {
                 headers: {
                     /** @example no-cache */
                     "Cache-Control"?: string;
-                    /** @example "ff837ee48e13fc357d3eb716fcf2b8f8" */
+                    /** @example "8043c270c462fda12478ec62ddca7ec9" */
                     ETag?: string;
                     [name: string]: unknown;
                 };
@@ -2907,6 +3104,70 @@ export interface operations {
                 };
             };
             /** @description Invalid request or calculation has no result */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too many requests from this client, or for the server */
+            429: {
+                headers: {
+                    /** @example 5 */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The server is busy; try again after Retry-After */
+            503: {
+                headers: {
+                    /** @example 2 */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    post_doping_sweep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DopingSweepRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DopingSweepResponse"];
+                };
+            };
+            /** @description Invalid request or no result */
             422: {
                 headers: {
                     [name: string]: unknown;

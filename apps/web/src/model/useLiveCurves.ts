@@ -6,12 +6,16 @@ import {
   type BandDiagramResponse,
   type CalcRequest,
   type CalcResponse,
+  type DopingSweepRequest,
+  type DopingSweepResponse,
 } from "@/api/client";
 import type { ApiError } from "@/api/errors";
 import { useModels } from "@/api/queries";
 import {
   derivedKind,
+  kindTakesScattering,
   drawsMeasuredCurves,
+  SWEEP_TABS,
   type DerivedKind,
 } from "@/model/chartTabs";
 import { LatestOnly } from "@/model/latestOnly";
@@ -21,6 +25,8 @@ import {
   calcRequest,
   type CurveSpan,
   derivedRequest,
+  dopingSweepRequest,
+  dopingSweepScope,
   requestScope,
 } from "@/model/liveCurves";
 import { fitModeOf } from "@/model/selection";
@@ -53,6 +59,8 @@ export interface LiveCurves {
   derived: Record<DerivedKind, LiveCalc>;
   /** The sketch of the bands, while a chart shows it. */
   diagram: LiveCalc<BandDiagramResponse>;
+  /** S, σ and n_H against the doping, while a Pisarenko or Jonker chart shows them. */
+  sweep: LiveCalc<DopingSweepResponse>;
 }
 
 interface Answers<Result> {
@@ -90,6 +98,12 @@ const BAND_DIAGRAM: Route<BandDiagramResponse> = {
   send: (body, signal) =>
     apiClient.postBandDiagram(JSON.parse(body) as BandDiagramRequest, signal),
   scopeOf: (body) => bandDiagramScope(JSON.parse(body) as BandDiagramRequest),
+};
+
+const DOPING_SWEEP: Route<DopingSweepResponse> = {
+  send: (body, signal) =>
+    apiClient.postDopingSweep(JSON.parse(body) as DopingSweepRequest, signal),
+  scopeOf: (body) => dopingSweepScope(JSON.parse(body) as DopingSweepRequest),
 };
 
 /** One request at a time for these values, with the state to show while it lasts. */
@@ -188,6 +202,9 @@ function useDerivedCurves(
     thermal_conductivity: thermal,
     carrier_concentration_by_band: carriers,
     lorenz_number: lorenz,
+    power_factor: powerFactor,
+    hall_mobility: hallMobility,
+    weighted_mobility: weightedMobility,
   } = requests;
   return {
     chemical_potential: useLatest(
@@ -231,6 +248,27 @@ function useDerivedCurves(
       carriers.scope,
       false,
       `${prefix}carrier_concentration_by_band`,
+    ),
+    power_factor: useLatest(
+      CALC,
+      powerFactor.body,
+      powerFactor.scope,
+      false,
+      `${prefix}power_factor`,
+    ),
+    hall_mobility: useLatest(
+      CALC,
+      hallMobility.body,
+      hallMobility.scope,
+      false,
+      `${prefix}hall_mobility`,
+    ),
+    weighted_mobility: useLatest(
+      CALC,
+      weightedMobility.body,
+      weightedMobility.scope,
+      false,
+      `${prefix}weighted_mobility`,
     ),
   };
 }
@@ -285,9 +323,10 @@ export function useLiveCurves(): LiveCurves {
   const data = useSessionStore((state) => state.data);
   const interpolation = useSessionStore((state) => state.interpolation);
   const panels = useSessionStore((state) => state.chartPanels);
+  const sweepTemperatureK = useSessionStore((state) => state.sweepTemperatureK);
 
   // Each kind of curve is asked for once, whichever charts show it, and only while one does.
-  const { measured, derived, diagram } = useMemo(() => {
+  const { measured, derived, diagram, sweep } = useMemo(() => {
     const state = { selection, parameters, data, interpolation };
     const model = models?.models.find(({ id }) => id === selection.model);
     const mode = fitModeOf(model, selection.fitMode);
@@ -299,7 +338,12 @@ export function useLiveCurves(): LiveCurves {
       hasData || panels.some((tab) => drawsMeasuredCurves(tab, mode, data))
         ? calcRequest(state, models?.models, WIDE)
         : null;
-    const asked = new Set(panels.map((tab) => derivedKind(tab, mode)));
+    // A mobility under another law has no curve, and its chart says so without asking.
+    const asked = new Set(
+      panels
+        .map((tab) => derivedKind(tab, mode))
+        .filter((kind) => kindTakesScattering(kind, selection.scattering)),
+    );
     const derivedOf = (kind: DerivedKind) => {
       const request = asked.has(kind)
         ? derivedRequest(state, models?.models, kind, WIDE)
@@ -311,6 +355,9 @@ export function useLiveCurves(): LiveCurves {
     };
     const diagramRequest = panels.includes("band_diagram")
       ? bandDiagramRequest(state, models?.models)
+      : null;
+    const sweepRequest = panels.some((tab) => SWEEP_TABS.includes(tab))
+      ? dopingSweepRequest(state, models?.models, sweepTemperatureK)
       : null;
     return {
       measured: {
@@ -326,13 +373,28 @@ export function useLiveCurves(): LiveCurves {
           "carrier_concentration_by_band",
         ),
         lorenz_number: derivedOf("lorenz_number"),
+        power_factor: derivedOf("power_factor"),
+        hall_mobility: derivedOf("hall_mobility"),
+        weighted_mobility: derivedOf("weighted_mobility"),
       },
       diagram: {
         body: diagramRequest && JSON.stringify(diagramRequest),
         scope: diagramRequest && bandDiagramScope(diagramRequest),
       },
+      sweep: {
+        body: sweepRequest && JSON.stringify(sweepRequest),
+        scope: sweepRequest && dopingSweepScope(sweepRequest),
+      },
     };
-  }, [selection, parameters, data, interpolation, models, panels]);
+  }, [
+    selection,
+    parameters,
+    data,
+    interpolation,
+    models,
+    panels,
+    sweepTemperatureK,
+  ]);
   // New interpolated values are on their way, and the old ones are for another range.
   const waiting = interpolation.enabled && interpolation.loading;
 
@@ -348,6 +410,13 @@ export function useLiveCurves(): LiveCurves {
       diagram.scope,
       false,
       "band_diagram",
+    ),
+    sweep: useLatest(
+      DOPING_SWEEP,
+      sweep.body,
+      sweep.scope,
+      false,
+      "doping_sweep",
     ),
   };
 }
@@ -388,6 +457,10 @@ export function useResultCurves(enabled: boolean): {
       thermal_conductivity: derivedOf("thermal_conductivity"),
       carrier_concentration_by_band: derivedOf("carrier_concentration_by_band"),
       lorenz_number: derivedOf("lorenz_number"),
+      // Results draws none of these, so it asks for none.
+      power_factor: of(null),
+      hall_mobility: of(null),
+      weighted_mobility: of(null),
     };
   }, [enabled, selection, parameters, data, interpolation, models]);
   const waiting = interpolation.enabled && interpolation.loading;

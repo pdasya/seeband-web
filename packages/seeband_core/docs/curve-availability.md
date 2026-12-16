@@ -4,7 +4,7 @@ Core 0.3.0 offers acPh, dis and ionized in every SPB/DPB fit mode, including
 S-only. The availability matrix is unchanged; coefficients requiring a
 conductivity amplitude still need resistivity data. See [ionized transport](ionized-impurities.md).
 
-Which curves each mode offers through `POST /api/calc`, from the desktop's additional graphs windows. Availability does not depend on scattering. SPB S + ρ + R_H and its curves are enabled after the [P4/P12 correction](spb-hall-fit.md).
+Which curves each mode offers through `POST /api/calc`, from the desktop's additional graphs windows. Availability does not depend on scattering, except that the mobilities take only acPh, dis and acPhDis (footnote 1). SPB S + ρ + R_H and its curves are enabled after the [P4/P12 correction](spb-hall-fit.md).
 
 | Kind                              | SPB S               | SPB S + ρ, S + ρ + R_H | DPB S               | DPB S + ρ     | DPB S + ρ + R_H |
 | --------------------------------- | ------------------- | ---------------------- | ------------------- | ------------- | --------------- |
@@ -16,6 +16,14 @@ Which curves each mode offers through `POST /api/calc`, from the desktop's addit
 | `electrical_conductivity_by_band` | `single_band`       | `single_band`          | `needs_resistivity` | yes           | yes             |
 | `thermal_conductivity`            | `needs_resistivity` | yes                    | `needs_resistivity` | yes           | yes             |
 | `carrier_concentration_by_band`   | `not_on_desktop`    | `not_on_desktop`       | yes, relative       | yes, relative | yes, absolute   |
+| `power_factor`                    | `needs_resistivity` | yes                    | `needs_resistivity` | yes           | yes             |
+| `hall_mobility`                   | `needs_hall`        | S + ρ + R_H only¹      | `needs_hall`        | `needs_hall`  | yes¹            |
+| `weighted_mobility`               | `needs_resistivity` | yes¹                   | `needs_resistivity` | yes¹ ²        | yes¹ ²          |
+
+¹ For acPh, dis and acPhDis only: these laws share τ ∝ ε^(-1/2), so σ_E0 and Matthiessen's split hold exactly. Under ionized impurities or grain boundaries the calculation fails with `calculation_failed`.
+² With explicit band types (`explicit_fermi_v1`, `explicit_density_v1`), which the app always sends; the legacy DPB answers `needs_band_types`, a choice of scope.
+
+The last three are not on the desktop. `power_factor` is S²σ; `hall_mobility` is μ_H = σ|R_H| with each band's drift mobility σᵢ/(e|nᵢ|); `weighted_mobility` is each parabolic band's μ_w = σ_E0/[8πe(2mₑk_BT)^(3/2)/(3h³)] (Snyder et al. 2020) and Snyder's eq 1 from the model's S and ρ. TPB and Kane + parabolic offer the same kinds with the same rules; SKB offers `power_factor` and `hall_mobility` and answers `kane_band` for `weighted_mobility`. See `derived_curves.py`.
 
 `thermal_conductivity` is the electronic part only, κ_e, with the bipolar term in DPB. There is no lattice term, on the desktop or here.
 

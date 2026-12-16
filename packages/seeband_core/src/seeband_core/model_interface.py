@@ -25,6 +25,9 @@ CurveKind = Literal[
     "thermal_conductivity",
     "carrier_concentration_by_band",
     "lorenz_number",
+    "power_factor",
+    "hall_mobility",
+    "weighted_mobility",
 ]
 FitAlgorithm = Literal["verified-sequential-v2", "joint-least-squares-v1", "fit-engine-v1"]
 # `not_determined`: the solver converged, but the identifiability assessment at the result (#180)

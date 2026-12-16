@@ -184,7 +184,12 @@ def test_measured_resistivity_gives_conductivity_points(client: TestClient) -> N
 
     assert response.status_code == 200
     points = response.json()["measured_points"]
-    assert list(points) == ["electrical_conductivity_s_per_m"]
+    # σ = 1/ρ, and from S and ρ together S²/ρ and Snyder's μ_w (no R_H, so no μ_H).
+    assert set(points) == {
+        "electrical_conductivity_s_per_m",
+        "power_factor_w_per_m_k2",
+        "weighted_mobility_snyder_cm2_per_v_s",
+    }
     assert points["electrical_conductivity_s_per_m"]["temperature_k"] == [150.0, 300.0]
     assert points["electrical_conductivity_s_per_m"]["values"] == pytest.approx([1.0e5, 2.5e4])
 

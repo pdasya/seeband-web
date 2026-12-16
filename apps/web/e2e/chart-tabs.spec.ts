@@ -112,12 +112,17 @@ test("each chart has a choice of what it shows, by name", async ({ page }) => {
     "Conductivity σ(T)",
     "Resistivity ρ(T)",
     "Hall coefficient RH(T)",
+    "Power factor S²σ(T)",
     "Chemical potential μ(T)",
     "Thermal conductivity κe(T)",
     "Bipolar thermal conductivity κbip(T)",
     "Lorenz number L(T)",
     "Band contributions",
     "Carrier concentration by band",
+    "Hall mobility μH(T)",
+    "Weighted mobility μw(T)",
+    "Pisarenko S(nH)",
+    "Jonker S(σ)",
     "Band diagram E(k)",
   ]);
   await page.keyboard.press("Escape");

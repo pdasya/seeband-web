@@ -29,6 +29,15 @@ import { STRINGS } from "@/strings";
 
 const NO_REFERENCE_LINES: readonly ReferenceLine[] = [];
 
+/** A chart's file name, in plain letters only, as some browsers drop a name with others. */
+export function chartFileName(name: string, extension: string): string {
+  const slug = plainSubscripts(name)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+  return `seeband-${slug}.${extension}`;
+}
+
 /**
  * Saves the chart as drawn, at twice its size on screen and named after it, with its legend, which
  * the page shows beside the drawing. A faded part beyond the fit range has no entry of its own.
@@ -69,10 +78,7 @@ async function saveImage(
   );
   const link = document.createElement("a");
   link.href = url;
-  link.download = `seeband-${plainSubscripts(name)
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")}.png`;
+  link.download = chartFileName(name, "png");
   link.click();
   return true;
 }
@@ -143,6 +149,8 @@ export interface TransportChartProps {
   xAxisTitle: string;
   xAxisScale?: boolean | undefined;
   xAxisSpan?: readonly [number, number] | null | undefined;
+  /** A logarithmic x axis, for an axis that is not temperature. */
+  xAxisLog?: boolean | undefined;
   yAxisTitle: string;
   /** The y axis's widest span, past which curves are cut. */
   yLimit?: YLimit | null | undefined;
@@ -241,6 +249,7 @@ function Plot({
   xAxisTitle,
   xAxisScale,
   xAxisSpan,
+  xAxisLog,
   yAxisTitle,
   yLimit,
   yAxisLog,
@@ -259,6 +268,7 @@ function Plot({
   xAxisTitle: string;
   xAxisScale?: boolean | undefined;
   xAxisSpan?: readonly [number, number] | null | undefined;
+  xAxisLog?: boolean | undefined;
   yAxisTitle: string;
   yLimit?: YLimit | null | undefined;
   yAxisLog?: boolean | undefined;
@@ -310,12 +320,14 @@ function Plot({
       xAxisTitle,
       xAxisScale,
       xAxisSpan,
+      xAxisLog,
       yAxisTitle,
       yAxisLog,
       outsideRangeLabel,
       yLimit,
     }),
     [
+      xAxisLog,
       curves,
       measurements,
       interpolated,
@@ -406,6 +418,7 @@ export function TransportChart({
   xAxisTitle,
   xAxisScale,
   xAxisSpan,
+  xAxisLog,
   yAxisTitle,
   yLimit,
   yAxisLog,
@@ -437,6 +450,7 @@ export function TransportChart({
         xAxisTitle={xAxisTitle}
         xAxisScale={xAxisScale}
         xAxisSpan={xAxisSpan}
+        xAxisLog={xAxisLog}
         yAxisTitle={yAxisTitle}
         yLimit={yLimit}
         yAxisLog={yAxisLog}
