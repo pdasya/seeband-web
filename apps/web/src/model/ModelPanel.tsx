@@ -1,3 +1,4 @@
+import { typedIn } from "@/model/guessRun";
 import { ExplicitDpbControls } from "@/model/ExplicitDpbControls";
 import {
   compositionBands,
@@ -693,6 +694,11 @@ function BandCards({
 
   /** The new bands, then each band's values in the new model's names, in its current mode. */
   const apply = (edit: BandEdit) => {
+    const before = useSessionStore.getState();
+    const typed =
+      before.selection.fitMode === null
+        ? new Set<string>()
+        : typedIn(before, before.selection.fitMode);
     switchTo(edit.model, selectionOf(edit));
     const state = useSessionStore.getState();
     const fitMode = state.selection.fitMode;
@@ -703,7 +709,16 @@ function BandCards({
         ([name]) => !edit.fresh.includes(name),
       ),
     );
-    state.setParameters(fitMode, { ...kept, ...edit.values });
+    const values = { ...kept, ...edit.values };
+    for (const name of typedIn(state, fitMode)) {
+      if (!(name in edit.values)) typed.add(name);
+    }
+    // Values worked out from the old bands are no one's choice, unless the user typed that one.
+    state.setParameters(
+      fitMode,
+      values,
+      Object.keys(values).filter((name) => !typed.has(name)),
+    );
   };
 
   /** Two bands as a composition, with the Kane band at `kaneAt`. */

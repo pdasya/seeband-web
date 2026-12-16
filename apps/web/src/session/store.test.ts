@@ -1201,3 +1201,14 @@ test("mixed transport drafts and controls survive S-only and scattering switches
   expect(state().customBounds[rho.id]?.C).toEqual({ lower: 2, upper: 5 });
   expect(state().held[rho.id]).toContain("D");
 });
+
+describe("setParameters", () => {
+  test("values named replaceable stay open to an automatic estimate, the rest count as typed", () => {
+    state().setParameters("spb_s", { band_mass: 1, fermi_energy: -100 }, [
+      "band_mass",
+    ]);
+    expect(state().guessedParameters.spb_s).toEqual({ band_mass: 1 });
+    state().setParameters("spb_s", { band_mass: 1, fermi_energy: -100 });
+    expect(state().guessedParameters.spb_s).toBeUndefined();
+  });
+});

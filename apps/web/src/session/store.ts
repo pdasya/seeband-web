@@ -496,7 +496,15 @@ export interface SessionState {
     from: FitModeDescription,
     to: FitModeDescription,
   ) => void;
-  setParameters: (fitMode: string, values: Record<string, number>) => void;
+  /**
+   * `replaceable` names values an automatic estimate may still replace, as no one typed them: a
+   * band edit's values derived from defaults or estimates.
+   */
+  setParameters: (
+    fitMode: string,
+    values: Record<string, number>,
+    replaceable?: readonly string[],
+  ) => void;
   setParameter: (fitMode: string, name: string, value: number) => void;
   /** Back to the defaults of a fit mode, also for a number being typed. */
   resetParameters: (fitMode: string) => void;
@@ -1183,11 +1191,21 @@ export const createSessionStore = () =>
           carryNotice: null,
         }));
       },
-      setParameters: (fitMode, values) => {
+      setParameters: (fitMode, values, replaceable = []) => {
         set((state) => ({
           parameters: { ...state.parameters, [fitMode]: values },
           parameterEdits: state.parameterEdits + 1,
-          guessedParameters: withoutMode(state.guessedParameters, fitMode),
+          guessedParameters:
+            replaceable.length === 0
+              ? withoutMode(state.guessedParameters, fitMode)
+              : {
+                  ...state.guessedParameters,
+                  [fitMode]: Object.fromEntries(
+                    replaceable.flatMap((name) =>
+                      values[name] === undefined ? [] : [[name, values[name]]],
+                    ),
+                  ),
+                },
           fit: withoutOldResult(state.fit),
         }));
       },

@@ -49,7 +49,8 @@ function sameRows(a: Measurement, b: Measurement): boolean {
 }
 
 /** Parameters of a mode the user set by hand: an automatic estimate leaves them as they are. */
-function editedIn(state: SessionState, mode: string): Set<string> {
+/** The values of a mode the user typed: those no estimate or carried default gave. */
+export function typedIn(state: SessionState, mode: string): Set<string> {
   const values = state.parameters[mode] ?? {};
   const guessed = state.guessedParameters[mode] ?? {};
   return new Set(
@@ -87,7 +88,7 @@ export function startRequest(
   // What the user typed in the mode on screen counts in a mode the estimate falls back to.
   const selectedMode = state.selection.fitMode;
   const typed =
-    selectedMode === null ? new Set<string>() : editedIn(state, selectedMode);
+    selectedMode === null ? new Set<string>() : typedIn(state, selectedMode);
   for (const mode of order) {
     const names = new Set(mode.parameters.map(({ name }) => name));
     const carried = Object.fromEntries(
@@ -117,7 +118,7 @@ export function startRequest(
     const request = built.request;
     if (intent === "requested") return request;
     const edited = new Set([
-      ...editedIn(state, mode.id),
+      ...typedIn(state, mode.id),
       ...Object.keys(carried),
     ]);
     // Only what this scattering shows: a value kept for another one is no part of this fit.
@@ -210,7 +211,7 @@ export async function runGuess(
       return;
     }
     const modes = model.fit_modes.map(({ id, parameters: specs }) => {
-      const edited = editedIn(store(), id);
+      const edited = typedIn(store(), id);
       return {
         fitMode: id,
         values: Object.fromEntries(
