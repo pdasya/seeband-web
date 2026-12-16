@@ -274,6 +274,9 @@ The response sets `reference_mass_assumed` in modes without Hall data, SPB or
 DPB, where no data set the size of a mass, so band 1's curvature takes a mass
 magnitude of one electron mass, keeping its sign. With Hall data the curvature
 follows the current masses, which the data set only once a fit has run.
+`energy_window_k` is the energy span in K to draw the curves in, which run past
+it: the band edges and E_F with their spread, at least 0.1 eV, on each side
+(`seeband_core/diagram_window.py`).
 
 ## Derived curves
 

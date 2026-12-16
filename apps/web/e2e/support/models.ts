@@ -108,6 +108,7 @@ export const BAND_DIAGRAM = {
   },
   known_issues: [],
   reference_mass_assumed: true,
+  energy_window_k: [-1200, 2100],
 };
 
 /** Leaves the values as they are, for tests about other things. */

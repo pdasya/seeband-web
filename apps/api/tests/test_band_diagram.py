@@ -6,8 +6,13 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from seeband_api.main import create_app
+from seeband_core.diagram_window import MIN_MARGIN_K
 from seeband_core.model_catalog import registry
 from seeband_core.model_scales import default_start
+
+# ħ²k²/(2mₑk_B) at k = 1 nm⁻¹, in K.
+CURVATURE_K = 442.130064495
+MARGIN_K = MIN_MARGIN_K
 
 
 @pytest.fixture
@@ -37,12 +42,19 @@ def test_spb_has_its_band_and_the_fermi_energy(client: TestClient) -> None:
     body = response.json()
     k = body["wavevector_nm_inv"]
     assert len(k) == 101
-    assert [k[0], k[50], k[-1]] == [-2.0, 0.0, 2.0]
+    assert k[50] == 0.0
+    assert k[0] == -k[-1]
     assert list(body["curves"]) == ["band_1_energy_k", "fermi_energy_k"]
     assert body["known_issues"] == []
     # S alone does not set the mass's size, so the curvature takes |m| = mₑ, with its sign.
     assert body["reference_mass_assumed"] is True
-    assert body["curves"]["band_1_energy_k"][75] == pytest.approx(442.1300651, rel=1e-8)
+    assert body["curves"]["band_1_energy_k"][75] == pytest.approx(
+        CURVATURE_K * k[75] ** 2, rel=1e-8
+    )
+    # The levels, 0 and 100 K, are closer than 0.1 eV, so that is the margin either side, and a
+    # band of 1 mₑ rises by it at the end of the k axis.
+    assert body["energy_window_k"] == pytest.approx([-MARGIN_K, 100.0 + MARGIN_K])
+    assert body["curves"]["band_1_energy_k"][-1] == pytest.approx(MARGIN_K)
     assert body["curves"]["fermi_energy_k"] == [100.0] * len(k)
 
 
@@ -60,8 +72,9 @@ def test_dpb_has_both_bands_and_the_fermi_energy(client: TestClient) -> None:
     # Band 2 opens up from E_g and band 1 down from 0, as the masses have those signs.
     assert min(curves["band_2_energy_k"]) == 500.0
     assert max(curves["band_1_energy_k"]) == 0.0
-    assert curves["band_1_energy_k"][25] == pytest.approx(-442.1300651, rel=1e-8)
-    assert curves["band_2_energy_k"][25] == pytest.approx(500.0 + 442.1300651 / 1.25)
+    rise = CURVATURE_K * result["wavevector_nm_inv"][25] ** 2
+    assert curves["band_1_energy_k"][25] == pytest.approx(-rise, rel=1e-8)
+    assert curves["band_2_energy_k"][25] == pytest.approx(500.0 + rise / 1.25)
 
 
 @pytest.mark.parametrize("m1", [16.0, -16.0])
@@ -73,8 +86,9 @@ def test_dpb_hall_diagram_uses_single_valley_masses(client: TestClient, m1: floa
 
     assert result["reference_mass_assumed"] is False
     assert result["curves"] == other["curves"]
-    assert result["curves"]["band_1_energy_k"][75] == pytest.approx(-442.1300651 / 4)
-    assert result["curves"]["band_2_energy_k"][75] == pytest.approx(500.0 + 442.1300651 / 8)
+    rise = CURVATURE_K * result["wavevector_nm_inv"][75] ** 2
+    assert result["curves"]["band_1_energy_k"][75] == pytest.approx(-rise / 4)
+    assert result["curves"]["band_2_energy_k"][75] == pytest.approx(500.0 + rise / 8)
 
 
 def test_a_mass_of_0_gives_null_and_leaves_the_rest(client: TestClient) -> None:

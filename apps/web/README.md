@@ -160,9 +160,17 @@ SEEBAND_API_TARGET=http://127.0.0.1:8000 pnpm --filter @seeband/web exec playwri
 ## Band diagram
 
 The E(k) tab draws local parabolic bands and a flat Fermi level using
-`POST /api/band-diagram`. Its k axis has its name but no units or values, as
-only the shape of the bands is meant, and the energies are in the selected display unit. In DPB modes without Hall data, a note gives the
-assumed reference mass. It requests the current parameters while a diagram is
+`POST /api/band-diagram`. It is a sketch of how the bands sit against each
+other: in every model the k axis has its name but no units or values, and the
+energies are in the selected display unit. The energy axis is cut to the
+response's `energy_window_k` (the band edges and E_F, with their spread, at
+least 0.1 eV, above and below, the margin stopping at −5 and 10 eV), so one
+very light band does not stretch it. The server sets the k extent from a
+reference mass of 1 mₑ, so each mass, m₁ included, changes how steep its band
+looks; only when every band is lighter than 0.25 mₑ is the reference 4 × the
+lightest mass, and m₁ at fixed ratios then rescales k alone
+(`seeband_core/diagram_window.py`). In modes without Hall data, a note gives
+the assumed reference mass. It requests the current parameters while a diagram is
 open and can draw without uploaded data.
 
 ## Bounds

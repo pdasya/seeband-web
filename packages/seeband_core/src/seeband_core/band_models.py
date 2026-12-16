@@ -16,7 +16,7 @@ from typing import Any
 
 import numpy as np
 
-from seeband_core import fit_module, grain_boundary
+from seeband_core import diagram_window, fit_module, grain_boundary
 from seeband_core import math_module as _CORE_MATH
 from seeband_core.fit_stability import FitStability, StabilityProgress, assess_stability
 from seeband_core.known_issues import (
@@ -129,7 +129,6 @@ def parabolic_band(
     return wavevector, band_energy
 
 
-_DIAGRAM_K_RANGE_NM_INV = (-2.0, 2.0)
 _DIAGRAM_POINTS = 101
 
 
@@ -741,18 +740,20 @@ class _BandModel:
                 request.band_2_degeneracy,
             )
         fit_mode = self.describe().fit_mode(request.fit_mode)
+        bands = self._diagram_bands(request, fit_mode)
+        fermi_energy = _value(request.parameters, "fermi_energy")
+        levels = [*(energy for _, _, energy in bands), fermi_energy]
+        extent = diagram_window.wavevector_extent_per_m(levels, [m for _, m, _ in bands]) / 1e9
         wavevector_nm_inv: np.ndarray | None = None
         curves: dict[str, np.ndarray] = {}
         # A mass very close to 0 can put the energies outside the range of a float.
         with np.errstate(over="ignore"):
-            for name, mass, energy in self._diagram_bands(request, fit_mode):
+            for name, mass, energy in bands:
                 wavevector_nm_inv, curves[name] = parabolic_band(
-                    *_DIAGRAM_K_RANGE_NM_INV, _DIAGRAM_POINTS, mass, energy
+                    -extent, extent, _DIAGRAM_POINTS, mass, energy
                 )
         assert wavevector_nm_inv is not None
-        curves["fermi_energy_k"] = np.full_like(
-            wavevector_nm_inv, _value(request.parameters, "fermi_energy")
-        )
+        curves["fermi_energy_k"] = np.full_like(wavevector_nm_inv, fermi_energy)
         # Without Hall data no mode sets a mass's size, so band 1's is taken as mₑ. With them, the
         # curvature follows the current mass, which the data set only once a fit has run.
         reference_mass_assumed = "hall" not in fit_mode.quantities
@@ -761,6 +762,7 @@ class _BandModel:
             curves,
             band_diagram_issue_ids(fit_mode),
             reference_mass_assumed=reference_mass_assumed,
+            energy_window_k=diagram_window.energy_window_k(levels),
         )
 
     def _diagram_bands(
