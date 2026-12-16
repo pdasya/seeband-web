@@ -1047,8 +1047,6 @@ export const STRINGS = {
     stop: "Stop",
     queued: "waiting in the queue",
     atIteration: (iteration: number) => `iteration ${String(iteration)}`,
-    gridPoint: (point: number, offset: string, ratio: string) =>
-      `grid ${String(point)} · Δ ${offset} eV · m₂/m₁ ${ratio}`,
     stoppedAt: (iteration: number) => `at iteration ${String(iteration)}`,
     trend: {
       label: (stage: string) => `χ² by iteration, log scale; now ${stage}`,

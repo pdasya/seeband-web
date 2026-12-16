@@ -80,7 +80,7 @@ const DERIVED_LIMITS = {
 } as const satisfies Record<string, YLimit>;
 const ENERGY_LIMIT_EV = 15;
 // eV per kelvin, the Boltzmann constant, to put the energy limit in the chart's unit.
-export const BOLTZMANN_EV_PER_K = 8.617333262145179e-5;
+const BOLTZMANN_EV_PER_K = 8.617333262145179e-5;
 
 function energyLimit(energy: EnergyDisplay): YLimit {
   const span = (ENERGY_LIMIT_EV / BOLTZMANN_EV_PER_K) * energy.per_kelvin;

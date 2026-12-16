@@ -1,5 +1,3 @@
-import { formatNumber } from "@/lib/numbers";
-import { BOLTZMANN_EV_PER_K } from "@/model/chartTabs";
 import { carrierValidationMessage } from "@/model/explicitDpb";
 import type { FitBlocker } from "@/model/fitRequest";
 import { parameterSymbol } from "@/model/parameters";
@@ -14,26 +12,9 @@ export interface FitBadge {
   detail?: string;
 }
 
-/** A nested DPB fit's grid point, from its last iteration: its number, Δ in eV and m₂/m₁. */
-function gridPoint(
-  fit: Extract<FitState, { status: "running" }>,
-): string | null {
-  const offset = fit.lastParameters?.band_offset_k;
-  const ratio = fit.lastParameters?.mass_ratio;
-  // The core names each grid point "grid <n> <Δ> eV x <m₂/m₁>", numbered from 1.
-  const point = /^grid (\d+) /.exec(fit.lastStart ?? "")?.[1];
-  if (
-    point === undefined ||
-    typeof offset !== "number" ||
-    typeof ratio !== "number"
-  ) {
-    return null;
-  }
-  return text.gridPoint(
-    Number(point),
-    formatNumber(Number((offset * BOLTZMANN_EV_PER_K).toPrecision(2))),
-    formatNumber(Number(ratio.toPrecision(2))),
-  );
+/** A nested DPB fit's events are its far fit, grid points and refinements, not iterations. */
+function isNested(fit: Extract<FitState, { status: "running" }>): boolean {
+  return /^(far|grid|refined) /.test(fit.lastStart ?? "");
 }
 
 function atIteration(iterative: boolean, iteration: number | null) {
@@ -51,12 +32,8 @@ export function fitBadge(fit: FitState, iterative: boolean): FitBadge | null {
       return { status: "running", detail: text.queued };
     case "running": {
       const iteration = atIteration(iterative, fit.iteration);
-      const grid = gridPoint(fit);
-      if (grid !== null) {
-        return { status: "running", detail: grid };
-      }
-      // A nested fit's far fit and refinements are not grid points: no counter of events.
-      if (/^(far|refined) /.test(fit.lastStart ?? "")) {
+      // A nested fit shows no counter: its events are not iterations.
+      if (isNested(fit)) {
         return { status: "running" };
       }
       return iteration === null
