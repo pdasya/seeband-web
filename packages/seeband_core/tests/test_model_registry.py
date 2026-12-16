@@ -500,6 +500,9 @@ SPB_UNAVAILABLE = {
     "electrical_conductivity_by_band": "single_band",
     "carrier_concentration_by_band": "not_on_desktop",
 }
+# The curves derived from S, ρ and R_H that the desktop lacks: S²σ and μ_w need ρ, μ_H needs R_H.
+NEEDS_RHO_DERIVED = {"power_factor": "needs_resistivity", "weighted_mobility": "needs_resistivity"}
+NEEDS_HALL_DERIVED = {"hall_mobility": "needs_hall"}
 # By the buttons of AddGraphsWin* in seeband.py, from which curve_kinds follow.
 EXPECTED_UNAVAILABLE: dict[str, dict[str, str]] = {
     "spb_s": {
@@ -507,8 +510,10 @@ EXPECTED_UNAVAILABLE: dict[str, dict[str, str]] = {
         "electrical_conductivity": "needs_resistivity",
         "thermal_conductivity": "needs_resistivity",
         "lorenz_number": "needs_resistivity",
+        **NEEDS_RHO_DERIVED,
+        **NEEDS_HALL_DERIVED,
     },
-    "spb_s_rho": SPB_UNAVAILABLE,
+    "spb_s_rho": {**SPB_UNAVAILABLE, **NEEDS_HALL_DERIVED},
     "spb_s_rho_rh": SPB_UNAVAILABLE,
     "dpb_s": {
         "seebeck": "same_as_measured",
@@ -516,9 +521,12 @@ EXPECTED_UNAVAILABLE: dict[str, dict[str, str]] = {
         "electrical_conductivity_by_band": "needs_resistivity",
         "thermal_conductivity": "needs_resistivity",
         "lorenz_number": "needs_resistivity",
+        **NEEDS_RHO_DERIVED,
+        **NEEDS_HALL_DERIVED,
     },
-    "dpb_s_rho": {},
-    "dpb_s_rho_rh": {},
+    # μ_w of DPB comes with explicit band types only, a choice of scope.
+    "dpb_s_rho": {**NEEDS_HALL_DERIVED, "weighted_mobility": "needs_band_types"},
+    "dpb_s_rho_rh": {"weighted_mobility": "needs_band_types"},
 }
 
 

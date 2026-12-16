@@ -22,6 +22,36 @@
   opposite signs, so there is no notice for them. A flip negates the values
   but keeps the file text, and the run record says so; reading the file again
   gives the values as written.
+- TPB S + ρ (+ R_H) in the app now fits with `band_parameters_from` "nested"
+  (project owner, 2026-12-16; fit log, search line and running badge say so,
+  with no new controls): the single band of the majority type
+  first, then bands 2 and 3 placed on the DPB grids of offset × mass ratio one
+  at a time, each kept only if it lowers the χ² of S (and R_H) by 3 ln N ×
+  max(1, χ²/ν) (`nested_three_band_fit`). On the 16 TPB fits of the
+  published-data benchmark: physics score 72.5 → 84.3 (B5) and 56.9 → 78.1
+  (T11), trustworthy 2 → 7, no hard fails at bounds, the same answer from three
+  different starts on 16 of 16 samples (the joint multistart changed on 6), at
+  35–86 s per fit (each grid point under 2 s). The DPB grid search is shared
+  code now (`adaptive_grid`, `grid_valleys`, `grid_window`): 59 of 60 nested DPB
+  fits are unchanged, and a refined value that stops at a grid end within
+  rounding now counts as reaching it (PbSe:Na 73 vb_vb: m₂/m₁ = 10.0 at the
+  grid end is not determined instead of estimated). `NestedGrid` gains
+  `bands_kept`.
+- New charts in the Model fit selector, computed from the current bands and
+  parameters: power factor S²σ(T) with S²/ρ of the data (S interpolated onto the
+  ρ temperatures), Hall mobility μ_H = σ|R_H| with each band's drift mobility
+  (and its phonon and disorder parts under acPhDis), weighted mobility μ_w of each
+  parabolic band from σ_E0 beside Snyder's estimate from S and ρ, and Pisarenko
+  S(n_H) and Jonker S(σ) plots at a chosen temperature (300 K by default), where
+  only the doping changes, with a single-parabolic-band curve for comparison.
+  Mobilities take acPh, dis or acPhDis only; μ_w is not defined for a Kane band.
+  Core kinds `power_factor`, `hall_mobility`, `weighted_mobility`
+  (`derived_curves.py`) and `POST /api/doping-sweep` (`doping_sweep.py`);
+  `measured_points` adds the same quantities from the data. Every chart other
+  than S, ρ, R_H and the band diagram saves its numbers as CSV beside its image.
+  Pisarenko and Jonker sweep E_F on a grid that is logarithmic in the 0 K
+  density, so the nondegenerate and bipolar range is resolved. No existing curve
+  or fit changes; a log y axis now also makes room for measured points.
 - The band diagram (E(k)) now shows every band mass. Before, the k axis was
   sized to the heaviest band, and all masses scale with m₁, so changing m₁ left
   the picture exactly as it was (and in TPB/KPB changed only the k numbers);

@@ -658,6 +658,11 @@ export const STRINGS = {
       lorenz_number: "Lorenz number L(T)",
       bands: "Band contributions",
       carrier_concentration: "Carrier concentration by band",
+      power_factor: "Power factor S²σ(T)",
+      hall_mobility: "Hall mobility μ_H(T)",
+      weighted_mobility: "Weighted mobility μ_w(T)",
+      pisarenko: "Pisarenko S(n_H)",
+      jonker: "Jonker S(σ)",
       band_diagram: "Band diagram E(k)",
     },
     panelLabel: (index: number) => `Chart ${String(index)}`,
@@ -696,6 +701,11 @@ export const STRINGS = {
       thermalConductivityBipolar: "κ, W/(m·K)",
       lorenz: "L / (10⁻⁸ W·Ω/K²)",
       carrierConcentration: "|n|, cm⁻³",
+      powerFactor: "S²σ, µW/(cm·K²)",
+      mobility: "μ, cm²/(V·s)",
+      weightedMobility: "μ_w, cm²/(V·s)",
+      hallDensity: "n_H, cm⁻³",
+      conductivityLog: "σ, S/m",
     },
     quantityTabs: {
       seebeck: {
@@ -745,6 +755,18 @@ export const STRINGS = {
       needs_resistivity: {
         title: "Needs ρ(T)",
         text: "This curve takes the scattering, which only a fit mode with ρ finds.",
+      },
+      needs_hall: {
+        title: "Needs R_H(T)",
+        text: "This curve takes R_H and the band mass, which only a fit mode with R_H finds.",
+      },
+      kane_band: {
+        title: "Not for a Kane band",
+        text: "The weighted mobility is defined for a parabolic band.",
+      },
+      needs_band_types: {
+        title: "DPB with band types only",
+        text: "The weighted mobility is offered for the DPB with VB/CB band types, which this app uses.",
       },
       not_on_desktop: {
         title: "Not in SeeBand",
@@ -802,6 +824,54 @@ export const STRINGS = {
     // The edge of band i of three on μ: a valence band's top, a conduction band's bottom.
     compositionEdge: (band: number, kind: string, valence: boolean) =>
       `band ${band} ${valence ? "top" : "bottom"} (${kind})`,
+    // Power factor, mobilities, Pisarenko and Jonker (#7, #11 of the backlog).
+    powerFactorDescription:
+      "Chart of the power factor S²σ against temperature, of the model and of S²/ρ of the data",
+    powerFactorPoints: "S²/ρ of the data",
+    powerFactorNote:
+      "If S and ρ were measured at different T, S is interpolated onto the ρ temperatures.",
+    hallMobilityDescription:
+      "Chart of the Hall mobility σ|R_H| and each band's drift mobility against temperature",
+    hallMobilityPoints: "|R_H|/ρ of the data",
+    hallMobilityModel: "Model μ_H = σ|R_H|",
+    driftMobility: (band: string) => `${band} drift μ_d`,
+    phononMobility: (band: string) => `${band}, phonons`,
+    disorderMobility: (band: string) => `${band}, disorder`,
+    hallMobilityNote:
+      "acPh, dis and acPhDis only. With two bands of opposite type, μ_H can fall far below both μ_d, to 0 where R_H changes sign.",
+    hallMobilityMixedNote:
+      "acPh, dis and acPhDis only. Dotted: each band's phonon and disorder parts, 1/μ_d = 1/μ_ac + 1/μ_dis.",
+    weightedMobilityDescription:
+      "Chart of each band's weighted mobility against temperature, with Snyder's estimate from S and ρ",
+    weightedMobilityPoints: "Snyder from S, ρ data",
+    weightedMobilitySnyder: "Snyder from model S, ρ",
+    weightedMobilityNote:
+      "Snyder et al. 2020, for one band: minority carriers that lower |S| pull it far below μ_w, to 0 where S changes sign. Not for Kane bands.",
+    sweepTemperature: "T",
+    sweepTemperatureLabel: "T, temperature of the chart, K",
+    sweepTemperatureUnit: "K",
+    sweepTemperatureInvalid: "Enter a temperature above 0 and up to 5000 K.",
+    sweepModel: "Model, doping varied",
+    sweepSpb: (band: number) => `SPB, DOS mass of band ${String(band)}`,
+    sweepPoint: (temperature: string) => `Data at ${temperature} K`,
+    sweepOutsideFit: "This temperature is outside the fit range.",
+    sweepNoPoint: (temperature: string) =>
+      `The data do not reach ${temperature} K, so no point is drawn.`,
+    pisarenkoDescription: (temperature: string) =>
+      `Chart of S against the Hall density n_H at ${temperature} K, with only the doping changed`,
+    pisarenkoNote:
+      "n_H = 1/(e|R_H|), left out where it folds back near the bipolar crossover. Bands, masses and scattering held at the fit; only the doping changes.",
+    jonkerDescription: (temperature: string) =>
+      `Chart of S against σ on a log axis at ${temperature} K, with only the doping changed`,
+    jonkerNote:
+      "Bands, masses and scattering held at the fit; only the doping changes.",
+    mobilityScattering: {
+      title: "acPh, dis or acPhDis only",
+      text: "Mobilities are drawn for acoustic phonons, alloy disorder or their mix.",
+    },
+    saveData: (name: string) => `Save the data of ${name}`,
+    saveDataHint: "Save data (CSV)",
+    dataSeries: "Series",
     model: "Model",
     measurements: "Measurements",
     measurementsDemo: "Measurements (demo)",
@@ -848,6 +918,14 @@ export const STRINGS = {
       provenance: (algorithm: string) => `Fitting method: ${algorithm}`,
       bandsFromGrid: (points: number, kept: boolean, symbols: string) =>
         `Band 2 chosen on a grid of ${String(points)} offsets and mass ratios by the χ² of ${symbols}; ${kept ? "kept" : "not needed"}`,
+      bandsFromGrids: (
+        points: number,
+        searched: readonly [number, number],
+        kept: readonly number[],
+        settled: boolean,
+        symbols: string,
+      ) =>
+        `Bands ${String(searched[0])} and ${String(searched[1])} placed one at a time on grids of ${String(points)} offsets and mass ratios by the χ² of ${symbols}; kept: ${kept.length === 0 ? "none" : kept.join(", ")}${settled ? "" : "; places not settled"}`,
       bandsFromSeebeck: (names: string) =>
         `Two steps: ${names === "" ? "band parameters" : names} from S alone, assuming every band scatters alike (ionized impurities and held weights: as started or held), then the other parameters with those held`,
     },
@@ -1066,6 +1144,10 @@ export const STRINGS = {
     stop: "Stop",
     queued: "waiting in the queue",
     atIteration: (iteration: number) => `iteration ${String(iteration)}`,
+    // A nested fit's event: a grid point, a refinement, or the one-band fit.
+    gridPoint: (point: string) => `grid ${point}`,
+    gridRefining: "refining",
+    gridOneBand: "one band",
     stoppedAt: (iteration: number) => `at iteration ${String(iteration)}`,
     trend: {
       label: (stage: string) => `χ² by iteration, log scale; now ${stage}`,
@@ -1693,10 +1775,24 @@ export const STRINGS = {
       search: "Search",
       searchGrid: (points: number, refined: number, elapsed: string) =>
         `Grid of ${String(points)} band 2 layouts, ${String(refined)} best refined, ${elapsed} s`,
+      searchGrids: (points: number, refined: number, elapsed: string) =>
+        `Grids of ${String(points)} band layouts, ${String(refined)} best refined, ${elapsed} s`,
       noneGrid: (kept: boolean) =>
         kept
           ? "Other band 2 layouts with a χ² as good are the ± range of Δ and m₂/m₁."
           : "Band 2 is not needed, so no layout of it is reported.",
+      noneGrids: (
+        searched: readonly [number, number],
+        kept: readonly number[],
+        settled: boolean,
+      ) =>
+        !settled
+          ? `Bands ${String(searched[0])} and ${String(searched[1])} moved each other between grids, so no layout of them is reported.`
+          : kept.length === 2
+            ? "Other layouts with a χ² as good are the ± ranges of Δ and mᵢ/m₁."
+            : kept.length === 1
+              ? `Other band ${String(kept[0])} layouts with a χ² as good are the ± range of its Δ and mass ratio.`
+              : `Bands ${String(searched[0])} and ${String(searched[1])} are not needed, so no layout of them is reported.`,
       searchText: (
         refined: number,
         requested: number,
@@ -1744,6 +1840,24 @@ export const STRINGS = {
       nestedChosen: (symbols: string) => `Chosen by χ² of ${symbols}`,
       nestedKept: "Band 2 lowers χ² enough to be kept",
       nestedNotNeeded: "Band 2 not needed: it does not lower χ² enough",
+      nestedFarBoth: (searched: readonly [number, number]) =>
+        `Bands ${String(searched[0])} and ${String(searched[1])} far away`,
+      nestedGrids: (points: number) =>
+        `Grids of ${String(points)} band layouts`,
+      nestedGridsText:
+        "One band at a time: its Δ and mᵢ/m₁ held at each point, the rest fitted from S, then from all data",
+      nestedRefinedBoth: "Δ and mᵢ/m₁ free between grid neighbours",
+      nestedKeptBands: (
+        searched: readonly [number, number],
+        kept: readonly number[],
+      ) =>
+        kept.length === 2
+          ? `Bands ${String(searched[0])} and ${String(searched[1])} lower χ² enough to be kept`
+          : kept.length === 1
+            ? `Band ${String(kept[0])} kept; band ${String(searched.find((band) => band !== kept[0]) ?? searched[1])} not needed`
+            : `Bands ${String(searched[0])} and ${String(searched[1])} not needed: one band is enough`,
+      nestedUnsettled: (searched: readonly [number, number]) =>
+        `Bands ${String(searched[0])} and ${String(searched[1])} kept, but they moved each other between grids: their places are not settled`,
       finds: (symbols: string) => `Finds ${symbols}`,
       joint: (symbols: string) => `Fit to ${symbols} together`,
       search: (starts: number) =>

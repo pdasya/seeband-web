@@ -42,6 +42,8 @@ _SPB_FIT_CURVES: tuple[CurveKind, ...] = (
     "electrical_conductivity",
     "thermal_conductivity",
     "lorenz_number",
+    "power_factor",
+    "weighted_mobility",
 )
 _DPB_FIT_CURVES: tuple[CurveKind, ...] = (
     "measured",
@@ -53,14 +55,15 @@ _DPB_FIT_CURVES: tuple[CurveKind, ...] = (
     "thermal_conductivity",
     "carrier_concentration_by_band",
     "lorenz_number",
+    "power_factor",
 )
 CURVE_KINDS: dict[str, tuple[CurveKind, ...]] = {
     "spb_s": ("measured", "chemical_potential"),
     "spb_s_rho": _SPB_FIT_CURVES,
-    "spb_s_rho_rh": _SPB_FIT_CURVES,
+    "spb_s_rho_rh": (*_SPB_FIT_CURVES, "hall_mobility"),
     "dpb_s": ("measured", "seebeck_by_band", "chemical_potential", "carrier_concentration_by_band"),
     "dpb_s_rho": _DPB_FIT_CURVES,
-    "dpb_s_rho_rh": _DPB_FIT_CURVES,
+    "dpb_s_rho_rh": (*_DPB_FIT_CURVES, "hall_mobility"),
 }
 _Unavailable = tuple[tuple[CurveKind, str], ...]
 _NEEDS_RESISTIVITY: _Unavailable = (
@@ -68,7 +71,15 @@ _NEEDS_RESISTIVITY: _Unavailable = (
     ("thermal_conductivity", "needs_resistivity"),
     # L = κ_e/(σT) needs both, and for two bands their weights, which only ρ gives.
     ("lorenz_number", "needs_resistivity"),
+    # S²σ and σ_E0 take the amplitude A that only ρ gives.
+    ("power_factor", "needs_resistivity"),
+    ("weighted_mobility", "needs_resistivity"),
 )
+# μ_w is offered for the explicit DPB (`explicit_dpb_description`), which the app always uses; the
+# legacy parameterization is left out by choice of scope, not because σ_E0 is unknown there.
+_NEEDS_BAND_TYPES: _Unavailable = (("weighted_mobility", "needs_band_types"),)
+# μ_H = σ|R_H| and the drift mobilities σᵢ/(e|nᵢ|) take R_H, and nᵢ the mass that only R_H sets.
+_NEEDS_HALL: _Unavailable = (("hall_mobility", "needs_hall"),)
 _SPB_UNAVAILABLE: _Unavailable = (
     ("seebeck", "same_as_measured"),
     ("seebeck_by_band", "single_band"),
@@ -77,16 +88,17 @@ _SPB_UNAVAILABLE: _Unavailable = (
 )
 # Why a mode lacks a kind of curve, as a code that a client shows through i18n.
 UNAVAILABLE_CURVES: dict[str, _Unavailable] = {
-    "spb_s": (*_SPB_UNAVAILABLE, *_NEEDS_RESISTIVITY),
-    "spb_s_rho": _SPB_UNAVAILABLE,
+    "spb_s": (*_SPB_UNAVAILABLE, *_NEEDS_RESISTIVITY, *_NEEDS_HALL),
+    "spb_s_rho": (*_SPB_UNAVAILABLE, *_NEEDS_HALL),
     "spb_s_rho_rh": _SPB_UNAVAILABLE,
     "dpb_s": (
         ("seebeck", "same_as_measured"),
         *_NEEDS_RESISTIVITY,
         ("electrical_conductivity_by_band", "needs_resistivity"),
+        *_NEEDS_HALL,
     ),
-    "dpb_s_rho": (),
-    "dpb_s_rho_rh": (),
+    "dpb_s_rho": (*_NEEDS_HALL, *_NEEDS_BAND_TYPES),
+    "dpb_s_rho_rh": _NEEDS_BAND_TYPES,
 }
 # The parameters of the solver runs, which `band_models` passes in this order.
 SPB_SCATTERING = ("A", "C", "F")
@@ -434,6 +446,12 @@ def explicit_dpb_description(fermi_energy: bool = False) -> ModelDescription:
                     ),
                     band_2_edge="band_offset_k",
                     relative_curve_kinds=(),
+                    # Band types known, so σ_E0 and μ_w of each band are too, with ρ.
+                    curve_kinds=mode.curve_kinds
+                    + (("weighted_mobility",) if "resistivity" in mode.quantities else ()),
+                    unavailable_curves=tuple(
+                        u for u in mode.unavailable_curves if u.reason != "needs_band_types"
+                    ),
                     known_issues=tuple(
                         i
                         for i in mode.known_issues

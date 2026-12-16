@@ -155,7 +155,15 @@ export type ChartTab =
   | "lorenz_number"
   | "bands"
   | "carrier_concentration"
+  | "power_factor"
+  | "hall_mobility"
+  | "weighted_mobility"
+  | "pisarenko"
+  | "jonker"
   | "band_diagram";
+
+/** The temperature of the Pisarenko and Jonker charts at first, in K. */
+export const INITIAL_SWEEP_TEMPERATURE_K = 300;
 
 /** What the four charts show at first: the measured quantities, and the bands. */
 export const INITIAL_CHART_PANELS: readonly ChartTab[] = [
@@ -394,6 +402,8 @@ export interface SessionState {
   interpolation: InterpolationState;
   /** What each of the four charts shows. */
   chartPanels: readonly ChartTab[];
+  /** The temperature of the Pisarenko and Jonker charts, in K. */
+  sweepTemperatureK: number;
   guessPending: boolean;
   /**
    * The Hall sign conflict of the last estimate that ended, for the S and the R_H file it saw (R_H
@@ -440,6 +450,7 @@ export interface SessionState {
   runs: readonly FitRun[];
 
   setChartPanel: (index: number, tab: ChartTab) => void;
+  setSweepTemperature: (temperatureK: number) => void;
   /**
    * Keeps the current model's settings, and takes up these for the new one. With the fit modes it
    * goes from and to, it takes along the parameters both have, as `chooseFitMode` does.
@@ -796,6 +807,7 @@ export const createSessionStore = () =>
       otherSource: null,
       interpolation: INITIAL_INTERPOLATION,
       chartPanels: INITIAL_CHART_PANELS,
+      sweepTemperatureK: INITIAL_SWEEP_TEMPERATURE_K,
       guessPending: false,
       guess: null,
       hallSignConflict: null,
@@ -954,6 +966,9 @@ export const createSessionStore = () =>
             fit: withoutOldResult(state.fit),
           };
         });
+      },
+      setSweepTemperature: (temperatureK) => {
+        set({ sweepTemperatureK: temperatureK });
       },
       setChartPanel: (index, tab) => {
         set((state) => ({

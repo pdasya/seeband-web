@@ -57,12 +57,13 @@ TOTAL_S = {"seebeck": ["seebeck_v_per_k"]}
 S = ["seebeck_v_per_k"]
 RHO = [*S, "resistivity_ohm_m"]
 HALL = [*RHO, "hall_m3_per_c"]
+PF = {"power_factor": ["power_factor_w_per_m_k2"]}
 
 # Written by hand from the desktop's AddGraphsWin* windows, in docs/curve-availability.md.
 OFFERED: dict[str, dict[str, list[str]]] = {
     "spb_s": {"measured": S, **MU},
-    "spb_s_rho": {"measured": RHO, **MU, **SIGMA, **KAPPA, **L_ONE},
-    "spb_s_rho_rh": {"measured": HALL, **MU, **SIGMA, **KAPPA, **L_ONE},
+    "spb_s_rho": {"measured": RHO, **MU, **SIGMA, **KAPPA, **L_ONE, **PF},
+    "spb_s_rho_rh": {"measured": HALL, **MU, **SIGMA, **KAPPA, **L_ONE, **PF},
     "dpb_s": {
         "measured": S,
         "seebeck_by_band": BY_BAND_COLUMNS["seebeck_by_band"],
@@ -77,6 +78,7 @@ OFFERED: dict[str, dict[str, list[str]]] = {
         **SIGMA,
         **KAPPA_TWO,
         **L_TWO,
+        **PF,
     },
     "dpb_s_rho_rh": {
         "measured": HALL,
@@ -86,6 +88,7 @@ OFFERED: dict[str, dict[str, list[str]]] = {
         **SIGMA,
         **KAPPA_TWO,
         **L_TWO,
+        **PF,
     },
 }
 REFUSED: dict[str, dict[str, str]] = {
@@ -97,12 +100,16 @@ REFUSED: dict[str, dict[str, str]] = {
         "thermal_conductivity": "needs_resistivity",
         "carrier_concentration_by_band": "not_on_desktop",
         "lorenz_number": "needs_resistivity",
+        "power_factor": "needs_resistivity",
+        "weighted_mobility": "needs_resistivity",
+        "hall_mobility": "needs_hall",
     },
     "spb_s_rho": {
         "seebeck": "same_as_measured",
         "seebeck_by_band": "single_band",
         "electrical_conductivity_by_band": "single_band",
         "carrier_concentration_by_band": "not_on_desktop",
+        "hall_mobility": "needs_hall",
     },
     "spb_s_rho_rh": {
         "seebeck": "same_as_measured",
@@ -116,9 +123,22 @@ REFUSED: dict[str, dict[str, str]] = {
         "electrical_conductivity_by_band": "needs_resistivity",
         "thermal_conductivity": "needs_resistivity",
         "lorenz_number": "needs_resistivity",
+        "power_factor": "needs_resistivity",
+        "weighted_mobility": "needs_resistivity",
+        "hall_mobility": "needs_hall",
     },
-    "dpb_s_rho": {},
-    "dpb_s_rho_rh": {},
+    # σ_E0 of each band needs its type, which only the explicit DPB states.
+    "dpb_s_rho": {"hall_mobility": "needs_hall", "weighted_mobility": "needs_band_types"},
+    "dpb_s_rho_rh": {"weighted_mobility": "needs_band_types"},
+}
+# Offered, but only for one energy exponent τ ∝ ε^(-1/2): ionized impurities fail the calculation.
+MOBILITY: dict[str, tuple[str, ...]] = {
+    "spb_s": (),
+    "spb_s_rho": ("weighted_mobility",),
+    "spb_s_rho_rh": ("weighted_mobility", "hall_mobility"),
+    "dpb_s": (),
+    "dpb_s_rho": (),
+    "dpb_s_rho_rh": ("hall_mobility",),
 }
 SCATTERING: dict[str, tuple[str | None, ...]] = {
     "spb_s": (None,),
@@ -179,8 +199,10 @@ def modes(client: TestClient) -> dict[str, dict[str, Any]]:
 
 def test_the_matrix_covers_every_cell() -> None:
     for fit_mode_id in OFFERED:
-        assert set(OFFERED[fit_mode_id]) | set(REFUSED[fit_mode_id]) == set(ALL_CURVE_KINDS)
-        assert not set(OFFERED[fit_mode_id]) & set(REFUSED[fit_mode_id])
+        offered = set(OFFERED[fit_mode_id]) | set(MOBILITY[fit_mode_id])
+        assert offered | set(REFUSED[fit_mode_id]) == set(ALL_CURVE_KINDS)
+        assert not offered & set(REFUSED[fit_mode_id])
+        assert not set(OFFERED[fit_mode_id]) & set(MOBILITY[fit_mode_id])
 
 
 @pytest.mark.parametrize(("fit_mode_id", "scattering", "kind"), OFFERED_CELLS)
@@ -199,6 +221,34 @@ def test_offered_curve_equals_the_core(
     for name, values in expected.curves.items():
         assert body["curves"][name] == values.tolist()
     assert body["known_issues"] == list(expected.known_issues)
+
+
+MOBILITY_CELLS = [
+    (fit_mode_id, scattering, kind)
+    for fit_mode_id, kinds in MOBILITY.items()
+    for scattering in SCATTERING[fit_mode_id]
+    for kind in kinds
+]
+
+
+@pytest.mark.parametrize(("fit_mode_id", "scattering", "kind"), MOBILITY_CELLS)
+def test_mobility_equals_the_core_or_fails_for_ionized(
+    client: TestClient, fit_mode_id: str, scattering: str | None, kind: str
+) -> None:
+    response = client.post("/api/calc", json=_body(fit_mode_id, scattering, kind))
+
+    if scattering == "ionized":
+        assert response.status_code == 422
+        assert response.json()["code"] == "calculation_failed"
+        return
+    expected = registry.get(_model_id(fit_mode_id)).calculate(
+        CurveRequest(fit_mode_id, _defaults(fit_mode_id), 100, 800, 8, scattering, kind)  # type: ignore[arg-type]
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert list(body["curves"]) == list(expected.curves)
+    for name, values in expected.curves.items():
+        assert body["curves"][name] == values.tolist()
 
 
 @pytest.mark.parametrize(("fit_mode_id", "scattering", "kind"), REFUSED_CELLS)
@@ -225,7 +275,7 @@ def test_models_list_the_same_matrix(modes: dict[str, dict[str, Any]], fit_mode_
 
     assert {kind for kind, curve in curves.items() if curve["available"]} == set(
         OFFERED[fit_mode_id]
-    )
+    ) | set(MOBILITY[fit_mode_id])
     assert {
         kind: curve["reason"] for kind, curve in curves.items() if not curve["available"]
     } == REFUSED[fit_mode_id]

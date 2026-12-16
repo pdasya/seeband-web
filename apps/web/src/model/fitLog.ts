@@ -4,6 +4,7 @@ import { parameterSymbol, visibleParameters } from "@/model/parameters";
 import type { FitModeDescription } from "@/model/selection";
 import type { FitState, NetRange } from "@/session/store";
 import { engineReport } from "@/model/engineSummary";
+import { searchedBands } from "@/model/nestedBands";
 import { STRINGS } from "@/strings";
 
 const { results: text, data: dataText } = STRINGS;
@@ -132,21 +133,35 @@ export function fitLog(
               ?.symbol ?? quantity,
         )
         .join(", ");
+      // TPB places bands 2 and 3 one at a time on the same grids.
+      const three = (grid.bands ?? 2) === 3;
+      const searched = searchedBands(grid);
       return [
         start,
-        { title: log.nestedFar, text: log.nestedFarText },
-        { title: log.nestedGrid(grid.points), text: log.nestedGridText },
+        {
+          title: three ? log.nestedFarBoth(searched) : log.nestedFar,
+          text: log.nestedFarText,
+        },
+        three
+          ? { title: log.nestedGrids(grid.points), text: log.nestedGridsText }
+          : { title: log.nestedGrid(grid.points), text: log.nestedGridText },
         ...(grid.refined > 0
           ? [
               {
                 title: log.nestedRefined(grid.refined),
-                text: log.nestedRefinedText,
+                text: three ? log.nestedRefinedBoth : log.nestedRefinedText,
               },
             ]
           : []),
         {
           title: log.nestedChosen(chosenBy),
-          text: grid.band_2_kept ? log.nestedKept : log.nestedNotNeeded,
+          text: three
+            ? grid.settled === false
+              ? log.nestedUnsettled(searched)
+              : log.nestedKeptBands(searched, grid.bands_kept ?? [])
+            : grid.band_2_kept
+              ? log.nestedKept
+              : log.nestedNotNeeded,
         },
         endOf(mode, fit, iterations),
       ];

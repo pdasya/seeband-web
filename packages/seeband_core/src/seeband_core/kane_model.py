@@ -24,7 +24,13 @@ from math import isfinite
 
 import numpy as np
 
-from seeband_core import diagram_window, fit_warnings, kane_band, parameter_meanings
+from seeband_core import (
+    derived_curves,
+    diagram_window,
+    fit_warnings,
+    kane_band,
+    parameter_meanings,
+)
 from seeband_core import math_module as mm
 from seeband_core.band_models import (
     LORENZ_CURVE,
@@ -32,6 +38,7 @@ from seeband_core.band_models import (
     THERMAL_SOMMERFELD_CURVE,
     lorenz_limit_curves,
 )
+from seeband_core.derived_curves import DERIVED_KINDS
 from seeband_core.engine_fit import ALGORITHM as ENGINE_ALGORITHM
 from seeband_core.engine_fit import CallbackFailed, EngineFit, check_engine_options
 from seeband_core.fit_engine import OutsideDomain
@@ -120,6 +127,7 @@ _NEEDS_RESISTIVITY: tuple[UnavailableCurve, ...] = (
     UnavailableCurve("electrical_conductivity", "needs_resistivity"),
     UnavailableCurve("thermal_conductivity", "needs_resistivity"),
     UnavailableCurve("lorenz_number", "needs_resistivity"),
+    UnavailableCurve("power_factor", "needs_resistivity"),
 )
 _MEANINGS = {
     "band_mass": "band-edge density-of-states mass; the sign sets the carrier type",
@@ -233,8 +241,17 @@ def describe_kane_band() -> ModelDescription:
                 parameters=_parameters(spb.fit_mode(spb_id)),
                 scattering=SCATTERING,
                 default_scattering="acPh",
-                curve_kinds=_S_ONLY_KINDS if only_s else _FIT_KINDS,
-                unavailable_curves=_SINGLE_BAND + (_NEEDS_RESISTIVITY if only_s else ()),
+                curve_kinds=(_S_ONLY_KINDS if only_s else (*_FIT_KINDS, "power_factor"))
+                + (("hall_mobility",) if "hall" in quantities else ()),
+                unavailable_curves=_SINGLE_BAND
+                + (_NEEDS_RESISTIVITY if only_s else ())
+                # σ_E0 and μ_w are defined for a parabolic band, not a Kane band.
+                + (UnavailableCurve("weighted_mobility", "kane_band"),)
+                + (
+                    ()
+                    if "hall" in quantities
+                    else (UnavailableCurve("hall_mobility", "needs_hall"),)
+                ),
                 known_issues=issues + fit_warnings.declared((mode_id,), quantities, True),
             )
         )
@@ -265,6 +282,8 @@ class SkbModel:
         return fit_mode
 
     def calculate(self, request: CurveRequest) -> CurveResult:
+        if request.kind in DERIVED_KINDS:
+            return derived_curves.calculate(self, request)
         fit_mode = self._mode(request.fit_mode, request.scattering)
         if request.kind not in fit_mode.curve_kinds:
             raise ValueError(f"Fit mode {fit_mode.id} has no curve {request.kind}")

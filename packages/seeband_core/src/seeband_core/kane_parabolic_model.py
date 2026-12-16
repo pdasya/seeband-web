@@ -31,6 +31,7 @@ from math import isfinite
 import numpy as np
 
 from seeband_core import (
+    derived_curves,
     diagram_window,
     fit_warnings,
     grain_boundary,
@@ -50,6 +51,7 @@ from seeband_core.band_composition import (
     lone_band_starts,
     potential_key,
 )
+from seeband_core.derived_curves import DERIVED_KINDS
 from seeband_core.engine_fit import ALGORITHM as ENGINE_ALGORITHM
 from seeband_core.engine_fit import CallbackFailed, EngineFit, check_engine_options
 from seeband_core.fit_engine import OutsideDomain
@@ -120,6 +122,8 @@ _ALL_KINDS: tuple[CurveKind, ...] = (
     "thermal_conductivity",
     "carrier_concentration_by_band",
     "lorenz_number",
+    "power_factor",
+    "weighted_mobility",
 )
 _S_ONLY_KINDS: tuple[CurveKind, ...] = (
     "measured",
@@ -307,7 +311,8 @@ def describe_kane_parabolic() -> ModelDescription:
                     () if only_s else grain_boundary.parameter_overrides(("acPhGB",))
                 ),
                 default_scattering="acPh",
-                curve_kinds=_S_ONLY_KINDS if only_s else _ALL_KINDS,
+                curve_kinds=(_S_ONLY_KINDS if only_s else _ALL_KINDS)
+                + (("hall_mobility",) if "hall" in observed else ()),
                 known_issues=issues + fit_warnings.declared((mode_id,), observed, False),
                 unavailable_curves=(
                     (
@@ -316,9 +321,14 @@ def describe_kane_parabolic() -> ModelDescription:
                         UnavailableCurve("thermal_conductivity", "needs_resistivity"),
                         UnavailableCurve("lorenz_number", "needs_resistivity"),
                         UnavailableCurve("electrical_conductivity_by_band", "needs_resistivity"),
+                        UnavailableCurve("power_factor", "needs_resistivity"),
+                        UnavailableCurve("weighted_mobility", "needs_resistivity"),
                     )
                     if only_s
                     else ()
+                )
+                + (
+                    () if "hall" in observed else (UnavailableCurve("hall_mobility", "needs_hall"),)
                 ),
                 relative_curve_kinds=()
                 if "hall" in observed
@@ -432,6 +442,8 @@ class KaneParabolicModel:
         return fit_mode, scattering
 
     def calculate(self, request: CurveRequest) -> CurveResult:
+        if request.kind in DERIVED_KINDS:
+            return derived_curves.calculate(self, request)
         fit_mode, scattering = self._mode(request.fit_mode, request.scattering)
         if request.kind not in fit_mode.curve_kinds:
             raise ValueError(f"Fit mode {fit_mode.id} has no curve {request.kind}")

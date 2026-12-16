@@ -37,7 +37,13 @@ from math import isfinite
 
 import numpy as np
 
-from seeband_core import diagram_window, fit_warnings, grain_boundary, parameter_meanings
+from seeband_core import (
+    derived_curves,
+    diagram_window,
+    fit_warnings,
+    grain_boundary,
+    parameter_meanings,
+)
 from seeband_core import math_module as mm
 from seeband_core.band_composition import (
     DISTANT_BAND_PUSH,
@@ -58,6 +64,7 @@ from seeband_core.band_models import (
     THERMAL_BIPOLAR_CURVE,
     lorenz_limit_curves,
 )
+from seeband_core.derived_curves import DERIVED_KINDS
 from seeband_core.engine_fit import ALGORITHM as ENGINE_ALGORITHM
 from seeband_core.engine_fit import CallbackFailed, EngineFit, check_engine_options
 from seeband_core.fit_engine import OutsideDomain
@@ -126,6 +133,8 @@ _ALL_KINDS: tuple[CurveKind, ...] = (
     "thermal_conductivity",
     "carrier_concentration_by_band",
     "lorenz_number",
+    "power_factor",
+    "weighted_mobility",
 )
 _S_ONLY_KINDS: tuple[CurveKind, ...] = (
     "measured",
@@ -323,7 +332,9 @@ def describe_three_bands() -> ModelDescription:
     issues = (_near_coincident_issue(tuple(quantities)), _in_gap_issue(tuple(quantities)))
     for mode_id, observed in quantities.items():
         only_s = mode_id == "tpb_s"
-        kinds = _S_ONLY_KINDS if only_s else _ALL_KINDS
+        kinds = (_S_ONLY_KINDS if only_s else _ALL_KINDS) + (
+            ("hall_mobility",) if "hall" in observed else ()
+        )
         unavailable = (
             (
                 UnavailableCurve("seebeck", "same_as_measured"),
@@ -331,10 +342,12 @@ def describe_three_bands() -> ModelDescription:
                 UnavailableCurve("thermal_conductivity", "needs_resistivity"),
                 UnavailableCurve("lorenz_number", "needs_resistivity"),
                 UnavailableCurve("electrical_conductivity_by_band", "needs_resistivity"),
+                UnavailableCurve("power_factor", "needs_resistivity"),
+                UnavailableCurve("weighted_mobility", "needs_resistivity"),
             )
             if only_s
             else ()
-        )
+        ) + (() if "hall" in observed else (UnavailableCurve("hall_mobility", "needs_hall"),))
         mode = FitMode(
             id=mode_id,
             quantities=observed,
@@ -439,6 +452,8 @@ class ThreeBandModel:
         return fit_mode, scattering
 
     def calculate(self, request: CurveRequest) -> CurveResult:
+        if request.kind in DERIVED_KINDS:
+            return derived_curves.calculate(self, request)
         fit_mode, scattering = self._mode(request.fit_mode, request.scattering)
         if request.kind not in fit_mode.curve_kinds:
             raise ValueError(f"Fit mode {fit_mode.id} has no curve {request.kind}")
@@ -513,11 +528,15 @@ class ThreeBandModel:
     def fit(self, request: FitRequest, on_iteration: IterationCallback | None = None) -> FitResult:
         """One fit on fit-engine-v1; `on_iteration` hears of iterations as `EngineFit.run` says.
         `band_parameters_from` "seebeck" fits S + ρ (+ R_H) in two steps
-        (`two_step_fit.fit_in_two_steps`)."""
+        (`two_step_fit.fit_in_two_steps`), and "nested" places bands 2 and 3 on grids
+        (`nested_three_band_fit`)."""
         if request.band_parameters_from == "nested":
-            from seeband_core.nested_band_fit import NESTED_REFUSAL
+            from seeband_core.nested_three_band_fit import fit_nested_three_bands
 
-            raise ValueError(NESTED_REFUSAL)
+            fit_mode, _ = self._mode(request.fit_mode, request.scattering)
+            return fit_nested_three_bands(
+                request, fit_mode.id, lambda step: self.fit(step), on_iteration
+            )
         if request.band_parameters_from == "seebeck":
             from seeband_core import two_step_fit
 

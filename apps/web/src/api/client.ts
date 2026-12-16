@@ -15,6 +15,8 @@ export type ModelsResponse =
 export type CalcRequest = Schemas["CalcRequest"];
 export type CalcResponse = Schemas["CalcResponse"];
 export type BandDiagramRequest = Schemas["BandDiagramRequest"];
+export type DopingSweepRequest = Schemas["DopingSweepRequest"];
+export type DopingSweepResponse = Schemas["DopingSweepResponse"];
 export type BandDiagramResponse = Schemas["BandDiagramResponse"];
 export type ParseRequest = Schemas["ParseRequest"];
 export type ParseResponse = Schemas["ParseResponse"];
@@ -108,6 +110,15 @@ export class ApiClient {
     return this.request<BandDiagramResponse>(
       "POST",
       "/api/band-diagram",
+      body,
+      signal,
+    );
+  }
+
+  postDopingSweep(body: DopingSweepRequest, signal?: AbortSignal) {
+    return this.request<DopingSweepResponse>(
+      "POST",
+      "/api/doping-sweep",
       body,
       signal,
     );

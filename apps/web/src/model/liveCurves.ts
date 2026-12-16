@@ -4,7 +4,11 @@ import {
   hasValidValleys,
   twoBandDegeneracy,
 } from "@/model/composition";
-import type { BandDiagramRequest, CalcRequest } from "@/api/client";
+import type {
+  BandDiagramRequest,
+  CalcRequest,
+  DopingSweepRequest,
+} from "@/api/client";
 import { parameterValues } from "@/model/parameters";
 import { fitModeOf, type ModelDescription } from "@/model/selection";
 import {
@@ -209,6 +213,60 @@ export function bandDiagramScope(request: BandDiagramRequest): string {
   ]);
 }
 
+/** What only a curve request takes, which a sweep leaves out. */
+const CALC_ONLY = [
+  "min_temperature_k",
+  "max_temperature_k",
+  "points",
+  "extrapolated",
+  "kind",
+  "rmse_points",
+] as const;
+type CalcOnlyKey = (typeof CALC_ONLY)[number];
+const CALC_ONLY_KEYS: ReadonlySet<string> = new Set(CALC_ONLY);
+
+/**
+ * S, σ and n_H against the doping at one temperature, for Pisarenko and Jonker plots, with every
+ * loaded point of the data, so that the sample's own point at that temperature can be read off,
+ * fit range or not. Null with no mode, as for the curves.
+ */
+export function dopingSweepRequest(
+  state: RequestState,
+  models: readonly ModelDescription[] | undefined,
+  temperatureK: number,
+): DopingSweepRequest | null {
+  const request = calcRequest(state, models);
+  if (request === null) return null;
+  const measurements: NonNullable<DopingSweepRequest["measurements"]> = {};
+  for (const quantity of ["seebeck", "resistivity", "hall"] as const) {
+    const data = fitData(state, quantity);
+    const points = data === null ? [] : usablePoints(data, 0, Infinity);
+    if (points.length > 0) {
+      measurements[quantity] = {
+        temperature_k: points.map(({ temperature }) => temperature),
+        values: points.map(({ value }) => value),
+      };
+    }
+  }
+  // The model and its values alone: the sweep takes no range, grid or chart kind.
+  const model = Object.fromEntries(
+    Object.entries(request).filter(([key]) => !CALC_ONLY_KEYS.has(key)),
+  ) as Omit<typeof request, CalcOnlyKey>;
+  return { ...model, temperature_k: temperatureK, measurements };
+}
+
+/** As `requestScope`, for a sweep. */
+export function dopingSweepScope(request: DopingSweepRequest): string {
+  return JSON.stringify([
+    request.model,
+    request.fit_mode,
+    request.scattering,
+    "doping_sweep",
+    request.temperature_k,
+    ...Object.values(explicitDpbInputsFromRequest(request)),
+  ]);
+}
+
 /** Other curves of the same values. These take no measurements, and need no data. */
 export function derivedRequest(
   state: RequestState,
@@ -280,7 +338,7 @@ export function rmseGaps(
 }
 
 function explicitDpbInputsFromRequest(
-  request: CalcRequest | BandDiagramRequest,
+  request: CalcRequest | BandDiagramRequest | DopingSweepRequest,
 ) {
   if (request.parameterization === "explicit_fermi_v1")
     return {
