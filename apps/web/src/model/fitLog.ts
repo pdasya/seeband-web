@@ -154,7 +154,9 @@ export function fitLog(
         {
           title: log.nestedChosen(chosenBy),
           text: three
-            ? log.nestedKeptBands(grid.bands_kept ?? [])
+            ? grid.settled === false
+              ? log.nestedUnsettled
+              : log.nestedKeptBands(grid.bands_kept ?? [])
             : grid.band_2_kept
               ? log.nestedKept
               : log.nestedNotNeeded,

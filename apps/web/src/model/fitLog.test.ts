@@ -282,7 +282,7 @@ test("a nested DPB fit logs the far band, the grid, the refined minima and the c
 });
 
 test("a nested TPB fit logs both far bands, the grids and which bands it kept", () => {
-  const nested = (kept: number[]) =>
+  const nested = (kept: number[], settled = true) =>
     done({
       algorithm: "fit-engine-v1",
       iterations: null,
@@ -296,6 +296,7 @@ test("a nested TPB fit logs both far bands, the grids and which bands it kept", 
             band_2_kept: kept.length > 0,
             bands_kept: kept,
             bands: 3,
+            settled,
             chi2_far: 1200,
             chi2_chosen: 570,
             chi2_threshold: 250,
@@ -316,6 +317,15 @@ test("a nested TPB fit logs both far bands, the grids and which bands it kept", 
   expect(one[4]?.text).toBe("Band 3 kept; band 2 not needed");
   const both = fitLog(modeOf("dpb_s_rho_rh"), "acPh", nested([2, 3]), null);
   expect(both[4]?.text).toBe("Bands 2 and 3 lower χ² enough to be kept");
+  const moved = fitLog(
+    modeOf("dpb_s_rho_rh"),
+    "acPh",
+    nested([2, 3], false),
+    null,
+  );
+  expect(moved[4]?.text).toBe(
+    "Bands 2 and 3 kept, but they moved each other between grids: their places are not settled",
+  );
   const none = fitLog(modeOf("dpb_s_rho_rh"), "acPh", nested([]), null);
   expect(none[4]?.text).toBe("Bands 2 and 3 not needed: one band is enough");
 });

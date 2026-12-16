@@ -19528,6 +19528,11 @@
             "type": "integer",
             "title": "Bands",
             "default": 2
+          },
+          "settled": {
+            "type": "boolean",
+            "title": "Settled",
+            "default": true
           }
         },
         "type": "object",

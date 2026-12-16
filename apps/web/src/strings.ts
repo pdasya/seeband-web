@@ -1766,6 +1766,8 @@ export const STRINGS = {
           : kept.length === 1
             ? `Band ${String(kept[0])} kept; band ${String(5 - (kept[0] ?? 0))} not needed`
             : "Bands 2 and 3 not needed: one band is enough",
+      nestedUnsettled:
+        "Bands 2 and 3 kept, but they moved each other between grids: their places are not settled",
       finds: (symbols: string) => `Finds ${symbols}`,
       joint: (symbols: string) => `Fit to ${symbols} together`,
       search: (starts: number) =>

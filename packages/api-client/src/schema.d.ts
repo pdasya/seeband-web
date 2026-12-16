@@ -2158,6 +2158,11 @@ export interface components {
              * @default 2
              */
             bands?: number;
+            /**
+             * Settled
+             * @default true
+             */
+            settled?: boolean;
         };
         /**
          * NetRange
