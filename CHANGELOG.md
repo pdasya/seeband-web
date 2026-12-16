@@ -35,6 +35,13 @@
   point within rounding is bounded by its neighbours. The 52 KPB benchmark fits
   are unchanged by these. Two-band texts write KPB's offset as E₂ − E₁, and the
   export no longer lists grid-chosen offsets and ratios as taken from S alone.
+- Conventions adds "Typical values": the usual ranges of band masses, mass
+  ratio, valley count, carrier density, gap, offset, A, F, bᵢ, rᵢ and $E_K$,
+  with what a value far outside usually means. It is guidance only: no new
+  warning or bound, and no number changes. The guide adds "Hall data, even one
+  point": S and ρ do not set the size of a mass, and one room-temperature $R_H$
+  point fits it in S + ρ + $R_H$.
+
 - TPB S + ρ (+ R_H) in the app now fits with `band_parameters_from` "nested"
   (project owner, 2026-12-16; fit log, search line and running badge say so,
   with no new controls): the single band of the majority type
