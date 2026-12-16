@@ -1252,8 +1252,9 @@ export interface components {
          *     that only set n come from R_H. `nested` (experimental, explicit DPB S + ρ or S + ρ + R_H on the
          *     engine) fits band 1 alone with band 2 far away, then runs the two-step fit at each point of a
          *     grid of band 2 offsets and mass ratios, and keeps the point with the lowest χ² of S and R_H,
-         *     or the one-band fit when band 2 does not pay for itself; it streams one event per grid point,
-         *     with no stage. `joint`, the default, fits every quantity at once, and is the
+         *     or the one-band fit when band 2 does not pay for itself; TPB S + ρ (+ R_H) does the same for
+         *     bands 2 and 3, one band at a time (`nested_three_band_fit`). It streams one event per grid
+         *     point, with no stage. `joint`, the default, fits every quantity at once, and is the
          *     only choice for other fits (S-only, legacy DPB, other algorithms). Other
          *     algorithms take none of these but `measured_points`. A fit on the engine has no stability
          *     diagnostics.
@@ -2342,6 +2343,26 @@ export interface components {
             };
             /** Elapsed S */
             elapsed_s: number;
+            /**
+             * Bands Kept
+             * @default []
+             */
+            bands_kept?: number[];
+            /**
+             * Bands
+             * @default 2
+             */
+            bands?: number;
+            /**
+             * Bands Searched
+             * @default []
+             */
+            bands_searched?: number[];
+            /**
+             * Settled
+             * @default true
+             */
+            settled?: boolean;
         };
         /**
          * NetRange

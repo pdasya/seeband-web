@@ -822,10 +822,22 @@ describe("bandsFromSeebeck", () => {
   });
 });
 
-test("explicit DPB takes band 2 from the nested grid, every other model from S", () => {
+test("explicit DPB and TPB take their bands from the nested grids, other models from S", () => {
   expect(
     bandParametersFrom({ model: "dpb", parameterization: "explicit_fermi_v1" }),
   ).toBe("nested");
+  expect(
+    bandParametersFrom({
+      model: "tpb",
+      parameterization: "explicit_fermi_v1",
+    }),
+  ).toBe("nested");
+  expect(
+    bandParametersFrom({
+      model: "kpb",
+      parameterization: "explicit_fermi_v1",
+    }),
+  ).toBe("seebeck");
   expect(
     bandParametersFrom({ model: "spb", parameterization: "explicit_fermi_v1" }),
   ).toBe("seebeck");

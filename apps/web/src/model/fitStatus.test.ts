@@ -30,17 +30,26 @@ const running = (iteration: number | null): FitState => ({
 });
 
 describe("fitBadge", () => {
-  test("a nested DPB fit shows no counter while it runs", () => {
+  test("a nested fit names its event instead of a counter while it runs", () => {
     const fit: FitState = {
       status: "running",
       iteration: 14,
       lastStart: "grid 12 0.150 eV x 0.25",
       lastParameters: { band_offset_k: 1740.8, mass_ratio: 0.25 },
     };
-    expect(fitBadge(fit, true)).toEqual({ status: "running" });
+    expect(fitBadge(fit, true)).toEqual({
+      status: "running",
+      detail: "grid 12",
+    });
     expect(
       fitBadge({ ...fit, lastStart: "refined 0.150 eV x 0.25" }, true),
-    ).toEqual({ status: "running" });
+    ).toEqual({ status: "running", detail: "refining" });
+    expect(
+      fitBadge(
+        { ...fit, lastStart: "far band 2 2.000 eV x 1, band 3 -2.000 eV x 1" },
+        true,
+      ),
+    ).toEqual({ status: "running", detail: "one band" });
   });
   test.each<[FitState, boolean, object | null]>([
     [{ status: "idle" }, true, null],
