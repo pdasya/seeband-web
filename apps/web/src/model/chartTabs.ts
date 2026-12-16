@@ -1112,7 +1112,11 @@ export function chartTabView(
     ...[measured, derived].flatMap((result) =>
       (result?.issues ?? []).flatMap((issue) => {
         const curve = view.curves.find(({ id }) => id === issue.quantity);
-        return issue.scope !== "curve" || curve === undefined
+        // A gap wholly outside the fit range, such as the 1 K end, needs no
+        // note: the fit and RMSE do not use those temperatures.
+        return issue.scope !== "curve" ||
+          curve === undefined ||
+          outsideFitRange(issue.temperature_k, state.fitRange)
           ? []
           : [
               [
@@ -1121,9 +1125,6 @@ export function chartTabView(
                   issueTemperatures(issue.temperature_k),
                 ),
                 issueReason(issue.code),
-                ...(outsideFitRange(issue.temperature_k, state.fitRange)
-                  ? [STRINGS.calculation.outsideFitRange]
-                  : []),
               ].join(" "),
             ];
       }),
