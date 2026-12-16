@@ -62,7 +62,7 @@ def _demo_fit(model_id: str, fit_mode: FitMode, scattering: str | None) -> Any:
     # Several assertions inspect the same deterministic fit; keep their results isolated.
     measurements = load_demo_dataset().measurements
     data = {quantity: measurements[quantity] for quantity in fit_mode.quantities}
-    start = default_start(fit_mode)
+    start = default_start(fit_mode, scattering)
     if fit_mode.id == "spb_s_rho_rh":
         # The demo's S and R_H are above 0, holes, so the SPB Hall fit starts on the hole branch,
         # as the app's automatic SPB sign does (D28). The default electron mass is refused.

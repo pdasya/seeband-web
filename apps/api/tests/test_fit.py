@@ -83,10 +83,12 @@ def _body(model_id: str = "dpb", fit_mode_id: str = "dpb_s", **changes: Any) -> 
 
 def _raw_body(model_id: str = "dpb", fit_mode_id: str = "dpb_s", **changes: Any) -> dict[str, Any]:
     mode = _mode(model_id, fit_mode_id)
+    scattering = changes.get("scattering")
     return {
         "model": model_id,
         "fit_mode": fit_mode_id,
-        "start": default_start(mode),
+        # A known law's add-on parameters, such as grain boundaries'; an unknown one is refused.
+        "start": default_start(mode, scattering if scattering in mode.scattering else None),
         "min_temperature_k": LOW_K,
         "max_temperature_k": HIGH_K,
         "measurements": {quantity: DEMO_INPUT[quantity] for quantity in mode.quantities},
@@ -139,7 +141,7 @@ def test_result_equals_the_core(
         FitRequest(
             fit_mode_id,
             {quantity: DEMO[quantity] for quantity in mode.quantities},
-            default_start(mode),
+            default_start(mode, scattering),
             scattering=scattering,
         ),
         updates.append,

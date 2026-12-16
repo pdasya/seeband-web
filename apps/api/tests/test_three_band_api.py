@@ -74,7 +74,10 @@ def test_three_bands_are_listed_only_for_band_composition(client: TestClient) ->
     assert [m["id"] for m in listed.json()["models"]] == ["tpb", "kpb"]
     modes = listed.json()["models"][0]["fit_modes"]
     assert [m["id"] for m in modes] == ["tpb_s", "tpb_s_rho", "tpb_s_rho_rh"]
-    assert all(m["scattering"] == ["acPh", "dis", "acPhDis", "ionized"] for m in modes)
+    # Grain boundaries go with resistivity only.
+    base = ["acPh", "dis", "acPhDis", "ionized"]
+    assert modes[0]["scattering"] == base
+    assert all(m["scattering"] == [*base, "acPhGB", "acPhDisGB"] for m in modes[1:])
     assert listed.headers["ETag"] != client.get("/api/models").headers["ETag"]
 
 

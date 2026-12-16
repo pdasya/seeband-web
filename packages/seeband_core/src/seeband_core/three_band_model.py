@@ -261,8 +261,6 @@ def _parameters(mode_id: str) -> tuple[ParameterSpec, ...]:
         )
         for band in (1, 2, 3)
     ]
-    if with_rho:
-        specs += grain_boundary.parameter_specs()
     return tuple(specs)
 
 
@@ -340,7 +338,8 @@ def describe_three_bands() -> ModelDescription:
                 id=mode_id,
                 quantities=observed,
                 parameters=_parameters(mode_id),
-                parameter_overrides=_ionized_overrides(mode_id),
+                parameter_overrides=_ionized_overrides(mode_id)
+                + (() if only_s else grain_boundary.parameter_overrides()),
                 # Grain boundaries act on ρ alone, which S-only does not see.
                 scattering=tuple(
                     law

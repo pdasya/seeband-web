@@ -245,8 +245,8 @@ def _fit_mode(entry: dict[str, Any]) -> FitMode:
     return FitMode(
         id=entry["id"],
         quantities=FIT_MODE_QUANTITIES[entry["fit_mode"]],
-        parameters=tuple(_parameter(parameter, entry["id"]) for parameter in entry["parameters"])
-        + (grain_boundary.parameter_specs() if grain else ()),
+        parameters=tuple(_parameter(parameter, entry["id"]) for parameter in entry["parameters"]),
+        parameter_overrides=grain_boundary.parameter_overrides() if grain else (),
         scattering=("acPh", "dis", "acPhDis", "ionized")
         + (grain_boundary.GB_SCATTERING if grain else ()),
         default_scattering=scattering.get("default", "acPh"),
@@ -422,8 +422,6 @@ def explicit_dpb_description(fermi_energy: bool = False) -> ModelDescription:
                 )
             )
         grain = mode.id != "dpb_s"
-        if grain:
-            parameters += grain_boundary.parameter_specs()
         modes.append(
             replace(
                 mode,
@@ -434,6 +432,7 @@ def explicit_dpb_description(fermi_energy: bool = False) -> ModelDescription:
                 parameter_overrides=(
                     ("ionized", (with_exploration(ionized_weight),)),
                     *held_weights,
+                    *(grain_boundary.parameter_overrides() if grain else ()),
                 ),
                 band_2_edge="band_offset_k",
                 relative_curve_kinds=(),

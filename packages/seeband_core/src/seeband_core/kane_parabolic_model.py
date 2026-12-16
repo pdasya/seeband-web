@@ -221,7 +221,6 @@ def _parameters(mode_id: str) -> tuple[ParameterSpec, ...]:
                 AMPLITUDE_BOUNDS["A"],
             )
         )
-        specs += grain_boundary.parameter_specs(("acPhGB",))
     return tuple(specs)
 
 
@@ -298,6 +297,9 @@ def describe_kane_parabolic() -> ModelDescription:
                 parameters=_parameters(mode_id),
                 # Grain boundaries act on ρ alone, which S-only does not see.
                 scattering=("acPh",) if only_s else SCATTERING,
+                parameter_overrides=(
+                    () if only_s else grain_boundary.parameter_overrides(("acPhGB",))
+                ),
                 default_scattering="acPh",
                 curve_kinds=_S_ONLY_KINDS if only_s else _ALL_KINDS,
                 known_issues=issues + fit_warnings.declared((mode_id,), observed, False),

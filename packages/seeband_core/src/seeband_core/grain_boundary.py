@@ -157,3 +157,11 @@ def parameter_specs(scattering: tuple[str, ...] = GB_SCATTERING) -> tuple[Parame
             display_factor=BOLTZMANN_EV_PER_K,
         ),
     )
+
+
+def parameter_overrides(
+    laws: tuple[str, ...] = GB_SCATTERING,
+) -> tuple[tuple[str, tuple[ParameterSpec, ...]], ...]:
+    """The boundary parameters as a mode's overrides of each grain-boundary law, so that the
+    parameters of every other law, and requests made for them, stay as they were."""
+    return tuple((law, parameter_specs((law,))) for law in laws)
