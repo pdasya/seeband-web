@@ -146,6 +146,7 @@ describe("uncertainties", () => {
               chi2_threshold: 12,
               searched: { "b3.edge_offset_k": [-4000, 4000] },
               window: { "b3.edge_offset_k": [-1740.8, -580.27] },
+              window_open: { "b3.edge_offset_k": [false, false] },
               elapsed_s: 20,
             },
           },
@@ -171,6 +172,7 @@ describe("uncertainties", () => {
             nested: {
               ...engine.nested,
               window: { "b3.edge_offset_k": [-4000, -580.27] },
+              window_open: { "b3.edge_offset_k": [true, false] },
             },
           },
         },
@@ -271,6 +273,7 @@ test("searchFacts sums up a nested grid in place of the starts", () => {
         chi2_threshold: 12,
         searched: {},
         window: {},
+        window_open: {},
         elapsed_s: 21.5,
       },
     },

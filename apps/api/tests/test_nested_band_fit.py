@@ -65,7 +65,10 @@ def test_a_nested_fit_streams_one_event_per_grid_point(client: TestClient) -> No
     ]
     iterations = [e for e in events if e["type"] == "iteration"]
     assert len(iterations) >= 2
-    assert all(e.get("stage") is None and e["start"].startswith("grid ") for e in iterations)
+    # The far fit, then the grid points numbered from 1, then any refined minima.
+    assert all(e.get("stage") is None for e in iterations)
+    assert iterations[0]["start"].startswith("far ")
+    assert any(e["start"].startswith("grid 1 ") for e in iterations)
     result = events[-1]["result"]
     assert "nested grid" in result["diagnostics"]["termination"]
     assert result["parameters"]["band_offset_k"] == pytest.approx(TRUE["band_offset_k"], rel=1e-3)

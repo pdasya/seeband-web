@@ -257,6 +257,7 @@ test("a nested DPB fit logs the far band, the grid, the refined minima and the c
             chi2_threshold: 12,
             searched: {},
             window: {},
+            window_open: {},
             elapsed_s: 20,
           },
         },

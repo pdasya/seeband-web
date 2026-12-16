@@ -368,6 +368,7 @@ def fit_nested(
     chosen_score = best_score if keep else far_score
     held_out = {n for n in ("band_offset_k", "mass_ratio") if n not in request.held}
     window_ranges: dict[str, tuple[float, float]] = {}
+    window_open: dict[str, tuple[bool, bool]] = {}
     if keep and best is not None:
         window = _window(chosen_score, dof)
         near = [r for r in rows if r[2] <= window]
@@ -381,9 +382,17 @@ def fit_nested(
             if name not in held_out:
                 continue
             values = sorted(set(found[name]))
-            window_ranges[name] = (float(values[0]), float(values[-1]))
             edges = (min(grid), max(grid))
-            bracketed &= len(grid) > 1 and values[0] != edges[0] and values[-1] != edges[1]
+            # The χ² window can reach up to one grid step past its values: give the range out to
+            # the grid neighbours that bracket them, open at an end of the searched grid.
+            below = [g for g in grid if g < values[0]]
+            above = [g for g in grid if g > values[-1]]
+            window_ranges[name] = (
+                float(max(below)) if below else float(values[0]),
+                float(min(above)) if above else float(values[-1]),
+            )
+            window_open[name] = (values[0] <= edges[0], values[-1] >= edges[1])
+            bracketed &= len(grid) > 1 and values[0] > edges[0] and values[-1] < edges[1]
         statuses = dict(chosen.parameter_status)
         # A window that reaches an edge of the grid in either parameter leaves the minimum
         # unbracketed, and the other parameter's value is then only conditional on the edge.
@@ -418,6 +427,7 @@ def fit_nested(
                 if name in held_out
             },
             window=window_ranges,
+            window_open=window_open,
             elapsed_s=time.perf_counter() - began,
         )
         engine = diagnostics.engine

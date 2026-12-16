@@ -131,7 +131,7 @@ export function uncertainties(
   const profiles = report.profiles ?? {};
   const errors = fit.result.parameter_errors;
   const grid = report.nested?.window ?? {};
-  const searched = report.nested?.searched ?? {};
+  const open = report.nested?.window_open ?? {};
   for (const parameter of visibleParameters(mode, scattering)) {
     const window = grid[parameter.name]?.map((v) =>
       coreToDisplay(parameter, v),
@@ -139,15 +139,14 @@ export function uncertainties(
     if (window?.length === 2 && window[0] !== window[1]) {
       const [low, high] = window as [number, number];
       // A window that reaches an end of the searched grid is open there.
-      const [inner, outer] = grid[parameter.name] as [number, number];
-      const ends = searched[parameter.name];
+      const [lowOpen, highOpen] = open[parameter.name] ?? [false, false];
       found.set(parameter.name, {
         text: withUnit(
           text.gridRange(
             shown(Math.min(low, high)),
             shown(Math.max(low, high)),
-            ends !== undefined && inner <= ends[0],
-            ends !== undefined && outer >= ends[1],
+            low <= high ? lowOpen : highOpen,
+            low <= high ? highOpen : lowOpen,
           ),
           parameter.display_unit,
         ),
