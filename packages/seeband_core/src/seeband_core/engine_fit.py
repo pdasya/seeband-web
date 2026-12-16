@@ -190,6 +190,11 @@ class EngineFit:
         them (explicit DPB searches μ(300 K) for E_F(0)). The same curves."""
         return dict(values)
 
+    def profile_start(self, values: Mapping[str, float]) -> dict[str, float]:
+        """Of the search points with the same curves, the one a profile step starts from, where
+        the search space folds onto itself (explicit DPB with a carrier type). Identity here."""
+        return dict(values)
+
     def reported_identifiability(
         self, identifiability: Identifiability, values: Mapping[str, float]
     ) -> Identifiability:
@@ -820,7 +825,7 @@ class EngineFit:
         def at(value: float, near: Mapping[str, float]) -> tuple[float, dict[str, float], bool]:
             """χ² with `name` held at `value`, the refitted values and whether the time ran out;
             χ² is inf where no start has a model result."""
-            start = {**near, name: value}
+            start = self.profile_start({**near, name: value})
             if time.monotonic() >= deadline:
                 return float("inf"), dict(near), True
             try:

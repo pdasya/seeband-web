@@ -349,6 +349,33 @@ class _BandEngineFit(EngineFit):
         out["fermi_energy"] = fermi_energy_at_density(cfg, values, density, *self._degeneracies())
         return out
 
+    def profile_start(self, values: Mapping[str, float]) -> dict[str, float]:
+        """`values` with a μ(300 K) on the folded side moved to its mirror on the side of the
+        carrier type: the same curves, but there μ follows the band of the majority carriers, so
+        that a profile of a band offset does not drag μ with the band of the other type."""
+        out = dict(values)
+        if (
+            not self.potential_coordinate
+            or self.explicit is None
+            or self.explicit.band_configuration != "vb_cb"
+            or self.carrier_type is None
+            or "fermi_energy" not in values
+        ):
+            return out
+        try:
+            raw = density_at_potential(
+                "vb_cb",
+                values,
+                float(values["fermi_energy"]),
+                REFERENCE_TEMPERATURE_K,
+                *self._degeneracies(),
+            )
+            if raw * {"n": 1.0, "p": -1.0}[self.carrier_type] >= 0:
+                return out
+            return self.to_internal(self.to_external(values))
+        except (ValueError, ArithmeticError):
+            return out
+
     def _excess(self, values: Mapping[str, float]) -> float:
         """The net excess n − p that the searched μ(300 K) stands for. With VB + CB and a carrier
         type, a μ(300 K) on the other side of the intrinsic level stands for the excess of the
