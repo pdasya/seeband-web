@@ -20,11 +20,17 @@ refusing the other mechanisms is a choice of scope, not physics.
 
 import dataclasses
 from collections.abc import Mapping
-from math import isfinite, sqrt
+from math import isfinite
 
 import numpy as np
 
-from seeband_core import derived_curves, fit_warnings, kane_band, parameter_meanings
+from seeband_core import (
+    derived_curves,
+    diagram_window,
+    fit_warnings,
+    kane_band,
+    parameter_meanings,
+)
 from seeband_core import math_module as mm
 from seeband_core.band_models import (
     LORENZ_CURVE,
@@ -319,9 +325,10 @@ class SkbModel:
             mass = float(np.sign(mass)) or 1.0
         if mass == 0 or not gap > 0:
             raise ValueError("The band diagram needs a nonzero mass and a positive Kane gap")
-        energy_scale_k = max(300.0, 2.0 * abs(fermi))
-        reach = energy_scale_k * (1.0 + energy_scale_k / (gap * kane_band.KANE_GAP_K_PER_EV))
-        extent = sqrt(2.0 * abs(mass) * mm.me * mm.kB * reach) / mm.hbar
+        levels = [0.0, fermi]
+        extent = diagram_window.wavevector_extent_per_m(
+            levels, [mass], gap * kane_band.KANE_GAP_K_PER_EV
+        )
         k = extent * np.linspace(-1.0, 1.0, 101)
         energy = kane_band.dispersion_k(k, mass, gap)
         if not np.all(np.isfinite(energy)):
@@ -330,6 +337,7 @@ class SkbModel:
             k * 1e-9,
             {"band_1_energy_k": energy, "fermi_energy_k": np.full_like(k, fermi)},
             reference_mass_assumed=reference_mass_assumed,
+            energy_window_k=diagram_window.energy_window_k(levels),
         )
 
     def fit(self, request: FitRequest, on_iteration: IterationCallback | None = None) -> FitResult:

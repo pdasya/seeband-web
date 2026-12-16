@@ -101,7 +101,8 @@ const Y_LIMITS: Record<Quantity | "conductivity", YLimit> = {
  * - L: 0–5 × 10⁻⁸ W·Ω/K², past the nondegenerate limit for ionized impurities, 4(k_B/e)² ≈ 2.97.
  * - |n|: up to 10²⁷ cm⁻³, past a metal's 10²³ with the heaviest mass the bounds allow; no lower end,
  *   as a minority band can lie decades below 10⁸ (the log axis keeps 7 decades below its top).
- * - μ and E(k): ±15 eV, past the widest exploration bounds of E_F and the band offsets.
+ * - μ: ±15 eV, past the widest exploration bounds of E_F and the band offsets. E(k) uses it only
+ *   until the server's energy window for the diagram arrives.
  * - S²σ: 0–10⁴ µW/(cm·K²), about 50 times the largest power factors reported (~200 µW/(cm·K²)).
  * - μ_H, μ_d and μ_w: up to 10⁶ cm²/(V·s), past the largest bulk mobilities measured (pure Ge
  *   and GaAs at low temperature); no lower end, as on the log axis of |n|.
@@ -1044,10 +1045,6 @@ function bandDiagramView(
   const { fit } = STRINGS;
   const labels: Record<string, string> = text.diagramCurves;
   const issueTexts: Record<string, string> = fit.knownIssueTexts;
-  // Three bands draw k to scale, as their masses are parameters.
-  const schematic =
-    bands === undefined &&
-    (configuration === undefined || parameterization === "explicit_fermi_v1");
   const wavevector = diagram?.wavevector_nm_inv ?? [];
   const first = wavevector[0];
   const last = wavevector.at(-1);
@@ -1060,15 +1057,22 @@ function bandDiagramView(
   if (diagram?.reference_mass_assumed === true) {
     notes.unshift(text.diagramReferenceMass);
   }
+  // The server's window keeps the bands and E_F in view (diagram_window.py); curves past it are cut.
+  const [low, high] =
+    diagram === null ? [] : energies(diagram.energy_window_k, energy);
   return {
     ...NO_CHART,
     yAxisTitle: text.axes.energy(energy.unit),
-    yLimit: energyLimit(energy),
+    yLimit:
+      low == null || high == null
+        ? energyLimit(energy)
+        : { min: Math.min(low, high), max: Math.max(low, high) },
     description: text.diagramDescription,
     empty: null,
+    // A sketch of how the bands sit against each other: k carries no numbers in any model.
     xAxis: {
-      title: schematic ? text.wavevectorAxis : text.wavevectorWithUnit("nm⁻¹"),
-      scale: !schematic,
+      title: text.wavevectorAxis,
+      scale: false,
       span: first === undefined || last === undefined ? [-2, 2] : [first, last],
     },
     // Each name comes from the server, so a model with other bands needs no change here.

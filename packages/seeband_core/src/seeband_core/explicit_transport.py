@@ -9,12 +9,13 @@ import contextvars
 import warnings
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
-from math import exp, isfinite, lgamma, log, pi, sqrt
+from math import exp, isfinite, lgamma, log, pi
 
 import numpy as np
 from scipy.optimize import brentq
 from scipy.special import logsumexp
 
+from seeband_core import diagram_window
 from seeband_core import grain_boundary as gb
 from seeband_core import math_module as mm
 from seeband_core.band_composition import _less, _log_fhalf_array, _logsumexp_rows
@@ -1014,8 +1015,8 @@ def explicit_diagram(
     else:
         assert doping is not None
         ef = fermi_energy_at_density(settings.band_configuration, parameters, doping, n1, n2)
-    energy_scale_k = max(300.0, abs(float(edges[1])), abs(ef) if ef is not None else 0.0)
-    extent = sqrt(2 * float(max(masses)) * mm.me * mm.kB * energy_scale_k) / mm.hbar / 1e10
+    levels = [float(edges[0]), float(edges[1]), ef if ef is not None else float(edges[0])]
+    extent = diagram_window.wavevector_extent_per_m(levels, masses) / 1e10
     k = extent * np.linspace(-1.0, 1.0, 101)
     with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
         curves = {
@@ -1030,4 +1031,6 @@ def explicit_diagram(
         curves["fermi_energy_upper_k"] = np.full_like(k, edges[1])
     if ef is not None:
         curves["fermi_energy_k"] = np.full_like(k, ef)
-    return BandDiagramResult(k * 10.0, curves)
+    return BandDiagramResult(
+        k * 10.0, curves, energy_window_k=diagram_window.energy_window_k(levels)
+    )

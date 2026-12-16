@@ -444,6 +444,7 @@ describe("the band diagram", () => {
     },
     known_issues: ["made_up"],
     reference_mass_assumed: true,
+    energy_window_k: [-10, 20],
   };
   const view = (diagram: BandDiagramResponse | null) =>
     chartTabView(
@@ -471,7 +472,28 @@ describe("the band diagram", () => {
     expect(empty).toBeNull();
   });
 
-  test("explicit diagram shows physical wavevector units and intrinsic Fermi endpoints", () => {
+  test("cuts the energy axis to the server's window, in the display unit", () => {
+    expect(view(DIAGRAM).yLimit).toEqual({ min: -10, max: 20 });
+    const inMilli = chartTabView(
+      "band_diagram",
+      mode("dpb_s"),
+      {
+        data: {},
+        interpolation: NO_INTERPOLATION,
+        energy: { unit: "mK", per_kelvin: 1000 },
+      },
+      null,
+      null,
+      DIAGRAM,
+    );
+    expect(inMilli.yLimit).toEqual({ min: -10000, max: 20000 });
+  });
+
+  test("before an answer, keeps the wide energy limit", () => {
+    expect(view(null).yLimit?.max).toBeGreaterThan(1e5);
+  });
+
+  test("explicit diagram draws k without numbers and intrinsic Fermi endpoints", () => {
     const { curves, xAxis } = chartTabView(
       "band_diagram",
       mode("dpb_s"),
@@ -492,11 +514,7 @@ describe("the band diagram", () => {
         },
       },
     );
-    expect(xAxis).toEqual({
-      title: "k (nm⁻¹)",
-      scale: true,
-      span: [-2, 2],
-    });
+    expect(xAxis).toEqual({ title: "k", scale: false, span: [-2, 2] });
     expect(
       curves.slice(1).map(({ label, dashed }) => ({ label, dashed })),
     ).toEqual([

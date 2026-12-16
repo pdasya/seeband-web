@@ -50,7 +50,11 @@ class BandDiagramResponse(BaseModel):
 
     Null marks a non-finite energy. `reference_mass_assumed` marks diagrams of modes without
     Hall data, SPB or DPB, whose curvature scale assumes a band-1 mass magnitude of one electron
-    mass, as no data in them set it.
+    mass, as no data in them set it. `energy_window_k` is the energy span (K) to draw: the band
+    edges and Fermi levels with their spread, at least 0.1 eV, above and below; the margin stops
+    at −5 and 10 eV, but every level stays inside. Curves run past it, to be cut by the chart. The
+    wavevector extent is set so that a band of 1 mₑ (or of 4 × the lightest band's mass, if that is
+    less; a Kane band in a model with one) rises by that margin at its end.
     """
 
     model_config = ConfigDict(
@@ -64,6 +68,7 @@ class BandDiagramResponse(BaseModel):
                     },
                     "known_issues": [],
                     "reference_mass_assumed": False,
+                    "energy_window_k": [-1160.45, 1260.45],
                 }
             ]
         }
@@ -73,6 +78,7 @@ class BandDiagramResponse(BaseModel):
     curves: dict[str, list[float | None]]
     known_issues: list[str]
     reference_mass_assumed: bool
+    energy_window_k: tuple[float, float]
 
 
 @router.post(
@@ -101,9 +107,12 @@ def post_band_diagram(body: BandDiagramRequest) -> BandDiagramResponse:
         )
     except (ValueError, ArithmeticError) as exc:
         raise ApiError(422, ERROR_CODE, str(exc)) from exc
+    if result.energy_window_k is None:
+        raise RuntimeError(f"{description.id} drew a band diagram without its energy window")
     return BandDiagramResponse(
         wavevector_nm_inv=result.wavevector_nm_inv.tolist(),
         curves={name: finite_or_none(values) for name, values in result.curves.items()},
         known_issues=list(result.known_issues),
         reference_mass_assumed=result.reference_mass_assumed,
+        energy_window_k=result.energy_window_k,
     )

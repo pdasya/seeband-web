@@ -124,7 +124,9 @@ The 84 diagram replays preserve the desktop inputs and use the physical
 curvature in `tests/fixtures/physics/p17.json` as the energy reference.
 The fixture uses the SI values of Planck's and Boltzmann's constants and
 the CODATA electron mass. The replay interprets the recorded numeric
-coordinates in nm⁻¹. Live diagrams have their own grid from −2 to 2 nm⁻¹.
+coordinates in nm⁻¹. Live diagrams have their own grid, set by `diagram_window.py`: a
+band of 1 mₑ (or of 4 × the lightest mass, when every band is lighter than 0.25 mₑ) rises
+by the energy window's margin at its end.
 The original desktop energies remain in the historical captures.
 
 ## P3 derived-curve correction
