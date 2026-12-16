@@ -63,8 +63,6 @@ export const STRINGS = {
         "Too few carriers at these temperatures for representable transport values.",
       calculation_failed: "The calculation failed for these values.",
     },
-    outsideFitRange:
-      "These temperatures are outside the fit range; the fit and RMSE do not use them.",
     curveUnavailable: (quantity: string, temperatures: string) =>
       `${quantity}: model curve unavailable at ${temperatures}. Gaps are left in the curve.`,
     rmseUnavailable: (quantity: string, temperatures: string) =>

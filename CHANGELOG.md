@@ -8,9 +8,13 @@
   χ²/ν 253 → 3.5, Fe₂VAl:Ta,Si 9500 → 11–21. The $E_F$ bounds now bound
   μ(300 K), so a reported $E_F$ can lie past them; its error is carried over
   from μ(300 K) and minima are compared in $E_F$. On 394 ZEM-3 samples (S, ρ)
-  341 fits are unchanged, 39 reach a lower χ² and 6 a higher one; on the
+  340 fits are unchanged, 39 reach a lower χ² and 6 a higher one; on the
   published-data benchmark 53 of 60 DPB fits are unchanged. Curves for given
   parameters are unchanged; SPB, TPB, SKB and legacy DPB are untouched.
+
+- Charts no longer add a "model curve unavailable" note for a curve gap that
+  lies wholly outside the fit range, such as the 1 K end of ρ and R_H. The gap
+  stays in the curve; a gap inside the fit range keeps its note.
 
 - The SPB initial guess uses every row. It no longer drops rows below
   E_F,max / 700 (about 4.29 K) with the warning `low_temperature_omitted`, which
