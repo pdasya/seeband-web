@@ -15,6 +15,9 @@ describe("Subscripted", () => {
     expect(html("L = κ_e/(σT), with (k_B/e)²")).toBe(
       "<p><span>L = κ<sub>e</sub>/(σT), with (k<sub>B</sub>/e)²</span></p>",
     );
+    expect(html("transport coefficient σ_E0, k_B·T")).toBe(
+      "<p><span>transport coefficient σ<sub>E0</sub>, k<sub>B</sub>·T</span></p>",
+    );
     expect(html("max(0, E_g) and E_F")).toBe(
       "<p><span>max(0, E<sub>g</sub>) and E<sub>F</sub></span></p>",
     );

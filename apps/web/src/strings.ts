@@ -190,6 +190,7 @@ export const STRINGS = {
       eV: "in eV",
       dimensionless: "",
       unknown: "unit not known",
+      "S/(m K)": "S/(m·K)",
     },
     editBounds: "Edit bounds",
     boundsTitle: "Bounds of the fit",
@@ -1432,6 +1433,7 @@ export const STRINGS = {
       eV: "eV",
       dimensionless: "",
       unknown: "unit not known",
+      "S/(m K)": "S/(m·K)",
     },
     quantityUnits: { seebeck: "V/K", resistivity: "Ohm*m", hall: "m^3/C" },
     dialogText:

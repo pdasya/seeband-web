@@ -6,7 +6,7 @@ from functools import cache
 from importlib import resources
 from typing import Any
 
-from seeband_core import fit_warnings, grain_boundary
+from seeband_core import fit_warnings, grain_boundary, parameter_meanings
 from seeband_core.known_issues import issues_for_mode
 from seeband_core.model_interface import (
     Bounds,
@@ -134,6 +134,7 @@ _ENERGY_DISPLAY: dict[str, Any] = {
 # P20 (#177): the desktop wording leaves out conventions that the web states. #252 made m₁ the
 # mass of one valley, not the total density-of-states mass N₁^(2/3)m₁ (PH-09). With S alone, the
 # relative scattering prefactor is fixed at 1, so m₂/m₁ also sets band 2's weight (PH-10).
+_AMPLITUDE_UNITS = {"A": "S/m", "F": "S/(m K)"}
 _MODE_MEANINGS = {
     ("dpb_s", "m_eff"): (
         "single-valley mass ratio m₂/m₁, the sign sets the type of band 2. S alone assumes equal "
@@ -200,14 +201,10 @@ def _parameter(entry: dict[str, Any], mode_id: str = "") -> ParameterSpec:
     return with_exploration(
         ParameterSpec(
             name=entry["name"],
-            meaning=_MODE_MEANINGS.get(
-                (mode_id, entry["name"]),
-                {
-                    "A": "conductivity normalization at 300 K",
-                    "B": "relative band conductivity normalization",
-                }.get(entry["name"], entry["meaning"]),
-            ),
-            unit="S/m" if entry["name"] == "A" else entry["unit"],
+            # A, F, B, G, C and D take their texts by scattering law in `parameter_meanings`.
+            meaning=_MODE_MEANINGS.get((mode_id, entry["name"]), entry["meaning"]),
+            # The desktop table leaves the amplitudes' units unknown: σ = A·F₀ and σ = F·T·F₀.
+            unit=_AMPLITUDE_UNITS.get(entry["name"], entry["unit"]),
             role=entry["role"],
             scattering=_with_grain_boundary_laws(
                 tuple(entry["scattering"]) + (("ionized",) if "acPh" in entry["scattering"] else ())
@@ -242,7 +239,7 @@ def _fit_mode(entry: dict[str, Any]) -> FitMode:
     # Grain boundaries (`grain_boundary`) act on ρ: SPB offers them in the modes with ρ. Legacy
     # DPB does not; explicit DPB adds them in `explicit_dpb_description`.
     grain = entry["model"] == "SPB" and entry["fit_mode"] != "S"
-    return FitMode(
+    mode = FitMode(
         id=entry["id"],
         quantities=FIT_MODE_QUANTITIES[entry["fit_mode"]],
         parameters=tuple(_parameter(parameter, entry["id"]) for parameter in entry["parameters"]),
@@ -268,6 +265,7 @@ def _fit_mode(entry: dict[str, Any]) -> FitMode:
         # In DPB, E_g is the edge of band 2 above that of band 1, in K at every scale.
         band_2_edge="band_gap" if entry["id"].startswith("dpb_") else None,
     )
+    return parameter_meanings.with_meanings(mode, entry["model"].lower())
 
 
 def load_desktop_descriptions() -> dict[str, ModelDescription]:
@@ -380,7 +378,6 @@ def explicit_dpb_description(fermi_energy: bool = False) -> ModelDescription:
         weight = next(p for p in desktop.fit_modes[1].parameters if p.name == "B")
         ionized_weight = replace(
             weight,
-            meaning="Empirical ionized band normalization B (equal-prefactor benchmark: M²)",
             scattering=("ionized",),
             role="fixed" if mode.id == "dpb_s" else "fitted",
             value_range=ValueRange(0, 10000, 0.0001, 1),
@@ -423,37 +420,44 @@ def explicit_dpb_description(fermi_energy: bool = False) -> ModelDescription:
             )
         grain = mode.id != "dpb_s"
         modes.append(
-            replace(
-                mode,
-                # Renamed parameters take the preset of their own name and meaning.
-                parameters=tuple(with_exploration(p) for p in parameters),
-                # Grain boundaries act on ρ alone, which S-only does not see.
-                scattering=mode.scattering + (grain_boundary.GB_SCATTERING if grain else ()),
-                parameter_overrides=(
-                    ("ionized", (with_exploration(ionized_weight),)),
-                    *held_weights,
-                    *(grain_boundary.parameter_overrides() if grain else ()),
+            parameter_meanings.with_meanings(
+                replace(
+                    mode,
+                    # Renamed parameters take the preset of their own name and meaning.
+                    parameters=tuple(with_exploration(p) for p in parameters),
+                    # Grain boundaries act on ρ alone, which S-only does not see.
+                    scattering=mode.scattering + (grain_boundary.GB_SCATTERING if grain else ()),
+                    parameter_overrides=(
+                        ("ionized", (with_exploration(ionized_weight),)),
+                        *held_weights,
+                        *(grain_boundary.parameter_overrides() if grain else ()),
+                    ),
+                    band_2_edge="band_offset_k",
+                    relative_curve_kinds=(),
+                    known_issues=tuple(
+                        i
+                        for i in mode.known_issues
+                        if i.id
+                        in (
+                            "collapsed_m_eff",
+                            "hall_dis_no_reference",
+                            "interpolation_extrapolates",
+                        )
+                        or (fermi_energy and i.id == "fermi_energy_in_gap")
+                        or i.fixed_by == fit_warnings.CHECKS_ISSUE
+                    ),
+                    stages=tuple(
+                        replace(
+                            stage,
+                            parameters=("mass_ratio", "band_offset_k")
+                            + (("fermi_energy",) if fermi_energy else ()),
+                        )
+                        if stage.quantity == "seebeck"
+                        else replace(stage, repeats=mode.iterative)
+                        for stage in mode.stages
+                    ),
                 ),
-                band_2_edge="band_offset_k",
-                relative_curve_kinds=(),
-                known_issues=tuple(
-                    i
-                    for i in mode.known_issues
-                    if i.id
-                    in ("collapsed_m_eff", "hall_dis_no_reference", "interpolation_extrapolates")
-                    or (fermi_energy and i.id == "fermi_energy_in_gap")
-                    or i.fixed_by == fit_warnings.CHECKS_ISSUE
-                ),
-                stages=tuple(
-                    replace(
-                        stage,
-                        parameters=("mass_ratio", "band_offset_k")
-                        + (("fermi_energy",) if fermi_energy else ()),
-                    )
-                    if stage.quantity == "seebeck"
-                    else replace(stage, repeats=mode.iterative)
-                    for stage in mode.stages
-                ),
+                "dpb",
             )
         )
     return replace(
