@@ -28,7 +28,7 @@ import {
   isQuantityTab,
 } from "@/model/chartTabs";
 import { retriesByItself } from "@/model/latestOnly";
-import { hallModeOf } from "@/model/liveCurves";
+import { hallFromParametersRequest } from "@/model/liveCurves";
 import { fitModeOf } from "@/model/selection";
 import type { LiveCalc, LiveCurves } from "@/model/useLiveCurves";
 import { useSessionStore, type ChartTab } from "@/session/store";
@@ -103,12 +103,17 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
   const bandGapK = bandGapForTab(tab, mode, parameters);
   // Only the measured quantities and the total of S draw the measured curves, so an answer for
   // them does not redraw the others.
-  // A mode that does not fit R_H still draws R_H of the current values, from its own request.
-  const hallFromValues =
-    tab === "hall" &&
-    minK !== null &&
-    maxK !== null &&
-    hallModeOf(model, mode, selection.scattering) !== undefined;
+  // A mode that does not fit R_H still draws R_H of the current values, from its own request:
+  // the same one that `useLiveCurves` sends, so the chart waits only where one goes out.
+  const hallFromValues = useMemo(
+    () =>
+      tab === "hall" &&
+      hallFromParametersRequest(
+        { selection, parameters, data, interpolation },
+        models?.models,
+      ) !== null,
+    [tab, selection, parameters, data, interpolation, models],
+  );
   const source = hallFromValues ? live.hall : measured;
   const measuredCurves =
     isQuantityTab(tab) || tab === "bands" || tab === "conductivity"
