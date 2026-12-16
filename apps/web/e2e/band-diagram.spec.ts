@@ -13,11 +13,13 @@ const inEv = (values: (number | null)[]) =>
 const answerFor = (
   curves: Record<string, (number | null)[]>,
   reference_mass_assumed: boolean,
+  energy_window_k: [number, number],
 ) => ({
   wavevector_nm_inv: [-2, 0, 2],
   curves,
   known_issues: [],
   reference_mass_assumed,
+  energy_window_k,
 });
 const DPB = answerFor(
   {
@@ -26,6 +28,7 @@ const DPB = answerFor(
     fermi_energy_k: [-100, -100, -100],
   },
   true,
+  [-1200, 2100],
 );
 const SPB = answerFor(
   {
@@ -33,6 +36,7 @@ const SPB = answerFor(
     fermi_energy_k: [100, 100, 100],
   },
   false,
+  [-1160.45, 1260.45],
 );
 
 interface DiagramBody {

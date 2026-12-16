@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 from seeband_core import band_models
 from seeband_core.band_models import parabolic_band
+from seeband_core.diagram_window import MIN_MARGIN_K
 from seeband_core.grain_boundary import GB_SCATTERING, has_grain_boundary
 from seeband_core.model_catalog import registry
 from seeband_core.model_interface import (
@@ -347,8 +348,11 @@ def test_spb_diagram_uses_the_signed_mass_on_a_physical_grid(mass_m_e: float) ->
     parameters = {**default_start(fit_mode), "band_mass": mass_m_e, "fermi_energy": -25.0}
     result = model.band_diagram(BandDiagramRequest(fit_mode.id, parameters))
 
-    assert len(result.wavevector_nm_inv) == 101
-    assert result.wavevector_nm_inv[[0, 25, 50, 75, 100]].tolist() == [-2, -1, 0, 1, 2]
+    k = result.wavevector_nm_inv
+    assert len(k) == 101
+    np.testing.assert_allclose(k[[0, 25, 50, 75, 100]], k[-1] * np.array([-1, -0.5, 0, 0.5, 1]))
+    # The levels (0 and E_F) are within 0.1 eV, so a band of 1 mₑ rises by 0.1 eV at k_max.
+    assert 442.130064495 * k[-1] ** 2 == pytest.approx(MIN_MARGIN_K)
     expected = 442.130064495 * result.wavevector_nm_inv**2 / mass_m_e
     np.testing.assert_allclose(result.curves["band_1_energy_k"], expected, rtol=1e-9)
     np.testing.assert_array_equal(result.curves["fermi_energy_k"], np.full(101, -25.0))

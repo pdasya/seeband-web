@@ -33,11 +33,11 @@ import dataclasses
 from collections import OrderedDict
 from collections.abc import Mapping
 from itertools import permutations
-from math import isfinite, sqrt
+from math import isfinite
 
 import numpy as np
 
-from seeband_core import fit_warnings, grain_boundary, parameter_meanings
+from seeband_core import diagram_window, fit_warnings, grain_boundary, parameter_meanings
 from seeband_core import math_module as mm
 from seeband_core.band_composition import (
     DISTANT_BAND_PUSH,
@@ -491,8 +491,8 @@ class ThreeBandModel:
         composition = composition_from(request.band_structure, request.parameters)
         edges, signs, masses = composition.edges_k, composition.signs, composition.masses_me
         ef = composition.fermi_energy_k
-        energy_scale_k = max(300.0, float(np.max(np.abs(edges))), abs(ef))
-        extent = sqrt(2 * float(max(masses)) * mm.me * mm.kB * energy_scale_k) / mm.hbar / 1e10
+        levels = [*map(float, edges), float(ef)]
+        extent = diagram_window.wavevector_extent_per_m(levels, masses) / 1e10
         k = extent * np.linspace(-1.0, 1.0, 101)
         with np.errstate(over="ignore", invalid="ignore"):
             curves = {
@@ -504,7 +504,10 @@ class ThreeBandModel:
             raise ValueError("Band diagram geometry is outside the finite numerical range")
         curves["fermi_energy_k"] = np.full_like(k, ef)
         return BandDiagramResult(
-            k * 10.0, curves, reference_mass_assumed="hall" not in fit_mode.quantities
+            k * 10.0,
+            curves,
+            reference_mass_assumed="hall" not in fit_mode.quantities,
+            energy_window_k=diagram_window.energy_window_k(levels),
         )
 
     def fit(self, request: FitRequest, on_iteration: IterationCallback | None = None) -> FitResult:
