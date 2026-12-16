@@ -14,7 +14,9 @@ from seeband_core.model_interface import (
     ExplicitBands,
     FitRequest,
     FitStopped,
+    Identifiability,
     Measurement,
+    ParameterIdentifiability,
 )
 from seeband_core.model_scales import default_start
 from seeband_core.verified_fit import evaluate
@@ -559,3 +561,112 @@ def test_the_band_kept_alone_takes_the_start_s_majority_filling():
     assert gap[1] == pytest.approx((500.0, 18500.0))
     # Bounds that keep the other band within reach give no subset.
     assert lone_band_starts((-1.0, 1.0), 2500.0, 2000.0, (-3000, 3000), (-3000, 3000), 600.0) == {}
+
+
+def _lightly_doped_n_type(start, held=()):
+    # n-Si-like: VB + 6 CB valleys 1.1 eV above, E_F(0) 0.3 K above the CB edge (n ≈ 1e21 m⁻³),
+    # so S turns over where carriers across the gap set in.
+    settings = ExplicitBands("vb_cb", carrier_type="n")
+    mode_id = "dpb_s_rho_rh"
+    mode = explicit_dpb_description(True).fit_mode(mode_id)
+    truth = default_start(mode) | {
+        "m1": 0.6,
+        "mass_ratio": 0.8,
+        "band_offset_k": 13000.0,
+        "fermi_energy": 13000.3,
+        "A": 5e4,
+        "B": 1.0,
+    }
+    temperatures = np.linspace(300.0, 660.0, 10)
+    request = CurveRequest(
+        mode_id,
+        truth,
+        float(temperatures[0]),
+        float(temperatures[-1]),
+        len(temperatures),
+        "acPh",
+        band_1_degeneracy=1.0,
+        band_2_degeneracy=6.0,
+        explicit_bands=settings,
+    )
+    curves = registry.get("dpb").calculate(request).curves
+    data = {q: Measurement(temperatures, curves[CURVE_NAMES[q]]) for q in mode.quantities}
+    bounds = {
+        s.name: s.fit_bounds for s in mode.parameters if s.role == "fitted" and s.name not in held
+    }
+    return truth, FitRequest(
+        mode_id,
+        data,
+        truth | start,
+        bounds,
+        "acPh",
+        1.0,
+        6.0,
+        explicit_bands=settings,
+        held=frozenset(held),
+        relative_errors={q: 1e-3 for q in data},
+        **ONE_START,
+    )
+
+
+def test_a_lightly_doped_sample_is_found_from_a_start_in_the_gap():
+    # E_F(0) in the gap is an exact plateau with no carriers, and the minimum a needle 0.3 K wide
+    # at the CB edge; μ(300 K) has a smooth valley a few k_B·T below the edge, which one
+    # refinement follows from the start.
+    truth, request = _lightly_doped_n_type({"fermi_energy": 9000.0, "A": 2e4})
+    result = registry.get("dpb").fit(request)
+    assert result.status in ("converged", "not_determined")
+    assert result.diagnostics is not None and result.diagnostics.engine is not None
+    assert result.diagnostics.engine.chi2 < 1e-6
+    # E_F(0) is reported, not the μ(300 K) searched: 0.3 K above the edge to a hundredth of that.
+    assert result.parameters["fermi_energy"] - result.parameters["band_offset_k"] == (
+        pytest.approx(0.3, rel=1e-2)
+    )
+
+
+def test_an_e_f_0_held_past_its_bounds_is_kept():
+    # The bounds bound μ(300 K), so a held E_F(0) past them (as a two-step fit's second step holds
+    # the first step's result) is a valid start.
+    _, request = _lightly_doped_n_type(
+        {"fermi_energy": 36000.0, "band_offset_k": 30000.0}, held=("fermi_energy",)
+    )
+    result = registry.get("dpb").fit(request)
+    assert result.status != "failed"
+    assert result.parameters["fermi_energy"] == 36000.0
+
+
+def test_e_f_0_takes_its_error_from_every_parameter_it_depends_on():
+    truth = {"m1": 0.8, "mass_ratio": 1.0, "band_offset_k": 3000.0, "fermi_energy": -500.0}
+    _, fit = _one_band_vb_cb(truth, {})
+    values = fit.start
+    names = ("fermi_energy", "band_offset_k", "m1")
+    errors = {"fermi_energy": 20.0, "band_offset_k": 50.0, "m1": 0.05}
+    rho = 0.6
+    correlations = ((1.0, rho, 0.0), (rho, 1.0, 0.0), (0.0, 0.0, 1.0))
+    assessed = Identifiability(
+        names,
+        (1.0, 1.0, 1.0),
+        False,
+        "stated_errors_scaled_by_residuals",
+        {},
+        True,
+        names,
+        correlations,
+        {n: ParameterIdentifiability("identified", (), e, 0.01) for n, e in errors.items()},
+    )
+    reported = fit.reported_identifiability(assessed, values)
+    energy = fit.to_external(values)["fermi_energy"]
+
+    def slope(name):
+        h = 1e-3 * errors[name]
+        up = fit.to_external(values | {name: values[name] + h})["fermi_energy"]
+        down = fit.to_external(values | {name: values[name] - h})["fermi_energy"]
+        return (up - down) / (2 * h) * errors[name]
+
+    g = np.array([slope(n) for n in names])
+    expected = float(np.sqrt(g @ np.asarray(correlations) @ g))
+    found = reported.by_parameter["fermi_energy"]
+    assert found.standard_error == pytest.approx(expected, rel=1e-4)
+    assert found.relative_error == pytest.approx(expected / max(abs(energy), fit.energy_floor))
+    # The other parameters keep their assessment.
+    assert reported.by_parameter["m1"] == assessed.by_parameter["m1"]
