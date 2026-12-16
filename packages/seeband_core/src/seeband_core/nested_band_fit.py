@@ -356,9 +356,14 @@ def fit_nested(
                 tolerance = 1e-6 * max(abs(box.lower), abs(box.upper), 1.0)
                 for side in (box.lower, box.upper):
                     # An end of the grid or of the request's bounds is a real edge: stay.
-                    if abs(value - side) <= tolerance and side in grid and side not in (
-                        min(grid),
-                        max(grid),
+                    if (
+                        abs(value - side) <= tolerance
+                        and side in grid
+                        and side
+                        not in (
+                            min(grid),
+                            max(grid),
+                        )
                     ):
                         moved[name] = side
             key = (moved["band_offset_k"], moved["mass_ratio"])
