@@ -31,8 +31,9 @@ const entry = (measurement: Measurement) =>
   ({ measurement, extrapolated: false }) as unknown as SessionData;
 
 describe("guessModel", () => {
-  test("is any selected model but legacy DPB", () => {
+  test("is any selected model but legacy DPB and TPB", () => {
     expect(guessModel(models, "spb")?.id).toBe("spb");
+    expect(guessModel(models, "tpb")).toBeUndefined();
     expect(
       guessModel(models, "dpb", { model: "dpb" } as never),
     ).toBeUndefined();

@@ -1037,6 +1037,7 @@ export const STRINGS = {
     },
     guessNumericalBadge: "· from the data",
     guessUnavailable: "Initial guess is not available for legacy DPB",
+    guessUnavailableTpb: "Initial guess is not available for TPB yet",
     guessNeedsData: "Load S data to estimate start values",
     guessUnitInDoubt:
       "Check the unit of S first, or confirm under Data that its values are right",
