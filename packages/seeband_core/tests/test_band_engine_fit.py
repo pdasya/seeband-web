@@ -6,7 +6,6 @@ from seeband_core import math_module as mm
 from seeband_core.band_composition import lone_band_starts
 from seeband_core.band_engine_fit import _BandEngineFit, carrier_type_from_seebeck
 from seeband_core.explicit_transport import fermi_energy_at_density, zero_temperature_density
-from seeband_core.fit_engine import OutsideDomain
 from seeband_core.fit_quality import CURVE_NAMES
 from seeband_core.model_catalog import registry
 from seeband_core.model_descriptions import explicit_dpb_description, load_desktop_descriptions
@@ -753,15 +752,21 @@ def test_the_carrier_type_comes_from_the_sign_of_s_at_the_cool_end(seebeck, carr
 
 
 def test_the_sign_of_s_sets_the_carrier_type_of_vb_cb():
-    # n-type data (E_F(0) 500 K into the CB) from a p-type start: every trial keeps electrons in
-    # excess, and the fit ends n-type.
+    # n-type data (E_F(0) 500 K into the CB) from a p-type start: a μ(300 K) on the p side stands
+    # for the same excess of electrons, so every trial is n-type and the fit ends n-type.
     truth = {"m1": 0.8, "mass_ratio": 1.0, "band_offset_k": 3000.0, "fermi_energy": 3500.0}
     request, fit = _one_band_vb_cb(truth, {"band_offset_k": 2000.0, "fermi_energy": -100.0})
     assert (fit.carrier_type, fit.carrier_type_from_s) == ("n", True)
     assert [s.label for s in fit.subsets()] == ["band 2 alone"]
     p_side = fit.to_internal(fit.start | {"fermi_energy": -100.0})
-    with pytest.raises(OutsideDomain):
-        fit.predict(p_side)
+    excess = fit._excess(p_side)
+    assert excess > 0
+    folded = fit.to_external(p_side)["fermi_energy"]
+    assert folded > fit.start["band_offset_k"] / 2
+    # The fold is continuous: either side of the intrinsic μ(300 K) gives the same curves.
+    near = fit.to_internal(fit.start | {"fermi_energy": folded})
+    for q, curve in fit.predict(p_side).items():
+        np.testing.assert_allclose(curve, fit.predict(near)[q], rtol=1e-6, err_msg=q)
     result = registry.get("dpb").fit(request)
     assert result.status in ("converged", "not_determined")
     assert result.parameters["fermi_energy"] > result.parameters["band_offset_k"] / 2

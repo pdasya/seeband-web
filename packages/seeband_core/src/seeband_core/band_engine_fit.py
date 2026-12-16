@@ -321,6 +321,17 @@ class _BandEngineFit(EngineFit):
             return out
         assert self.explicit is not None
         cfg = self.explicit.band_configuration
+        density = self._excess(values)
+        out["fermi_energy"] = fermi_energy_at_density(cfg, values, density, *self._degeneracies())
+        return out
+
+    def _excess(self, values: Mapping[str, float]) -> float:
+        """The net excess n − p that the searched μ(300 K) stands for. With VB + CB and a carrier
+        type, a μ(300 K) on the other side of the intrinsic level stands for the excess of the
+        same size and the right sign: the search space folds there, continuously, rather than
+        ending at a wall inside its box that no solver can rest on."""
+        assert self.explicit is not None
+        cfg = self.explicit.band_configuration
         density = density_at_potential(
             cfg,
             values,
@@ -328,8 +339,10 @@ class _BandEngineFit(EngineFit):
             REFERENCE_TEMPERATURE_K,
             *self._degeneracies(),
         )
-        out["fermi_energy"] = fermi_energy_at_density(cfg, values, density, *self._degeneracies())
-        return out
+        sign = {"n": 1.0, "p": -1.0}.get(self.carrier_type or "")
+        if cfg == "vb_cb" and sign is not None:
+            return sign * abs(density)
+        return density
 
     def reported(self, values: Mapping[str, float]) -> dict[str, float]:
         return self.to_external(values)
@@ -371,7 +384,7 @@ class _BandEngineFit(EngineFit):
                 # left open is how small the excess is, down to none.
                 return undetermined(
                     "doping_level_undetermined"
-                    if self.carrier_type_from_s
+                    if self.carrier_type is not None
                     else "doping_sign_undetermined"
                 )
         # E_F(0) depends on the band parameters as well as on μ: one the data leave open leaves it
@@ -436,13 +449,7 @@ class _BandEngineFit(EngineFit):
     def _density_settings(self, values: Mapping[str, float]) -> ExplicitBands:
         assert self.explicit is not None
         cfg = self.explicit.band_configuration
-        density = density_at_potential(
-            cfg,
-            values,
-            float(values["fermi_energy"]),
-            REFERENCE_TEMPERATURE_K,
-            *self._degeneracies(),
-        )
+        density = self._excess(values)
         carrier = self.carrier_type
         if (
             (carrier == "n" and density < 0)
