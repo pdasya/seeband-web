@@ -530,6 +530,89 @@ def zero_temperature_density(
     return result
 
 
+def density_at_potential(
+    configuration: str,
+    parameters: Mapping[str, float],
+    mu_k: float,
+    temperature_k: float,
+    n1: float,
+    n2: float,
+) -> float:
+    """Signed n - p in m^-3 of both bands at chemical potential `mu_k` (K, from band 1's edge) and
+    `temperature_k`, with the DOS prefactors of the finite-T solver."""
+    signs, masses, valleys, edges = _bands(configuration, parameters, n1, n2)
+    if not (isfinite(mu_k) and isfinite(temperature_k) and temperature_k > 0):
+        raise ValueError("Chemical potential and temperature must be finite")
+    logs = _log_prefactors(masses, valleys) + 1.5 * log(temperature_k)
+    logs = logs + np.array(
+        [
+            _log_fhalf(float(s * (mu_k - e) / temperature_k))
+            for s, e in zip(signs, edges, strict=True)
+        ]
+    )
+    result = float(np.dot(signs, np.exp(logs)))
+    if not isfinite(result):
+        raise mm.NoCarriersError(None, "carrier density at the reference temperature overflows")
+    return result
+
+
+def potential_at_density(
+    configuration: str,
+    parameters: Mapping[str, float],
+    density: float,
+    temperature_k: float,
+    n1: float,
+    n2: float,
+) -> float:
+    """The chemical potential in K at `temperature_k` of the fixed excess `density`."""
+    _, masses, valleys, edges = _bands(configuration, parameters, n1, n2)
+    settings = ExplicitBands(configuration, float(density))  # type: ignore[arg-type]
+    with independent_explicit_potentials():
+        mu, _, _ = _potentials(settings, masses, valleys, edges, np.array([float(temperature_k)]))
+    return float(mu[0])
+
+
+def fermi_energy_at_density(
+    configuration: str, parameters: Mapping[str, float], density: float, n1: float, n2: float
+) -> float:
+    """The T = 0 Fermi energy in K whose excess is `density`: the inverse of
+    `zero_temperature_density`. Where a whole gap gives the excess 0 (VB + CB), its midpoint."""
+    _, _, _, edges = _bands(configuration, parameters, n1, n2)
+    if configuration == "vb_cb" and density == 0 and edges[1] >= 0:
+        return float(edges[1] / 2)
+    width = max(1.0, abs(float(edges[1])))
+
+    def balance(value: float) -> float:
+        return zero_temperature_density(configuration, parameters, value, n1, n2) - density
+
+    for _ in range(128):
+        if balance(-width) <= 0 <= balance(width):
+            break
+        width *= 2
+    else:
+        raise mm.ChemicalPotentialError(0.0, "zero-temperature explicit density bracket failed")
+    found = float(brentq(balance, -width, width, xtol=1e-11, rtol=4 * np.finfo(float).eps))
+    if density == 0:
+        return found
+    # A tiny excess lies within the root's tolerance of a band edge, and the root can land on the
+    # empty side of it. The band holding the excess alone gives it in closed form, n₀ ∝ |E_F|^{3/2}.
+    signs = _SIGNS[configuration]
+    carriers = [i for i in (0, 1) if signs[i] * density > 0]
+    if not carriers:
+        return found
+    # The band of the excess's type that fills first: the lowest CB, the highest VB.
+    first = min(carriers, key=lambda i: signs[i] * float(edges[i]))
+    s, edge = float(signs[first]), float(edges[first])
+    other = 1 - first
+    unit = zero_temperature_density(configuration, parameters, edge + s, n1, n2)
+    if unit * density > 0:
+        candidate = edge + s * float((density / unit) ** (2.0 / 3.0))
+        alone = signs[other] * (candidate - float(edges[other])) <= 0
+        if alone and (s * (found - edge) <= 0 or abs(balance(candidate)) < abs(balance(found))):
+            return candidate
+    return found
+
+
 def density_settings(
     settings: ExplicitBands, parameters: Mapping[str, float], n1: float, n2: float
 ) -> ExplicitBands:
@@ -928,21 +1011,7 @@ def explicit_diagram(
             ef = 0.0
     else:
         assert doping is not None
-        width = max(1.0, abs(float(edges[1])))
-
-        def balance(value: float) -> float:
-            return (
-                zero_temperature_density(settings.band_configuration, parameters, value, n1, n2)
-                - doping
-            )
-
-        for _ in range(128):
-            if balance(-width) <= 0 <= balance(width):
-                break
-            width *= 2
-        else:
-            raise mm.ChemicalPotentialError(0.0, "zero-temperature explicit density bracket failed")
-        ef = brentq(balance, -width, width, xtol=1e-11, rtol=4 * np.finfo(float).eps)
+        ef = fermi_energy_at_density(settings.band_configuration, parameters, doping, n1, n2)
     energy_scale_k = max(300.0, abs(float(edges[1])), abs(ef) if ef is not None else 0.0)
     extent = sqrt(2 * float(max(masses)) * mm.me * mm.kB * energy_scale_k) / mm.hbar / 1e10
     k = extent * np.linspace(-1.0, 1.0, 101)

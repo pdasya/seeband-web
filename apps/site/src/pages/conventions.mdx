@@ -1011,6 +1011,53 @@ percent. Legacy DPB stays on the verified
 method: its relabelling is not derived, and a request for the engine is
 refused. A fit on the engine has no stability diagnostics.
 
+Explicit DPB with $E_F$ searches the chemical potential at 300 K, μ(300 K), in
+place of $E_F$ and reports $E_F$ (the 0 K Fermi energy) as before; each μ(300 K)
+gives one carrier excess and so one $E_F$, and the same curves. With a valence
+and a conduction band, $E_F$ jumps across the gap where the excess changes
+sign, at the intrinsic μ(300 K); there the excess 0 is reported as midgap. A lightly doped
+sample's $E_F$ lies within a fraction of a kelvin of a band edge: for n-Si with
+4.8·10²⁰ m⁻³ (Agrawal et al. 2024 data) χ² of S is 38 at 0.03 meV above the edge
+and 4400 at 0.2 meV, while $E_F$ in the gap gives no carriers and a flat χ², so
+no start of a search over ±3 eV lands there. The same curves have a valley
+about 50 meV wide at μ(300 K) = −0.28 eV below the edge. The $E_F$ bounds
+bound μ(300 K), so a reported $E_F$ can lie past them and "at bound" means
+μ(300 K) at its bound. The standard error of $E_F$ is that of μ(300 K) carried
+over every assessed parameter $E_F$ depends on (delta method, $g^\top\Sigma g$),
+judged on the distance from $E_F$ to the nearest band edge, at least
+$T_{\max}$, and minima are compared in $E_F$. $E_F$ is _not determined_ when
+μ(300 K) ± 2σ spans the intrinsic level of a valence and a conduction band
+(`doping_sign_undetermined`: n- or p-type is open), or when a band parameter
+it depends on is not determined (`depends_on_undetermined`). On 72 fits that
+the change moved (394 ZEM-3 samples with S and ρ and 60 published samples), three
+seeds each, the search reached the lowest χ² found in 169 of 216 runs against 85
+of 216 searching $E_F$; n-Si went from χ²/ν 253 to 3.5. Where it gives a lower
+χ² of S, a two-step fit can end with a higher χ² of ρ and $R_H$ (SnTe from
+Starrydata 18650: χ²/ν 9 → 103), because the bands follow S.
+
+With a valence and a conduction band and no carrier type given, the fit
+takes it from the sign of S in its coolest lobe, the coolest run of points of
+one sign. In a doped semiconductor with a gap well above $k_B T$ the extrinsic
+carriers dominate S at low temperature, and a later sign change comes from
+carriers across the gap. The sign of S follows the conductivity-weighted
+carriers, not the net excess $D = n - p$, so the rule assumes such a gap and an
+extrinsic coolest point; it fails for overlapping bands or semimetals, and for
+data that start where carriers across the gap already dominate. The lobe sets
+the type when its largest |S| is above three times the noise: the median
+distance of each inner point from the line through its neighbours, scaled to
+one point's standard deviation and allowing uneven spacing. A single point
+below that is passed over; a longer lobe below it, fewer than four points, or
+interpolated S (which has no scatter of its own) sets no type, never the type
+of a hotter lobe. With a carrier type, given or taken from S, a μ(300 K) on the
+other side of the intrinsic level stands for the excess of the same size and
+the right sign: the search folds there instead of ending at a wall, the lone
+band of the other type is not tried, and μ(300 K) ± 2σ spanning the intrinsic
+level leaves open how small the excess is (`doping_level_undetermined`). When
+the best fit with a type taken from S sits at the fold (μ(300 K) within 3 K of
+the intrinsic level, no net excess), the data contradict it and the fit is done
+again without a carrier type. The fit's termination text says which type came
+from S, or that it was dropped.
+
 A converged legacy DPB fit has its local identifiability assessed under the
 same documented default errors (5/5/10 %, with the same floors), scaled up by
 the residuals and never down, as on the engine; the fit itself still minimises
