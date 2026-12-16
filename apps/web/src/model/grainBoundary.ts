@@ -29,6 +29,11 @@ export function hasGrainBoundaries(
   return scattering !== null && bulkLaw(scattering, offered) !== scattering;
 }
 
+/** Alloy disorder, with or without grain boundaries: its scale is F, band 2's weight G. */
+export function isDisorder(scattering: string | null): boolean {
+  return scattering === "dis" || scattering === grainLaw("dis");
+}
+
 /** The laws the scattering menu lists: the bulk laws, without their grain-boundary variants. */
 export function bulkLaws(offered: readonly string[]): string[] {
   return offered.filter((id) => bulkLaw(id, offered) === id);

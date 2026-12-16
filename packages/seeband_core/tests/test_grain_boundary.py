@@ -385,3 +385,79 @@ def test_three_bands_offer_the_boundary_on_alloy_disorder():
     names = {spec.name for spec in mode.parameters_for("disGB")}
     assert {"F", "gb_ratio", "gb_barrier_k"} <= names
     assert "A" not in names
+
+
+@pytest.mark.parametrize("law", ["acPhGB", "disGB"])
+def test_spb_thermal_conductivity_follows_sigma_and_lorenz_does_not_move(law):
+    model = registry.get("spb")
+    mode = model.describe().fit_mode("spb_s_rho")
+    p = default_start(mode, law) | {"band_mass": 1.3, "fermi_energy": 150.0, "A": 6e4, "F": 100.0}
+    gb_values = {"gb_ratio": 0.7, "gb_barrier_k": 900.0}
+
+    def curves(scattering, kind, extra):
+        request = CurveRequest("spb_s_rho", p | extra, T_LOW, T_HIGH, POINTS, scattering, kind)
+        return model.calculate(request).curves
+
+    base = gb.base_scattering(law)
+    factor = 1.0 / (
+        1.0
+        + gb_values["gb_ratio"] * np.exp(900.0 / T - 3.0) * (300.0 / T) ** gb.temperature_power(law)
+    )
+    kappa, bulk = (
+        curves(law, "thermal_conductivity", gb_values),
+        curves(base, "thermal_conductivity", {}),
+    )
+    name = "thermal_conductivity_w_per_m_k"
+    np.testing.assert_allclose(kappa[name], bulk[name] * factor, rtol=1e-12)
+    lorenz, bulk_l = curves(law, "lorenz_number", gb_values), curves(base, "lorenz_number", {})
+    for key, values in bulk_l.items():
+        np.testing.assert_array_equal(lorenz[key], values)
+
+
+@pytest.mark.filterwarnings("ignore")
+def test_the_two_step_fit_releases_the_boundary_after_the_seebeck_step():
+    mode = explicit_dpb_description(True).fit_mode("dpb_s_rho")
+    truth = default_start(mode, "acPhGB") | {
+        "m1": 1.0,
+        "mass_ratio": 1.6,
+        "band_offset_k": 300.0,
+        "fermi_energy": -200.0,
+        "A": 5e4,
+        "B": 0.8,
+        "gb_ratio": 0.5,
+        "gb_barrier_k": 600.0,
+    }
+    bands = ExplicitBands("vb_vb", None)
+    model = registry.get("dpb")
+    t = np.linspace(80.0, 700.0, 14)
+    curves = model.calculate(
+        CurveRequest(
+            "dpb_s_rho", truth, 80.0, 700.0, 14, "acPhGB", "measured", explicit_bands=bands
+        )
+    ).curves
+    data = {
+        "seebeck": Measurement(t, curves["seebeck_v_per_k"]),
+        "resistivity": Measurement(t, curves["resistivity_ohm_m"]),
+    }
+    start = truth | {"gb_ratio": 1.0, "gb_barrier_k": 500.0, "A": 4e4}
+    result = model.fit(
+        FitRequest(
+            "dpb_s_rho",
+            data,
+            start,
+            scattering="acPhGB",
+            algorithm="fit-engine-v1",
+            explicit_bands=bands,
+            band_parameters_from="seebeck",
+            bounds={
+                spec.name: spec.fit_bounds
+                for spec in mode.parameters_for("acPhGB")
+                if spec.role == "fitted" and spec.fit_bounds is not None
+            },
+            seed=1,
+        )
+    )
+    assert result.status != "failed"
+    # G left the S step's 0 and the ρ step reproduced the curves.
+    assert result.parameters["gb_ratio"] > 1e-3
+    assert result.parameters["gb_barrier_k"] == pytest.approx(600.0, rel=0.05)

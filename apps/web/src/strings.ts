@@ -290,7 +290,6 @@ export const STRINGS = {
       acPhDisGB: "Acoustic phonons + alloy disorder + grain boundaries",
     },
     grainBoundaries: "Grain boundaries",
-    grainBoundariesName: "Include grain-boundary scattering",
     disabledReason: "not available until a known error is fixed.",
     disabledReasons: {},
     degeneracyHint:

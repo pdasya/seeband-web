@@ -61,6 +61,12 @@ describe("removeBand", () => {
     expect(edit?.values).not.toHaveProperty("B");
   });
 
+  test("alloy disorder with grain boundaries keeps the disorder weight G", () => {
+    const edit = removeBand("tpb", THREE, THREE_VALUES, "disGB", 2);
+    expect(edit?.values).toMatchObject({ G: 3 });
+    expect(edit?.values).not.toHaveProperty("B");
+  });
+
   test("band 1 of three: band 2 is the reference, and every band keeps its absolute edge, mass and weight", () => {
     // The CB and VB left would be out of explicit DPB's order, so take a composition that stays.
     const bands = [band("vb", 2), band("vb", 1), band("cb", 3)];

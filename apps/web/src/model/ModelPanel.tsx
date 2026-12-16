@@ -134,7 +134,6 @@ function GrainBoundarySwitch({
     <div className="mt-2 flex items-center gap-2">
       <Switch
         id={id}
-        aria-label={text.grainBoundariesName}
         checked={available && hasGrainBoundaries(scattering, offered)}
         disabled={!available}
         onCheckedChange={(on) => {
