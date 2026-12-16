@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Nested DPB and TPB fits: a refined grid valley whose minimum sits on an
+  inner side of its grid cell now moves on to the next cell (at most 3 moves
+  per search) instead of stopping at the cell wall, and a refined DPB choice
+  has the unvisited grid corners around it evaluated, so its χ² window is
+  bracketed by evaluated points. The χ² valley of clean data can be narrower
+  than a grid step: on the demo data (Δ = 0.069 eV, m₂/m₁ = 1.2, between grid
+  values) the fit stopped at 0.06 eV × 2 with χ² 349, and now returns the
+  generating values (Δ 0.069 eV, m₂/m₁ 1.199, B 1.00, m₁ 1.399, χ² 2.1).
 - TPB S + ρ (+ R_H) in the app now fits with `band_parameters_from` "nested"
   (project owner, 2026-12-16; fit log, search line and running badge say so,
   with no new controls): the single band of the majority type

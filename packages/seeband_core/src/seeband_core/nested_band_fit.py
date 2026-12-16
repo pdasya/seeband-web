@@ -16,7 +16,10 @@ determined. This fit replaces that search, and nothing else:
    does not depend on the points before it.
 3. The best `REFINED_VALLEYS` grid valleys (points no worse than any evaluated neighbour, within
    that explored range) are refined: the two-step fit runs again with `REFINE_STARTS` starts and
-   the offset and the ratio free between the valley's grid neighbours.
+   the offset and the ratio free between the valley's grid neighbours. A refined minimum on an
+   inner side of that cell moves the cell on to the grid value it reached (at most
+   `REFINE_MOVES` moves in one fit), since a valley can be narrower than a grid step; the grid
+   corners around a refined choice that the search never visited are then visited too.
 4. The lowest χ² of S (and R_H), grid point or refined, is chosen: S (and R_H) set the band layout,
    ρ only the scattering (project owner, 2026-12-11 and 2026-12-15). Band 2 is kept only if it
    lowers that χ² below the far fit's by more than 3 ln N (BIC for the offset, the ratio and B),
@@ -64,7 +67,8 @@ POINT_STARTS = 0
 # Starts of the refinement of each grid valley (step 5), and how many valleys are refined.
 REFINE_STARTS = 2
 REFINED_VALLEYS = 3
-# How many times a refinement whose minimum sits on an inner side of its grid cell moves on.
+# How many times, in one fit, a refinement whose minimum sits on an inner side of its grid cell
+# moves on to the next cell.
 REFINE_MOVES = 3
 POINT_BUDGET_S = 10.0
 # The adaptive grid tries every neighbour of a point within this many window widths of the best.
@@ -139,6 +143,20 @@ def _coarse(n_offsets: int, n_ratios: int) -> list[tuple[int, int]]:
         return sorted(set(range(0, n, 2)) | {n - 1})
 
     return [(i, j) for i in every_other(n_offsets) for j in every_other(n_ratios)]
+
+
+def _bracket(grid: list[float], value: float) -> list[int]:
+    """Indices of the grid values next to `value` on each side, and its own if it is one."""
+    tolerance = 1e-6 * max(abs(value), 1.0)
+    below = [k for k, g in enumerate(grid) if g < value - tolerance]
+    above = [k for k, g in enumerate(grid) if g > value + tolerance]
+    on = [k for k, g in enumerate(grid) if abs(g - value) <= tolerance]
+    picks = on
+    if below:
+        picks = [max(below, key=lambda k: grid[k]), *picks]
+    if above:
+        picks = [*picks, min(above, key=lambda k: grid[k])]
+    return picks
 
 
 def adaptive_grid(
@@ -333,43 +351,39 @@ def fit_nested(
         except ValueError:
             return None
 
+    moves_left = REFINE_MOVES
+
     def refine(point: FitResult, offset: float, ratio: float) -> FitResult | None:
         """`refine_once` from a grid valley, followed while its minimum sits on an inner side of
         its box: the box is a grid cell, not a bound of the model, so a minimum there only says
         that the valley goes on into the next cell. The box then moves to the grid value it
-        reached, at most `REFINE_MOVES` times, and the lowest χ² of S (+ R_H) is kept."""
-        seen = {(offset, ratio)}
+        reached (the other parameter keeps its box), at most `REFINE_MOVES` times in one fit,
+        and the lowest χ² of S (+ R_H) is kept."""
+        nonlocal moves_left
+        centre = (offset, ratio)
+        seen = {centre}
         found = refine_once(point, offset, ratio)
         best = found[0] if found is not None else None
-        for _ in range(REFINE_MOVES):
-            if found is None:
-                break
+        while moves_left > 0 and found is not None and math.isfinite(_score(found[0])):
             result, boxes = found
-            if not math.isfinite(_score(result)):
-                break
-            moved = {"band_offset_k": offset, "mass_ratio": ratio}
+            moved = {"band_offset_k": centre[0], "mass_ratio": centre[1]}
             for name, grid in (("band_offset_k", offsets), ("mass_ratio", ratios)):
                 box = boxes.get(name)
                 if box is None:
                     continue
                 value = result.parameters[name]
                 tolerance = 1e-6 * max(abs(box.lower), abs(box.upper), 1.0)
+                inner = [g for g in grid if g not in (min(grid), max(grid))]
                 for side in (box.lower, box.upper):
-                    # An end of the grid or of the request's bounds is a real edge: stay.
-                    if (
-                        abs(value - side) <= tolerance
-                        and side in grid
-                        and side
-                        not in (
-                            min(grid),
-                            max(grid),
-                        )
-                    ):
+                    # An end of the grid (the request's bounds cut it) is a real edge: stay.
+                    if abs(value - side) <= tolerance and side in inner:
                         moved[name] = side
             key = (moved["band_offset_k"], moved["mass_ratio"])
             if key in seen:
                 break
             seen.add(key)
+            centre = key
+            moves_left -= 1
             found = refine_once(result, *key)
             if found is not None and math.isfinite(_score(found[0])):
                 if best is None or _score(found[0]) < _score(best):
@@ -473,6 +487,20 @@ def fit_nested(
             report(refined, _score(refined), "refined")
             if refined_best is None or _score(refined) < _score(refined_best):
                 refined_best = refined
+        # A refined minimum below every grid point may lie in a cell whose grid corners the
+        # search never visited (after a move): visit them, so that the χ² window of step 5 is
+        # bracketed by evaluated points, not assumed.
+        if refined_best is not None and _score(refined_best) <= best[2]:
+            corners = [
+                (i, j)
+                for i in _bracket(offsets, refined_best.parameters["band_offset_k"])
+                for j in _bracket(ratios, refined_best.parameters["mass_ratio"])
+                if (i, j) not in by_point
+            ]
+            for i, j in corners:
+                score = evaluate(i, j)
+                by_point[(i, j)] = score if math.isfinite(score) else math.inf
+            best = min(rows, key=lambda r: r[2])
     # 4. Keep band 2 only if it pays for itself.
     best_score = best[2] if best is not None else math.inf
     if refined_best is not None and _score(refined_best) <= best_score:
