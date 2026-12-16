@@ -193,6 +193,15 @@ export const DERIVED_KINDS_ASKED = [
   "weighted_mobility",
 ] as const;
 export type DerivedKind = (typeof DERIVED_KINDS_ASKED)[number];
+/**
+ * Kinds that only their charts draw, each saving its own numbers as CSV: the data exports and
+ * the report keep to the kinds they have always held.
+ */
+export const CHART_ONLY_KINDS: readonly DerivedKind[] = [
+  "power_factor",
+  "hall_mobility",
+  "weighted_mobility",
+];
 
 /** The kind of curve a tab asks for on top of the measured ones, as measurements need those. */
 const DERIVED_KINDS: Partial<Record<ChartTab, DerivedKind>> = {
