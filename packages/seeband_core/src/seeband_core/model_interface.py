@@ -790,6 +790,8 @@ class NestedGrid:
     elapsed_s: float
     # A nested TPB fit's kept bands, by band number (empty for DPB, which says `band_2_kept`).
     bands_kept: tuple[int, ...] = ()
+    # The model's number of bands: 2 for DPB, 3 for TPB.
+    bands: int = 2
 
 
 @dataclass(frozen=True)

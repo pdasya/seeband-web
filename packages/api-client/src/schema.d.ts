@@ -2153,6 +2153,11 @@ export interface components {
              * @default []
              */
             bands_kept?: number[];
+            /**
+             * Bands
+             * @default 2
+             */
+            bands?: number;
         };
         /**
          * NetRange

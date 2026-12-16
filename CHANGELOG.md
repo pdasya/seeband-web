@@ -2,8 +2,9 @@
 
 ## Unreleased
 
-- TPB S + ρ (+ R_H) on `fit-engine-v1` takes `band_parameters_from` "nested"
-  (opt-in; the app does not send it yet): the single band of the majority type
+- TPB S + ρ (+ R_H) in the app now fits with `band_parameters_from` "nested"
+  (project owner, 2026-12-16; fit log, search line and running badge say so,
+  with no new controls): the single band of the majority type
   first, then bands 2 and 3 placed on the DPB grids of offset × mass ratio one
   at a time, each kept only if it lowers the χ² of S (and R_H) by 3 ln N ×
   max(1, χ²/ν) (`nested_three_band_fit`). On the 16 TPB fits of the

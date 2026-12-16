@@ -209,13 +209,21 @@ export function exportHeader(context: ExportContext): string[] {
     ...(context.fit.status === "done" &&
     context.fit.result.diagnostics?.engine?.nested != null
       ? [
-          fitText.algorithm.bandsFromGrid(
-            context.fit.result.diagnostics.engine.nested.points,
-            context.fit.result.diagnostics.engine.nested.band_2_kept,
-            "hall" in context.fit.result.diagnostics.engine.errors
-              ? "S and R_H"
-              : "S",
-          ),
+          (context.fit.result.diagnostics.engine.nested.bands ?? 2) === 3
+            ? fitText.algorithm.bandsFromGrids(
+                context.fit.result.diagnostics.engine.nested.points,
+                context.fit.result.diagnostics.engine.nested.bands_kept ?? [],
+                "hall" in context.fit.result.diagnostics.engine.errors
+                  ? "S and R_H"
+                  : "S",
+              )
+            : fitText.algorithm.bandsFromGrid(
+                context.fit.result.diagnostics.engine.nested.points,
+                context.fit.result.diagnostics.engine.nested.band_2_kept,
+                "hall" in context.fit.result.diagnostics.engine.errors
+                  ? "S and R_H"
+                  : "S",
+              ),
         ]
       : []),
     ...(context.fit.status === "done" &&

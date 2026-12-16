@@ -82,7 +82,7 @@ def test_the_grids_find_the_heavy_band_and_leave_the_unseen_one_out():
         TRUTH["b3.edge_offset_k"], rel=1e-3
     )
     grid = result.diagnostics.engine.nested
-    assert grid.bands_kept == (3,)
+    assert grid.bands_kept == (3,) and grid.bands == 3
     assert grid.band_2_kept
     assert result.diagnostics.engine.band_parameters_from == "nested"
     # Band 2 is out of sight: not kept, so its place is not known and TPB is not needed.

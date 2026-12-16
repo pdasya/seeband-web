@@ -19523,6 +19523,11 @@
             "type": "array",
             "title": "Bands Kept",
             "default": []
+          },
+          "bands": {
+            "type": "integer",
+            "title": "Bands",
+            "default": 2
           }
         },
         "type": "object",

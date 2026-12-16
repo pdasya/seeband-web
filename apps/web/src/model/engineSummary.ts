@@ -366,7 +366,11 @@ export function searchFacts(
       label: text.search,
       value:
         grid !== null && grid !== undefined
-          ? text.searchGrid(grid.points, grid.refined, shown(grid.elapsed_s))
+          ? ((grid.bands ?? 2) === 3 ? text.searchGrids : text.searchGrid)(
+              grid.points,
+              grid.refined,
+              shown(grid.elapsed_s),
+            )
           : text.searchText(
               report.starts_refined,
               report.starts_requested,
@@ -468,10 +472,18 @@ export function twoStepNote(
   )
     return null;
   const fromS = new Set(engine.conditional_on ?? []);
-  // A nested fit chose the band offset and the mass ratio on its grid, not from S alone.
+  // A nested fit chose the band offsets and the mass ratios on its grids, not from S alone.
   if (engine.band_parameters_from === "nested") {
-    fromS.delete("band_offset_k");
-    fromS.delete("mass_ratio");
+    for (const name of [
+      "band_offset_k",
+      "mass_ratio",
+      "b2.edge_offset_k",
+      "b2.mass_ratio",
+      "b3.edge_offset_k",
+      "b3.mass_ratio",
+    ]) {
+      fromS.delete(name);
+    }
   }
   const symbols = rows
     .filter((row) => fromS.has(row.name))

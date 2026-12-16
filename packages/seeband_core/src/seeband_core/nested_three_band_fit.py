@@ -635,6 +635,7 @@ def fit_nested_three_bands(
             window_open=window_open,
             elapsed_s=time.perf_counter() - began,
             bands_kept=tuple(sorted(b + 1 for b in kept)),
+            bands=BANDS,
         )
         engine = diagnostics.engine
         if engine is not None:

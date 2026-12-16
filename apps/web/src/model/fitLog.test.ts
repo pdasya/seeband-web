@@ -280,3 +280,42 @@ test("a nested DPB fit logs the far band, the grid, the refined minima and the c
     "Band 2 not needed: it does not lower χ² enough",
   );
 });
+
+test("a nested TPB fit logs both far bands, the grids and which bands it kept", () => {
+  const nested = (kept: number[]) =>
+    done({
+      algorithm: "fit-engine-v1",
+      iterations: null,
+      diagnostics: {
+        engine: {
+          ...ENGINE,
+          errors: { seebeck: 0.05, resistivity: 0.05, hall: 0.1 },
+          nested: {
+            points: 180,
+            refined: 6,
+            band_2_kept: kept.length > 0,
+            bands_kept: kept,
+            bands: 3,
+            chi2_far: 1200,
+            chi2_chosen: 570,
+            chi2_threshold: 250,
+            searched: {},
+            window: {},
+            window_open: {},
+            elapsed_s: 79,
+          },
+        },
+      } as unknown as NonNullable<FitResult["diagnostics"]>,
+    });
+  // The log keys on the grid summary, not on the mode's parameters.
+  const one = fitLog(modeOf("dpb_s_rho_rh"), "acPh", nested([3]), null);
+  expect(one.slice(1, 3).map(({ title }) => title)).toEqual([
+    "Bands 2 and 3 far away",
+    "Grids of 180 band layouts",
+  ]);
+  expect(one[4]?.text).toBe("Band 3 kept; band 2 not needed");
+  const both = fitLog(modeOf("dpb_s_rho_rh"), "acPh", nested([2, 3]), null);
+  expect(both[4]?.text).toBe("Bands 2 and 3 lower χ² enough to be kept");
+  const none = fitLog(modeOf("dpb_s_rho_rh"), "acPh", nested([]), null);
+  expect(none[4]?.text).toBe("Bands 2 and 3 not needed: one band is enough");
+});
