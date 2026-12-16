@@ -49,7 +49,8 @@ def test_the_description_passes_the_registry_checks_and_offers_acoustic_phonons_
     assert [m.id for m in description.fit_modes] == ["kpb_s", "kpb_s_rho", "kpb_s_rho_rh"]
     roles = {m.id: {p.name: p.role for p in m.parameters} for m in description.fit_modes}
     for mode in description.fit_modes:
-        assert mode.scattering in ((), ("acPh",)), mode.id
+        expected = ("acPh",) if mode.id == "kpb_s" else ("acPh", "acPhGB")
+        assert mode.scattering in ((), expected), mode.id
     assert roles["kpb_s"]["b2.weight"] == "fixed"
     assert roles["kpb_s_rho"]["b2.weight"] == "fitted"
     assert roles["kpb_s_rho"]["b1.mass_me"] == "fixed"

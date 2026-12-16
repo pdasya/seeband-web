@@ -99,7 +99,13 @@ def curve_rmse(
             )
         return results
     if isinstance(model, SpbModel | DpbModel):
-        mode = model.describe().fit_mode(fit_mode)
+        if explicit_bands is not None:
+            from seeband_core.model_descriptions import explicit_dpb_description
+
+            # Explicit bands have their own laws, such as grain boundaries.
+            mode = explicit_dpb_description(explicit_bands.uses_fermi_energy).fit_mode(fit_mode)
+        else:
+            mode = model.describe().fit_mode(fit_mode)
         if scattering is None and mode.scattering and not mode.id.endswith("_s"):
             raise ValueError(f"Fit mode {fit_mode} needs a scattering type")
         mode.parameters_for(scattering)

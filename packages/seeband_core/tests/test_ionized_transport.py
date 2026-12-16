@@ -268,7 +268,8 @@ def test_interleaved_mechanisms_keep_their_own_exponent(model_id):
         SCATTERING_LAWS["ionized"].energy_lambda = 0.0
     model = registry.get(model_id)
     mode = model.describe().fit_mode(model_id + "_s_rho_rh")
-    parameters = default_start(mode)
+    # With the grain-boundary laws' own G and E_b, so that every law of the mode runs.
+    parameters = default_start(mode, "acPhGB" if "acPhGB" in mode.scattering else None)
     untouched = dict(parameters)
 
     def calculate(scattering):

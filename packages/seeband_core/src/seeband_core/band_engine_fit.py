@@ -36,6 +36,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from seeband_core import grain_boundary
 from seeband_core import math_module as mm
 from seeband_core.band_composition import (
     DISTANT_BAND_PUSH,
@@ -131,7 +132,7 @@ def fit_on_engine(
         raise ValueError("fit-engine-v1 fits DPB in the explicit parameterization only")
     check_engine_options(request, fit_mode.quantities)
     for name, limits in request.bounds.items():
-        if name in ("C", "D") and request.scattering != "acPhDis":
+        if name in ("C", "D") and grain_boundary.base_scattering(request.scattering) != "acPhDis":
             continue
         if not (np.isfinite(limits.lower) and np.isfinite(limits.upper)):
             raise ValueError(f"The bounds of {name} must be finite")
@@ -265,6 +266,8 @@ class _BandEngineFit(EngineFit):
         self.explicit: ExplicitBands | None = request.explicit_bands
         self.ratio = request.band_2_degeneracy / request.band_1_degeneracy
         self.single_band = not fit_mode.id.startswith("dpb")
+        # Alloy disorder, with or without grain boundaries: amplitude F and band-2 weight G.
+        self._disorder = grain_boundary.base_scattering(scattering) == "dis"
         # Exact reuse of successful SPB and legacy μ(T) roots, keyed by every input, as in the
         # verified fit; explicit DPB reuses its roots through `reuse_explicit_potentials`.
         self._roots = _CheckedRootProvider()
@@ -677,6 +680,7 @@ class _BandEngineFit(EngineFit):
         # inside pins A through band 2. The engine moves inward along it and flags the partners
         # only if the curves do not see the move.
         if self.scattering != "acPhDis":
+            # acPhDisGB: the boundary term breaks the A/C trade-off, as its T law differs.
             return []
 
         def at_upper(name: str) -> bool:
@@ -713,8 +717,12 @@ class _BandEngineFit(EngineFit):
         # A held weight other than 1, or held unequal crossovers, tells the bands apart: the swap
         # is then another fit, not a relabelling, so neither side of 0 may be left out.
         held = {n: v for n, v in self.start.items() if n not in self.free}
-        weight = held.get("G" if self.scattering == "dis" else "B", 1.0)
-        crossovers = self.scattering == "acPhDis" and "C" in held and "D" in held
+        weight = held.get("G" if self._disorder else "B", 1.0)
+        crossovers = (
+            grain_boundary.base_scattering(self.scattering) == "acPhDis"
+            and "C" in held
+            and "D" in held
+        )
         return weight == 1.0 and not (crossovers and held["C"] != held["D"])
 
     def canonical(self, values: Mapping[str, float]) -> Mapping[str, float]:
@@ -743,7 +751,7 @@ class _BandEngineFit(EngineFit):
         m1 = float(values["m1"])
         masses = (m1, m1 * float(values["mass_ratio"]))
         dos = [n[i] ** (2 / 3) * masses[i] for i in range(2)]
-        dis = self.scattering == "dis"
+        dis = self._disorder
         amplitude_name, weight_name = ("F", "G") if dis else ("A", "B")
         amplitude = float(values.get(amplitude_name, 1.0))
         weights = (1.0, float(values.get(weight_name, 1.0)))
@@ -765,6 +773,11 @@ class _BandEngineFit(EngineFit):
             )
         if "C" in values and "D" in values:
             mapped["C"], mapped["D"] = float(values["D"]), float(values["C"])
+        if grain_boundary.GB_RATIO in values:
+            # G is band 1's μ₀/μ_GB; band 2's is G·B/M² (`grain_boundary`).
+            mapped[grain_boundary.GB_RATIO] = (
+                float(values[grain_boundary.GB_RATIO]) * weights[1] / (masses[1] / m1) ** 2
+            )
         for name in values:
             if name not in self.free:
                 mapped[name] = values[name]
@@ -856,7 +869,7 @@ class _BandEngineFit(EngineFit):
             (limits.lower, limits.upper),
             self.energy_floor,
         )
-        amplitude, weight = ("F", "G") if self.scattering == "dis" else ("A", "B")
+        amplitude, weight = ("F", "G") if self._disorder else ("A", "B")
         holds = {1: {offset, "mass_ratio", weight, "D"}, 2: {"fermi_energy", "m1", amplitude, "C"}}
         # A lone band of the other carrier type cannot carry the sample's carriers.
         carrier_sign = {"n": 1.0, "p": -1.0}.get(self.carrier_type or "")

@@ -1,4 +1,5 @@
 import type { BandShape, BandType } from "@/model/composition";
+import { isDisorder } from "@/model/grainBoundary";
 
 /**
  * Removing or adding a band of the Model's cards, with each remaining band's values kept on that
@@ -84,11 +85,11 @@ const finite = (value: number | undefined): number | undefined =>
 
 /** The conductivity scale is F for alloy disorder and A otherwise, in every model. */
 const amplitudeName = (scattering: string | null) =>
-  scattering === "dis" ? "F" : "A";
+  isDisorder(scattering) ? "F" : "A";
 
 /** The weight of band 2 in explicit DPB is G for alloy disorder and B otherwise. */
 const dpbWeight = (scattering: string | null) =>
-  scattering === "dis" ? "G" : "B";
+  isDisorder(scattering) ? "G" : "B";
 
 function read(
   model: string,

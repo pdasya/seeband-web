@@ -14,6 +14,7 @@ from typing import TypedDict
 import numpy as np
 from scipy.optimize import least_squares, minimize_scalar
 
+from seeband_core import grain_boundary
 from seeband_core import math_module as mm
 from seeband_core.fit_module import _dpb_branch_bounds, branch_bounds
 from seeband_core.identifiability import assess, scaled_rise
@@ -169,6 +170,38 @@ def _evaluate_quantity(
             raise NonFiniteModelError("The model gave values that are not finite")
         return out
     dpb = fit_mode.startswith("dpb")
+    if grain_boundary.has_grain_boundary(scattering):
+        if dpb:
+            raise ValueError("Grain boundaries need SPB or explicit DPB bands")
+        # One band: the boundary factor g/f changes ρ alone (`grain_boundary`).
+        base = grain_boundary.base_scattering(scattering)
+        out = _evaluate_quantity(
+            q,
+            t,
+            p,
+            fit_mode,
+            base,
+            degen,
+            check_finite,
+            root_provider,
+            band_1_degeneracy=band_1_degeneracy,
+            potentials=potentials,
+            band_2_degeneracy=band_2_degeneracy,
+        )
+        if q == "resistivity":
+            ratio, barrier = grain_boundary.parameters_of(p)
+            crossover = p.get("C", 0.0) if base == "acPhDis" else 0.0
+            log_factor = grain_boundary.spb_log_factor(
+                np.asarray(t, dtype=float),
+                crossover,
+                ratio,
+                barrier,
+                grain_boundary.temperature_power(scattering),
+            )
+            out = grain_boundary.scale_positive(out, -log_factor)
+            if check_finite and not np.all(np.isfinite(out)):
+                raise NonFiniteModelError("The model gave values that are not finite")
+        return out
     ef = p["fermi_energy"]
     sc = scattering
     a = p.get("F" if sc == "dis" else "A", 1.0)
@@ -1463,6 +1496,9 @@ def fit_verified(
     request: FitRequest, mode: FitMode, on_iteration: IterationCallback | None = None
 ) -> FitResult:
     """Fit each declared stage and audit every stage at the exact returned vector."""
+    if grain_boundary.has_grain_boundary(request.scattering):
+        # No declared stage holds the grain-boundary parameters, which would never move.
+        raise ValueError("Grain boundaries use fit-engine-v1")
     engine: _Engine | None = None
     callback_error: Exception | None = None
     try:
@@ -1651,11 +1687,15 @@ def evaluate(
     explicit_bands: ExplicitBands | None = None,
 ) -> dict[Quantity, np.ndarray]:
     """Evaluate built-in measured quantities on the supplied temperatures in core units."""
-    from seeband_core.model_descriptions import load_desktop_descriptions
+    from seeband_core.model_descriptions import explicit_dpb_description, load_desktop_descriptions
 
     if model_id not in ("spb", "dpb") or not fit_mode.startswith(model_id + "_"):
         raise ValueError("Unknown built-in model")
-    mode = load_desktop_descriptions()[model_id].fit_mode(fit_mode)
+    mode = (
+        explicit_dpb_description(explicit_bands.uses_fermi_energy).fit_mode(fit_mode)
+        if explicit_bands is not None and model_id == "dpb"
+        else load_desktop_descriptions()[model_id].fit_mode(fit_mode)
+    )
     mode.parameters_for(scattering)
     if not (0 < degen < np.inf and 0 < band_1_degeneracy < np.inf):
         raise ValueError("Band degeneracies must be positive")

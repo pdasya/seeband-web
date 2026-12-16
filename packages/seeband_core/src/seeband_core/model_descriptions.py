@@ -6,7 +6,7 @@ from functools import cache
 from importlib import resources
 from typing import Any
 
-from seeband_core import fit_warnings
+from seeband_core import fit_warnings, grain_boundary
 from seeband_core.known_issues import issues_for_mode
 from seeband_core.model_interface import (
     Bounds,
@@ -209,8 +209,9 @@ def _parameter(entry: dict[str, Any], mode_id: str = "") -> ParameterSpec:
             ),
             unit="S/m" if entry["name"] == "A" else entry["unit"],
             role=entry["role"],
-            scattering=tuple(entry["scattering"])
-            + (("ionized",) if "acPh" in entry["scattering"] else ()),
+            scattering=_with_grain_boundary_laws(
+                tuple(entry["scattering"]) + (("ionized",) if "acPh" in entry["scattering"] else ())
+            ),
             value_range=ValueRange(slider["min"], slider["max"], slider["step"], slider["default"]),
             # C is the actual dimensionless ratio, including SPB where the desktop
             # display divided the core value by 100. Stored core values stay unchanged.
@@ -224,15 +225,30 @@ def _parameter(entry: dict[str, Any], mode_id: str = "") -> ParameterSpec:
     )
 
 
+def _with_grain_boundary_laws(scattering: tuple[str, ...]) -> tuple[str, ...]:
+    """A parameter of acPh is one of acPhGB too, and one of acPhDis one of acPhDisGB."""
+    added = tuple(
+        law
+        for law, base in grain_boundary.GB_BASE.items()
+        if base in scattering and law not in scattering
+    )
+    return scattering + added
+
+
 def _fit_mode(entry: dict[str, Any]) -> FitMode:
     scattering = entry["scattering"] or {}
     iteration = entry["iteration"]
     degeneracy = entry.get("degeneracy")
+    # Grain boundaries (`grain_boundary`) act on ρ: SPB offers them in the modes with ρ. Legacy
+    # DPB does not; explicit DPB adds them in `explicit_dpb_description`.
+    grain = entry["model"] == "SPB" and entry["fit_mode"] != "S"
     return FitMode(
         id=entry["id"],
         quantities=FIT_MODE_QUANTITIES[entry["fit_mode"]],
         parameters=tuple(_parameter(parameter, entry["id"]) for parameter in entry["parameters"]),
-        scattering=("acPh", "dis", "acPhDis", "ionized"),
+        parameter_overrides=grain_boundary.parameter_overrides() if grain else (),
+        scattering=("acPh", "dis", "acPhDis", "ionized")
+        + (grain_boundary.GB_SCATTERING if grain else ()),
         default_scattering=scattering.get("default", "acPh"),
         iterative=iteration["kind"] == "iterative",
         max_iterations=iteration.get("max_iterations"),
@@ -405,14 +421,18 @@ def explicit_dpb_description(fermi_energy: bool = False) -> ModelDescription:
                     ("acPhDis", (("B", 1.0), ("C", 0.0), ("D", 0.0))),
                 )
             )
+        grain = mode.id != "dpb_s"
         modes.append(
             replace(
                 mode,
                 # Renamed parameters take the preset of their own name and meaning.
                 parameters=tuple(with_exploration(p) for p in parameters),
+                # Grain boundaries act on ρ alone, which S-only does not see.
+                scattering=mode.scattering + (grain_boundary.GB_SCATTERING if grain else ()),
                 parameter_overrides=(
                     ("ionized", (with_exploration(ionized_weight),)),
                     *held_weights,
+                    *(grain_boundary.parameter_overrides() if grain else ()),
                 ),
                 band_2_edge="band_offset_k",
                 relative_curve_kinds=(),
