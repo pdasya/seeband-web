@@ -252,7 +252,9 @@ def fit_nested_three_bands(
         names = {f"b{own + 1}.weight", f"b{band + 1}.crossover_ratio"}
         return {n for n in names if n in request.bounds}
 
-    def values_at(base: Mapping[str, float], layout: Layout, depth: float, m_anchor: float):
+    def values_at(
+        base: Mapping[str, float], layout: Layout, depth: float, m_anchor: float
+    ) -> dict[str, float]:
         """Start values: the base fit's, with this layout, E_F at the base's depth into the
         majority edge and (when m₁ is fitted) the anchor's mass kept."""
         values = dict(request.start) | dict(base)
@@ -426,20 +428,20 @@ def fit_nested_three_bands(
         except ValueError:
             return None
 
-    def best_of(rows, refined: FitResult | None) -> FitResult | None:
+    def best_of(rows: Rows, refined: FitResult | None) -> FitResult | None:
         if not rows:
             return refined
-        grid_best = min(rows, key=lambda r: r[2])[3]
+        grid_best: FitResult = min(rows, key=lambda r: r[2])[3]
         if refined is not None and _score(refined) <= _score(grid_best):
             return refined
         return grid_best
 
     # 2. Each other band on its grid with the third band far away.
-    first: dict[int, tuple[list, FitResult | None, list[float], list[float]]] = {}
+    first: dict[int, tuple[Rows, FitResult | None, list[float], list[float]]] = {}
     for band in frame.others:
         first[band] = search(band, far_fit, layout_far, None)
     choices = {band: best_of(found[0], found[1]) for band, found in first.items()}
-    candidates = [b for b in frame.others if choices[b] is not None]
+    candidates = {b: fit for b, fit in choices.items() if fit is not None}
 
     def threshold(score: float, placed: int) -> float:
         dof = max(n_points - 2 - 2 * placed, 1)
@@ -447,13 +449,13 @@ def fit_nested_three_bands(
         return 3 * math.log(max(n_points, 2)) * scale
 
     kept: list[int] = []
-    windows: dict[int, tuple[list, list[float], list[float], float, int]] = {}
+    windows: dict[int, tuple[Rows, list[float], list[float], float, int]] = {}
     chosen = far_fit
     chosen_score = far_score
     last_threshold = math.nan
     if candidates:
-        band_a = min(candidates, key=lambda b: _score(choices[b]))
-        fit_a = choices[band_a]
+        band_a = min(candidates, key=lambda b: _score(candidates[b]))
+        fit_a = candidates[band_a]
         score_a = _score(fit_a)
         last_threshold = threshold(score_a, 1)
         if score_a < far_score - last_threshold:
@@ -625,7 +627,7 @@ def _neighbours(
     return bracket(edges, edge), bracket(ratios, ratio)
 
 
-def _anchor_names(frame: _Frame, band: int) -> tuple[str, str]:
+def _anchor_names(frame: _Frame, band: int) -> tuple[str, ...]:
     """The TPB parameters that carry a band's edge and ratio from the anchor: its own, or, for
     band 1 placed from another anchor, the anchor's (with the opposite sign and inverse)."""
     return _band_names(band) if band != 0 else _band_names(frame.anchor)

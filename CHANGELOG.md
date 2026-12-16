@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- TPB S + ρ (+ R_H) on `fit-engine-v1` takes `band_parameters_from` "nested"
+  (opt-in; the app does not send it yet): the single band of the majority type
+  first, then bands 2 and 3 placed on the DPB grids of offset × mass ratio one
+  at a time, each kept only if it lowers the χ² of S (and R_H) by 3 ln N ×
+  max(1, χ²/ν) (`nested_three_band_fit`). On the 16 TPB fits of the
+  published-data benchmark: physics score 72.5 → 84.3 (B5) and 56.9 → 78.1
+  (T11), trustworthy 2 → 7, no hard fails at bounds, the same answer from three
+  different starts on 16 of 16 samples (the joint multistart changed on 6), at
+  35–86 s per fit (each grid point under 2 s). The DPB grid search is shared
+  code now (`adaptive_grid`, `grid_valleys`, `grid_window`): 59 of 60 nested DPB
+  fits are unchanged, and a refined value that stops at a grid end within
+  rounding now counts as reaching it (PbSe:Na 73 vb_vb: m₂/m₁ = 10.0 at the
+  grid end is not determined instead of estimated). `NestedGrid` gains
+  `bands_kept`.
+
 - Parameter hints of A, F, B, G, C, D and the TPB/KPB bᵢ, rᵢ use the textbook
   names (Askerov, Fistul, Ravich), with the Kang–Snyder name where one exists:
   A is the acoustic-phonon conductivity coefficient (the transport coefficient
