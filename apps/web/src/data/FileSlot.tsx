@@ -124,6 +124,15 @@ export function FileSlot({ quantity }: { quantity: Quantity }) {
   const { data: text } = STRINGS;
   const data = useSessionStore((state) => state.data[quantity]);
   const confirmUnit = useSessionStore((state) => state.confirmUnit);
+  const flipSign = useSessionStore((state) => state.flipSign);
+  // The last start estimate found R_H against the carrier type of the S still on screen.
+  const signConflict = useSessionStore(
+    (state) =>
+      quantity === "hall" &&
+      state.guess !== null &&
+      state.guess.measurement === state.data.seebeck?.measurement &&
+      state.guess.outcome.warnings.includes("hall_sign_conflict"),
+  );
   // Only ρ has another quantity a file can hold in its place.
   const [readAs, setReadAs] = useState<LoadedQuantity>(quantity);
   // A loaded file's header can say otherwise than the switch did, so the next file is read as
@@ -382,6 +391,38 @@ export function FileSlot({ quantity }: { quantity: Quantity }) {
           >
             <Subscripted text={check?.line ?? ""} />
           </p>
+          {(data.signFlipped === true || signConflict) && (
+            <div className="mt-2 flex items-center gap-2 text-xs">
+              <p
+                className={cn(
+                  "m-0",
+                  data.signFlipped === true
+                    ? "text-muted-foreground"
+                    : "text-orange-800",
+                )}
+              >
+                <Subscripted
+                  text={
+                    data.signFlipped === true
+                      ? text.signFlipped
+                      : text.hallSignNotice(
+                          data.measurement.values.reduce((a, b) => a + b, 0) >
+                            0,
+                        )
+                  }
+                />
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  flipSign(quantity);
+                }}
+              >
+                {data.signFlipped === true ? text.undoFlip : text.flipSign}
+              </Button>
+            </div>
+          )}
         </div>
         {hasOpenUnitDoubt(data) && data.unitDoubts !== undefined && (
           <Alert>

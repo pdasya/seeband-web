@@ -81,3 +81,14 @@ def test_a_request_the_fit_refuses_is_refused(client: TestClient) -> None:
         "/api/start", json=_body(_seebeck(1.01, 400.0), {"band_mass": 1.01}, fit_mode="nope")
     )
     assert response.status_code == 422
+
+
+def test_a_hall_sign_against_s_is_reported_and_left_as_it_is(client: TestClient) -> None:
+    hall = {"temperature_k": T, "values": [1e-7 + 1e-9 * i for i in range(len(T))]}
+    body = _body(_seebeck(1.01, 400.0), {"band_mass": 1.01, "fermi_energy": 100.0})
+    answer = client.post("/api/start", json=body | {"hall_check": hall}).json()
+    assert answer["carrier_type"] == "n"
+    assert answer["hall_sign_conflict"] is True
+    flipped = {"temperature_k": T, "values": [-v for v in hall["values"]]}
+    answer = client.post("/api/start", json=body | {"hall_check": flipped}).json()
+    assert answer["hall_sign_conflict"] is False

@@ -537,6 +537,11 @@ export const STRINGS = {
     confirmUnit: "Values are right",
     /** The button's name, which starts with its text and says whose values it confirms. */
     confirmUnitOf: (symbols: string) => `Values are right for ${symbols}`,
+    hallSignNotice: (positive: boolean) =>
+      positive ? "R_H > 0, S says n-type" : "R_H < 0, S says p-type",
+    flipSign: "Flip sign",
+    signFlipped: "Sign flipped",
+    undoFlip: "Undo",
     unitConfirmed:
       "You confirmed these values despite the unit check, so a fit uses them as they are.",
     /** The name of a unit select whose unit is SI only because nothing named one. */
@@ -1389,6 +1394,8 @@ export const STRINGS = {
       interpolationOff: "Interpolation off",
       interpolationFailed: (quantities: string) =>
         `Interpolation failed for ${quantities}, so a fit cannot use their data until it works or is turned off`,
+      signFlipped: (quantity: string) =>
+        `${quantity}: sign flipped by the user, the file as written`,
       points: (quantity: string, points: number, inRange: number | null) =>
         inRange === null
           ? `${quantity}: ${String(points)} measured points`

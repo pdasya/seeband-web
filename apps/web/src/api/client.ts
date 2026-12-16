@@ -23,6 +23,7 @@ export type GuessResponse =
   operations["post_guess"]["responses"][200]["content"]["application/json"];
 export type DemoResponse = Schemas["DemoResponse"];
 export type FitRequest = Schemas["FitApiRequest"];
+export type StartRequest = Schemas["StartRequest"];
 export type StartResponse = Schemas["StartResponse"];
 export type FeedbackRequest = Schemas["FeedbackRequest"];
 export type FeedbackResponse = Schemas["FeedbackResponse"];
@@ -120,7 +121,7 @@ export class ApiClient {
     return this.request<GuessResponse>("POST", "/api/guess", body, signal);
   }
 
-  postStart(body: FitRequest, signal?: AbortSignal) {
+  postStart(body: StartRequest, signal?: AbortSignal) {
     return this.request<StartResponse>("POST", "/api/start", body, signal);
   }
 

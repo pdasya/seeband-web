@@ -75,6 +75,12 @@ export interface SessionData {
    * the file or its unit changes, as those give new data.
    */
   unitConfirmed?: boolean | undefined;
+  /**
+   * The user flipped the sign of these values, as R_H files can hold |R_H| or another sign
+   * convention. The file's text stays as written; `measurement` and interpolated values carry
+   * the flip, and the run record says so.
+   */
+  signFlipped?: boolean | undefined;
 }
 
 /** Whether data have a doubt about their unit that the user has not confirmed, which stops a fit. */
@@ -290,7 +296,10 @@ function filesToKeep({
   };
 }
 
-type GuessWarnings = Schemas["GuessFound"]["warnings"];
+// `hall_sign_conflict`: R_H has the other sign than the carrier type S gives (`POST /api/start`).
+type GuessWarnings = (
+  Schemas["GuessFound"]["warnings"][number] | "hall_sign_conflict"
+)[];
 export type NetRange = Schemas["NetRange"];
 
 /** How the last initial guess ended. Only `applied` changed any value. */
@@ -410,6 +419,8 @@ export interface SessionState {
     settings: ModelSettings,
     modes?: { from: FitModeDescription; to: FitModeDescription },
   ) => void;
+  /** Flips the sign of a quantity's values, or flips it back. */
+  flipSign: (quantity: Quantity) => void;
   setInterpolationEnabled: (enabled: boolean) => void;
   startInterpolation: () => void;
   stopInterpolation: () => void;
@@ -984,7 +995,21 @@ export const createSessionStore = () =>
           interpolation: {
             ...state.interpolation,
             loading: false,
-            values,
+            // The server reads the file as written; a sign the user flipped is flipped here.
+            values: Object.fromEntries(
+              Object.entries(values).map(([quantity, result]) => [
+                quantity,
+                state.data[quantity as Quantity]?.signFlipped === true &&
+                result !== undefined
+                  ? {
+                      ...result,
+                      values: result.values.map((value) =>
+                        value === null ? null : -value,
+                      ),
+                    }
+                  : result,
+              ]),
+            ),
             failed,
             failureReasons,
             failure,
@@ -1047,6 +1072,25 @@ export const createSessionStore = () =>
           interpolation: withoutValues(state.interpolation),
           fit: withoutOldResult(state.fit),
         }));
+      },
+      flipSign: (quantity) => {
+        set((state) => {
+          const entry = state.data[quantity];
+          if (entry === undefined) return state;
+          const flipped: SessionData = {
+            ...entry,
+            measurement: {
+              ...entry.measurement,
+              values: entry.measurement.values.map((value) => -value),
+            },
+            signFlipped: entry.signFlipped !== true,
+          };
+          return {
+            data: { ...state.data, [quantity]: flipped },
+            interpolation: withoutValues(state.interpolation),
+            fit: withoutOldResult(state.fit),
+          };
+        });
       },
       confirmUnit: (quantity) => {
         set((state) => {

@@ -159,7 +159,20 @@ export async function runGuess(
       : null;
   };
   try {
-    const answer = await apiClient.postStart(request, own.signal);
+    // R_H that the mode does not fit still goes along, for the check of its sign against S.
+    const hall = store().data.hall?.measurement;
+    const answer = await apiClient.postStart(
+      request.measurements.hall === undefined && hall !== undefined
+        ? {
+            ...request,
+            hall_check: {
+              temperature_k: [...hall.temperature_k],
+              values: [...hall.values],
+            },
+          }
+        : request,
+      own.signal,
+    );
     if (own.signal.aborted) {
       return;
     }
@@ -206,8 +219,15 @@ export async function runGuess(
         ([name, value]) => store().parameters[fitMode]?.[name] !== value,
       ),
     );
+    const warnings = answer.hall_sign_conflict
+      ? (["hall_sign_conflict"] as const)
+      : [];
     if (changed.length === 0) {
-      store().guessFinished({ kind: "unchanged", warnings: [] }, model.id, now);
+      store().guessFinished(
+        { kind: "unchanged", warnings: [...warnings] },
+        model.id,
+        now,
+      );
       return;
     }
     store().guessApplied(
@@ -215,7 +235,7 @@ export async function runGuess(
       {
         kind: "applied",
         fitModes: changed.map(({ fitMode }) => fitMode),
-        warnings: [],
+        warnings: [...warnings],
       },
       model.id,
       now,

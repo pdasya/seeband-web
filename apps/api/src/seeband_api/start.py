@@ -9,15 +9,23 @@ start it was sent (`seeband_core.smart_start`).
 from typing import Literal
 
 from pydantic import BaseModel
+from seeband_core.interpolation import in_fit_range
 from seeband_core.model_interface import CarrierType
 
 from seeband_api.fit import FitApiRequest, _to_core_request
 from seeband_api.fit_runner import FitRunnerDep
 from seeband_api.fit_worker import run_start
-from seeband_api.request_checks import MaxPointsDep
+from seeband_api.request_checks import MaxPointsDep, MeasurementInput, to_measurements
 from seeband_api.routing import api_router, too_many_requests
 
 router = api_router("start")
+
+
+class StartRequest(FitApiRequest):
+    """The body of `POST /api/fit`, and `hall_check`: R_H in m³/C where the fit mode does not fit
+    it, for the sign check only. Its points in the fit range count."""
+
+    hall_check: MeasurementInput | None = None
 
 
 class StartResponse(BaseModel):
@@ -27,7 +35,9 @@ class StartResponse(BaseModel):
     bands set for the carrier type, `prefit` a short fit on a few points of each quantity.
     `carrier_type` is the one used, None where neither S nor the request gives one, and
     `carrier_type_from_s` says whether S gave it. `chi2` and `chi2_given` are the χ² of the answer
-    and of the start sent, None where it has no curve."""
+    and of the start sent, None where it has no curve. `hall_sign_conflict` says that R_H (of the
+    mode, or `hall_check`) has the other sign than that carrier type in its coolest lobe, which no
+    model fits: often the file holds |R_H| or another sign convention. The data stay as sent."""
 
     values: dict[str, float]
     source: Literal["prefit", "carrier_type", "given"]
@@ -35,6 +45,7 @@ class StartResponse(BaseModel):
     carrier_type_from_s: bool
     chi2: float | None
     chi2_given: float | None
+    hall_sign_conflict: bool
 
 
 @router.post(
@@ -43,10 +54,15 @@ class StartResponse(BaseModel):
     responses={429: too_many_requests(("fit_queue_full", "client_fit_limit", "rate_limited"))},
 )
 async def post_start(
-    body: FitApiRequest, runner: FitRunnerDep, max_points: MaxPointsDep
+    body: StartRequest, runner: FitRunnerDep, max_points: MaxPointsDep
 ) -> StartResponse:
     model_id, request = _to_core_request(body, max_points)
-    found = await runner.run(run_start, model_id, request)
+    hall_check = None
+    if body.hall_check is not None:
+        hall = to_measurements({"hall": body.hall_check})["hall"]
+        inside = in_fit_range(hall, body.min_temperature_k, body.max_temperature_k)
+        hall_check = inside if inside.temperature_k.size else None
+    found = await runner.run(run_start, model_id, request, hall_check)
     return StartResponse(
         values=found.values,
         source=found.source,
@@ -54,4 +70,5 @@ async def post_start(
         carrier_type_from_s=found.carrier_type_from_s,
         chi2=found.chi2,
         chi2_given=found.chi2_given,
+        hall_sign_conflict=found.hall_sign_conflict,
     )

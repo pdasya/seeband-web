@@ -161,3 +161,13 @@ def test_held_values_stay() -> None:
     request = dataclasses.replace(_spb_request(SPB_TRUTH, DEFAULT_START), held=frozenset({"A"}))
     found = smart_start("spb", request)
     assert found.values["A"] == 4e4
+
+
+def test_hall_sign_against_the_carrier_type_is_a_conflict() -> None:
+    from seeband_core.smart_start import hall_sign_conflict
+
+    positive = Measurement(T, 1e-7 + 1e-10 * np.arange(T.size))
+    assert hall_sign_conflict("n", positive)
+    assert not hall_sign_conflict("p", positive)
+    assert not hall_sign_conflict(None, positive)
+    assert not hall_sign_conflict("n", None)

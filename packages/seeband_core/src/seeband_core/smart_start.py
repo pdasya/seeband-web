@@ -67,6 +67,19 @@ class SmartStart:
     carrier_type_from_s: bool
     chi2: float | None
     chi2_given: float | None
+    hall_sign_conflict: bool = False
+
+
+def hall_sign_conflict(carrier: CarrierType | None, hall: Measurement | None) -> bool:
+    """Whether R_H has the other sign than the carrier type in its coolest lobe, by the same
+    rule as S (`carrier_type_from_seebeck`): a measured R_H > 0 on n-type S, or R_H < 0 on
+    p-type. Every model gives R_H the sign of its carriers, so such data cannot be fitted as
+    they are; often the file holds |R_H| or another sign convention. It says so, and leaves the
+    data to the user."""
+    if carrier is None or hall is None:
+        return False
+    hall_type = carrier_type_from_seebeck(hall.temperature_k, hall.values)
+    return hall_type is not None and hall_type != carrier
 
 
 def carrier_type_of(request: FitRequest) -> tuple[CarrierType | None, bool]:
@@ -216,9 +229,13 @@ def prefit(model_id: str, request: FitRequest, start: Mapping[str, float]) -> di
     return dict(start) | values
 
 
-def smart_start(model_id: str, request: FitRequest) -> SmartStart:
-    """Start values for `request`, whose measurements hold only the points in the fit range."""
+def smart_start(
+    model_id: str, request: FitRequest, hall_check: Measurement | None = None
+) -> SmartStart:
+    """Start values for `request`, whose measurements hold only the points in the fit range.
+    `hall_check` is R_H in the fit range where the mode does not fit it, for the sign check."""
     carrier, from_s = carrier_type_of(request)
+    conflict = hall_sign_conflict(carrier, request.measurements.get("hall", hall_check))
     given = dict(request.start)
     candidates: list[tuple[StartSource, dict[str, float]]] = [("given", given)]
     placed = placed_start(request, carrier)
@@ -234,6 +251,6 @@ def smart_start(model_id: str, request: FitRequest) -> SmartStart:
     if not finite:
         # No candidate has a curve to compare: the carrier type alone still sets the bands.
         fallback: StartSource = "carrier_type" if placed != given else "given"
-        return SmartStart(placed, fallback, carrier, from_s, None, None)
+        return SmartStart(placed, fallback, carrier, from_s, None, None, conflict)
     chi2, source, values = min(finite, key=lambda item: item[0])
-    return SmartStart(values, source, carrier, from_s, chi2, chi2_given)
+    return SmartStart(values, source, carrier, from_s, chi2, chi2_given, conflict)

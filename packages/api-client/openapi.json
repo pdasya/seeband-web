@@ -13443,7 +13443,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/FitApiRequest"
+                "$ref": "#/components/schemas/StartRequest"
               }
             }
           },
@@ -20766,6 +20766,378 @@
         "title": "RmseResponse",
         "description": "`value` is null where the result is not finite, as when the model has no finite value."
       },
+      "StartRequest": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "parameterization": {
+            "type": "string",
+            "enum": [
+              "legacy_fermi",
+              "explicit_density_v1",
+              "explicit_fermi_v1",
+              "band_composition_v1"
+            ],
+            "title": "Parameterization",
+            "default": "legacy_fermi"
+          },
+          "band_configuration": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "vb_vb",
+                  "vb_cb",
+                  "cb_cb"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Band Configuration"
+          },
+          "net_electron_density_per_m3": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net Electron Density Per M3"
+          },
+          "carrier_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "p",
+                  "n"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carrier Type"
+          },
+          "bands": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/BandInput"
+                },
+                "type": "array",
+                "maxItems": 3,
+                "minItems": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bands"
+          },
+          "fit_mode": {
+            "type": "string",
+            "title": "Fit Mode"
+          },
+          "scattering": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scattering"
+          },
+          "start": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "maxProperties": 64,
+            "minProperties": 0,
+            "title": "Start"
+          },
+          "bounds": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/BoundsInput"
+            },
+            "type": "object",
+            "maxProperties": 64,
+            "minProperties": 0,
+            "title": "Bounds"
+          },
+          "min_temperature_k": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Min Temperature K"
+          },
+          "max_temperature_k": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Max Temperature K"
+          },
+          "band_1_degeneracy": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Band 1 Degeneracy"
+          },
+          "band_2_degeneracy": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Band 2 Degeneracy"
+          },
+          "extrapolated": {
+            "type": "boolean",
+            "title": "Extrapolated",
+            "default": false
+          },
+          "held": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Held"
+          },
+          "measurements": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MeasurementInput"
+            },
+            "propertyNames": {
+              "enum": [
+                "seebeck",
+                "resistivity",
+                "hall"
+              ]
+            },
+            "type": "object",
+            "maxProperties": 3,
+            "minProperties": 0,
+            "title": "Measurements"
+          },
+          "algorithm": {
+            "type": "string",
+            "enum": [
+              "verified-sequential-v2",
+              "joint-least-squares-v1",
+              "fit-engine-v1"
+            ],
+            "title": "Algorithm",
+            "default": "verified-sequential-v2"
+          },
+          "error_scales": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number",
+                  "exclusiveMinimum": 0.0
+                },
+                "propertyNames": {
+                  "enum": [
+                    "seebeck",
+                    "resistivity",
+                    "hall"
+                  ]
+                },
+                "type": "object",
+                "maxProperties": 3,
+                "minProperties": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Scales"
+          },
+          "relative_errors": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number",
+                  "exclusiveMinimum": 0.0
+                },
+                "propertyNames": {
+                  "enum": [
+                    "seebeck",
+                    "resistivity",
+                    "hall"
+                  ]
+                },
+                "type": "object",
+                "maxProperties": 3,
+                "minProperties": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relative Errors"
+          },
+          "budget_s": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 170.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget S"
+          },
+          "starts": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 64.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 4294967295.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed"
+          },
+          "measured_points": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 1.0
+                },
+                "propertyNames": {
+                  "enum": [
+                    "seebeck",
+                    "resistivity",
+                    "hall"
+                  ]
+                },
+                "type": "object",
+                "maxProperties": 3,
+                "minProperties": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Measured Points"
+          },
+          "band_parameters_from": {
+            "type": "string",
+            "enum": [
+              "joint",
+              "seebeck",
+              "nested"
+            ],
+            "title": "Band Parameters From",
+            "default": "joint"
+          },
+          "hall_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MeasurementInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "model",
+          "fit_mode",
+          "start",
+          "min_temperature_k",
+          "max_temperature_k",
+          "measurements"
+        ],
+        "title": "StartRequest",
+        "description": "The body of `POST /api/fit`, and `hall_check`: R_H in m³/C where the fit mode does not fit\nit, for the sign check only. Its points in the fit range count.",
+        "examples": [
+          {
+            "band_1_degeneracy": 1.0,
+            "band_2_degeneracy": 1.0,
+            "bounds": {
+              "band_gap": {
+                "lower": 0.0,
+                "upper": 4000.0
+              },
+              "fermi_energy": {
+                "lower": -3000.0,
+                "upper": 3000.0
+              },
+              "m_eff": {
+                "lower": -3.0,
+                "upper": 3.0
+              }
+            },
+            "fit_mode": "dpb_s",
+            "max_temperature_k": 500.0,
+            "measurements": {
+              "seebeck": {
+                "temperature_k": [
+                  100.0,
+                  200.0,
+                  300.0,
+                  400.0,
+                  500.0
+                ],
+                "values": [
+                  0.0002,
+                  0.00023,
+                  8.9e-05,
+                  3.8e-05,
+                  2.1e-05
+                ]
+              }
+            },
+            "min_temperature_k": 100.0,
+            "model": "dpb",
+            "start": {
+              "band_gap": 1000.0,
+              "fermi_energy": -100.0,
+              "m_eff": 1.01
+            }
+          }
+        ]
+      },
       "StartResponse": {
         "properties": {
           "values": {
@@ -20824,6 +21196,10 @@
               }
             ],
             "title": "Chi2 Given"
+          },
+          "hall_sign_conflict": {
+            "type": "boolean",
+            "title": "Hall Sign Conflict"
           }
         },
         "type": "object",
@@ -20833,10 +21209,11 @@
           "carrier_type",
           "carrier_type_from_s",
           "chi2",
-          "chi2_given"
+          "chi2_given",
+          "hall_sign_conflict"
         ],
         "title": "StartResponse",
-        "description": "Start values in core units, by the parameter names of the fit mode, every parameter of the\nstart included. `source` says which candidate has the lowest χ² on the points in the fit range,\nwith the engine's default errors: `given` the start sent, `carrier_type` that start with its\nbands set for the carrier type, `prefit` a short fit on a few points of each quantity.\n`carrier_type` is the one used, None where neither S nor the request gives one, and\n`carrier_type_from_s` says whether S gave it. `chi2` and `chi2_given` are the χ² of the answer\nand of the start sent, None where it has no curve."
+        "description": "Start values in core units, by the parameter names of the fit mode, every parameter of the\nstart included. `source` says which candidate has the lowest χ² on the points in the fit range,\nwith the engine's default errors: `given` the start sent, `carrier_type` that start with its\nbands set for the carrier type, `prefit` a short fit on a few points of each quantity.\n`carrier_type` is the one used, None where neither S nor the request gives one, and\n`carrier_type_from_s` says whether S gave it. `chi2` and `chi2_given` are the χ² of the answer\nand of the start sent, None where it has no curve. `hall_sign_conflict` says that R_H (of the\nmode, or `hall_check`) has the other sign than that carrier type in its coolest lobe, which no\nmodel fits: often the file holds |R_H| or another sign convention. The data stay as sent."
       },
       "StatedErrorChi2": {
         "properties": {

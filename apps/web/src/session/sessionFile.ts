@@ -319,6 +319,7 @@ const isSessionData = shape({
     shape({ written: arrayOf(isString), si: arrayOf(orNull(isNumber)) }),
   ),
   unitConfirmed: optional(isBoolean),
+  signFlipped: optional(isBoolean),
 });
 
 const isData: Check = (value) =>
