@@ -61,6 +61,7 @@ from seeband_core.nested_band_fit import (
     POINT_BUDGET_S,
     POINT_STARTS,
     RATIOS,
+    REFINE_MOVES,
     REFINE_STARTS,
     SHIFTS_EV,
     _points_of,
@@ -390,7 +391,7 @@ def fit_nested_three_bands(
                 j_layout, _ = frame.from_parameters(row[3].parameters)
                 j_edges, j_ratios = grids(joint, j_layout, far | {joint})
                 boxes[joint] = _neighbours(j_edges, j_ratios, *j_layout[joint])
-            refined = refine(row[3], boxes, extra, far)
+            refined = follow(row[3], boxes, extra, far, edges, ratios, band, joint)
             if refined is None or not math.isfinite(_score(refined)):
                 continue
             counts["refined"] += 1
@@ -456,6 +457,60 @@ def fit_nested_three_bands(
             if not (r_lo * (1 - 1e-6) <= ratio <= r_hi * (1 + 1e-6)):
                 return None
         return refined
+
+    def follow(
+        point: FitResult,
+        boxes: dict[int, tuple[tuple[float, float], tuple[float, float]]],
+        extra: set[str],
+        far: set[int],
+        edges: list[float],
+        ratios: list[float],
+        band: int,
+        joint: int | None,
+    ) -> FitResult | None:
+        """`refine` from a grid valley, followed while the searched band's minimum sits on an
+        inner side of its box: the box is a grid cell, not a bound of the model, so a minimum
+        there only says that the valley goes on into the next cell. The box then moves to the
+        grid value it reached, at most `REFINE_MOVES` times; the lowest χ² of S (+ R_H) is kept."""
+        found = refine(point, boxes, extra, far)
+        best = found
+        seen = {boxes[band]}
+        for _ in range(REFINE_MOVES):
+            if found is None or not math.isfinite(_score(found)):
+                break
+            layout, _ = frame.from_parameters(found.parameters)
+            edge, ratio = layout[band]
+            (e_lo, e_hi), (r_lo, r_hi) = boxes[band]
+            moved = False
+            for grid, value, sides, i in (
+                (edges, edge, (e_lo, e_hi), 0),
+                (ratios, ratio, (r_lo, r_hi), 1),
+            ):
+                tolerance = 1e-6 * max(abs(sides[0]), abs(sides[1]), 1.0)
+                for side in sides:
+                    # An end of the grid is a real edge: stay.
+                    if abs(value - side) <= tolerance and side not in (min(grid), max(grid)):
+                        if i == 0:
+                            edge = side
+                        else:
+                            ratio = side
+                        moved = True
+            if not moved:
+                break
+            boxes = dict(boxes)
+            boxes[band] = _neighbours(edges, ratios, edge, ratio)
+            if boxes[band] in seen:
+                break
+            seen.add(boxes[band])
+            if joint is not None:
+                j_layout, _ = frame.from_parameters(found.parameters)
+                j_edges, j_ratios = grids(joint, j_layout, far | {joint})
+                boxes[joint] = _neighbours(j_edges, j_ratios, *j_layout[joint])
+            found = refine(found, boxes, extra, far)
+            if found is not None and math.isfinite(_score(found)):
+                if best is None or _score(found) < _score(best):
+                    best = found
+        return best
 
     def threshold(score: float, placed: int) -> float:
         dof = max(n_points - 2 - 2 * placed, 1)
