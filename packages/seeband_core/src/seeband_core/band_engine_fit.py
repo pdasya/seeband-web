@@ -36,6 +36,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from seeband_core import grain_boundary
 from seeband_core import math_module as mm
 from seeband_core.band_composition import (
     DISTANT_BAND_PUSH,
@@ -113,7 +114,7 @@ def fit_on_engine(
         raise ValueError("fit-engine-v1 fits DPB in the explicit parameterization only")
     check_engine_options(request, fit_mode.quantities)
     for name, limits in request.bounds.items():
-        if name in ("C", "D") and request.scattering != "acPhDis":
+        if name in ("C", "D") and grain_boundary.base_scattering(request.scattering) != "acPhDis":
             continue
         if not (np.isfinite(limits.lower) and np.isfinite(limits.upper)):
             raise ValueError(f"The bounds of {name} must be finite")
@@ -307,6 +308,7 @@ class _BandEngineFit(EngineFit):
         # inside pins A through band 2. The engine moves inward along it and flags the partners
         # only if the curves do not see the move.
         if self.scattering != "acPhDis":
+            # acPhDisGB: the boundary term breaks the A/C trade-off, as its T law differs.
             return []
 
         def at_upper(name: str) -> bool:
@@ -344,7 +346,11 @@ class _BandEngineFit(EngineFit):
         # is then another fit, not a relabelling, so neither side of 0 may be left out.
         held = {n: v for n, v in self.start.items() if n not in self.free}
         weight = held.get("G" if self.scattering == "dis" else "B", 1.0)
-        crossovers = self.scattering == "acPhDis" and "C" in held and "D" in held
+        crossovers = (
+            grain_boundary.base_scattering(self.scattering) == "acPhDis"
+            and "C" in held
+            and "D" in held
+        )
         return weight == 1.0 and not (crossovers and held["C"] != held["D"])
 
     def canonical(self, values: Mapping[str, float]) -> Mapping[str, float]:
@@ -395,6 +401,11 @@ class _BandEngineFit(EngineFit):
             )
         if "C" in values and "D" in values:
             mapped["C"], mapped["D"] = float(values["D"]), float(values["C"])
+        if grain_boundary.GB_RATIO in values:
+            # G is band 1's μ₀/μ_GB; band 2's is G·B/M² (`grain_boundary`).
+            mapped[grain_boundary.GB_RATIO] = (
+                float(values[grain_boundary.GB_RATIO]) * weights[1] / (masses[1] / m1) ** 2
+            )
         for name in values:
             if name not in self.free:
                 mapped[name] = values[name]

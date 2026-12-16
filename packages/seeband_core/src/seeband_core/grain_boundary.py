@@ -1,0 +1,159 @@
+"""Grain-boundary scattering as an add-on to the acoustic laws (acPhGB, acPhDisGB).
+
+Seto's thermionic-emission model gives the mobility across a grain-boundary barrier of height
+E_b, for grains of size L and carriers of mass m (J. Appl. Phys. 46, 5247 (1975)):
+
+    μ_GB = L·e·(2π m k_B T)^(−1/2)·exp(−E_b / k_B T).
+
+It is energy independent, so in each band it combines with the bulk acoustic mobility prefactor
+μ₀ ∝ T^(−3/2) by Matthiessen's rule on mobilities, as the series grain/boundary picture does
+(MBRT, Agrawal et al., Cell Rep. Phys. Sci. 5, 101781 (2024)). The factor on each band's
+acoustic conductivity is then
+
+    gᵢ(T) = 1 / (1 + 300 K·cᵢ/T + G·qᵢ·(300 K/T)·exp(E_b/T − E_b/300 K)),
+
+with cᵢ the acPh + dis crossover of band i (0 in acPhGB), G = μ₀/μ_GB of band 1 at 300 K, and
+E_b in kelvin. With E_b = 0 the grain term has the T dependence of alloy disorder, so acPhGB at
+E_b = 0 is acPhDis with cᵢ = G·qᵢ.
+
+One G and one E_b serve every band. Band i's ratio follows from the same grains and barrier:
+μ₀ ∝ bᵢ/Mᵢ^(5/2) for a band with relative acoustic weight bᵢ and single-valley mass ratio
+Mᵢ = |mᵢ|/|m₁|, and μ_GB ∝ Mᵢ^(−1/2), so qᵢ = bᵢ/Mᵢ² and q₁ = 1. Bands bend rigidly at a
+boundary, so every band sees the same barrier from its own edge. The well that a depletion
+barrier makes for minority carriers is not modelled.
+
+The factor does not depend on energy: it cancels in each band's S and Hall coefficient and acts
+on the total only through the bands' conductivity shares. With one band it changes ρ alone.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+
+import numpy as np
+
+from seeband_core.model_interface import Bounds, ParameterSpec, ValueRange
+from seeband_core.model_scales import BOLTZMANN_EV_PER_K, ENERGY_DISPLAY_UNIT
+
+# Each grain-boundary law and the bulk law it adds the boundary to.
+GB_BASE: Mapping[str, str] = {"acPhGB": "acPh", "acPhDisGB": "acPhDis"}
+GB_SCATTERING = tuple(GB_BASE)
+# The parameters of the boundary term, in core units: G is dimensionless, E_b is in K.
+GB_RATIO = "gb_ratio"
+GB_BARRIER = "gb_barrier_k"
+GB_PARAMETERS = (GB_RATIO, GB_BARRIER)
+REFERENCE_K = 300.0
+
+
+def has_grain_boundary(scattering: str | None) -> bool:
+    return scattering in GB_BASE
+
+
+def base_scattering(scattering: str | None) -> str | None:
+    """The bulk law under a grain-boundary law, and any other law as it is."""
+    if scattering is None:
+        return None
+    return GB_BASE.get(scattering, scattering)
+
+
+def check_parameters(ratio: float, barrier_k: float) -> None:
+    if not (np.isfinite(ratio) and ratio >= 0):
+        raise ValueError("The grain-boundary ratio G must be finite and nonnegative")
+    if not (np.isfinite(barrier_k) and barrier_k >= 0):
+        raise ValueError("The grain-boundary barrier E_b must be finite and nonnegative")
+
+
+def band_scales(relative_weights: np.ndarray, mass_ratios: np.ndarray) -> np.ndarray:
+    """qᵢ = bᵢ/Mᵢ², each band's μ₀/μ_GB relative to band 1's at the same T."""
+    scales: np.ndarray = (
+        np.asarray(relative_weights, dtype=float) / np.asarray(mass_ratios, dtype=float) ** 2
+    )
+    return scales
+
+
+def log_factors(
+    temperatures_k: np.ndarray,
+    crossovers: np.ndarray,
+    scales: np.ndarray,
+    ratio: float,
+    barrier_k: float,
+) -> np.ndarray:
+    """log gᵢ(T), shape (temperatures, bands), summed in log space so that exp(E_b/T) never
+    overflows at low T. `crossovers` are the acPh + dis cᵢ (zeros for acPhGB)."""
+    check_parameters(ratio, barrier_k)
+    t = np.asarray(temperatures_k, dtype=float)[:, None]
+    c = np.asarray(crossovers, dtype=float)[None, :]
+    q = np.asarray(scales, dtype=float)[None, :]
+    if not (np.isfinite(c).all() and (c >= 0).all()):
+        raise ValueError("Mixed scattering ratios must be finite and nonnegative")
+    terms = [np.zeros(np.broadcast_shapes(t.shape, c.shape))]
+    with np.errstate(divide="ignore"):
+        terms.append(np.log(REFERENCE_K * c / t))
+        terms.append(
+            np.log(ratio * q) + np.log(REFERENCE_K / t) + barrier_k * (1.0 / t - 1.0 / REFERENCE_K)
+        )
+    stacked = np.stack(np.broadcast_arrays(*terms))
+    log_g: np.ndarray = -np.logaddexp.reduce(stacked, axis=0)
+    return log_g
+
+
+def spb_factor(
+    temperatures_k: np.ndarray, crossover: float, ratio: float, barrier_k: float
+) -> np.ndarray:
+    """g(T)/f(T): the grain-boundary factor relative to the bulk law alone, for one band, to
+    multiply a conductivity that already holds the acPh + dis factor f = 1/(1 + 300 K·c/T)."""
+    t = np.asarray(temperatures_k, dtype=float)
+    with_gb = log_factors(t, np.array([crossover]), np.ones(1), ratio, barrier_k)[:, 0]
+    bulk = log_factors(t, np.array([crossover]), np.ones(1), 0.0, 0.0)[:, 0]
+    factor: np.ndarray = np.exp(with_gb - bulk)
+    return factor
+
+
+def parameters_of(parameters: Mapping[str, float]) -> tuple[float, float]:
+    """(G, E_b) from a parameter mapping; a missing one is 0, the boundary switched off."""
+    ratio = float(parameters.get(GB_RATIO, 0.0))
+    barrier = float(parameters.get(GB_BARRIER, 0.0))
+    check_parameters(ratio, barrier)
+    return ratio, barrier
+
+
+# A barrier up to 0.3 eV (3500 K) and G from 10⁻³ to 10³: numerical search presets, wide enough for
+# the 0.02–0.2 eV barriers reported for polycrystalline thermoelectrics, not a sample's range.
+# G is bounded away from 0 so that the fit searches it in log space; at 10⁻³ the boundary is
+# negligible wherever exp(E_b/T − E_b/300 K) stays below 10².
+RATIO_BOUNDS = (1e-3, 1e3)
+BARRIER_BOUNDS_K = (0.0, 3500.0)
+
+
+def parameter_specs(scattering: tuple[str, ...] = GB_SCATTERING) -> tuple[ParameterSpec, ...]:
+    """The two boundary parameters of the modes with ρ, shown for the grain-boundary laws."""
+    return (
+        ParameterSpec(
+            name=GB_RATIO,
+            meaning="Grain-boundary ratio G = μ_ac/μ_GB of band 1 at 300 K",
+            unit="dimensionless",
+            role="fitted",
+            scattering=scattering,
+            value_range=ValueRange(0, 1000, 0.01, 1),
+            display_scale=1,
+            fit_scale=1,
+            calc_scale=1,
+            fit_bounds=Bounds(*RATIO_BOUNDS),
+            bounds_editable=True,
+        ),
+        ParameterSpec(
+            name=GB_BARRIER,
+            meaning="Grain-boundary barrier E_b",
+            unit="K",
+            role="fitted",
+            scattering=scattering,
+            value_range=ValueRange(0, 5000, 10, 500),
+            display_scale=1,
+            fit_scale=1,
+            calc_scale=1,
+            fit_bounds=Bounds(*BARRIER_BOUNDS_K),
+            bounds_editable=True,
+            display_unit=ENERGY_DISPLAY_UNIT,
+            display_factor=BOLTZMANN_EV_PER_K,
+        ),
+    )

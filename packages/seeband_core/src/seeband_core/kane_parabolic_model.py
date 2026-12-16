@@ -30,7 +30,7 @@ from math import isfinite, sqrt
 
 import numpy as np
 
-from seeband_core import fit_warnings, kane_band
+from seeband_core import fit_warnings, grain_boundary, kane_band
 from seeband_core import math_module as mm
 from seeband_core.band_composition import (
     DISTANT_BAND_PUSH,
@@ -91,7 +91,7 @@ from seeband_core.two_step_fit import WHOLE_FIT, StepOptions
 MODEL_ID = "kpb"
 ALGORITHM: FitAlgorithm = ENGINE_ALGORITHM
 BANDS = 2
-SCATTERING = ("acPh",)
+SCATTERING = ("acPh", "acPhGB")
 _MODE_KEYS = {"kpb_s": "s", "kpb_s_rho": "s_rho", "kpb_s_rho_rh": "s_rho_hall"}
 _QUANTITY_KEYS: dict[Quantity, str] = {
     "seebeck": "seebeck_v_per_k",
@@ -221,6 +221,7 @@ def _parameters(mode_id: str) -> tuple[ParameterSpec, ...]:
                 AMPLITUDE_BOUNDS["A"],
             )
         )
+        specs += grain_boundary.parameter_specs(("acPhGB",))
     return tuple(specs)
 
 
@@ -295,7 +296,8 @@ def describe_kane_parabolic() -> ModelDescription:
                 id=mode_id,
                 quantities=observed,
                 parameters=_parameters(mode_id),
-                scattering=SCATTERING,
+                # Grain boundaries act on ρ alone, which S-only does not see.
+                scattering=("acPh",) if only_s else SCATTERING,
                 default_scattering="acPh",
                 curve_kinds=_S_ONLY_KINDS if only_s else _ALL_KINDS,
                 known_issues=issues + fit_warnings.declared((mode_id,), observed, False),
@@ -359,7 +361,13 @@ def composition_from(
                 kane_gap_ev=gap if structure.shapes[i] == "kane" else 0.0,
             )
         )
-    return BandComposition(tuple(bands), value("fermi_energy"), value("b1.mass_me"))
+    return BandComposition(
+        tuple(bands),
+        value("fermi_energy"),
+        value("b1.mass_me"),
+        value(grain_boundary.GB_RATIO, 0.0),
+        value(grain_boundary.GB_BARRIER, 0.0),
+    )
 
 
 def _partner_near(composition: BandComposition, max_temperature_k: float) -> bool:
@@ -408,7 +416,10 @@ class KaneParabolicModel:
         if scattering is None:
             scattering = fit_mode.default_scattering
         if scattering not in fit_mode.scattering:
-            raise ValueError(f"A Kane band has acoustic-phonon scattering only, not {scattering}")
+            raise ValueError(
+                "A Kane band has acoustic-phonon scattering only, with or without grain"
+                f" boundaries, not {scattering}"
+            )
         assert scattering is not None
         return fit_mode, scattering
 

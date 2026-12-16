@@ -37,7 +37,7 @@ from math import isfinite, sqrt
 
 import numpy as np
 
-from seeband_core import fit_warnings
+from seeband_core import fit_warnings, grain_boundary
 from seeband_core import math_module as mm
 from seeband_core.band_composition import (
     DISTANT_BAND_PUSH,
@@ -92,7 +92,7 @@ from seeband_core.two_step_fit import WHOLE_FIT, StepOptions
 MODEL_ID = "tpb"
 ALGORITHM: FitAlgorithm = ENGINE_ALGORITHM
 BANDS = 3
-SCATTERING = ("acPh", "dis", "acPhDis", "ionized")
+SCATTERING = ("acPh", "dis", "acPhDis", "ionized", *grain_boundary.GB_SCATTERING)
 _MODE_KEYS = {"tpb_s": "s", "tpb_s_rho": "s_rho", "tpb_s_rho_rh": "s_rho_hall"}
 _QUANTITY_KEYS: dict[Quantity, str] = {
     "seebeck": "seebeck_v_per_k",
@@ -103,7 +103,14 @@ _QUANTITY_KEYS: dict[Quantity, str] = {
 _TWIN_RTOL = 1e-9
 _POTENTIALS_KEPT = 8
 _ENERGIES = ("fermi_energy", "b2.edge_offset_k", "b3.edge_offset_k")
-_AMPLITUDE = {"acPh": "A", "acPhDis": "A", "dis": "F", "ionized": "A"}
+_AMPLITUDE = {
+    "acPh": "A",
+    "acPhDis": "A",
+    "dis": "F",
+    "ionized": "A",
+    "acPhGB": "A",
+    "acPhDisGB": "A",
+}
 
 
 NEAR_COINCIDENT_EDGES = "three_band_near_coincident_edges"
@@ -230,7 +237,7 @@ def _parameters(mode_id: str) -> tuple[ParameterSpec, ...]:
                 "S/m",
                 ValueRange(1000, 1000000, 1000, 40000),
                 AMPLITUDE_BOUNDS["A"],
-                ("acPh", "acPhDis", "ionized"),
+                ("acPh", "acPhDis", "ionized", *grain_boundary.GB_SCATTERING),
             ),
             _plain(
                 "F",
@@ -250,10 +257,12 @@ def _parameters(mode_id: str) -> tuple[ParameterSpec, ...]:
             "dimensionless",
             ValueRange(0, 100, 0.01, 1),
             Bounds(0, 10) if with_rho else None,
-            ("acPhDis",),
+            ("acPhDis", "acPhDisGB"),
         )
         for band in (1, 2, 3)
     ]
+    if with_rho:
+        specs += grain_boundary.parameter_specs()
     return tuple(specs)
 
 
@@ -332,7 +341,12 @@ def describe_three_bands() -> ModelDescription:
                 quantities=observed,
                 parameters=_parameters(mode_id),
                 parameter_overrides=_ionized_overrides(mode_id),
-                scattering=SCATTERING,
+                # Grain boundaries act on ρ alone, which S-only does not see.
+                scattering=tuple(
+                    law
+                    for law in SCATTERING
+                    if not (only_s and grain_boundary.has_grain_boundary(law))
+                ),
                 default_scattering="acPh",
                 curve_kinds=kinds,
                 known_issues=issues + fit_warnings.declared((mode_id,), observed, False),
@@ -384,7 +398,13 @@ def composition_from(
                 value(prefix + "crossover_ratio", 0.0),
             )
         )
-    return BandComposition(tuple(bands), value("fermi_energy"), value("b1.mass_me"))
+    return BandComposition(
+        tuple(bands),
+        value("fermi_energy"),
+        value("b1.mass_me"),
+        value(grain_boundary.GB_RATIO, 0.0),
+        value(grain_boundary.GB_BARRIER, 0.0),
+    )
 
 
 def _issues(
@@ -806,6 +826,11 @@ class _EngineFit(EngineFit):
             name = f"b{position + 1}.crossover_ratio"
             if name in values:
                 mapped[name] = float(values[f"b{order[position] + 1}.crossover_ratio"])
+        if grain_boundary.GB_RATIO in values:
+            # G is band 1's μ₀/μ_GB; the new band 1's is G·q with q = b/M² (`grain_boundary`).
+            mapped[grain_boundary.GB_RATIO] = (
+                float(values[grain_boundary.GB_RATIO]) * weights[first] / (masses[first] / m1) ** 2
+            )
         for name in values:
             if name not in self.free:
                 mapped[name] = values[name]

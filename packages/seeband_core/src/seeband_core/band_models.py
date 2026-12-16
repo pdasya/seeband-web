@@ -16,7 +16,7 @@ from typing import Any
 
 import numpy as np
 
-from seeband_core import fit_module
+from seeband_core import fit_module, grain_boundary
 from seeband_core import math_module as _CORE_MATH
 from seeband_core.fit_stability import FitStability, StabilityProgress, assess_stability
 from seeband_core.known_issues import (
@@ -109,7 +109,8 @@ def lorenz_limit_curves(temperature_k: np.ndarray, scattering: str | None) -> di
     distribution in E/(k_B T), whose variance is λ + 2. A degenerate band gives the Sommerfeld
     value π²/3 for any λ. Mixed acPhDis shares λ = 0 between its two mechanisms.
     """
-    lam = SCATTERING_LAMBDA["acPh" if scattering == "acPhDis" else scattering]
+    base = grain_boundary.base_scattering(scattering)
+    lam = SCATTERING_LAMBDA["acPh" if base == "acPhDis" else base]
     unit = (_CORE_MATH.kB / _CORE_MATH.e) ** 2
     shape = np.shape(temperature_k)
     return {
@@ -381,7 +382,10 @@ class _BandModel:
             if not isinstance(value, Real) or not math.isfinite(value):
                 raise ValueError(f"Start value of {name} must be a finite number")
         for name, bounds in request.bounds.items():
-            if name in ("C", "D") and request.scattering != "acPhDis":
+            if (
+                name in ("C", "D")
+                and grain_boundary.base_scattering(request.scattering) != "acPhDis"
+            ):
                 continue  # Inert historical inputs for other mechanisms.
             if name not in specs or specs[name].fit_bounds is None:
                 raise ValueError(f"Fit mode {fit_mode.id} does not fit a parameter {name}")
@@ -395,7 +399,7 @@ class _BandModel:
                 raise ValueError(
                     f"Mixed scattering bounds for {name} must be finite and nonnegative"
                 )
-        if request.scattering == "acPhDis":
+        if grain_boundary.base_scattering(request.scattering) == "acPhDis":
             for name in ("C", "D"):
                 if name in specs and name not in request.start:
                     raise ValueError(f"Mixed scattering needs its crossover ratio {name}")
@@ -473,7 +477,9 @@ class _BandModel:
         fit_mode, scattering = self._mode_and_scattering(
             request.fit_mode, request.scattering, request.explicit_bands
         )
-        if scattering == "acPhDis" and not fit_mode.id.endswith("_s"):
+        if grain_boundary.base_scattering(scattering) == "acPhDis" and not fit_mode.id.endswith(
+            "_s"
+        ):
             declared = {spec.name for spec in fit_mode.parameters}
             for name in ("C", "D"):
                 if name not in declared:
@@ -488,6 +494,8 @@ class _BandModel:
                     )
         if request.kind not in fit_mode.curve_kinds:
             raise ValueError(f"Fit mode {fit_mode.id} has no curve {request.kind}")
+        if grain_boundary.has_grain_boundary(scattering) and request.explicit_bands is None:
+            return self._with_grain_boundary(request, str(scattering))
         if request.explicit_bands is not None:
             from seeband_core.explicit_transport import explicit_curves
 
@@ -575,6 +583,24 @@ class _BandModel:
                 fit_mode, scattering, request.parameters, ratio, request.kind, request.extrapolated
             ),
         )
+
+    def _with_grain_boundary(self, request: CurveRequest, scattering: str) -> CurveResult:
+        """One band with grain boundaries: the bulk law's curves, with σ and κ_e times g/f and ρ
+        divided by it (`grain_boundary`). S, R_H, L and μ do not change."""
+        if self._description.id != "spb":
+            raise ValueError("Grain boundaries need SPB or explicit DPB bands")
+        base = grain_boundary.base_scattering(scattering)
+        result = self._calculate(dataclasses.replace(request, scattering=base))
+        ratio, barrier = grain_boundary.parameters_of(request.parameters)
+        crossover = _value(request.parameters, "C") if base == "acPhDis" else 0.0
+        factor = grain_boundary.spb_factor(result.temperature_k, crossover, ratio, barrier)
+        curves = dict(result.curves)
+        for name in ("electrical_conductivity_s_per_m", "thermal_conductivity_w_per_m_k"):
+            if name in curves:
+                curves[name] = np.asarray(curves[name]) * factor
+        if "resistivity_ohm_m" in curves:
+            curves["resistivity_ohm_m"] = np.asarray(curves["resistivity_ohm_m"]) / factor
+        return dataclasses.replace(result, curves=curves)
 
     def _thermal_conductivity(
         self, request: CurveRequest, fit_mode: FitMode, scattering: str | None

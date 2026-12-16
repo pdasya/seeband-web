@@ -28,8 +28,10 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
+from seeband_core import grain_boundary
 from seeband_core.fit_engine import DEFAULT_BUDGET_S
 from seeband_core.model_interface import (
+    Bounds,
     FitRequest,
     FitResult,
     IterationCallback,
@@ -168,7 +170,12 @@ def equal_weights(mode_id: str, scattering: str | None) -> Mapping[str, float]:
     """The scattering parameters the S step sets so that every band scatters alike."""
     if scattering == "ionized":
         return {}
-    return _EQUAL_WEIGHTS[mode_id.split("_", 1)[0]]
+    weights = _EQUAL_WEIGHTS[mode_id.split("_", 1)[0]]
+    if grain_boundary.has_grain_boundary(scattering):
+        # The S step runs without grain boundaries: G = 0 leaves the bulk law alone, so S, not
+        # the boundary term, sets the bands. E_b then does not enter, and keeps its start.
+        return {**weights, grain_boundary.GB_RATIO: 0.0}
+    return weights
 
 
 def fit_in_two_steps(
@@ -247,7 +254,13 @@ def fit_in_two_steps(
         request,
         start=values | equal,
         held=frozenset(request.held | set(rest)),
-        bounds={n: b for n, b in request.bounds.items() if n in band},
+        bounds={n: b for n, b in request.bounds.items() if n in band}
+        # G = 0 switches grain boundaries off; it lies below G's search bounds, held here.
+        | (
+            {grain_boundary.GB_RATIO: Bounds(0.0, grain_boundary.RATIO_BOUNDS[1])}
+            if grain_boundary.GB_RATIO in equal
+            else {}
+        ),
         # The error maps stay whole: the engine checks them against the mode's quantities and uses
         # only those it is given data for.
         measured_points=_only_seebeck(request.measured_points),

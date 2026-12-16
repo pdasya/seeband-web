@@ -360,6 +360,9 @@ def registry_entries() -> list[tuple[str, str, str]]:
         if description.id in ("spb", "dpb")
         for mode in description.fit_modes
         for mechanism in mode.scattering
+        # Grain boundaries add one energy-independent factor per band; test_grain_boundary checks
+        # them against the bulk laws here.
+        if mechanism not in ("acPhGB", "acPhDisGB")
     ]
 
 

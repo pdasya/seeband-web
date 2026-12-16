@@ -420,7 +420,11 @@ def _check_bounds(body: FitApiRequest, fit_mode: FitMode) -> list[ErrorDetail]:
             details.append(
                 invalid("parameter_not_fitted", "This fit does not fit it", ["bounds", name])
             )
-        elif body.scattering == "acPhDis" and name in ("C", "D") and body.bounds[name].lower < 0:
+        elif (
+            body.scattering in ("acPhDis", "acPhDisGB")
+            and name in ("C", "D")
+            and body.bounds[name].lower < 0
+        ):
             details.append(
                 invalid(
                     "negative_bound",

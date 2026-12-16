@@ -8,6 +8,7 @@ import numpy as np
 from fastapi import Depends, Request
 from pydantic import BaseModel, BeforeValidator, Field, model_validator
 from pydantic_core import PydanticCustomError
+from seeband_core.grain_boundary import GB_SCATTERING
 from seeband_core.model_catalog import registry
 from seeband_core.model_descriptions import explicit_dpb_description
 from seeband_core.model_interface import (
@@ -305,6 +306,11 @@ def check_degeneracy(band_1: float, band_2: float, fit_mode: FitMode) -> list[Er
     ]
 
 
+# Parameters of these laws only, such as the crossovers C/D and the grain-boundary G and E_b, are
+# needed only when the request names one of them.
+_OPTIONAL_LAWS = frozenset({"acPhDis", *GB_SCATTERING})
+
+
 def check_parameter_names(
     names: list[str], field: str, fit_mode: FitMode, scattering: str | None = None
 ) -> list[ErrorDetail]:
@@ -316,7 +322,12 @@ def check_parameter_names(
     missing = [
         invalid("missing_parameter", "This mode needs it", [field, spec.name])
         for spec in fit_mode.parameters
-        if spec.name not in names and (scattering == "acPhDis" or spec.scattering != ("acPhDis",))
+        if spec.name not in names
+        and (
+            not spec.scattering
+            or scattering in spec.scattering
+            or not set(spec.scattering) <= _OPTIONAL_LAWS
+        )
     ]
     unknown = [
         invalid("unknown_parameter", "This mode has no such parameter", [field, name])

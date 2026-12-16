@@ -42,6 +42,7 @@ from typing import Literal
 import numpy as np
 from scipy.special import logsumexp
 
+from seeband_core import grain_boundary as gb
 from seeband_core import kane_band
 from seeband_core import math_module as mm
 from seeband_core.fermi_integrals import scaled_fermi_integrals
@@ -52,7 +53,7 @@ from seeband_core.transport import SCATTERING_LAWS, band_transport, fast_band_tr
 BandType = Literal["vb", "cb"]
 CompositionFitMode = Literal["s", "s_rho", "s_rho_hall"]
 COMPOSITION_FIT_MODES: tuple[CompositionFitMode, ...] = ("s", "s_rho", "s_rho_hall")
-COMPOSITION_SCATTERING = ("acPh", "dis", "acPhDis", "ionized")
+COMPOSITION_SCATTERING = ("acPh", "dis", "acPhDis", "ionized", *gb.GB_SCATTERING)
 MAX_BANDS = 3
 # Largest normalized charge residual accepted at a root, as in the explicit two-band solver.
 CHARGE_TOLERANCE = 1e-12
@@ -101,6 +102,10 @@ class BandComposition:
     bands: tuple[ParabolicBand, ...]
     fermi_energy_k: float
     reference_mass_me: float
+    # Grain boundaries (acPhGB, acPhDisGB): G = μ₀/μ_GB of band 1 at 300 K, and E_b in K. They set
+    # only the transport sums, as the crossovers do, so μ(T) does not depend on them.
+    gb_ratio: float = 0.0
+    gb_barrier_k: float = 0.0
 
     def __post_init__(self) -> None:
         bands = self.bands
@@ -140,6 +145,7 @@ class BandComposition:
             raise ValueError("The Fermi energy must be finite")
         if not (isfinite(self.reference_mass_me) and self.reference_mass_me > 0):
             raise ValueError("The reference mass must be finite and positive")
+        gb.check_parameters(self.gb_ratio, self.gb_barrier_k)
 
     @property
     def signs(self) -> np.ndarray:
@@ -201,9 +207,10 @@ def check_supported(composition: BandComposition, scattering: str, fit_mode: str
         raise UnsupportedCompositionError(
             f"Unknown scattering {scattering!r}", code="scattering_unknown"
         )
-    if scattering != "acPh" and any(band.kane for band in composition.bands):
+    if gb.base_scattering(scattering) != "acPh" and any(band.kane for band in composition.bands):
         raise UnsupportedCompositionError(
-            "A Kane band has acoustic-phonon scattering only", code="kane_scattering"
+            "A Kane band has acoustic-phonon scattering only, with or without grain boundaries",
+            code="kane_scattering",
         )
 
 
@@ -661,8 +668,14 @@ class _ChargeBalance:
         )
 
 
+def _bulk_law(scattering: str) -> str:
+    """The law whose energy exponent and T power each band's channel takes."""
+    base = gb.base_scattering(scattering)
+    return "acPh" if base == "acPhDis" else str(base)
+
+
 def _amplitude_factor(scattering: str, temperatures_k: np.ndarray) -> np.ndarray:
-    law = SCATTERING_LAWS["acPh" if scattering == "acPhDis" else scattering]
+    law = SCATTERING_LAWS[_bulk_law(scattering)]
     power = law.conductivity_temperature_power
     # Legacy alloy disorder is F·T, not normalized at 300 K.
     return temperatures_k**power if scattering == "dis" else (temperatures_k / 300.0) ** power
@@ -700,19 +713,27 @@ def composition_curves(
         potentials = chemical_potentials(composition, t)
     bands = composition.bands
     signs, masses, valleys = composition.signs, composition.masses_me, composition.valleys
-    law = SCATTERING_LAWS["acPh" if scattering == "acPhDis" else scattering]
+    law = SCATTERING_LAWS[_bulk_law(scattering)]
     lam = law.energy_lambda
+    mixed = gb.base_scattering(scattering) == "acPhDis"
     ratios = np.array([band.mass_ratio for band in bands])
     weights = np.array([band.relative_weight for band in bands])
-    structural = only_s and scattering == "acPhDis" and structural_s_only
+    structural = only_s and mixed and structural_s_only
     if structural:
         # Desktop structural S-only sum: the relative weights and crossovers do not enter.
         weights = np.ones_like(weights)
     channel = valleys / valleys[0] * weights / ratios
     log_weights = np.full((len(t), len(bands)), -np.inf)
     np.log(np.broadcast_to(channel, log_weights.shape), out=log_weights, where=channel > 0)
-    if scattering == "acPhDis" and not structural:
-        crossovers = np.array([band.crossover_ratio for band in bands])
+    crossovers = np.array([band.crossover_ratio if mixed else 0.0 for band in bands])
+    if gb.has_grain_boundary(scattering) and not only_s:
+        # Grain boundaries add a band-wise Matthiessen term to the crossovers (`grain_boundary`).
+        # S-only leaves them out, as it leaves out the crossovers' effect on ρ.
+        scales = gb.band_scales(weights, ratios)
+        log_weights = log_weights + gb.log_factors(
+            t, crossovers, scales, composition.gb_ratio, composition.gb_barrier_k
+        )
+    elif mixed and not structural:
         log_weights = log_weights + np.log(t[:, None] / (t[:, None] + 300.0 * crossovers))
     log_f, log_hall, s_bands, l_bands = [], [], [], []
     hall_prefactor = 3 * mm.hbar**3 * pi**2 / (mm.e * (2 * mm.kB * mm.me) ** 1.5)

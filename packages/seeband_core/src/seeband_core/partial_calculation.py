@@ -6,6 +6,7 @@ from typing import Literal
 
 import numpy as np
 
+from seeband_core import grain_boundary
 from seeband_core.fit_quality import CURVE_NAMES, Rmse, curve_rmse
 from seeband_core.math_module import (
     NoCarriersError,
@@ -197,6 +198,7 @@ def partial_curve(
                             if (
                                 quantity != "seebeck"
                                 and request.scattering != "ionized"
+                                and not grain_boundary.has_grain_boundary(request.scattering)
                                 and explicit is None
                             ):
                                 isolated = (

@@ -1,0 +1,251 @@
+"""Grain-boundary scattering (acPhGB, acPhDisGB): Seto's thermionic mobility added per band by
+Matthiessen's rule to the acoustic one, with one G and one E_b (`grain_boundary`)."""
+
+from dataclasses import replace
+
+import numpy as np
+import pytest
+from seeband_core import grain_boundary as gb
+from seeband_core.kane_parabolic_model import KaneParabolicModel
+from seeband_core.model_catalog import registry
+from seeband_core.model_descriptions import explicit_dpb_description
+from seeband_core.model_interface import BandStructure, CurveRequest, ExplicitBands
+from seeband_core.model_scales import default_start
+from seeband_core.three_band_model import ThreeBandModel
+from seeband_core.two_step_fit import equal_weights
+
+T_LOW, T_HIGH, POINTS = 100.0, 800.0, 15
+T = np.linspace(T_LOW, T_HIGH, POINTS)
+
+
+def seto_ratio(t, ratio, barrier_k):
+    """μ₀/μ_GB written out: G·(300/T)·exp(E_b/T − E_b/300), from μ₀ ∝ T^(−3/2) and
+    μ_GB ∝ T^(−1/2)·exp(−E_b/T)."""
+    t = np.asarray(t, dtype=float)
+    mu0 = (t / 300.0) ** -1.5
+    mu_gb = (t / 300.0) ** -0.5 * np.exp(-barrier_k / t) / np.exp(-barrier_k / 300.0)
+    return ratio * mu0 / mu_gb
+
+
+def test_factor_is_matthiessen_and_stays_finite_at_low_temperature():
+    t = np.array([1.0, 50.0, 300.0, 900.0])
+    log_g = gb.log_factors(t, np.array([0.0, 0.4]), np.array([1.0, 2.5]), 0.3, 1500.0)
+    with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
+        expected = -np.log(
+            1.0
+            + 300.0 * np.array([0.0, 0.4])[None, :] / t[:, None]
+            + seto_ratio(t, 0.3, 1500.0)[:, None] * np.array([1.0, 2.5])[None, :]
+        )
+    # At 1 K, exp(1500) overflows; the log-space sum does not.
+    assert np.isfinite(log_g).all()
+    np.testing.assert_allclose(log_g[1:], expected[1:], rtol=1e-12)
+    assert log_g[0, 0] == pytest.approx(-(1500.0 - 5.0 + np.log(300.0 * 0.3)), rel=1e-12)
+    # G = 0 is the bulk law to the bit.
+    assert (gb.log_factors(t, np.zeros(2), np.ones(2), 0.0, 900.0) == 0.0).all()
+
+
+def test_parameters_are_checked():
+    with pytest.raises(ValueError, match="ratio G"):
+        gb.check_parameters(-1.0, 0.0)
+    with pytest.raises(ValueError, match="barrier E_b"):
+        gb.check_parameters(1.0, float("nan"))
+
+
+def _spb(scattering, **extra):
+    model = registry.get("spb")
+    mode = model.describe().fit_mode("spb_s_rho")
+    p = default_start(mode) | {"band_mass": 1.3, "fermi_energy": 150.0, "A": 6e4, "C": 0.5}
+    p |= extra
+    request = CurveRequest("spb_s_rho", p, T_LOW, T_HIGH, POINTS, scattering, "measured")
+    return model.calculate(request).curves
+
+
+@pytest.mark.parametrize("base", ["acPh", "acPhDis"])
+def test_spb_boundary_divides_conductivity_and_leaves_seebeck(base):
+    law = base + "GB"
+    bulk = _spb(base)
+    ratio, barrier = 0.7, 900.0
+    with_gb = _spb(law, gb_ratio=ratio, gb_barrier_k=barrier)
+    np.testing.assert_array_equal(with_gb["seebeck_v_per_k"], bulk["seebeck_v_per_k"])
+    crossover = 0.5 if base == "acPhDis" else 0.0
+    bulk_terms = 1.0 + 300.0 * crossover / T
+    expected = bulk["resistivity_ohm_m"] * (bulk_terms + seto_ratio(T, ratio, barrier)) / bulk_terms
+    np.testing.assert_allclose(with_gb["resistivity_ohm_m"], expected, rtol=1e-12)
+    # E_b = 0: thermionic emission over no barrier has the T law of alloy disorder.
+    if base == "acPh":
+        flat = _spb(law, gb_ratio=0.5, gb_barrier_k=0.0)
+        np.testing.assert_allclose(
+            flat["resistivity_ohm_m"], _spb("acPhDis")["resistivity_ohm_m"], rtol=1e-12
+        )
+
+
+def _explicit(scattering, kind="measured", configuration="vb_cb", **extra):
+    model = registry.get("dpb")
+    mode = explicit_dpb_description(True).fit_mode("dpb_s_rho")
+    p = default_start(mode) | {
+        "m1": 1.1,
+        "mass_ratio": 1.6,
+        "band_offset_k": 2500.0,
+        "fermi_energy": 2600.0,
+        "A": 5e4,
+        "B": 0.8,
+        "C": 0.0,
+        "D": 0.0,
+    }
+    p |= extra
+    request = CurveRequest(
+        "dpb_s_rho",
+        p,
+        T_LOW,
+        T_HIGH,
+        POINTS,
+        scattering,
+        kind,
+        explicit_bands=ExplicitBands(configuration, None),
+    )
+    return model.calculate(request).curves
+
+
+def test_explicit_dpb_boundary_reduces_to_acoustic_and_to_disorder():
+    off = _explicit("acPhGB", gb_ratio=0.0, gb_barrier_k=700.0)
+    bulk = _explicit("acPh")
+    for name, values in bulk.items():
+        np.testing.assert_array_equal(off[name], values)
+    # E_b = 0 is acPhDis with C = G and D = G·B/M².
+    ratio = 0.4
+    flat = _explicit("acPhGB", gb_ratio=ratio, gb_barrier_k=0.0)
+    disorder = _explicit("acPhDis", C=ratio, D=ratio * 0.8 / 1.6**2)
+    for name, values in disorder.items():
+        np.testing.assert_allclose(flat[name], values, rtol=1e-11)
+
+
+def test_explicit_dpb_boundary_keeps_each_band_seebeck_and_scales_its_conductivity():
+    ratio, barrier = 0.6, 1200.0
+    by_band = _explicit(
+        "acPhGB", "electrical_conductivity_by_band", gb_ratio=ratio, gb_barrier_k=barrier
+    )
+    bulk = _explicit("acPh", "electrical_conductivity_by_band")
+    scales = (1.0, 0.8 / 1.6**2)
+    for band, q in zip((1, 2), scales, strict=True):
+        name = f"electrical_conductivity_band_{band}_s_per_m"
+        expected = bulk[name] / (1.0 + q * seto_ratio(T, ratio, barrier))
+        np.testing.assert_allclose(by_band[name], expected, rtol=1e-11)
+    # Each band's own S is that of the bulk law: its contribution σᵢSᵢ/σ moves with σᵢ alone.
+    parts = _explicit("acPhGB", "seebeck_by_band", gb_ratio=ratio, gb_barrier_k=barrier)
+    bulk_parts = _explicit("acPh", "seebeck_by_band")
+    total, bulk_total = sum(by_band.values()), sum(bulk.values())
+    for band in (1, 2):
+        sigma = f"electrical_conductivity_band_{band}_s_per_m"
+        s_name = f"seebeck_band_{band}_v_per_k"
+        np.testing.assert_allclose(
+            parts[s_name] * total / by_band[sigma],
+            bulk_parts[s_name] * bulk_total / bulk[sigma],
+            rtol=1e-10,
+        )
+
+
+MIXED = BandStructure(("vb", "cb", "vb"), (2, 6, 3))
+TPB = {
+    "fermi_energy": -200.0,
+    "b2.edge_offset_k": 600.0,
+    "b3.edge_offset_k": -400.0,
+    "b1.mass_me": 1.2,
+    "b2.mass_ratio": 0.7,
+    "b3.mass_ratio": 1.5,
+    "b2.weight": 1.3,
+    "b3.weight": 0.6,
+    "A": 5e4,
+    "b1.crossover_ratio": 0.0,
+    "b2.crossover_ratio": 0.0,
+    "b3.crossover_ratio": 0.0,
+}
+
+
+def _tpb(scattering, mode="tpb_s_rho_rh", **extra):
+    request = CurveRequest(
+        mode, TPB | extra, T_LOW, T_HIGH, POINTS, scattering, "measured", band_structure=MIXED
+    )
+    return ThreeBandModel().calculate(request).curves
+
+
+def test_three_bands_boundary_reduces_to_acoustic_and_to_disorder():
+    off = _tpb("acPhGB", gb_ratio=0.0, gb_barrier_k=800.0)
+    for name, values in _tpb("acPh").items():
+        np.testing.assert_array_equal(off[name], values)
+    ratio = 0.3
+    flat = _tpb("acPhGB", gb_ratio=ratio, gb_barrier_k=0.0)
+    crossovers = {
+        "b1.crossover_ratio": ratio,
+        "b2.crossover_ratio": ratio * 1.3 / 0.7**2,
+        "b3.crossover_ratio": ratio * 0.6 / 1.5**2,
+    }
+    for name, values in _tpb("acPhDis", **crossovers).items():
+        np.testing.assert_allclose(flat[name], values, rtol=1e-11)
+    # acPhDisGB adds the boundary to the crossovers in one Matthiessen sum.
+    both = _tpb("acPhDisGB", gb_ratio=ratio, gb_barrier_k=0.0, **{"b1.crossover_ratio": 0.2})
+    summed = _tpb("acPhDis", **(crossovers | {"b1.crossover_ratio": ratio + 0.2}))
+    for name, values in summed.items():
+        np.testing.assert_allclose(both[name], values, rtol=1e-11)
+
+
+def test_kane_parabolic_offers_the_boundary_on_acoustic_phonons():
+    structure = BandStructure(("cb", "cb"), (1, 1), ("kane", "parabolic"))
+    p = {
+        "fermi_energy": 300.0,
+        "b2.edge_offset_k": 1500.0,
+        "b1.mass_me": 0.3,
+        "b2.mass_ratio": 2.0,
+        "b2.weight": 1.0,
+        "kane_gap_ev": 0.3,
+        "A": 5e4,
+    }
+    model = KaneParabolicModel()
+
+    def run(scattering, **extra):
+        request = CurveRequest(
+            "kpb_s_rho",
+            p | extra,
+            T_LOW,
+            T_HIGH,
+            POINTS,
+            scattering,
+            "measured",
+            band_structure=structure,
+        )
+        return model.calculate(request).curves
+
+    off = run("acPhGB", gb_ratio=0.0, gb_barrier_k=500.0)
+    for name, values in run("acPh").items():
+        np.testing.assert_array_equal(off[name], values)
+    on = run("acPhGB", gb_ratio=1.0, gb_barrier_k=500.0)
+    assert (on["resistivity_ohm_m"] > off["resistivity_ohm_m"]).all()
+
+
+def test_modes_offer_the_boundary_with_resistivity_only():
+    for model_id in ("spb", "tpb", "kpb"):
+        for mode in registry.get(model_id).describe().fit_modes:
+            offered = "acPhGB" in mode.scattering
+            assert offered == ("resistivity" in mode.quantities), (model_id, mode.id)
+            if offered:
+                names = {p.name for p in mode.parameters_for("acPhGB")}
+                assert {gb.GB_RATIO, gb.GB_BARRIER} <= names
+                assert gb.GB_RATIO not in {p.name for p in mode.parameters_for("acPh")}
+    for mode in explicit_dpb_description(True).fit_modes:
+        assert ("acPhDisGB" in mode.scattering) == (mode.id != "dpb_s")
+    # Legacy DPB has no grain boundaries.
+    for mode in registry.get("dpb").describe().fit_modes:
+        assert "acPhGB" not in mode.scattering
+
+
+def test_seebeck_step_runs_without_the_boundary():
+    for mode_id in ("spb_s_rho", "dpb_s_rho", "tpb_s_rho_rh", "kpb_s_rho"):
+        assert equal_weights(mode_id, "acPhGB")[gb.GB_RATIO] == 0.0
+        assert gb.GB_RATIO not in equal_weights(mode_id, "acPh")
+
+
+def test_legacy_dpb_refuses_the_boundary():
+    model = registry.get("dpb")
+    mode = model.describe().fit_mode("dpb_s_rho")
+    request = CurveRequest("dpb_s_rho", default_start(mode), T_LOW, T_HIGH, 4, "acPhGB", "measured")
+    with pytest.raises(ValueError):
+        model.calculate(replace(request))

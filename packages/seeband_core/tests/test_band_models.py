@@ -120,7 +120,8 @@ def test_a_new_process_gets_the_models_from_its_imports(tmp_path: Path) -> None:
 
 
 def test_every_combination_is_covered() -> None:
-    assert len(combinations()) == 24
+    # 24 SPB and DPB combinations, and SPB S + ρ (+ R_H) with acPhGB and acPhDisGB.
+    assert len(combinations()) == 28
 
 
 @pytest.mark.filterwarnings("ignore")
