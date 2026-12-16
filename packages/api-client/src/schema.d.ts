@@ -2228,7 +2228,7 @@ export interface components {
              * Reasons
              * @default []
              */
-            reasons?: ("rank_deficient" | "error_above_100_percent" | "error_above_10_percent" | "error_above_half_bound_width" | "correlation_above_0_99" | "no_derivative" | "band_unseen" | "band_probe_failed" | "partner_at_bound" | "partner_loose_at_bound")[];
+            reasons?: ("rank_deficient" | "error_above_100_percent" | "error_above_10_percent" | "error_above_half_bound_width" | "correlation_above_0_99" | "no_derivative" | "band_unseen" | "band_probe_failed" | "partner_at_bound" | "partner_loose_at_bound" | "doping_sign_undetermined" | "doping_level_undetermined" | "depends_on_undetermined")[];
             /** Standard Error */
             standard_error?: number | null;
             /** Relative Error */
@@ -2763,7 +2763,7 @@ export interface operations {
                 headers: {
                     /** @example no-cache */
                     "Cache-Control"?: string;
-                    /** @example "e31fb58ed73c152e100910acde274d8f" */
+                    /** @example "dc57e338d5216cf92404374ca2d3bf08" */
                     ETag?: string;
                     [name: string]: unknown;
                 };

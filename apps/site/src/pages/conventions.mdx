@@ -305,6 +305,46 @@ alloy disorder by
 $(N_i/N_1)F_0(\eta_i)/M_i$ instead, ignoring $b_i$ and $r_i$; the core keeps
 that sum for one and two bands.
 
+**Grain boundaries.** With grain boundaries switched on (acoustic phonons,
+alloy disorder, or acoustic phonons + alloy disorder, in the modes with ρ),
+each band's conductivity carries
+$1/\left(1 + 300\,\mathrm{K}\cdot r_i/T + G\,q_i\,(300\,\mathrm{K}/T)\,e^{E_b/T - E_b/300\,\mathrm{K}}\right)$
+in place of the alloy-disorder factor, with $E_b$ in kelvin and $r_i=0$
+without alloy disorder. With alloy disorder alone, whose mobility prefactor
+goes as $T^{-1/2}$ like $\mu_{GB}$, the factor is
+$1/\left(1 + G\,q_i\,e^{E_b/T - E_b/300\,\mathrm{K}}\right)$ on the
+disorder conductivity; at $E_b = 0$ it is a constant that the amplitude F
+absorbs, so G is then not determined. This is Seto's thermionic-emission mobility over a
+boundary barrier, $\mu_{GB} = L e (2\pi m k_B T)^{-1/2} e^{-E_b/k_BT}$
+(Seto, J. Appl. Phys. 46, 5247 (1975)), added to the band's bulk
+mobility prefactor by Matthiessen's rule, as in the MBRT code (Agrawal et al.
+2024). G is the ratio of band 1's bulk mobility prefactor to $\mu_{GB}$ at
+300 K (not of drift mobilities), the part of the grain size L. It is called
+gb*ratio, apart from the DPB disorder ratio G. One G and one $E_b$ serve every band: band i's ratio is $G\,q_i$ with
+$q_i = b_i/M_i^2$, from $\mu_0\propto b_i/M_i^{5/2}$ and
+$\mu*{GB}\propto M_i^{-1/2}$. The bands bend together at a boundary, which
+makes a barrier for the majority carriers and a well for the minority ones.
+So bands of the majority type, that of the net carriers (the doping; band 1's
+type if exactly compensated), each see the same $E_b$ from their own edge, and
+bands of the other type get no boundary term ($q_i = 0$), as in the MBRT code.
+G stays band 1's ratio even where band 1 is a minority band. $E_b$ is constant in temperature and doping, though in Seto's model it follows
+trap filling. The boundary term is taken energy independent, with the
+bulk law's energy dependence: the energy filtering by the barrier, which can raise S,
+is left out, so each band's S and Hall coefficient are those of the bulk law.
+For a Kane band, $q_i$ uses the band-edge mass. At $E_b=0$ the boundary term has the temperature law of alloy disorder:
+acoustic phonons with grain boundaries are then acoustic phonons + alloy
+disorder with $r_i = G q_i$, and a fit that ends at $E_b = 0$ has found no
+barrier. Seto's form holds for nondegenerate carriers crossing the barrier;
+for degenerate samples G and $E_b$ are effective. The S step of a two-step
+fit runs with $G = 0$, so masses, offsets and $E_F$ come from S as without
+grain boundaries. Like the equal weights and crossovers of that step, this
+assumes every band scatters alike. Where several bands conduct and the
+boundary suppresses some of them more than others, as it does a majority band
+beside an untouched minority band, the band shares in S differ from that
+assumption and the band parameters from S are biased; the ρ residuals then
+show it. A joint fit does not make that assumption. Legacy DPB and the single Kane band have no grain
+boundaries.
+
 **What a fit cannot separate.** Multiplying every mass by $c$ leaves μ, S
 and ρ unchanged and scales $R_H$ by $c^{-3/2}$, so only Hall can set $m_1$.
 When all bands are of one type and share one edge, with one mechanism, every
@@ -903,6 +943,53 @@ and a heavy or strongly weighted band's tail can still change the curves by
 percent. Legacy DPB stays on the verified
 method: its relabelling is not derived, and a request for the engine is
 refused. A fit on the engine has no stability diagnostics.
+
+Explicit DPB with $E_F$ searches the chemical potential at 300 K, μ(300 K), in
+place of $E_F$ and reports $E_F$ (the 0 K Fermi energy) as before; each μ(300 K)
+gives one carrier excess and so one $E_F$, and the same curves. With a valence
+and a conduction band, $E_F$ jumps across the gap where the excess changes
+sign, at the intrinsic μ(300 K); there the excess 0 is reported as midgap. A lightly doped
+sample's $E_F$ lies within a fraction of a kelvin of a band edge: for n-Si with
+4.8·10²⁰ m⁻³ (Agrawal et al. 2024 data) χ² of S is 38 at 0.03 meV above the edge
+and 4400 at 0.2 meV, while $E_F$ in the gap gives no carriers and a flat χ², so
+no start of a search over ±3 eV lands there. The same curves have a valley
+about 50 meV wide at μ(300 K) = −0.28 eV below the edge. The $E_F$ bounds
+bound μ(300 K), so a reported $E_F$ can lie past them and "at bound" means
+μ(300 K) at its bound. The standard error of $E_F$ is that of μ(300 K) carried
+over every assessed parameter $E_F$ depends on (delta method, $g^\top\Sigma g$),
+judged on the distance from $E_F$ to the nearest band edge, at least
+$T_{\max}$, and minima are compared in $E_F$. $E_F$ is _not determined_ when
+μ(300 K) ± 2σ spans the intrinsic level of a valence and a conduction band
+(`doping_sign_undetermined`: n- or p-type is open), or when a band parameter
+it depends on is not determined (`depends_on_undetermined`). On 72 fits that
+the change moved (394 ZEM-3 samples with S and ρ and 60 published samples), three
+seeds each, the search reached the lowest χ² found in 169 of 216 runs against 85
+of 216 searching $E_F$; n-Si went from χ²/ν 253 to 3.5. Where it gives a lower
+χ² of S, a two-step fit can end with a higher χ² of ρ and $R_H$ (SnTe from
+Starrydata 18650: χ²/ν 9 → 103), because the bands follow S.
+
+With a valence and a conduction band and no carrier type given, the fit
+takes it from the sign of S in its coolest lobe, the coolest run of points of
+one sign. In a doped semiconductor with a gap well above $k_B T$ the extrinsic
+carriers dominate S at low temperature, and a later sign change comes from
+carriers across the gap. The sign of S follows the conductivity-weighted
+carriers, not the net excess $D = n - p$, so the rule assumes such a gap and an
+extrinsic coolest point; it fails for overlapping bands or semimetals, and for
+data that start where carriers across the gap already dominate. The lobe sets
+the type when its largest |S| is above three times the noise: the median
+distance of each inner point from the line through its neighbours, scaled to
+one point's standard deviation and allowing uneven spacing. A single point
+below that is passed over; a longer lobe below it, fewer than four points, or
+interpolated S (which has no scatter of its own) sets no type, never the type
+of a hotter lobe. With a carrier type, given or taken from S, a μ(300 K) on the
+other side of the intrinsic level stands for the excess of the same size and
+the right sign: the search folds there instead of ending at a wall, the lone
+band of the other type is not tried, and μ(300 K) ± 2σ spanning the intrinsic
+level leaves open how small the excess is (`doping_level_undetermined`). When
+the best fit with a type taken from S sits at the fold (μ(300 K) within 3 K of
+the intrinsic level, no net excess), the data contradict it and the fit is done
+again without a carrier type. The fit's termination text says which type came
+from S, or that it was dropped.
 
 A converged legacy DPB fit has its local identifiability assessed under the
 same documented default errors (5/5/10 %, with the same floors), scaled up by

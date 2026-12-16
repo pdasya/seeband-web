@@ -1176,7 +1176,7 @@ describe("three bands", () => {
   });
 });
 
-test("a curve gap wholly beyond the fit range says the fit does not use it", () => {
+test("a curve gap wholly beyond the fit range has no note", () => {
   const answer = (gapK: number) =>
     chartTabView(
       "seebeck",
@@ -1199,9 +1199,6 @@ test("a curve gap wholly beyond the fit range says the fit does not use it", () 
       null,
     ).note;
 
-  expect(answer(1)).toContain("unavailable at 1 K");
-  expect(answer(1)).toContain(
-    "outside the fit range; the fit and RMSE do not use them",
-  );
-  expect(answer(200)).not.toContain("outside the fit range");
+  expect(answer(1) ?? "").not.toContain("unavailable");
+  expect(answer(200)).toContain("unavailable at 200 K");
 });

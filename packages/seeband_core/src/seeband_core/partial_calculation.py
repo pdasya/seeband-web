@@ -6,6 +6,7 @@ from typing import Literal
 
 import numpy as np
 
+from seeband_core import grain_boundary
 from seeband_core.fit_quality import CURVE_NAMES, Rmse, curve_rmse
 from seeband_core.math_module import (
     NoCarriersError,
@@ -138,6 +139,12 @@ def partial_curve(
     ]
     if any(spec.name not in request.parameters for spec in required):
         raise ValueError("Missing parameters")
+    # A grain-boundary law's own G and E_b have no default.
+    if grain_boundary.has_grain_boundary(request.scattering) and any(
+        name not in request.parameters
+        for name in (grain_boundary.GB_RATIO, grain_boundary.GB_BARRIER)
+    ):
+        raise ValueError("Missing parameters")
     # A negative m1 is refused only where it enters: R_H in the measured vector and the band
     # densities. A partial result would otherwise keep S and rho and hide the invalid mass.
     if request.kind in _KINDS_WITH_M1 and request.parameters.get("m1", 0.0) < 0:
@@ -197,6 +204,7 @@ def partial_curve(
                             if (
                                 quantity != "seebeck"
                                 and request.scattering != "ionized"
+                                and not grain_boundary.has_grain_boundary(request.scattering)
                                 and explicit is None
                             ):
                                 isolated = (
@@ -263,7 +271,8 @@ def partial_curve(
     # With a positive amplitude, infinite resistivity means no conducting carriers. A zero
     # amplitude is a model with no conduction at all, and stays a non-finite result.
     resistivity = curve.curves.get(CURVE_NAMES["resistivity"])
-    amplitude = request.parameters.get("F" if request.scattering == "dis" else "A", 1.0)
+    dis = grain_boundary.base_scattering(request.scattering) == "dis"
+    amplitude = request.parameters.get("F" if dis else "A", 1.0)
     if resistivity is not None and 0 < amplitude < np.inf:
         no_carriers.update(
             float(t)

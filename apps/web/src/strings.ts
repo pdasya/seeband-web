@@ -63,8 +63,6 @@ export const STRINGS = {
         "Too few carriers at these temperatures for representable transport values.",
       calculation_failed: "The calculation failed for these values.",
     },
-    outsideFitRange:
-      "These temperatures are outside the fit range; the fit and RMSE do not use them.",
     curveUnavailable: (quantity: string, temperatures: string) =>
       `${quantity}: model curve unavailable at ${temperatures}. Gaps are left in the curve.`,
     rmseUnavailable: (quantity: string, temperatures: string) =>
@@ -162,6 +160,9 @@ export const STRINGS = {
       "b1.crossover_ratio": "r₁",
       "b2.crossover_ratio": "r₂",
       "b3.crossover_ratio": "r₃",
+      // Grain boundaries: G_GB apart from the DPB disorder ratio G.
+      gb_ratio: "G_GB",
+      gb_barrier_k: "E_b",
     },
     // A longer name for the control, where the symbol alone hides what the value is.
     labels: {
@@ -170,6 +171,9 @@ export const STRINGS = {
     // Hints that say more than the description's meaning.
     hints: {
       kane_gap_ev: "Kane gap, eV. Held by default; unlock to fit.",
+      gb_ratio:
+        "Grain-boundary strength: band 1's bulk mobility prefactor over μ_GB at 300 K.",
+      gb_barrier_k: "Grain-boundary barrier height, eV.",
       band_mass:
         "Effective mass ratio m*/mₑ. Its sign sets the band: m* > 0 is a conduction band (electrons), m* < 0 a valence band (holes).",
     } as Record<string, string>,
@@ -279,7 +283,11 @@ export const STRINGS = {
       dis: "Alloy disorder",
       acPhDis: "Acoustic phonons + alloy disorder",
       ionized: "Ionized impurities",
+      acPhGB: "Acoustic phonons + grain boundaries",
+      disGB: "Alloy disorder + grain boundaries",
+      acPhDisGB: "Acoustic phonons + alloy disorder + grain boundaries",
     },
+    grainBoundaries: "Grain boundaries",
     disabledReason: "not available until a known error is fixed.",
     disabledReasons: {},
     degeneracyHint:
@@ -910,6 +918,12 @@ export const STRINGS = {
             "only its ratio with a crossover at its bound is fitted: the bound, not the data, sets it",
           partner_loose_at_bound:
             "moving it 10 % together with a crossover at its bound changes no curve beyond the noise: no error is shown, since it would depend on that bound",
+          doping_sign_undetermined:
+            "within its error the carriers could be electrons or holes: E_F at 0 K jumps across the gap there",
+          doping_level_undetermined:
+            "within its error the net doping could be zero",
+          depends_on_undetermined:
+            "depends on a band parameter the data do not determine",
         },
         correlated: (first: string, second: string, value: string) =>
           `Correlation of ${first} and ${second}: ${value}`,
