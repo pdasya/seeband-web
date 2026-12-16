@@ -1829,7 +1829,7 @@ export const STRINGS = {
         "Δ and m₂/m₁ held at each, the rest fitted from S, then from all data",
       nestedRefined: (count: number) =>
         `${String(count)} best ${count === 1 ? "minimum" : "minima"} refined`,
-      nestedRefinedText: "Δ and m₂/m₁ free between grid neighbours",
+      nestedRefinedText: "Δ and m₂/m₁ free, from the grid cell on to the next where the minimum lies past it",
       nestedChosen: (symbols: string) => `Chosen by χ² of ${symbols}`,
       nestedKept: "Band 2 lowers χ² enough to be kept",
       nestedNotNeeded: "Band 2 not needed: it does not lower χ² enough",
@@ -1839,7 +1839,7 @@ export const STRINGS = {
         `Grids of ${String(points)} band layouts`,
       nestedGridsText:
         "One band at a time: its Δ and mᵢ/m₁ held at each point, the rest fitted from S, then from all data",
-      nestedRefinedBoth: "Δ and mᵢ/m₁ free between grid neighbours",
+      nestedRefinedBoth: "Δ and mᵢ/m₁ free, from the grid cell on to the next where the minimum lies past it",
       nestedKeptBands: (
         searched: readonly [number, number],
         kept: readonly number[],

@@ -136,14 +136,10 @@ def test_the_grid_takes_the_carrier_type_the_engine_pins():
     assert low <= TRUTH["band_offset_k"] <= high
 
 
-def test_a_refinement_follows_a_valley_past_its_grid_cell():
-    # The demo data: low noise, a gap of 0.069 eV and a ratio of 1.2, between grid values. The
-    # χ² valley is narrower than a grid step, so the best grid valley lies in a cell next to the
-    # one that holds the minimum, and its refinement stops on a side of that cell.
+def _demo_request() -> FitRequest:
     from seeband_core.demo_dataset import load_demo_dataset
 
     demo = load_demo_dataset()
-    truth = demo.true_parameters
     start = {
         "mass_ratio": 1.0,
         "band_offset_k": 1000.0,
@@ -159,7 +155,7 @@ def test_a_refinement_follows_a_valley_past_its_grid_cell():
         "band_offset_k": Bounds(0.0, 0.2 * K_PER_EV),
         "m1": Bounds(0.01, 100.0),
     }
-    request = FitRequest(
+    return FitRequest(
         "dpb_s_rho_rh",
         dict(demo.measurements),
         start,
@@ -169,9 +165,30 @@ def test_a_refinement_follows_a_valley_past_its_grid_cell():
         algorithm="fit-engine-v1",
         band_parameters_from="nested",
     )
-    result = registry.get("dpb").fit(request)
+
+
+def test_a_refinement_follows_a_valley_past_its_grid_cell():
+    # The demo data: low noise, a gap of 0.069 eV and a ratio of 1.2, between grid values. The
+    # χ² valley is narrower than a grid step, so the best grid valley lies in a cell next to the
+    # one that holds the minimum, and its refinement stops on a side of that cell.
+    from seeband_core.demo_dataset import load_demo_dataset
+
+    truth = load_demo_dataset().true_parameters
+    result = registry.get("dpb").fit(_demo_request())
     assert result.status == "converged", result.message
     assert result.parameters["mass_ratio"] == pytest.approx(truth["m_eff"], rel=0.02)
     assert result.parameters["band_offset_k"] == pytest.approx(truth["band_gap"], rel=0.02)
     assert result.parameters["B"] == pytest.approx(truth["B"], rel=0.02)
     assert result.parameters["m1"] == pytest.approx(truth["m1"], rel=0.02)
+
+
+def test_a_minimum_left_on_a_cell_side_is_not_determined(monkeypatch):
+    # With no moves, the demo's refinement stops on the side of its grid cell (0.06 eV x 2):
+    # that is not a minimum, so the offset and the ratio are not determined.
+    import seeband_core.nested_band_fit as nested
+
+    monkeypatch.setattr(nested, "REFINE_MOVES", 0)
+    result = registry.get("dpb").fit(_demo_request())
+    assert result.parameter_status["band_offset_k"] == "not_determined"
+    assert result.parameter_status["mass_ratio"] == "not_determined"
+    assert result.status == "not_determined"

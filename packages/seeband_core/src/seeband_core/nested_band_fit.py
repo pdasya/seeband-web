@@ -352,6 +352,7 @@ def fit_nested(
             return None
 
     moves_left = REFINE_MOVES
+    pinned: set[int] = set()
 
     def refine(point: FitResult, offset: float, ratio: float) -> FitResult | None:
         """`refine_once` from a grid valley, followed while its minimum sits on an inner side of
@@ -363,7 +364,7 @@ def fit_nested(
         centre = (offset, ratio)
         seen = {centre}
         found = refine_once(point, offset, ratio)
-        best = found[0] if found is not None else None
+        best = found if found is not None and math.isfinite(_score(found[0])) else None
         while moves_left > 0 and found is not None and math.isfinite(_score(found[0])):
             result, boxes = found
             moved = {"band_offset_k": centre[0], "mass_ratio": centre[1]}
@@ -386,9 +387,29 @@ def fit_nested(
             moves_left -= 1
             found = refine_once(result, *key)
             if found is not None and math.isfinite(_score(found[0])):
-                if best is None or _score(found[0]) < _score(best):
-                    best = found[0]
-        return best
+                if best is None or _score(found[0]) < _score(best[0]):
+                    best = found
+        if best is None:
+            return None
+        # Out of moves (or the next cell failed) with the minimum still on an inner side of its
+        # cell: that minimum is not found, so the offset and the ratio are not determined.
+        if on_inner_wall(*best):
+            pinned.add(id(best[0]))
+        return best[0]
+
+    def on_inner_wall(result: FitResult, boxes: Mapping[str, Bounds]) -> bool:
+        for name, grid in (("band_offset_k", offsets), ("mass_ratio", ratios)):
+            box = boxes.get(name)
+            if box is None:
+                continue
+            value = result.parameters[name]
+            tolerance = 1e-6 * max(abs(box.lower), abs(box.upper), 1.0)
+            inner = [g for g in grid if g not in (min(grid), max(grid))]
+            if any(
+                abs(value - side) <= tolerance and side in inner for side in (box.lower, box.upper)
+            ):
+                return True
+        return False
 
     iteration = 0
     began = time.perf_counter()
@@ -536,6 +557,7 @@ def fit_nested(
         statuses = dict(chosen.parameter_status)
         # A window that reaches an edge of the grid in either parameter leaves the minimum
         # unbracketed, and the other parameter's value is then only conditional on the edge.
+        bracketed &= id(chosen) not in pinned
         for name in held_out:
             statuses[name] = "estimated" if bracketed else "not_determined"
         message = chosen.message
