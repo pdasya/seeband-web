@@ -64,6 +64,8 @@ POINT_STARTS = 0
 # Starts of the refinement of each grid valley (step 5), and how many valleys are refined.
 REFINE_STARTS = 2
 REFINED_VALLEYS = 3
+# How many times a refinement whose minimum sits on an inner side of its grid cell moves on.
+REFINE_MOVES = 3
 POINT_BUDGET_S = 10.0
 # The adaptive grid tries every neighbour of a point within this many window widths of the best.
 EXPLORE_WIDTHS = 3.0
@@ -291,10 +293,14 @@ def fit_nested(
         with mm.independent_chemical_potential(), independent_explicit_potentials():
             return two_step(step)
 
-    def refine(point: FitResult, offset: float, ratio: float) -> FitResult | None:
-        """The two-step fit from a grid point, its offset and ratio free between its neighbours."""
+    def refine_once(
+        point: FitResult, offset: float, ratio: float
+    ) -> tuple[FitResult, dict[str, Bounds]] | None:
+        """The two-step fit from `point`, its offset and ratio free between the grid neighbours
+        of the grid values `offset` and `ratio`, with the bounds it had."""
         free = {n for n in ("band_offset_k", "mass_ratio") if n not in request.held}
         bounds = dict(request.bounds)
+        boxes: dict[str, Bounds] = {}
         axes = (("band_offset_k", offsets, offset), ("mass_ratio", ratios, ratio))
         for name, grid, value in axes:
             if name not in free:
@@ -308,6 +314,7 @@ def fit_nested(
             if outer is not None:
                 lo, hi = max(lo, outer.lower), min(hi, outer.upper)
             bounds[name] = Bounds(lo, hi)
+            boxes[name] = Bounds(lo, hi)
         if not free:
             return None
         held = request.held | ({"band_offset_k", "mass_ratio"} - free)
@@ -322,9 +329,47 @@ def fit_nested(
         )
         try:
             with mm.independent_chemical_potential(), independent_explicit_potentials():
-                return two_step(step)
+                return two_step(step), boxes
         except ValueError:
             return None
+
+    def refine(point: FitResult, offset: float, ratio: float) -> FitResult | None:
+        """`refine_once` from a grid valley, followed while its minimum sits on an inner side of
+        its box: the box is a grid cell, not a bound of the model, so a minimum there only says
+        that the valley goes on into the next cell. The box then moves to the grid value it
+        reached, at most `REFINE_MOVES` times, and the lowest χ² of S (+ R_H) is kept."""
+        seen = {(offset, ratio)}
+        found = refine_once(point, offset, ratio)
+        best = found[0] if found is not None else None
+        for _ in range(REFINE_MOVES):
+            if found is None:
+                break
+            result, boxes = found
+            if not math.isfinite(_score(result)):
+                break
+            moved = {"band_offset_k": offset, "mass_ratio": ratio}
+            for name, grid in (("band_offset_k", offsets), ("mass_ratio", ratios)):
+                box = boxes.get(name)
+                if box is None:
+                    continue
+                value = result.parameters[name]
+                tolerance = 1e-6 * max(abs(box.lower), abs(box.upper), 1.0)
+                for side in (box.lower, box.upper):
+                    # An end of the grid or of the request's bounds is a real edge: stay.
+                    if abs(value - side) <= tolerance and side in grid and side not in (
+                        min(grid),
+                        max(grid),
+                    ):
+                        moved[name] = side
+            key = (moved["band_offset_k"], moved["mass_ratio"])
+            if key in seen:
+                break
+            seen.add(key)
+            found = refine_once(result, *key)
+            if found is not None and math.isfinite(_score(found[0])):
+                if best is None or _score(found[0]) < _score(best):
+                    best = found[0]
+        return best
 
     iteration = 0
     began = time.perf_counter()
