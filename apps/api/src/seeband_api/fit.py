@@ -33,7 +33,12 @@ from seeband_core.model_interface import (
     Quantity,
 )
 from seeband_core.nested_band_fit import NESTED_MODES, NESTED_REFUSAL
-from seeband_core.nested_three_band_fit import NESTED_THREE_BAND_MODES, NESTED_THREE_BAND_REFUSAL
+from seeband_core.nested_three_band_fit import (
+    NESTED_KANE_PARABOLIC_MODES,
+    NESTED_KANE_PARABOLIC_REFUSAL,
+    NESTED_THREE_BAND_MODES,
+    NESTED_THREE_BAND_REFUSAL,
+)
 from seeband_core.two_step_fit import TWO_STEP_REFUSAL, two_step_mode
 
 from seeband_api.errors import (
@@ -146,9 +151,10 @@ class FitApiRequest(BandInputs):
     engine) fits band 1 alone with band 2 far away, then runs the two-step fit at each point of a
     grid of band 2 offsets and mass ratios, and keeps the point with the lowest χ² of S and R_H,
     or the one-band fit when band 2 does not pay for itself; TPB S + ρ (+ R_H) does the same for
-    bands 2 and 3, one band at a time (`nested_three_band_fit`). It streams one event per grid
-    point, with no stage. `joint`, the default, fits every quantity at once, and is the
-    only choice for other fits (S-only, legacy DPB, other algorithms). Other
+    bands 2 and 3, one band at a time, and KPB S + ρ (+ R_H) for the band that is not the anchor
+    (the band of the majority type), with E_K as requested (`nested_three_band_fit`). It streams
+    one event per grid point, with no stage. `joint`, the default, fits every quantity at once,
+    and is the only choice for other fits (S-only, legacy DPB, other algorithms). Other
     algorithms take none of these but `measured_points`. A fit on the engine has no stability
     diagnostics."""
 
@@ -730,13 +736,16 @@ def _to_core_request(body: FitApiRequest, max_points: int) -> tuple[str, FitRequ
         body.model == "dpb" and body.explicit_settings() is not None and fit_mode.id in NESTED_MODES
     )
     nested_tpb = body.model == "tpb" and fit_mode.id in NESTED_THREE_BAND_MODES
+    nested_kpb = body.model == "kpb" and fit_mode.id in NESTED_KANE_PARABOLIC_MODES
     if body.band_parameters_from == "nested" and not (
-        body.algorithm == "fit-engine-v1" and (nested_dpb or nested_tpb)
+        body.algorithm == "fit-engine-v1" and (nested_dpb or nested_tpb or nested_kpb)
     ):
         details.append(
             invalid(
                 "unsupported_band_parameters_from",
-                NESTED_THREE_BAND_REFUSAL if body.model == "tpb" else NESTED_REFUSAL,
+                {"tpb": NESTED_THREE_BAND_REFUSAL, "kpb": NESTED_KANE_PARABOLIC_REFUSAL}.get(
+                    body.model, NESTED_REFUSAL
+                ),
                 ["band_parameters_from"],
             )
         )

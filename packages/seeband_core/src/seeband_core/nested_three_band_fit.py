@@ -1,4 +1,4 @@
-"""Nested TPB fit: one band first, then each other band on a grid, one at a time.
+"""Nested TPB and KPB fits: one band first, then each other band on a grid, one at a time.
 
 The nested explicit DPB fit (`nested_band_fit`) chooses band 2 on a grid of offsets and mass
 ratios instead of a multistart from S alone. TPB has two bands besides its reference, so a full
@@ -26,6 +26,12 @@ and inner fit (`two_step_fit` at each point) as DPB:
    `not_determined` when the window reaches an edge, as in DPB. A band that is not kept has its
    offset, ratio, weight and crossover `not_determined`, and the fit is then `not_determined`:
    the data do not need three bands.
+
+KPB (one Kane and one parabolic band) runs steps 1, 2 and 5 with its single other band, as DPB
+does with band 2 but from the anchor of the majority type. Its Kane gap E_K is not on a grid: it
+is held at the researcher's value by default, and when it is freed the two-step fit at each grid
+point fits it from S with the band's place. A Kane band that is far away holds E_K, and when it
+is not kept E_K is not determined.
 
 The bands' offsets, ratios (and, for a band far away, weight and crossover) are held by the
 search, not by the user, and are reported free. Grid values outside the request's bounds are
@@ -74,6 +80,12 @@ from seeband_core.nested_band_fit import (
 NESTED_THREE_BAND_MODES = ("tpb_s_rho", "tpb_s_rho_rh")
 NESTED_THREE_BAND_REFUSAL = "A nested TPB fit needs an S + ρ or S + ρ + R_H fit on fit-engine-v1"
 BANDS = 3
+NESTED_KANE_PARABOLIC_MODES = ("kpb_s_rho", "kpb_s_rho_rh")
+NESTED_KANE_PARABOLIC_REFUSAL = (
+    "A nested KPB fit needs an S + ρ or S + ρ + R_H fit on fit-engine-v1"
+)
+# The Kane band's gap parameter (`kane_model.GAP`), named here to keep this module free of models.
+KANE_GAP = "kane_gap_ev"
 TwoStepFit = Callable[[FitRequest], FitResult]
 # A layout in the anchor's frame: each band's edge from the anchor's, K, and its single-valley mass
 # over the anchor's; the anchor is (0, 1).
@@ -108,9 +120,12 @@ class _Frame:
     n_type: bool
 
     @property
-    def others(self) -> tuple[int, int]:
-        a, b = (j for j in range(BANDS) if j != self.anchor)
-        return a, b
+    def bands(self) -> int:
+        return len(self.types)
+
+    @property
+    def others(self) -> tuple[int, ...]:
+        return tuple(j for j in range(self.bands) if j != self.anchor)
 
     def side(self, band: int) -> float:
         """+1 for a conduction band, −1 for a valence band: the way its empty side lies."""
@@ -126,7 +141,7 @@ class _Frame:
         kind = self.types[self.anchor]
         edges = [
             layout[j][0]
-            for j in range(BANDS)
+            for j in range(self.bands)
             if j != band and j not in far and self.types[j] == kind
         ]
         reference = max(edges) if kind == "vb" else min(edges)
@@ -134,7 +149,7 @@ class _Frame:
 
     def overlap(self, layout: Layout, far: set[int]) -> bool:
         """Whether a conduction band edge of the placed bands lies below a valence band edge."""
-        placed = [j for j in range(BANDS) if j not in far]
+        placed = [j for j in range(self.bands) if j not in far]
         cb = [layout[j][0] for j in placed if self.types[j] == "cb"]
         vb = [layout[j][0] for j in placed if self.types[j] == "vb"]
         return bool(cb and vb and min(cb) < max(vb))
@@ -145,26 +160,27 @@ class _Frame:
     def majority_edge(self, layout: Layout) -> float:
         """The edge of the majority type nearest the gap, K from the anchor."""
         kind = "cb" if self.n_type else "vb"
-        edges = [layout[j][0] for j in range(BANDS) if self.types[j] == kind]
+        edges = [layout[j][0] for j in range(self.bands) if self.types[j] == kind]
         if not edges:
             return 0.0
         return min(edges) if self.n_type else max(edges)
 
     def to_parameters(self, layout: Layout, fermi_k: float) -> dict[str, float]:
-        """TPB's E_F, offsets and mass ratios of a layout with E_F from the anchor, K."""
+        """E_F, offsets and mass ratios of a layout with E_F from the anchor, K."""
         e1, m1 = layout[0]
         values = {"fermi_energy": fermi_k - e1}
-        for j in (1, 2):
+        for j in range(1, self.bands):
             values[_offset(j)] = layout[j][0] - e1
             values[_ratio(j)] = layout[j][1] / m1
         return values
 
     def from_parameters(self, values: Mapping[str, float]) -> tuple[Layout, float]:
-        """The layout and E_F from the anchor of TPB parameters."""
-        edges = [0.0, float(values[_offset(1)]), float(values[_offset(2)])]
-        ratios = [1.0, float(values[_ratio(1)]), float(values[_ratio(2)])]
+        """The layout and E_F from the anchor of the model's parameters."""
+        others = range(1, self.bands)
+        edges = [0.0, *(float(values[_offset(j)]) for j in others)]
+        ratios = [1.0, *(float(values[_ratio(j)]) for j in others)]
         a = self.anchor
-        layout = {j: (edges[j] - edges[a], ratios[j] / ratios[a]) for j in range(BANDS)}
+        layout = {j: (edges[j] - edges[a], ratios[j] / ratios[a]) for j in range(self.bands)}
         return layout, float(values["fermi_energy"]) - edges[a]
 
     def anchor_mass(self, values: Mapping[str, float]) -> float:
@@ -191,6 +207,41 @@ def fit_nested_three_bands(
         or len(structure.types) != BANDS
     ):
         raise ValueError(NESTED_THREE_BAND_REFUSAL)
+    return fit_nested_bands(request, two_step, on_iteration)
+
+
+def fit_nested_kane_parabolic(
+    request: FitRequest,
+    mode_id: str,
+    two_step: TwoStepFit,
+    on_iteration: IterationCallback | None = None,
+) -> FitResult:
+    """Fit a KPB S + ρ (+ R_H) request: the band of the majority type is the anchor and the other
+    band is placed on its grid, as in the module docstring with one band to place (steps 1, 2 and
+    5). E_K is not on the grid: it stays where the user holds it (the default) or, freed, the
+    two-step fit at each point fits it from S with the band's place. It is held while the Kane band
+    is far away, and is not determined when the Kane band is not kept."""
+    structure = request.band_structure
+    if (
+        mode_id not in NESTED_KANE_PARABOLIC_MODES
+        or request.algorithm != "fit-engine-v1"
+        or structure is None
+        or len(structure.types) != 2
+    ):
+        raise ValueError(NESTED_KANE_PARABOLIC_REFUSAL)
+    return fit_nested_bands(request, two_step, on_iteration)
+
+
+def fit_nested_bands(
+    request: FitRequest,
+    two_step: TwoStepFit,
+    on_iteration: IterationCallback | None = None,
+) -> FitResult:
+    """The nested fit of a two- or three-band composition (TPB, KPB) in the bN.* parameters."""
+    structure = request.band_structure
+    assert structure is not None
+    n_bands = len(structure.types)
+    shapes = tuple(structure.shapes) or ("parabolic",) * n_bands
     measured = request.measurements["seebeck"]
     counted = (request.measured_points or {}).get("seebeck")
     carrier = None
@@ -204,14 +255,14 @@ def fit_nested_three_bands(
     kind = "cb" if n_type else "vb"
     # The anchor: band 1 when it is of the majority type, as its offsets and ratios are then the
     # parameters themselves; else the band of that type nearest the gap at the start; else band 1.
-    of_kind = [j for j in range(BANDS) if types[j] == kind]
+    of_kind = [j for j in range(n_bands) if types[j] == kind]
     anchor = 0
     if of_kind and 0 not in of_kind:
         layout0, _ = _Frame(types, 0, n_type).from_parameters(request.start)
         side = 1.0 if n_type else -1.0
         anchor = min(of_kind, key=lambda j: (side * layout0[j][0], j))
     frame = _Frame(types, anchor, n_type)
-    structural = {n for j in (1, 2) for n in _band_names(j)}
+    structural = {n for j in range(1, n_bands) for n in _band_names(j)}
     held_structural = structural & set(request.held)
     if anchor != 0 and held_structural:
         fallback = dataclasses.replace(request, band_parameters_from="seebeck")
@@ -266,6 +317,9 @@ def fit_nested_three_bands(
         product with A is seen."""
         own = band if band != 0 else anchor
         names = {f"b{own + 1}.weight", f"b{band + 1}.crossover_ratio"}
+        if shapes[band] == "kane":
+            # A far Kane band's E_K reaches no curve either.
+            names.add(KANE_GAP)
         return {n for n in names if n in request.bounds}
 
     def values_at(
@@ -338,7 +392,9 @@ def fit_nested_three_bands(
         if name not in request.held:
             far_values[name] = clip(name, far_values[name])
     far_values["fermi_energy"] = clip("fermi_energy", far_values["fermi_energy"])
-    far_hold = structural | far_held(frame.others[0]) | far_held(frame.others[1])
+    far_hold = set(structural)
+    for j in frame.others:
+        far_hold |= far_held(j)
     far_fit = run(far_values, far_hold, None)
     far_score = _score(far_fit)
     report(far_fit, far_score, "far")
@@ -355,7 +411,7 @@ def fit_nested_three_bands(
         extra = set(structural)
         for j in far:
             extra |= far_held(j)
-        placed = 2 - len(far)
+        placed = len(frame.others) - len(far)
         dof = max(n_points - 2 - 2 * placed, 1)
         rows: Rows = []
         infeasible: set[tuple[int, int]] = set()
@@ -481,11 +537,13 @@ def fit_nested_three_bands(
             kept.append(band_a)
             chosen, chosen_score = fit_a, score_a
             windows[band_a] = first[band_a]
-            # 3. The remaining band on its grid, the first band held at its choice.
-            band_b = next(b for b in frame.others if b != band_a)
-            found_b = search(band_b, fit_a, {band_b}, band_a)
-            fit_b = found_b.best()
-            if fit_b is not None:
+            # 3. The remaining band on its grid, the first band held at its choice (TPB only: KPB
+            # has no other band to place).
+            remaining = [b for b in frame.others if b != band_a]
+            band_b = remaining[0] if remaining else band_a
+            found_b = search(band_b, fit_a, {band_b}, band_a) if remaining else None
+            fit_b = found_b.best() if found_b is not None else None
+            if found_b is not None and fit_b is not None:
                 score_b = _score(fit_b)
                 last_threshold = threshold(score_b, 2)
                 if score_b < score_a - last_threshold:
@@ -547,6 +605,8 @@ def fit_nested_three_bands(
                 )[0]
         if band not in kept:
             not_known(_all_names(frame, band))
+            if shapes[band] == "kane":
+                not_known({KANE_GAP})
             continue
         window = _window(chosen_score, max(n_points - 2 - 2 * found.placed, 1))
         near = [r for r in found.rows if r[2] <= window]
@@ -586,11 +646,13 @@ def fit_nested_three_bands(
     # What the search held, not the user, is free in the answer.
     released = set(chosen.held) - set(request.held)
     not_known({n for n in released if statuses.get(n) == "held"})
-    determined = len(kept) == 2 and all(statuses.get(n) == "estimated" for n in reported)
+    determined = len(kept) == len(frame.others) and all(
+        statuses.get(n) == "estimated" for n in reported
+    )
     status = chosen.status
     if status == "converged" and not determined:
         status = "not_determined"
-    if len(kept) == 2:
+    if len(kept) == len(frame.others):
         message = chosen.message
         if not settled:
             message = (
@@ -601,6 +663,11 @@ def fit_nested_three_bands(
         message = (
             f"Band {next(b for b in frame.others if b not in kept) + 1} does not lower the χ² of"
             f" {_chosen_by(quantities)} enough to be kept"
+        )
+    elif len(frame.others) == 1:
+        message = (
+            f"Band {frame.others[0] + 1} does not lower the χ² of {_chosen_by(quantities)} enough"
+            " to be kept"
         )
     else:
         message = (
@@ -636,7 +703,7 @@ def fit_nested_three_bands(
             window_open=window_open,
             elapsed_s=time.perf_counter() - began,
             bands_kept=tuple(sorted(b + 1 for b in kept)),
-            bands=BANDS,
+            bands=n_bands,
             settled=settled,
             bands_searched=tuple(sorted(b + 1 for b in frame.others)),
         )
@@ -719,7 +786,11 @@ def _all_names(frame: _Frame, band: int) -> tuple[str, ...]:
 
 
 __all__ = [
+    "NESTED_KANE_PARABOLIC_MODES",
+    "NESTED_KANE_PARABOLIC_REFUSAL",
     "NESTED_THREE_BAND_MODES",
     "NESTED_THREE_BAND_REFUSAL",
+    "fit_nested_bands",
+    "fit_nested_kane_parabolic",
     "fit_nested_three_bands",
 ]
