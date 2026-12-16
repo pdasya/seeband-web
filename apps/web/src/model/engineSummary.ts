@@ -130,7 +130,30 @@ export function uncertainties(
   const spans = report.span_between_minima ?? {};
   const profiles = report.profiles ?? {};
   const errors = fit.result.parameter_errors;
+  const grid = report.nested?.window ?? {};
+  const open = report.nested?.window_open ?? {};
   for (const parameter of visibleParameters(mode, scattering)) {
+    const window = grid[parameter.name]?.map((v) =>
+      coreToDisplay(parameter, v),
+    );
+    if (window?.length === 2 && window[0] !== window[1]) {
+      const [low, high] = window as [number, number];
+      // A window that reaches an end of the searched grid is open there.
+      const [lowOpen, highOpen] = open[parameter.name] ?? [false, false];
+      found.set(parameter.name, {
+        text: withUnit(
+          text.gridRange(
+            shown(Math.min(low, high)),
+            shown(Math.max(low, high)),
+            low <= high ? lowOpen : highOpen,
+            low <= high ? highOpen : lowOpen,
+          ),
+          parameter.display_unit,
+        ),
+        varies: false,
+      });
+      continue;
+    }
     const range = profileText(profiles[parameter.name], (v) =>
       coreToDisplay(parameter, v),
     );
@@ -337,16 +360,20 @@ export function searchFacts(
         )
       : text.absoluteErrors(quantities.map(symbol));
   const adequacy = Object.entries(report.adequacy);
+  const grid = report.nested;
   return [
     {
       label: text.search,
-      value: text.searchText(
-        report.starts_refined,
-        report.starts_requested,
-        shown(report.elapsed_s),
-        formatNumber(report.budget_s),
-        report.seed,
-      ),
+      value:
+        grid !== null && grid !== undefined
+          ? text.searchGrid(grid.points, grid.refined, shown(grid.elapsed_s))
+          : text.searchText(
+              report.starts_refined,
+              report.starts_requested,
+              shown(report.elapsed_s),
+              formatNumber(report.budget_s),
+              report.seed,
+            ),
     },
     { label: text.errors, value: errors },
     {
@@ -435,8 +462,17 @@ export function twoStepNote(
   scattering: string | null,
   held: readonly string[],
 ): string | null {
-  if (engine.band_parameters_from !== "seebeck") return null;
+  if (
+    engine.band_parameters_from !== "seebeck" &&
+    engine.band_parameters_from !== "nested"
+  )
+    return null;
   const fromS = new Set(engine.conditional_on ?? []);
+  // A nested fit chose the band offset and the mass ratio on its grid, not from S alone.
+  if (engine.band_parameters_from === "nested") {
+    fromS.delete("band_offset_k");
+    fromS.delete("mass_ratio");
+  }
   const symbols = rows
     .filter((row) => fromS.has(row.name))
     .map((row) => row.symbol);

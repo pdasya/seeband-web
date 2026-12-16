@@ -13,7 +13,7 @@ import numpy as np
 
 Quantity = Literal["seebeck", "resistivity", "hall"]
 # Where an S + ρ (+ R_H) fit on the engine takes its band parameters from (`FitRequest`).
-BandParametersFrom = Literal["joint", "seebeck"]
+BandParametersFrom = Literal["joint", "seebeck", "nested"]
 ParameterRole = Literal["fitted", "fixed"]
 CurveKind = Literal[
     "measured",
@@ -440,8 +440,10 @@ class FitRequest:
     S + ρ + R_H on the engine in two steps, in desktop SeeBand's order: S alone sets the band
     parameters (`two_step_fit.band_parameters`: E_F, band offsets, mass ratios, the Kane gap) with
     every band scattering alike, then all quantities set the rest with those held
-    (`two_step_fit.fit_in_two_steps`); "joint" fits every quantity at once. Other fits (S-only,
-    legacy DPB, other algorithms) take "joint" only.
+    (`two_step_fit.fit_in_two_steps`); "joint" fits every quantity at once. "nested" (explicit
+    DPB S + ρ (+ R_H) only, experimental) fits band 2 far away first, then sets its offset and
+    mass ratio on a grid of two-step fits and keeps it only where S (and R_H) need it
+    (`nested_band_fit`). Other fits (S-only, legacy DPB, other algorithms) take "joint" only.
     `measured_points` gives, for interpolated data, how many
     measured points each quantity has in the fit range: the fit then counts that quantity as that
     many points, not as the interpolated ones, which are not independent measurements.
@@ -717,6 +719,9 @@ class EngineReport:
     parameter in `varies_between_minima`, the range over the best and the alternatives, in place of
     its standard error, which `parameter_errors` then leaves out. `profiles` gives, for each band
     offset that is not fully identified, the range of values the data allow (`ProfileRange`).
+    `band_parameters_from` "nested" says a nested DPB fit chose band 2 on a grid (`nested`); the
+    rest of the report is the chosen two-step fit's, as for "seebeck", with the grid's parameters
+    in `conditional_on`.
     `band_parameters_from` "seebeck" says the band parameters came from S, in a two-step fit: an
     S step (band parameters free, every band scattering alike) and then a step on all of the
     mode's quantities (the others free, the band parameters held). `seebeck_step` is the S step's
@@ -754,6 +759,35 @@ class EngineReport:
     band_parameters_from: BandParametersFrom = "joint"
     seebeck_step: "EngineReport | None" = None
     conditional_on: tuple[str, ...] = ()
+    nested: "NestedGrid | None" = None
+
+
+@dataclass(frozen=True)
+class NestedGrid:
+    """How a nested explicit DPB fit (`band_parameters_from` "nested") chose band 2.
+
+    `points` grid layouts of band 2's offset and mass ratio were fitted in two steps, over
+    `searched` (offset in K, ratio) per parameter, and `refined` of the best grid valleys were
+    refined between their grid neighbours. `chi2_far` is the χ² of S (+ R_H) of the fit with band 2
+    far away, and `chi2_chosen` that of the choice; band 2 is kept (`band_2_kept`) when it lowers
+    that χ² by more than `chi2_threshold` (3 ln N times max(1, χ²/ν) of the choice). `window`
+    gives, for each grid parameter of a kept band 2, the range from the grid neighbour below to the
+    one above the values (grid and choice) whose χ² is within the window of the choice, since the
+    window can reach up to one grid step past them; empty when band 2 is not kept. `window_open`
+    says, per end, that the window reached the end of the searched grid, so the range is open
+    there. `elapsed_s` is the whole fit's time.
+    """
+
+    points: int
+    refined: int
+    band_2_kept: bool
+    chi2_far: float
+    chi2_chosen: float
+    chi2_threshold: float
+    searched: Mapping[str, tuple[float, float]]
+    window: Mapping[str, tuple[float, float]]
+    window_open: Mapping[str, tuple[bool, bool]]
+    elapsed_s: float
 
 
 @dataclass(frozen=True)

@@ -16690,7 +16690,8 @@
             "type": "string",
             "enum": [
               "joint",
-              "seebeck"
+              "seebeck",
+              "nested"
             ],
             "title": "Band Parameters From",
             "default": "joint"
@@ -16712,6 +16713,16 @@
             "type": "array",
             "title": "Conditional On",
             "default": []
+          },
+          "nested": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NestedGrid"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -16738,7 +16749,7 @@
           "varies_between_minima"
         ],
         "title": "EngineReport",
-        "description": "What `fit-engine-v1` did, so that a run can be repeated exactly and judged.\n\n`errors` holds ε (relative) or σ in SI units (absolute) for each quantity. A relative model\ntakes σ² = (ε·ŷ)² + a² with `error_floors` a in SI units and ŷ the best solution's curve\n(`sigma_from` \"model\"); the errors are treated as independent on every point, not as a\nsystematic error between laboratories. `chi2`, `dof` and\n`reduced_chi2` (χ²/dof, None without degrees of freedom) are under that error model.\n`relabelled` says the best solution was mapped to the model's canonical labelling.\n`alternatives` lists other minima within `delta_chi2` of the best, and `varies_between_minima`\nthe free parameters that differ between the best and an alternative by more than twice their\nstandard error, or by more than 10 % where none is known.\n`starts_requested` = `starts_outside_domain` + `starts_refined` + `starts_not_reached`;\n`refinements_not_reached` counts the fine refinements of first-pass minima that the budget cut\nshort or left out, so a better minimum may exist when it or `starts_not_reached` is above 0;\n`multistart_incomplete` is then true, and no parameter is better than weakly identified.\n`refinements_outside_domain` counts first-pass minima the model has no result for on every\npoint. An alternative with status `not_refined` is a coarse minimum evaluated on every point but\nnot refined there; refining could only lower its χ². `span_between_minima` gives, for each\nparameter in `varies_between_minima`, the range over the best and the alternatives, in place of\nits standard error, which `parameter_errors` then leaves out. `profiles` gives, for each band\noffset that is not fully identified, the range of values the data allow (`ProfileRange`).\n`band_parameters_from` \"seebeck\" says the band parameters came from S, in a two-step fit: an\nS step (band parameters free, every band scattering alike) and then a step on all of the\nmode's quantities (the others free, the band parameters held). `seebeck_step` is the S step's\nreport and `profiles` its band-offset profiles, conditional on equal scattering; χ²,\nalternatives and errors here are the second step's, conditional on the band parameters named\nin `conditional_on`."
+        "description": "What `fit-engine-v1` did, so that a run can be repeated exactly and judged.\n\n`errors` holds ε (relative) or σ in SI units (absolute) for each quantity. A relative model\ntakes σ² = (ε·ŷ)² + a² with `error_floors` a in SI units and ŷ the best solution's curve\n(`sigma_from` \"model\"); the errors are treated as independent on every point, not as a\nsystematic error between laboratories. `chi2`, `dof` and\n`reduced_chi2` (χ²/dof, None without degrees of freedom) are under that error model.\n`relabelled` says the best solution was mapped to the model's canonical labelling.\n`alternatives` lists other minima within `delta_chi2` of the best, and `varies_between_minima`\nthe free parameters that differ between the best and an alternative by more than twice their\nstandard error, or by more than 10 % where none is known.\n`starts_requested` = `starts_outside_domain` + `starts_refined` + `starts_not_reached`;\n`refinements_not_reached` counts the fine refinements of first-pass minima that the budget cut\nshort or left out, so a better minimum may exist when it or `starts_not_reached` is above 0;\n`multistart_incomplete` is then true, and no parameter is better than weakly identified.\n`refinements_outside_domain` counts first-pass minima the model has no result for on every\npoint. An alternative with status `not_refined` is a coarse minimum evaluated on every point but\nnot refined there; refining could only lower its χ². `span_between_minima` gives, for each\nparameter in `varies_between_minima`, the range over the best and the alternatives, in place of\nits standard error, which `parameter_errors` then leaves out. `profiles` gives, for each band\noffset that is not fully identified, the range of values the data allow (`ProfileRange`).\n`band_parameters_from` \"nested\" says a nested DPB fit chose band 2 on a grid (`nested`); the\nrest of the report is the chosen two-step fit's, as for \"seebeck\", with the grid's parameters\nin `conditional_on`.\n`band_parameters_from` \"seebeck\" says the band parameters came from S, in a two-step fit: an\nS step (band parameters free, every band scattering alike) and then a step on all of the\nmode's quantities (the others free, the band parameters held). `seebeck_step` is the S step's\nreport and `profiles` its band-offset profiles, conditional on equal scattering; χ²,\nalternatives and errors here are the second step's, conditional on the band parameters named\nin `conditional_on`."
       },
       "ErrorDetail": {
         "properties": {
@@ -17263,7 +17274,8 @@
             "type": "string",
             "enum": [
               "joint",
-              "seebeck"
+              "seebeck",
+              "nested"
             ],
             "title": "Band Parameters From",
             "default": "joint"
@@ -17279,7 +17291,7 @@
           "measurements"
         ],
         "title": "FitApiRequest",
-        "description": "What to fit.\n\n`start` holds every parameter of the mode in core units, including those of other scattering\ntypes. C and D are required only for mixed transport.\n`bounds` holds the bounds the researcher accepted for every fitted parameter that is not held,\nin core units. A request must name them all, even where they equal the description's\n`fit_bounds`, so that no fit runs on bounds nobody chose; a bound the description does not let\nchange must be sent as it stands there. `band_1_degeneracy` and `band_2_degeneracy`, the valley\nmultiplicities N1 and N2, are required by a mode with `degeneracy` for the same reason, and a\nmode without one takes only 1 or none. Accepting them says what the fit assumes, not that the\nmodel describes the sample.\n`measurements` holds each quantity of the mode, and only points from `min_temperature_k` to\n`max_temperature_k`, inclusive, enter the fit. `extrapolated` says that interpolation made up\nsome of these points, so that the result says so too.\n\n`held` names fitted parameters to keep at their start values: the fit finds only the others.\nA name the mode does not fit, for the scattering type, or every fitted parameter, is refused.\n\nSPB and explicit DPB fit with `verified-sequential-v2`, the default, or `fit-engine-v1`; legacy\nDPB with the first only. Three bands, `model` `tpb` with `band_composition_v1`, fit with\n`fit-engine-v1` only. The engine solves one bounded least-squares problem over every quantity of\nthe mode, each residual divided by the stated error of its point. The error is relative by\ndefault, `relative_errors` (S 0.05, rho 0.05, R_H 0.10 of the model's value, added in quadrature\nto an absolute floor: 1 µV/K for S, 2 % of the largest |R_H|, and 1 % of the largest magnitude\ntimes ε); a quantity left out takes its default. These errors are treated as independent on\nevery point. With interpolated data, `measured_points` gives each quantity's measured point\ncount in the range, and the fit counts the quantity as that many points;\n`verified-sequential-v2` takes it too, for its identifiability check and\n`diagnostics.stated_errors`. `error_scales` instead gives absolute errors in SI units, for every\nquantity of the mode. The engine refines the researcher's start and `starts` Latin-hypercube\npoints (default 8, seed `seed`, default 1) within one time budget of `budget_s` seconds (default\n150), and reports `budget_reached` with the best point reached when it runs out. `accepted`\nrecords the error model, budget, starts and seed; `diagnostics.engine` holds χ², χ²/dof,\nresidual runs per quantity, the start counts, other minima within the stated Δχ², and for each\nband offset that is not fully identified the range of values within that Δχ² from its χ²\nprofile, which takes up to 20 s more of the budget. `band_parameters_from` `seebeck` fits an\nS + ρ or S + ρ + R_H on the engine in two steps, in desktop SeeBand's order: S alone sets the\nband parameters with every band scattering alike, and their statuses, errors and profiles come\nfrom that step; then all quantities set the rest with those held. The band parameters are E_F\n(SPB), m₂/m₁, the band offset and E_F (explicit DPB, with B = G = 1 and C = D in the S step),\nE_F, the band offsets and mass ratios (TPB, with bᵢ = 1 and equal rᵢ), E_F and the Kane gap\n(SKB), and E_F, the offset, the mass ratio and the Kane gap (Kane + parabolic, with b₂ = 1);\nionized impurities keep the start's weights, and held weights keep their value. Band masses\nthat only set n come from R_H. `joint`, the default, fits every quantity at once, and is the\nonly choice for other fits (S-only, legacy DPB, other algorithms). Other\nalgorithms take none of these but `measured_points`. A fit on the engine has no stability\ndiagnostics.",
+        "description": "What to fit.\n\n`start` holds every parameter of the mode in core units, including those of other scattering\ntypes. C and D are required only for mixed transport.\n`bounds` holds the bounds the researcher accepted for every fitted parameter that is not held,\nin core units. A request must name them all, even where they equal the description's\n`fit_bounds`, so that no fit runs on bounds nobody chose; a bound the description does not let\nchange must be sent as it stands there. `band_1_degeneracy` and `band_2_degeneracy`, the valley\nmultiplicities N1 and N2, are required by a mode with `degeneracy` for the same reason, and a\nmode without one takes only 1 or none. Accepting them says what the fit assumes, not that the\nmodel describes the sample.\n`measurements` holds each quantity of the mode, and only points from `min_temperature_k` to\n`max_temperature_k`, inclusive, enter the fit. `extrapolated` says that interpolation made up\nsome of these points, so that the result says so too.\n\n`held` names fitted parameters to keep at their start values: the fit finds only the others.\nA name the mode does not fit, for the scattering type, or every fitted parameter, is refused.\n\nSPB and explicit DPB fit with `verified-sequential-v2`, the default, or `fit-engine-v1`; legacy\nDPB with the first only. Three bands, `model` `tpb` with `band_composition_v1`, fit with\n`fit-engine-v1` only. The engine solves one bounded least-squares problem over every quantity of\nthe mode, each residual divided by the stated error of its point. The error is relative by\ndefault, `relative_errors` (S 0.05, rho 0.05, R_H 0.10 of the model's value, added in quadrature\nto an absolute floor: 1 µV/K for S, 2 % of the largest |R_H|, and 1 % of the largest magnitude\ntimes ε); a quantity left out takes its default. These errors are treated as independent on\nevery point. With interpolated data, `measured_points` gives each quantity's measured point\ncount in the range, and the fit counts the quantity as that many points;\n`verified-sequential-v2` takes it too, for its identifiability check and\n`diagnostics.stated_errors`. `error_scales` instead gives absolute errors in SI units, for every\nquantity of the mode. The engine refines the researcher's start and `starts` Latin-hypercube\npoints (default 8, seed `seed`, default 1) within one time budget of `budget_s` seconds (default\n150), and reports `budget_reached` with the best point reached when it runs out. `accepted`\nrecords the error model, budget, starts and seed; `diagnostics.engine` holds χ², χ²/dof,\nresidual runs per quantity, the start counts, other minima within the stated Δχ², and for each\nband offset that is not fully identified the range of values within that Δχ² from its χ²\nprofile, which takes up to 20 s more of the budget. `band_parameters_from` `seebeck` fits an\nS + ρ or S + ρ + R_H on the engine in two steps, in desktop SeeBand's order: S alone sets the\nband parameters with every band scattering alike, and their statuses, errors and profiles come\nfrom that step; then all quantities set the rest with those held. The band parameters are E_F\n(SPB), m₂/m₁, the band offset and E_F (explicit DPB, with B = G = 1 and C = D in the S step),\nE_F, the band offsets and mass ratios (TPB, with bᵢ = 1 and equal rᵢ), E_F and the Kane gap\n(SKB), and E_F, the offset, the mass ratio and the Kane gap (Kane + parabolic, with b₂ = 1);\nionized impurities keep the start's weights, and held weights keep their value. Band masses\nthat only set n come from R_H. `nested` (experimental, explicit DPB S + ρ or S + ρ + R_H on the\nengine) fits band 1 alone with band 2 far away, then runs the two-step fit at each point of a\ngrid of band 2 offsets and mass ratios, and keeps the point with the lowest χ² of S and R_H,\nor the one-band fit when band 2 does not pay for itself; it streams one event per grid point,\nwith no stage. `joint`, the default, fits every quantity at once, and is the\nonly choice for other fits (S-only, legacy DPB, other algorithms). Other\nalgorithms take none of these but `measured_points`. A fit on the engine has no stability\ndiagnostics.",
         "examples": [
           {
             "band_1_degeneracy": 1.0,
@@ -18383,7 +18395,8 @@
             "type": "string",
             "enum": [
               "joint",
-              "seebeck"
+              "seebeck",
+              "nested"
             ],
             "title": "Band Parameters From",
             "default": "joint"
@@ -19421,6 +19434,104 @@
           "energy_display"
         ],
         "title": "ModelsResponse"
+      },
+      "NestedGrid": {
+        "properties": {
+          "points": {
+            "type": "integer",
+            "title": "Points"
+          },
+          "refined": {
+            "type": "integer",
+            "title": "Refined"
+          },
+          "band_2_kept": {
+            "type": "boolean",
+            "title": "Band 2 Kept"
+          },
+          "chi2_far": {
+            "type": "number",
+            "title": "Chi2 Far"
+          },
+          "chi2_chosen": {
+            "type": "number",
+            "title": "Chi2 Chosen"
+          },
+          "chi2_threshold": {
+            "type": "number",
+            "title": "Chi2 Threshold"
+          },
+          "searched": {
+            "additionalProperties": {
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "object",
+            "title": "Searched"
+          },
+          "window": {
+            "additionalProperties": {
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "object",
+            "title": "Window"
+          },
+          "window_open": {
+            "additionalProperties": {
+              "prefixItems": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "boolean"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "object",
+            "title": "Window Open"
+          },
+          "elapsed_s": {
+            "type": "number",
+            "title": "Elapsed S"
+          }
+        },
+        "type": "object",
+        "required": [
+          "points",
+          "refined",
+          "band_2_kept",
+          "chi2_far",
+          "chi2_chosen",
+          "chi2_threshold",
+          "searched",
+          "window",
+          "window_open",
+          "elapsed_s"
+        ],
+        "title": "NestedGrid",
+        "description": "How a nested explicit DPB fit (`band_parameters_from` \"nested\") chose band 2.\n\n`points` grid layouts of band 2's offset and mass ratio were fitted in two steps, over\n`searched` (offset in K, ratio) per parameter, and `refined` of the best grid valleys were\nrefined between their grid neighbours. `chi2_far` is the χ² of S (+ R_H) of the fit with band 2\nfar away, and `chi2_chosen` that of the choice; band 2 is kept (`band_2_kept`) when it lowers\nthat χ² by more than `chi2_threshold` (3 ln N times max(1, χ²/ν) of the choice). `window`\ngives, for each grid parameter of a kept band 2, the range from the grid neighbour below to the\none above the values (grid and choice) whose χ² is within the window of the choice, since the\nwindow can reach up to one grid step past them; empty when band 2 is not kept. `window_open`\nsays, per end, that the window reached the end of the searched grid, so the range is open\nthere. `elapsed_s` is the whole fit's time."
       },
       "NetRange": {
         "properties": {

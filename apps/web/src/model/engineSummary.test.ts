@@ -128,6 +128,60 @@ describe("uncertainties", () => {
       varies: false,
     });
   });
+  test("gives a nested grid's window range for Δ in place of its profile", () => {
+    const grid = {
+      ...done,
+      result: {
+        ...RESULT,
+        diagnostics: {
+          ...RESULT.diagnostics,
+          engine: {
+            ...ENGINE,
+            nested: {
+              points: 40,
+              refined: 3,
+              band_2_kept: true,
+              chi2_far: 120,
+              chi2_chosen: 30,
+              chi2_threshold: 12,
+              searched: { "b3.edge_offset_k": [-4000, 4000] },
+              window: { "b3.edge_offset_k": [-1740.8, -580.27] },
+              window_open: { "b3.edge_offset_k": [false, false] },
+              elapsed_s: 20,
+            },
+          },
+        },
+      },
+    } as FitState;
+    expect(uncertainties(grid, mode, "acPh").get("b3.edge_offset_k")).toEqual({
+      text: "-0,15 … -0,05 (grid window) eV",
+      varies: false,
+    });
+    const engine =
+      grid.status === "done" ? grid.result.diagnostics?.engine : null;
+    if (engine?.nested == null) throw new Error("no grid");
+    // A window that reaches an end of the searched grid is open there.
+    const edge = {
+      ...grid,
+      result: {
+        ...RESULT,
+        diagnostics: {
+          ...RESULT.diagnostics,
+          engine: {
+            ...engine,
+            nested: {
+              ...engine.nested,
+              window: { "b3.edge_offset_k": [-4000, -580.27] },
+              window_open: { "b3.edge_offset_k": [true, false] },
+            },
+          },
+        },
+      },
+    } as FitState;
+    expect(
+      uncertainties(edge, mode, "acPh").get("b3.edge_offset_k")?.text,
+    ).toBe("≤ -0,3447 … -0,05 (grid window) eV");
+  });
 });
 
 describe("solutionTable", () => {
@@ -204,6 +258,30 @@ describe("searchFacts", () => {
       "seebeck 15 (13,48 expected) · resistivity 11 (13,48 expected) · hall not tested",
     );
   });
+});
+
+test("searchFacts sums up a nested grid in place of the starts", () => {
+  const facts = searchFacts(
+    {
+      ...ENGINE,
+      nested: {
+        points: 40,
+        refined: 3,
+        band_2_kept: true,
+        chi2_far: 120,
+        chi2_chosen: 30,
+        chi2_threshold: 12,
+        searched: {},
+        window: {},
+        window_open: {},
+        elapsed_s: 21.5,
+      },
+    },
+    (q) => q,
+  );
+  expect(facts[0]?.value).toBe(
+    "Grid of 40 band 2 layouts, 3 best refined, 21,5 s",
+  );
 });
 
 test("startText names the user's start and each Latin-hypercube start from 1", () => {

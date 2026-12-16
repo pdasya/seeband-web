@@ -840,6 +840,8 @@ export const STRINGS = {
     algorithm: {
       unknown: "Unknown",
       provenance: (algorithm: string) => `Fitting method: ${algorithm}`,
+      bandsFromGrid: (points: number, kept: boolean, symbols: string) =>
+        `Band 2 chosen on a grid of ${String(points)} offsets and mass ratios by the χ² of ${symbols}; ${kept ? "kept" : "not needed"}`,
       bandsFromSeebeck: (names: string) =>
         `Two steps: ${names === "" ? "band parameters" : names} from S alone, assuming every band scatters alike (ionized impurities and held weights: as started or held), then the other parameters with those held`,
     },
@@ -1574,7 +1576,7 @@ export const STRINGS = {
     uncertaintyNote:
       "The uncertainty of the values is not assessed. “Estimated” means only that the fit gave no sign of a problem with a value, not that the data determine it.",
     engineUncertaintyNote:
-      "± is one local standard error, conditional on the model, the stated errors and any held or bound parameters. Where solutions disagree, the range across them is shown instead, since one standard error would understate it. Neither is a confidence interval.",
+      "± is one local standard error, conditional on the model, the stated errors and any held or bound parameters. Where solutions disagree, the range across them is shown instead, since one standard error would understate it. Neither is a confidence interval. A grid window is the range of grid values within Δχ² ≤ 4·max(1, χ²/ν) of the best.",
     engineTwoStepList: (symbols: readonly string[]) =>
       symbols.length > 1
         ? `${symbols.slice(0, -1).join(", ")} and ${symbols.at(-1) ?? ""}`
@@ -1636,6 +1638,13 @@ export const STRINGS = {
       chi2Above:
         "Well above 1: the residuals are larger than the stated errors, so the model or those errors do not describe these data.",
       span: (low: string, high: string) => `${low} to ${high}`,
+      gridRange: (
+        low: string,
+        high: string,
+        lowOpen: boolean,
+        highOpen: boolean,
+      ) =>
+        `${lowOpen ? "≤ " : ""}${low} … ${highOpen ? "≥ " : ""}${high} (grid window)`,
       plusMinus: (error: string) => `± ${error}`,
       atMost: (value: string) => `≤ ${value}`,
       atLeast: (value: string) => `≥ ${value}`,
@@ -1676,6 +1685,12 @@ export const STRINGS = {
       notRefinedNote:
         "A solution that is not refined was found by the first pass and checked on every point. Refining it could only lower its χ².",
       search: "Search",
+      searchGrid: (points: number, refined: number, elapsed: string) =>
+        `Grid of ${String(points)} band 2 layouts, ${String(refined)} best refined, ${elapsed} s`,
+      noneGrid: (kept: boolean) =>
+        kept
+          ? "Other band 2 layouts with a χ² as good are the ± range of Δ and m₂/m₁."
+          : "Band 2 is not needed, so no layout of it is reported.",
       searchText: (
         refined: number,
         requested: number,
@@ -1711,6 +1726,18 @@ export const STRINGS = {
       fromNumerical: "Numerical estimate from S(T)",
       fromValues: "The values on the fit screen",
       stage: (symbol: string) => `Fit to ${symbol}`,
+      nestedFar: "Band 2 far away",
+      nestedFarText: "One band fitted alone",
+      nestedGrid: (points: number) =>
+        `Grid of ${String(points)} band 2 layouts`,
+      nestedGridText:
+        "Δ and m₂/m₁ held at each, the rest fitted from S, then from all data",
+      nestedRefined: (count: number) =>
+        `${String(count)} best ${count === 1 ? "minimum" : "minima"} refined`,
+      nestedRefinedText: "Δ and m₂/m₁ free between grid neighbours",
+      nestedChosen: (symbols: string) => `Chosen by χ² of ${symbols}`,
+      nestedKept: "Band 2 lowers χ² enough to be kept",
+      nestedNotNeeded: "Band 2 not needed: it does not lower χ² enough",
       finds: (symbols: string) => `Finds ${symbols}`,
       joint: (symbols: string) => `Fit to ${symbols} together`,
       search: (starts: number) =>

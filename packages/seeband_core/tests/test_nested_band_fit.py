@@ -1,0 +1,136 @@
+"""Nested explicit DPB fit (`band_parameters_from="nested"`): one band, then a band 2 grid."""
+
+import dataclasses
+
+import numpy as np
+import pytest
+from seeband_core.fit_quality import CURVE_NAMES
+from seeband_core.model_catalog import registry
+from seeband_core.model_interface import (
+    Bounds,
+    CurveRequest,
+    ExplicitBands,
+    FitRequest,
+    Measurement,
+)
+from seeband_core.nested_band_fit import K_PER_EV, NESTED_REFUSAL
+
+T = np.linspace(300.0, 700.0, 9)
+VB_CB = ExplicitBands("vb_cb")
+# p-type, the conduction band 0.2 eV above the valence band edge (a grid value), so the hole
+# band holds the carriers and the electrons start to count at the top of the window.
+TRUTH = {
+    "mass_ratio": 2.0,
+    "band_offset_k": 0.2 * K_PER_EV,
+    "fermi_energy": -300.0,
+    "A": 3e4,
+    "B": 1.0,
+    "m1": 1.0,
+    "F": 1000.0,
+    "G": 1.0,
+}
+BOUNDS = {
+    "mass_ratio": Bounds(0.01, 100.0),
+    "band_offset_k": Bounds(-34813.0, 34813.0),
+    "fermi_energy": Bounds(-34813.0, 34813.0),
+    "A": Bounds(0.1, 1e7),
+    "B": Bounds(0.1, 10.0),
+}
+
+
+def _request(truth: dict, **changes) -> FitRequest:
+    mode = "dpb_s_rho_rh"
+    curves = (
+        registry.get("dpb")
+        .calculate(
+            CurveRequest(
+                mode, truth, float(T[0]), float(T[-1]), len(T), "acPh", explicit_bands=VB_CB
+            )
+        )
+        .curves
+    )
+    data = {q: Measurement(T, curves[CURVE_NAMES[q]]) for q in ("seebeck", "resistivity", "hall")}
+    # The ratio is held to keep the grid to one row of offsets: the test is about the offset.
+    start = truth | {"band_offset_k": 1000.0, "fermi_energy": -100.0}
+    request = FitRequest(
+        mode,
+        data,
+        start,
+        dict(BOUNDS),
+        "acPh",
+        explicit_bands=VB_CB,
+        algorithm="fit-engine-v1",
+        held=frozenset({"m1", "mass_ratio"}),
+        band_parameters_from="nested",
+    )
+    return dataclasses.replace(request, **changes)
+
+
+def test_the_grid_finds_the_gap_of_a_known_answer():
+    updates = []
+    result = registry.get("dpb").fit(_request(TRUTH), updates.append)
+    assert result.status != "failed", result.message
+    assert result.parameters["band_offset_k"] == pytest.approx(TRUTH["band_offset_k"])
+    assert result.parameter_status["band_offset_k"] == "estimated"
+    # The grid holds the offset at each point; the answer does not report it held.
+    assert "band_offset_k" not in result.held
+    assert "band 2 kept" in result.diagnostics.termination
+    engine = result.diagnostics.engine
+    assert engine.band_parameters_from == "nested"
+    assert "band_offset_k" in engine.conditional_on
+    grid = engine.nested
+    assert grid.band_2_kept and grid.points >= 2 and grid.refined >= 1
+    assert grid.chi2_chosen < grid.chi2_far - grid.chi2_threshold
+    low, high = grid.window["band_offset_k"]
+    assert low <= TRUTH["band_offset_k"] <= high
+    assert "mass_ratio" not in grid.searched  # held by the user
+    # One event for the far fit, then one for each grid point numbered from 1, each naming it.
+    assert len(updates) >= 2
+    assert all(u.stage is None for u in updates)
+    assert updates[0].start.startswith("far ")
+    grid_starts = [u.start for u in updates if u.start.startswith("grid ")]
+    assert grid_starts[0].startswith("grid 1 ")
+    assert len(grid_starts) == grid.points
+
+
+def test_a_band_2_out_of_reach_is_not_kept():
+    far = TRUTH | {"band_offset_k": 1.6 * K_PER_EV}
+    result = registry.get("dpb").fit(_request(far))
+    assert result.message.startswith("Band 2 does not lower the χ² of S")
+    assert result.parameter_status["band_offset_k"] == "not_determined"
+    assert result.status != "converged"
+    assert "band 2 not needed" in result.diagnostics.termination
+    grid = result.diagnostics.engine.nested
+    assert not grid.band_2_kept and grid.window == {}
+
+
+def test_the_legacy_algorithm_refuses_it():
+    request = dataclasses.replace(_request(TRUTH), algorithm="verified-sequential-v2")
+    with pytest.raises(ValueError, match="nested band fit"):
+        registry.get("dpb").fit(request)
+
+
+def test_spb_refuses_it():
+    spb = registry.get("spb")
+    data = _request(TRUTH).measurements
+    request = FitRequest(
+        "spb_s_rho",
+        {q: data[q] for q in ("seebeck", "resistivity")},
+        {"band_mass": -1.0, "fermi_energy": -300.0, "A": 3e4, "F": 1000.0},
+        {},
+        "acPh",
+        algorithm="fit-engine-v1",
+        band_parameters_from="nested",
+    )
+    with pytest.raises(ValueError, match=NESTED_REFUSAL[:20]):
+        spb.fit(request)
+
+
+def test_the_grid_takes_the_carrier_type_the_engine_pins():
+    """With the user's carrier type given, the far fit and the grid start on that side too."""
+    request = _request(TRUTH, explicit_bands=ExplicitBands("vb_cb", carrier_type="p"))
+    result = registry.get("dpb").fit(request)
+    grid = result.diagnostics.engine.nested
+    assert grid.band_2_kept
+    low, high = grid.window["band_offset_k"]
+    assert low <= TRUTH["band_offset_k"] <= high

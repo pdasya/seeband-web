@@ -16,6 +16,7 @@ import {
   countsIterations,
   fitAlgorithm,
   bandsFromSeebeck,
+  bandParametersFrom,
   startsOutsideBounds,
 } from "@/model/fitRequest";
 import type { ModelDescription } from "@/model/selection";
@@ -819,4 +820,19 @@ describe("bandsFromSeebeck", () => {
     // Legacy DPB fits on the verified method, which has no two-step fit.
     expect(bandsFromSeebeck({ model: "dpb" }, "dpb_s_rho")).toBe(false);
   });
+});
+
+test("explicit DPB takes band 2 from the nested grid, every other model from S", () => {
+  expect(
+    bandParametersFrom({ model: "dpb", parameterization: "explicit_fermi_v1" }),
+  ).toBe("nested");
+  expect(
+    bandParametersFrom({ model: "spb", parameterization: "explicit_fermi_v1" }),
+  ).toBe("seebeck");
+  expect(
+    bandParametersFrom({
+      model: "dpb",
+      parameterization: "explicit_density_v1",
+    }),
+  ).toBe("seebeck");
 });
