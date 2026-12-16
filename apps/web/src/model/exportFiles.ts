@@ -20,7 +20,7 @@ import {
   type Selection,
   type SessionState,
 } from "@/session/store";
-import { searchedBands } from "@/model/nestedBands";
+import { searchedBand, searchedBands } from "@/model/nestedBands";
 import { STRINGS } from "@/strings";
 import type { LimitedRange } from "@/model/interpolatedRanges";
 
@@ -226,6 +226,7 @@ export function exportHeader(context: ExportContext): string[] {
                 "hall" in context.fit.result.diagnostics.engine.errors
                   ? "S and R_H"
                   : "S",
+                searchedBand(context.fit.result.diagnostics.engine.nested),
               ),
         ]
       : []),

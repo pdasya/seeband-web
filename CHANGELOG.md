@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- KPB (Kane + parabolic) S + ρ (+ R_H) in the app now fits with
+  `band_parameters_from` "nested" (project owner, 2026-12-16), as DPB and TPB:
+  the band of the majority carrier type alone, then the other band placed on the
+  DPB grid of offset × mass ratio and kept only if it lowers the χ² of S (and
+  R_H) by 3 ln N × max(1, χ²/ν). E_K is not on the grid: it stays at the
+  researcher's value (held by default), or, freed, is fitted from S at each grid
+  point; a Kane band that is not kept has E_K not determined. The TPB nested
+  code now takes two or three bands (`fit_nested_bands`). When the band of the
+  majority type is band 2, band 1 is the one searched, and the fit log, search
+  line, Other solutions and export name it. On 52 KPB fits added to the
+  published-data benchmark (p-PbTe, SnTe, PbSe:Na, Sn₀.₉₄Mn₀.₀₆Te as Kane L +
+  parabolic Σ valence bands; n-PbTe/PbSe as Kane + parabolic conduction bands;
+  E_K held at literature gaps): physics score 65.4 → 79.1, hard fails 22 → 4,
+  false confidence 9 → 1, trustworthy 10 → 17, median χ²/ν 11.0 → 6.2, median
+  23 s per fit (10 s before). One fit gains false confidence (SnTe 5919:
+  converged at χ²/ν 32 with a light Σ mass), and on p-PbTe without Hall data S
+  still prefers a light band 2 at the ratio grid's edge, reported not
+  determined.
 - TPB S + ρ (+ R_H) in the app now fits with `band_parameters_from` "nested"
   (project owner, 2026-12-16; fit log, search line and running badge say so,
   with no new controls): the single band of the majority type

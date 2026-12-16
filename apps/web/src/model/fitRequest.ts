@@ -2,6 +2,7 @@ import {
   bandInputs,
   hasValidValleys,
   isComposition,
+  KANE_PARABOLIC_MODEL,
   THREE_BAND_MODEL,
 } from "@/model/composition";
 import {
@@ -221,16 +222,17 @@ export function fitRequest(
 }
 
 /**
- * Explicit DPB chooses band 2, and TPB bands 2 and 3 one at a time, on grids of offsets and mass
- * ratios, by the χ² of S (and R_H); every other model takes its band parameters from S alone
- * (project owner, 2026-12-16).
+ * Explicit DPB chooses band 2, TPB bands 2 and 3 one at a time, and KPB the band beside the one
+ * of the majority carrier type, on grids of offsets and mass ratios, by the χ² of S (and
+ * R_H); every other model takes its band parameters from S alone (project owner, 2026-12-16).
  */
 export function bandParametersFrom(
   selection: Pick<Selection, "model" | "parameterization">,
 ): "nested" | "seebeck" {
   return (selection.model === "dpb" &&
     selection.parameterization === "explicit_fermi_v1") ||
-    selection.model === THREE_BAND_MODEL
+    selection.model === THREE_BAND_MODEL ||
+    selection.model === KANE_PARABOLIC_MODEL
     ? "nested"
     : "seebeck";
 }

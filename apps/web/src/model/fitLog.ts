@@ -4,7 +4,7 @@ import { parameterSymbol, visibleParameters } from "@/model/parameters";
 import type { FitModeDescription } from "@/model/selection";
 import type { FitState, NetRange } from "@/session/store";
 import { engineReport } from "@/model/engineSummary";
-import { searchedBands } from "@/model/nestedBands";
+import { searchedBand, searchedBands } from "@/model/nestedBands";
 import { STRINGS } from "@/strings";
 
 const { results: text, data: dataText } = STRINGS;
@@ -139,12 +139,17 @@ export function fitLog(
       return [
         start,
         {
-          title: three ? log.nestedFarBoth(searched) : log.nestedFar,
+          title: three
+            ? log.nestedFarBoth(searched)
+            : log.nestedFar(searchedBand(grid)),
           text: log.nestedFarText,
         },
         three
           ? { title: log.nestedGrids(grid.points), text: log.nestedGridsText }
-          : { title: log.nestedGrid(grid.points), text: log.nestedGridText },
+          : {
+              title: log.nestedGrid(grid.points, searchedBand(grid)),
+              text: log.nestedGridText,
+            },
         ...(grid.refined > 0
           ? [
               {
@@ -160,8 +165,8 @@ export function fitLog(
               ? log.nestedUnsettled(searched)
               : log.nestedKeptBands(searched, grid.bands_kept ?? [])
             : grid.band_2_kept
-              ? log.nestedKept
-              : log.nestedNotNeeded,
+              ? log.nestedKept(searchedBand(grid))
+              : log.nestedNotNeeded(searchedBand(grid)),
         },
         endOf(mode, fit, iterations),
       ];

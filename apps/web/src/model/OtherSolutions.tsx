@@ -19,7 +19,7 @@ import {
 import type { FitModeDescription } from "@/model/selection";
 import type { FitState } from "@/session/store";
 import { Panel } from "@/shell/layout";
-import { searchedBands } from "@/model/nestedBands";
+import { searchedBand, searchedBands } from "@/model/nestedBands";
 import { STRINGS } from "@/strings";
 
 const text = STRINGS.results.engine;
@@ -85,7 +85,10 @@ export function OtherSolutions({
                   report.nested.bands_kept ?? [],
                   report.nested.settled !== false,
                 )
-              : text.noneGrid(report.nested.band_2_kept)
+              : text.noneGrid(
+                  report.nested.band_2_kept,
+                  searchedBand(report.nested),
+                )
             : text.none(deltaChi2, report.starts_refined)}
         </p>
       ) : (

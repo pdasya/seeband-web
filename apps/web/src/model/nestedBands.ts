@@ -8,3 +8,13 @@ export function searchedBands(grid: {
   const [first, second] = grid.bands_searched ?? [];
   return first !== undefined && second !== undefined ? [first, second] : [2, 3];
 }
+
+/**
+ * The band a two-band nested fit (DPB, KPB) placed on its grid: band 2 unless KPB's band of the
+ * majority carrier type is band 2, which makes band 1 the searched one.
+ */
+export function searchedBand(grid: {
+  bands_searched?: readonly number[];
+}): number {
+  return grid.bands_searched?.[0] ?? 2;
+}
