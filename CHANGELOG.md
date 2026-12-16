@@ -2,9 +2,9 @@
 
 ## Unreleased
 
-- Nested DPB and TPB fits: a refined grid valley whose minimum sits on an
+- Nested DPB, TPB and KPB fits: a refined grid valley whose minimum sits on an
   inner side of its grid cell now moves on to the next cell (at most 3 moves
-  per search; DPB has one search per fit, TPB up to four) instead of stopping
+  per search; DPB has one search per fit, TPB and KPB up to four) instead of stopping
   at the cell wall. A refined DPB choice has the unvisited grid values around
   it evaluated, so the grid values that bound its window have been evaluated;
   a DPB minimum still on an inner cell side when the moves run out leaves the
