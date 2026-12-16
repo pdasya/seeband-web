@@ -455,12 +455,13 @@ def _two_step_result(
     if other is None or other.status in ("failed", "stopped"):
         # A failed or stopped step ends the fit: the start values with what the step reached.
         base = s_result if other is None else other
-        return replace(
-            base,
-            parameters=dict(request.start)
-            | (dict(base.parameters) if base.status != "failed" else {}),
-            held=tuple(sorted(request.held)),
+        parameters = dict(request.start) | (
+            dict(base.parameters) if base.status != "failed" else {}
         )
+        if other is None and grain_boundary.GB_RATIO in request.start:
+            # The S step's G = 0 only switched grain boundaries off for it; keep the start's G.
+            parameters[grain_boundary.GB_RATIO] = request.start[grain_boundary.GB_RATIO]
+        return replace(base, parameters=parameters, held=tuple(sorted(request.held)))
     statuses = [s_result.status, other.status]
     status = min(statuses, key=lambda s: _STATUS_ORDER.index(s) if s in _STATUS_ORDER else 0)
     parameters = dict(other.parameters) | {n: float(s_result.parameters[n]) for n in band}

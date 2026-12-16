@@ -429,6 +429,7 @@ class KaneParabolicModel:
         fit_mode, scattering = self._mode(request.fit_mode, request.scattering)
         if request.kind not in fit_mode.curve_kinds:
             raise ValueError(f"Fit mode {fit_mode.id} has no curve {request.kind}")
+        grain_boundary.require(request.parameters, scattering)
         composition = composition_from(request.band_structure, request.parameters)
         t = np.linspace(request.min_temperature_k, request.max_temperature_k, request.points)
         curves = composition_curves(

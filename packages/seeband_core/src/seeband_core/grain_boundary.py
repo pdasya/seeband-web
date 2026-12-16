@@ -12,18 +12,21 @@ acoustic conductivity is then
 
     gᵢ(T) = 1 / (1 + 300 K·cᵢ/T + G·qᵢ·(300 K/T)·exp(E_b/T − E_b/300 K)),
 
-with cᵢ the acPh + dis crossover of band i (0 in acPhGB), G = μ₀/μ_GB of band 1 at 300 K, and
+with cᵢ the acPh + dis crossover of band i (0 in acPhGB), G = μ₀/μ_GB of band 1 at 300 K (μ₀ the
+acoustic mobility prefactor, not the drift mobility), and
 E_b in kelvin. With E_b = 0 the grain term has the T dependence of alloy disorder, so acPhGB at
 E_b = 0 is acPhDis with cᵢ = G·qᵢ.
 
 One G and one E_b serve every band. Band i's ratio follows from the same grains and barrier:
 μ₀ ∝ bᵢ/Mᵢ^(5/2) for a band with relative acoustic weight bᵢ and single-valley mass ratio
-Mᵢ = |mᵢ|/|m₁|, and μ_GB ∝ Mᵢ^(−1/2), so qᵢ = bᵢ/Mᵢ² and q₁ = 1. Bands bend rigidly at a
-boundary, so every band sees the same barrier from its own edge. The well that a depletion
-barrier makes for minority carriers is not modelled.
+Mᵢ = |mᵢ|/|m₁|, and μ_GB ∝ Mᵢ^(−1/2), so qᵢ = bᵢ/Mᵢ² and q₁ = 1 (band-edge mass for a Kane
+band). Every band sees the same barrier from its own edge, by assumption: rigid bending gives
+carriers of the other sign a well, not a barrier, so for mixed band types the minority bands'
+boundary term is not what bending alone gives. E_b does not depend on T or doping.
 
-The factor does not depend on energy: it cancels in each band's S and Hall coefficient and acts
-on the total only through the bands' conductivity shares. With one band it changes ρ alone.
+The factor is taken energy independent, with the acoustic energy law; the barrier's energy
+filtering is left out. It then cancels in each band's S and Hall coefficient and acts on the
+total only through the bands' conductivity shares. With one band it changes ρ alone.
 """
 
 from __future__ import annotations
@@ -102,25 +105,55 @@ def spb_factor(
 ) -> np.ndarray:
     """g(T)/f(T): the grain-boundary factor relative to the bulk law alone, for one band, to
     multiply a conductivity that already holds the acPh + dis factor f = 1/(1 + 300 K·c/T)."""
-    t = np.asarray(temperatures_k, dtype=float)
-    with_gb = log_factors(t, np.array([crossover]), np.ones(1), ratio, barrier_k)[:, 0]
-    bulk = log_factors(t, np.array([crossover]), np.ones(1), 0.0, 0.0)[:, 0]
-    factor: np.ndarray = np.exp(with_gb - bulk)
+    factor: np.ndarray = np.exp(spb_log_factor(temperatures_k, crossover, ratio, barrier_k))
     return factor
 
 
+def spb_log_factor(
+    temperatures_k: np.ndarray, crossover: float, ratio: float, barrier_k: float
+) -> np.ndarray:
+    """log(g/f) of `spb_factor`, finite where the factor itself would underflow at a few kelvin."""
+    t = np.asarray(temperatures_k, dtype=float)
+    with_gb = log_factors(t, np.array([crossover]), np.ones(1), ratio, barrier_k)[:, 0]
+    bulk = log_factors(t, np.array([crossover]), np.ones(1), 0.0, 0.0)[:, 0]
+    log_factor: np.ndarray = with_gb - bulk
+    return log_factor
+
+
+def scale_positive(values: np.ndarray, log_factor: np.ndarray) -> np.ndarray:
+    """values·exp(log_factor) for positive values, composed in log space; ±inf past range."""
+    v = np.asarray(values, dtype=float)
+    with np.errstate(divide="ignore", over="ignore"):
+        scaled: np.ndarray = np.where(
+            v > 0, np.exp(np.log(np.where(v > 0, v, 1.0)) + log_factor), v * np.exp(log_factor)
+        )
+    return scaled
+
+
+def require(parameters: Mapping[str, float], scattering: str | None) -> None:
+    """Refuse a grain-boundary law without its G and E_b, which have no default."""
+    if has_grain_boundary(scattering):
+        missing = [name for name in (GB_RATIO, GB_BARRIER) if name not in parameters]
+        if missing:
+            raise ValueError(f"Missing parameters: {missing}")
+
+
 def parameters_of(parameters: Mapping[str, float]) -> tuple[float, float]:
-    """(G, E_b) from a parameter mapping; a missing one is 0, the boundary switched off."""
-    ratio = float(parameters.get(GB_RATIO, 0.0))
-    barrier = float(parameters.get(GB_BARRIER, 0.0))
+    """(G, E_b) from the parameters of a grain-boundary law, which must hold both."""
+    missing = [name for name in (GB_RATIO, GB_BARRIER) if name not in parameters]
+    if missing:
+        raise ValueError(f"Missing parameters: {missing}")
+    ratio = float(parameters[GB_RATIO])
+    barrier = float(parameters[GB_BARRIER])
     check_parameters(ratio, barrier)
     return ratio, barrier
 
 
 # A barrier up to 0.3 eV (3500 K) and G from 10⁻³ to 10³: numerical search presets, wide enough for
 # the 0.02–0.2 eV barriers reported for polycrystalline thermoelectrics, not a sample's range.
-# G is bounded away from 0 so that the fit searches it in log space; at 10⁻³ the boundary is
-# negligible wherever exp(E_b/T − E_b/300 K) stays below 10².
+# G is bounded away from 0 so that the fit searches it in log space; at 10⁻³ the boundary term is
+# under 0.1 wherever (300 K/T)·exp(E_b/T − E_b/300 K) stays below 10², and a fit that needs no
+# boundary ends at this bound (reported at_bound) rather than at 0.
 RATIO_BOUNDS = (1e-3, 1e3)
 BARRIER_BOUNDS_K = (0.0, 3500.0)
 

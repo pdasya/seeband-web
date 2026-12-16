@@ -191,9 +191,12 @@ def _evaluate_quantity(
         if q == "resistivity":
             ratio, barrier = grain_boundary.parameters_of(p)
             crossover = p.get("C", 0.0) if base == "acPhDis" else 0.0
-            out = out / grain_boundary.spb_factor(
+            log_factor = grain_boundary.spb_log_factor(
                 np.asarray(t, dtype=float), crossover, ratio, barrier
             )
+            out = grain_boundary.scale_positive(out, -log_factor)
+            if check_finite and not np.all(np.isfinite(out)):
+                raise NonFiniteModelError("The model gave values that are not finite")
         return out
     ef = p["fermi_energy"]
     sc = scattering
@@ -1489,6 +1492,9 @@ def fit_verified(
     request: FitRequest, mode: FitMode, on_iteration: IterationCallback | None = None
 ) -> FitResult:
     """Fit each declared stage and audit every stage at the exact returned vector."""
+    if grain_boundary.has_grain_boundary(request.scattering):
+        # No declared stage holds the grain-boundary parameters, which would never move.
+        raise ValueError("Grain boundaries use fit-engine-v1")
     engine: _Engine | None = None
     callback_error: Exception | None = None
     try:

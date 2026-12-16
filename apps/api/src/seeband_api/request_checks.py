@@ -8,7 +8,7 @@ import numpy as np
 from fastapi import Depends, Request
 from pydantic import BaseModel, BeforeValidator, Field, model_validator
 from pydantic_core import PydanticCustomError
-from seeband_core.grain_boundary import GB_SCATTERING
+from seeband_core.grain_boundary import GB_BARRIER, GB_RATIO, GB_SCATTERING, has_grain_boundary
 from seeband_core.model_catalog import registry
 from seeband_core.model_descriptions import explicit_dpb_description
 from seeband_core.model_interface import (
@@ -329,6 +329,13 @@ def check_parameter_names(
             or not set(spec.scattering) <= _OPTIONAL_LAWS
         )
     ]
+    # A grain-boundary law brings G and E_b, which have no default: the law needs both.
+    if has_grain_boundary(scattering):
+        missing += [
+            invalid("missing_parameter", "This mode needs it", [field, name])
+            for name in (GB_RATIO, GB_BARRIER)
+            if name not in names
+        ]
     unknown = [
         invalid("unknown_parameter", "This mode has no such parameter", [field, name])
         for name in names

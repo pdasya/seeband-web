@@ -804,14 +804,20 @@ def composition_curves(
     with np.errstate(over="ignore", under="ignore"):
         sigma = np.exp(log(amplitude) + np.log(_amplitude_factor(scattering, t)) + log_total)
         hall_terms = np.exp(np.asarray(log_hall).T + 2 * log_weights - 2 * log_total[:, None])
+    # With grain boundaries the barrier can suppress σ beyond representation, carriers or not.
+    cause = (
+        "conductivity underflows (carriers or grain-boundary barrier)"
+        if gb.has_grain_boundary(scattering)
+        else "carrier density underflows"
+    )
     if np.isfinite(log_total).all() and (sigma == 0).any():
-        raise mm.NoCarriersError(None, "carrier density underflows; no representable transport")
+        raise mm.NoCarriersError(None, f"{cause}; no representable transport")
     if (sigma <= 0).any() or not np.isfinite(sigma).all():
         raise mm.ChemicalPotentialError(None, "composition transport scale is not representable")
     with np.errstate(over="ignore"):
         rho = 1 / sigma
     if not np.isfinite(rho).all():
-        raise mm.NoCarriersError(None, "carrier density underflows; resistivity overflows")
+        raise mm.NoCarriersError(None, f"{cause}; resistivity overflows")
     output["electrical_conductivity_s_per_m"] = sigma
     output["resistivity_ohm_m"] = rho
     for i, band in enumerate(bands):

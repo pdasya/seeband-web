@@ -16,6 +16,7 @@ from seeband_core.demo_dataset import (
     load_demo_dataset,
 )
 from seeband_core.fit_quality import curve_rmse
+from seeband_core.grain_boundary import has_grain_boundary
 from seeband_core.known_issues import KNOWN_ISSUES
 from seeband_core.model_catalog import registry
 from seeband_core.model_interface import FitMode, FitRequest
@@ -44,7 +45,12 @@ def combinations() -> list[tuple[str, FitMode, str | None]]:
             continue
         for fit_mode in description.fit_modes:
             options: tuple[str | None, ...] = fit_mode.scattering or (None,)
-            found += [(description.id, fit_mode, scattering) for scattering in options]
+            # Grain boundaries fit on fit-engine-v1 only: test_grain_boundary.py.
+            found += [
+                (description.id, fit_mode, scattering)
+                for scattering in options
+                if not has_grain_boundary(scattering)
+            ]
     return found
 
 

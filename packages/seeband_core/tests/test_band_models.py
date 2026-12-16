@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 from seeband_core import band_models
 from seeband_core.band_models import parabolic_band
+from seeband_core.grain_boundary import has_grain_boundary
 from seeband_core.model_catalog import registry
 from seeband_core.model_interface import (
     BandDiagramRequest,
@@ -132,7 +133,7 @@ def test_every_curve_runs(
     model = registry.get(model_id)
     fit_mode = model.describe().fit_mode(fit_mode_id)
     result = model.calculate(
-        CurveRequest(fit_mode_id, default_start(fit_mode), 50, 800, 5, scattering, kind)
+        CurveRequest(fit_mode_id, default_start(fit_mode, scattering), 50, 800, 5, scattering, kind)
     )
     assert result.temperature_k.tolist() == np.linspace(50, 800, 5).tolist()
     expected = (
@@ -168,7 +169,12 @@ def test_every_curve_runs(
 
 
 WORKING_FITS = [
-    case for case in combinations() if case[1] != "spb_s_rho_rh" and case[2] != "ionized"
+    case
+    for case in combinations()
+    if case[1] != "spb_s_rho_rh"
+    and case[2] != "ionized"
+    # Grain boundaries fit on fit-engine-v1 only: test_grain_boundary.py.
+    and not has_grain_boundary(case[2])
 ]
 
 

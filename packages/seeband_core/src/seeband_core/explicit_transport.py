@@ -737,6 +737,15 @@ def _explicit_curves(
     return curves, mu
 
 
+def _underflow_cause(grain: bool) -> str:
+    """Why σ left the floating-point range: carriers, or a grain-boundary barrier as well."""
+    return (
+        "conductivity underflows (carriers or grain-boundary barrier)"
+        if grain
+        else "carrier density underflows"
+    )
+
+
 def _curves_from_potentials(
     settings: ExplicitBands,
     fit_mode: str,
@@ -861,15 +870,16 @@ def _curves_from_potentials(
     if np.isfinite(log_total).all() and (
         (sigma == 0).any() or (np.isfinite(sigma).all() and not np.isfinite(hall_terms).all())
     ):
-        # Finite log-conductivities whose exponentials underflow: too few carriers to represent.
-        raise mm.NoCarriersError(None, "carrier density underflows; no representable transport")
+        # Finite log-conductivities whose exponentials underflow: too few carriers to represent,
+        # or, with grain boundaries, a barrier that suppresses σ beyond representation.
+        raise mm.NoCarriersError(None, f"{_underflow_cause(grain)}; no representable transport")
     if (sigma <= 0).any() or not np.isfinite(sigma).all() or not np.isfinite(hall_terms).all():
         raise mm.ChemicalPotentialError(None, "explicit transport scale is not representable")
     if kind == "measured":
         with np.errstate(over="ignore"):
             rho = 1 / sigma
         if not np.isfinite(rho).all():
-            raise mm.NoCarriersError(None, "carrier density underflows; resistivity overflows")
+            raise mm.NoCarriersError(None, f"{_underflow_cause(grain)}; resistivity overflows")
         output = {"seebeck_v_per_k": np.sum(seebeck_parts, axis=1), "resistivity_ohm_m": rho}
         if needs_hall:
             output["hall_m3_per_c"] = hall_terms @ -np.asarray(signs)

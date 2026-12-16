@@ -314,14 +314,20 @@ without alloy disorder. This is Seto's thermionic-emission mobility over a
 boundary barrier, $\mu_{GB} = L e (2\pi m k_B T)^{-1/2} e^{-E_b/k_BT}$
 (Seto, J. Appl. Phys. 46, 5247 (1975)), added to the band's acoustic
 mobility prefactor by Matthiessen's rule, as in the MBRT code (Agrawal et al.
-2024). G is $\mu_{ac}/\mu_{GB}$ of band 1 at 300 K, the part of the grain size
-L. One G and one $E_b$ serve every band: band i's ratio is $G\,q_i$ with
+2024). G is the ratio of band 1's acoustic mobility prefactor to $\mu_{GB}$ at
+300 K (not of drift mobilities), the part of the grain size L. It is called
+gb_ratio, apart from the DPB disorder ratio G. One G and one $E_b$ serve every band: band i's ratio is $G\,q_i$ with
 $q_i = b_i/M_i^2$, from $\mu_{ac}\propto b_i/M_i^{5/2}$ and
 $\mu_{GB}\propto M_i^{-1/2}$. Every band sees the same barrier from its own
-edge, as the bands bend together at a boundary; the well that a depletion
-barrier makes for minority carriers is not modelled. The factor does not
-depend on energy, so each band's S and Hall coefficient are those of the bulk
-law. At $E_b=0$ the boundary term has the temperature law of alloy disorder:
+edge. This is an assumption: rigid band bending at a boundary makes a barrier
+for carriers of one sign and a well for the other, so with a valence and a
+conduction band the minority carriers are given a barrier that bending alone
+would not give them, which changes the band shares in the bipolar range.
+$E_b$ is constant in temperature and doping, though in Seto's model it follows
+trap filling. The boundary term is taken energy independent, with the
+acoustic energy law: the energy filtering by the barrier, which can raise S,
+is left out, so each band's S and Hall coefficient are those of the bulk law.
+For a Kane band, $q_i$ uses the band-edge mass. At $E_b=0$ the boundary term has the temperature law of alloy disorder:
 acoustic phonons with grain boundaries are then acoustic phonons + alloy
 disorder with $r_i = G q_i$, and a fit that ends at $E_b = 0$ has found no
 barrier. Seto's form holds for nondegenerate carriers crossing the barrier;

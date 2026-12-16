@@ -593,13 +593,16 @@ class _BandModel:
         result = self._calculate(dataclasses.replace(request, scattering=base))
         ratio, barrier = grain_boundary.parameters_of(request.parameters)
         crossover = _value(request.parameters, "C") if base == "acPhDis" else 0.0
-        factor = grain_boundary.spb_factor(result.temperature_k, crossover, ratio, barrier)
+        # In log space: g/f can underflow at a few kelvin where ρ itself is still finite.
+        log_factor = grain_boundary.spb_log_factor(result.temperature_k, crossover, ratio, barrier)
         curves = dict(result.curves)
         for name in ("electrical_conductivity_s_per_m", "thermal_conductivity_w_per_m_k"):
             if name in curves:
-                curves[name] = np.asarray(curves[name]) * factor
+                curves[name] = grain_boundary.scale_positive(curves[name], log_factor)
         if "resistivity_ohm_m" in curves:
-            curves["resistivity_ohm_m"] = np.asarray(curves["resistivity_ohm_m"]) / factor
+            curves["resistivity_ohm_m"] = grain_boundary.scale_positive(
+                curves["resistivity_ohm_m"], -log_factor
+            )
         return dataclasses.replace(result, curves=curves)
 
     def _thermal_conductivity(

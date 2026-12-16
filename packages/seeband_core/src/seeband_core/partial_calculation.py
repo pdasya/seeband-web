@@ -139,6 +139,12 @@ def partial_curve(
     ]
     if any(spec.name not in request.parameters for spec in required):
         raise ValueError("Missing parameters")
+    # A grain-boundary law's own G and E_b have no default.
+    if grain_boundary.has_grain_boundary(request.scattering) and any(
+        name not in request.parameters
+        for name in (grain_boundary.GB_RATIO, grain_boundary.GB_BARRIER)
+    ):
+        raise ValueError("Missing parameters")
     # A negative m1 is refused only where it enters: R_H in the measured vector and the band
     # densities. A partial result would otherwise keep S and rho and hide the invalid mass.
     if request.kind in _KINDS_WITH_M1 and request.parameters.get("m1", 0.0) < 0:

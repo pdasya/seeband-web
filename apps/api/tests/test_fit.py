@@ -24,6 +24,7 @@ from seeband_api.fit import (
 from seeband_api.main import create_app
 from seeband_api.settings import Settings
 from seeband_core.demo_dataset import load_demo_dataset
+from seeband_core.grain_boundary import has_grain_boundary
 from seeband_core.model_catalog import registry
 from seeband_core.model_interface import (
     Bounds,
@@ -43,6 +44,8 @@ MODES = [
     for fit_mode in description.fit_modes
     if not fit_mode.disabled
     for scattering in fit_mode.scattering or (None,)
+    # Grain boundaries fit on fit-engine-v1 only, tested below and in the core.
+    if not has_grain_boundary(scattering)
 ]
 # The API passes a fit through to the core; the core's own tests fit every combination. So the
 # identity is checked for every SPB combination, and for each DPB mode once: two with the
@@ -425,6 +428,16 @@ def test_invalid_fits_name_the_problem(
     assert response.status_code == 422
     assert response.json()["code"] == "invalid_fit"
     assert _details(response) == expected
+
+
+def test_grain_boundaries_fit_on_the_engine_only(client: TestClient) -> None:
+    # The staged algorithm's stages hold no grain-boundary parameter.
+    body = _raw_body("spb", "spb_s_rho", scattering="acPhGB")
+    response = client.post("/api/fit", json=body)
+    assert response.status_code == 422
+    assert ("algorithm", "unsupported_algorithm") in [
+        (d["location"][-1], d["code"]) for d in response.json()["details"]
+    ]
 
 
 def test_bounds_a_description_fixes_are_refused() -> None:

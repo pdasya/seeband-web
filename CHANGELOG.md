@@ -5,11 +5,13 @@
 - Grain-boundary scattering: new laws `acPhGB` and `acPhDisGB` add Seto's
   thermionic boundary mobility to acoustic phonons (with or without alloy
   disorder) by Matthiessen's rule in each band, with two new parameters,
-  `gb_ratio` (G = μ_ac/μ_GB of band 1 at 300 K) and `gb_barrier_k` (E_b, K).
+  `gb_ratio` (G, band 1's acoustic mobility prefactor over μ_GB at 300 K) and
+  `gb_barrier_k` (E_b, K), one pair for all bands, the same barrier for each.
   Band i's ratio is G·b_i/M_i². Offered in the modes with ρ of SPB, explicit
   DPB, three bands and Kane + parabolic; legacy DPB and SKB do not have it. At
   E_b = 0 the term is alloy disorder; the S step of a two-step fit runs with
-  G = 0. Existing laws and fits are unchanged (`grain_boundary.py`,
+  G = 0. They fit with fit-engine-v1 only: the staged verified algorithm
+  refuses them. Existing laws and fits are unchanged (`grain_boundary.py`,
   Conventions "Grain boundaries").
 
 - The SPB initial guess uses every row. It no longer drops rows below

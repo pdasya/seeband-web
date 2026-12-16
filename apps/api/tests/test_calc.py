@@ -84,12 +84,25 @@ def test_mixed_crossovers_required_only_for_mixed_transport(client: TestClient) 
     ]
 
 
+def test_grain_boundaries_need_their_parameters(client: TestClient) -> None:
+    spb = {"band_mass": 1.3, "fermi_energy": 150.0, "A": 6e4, "C": 0.5, "F": 1.0}
+    body = _body(model="spb", fit_mode="spb_s_rho", scattering="acPhGB", parameters=spb)
+    missing = client.post("/api/calc", json=body)
+    assert missing.status_code == 422
+    assert [(d["location"][-1], d["code"]) for d in missing.json()["details"]] == [
+        ("gb_ratio", "missing_parameter"),
+        ("gb_barrier_k", "missing_parameter"),
+    ]
+    full = body | {"parameters": spb | {"gb_ratio": 0.5, "gb_barrier_k": 600.0}}
+    assert client.post("/api/calc", json=full).status_code == 200
+
+
 @pytest.mark.parametrize(("model_id", "fit_mode_id", "scattering"), MODES)
 def test_curves_are_exactly_those_of_the_core(
     client: TestClient, model_id: str, fit_mode_id: str, scattering: str | None
 ) -> None:
     model = registry.get(model_id)
-    parameters = default_start(model.describe().fit_mode(fit_mode_id))
+    parameters = default_start(model.describe().fit_mode(fit_mode_id), scattering)
     expected = model.calculate(CurveRequest(fit_mode_id, parameters, 50, 800, 50, scattering))
 
     response = client.post(

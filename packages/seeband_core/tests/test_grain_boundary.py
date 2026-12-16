@@ -9,7 +9,13 @@ from seeband_core import grain_boundary as gb
 from seeband_core.kane_parabolic_model import KaneParabolicModel
 from seeband_core.model_catalog import registry
 from seeband_core.model_descriptions import explicit_dpb_description
-from seeband_core.model_interface import BandStructure, CurveRequest, ExplicitBands
+from seeband_core.model_interface import (
+    BandStructure,
+    CurveRequest,
+    ExplicitBands,
+    FitRequest,
+    Measurement,
+)
 from seeband_core.model_scales import default_start
 from seeband_core.three_band_model import ThreeBandModel
 from seeband_core.two_step_fit import equal_weights
@@ -249,3 +255,72 @@ def test_legacy_dpb_refuses_the_boundary():
     request = CurveRequest("dpb_s_rho", default_start(mode), T_LOW, T_HIGH, 4, "acPhGB", "measured")
     with pytest.raises(ValueError):
         model.calculate(replace(request))
+
+
+def test_a_grain_boundary_law_needs_its_parameters():
+    # Missing G and E_b are refused, not taken as no boundary.
+    with pytest.raises(ValueError, match="Missing parameters"):
+        _spb("acPhGB")
+    with pytest.raises(ValueError, match="Missing parameters"):
+        gb.require({"gb_ratio": 1.0}, "acPhDisGB")
+    gb.require({}, "acPh")
+
+
+def test_spb_resistivity_is_composed_in_log_space_at_a_few_kelvin():
+    model = registry.get("spb")
+    mode = model.describe().fit_mode("spb_s_rho")
+    p = default_start(mode) | {"band_mass": 1.3, "fermi_energy": 150.0, "A": 6e4}
+    p |= {"gb_ratio": 1e-3, "gb_barrier_k": 3500.0}
+    t = np.array([5.0])
+    curves = {
+        law: model.calculate(CurveRequest("spb_s_rho", p, 5.0, 5.0, 1, law, "measured")).curves
+        for law in ("acPh", "acPhGB")
+    }
+    log_factor = gb.spb_log_factor(t, 0.0, 1e-3, 3500.0)
+    # g/f is about e^-681 here, near the floating-point floor; ρ itself is finite.
+    assert log_factor[0] < -650
+    rho = curves["acPhGB"]["resistivity_ohm_m"]
+    assert np.isfinite(rho).all()
+    np.testing.assert_allclose(
+        np.log(rho) - np.log(curves["acPh"]["resistivity_ohm_m"]), -log_factor, rtol=1e-12
+    )
+
+
+def _synthetic_spb(law, truth):
+    model = registry.get("spb")
+    t = np.linspace(50.0, 600.0, 12)
+    curves = model.calculate(
+        CurveRequest("spb_s_rho", truth, 50.0, 600.0, 12, law, "measured")
+    ).curves
+    return model, {
+        "seebeck": Measurement(t, curves["seebeck_v_per_k"]),
+        "resistivity": Measurement(t, curves["resistivity_ohm_m"]),
+    }
+
+
+def test_the_staged_algorithm_refuses_grain_boundaries():
+    # Its stages hold no G or E_b, which would stay at their start.
+    truth = default_start(registry.get("spb").describe().fit_mode("spb_s_rho"), "acPhGB")
+    model, data = _synthetic_spb("acPhGB", truth)
+    with pytest.raises(ValueError, match="fit-engine-v1"):
+        model.fit(FitRequest("spb_s_rho", data, truth, scattering="acPhGB"))
+
+
+@pytest.mark.filterwarnings("ignore")
+def test_the_engine_recovers_the_boundary_from_its_own_curves():
+    mode = registry.get("spb").describe().fit_mode("spb_s_rho")
+    truth = default_start(mode, "acPhGB") | {
+        "band_mass": 1.3,
+        "fermi_energy": 150.0,
+        "A": 6e4,
+        "gb_ratio": 0.5,
+        "gb_barrier_k": 600.0,
+    }
+    model, data = _synthetic_spb("acPhGB", truth)
+    start = truth | {"A": 4e4, "gb_ratio": 1.0, "gb_barrier_k": 500.0}
+    result = model.fit(
+        FitRequest("spb_s_rho", data, start, scattering="acPhGB", algorithm="fit-engine-v1", seed=1)
+    )
+    assert result.status in ("converged", "not_determined")
+    for name in ("A", "gb_ratio", "gb_barrier_k"):
+        assert result.parameters[name] == pytest.approx(truth[name], rel=1e-3), name
