@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Parameter hints of A, F, B, G, C, D and the TPB/KPB bᵢ, rᵢ use the textbook
+  names (Askerov, Fistul, Ravich), with the Kang–Snyder name where one exists:
+  A is the acoustic-phonon conductivity coefficient (the transport coefficient
+  σ_E0), the coefficient without disorder under acPhDis and the ionized-impurity
+  coefficient at 300 K (3σ_E0) under ionized; F the short-range-disorder
+  coefficient per kelvin, now labelled S/(m K); B, G and bᵢ relative scattering
+  factors; C, D and rᵢ disorder-to-phonon ratios at 300 K. Texts that depend on
+  the law come as meaning-only overrides (`parameter_meanings.py`); symbols,
+  values, bounds and roles are unchanged, and no number changes. Conventions
+  "Names of the scattering parameters" gives the derivations and sources.
+
 - Grain-boundary scattering: new laws `acPhGB`, `disGB` and `acPhDisGB` add
   Seto's thermionic boundary mobility to acoustic phonons, alloy disorder or
   both by Matthiessen's rule in each band, with two new parameters,

@@ -30,7 +30,7 @@ from math import isfinite, sqrt
 
 import numpy as np
 
-from seeband_core import fit_warnings, grain_boundary, kane_band
+from seeband_core import fit_warnings, grain_boundary, kane_band, parameter_meanings
 from seeband_core import math_module as mm
 from seeband_core.band_composition import (
     DISTANT_BAND_PUSH,
@@ -190,7 +190,7 @@ def _parameters(mode_id: str) -> tuple[ParameterSpec, ...]:
         # The constant relative weight B of band 2 (#284), as explicit DPB's: held in S-only.
         _spec(
             "b2.weight",
-            "Relative channel factor b₂ of band 2 (constant)",
+            parameter_meanings.KANE_PARABOLIC_WEIGHT,
             "dimensionless",
             ValueRange(0, 10000, 0.01, 1),
             Bounds(0.1, 10) if with_rho else None,
@@ -215,7 +215,7 @@ def _parameters(mode_id: str) -> tuple[ParameterSpec, ...]:
         specs.append(
             _spec(
                 "A",
-                "Conductivity normalization",
+                parameter_meanings.KANE_PARABOLIC_A,
                 "S/m",
                 ValueRange(1000, 1000000, 1000, 40000),
                 AMPLITUDE_BOUNDS["A"],

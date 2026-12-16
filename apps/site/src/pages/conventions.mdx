@@ -116,6 +116,71 @@ starts at C = D = 1, so $\Theta_i$ = 300 K. The desktop showed the SPB value
 divided by 100 but fitted it as it is; the web shows the value it fits.
 See the [ionized-impurity formulas](https://github.com/pdasya/seeband-web/blob/main/packages/seeband_core/docs/ionized-impurities.md).
 
+### Names of the scattering parameters
+
+The parameter hints use the names of the semiconductor textbooks (Askerov,
+Fistul, Ravich), with the thermoelectrics name of Kang and Snyder where one
+exists. The symbols stay those of the desktop program. Each parabolic band
+conducts
+
+$$\sigma_i=a(T)\,\frac{N_i}{N_1}\,\frac{b_i}{M_i}\,I_i,\qquad M_i=m_i/m_1,\ b_1=1,$$
+
+with $I_i=F_\lambda(\eta_i)$ for a pure law and $I_i=f_i(T)F_0(\eta_i)$ for
+mixed acoustic phonons and disorder. A Kane band with acoustic phonons has
+$3J_0$ in place of $F_0$, which tends to $F_0$ in the parabolic limit; the
+Kane models offer no other law.
+
+| Parameter                        | Name (books)                                              | Also known as                                               | Unit    |
+| -------------------------------- | --------------------------------------------------------- | ----------------------------------------------------------- | ------- |
+| A, acoustic phonons              | acoustic-phonon conductivity coefficient                  | transport coefficient σ_E0; A = σ_E0                        | S/m     |
+| A, acoustic phonons and disorder | acoustic-phonon conductivity coefficient without disorder | σ*E0 of phonons alone; the actual $\sigma*{E0}(T)=A f_1(T)$ | S/m     |
+| A, ionized impurities            | ionized-impurity conductivity coefficient at 300 K        | A = 3σ_E0(300 K)                                            | S/m     |
+| F, disorder                      | short-range-disorder conductivity coefficient per kelvin  | F·T = σ_E0(T)                                               | S/(m K) |
+| $b_i$; DPB B, and G for disorder | relative scattering factor of band $i$                    | no common name; not the quality factor B                    | 1       |
+| $r_i$; SPB C, DPB C and D        | disorder-to-phonon scattering ratio at 300 K              | crossover temperature $\Theta_i=300\,\mathrm{K}\cdot r_i$   | 1       |
+
+None of them is a relaxation time or a mobility. They set the size of each
+band's conductivity, not μ(T) or a band's own S; with several bands they
+still change S, R_H and κ through the band weights.
+
+- **A with acoustic phonons.** From the deformation-potential relaxation time
+  (Askerov Eq. 11.44; Fistul Eq. 4.68), $A=2N_v\hbar e^2C_l/(3\pi m\Xi^2)$,
+  independent of T. In the notation of Kang and Snyder (2017),
+  $\sigma=\sigma_{E0}\,s\,F_{s-1}(\eta)$ with the transport parameter
+  $s=\lambda+1$, so A = σ_E0. At 300 K, 1 cm²/(V·s) of weighted mobility gives
+  σ_E0 = 302.4 S/m (Snyder et al. 2020, Eqs. 4–5). A fitted A fixes
+  $N_vC_l/(m\Xi^2)$, not $C_l$, Ξ or m apart.
+- **A with ionized impurities.** σ₁ = A(T/300 K)³F₂(η₁) from $\tau\propto\varepsilon^{3/2}$
+  (Fistul Eq. 4.75; Ravich Eq. 3.3) with a constant Coulomb logarithm, not a
+  Brooks–Herring calculation. With s = 3, A = 3σ_E0(300 K).
+- **F.** σ₁ = F·T·F₀(η₁), from the temperature-independent τ of short-range
+  defects (Fistul Eq. 4.72); alloy scattering is one source of it (Wang et al.
+  2022). It is not Fistul's neutral-impurity scattering (Eq. 4.48).
+- **$b_i$.** For pure parabolic laws at equal energy,
+  $b_i=M_i^{3/2}\tau_i/\tau_1$: $b_i=1$ means equal scattering constants, not
+  equal relaxation times. With mixed scattering $b_i$ is the acoustic part
+  only, and each band's $f_i$ multiplies its weight, so band 2 over band 1
+  carries $f_2/f_1$ besides $b_2/M_2$. The readings by deformation potential,
+  alloy potential or $M_i^2$ for ionized impurities (below, and in Three
+  parabolic bands) hold only for isotropic valleys with intravalley scattering
+  and common elastic, alloy or impurity factors. A constant weight between a
+  Kane and a parabolic band is empirical.
+- **$r_i$.** Disorder and acoustic phonons share λ = 0, so their rates add
+  (Matthiessen's rule, Fistul Eqs. 4.73–4.74) and band i's conductivity is
+  multiplied by $f_i=T/(T+\Theta_i)$: at $T=\Theta_i$ both scatter equally and
+  the band has half its phonon-only conductivity (Kang 2018, Eqs. 4.4–4.5).
+  $r_i=0$ is phonons only. The textbooks' r is a different quantity, the
+  energy exponent of τ ∝ εʳ (Ravich Eq. 3.3), which is λ − 1/2 here.
+
+Sources: B. M. Askerov, _Электронные явления переноса в полупроводниках_
+(Nauka, 1985); V. I. Fistul, _Введение в физику полупроводников_ (Vysshaya
+Shkola, 1984); Yu. I. Ravich, B. A. Efimova, I. A. Smirnov, _Методы
+исследования полупроводников в применении к халькогенидам свинца_ (Nauka,
+1968); [Kang and Snyder 2017](https://doi.org/10.1038/nmat4784);
+[Snyder et al. 2020](https://doi.org/10.1002/adma.202001537);
+[Wang et al. 2022](https://doi.org/10.1039/D1MA00780G); S. D. Kang, PhD thesis,
+Caltech (2018).
+
 ## Carrier density and chemical potential
 
 The carrier density of one band and the density that $E_F$ sets at T = 0, in
@@ -716,8 +781,7 @@ $T_{300} = T/(300\ \mathrm{K})$:
 | Acoustic + alloy   | $A f_1 F_0(\eta)$         | $A [f_1 F_0(\eta_1) + (B/\lvert r\rvert) f_2 F_0(\eta_2)]$      |
 | Ionized impurities | $A\,T_{300}^3\,F_2(\eta)$ | $A\,T_{300}^3\,[F_2(\eta_1) + (B/\lvert r\rvert)\,F_2(\eta_2)]$ |
 
-A is a free conductivity amplitude in S/m, and F one in S/(m·K), a unit the app
-does not yet label. B and G are dimensionless: band 2's amplitude relative to
+A is a free conductivity amplitude in S/m, and F one in S/(m·K). B and G are dimensionless: band 2's amplitude relative to
 band 1's. They are fitted amplitudes, not densities or scattering rates derived
 from the sample. By default B and G are bounded to 0.1–10, both editable: for
 isotropic valleys B is about the squared ratio of the bands' deformation
