@@ -1,10 +1,13 @@
 """Fit redesign, phase 2: SPB and explicit DPB on `fit-engine-v1`, with the physics unchanged."""
 
+from dataclasses import replace
+
 import numpy as np
 import pytest
 from seeband_core import math_module as mm
 from seeband_core.band_composition import lone_band_starts
-from seeband_core.band_engine_fit import _BandEngineFit
+from seeband_core.band_engine_fit import _BandEngineFit, carrier_type_from_seebeck
+from seeband_core.explicit_transport import fermi_energy_at_density, zero_temperature_density
 from seeband_core.fit_quality import CURVE_NAMES
 from seeband_core.model_catalog import registry
 from seeband_core.model_descriptions import explicit_dpb_description, load_desktop_descriptions
@@ -14,7 +17,9 @@ from seeband_core.model_interface import (
     ExplicitBands,
     FitRequest,
     FitStopped,
+    Identifiability,
     Measurement,
+    ParameterIdentifiability,
 )
 from seeband_core.model_scales import default_start
 from seeband_core.verified_fit import evaluate
@@ -205,11 +210,14 @@ def test_engine_predictions_are_the_public_curves_to_the_fast_model_accuracy():
         band_2_degeneracy=2.0,
         explicit_bands=settings,
     )
-    predicted = fit.predict(point)
+    # The search holds μ(300 K) where the request holds E_F(0) (`REFERENCE_TEMPERATURE_K`).
+    internal = fit.to_internal(point)
+    assert fit.to_external(internal)["fermi_energy"] == pytest.approx(point["fermi_energy"])
+    predicted = fit.predict(internal)
     for q, values in found.items():
         _close(predicted[q], values, q)
     subset = {q: np.array([1, 4, 6]) for q in predicted}
-    part = fit.predict(point, subset)
+    part = fit.predict(internal, subset)
     for q in part:
         expected = evaluate(
             "dpb",
@@ -475,17 +483,26 @@ def test_each_band_alone_is_a_subset_with_the_other_band_out_of_reach():
     truth = {"m1": 0.8, "mass_ratio": 1.0, "band_offset_k": 3000.0, "fermi_energy": -500.0}
     start = {"band_offset_k": 2000.0, "fermi_energy": -100.0}
     _, fit = _one_band_vb_cb(truth, start)
+    # The sign of S sets p-type (`test_the_sign_of_s_sets_the_carrier_type_of_vb_cb`), which
+    # leaves band 1 alone only; without a carrier type both bands are tried alone.
+    assert [s.label for s in fit.subsets()] == ["band 1 alone"]
+    fit.carrier_type, fit.carrier_type_from_s = None, False
     alone_1, alone_2 = fit.subsets()
     assert (alone_1.label, alone_2.label) == ("band 1 alone", "band 2 alone")
     t_max = float(T.max())
-    # Band 1 alone: the CB 30·T_max above E_F, held with its mass ratio and weight.
-    assert alone_1.start["band_offset_k"] - start["fermi_energy"] == pytest.approx(30 * t_max)
+    # The search holds μ(300 K) in place of E_F(0): the subsets are placed from it.
+    mu = fit.start["fermi_energy"]
+    assert fit.to_external(fit.start)["fermi_energy"] == pytest.approx(start["fermi_energy"])
+    # Band 1 alone: the CB 30·T_max above μ, held with its mass ratio and weight.
+    assert alone_1.start["band_offset_k"] - mu == pytest.approx(30 * t_max)
     assert not {"band_offset_k", "mass_ratio", "B"} & set(alone_1.free)
     # Band 2 alone: the VB edge (the zero) 30·T_max below E_F, and the CB filled as deeply as the
     # start filled its majority band (the VB, 100 K), so that it does not start intrinsic. E_F, m₁
     # and A held: only band 2's mass, prefactor and filling reach the curves.
     assert alone_2.start["fermi_energy"] == pytest.approx(30 * t_max)
-    assert alone_2.start["fermi_energy"] - alone_2.start["band_offset_k"] == pytest.approx(100.0)
+    # In μ(300 K) a start μ in the gap still has carriers, so band 2 alone need not be filled at
+    # T = 0; it only has to sit below μ on the CB side.
+    assert alone_2.start["band_offset_k"] > alone_2.start["fermi_energy"] - 30 * t_max
     assert not {"fermi_energy", "m1", "A"} & set(alone_2.free)
     assert {"band_offset_k", "mass_ratio", "B"} <= set(alone_2.free)
     further = {
@@ -493,7 +510,7 @@ def test_each_band_alone_is_a_subset_with_the_other_band_out_of_reach():
         "band_offset_k": alone_2.start["band_offset_k"] + 1e5 - 30 * t_max,
     }
     for subset, push in ((alone_1, {"band_offset_k": 1e5}), (alone_2, further)):
-        near, far = fit.predict(subset.start), fit.predict(subset.start | push)
+        near, far = subset.predict(subset.start), subset.predict(subset.start | push)
         for q in near:
             scale = float(np.max(np.abs(near[q])))
             np.testing.assert_allclose(near[q], far[q], rtol=1e-8, atol=1e-8 * scale, err_msg=q)
@@ -551,3 +568,292 @@ def test_the_band_kept_alone_takes_the_start_s_majority_filling():
     assert gap[1] == pytest.approx((500.0, 18500.0))
     # Bounds that keep the other band within reach give no subset.
     assert lone_band_starts((-1.0, 1.0), 2500.0, 2000.0, (-3000, 3000), (-3000, 3000), 600.0) == {}
+
+
+def _lightly_doped_n_type(start, held=()):
+    # n-Si-like: VB + 6 CB valleys 1.1 eV above, E_F(0) 0.3 K above the CB edge (n ≈ 1e21 m⁻³),
+    # so S turns over where carriers across the gap set in.
+    settings = ExplicitBands("vb_cb", carrier_type="n")
+    mode_id = "dpb_s_rho_rh"
+    mode = explicit_dpb_description(True).fit_mode(mode_id)
+    truth = default_start(mode) | {
+        "m1": 0.6,
+        "mass_ratio": 0.8,
+        "band_offset_k": 13000.0,
+        "fermi_energy": 13000.3,
+        "A": 5e4,
+        "B": 1.0,
+    }
+    temperatures = np.linspace(300.0, 660.0, 10)
+    request = CurveRequest(
+        mode_id,
+        truth,
+        float(temperatures[0]),
+        float(temperatures[-1]),
+        len(temperatures),
+        "acPh",
+        band_1_degeneracy=1.0,
+        band_2_degeneracy=6.0,
+        explicit_bands=settings,
+    )
+    curves = registry.get("dpb").calculate(request).curves
+    data = {q: Measurement(temperatures, curves[CURVE_NAMES[q]]) for q in mode.quantities}
+    bounds = {
+        s.name: s.fit_bounds for s in mode.parameters if s.role == "fitted" and s.name not in held
+    }
+    return truth, FitRequest(
+        mode_id,
+        data,
+        truth | start,
+        bounds,
+        "acPh",
+        1.0,
+        6.0,
+        explicit_bands=settings,
+        held=frozenset(held),
+        relative_errors={q: 1e-3 for q in data},
+        **ONE_START,
+    )
+
+
+def test_a_lightly_doped_sample_is_found_from_a_start_in_the_gap():
+    # E_F(0) in the gap is an exact plateau with no carriers, and the minimum a needle 0.3 K wide
+    # at the CB edge; μ(300 K) has a smooth valley a few k_B·T below the edge, which one
+    # refinement follows from the start.
+    truth, request = _lightly_doped_n_type({"fermi_energy": 9000.0, "A": 2e4})
+    result = registry.get("dpb").fit(request)
+    assert result.status == "converged"
+    assert result.diagnostics is not None and result.diagnostics.engine is not None
+    assert result.diagnostics.engine.chi2 < 1e-6
+    # Its error is that of E_F(0), carried over from μ(300 K): it moves with the CB edge, 0.3 K
+    # above it, so it has the edge's error and is correlated with it.
+    errors = result.parameter_errors
+    assert errors["fermi_energy"] == pytest.approx(errors["band_offset_k"], rel=1e-2)
+    assert result.parameter_status["fermi_energy"] == "weakly_identified"
+    # E_F(0) is reported, not the μ(300 K) searched: 0.3 K above the edge to a hundredth of that.
+    assert result.parameters["fermi_energy"] - result.parameters["band_offset_k"] == (
+        pytest.approx(0.3, rel=1e-2)
+    )
+
+
+def test_an_e_f_0_held_past_its_bounds_is_kept():
+    # The bounds bound μ(300 K), so a held E_F(0) past them (as a two-step fit's second step holds
+    # the first step's result) is a valid start.
+    _, request = _lightly_doped_n_type(
+        {"fermi_energy": 36000.0, "band_offset_k": 30000.0}, held=("fermi_energy",)
+    )
+    result = registry.get("dpb").fit(request)
+    assert result.status in ("converged", "not_determined")
+    assert result.parameters["fermi_energy"] == 36000.0
+    assert "fermi_energy" not in result.parameter_errors
+
+
+def test_e_f_0_takes_its_error_from_every_parameter_it_depends_on():
+    truth = {"m1": 0.8, "mass_ratio": 1.0, "band_offset_k": 3000.0, "fermi_energy": -500.0}
+    _, fit = _one_band_vb_cb(truth, {})
+    values = fit.start
+    names = ("fermi_energy", "band_offset_k", "m1")
+    errors = {"fermi_energy": 20.0, "band_offset_k": 50.0, "m1": 0.05}
+    rho = 0.6
+    correlations = ((1.0, rho, 0.0), (rho, 1.0, 0.0), (0.0, 0.0, 1.0))
+    assessed = Identifiability(
+        names,
+        (1.0, 1.0, 1.0),
+        False,
+        "stated_errors_scaled_by_residuals",
+        {},
+        True,
+        names,
+        correlations,
+        {n: ParameterIdentifiability("identified", (), e, 0.01) for n, e in errors.items()},
+    )
+    reported = fit.reported_identifiability(assessed, values)
+    energy = fit.to_external(values)["fermi_energy"]
+
+    def slope(name):
+        h = 1e-3 * errors[name]
+        up = fit.to_external(values | {name: values[name] + h})["fermi_energy"]
+        down = fit.to_external(values | {name: values[name] - h})["fermi_energy"]
+        return (up - down) / (2 * h) * errors[name]
+
+    g = np.array([slope(n) for n in names])
+    expected = float(np.sqrt(g @ np.asarray(correlations) @ g))
+    found = reported.by_parameter["fermi_energy"]
+    assert found.standard_error == pytest.approx(expected, rel=1e-4)
+    # Judged on the distance to the nearest band edge, at least T_max.
+    nearest = min(abs(energy), abs(energy - values["band_offset_k"]))
+    assert found.relative_error == pytest.approx(expected / max(nearest, fit.energy_floor))
+    # Its correlations are those of E_F(0), Σᵢ gᵢ Cᵢⱼ / σ, here with the offset.
+    assert reported.correlations[0][1] == pytest.approx((g[0] * rho + g[1]) / expected, rel=1e-6)
+    assert reported.correlations[1][2] == 0.0
+    # The other parameters keep their assessment.
+    assert reported.by_parameter["m1"] == assessed.by_parameter["m1"]
+
+
+def test_e_f_0_is_not_determined_when_the_error_of_mu_spans_the_intrinsic_level():
+    # VB + CB: E_F(0) jumps across the gap where the excess changes sign, so a μ(300 K) within 2σ
+    # of the intrinsic level leaves n- or p-type open; with the type set by the sign of S, it
+    # leaves open how small the excess is.
+    truth = {"m1": 0.8, "mass_ratio": 1.0, "band_offset_k": 3000.0, "fermi_energy": -0.05}
+    _, fit = _one_band_vb_cb(truth, {})
+    values = fit.start
+    names = ("fermi_energy",)
+
+    def assessed(error):
+        return Identifiability(
+            names,
+            (1.0,),
+            False,
+            "stated_errors_scaled_by_residuals",
+            {},
+            True,
+            names,
+            (),
+            {"fermi_energy": ParameterIdentifiability("identified", (), error, 0.01)},
+        )
+
+    near = fit.reported_identifiability(assessed(5.0), values).by_parameter["fermi_energy"]
+    assert near.identification == "not_determined"
+    assert near.reasons == ("doping_level_undetermined",)
+    assert near.standard_error is None
+    fit.carrier_type, fit.carrier_type_from_s = None, False
+    near = fit.reported_identifiability(assessed(5.0), values).by_parameter["fermi_energy"]
+    assert near.reasons == ("doping_sign_undetermined",)
+    tight = fit.reported_identifiability(assessed(1e-4), values).by_parameter["fermi_energy"]
+    assert tight.identification != "not_determined"
+
+
+@pytest.mark.parametrize("configuration", ["cb_cb", "vb_cb", "vb_vb"])
+def test_a_tiny_excess_comes_back_on_the_filled_side_of_its_band_edge(configuration):
+    parameters = {"m1": 1.0, "mass_ratio": 1.0, "band_offset_k": 3000.0}
+    sign = -1.0 if configuration == "vb_vb" else 1.0
+    density = sign * 1e-12
+    energy = fermi_energy_at_density(configuration, parameters, density, 1.0, 1.0)
+    back = zero_temperature_density(
+        configuration, parameters, energy, 1.0, 1.0, resolve_compensation=True
+    )
+    assert back == pytest.approx(density, rel=1e-9)
+
+
+@pytest.mark.parametrize(
+    ("seebeck", "carrier"),
+    [
+        ([120.0, 150.0, 170.0, 160.0], "p"),
+        ([-80.0, -90.0, -60.0, -20.0], "n"),
+        # Turns positive at the hot end, where carriers across the gap take over: the coolest
+        # lobe is the extrinsic one, even where the later lobe is larger.
+        ([-50.0, -60.0, -40.0, 20.0, 60.0, 90.0, 110.0, 120.0], "n"),
+        # One noisy point of the other sign at T_min is no lobe.
+        ([0.5, -40.0, -80.0, -120.0, -140.0, -150.0, -145.0, -130.0], "n"),
+        # A coolest lobe of several points below the noise gives none, never the hotter lobe.
+        ([-1.0, -2.0, 40.0, -30.0, 60.0, 10.0, 80.0, 30.0], None),
+        ([0.0, 0.0, 0.0, 0.0], None),
+        # Fewer than four points have no noise to judge a lobe by.
+        ([1.0, -50.0, -80.0], None),
+        ([], None),
+    ],
+)
+def test_the_carrier_type_comes_from_the_coolest_lobe_of_s(seebeck, carrier):
+    temperatures = np.linspace(300.0, 700.0, len(seebeck))[::-1]  # any order
+    values = np.asarray(seebeck, dtype=float)[::-1]
+    assert carrier_type_from_seebeck(temperatures, values) == carrier
+
+
+def test_the_sign_of_s_sets_the_carrier_type_of_vb_cb():
+    # n-type data (E_F(0) 500 K into the CB) from a p-type start: a μ(300 K) on the p side stands
+    # for the same excess of electrons, so every trial is n-type and the fit ends n-type.
+    truth = {"m1": 0.8, "mass_ratio": 1.0, "band_offset_k": 3000.0, "fermi_energy": 3500.0}
+    request, fit = _one_band_vb_cb(truth, {"band_offset_k": 2000.0, "fermi_energy": -100.0})
+    assert (fit.carrier_type, fit.carrier_type_from_s) == ("n", True)
+    assert [s.label for s in fit.subsets()] == ["band 2 alone"]
+    p_side = fit.to_internal(fit.start | {"fermi_energy": -100.0})
+    excess = fit._excess(p_side)
+    assert excess > 0
+    folded = fit.to_external(p_side)["fermi_energy"]
+    assert folded > fit.start["band_offset_k"] / 2
+    # The fold is continuous: either side of the intrinsic μ(300 K) gives the same curves.
+    near = fit.to_internal(fit.start | {"fermi_energy": folded})
+    for q, curve in fit.predict(p_side).items():
+        np.testing.assert_allclose(curve, fit.predict(near)[q], rtol=1e-6, err_msg=q)
+    result = registry.get("dpb").fit(request)
+    assert result.status in ("converged", "not_determined")
+    assert result.parameters["fermi_energy"] > result.parameters["band_offset_k"] / 2
+
+
+def test_a_weak_coolest_lobe_never_hands_the_type_to_a_hotter_one():
+    # A three-point n lobe before a steep bipolar rise, unevenly spaced: the curvature of the
+    # rise makes the noise as large as the lobe, so no type, never the hotter lobe's p.
+    temperatures = [300.0, 320.0, 340.0, 500.0, 600.0, 700.0]
+    assert (
+        carrier_type_from_seebeck(temperatures, [-20.0, -25.0, -15.0, 60.0, 150.0, 200.0]) is None
+    )
+    # Uneven spacing alone is no noise: the same lobe before a straight rise sets n.
+    assert carrier_type_from_seebeck(temperatures, [-20.0, -25.0, -15.0, 60.0, 100.0, 140.0]) == "n"
+
+
+def test_interpolated_seebeck_sets_no_carrier_type():
+    truth = {"m1": 0.8, "mass_ratio": 1.0, "band_offset_k": 3000.0, "fermi_energy": 3500.0}
+    request, _ = _one_band_vb_cb(truth, {})
+    request = replace(request, measured_points={q: 4 for q in request.measurements})
+    fit_mode, _ = registry.get("dpb")._mode_and_scattering(
+        "dpb_s_rho_rh", "acPh", request.explicit_bands
+    )
+    free = [s.name for s in fit_mode.parameters if s.role == "fitted"]
+    arrays = {q: (m.temperature_k, m.values) for q, m in request.measurements.items()}
+    fit = _BandEngineFit(
+        request,
+        fit_mode,
+        "acPh",
+        dict(request.start),
+        free,
+        {n: request.bounds[n] for n in free},
+        arrays,
+    )
+    assert (fit.carrier_type, fit.carrier_type_from_s) == (None, False)
+
+
+def test_a_type_from_s_that_holds_the_fit_at_no_net_excess_is_dropped():
+    # p-type (E_F(0) 200 K below the VB edge) with six times the electron weight: S is negative
+    # from 400 K on, so the coolest lobe says n. With n the best fit sits at the fold, no net
+    # excess, and the fit is done again without a carrier type, which finds the truth.
+    mode_id = "dpb_s_rho"
+    mode = explicit_dpb_description(True).fit_mode(mode_id)
+    truth = default_start(mode) | {
+        "band_offset_k": 1500.0,
+        "fermi_energy": -200.0,
+        "B": 6.0,
+        "A": 4e4,
+        "mass_ratio": 1.0,
+    }
+    temperatures = np.linspace(400.0, 700.0, 10)
+    curves = (
+        registry.get("dpb")
+        .calculate(
+            CurveRequest(
+                mode_id, truth, 400.0, 700.0, 10, "acPh", explicit_bands=ExplicitBands("vb_cb")
+            )
+        )
+        .curves
+    )
+    data = {q: Measurement(temperatures, curves[CURVE_NAMES[q]]) for q in mode.quantities}
+    assert carrier_type_from_seebeck(temperatures, data["seebeck"].values) == "n"
+    bounds = {s.name: s.fit_bounds for s in mode.parameters if s.role == "fitted"}
+    request = FitRequest(
+        mode_id,
+        data,
+        default_start(mode),
+        bounds,
+        "acPh",
+        1.0,
+        1.0,
+        explicit_bands=ExplicitBands("vb_cb"),
+        relative_errors={q: 1e-3 for q in data},
+        starts=4,
+        budget_s=200.0,
+        algorithm="fit-engine-v1",
+    )
+    result = registry.get("dpb").fit(request)
+    assert result.parameters["fermi_energy"] == pytest.approx(-200.0, abs=1.0)
+    assert result.parameters["band_offset_k"] == pytest.approx(1500.0, abs=1.0)
+    assert result.diagnostics is not None
+    assert "carrier type n from the sign of S dropped" in result.diagnostics.termination
