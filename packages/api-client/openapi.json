@@ -3706,8 +3706,7 @@
                                 "thermal_conductivity",
                                 "carrier_concentration_by_band",
                                 "lorenz_number",
-                                "power_factor",
-                                "weighted_mobility"
+                                "power_factor"
                               ],
                               "curves": [
                                 {
@@ -3768,7 +3767,8 @@
                                 },
                                 {
                                   "kind": "weighted_mobility",
-                                  "available": true,
+                                  "available": false,
+                                  "reason": "needs_band_types",
                                   "relative": false
                                 }
                               ],
@@ -4605,7 +4605,6 @@
                                 "carrier_concentration_by_band",
                                 "lorenz_number",
                                 "power_factor",
-                                "weighted_mobility",
                                 "hall_mobility"
                               ],
                               "curves": [
@@ -4666,7 +4665,8 @@
                                 },
                                 {
                                   "kind": "weighted_mobility",
-                                  "available": true,
+                                  "available": false,
+                                  "reason": "needs_band_types",
                                   "relative": false
                                 }
                               ],
@@ -11104,7 +11104,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "example": "\"f7ae86cc12338b6ac791c5fba4d9a2f7\""
+                "example": "\"8043c270c462fda12478ec62ddca7ec9\""
               }
             }
           },

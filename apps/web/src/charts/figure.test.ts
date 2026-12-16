@@ -667,3 +667,40 @@ describe("the y axis's limit", () => {
     expect(range[0]).toBeGreaterThan(-10000);
   });
 });
+
+test("a log x axis spans its values in decades, and labels references there", () => {
+  const { layout } = buildFigure(
+    {
+      ...INPUT,
+      curves: [
+        { id: "s", label: "S", temperatureK: [1e18, 1e20], values: [300, 100] },
+      ],
+      referenceLines: [
+        {
+          value: 100,
+          label: "SPB",
+          curve: { temperatureK: [1e19, 1e20], values: [200, 100] },
+        },
+      ],
+      xAxisSpan: [1e17, 1e21],
+      xAxisLog: true,
+    },
+    THEME,
+  );
+  expect(layout.xaxis?.type).toBe("log");
+  expect(layout.xaxis?.range).toEqual([17, 21]);
+  expect(layout.annotations?.[0]?.x).toBeCloseTo(20, 9);
+});
+
+test("a log y axis takes in the measured points too", () => {
+  const [low] = buildFigure(
+    {
+      ...INPUT,
+      curves: [{ id: "m", label: "μ", temperatureK: [100], values: [100] }],
+      measurements: { label: "data", temperatureK: [200], values: [1] },
+      yAxisLog: true,
+    },
+    THEME,
+  ).layout.yaxis?.range as [number, number];
+  expect(low).toBeLessThan(0);
+});

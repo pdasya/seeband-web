@@ -281,17 +281,18 @@ follows the current masses, which the data set only once a fit has run.
 
 `thermal_conductivity` is the electronic part only, κ_e. There is no lattice term.
 
-| Reason              | Meaning                                                      |
-| ------------------- | ------------------------------------------------------------ |
-| `same_as_measured`  | the total S here is the `measured` curve                     |
-| `single_band`       | SPB has one band, so there are no contributions              |
-| `needs_resistivity` | the mode has no scattering parameters to calculate this from |
-| `not_on_desktop`    | the desktop has no such graph, so there is nothing to port   |
-| `needs_hall`        | μ_H and the drift mobilities take R_H and the mass it sets   |
-| `kane_band`         | a Kane band has no parabolic σ_E0, so no weighted mobility   |
-| `not_provided`      | a new model did not say                                      |
+| Reason              | Meaning                                                           |
+| ------------------- | ----------------------------------------------------------------- |
+| `same_as_measured`  | the total S here is the `measured` curve                          |
+| `single_band`       | SPB has one band, so there are no contributions                   |
+| `needs_resistivity` | the mode has no scattering parameters to calculate this from      |
+| `not_on_desktop`    | the desktop has no such graph, so there is nothing to port        |
+| `needs_hall`        | μ_H and the drift mobilities take R_H and the mass it sets        |
+| `kane_band`         | a Kane band has no parabolic σ_E0, so no weighted mobility        |
+| `needs_band_types`  | σ_E0 of a DPB band takes its type, which only explicit DPB states |
+| `not_provided`      | a new model did not say                                           |
 
-`power_factor` is the model's S²σ. `hall_mobility` gives μ_H = σ|R_H| and each band's drift mobility σᵢ/(e|nᵢ|), and with acPhDis each band's phonon and disorder parts by Matthiessen's rule. `weighted_mobility` gives each parabolic band's μ_w from its σ_E0 (Snyder et al. 2020, eqs 4–5) and Snyder's single-band estimate from the model's S and ρ (eq 1). The mobilities take acPh, dis or acPhDis only. With `measurements`, `measured_points` adds the same quantities from the data at the ρ temperatures. See `seeband_core/derived_curves.py`.
+`power_factor` is the model's S²σ. `hall_mobility` gives μ_H = σ|R_H| and each band's drift mobility σᵢ/(e|nᵢ|), and with acPhDis each band's phonon and disorder parts by Matthiessen's rule. `weighted_mobility` gives each parabolic band's μ_w from its σ_E0 (Snyder et al. 2020, eqs 4–5) and Snyder's single-band estimate from the model's S and ρ (eq 1). The mobilities take acPh, dis or acPhDis only; with another law the calculation fails (422 `calculation_failed`). With `measurements`, `measured_points` adds the same quantities from the data at the ρ temperatures. See `seeband_core/derived_curves.py`.
 
 ## Doping sweep
 

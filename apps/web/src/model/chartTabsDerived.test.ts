@@ -1,0 +1,240 @@
+// @vitest-environment node
+import { describe, expect, test } from "vitest";
+
+import { MODELS } from "../../e2e/support/models";
+
+import type { CalcResponse, DopingSweepResponse } from "@/api/client";
+import { chartCsv } from "@/model/chartData";
+import { chartTabView, SWEEP_TABS } from "@/model/chartTabs";
+import type { FitModeDescription, ModelDescription } from "@/model/selection";
+import type { SessionData } from "@/session/store";
+
+const modes = (MODELS.models as ModelDescription[]).flatMap(
+  ({ fit_modes }) => fit_modes,
+);
+
+function mode(id: string): FitModeDescription {
+  const found = modes.find((candidate) => candidate.id === id);
+  if (found === undefined) throw new Error(id);
+  return found;
+}
+
+const STATE = {
+  data: {},
+  interpolation: {
+    enabled: false,
+    loading: false,
+    values: {},
+    failed: [],
+    failure: null,
+  },
+  energy: { unit: "K", per_kelvin: 1 },
+};
+
+const answer = (
+  curves: Record<string, (number | null)[]>,
+  measuredPoints: CalcResponse["measured_points"] = {},
+): CalcResponse => ({
+  temperature_k: [100, 200],
+  curves,
+  known_issues: [],
+  rmse: {},
+  measured_points: measuredPoints,
+});
+
+const SWEEP: DopingSweepResponse = {
+  temperature_k: 300,
+  core_version: "test",
+  curves: {
+    fermi_energy_k: [-400, -200, 0],
+    seebeck_v_per_k: [3e-4, 2e-4, 1e-4],
+    electrical_conductivity_s_per_m: [1e3, 1e4, 1e5],
+    hall_concentration_per_cm3: [1e18, null, 1e20],
+  },
+  spb: {
+    spb_seebeck_v_per_k: [4e-4, 2e-4, 1e-4, 5e-5],
+    spb_hall_concentration_per_cm3: [1e16, 1e19, 1e20, 1e22],
+    spb_electrical_conductivity_s_per_m: [1e1, 1e4, 1e5, 1e7],
+  },
+  point: {
+    seebeck_v_per_k: 1.5e-4,
+    electrical_conductivity_s_per_m: 3e4,
+    hall_concentration_per_cm3: 3e19,
+  },
+};
+
+// ρ loaded on the grid of the points, which they are drawn on.
+const WITH_RHO = {
+  ...STATE,
+  data: {
+    resistivity: {
+      measurement: { temperature_k: [100, 200], values: [1e-5, 2e-5] },
+    } as unknown as SessionData,
+  },
+};
+
+describe("power factor", () => {
+  test("draws the model and the points of S²/ρ in µW/(cm·K²)", () => {
+    const view = chartTabView(
+      "power_factor",
+      mode("dpb_s_rho"),
+      WITH_RHO,
+      answer(
+        {},
+        {
+          power_factor_w_per_m_k2: {
+            temperature_k: [100, 200],
+            values: [1e-3, 2e-3],
+          },
+        },
+      ),
+      answer({ power_factor_w_per_m_k2: [1e-3, 1.5e-3] }),
+    );
+    expect(view.empty).toBeNull();
+    expect(view.curves[0]?.values).toEqual([10, 15]);
+    expect(view.measurements?.values).toEqual([10, 20]);
+    // Points on another grid than the loaded ρ are an old answer, and are not drawn.
+    expect(
+      chartTabView(
+        "power_factor",
+        mode("dpb_s_rho"),
+        STATE,
+        answer(
+          {},
+          {
+            power_factor_w_per_m_k2: { temperature_k: [100], values: [1e-3] },
+          },
+        ),
+        null,
+      ).measurements,
+    ).toBeNull();
+  });
+
+  test("needs ρ: not in an S-only mode", () => {
+    const view = chartTabView("power_factor", mode("dpb_s"), STATE, null, null);
+    expect(view.empty).not.toBeNull();
+  });
+});
+
+describe("mobilities", () => {
+  test("Hall mobility needs R_H in the mode", () => {
+    expect(
+      chartTabView("hall_mobility", mode("dpb_s_rho"), STATE, null, null).empty,
+    ).not.toBeNull();
+    expect(
+      chartTabView("hall_mobility", mode("dpb_s_rho_rh"), STATE, null, null)
+        .empty,
+    ).toBeNull();
+  });
+
+  test("are drawn for acPh, dis and acPhDis only", () => {
+    for (const tab of ["hall_mobility", "weighted_mobility"] as const) {
+      const ionized = chartTabView(
+        tab,
+        mode("spb_s_rho_rh"),
+        { ...STATE, scattering: "ionized" },
+        null,
+        answer({}),
+      );
+      expect(ionized.empty, tab).not.toBeNull();
+      const phonons = chartTabView(
+        tab,
+        mode("spb_s_rho_rh"),
+        { ...STATE, scattering: "acPh" },
+        null,
+        answer({}),
+      );
+      expect(phonons.empty, tab).toBeNull();
+    }
+  });
+
+  test("μ_w of a legacy DPB, with no band types, says what it needs", () => {
+    expect(
+      chartTabView("weighted_mobility", mode("dpb_s_rho"), STATE, null, null)
+        .empty?.title,
+    ).toBe("Needs band types");
+  });
+
+  test("μ_w is a dashed curve per band, with Snyder's estimate as a gray reference", () => {
+    const view = chartTabView(
+      "weighted_mobility",
+      mode("spb_s_rho"),
+      { ...STATE, scattering: "acPh" },
+      null,
+      answer({
+        weighted_mobility_band_1_cm2_per_v_s: [300, 100],
+        weighted_mobility_snyder_cm2_per_v_s: [250, 90],
+      }),
+    );
+    expect(view.yAxisLog).toBe(true);
+    expect(view.curves.map(({ dashed }) => dashed)).toEqual([true]);
+    expect(view.referenceLines).toHaveLength(1);
+    expect(view.referenceLines[0]?.curve?.values).toEqual([250, 90]);
+  });
+});
+
+describe("Pisarenko and Jonker", () => {
+  test("S against n_H or σ, on a log x axis, with the point of the data", () => {
+    const pisarenko = chartTabView(
+      "pisarenko",
+      mode("dpb_s_rho_rh"),
+      STATE,
+      null,
+      null,
+      null,
+      SWEEP,
+    );
+    expect(pisarenko.xAxis?.log).toBe(true);
+    // A doping where R_H has the other sign has no n_H, and is left out.
+    expect(pisarenko.curves[0]?.temperatureK).toEqual([1e18, 1e20]);
+    expect(pisarenko.curves[0]?.values).toEqual([300, 100]);
+    expect(pisarenko.measurements?.temperatureK).toEqual([3e19]);
+    expect(pisarenko.measurements?.values[0]).toBeCloseTo(150, 9);
+    // The SPB comparison only within the model's span, so it does not stretch the axis.
+    expect(pisarenko.referenceLines[0]?.curve?.temperatureK).toEqual([
+      1e19, 1e20,
+    ]);
+    const jonker = chartTabView(
+      "jonker",
+      mode("dpb_s_rho"),
+      STATE,
+      null,
+      null,
+      null,
+      SWEEP,
+    );
+    expect(jonker.curves[0]?.temperatureK).toEqual([1e3, 1e4, 1e5]);
+    expect(jonker.measurements?.temperatureK).toEqual([3e4]);
+  });
+
+  test("Pisarenko needs R_H and Jonker ρ", () => {
+    expect(
+      chartTabView("pisarenko", mode("dpb_s_rho"), STATE, null, null).empty,
+    ).not.toBeNull();
+    expect(
+      chartTabView("jonker", mode("dpb_s"), STATE, null, null).empty,
+    ).not.toBeNull();
+    expect(SWEEP_TABS).toEqual(["pisarenko", "jonker"]);
+  });
+});
+
+describe("the data of a chart as CSV", () => {
+  test("a row per point of each series, with the axis titles as columns", () => {
+    const view = chartTabView(
+      "pisarenko",
+      mode("dpb_s_rho_rh"),
+      STATE,
+      null,
+      null,
+      null,
+      SWEEP,
+    );
+    const lines = chartCsv(view, "n_H, cm⁻³").trimEnd().split("\n");
+    expect(lines[0]).toBe('Series,"nH, cm⁻³","S, µV/K"');
+    expect(lines).toContain('"Model, doping varied",1000000000000000000,300');
+    expect(lines).toContain('"SPB, m* = m₁",10000000000000000000,200');
+    expect(lines.at(-1)).toMatch(/^Data at 300 K,30000000000000000000,150/);
+    // Two model points, two SPB points and the data point.
+    expect(lines).toHaveLength(6);
+  });
+});

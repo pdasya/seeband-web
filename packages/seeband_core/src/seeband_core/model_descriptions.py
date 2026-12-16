@@ -56,7 +56,6 @@ _DPB_FIT_CURVES: tuple[CurveKind, ...] = (
     "carrier_concentration_by_band",
     "lorenz_number",
     "power_factor",
-    "weighted_mobility",
 )
 CURVE_KINDS: dict[str, tuple[CurveKind, ...]] = {
     "spb_s": ("measured", "chemical_potential"),
@@ -76,6 +75,9 @@ _NEEDS_RESISTIVITY: _Unavailable = (
     ("power_factor", "needs_resistivity"),
     ("weighted_mobility", "needs_resistivity"),
 )
+# σ_E0 of each band takes its type (valence or conduction), which only the explicit DPB states;
+# `explicit_dpb_description` offers μ_w.
+_NEEDS_BAND_TYPES: _Unavailable = (("weighted_mobility", "needs_band_types"),)
 # μ_H = σ|R_H| and the drift mobilities σᵢ/(e|nᵢ|) take R_H, and nᵢ the mass that only R_H sets.
 _NEEDS_HALL: _Unavailable = (("hall_mobility", "needs_hall"),)
 _SPB_UNAVAILABLE: _Unavailable = (
@@ -95,8 +97,8 @@ UNAVAILABLE_CURVES: dict[str, _Unavailable] = {
         ("electrical_conductivity_by_band", "needs_resistivity"),
         *_NEEDS_HALL,
     ),
-    "dpb_s_rho": _NEEDS_HALL,
-    "dpb_s_rho_rh": (),
+    "dpb_s_rho": (*_NEEDS_HALL, *_NEEDS_BAND_TYPES),
+    "dpb_s_rho_rh": _NEEDS_BAND_TYPES,
 }
 # The parameters of the solver runs, which `band_models` passes in this order.
 SPB_SCATTERING = ("A", "C", "F")
@@ -444,6 +446,12 @@ def explicit_dpb_description(fermi_energy: bool = False) -> ModelDescription:
                     ),
                     band_2_edge="band_offset_k",
                     relative_curve_kinds=(),
+                    # Band types known, so σ_E0 and μ_w of each band are too, with ρ.
+                    curve_kinds=mode.curve_kinds
+                    + (("weighted_mobility",) if "resistivity" in mode.quantities else ()),
+                    unavailable_curves=tuple(
+                        u for u in mode.unavailable_curves if u.reason != "needs_band_types"
+                    ),
                     known_issues=tuple(
                         i
                         for i in mode.known_issues

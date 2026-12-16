@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- New charts in the Model fit selector, computed from the current bands and
+  parameters: power factor S²σ(T) with S²/ρ of the data (S interpolated onto the
+  ρ temperatures), Hall mobility μ_H = σ|R_H| with each band's drift mobility
+  (and its phonon and disorder parts under acPhDis), weighted mobility μ_w of each
+  parabolic band from σ_E0 beside Snyder's estimate from S and ρ, and Pisarenko
+  S(n_H) and Jonker S(σ) plots at a chosen temperature (300 K by default), where
+  only the doping changes, with a single-parabolic-band curve for comparison.
+  Mobilities take acPh, dis or acPhDis only; μ_w is not defined for a Kane band.
+  Core kinds `power_factor`, `hall_mobility`, `weighted_mobility`
+  (`derived_curves.py`) and `POST /api/doping-sweep` (`doping_sweep.py`);
+  `measured_points` adds the same quantities from the data. Every chart other
+  than S, ρ, R_H and the band diagram saves its numbers as CSV beside its image.
+  No existing curve or fit changes.
+
 - Parameter hints of A, F, B, G, C, D and the TPB/KPB bᵢ, rᵢ use the textbook
   names (Askerov, Fistul, Ravich), with the Kang–Snyder name where one exists:
   A is the acoustic-phonon conductivity coefficient (the transport coefficient

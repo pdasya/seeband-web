@@ -56,6 +56,8 @@ export interface FigureInput {
   yAxisLog?: boolean | undefined;
   /** For an axis that is not temperature: its span, once known. */
   xAxisSpan?: readonly [number, number] | null | undefined;
+  /** A logarithmic x axis, for an axis that is not temperature: its span is then positive. */
+  xAxisLog?: boolean | undefined;
   /** Added to a curve's name where it lies beyond the fit range, as its hover text. */
   outsideRangeLabel?: string | undefined;
   /** What the y axis may span at most, so a curve far off does not squeeze the rest. */
@@ -195,8 +197,13 @@ function yAxisTicks(
 const LOG_AXIS_DECADES = 7;
 
 function logAxisRange(input: FigureInput): { range?: [number, number] } {
-  const positive = input.curves
-    .flatMap((curve) => curve.values)
+  // The curves and the points, so that no measured point falls off the chart.
+  const positive = [
+    ...input.curves,
+    ...(input.measurements === null ? [] : [input.measurements]),
+    ...(input.interpolated == null ? [] : [input.interpolated]),
+  ]
+    .flatMap((series) => series.values)
     .filter(
       (value): value is number =>
         value !== null && Number.isFinite(value) && value > 0,
@@ -439,7 +446,16 @@ export function buildFigure(
     showlegend: false,
     hovermode: "closest",
     xaxis: {
-      range: input.xAxisSpan == null ? [0, maxK] : [...input.xAxisSpan],
+      // Plotly takes a log axis's range, and positions on it, in decades.
+      range:
+        input.xAxisSpan == null
+          ? [0, maxK]
+          : input.xAxisLog === true
+            ? input.xAxisSpan.map((value) => Math.log10(value))
+            : [...input.xAxisSpan],
+      ...(input.xAxisLog === true
+        ? { type: "log" as const, exponentformat: "power" as const }
+        : {}),
       showgrid: false,
       zeroline: false,
       showline: true,
@@ -493,7 +509,13 @@ export function buildFigure(
       // A curve's label goes at its last point, a line's at the right edge.
       ...(line.curve === undefined
         ? { xref: "paper" as const, x: 1 }
-        : { xref: "x" as const, x: lastTemperature(line.curve) }),
+        : {
+            xref: "x" as const,
+            x:
+              input.xAxisLog === true
+                ? Math.log10(lastTemperature(line.curve))
+                : lastTemperature(line.curve),
+          }),
       yref: "y",
       y: line.value,
       xanchor: "right",

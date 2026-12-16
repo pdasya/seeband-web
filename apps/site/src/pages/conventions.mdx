@@ -929,6 +929,62 @@ line, labelled so, and a correct $L$ there can lie below it.
 Text exports give each value directly in W·Ω/K².
 SeeBand offers this chart in modes with resistivity.
 
+## Power factor, mobilities, Pisarenko and Jonker
+
+These charts add no physics: each is computed from curves and parameters the
+model already has. Each saves its numbers as CSV beside its image.
+
+**Power factor.** The model's $S^2\sigma$, in µW/(cm·K²). The points are $S^2/\rho$
+of the data at the ρ temperatures; where S was measured at other temperatures it is
+interpolated linearly onto them, never extrapolated. Modes with ρ.
+
+**Hall and drift mobility.** The chart shows $\mu_H = \sigma|R_H|$ of the
+whole sample and each band's drift mobility $\mu_{d,i} = \sigma_i/(e|n_i|)$; the
+points are $|R_H|/\rho$ of the data. With one band $\mu_H = r_H\mu_d$, with
+$1 \le r_H \le 3\pi/8$ for acoustic phonons. With two bands of opposite type,
+$\mu_H$ is the operational Hall mobility and falls well below both drift
+mobilities in the bipolar region. With acPhDis each band's $\mu_d$ splits by
+Matthiessen's rule into a phonon part $\mu_d(T+\Theta_i)/T$ and a disorder part
+$\mu_d(T+\Theta_i)/\Theta_i$, $\Theta_i = 300\ \mathrm{K}\cdot r_i$, drawn dotted;
+this holds exactly because both mechanisms give $\tau \propto \varepsilon^{-1/2}$.
+Modes with R_H, which sets the mass and so $n_i$.
+
+**Weighted mobility.** Each parabolic band's
+
+$$
+\mu_{w,i} = \frac{\sigma_{E0,i}}{8\pi e\,(2m_e k_BT)^{3/2}/(3h^3)},
+$$
+
+from its transport coefficient $\sigma_{E0,i}$ (Kang and Snyder 2017):
+$A\,(N_i/N_1)(b_i/M_i)\,f_i(T)$, with $f_i = 1$ for acPh and $T/(T+\Theta_i)$ for
+acPhDis, and $F\,T\,(N_i/N_1)(G_i/M_i)$ for dis. The grey curve is Snyder's estimate
+(eq 1 of [Snyder et al. 2020](https://doi.org/10.1002/adma.202001537)) from the
+model's own S and ρ, and the points the same estimate from the data. Eq 1 assumes
+one parabolic band with acoustic phonons; for that model it agrees with $\mu_w$
+within a few per cent up to $\eta \approx 20$. With two bands it is a single-band
+reading of both together. A Kane band has no parabolic $\sigma_{E0}$, so SKB and
+the Kane band of Kane + parabolic have no $\mu_w$. Modes with ρ.
+
+Both mobility charts take acoustic phonons, alloy disorder or their mix only:
+ionized impurities have another energy exponent, so neither $\sigma_{E0}$ nor
+Matthiessen's split applies, and grain boundaries add a factor that is not a band's own.
+
+**Pisarenko and Jonker.** S against the Hall density $n_H = 1/(e|R_H|)$
+(Pisarenko, modes with R*H) or against σ on a log axis (Jonker, modes with ρ) at one
+temperature, 300 K unless set in the chart. Bands, masses and scattering stay at the
+current values and only the doping changes: $E_F$ is swept from 40 $k_BT$ below the
+lowest band edge to 40 $k_BT$ above the highest, or, for explicit DPB with a fixed
+density, the net density from $10^{21}$ to $10^{28}$ m⁻³ of either sign. Where
+$R_H$ has the other sign than at the current doping, $n_H$ is left out, as a
+Pisarenko plot is for one carrier type; near the bipolar crossover $n_H$ folds back
+as $R_H \to 0$. With a valence and a conduction band, Jonker's S runs through zero into
+the other sign. The grey curve is a
+single parabolic band with $\tau \propto \varepsilon^{-1/2}$ and the
+density-of-states mass $N^{2/3}|m|$ of the first band whose carriers have the
+sample's sign of S, with that band's own $\sigma*{E0}$ on the Jonker chart. The
+point is the sample's data at that temperature, interpolated linearly between its two
+nearest measurements.
+
 ## Which data fit which parameters
 
 | Fit mode      | SPB                                                  | Legacy DPB                                                        |

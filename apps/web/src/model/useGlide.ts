@@ -161,6 +161,9 @@ export function useGlidingCurves(
     derived.carrier_concentration_by_band,
     moving,
   );
+  const powerFactor = useGlidingCalc(derived.power_factor, moving);
+  const hallMobility = useGlidingCalc(derived.hall_mobility, moving);
+  const weightedMobility = useGlidingCalc(derived.weighted_mobility, moving);
   return {
     ...live,
     measured,
@@ -171,6 +174,9 @@ export function useGlidingCurves(
       thermal_conductivity: thermal,
       lorenz_number: lorenz,
       carrier_concentration_by_band: carriers,
+      power_factor: powerFactor,
+      hall_mobility: hallMobility,
+      weighted_mobility: weightedMobility,
     },
   };
 }

@@ -4,6 +4,7 @@ import { issueReason, issueTemperatures } from "@/model/calcIssues";
 import type {
   BandDiagramResponse,
   CalcResponse,
+  DopingSweepResponse,
   ModelsResponse,
 } from "@/api/client";
 import type {
@@ -27,14 +28,44 @@ export const CHART_TABS: readonly ChartTab[] = [
   "conductivity",
   "resistivity",
   "hall",
+  "power_factor",
   "chemical_potential",
   "thermal_conductivity",
   "bipolar_thermal_conductivity",
   "lorenz_number",
   "bands",
   "carrier_concentration",
+  "hall_mobility",
+  "weighted_mobility",
+  "pisarenko",
+  "jonker",
   "band_diagram",
 ];
+
+/** The tabs that draw S against the doping at one temperature, from one sweep. */
+export const SWEEP_TABS: readonly ChartTab[] = ["pisarenko", "jonker"];
+
+/** The tabs whose points pair measured quantities, which come with the measured curves. */
+export const PAIRED_POINT_TABS: readonly ChartTab[] = [
+  "power_factor",
+  "hall_mobility",
+  "weighted_mobility",
+];
+
+/** The scattering laws the mobilities are defined for, as the core takes them. */
+const MOBILITY_SCATTERING: readonly string[] = ["acPh", "dis", "acPhDis"];
+
+/** Whether a kind of curve is drawn with this scattering law: mobilities take only some. */
+export function kindTakesScattering(
+  kind: DerivedKind | null,
+  scattering: string | null | undefined,
+): boolean {
+  return (
+    (kind !== "hall_mobility" && kind !== "weighted_mobility") ||
+    scattering == null ||
+    MOBILITY_SCATTERING.includes(scattering)
+  );
+}
 
 /** What each tab with measurements draws, from the core's units to those of its axis. */
 const QUANTITY_TABS: Record<
@@ -71,12 +102,17 @@ const Y_LIMITS: Record<Quantity | "conductivity", YLimit> = {
  * - |n|: up to 10²⁷ cm⁻³, past a metal's 10²³ with the heaviest mass the bounds allow; no lower end,
  *   as a minority band can lie decades below 10⁸ (the log axis keeps 7 decades below its top).
  * - μ and E(k): ±15 eV, past the widest exploration bounds of E_F and the band offsets.
+ * - S²σ: 0–10⁴ µW/(cm·K²), about 50 times the largest power factors reported (~200 µW/(cm·K²)).
+ * - μ_H, μ_d and μ_w: up to 10⁶ cm²/(V·s), past the largest bulk mobilities measured (pure Ge
+ *   and GaAs at low temperature); no lower end, as on the log axis of |n|.
  * A curve wholly beyond its span says so on its chart.
  */
 const DERIVED_LIMITS = {
   thermal: { min: 0, max: 1e4 },
   lorenz: { min: 0, max: 5 },
   carriers: { min: 0, max: 1e27 },
+  powerFactor: { min: 0, max: 1e4 },
+  mobility: { min: 0, max: 1e6 },
 } as const satisfies Record<string, YLimit>;
 const ENERGY_LIMIT_EV = 15;
 // eV per kelvin, the Boltzmann constant, to put the energy limit in the chart's unit.
@@ -135,6 +171,12 @@ const THERMAL_BIPOLAR = "thermal_conductivity_bipolar_w_per_m_k";
 const CARRIERS_BAND_1 = "carrier_concentration_band_1_per_cm3";
 const CARRIERS_BAND_2 = "carrier_concentration_band_2_per_cm3";
 const CARRIERS_BAND_3 = "carrier_concentration_band_3_per_cm3";
+const POWER_FACTOR = "power_factor_w_per_m_k2";
+const HALL_MOBILITY = "hall_mobility_cm2_per_v_s";
+const SNYDER_MOBILITY = "weighted_mobility_snyder_cm2_per_v_s";
+const BAND_CURVE_COLORS = ["orange", "teal", "purple"] as const;
+// µW/(cm·K²) per W/(m·K²).
+const POWER_FACTOR_FACTOR = 1e4;
 
 type CurveKind = FitModeDescription["curves"][number]["kind"];
 
@@ -146,6 +188,9 @@ export const DERIVED_KINDS_ASKED = [
   "thermal_conductivity",
   "carrier_concentration_by_band",
   "lorenz_number",
+  "power_factor",
+  "hall_mobility",
+  "weighted_mobility",
 ] as const;
 export type DerivedKind = (typeof DERIVED_KINDS_ASKED)[number];
 
@@ -159,6 +204,9 @@ const DERIVED_KINDS: Partial<Record<ChartTab, DerivedKind>> = {
   bipolar_thermal_conductivity: "thermal_conductivity",
   carrier_concentration: "carrier_concentration_by_band",
   lorenz_number: "lorenz_number",
+  power_factor: "power_factor",
+  hall_mobility: "hall_mobility",
+  weighted_mobility: "weighted_mobility",
 };
 
 function availabilityOf(mode: FitModeDescription, kind: CurveKind) {
@@ -189,7 +237,7 @@ export function drawsMeasuredCurves(
     return derivedKind(tab, mode) !== null;
   }
   // Its points come with the measured curves, from the ρ data.
-  if (tab === "conductivity") {
+  if (tab === "conductivity" || PAIRED_POINT_TABS.includes(tab)) {
     return (
       derivedKind(tab, mode) !== null &&
       data.resistivity !== undefined &&
@@ -303,6 +351,8 @@ export interface ChartTabView {
     title: string;
     scale: boolean;
     span: readonly [number, number] | null;
+    /** A logarithmic x axis, for densities and conductivities that span decades. */
+    log?: boolean;
   };
 }
 
@@ -334,6 +384,10 @@ type ViewState = Pick<SessionState, "data" | "interpolation"> & {
   /** The edges of three bands relative to band 1, in K, for the lines on μ. */
   bandEdgesK?: readonly number[];
   energy: EnergyDisplay;
+  /** The scattering law chosen, for the charts that take only some. */
+  scattering?: string | null | undefined;
+  /** The temperature of the Pisarenko and Jonker charts, in K. */
+  sweepTemperatureK?: number;
 };
 
 function energies(
@@ -1041,6 +1095,319 @@ function bandDiagramView(
   };
 }
 
+/** Points the server made from the measurements with the measured curves, at the ρ in use. */
+function pairedPoints(
+  measured: CalcResponse | null,
+  name: string,
+  factor: number,
+  label: string,
+  state: ViewState,
+): ChartMeasurements | null {
+  const answer = measured?.measured_points?.[name];
+  if (answer === undefined) return null;
+  if (pointsSource(answer.temperature_k, state) === null) return null;
+  return {
+    label,
+    temperatureK: answer.temperature_k,
+    values: scaled(answer.values, factor),
+  };
+}
+
+/** Each band's curve of a derived answer, in the colours of the other charts of bands. */
+function bandCurves(
+  result: CalcResponse | null,
+  nameOf: (band: number) => string,
+  labelOf: (band: string) => string,
+  bandsOf: readonly CompositionBand[] | undefined,
+  style: Pick<ChartCurve, "dashed" | "dotted">,
+): ChartCurve[] {
+  const defaults = [text.band1, text.band2, text.band3];
+  return BAND_CURVE_COLORS.flatMap((color, index) =>
+    curveOf(
+      result,
+      nameOf(index + 1),
+      1,
+      labelOf(bandName(bandsOf, index + 1, defaults[index] ?? "")),
+      { color, ...style },
+    ),
+  );
+}
+
+function mobilityScatteringEmpty(state: ViewState): EmptyState | null {
+  return state.scattering != null &&
+    !MOBILITY_SCATTERING.includes(state.scattering)
+    ? text.mobilityScattering
+    : null;
+}
+
+function powerFactorView(
+  mode: FitModeDescription | undefined,
+  state: ViewState,
+  measured: CalcResponse | null,
+  derived: CalcResponse | null,
+): ChartTabView {
+  const view = derivedView("power_factor", mode, derived, {
+    curves: (result) =>
+      curveOf(result, POWER_FACTOR, POWER_FACTOR_FACTOR, text.model, {
+        color: "blue",
+      }),
+    yAxisTitle: text.axes.powerFactor,
+    yLimit: DERIVED_LIMITS.powerFactor,
+    description: text.powerFactorDescription,
+    note: text.powerFactorNote,
+  });
+  return view.empty !== null
+    ? view
+    : {
+        ...view,
+        measurements: pairedPoints(
+          measured,
+          POWER_FACTOR,
+          POWER_FACTOR_FACTOR,
+          text.powerFactorPoints,
+          state,
+        ),
+      };
+}
+
+function hallMobilityView(
+  mode: FitModeDescription | undefined,
+  state: ViewState,
+  measured: CalcResponse | null,
+  derived: CalcResponse | null,
+): ChartTabView {
+  const mixed = state.scattering === "acPhDis";
+  const view = derivedView("hall_mobility", mode, derived, {
+    curves: (result) => [
+      ...curveOf(result, HALL_MOBILITY, 1, text.hallMobilityModel, {
+        color: "blue",
+      }),
+      ...bandCurves(
+        result,
+        (band) => `drift_mobility_band_${String(band)}_cm2_per_v_s`,
+        text.driftMobility,
+        state.bands,
+        { dashed: true },
+      ),
+      ...bandCurves(
+        result,
+        (band) => `phonon_mobility_band_${String(band)}_cm2_per_v_s`,
+        text.phononMobility,
+        state.bands,
+        { dotted: true },
+      ),
+      ...bandCurves(
+        result,
+        (band) => `disorder_mobility_band_${String(band)}_cm2_per_v_s`,
+        text.disorderMobility,
+        state.bands,
+        { dotted: true },
+      ),
+    ],
+    yAxisLog: true,
+    yAxisTitle: text.axes.mobility,
+    yLimit: DERIVED_LIMITS.mobility,
+    description: text.hallMobilityDescription,
+    note: mixed ? text.hallMobilityMixedNote : text.hallMobilityNote,
+  });
+  const scattering = mobilityScatteringEmpty(state);
+  if (view.empty === null && scattering !== null) {
+    return { ...view, curves: [], note: null, empty: scattering };
+  }
+  return view.empty !== null
+    ? view
+    : {
+        ...view,
+        measurements: pairedPoints(
+          measured,
+          HALL_MOBILITY,
+          1,
+          text.hallMobilityPoints,
+          state,
+        ),
+      };
+}
+
+function weightedMobilityView(
+  mode: FitModeDescription | undefined,
+  state: ViewState,
+  measured: CalcResponse | null,
+  derived: CalcResponse | null,
+): ChartTabView {
+  const view = derivedView("weighted_mobility", mode, derived, {
+    curves: (result) =>
+      bandCurves(
+        result,
+        (band) => `weighted_mobility_band_${String(band)}_cm2_per_v_s`,
+        (band) => band,
+        state.bands,
+        { dashed: true },
+      ),
+    referenceLines: (result) =>
+      referenceOf(result, SNYDER_MOBILITY, 1, text.weightedMobilitySnyder),
+    yAxisLog: true,
+    yAxisTitle: text.axes.weightedMobility,
+    yLimit: DERIVED_LIMITS.mobility,
+    description: text.weightedMobilityDescription,
+    note: text.weightedMobilityNote,
+  });
+  const scattering = mobilityScatteringEmpty(state);
+  if (view.empty === null && scattering !== null) {
+    return {
+      ...view,
+      curves: [],
+      referenceLines: [],
+      note: null,
+      empty: scattering,
+    };
+  }
+  return view.empty !== null
+    ? view
+    : {
+        ...view,
+        measurements: pairedPoints(
+          measured,
+          SNYDER_MOBILITY,
+          1,
+          text.weightedMobilityPoints,
+          state,
+        ),
+      };
+}
+
+/** The finite, positive pairs of two series, in their order, for a log x axis. */
+function pairs(
+  x: readonly (number | null)[] | undefined,
+  y: readonly (number | null)[] | undefined,
+  yFactor: number,
+): { x: number[]; y: (number | null)[] } {
+  const xs: number[] = [];
+  const ys: (number | null)[] = [];
+  (x ?? []).forEach((value, index) => {
+    const other = y?.[index];
+    if (
+      value !== null &&
+      Number.isFinite(value) &&
+      value > 0 &&
+      other !== null &&
+      other !== undefined &&
+      Number.isFinite(other)
+    ) {
+      xs.push(value);
+      ys.push(other * yFactor);
+    }
+  });
+  return { x: xs, y: ys };
+}
+
+/** Pisarenko (x = n_H) or Jonker (x = σ): S against the doping at one temperature. */
+function sweepView(
+  tab: "pisarenko" | "jonker",
+  mode: FitModeDescription | undefined,
+  state: ViewState,
+  sweep: DopingSweepResponse | null,
+): ChartTabView {
+  const pisarenko = tab === "pisarenko";
+  const temperatureK = state.sweepTemperatureK ?? 300;
+  const shownT = String(temperatureK);
+  const xName = pisarenko
+    ? "hall_concentration_per_cm3"
+    : "electrical_conductivity_s_per_m";
+  const base = {
+    yAxisTitle: text.axes.seebeck,
+    description: pisarenko
+      ? text.pisarenkoDescription(shownT)
+      : text.jonkerDescription(shownT),
+    yLimit: Y_LIMITS.seebeck,
+  };
+  const needed = pisarenko ? "hall" : "resistivity";
+  if (mode === undefined) {
+    return { ...NO_CHART, ...base, empty: text.modelLoading };
+  }
+  if (!mode.quantities.includes(needed)) {
+    const known: Record<string, EmptyState | undefined> = text.unavailable;
+    return {
+      ...NO_CHART,
+      ...base,
+      empty:
+        known[pisarenko ? "needs_hall" : "needs_resistivity"] ??
+        text.notInThisMode,
+    };
+  }
+  const { factor } = QUANTITY_TABS.seebeck;
+  const model = pairs(
+    sweep?.curves[xName],
+    sweep?.curves.seebeck_v_per_k,
+    factor,
+  );
+  const spbX = pisarenko
+    ? sweep?.spb.spb_hall_concentration_per_cm3
+    : sweep?.spb.spb_electrical_conductivity_s_per_m;
+  const spbAll = pairs(spbX, sweep?.spb.spb_seebeck_v_per_k, factor);
+  // The SPB curve over the span of the model's only, so that it does not stretch the axes.
+  const low = Math.min(...model.x);
+  const high = Math.max(...model.x);
+  const spb = { x: [] as number[], y: [] as (number | null)[] };
+  spbAll.x.forEach((value, index) => {
+    if (value >= low && value <= high) {
+      spb.x.push(value);
+      spb.y.push(spbAll.y[index] ?? null);
+    }
+  });
+  const point = sweep?.point;
+  const pointX = pisarenko
+    ? point?.hall_concentration_per_cm3
+    : point?.electrical_conductivity_s_per_m;
+  const pointS = point?.seebeck_v_per_k;
+  const measurements =
+    pointX != null && pointS != null && pointX > 0
+      ? {
+          label: text.sweepPoint(shownT),
+          temperatureK: [pointX],
+          values: [pointS * factor],
+        }
+      : null;
+  const xs = [...model.x, ...(measurements?.temperatureK ?? [])];
+  const span: readonly [number, number] | null =
+    xs.length === 0 ? null : [Math.min(...xs) / 1.5, Math.max(...xs) * 1.5];
+  const lastSpb = spb.y.at(-1);
+  return {
+    ...NO_CHART,
+    ...base,
+    empty: null,
+    curves:
+      model.x.length === 0
+        ? []
+        : [
+            {
+              id: `${tab}_seebeck_v_per_k`,
+              label: text.sweepModel,
+              temperatureK: model.x,
+              values: model.y,
+              color: "blue",
+            },
+          ],
+    referenceLines:
+      spb.x.length === 0 || lastSpb == null
+        ? []
+        : [
+            {
+              value: lastSpb,
+              label: text.sweepSpb,
+              curve: { temperatureK: spb.x, values: spb.y },
+            },
+          ],
+    measurements,
+    xAxis: {
+      title: pisarenko ? text.axes.hallDensity : text.axes.conductivityLog,
+      scale: true,
+      span,
+      log: true,
+    },
+    note: pisarenko ? text.pisarenkoNote : text.jonkerNote,
+  };
+}
+
 function baseChartTabView(
   tab: ChartTab,
   mode: FitModeDescription | undefined,
@@ -1048,8 +1415,18 @@ function baseChartTabView(
   measured: CalcResponse | null,
   derived: CalcResponse | null,
   diagram: BandDiagramResponse | null = null,
+  sweep: DopingSweepResponse | null = null,
 ): ChartTabView {
   switch (tab) {
+    case "power_factor":
+      return powerFactorView(mode, state, measured, derived);
+    case "hall_mobility":
+      return hallMobilityView(mode, state, measured, derived);
+    case "weighted_mobility":
+      return weightedMobilityView(mode, state, measured, derived);
+    case "pisarenko":
+    case "jonker":
+      return sweepView(tab, mode, state, sweep);
     case "band_diagram":
       return bandDiagramView(
         mode,
@@ -1101,11 +1478,19 @@ function outsideFitRange(
 
 /** Availability follows the same selected curves on every chart consumer. */
 export function chartTabView(
-  ...[tab, mode, state, measured, derived, diagram]: Parameters<
+  ...[tab, mode, state, measured, derived, diagram, sweep]: Parameters<
     typeof baseChartTabView
   >
 ): ChartTabView {
-  const view = baseChartTabView(tab, mode, state, measured, derived, diagram);
+  const view = baseChartTabView(
+    tab,
+    mode,
+    state,
+    measured,
+    derived,
+    diagram,
+    sweep,
+  );
   if (view.empty !== null) return view;
   const notes = [
     ...(beyondSpan(view) ? [text.beyondSpan] : []),

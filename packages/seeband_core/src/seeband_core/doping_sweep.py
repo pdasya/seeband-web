@@ -73,7 +73,15 @@ def _at(request: CurveRequest, temperature_k: float, value: float, density: bool
         assert request.explicit_bands is not None
         bands = dataclasses.replace(request.explicit_bands, net_electron_density_per_m3=value)
         return dataclasses.replace(single, explicit_bands=bands)
-    return dataclasses.replace(single, parameters={**request.parameters, "fermi_energy": value})
+    changed = dataclasses.replace(single, parameters={**request.parameters, "fermi_energy": value})
+    explicit = request.explicit_bands
+    if explicit is not None and explicit.carrier_type is not None:
+        # The carrier type only checks that E_F gives an excess of its sign; the sweep crosses to
+        # the other sign on purpose, so it leaves the check out. No value changes.
+        changed = dataclasses.replace(
+            changed, explicit_bands=dataclasses.replace(explicit, carrier_type=None)
+        )
+    return changed
 
 
 def _measured_at(calc: CurveFunction, request: CurveRequest) -> Mapping[str, float]:
