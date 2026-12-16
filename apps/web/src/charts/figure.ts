@@ -34,6 +34,9 @@ export interface ReferenceLine {
   label: string;
   /** Puts the label under the line, so it stays clear of curves that lie on it. */
   labelBelow?: boolean;
+  /** For a curve: its label at its first point, with `value` its height there, where it is clear
+   * of a curve that it meets at its last. */
+  labelAtStart?: boolean;
   /** A reference that changes with temperature, drawn in the same style as a line. */
   curve?: {
     temperatureK: readonly number[];
@@ -334,6 +337,13 @@ function isInside(temperatureK: number, fitRange: ChartFitRange | null) {
 }
 
 /** The temperature of a reference curve's last finite value, where its label goes. */
+function firstTemperature(curve: NonNullable<ReferenceLine["curve"]>): number {
+  const point = curve.values.findIndex(
+    (value) => value !== null && Number.isFinite(value),
+  );
+  return curve.temperatureK[Math.max(point, 0)] ?? 0;
+}
+
 function lastTemperature(curve: NonNullable<ReferenceLine["curve"]>): number {
   for (let point = curve.values.length - 1; point >= 0; point -= 1) {
     const value = curve.values[point];
@@ -506,19 +516,25 @@ export function buildFigure(
         })),
     ],
     annotations: input.referenceLines.map((line) => ({
-      // A curve's label goes at its last point, a line's at the right edge.
+      // A curve's label goes at its last point (or its first), a line's at the right edge.
       ...(line.curve === undefined
         ? { xref: "paper" as const, x: 1 }
         : {
             xref: "x" as const,
-            x:
-              input.xAxisLog === true
-                ? Math.log10(lastTemperature(line.curve))
+            x: ((at: number) =>
+              input.xAxisLog === true ? Math.log10(at) : at)(
+              line.labelAtStart === true
+                ? firstTemperature(line.curve)
                 : lastTemperature(line.curve),
+            ),
           }),
       yref: "y",
-      y: line.value,
-      xanchor: "right",
+      // Plotly places on a log axis in decades.
+      y:
+        input.yAxisLog === true && line.value > 0
+          ? Math.log10(line.value)
+          : line.value,
+      xanchor: line.labelAtStart === true ? "left" : "right",
       yanchor: line.labelBelow === true ? "top" : "bottom",
       showarrow: false,
       text: plotlySubscripts(line.label),

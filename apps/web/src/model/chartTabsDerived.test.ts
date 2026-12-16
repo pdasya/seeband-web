@@ -261,3 +261,35 @@ test("a sweep at another temperature is another answer", async () => {
     dopingSweepScope({ ...request, temperature_k: 500 }),
   );
 });
+
+describe("what the charts say about their own reach", () => {
+  test("Snyder's model curve is cut where it falls far below the rest, and labelled there", () => {
+    const view = chartTabView(
+      "weighted_mobility",
+      mode("spb_s_rho"),
+      { ...STATE, scattering: "acPh" },
+      null,
+      answer({
+        weighted_mobility_band_1_cm2_per_v_s: [300, 100],
+        weighted_mobility_snyder_cm2_per_v_s: [250, 1],
+      }),
+    );
+    expect(view.referenceLines[0]?.curve?.values).toEqual([250, null]);
+    expect(view.referenceLines[0]?.value).toBe(250);
+  });
+
+  test("a sweep outside the fit range, or past the data, says so", () => {
+    const outside = chartTabView(
+      "jonker",
+      mode("dpb_s_rho"),
+      { ...WITH_RHO, fitRange: { minK: 50, maxK: 250 } },
+      null,
+      null,
+      null,
+      { ...SWEEP, point: null },
+    );
+    expect(outside.note).toContain("outside the fit range");
+    expect(outside.note).toContain("do not reach 300 K");
+    expect(outside.referenceLines[0]?.labelAtStart).toBe(true);
+  });
+});

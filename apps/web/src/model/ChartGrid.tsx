@@ -107,6 +107,7 @@ function SweepTemperatureField({ temperatureK }: { temperatureK: number }) {
   const setTemperature = useSessionStore((state) => state.setSweepTemperature);
   const [draft, setDraft] = useState(formatNumber(temperatureK));
   const [invalid, setInvalid] = useState(false);
+  const errorId = useId();
   const commit = () => {
     const value = parseNumber(draft);
     if (value === null || value <= 0 || value > SWEEP_MAX_K) {
@@ -125,6 +126,7 @@ function SweepTemperatureField({ temperatureK }: { temperatureK: number }) {
         autoComplete="off"
         aria-label={text.sweepTemperatureLabel}
         aria-invalid={invalid}
+        aria-describedby={errorId}
         title={invalid ? text.sweepTemperatureInvalid : undefined}
         value={draft}
         onChange={(event) => {
@@ -134,9 +136,18 @@ function SweepTemperatureField({ temperatureK }: { temperatureK: number }) {
         onBlur={commit}
         onKeyDown={(event) => {
           if (event.key === "Enter") commit();
+          if (event.key === "Escape") {
+            setDraft(formatNumber(temperatureK));
+            setInvalid(false);
+          }
         }}
       />
       <span aria-hidden="true">{text.sweepTemperatureUnit}</span>
+      {/* Always there, so that a screen reader hears the reason when it comes; the chart keeps
+          its temperature meanwhile. */}
+      <span id={errorId} role="status" className="sr-only">
+        {invalid ? text.sweepTemperatureInvalid : ""}
+      </span>
     </label>
   );
 }
@@ -173,6 +184,16 @@ function SaveDataButton({
       </TooltipTrigger>
       <TooltipContent>{text.saveDataHint}</TooltipContent>
     </Tooltip>
+  );
+}
+
+/** Whether a chart draws any number, so that its CSV is not a header alone. */
+function hasNumbers(view: ChartTabView): boolean {
+  return [
+    ...view.curves,
+    ...(view.measurements ? [view.measurements] : []),
+  ].some(({ values }) =>
+    values.some((value) => value !== null && Number.isFinite(value)),
   );
 }
 
@@ -390,7 +411,7 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
               temperatureK={sweepTemperatureK}
             />
           )}
-          {view.empty === null && savesData(tab) && (
+          {view.empty === null && savesData(tab) && hasNumbers(view) && (
             <SaveDataButton
               view={view}
               name={text.tabs[tab]}

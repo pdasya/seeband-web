@@ -842,12 +842,15 @@ export const STRINGS = {
     weightedMobilityNote:
       "Snyder et al. 2020, for one band: minority carriers that lower |S| pull it far below μ_w, to 0 where S changes sign. Not for Kane bands.",
     sweepTemperature: "T",
-    sweepTemperatureLabel: "Temperature of the chart, K",
+    sweepTemperatureLabel: "T, temperature of the chart, K",
     sweepTemperatureUnit: "K",
     sweepTemperatureInvalid: "Enter a temperature above 0 and up to 5000 K.",
     sweepModel: "Model, doping varied",
     sweepSpb: (band: number) => `SPB, DOS mass of band ${String(band)}`,
     sweepPoint: (temperature: string) => `Data at ${temperature} K`,
+    sweepOutsideFit: "This temperature is outside the fit range.",
+    sweepNoPoint: (temperature: string) =>
+      `The data do not reach ${temperature} K, so no point is drawn.`,
     pisarenkoDescription: (temperature: string) =>
       `Chart of S against the Hall density n_H at ${temperature} K, with only the doping changed`,
     pisarenkoNote:

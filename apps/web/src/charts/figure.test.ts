@@ -704,3 +704,41 @@ test("a log y axis takes in the measured points too", () => {
   ).layout.yaxis?.range as [number, number];
   expect(low).toBeLessThan(0);
 });
+
+test("a reference curve can take its label at its first point", () => {
+  const { layout } = buildFigure(
+    {
+      ...INPUT,
+      referenceLines: [
+        {
+          value: 200,
+          label: "SPB",
+          labelAtStart: true,
+          curve: { temperatureK: [1e19, 1e20], values: [200, 100] },
+        },
+      ],
+      xAxisLog: true,
+    },
+    THEME,
+  );
+  expect(layout.annotations?.[0]?.x).toBeCloseTo(19, 9);
+  expect(layout.annotations?.[0]?.xanchor).toBe("left");
+});
+
+test("a reference label on a log y axis is placed in decades", () => {
+  const { layout } = buildFigure(
+    {
+      ...INPUT,
+      yAxisLog: true,
+      referenceLines: [
+        {
+          value: 100,
+          label: "Snyder",
+          curve: { temperatureK: [100, 200], values: [1000, 100] },
+        },
+      ],
+    },
+    THEME,
+  );
+  expect(layout.annotations?.[0]?.y).toBeCloseTo(2, 9);
+});

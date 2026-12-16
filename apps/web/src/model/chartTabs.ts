@@ -1270,18 +1270,47 @@ function weightedMobilityView(
       empty: scattering,
     };
   }
-  return view.empty !== null
-    ? view
-    : {
-        ...view,
-        measurements: pairedPoints(
-          measured,
-          SNYDER_MOBILITY,
-          1,
-          text.weightedMobilityPoints,
-          state,
-        ),
-      };
+  if (view.empty !== null) return view;
+  const measurements = pairedPoints(
+    measured,
+    SNYDER_MOBILITY,
+    1,
+    text.weightedMobilityPoints,
+    state,
+  );
+  return {
+    ...view,
+    measurements,
+    referenceLines: view.referenceLines.map((line) =>
+      clippedBelow(line, [
+        ...view.curves,
+        ...(measurements ? [measurements] : []),
+      ]),
+    ),
+  };
+}
+
+/**
+ * A reference curve cut where it falls below everything else on a log axis, so that it
+ * does not stretch the axis and its label, at its last point, stays beside it. For drawing only.
+ */
+function clippedBelow(
+  line: ReferenceLine,
+  others: readonly { values: readonly (number | null)[] }[],
+): ReferenceLine {
+  const shown = others
+    .flatMap(({ values }) => values)
+    .filter((value): value is number => value !== null && value > 0);
+  if (line.curve === undefined || shown.length === 0) return line;
+  // Within the padding the log axis keeps below its lowest value, so that the label shows.
+  const floor = Math.min(...shown) / 1.5;
+  const values = line.curve.values.map((value) =>
+    value !== null && value >= floor ? value : null,
+  );
+  const last = values.findLast((value) => value !== null);
+  return last == null
+    ? line
+    : { ...line, value: last, curve: { ...line.curve, values } };
 }
 
 /** The finite, positive pairs of two series, in their order, for a log x axis. */
@@ -1380,7 +1409,17 @@ function sweepView(
   const xs = [...model.x, ...(measurements?.temperatureK ?? [])];
   const span: readonly [number, number] | null =
     xs.length === 0 ? null : [Math.min(...xs) / 1.5, Math.max(...xs) * 1.5];
-  const lastSpb = spb.y.at(-1);
+  // The label at the low-doping end, where the SPB curve is clear of the model's.
+  const firstSpb = spb.y[0];
+  const outsideFit =
+    state.fitRange != null &&
+    (temperatureK < state.fitRange.minK || temperatureK > state.fitRange.maxK);
+  const noPoint = measurements === null && Object.keys(state.data).length > 0;
+  const note = [
+    pisarenko ? text.pisarenkoNote : text.jonkerNote,
+    ...(outsideFit ? [text.sweepOutsideFit] : []),
+    ...(noPoint && sweep !== null ? [text.sweepNoPoint(shownT)] : []),
+  ].join(" ");
   return {
     ...NO_CHART,
     ...base,
@@ -1398,11 +1437,12 @@ function sweepView(
             },
           ],
     referenceLines:
-      spb.x.length === 0 || lastSpb == null
+      spb.x.length === 0 || firstSpb == null
         ? []
         : [
             {
-              value: lastSpb,
+              value: firstSpb,
+              labelAtStart: true,
               label: text.sweepSpb(sweep?.spb_band ?? 1),
               curve: { temperatureK: spb.x, values: spb.y },
             },
@@ -1414,7 +1454,7 @@ function sweepView(
       span,
       log: true,
     },
-    note: pisarenko ? text.pisarenkoNote : text.jonkerNote,
+    note,
   };
 }
 
