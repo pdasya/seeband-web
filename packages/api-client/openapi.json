@@ -21213,7 +21213,21 @@
           "hall_sign_conflict"
         ],
         "title": "StartResponse",
-        "description": "Start values in core units, by the parameter names of the fit mode, every parameter of the\nstart included. `source` says which candidate has the lowest χ² on the points in the fit range,\nwith the engine's default errors: `given` the start sent, `carrier_type` that start with its\nbands set for the carrier type, `prefit` a short fit on a few points of each quantity.\n`carrier_type` is the one used, None where neither S nor the request gives one, and\n`carrier_type_from_s` says whether S gave it. `chi2` and `chi2_given` are the χ² of the answer\nand of the start sent, None where it has no curve. `hall_sign_conflict` says that R_H (of the\nmode, or `hall_check`) has the other sign than the carrier type S gives, in its coolest lobe,\nwhere the bands are all of one type: they cannot fit that, and often the file holds |R_H| or\nanother sign convention. Bands of both types can give S and R_H opposite signs, so it is\nnever set for them, nor for a carrier type the user chose. The data stay as sent."
+        "description": "Start values in core units, by the parameter names of the fit mode, every parameter of the\nstart included. `source` says which candidate has the lowest χ² on the points in the fit range,\nwith the engine's default errors: `given` the start sent, `carrier_type` that start with its\nbands set for the carrier type, `prefit` a short fit on a few points of each quantity.\n`carrier_type` is the one used, None where neither S nor the request gives one, and\n`carrier_type_from_s` says whether S gave it. `chi2` and `chi2_given` are the χ² of the answer\nand of the start sent, None where it has no curve. `hall_sign_conflict` says that R_H (of the\nmode, or `hall_check`) has the other sign than the carrier type S gives, in its coolest lobe,\nwhere the bands are all of one type: they cannot fit that, and often the file holds |R_H| or\nanother sign convention. Bands of both types can give S and R_H opposite signs, so it is\nnever set for them, nor for a carrier type the user chose. The data stay as sent.",
+        "examples": [
+          {
+            "carrier_type": "p",
+            "carrier_type_from_s": true,
+            "chi2": 3.2,
+            "chi2_given": 2900.0,
+            "hall_sign_conflict": false,
+            "source": "prefit",
+            "values": {
+              "band_mass": -1.01,
+              "fermi_energy": -420.0
+            }
+          }
+        ]
       },
       "StatedErrorChi2": {
         "properties": {

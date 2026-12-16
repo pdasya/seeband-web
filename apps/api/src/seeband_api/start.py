@@ -8,7 +8,7 @@ start it was sent (`seeband_core.smart_start`).
 
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from seeband_core.interpolation import in_fit_range
 from seeband_core.model_interface import CarrierType
 
@@ -46,6 +46,22 @@ class StartResponse(BaseModel):
     where the bands are all of one type: they cannot fit that, and often the file holds |R_H| or
     another sign convention. Bands of both types can give S and R_H opposite signs, so it is
     never set for them, nor for a carrier type the user chose. The data stay as sent."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "values": {"band_mass": -1.01, "fermi_energy": -420.0},
+                    "source": "prefit",
+                    "carrier_type": "p",
+                    "carrier_type_from_s": True,
+                    "chi2": 3.2,
+                    "chi2_given": 2900.0,
+                    "hall_sign_conflict": False,
+                }
+            ]
+        }
+    )
 
     values: dict[str, float]
     source: Literal["prefit", "carrier_type", "given"]

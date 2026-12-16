@@ -2721,6 +2721,18 @@ export interface components {
          *     where the bands are all of one type: they cannot fit that, and often the file holds |R_H| or
          *     another sign convention. Bands of both types can give S and R_H opposite signs, so it is
          *     never set for them, nor for a carrier type the user chose. The data stay as sent.
+         * @example {
+         *       "carrier_type": "p",
+         *       "carrier_type_from_s": true,
+         *       "chi2": 3.2,
+         *       "chi2_given": 2900,
+         *       "hall_sign_conflict": false,
+         *       "source": "prefit",
+         *       "values": {
+         *         "band_mass": -1.01,
+         *         "fermi_energy": -420
+         *       }
+         *     }
          */
         StartResponse: {
             /** Values */
