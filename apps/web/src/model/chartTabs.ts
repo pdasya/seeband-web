@@ -1308,7 +1308,8 @@ function sweepView(
   sweep: DopingSweepResponse | null,
 ): ChartTabView {
   const pisarenko = tab === "pisarenko";
-  const temperatureK = state.sweepTemperatureK ?? 300;
+  // The answer's own temperature, so that a label never disagrees with the curve it names.
+  const temperatureK = sweep?.temperature_k ?? state.sweepTemperatureK ?? 300;
   const shownT = String(temperatureK);
   const xName = pisarenko
     ? "hall_concentration_per_cm3"
@@ -1393,7 +1394,7 @@ function sweepView(
         : [
             {
               value: lastSpb,
-              label: text.sweepSpb,
+              label: text.sweepSpb(sweep?.spb_band ?? 1),
               curve: { temperatureK: spb.x, values: spb.y },
             },
           ],

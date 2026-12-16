@@ -262,6 +262,7 @@ export function dopingSweepScope(request: DopingSweepRequest): string {
     request.fit_mode,
     request.scattering,
     "doping_sweep",
+    request.temperature_k,
     ...Object.values(explicitDpbInputsFromRequest(request)),
   ]);
 }

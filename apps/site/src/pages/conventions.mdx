@@ -942,12 +942,13 @@ interpolated linearly onto them, never extrapolated. Modes with ρ.
 whole sample and each band's drift mobility $\mu_{d,i} = \sigma_i/(e|n_i|)$; the
 points are $|R_H|/\rho$ of the data. With one band $\mu_H = r_H\mu_d$, with
 $1 \le r_H \le 3\pi/8$ for acoustic phonons. With two bands of opposite type,
-$\mu_H$ is the operational Hall mobility and falls well below both drift
-mobilities in the bipolar region. With acPhDis each band's $\mu_d$ splits by
+$\mu_H$ is the operational Hall mobility: in the bipolar region it can fall far
+below both drift mobilities, to zero where $R_H$ changes sign, and past that the
+minority band with the higher mobility sets it. With acPhDis each band's $\mu_d$ splits by
 Matthiessen's rule into a phonon part $\mu_d(T+\Theta_i)/T$ and a disorder part
 $\mu_d(T+\Theta_i)/\Theta_i$, $\Theta_i = 300\ \mathrm{K}\cdot r_i$, drawn dotted;
 this holds exactly because both mechanisms give $\tau \propto \varepsilon^{-1/2}$.
-Modes with R_H, which sets the mass and so $n_i$.
+Modes with $R_H$, which sets the mass and so $n_i$.
 
 **Weighted mobility.** Each parabolic band's
 
@@ -961,8 +962,9 @@ acPhDis, and $F\,T\,(N_i/N_1)(G_i/M_i)$ for dis. The grey curve is Snyder's esti
 (eq 1 of [Snyder et al. 2020](https://doi.org/10.1002/adma.202001537)) from the
 model's own S and ρ, and the points the same estimate from the data. Eq 1 assumes
 one parabolic band with acoustic phonons; for that model it agrees with $\mu_w$
-within a few per cent up to $\eta \approx 20$. With two bands it is a single-band
-reading of both together. A Kane band has no parabolic $\sigma_{E0}$, so SKB and
+within a few per cent up to $\eta \approx 20$. With two bands it reads both as one:
+minority carriers that lower $|S|$ make it fall far below every band's $\mu_w$, and it
+goes to zero where S changes sign, where it is no mobility at all. A Kane band has no parabolic $\sigma_{E0}$, so SKB and
 the Kane band of Kane + parabolic have no $\mu_w$. Modes with ρ.
 
 Both mobility charts take acoustic phonons, alloy disorder or their mix only:
@@ -970,18 +972,23 @@ ionized impurities have another energy exponent, so neither $\sigma_{E0}$ nor
 Matthiessen's split applies, and grain boundaries add a factor that is not a band's own.
 
 **Pisarenko and Jonker.** S against the Hall density $n_H = 1/(e|R_H|)$
-(Pisarenko, modes with R*H) or against σ on a log axis (Jonker, modes with ρ) at one
+(Pisarenko, modes with $R_H$) or against σ on a log axis (Jonker, modes with ρ) at one
 temperature, 300 K unless set in the chart. Bands, masses and scattering stay at the
-current values and only the doping changes: $E_F$ is swept from 40 $k_BT$ below the
-lowest band edge to 40 $k_BT$ above the highest, or, for explicit DPB with a fixed
-density, the net density from $10^{21}$ to $10^{28}$ m⁻³ of either sign. Where
-$R_H$ has the other sign than at the current doping, $n_H$ is left out, as a
-Pisarenko plot is for one carrier type; near the bipolar crossover $n_H$ folds back
-as $R_H \to 0$. With a valence and a conduction band, Jonker's S runs through zero into
+current values and only the doping changes. The 0 K density of a band goes as the
+depth of $E_F$ in it to the power 3/2, so $E_F$ is placed at depths from $10^{-3}$ to
+40 $k_BT$, evenly spaced on a log scale, on both sides of every band edge: a log grid in
+density, from far nondegenerate ($\eta \approx -11$) to degenerate. Depths inside a gap
+all give the intrinsic state, which is drawn once. For explicit DPB with a fixed density,
+the net density runs from $10^{21}$ to $10^{28}$ m⁻³, of both signs with a valence and
+a conduction band. Where $R_H$ has the other sign than at the current doping, $n_H$ is
+left out, as a Pisarenko plot is for one carrier type. Towards the bipolar crossover
+$R_H \to 0$ and $n_H$ rises again, folding back over the real branch with another S;
+those points are left out too, from the least $n_H$ on. With a valence and a conduction band, Jonker's S runs through zero into
 the other sign. The grey curve is a
 single parabolic band with $\tau \propto \varepsilon^{-1/2}$ and the
 density-of-states mass $N^{2/3}|m|$ of the first band whose carriers have the
-sample's sign of S, with that band's own $\sigma*{E0}$ on the Jonker chart. The
+sample's sign of S, named in its label, with that band's own $\sigma_{E0}$ on the
+Jonker chart. The
 point is the sample's data at that temperature, interpolated linearly between its two
 nearest measurements.
 

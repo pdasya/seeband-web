@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 from seeband_core import band_models
 from seeband_core.band_models import parabolic_band
+from seeband_core.derived_curves import DERIVED_KINDS
 from seeband_core.grain_boundary import GB_SCATTERING, has_grain_boundary
 from seeband_core.model_catalog import registry
 from seeband_core.model_interface import (
@@ -76,7 +77,10 @@ def curve_cases() -> list[tuple[str, str, str | None, CurveKind]]:
     cases: list[tuple[str, str, str | None, CurveKind]] = []
     for model_id, fit_mode_id, scattering in combinations():
         kinds = registry.get(model_id).describe().fit_mode(fit_mode_id).curve_kinds
-        cases += [(model_id, fit_mode_id, scattering, kind) for kind in kinds]
+        # The derived kinds (S²σ, mobilities) have their own tests, by scattering law.
+        cases += [
+            (model_id, fit_mode_id, scattering, kind) for kind in kinds if kind not in DERIVED_KINDS
+        ]
     return cases
 
 

@@ -62,13 +62,17 @@ def test_a_hall_mode_gives_s_sigma_n_h_the_spb_curve_and_the_data_point(
         "electrical_conductivity_s_per_m",
         "hall_concentration_per_cm3",
     }
-    assert all(len(values) == 31 for values in curves.values())
+    # One grid for all; repeats of the intrinsic state inside the gap are left out.
+    assert len({len(values) for values in curves.values()}) == 1
+    assert 10 < len(curves["fermi_energy_k"]) <= 31
     # The swept E_F runs upwards, from holes (S > 0) to electrons (S < 0).
     energies = curves["fermi_energy_k"]
     assert energies == sorted(energies)
     seebeck = [s for s in curves["seebeck_v_per_k"] if s is not None]
     assert seebeck[0] > 0 > seebeck[-1]
     assert set(answer["spb"]) >= {"spb_seebeck_v_per_k", "spb_hall_concentration_per_cm3"}
+    # A p-type sample: the SPB curve is of band 1, the valence band.
+    assert answer["spb_band"] == 1
     # The data at 300 K: S interpolated, ρ measured there, n_H = 1/(e R_H) in cm⁻³.
     point = answer["point"]
     assert point["seebeck_v_per_k"] == pytest.approx(1.5e-4)

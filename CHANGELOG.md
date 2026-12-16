@@ -14,7 +14,9 @@
   (`derived_curves.py`) and `POST /api/doping-sweep` (`doping_sweep.py`);
   `measured_points` adds the same quantities from the data. Every chart other
   than S, ρ, R_H and the band diagram saves its numbers as CSV beside its image.
-  No existing curve or fit changes.
+  Pisarenko and Jonker sweep E_F on a grid that is logarithmic in the 0 K
+  density, so the nondegenerate and bipolar range is resolved. No existing curve
+  or fit changes; a log y axis now also makes room for measured points.
 
 - Parameter hints of A, F, B, G, C, D and the TPB/KPB bᵢ, rᵢ use the textbook
   names (Askerov, Fistul, Ravich), with the Kang–Snyder name where one exists:

@@ -17368,6 +17368,17 @@
             "type": "object",
             "title": "Spb"
           },
+          "spb_band": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spb Band"
+          },
           "point": {
             "anyOf": [
               {
@@ -17384,10 +17395,11 @@
           "temperature_k",
           "curves",
           "spb",
+          "spb_band",
           "point"
         ],
         "title": "DopingSweepResponse",
-        "description": "Curves along the doping coordinate, by name with its unit; null marks no value.\n\n`curves` holds the coordinate (`fermi_energy_k` or `net_electron_density_per_m3`),\n`seebeck_v_per_k`, with ρ `electrical_conductivity_s_per_m`, and with R_H\n`hall_concentration_per_cm3` = 1/(e|R_H|), null where R_H has the other sign than at the\nrequest's own doping. `spb` is one parabolic band for comparison (`spb_seebeck_v_per_k`,\n`spb_hall_concentration_per_cm3` and, in modes with ρ under acPh, dis or acPhDis,\n`spb_electrical_conductivity_s_per_m`): the density-of-states mass and σ_E0 of the first\nband whose carriers have the sign of the model's S, at the request's own doping."
+        "description": "Curves along the doping coordinate, by name with its unit; null marks no value.\n\n`curves` holds the coordinate (`fermi_energy_k` or `net_electron_density_per_m3`), ascending\nfrom holes to electrons, on a grid that is logarithmic in the 0 K density (about `points`\npoints; repeats of one state and points with no result are left out),\n`seebeck_v_per_k`, with ρ `electrical_conductivity_s_per_m`, and with R_H\n`hall_concentration_per_cm3` = 1/(e|R_H|), null where R_H has the other sign than at the\nrequest's own doping or where n_H folds back towards the bipolar crossover. `spb` is one\nparabolic band for comparison (`spb_seebeck_v_per_k`,\n`spb_hall_concentration_per_cm3` and, in modes with ρ under acPh, dis or acPhDis,\n`spb_electrical_conductivity_s_per_m`): the density-of-states mass and σ_E0 of the first\nband whose carriers have the sign of the model's S, at the request's own doping; `spb_band`\nis that band's number from 1, null with no SPB curve."
       },
       "EnergyDisplayResponse": {
         "properties": {
@@ -21408,7 +21420,7 @@
           "hall_concentration_per_cm3"
         ],
         "title": "SamplePoint",
-        "description": "The measurements at the sweep's temperature, in SI, with n_H = 1/(e|R_H|) in cm⁻³. Null\nwhere a quantity was not sent or that temperature is outside its measured range."
+        "description": "The measurements at the sweep's temperature, in SI, with n_H = 1/(e|R_H|) in cm⁻³. Null\nwhere a quantity was not sent or that temperature is outside its measured range. n_H takes\n|R_H| whatever its sign, as a point to compare with, while the model's n_H is for its own\ncarrier type only."
       },
       "StatedErrorChi2": {
         "properties": {

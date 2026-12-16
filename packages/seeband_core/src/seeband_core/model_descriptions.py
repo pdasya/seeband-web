@@ -75,8 +75,8 @@ _NEEDS_RESISTIVITY: _Unavailable = (
     ("power_factor", "needs_resistivity"),
     ("weighted_mobility", "needs_resistivity"),
 )
-# σ_E0 of each band takes its type (valence or conduction), which only the explicit DPB states;
-# `explicit_dpb_description` offers μ_w.
+# μ_w is offered for the explicit DPB (`explicit_dpb_description`), which the app always uses; the
+# legacy parameterization is left out by choice of scope, not because σ_E0 is unknown there.
 _NEEDS_BAND_TYPES: _Unavailable = (("weighted_mobility", "needs_band_types"),)
 # μ_H = σ|R_H| and the drift mobilities σᵢ/(e|nᵢ|) take R_H, and nᵢ the mass that only R_H sets.
 _NEEDS_HALL: _Unavailable = (("hall_mobility", "needs_hall"),)

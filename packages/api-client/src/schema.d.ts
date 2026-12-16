@@ -876,13 +876,17 @@ export interface components {
          * DopingSweepResponse
          * @description Curves along the doping coordinate, by name with its unit; null marks no value.
          *
-         *     `curves` holds the coordinate (`fermi_energy_k` or `net_electron_density_per_m3`),
+         *     `curves` holds the coordinate (`fermi_energy_k` or `net_electron_density_per_m3`), ascending
+         *     from holes to electrons, on a grid that is logarithmic in the 0 K density (about `points`
+         *     points; repeats of one state and points with no result are left out),
          *     `seebeck_v_per_k`, with ρ `electrical_conductivity_s_per_m`, and with R_H
          *     `hall_concentration_per_cm3` = 1/(e|R_H|), null where R_H has the other sign than at the
-         *     request's own doping. `spb` is one parabolic band for comparison (`spb_seebeck_v_per_k`,
+         *     request's own doping or where n_H folds back towards the bipolar crossover. `spb` is one
+         *     parabolic band for comparison (`spb_seebeck_v_per_k`,
          *     `spb_hall_concentration_per_cm3` and, in modes with ρ under acPh, dis or acPhDis,
          *     `spb_electrical_conductivity_s_per_m`): the density-of-states mass and σ_E0 of the first
-         *     band whose carriers have the sign of the model's S, at the request's own doping.
+         *     band whose carriers have the sign of the model's S, at the request's own doping; `spb_band`
+         *     is that band's number from 1, null with no SPB curve.
          */
         DopingSweepResponse: {
             /** Temperature K */
@@ -901,6 +905,8 @@ export interface components {
             spb: {
                 [key: string]: (number | null)[];
             };
+            /** Spb Band */
+            spb_band: number | null;
             point: components["schemas"]["SamplePoint"] | null;
         };
         /**
@@ -2690,7 +2696,9 @@ export interface components {
         /**
          * SamplePoint
          * @description The measurements at the sweep's temperature, in SI, with n_H = 1/(e|R_H|) in cm⁻³. Null
-         *     where a quantity was not sent or that temperature is outside its measured range.
+         *     where a quantity was not sent or that temperature is outside its measured range. n_H takes
+         *     |R_H| whatever its sign, as a point to compare with, while the model's n_H is for its own
+         *     carrier type only.
          */
         SamplePoint: {
             /** Seebeck V Per K */

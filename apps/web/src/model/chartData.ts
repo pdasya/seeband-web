@@ -1,6 +1,6 @@
 import type { ChartTabView } from "@/model/chartTabs";
 import { plainSubscripts } from "@/lib/subscripts";
-import { csvField, numberText } from "@/model/exportFiles";
+import { commented, csvField, numberText } from "@/model/exportFiles";
 import { STRINGS } from "@/strings";
 
 const { chart: text } = STRINGS;
@@ -8,7 +8,8 @@ const { chart: text } = STRINGS;
 /**
  * The numbers a chart draws as one CSV, a row for each point of each series: the curves, the
  * gray comparison curves and the measured points, with the axis titles (and their units) as the
- * column names. Long format, so that series on different x grids need no blank cells.
+ * column names, after a comment line that says what the chart is. Long format, so that series on
+ * different x grids need no blank cells.
  */
 export function chartCsv(view: ChartTabView, xAxisTitle: string): string {
   const series = [
@@ -45,5 +46,10 @@ export function chartCsv(view: ChartTabView, xAxisTitle: string): string {
   const header = [text.dataSeries, xAxisTitle, view.yAxisTitle]
     .map((title) => csvField(plainSubscripts(title)))
     .join(",");
-  return [header, ...rows].join("\n") + "\n";
+  // What the chart is, with its temperature for Pisarenko and Jonker, as a comment line.
+  return (
+    commented([plainSubscripts(view.description)]) +
+    [header, ...rows].join("\n") +
+    "\n"
+  );
 }

@@ -148,7 +148,7 @@ def transport_coefficients(
         ratio = request.band_2_degeneracy / request.band_1_degeneracy
         channels = [1.0, ratio * relative / float(p["mass_ratio"])]
     elif model_id in ("tpb", "kpb"):
-        composition = _composition(model_id, request)
+        composition = band_composition_of(model_id, request)
         n0 = composition.bands[0].valleys
         channels = [
             None if band.kane else band.valleys / n0 * band.relative_weight / band.mass_ratio
@@ -167,7 +167,7 @@ def transport_coefficients(
     return result
 
 
-def _composition(model_id: str, request: CurveRequest) -> "BandComposition":
+def band_composition_of(model_id: str, request: CurveRequest) -> "BandComposition":
     if model_id == "tpb":
         from seeband_core.three_band_model import composition_from
     else:

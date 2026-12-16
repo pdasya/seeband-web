@@ -125,6 +125,7 @@ function SweepTemperatureField({ temperatureK }: { temperatureK: number }) {
         autoComplete="off"
         aria-label={text.sweepTemperatureLabel}
         aria-invalid={invalid}
+        title={invalid ? text.sweepTemperatureInvalid : undefined}
         value={draft}
         onChange={(event) => {
           setDraft(event.target.value);
@@ -135,7 +136,7 @@ function SweepTemperatureField({ temperatureK }: { temperatureK: number }) {
           if (event.key === "Enter") commit();
         }}
       />
-      <span aria-hidden="true">K</span>
+      <span aria-hidden="true">{text.sweepTemperatureUnit}</span>
     </label>
   );
 }

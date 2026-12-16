@@ -29,10 +29,6 @@ import { STRINGS } from "@/strings";
 
 const NO_REFERENCE_LINES: readonly ReferenceLine[] = [];
 
-/**
- * Saves the chart as drawn, at twice its size on screen and named after it, with its legend, which
- * the page shows beside the drawing. A faded part beyond the fit range has no entry of its own.
- */
 /** A chart's file name, in plain letters only, as some browsers drop a name with others. */
 export function chartFileName(name: string, extension: string): string {
   const slug = plainSubscripts(name)
@@ -42,6 +38,10 @@ export function chartFileName(name: string, extension: string): string {
   return `seeband-${slug}.${extension}`;
 }
 
+/**
+ * Saves the chart as drawn, at twice its size on screen and named after it, with its legend, which
+ * the page shows beside the drawing. A faded part beyond the fit range has no entry of its own.
+ */
 async function saveImage(
   element: HTMLDivElement | null,
   name: string,

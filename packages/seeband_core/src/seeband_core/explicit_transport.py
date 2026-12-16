@@ -24,6 +24,8 @@ from seeband_core.model_interface import BandDiagramResult, CurveKind, ExplicitB
 from seeband_core.transport import SCATTERING_LAWS, band_transport, fast_band_transport
 
 _SIGNS = {"vb_vb": (-1, -1), "vb_cb": (-1, 1), "cb_cb": (1, 1)}
+# Each band's electron sign by configuration, +1 conduction and −1 valence, for other modules.
+BAND_SIGNS = _SIGNS
 _LOG_TINY = log(np.finfo(float).tiny)
 _ROOT_CACHE: contextvars.ContextVar[
     dict[tuple[object, ...], tuple[np.ndarray, np.ndarray, np.ndarray]] | None

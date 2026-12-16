@@ -759,8 +759,8 @@ export const STRINGS = {
         text: "The weighted mobility is defined for a parabolic band.",
       },
       needs_band_types: {
-        title: "Needs band types",
-        text: "Each band's weighted mobility takes its type, VB or CB, which the DPB with band types states.",
+        title: "DPB with band types only",
+        text: "The weighted mobility is offered for the DPB with VB/CB band types, which this app uses.",
       },
       not_on_desktop: {
         title: "Not in SeeBand",
@@ -831,23 +831,27 @@ export const STRINGS = {
     driftMobility: (band: string) => `${band} drift μ_d`,
     phononMobility: (band: string) => `${band}, phonons`,
     disorderMobility: (band: string) => `${band}, disorder`,
-    hallMobilityNote: "acPh, dis and acPhDis only.",
+    hallMobilityNote:
+      "acPh, dis and acPhDis only. With two bands of opposite type, μ_H can fall far below both μ_d, to 0 where R_H changes sign.",
     hallMobilityMixedNote:
       "acPh, dis and acPhDis only. Dotted: each band's phonon and disorder parts, 1/μ_d = 1/μ_ac + 1/μ_dis.",
     weightedMobilityDescription:
       "Chart of each band's weighted mobility against temperature, with Snyder's estimate from S and ρ",
     weightedMobilityPoints: "Snyder from S, ρ data",
     weightedMobilitySnyder: "Snyder from model S, ρ",
-    weightedMobilityNote: "Snyder et al. 2020. Not for Kane bands.",
+    weightedMobilityNote:
+      "Snyder et al. 2020, for one band: minority carriers that lower |S| pull it far below μ_w, to 0 where S changes sign. Not for Kane bands.",
     sweepTemperature: "T",
     sweepTemperatureLabel: "Temperature of the chart, K",
+    sweepTemperatureUnit: "K",
+    sweepTemperatureInvalid: "Enter a temperature above 0 and up to 5000 K.",
     sweepModel: "Model, doping varied",
-    sweepSpb: "SPB, m* = m₁",
+    sweepSpb: (band: number) => `SPB, DOS mass of band ${String(band)}`,
     sweepPoint: (temperature: string) => `Data at ${temperature} K`,
     pisarenkoDescription: (temperature: string) =>
       `Chart of S against the Hall density n_H at ${temperature} K, with only the doping changed`,
     pisarenkoNote:
-      "n_H = 1/(e|R_H|). Bands, masses and scattering held at the fit; only the doping changes.",
+      "n_H = 1/(e|R_H|), left out where it folds back near the bipolar crossover. Bands, masses and scattering held at the fit; only the doping changes.",
     jonkerDescription: (temperature: string) =>
       `Chart of S against σ on a log axis at ${temperature} K, with only the doping changed`,
     jonkerNote:

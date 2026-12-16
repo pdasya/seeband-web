@@ -1,5 +1,6 @@
-"""Power factor, Hall, drift and weighted mobilities, and the doping sweep of Pisarenko and Jonker."""
+"""Power factor, Hall, drift and weighted mobilities, and the doping sweep (Pisarenko, Jonker)."""
 
+import dataclasses
 import math
 
 import numpy as np
@@ -117,7 +118,8 @@ def test_transport_coefficient_times_f0_is_the_band_conductivity() -> None:
     eta = -eta / 300.0  # a valence band: η = sign(m)·μ/T
     rho = _measured("spb", "spb_s_rho", "acPh", **SPB)["resistivity_ohm_m"]
     sigma = 1 / float(np.interp(300.0, np.linspace(T_LOW, T_HIGH, POINTS), rho))
-    assert coefficient[0] * fermi_integral(0.0, eta) == pytest.approx(sigma, rel=1e-3)
+    # The η read off a 7-point μ(T) grid at 300 K, a grid point: only the solver's tolerance.
+    assert coefficient[0] * fermi_integral(0.0, eta) == pytest.approx(sigma, rel=1e-9)
 
 
 def test_ionized_impurities_get_no_mobility() -> None:
@@ -160,7 +162,8 @@ def test_doping_sweep_of_one_band_follows_its_spb_reference() -> None:
     """The same band seen two ways: the swept model and the SPB curve of its own mass and σ_E0."""
     model, request = _request("spb", "spb_s_rho_rh", "acPh", "measured", **SPB)
     sweep = doping_sweep(model, request, 300.0, points=41)
-    reference = spb_comparison(model, request, 300.0, carrier_sign=+1)
+    band, reference = spb_comparison(model, request, 300.0, carrier_sign=+1)
+    assert band == 1
     n_model = sweep["hall_concentration_per_cm3"]
     good = np.isfinite(n_model)
     assert good.sum() > 10
@@ -173,7 +176,7 @@ def test_doping_sweep_of_one_band_follows_its_spb_reference() -> None:
     inside = (n_model[good] > reference["spb_hall_concentration_per_cm3"].min()) & (
         n_model[good] < reference["spb_hall_concentration_per_cm3"].max()
     )
-    np.testing.assert_allclose(sweep["seebeck_v_per_k"][good][inside], s_ref[inside], rtol=2e-2)
+    np.testing.assert_allclose(sweep["seebeck_v_per_k"][good][inside], s_ref[inside], rtol=2e-3)
 
 
 def test_doping_sweep_leaves_the_request_unchanged_and_needs_a_positive_t() -> None:
@@ -184,3 +187,48 @@ def test_doping_sweep_leaves_the_request_unchanged_and_needs_a_positive_t() -> N
     assert set(sweep) >= {"seebeck_v_per_k", "electrical_conductivity_s_per_m"}
     with pytest.raises(ValueError):
         doping_sweep(model, request, 0.0)
+
+
+def test_disorder_weighted_mobility_goes_as_t_to_minus_one_half() -> None:
+    """σ_E0 = F·T under dis, so μ_w ∝ T·T^(-3/2)."""
+    curves = _curves("spb", "spb_s_rho", "dis", "weighted_mobility", **SPB)
+    t = np.linspace(T_LOW, T_HIGH, POINTS)
+    scaled = curves[dc.weighted_name(1)] * t**0.5
+    np.testing.assert_allclose(scaled, scaled[0], rtol=1e-12)
+
+
+def test_dpb_band_2_weight_carries_its_valleys() -> None:
+    """σ_E0,2/σ_E0,1 = (N₂/N₁)·B/M₂: with N₁ = 2, N₂ = 3, μ_w,2/μ_w,1 = 1.5·B/M₂."""
+    model, request = _request("dpb", "dpb_s_rho", "acPh", "weighted_mobility", VB_CB, **DPB, B=1.5)
+    request = dataclasses.replace(request, band_1_degeneracy=2.0, band_2_degeneracy=3.0)
+    curves = model.calculate(request).curves
+    ratio = curves[dc.weighted_name(2)] / curves[dc.weighted_name(1)]
+    np.testing.assert_allclose(ratio, 1.5 * 1.5 / 2.0, rtol=1e-12)
+
+
+def test_the_sweep_resolves_the_low_doping_range() -> None:
+    """A log grid in density: S reaches far past its degenerate values, and n_H goes down to
+    about 10¹⁵ cm⁻³, where a linear grid in E_F jumped from heavy doping to nothing."""
+    model, request = _request("spb", "spb_s_rho_rh", "acPh", "measured", **SPB)
+    sweep = doping_sweep(model, request, 300.0)
+    assert np.nanmax(sweep["seebeck_v_per_k"]) > 800e-6
+    assert np.nanmin(sweep["hall_concentration_per_cm3"]) < 1e16
+    # Every point has a result, and S falls as the doping (holes, at the start) grows.
+    assert np.all(np.isfinite(sweep["seebeck_v_per_k"]))
+    assert np.all(np.diff(sweep["seebeck_v_per_k"]) > 0)
+
+
+def test_the_bipolar_sweep_samples_the_s_peak_and_cuts_the_fold() -> None:
+    model, request = _request(
+        "dpb", "dpb_s_rho_rh", "acPh", "measured", VB_CB, **(DPB | {"band_offset_k": 5000.0})
+    )
+    sweep = doping_sweep(model, request, 300.0)
+    seebeck = sweep["seebeck_v_per_k"]
+    # Many points on either side of zero: holes, the intrinsic state once, electrons.
+    assert (seebeck > 150e-6).sum() > 15 and (seebeck < -150e-6).sum() > 15
+    assert sweep["fermi_energy_k"].tolist() == sorted(sweep["fermi_energy_k"])
+    # n_H of the holes falls monotonically from heavy doping: the fold back is cut.
+    n_h = sweep["hall_concentration_per_cm3"]
+    shown = n_h[np.isfinite(n_h)]
+    assert len(shown) > 10
+    assert np.all(np.diff(shown) < 0)
