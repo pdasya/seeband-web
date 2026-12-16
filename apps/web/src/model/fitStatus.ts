@@ -20,16 +20,17 @@ function gridPoint(
 ): string | null {
   const offset = fit.lastParameters?.band_offset_k;
   const ratio = fit.lastParameters?.mass_ratio;
+  // The core names each grid point "grid <n> <Δ> eV x <m₂/m₁>", numbered from 1.
+  const point = /^grid (\d+) /.exec(fit.lastStart ?? "")?.[1];
   if (
-    fit.lastStart?.startsWith("grid ") !== true ||
-    fit.iteration === null ||
+    point === undefined ||
     typeof offset !== "number" ||
     typeof ratio !== "number"
   ) {
     return null;
   }
   return text.gridPoint(
-    fit.iteration,
+    Number(point),
     formatNumber(Number((offset * BOLTZMANN_EV_PER_K).toPrecision(2))),
     formatNumber(Number(ratio.toPrecision(2))),
   );

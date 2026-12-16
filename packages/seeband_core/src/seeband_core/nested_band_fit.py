@@ -17,9 +17,10 @@ determined. This fit replaces that search, and nothing else:
 3. The best `REFINED_VALLEYS` grid valleys (points no worse than any evaluated neighbour, within
    that explored range) are refined: the two-step fit runs again with `REFINE_STARTS` starts and
    the offset and the ratio free between the valley's grid neighbours.
-4. The lowest χ² of S and R_H, grid point or refined, is chosen: S (and R_H) set the band layout,
+4. The lowest χ² of S (and R_H), grid point or refined, is chosen: S (and R_H) set the band layout,
    ρ only the scattering (project owner, 2026-12-11 and 2026-12-15). Band 2 is kept only if it
-   lowers that χ² below the far fit's by more than 3 ln N (BIC for the offset, the ratio and B).
+   lowers that χ² below the far fit's by more than 3 ln N (BIC for the offset, the ratio and B),
+   times max(1, χ²/ν) of the choice, the same scale as the window of step 5.
    Otherwise the answer is the far fit, with band 2 reported not determined.
 5. The offset and the ratio are `estimated` when every grid value within the χ² window of the
    choice lies inside the grid, and both are `not_determined` when that window reaches an edge of
@@ -70,7 +71,16 @@ NESTED_REFUSAL = (
     "A nested band fit needs an explicit DPB S + ρ or S + ρ + R_H fit with the Fermi energy on"
     " fit-engine-v1"
 )
-BAND_2_NOT_NEEDED = "Band 2 does not lower the χ² of S and R_H enough to be kept"
+
+
+def _chosen_by(quantities: tuple[Quantity, ...]) -> str:
+    """The quantities whose χ² chooses band 2: S, and R_H when it was measured."""
+    return "S and R_H" if "hall" in quantities else "S"
+
+
+def _band_2_not_needed(quantities: tuple[Quantity, ...]) -> str:
+    return f"Band 2 does not lower the χ² of {_chosen_by(quantities)} enough to be kept"
+
 
 K_PER_EV = mm.e / mm.kB
 TwoStepFit = Callable[[FitRequest], FitResult]
@@ -213,14 +223,20 @@ def fit_nested(
     iteration = 0
     began = time.perf_counter()
 
-    def report(result: FitResult, score: float) -> None:
-        nonlocal iteration
+    grid_points = 0
+
+    def report(result: FitResult, score: float, kind: str = "grid") -> None:
+        nonlocal iteration, grid_points
         iteration += 1
+        if kind == "grid":
+            grid_points += 1
+            kind = f"grid {grid_points}"
         if on_iteration is not None:
-            # One event per grid point, with the S (+ R_H) score that chooses the point. It has
-            # no solver stage, and `start` names the point, so each event is a jump, not a step.
+            # One event per fit (band 2 far away, each grid point, each refined minimum), with
+            # the S (+ R_H) score that chooses band 2. It has no solver stage, and `start` names
+            # the fit ("far", "grid <n>" or "refined"), so each event is a jump, not a step.
             point = (
-                f"grid {result.parameters['band_offset_k'] / K_PER_EV:.3f} eV"
+                f"{kind} {result.parameters['band_offset_k'] / K_PER_EV:.3f} eV"
                 f" x {result.parameters['mass_ratio']:.3g}"
             )
             on_iteration(
@@ -243,7 +259,7 @@ def fit_nested(
     start["fermi_energy"] = edge + (step_e if n_type else -step_e)
     far_fit = run(start, None)
     far_score = _score(far_fit)
-    report(far_fit, far_score)
+    report(far_fit, far_score, "far")
     depth = far_fit.parameters["fermi_energy"] - edge
     mass_dos = far_fit.parameters.get("m1", 1.0) * (
         (n2 ** (2 / 3)) * far_ratio if band2_major else n1 ** (2 / 3)
@@ -252,7 +268,9 @@ def fit_nested(
     # 2. The grid: a coarse pass, then every neighbour of a point inside the χ² window, until
     # no point inside it has a neighbour left to try. Where the window is one connected region,
     # that finds the same choice and window as the full grid at about half its cost.
-    quantities: tuple[Quantity, ...] = ("seebeck", "hall")
+    quantities: tuple[Quantity, ...] = tuple(
+        q for q in ("seebeck", "hall") if q in request.measurements
+    )
     dof = max(_points_of(request, quantities) - 4, 1)
     rows: list[tuple[float, float, float, FitResult]] = []
     by_point: dict[tuple[int, int], float] = {}
@@ -277,8 +295,8 @@ def fit_nested(
         except ValueError:  # a start the model refuses, e.g. same-type bands left empty
             return
         score = _score(result)
-        report(result, score)
         if math.isfinite(score):
+            report(result, score)
             by_point[(i, j)] = score
             rows.append((offset, ratio, score, result))
 
@@ -327,19 +345,24 @@ def fit_nested(
         )[:REFINED_VALLEYS]
         for valley in valleys:
             refined = refine(valley[3], valley[0], valley[1])
-            refined_count += 1
             if refined is None or not math.isfinite(_score(refined)):
                 continue
-            report(refined, _score(refined))
+            refined_count += 1
+            report(refined, _score(refined), "refined")
             if refined_best is None or _score(refined) < _score(refined_best):
                 refined_best = refined
     # 4. Keep band 2 only if it pays for itself.
-    threshold = 3 * math.log(max(_points_of(request, quantities), 2))
     best_score = best[2] if best is not None else math.inf
     if refined_best is not None and _score(refined_best) <= best_score:
         best_fit, best_score = refined_best, _score(refined_best)
     else:
         best_fit = best[3] if best is not None else far_fit
+    # BIC's 3 ln N, on the same χ² scale as the window: when χ²/ν > 1 the misfit inflates every
+    # Δχ², so the threshold grows with it (quasi-likelihood), as the window of step 5 does. With
+    # N ≥ 4 points the threshold is then wider than the window, so a far fit as good as the
+    # choice can never be called worse.
+    scale = max(1.0, best_score / dof) if math.isfinite(best_score) else 1.0
+    threshold = 3 * math.log(max(_points_of(request, quantities), 2)) * scale
     keep = best is not None and best_score < far_score - threshold
     chosen = best_fit if keep else far_fit
     chosen_score = best_score if keep else far_score
@@ -375,7 +398,7 @@ def fit_nested(
         for name in ("B", "G"):
             if name in statuses and statuses[name] not in ("fixed", "held"):
                 statuses[name] = "not_determined"
-        message = BAND_2_NOT_NEEDED
+        message = _band_2_not_needed(quantities)
     determined = keep and all(statuses.get(n) == "estimated" for n in held_out)
     status = chosen.status
     if status == "converged" and not determined:
@@ -383,7 +406,7 @@ def fit_nested(
     diagnostics = chosen.diagnostics
     if diagnostics is not None:
         nested_grid = NestedGrid(
-            points=len(by_point),
+            points=len(rows),
             refined=refined_count,
             band_2_kept=keep,
             chi2_far=far_score,
@@ -409,7 +432,8 @@ def fit_nested(
             diagnostics,
             engine=engine,
             termination=(
-                f"nested grid of {len(rows)} band 2 layouts, chosen by the χ² of S and R_H"
+                f"nested grid of {len(rows)} band 2 layouts, chosen by the χ² of"
+                f" {_chosen_by(quantities)}"
                 f" ({'band 2 kept' if keep else 'band 2 not needed'}); at the choice: "
                 + diagnostics.termination
             ),

@@ -131,17 +131,23 @@ export function uncertainties(
   const profiles = report.profiles ?? {};
   const errors = fit.result.parameter_errors;
   const grid = report.nested?.window ?? {};
+  const searched = report.nested?.searched ?? {};
   for (const parameter of visibleParameters(mode, scattering)) {
     const window = grid[parameter.name]?.map((v) =>
       coreToDisplay(parameter, v),
     );
     if (window?.length === 2 && window[0] !== window[1]) {
       const [low, high] = window as [number, number];
+      // A window that reaches an end of the searched grid is open there.
+      const [inner, outer] = grid[parameter.name] as [number, number];
+      const ends = searched[parameter.name];
       found.set(parameter.name, {
         text: withUnit(
           text.gridRange(
             shown(Math.min(low, high)),
             shown(Math.max(low, high)),
+            ends !== undefined && inner <= ends[0],
+            ends !== undefined && outer >= ends[1],
           ),
           parameter.display_unit,
         ),
@@ -457,7 +463,11 @@ export function twoStepNote(
   scattering: string | null,
   held: readonly string[],
 ): string | null {
-  if (engine.band_parameters_from !== "seebeck") return null;
+  if (
+    engine.band_parameters_from !== "seebeck" &&
+    engine.band_parameters_from !== "nested"
+  )
+    return null;
   const fromS = new Set(engine.conditional_on ?? []);
   const symbols = rows
     .filter((row) => fromS.has(row.name))

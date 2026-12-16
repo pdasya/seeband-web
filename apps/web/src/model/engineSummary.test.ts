@@ -153,9 +153,32 @@ describe("uncertainties", () => {
       },
     } as FitState;
     expect(uncertainties(grid, mode, "acPh").get("b3.edge_offset_k")).toEqual({
-      text: "-0,15 … -0,05 (grid) eV",
+      text: "-0,15 … -0,05 (grid window) eV",
       varies: false,
     });
+    const engine =
+      grid.status === "done" ? grid.result.diagnostics?.engine : null;
+    if (engine?.nested == null) throw new Error("no grid");
+    // A window that reaches an end of the searched grid is open there.
+    const edge = {
+      ...grid,
+      result: {
+        ...RESULT,
+        diagnostics: {
+          ...RESULT.diagnostics,
+          engine: {
+            ...engine,
+            nested: {
+              ...engine.nested,
+              window: { "b3.edge_offset_k": [-4000, -580.27] },
+            },
+          },
+        },
+      },
+    } as FitState;
+    expect(
+      uncertainties(edge, mode, "acPh").get("b3.edge_offset_k")?.text,
+    ).toBe("≤ -0,3447 … -0,05 (grid window) eV");
   });
 });
 

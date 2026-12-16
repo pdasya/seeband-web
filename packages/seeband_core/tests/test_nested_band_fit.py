@@ -13,7 +13,7 @@ from seeband_core.model_interface import (
     FitRequest,
     Measurement,
 )
-from seeband_core.nested_band_fit import BAND_2_NOT_NEEDED, K_PER_EV, NESTED_REFUSAL
+from seeband_core.nested_band_fit import K_PER_EV, NESTED_REFUSAL
 
 T = np.linspace(300.0, 700.0, 9)
 VB_CB = ExplicitBands("vb_cb")
@@ -84,15 +84,19 @@ def test_the_grid_finds_the_gap_of_a_known_answer():
     low, high = grid.window["band_offset_k"]
     assert low <= TRUTH["band_offset_k"] <= high
     assert "mass_ratio" not in grid.searched  # held by the user
-    # One event for the far fit and one for each grid point, each naming its point.
+    # One event for the far fit, then one for each grid point numbered from 1, each naming it.
     assert len(updates) >= 2
-    assert all(u.stage is None and u.start.startswith("grid ") for u in updates)
+    assert all(u.stage is None for u in updates)
+    assert updates[0].start.startswith("far ")
+    grid_starts = [u.start for u in updates if u.start.startswith("grid ")]
+    assert grid_starts[0].startswith("grid 1 ")
+    assert len(grid_starts) == grid.points
 
 
 def test_a_band_2_out_of_reach_is_not_kept():
     far = TRUTH | {"band_offset_k": 1.6 * K_PER_EV}
     result = registry.get("dpb").fit(_request(far))
-    assert result.message == BAND_2_NOT_NEEDED
+    assert result.message.startswith("Band 2 does not lower the χ² of S")
     assert result.parameter_status["band_offset_k"] == "not_determined"
     assert result.status != "converged"
     assert "band 2 not needed" in result.diagnostics.termination

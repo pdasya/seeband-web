@@ -442,7 +442,7 @@ class FitRequest:
     every band scattering alike, then all quantities set the rest with those held
     (`two_step_fit.fit_in_two_steps`); "joint" fits every quantity at once. "nested" (explicit
     DPB S + ρ (+ R_H) only, experimental) fits band 2 far away first, then sets its offset and
-    mass ratio on a grid of two-step fits and keeps it only where S and R_H need it
+    mass ratio on a grid of two-step fits and keeps it only where S (and R_H) need it
     (`nested_band_fit`). Other fits (S-only, legacy DPB, other algorithms) take "joint" only.
     `measured_points` gives, for interpolated data, how many
     measured points each quantity has in the fit range: the fit then counts that quantity as that
@@ -767,7 +767,7 @@ class NestedGrid:
     `searched` (offset in K, ratio) per parameter, and `refined` of the best grid valleys were
     refined between their grid neighbours. `chi2_far` is the χ² of S (+ R_H) of the fit with band 2
     far away, and `chi2_chosen` that of the choice; band 2 is kept (`band_2_kept`) when it lowers
-    that χ² by more than `chi2_threshold` (3 ln N). `window` gives, for each grid parameter of a
+    that χ² by more than `chi2_threshold` (3 ln N times max(1, χ²/ν) of the choice). `window` gives, for each grid parameter of a
     kept band 2, the range of grid values (and of the choice) whose χ² is within the window of the
     choice; empty when band 2 is not kept. `elapsed_s` is the whole fit's time.
     """

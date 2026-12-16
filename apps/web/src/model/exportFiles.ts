@@ -212,11 +212,16 @@ export function exportHeader(context: ExportContext): string[] {
           fitText.algorithm.bandsFromGrid(
             context.fit.result.diagnostics.engine.nested.points,
             context.fit.result.diagnostics.engine.nested.band_2_kept,
+            "hall" in context.fit.result.diagnostics.engine.errors
+              ? "S and R_H"
+              : "S",
           ),
         ]
       : []),
     ...(context.fit.status === "done" &&
-    context.fit.result.diagnostics?.engine?.band_parameters_from === "seebeck"
+    (context.fit.result.diagnostics?.engine?.band_parameters_from ===
+      "seebeck" ||
+      context.fit.result.diagnostics?.engine?.band_parameters_from === "nested")
       ? [
           fitText.algorithm.bandsFromSeebeck(
             (context.fit.result.diagnostics.engine.conditional_on ?? []).join(
