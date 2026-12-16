@@ -206,25 +206,36 @@ def _in_mode_order(fit_mode: FitMode, names: list[str]) -> list[str]:
 def carrier_type_from_seebeck(
     temperature_k: "Sequence[float] | np.ndarray", seebeck: "Sequence[float] | np.ndarray"
 ) -> CarrierType | None:
-    """The carrier type the sign of S gives in its coolest lobe: the coolest run of points of
-    one sign whose largest |S| stands above three times the noise. At low temperature the
-    extrinsic carriers dominate; S turns over where carriers across the gap set in, and what
-    follows belongs to the other band. The noise is the scatter of neighbouring points, from
-    second differences (σ² = mean(Δ²S)²/6), so a lone noisy point near zero at T_min does not
-    set the type. None when no lobe stands above it."""
+    """The carrier type the sign of S gives in its coolest lobe, a run of points of one sign.
+    At low temperature the extrinsic carriers dominate S in a gapped semiconductor; where S
+    changes sign at higher temperature, carriers across the gap have taken over. The coolest
+    lobe sets the type when its largest |S| stands above three times the noise. A single point
+    below that is passed over as noise at a sign change; a longer lobe below it, or fewer than
+    four points, gives None, never the type of a hotter lobe.
+
+    The noise is robust and allows uneven spacing: each inner point's distance from the line
+    through its neighbours, over its own standard deviation in units of σ (√(1 + w₁² + w₂²)),
+    with σ their median absolute value over 0.6745."""
     t = np.asarray(temperature_k, dtype=float)
     s = np.asarray(seebeck, dtype=float)
     keep = np.isfinite(t) & np.isfinite(s)
-    s = s[keep][np.argsort(t[keep], kind="stable")]
-    if s.size == 0:
+    order = np.argsort(t[keep], kind="stable")
+    t, s = t[keep][order], s[keep][order]
+    if s.size < 4 or np.any(np.diff(t) <= 0):
         return None
-    noise = float(np.sqrt(np.mean(np.diff(s, 2) ** 2) / 6.0)) if s.size > 3 else 0.0
+    left, right = t[2:] - t[1:-1], t[1:-1] - t[:-2]
+    w_before, w_after = left / (left + right), right / (left + right)
+    residual = s[1:-1] - (w_before * s[:-2] + w_after * s[2:])
+    noise = float(np.median(np.abs(residual) / np.sqrt(1.0 + w_before**2 + w_after**2)) / 0.6745)
     signs = np.sign(s)
     start = 0
     for end in range(1, s.size + 1):
         if end == s.size or signs[end] != signs[start]:
-            if signs[start] != 0 and float(np.max(np.abs(s[start:end]))) > 3.0 * noise:
-                return "p" if signs[start] > 0 else "n"
+            if signs[start] != 0:
+                if float(np.max(np.abs(s[start:end]))) > 3.0 * noise:
+                    return "p" if signs[start] > 0 else "n"
+                if end - start > 1:
+                    return None
             start = end
     return None
 
@@ -289,7 +300,10 @@ class _BandEngineFit(EngineFit):
             and "seebeck" in request.measurements
         ):
             seebeck = request.measurements["seebeck"]
-            self.carrier_type = carrier_type_from_seebeck(seebeck.temperature_k, seebeck.values)
+            counted = (request.measured_points or {}).get("seebeck")
+            # Interpolated points carry no noise of their own, so no lobe can be judged on them.
+            if counted is None or counted >= len(seebeck.values):
+                self.carrier_type = carrier_type_from_seebeck(seebeck.temperature_k, seebeck.values)
             self.carrier_type_from_s = self.carrier_type is not None
         if self.potential_coordinate and not internal:
             self.start = self.to_internal(self.start)
@@ -490,7 +504,44 @@ class _BandEngineFit(EngineFit):
             result = super().run(relay)
         finally:
             self.hints = hints
-        return self._external_result(result)
+        inferred = self.carrier_type if self.carrier_type_from_s else None
+        if inferred is not None and self._at_fold(result.parameters):
+            # The best fit with the type from S has no net excess: the data pull past the fold,
+            # so the sign of S does not give the doping here (overlapping bands, or carriers
+            # across the gap already dominating at the coolest point). Fit again without it.
+            self.carrier_type, self.carrier_type_from_s = None, False
+            return self._noted(
+                self.run(on_iteration),
+                f"carrier type {inferred} from the sign of S dropped: its best fit had no net "
+                "excess",
+            )
+        result = self._external_result(result)
+        if inferred is not None:
+            return self._noted(result, f"carrier type {inferred} from the sign of S")
+        return result
+
+    def _at_fold(self, values: Mapping[str, float]) -> bool:
+        """Whether μ(300 K) sits at the intrinsic level, where `_excess` folds."""
+        assert self.explicit is not None
+        try:
+            intrinsic = potential_at_density(
+                self.explicit.band_configuration,
+                values,
+                0.0,
+                REFERENCE_TEMPERATURE_K,
+                *self._degeneracies(),
+            )
+        except (ValueError, ArithmeticError):
+            return False
+        # Well within k_B·T at 300 K: a minimum the fold holds, not one beside it.
+        return abs(float(values["fermi_energy"]) - intrinsic) < 1e-2 * REFERENCE_TEMPERATURE_K
+
+    @staticmethod
+    def _noted(result: FitResult, note: str) -> FitResult:
+        if result.diagnostics is None:
+            return result
+        termination = f"{result.diagnostics.termination}; {note}"
+        return replace(result, diagnostics=replace(result.diagnostics, termination=termination))
 
     def _convertible(self, values: Mapping[str, float]) -> bool:
         try:

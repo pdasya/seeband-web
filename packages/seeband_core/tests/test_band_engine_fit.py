@@ -1,5 +1,7 @@
 """Fit redesign, phase 2: SPB and explicit DPB on `fit-engine-v1`, with the physics unchanged."""
 
+from dataclasses import replace
+
 import numpy as np
 import pytest
 from seeband_core import math_module as mm
@@ -743,7 +745,11 @@ def test_a_tiny_excess_comes_back_on_the_filled_side_of_its_band_edge(configurat
         ([-50.0, -60.0, -40.0, 20.0, 60.0, 90.0, 110.0, 120.0], "n"),
         # One noisy point of the other sign at T_min is no lobe.
         ([0.5, -40.0, -80.0, -120.0, -140.0, -150.0, -145.0, -130.0], "n"),
+        # A coolest lobe of several points below the noise gives none, never the hotter lobe.
+        ([-1.0, -2.0, 40.0, -30.0, 60.0, 10.0, 80.0, 30.0], None),
         ([0.0, 0.0, 0.0, 0.0], None),
+        # Fewer than four points have no noise to judge a lobe by.
+        ([1.0, -50.0, -80.0], None),
         ([], None),
     ],
 )
@@ -772,3 +778,82 @@ def test_the_sign_of_s_sets_the_carrier_type_of_vb_cb():
     result = registry.get("dpb").fit(request)
     assert result.status in ("converged", "not_determined")
     assert result.parameters["fermi_energy"] > result.parameters["band_offset_k"] / 2
+
+
+def test_a_weak_coolest_lobe_never_hands_the_type_to_a_hotter_one():
+    # A three-point n lobe before a steep bipolar rise, unevenly spaced: the curvature of the
+    # rise makes the noise as large as the lobe, so no type, never the hotter lobe's p.
+    temperatures = [300.0, 320.0, 340.0, 500.0, 600.0, 700.0]
+    assert (
+        carrier_type_from_seebeck(temperatures, [-20.0, -25.0, -15.0, 60.0, 150.0, 200.0]) is None
+    )
+    # Uneven spacing alone is no noise: the same lobe before a straight rise sets n.
+    assert carrier_type_from_seebeck(temperatures, [-20.0, -25.0, -15.0, 60.0, 100.0, 140.0]) == "n"
+
+
+def test_interpolated_seebeck_sets_no_carrier_type():
+    truth = {"m1": 0.8, "mass_ratio": 1.0, "band_offset_k": 3000.0, "fermi_energy": 3500.0}
+    request, _ = _one_band_vb_cb(truth, {})
+    request = replace(request, measured_points={q: 4 for q in request.measurements})
+    fit_mode, _ = registry.get("dpb")._mode_and_scattering(
+        "dpb_s_rho_rh", "acPh", request.explicit_bands
+    )
+    free = [s.name for s in fit_mode.parameters if s.role == "fitted"]
+    arrays = {q: (m.temperature_k, m.values) for q, m in request.measurements.items()}
+    fit = _BandEngineFit(
+        request,
+        fit_mode,
+        "acPh",
+        dict(request.start),
+        free,
+        {n: request.bounds[n] for n in free},
+        arrays,
+    )
+    assert (fit.carrier_type, fit.carrier_type_from_s) == (None, False)
+
+
+def test_a_type_from_s_that_holds_the_fit_at_no_net_excess_is_dropped():
+    # p-type (E_F(0) 200 K below the VB edge) with six times the electron weight: S is negative
+    # from 400 K on, so the coolest lobe says n. With n the best fit sits at the fold, no net
+    # excess, and the fit is done again without a carrier type, which finds the truth.
+    mode_id = "dpb_s_rho"
+    mode = explicit_dpb_description(True).fit_mode(mode_id)
+    truth = default_start(mode) | {
+        "band_offset_k": 1500.0,
+        "fermi_energy": -200.0,
+        "B": 6.0,
+        "A": 4e4,
+        "mass_ratio": 1.0,
+    }
+    temperatures = np.linspace(400.0, 700.0, 10)
+    curves = (
+        registry.get("dpb")
+        .calculate(
+            CurveRequest(
+                mode_id, truth, 400.0, 700.0, 10, "acPh", explicit_bands=ExplicitBands("vb_cb")
+            )
+        )
+        .curves
+    )
+    data = {q: Measurement(temperatures, curves[CURVE_NAMES[q]]) for q in mode.quantities}
+    assert carrier_type_from_seebeck(temperatures, data["seebeck"].values) == "n"
+    bounds = {s.name: s.fit_bounds for s in mode.parameters if s.role == "fitted"}
+    request = FitRequest(
+        mode_id,
+        data,
+        default_start(mode),
+        bounds,
+        "acPh",
+        1.0,
+        1.0,
+        explicit_bands=ExplicitBands("vb_cb"),
+        relative_errors={q: 1e-3 for q in data},
+        starts=4,
+        budget_s=200.0,
+        algorithm="fit-engine-v1",
+    )
+    result = registry.get("dpb").fit(request)
+    assert result.parameters["fermi_energy"] == pytest.approx(-200.0, abs=1.0)
+    assert result.parameters["band_offset_k"] == pytest.approx(1500.0, abs=1.0)
+    assert result.diagnostics is not None
+    assert "carrier type n from the sign of S dropped" in result.diagnostics.termination
