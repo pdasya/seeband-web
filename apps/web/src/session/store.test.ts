@@ -1201,3 +1201,43 @@ test("mixed transport drafts and controls survive S-only and scattering switches
   expect(state().customBounds[rho.id]?.C).toEqual({ lower: 2, upper: 5 });
   expect(state().held[rho.id]).toContain("D");
 });
+
+describe("setParameters", () => {
+  test("values named replaceable stay open to an automatic estimate, the rest count as typed", () => {
+    state().setParameters("spb_s", { band_mass: 1, fermi_energy: -100 }, [
+      "band_mass",
+    ]);
+    expect(state().guessedParameters.spb_s).toEqual({ band_mass: 1 });
+    state().setParameters("spb_s", { band_mass: 1, fermi_energy: -100 });
+    expect(state().guessedParameters.spb_s).toBeUndefined();
+  });
+});
+
+describe("values a fit writes", () => {
+  test("are the fit's, open to the next estimate; a typed value it left stays typed", () => {
+    state().setSelection({ fitMode: "dpb_s" });
+    state().setParameter("dpb_s", "band_gap", 500);
+    state().setParameter("dpb_s", "m_eff", 3);
+    const run = state().fitRequested("dpb_s");
+    state().fitEvent(run, { type: "started" });
+    state().fitEvent(run, {
+      type: "done",
+      result: { ...RESULT, parameters: { m_eff: 1, band_gap: 500 } },
+    });
+    expect(state().guessedParameters.dpb_s).toEqual({ m_eff: 1 });
+  });
+
+  test("a typed value the fit moved is the fit's, also from a stopped fit's iteration", () => {
+    state().setSelection({ fitMode: "dpb_s" });
+    state().setParameter("dpb_s", "band_gap", 500);
+    const run = state().fitRequested("dpb_s");
+    state().fitEvent(run, { type: "started" });
+    state().fitEvent(run, {
+      type: "iteration",
+      iteration: 1,
+      parameters: { band_gap: 480 },
+    } as never);
+    state().fitStopped(run);
+    expect(state().guessedParameters.dpb_s).toEqual({ band_gap: 480 });
+  });
+});

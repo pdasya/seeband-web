@@ -411,6 +411,8 @@ export function useFileUpload(
           ...entry,
           // Values in another unit are other data, which the user has not confirmed.
           unitConfirmed: undefined,
+          // Values read again are as written: a flip of the old ones does not carry over.
+          signFlipped: undefined,
           measurement,
           mapping,
           readAs: parsed.mapping,

@@ -537,6 +537,13 @@ export const STRINGS = {
     confirmUnit: "Values are right",
     /** The button's name, which starts with its text and says whose values it confirms. */
     confirmUnitOf: (symbols: string) => `Values are right for ${symbols}`,
+    hallSignNotice: (positive: boolean) =>
+      positive ? "R_H > 0, S says n-type" : "R_H < 0, S says p-type",
+    flipSign: "Flip sign",
+    signFlipped: "Sign flipped",
+    undoFlip: "Undo",
+    flipSignLabel: "Flip sign of R_H",
+    undoFlipLabel: "Undo sign flip of R_H",
     unitConfirmed:
       "You confirmed these values despite the unit check, so a fit uses them as they are.",
     /** The name of a unit select whose unit is SI only because nothing named one. */
@@ -1101,7 +1108,7 @@ export const STRINGS = {
     panelTitle: "Fit",
     guess: "Initial guess",
     guessHint:
-      "Estimate band parameters from S(T), replacing free manual starts; held and fixed values and SPB mass magnitudes are preserved",
+      "Estimate start values from the data in the fit range: carrier type from the sign of S, then a quick fit on a few points. Held values stay.",
     guessUnsupported: {
       scattering_not_supported:
         "The DPB neural estimate is unavailable for ionized impurities. Set start values manually.",
@@ -1111,10 +1118,8 @@ export const STRINGS = {
         "At least three distinct usable temperatures are needed.",
       zero_seebeck: "Zero Seebeck does not determine a finite Fermi energy.",
     },
-    guessNumerical:
-      "Estimated from S(T); mass magnitude is preserved. Check the calculated curve before fitting.",
-    guessNumericalBadge: "· numerical S(T) estimate",
-    guessUnavailable: "Initial guess is available for SPB and DPB",
+    guessNumericalBadge: "· from the data",
+    guessUnavailable: "Initial guess is not available for legacy DPB",
     guessNeedsData: "Load S data to estimate start values",
     guessUnitInDoubt:
       "Check the unit of S first, or confirm under Data that its values are right",
@@ -1477,6 +1482,8 @@ export const STRINGS = {
       interpolationOff: "Interpolation off",
       interpolationFailed: (quantities: string) =>
         `Interpolation failed for ${quantities}, so a fit cannot use their data until it works or is turned off`,
+      signFlipped: (quantity: string) =>
+        `${quantity}: values negated by the user; file unchanged`,
       points: (quantity: string, points: number, inRange: number | null) =>
         inRange === null
           ? `${quantity}: ${String(points)} measured points`
@@ -1485,7 +1492,7 @@ export const STRINGS = {
       fromNet: (minK: string, maxK: string) =>
         `the neural net's guess from its net for ${minK}-${maxK} K where it gave a value, else the fit screen`,
       fromNumerical:
-        "the numerical estimate from S(T) where it gave a value, else the fit screen",
+        "the start estimated from the data (carrier type from S, a quick fit on a few points) where it gave a value, else the fit screen",
       fromScreen: "the values on the fit screen",
       start: (source: string, values: string) =>
         `Start values, from ${source}: ${values}`,
@@ -1828,7 +1835,7 @@ export const STRINGS = {
       start: "Start values",
       fromNet: (minK: string, maxK: string) =>
         `The neural net's guess, from its net for ${minK}–${maxK} K`,
-      fromNumerical: "Numerical estimate from S(T)",
+      fromNumerical: "Start estimated from the data",
       fromValues: "The values on the fit screen",
       stage: (symbol: string) => `Fit to ${symbol}`,
       nestedFar: (band: number) => `Band ${String(band)} far away`,

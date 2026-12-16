@@ -12,6 +12,26 @@
   narrower than a grid step: on the synthetic demo data (Δ = 0.069 eV, m₂/m₁ = 1.2, between grid
   values) the fit stopped at 0.06 eV × 2 with χ² 349, and now returns the
   generating values (Δ 0.069 eV, m₂/m₁ 1.199, B 1.00, m₁ 1.399, χ² 2.1).
+- Start values come from the data, for every model but legacy DPB
+  (`POST /api/start`, `seeband_core.smart_start`). On each new file of S, ρ or
+  R_H, and on **Initial guess**, the carrier type comes from the sign of S in
+  its coolest lobe (or the one chosen): a one-band mass and its $E_F$ take that
+  sign, and a multiband $E_F$ goes 100 K past the innermost band of that type
+  and every band of the other type, so that only that type holds carriers at
+  $T = 0$, also where a VB and a CB overlap ($E_F$ already there stays).
+  Then a short fit of the selected mode on 5 points of each quantity in the fit
+  range refines the start. The answer is the lowest χ² of the given start, the
+  start with the carrier type and the pre-fit, on every point in the fit range,
+  so it is never worse there than what was on screen. Held values, and values
+  the user typed for an automatic run, stay. The web app no longer calls the
+  neural-net or numerical SPB guess.
+- When S gives the carrier type and the bands are all of one type, R_H whose
+  coolest lobe has the other sign shows a notice on its card, "R_H > 0, S says
+  n-type" or the reverse, with **Flip sign**. One-type bands cannot fit that,
+  and often the file holds |R_H|. Bands of both types can give S and R_H
+  opposite signs, so there is no notice for them. A flip negates the values
+  but keeps the file text, and the run record says so; reading the file again
+  gives the values as written.
 - KPB (Kane + parabolic) S + ρ (+ R_H) in the app now fits with
   `band_parameters_from` "nested" (project owner, 2026-12-16), as DPB and TPB:
   the band of the majority carrier type alone, then the other band placed on the

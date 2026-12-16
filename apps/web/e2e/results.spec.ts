@@ -1,3 +1,4 @@
+import { bands } from "./support/bands";
 import { readFileSync } from "node:fs";
 
 import { strFromU8, unzipSync } from "fflate";
@@ -687,20 +688,27 @@ test("a fit stopped by the user says where", async ({ page }) => {
   );
 });
 
-test("a start from the neural net says which net", async ({ page }) => {
+test("a start estimated from the data says so", async ({ page }) => {
   await openFit(page, (opened) =>
-    opened.route("**/api/guess", (route) =>
-      route.fulfill({
+    opened.route("**/api/start", (route) => {
+      const body = route.request().postDataJSON() as {
+        start: Record<string, number>;
+      };
+      return route.fulfill({
         json: {
-          status: "guess",
-          net_range: { min_temperature_k: 300, max_temperature_k: 800 },
-          prediction: { m_eff: 1.5, band_gap_k: 554, fermi_energy_k: 100 },
-          start_values: { m_eff: 1.5, band_gap: 554, fermi_energy: 100 },
-          warnings: [],
+          values: { ...body.start, fermi_energy: -700 },
+          source: "prefit",
+          carrier_type: "p",
+          carrier_type_from_s: true,
+          chi2: 3,
+          chi2_given: 3000,
+          hall_sign_conflict: false,
         },
-      }),
-    ),
+      });
+    }),
   );
+  // Legacy DPB has no estimate; one band has.
+  await bands(page, 1);
   await expect(
     page.locator('[data-slot="badge"]').filter({ hasText: /^Initial guess/ }),
   ).toBeVisible();
@@ -708,7 +716,7 @@ test("a start from the neural net says which net", async ({ page }) => {
   await toResults(page);
 
   await expect(logSteps(page).first()).toHaveText(
-    /^\dStart values\s*The neural net's guess, from its net for 300–800 K$/,
+    /^\dStart values\s*Start estimated from the data$/,
   );
 });
 

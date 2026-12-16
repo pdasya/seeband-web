@@ -12,24 +12,24 @@ import { STRINGS } from "@/strings";
 
 const { fit: text } = STRINGS;
 
-/** The Initial guess button, and the guess that each new file of S starts, as on the desktop. */
+/**
+ * The Initial guess button, and the estimate that each new file of data starts: start values from
+ * the data in the fit range, for any model but legacy DPB.
+ */
 export function useGuess() {
   const { data: models } = useModels();
-  const measurement = useSessionStore(
-    (state) => state.data.seebeck?.measurement,
+  const selection = useSessionStore((state) => state.selection);
+  const seebeck = useSessionStore((state) => state.data.seebeck?.measurement);
+  const resistivity = useSessionStore(
+    (state) => state.data.resistivity?.measurement,
   );
-  // The net reads S only, so only a doubt about S's unit stops a guess.
+  const hall = useSessionStore((state) => state.data.hall?.measurement);
+  // A wrong unit makes the estimate wrong by a factor, so S in doubt waits for a fix.
   const doubted = useSessionStore((state) =>
     hasOpenUnitDoubt(state.data.seebeck),
   );
-  const scattering = useSessionStore((state) => state.selection.scattering);
-  const selected = useSessionStore((state) => state.selection.model);
-  const explicit = useSessionStore(
-    (state) =>
-      state.selection.parameterization !== undefined &&
-      state.selection.model === "dpb",
-  );
-  const model = guessModel(models?.models, selected ?? "");
+  const selected = selection.model;
+  const model = guessModel(models?.models, selected ?? "", selection);
   const active = useSessionStore((state) => isFitActive(state.fit));
   const pending = useSessionStore((state) => state.guessPending);
   const guess = useSessionStore((state) =>
@@ -38,46 +38,42 @@ export function useGuess() {
 
   useEffect(() => {
     // Without the descriptions it cannot run yet, so this load still counts when they come.
-    // S in doubt does not count as loaded yet, so the guess comes once it is fixed or confirmed.
-    if (
-      model !== undefined &&
-      !explicit &&
-      !doubted &&
-      !(model.id === "dpb" && scattering === "ionized") &&
-      isNewLoad(measurement, model.id) &&
-      measurement
-    ) {
-      void runGuess(model, measurement, "automatic");
+    // S in doubt does not count as loaded yet, so the estimate comes once it is fixed or confirmed.
+    if (model === undefined || models === undefined || doubted || !seebeck)
+      return;
+    const loads = [
+      ["seebeck", seebeck],
+      ["resistivity", resistivity],
+      ["hall", hall],
+    ] as const;
+    // Each of these sees every load, so none is left counted as new for later.
+    const fresh = loads.map(([quantity, measurement]) =>
+      isNewLoad(measurement, `${model.id}:${quantity}`),
+    );
+    if (fresh.some(Boolean)) {
+      void runGuess(model, models.models, seebeck, "automatic");
     }
-  }, [model, measurement, doubted, scattering, explicit]);
+  }, [model, models, seebeck, resistivity, hall, doubted]);
 
-  const offered = model !== undefined && selected === model.id;
-  const unsupported =
-    explicit || (selected === "dpb" && scattering === "ionized");
-  const title = explicit
+  const offered = model !== undefined;
+  const title = !offered
     ? text.guessUnavailable
-    : unsupported
-      ? text.guessUnsupported.scattering_not_supported
-      : !offered
-        ? text.guessUnavailable
-        : measurement === undefined
-          ? text.guessNeedsData
-          : doubted
-            ? text.guessUnitInDoubt
-            : text.guessHint;
+    : seebeck === undefined
+      ? text.guessNeedsData
+      : doubted
+        ? text.guessUnitInDoubt
+        : text.guessHint;
 
   return {
     title,
-    disabled:
-      !offered ||
-      unsupported ||
-      measurement === undefined ||
-      doubted ||
-      active ||
-      pending,
+    disabled: !offered || seebeck === undefined || doubted || active || pending,
     run: () => {
-      if (!unsupported && model !== undefined && measurement !== undefined) {
-        void runGuess(model, measurement);
+      if (
+        model !== undefined &&
+        models !== undefined &&
+        seebeck !== undefined
+      ) {
+        void runGuess(model, models.models, seebeck);
       }
     },
     outcome: offered ? guess : null,
