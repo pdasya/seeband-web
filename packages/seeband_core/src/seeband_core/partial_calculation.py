@@ -6,7 +6,8 @@ from typing import Literal
 
 import numpy as np
 
-from seeband_core import grain_boundary
+from seeband_core import derived_curves, grain_boundary
+from seeband_core.derived_curves import DERIVED_KINDS
 from seeband_core.fit_quality import CURVE_NAMES, Rmse, curve_rmse
 from seeband_core.math_module import (
     NoCarriersError,
@@ -149,6 +150,16 @@ def partial_curve(
     # densities. A partial result would otherwise keep S and rho and hide the invalid mass.
     if request.kind in _KINDS_WITH_M1 and request.parameters.get("m1", 0.0) < 0:
         raise ValueError("The Hall band mass must be nonnegative")
+    if request.kind in DERIVED_KINDS:
+        # Built from the model's own curves, each recovered as far as it can be.
+        found: list[CalculationIssue] = []
+
+        def partial(part: CurveRequest) -> CurveResult:
+            curve, issues = partial_curve(model, part)
+            found.extend(issues)
+            return curve
+
+        return derived_curves.calculate(model, request, partial), tuple(dict.fromkeys(found))
     with reuse_chemical_potential():
         curve, first_error = _attempt(model, request)
         failed: dict[str, list[float]] = {}

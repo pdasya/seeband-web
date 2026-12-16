@@ -6,7 +6,7 @@ from typing import Annotated, Literal, Self
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from seeband_core import __version__ as CORE_VERSION
-from seeband_core.measured_points import CONDUCTIVITY_COLUMN, conductivity_points
+from seeband_core.measured_points import CONDUCTIVITY_COLUMN, conductivity_points, paired_points
 from seeband_core.model_interface import (
     CurveKind,
     CurveRequest,
@@ -144,8 +144,12 @@ class CalcResponse(BaseModel):
 
     `known_issues` names known errors that apply to this result, as in `GET /api/models`. `rmse` is
     empty without measurements. `measured_points` holds points made from the measurements sent,
-    by name with its unit: `electrical_conductivity_s_per_m` is 1/rho, with null for a rho of 0 or
-    below. They use no model, so they go with the data the request sent, interpolated or not.
+    by name with its unit, at the rho temperatures: `electrical_conductivity_s_per_m` is 1/rho, with
+    null for a rho of 0 or below; with R_H, `hall_mobility_cm2_per_v_s` is |R_H|/rho; with S,
+    `power_factor_w_per_m_k2` is S²/rho and `weighted_mobility_snyder_cm2_per_v_s` is Snyder et
+    al. 2020, eq 1. S and R_H measured at other temperatures are interpolated linearly onto the rho
+    temperatures inside their own range, and null outside it. They use no model, so they go with
+    the data the request sent, interpolated or not.
     """
 
     model_config = ConfigDict(
@@ -192,11 +196,22 @@ def _measured_points(body: CalcRequest) -> dict[str, MeasuredPointsResponse]:
     resistivity = body.measurements.get("resistivity")
     if resistivity is None:
         return {}
+    temperatures = list(resistivity.temperature_k)
+    seebeck = body.measurements.get("seebeck")
+    hall = body.measurements.get("hall")
+    paired = paired_points(
+        None if seebeck is None else (seebeck.temperature_k, seebeck.values),
+        (resistivity.temperature_k, resistivity.values),
+        None if hall is None else (hall.temperature_k, hall.values),
+    )
     return {
         CONDUCTIVITY_COLUMN: MeasuredPointsResponse(
-            temperature_k=list(resistivity.temperature_k),
-            values=conductivity_points(resistivity.values),
-        )
+            temperature_k=temperatures, values=conductivity_points(resistivity.values)
+        ),
+        **{
+            name: MeasuredPointsResponse(temperature_k=temperatures, values=values)
+            for name, values in paired.items()
+        },
     }
 
 

@@ -756,6 +756,24 @@
                                   "available": false,
                                   "reason": "needs_resistivity",
                                   "relative": false
+                                },
+                                {
+                                  "kind": "power_factor",
+                                  "available": false,
+                                  "reason": "needs_resistivity",
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "hall_mobility",
+                                  "available": false,
+                                  "reason": "needs_hall",
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "weighted_mobility",
+                                  "available": false,
+                                  "reason": "needs_resistivity",
+                                  "relative": false
                                 }
                               ],
                               "disabled": false,
@@ -1554,7 +1572,9 @@
                                 "chemical_potential",
                                 "electrical_conductivity",
                                 "thermal_conductivity",
-                                "lorenz_number"
+                                "lorenz_number",
+                                "power_factor",
+                                "weighted_mobility"
                               ],
                               "curves": [
                                 {
@@ -1603,6 +1623,22 @@
                                 },
                                 {
                                   "kind": "lorenz_number",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "power_factor",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "hall_mobility",
+                                  "available": false,
+                                  "reason": "needs_hall",
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "weighted_mobility",
                                   "available": true,
                                   "relative": false
                                 }
@@ -2447,7 +2483,10 @@
                                 "chemical_potential",
                                 "electrical_conductivity",
                                 "thermal_conductivity",
-                                "lorenz_number"
+                                "lorenz_number",
+                                "power_factor",
+                                "weighted_mobility",
+                                "hall_mobility"
                               ],
                               "curves": [
                                 {
@@ -2496,6 +2535,21 @@
                                 },
                                 {
                                   "kind": "lorenz_number",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "power_factor",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "hall_mobility",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "weighted_mobility",
                                   "available": true,
                                   "relative": false
                                 }
@@ -2888,6 +2942,24 @@
                                 },
                                 {
                                   "kind": "lorenz_number",
+                                  "available": false,
+                                  "reason": "needs_resistivity",
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "power_factor",
+                                  "available": false,
+                                  "reason": "needs_resistivity",
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "hall_mobility",
+                                  "available": false,
+                                  "reason": "needs_hall",
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "weighted_mobility",
                                   "available": false,
                                   "reason": "needs_resistivity",
                                   "relative": false
@@ -3633,7 +3705,9 @@
                                 "electrical_conductivity_by_band",
                                 "thermal_conductivity",
                                 "carrier_concentration_by_band",
-                                "lorenz_number"
+                                "lorenz_number",
+                                "power_factor",
+                                "weighted_mobility"
                               ],
                               "curves": [
                                 {
@@ -3678,6 +3752,22 @@
                                 },
                                 {
                                   "kind": "lorenz_number",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "power_factor",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "hall_mobility",
+                                  "available": false,
+                                  "reason": "needs_hall",
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "weighted_mobility",
                                   "available": true,
                                   "relative": false
                                 }
@@ -4513,7 +4603,10 @@
                                 "electrical_conductivity_by_band",
                                 "thermal_conductivity",
                                 "carrier_concentration_by_band",
-                                "lorenz_number"
+                                "lorenz_number",
+                                "power_factor",
+                                "weighted_mobility",
+                                "hall_mobility"
                               ],
                               "curves": [
                                 {
@@ -4558,6 +4651,21 @@
                                 },
                                 {
                                   "kind": "lorenz_number",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "power_factor",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "hall_mobility",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "weighted_mobility",
                                   "available": true,
                                   "relative": false
                                 }
@@ -4974,6 +5082,24 @@
                                   "available": false,
                                   "reason": "needs_resistivity",
                                   "relative": false
+                                },
+                                {
+                                  "kind": "power_factor",
+                                  "available": false,
+                                  "reason": "needs_resistivity",
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "hall_mobility",
+                                  "available": false,
+                                  "reason": "needs_hall",
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "weighted_mobility",
+                                  "available": false,
+                                  "reason": "kane_band",
+                                  "relative": false
                                 }
                               ],
                               "disabled": false,
@@ -5240,7 +5366,8 @@
                                 "chemical_potential",
                                 "electrical_conductivity",
                                 "thermal_conductivity",
-                                "lorenz_number"
+                                "lorenz_number",
+                                "power_factor"
                               ],
                               "curves": [
                                 {
@@ -5290,6 +5417,23 @@
                                 {
                                   "kind": "lorenz_number",
                                   "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "power_factor",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "hall_mobility",
+                                  "available": false,
+                                  "reason": "needs_hall",
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "weighted_mobility",
+                                  "available": false,
+                                  "reason": "kane_band",
                                   "relative": false
                                 }
                               ],
@@ -5592,7 +5736,9 @@
                                 "chemical_potential",
                                 "electrical_conductivity",
                                 "thermal_conductivity",
-                                "lorenz_number"
+                                "lorenz_number",
+                                "power_factor",
+                                "hall_mobility"
                               ],
                               "curves": [
                                 {
@@ -5642,6 +5788,22 @@
                                 {
                                   "kind": "lorenz_number",
                                   "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "power_factor",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "hall_mobility",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "weighted_mobility",
+                                  "available": false,
+                                  "reason": "kane_band",
                                   "relative": false
                                 }
                               ],
@@ -6390,6 +6552,24 @@
                                   "available": false,
                                   "reason": "needs_resistivity",
                                   "relative": false
+                                },
+                                {
+                                  "kind": "power_factor",
+                                  "available": false,
+                                  "reason": "needs_resistivity",
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "hall_mobility",
+                                  "available": false,
+                                  "reason": "needs_hall",
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "weighted_mobility",
+                                  "available": false,
+                                  "reason": "needs_resistivity",
+                                  "relative": false
                                 }
                               ],
                               "disabled": false,
@@ -6410,7 +6590,9 @@
                                     "electrical_conductivity_by_band",
                                     "thermal_conductivity",
                                     "carrier_concentration_by_band",
-                                    "lorenz_number"
+                                    "lorenz_number",
+                                    "power_factor",
+                                    "weighted_mobility"
                                   ],
                                   "columns": [],
                                   "affects_fit": true
@@ -6430,7 +6612,9 @@
                                     "electrical_conductivity_by_band",
                                     "thermal_conductivity",
                                     "carrier_concentration_by_band",
-                                    "lorenz_number"
+                                    "lorenz_number",
+                                    "power_factor",
+                                    "weighted_mobility"
                                   ],
                                   "columns": [],
                                   "affects_fit": true
@@ -7642,7 +7826,9 @@
                                 "electrical_conductivity_by_band",
                                 "thermal_conductivity",
                                 "carrier_concentration_by_band",
-                                "lorenz_number"
+                                "lorenz_number",
+                                "power_factor",
+                                "weighted_mobility"
                               ],
                               "curves": [
                                 {
@@ -7689,6 +7875,22 @@
                                   "kind": "lorenz_number",
                                   "available": true,
                                   "relative": false
+                                },
+                                {
+                                  "kind": "power_factor",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "hall_mobility",
+                                  "available": false,
+                                  "reason": "needs_hall",
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "weighted_mobility",
+                                  "available": true,
+                                  "relative": false
                                 }
                               ],
                               "disabled": false,
@@ -7709,7 +7911,9 @@
                                     "electrical_conductivity_by_band",
                                     "thermal_conductivity",
                                     "carrier_concentration_by_band",
-                                    "lorenz_number"
+                                    "lorenz_number",
+                                    "power_factor",
+                                    "weighted_mobility"
                                   ],
                                   "columns": [],
                                   "affects_fit": true
@@ -7729,7 +7933,9 @@
                                     "electrical_conductivity_by_band",
                                     "thermal_conductivity",
                                     "carrier_concentration_by_band",
-                                    "lorenz_number"
+                                    "lorenz_number",
+                                    "power_factor",
+                                    "weighted_mobility"
                                   ],
                                   "columns": [],
                                   "affects_fit": true
@@ -8976,7 +9182,10 @@
                                 "electrical_conductivity_by_band",
                                 "thermal_conductivity",
                                 "carrier_concentration_by_band",
-                                "lorenz_number"
+                                "lorenz_number",
+                                "power_factor",
+                                "weighted_mobility",
+                                "hall_mobility"
                               ],
                               "curves": [
                                 {
@@ -9023,6 +9232,21 @@
                                   "kind": "lorenz_number",
                                   "available": true,
                                   "relative": false
+                                },
+                                {
+                                  "kind": "power_factor",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "hall_mobility",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "weighted_mobility",
+                                  "available": true,
+                                  "relative": false
                                 }
                               ],
                               "disabled": false,
@@ -9043,7 +9267,9 @@
                                     "electrical_conductivity_by_band",
                                     "thermal_conductivity",
                                     "carrier_concentration_by_band",
-                                    "lorenz_number"
+                                    "lorenz_number",
+                                    "power_factor",
+                                    "weighted_mobility"
                                   ],
                                   "columns": [],
                                   "affects_fit": true
@@ -9063,7 +9289,9 @@
                                     "electrical_conductivity_by_band",
                                     "thermal_conductivity",
                                     "carrier_concentration_by_band",
-                                    "lorenz_number"
+                                    "lorenz_number",
+                                    "power_factor",
+                                    "weighted_mobility"
                                   ],
                                   "columns": [],
                                   "affects_fit": true
@@ -9453,6 +9681,24 @@
                                   "available": false,
                                   "reason": "needs_resistivity",
                                   "relative": false
+                                },
+                                {
+                                  "kind": "power_factor",
+                                  "available": false,
+                                  "reason": "needs_resistivity",
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "hall_mobility",
+                                  "available": false,
+                                  "reason": "needs_hall",
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "weighted_mobility",
+                                  "available": false,
+                                  "reason": "needs_resistivity",
+                                  "relative": false
                                 }
                               ],
                               "disabled": false,
@@ -9473,7 +9719,9 @@
                                     "electrical_conductivity_by_band",
                                     "thermal_conductivity",
                                     "carrier_concentration_by_band",
-                                    "lorenz_number"
+                                    "lorenz_number",
+                                    "power_factor",
+                                    "weighted_mobility"
                                   ],
                                   "columns": [],
                                   "affects_fit": true
@@ -9493,7 +9741,9 @@
                                     "electrical_conductivity_by_band",
                                     "thermal_conductivity",
                                     "carrier_concentration_by_band",
-                                    "lorenz_number"
+                                    "lorenz_number",
+                                    "power_factor",
+                                    "weighted_mobility"
                                   ],
                                   "columns": [],
                                   "affects_fit": true
@@ -9513,7 +9763,9 @@
                                     "electrical_conductivity_by_band",
                                     "thermal_conductivity",
                                     "carrier_concentration_by_band",
-                                    "lorenz_number"
+                                    "lorenz_number",
+                                    "power_factor",
+                                    "weighted_mobility"
                                   ],
                                   "columns": [],
                                   "affects_fit": true
@@ -9533,7 +9785,9 @@
                                     "electrical_conductivity_by_band",
                                     "thermal_conductivity",
                                     "carrier_concentration_by_band",
-                                    "lorenz_number"
+                                    "lorenz_number",
+                                    "power_factor",
+                                    "weighted_mobility"
                                   ],
                                   "columns": [],
                                   "affects_fit": true
@@ -9553,7 +9807,9 @@
                                     "electrical_conductivity_by_band",
                                     "thermal_conductivity",
                                     "carrier_concentration_by_band",
-                                    "lorenz_number"
+                                    "lorenz_number",
+                                    "power_factor",
+                                    "weighted_mobility"
                                   ],
                                   "columns": [],
                                   "affects_fit": true
@@ -9947,7 +10203,9 @@
                                 "electrical_conductivity_by_band",
                                 "thermal_conductivity",
                                 "carrier_concentration_by_band",
-                                "lorenz_number"
+                                "lorenz_number",
+                                "power_factor",
+                                "weighted_mobility"
                               ],
                               "curves": [
                                 {
@@ -9994,6 +10252,22 @@
                                   "kind": "lorenz_number",
                                   "available": true,
                                   "relative": false
+                                },
+                                {
+                                  "kind": "power_factor",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "hall_mobility",
+                                  "available": false,
+                                  "reason": "needs_hall",
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "weighted_mobility",
+                                  "available": true,
+                                  "relative": false
                                 }
                               ],
                               "disabled": false,
@@ -10014,7 +10288,9 @@
                                     "electrical_conductivity_by_band",
                                     "thermal_conductivity",
                                     "carrier_concentration_by_band",
-                                    "lorenz_number"
+                                    "lorenz_number",
+                                    "power_factor",
+                                    "weighted_mobility"
                                   ],
                                   "columns": [],
                                   "affects_fit": true
@@ -10034,7 +10310,9 @@
                                     "electrical_conductivity_by_band",
                                     "thermal_conductivity",
                                     "carrier_concentration_by_band",
-                                    "lorenz_number"
+                                    "lorenz_number",
+                                    "power_factor",
+                                    "weighted_mobility"
                                   ],
                                   "columns": [],
                                   "affects_fit": true
@@ -10054,7 +10332,9 @@
                                     "electrical_conductivity_by_band",
                                     "thermal_conductivity",
                                     "carrier_concentration_by_band",
-                                    "lorenz_number"
+                                    "lorenz_number",
+                                    "power_factor",
+                                    "weighted_mobility"
                                   ],
                                   "columns": [],
                                   "affects_fit": true
@@ -10074,7 +10354,9 @@
                                     "electrical_conductivity_by_band",
                                     "thermal_conductivity",
                                     "carrier_concentration_by_band",
-                                    "lorenz_number"
+                                    "lorenz_number",
+                                    "power_factor",
+                                    "weighted_mobility"
                                   ],
                                   "columns": [],
                                   "affects_fit": true
@@ -10094,7 +10376,9 @@
                                     "electrical_conductivity_by_band",
                                     "thermal_conductivity",
                                     "carrier_concentration_by_band",
-                                    "lorenz_number"
+                                    "lorenz_number",
+                                    "power_factor",
+                                    "weighted_mobility"
                                   ],
                                   "columns": [],
                                   "affects_fit": true
@@ -10523,7 +10807,10 @@
                                 "electrical_conductivity_by_band",
                                 "thermal_conductivity",
                                 "carrier_concentration_by_band",
-                                "lorenz_number"
+                                "lorenz_number",
+                                "power_factor",
+                                "weighted_mobility",
+                                "hall_mobility"
                               ],
                               "curves": [
                                 {
@@ -10570,6 +10857,21 @@
                                   "kind": "lorenz_number",
                                   "available": true,
                                   "relative": false
+                                },
+                                {
+                                  "kind": "power_factor",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "hall_mobility",
+                                  "available": true,
+                                  "relative": false
+                                },
+                                {
+                                  "kind": "weighted_mobility",
+                                  "available": true,
+                                  "relative": false
                                 }
                               ],
                               "disabled": false,
@@ -10590,7 +10892,9 @@
                                     "electrical_conductivity_by_band",
                                     "thermal_conductivity",
                                     "carrier_concentration_by_band",
-                                    "lorenz_number"
+                                    "lorenz_number",
+                                    "power_factor",
+                                    "weighted_mobility"
                                   ],
                                   "columns": [],
                                   "affects_fit": true
@@ -10610,7 +10914,9 @@
                                     "electrical_conductivity_by_band",
                                     "thermal_conductivity",
                                     "carrier_concentration_by_band",
-                                    "lorenz_number"
+                                    "lorenz_number",
+                                    "power_factor",
+                                    "weighted_mobility"
                                   ],
                                   "columns": [],
                                   "affects_fit": true
@@ -10630,7 +10936,9 @@
                                     "electrical_conductivity_by_band",
                                     "thermal_conductivity",
                                     "carrier_concentration_by_band",
-                                    "lorenz_number"
+                                    "lorenz_number",
+                                    "power_factor",
+                                    "weighted_mobility"
                                   ],
                                   "columns": [],
                                   "affects_fit": true
@@ -10650,7 +10958,9 @@
                                     "electrical_conductivity_by_band",
                                     "thermal_conductivity",
                                     "carrier_concentration_by_band",
-                                    "lorenz_number"
+                                    "lorenz_number",
+                                    "power_factor",
+                                    "weighted_mobility"
                                   ],
                                   "columns": [],
                                   "affects_fit": true
@@ -10670,7 +10980,9 @@
                                     "electrical_conductivity_by_band",
                                     "thermal_conductivity",
                                     "carrier_concentration_by_band",
-                                    "lorenz_number"
+                                    "lorenz_number",
+                                    "power_factor",
+                                    "weighted_mobility"
                                   ],
                                   "columns": [],
                                   "affects_fit": true
@@ -10792,7 +11104,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "example": "\"ff837ee48e13fc357d3eb716fcf2b8f8\""
+                "example": "\"f7ae86cc12338b6ac791c5fba4d9a2f7\""
               }
             }
           },
@@ -12015,6 +12327,355 @@
                       ]
                     }
                   }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this client, or for the server",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "example": 5
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "rate_limited": {
+                    "value": {
+                      "code": "rate_limited",
+                      "message": "Too many requests",
+                      "details": []
+                    }
+                  },
+                  "client_calc_limit": {
+                    "value": {
+                      "code": "client_calc_limit",
+                      "message": "At most 4 calculations of one client at once",
+                      "details": []
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server is busy; try again after Retry-After",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "example": 2
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "calculation_busy": {
+                    "value": {
+                      "code": "calculation_busy",
+                      "message": "Too many calculations are waiting. Try again shortly.",
+                      "details": []
+                    }
+                  },
+                  "server_busy": {
+                    "value": {
+                      "code": "server_busy",
+                      "message": "Too many requests at once. Try again shortly.",
+                      "details": []
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/doping-sweep": {
+      "post": {
+        "tags": [
+          "doping-sweep"
+        ],
+        "summary": "Post Doping Sweep",
+        "operationId": "post_doping_sweep",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DopingSweepRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DopingSweepResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "internal_error": {
+                    "value": {
+                      "code": "internal_error",
+                      "message": "Internal server error",
+                      "details": []
+                    }
+                  },
+                  "not_found": {
+                    "value": {
+                      "code": "not_found",
+                      "message": "Not Found",
+                      "details": []
+                    }
+                  },
+                  "calculation_failed": {
+                    "value": {
+                      "code": "calculation_failed",
+                      "message": "The calculation has no result for these parameters and temperatures",
+                      "details": []
+                    }
+                  },
+                  "calculation_timeout": {
+                    "value": {
+                      "code": "calculation_timeout",
+                      "message": "The calculation took too long",
+                      "details": []
+                    }
+                  },
+                  "calculation_unavailable": {
+                    "value": {
+                      "code": "calculation_unavailable",
+                      "message": "The calculation stopped unexpectedly. Try again.",
+                      "details": []
+                    }
+                  },
+                  "fit_mode_disabled": {
+                    "value": {
+                      "code": "fit_mode_disabled",
+                      "message": "This fit mode is disabled until its known issue is fixed",
+                      "details": []
+                    }
+                  },
+                  "invalid_fit": {
+                    "value": {
+                      "code": "invalid_fit",
+                      "message": "Invalid fit",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "bounds",
+                            "m_eff"
+                          ],
+                          "code": "parameter_not_fitted",
+                          "message": "This fit does not fit it"
+                        }
+                      ]
+                    }
+                  },
+                  "fit_queue_full": {
+                    "value": {
+                      "code": "fit_queue_full",
+                      "message": "Too many fits are running. Try again shortly.",
+                      "details": []
+                    }
+                  },
+                  "rate_limited": {
+                    "value": {
+                      "code": "rate_limited",
+                      "message": "Too many requests",
+                      "details": []
+                    }
+                  },
+                  "request_too_large": {
+                    "value": {
+                      "code": "request_too_large",
+                      "message": "A request can hold at most 10000000 bytes",
+                      "details": []
+                    }
+                  },
+                  "calculation_busy": {
+                    "value": {
+                      "code": "calculation_busy",
+                      "message": "Too many calculations are waiting. Try again shortly.",
+                      "details": []
+                    }
+                  },
+                  "client_calc_limit": {
+                    "value": {
+                      "code": "client_calc_limit",
+                      "message": "At most 4 calculations of one client at once",
+                      "details": []
+                    }
+                  },
+                  "server_busy": {
+                    "value": {
+                      "code": "server_busy",
+                      "message": "Too many requests at once. Try again shortly.",
+                      "details": []
+                    }
+                  },
+                  "request_timeout": {
+                    "value": {
+                      "code": "request_timeout",
+                      "message": "A request's body must arrive within 60.0 s, with no pause over 10.0 s",
+                      "details": []
+                    }
+                  },
+                  "client_fit_limit": {
+                    "value": {
+                      "code": "client_fit_limit",
+                      "message": "This client has too many fits running or waiting",
+                      "details": []
+                    }
+                  },
+                  "invalid_parse_request": {
+                    "value": {
+                      "code": "invalid_parse_request",
+                      "message": "Invalid request",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "mapping"
+                          ],
+                          "code": "unknown_column",
+                          "message": "The text has no such column"
+                        }
+                      ]
+                    }
+                  },
+                  "invalid_guess": {
+                    "value": {
+                      "code": "invalid_guess",
+                      "message": "Invalid request",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "model"
+                          ],
+                          "code": "unknown_model",
+                          "message": "This model does not exist"
+                        }
+                      ]
+                    }
+                  },
+                  "guess_unavailable": {
+                    "value": {
+                      "code": "guess_unavailable",
+                      "message": "This model has no neural net guess",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "model"
+                          ],
+                          "code": "no_neural_net",
+                          "message": "See has_initial_guess in GET /api/models"
+                        }
+                      ]
+                    }
+                  },
+                  "invalid_calculation": {
+                    "value": {
+                      "code": "invalid_calculation",
+                      "message": "Invalid calculation",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "parameters",
+                            "m_eff"
+                          ],
+                          "code": "missing_parameter",
+                          "message": "This mode needs it"
+                        }
+                      ]
+                    }
+                  },
+                  "invalid_feedback": {
+                    "value": {
+                      "code": "invalid_feedback",
+                      "message": "Invalid feedback",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "attachments",
+                            0
+                          ],
+                          "code": "attachment_too_large",
+                          "message": "A file can hold at most 4000000 bytes"
+                        }
+                      ]
+                    }
+                  },
+                  "feedback_unavailable": {
+                    "value": {
+                      "code": "feedback_unavailable",
+                      "message": "This server does not take feedback",
+                      "details": []
+                    }
+                  },
+                  "feedback_failed": {
+                    "value": {
+                      "code": "feedback_failed",
+                      "message": "create_issue: GitHub answered 502",
+                      "details": []
+                    }
+                  },
+                  "validation_error": {
+                    "value": {
+                      "code": "validation_error",
+                      "message": "Invalid request",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "seebeck_v_per_k",
+                            3
+                          ],
+                          "code": "float_parsing",
+                          "message": "Input should be a valid number, unable to parse string as a number"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request or no result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -15743,7 +16404,10 @@
               "electrical_conductivity_by_band",
               "thermal_conductivity",
               "carrier_concentration_by_band",
-              "lorenz_number"
+              "lorenz_number",
+              "power_factor",
+              "hall_mobility",
+              "weighted_mobility"
             ],
             "title": "Kind",
             "default": "measured"
@@ -15922,7 +16586,7 @@
           "rmse"
         ],
         "title": "CalcResponse",
-        "description": "Curves by name, where each name ends in its unit, and null marks a value that is not finite.\n\n`known_issues` names known errors that apply to this result, as in `GET /api/models`. `rmse` is\nempty without measurements. `measured_points` holds points made from the measurements sent,\nby name with its unit: `electrical_conductivity_s_per_m` is 1/rho, with null for a rho of 0 or\nbelow. They use no model, so they go with the data the request sent, interpolated or not.",
+        "description": "Curves by name, where each name ends in its unit, and null marks a value that is not finite.\n\n`known_issues` names known errors that apply to this result, as in `GET /api/models`. `rmse` is\nempty without measurements. `measured_points` holds points made from the measurements sent,\nby name with its unit, at the rho temperatures: `electrical_conductivity_s_per_m` is 1/rho, with\nnull for a rho of 0 or below; with R_H, `hall_mobility_cm2_per_v_s` is |R_H|/rho; with S,\n`power_factor_w_per_m_k2` is S²/rho and `weighted_mobility_snyder_cm2_per_v_s` is Snyder et\nal. 2020, eq 1. S and R_H measured at other temperatures are interpolated linearly onto the rho\ntemperatures inside their own range, and null outside it. They use no model, so they go with\nthe data the request sent, interpolated or not.",
         "examples": [
           {
             "core_version": "0.4.2",
@@ -16193,7 +16857,10 @@
               "electrical_conductivity_by_band",
               "thermal_conductivity",
               "carrier_concentration_by_band",
-              "lorenz_number"
+              "lorenz_number",
+              "power_factor",
+              "hall_mobility",
+              "weighted_mobility"
             ],
             "title": "Kind"
           },
@@ -16483,6 +17150,244 @@
         ],
         "title": "DemoResponse",
         "description": "A parsed file, as from `POST /api/parse`, that is not a measurement of any material.\n\nA client must say so, by showing `message_key` through i18n wherever the data appear.\n`known_issues` names the errors of the model that the data carry. `model`, `fit_mode` and\n`scattering` say what generated them. `true_parameters` holds values of that model, in core\nunits, and its other parameters were at the defaults of `GET /api/models`."
+      },
+      "DopingSweepRequest": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "parameterization": {
+            "type": "string",
+            "enum": [
+              "legacy_fermi",
+              "explicit_density_v1",
+              "explicit_fermi_v1",
+              "band_composition_v1"
+            ],
+            "title": "Parameterization",
+            "default": "legacy_fermi"
+          },
+          "band_configuration": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "vb_vb",
+                  "vb_cb",
+                  "cb_cb"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Band Configuration"
+          },
+          "net_electron_density_per_m3": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net Electron Density Per M3"
+          },
+          "carrier_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "p",
+                  "n"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carrier Type"
+          },
+          "bands": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/BandInput"
+                },
+                "type": "array",
+                "maxItems": 3,
+                "minItems": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bands"
+          },
+          "fit_mode": {
+            "type": "string",
+            "title": "Fit Mode"
+          },
+          "scattering": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scattering"
+          },
+          "parameters": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "maxProperties": 64,
+            "minProperties": 0,
+            "title": "Parameters"
+          },
+          "temperature_k": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Temperature K"
+          },
+          "points": {
+            "type": "integer",
+            "maximum": 401.0,
+            "minimum": 11.0,
+            "title": "Points",
+            "default": 161
+          },
+          "band_1_degeneracy": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Band 1 Degeneracy",
+            "default": 1.0
+          },
+          "band_2_degeneracy": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Band 2 Degeneracy",
+            "default": 1.0
+          },
+          "measurements": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MeasurementInput"
+            },
+            "propertyNames": {
+              "enum": [
+                "seebeck",
+                "resistivity",
+                "hall"
+              ]
+            },
+            "type": "object",
+            "maxProperties": 3,
+            "minProperties": 0,
+            "title": "Measurements"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model",
+          "fit_mode",
+          "parameters",
+          "temperature_k"
+        ],
+        "title": "DopingSweepRequest",
+        "description": "The model at one temperature as in `POST /api/calc`, with the doping swept.\n\n`parameters` holds every parameter of the mode in core units. The doping coordinate is the\n0 K Fermi energy `fermi_energy`, or for explicit DPB bands with a fixed density their net\nelectron density, on a grid the core chooses. `measurements`, when sent, give the sample's\nown point at `temperature_k`, interpolated between the nearest measured temperatures.",
+        "examples": [
+          {
+            "band_configuration": "vb_cb",
+            "carrier_type": "p",
+            "fit_mode": "dpb_s_rho_rh",
+            "model": "dpb",
+            "parameterization": "explicit_fermi_v1",
+            "parameters": {
+              "A": 44000.0,
+              "B": 10.0,
+              "F": 1000.0,
+              "G": 1.0,
+              "band_offset_k": 1160.0,
+              "fermi_energy": -190.0,
+              "m1": 1.25,
+              "mass_ratio": 4.0
+            },
+            "scattering": "acPh",
+            "temperature_k": 300.0
+          }
+        ]
+      },
+      "DopingSweepResponse": {
+        "properties": {
+          "temperature_k": {
+            "type": "number",
+            "title": "Temperature K"
+          },
+          "core_version": {
+            "type": "string",
+            "title": "Core Version",
+            "description": "Core software version for provenance, not certification.",
+            "default": "0.4.2"
+          },
+          "curves": {
+            "additionalProperties": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Curves"
+          },
+          "spb": {
+            "additionalProperties": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Spb"
+          },
+          "point": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SamplePoint"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "temperature_k",
+          "curves",
+          "spb",
+          "point"
+        ],
+        "title": "DopingSweepResponse",
+        "description": "Curves along the doping coordinate, by name with its unit; null marks no value.\n\n`curves` holds the coordinate (`fermi_energy_k` or `net_electron_density_per_m3`),\n`seebeck_v_per_k`, with ρ `electrical_conductivity_s_per_m`, and with R_H\n`hall_concentration_per_cm3` = 1/(e|R_H|), null where R_H has the other sign than at the\nrequest's own doping. `spb` is one parabolic band for comparison (`spb_seebeck_v_per_k`,\n`spb_hall_concentration_per_cm3` and, in modes with ρ under acPh, dis or acPhDis,\n`spb_electrical_conductivity_s_per_m`): the density-of-states mass and σ_E0 of the first\nband whose carriers have the sign of the model's S, at the request's own doping."
       },
       "EnergyDisplayResponse": {
         "properties": {
@@ -17671,7 +18576,10 @@
                 "electrical_conductivity_by_band",
                 "thermal_conductivity",
                 "carrier_concentration_by_band",
-                "lorenz_number"
+                "lorenz_number",
+                "power_factor",
+                "hall_mobility",
+                "weighted_mobility"
               ]
             },
             "type": "array",
@@ -19169,7 +20077,10 @@
                 "electrical_conductivity_by_band",
                 "thermal_conductivity",
                 "carrier_concentration_by_band",
-                "lorenz_number"
+                "lorenz_number",
+                "power_factor",
+                "hall_mobility",
+                "weighted_mobility"
               ]
             },
             "type": "array",
@@ -20453,6 +21364,51 @@
         ],
         "title": "RmseResponse",
         "description": "`value` is null where the result is not finite, as when the model has no finite value."
+      },
+      "SamplePoint": {
+        "properties": {
+          "seebeck_v_per_k": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seebeck V Per K"
+          },
+          "electrical_conductivity_s_per_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Electrical Conductivity S Per M"
+          },
+          "hall_concentration_per_cm3": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hall Concentration Per Cm3"
+          }
+        },
+        "type": "object",
+        "required": [
+          "seebeck_v_per_k",
+          "electrical_conductivity_s_per_m",
+          "hall_concentration_per_cm3"
+        ],
+        "title": "SamplePoint",
+        "description": "The measurements at the sweep's temperature, in SI, with n_H = 1/(e|R_H|) in cm⁻³. Null\nwhere a quantity was not sent or that temperature is outside its measured range."
       },
       "StatedErrorChi2": {
         "properties": {

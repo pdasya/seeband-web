@@ -16,8 +16,9 @@ from typing import Any
 
 import numpy as np
 
-from seeband_core import fit_module, grain_boundary
+from seeband_core import derived_curves, fit_module, grain_boundary
 from seeband_core import math_module as _CORE_MATH
+from seeband_core.derived_curves import DERIVED_KINDS
 from seeband_core.fit_stability import FitStability, StabilityProgress, assess_stability
 from seeband_core.known_issues import (
     active_issue_ids,
@@ -429,6 +430,8 @@ class _BandModel:
     def calculate(self, request: CurveRequest) -> CurveResult:
         """The model's curves with the reference curves of L and κ_e and, for two bands, the
         bipolar κ_bip = L_bip σT that κ_e leaves out (#312). L_bip itself stays in the core."""
+        if request.kind in DERIVED_KINDS:
+            return derived_curves.calculate(self, request)  # type: ignore[arg-type]
         result = self._calculate_with_bipolar(request)
         if LORENZ_BIPOLAR_CURVE not in result.curves:
             return result

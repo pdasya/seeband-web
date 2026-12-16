@@ -287,7 +287,15 @@ follows the current masses, which the data set only once a fit has run.
 | `single_band`       | SPB has one band, so there are no contributions              |
 | `needs_resistivity` | the mode has no scattering parameters to calculate this from |
 | `not_on_desktop`    | the desktop has no such graph, so there is nothing to port   |
+| `needs_hall`        | μ_H and the drift mobilities take R_H and the mass it sets   |
+| `kane_band`         | a Kane band has no parabolic σ_E0, so no weighted mobility   |
 | `not_provided`      | a new model did not say                                      |
+
+`power_factor` is the model's S²σ. `hall_mobility` gives μ_H = σ|R_H| and each band's drift mobility σᵢ/(e|nᵢ|), and with acPhDis each band's phonon and disorder parts by Matthiessen's rule. `weighted_mobility` gives each parabolic band's μ_w from its σ_E0 (Snyder et al. 2020, eqs 4–5) and Snyder's single-band estimate from the model's S and ρ (eq 1). The mobilities take acPh, dis or acPhDis only. With `measurements`, `measured_points` adds the same quantities from the data at the ρ temperatures. See `seeband_core/derived_curves.py`.
+
+## Doping sweep
+
+`POST /api/doping-sweep` takes the model as `POST /api/calc` does, with one `temperature_k` instead of a range, and answers with S, σ (modes with ρ) and n_H = 1/(e|R_H|) (modes with R_H) along a doping coordinate, for Pisarenko and Jonker plots. Bands, masses and scattering stay as sent; the coordinate is `fermi_energy`, or the net electron density of explicit DPB bands with a fixed density. `spb` is a single parabolic band for comparison, and `point` the sample's measurements at that temperature when `measurements` are sent. See `seeband_core/doping_sweep.py`.
 
 [`curve-availability.md`](../../packages/seeband_core/docs/curve-availability.md) holds the full matrix and how it differs from the desktop.
 
