@@ -4,8 +4,9 @@ import numpy as np
 import pytest
 from seeband_core import math_module as mm
 from seeband_core.band_composition import lone_band_starts
-from seeband_core.band_engine_fit import _BandEngineFit
+from seeband_core.band_engine_fit import _BandEngineFit, carrier_type_from_seebeck
 from seeband_core.explicit_transport import fermi_energy_at_density, zero_temperature_density
+from seeband_core.fit_engine import OutsideDomain
 from seeband_core.fit_quality import CURVE_NAMES
 from seeband_core.model_catalog import registry
 from seeband_core.model_descriptions import explicit_dpb_description, load_desktop_descriptions
@@ -481,6 +482,10 @@ def test_each_band_alone_is_a_subset_with_the_other_band_out_of_reach():
     truth = {"m1": 0.8, "mass_ratio": 1.0, "band_offset_k": 3000.0, "fermi_energy": -500.0}
     start = {"band_offset_k": 2000.0, "fermi_energy": -100.0}
     _, fit = _one_band_vb_cb(truth, start)
+    # The sign of S sets p-type (`test_the_sign_of_s_sets_the_carrier_type_of_vb_cb`), which
+    # leaves band 1 alone only; without a carrier type both bands are tried alone.
+    assert [s.label for s in fit.subsets()] == ["band 1 alone"]
+    fit.carrier_type, fit.carrier_type_from_s = None, False
     alone_1, alone_2 = fit.subsets()
     assert (alone_1.label, alone_2.label) == ("band 1 alone", "band 2 alone")
     t_max = float(T.max())
@@ -686,7 +691,8 @@ def test_e_f_0_takes_its_error_from_every_parameter_it_depends_on():
 
 def test_e_f_0_is_not_determined_when_the_error_of_mu_spans_the_intrinsic_level():
     # VB + CB: E_F(0) jumps across the gap where the excess changes sign, so a μ(300 K) within 2σ
-    # of the intrinsic level leaves n- or p-type open.
+    # of the intrinsic level leaves n- or p-type open; with the type set by the sign of S, it
+    # leaves open how small the excess is.
     truth = {"m1": 0.8, "mass_ratio": 1.0, "band_offset_k": 3000.0, "fermi_energy": -0.05}
     _, fit = _one_band_vb_cb(truth, {})
     values = fit.start
@@ -707,8 +713,11 @@ def test_e_f_0_is_not_determined_when_the_error_of_mu_spans_the_intrinsic_level(
 
     near = fit.reported_identifiability(assessed(5.0), values).by_parameter["fermi_energy"]
     assert near.identification == "not_determined"
-    assert near.reasons == ("doping_sign_undetermined",)
+    assert near.reasons == ("doping_level_undetermined",)
     assert near.standard_error is None
+    fit.carrier_type, fit.carrier_type_from_s = None, False
+    near = fit.reported_identifiability(assessed(5.0), values).by_parameter["fermi_energy"]
+    assert near.reasons == ("doping_sign_undetermined",)
     tight = fit.reported_identifiability(assessed(1e-4), values).by_parameter["fermi_energy"]
     assert tight.identification != "not_determined"
 
@@ -723,3 +732,36 @@ def test_a_tiny_excess_comes_back_on_the_filled_side_of_its_band_edge(configurat
         configuration, parameters, energy, 1.0, 1.0, resolve_compensation=True
     )
     assert back == pytest.approx(density, rel=1e-9)
+
+
+@pytest.mark.parametrize(
+    ("seebeck", "carrier"),
+    [
+        ([120.0, 150.0, 170.0, 160.0], "p"),
+        ([-80.0, -90.0, -60.0, -20.0], "n"),
+        # Turns positive at the hot end, where carriers across the gap take over: the cool end is
+        # the extrinsic one.
+        ([-50.0, -40.0, -10.0, 20.0, 60.0, 90.0, 110.0, 120.0], "n"),
+        ([0.0, 0.0, 10.0, 20.0], None),
+        ([], None),
+    ],
+)
+def test_the_carrier_type_comes_from_the_sign_of_s_at_the_cool_end(seebeck, carrier):
+    temperatures = np.linspace(300.0, 700.0, len(seebeck))[::-1]  # any order
+    values = np.asarray(seebeck, dtype=float)[::-1]
+    assert carrier_type_from_seebeck(temperatures, values) == carrier
+
+
+def test_the_sign_of_s_sets_the_carrier_type_of_vb_cb():
+    # n-type data (E_F(0) 500 K into the CB) from a p-type start: every trial keeps electrons in
+    # excess, and the fit ends n-type.
+    truth = {"m1": 0.8, "mass_ratio": 1.0, "band_offset_k": 3000.0, "fermi_energy": 3500.0}
+    request, fit = _one_band_vb_cb(truth, {"band_offset_k": 2000.0, "fermi_energy": -100.0})
+    assert (fit.carrier_type, fit.carrier_type_from_s) == ("n", True)
+    assert [s.label for s in fit.subsets()] == ["band 2 alone"]
+    p_side = fit.to_internal(fit.start | {"fermi_energy": -100.0})
+    with pytest.raises(OutsideDomain):
+        fit.predict(p_side)
+    result = registry.get("dpb").fit(request)
+    assert result.status in ("converged", "not_determined")
+    assert result.parameters["fermi_energy"] > result.parameters["band_offset_k"] / 2

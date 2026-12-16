@@ -908,6 +908,8 @@ export const STRINGS = {
             "moving it 10 % together with a crossover at its bound changes no curve beyond the noise: no error is shown, since it would depend on that bound",
           doping_sign_undetermined:
             "within its error the carriers could be electrons or holes: E_F at 0 K jumps across the gap there",
+          doping_level_undetermined:
+            "within its error the net doping could be zero",
           depends_on_undetermined:
             "depends on a band parameter the data do not determine",
         },

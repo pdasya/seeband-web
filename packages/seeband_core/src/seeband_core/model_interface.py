@@ -488,6 +488,7 @@ IdentificationReason = Literal[
     "partner_at_bound",
     "partner_loose_at_bound",
     "doping_sign_undetermined",
+    "doping_level_undetermined",
     "depends_on_undetermined",
 ]
 NoiseModel = Literal["residual_rms_per_quantity", "stated_errors_scaled_by_residuals"]

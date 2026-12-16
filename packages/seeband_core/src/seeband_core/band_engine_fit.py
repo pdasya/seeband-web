@@ -62,6 +62,7 @@ from seeband_core.identifiability import WEAK_CORRELATION, with_standard_error
 from seeband_core.known_issues import active_issue_ids, fermi_energy_in_gap
 from seeband_core.model_interface import (
     Bounds,
+    CarrierType,
     ExplicitBands,
     FitMode,
     FitRequest,
@@ -202,6 +203,25 @@ def _in_mode_order(fit_mode: FitMode, names: list[str]) -> list[str]:
     return sorted(names, key=lambda n: order.index(n) if n in order else len(order))
 
 
+def carrier_type_from_seebeck(
+    temperature_k: "Sequence[float] | np.ndarray", seebeck: "Sequence[float] | np.ndarray"
+) -> CarrierType | None:
+    """The carrier type the sign of S gives: the median S of the coolest quarter of the points
+    (at least one). Where S changes sign with temperature, the cool end is the extrinsic one,
+    before carriers across the gap take over; a median of zero gives none."""
+    t = np.asarray(temperature_k, dtype=float)
+    s = np.asarray(seebeck, dtype=float)
+    keep = np.isfinite(t) & np.isfinite(s)
+    t, s = t[keep], s[keep]
+    if s.size == 0:
+        return None
+    coolest = s[np.argsort(t, kind="stable")[: max(1, int(np.ceil(s.size / 4)))]]
+    middle = float(np.median(coolest))
+    if middle == 0.0:
+        return None
+    return "p" if middle > 0 else "n"
+
+
 # Band signs (VB −1, CB +1) of bands 1 and 2 in each explicit configuration.
 _CONFIGURATION_SIGNS = {"vb_vb": (-1.0, -1.0), "vb_cb": (-1.0, 1.0), "cb_cb": (1.0, 1.0)}
 
@@ -250,6 +270,20 @@ class _BandEngineFit(EngineFit):
             # A held E_F(0) stays E_F(0); a subset holds the μ its parent searches.
             and ("fermi_energy" in free or internal)
         )
+        # VB + CB with no carrier type given: the sign of S sets it (`carrier_type_from_seebeck`),
+        # so the search does not wander to a minimum of the other carrier type across the gap.
+        self.carrier_type = self.explicit.carrier_type if self.explicit is not None else None
+        self.carrier_type_from_s = False
+        if (
+            self.potential_coordinate
+            and self.carrier_type is None
+            and self.explicit is not None
+            and self.explicit.band_configuration == "vb_cb"
+            and "seebeck" in request.measurements
+        ):
+            seebeck = request.measurements["seebeck"]
+            self.carrier_type = carrier_type_from_seebeck(seebeck.temperature_k, seebeck.values)
+            self.carrier_type_from_s = self.carrier_type is not None
         if self.potential_coordinate and not internal:
             self.start = self.to_internal(self.start)
             limits = bounds.get("fermi_energy")
@@ -333,7 +367,13 @@ class _BandEngineFit(EngineFit):
             except (ValueError, ArithmeticError):
                 return undetermined("no_derivative")
             if ends[0] * ends[1] <= 0:
-                return undetermined("doping_sign_undetermined")
+                # With the carrier type set by S, the other side is out of the search: what is
+                # left open is how small the excess is, down to none.
+                return undetermined(
+                    "doping_level_undetermined"
+                    if self.carrier_type_from_s
+                    else "doping_sign_undetermined"
+                )
         # E_F(0) depends on the band parameters as well as on μ: one the data leave open leaves it
         # open, whatever the error of μ.
         if any(
@@ -403,7 +443,7 @@ class _BandEngineFit(EngineFit):
             REFERENCE_TEMPERATURE_K,
             *self._degeneracies(),
         )
-        carrier = self.explicit.carrier_type
+        carrier = self.carrier_type
         if (
             (carrier == "n" and density < 0)
             or (carrier == "p" and density > 0)
@@ -753,10 +793,13 @@ class _BandEngineFit(EngineFit):
         )
         amplitude, weight = ("F", "G") if self.scattering == "dis" else ("A", "B")
         holds = {1: {offset, "mass_ratio", weight, "D"}, 2: {"fermi_energy", "m1", amplitude, "C"}}
+        # A lone band of the other carrier type cannot carry the sample's carriers.
+        carrier_sign = {"n": 1.0, "p": -1.0}.get(self.carrier_type or "")
         moves = [
             (f"band {k} alone", {"fermi_energy": e[0], offset: e[1]}, holds[k])
             for k, e in starts.items()
-            if k == 1 or signs[0] != signs[1]
+            if (k == 1 or signs[0] != signs[1])
+            and (carrier_sign is None or signs[k - 1] == carrier_sign)
         ]
         found: list[EngineFit] = []
         for label, moved, held in moves:
@@ -774,6 +817,8 @@ class _BandEngineFit(EngineFit):
                 internal=True,
             )
             subset.label = label
+            subset.carrier_type = self.carrier_type
+            subset.carrier_type_from_s = self.carrier_type_from_s
             found.append(subset)
         return found
 
