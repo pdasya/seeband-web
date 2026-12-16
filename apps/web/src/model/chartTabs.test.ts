@@ -182,10 +182,24 @@ describe("tabs of quantities", () => {
         expect(view.empty).toBeNull();
         expect(view.curves[0]?.values[0]).toBe(3e-9);
         expect(view.note).toBe(
-          "R_H from the current values. This fit mode does not fit R_H.",
+          "R_H that S + ρ + R_H gives for these values. The mass is held, not fitted.",
         );
       }
     }
+  });
+
+  test("while R_H of the current values is on its way, the chart waits for it", () => {
+    const view = chartTabView(
+      "hall",
+      mode("dpb_s_rho"),
+      { ...loaded(), hallFromValues: true },
+      null,
+      null,
+    );
+
+    expect(view.empty).toBeNull();
+    expect(view.curves).toEqual([]);
+    expect(view.note).toContain("The mass is held, not fitted.");
   });
 
   test("units are those of the axis", () => {

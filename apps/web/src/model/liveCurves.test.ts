@@ -243,6 +243,22 @@ describe("hallFromParametersRequest", () => {
     expect(request?.parameters).toHaveProperty("A");
   });
 
+  test("after S alone, B is its default, as S alone assumes, and m₁ is the one held", () => {
+    const request = hallFromParametersRequest(
+      {
+        ...STATE,
+        selection: { ...STATE.selection, fitMode: "dpb_s" },
+        parameters: {
+          dpb_s: { m_eff: 2 },
+          dpb_s_rho_rh: { m_eff: 3, B: 10, m1: 0.4 },
+        },
+      },
+      models,
+    );
+
+    expect(request?.parameters).toMatchObject({ m_eff: 2, B: 1, m1: 0.4 });
+  });
+
   test("is null in a mode that fits R_H, or with no range", () => {
     expect(
       hallFromParametersRequest(

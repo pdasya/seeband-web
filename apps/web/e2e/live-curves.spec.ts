@@ -82,6 +82,11 @@ async function collect(
   const bodies: CalcBody[] = [];
   await page.route("**/api/calc", (route) => {
     const body = route.request().postDataJSON() as CalcBody;
+    // The tests stay in modes without RH, where the RH chart asks S + ρ + RH for RH of the current
+    // values. That request is answered, and is not one of those that these tests count.
+    if (body.fit_mode.endsWith("_s_rho_rh")) {
+      return route.fulfill({ json: CALC });
+    }
     // The model previews before data load. A test of what data ask for starts at their request.
     if (
       fromData &&

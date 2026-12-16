@@ -323,6 +323,8 @@ export const ENERGY_IN_K: EnergyDisplay = { unit: "K", per_kelvin: 1 };
 type ViewState = Pick<SessionState, "data" | "interpolation"> & {
   /** False when no temperature range is set, so that no curve is requested. */
   temperatureRangeSet?: boolean;
+  /** R_H of the current values is asked for, in a mode that does not fit R_H. */
+  hallFromValues?: boolean;
   /** The fit range, so that a note on a gap beyond it can say the fit does not use it. */
   fitRange?: { minK: number; maxK: number } | null;
   bandGapK?: number | undefined;
@@ -383,7 +385,9 @@ function quantityView(
   // R_H of the current values, which a mode that does not fit R_H still draws: the caller passes
   // the answer of `hallFromParametersRequest` for it.
   const fromValues =
-    !inMode && quantity === "hall" && measured?.curves[curve] !== undefined;
+    !inMode &&
+    quantity === "hall" &&
+    (state.hallFromValues === true || measured?.curves[curve] !== undefined);
   if (entry === undefined && mode === undefined) {
     // The descriptions are still loading, or failed: no reason to say the mode lacks it.
     return { ...NO_CHART, ...base, empty: text.modelLoading };

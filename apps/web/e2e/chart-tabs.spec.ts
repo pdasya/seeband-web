@@ -49,12 +49,17 @@ const parsedFor = (quantity: string) => ({
   interpolation_failure_reasons: {},
 });
 
-async function open(page: Page) {
+/**
+ * The fit screen, with the requests of the selected mode in the array it returns. The tests stay
+ * in modes without RH, so a request of an S + ρ + RH mode is RH of the current values, which
+ * chart 3 asks for: it goes to `hallBodies` instead.
+ */
+async function open(page: Page, hallBodies: CalcBody[] = []) {
   await serveModels(page);
   const bodies: CalcBody[] = [];
   await page.route("**/api/calc", (route) => {
     const body = route.request().postDataJSON() as CalcBody;
-    bodies.push(body);
+    (body.fit_mode.endsWith("_s_rho_rh") ? hallBodies : bodies).push(body);
     return route.fulfill({
       json: {
         temperature_k: [100, 300, 500],
@@ -73,26 +78,6 @@ async function open(page: Page) {
   await page.goto("/fit");
   await expect(page.getByRole("slider", { name: "EF" })).toBeVisible();
   return bodies;
-}
-
-/**
- * The requests of the selected mode, a live view: not those of R_H from the current values, which a
- * mode without R_H asks of the mode with it. The tests that use it stay in modes without R_H.
- */
-function ownMode(bodies: CalcBody[]): CalcBody[] {
-  return new Proxy(bodies, {
-    get(target, key) {
-      const own = target.filter(({ fit_mode }) => !fit_mode.endsWith("_rh"));
-      if (key === "length") return own.length;
-      const value = Reflect.get(own, key) as unknown;
-      return typeof value === "function" ? value.bind(own) : value;
-    },
-    set(target, key, value) {
-      // Only `bodies.length = 0`, which starts over.
-      if (key === "length" && value === 0) target.length = 0;
-      return true;
-    },
-  });
 }
 
 // The first chart, which each test sets to what it is about. The others keep their own.
@@ -150,7 +135,8 @@ test("each chart has a choice of what it shows, by name", async ({ page }) => {
 test("supported quantities preview curves and unsupported quantities explain why", async ({
   page,
 }) => {
-  const bodies = await open(page);
+  const hallBodies: CalcBody[] = [];
+  await open(page, hallBodies);
 
   await expect(legend(page, "Model")).toBeVisible();
 
@@ -159,11 +145,10 @@ test("supported quantities preview curves and unsupported quantities explain why
   await expect(legend(page, "Model")).toBeVisible();
   await expect(
     chart(page).getByText(
-      "RH from the current values. This fit mode does not fit RH.",
+      "RH that S + ρ + RH gives for these values. The mass is held, not fitted.",
     ),
   ).toBeVisible();
-  const hall = bodies.find(({ fit_mode }) => fit_mode.endsWith("_s_rho_rh"));
-  expect(hall?.measurements).toEqual({});
+  expect(hallBodies.at(-1)?.measurements).toEqual({});
   await expect(chart(page).getByText(/not part of this prototype/)).toHaveCount(
     0,
   );
@@ -201,13 +186,13 @@ test("RH has a curve in every mode, fitted only in the mode with it", async ({
   await expect(legend(page, "Measurements")).toBeVisible();
   await expect(legend(page, "Model")).toBeVisible();
   await expect(
-    chart(page).getByText(/This fit mode does not fit RH/),
+    chart(page).getByText(/The mass is held, not fitted/),
   ).toBeVisible();
 
   await page.getByRole("radio", { name: "S + ρ + RH", exact: true }).click();
 
   await expect(legend(page, "Model")).toBeVisible();
-  await expect(page.getByText(/does not fit RH/)).toHaveCount(0);
+  await expect(page.getByText(/The mass is held, not fitted/)).toHaveCount(0);
 });
 
 test("μ needs no data, has band edges, and follows Eg", async ({ page }) => {
@@ -234,8 +219,7 @@ test("μ needs no data, has band edges, and follows Eg", async ({ page }) => {
 test("contributions draw the total and each band, with no data", async ({
   page,
 }) => {
-  // R_H from the current values, which chart 3 asks of the mode with R_H, is apart.
-  const bodies = ownMode(await open(page));
+  const bodies = await open(page);
 
   await show(page, "Band contributions");
 
@@ -314,8 +298,7 @@ test("two charts of the same curve ask for it once", async ({ page }) => {
 test("other curves are asked for only while their tab is open", async ({
   page,
 }) => {
-  // R_H from the current values, which chart 3 asks of the mode with R_H, is apart.
-  const bodies = ownMode(await open(page));
+  const bodies = await open(page);
   // The S tab previews the model before data load; this test starts from the data's request.
   await expect.poll(() => bodies.length).toBe(1);
   expect(bodies[0]?.measurements).toEqual({});
@@ -349,8 +332,7 @@ test("other curves are asked for only while their tab is open", async ({
 test("a change on a tab asks for both, and the RMSE stays live", async ({
   page,
 }) => {
-  // R_H from the current values, which chart 3 asks of the mode with R_H, is apart.
-  const bodies = ownMode(await open(page));
+  const bodies = await open(page);
   await load(page, 0);
   await show(page, "Chemical potential μ(T)");
   await expect
@@ -673,11 +655,12 @@ test("a tab says nothing about curves it does not draw", async ({ page }) => {
   await show(page, "Band contributions");
   await expect(page.getByText("DPB only")).toBeVisible();
 
-  // Well past the indicator's delay, which the next tab shows has come.
+  // Well past the indicator's delay, which the next tab shows has come. Chart 3, on RH, waits
+  // for its own held request, so only this chart is asked.
   await page.waitForTimeout(1000);
-  await expect(page.getByText("Updating…")).toHaveCount(0);
+  await expect(chart(page).getByText("Updating…")).toHaveCount(0);
   await show(page, "Seebeck S(T)");
-  await expect(page.getByText("Updating…")).toBeVisible();
+  await expect(chart(page).getByText("Updating…")).toBeVisible();
 
   gate.release();
   await expect(chart(page).getByRole("alert")).toContainText("no result");

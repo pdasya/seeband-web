@@ -28,6 +28,7 @@ import {
   isQuantityTab,
 } from "@/model/chartTabs";
 import { retriesByItself } from "@/model/latestOnly";
+import { hallModeOf } from "@/model/liveCurves";
 import { fitModeOf } from "@/model/selection";
 import type { LiveCalc, LiveCurves } from "@/model/useLiveCurves";
 import { useSessionStore, type ChartTab } from "@/session/store";
@@ -95,10 +96,8 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
   const minK = selection.minTemperatureK;
   const maxK = selection.maxTemperatureK;
 
-  const mode = fitModeOf(
-    models?.models.find(({ id }) => id === selection.model),
-    selection.fitMode,
-  );
+  const model = models?.models.find(({ id }) => id === selection.model);
+  const mode = fitModeOf(model, selection.fitMode);
   const kind = derivedKind(tab, mode);
   const derived = kind === null ? NOTHING : live.derived[kind];
   const bandGapK = bandGapForTab(tab, mode, parameters);
@@ -106,7 +105,10 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
   // them does not redraw the others.
   // A mode that does not fit R_H still draws R_H of the current values, from its own request.
   const hallFromValues =
-    tab === "hall" && mode !== undefined && !mode.quantities.includes("hall");
+    tab === "hall" &&
+    minK !== null &&
+    maxK !== null &&
+    hallModeOf(model, mode, selection.scattering) !== undefined;
   const source = hallFromValues ? live.hall : measured;
   const measuredCurves =
     isQuantityTab(tab) || tab === "bands" || tab === "conductivity"
@@ -137,6 +139,7 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
           interpolation,
           bandGapK,
           energy,
+          hallFromValues,
           temperatureRangeSet:
             selection.minTemperatureK !== null &&
             selection.maxTemperatureK !== null,
@@ -174,6 +177,7 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
       interpolation,
       bandGapK,
       energy,
+      hallFromValues,
       selection.minTemperatureK,
       selection.maxTemperatureK,
       measuredCurves,
@@ -193,6 +197,7 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
 
   // Only what this chart draws. An RMSE has its own note, and other curves end with their chart.
   const usesMeasured =
+    hallFromValues ||
     drawsMeasuredCurves(tab, mode, data) ||
     (isQuantityTab(tab) && view.curves.length > 0);
   const onTab = tab === "band_diagram" ? diagram : derived;
