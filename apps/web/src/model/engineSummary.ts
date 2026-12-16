@@ -469,6 +469,11 @@ export function twoStepNote(
   )
     return null;
   const fromS = new Set(engine.conditional_on ?? []);
+  // A nested fit chose the band offset and the mass ratio on its grid, not from S alone.
+  if (engine.band_parameters_from === "nested") {
+    fromS.delete("band_offset_k");
+    fromS.delete("mass_ratio");
+  }
   const symbols = rows
     .filter((row) => fromS.has(row.name))
     .map((row) => row.symbol);

@@ -271,11 +271,11 @@ test("a nested DPB fit logs the far band, the grid, the refined minima and the c
     "Chosen by χ² of S, R_H",
     expect.any(String) as unknown as string,
   ]);
-  expect(kept[4]?.text).toBe("Band 2 lowers it enough to be kept");
+  expect(kept[4]?.text).toBe("Band 2 lowers χ² enough to be kept");
   const dropped = fitLog(modeOf("dpb_s_rho_rh"), "acPh", nested(false), null);
   expect(dropped).toHaveLength(5);
   expect(dropped[3]?.title).toBe("Chosen by χ² of S, R_H");
   expect(dropped[3]?.text).toBe(
-    "Band 2 not needed: it does not lower it enough",
+    "Band 2 not needed: it does not lower χ² enough",
   );
 });

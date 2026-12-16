@@ -55,6 +55,10 @@ export function fitBadge(fit: FitState, iterative: boolean): FitBadge | null {
       if (grid !== null) {
         return { status: "running", detail: grid };
       }
+      // A nested fit's far fit and refinements are not grid points: no counter of events.
+      if (/^(far|refined) /.test(fit.lastStart ?? "")) {
+        return { status: "running" };
+      }
       return iteration === null
         ? { status: "running" }
         : { status: "running", detail: text.atIteration(iteration) };

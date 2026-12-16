@@ -1562,7 +1562,7 @@ export const STRINGS = {
     uncertaintyNote:
       "The uncertainty of the values is not assessed. “Estimated” means only that the fit gave no sign of a problem with a value, not that the data determine it.",
     engineUncertaintyNote:
-      "± is one local standard error, conditional on the model, the stated errors and any held or bound parameters. Where solutions disagree, the range across them is shown instead, since one standard error would understate it. Neither is a confidence interval.",
+      "± is one local standard error, conditional on the model, the stated errors and any held or bound parameters. Where solutions disagree, the range across them is shown instead, since one standard error would understate it. Neither is a confidence interval. A grid window is the range of grid values within Δχ² ≤ 4·max(1, χ²/ν) of the best.",
     engineTwoStepList: (symbols: readonly string[]) =>
       symbols.length > 1
         ? `${symbols.slice(0, -1).join(", ")} and ${symbols.at(-1) ?? ""}`
@@ -1722,8 +1722,8 @@ export const STRINGS = {
         `${String(count)} best ${count === 1 ? "minimum" : "minima"} refined`,
       nestedRefinedText: "Δ and m₂/m₁ free between grid neighbours",
       nestedChosen: (symbols: string) => `Chosen by χ² of ${symbols}`,
-      nestedKept: "Band 2 lowers it enough to be kept",
-      nestedNotNeeded: "Band 2 not needed: it does not lower it enough",
+      nestedKept: "Band 2 lowers χ² enough to be kept",
+      nestedNotNeeded: "Band 2 not needed: it does not lower χ² enough",
       finds: (symbols: string) => `Finds ${symbols}`,
       joint: (symbols: string) => `Fit to ${symbols} together`,
       search: (starts: number) =>
