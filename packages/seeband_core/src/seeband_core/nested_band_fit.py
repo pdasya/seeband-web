@@ -13,9 +13,10 @@ determined. This fit replaces that search, and nothing else:
    band mass and Fermi level, with no further starts. A far fit that ends on a bound of E_F or
    m1 (one band cannot follow S, e.g. where it bends with bipolar carriers) says nothing about
    either, so each point then also starts from the request's own Fermi level depth (on the side
-   of the majority carriers) and mass, and keeps the lower χ² of S (+ R_H). Every other grid
-   value (both ends included) is tried first; then every neighbour of a point within
-   `EXPLORE_WIDTHS` widths of the χ² window of step 5, until none is left. Each point solves its
+   of the majority carriers) and mass, keeps the lower χ² of S (+ R_H), and every grid point is
+   visited, as no point yet says where band 2 lies. Otherwise every other grid value (both ends
+   included) is tried first; then every neighbour of a point within `EXPLORE_WIDTHS` widths of
+   the χ² window of step 5, until none is left. Each point solves its
    own μ(T), so its result does not depend on the points before it.
 3. The best `REFINED_VALLEYS` grid valleys (points no worse than any evaluated neighbour, within
    that explored range) are refined: the two-step fit runs again with `REFINE_STARTS` starts and
@@ -163,14 +164,25 @@ def _bracket(grid: list[float], value: float) -> list[int]:
 
 
 def adaptive_grid(
-    n_offsets: int, n_ratios: int, evaluate: Callable[[int, int], float], dof: int
+    n_offsets: int,
+    n_ratios: int,
+    evaluate: Callable[[int, int], float],
+    dof: int,
+    full: bool = False,
 ) -> dict[tuple[int, int], float]:
     """The χ² of S (+ R_H) at the grid points an adaptive search visits, inf where a point failed.
 
     A coarse pass (`_coarse`), then every neighbour of a point within `EXPLORE_WIDTHS` window
     widths of the best, until none is left. Where the window is one connected region, that finds
-    the same choice and window as the full grid at about half its cost."""
+    the same choice and window as the full grid at about half its cost. `full` visits every
+    point instead."""
     by_point: dict[tuple[int, int], float] = {}
+    if full:
+        for i in range(n_offsets):
+            for j in range(n_ratios):
+                score = evaluate(i, j)
+                by_point[(i, j)] = score if math.isfinite(score) else math.inf
+        return by_point
 
     def visit(i: int, j: int) -> None:
         # A score that is not finite is a failed point, as before the search was shared.
@@ -524,7 +536,9 @@ def fit_nested(
             rows.append((offset, ratio, score, found))
         return score
 
-    by_point = adaptive_grid(len(offsets), len(ratios), evaluate, dof)
+    # With the far fit on a bound, one band is far from S, and no grid point's χ² says yet where
+    # a narrow band 2 valley between the coarse points lies: the whole grid is visited.
+    by_point = adaptive_grid(len(offsets), len(ratios), evaluate, dof, full=len(seeds) > 1)
 
     # 3. Refine the best grid valleys (local minima among their evaluated neighbours, within the
     # explored window) between their grid neighbours, with the offset and the ratio free and more
