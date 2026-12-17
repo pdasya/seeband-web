@@ -245,7 +245,7 @@ def test_a_far_fit_on_a_bound_does_not_seed_the_grid():
         band_parameters_from="nested",
     )
     result = registry.get("dpb").fit(request, None)
-    assert "grid started from the start values" in result.diagnostics.termination
+    assert "grid points also started from the start values" in result.diagnostics.termination
     assert "band 2 kept" in result.diagnostics.termination
     assert result.parameters["band_offset_k"] == pytest.approx(BIPOLAR["band_offset_k"], rel=0.02)
     assert result.parameters["m1"] == pytest.approx(BIPOLAR["m1"], rel=0.02)

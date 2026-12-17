@@ -12,11 +12,11 @@ determined. This fit replaces that search, and nothing else:
    each point the two-step fit finds the rest with those two held, from the far fit's majority
    band mass and Fermi level, with no further starts. A far fit that ends on a bound of E_F or
    m1 (one band cannot follow S, e.g. where it bends with bipolar carriers) says nothing about
-   either, so the points then start from the request's own Fermi level depth (on the side of the
-   majority carriers) and mass. Every other grid value (both ends
-   included) is tried first; then every neighbour of a point within `EXPLORE_WIDTHS` widths of
-   the χ² window of step 5, until none is left. Each point solves its own μ(T), so its result
-   does not depend on the points before it.
+   either, so each point then also starts from the request's own Fermi level depth (on the side
+   of the majority carriers) and mass, and keeps the lower χ² of S (+ R_H). Every other grid
+   value (both ends included) is tried first; then every neighbour of a point within
+   `EXPLORE_WIDTHS` widths of the χ² window of step 5, until none is left. Each point solves its
+   own μ(T), so its result does not depend on the points before it.
 3. The best `REFINED_VALLEYS` grid valleys (points no worse than any evaluated neighbour, within
    that explored range) are refined: the two-step fit runs again with `REFINE_STARTS` starts and
    the offset and the ratio free between the valley's grid neighbours. A refined minimum on an
@@ -463,21 +463,26 @@ def fit_nested(
     mass_dos = far_fit.parameters.get("m1", 1.0) * (
         (n2 ** (2 / 3)) * far_ratio if band2_major else n1 ** (2 / 3)
     )
-    # A far fit that ends on a bound of E_F or m1 (one band cannot follow S, e.g. bipolar S) gives
-    # no Fermi level or mass to start band 2 from: the grid starts from the request's own E_F
-    # depth and majority mass instead. The far fit still competes as "band 2 not needed".
-    seeded_from = "far"
+    # Each grid point starts from the far fit's E_F depth and majority mass. A far fit that ends
+    # on a bound of E_F or m1 (one band cannot follow S, e.g. bipolar S) may say nothing about
+    # either, so the points then also start from the request's own E_F depth and majority mass,
+    # and each point keeps the lower χ² of S (+ R_H). The far fit still competes as "band 2 not
+    # needed".
+    seeds: list[tuple[Mapping[str, float], float, float]] = [(far_fit.parameters, depth, mass_dos)]
     if {"fermi_energy", "m1"} & set(far_fit.at_bounds):
-        seeded_from = "start"
         own_offset = request.start.get("band_offset_k", far_offset)
         own_ratio = request.start.get("mass_ratio", far_ratio)
         own_major, own_edge = _majority(configuration, n_type, own_offset)
         # On the side of the majority carriers, as the far fit's start: a start on the other
         # side would leave the majority band empty at every grid point.
         own_depth = abs(request.start.get("fermi_energy", own_edge + step_e) - own_edge)
-        depth = (own_depth or step_e) * (1.0 if n_type else -1.0)
-        mass_dos = request.start.get("m1", 1.0) * (
-            (n2 ** (2 / 3)) * own_ratio if own_major else n1 ** (2 / 3)
+        seeds.append(
+            (
+                dict(far_fit.parameters) | dict(request.start),
+                (own_depth or step_e) * (1.0 if n_type else -1.0),
+                request.start.get("m1", 1.0)
+                * ((n2 ** (2 / 3)) * own_ratio if own_major else n1 ** (2 / 3)),
+            )
         )
 
     # 2. The grid: a coarse pass, then every neighbour of a point inside the χ² window, until
@@ -492,28 +497,31 @@ def fit_nested(
     def evaluate(i: int, j: int) -> float:
         offset, ratio = offsets[i], ratios[j]
         band2_major, edge = _majority(configuration, n_type, offset)
-        base = dict(far_fit.parameters)
-        if seeded_from == "start":
-            base |= request.start
-        start = dict(base) | {"band_offset_k": offset, "mass_ratio": ratio}
-        start["fermi_energy"] = edge + depth
-        if fitted_m1:
-            m1 = mass_dos / (n2 ** (2 / 3) * ratio if band2_major else n1 ** (2 / 3))
-            lo, hi = request.bounds["m1"].lower, request.bounds["m1"].upper
-            start["m1"] = float(np.clip(m1, lo * 1.01, hi * 0.99))
-        fb = request.bounds.get("fermi_energy")
-        if fb is not None:
-            start["fermi_energy"] = float(
-                np.clip(start["fermi_energy"], fb.lower + 1.0, fb.upper - 1.0)
-            )
-        try:
-            result = run(start, POINT_STARTS)
-        except ValueError:  # a start the model refuses, e.g. same-type bands left empty
+        found: FitResult | None = None
+        for base, seed_depth, seed_mass in seeds:
+            start = dict(base) | {"band_offset_k": offset, "mass_ratio": ratio}
+            start["fermi_energy"] = edge + seed_depth
+            if fitted_m1:
+                m1 = seed_mass / (n2 ** (2 / 3) * ratio if band2_major else n1 ** (2 / 3))
+                lo, hi = request.bounds["m1"].lower, request.bounds["m1"].upper
+                start["m1"] = float(np.clip(m1, lo * 1.01, hi * 0.99))
+            fb = request.bounds.get("fermi_energy")
+            if fb is not None:
+                start["fermi_energy"] = float(
+                    np.clip(start["fermi_energy"], fb.lower + 1.0, fb.upper - 1.0)
+                )
+            try:
+                result = run(start, POINT_STARTS)
+            except ValueError:  # a start the model refuses, e.g. same-type bands left empty
+                continue
+            if found is None or _score(result) < _score(found):
+                found = result
+        if found is None:
             return math.inf
-        score = _score(result)
+        score = _score(found)
         if math.isfinite(score):
-            report(result, score)
-            rows.append((offset, ratio, score, result))
+            report(found, score)
+            rows.append((offset, ratio, score, found))
         return score
 
     by_point = adaptive_grid(len(offsets), len(ratios), evaluate, dof)
@@ -635,9 +643,9 @@ def fit_nested(
                 f" {_chosen_by(quantities)}"
                 f" ({'band 2 kept' if keep else 'band 2 not needed'})"
                 + (
-                    "; grid started from the start values, as the far fit ended on a bound of"
-                    " E_F or m1"
-                    if seeded_from == "start"
+                    "; grid points also started from the start values, as the far fit ended"
+                    " on a bound of E_F or m1"
+                    if len(seeds) > 1
                     else ""
                 )
                 + "; at the choice: "
