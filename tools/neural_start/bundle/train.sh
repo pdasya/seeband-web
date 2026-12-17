@@ -26,8 +26,17 @@ if [ ! -x "$WORK/venv-train/bin/python" ]; then
 fi
 PY="$WORK/venv-train/bin/python"
 if ! "$PY" -c "import torch, zuko, numpy, scipy" 2>/dev/null; then
+  # The wheels come either whole in wheels/ or as parts of one tar in train-parts/ (files on the
+  # stick written in 24 MB pieces); the parts are joined on the home disk.
+  LINKS=(--find-links "$HERE/wheels")
+  if ls "$HERE"/train-parts/wheels-train.tar.part-* >/dev/null 2>&1; then
+    echo "Joining the wheel parts into $WORK/wheels-train ..."
+    rm -rf "$WORK/wheels-train"
+    cat "$HERE"/train-parts/wheels-train.tar.part-* | tar -x -C "$WORK"
+    LINKS+=(--find-links "$WORK/wheels-train")
+  fi
   echo "Installing torch, zuko, numpy, scipy (offline, ~4 GB, a few minutes) ..."
-  "$PY" -m pip install --no-index --find-links "$HERE/wheels" --quiet torch zuko numpy scipy
+  "$PY" -m pip install --no-index "${LINKS[@]}" --quiet torch zuko numpy scipy
 fi
 
 export PYTHONPATH="$WORK/code/seeband_core:$WORK/code/neural_start"
