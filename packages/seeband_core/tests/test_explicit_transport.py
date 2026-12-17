@@ -1,5 +1,6 @@
 """P18 explicit-density physics checked against the independent design oracle."""
 
+import itertools
 import runpy
 from pathlib import Path
 
@@ -439,7 +440,12 @@ def _populations(configuration, p, mu, temperature, n1, n2):
     return np.exp(
         et._log_prefactors(masses, valleys)
         + 1.5 * np.log(temperature)
-        + np.array([et._log_fhalf(float(s * (mu - e) / temperature)) for s, e in zip(signs, edges)])
+        + np.array(
+            [
+                et._log_fhalf(float(s * (mu - e) / temperature))
+                for s, e in zip(signs, edges, strict=True)
+            ]
+        )
     )
 
 
@@ -483,3 +489,38 @@ def test_weak_doping_of_either_sign_survives_the_round_trip(gap_ev, temperature)
             )
             assert back * density > 0, (fraction, sign)
             assert abs(back - density) <= 1e-13 * carriers, (fraction, sign)
+
+
+def test_the_intrinsic_root_residue_stays_well_inside_the_compensation_bound():
+    # The bound is a derived one, not a tuned constant: the raw residue n − p of every intrinsic
+    # root must stay below half of it, over extreme gaps, mass ratios, valley counts and T.
+    worst = 0.0
+    for gap_ev, ratio, temperature, (n1, n2) in itertools.product(
+        [-3.0, -1.0, -0.3, -0.01, 0.0, 0.01, 0.5, 1.2, 2.0, 3.0, 5.0],
+        [1e-3, 0.1, 1.0, 10.0, 1e3],
+        [2.0, 10.0, 50.0, 300.0, 2000.0],
+        [(1, 1), (1, 12), (48, 1)],
+    ):
+        p = dict(m1=1.0, mass_ratio=ratio, band_offset_k=gap_ev * _EV_K)
+        mu = potential_at_density("vb_cb", p, 0.0, temperature, n1, n2)
+        signs, masses, valleys, edges = et._bands("vb_cb", p, n1, n2)
+        logs = np.log(_populations("vb_cb", p, mu, temperature, n1, n2))
+        raw = density_at_potential("vb_cb", p, mu, temperature, n1, n2)
+        bound = et._compensation_resolution(logs, mu, edges, temperature)
+        worst = max(worst, abs(raw) / bound)
+    assert worst <= 0.5
+
+
+@pytest.mark.parametrize("configuration", ["vb_vb", "cb_cb"])
+def test_same_type_bands_and_the_default_keep_the_raw_excess(configuration):
+    p = dict(m1=1.0, mass_ratio=2.0, band_offset_k=0.34 * _EV_K)
+    density = 1e20 if configuration == "cb_cb" else -1e20
+    mu = potential_at_density(configuration, p, density, 300.0, 1, 1)
+    resolved = density_at_potential(configuration, p, mu, 300.0, 1, 1, resolve_compensation=True)
+    assert resolved == density_at_potential(configuration, p, mu, 300.0, 1, 1)
+    assert resolved == pytest.approx(density, rel=1e-12)
+    # A weak VB + CB excess (3e-10 of the carriers) reads the same with the flag and without.
+    mu = potential_at_density("vb_cb", p, 1e13, 300.0, 1, 1)
+    raw = density_at_potential("vb_cb", p, mu, 300.0, 1, 1)
+    assert raw == density_at_potential("vb_cb", p, mu, 300.0, 1, 1, resolve_compensation=True)
+    assert raw == pytest.approx(1e13, rel=1e-3)

@@ -370,6 +370,7 @@ class _BandEngineFit(EngineFit):
                 float(values["fermi_energy"]),
                 REFERENCE_TEMPERATURE_K,
                 *self._degeneracies(),
+                resolve_compensation=True,
             )
             if raw * {"n": 1.0, "p": -1.0}[self.carrier_type] >= 0:
                 return out
@@ -426,7 +427,12 @@ class _BandEngineFit(EngineFit):
             try:
                 ends = [
                     density_at_potential(
-                        cfg, values, m, REFERENCE_TEMPERATURE_K, *self._degeneracies()
+                        cfg,
+                        values,
+                        m,
+                        REFERENCE_TEMPERATURE_K,
+                        *self._degeneracies(),
+                        resolve_compensation=True,
                     )
                     for m in (mu - 2 * sigma_mu, mu + 2 * sigma_mu)
                 ]
