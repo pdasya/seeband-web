@@ -540,9 +540,21 @@ def density_at_potential(
     temperature_k: float,
     n1: float,
     n2: float,
+    *,
+    resolve_compensation: bool = False,
 ) -> float:
     """Signed n - p in m^-3 of both bands at chemical potential `mu_k` (K, from band 1's edge) and
-    `temperature_k`, with the DOS prefactors of the finite-T solver."""
+    `temperature_k`, with the DOS prefactors of the finite-T solver.
+
+    With `resolve_compensation` (VB + CB), an n - p within `_compensation_resolution` is exactly 0:
+    the inverse of `potential_at_density` at the excess 0. The intrinsic root is the float μ
+    nearest log(n/p) = 0, so n and p there still differ by a few roundings (observed up to
+    ~3e-15 of the larger population, absolute up to ~1e9 m^-3 at 300 K). Read as doping, that
+    residue moved E_F(0) from midgap onto a band edge and flipped S at low T. The bound is about
+    4-10x the observed residue, so an excess up to ~3e-14 of the carriers reads as 0: μ(300 K)
+    cannot tell it from compensation. A larger excess keeps the solver's absolute error of about
+    3e-15 of the carriers.
+    """
     signs, masses, valleys, edges = _bands(configuration, parameters, n1, n2)
     if not (isfinite(mu_k) and isfinite(temperature_k) and temperature_k > 0):
         raise ValueError("Chemical potential and temperature must be finite")
@@ -553,10 +565,28 @@ def density_at_potential(
             for s, e in zip(signs, edges, strict=True)
         ]
     )
-    result = float(np.dot(signs, np.exp(logs)))
+    with np.errstate(over="ignore"):
+        populations = np.exp(logs)
+    result = float(np.dot(signs, populations))
     if not isfinite(result):
         raise mm.NoCarriersError(None, "carrier density at the reference temperature overflows")
+    if resolve_compensation and configuration == "vb_cb":
+        if abs(result) <= _compensation_resolution(logs, mu_k, edges, temperature_k):
+            return 0.0
     return result
+
+
+def _compensation_resolution(
+    logs: np.ndarray, mu_k: float, edges: np.ndarray, temperature_k: float
+) -> float:
+    """The largest |n - p| in m^-3 that the float intrinsic root of these log populations can
+    leave: four roundings of the larger log, plus four floats of μ - E_i over T (each moves
+    ln n_i by at most that, since d ln F_1/2 / dη <= 1), relative to the larger population.
+    There is no absolute density floor."""
+    log_rounding = float(np.spacing(max(1.0, float(np.abs(logs).max()))))
+    mu_rounding = float(np.spacing(max(abs(mu_k), *np.abs(edges).tolist()))) / temperature_k
+    with np.errstate(over="ignore"):
+        return 4 * (log_rounding + mu_rounding) * float(np.exp(logs).max())
 
 
 def potential_at_density(

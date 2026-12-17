@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Explicit DPB, VB + CB: a fit at exact compensation (n = p) now reports $E_F$
+  at midgap again and draws the curves it fitted. The intrinsic μ(300 K) is a
+  float, so n and p there differed by a rounding residue (about 10⁻¹⁴ of the
+  carriers, up to 10⁹ m⁻³), which was read as doping: $E_F$ went onto a band
+  edge and S at 50 K flipped sign (+2.45 → −3.26 mV/K at a 0.34 eV gap), while
+  the 100 K and 300 K curves matched. An excess below the resolution of the
+  float μ (about 3·10⁻¹⁴ of the carriers, no absolute floor) now counts as 0,
+  also in the check that marks $E_F$ not determined across the intrinsic level.
+  Weak doping down to 10⁻¹² of the carriers keeps its sign and value.
 - Nested DPB fits: two conduction (valence) bands now always take n (p)
   carriers. The carrier type came from the coolest lobe of S, so CB + CB on S
   that is positive at low T started $E_F$ below both bands and ended with "The

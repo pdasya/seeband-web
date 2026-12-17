@@ -7,6 +7,7 @@ import pytest
 from seeband_core import math_module as mm
 from seeband_core.band_composition import lone_band_starts
 from seeband_core.band_engine_fit import _BandEngineFit, carrier_type_from_seebeck
+from seeband_core.constants import BOLTZMANN_EV_PER_K
 from seeband_core.explicit_transport import fermi_energy_at_density, zero_temperature_density
 from seeband_core.fit_quality import CURVE_NAMES
 from seeband_core.model_catalog import registry
@@ -857,3 +858,29 @@ def test_a_type_from_s_that_holds_the_fit_at_no_net_excess_is_dropped():
     assert result.parameters["band_offset_k"] == pytest.approx(1500.0, abs=1.0)
     assert result.diagnostics is not None
     assert "carrier type n from the sign of S dropped" in result.diagnostics.termination
+
+
+def test_a_compensated_fit_reports_midgap_and_its_own_curves_at_low_t():
+    # E_F(0) at midgap is exact compensation. The search holds μ(300 K); reported back, it must be
+    # the same state: E_F(0) at midgap again, not on a band edge from a rounding residue of n − p,
+    # with the same S where only that residue would show, at 50 K.
+    settings = ExplicitBands("vb_cb")
+    mode = explicit_dpb_description(True).fit_mode("dpb_s")
+    low = np.array([50.0, 100.0, 300.0])
+    for gap_k in np.round(np.arange(0.30, 0.61, 0.01), 2) / BOLTZMANN_EV_PER_K:
+        point = default_start(mode) | {
+            "m1": 1.0,
+            "mass_ratio": 2.0,
+            "band_offset_k": gap_k,
+            "fermi_energy": gap_k / 2,
+        }
+        fit = _adapter("dpb_s", point, settings, "acPh", 1, 1, ["fermi_energy"])
+        reported = fit.to_external(fit.to_internal(point))
+        assert reported["fermi_energy"] == pytest.approx(gap_k / 2, rel=1e-12)
+        before = evaluate(
+            "dpb", "dpb_s", point, low, "acPh", band_2_degeneracy=1.0, explicit_bands=settings
+        )
+        after = evaluate(
+            "dpb", "dpb_s", reported, low, "acPh", band_2_degeneracy=1.0, explicit_bands=settings
+        )
+        np.testing.assert_allclose(after["seebeck"], before["seebeck"], rtol=1e-9)

@@ -1,16 +1,22 @@
 """P18 explicit-density physics checked against the independent design oracle."""
 
+import itertools
 import runpy
 from pathlib import Path
 
 import numpy as np
 import pytest
+from seeband_core import explicit_transport as et
 from seeband_core import math_module as mm
 from seeband_core.band_models import BIPOLAR_CURVES, REFERENCE_CURVES, DpbModel
+from seeband_core.constants import BOLTZMANN_EV_PER_K
 from seeband_core.explicit_transport import (
+    density_at_potential,
     explicit_curves,
     explicit_diagram,
+    fermi_energy_at_density,
     independent_explicit_potentials,
+    potential_at_density,
     reuse_explicit_potentials,
     zero_temperature_density,
 )
@@ -424,3 +430,105 @@ def test_intrinsic_symmetric_bands_keep_asymmetric_transport_weight(weight, sign
     # Weighting the opposite contributions by (1/3, 2/3) gives one third of each magnitude.
     assert curves["seebeck_v_per_k"][0] == pytest.approx(sign * 129.463531e-6, rel=1e-6)
     assert curves["hall_m3_per_c"][0] == pytest.approx(sign * 2.70589333e-7, rel=1e-6)
+
+
+_EV_K = 1.0 / BOLTZMANN_EV_PER_K
+
+
+def _logs(configuration, p, mu, temperature, n1, n2):
+    """ln n_i in m^-3 as `density_at_potential` forms them: finite where n_i underflows."""
+    signs, masses, valleys, edges = et._bands(configuration, p, n1, n2)
+    return (
+        et._log_prefactors(masses, valleys)
+        + 1.5 * np.log(temperature)
+        + np.array(
+            [
+                et._log_fhalf(float(s * (mu - e) / temperature))
+                for s, e in zip(signs, edges, strict=True)
+            ]
+        )
+    )
+
+
+@pytest.mark.parametrize("ratio", [0.5, 2.0, 7.0])
+def test_exact_compensation_survives_the_round_trip_through_mu(ratio):
+    # E_F(0) → D = 0 → μ(T) → D′ → E_F(0)′. The intrinsic μ is the float nearest n = p, so n and
+    # p there differ by a few roundings of their logs; read as doping, that residue put E_F(0)
+    # on a band edge and flipped S at 50 K (gaps 0.30–0.59 eV, platform-dependent).
+    for gap_ev in np.round(np.arange(-0.3, 1.31, 0.01), 2):
+        p = dict(m1=1.0, mass_ratio=ratio, band_offset_k=gap_ev * _EV_K)
+        for temperature in (300.0, 900.0):
+            mu = potential_at_density("vb_cb", p, 0.0, temperature, 1, 2)
+            back = density_at_potential(
+                "vb_cb", p, mu, temperature, 1, 2, resolve_compensation=True
+            )
+            assert back == 0.0, (gap_ev, temperature)
+        energy = fermi_energy_at_density("vb_cb", p, 0.0, 1, 2)
+        if gap_ev >= 0:
+            assert energy == p["band_offset_k"] / 2
+        else:
+            # An overlap compensates at one E_F(0) inside it.
+            assert zero_temperature_density(
+                "vb_cb", p, energy, 1, 2, resolve_compensation=True
+            ) == pytest.approx(0.0, abs=1e-9 * zero_temperature_density("vb_cb", p, 0.0, 1, 2))
+
+
+@pytest.mark.parametrize("gap_ev", [-0.04, 0.0, 0.05, 0.34, 0.44, 1.2])
+@pytest.mark.parametrize("temperature", [50.0, 300.0, 1000.0])
+def test_weak_doping_of_either_sign_survives_the_round_trip(gap_ev, temperature):
+    # Only an excess below what μ resolves becomes 0: one a hundred-billionth of the carriers,
+    # either sign, comes back with its sign and to within the solver's 1e-13 of them.
+    p = dict(m1=1.0, mass_ratio=2.0, band_offset_k=gap_ev * _EV_K)
+    intrinsic = potential_at_density("vb_cb", p, 0.0, temperature, 1, 1)
+    carriers = np.exp(_logs("vb_cb", p, intrinsic, temperature, 1, 1)).max()
+    for fraction in (1e-12, 1e-9, 1e-6, 1e-2):
+        for sign in (1.0, -1.0):
+            density = sign * fraction * carriers
+            mu = potential_at_density("vb_cb", p, density, temperature, 1, 1)
+            back = density_at_potential(
+                "vb_cb", p, mu, temperature, 1, 1, resolve_compensation=True
+            )
+            assert back * density > 0, (fraction, sign)
+            assert abs(back - density) <= 1e-13 * carriers, (fraction, sign)
+
+
+def test_the_intrinsic_root_residue_stays_well_inside_the_compensation_bound():
+    # The bound is a derived one, not a tuned constant: the raw residue n − p of every intrinsic
+    # root must stay below half of it, over extreme gaps, mass ratios, valley counts and T.
+    worst, checked = 0.0, 0
+    for gap_ev, ratio, temperature, (n1, n2) in itertools.product(
+        [-3.0, -1.0, -0.3, -0.01, 0.0, 0.01, 0.5, 1.2, 2.0, 3.0, 5.0],
+        [1e-3, 0.1, 1.0, 10.0, 1e3],
+        [2.0, 10.0, 50.0, 300.0, 2000.0],
+        [(1, 1), (1, 12), (48, 1)],
+    ):
+        p = dict(m1=1.0, mass_ratio=ratio, band_offset_k=gap_ev * _EV_K)
+        mu = potential_at_density("vb_cb", p, 0.0, temperature, n1, n2)
+        _, _, _, edges = et._bands("vb_cb", p, n1, n2)
+        logs = _logs("vb_cb", p, mu, temperature, n1, n2)
+        raw = density_at_potential("vb_cb", p, mu, temperature, n1, n2)
+        bound = et._compensation_resolution(logs, mu, edges, temperature)
+        assert np.isfinite(bound), (gap_ev, ratio, temperature)
+        if bound == 0:
+            # Both populations underflow (wide gap, a few kelvin): nothing is left to subtract.
+            assert raw == 0, (gap_ev, ratio, temperature)
+            continue
+        checked += 1
+        worst = max(worst, abs(raw) / bound)
+    assert checked > 600
+    assert worst <= 0.5
+
+
+@pytest.mark.parametrize("configuration", ["vb_vb", "cb_cb"])
+def test_same_type_bands_and_the_default_keep_the_raw_excess(configuration):
+    p = dict(m1=1.0, mass_ratio=2.0, band_offset_k=0.34 * _EV_K)
+    density = 1e20 if configuration == "cb_cb" else -1e20
+    mu = potential_at_density(configuration, p, density, 300.0, 1, 1)
+    resolved = density_at_potential(configuration, p, mu, 300.0, 1, 1, resolve_compensation=True)
+    assert resolved == density_at_potential(configuration, p, mu, 300.0, 1, 1)
+    assert resolved == pytest.approx(density, rel=1e-12)
+    # A weak VB + CB excess (3e-10 of the carriers) reads the same with the flag and without.
+    mu = potential_at_density("vb_cb", p, 1e13, 300.0, 1, 1)
+    raw = density_at_potential("vb_cb", p, mu, 300.0, 1, 1)
+    assert raw == density_at_potential("vb_cb", p, mu, 300.0, 1, 1, resolve_compensation=True)
+    assert raw == pytest.approx(1e13, rel=1e-3)
