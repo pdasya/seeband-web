@@ -540,9 +540,20 @@ def density_at_potential(
     temperature_k: float,
     n1: float,
     n2: float,
+    *,
+    resolve_compensation: bool = False,
 ) -> float:
     """Signed n - p in m^-3 of both bands at chemical potential `mu_k` (K, from band 1's edge) and
-    `temperature_k`, with the DOS prefactors of the finite-T solver."""
+    `temperature_k`, with the DOS prefactors of the finite-T solver.
+
+    With `resolve_compensation` (VB + CB), an n - p below what this μ can resolve is exactly 0:
+    the inverse of `potential_at_density` at the excess 0. The intrinsic root is the float μ
+    nearest log(n/p) = 0, so n and p there still differ by a few roundings of their logarithms
+    (relative 1e-14, absolute up to ~1e9 m^-3 at 300 K). Such an excess is no doping: every excess
+    within it maps back onto the same μ, a float or two from the intrinsic root. Read as doping
+    it would move E_F(0) from midgap onto a band edge and flip S at low T. A larger excess, however
+    weak, is kept to the last bit.
+    """
     signs, masses, valleys, edges = _bands(configuration, parameters, n1, n2)
     if not (isfinite(mu_k) and isfinite(temperature_k) and temperature_k > 0):
         raise ValueError("Chemical potential and temperature must be finite")
@@ -553,9 +564,19 @@ def density_at_potential(
             for s, e in zip(signs, edges, strict=True)
         ]
     )
-    result = float(np.dot(signs, np.exp(logs)))
+    with np.errstate(over="ignore"):
+        populations = np.exp(logs)
+    result = float(np.dot(signs, populations))
     if not isfinite(result):
         raise mm.NoCarriersError(None, "carrier density at the reference temperature overflows")
+    if resolve_compensation and configuration == "vb_cb":
+        # Each log carries a few roundings of its own size, and one float of μ − E_i moves it by
+        # at most spacing/T (d ln F_1/2 / dη <= 1). Four of each bound the residual of the
+        # intrinsic root; there is no absolute density floor.
+        log_rounding = float(np.spacing(max(1.0, float(np.abs(logs).max()))))
+        mu_rounding = float(np.spacing(max(abs(mu_k), *np.abs(edges).tolist()))) / temperature_k
+        if abs(result) <= 4 * (log_rounding + mu_rounding) * float(populations.max()):
+            return 0.0
     return result
 
 
