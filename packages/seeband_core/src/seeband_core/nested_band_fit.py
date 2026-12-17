@@ -10,10 +10,14 @@ determined. This fit replaces that search, and nothing else:
 2. Band 2's offset and mass ratio are set on a grid (`GAPS_EV` for a valence and a conduction band,
    which may not overlap; `SHIFTS_EV` for two bands of one type, which may cross; `RATIOS`), and at
    each point the two-step fit finds the rest with those two held, from the far fit's majority
-   band mass and Fermi level, with no further starts. Every other grid value (both ends
+   band mass and Fermi level, with no further starts. A far fit that ends on a bound of E_F or
+   m1 (one band cannot follow S, e.g. where it bends with bipolar carriers) says nothing about
+   either, so each point then also starts from the request's own Fermi level depth (on the side
+   of the majority carriers) and mass, keeps the lower χ² of S (+ R_H), and every grid point is
+   visited, as no point yet says where band 2 lies. Otherwise every other grid value (both ends
    included) is tried first; then every neighbour of a point within `EXPLORE_WIDTHS` widths of
-   the χ² window of step 5, until none is left. Each point solves its own μ(T), so its result
-   does not depend on the points before it.
+   the χ² window of step 5, until none is left. Each point solves its
+   own μ(T), so its result does not depend on the points before it.
 3. The best `REFINED_VALLEYS` grid valleys (points no worse than any evaluated neighbour, within
    that explored range) are refined: the two-step fit runs again with `REFINE_STARTS` starts and
    the offset and the ratio free between the valley's grid neighbours. A refined minimum on an
@@ -160,14 +164,25 @@ def _bracket(grid: list[float], value: float) -> list[int]:
 
 
 def adaptive_grid(
-    n_offsets: int, n_ratios: int, evaluate: Callable[[int, int], float], dof: int
+    n_offsets: int,
+    n_ratios: int,
+    evaluate: Callable[[int, int], float],
+    dof: int,
+    full: bool = False,
 ) -> dict[tuple[int, int], float]:
     """The χ² of S (+ R_H) at the grid points an adaptive search visits, inf where a point failed.
 
     A coarse pass (`_coarse`), then every neighbour of a point within `EXPLORE_WIDTHS` window
     widths of the best, until none is left. Where the window is one connected region, that finds
-    the same choice and window as the full grid at about half its cost."""
+    the same choice and window as the full grid at about half its cost. `full` visits every
+    point instead."""
     by_point: dict[tuple[int, int], float] = {}
+    if full:
+        for i in range(n_offsets):
+            for j in range(n_ratios):
+                score = evaluate(i, j)
+                by_point[(i, j)] = score if math.isfinite(score) else math.inf
+        return by_point
 
     def visit(i: int, j: int) -> None:
         # A score that is not finite is a failed point, as before the search was shared.
@@ -285,6 +300,10 @@ def fit_nested(
         n_type = float(np.median(np.asarray(measured.values, float))) < 0
     else:
         n_type = carrier == "n"
+    # Two bands of one type hold carriers of that type only, whatever the sign of S: a start on
+    # the other side would leave both bands empty, which the model refuses.
+    if configuration in ("cb_cb", "vb_vb"):
+        n_type = configuration == "cb_cb"
     n1, n2 = request.band_1_degeneracy, request.band_2_degeneracy
     held_offset = "band_offset_k" in request.held
     held_ratio = "mass_ratio" in request.held
@@ -456,10 +475,34 @@ def fit_nested(
     mass_dos = far_fit.parameters.get("m1", 1.0) * (
         (n2 ** (2 / 3)) * far_ratio if band2_major else n1 ** (2 / 3)
     )
+    # Each grid point starts from the far fit's E_F depth and majority mass. A far fit that ends
+    # on a bound of E_F or m1 (one band cannot follow S, e.g. bipolar S) may say nothing about
+    # either, so the points then also start from the request's own E_F depth and majority mass,
+    # and each point keeps the lower χ² of S (+ R_H). The far fit still competes as "band 2 not
+    # needed".
+    seeds: list[tuple[Mapping[str, float], float, float]] = [(far_fit.parameters, depth, mass_dos)]
+    far_on_bound = bool({"fermi_energy", "m1"} & set(far_fit.at_bounds))
+    if far_on_bound:
+        own_offset = request.start.get("band_offset_k", far_offset)
+        own_ratio = request.start.get("mass_ratio", far_ratio)
+        own_major, own_edge = _majority(configuration, n_type, own_offset)
+        # The start's own depth past the majority edge; a start on the other side (which would
+        # leave the majority band empty at every grid point) takes the far fit's start depth.
+        side = 1.0 if n_type else -1.0
+        own_depth = side * (request.start.get("fermi_energy", own_edge + side * step_e) - own_edge)
+        seeds.append(
+            (
+                dict(far_fit.parameters) | dict(request.start),
+                side * (own_depth if own_depth > 0 else step_e),
+                request.start.get("m1", 1.0)
+                * ((n2 ** (2 / 3)) * own_ratio if own_major else n1 ** (2 / 3)),
+            )
+        )
 
     # 2. The grid: a coarse pass, then every neighbour of a point inside the χ² window, until
     # no point inside it has a neighbour left to try. Where the window is one connected region,
-    # that finds the same choice and window as the full grid at about half its cost.
+    # that finds the same choice and window as the full grid at about half its cost. With the
+    # far fit on a bound, the whole grid (below).
     quantities: tuple[Quantity, ...] = tuple(
         q for q in ("seebeck", "hall") if q in request.measurements
     )
@@ -469,28 +512,37 @@ def fit_nested(
     def evaluate(i: int, j: int) -> float:
         offset, ratio = offsets[i], ratios[j]
         band2_major, edge = _majority(configuration, n_type, offset)
-        start = dict(far_fit.parameters) | {"band_offset_k": offset, "mass_ratio": ratio}
-        start["fermi_energy"] = edge + depth
-        if fitted_m1:
-            m1 = mass_dos / (n2 ** (2 / 3) * ratio if band2_major else n1 ** (2 / 3))
-            lo, hi = request.bounds["m1"].lower, request.bounds["m1"].upper
-            start["m1"] = float(np.clip(m1, lo * 1.01, hi * 0.99))
-        fb = request.bounds.get("fermi_energy")
-        if fb is not None:
-            start["fermi_energy"] = float(
-                np.clip(start["fermi_energy"], fb.lower + 1.0, fb.upper - 1.0)
-            )
-        try:
-            result = run(start, POINT_STARTS)
-        except ValueError:  # a start the model refuses, e.g. same-type bands left empty
+        found: FitResult | None = None
+        for base, seed_depth, seed_mass in seeds:
+            start = dict(base) | {"band_offset_k": offset, "mass_ratio": ratio}
+            start["fermi_energy"] = edge + seed_depth
+            if fitted_m1:
+                m1 = seed_mass / (n2 ** (2 / 3) * ratio if band2_major else n1 ** (2 / 3))
+                lo, hi = request.bounds["m1"].lower, request.bounds["m1"].upper
+                start["m1"] = float(np.clip(m1, lo * 1.01, hi * 0.99))
+            fb = request.bounds.get("fermi_energy")
+            if fb is not None:
+                start["fermi_energy"] = float(
+                    np.clip(start["fermi_energy"], fb.lower + 1.0, fb.upper - 1.0)
+                )
+            try:
+                result = run(start, POINT_STARTS)
+            except ValueError:  # a start the model refuses, e.g. same-type bands left empty
+                continue
+            if found is None or _score(result) < _score(found):
+                found = result
+        if found is None:
             return math.inf
-        score = _score(result)
+        score = _score(found)
         if math.isfinite(score):
-            report(result, score)
-            rows.append((offset, ratio, score, result))
+            report(found, score)
+            rows.append((offset, ratio, score, found))
         return score
 
-    by_point = adaptive_grid(len(offsets), len(ratios), evaluate, dof)
+    # With the far fit on a bound, one band is far from S, and no grid point's χ² says yet where
+    # a narrow band 2 valley between the coarse points lies: the whole grid is visited (a rule
+    # of thumb, fixed before the data are seen).
+    by_point = adaptive_grid(len(offsets), len(ratios), evaluate, dof, full=far_on_bound)
 
     # 3. Refine the best grid valleys (local minima among their evaluated neighbours, within the
     # explored window) between their grid neighbours, with the offset and the ratio free and more
@@ -607,7 +659,14 @@ def fit_nested(
             termination=(
                 f"nested grid of {len(rows)} band 2 layouts, chosen by the χ² of"
                 f" {_chosen_by(quantities)}"
-                f" ({'band 2 kept' if keep else 'band 2 not needed'}); at the choice: "
+                f" ({'band 2 kept' if keep else 'band 2 not needed'})"
+                + (
+                    "; grid points also started from the start values, as the far fit ended"
+                    " on a bound of E_F or m1"
+                    if far_on_bound
+                    else ""
+                )
+                + "; at the choice: "
                 + diagnostics.termination
             ),
         )

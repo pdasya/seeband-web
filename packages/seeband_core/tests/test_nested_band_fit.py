@@ -192,3 +192,60 @@ def test_a_minimum_left_on_a_cell_side_is_not_determined(monkeypatch):
     assert result.parameter_status["band_offset_k"] == "not_determined"
     assert result.parameter_status["mass_ratio"] == "not_determined"
     assert result.status == "not_determined"
+
+
+def test_two_conduction_bands_take_n_type_whatever_the_sign_of_s():
+    # p-type S (a valence band holds the holes) fitted with two conduction bands: no layout of
+    # the model can follow it, and the fit must say so with a poor fit, not fail inside the far
+    # fit by putting E_F below both conduction bands.
+    # The start keeps E_F = -100 K, below both conduction bands, as a user could leave it.
+    request = _request(TRUTH, explicit_bands=ExplicitBands("cb_cb"))
+    result = registry.get("dpb").fit(request, None)
+    assert result.status != "failed", result.message
+    assert result.diagnostics.engine.band_parameters_from == "nested"
+    # The far fit and the grid ran: some band 2 layouts were scored.
+    assert result.diagnostics.engine.nested.points > 0
+
+
+# A small-gap p-type semiconductor whose S bends over with bipolar electrons inside the window
+# (synthetic set SY_04 of the 2026-12-16 wide check): one band cannot follow S, and its far fit
+# ends with E_F on a bound.
+BIPOLAR = {
+    "mass_ratio": 0.71,
+    "band_offset_k": 777.0,
+    "fermi_energy": -303.6,
+    "A": 33874.8,
+    "B": 1.0,
+    "m1": 0.3415,
+    "F": 1000.0,
+    "G": 1.0,
+}
+
+
+def test_a_far_fit_on_a_bound_also_seeds_the_grid_from_the_start():
+    t = np.linspace(50.0, 800.0, 16)
+    curves = (
+        registry.get("dpb")
+        .calculate(
+            CurveRequest("dpb_s_rho_rh", BIPOLAR, 50.0, 800.0, len(t), "acPh", explicit_bands=VB_CB)
+        )
+        .curves
+    )
+    data = {q: Measurement(t, curves[CURVE_NAMES[q]]) for q in ("seebeck", "resistivity", "hall")}
+    start = BIPOLAR | {"band_offset_k": 1000.0, "fermi_energy": -100.0, "A": 4e4, "m1": 1.0}
+    request = FitRequest(
+        "dpb_s_rho_rh",
+        data,
+        start,
+        dict(BOUNDS) | {"m1": Bounds(0.01, 100.0)},
+        "acPh",
+        explicit_bands=VB_CB,
+        algorithm="fit-engine-v1",
+        held=frozenset({"mass_ratio"}),
+        band_parameters_from="nested",
+    )
+    result = registry.get("dpb").fit(request, None)
+    assert "grid points also started from the start values" in result.diagnostics.termination
+    assert "band 2 kept" in result.diagnostics.termination
+    assert result.parameters["band_offset_k"] == pytest.approx(BIPOLAR["band_offset_k"], rel=0.02)
+    assert result.parameters["m1"] == pytest.approx(BIPOLAR["m1"], rel=0.02)
