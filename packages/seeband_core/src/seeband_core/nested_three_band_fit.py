@@ -12,7 +12,8 @@ and inner fit (`two_step_fit` at each point) as DPB:
 2. Each other band in turn is set on its grid (offset from the anchor × single-valley mass ratio to
    the anchor's, `nested_band_fit.GAPS_EV` for a band of the other type, `SHIFTS_EV` for one of the
    anchor's type, `RATIOS`) with the third band far away, searched adaptively and its best grid
-   valleys refined between grid neighbours, as in DPB. These are two DPB searches; the band whose
+   valleys refined between grid neighbours (moved on to the next cell, as in DPB, when a
+   minimum sits on a cell side). These are two DPB searches; the band whose
    choice has the lower χ² of S (and R_H) is the first band added. It is kept only if it lowers
    that χ² below the single-band fit's by more than 3 ln N times max(1, χ²/ν), as in DPB.
 3. With the first band held at its choice, the remaining band is searched on its grid the same
@@ -67,6 +68,7 @@ from seeband_core.nested_band_fit import (
     POINT_BUDGET_S,
     POINT_STARTS,
     RATIOS,
+    REFINE_MOVES,
     REFINE_STARTS,
     SHIFTS_EV,
     _points_of,
@@ -438,6 +440,7 @@ def fit_nested_bands(
         by_point = adaptive_grid(len(edges), len(ratios), evaluate, dof)
         index = {(edges.index(r[0]), ratios.index(r[1])): r for r in rows}
         refined_best: FitResult | None = None
+        moves = [REFINE_MOVES]
         for point in grid_valleys(by_point, dof):
             row = index[point]
             boxes = {band: _neighbours(edges, ratios, row[0], row[1])}
@@ -445,7 +448,9 @@ def fit_nested_bands(
                 j_layout, _ = frame.from_parameters(row[3].parameters)
                 j_edges, j_ratios = grids(joint, j_layout, far | {joint})
                 boxes[joint] = _neighbours(j_edges, j_ratios, *j_layout[joint])
-            refined = refine(row[3], boxes, extra, far)
+            refined = follow(
+                row[3], (row[0], row[1]), boxes, extra, far, edges, ratios, band, joint, moves
+            )
             if refined is None or not math.isfinite(_score(refined)):
                 continue
             counts["refined"] += 1
@@ -511,6 +516,56 @@ def fit_nested_bands(
             if not (r_lo * (1 - 1e-6) <= ratio <= r_hi * (1 + 1e-6)):
                 return None
         return refined
+
+    def follow(
+        point: FitResult,
+        centre: tuple[float, float],
+        boxes: dict[int, tuple[tuple[float, float], tuple[float, float]]],
+        extra: set[str],
+        far: set[int],
+        edges: list[float],
+        ratios: list[float],
+        band: int,
+        joint: int | None,
+        moves: list[int],
+    ) -> FitResult | None:
+        """`refine` from the grid valley `centre`, followed while the searched band's minimum
+        sits on an inner side of its box: the box is a grid cell, not a bound of the model, so a
+        minimum there only says that the valley goes on into the next cell. The box then moves to
+        the grid value it reached (the other axis keeps its centre), as long as `moves` (shared
+        by one search) lasts; the lowest χ² of S (+ R_H) is kept."""
+        found = refine(point, boxes, extra, far)
+        best = found
+        seen = {centre}
+        while moves[0] > 0 and found is not None and math.isfinite(_score(found)):
+            layout, _ = frame.from_parameters(found.parameters)
+            values = layout[band]
+            target = list(centre)
+            for i, grid in ((0, edges), (1, ratios)):
+                sides = boxes[band][i]
+                tolerance = 1e-6 * max(abs(sides[0]), abs(sides[1]), 1.0)
+                inner = [g for g in grid if g not in (min(grid), max(grid))]
+                for side in sides:
+                    # An end of the grid is a real edge: stay.
+                    if abs(values[i] - side) <= tolerance and side in inner:
+                        target[i] = side
+            key = (target[0], target[1])
+            if key in seen:
+                break
+            seen.add(key)
+            centre = key
+            moves[0] -= 1
+            boxes = dict(boxes)
+            boxes[band] = _neighbours(edges, ratios, *centre)
+            if joint is not None:
+                j_layout, _ = frame.from_parameters(found.parameters)
+                j_edges, j_ratios = grids(joint, j_layout, far | {joint})
+                boxes[joint] = _neighbours(j_edges, j_ratios, *j_layout[joint])
+            found = refine(found, boxes, extra, far)
+            if found is not None and math.isfinite(_score(found)):
+                if best is None or _score(found) < _score(best):
+                    best = found
+        return best
 
     def threshold(score: float, placed: int) -> float:
         dof = max(n_points - 2 - 2 * placed, 1)

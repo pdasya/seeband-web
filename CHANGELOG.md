@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Nested DPB, TPB and KPB fits: a refined grid valley whose minimum sits on an
+  inner side of its grid cell now moves on to the next cell (at most 3 moves
+  per search; DPB has one search per fit, TPB and KPB up to four) instead of stopping
+  at the cell wall. A refined DPB choice has the unvisited grid values around
+  it evaluated, so the grid values that bound its window have been evaluated;
+  a DPB minimum still on an inner cell side when the moves run out leaves the
+  offset and the ratio not determined. The χ² valley of clean data can be
+  narrower than a grid step: on the synthetic demo data (Δ = 0.069 eV, m₂/m₁ = 1.2, between grid
+  values) the fit stopped at 0.06 eV × 2 with χ² 349, and now returns the
+  generating values (Δ 0.069 eV, m₂/m₁ 1.199, B 1.00, m₁ 1.399, χ² 2.1).
 - Start values come from the data, for every model but legacy DPB
   (`POST /api/start`, `seeband_core.smart_start`). On each new file of S, ρ or
   R_H, and on **Initial guess**, the carrier type comes from the sign of S in
