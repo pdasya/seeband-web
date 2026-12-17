@@ -435,9 +435,10 @@ def test_intrinsic_symmetric_bands_keep_asymmetric_transport_weight(weight, sign
 _EV_K = 1.0 / BOLTZMANN_EV_PER_K
 
 
-def _populations(configuration, p, mu, temperature, n1, n2):
+def _logs(configuration, p, mu, temperature, n1, n2):
+    """ln n_i in m^-3 as `density_at_potential` forms them: finite where n_i underflows."""
     signs, masses, valleys, edges = et._bands(configuration, p, n1, n2)
-    return np.exp(
+    return (
         et._log_prefactors(masses, valleys)
         + 1.5 * np.log(temperature)
         + np.array(
@@ -462,7 +463,7 @@ def test_exact_compensation_survives_the_round_trip_through_mu(ratio):
                 "vb_cb", p, mu, temperature, 1, 2, resolve_compensation=True
             )
             assert back == 0.0, (gap_ev, temperature)
-        energy = fermi_energy_at_density("vb_cb", p, back, 1, 2)
+        energy = fermi_energy_at_density("vb_cb", p, 0.0, 1, 2)
         if gap_ev >= 0:
             assert energy == p["band_offset_k"] / 2
         else:
@@ -479,7 +480,7 @@ def test_weak_doping_of_either_sign_survives_the_round_trip(gap_ev, temperature)
     # either sign, comes back with its sign and to within the solver's 1e-13 of them.
     p = dict(m1=1.0, mass_ratio=2.0, band_offset_k=gap_ev * _EV_K)
     intrinsic = potential_at_density("vb_cb", p, 0.0, temperature, 1, 1)
-    carriers = _populations("vb_cb", p, intrinsic, temperature, 1, 1).max()
+    carriers = np.exp(_logs("vb_cb", p, intrinsic, temperature, 1, 1)).max()
     for fraction in (1e-12, 1e-9, 1e-6, 1e-2):
         for sign in (1.0, -1.0):
             density = sign * fraction * carriers
@@ -494,7 +495,7 @@ def test_weak_doping_of_either_sign_survives_the_round_trip(gap_ev, temperature)
 def test_the_intrinsic_root_residue_stays_well_inside_the_compensation_bound():
     # The bound is a derived one, not a tuned constant: the raw residue n − p of every intrinsic
     # root must stay below half of it, over extreme gaps, mass ratios, valley counts and T.
-    worst = 0.0
+    worst, checked = 0.0, 0
     for gap_ev, ratio, temperature, (n1, n2) in itertools.product(
         [-3.0, -1.0, -0.3, -0.01, 0.0, 0.01, 0.5, 1.2, 2.0, 3.0, 5.0],
         [1e-3, 0.1, 1.0, 10.0, 1e3],
@@ -503,11 +504,18 @@ def test_the_intrinsic_root_residue_stays_well_inside_the_compensation_bound():
     ):
         p = dict(m1=1.0, mass_ratio=ratio, band_offset_k=gap_ev * _EV_K)
         mu = potential_at_density("vb_cb", p, 0.0, temperature, n1, n2)
-        signs, masses, valleys, edges = et._bands("vb_cb", p, n1, n2)
-        logs = np.log(_populations("vb_cb", p, mu, temperature, n1, n2))
+        _, _, _, edges = et._bands("vb_cb", p, n1, n2)
+        logs = _logs("vb_cb", p, mu, temperature, n1, n2)
         raw = density_at_potential("vb_cb", p, mu, temperature, n1, n2)
         bound = et._compensation_resolution(logs, mu, edges, temperature)
+        assert np.isfinite(bound), (gap_ev, ratio, temperature)
+        if bound == 0:
+            # Both populations underflow (wide gap, a few kelvin): nothing is left to subtract.
+            assert raw == 0, (gap_ev, ratio, temperature)
+            continue
+        checked += 1
         worst = max(worst, abs(raw) / bound)
+    assert checked > 600
     assert worst <= 0.5
 
 
