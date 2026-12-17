@@ -10,9 +10,10 @@ determined. This fit replaces that search, and nothing else:
 2. Band 2's offset and mass ratio are set on a grid (`GAPS_EV` for a valence and a conduction band,
    which may not overlap; `SHIFTS_EV` for two bands of one type, which may cross; `RATIOS`), and at
    each point the two-step fit finds the rest with those two held, from the far fit's majority
-   band mass and Fermi level, with no further starts. A far fit that ends on a bound of E_F or m1
-   (one band cannot follow S, e.g. where it bends with bipolar carriers) says nothing about
-   either, so the points then start from the request's own Fermi level and mass. Every other grid value (both ends
+   band mass and Fermi level, with no further starts. A far fit that ends on a bound of E_F or
+   m1 (one band cannot follow S, e.g. where it bends with bipolar carriers) says nothing about
+   either, so the points then start from the request's own Fermi level depth (on the side of the
+   majority carriers) and mass. Every other grid value (both ends
    included) is tried first; then every neighbour of a point within `EXPLORE_WIDTHS` widths of
    the χ² window of step 5, until none is left. Each point solves its own μ(T), so its result
    does not depend on the points before it.
@@ -468,10 +469,15 @@ def fit_nested(
     seeded_from = "far"
     if {"fermi_energy", "m1"} & set(far_fit.at_bounds):
         seeded_from = "start"
-        own_major, own_edge = _majority(configuration, n_type, request.start["band_offset_k"])
-        depth = request.start["fermi_energy"] - own_edge
+        own_offset = request.start.get("band_offset_k", far_offset)
+        own_ratio = request.start.get("mass_ratio", far_ratio)
+        own_major, own_edge = _majority(configuration, n_type, own_offset)
+        # On the side of the majority carriers, as the far fit's start: a start on the other
+        # side would leave the majority band empty at every grid point.
+        own_depth = abs(request.start.get("fermi_energy", own_edge + step_e) - own_edge)
+        depth = (own_depth or step_e) * (1.0 if n_type else -1.0)
         mass_dos = request.start.get("m1", 1.0) * (
-            (n2 ** (2 / 3)) * request.start["mass_ratio"] if own_major else n1 ** (2 / 3)
+            (n2 ** (2 / 3)) * own_ratio if own_major else n1 ** (2 / 3)
         )
 
     # 2. The grid: a coarse pass, then every neighbour of a point inside the χ² window, until
@@ -486,7 +492,9 @@ def fit_nested(
     def evaluate(i: int, j: int) -> float:
         offset, ratio = offsets[i], ratios[j]
         band2_major, edge = _majority(configuration, n_type, offset)
-        base = far_fit.parameters if seeded_from == "far" else request.start
+        base = dict(far_fit.parameters)
+        if seeded_from == "start":
+            base |= request.start
         start = dict(base) | {"band_offset_k": offset, "mass_ratio": ratio}
         start["fermi_energy"] = edge + depth
         if fitted_m1:

@@ -198,11 +198,13 @@ def test_two_conduction_bands_take_n_type_whatever_the_sign_of_s():
     # p-type S (a valence band holds the holes) fitted with two conduction bands: no layout of
     # the model can follow it, and the fit must say so with a poor fit, not fail inside the far
     # fit by putting E_F below both conduction bands.
+    # The start keeps E_F = -100 K, below both conduction bands, as a user could leave it.
     request = _request(TRUTH, explicit_bands=ExplicitBands("cb_cb"))
-    request = dataclasses.replace(request, start=request.start | {"fermi_energy": 100.0})
     result = registry.get("dpb").fit(request, None)
     assert result.status != "failed", result.message
     assert result.diagnostics.engine.band_parameters_from == "nested"
+    # The far fit and the grid ran: some band 2 layouts were scored.
+    assert result.diagnostics.engine.nested.points > 0
 
 
 # A small-gap p-type semiconductor whose S bends over with bipolar electrons inside the window
@@ -225,9 +227,7 @@ def test_a_far_fit_on_a_bound_does_not_seed_the_grid():
     curves = (
         registry.get("dpb")
         .calculate(
-            CurveRequest(
-                "dpb_s_rho_rh", BIPOLAR, 50.0, 800.0, len(t), "acPh", explicit_bands=VB_CB
-            )
+            CurveRequest("dpb_s_rho_rh", BIPOLAR, 50.0, 800.0, len(t), "acPh", explicit_bands=VB_CB)
         )
         .curves
     )
