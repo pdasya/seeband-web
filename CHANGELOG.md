@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Nested DPB fits: two conduction (valence) bands now always take n (p)
+  carriers. The carrier type came from the coolest lobe of S, so CB + CB on S
+  that is positive at low T started $E_F$ below both bands and ended with "The
+  fit ended with an internal error"; it is now a poor fit. When the one-band
+  (far) fit ends with $E_F$ or m₁ on a bound (one band cannot follow S, e.g. a
+  bipolar S that bends over), each band 2 grid point is also fitted from the
+  start values' $E_F$ depth and mass, keeps the lower χ² of S (+ R_H), and the
+  whole grid is visited. Before, every point started from the collapsed far
+  fit and band 2 was rejected. On a 209-fit check (Starrydata, ZEM-3,
+  synthetic) 203 fits are unchanged and 6 have lower χ² of S (+ R_H): three
+  synthetic bipolar sets now return the generating Δ and m₂/m₁ within 0.6 %
+  (before: χ² 2–4·10⁵, or m₂/m₁ 25 % low). Those fits take about 1.5× longer.
 - Nested DPB, TPB and KPB fits: a refined grid valley whose minimum sits on an
   inner side of its grid cell now moves on to the next cell (at most 3 moves
   per search; DPB has one search per fit, TPB and KPB up to four) instead of stopping

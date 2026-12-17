@@ -481,17 +481,19 @@ def fit_nested(
     # and each point keeps the lower χ² of S (+ R_H). The far fit still competes as "band 2 not
     # needed".
     seeds: list[tuple[Mapping[str, float], float, float]] = [(far_fit.parameters, depth, mass_dos)]
-    if {"fermi_energy", "m1"} & set(far_fit.at_bounds):
+    far_on_bound = bool({"fermi_energy", "m1"} & set(far_fit.at_bounds))
+    if far_on_bound:
         own_offset = request.start.get("band_offset_k", far_offset)
         own_ratio = request.start.get("mass_ratio", far_ratio)
         own_major, own_edge = _majority(configuration, n_type, own_offset)
-        # On the side of the majority carriers, as the far fit's start: a start on the other
-        # side would leave the majority band empty at every grid point.
-        own_depth = abs(request.start.get("fermi_energy", own_edge + step_e) - own_edge)
+        # The start's own depth past the majority edge; a start on the other side (which would
+        # leave the majority band empty at every grid point) takes the far fit's start depth.
+        side = 1.0 if n_type else -1.0
+        own_depth = side * (request.start.get("fermi_energy", own_edge + side * step_e) - own_edge)
         seeds.append(
             (
                 dict(far_fit.parameters) | dict(request.start),
-                (own_depth or step_e) * (1.0 if n_type else -1.0),
+                side * (own_depth if own_depth > 0 else step_e),
                 request.start.get("m1", 1.0)
                 * ((n2 ** (2 / 3)) * own_ratio if own_major else n1 ** (2 / 3)),
             )
@@ -499,7 +501,8 @@ def fit_nested(
 
     # 2. The grid: a coarse pass, then every neighbour of a point inside the χ² window, until
     # no point inside it has a neighbour left to try. Where the window is one connected region,
-    # that finds the same choice and window as the full grid at about half its cost.
+    # that finds the same choice and window as the full grid at about half its cost. With the
+    # far fit on a bound, the whole grid (below).
     quantities: tuple[Quantity, ...] = tuple(
         q for q in ("seebeck", "hall") if q in request.measurements
     )
@@ -537,8 +540,9 @@ def fit_nested(
         return score
 
     # With the far fit on a bound, one band is far from S, and no grid point's χ² says yet where
-    # a narrow band 2 valley between the coarse points lies: the whole grid is visited.
-    by_point = adaptive_grid(len(offsets), len(ratios), evaluate, dof, full=len(seeds) > 1)
+    # a narrow band 2 valley between the coarse points lies: the whole grid is visited (a rule
+    # of thumb, fixed before the data are seen).
+    by_point = adaptive_grid(len(offsets), len(ratios), evaluate, dof, full=far_on_bound)
 
     # 3. Refine the best grid valleys (local minima among their evaluated neighbours, within the
     # explored window) between their grid neighbours, with the offset and the ratio free and more
@@ -659,7 +663,7 @@ def fit_nested(
                 + (
                     "; grid points also started from the start values, as the far fit ended"
                     " on a bound of E_F or m1"
-                    if len(seeds) > 1
+                    if far_on_bound
                     else ""
                 )
                 + "; at the choice: "

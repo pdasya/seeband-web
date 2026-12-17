@@ -222,7 +222,7 @@ BIPOLAR = {
 }
 
 
-def test_a_far_fit_on_a_bound_does_not_seed_the_grid():
+def test_a_far_fit_on_a_bound_also_seeds_the_grid_from_the_start():
     t = np.linspace(50.0, 800.0, 16)
     curves = (
         registry.get("dpb")
