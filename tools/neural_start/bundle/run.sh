@@ -54,10 +54,12 @@ set -e
 # The archive is made before the log ends; add the full log next to it.
 cp "$OUT/log.txt" "$WORK/results/run_${STAMP}_log.txt"
 
-if cp "$WORK/results/run_$STAMP.tar.gz" "$WORK/results/run_${STAMP}_log.txt" "$HERE/" 2>/dev/null; then
+# sync: a stick pulled out right after cp keeps empty files (seen on the first run).
+if cp "$WORK/results/run_$STAMP.tar.gz" "$WORK/results/run_${STAMP}_log.txt" "$HERE/" 2>/dev/null \
+  && sync; then
   echo
   echo "Copied to the USB stick: run_$STAMP.tar.gz and run_${STAMP}_log.txt"
-  echo "Bring these two files back."
+  echo "Bring these two files back. Eject the stick in the file manager before pulling it out."
 else
   echo
   echo "Could not write to the USB stick. Copy these two files by hand:"
