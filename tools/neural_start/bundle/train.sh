@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# Neural start, phase 1 pilot: 300k structures, nets, ladder, evaluation, offline.
+# Usage:  bash train.sh        (continues where a stopped run ended)
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+WORK="${NEURAL_START_HOME:-$HOME/seeband-neural-start}"
+OUT="$WORK/pilot"
+
+echo "== SeeBand neural start, phase 1 pilot =="
+echo "Bundle: $HERE"
+echo "Work folder: $WORK"
+mkdir -p "$WORK" "$OUT"
+rm -rf "$WORK/code"
+cp -r "$HERE/code" "$WORK/code"
+cp "$HERE/COMMIT" "$WORK/COMMIT"
+
+if [ ! -x "$WORK/python/bin/python3.13" ]; then
+  echo "Installing Python 3.13 into $WORK/python ..."
+  rm -rf "$WORK/python" "$WORK/venv" "$WORK/venv-train"
+  mkdir -p "$WORK/python"
+  tar -xzf "$HERE/python.tar.gz" -C "$WORK/python" --strip-components=1
+fi
+if [ ! -x "$WORK/venv-train/bin/python" ]; then
+  "$WORK/python/bin/python3.13" -m venv "$WORK/venv-train"
+fi
+PY="$WORK/venv-train/bin/python"
+if ! "$PY" -c "import torch, zuko, numpy, scipy" 2>/dev/null; then
+  echo "Installing torch, zuko, numpy, scipy (offline, ~4 GB, a few minutes) ..."
+  "$PY" -m pip install --no-index --find-links "$HERE/wheels" --quiet torch zuko numpy scipy
+fi
+
+export PYTHONPATH="$WORK/code/seeband_core:$WORK/code/neural_start"
+export NEURAL_START_COMMIT="$(cat "$WORK/COMMIT")"
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
+export PYTHONDONTWRITEBYTECODE=1
+LOG="$OUT/log_$(date +%Y%m%d_%H%M%S).txt"
+
+{
+  echo "== GPU =="
+  nvidia-smi || echo "nvidia-smi not found: training runs on the CPU"
+  echo "== Self-checks =="
+} 2>&1 | tee "$LOG"
+set +e
+"$PY" -m neural_start check --out "$OUT/checks" 2>&1 | tee -a "$LOG"
+CHECK=${PIPESTATUS[0]}
+if [ "$CHECK" -eq 0 ]; then
+  "$PY" -m neural_start pilot --out "$OUT" 2>&1 | tee -a "$LOG"
+  STATUS=${PIPESTATUS[0]}
+else
+  STATUS=$CHECK
+fi
+set -e
+
+# What to bring back: report, fit results, nets and logs; not the datasets (several GB).
+STAMP="$(date +%Y%m%d_%H%M%S)"
+PACK="$WORK/pilot_$STAMP.tar.gz"
+(cd "$WORK" && tar -czf "$PACK" --exclude='pilot/data_*' --exclude='pilot/examples_*' pilot)
+if cp "$PACK" "$HERE/" 2>/dev/null && sync; then
+  echo
+  echo "Copied to the USB stick: $(basename "$PACK")"
+  echo "Eject the stick in the file manager before pulling it out."
+else
+  echo
+  echo "Could not write to the USB stick. Copy by hand: $PACK"
+fi
+exit "$STATUS"

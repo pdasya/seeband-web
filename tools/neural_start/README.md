@@ -15,6 +15,16 @@ part of the app.
   single point, compensation, failing point, weak Hall, label round trip, determinism).
 - `report.py`, `profile.py`: loss report by class and temperature; speed at 1…N processes.
 
+Phase 1 pilot (needs torch and zuko; `python -m neural_start pilot`):
+
+- `features.py`: windows -> net inputs (scale-free S, log ρ, asinh R_H) and targets per
+  configuration, with masks and the D = 0 / E_g = 0 branches; effective fit mode per window.
+- `nets.py`: kernel-grid encoder + CNN; heads mlp, mdn, flow (zuko NSF), flow_no_rho; noise.
+- `train.py`, `evaluate.py`: training with a time budget; structure recovery and calibration.
+- `fitcheck.py`: fits by the core on noisy test windows: the app path (Smart start + nested
+  grid) vs net candidates -> Refine of the best 3 vs Refine from the truth.
+- `pilot.py`: data -> ladder 10k…300k -> variants -> evaluation -> `report.md`; resumable.
+
 Run from the repository root:
 
 ```
@@ -23,4 +33,5 @@ PYTHONPATH=tools/neural_start uv run python -m neural_start all --count 1000 --o
 
 Offline bundle for an x86_64 Linux machine without internet:
 `bash tools/neural_start/bundle/build_bundle.sh OUT_DIR` (needs uv and internet), then on the
-target machine `bash run.sh [count]` (see `bundle/README.md`, in Russian).
+target machine `bash run.sh [count]` (see `bundle/README.md`, in Russian). With `--train` the
+bundle also holds torch (CUDA 12.8) and `train.sh`, which runs the pilot (`bundle/README-train.md`).

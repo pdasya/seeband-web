@@ -40,3 +40,25 @@ def test_dataset_does_not_depend_on_process_count(tmp_path: Path) -> None:
         if key != "structure_seconds":
             assert np.array_equal(a[key], b[key], equal_nan=a[key].dtype.kind == "f"), key
     assert "Structure status" in build_report(tmp_path / "one")
+
+
+def test_net_targets_map_back_to_app_parameters(tmp_path: Path) -> None:
+    """Targets of the true structure -> app parameters give back its E_F(0), offset and ratio."""
+    from neural_start.features import build_examples
+    from neural_start.fitcheck import physical_values
+    from neural_start.pilot import _windows_for_fits
+
+    generate(tmp_path / "d", 40, 4, 1, progress=False)
+    data = load(tmp_path / "d")
+    for variant in ("a", "b"):
+        ex = build_examples(data, variant)
+        index = np.arange(len(ex.structure))
+        windows = _windows_for_fits(data, ex, index, ex.points)
+        for w, e in zip(windows, index, strict=True):
+            values = physical_values(
+                w, ex.targets[e], bool(ex.zero_density[e] == 1), bool(ex.zero_gap[e] == 1), variant
+            )
+            assert values is not None
+            assert abs(values["band_offset_k"] - w.truth["band_offset_k"]) < 1e-6
+            assert abs(np.log(values["mass_ratio"] / w.truth["mass_ratio"])) < 1e-9
+            assert abs(values["fermi_energy"] - w.truth["fermi_energy"]) < 1e-3

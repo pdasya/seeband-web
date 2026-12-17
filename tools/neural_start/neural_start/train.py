@@ -1,0 +1,152 @@
+"""Train one net variant on generated examples, with a time budget and early stopping."""
+
+from __future__ import annotations
+
+import json
+import math
+import time
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+import numpy as np
+import torch
+
+from neural_start.features import Examples
+from neural_start.nets import StartNet, add_noise
+
+
+@dataclass
+class TrainConfig:
+    variant: str = "flow"
+    filling: str = "a"
+    batch: int = 512
+    learning_rate: float = 1e-3
+    budget_min: float = 8.0
+    max_epochs: int = 200
+    patience: int = 8
+    seed: int = 0
+
+
+def device() -> torch.device:
+    return torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+
+def standardization(examples: Examples) -> tuple[np.ndarray, np.ndarray]:
+    t, m = examples.targets, examples.target_mask
+    mean = np.array([t[m[:, i], i].mean() if m[:, i].any() else 0.0 for i in range(t.shape[1])])
+    std = np.array([t[m[:, i], i].std() if m[:, i].any() else 1.0 for i in range(t.shape[1])])
+    return mean, np.where(std > 1e-9, std, 1.0)
+
+
+def tensors(
+    examples: Examples, index: np.ndarray, mean: np.ndarray, std: np.ndarray
+) -> list[torch.Tensor]:
+    branches = np.stack([examples.zero_density[index], examples.zero_gap[index]], axis=1)
+    return [
+        torch.from_numpy(examples.points[index]),
+        torch.from_numpy(examples.globals_[index]),
+        torch.from_numpy(examples.conditions[index]),
+        torch.from_numpy(((examples.targets[index] - mean) / std).astype(np.float32)),
+        torch.from_numpy(examples.target_mask[index].astype(np.float32)),
+        torch.from_numpy(branches.astype(np.int64)),
+    ]
+
+
+def _batches(data: list[torch.Tensor], size: int, shuffle: bool, dev: torch.device):
+    n = data[0].shape[0]
+    order = torch.randperm(n) if shuffle else torch.arange(n)
+    for lo in range(0, n, size):
+        idx = order[lo : lo + size]
+        yield [x[idx].to(dev, non_blocking=True) for x in data]
+
+
+def train(
+    examples: Examples,
+    train_index: np.ndarray,
+    val_index: np.ndarray,
+    config: TrainConfig,
+    out: Path,
+) -> dict[str, object]:
+    torch.manual_seed(config.seed)
+    np.random.seed(config.seed)
+    dev = device()
+    mean, std = standardization(examples)
+    train_data = tensors(examples, train_index, mean, std)
+    val_data = tensors(examples, val_index, mean, std)
+    net = StartNet(config.variant).to(dev)
+    optimizer = torch.optim.AdamW(net.parameters(), lr=config.learning_rate, weight_decay=1e-5)
+    # The epoch count is set by the time budget, so the rate drops on a plateau, not on a plan.
+    scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(optimizer, factor=0.3, patience=2)
+    val_noise = torch.Generator(device=dev).manual_seed(1234)
+    start = time.perf_counter()
+    history: list[dict[str, float]] = []
+    best = math.inf
+    best_state = None
+    stale = 0
+    for epoch in range(config.max_epochs):
+        net.train()
+        total, count = 0.0, 0
+        for points, glob, cond, target, mask, branches in _batches(
+            train_data, config.batch, True, dev
+        ):
+            loss = net.loss(add_noise(points, glob), glob, cond, target, mask, branches)
+            optimizer.zero_grad(set_to_none=True)
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(net.parameters(), 5.0)
+            optimizer.step()
+            total += loss.item() * points.shape[0]
+            count += points.shape[0]
+        net.eval()
+        val_total, val_count = 0.0, 0
+        val_noise.manual_seed(1234)
+        with torch.no_grad():
+            for points, glob, cond, target, mask, branches in _batches(val_data, 2048, False, dev):
+                loss = net.loss(
+                    add_noise(points, glob, val_noise), glob, cond, target, mask, branches
+                )
+                val_total += float(loss) * points.shape[0]
+                val_count += points.shape[0]
+        val = val_total / max(1, val_count)
+        elapsed = (time.perf_counter() - start) / 60
+        history.append(
+            {"epoch": epoch, "train": total / max(1, count), "val": val, "minutes": elapsed}
+        )
+        print(
+            f"    epoch {epoch:3d}  train {total / max(1, count):8.4f}  val {val:8.4f}  "
+            f"{elapsed:5.1f} min",
+            flush=True,
+        )
+        scheduler.step(val)
+        if val < best - 1e-4:
+            best, stale = val, 0
+            best_state = {k: v.detach().cpu().clone() for k, v in net.state_dict().items()}
+        else:
+            stale += 1
+        if stale >= config.patience or elapsed >= config.budget_min:
+            break
+    out.mkdir(parents=True, exist_ok=True)
+    torch.save(
+        {"state": best_state, "config": asdict(config), "mean": mean, "std": std},
+        out / "net.pt",
+    )
+    summary = {
+        "config": asdict(config),
+        "device": str(dev),
+        "train_examples": int(len(train_index)),
+        "val_examples": int(len(val_index)),
+        "best_val": best,
+        "epochs": len(history),
+        "minutes": history[-1]["minutes"] if history else 0.0,
+        "parameters": sum(p.numel() for p in net.parameters()),
+        "history": history,
+    }
+    (out / "train.json").write_text(json.dumps(summary, indent=2))
+    return summary
+
+
+def load_net(path: Path) -> tuple[StartNet, np.ndarray, np.ndarray, dict[str, object]]:
+    saved = torch.load(path / "net.pt", map_location="cpu", weights_only=False)
+    net = StartNet(saved["config"]["variant"])
+    net.load_state_dict(saved["state"])
+    net.eval()
+    return net, saved["mean"], saved["std"], saved["config"]

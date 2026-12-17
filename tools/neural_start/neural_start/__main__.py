@@ -68,11 +68,21 @@ def _pack(out: Path) -> Path:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="neural_start")
-    parser.add_argument("command", choices=("check", "profile", "generate", "report", "all"))
+    parser.add_argument(
+        "command", choices=("check", "profile", "generate", "report", "all", "pilot")
+    )
     parser.add_argument("--out", type=Path, default=None, help="results folder")
     parser.add_argument("--count", type=int, default=10_000)
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--processes", type=int, default=0, help="0: fastest from the profile")
+    parser.add_argument("--train-count", type=int, default=300_000)
+    parser.add_argument("--test-count", type=int, default=3_000)
+    parser.add_argument("--sizes", default="10000,30000,100000,300000")
+    parser.add_argument("--budgets", default="3,5,8", help="minutes per ladder step but the last")
+    parser.add_argument(
+        "--big-budget", type=float, default=15.0, help="minutes at the largest size"
+    )
+    parser.add_argument("--fit-windows", type=int, default=480)
     args = parser.parse_args(argv)
 
     out = args.out or Path("results") / time.strftime("run_%Y%m%d_%H%M%S")
@@ -89,6 +99,23 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "report":
         _report(out)
+        return 0
+    if args.command == "pilot":
+        from neural_start.pilot import run
+
+        sizes = [int(x) for x in args.sizes.split(",")]
+        steps = sorted(sizes)[:-1]
+        minutes = [float(x) for x in args.budgets.split(",")]
+        run(
+            out,
+            args.train_count,
+            args.test_count,
+            sizes,
+            dict(zip(steps, minutes, strict=False)),
+            args.big_budget,
+            args.fit_windows,
+            processes,
+        )
         return 0
 
     started = time.time()

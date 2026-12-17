@@ -27,6 +27,7 @@ from neural_start.priors import (
     SCATTERING,
     Structure,
     draw_structure,
+    mode_bounds,
 )
 from neural_start.simulate import ConfigurationError, simulate_window, window_is_usable
 
@@ -34,7 +35,15 @@ OFFSET_CLASSES = tuple(c[0] for c in GAP_CLASSES) + ("coincident", "far", "above
 FILL_NAMES = ("exact_zero", "small", "nondegenerate", "degenerate")
 QUANTITY_NAMES = ("seebeck", "resistivity", "hall")
 PARAMETER_NAMES = ("A", "B", "C", "D", "F", "G")
-STATUS = ("ok", "configuration", "label_error", "no_usable_window", "unexpected")
+# Codes are stable: new statuses go at the end.
+STATUS = (
+    "ok",
+    "configuration",
+    "label_error",
+    "no_usable_window",
+    "unexpected",
+    "outside_bounds",
+)
 SHARD_SIZE = 500
 
 
@@ -97,6 +106,12 @@ def generate_one(seed: int, index: int) -> Generated:
             exact_zero=int(labels.exact_zero),
             roundtrip_relative=labels.roundtrip_relative,
         )
+        # The app cannot start or fit outside its own bounds (E_F(0) within ±3 eV): such a sample
+        # is not one a user can fit, so it is rejected and counted, not clipped.
+        bounds = mode_bounds(s.mode, s.scattering)["fermi_energy"]
+        if not bounds.lower <= labels.fermi_energy_k <= bounds.upper:
+            row["status"] = STATUS.index("outside_bounds")
+            out.error = "E_F(0) outside the fit bounds"
     except Exception as error:  # noqa: BLE001 - recorded with its reason, counted in the report
         row["status"] = STATUS.index("label_error")
         out.error = f"{type(error).__name__}: {error}"
