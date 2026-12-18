@@ -12,6 +12,7 @@ import multiprocessing as mp
 import os
 import platform
 import subprocess
+import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -223,7 +224,10 @@ def generate(
         shards.append({"file": name, **counts})
         buffer.clear()
 
-    context = mp.get_context("fork" if platform.system() == "Linux" else "spawn")
+    # fork only on Linux and only while torch is not loaded (forking after torch made all
+    # workers run at the speed of one on the Linux box); results do not depend on the method
+    fork = platform.system() == "Linux" and "torch" not in sys.modules
+    context = mp.get_context("fork" if fork else "spawn")
     with context.Pool(processes) as pool:
         for items in pool.imap(_work, tasks):
             buffer.extend(items)

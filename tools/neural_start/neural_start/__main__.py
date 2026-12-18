@@ -83,6 +83,9 @@ def main(argv: list[str] | None = None) -> int:
         "--big-budget", type=float, default=15.0, help="minutes at the largest size"
     )
     parser.add_argument("--fit-windows", type=int, default=480)
+    parser.add_argument(
+        "--variant-size", type=int, default=0, help="size for the other heads; 0: largest"
+    )
     args = parser.parse_args(argv)
 
     out = args.out or Path("results") / time.strftime("run_%Y%m%d_%H%M%S")
@@ -115,6 +118,7 @@ def main(argv: list[str] | None = None) -> int:
             args.big_budget,
             args.fit_windows,
             processes,
+            args.variant_size or None,
         )
         return 0
 

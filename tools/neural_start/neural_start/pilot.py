@@ -52,9 +52,9 @@ def _examples(data: dict[str, np.ndarray], variant: str, cache: Path) -> Example
 
 
 def _runs(
-    sizes: list[int], budgets: dict[int, float], big_budget: float
+    sizes: list[int], budgets: dict[int, float], big_budget: float, variant_size: int
 ) -> list[dict[str, object]]:
-    largest = max(sizes)
+    """Ladder of flow_a over sizes, then the other heads and fillings at `variant_size`."""
     runs = [
         {
             "name": f"flow_a_{s // 1000}k",
@@ -68,11 +68,11 @@ def _runs(
     for variant, filling in (("mlp", "a"), ("mdn", "a"), ("flow_no_rho", "a"), ("flow", "b")):
         runs.append(
             {
-                "name": f"{variant}_{filling}_{largest // 1000}k",
+                "name": f"{variant}_{filling}_{variant_size // 1000}k",
                 "variant": variant,
                 "filling": filling,
-                "size": largest,
-                "budget": big_budget,
+                "size": variant_size,
+                "budget": budgets.get(variant_size, big_budget),
             }
         )
     return runs
@@ -164,27 +164,32 @@ def run(
     big_budget: float,
     fit_windows: int,
     processes: int,
+    variant_size: int | None = None,
 ) -> None:
+    out.mkdir(parents=True, exist_ok=True)
+    started = time.time()
+    # torch is loaded only after the data exist: worker processes forked from a parent that
+    # had loaded torch ran at the speed of one process on the Linux box (pilot 17.12).
+    train_data = _dataset(out / "data_train", train_count, TRAIN_SEED, processes)
+    test_data = _dataset(out / "data_test", test_count, TEST_SEED, processes)
+
     import torch
 
     from neural_start import evaluate
     from neural_start.fitcheck import physical_values
     from neural_start.train import TrainConfig, load_net, train
 
-    out.mkdir(parents=True, exist_ok=True)
-    started = time.time()
     _say(
         f"torch {torch.__version__}, CUDA: {torch.cuda.is_available()}"
         + (f" ({torch.cuda.get_device_name(0)})" if torch.cuda.is_available() else "")
     )
-    train_data = _dataset(out / "data_train", train_count, TRAIN_SEED, processes)
-    test_data = _dataset(out / "data_test", test_count, TEST_SEED, processes)
     _say("Building examples")
     ex = {v: _examples(train_data, v, out / f"examples_train_{v}.npz") for v in ("a", "b")}
     tex = {v: _examples(test_data, v, out / f"examples_test_{v}.npz") for v in ("a", "b")}
     _say(f"{len(ex['a'].structure)} training windows, {len(tex['a'].structure)} test windows")
 
-    runs = _runs(sizes, budgets, big_budget)
+    variant_size = min(variant_size or max(sizes), max(sizes))
+    runs = _runs(sizes, budgets, big_budget, variant_size)
     summaries = {}
     for spec in runs:
         net_dir = out / "nets" / str(spec["name"])
@@ -226,11 +231,12 @@ def run(
     pick = np.sort(rng.choice(test_index, size=min(fit_windows, test_index.size), replace=False))
     windows = _windows_for_fits(test_data, tex["a"], pick, noisy[pick].numpy())
     largest = max(sizes)
-    fit_nets = {
-        "flow_a": f"flow_a_{largest // 1000}k",
-        "mlp_a": f"mlp_a_{largest // 1000}k",
-        "flow_b": f"flow_b_{largest // 1000}k",
-    }
+    # flow_a at the largest size; flow_a at the variant size too when the ladder goes beyond
+    # it (does more data help the fits?); flow_b at the variant size (filling a vs b)
+    fit_nets = {"flow_a": f"flow_a_{largest // 1000}k"}
+    if variant_size != largest:
+        fit_nets[f"flow_a_{variant_size // 1000}k"] = f"flow_a_{variant_size // 1000}k"
+    fit_nets["flow_b"] = f"flow_b_{variant_size // 1000}k"
     for w, e in zip(windows, pick, strict=True):
         for label, name in fit_nets.items():
             samples, probs = predictions[name]

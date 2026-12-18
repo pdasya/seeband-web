@@ -37,7 +37,7 @@ from neural_start.priors import K_PER_EV, mode_bounds
 
 MODEL = "dpb"
 REFINE_TOP = 3
-REFINE_BUDGET_S = 30.0
+REFINE_BUDGET_S = 120.0
 FAR_GAP_EV = 2.5
 
 
