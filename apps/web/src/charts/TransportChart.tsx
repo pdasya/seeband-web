@@ -202,7 +202,11 @@ function Legend({
   measurementsLabel: string | null;
   interpolatedLabel: string | null;
 }) {
-  if (curves.length === 0 && measurementsLabel === null) {
+  if (
+    curves.length === 0 &&
+    references.length === 0 &&
+    measurementsLabel === null
+  ) {
     return null;
   }
   return (
@@ -233,7 +237,12 @@ function Legend({
             className="inline-block h-0 w-4 border-t-2"
             style={{
               borderTopColor: `var(--accent-${curveColor(curve, index)})`,
-              borderTopStyle: curve.dashed === true ? "dashed" : "solid",
+              borderTopStyle:
+                curve.dotted === true
+                  ? "dotted"
+                  : curve.dashed === true
+                    ? "dashed"
+                    : "solid",
             }}
           />
           <Subscripted text={curve.label} />

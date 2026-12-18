@@ -1,6 +1,11 @@
 import { ClearResults } from "@/model/ClearResults";
 import { rmseIssueText } from "@/model/calcIssues";
-import { DownloadIcon, InfoIcon, PrinterIcon } from "lucide-react";
+import {
+  DownloadIcon,
+  InfoIcon,
+  LoaderCircleIcon,
+  PrinterIcon,
+} from "lucide-react";
 import { useId, useMemo, useRef, type ReactNode } from "react";
 import { Link } from "react-router";
 import { countsIterations } from "@/model/fitRequest";
@@ -14,7 +19,6 @@ import {
 } from "@/charts/TransportChart";
 import type { DopingSweepResponse } from "@/api/client";
 import { chartCsv, hasNumbers } from "@/model/chartData";
-import { download } from "@/model/useExport";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -41,6 +45,7 @@ import {
   bandGapForTab,
   chartTabView,
   derivedKind,
+  drawsMeasuredCurves,
   ENERGY_IN_K,
   PAIRED_POINT_TABS,
   SWEEP_TABS,
@@ -96,7 +101,7 @@ const {
   report: reportText,
 } = STRINGS;
 
-type ExportGraph = ReturnType<typeof useExport>["graph"];
+type Exporter = ReturnType<typeof useExport>;
 
 function scatteringName(id: string): string {
   const known: Record<string, string> = modelText.scatteringNames;
@@ -207,13 +212,15 @@ function MoreGraph({
   derived,
   sweep,
   onExport,
+  onExportDrawn,
 }: {
   tab: ChartTab;
   mode: FitModeDescription;
   measured: LiveCalc;
   derived: LiveCalc;
   sweep: LiveCalc<DopingSweepResponse>;
-  onExport: ExportGraph;
+  onExport: Exporter["graph"];
+  onExportDrawn: Exporter["drawn"];
 }) {
   const data = useSessionStore((state) => state.data);
   const interpolation = useSessionStore((state) => state.interpolation);
@@ -294,10 +301,23 @@ function MoreGraph({
       !measuredOnly(mode, id) &&
       (own.includes(id) || place === "fit" || quantities.includes("seebeck")),
   );
-  const failed = sweepTab
-    ? sweep.error
-    : (derived.error ?? (usesMeasured ? measured.error : null) ?? null);
   const asDrawn = savedAsDrawn(tab);
+  // Only what this chart draws from: paired points need the ρ data. Each failure shows, so one
+  // hides no other.
+  const fromMeasured = asDrawn
+    ? drawsMeasuredCurves(tab, mode, data)
+    : usesMeasured;
+  const failures = [
+    ...new Set(
+      (sweepTab
+        ? [sweep]
+        : [derived, ...(fromMeasured ? [measured] : [])]
+      ).flatMap(({ error }) => (error === null ? [] : [failureText(error)])),
+    ),
+  ];
+  const busy = sweepTab
+    ? sweep.busy
+    : derived.busy || (fromMeasured && measured.busy);
   // What it drew, with the API's names: the total of S of the bands comes with the measured curves.
   const answer = drawn ? derived.result : null;
   const totalS = total?.curves.seebeck_v_per_k;
@@ -332,6 +352,23 @@ function MoreGraph({
         </h3>
         {/* Saving the picture and the data, side by side at the end. */}
         <div className="flex flex-none items-center gap-0.5">
+          {/* The graphs from Model fit say when they update, as they do there. */}
+          {asDrawn && (
+            <span
+              role="status"
+              className="inline-flex size-4 flex-none text-muted-foreground"
+            >
+              {busy && (
+                <>
+                  <LoaderCircleIcon
+                    aria-hidden="true"
+                    className="size-4 animate-spin"
+                  />
+                  <span className="sr-only">{chartText.updating}</span>
+                </>
+              )}
+            </span>
+          )}
           {sweepTab && (
             <SweepTemperatureField
               key={sweepTemperatureK}
@@ -359,10 +396,12 @@ function MoreGraph({
                   if (asDrawn) {
                     const xAxisTitle =
                       view.xAxis?.title ?? chartText.temperatureAxis;
-                    download(
+                    const source = sweepTab ? sweep.result : derived.result;
+                    void onExportDrawn(
                       chartFileName(chartText.tabs[tab], "csv"),
-                      chartCsv(view, xAxisTitle),
-                      "text/csv;charset=utf-8",
+                      (header) => chartCsv(view, xAxisTitle, header),
+                      issues.map(({ id }) => id),
+                      source?.core_version,
                     );
                   } else if (answer !== null && exported !== null) {
                     void onExport(
@@ -382,11 +421,11 @@ function MoreGraph({
           </Tooltip>
         </div>
       </div>
-      {failed !== null && (
-        <p role="alert" className="m-0 text-xs text-destructive">
-          <Subscripted text={failureText(failed)} />
+      {failures.map((failure) => (
+        <p key={failure} role="alert" className="m-0 text-xs text-destructive">
+          <Subscripted text={failure} />
         </p>
-      )}
+      ))}
       <TransportChart
         plotRef={plotRef}
         empty={view.empty}
@@ -823,6 +862,7 @@ export function ResultsPage() {
                 tab={tab}
                 mode={mode}
                 onExport={exporter.graph}
+                onExportDrawn={exporter.drawn}
                 measured={measured}
                 derived={kind === null ? NOTHING : derived[kind]}
                 sweep={sweep}

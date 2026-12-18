@@ -577,8 +577,17 @@ export function buildFigure(
         ],
   );
   // Model lines last, so that the hollow markers, filled with the background, do not cut them.
+  // A reference named in the legend goes over the points too, so that points on it do not
+  // hide it.
+  const named = (trace: Data) => "showlegend" in trace && trace.showlegend;
   return {
-    data: [...references, ...interpolated, ...points, ...lines],
+    data: [
+      ...references.filter((trace) => !named(trace)),
+      ...interpolated,
+      ...points,
+      ...references.filter(named),
+      ...lines,
+    ],
     layout,
   };
 }
