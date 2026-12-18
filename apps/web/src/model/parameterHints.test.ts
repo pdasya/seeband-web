@@ -108,8 +108,8 @@ describe("short parameter hints", () => {
     );
     expect(hint("dpb", "A", "ionized")).toContain("at 300 K");
     expect(hint("dpb", "F", "dis")).toContain("in S/(m·K)");
-    expect(hint("dpb", "B", "ionized")).toContain("M₂²");
-    expect(hint("tpb", "b3.weight", "ionized")).toContain("M₃²");
+    expect(hint("dpb", "B", "ionized")).toContain("(m₂/m₁)²");
+    expect(hint("tpb", "b3.weight", "ionized")).toContain("(m₃/m₁)²");
     expect(hint("tpb", "b2.weight", "dis")).toContain("disorder strength");
   });
 

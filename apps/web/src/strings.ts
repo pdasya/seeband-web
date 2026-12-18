@@ -193,9 +193,9 @@ export const STRINGS = {
         A: {
           acPh: "Acoustic-phonon conductivity coefficient; also known as the transport coefficient σ_E0; in S/m",
           acPhDis:
-            "Acoustic-phonon conductivity coefficient without disorder; also known as its transport coefficient σ_E0; in S/m",
+            "Acoustic-phonon conductivity coefficient without disorder; also known as the transport coefficient σ_E0; in S/m",
           ionized:
-            "Ionized-impurity conductivity coefficient at 300 K; also known as 3·σ_E0 (transport coefficient) at 300 K; in S/m",
+            "Ionized-impurity conductivity coefficient at 300 K; also known as 3·σ_E0, the transport coefficient; in S/m",
         },
         F: {
           dis: "Disorder (alloy) conductivity coefficient per kelvin; F·T is the transport coefficient σ_E0; in S/(m·K)",
@@ -205,7 +205,7 @@ export const STRINGS = {
           acPhDis:
             "Relative scattering factor of band 2; larger is weaker scattering; 1 = same deformation potential as band 1",
           ionized:
-            "Relative scattering factor of band 2; larger is weaker scattering; ≈ M₂² for the same impurities",
+            "Relative scattering factor of band 2; larger is weaker scattering; ≈ (m₂/m₁)² for the same impurities",
         },
         G: {
           dis: "Relative scattering factor of band 2; larger is weaker scattering; 1 = same disorder strength as band 1",
@@ -216,7 +216,7 @@ export const STRINGS = {
             "Relative scattering factor of band 2; larger is weaker scattering; 1 = same deformation potential as band 1",
           dis: "Relative scattering factor of band 2; larger is weaker scattering; 1 = same disorder strength as band 1",
           ionized:
-            "Relative scattering factor of band 2; larger is weaker scattering; ≈ M₂² for the same impurities",
+            "Relative scattering factor of band 2; larger is weaker scattering; ≈ (m₂/m₁)² for the same impurities",
         },
         "b3.weight": {
           acPh: "Relative scattering factor of band 3; larger is weaker scattering; 1 = same deformation potential as band 1",
@@ -224,7 +224,7 @@ export const STRINGS = {
             "Relative scattering factor of band 3; larger is weaker scattering; 1 = same deformation potential as band 1",
           dis: "Relative scattering factor of band 3; larger is weaker scattering; 1 = same disorder strength as band 1",
           ionized:
-            "Relative scattering factor of band 3; larger is weaker scattering; ≈ M₃² for the same impurities",
+            "Relative scattering factor of band 3; larger is weaker scattering; ≈ (m₃/m₁)² for the same impurities",
         },
       } as Record<string, Record<string, string>>,
       byName: {
@@ -241,7 +241,7 @@ export const STRINGS = {
         band_gap:
           "Edge of band 2 from band 1; also known as the band gap (VB + CB) or the band offset ΔE (same type); in eV",
         band_offset_k:
-          "Edge of band 2 from band 1; also known as the band offset ΔE, or the band gap for VB + CB; in eV",
+          "Edge of band 2 from band 1; also known as the band offset Δ, or the band gap for VB + CB; in eV",
         "b2.edge_offset_k":
           "Edge of band 2 from band 1; also known as the band offset ΔE, or the band gap for VB + CB; in eV",
         "b3.edge_offset_k":
@@ -249,7 +249,7 @@ export const STRINGS = {
         fermi_energy:
           "Fermi energy at T = 0 from the edge of band 1; also known as the chemical potential at T = 0; in eV",
         kane_gap_ev:
-          "Kane gap: sets the band non-parabolicity; also known as the direct gap of the two-band Kane model; in eV. Held by default; unlock to fit",
+          "Kane gap, sets the non-parabolicity; also known as the direct gap of the two-band Kane model; in eV; held by default",
         C: "Disorder-to-phonon scattering ratio of band 1 at 300 K; crossover at 300 K·C; 0 = phonons only",
         D: "Disorder-to-phonon scattering ratio of band 2 at 300 K; crossover at 300 K·D; 0 = phonons only",
         "b1.crossover_ratio":
