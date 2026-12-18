@@ -828,8 +828,6 @@ export const STRINGS = {
     powerFactorDescription:
       "Chart of the power factor S²σ against temperature, of the model and of S²/ρ of the data",
     powerFactorPoints: "S²/ρ of the data",
-    powerFactorNote:
-      "If S and ρ were measured at different T, S is interpolated onto the ρ temperatures.",
     hallMobilityDescription:
       "Chart of the Hall mobility σ|R_H| and each band's drift mobility against temperature",
     hallMobilityPoints: "|R_H|/ρ of the data",
@@ -837,16 +835,10 @@ export const STRINGS = {
     driftMobility: (band: string) => `${band} drift μ_d`,
     phononMobility: (band: string) => `${band}, phonons`,
     disorderMobility: (band: string) => `${band}, disorder`,
-    hallMobilityNote:
-      "acPh, dis and acPhDis only. With two bands of opposite type, μ_H can fall far below both μ_d, to 0 where R_H changes sign.",
-    hallMobilityMixedNote:
-      "acPh, dis and acPhDis only. Dotted: each band's phonon and disorder parts, 1/μ_d = 1/μ_ac + 1/μ_dis.",
     weightedMobilityDescription:
       "Chart of each band's weighted mobility against temperature, with Snyder's estimate from S and ρ",
     weightedMobilityPoints: "Snyder from S, ρ data",
     weightedMobilitySnyder: "Snyder from model S, ρ",
-    weightedMobilityNote:
-      "Snyder et al. 2020, for one band: minority carriers that lower |S| pull it far below μ_w, to 0 where S changes sign. Not for Kane bands.",
     sweepTemperature: "T",
     sweepTemperatureLabel: "T, temperature of the chart, K",
     sweepTemperatureUnit: "K",
@@ -854,23 +846,21 @@ export const STRINGS = {
     sweepModel: "Model, doping varied",
     sweepSpb: (band: number) => `SPB, DOS mass of band ${String(band)}`,
     sweepPoint: (temperature: string) => `Data at ${temperature} K`,
+    pairedInterpolated: {
+      seebeck: "S is interpolated onto the ρ temperatures.",
+      hall: "R_H is interpolated onto the ρ temperatures.",
+    },
     sweepOutsideFit: "This temperature is outside the fit range.",
     sweepNoPoint: (temperature: string) =>
       `The data do not reach ${temperature} K, so no point is drawn.`,
     pisarenkoDescription: (temperature: string) =>
       `Chart of S against the Hall density n_H at ${temperature} K, with only the doping changed`,
-    pisarenkoNote:
-      "n_H = 1/(e|R_H|), left out where it folds back near the bipolar crossover. Bands, masses and scattering held at the fit; only the doping changes.",
     jonkerDescription: (temperature: string) =>
       `Chart of S against σ on a log axis at ${temperature} K, with only the doping changed`,
-    jonkerNote:
-      "Bands, masses and scattering held at the fit; only the doping changes.",
     mobilityScattering: {
       title: "acPh, dis or acPhDis only",
       text: "Mobilities are drawn for acoustic phonons, alloy disorder or their mix.",
     },
-    saveData: (name: string) => `Save the data of ${name}`,
-    saveDataHint: "Save data (CSV)",
     dataSeries: "Series",
     model: "Model",
     measurements: "Measurements",

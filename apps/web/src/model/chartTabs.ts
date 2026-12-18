@@ -1126,6 +1126,32 @@ function pairedPoints(
   };
 }
 
+/**
+ * The note of paired points whose other quantity (S or R_H) the core interpolated onto the ρ
+ * temperatures, as it does where that one was measured at other temperatures; else none.
+ */
+function pairedNote(
+  measured: CalcResponse | null,
+  name: string,
+  quantity: "seebeck" | "hall",
+  state: ViewState,
+): string | null {
+  const answer = measured?.measured_points?.[name];
+  // Interpolated data share one grid, so nothing more is interpolated to pair them.
+  if (
+    answer === undefined ||
+    state.interpolation.enabled ||
+    pointsSource(answer.temperature_k, state) === null
+  ) {
+    return null;
+  }
+  const grid = state.data[quantity]?.measurement.temperature_k;
+  if (grid === undefined) return null;
+  return answer.temperature_k.every((temperature) => grid.includes(temperature))
+    ? null
+    : text.pairedInterpolated[quantity];
+}
+
 /** Each band's curve of a derived answer, in the colours of the other charts of bands. */
 function bandCurves(
   result: CalcResponse | null,
@@ -1167,7 +1193,7 @@ function powerFactorView(
     yAxisTitle: text.axes.powerFactor,
     yLimit: DERIVED_LIMITS.powerFactor,
     description: text.powerFactorDescription,
-    note: text.powerFactorNote,
+    note: null,
   });
   return view.empty !== null
     ? view
@@ -1180,6 +1206,7 @@ function powerFactorView(
           text.powerFactorPoints,
           state,
         ),
+        note: pairedNote(measured, POWER_FACTOR, "seebeck", state),
       };
 }
 
@@ -1189,7 +1216,6 @@ function hallMobilityView(
   measured: CalcResponse | null,
   derived: CalcResponse | null,
 ): ChartTabView {
-  const mixed = state.scattering === "acPhDis";
   const view = derivedView("hall_mobility", mode, derived, {
     curves: (result) => [
       ...curveOf(result, HALL_MOBILITY, 1, text.hallMobilityModel, {
@@ -1221,7 +1247,7 @@ function hallMobilityView(
     yAxisTitle: text.axes.mobility,
     yLimit: DERIVED_LIMITS.mobility,
     description: text.hallMobilityDescription,
-    note: mixed ? text.hallMobilityMixedNote : text.hallMobilityNote,
+    note: null,
   });
   const scattering = mobilityScatteringEmpty(state);
   if (view.empty === null && scattering !== null) {
@@ -1238,6 +1264,7 @@ function hallMobilityView(
           text.hallMobilityPoints,
           state,
         ),
+        note: pairedNote(measured, HALL_MOBILITY, "hall", state),
       };
 }
 
@@ -1262,7 +1289,7 @@ function weightedMobilityView(
     yAxisTitle: text.axes.weightedMobility,
     yLimit: DERIVED_LIMITS.mobility,
     description: text.weightedMobilityDescription,
-    note: text.weightedMobilityNote,
+    note: null,
   });
   const scattering = mobilityScatteringEmpty(state);
   if (view.empty === null && scattering !== null) {
@@ -1285,11 +1312,13 @@ function weightedMobilityView(
   return {
     ...view,
     measurements,
+    note: pairedNote(measured, SNYDER_MOBILITY, "seebeck", state),
+    // A curve says what it is in the legend rather than on the chart.
     referenceLines: view.referenceLines.map((line) =>
-      clippedBelow(line, [
-        ...view.curves,
-        ...(measurements ? [measurements] : []),
-      ]),
+      clippedBelow(
+        line.curve === undefined ? line : { ...line, inLegend: true },
+        [...view.curves, ...(measurements ? [measurements] : [])],
+      ),
     ),
   };
 }
@@ -1413,17 +1442,17 @@ function sweepView(
   const xs = [...model.x, ...(measurements?.temperatureK ?? [])];
   const span: readonly [number, number] | null =
     xs.length === 0 ? null : [Math.min(...xs) / 1.5, Math.max(...xs) * 1.5];
-  // The label at the low-doping end, where the SPB curve is clear of the model's.
   const firstSpb = spb.y[0];
   const outsideFit =
     state.fitRange != null &&
     (temperatureK < state.fitRange.minK || temperatureK > state.fitRange.maxK);
   const noPoint = measurements === null && Object.keys(state.data).length > 0;
-  const note = [
-    pisarenko ? text.pisarenkoNote : text.jonkerNote,
+  // Only what the chart cannot show by itself; what the curves are, the legend says.
+  const notes = [
     ...(outsideFit ? [text.sweepOutsideFit] : []),
     ...(noPoint && sweep !== null ? [text.sweepNoPoint(shownT)] : []),
-  ].join(" ");
+  ];
+  const note = notes.length === 0 ? null : notes.join(" ");
   return {
     ...NO_CHART,
     ...base,
@@ -1446,7 +1475,7 @@ function sweepView(
         : [
             {
               value: firstSpb,
-              labelAtStart: true,
+              inLegend: true,
               label: text.sweepSpb(sweep?.spb_band ?? 1),
               curve: { temperatureK: spb.x, values: spb.y },
             },

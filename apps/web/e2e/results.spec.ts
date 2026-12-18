@@ -743,6 +743,16 @@ const DERIVED: Record<string, Record<string, number[]>> = {
   },
 };
 
+// The curves of the graphs that only the charts draw, which no export asks for.
+const CHART_ONLY: Record<string, Record<string, number[]>> = {
+  power_factor: { power_factor_w_per_m_k2: [1e-3, 1.5e-3, 1.2e-3] },
+  weighted_mobility: {
+    weighted_mobility_band_1_cm2_per_v_s: [300, 200, 150],
+    weighted_mobility_band_2_cm2_per_v_s: [250, 180, 120],
+    weighted_mobility_snyder_cm2_per_v_s: [280, 190, 140],
+  },
+};
+
 async function serveCurves(page: Page) {
   await page.route(/\/api\/models(?:\?.*)?$/, (route) =>
     route.fulfill({ json: MODELS_WITH_SEEBECK_ISSUE }),
@@ -761,7 +771,7 @@ async function serveCurves(page: Page) {
         curves:
           kind === "measured"
             ? { ...CALC.curves, resistivity_ohm_m: [1e-5, 2e-5, 3e-5] }
-            : DERIVED[kind],
+            : (DERIVED[kind] ?? CHART_ONLY[kind]),
         rmse: kind === "measured" ? RMSE : {},
         known_issues:
           body.scattering !== "ionized"

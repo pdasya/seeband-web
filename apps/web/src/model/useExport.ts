@@ -390,5 +390,25 @@ export function useExport() {
           );
         }
       }),
+    /**
+     * One graph as it is drawn, against its own x axis, under the same header as the others:
+     * `file` is its name, and `contents` makes it from that header.
+     */
+    drawn: (
+      file: string,
+      contents: (header: readonly string[]) => string,
+      issues: readonly string[],
+      coreVersion?: string,
+    ) =>
+      run(async () => {
+        const now = snapshot();
+        if (now !== null) {
+          const { header } = await context(now, {
+            derived: issues,
+            coreVersions: [coreVersion],
+          });
+          download(file, contents(header), "text/csv;charset=utf-8");
+        }
+      }),
   };
 }

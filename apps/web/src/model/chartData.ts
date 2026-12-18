@@ -11,7 +11,11 @@ const { chart: text } = STRINGS;
  * column names, after a comment line that says what the chart is. Long format, so that series on
  * different x grids need no blank cells.
  */
-export function chartCsv(view: ChartTabView, xAxisTitle: string): string {
+export function chartCsv(
+  view: ChartTabView,
+  xAxisTitle: string,
+  sessionHeader: readonly string[] = [],
+): string {
   const series = [
     ...view.curves.map(({ label, temperatureK, values }) => ({
       label,
@@ -46,10 +50,21 @@ export function chartCsv(view: ChartTabView, xAxisTitle: string): string {
   const header = [text.dataSeries, xAxisTitle, view.yAxisTitle]
     .map((title) => csvField(plainSubscripts(title)))
     .join(",");
-  // What the chart is, with its temperature for Pisarenko and Jonker, as a comment line.
+  // What the chart is, with its temperature for Pisarenko and Jonker, as a comment line, after
+  // the header of the session, model and values it is drawn from.
   return (
-    commented([plainSubscripts(view.description)]) +
+    commented([...sessionHeader, plainSubscripts(view.description)]) +
     [header, ...rows].join("\n") +
     "\n"
+  );
+}
+
+/** Whether a chart draws any number, so that its CSV is not a header alone. */
+export function hasNumbers(view: ChartTabView): boolean {
+  return [
+    ...view.curves,
+    ...(view.measurements ? [view.measurements] : []),
+  ].some(({ values }) =>
+    values.some((value) => value !== null && Number.isFinite(value)),
   );
 }

@@ -742,3 +742,25 @@ test("a reference label on a log y axis is placed in decades", () => {
   );
   expect(layout.annotations?.[0]?.y).toBeCloseTo(2, 9);
 });
+
+test("a reference curve named in the legend has no label on the chart", () => {
+  const { data, layout } = buildFigure(
+    {
+      ...INPUT,
+      referenceLines: [
+        {
+          value: 200,
+          label: "SPB",
+          inLegend: true,
+          curve: { temperatureK: [100, 200], values: [200, 100] },
+        },
+      ],
+    },
+    THEME,
+  );
+  expect(layout.annotations ?? []).toHaveLength(0);
+  const reference = data.find((trace) => trace.name === "SPB");
+  expect(reference && "showlegend" in reference && reference.showlegend).toBe(
+    true,
+  );
+});

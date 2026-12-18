@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Results now shows the derived charts of Model fit too: power factor S²σ(T),
+  Hall mobility μ_H(T), weighted mobility μ_w(T), Pisarenko S(n_H) and Jonker
+  S(σ), each with its picture and its data as a CSV. Pisarenko and Jonker have
+  a T field (K), shared with Model fit. On Model fit these charts lose their
+  CSV button, their notes under the chart and the labels on the chart: the SPB
+  and Snyder comparison curves are named in the legend instead. The T field
+  and Save image now stay on the chart's top line. The paired points of S²/ρ,
+  |R_H|/ρ and Snyder's μ_w say so only when S or R_H was interpolated onto the
+  ρ temperatures.
 - Explicit DPB, VB + CB: a fit at exact compensation (n = p) now reports $E_F$
   at midgap again and draws the curves it fitted. The intrinsic μ(300 K) is a
   float, so n and p there differed by a rounding residue (about 10⁻¹⁴ of the
