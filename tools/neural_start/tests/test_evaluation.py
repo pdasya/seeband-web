@@ -1,12 +1,11 @@
 """Independent scoring of the fit check (plan v3.3): fixed σ, measured temperatures."""
 
 import numpy as np
-from seeband_core.explicit_transport import density_settings, explicit_curves
-from seeband_core.model_interface import ExplicitBands
-
 from neural_start import evaluation
 from neural_start.fitcheck import Window
 from neural_start.priors import K_PER_EV
+from seeband_core.explicit_transport import density_settings, explicit_curves
+from seeband_core.model_interface import ExplicitBands
 
 TRUTH = {
     "m1": 1.2,
@@ -21,9 +20,7 @@ TRUTH = {
 def _window() -> Window:
     t = np.array([300.0, 400.0, 500.0, 600.0, 700.0])
     settings = density_settings(ExplicitBands("vb_cb", carrier_type=None), TRUTH, 1.0, 1.0)
-    curves = explicit_curves(
-        settings, "dpb_s_rho_rh", TRUTH, t, "acPh", 1.0, 1.0, kind="measured"
-    )
+    curves = explicit_curves(settings, "dpb_s_rho_rh", TRUTH, t, "acPh", 1.0, 1.0, kind="measured")
     meas = {
         "seebeck": (t.tolist(), list(curves["seebeck_v_per_k"])),
         "resistivity": (t.tolist(), list(curves["resistivity_ohm_m"])),
