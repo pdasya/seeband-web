@@ -61,7 +61,7 @@ test("starts with the mode's parameters, defaults and ranges", async ({
   );
   await expect(page.getByText("-0,3", { exact: true }).first()).toBeVisible();
   await expect(field(page, "EF")).toHaveAccessibleDescription(
-    "Fermi energy at T = 0, in eV",
+    "Fermi energy at T = 0 from the edge of band 1; also known as the chemical potential at T = 0; in eV",
   );
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
@@ -75,7 +75,9 @@ test("a parameter's meaning shows on its (i), not under it", async ({
   await expect(tip).toHaveCount(0);
 
   await about.hover();
-  await expect(tip).toContainText(/^single-valley mass ratio m₂\/m₁/);
+  await expect(tip).toContainText(
+    /^Single-valley mass ratio of band 2 to band 1/,
+  );
   await page.getByRole("heading", { name: "Parameters" }).hover();
   await expect(tip).toHaveCount(0);
 
