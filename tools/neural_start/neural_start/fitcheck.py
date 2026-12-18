@@ -4,12 +4,16 @@ Methods, each a fit of the same noisy window with the app's engine and default e
 
 * `app`: what the app does now: Smart start (carrier type from S + pre-fit), then the fit with
   the nested grid for S + ρ (+ R_H) and the engine's multistart for S alone;
-* `net:<variant>`: net candidates plus physical ones (one band far away, D = 0, the app's own
-  start), screened by χ² on S (+ R_H), then Refine of the best 3 from their values;
-* `truth`: Refine from the true parameters. The reference is the lowest χ² any method found.
+* `net:<variant>`: net candidates plus physical ones (one band far away, D = 0) and the app's own
+  starts (the placed defaults that fill the fields, and Smart start's values), screened on S
+  (+ R_H), then Refine of the best 3 from their values;
+* `truth`: Refine from the true parameters (a check of the optimiser's path, not a ceiling).
 
-Success: χ² ≤ χ²_ref + 4·max(1, χ²_ref/ν) (the nested grid's own window). This module is torch
-free: workers get plain numbers.
+Every attempt is logged in full (start after clipping, end values, status, the engine's iteration
+and evaluation counts, time) and scored independently by `evaluation` (model at the measured
+temperatures, σ fixed per window from the data, χ² per channel). A method's answer for a metric is
+its best attempt by that metric; the reference is the best known vector over every method and the
+unrefined truth (review of v3.2, §2). This module is torch free: workers get plain numbers.
 """
 
 from __future__ import annotations
@@ -31,8 +35,9 @@ from seeband_core.model_catalog import registry
 from seeband_core.model_descriptions import explicit_dpb_description
 from seeband_core.model_interface import ExplicitBands, FitRequest, Measurement
 from seeband_core.model_scales import core_range
-from seeband_core.smart_start import chi2_in_range, smart_start
+from seeband_core.smart_start import smart_start
 
+from neural_start import evaluation
 from neural_start.priors import K_PER_EV, mode_bounds
 
 MODEL = "dpb"
@@ -46,6 +51,7 @@ class Window:
     """A noisy test window and the true structure it came from."""
 
     key: int
+    structure: int
     configuration: str
     n1: int
     n2: int
@@ -108,31 +114,37 @@ def _clip(w: Window, values: dict[str, float]) -> dict[str, float]:
     return out
 
 
-def _chi2(w: Window, values: dict[str, float], quantities: tuple[str, ...]) -> float:
-    r = request(w, values, "joint")
-    r = replace(r, measurements={q: m for q, m in r.measurements.items() if q in quantities})
-    try:
-        chi2 = chi2_in_range(MODEL, r, values)
-    except Exception:  # noqa: BLE001 - a candidate without curves is skipped
-        return math.inf
-    return math.inf if chi2 is None else chi2
+def _score(w: Window, values: dict[str, float] | None) -> dict[str, object]:
+    return evaluation.score(w, values, evaluation.sigma(w.measurements))
 
 
-def _fit(
-    w: Window, start: dict[str, float], how: str, starts: int | None
-) -> tuple[float, float, dict[str, float], str]:
+def _screen(w: Window, values: dict[str, float]) -> float:
+    """S (+ R_H) metric used to pick which candidates get a Refine."""
+    m = _score(w, values)["metrics"]
+    v = m["s_hall"] if w.mode == "dpb_s_rho_rh" else m["s"]
+    return v if math.isfinite(v) else math.inf
+
+
+def _fit(w: Window, start: dict[str, float], how: str, starts: int | None) -> dict[str, object]:
+    """One fit by the core, logged: start, end values, status, counts, time."""
     t0 = time.perf_counter()
+    record: dict[str, object] = {"start": dict(start), "how": how, "starts": starts}
     try:
         r = replace(request(w, start, how), starts=starts)
         if starts == 0:
             r = replace(r, budget_s=REFINE_BUDGET_S)
         result = registry.get(MODEL).fit(r)
-        values = {k: float(v) for k, v in result.parameters.items()}
-        status = str(result.status)
-        chi2 = _chi2(w, values, tuple(w.measurements))
+        record["values"] = {k: float(v) for k, v in result.parameters.items()}
+        record["status"] = str(result.status)
+        record["iterations"] = result.iterations
+        diagnostics = result.diagnostics
+        record["evaluations"] = getattr(diagnostics, "evaluations", None)
+        record["at_bounds"] = list(result.at_bounds)
     except Exception as error:  # noqa: BLE001 - recorded as a failed fit
-        return math.inf, time.perf_counter() - t0, start, f"error: {type(error).__name__}"
-    return chi2, time.perf_counter() - t0, values, status
+        record["values"] = None
+        record["status"] = f"error: {type(error).__name__}"
+    record["seconds"] = time.perf_counter() - t0
+    return record
 
 
 def _curve_at_unit_scale(w: Window, values: dict[str, float], quantity: str) -> np.ndarray:
@@ -250,14 +262,14 @@ def one_band(w: Window, values: dict[str, float]) -> dict[str, float] | None:
     return _clip(w, values | {"band_offset_k": offset, "fermi_energy": fermi})
 
 
-def net_method(w: Window, name: str) -> dict[str, object]:
+def net_method(w: Window, name: str, app_starts: list[dict[str, float]]) -> dict[str, object]:
     t0 = time.perf_counter()
     pool: list[dict[str, float]] = [c for c in w.candidates.get(name, []) if c]
-    extra = []
+    extra: list[tuple[str, dict[str, float]]] = []
     if pool:
         far = one_band(w, pool[0])
         if far:
-            extra.append(far)
+            extra.append(("one_band", far))
         if w.configuration == "vb_cb":
             p = {
                 "m1": 1.0,
@@ -266,33 +278,38 @@ def net_method(w: Window, name: str) -> dict[str, object]:
             }
             try:
                 fermi = fermi_energy_at_density("vb_cb", p, 0.0, w.n1, w.n2)
-                extra.append(_clip(w, pool[0] | {"fermi_energy": fermi}))
+                extra.append(("zero_density", _clip(w, pool[0] | {"fermi_energy": fermi})))
             except Exception:  # noqa: BLE001
                 pass
-    quantities = tuple(q for q in ("seebeck", "hall") if q in w.measurements)
-    scored = sorted(((_chi2(w, c, quantities), c) for c in pool + extra), key=lambda x: x[0])
-    chosen: list[dict[str, float]] = []
-    for chi2, c in scored:
-        if math.isfinite(chi2) and all(_distinct(c, o) for o in chosen):
-            chosen.append(c)
+    extra += [(f"app_start_{i}", _clip(w, s)) for i, s in enumerate(app_starts)]
+    labelled = [(f"net_{i}", c) for i, c in enumerate(pool)] + extra
+    scored = sorted(((_screen(w, c), lab, c) for lab, c in labelled), key=lambda x: x[0])
+    chosen: list[tuple[str, dict[str, float], float]] = []
+    for chi2, lab, c in scored:
+        if math.isfinite(chi2) and all(_distinct(c, o) for _, o, _ in chosen):
+            chosen.append((lab, c, chi2))
         if len(chosen) == REFINE_TOP:
             break
     screen_s = time.perf_counter() - t0
-    if not chosen:
-        return {"chi2": math.inf, "seconds": screen_s, "status": "no_candidate"}
-    how = "seebeck" if _two_step(w.mode) else "joint"
-    fits = [_fit(w, c, how, 0) for c in chosen]
-    best = min(fits, key=lambda f: f[0])
-    start_chi2 = _chi2(w, chosen[0], tuple(w.measurements))
-    return {
-        "chi2": best[0],
-        "start_chi2": start_chi2,
-        "seconds": screen_s + sum(f[1] for f in fits),
-        "parallel_seconds": screen_s + max(f[1] for f in fits),
-        "status": best[3],
-        "values": best[2],
-        "candidates": len(pool) + len(extra),
+    out: dict[str, object] = {
+        "candidates": len(labelled),
+        "screen_seconds": screen_s,
+        "chosen": [{"label": lab, "screen": chi2} for lab, _, chi2 in chosen],
     }
+    if not chosen:
+        out["attempts"] = []
+        out["status"] = "no_candidate"
+        return out
+    how = "seebeck" if _two_step(w.mode) else "joint"
+    attempts = []
+    for lab, c, _ in chosen:
+        a = _fit(w, c, how, 0)
+        a["label"] = lab
+        attempts.append(a)
+    out["attempts"] = attempts
+    out["seconds"] = screen_s + sum(float(a["seconds"]) for a in attempts)
+    out["parallel_seconds"] = screen_s + max(float(a["seconds"]) for a in attempts)
+    return out
 
 
 def app_start(w: Window) -> dict[str, float]:
@@ -314,48 +331,64 @@ def app_start(w: Window) -> dict[str, float]:
     return start
 
 
-def app_method(w: Window) -> dict[str, object]:
-    t0 = time.perf_counter()
-    start = app_start(w)
-    try:
-        smart = smart_start(MODEL, request(w, start, "joint"))
-        start = dict(smart.values)
-    except Exception:  # noqa: BLE001 - the app then fits from its default start
-        pass
+def app_method(w: Window, smart_values: dict[str, float] | None) -> dict[str, object]:
+    start = dict(smart_values) if smart_values else app_start(w)
     how = "nested" if _two_step(w.mode) else "joint"
-    chi2, seconds, values, status = _fit(w, start, how, None)
-    return {"chi2": chi2, "seconds": time.perf_counter() - t0, "status": status, "values": values}
+    a = _fit(w, start, how, None)
+    a["label"] = "smart_start" if smart_values else "placed_default"
+    return {"attempts": [a], "seconds": a["seconds"]}
+
+
+def truth_start(w: Window) -> dict[str, float]:
+    """The true vector as the fit sees it: mode parameters only, other ones at defaults, clipped.
+    `changed` in the record lists what the clipping or defaults moved away from the truth."""
+    default = default_start(w.mode, w.scattering)
+    return _clip(w, default | {k: v for k, v in w.truth.items() if k in default})
 
 
 def truth_method(w: Window) -> dict[str, object]:
     how = "seebeck" if _two_step(w.mode) else "joint"
-    default = default_start(w.mode, w.scattering)
-    start = _clip(w, default | {k: v for k, v in w.truth.items() if k in default})
-    chi2, seconds, values, status = _fit(w, start, how, 0)
-    return {
-        "chi2": chi2,
-        "seconds": seconds,
-        "status": status,
-        "truth_chi2": _chi2(w, start, tuple(w.measurements)),
-    }
+    start = truth_start(w)
+    changed = [
+        k
+        for k, v in w.truth.items()
+        if k in start and not math.isclose(start[k], v, rel_tol=1e-12, abs_tol=0.0)
+    ]
+    a = _fit(w, start, how, 0)
+    a["label"] = "truth"
+    return {"attempts": [a], "seconds": a["seconds"], "clipped": changed}
 
 
 def run_window(w: Window) -> dict[str, object]:
     out: dict[str, object] = {
         "key": w.key,
+        "structure": w.structure,
         "configuration": w.configuration,
         "mode": w.mode,
         "scattering": w.scattering,
+        "points": {q: len(t) for q, (t, _) in w.measurements.items()},
     }
+    t0 = time.perf_counter()
+    placed = app_start(w)
+    try:
+        smart = dict(smart_start(MODEL, request(w, placed, "joint")).values)
+    except Exception:  # noqa: BLE001 - the app then fits from its placed defaults
+        smart = None
+    out["smart_start_seconds"] = time.perf_counter() - t0
     out["truth"] = truth_method(w)
-    out["app"] = app_method(w)
+    out["app"] = app_method(w, smart)
+    out["app"]["seconds"] = float(out["app"]["seconds"]) + float(out["smart_start_seconds"])
+    app_starts = [placed] + ([smart] if smart else [])
     for name in w.candidates:
-        out[f"net:{name}"] = net_method(w, name)
-    points = sum(len(t) for t, _ in w.measurements.values())
-    nu = max(1, points - len(_fitted(w.mode, w.scattering)))
-    chi2s = [v["chi2"] for k, v in out.items() if isinstance(v, dict) and "chi2" in v]
-    ref = min(c for c in chi2s if c is not None)
-    out["reference_chi2"] = ref
-    out["window_chi2"] = 4.0 * max(1.0, ref / nu) if math.isfinite(ref) else math.inf
-    out["nu"] = nu
+        out[f"net:{name}"] = net_method(w, name, app_starts)
+
+    # Independent scores of every vector, the unrefined truth included.
+    sig = evaluation.sigma(w.measurements)
+    out["truth_start_score"] = evaluation.score(w, truth_start(w), sig)
+    for method in list(out.values()):
+        if isinstance(method, dict) and "attempts" in method:
+            for a in method["attempts"]:
+                a["score"] = evaluation.score(w, a.get("values"), sig)
+                a["start_score"] = evaluation.score(w, a.get("start"), sig)
+    out["nu"] = evaluation.dof(w, len(_fitted(w.mode, w.scattering)))
     return out

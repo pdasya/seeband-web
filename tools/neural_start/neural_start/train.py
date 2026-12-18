@@ -31,8 +31,13 @@ def device() -> torch.device:
     return torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 
-def standardization(examples: Examples) -> tuple[np.ndarray, np.ndarray]:
+def standardization(
+    examples: Examples, index: np.ndarray | None = None
+) -> tuple[np.ndarray, np.ndarray]:
+    """Target mean and std over the training rows only (`index`), not the whole pool."""
     t, m = examples.targets, examples.target_mask
+    if index is not None:
+        t, m = t[index], m[index]
     mean = np.array([t[m[:, i], i].mean() if m[:, i].any() else 0.0 for i in range(t.shape[1])])
     std = np.array([t[m[:, i], i].std() if m[:, i].any() else 1.0 for i in range(t.shape[1])])
     return mean, np.where(std > 1e-9, std, 1.0)
@@ -70,7 +75,7 @@ def train(
     torch.manual_seed(config.seed)
     np.random.seed(config.seed)
     dev = device()
-    mean, std = standardization(examples)
+    mean, std = standardization(examples, train_index)
     train_data = tensors(examples, train_index, mean, std)
     val_data = tensors(examples, val_index, mean, std)
     net = StartNet(config.variant).to(dev)

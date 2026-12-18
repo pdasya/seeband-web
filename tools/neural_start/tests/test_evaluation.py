@@ -1,0 +1,56 @@
+"""Independent scoring of the fit check (plan v3.3): fixed σ, measured temperatures."""
+
+import numpy as np
+from seeband_core.explicit_transport import density_settings, explicit_curves
+from seeband_core.model_interface import ExplicitBands
+
+from neural_start import evaluation
+from neural_start.fitcheck import Window
+from neural_start.priors import K_PER_EV
+
+TRUTH = {
+    "m1": 1.2,
+    "mass_ratio": 2.0,
+    "band_offset_k": 0.2 * K_PER_EV,
+    "fermi_energy": -0.03 * K_PER_EV,
+    "A": 4.0e4,
+    "B": 1.0,
+}
+
+
+def _window() -> Window:
+    t = np.array([300.0, 400.0, 500.0, 600.0, 700.0])
+    settings = density_settings(ExplicitBands("vb_cb", carrier_type=None), TRUTH, 1.0, 1.0)
+    curves = explicit_curves(
+        settings, "dpb_s_rho_rh", TRUTH, t, "acPh", 1.0, 1.0, kind="measured"
+    )
+    meas = {
+        "seebeck": (t.tolist(), list(curves["seebeck_v_per_k"])),
+        "resistivity": (t.tolist(), list(curves["resistivity_ohm_m"])),
+        "hall": (t.tolist(), list(curves["hall_m3_per_c"])),
+    }
+    return Window(0, 0, "vb_cb", 1, 1, "acPh", "dpb_s_rho_rh", meas, dict(TRUTH))
+
+
+def test_truth_scores_zero_at_measured_temperatures() -> None:
+    w = _window()
+    s = evaluation.score(w, TRUTH, evaluation.sigma(w.measurements))
+    assert all(v < 1e-18 for v in s["channels"].values())
+
+
+def test_sigma_does_not_depend_on_the_candidate() -> None:
+    w = _window()
+    sig = evaluation.sigma(w.measurements)
+    low = TRUTH | {"fermi_energy": TRUTH["fermi_energy"] - 0.01 * K_PER_EV}
+    high = TRUTH | {"fermi_energy": TRUTH["fermi_energy"] + 0.01 * K_PER_EV}
+    a = evaluation.score(w, low, sig)
+    b = evaluation.score(w, high, sig)
+    # Same σ for both: the S channel scores are sums of squared residuals over the same σ.
+    for cand, s in ((low, a), (high, b)):
+        settings = density_settings(ExplicitBands("vb_cb", carrier_type=None), cand, 1.0, 1.0)
+        t = np.array(w.measurements["seebeck"][0])
+        c = explicit_curves(settings, w.mode, cand, t, "acPh", 1.0, 1.0, kind="measured")
+        r = (np.asarray(c["seebeck_v_per_k"]) - np.array(w.measurements["seebeck"][1])) / sig[
+            "seebeck"
+        ]
+        assert np.isclose(s["channels"]["seebeck"], float(np.sum(r * r)), rtol=1e-12)

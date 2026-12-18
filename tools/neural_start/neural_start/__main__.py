@@ -69,7 +69,8 @@ def _pack(out: Path) -> Path:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="neural_start")
     parser.add_argument(
-        "command", choices=("check", "profile", "generate", "report", "all", "pilot")
+        "command",
+        choices=("check", "profile", "generate", "report", "all", "pilot", "fitreport"),
     )
     parser.add_argument("--out", type=Path, default=None, help="results folder")
     parser.add_argument("--count", type=int, default=10_000)
@@ -102,6 +103,13 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "report":
         _report(out)
+        return 0
+    if args.command == "fitreport":
+        from neural_start.fitstats import section
+
+        fits = json.loads((out / "fits.json").read_text())
+        (out / "fits_report.md").write_text("\n".join(section(fits)) + "\n")
+        print(f"Report: {out / 'fits_report.md'}")
         return 0
     if args.command == "pilot":
         from neural_start.pilot import run

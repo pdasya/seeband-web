@@ -29,6 +29,7 @@ TEST_SEED = 2
 TRAIN_SEED = 1
 VAL_FRACTION = 0.05
 FIT_CANDIDATES = 32
+BRANCH_SAMPLES = 8
 
 
 def _say(text: str) -> None:
@@ -119,6 +120,7 @@ def _windows_for_fits(
         out.append(
             Window(
                 int(e),
+                int(ex.structure[e]),
                 config,
                 int(test["structure_n1"][r]),
                 int(test["structure_n2"][r]),
@@ -244,12 +246,23 @@ def run(
             cands = []
             s = samples[e]
             count = 1 if label.startswith("mlp") else FIT_CANDIDATES
-            zd = probs[e, 0] > 0.5 if w.configuration == "vb_cb" else False
-            zg = probs[e, 1] > 0.5 if w.configuration == "vb_cb" else False
+            # Discrete branches (D = 0, E_g = 0): the likelier one for every sample; while the
+            # net is unsure (0.2-0.8), the other one too for the first samples (review v3.2).
+            branches = [(False, False)]
+            if w.configuration == "vb_cb":
+                pd, pg = float(probs[e, 0]), float(probs[e, 1])
+                branches = [(pd > 0.5, pg > 0.5)]
+                if 0.2 < pd < 0.8:
+                    branches.append((pd <= 0.5, pg > 0.5))
+                if 0.2 < pg < 0.8:
+                    branches.append((pd > 0.5, pg <= 0.5))
             for j in range(count):
-                v = physical_values(w, s[j], bool(zd), bool(zg), filling)
-                if v:
-                    cands.append(v)
+                for b, (zd, zg) in enumerate(branches):
+                    if b and j >= BRANCH_SAMPLES:
+                        break
+                    v = physical_values(w, s[j], zd, zg, filling)
+                    if v:
+                        cands.append(v)
             w.candidates[label] = cands
     fit_results = []
     t0 = time.time()
@@ -345,49 +358,7 @@ def _report(out, runs, summaries, recovery, te, test_data, fits, started) -> str
     ):
         lines += ["", f"### {main} by {title}", "", _group_table(keys, values, list(values))]
 
-    lines += ["", "## Fits by the core (start → fit), on test windows", ""]
-    ok = [f for f in fits if "error" not in f]
-    none = sum(1 for f in ok if not math.isfinite(f["reference_chi2"]))
-    lines.append(
-        f"{len(ok)} windows fitted, {len(fits) - len(ok)} crashed, {none} where no method "
-        "gave a finite χ² (left out below)."
-    )
-    methods = sorted({k for f in ok for k, v in f.items() if isinstance(v, dict) and "chi2" in v})
-    lines += [
-        "",
-        "Success = χ² ≤ χ²_ref + 4·max(1, χ²_ref/ν), χ²_ref = lowest χ² of all methods. "
-        "95 % Wilson intervals. Time: total CPU seconds per window (net: + parallel Refine).",
-        "",
-        "| method | group | n | success | 95 % CI | failed fits | median s | median parallel s |",
-        "|---|---|---|---|---|---|---|---|",
-    ]
-    for meth in methods:
-        for g in ["all", *MODES, *CONFIGURATIONS]:
-            sel = [f for f in ok if g == "all" or f["mode"] == g or f["configuration"] == g]
-            if not sel:
-                continue
-            sel = [f for f in sel if math.isfinite(f["reference_chi2"])]
-            if not sel:
-                continue
-            hits = sum(1 for f in sel if f[meth]["chi2"] <= f["reference_chi2"] + f["window_chi2"])
-            lo, hi = _wilson(hits, len(sel))
-            failed = sum(
-                1 for f in sel if str(f[meth].get("status", "")).startswith(("failed", "error"))
-            )
-            secs = [f[meth].get("seconds", math.nan) for f in sel]
-            par = [f[meth].get("parallel_seconds", math.nan) for f in sel]
-            lines.append(
-                f"| {meth} | {g} | {len(sel)} | {hits / len(sel):.3f} | {lo:.3f}–{hi:.3f} | "
-                f"{failed} | "
-                f"{np.nanmedian(secs):.1f} | {np.nanmedian(par):.1f} |"
-            )
-    both = [f for f in ok if "net:flow_a" in f]
-    if both:
-        better = sum(f["net:flow_a"]["chi2"] < f["app"]["chi2"] - f["window_chi2"] for f in both)
-        worse = sum(f["net:flow_a"]["chi2"] > f["app"]["chi2"] + f["window_chi2"] for f in both)
-        lines += [
-            "",
-            f"Net (flow a) vs app path, outside the χ² window: net better in {better}, "
-            f"app better in {worse}, of {len(both)} windows.",
-        ]
+    from neural_start.fitstats import section
+
+    lines += ["", *section(fits)]
     return "\n".join(lines) + "\n"
