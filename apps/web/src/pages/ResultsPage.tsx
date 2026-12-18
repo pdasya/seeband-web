@@ -7,7 +7,14 @@ import { countsIterations } from "@/model/fitRequest";
 import { limitedRanges } from "@/model/interpolatedRanges";
 
 import { useModels } from "@/api/queries";
-import { SaveImageButton, TransportChart } from "@/charts/TransportChart";
+import {
+  chartFileName,
+  SaveImageButton,
+  TransportChart,
+} from "@/charts/TransportChart";
+import type { DopingSweepResponse } from "@/api/client";
+import { chartCsv, hasNumbers } from "@/model/chartData";
+import { download } from "@/model/useExport";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,12 +32,18 @@ import {
 } from "@/components/ui/table";
 import { noticeText } from "@/data/DemoNotice";
 import { formatNumber } from "@/lib/numbers";
-import { beyondFitRange, failureText } from "@/model/ChartGrid";
+import {
+  beyondFitRange,
+  failureText,
+  SweepTemperatureField,
+} from "@/model/ChartGrid";
 import {
   bandGapForTab,
   chartTabView,
   derivedKind,
   ENERGY_IN_K,
+  PAIRED_POINT_TABS,
+  SWEEP_TABS,
 } from "@/model/chartTabs";
 import { heldForFit } from "@/model/explicitDpb";
 import { fitLog, type LogStep } from "@/model/fitLog";
@@ -174,7 +187,17 @@ const MORE_GRAPHS: readonly ChartTab[] = [
   "lorenz_number",
   "thermal_conductivity",
   "bipolar_thermal_conductivity",
+  "power_factor",
+  "hall_mobility",
+  "weighted_mobility",
+  "pisarenko",
+  "jonker",
 ];
+
+/** The graphs whose x axis is not only temperature, or that pair measured points, saved as drawn. */
+function savedAsDrawn(tab: ChartTab): boolean {
+  return SWEEP_TABS.includes(tab) || PAIRED_POINT_TABS.includes(tab);
+}
 
 /** One additional graph, with what is known to be wrong with its curve. */
 function MoreGraph({
@@ -182,12 +205,14 @@ function MoreGraph({
   mode,
   measured,
   derived,
+  sweep,
   onExport,
 }: {
   tab: ChartTab;
   mode: FitModeDescription;
   measured: LiveCalc;
   derived: LiveCalc;
+  sweep: LiveCalc<DopingSweepResponse>;
   onExport: ExportGraph;
 }) {
   const data = useSessionStore((state) => state.data);
@@ -196,6 +221,9 @@ function MoreGraph({
   const fit = useSessionStore((state) => state.fit);
   const minK = useSessionStore((state) => state.selection.minTemperatureK);
   const maxK = useSessionStore((state) => state.selection.maxTemperatureK);
+  const scattering = useSessionStore((state) => state.selection.scattering);
+  const sweepTemperatureK = useSessionStore((state) => state.sweepTemperatureK);
+  const sweepTab = SWEEP_TABS.includes(tab);
   const bandGapK = bandGapForTab(tab, mode, parameters);
   // Kept between renders, as a new range redraws the chart.
   const fitRange = useMemo(
@@ -206,18 +234,33 @@ function MoreGraph({
   const energy = models?.energy_display ?? ENERGY_IN_K;
   const plotRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
-  // The total of S of the bands, and the points of σ, come with the measured curves.
-  const total =
-    tab === "bands" || tab === "conductivity" ? measured.result : null;
+  // The total of S of the bands, and the points of σ and of the paired quantities, come with the
+  // measured curves.
+  const usesMeasured =
+    tab === "bands" ||
+    tab === "conductivity" ||
+    PAIRED_POINT_TABS.includes(tab);
+  const total = usesMeasured ? measured.result : null;
+  const swept = sweepTab ? sweep.result : null;
   // Kept between renders, as a new view redraws the chart.
   const view = useMemo(
     () =>
       chartTabView(
         tab,
         mode,
-        { data, interpolation, bandGapK, energy, fitRange },
+        {
+          data,
+          interpolation,
+          bandGapK,
+          energy,
+          fitRange,
+          scattering,
+          sweepTemperatureK,
+        },
         total,
         derived.result,
+        null,
+        swept,
       ),
     [
       tab,
@@ -227,8 +270,11 @@ function MoreGraph({
       bandGapK,
       energy,
       fitRange,
+      scattering,
+      sweepTemperatureK,
       total,
       derived.result,
+      swept,
     ],
   );
   // Each flag of the curves it draws: its own kind, and for S by band also the total of S, which
@@ -248,10 +294,10 @@ function MoreGraph({
       !measuredOnly(mode, id) &&
       (own.includes(id) || place === "fit" || quantities.includes("seebeck")),
   );
-  const failed =
-    derived.error ??
-    (tab === "bands" || tab === "conductivity" ? measured.error : null) ??
-    null;
+  const failed = sweepTab
+    ? sweep.error
+    : (derived.error ?? (usesMeasured ? measured.error : null) ?? null);
+  const asDrawn = savedAsDrawn(tab);
   // What it drew, with the API's names: the total of S of the bands comes with the measured curves.
   const answer = drawn ? derived.result : null;
   const totalS = total?.curves.seebeck_v_per_k;
@@ -286,6 +332,12 @@ function MoreGraph({
         </h3>
         {/* Saving the picture and the data, side by side at the end. */}
         <div className="flex flex-none items-center gap-0.5">
+          {sweepTab && (
+            <SweepTemperatureField
+              key={sweepTemperatureK}
+              temperatureK={sweepTemperatureK}
+            />
+          )}
           {view.empty === null && (
             <SaveImageButton plotRef={plotRef} name={chartText.tabs[tab]} />
           )}
@@ -297,9 +349,22 @@ function MoreGraph({
                 aria-label={plainSubscripts(
                   exportText.graph(chartText.tabs[tab]),
                 )}
-                disabled={answer === null || exported === null}
+                disabled={
+                  asDrawn
+                    ? !drawn || !hasNumbers(view)
+                    : answer === null || exported === null
+                }
                 onClick={() => {
-                  if (answer !== null && exported !== null) {
+                  // As drawn: against the chart's own x axis, with its measured points.
+                  if (asDrawn) {
+                    const xAxisTitle =
+                      view.xAxis?.title ?? chartText.temperatureAxis;
+                    download(
+                      chartFileName(chartText.tabs[tab], "csv"),
+                      chartCsv(view, xAxisTitle),
+                      "text/csv;charset=utf-8",
+                    );
+                  } else if (answer !== null && exported !== null) {
                     void onExport(
                       tab,
                       answer.temperature_k,
@@ -331,8 +396,10 @@ function MoreGraph({
         referenceLines={view.referenceLines}
         // Its model curve runs beyond the fit range, so the chart shows where that is.
         fitRange={view.xAxis === undefined ? fitRange : null}
-        xAxisTitle={chartText.temperatureAxis}
-        xAxisSpan={null}
+        xAxisTitle={view.xAxis?.title ?? chartText.temperatureAxis}
+        xAxisScale={view.xAxis?.scale ?? true}
+        xAxisSpan={view.xAxis?.span ?? null}
+        xAxisLog={view.xAxis?.log ?? false}
         yAxisTitle={view.yAxisTitle}
         yLimit={view.yLimit ?? null}
         yAxisLog={view.yAxisLog}
@@ -388,7 +455,7 @@ export function ResultsPage() {
   const mode = fitModeOf(model, selection.fitMode);
   const summed =
     model !== undefined && mode !== undefined && hasFittedValues(fit);
-  const { measured, derived } = useResultCurves(summed);
+  const { measured, derived, sweep } = useResultCurves(summed);
   const graphsId = useId();
   const exporter = useExport();
   const report = useReport({ mode, measured, derived });
@@ -758,6 +825,7 @@ export function ResultsPage() {
                 onExport={exporter.graph}
                 measured={measured}
                 derived={kind === null ? NOTHING : derived[kind]}
+                sweep={sweep}
               />
             );
           })}

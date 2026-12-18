@@ -1,4 +1,4 @@
-import { AlertCircleIcon, FileDownIcon } from "lucide-react";
+import { AlertCircleIcon, LoaderCircleIcon } from "lucide-react";
 import { useId, useMemo, useRef, useState } from "react";
 
 import type { ApiError } from "@/api/errors";
@@ -6,14 +6,9 @@ import { carrierValidationMessage } from "@/model/explicitDpb";
 import { compositionBands, isComposition } from "@/model/composition";
 import { NETWORK_ERROR } from "@/api/errors";
 import { useModels } from "@/api/queries";
-import {
-  chartFileName,
-  SaveImageButton,
-  TransportChart,
-} from "@/charts/TransportChart";
+import { SaveImageButton, TransportChart } from "@/charts/TransportChart";
 import type { ChartFitRange } from "@/charts/figure";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -22,11 +17,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 import { formatNumber, parseNumber } from "@/lib/numbers";
 import { cn } from "@/lib/utils";
 import {
@@ -40,16 +30,13 @@ import {
   isQuantityTab,
   PAIRED_POINT_TABS,
   SWEEP_TABS,
-  type ChartTabView,
 } from "@/model/chartTabs";
-import { chartCsv } from "@/model/chartData";
-import { download } from "@/model/useExport";
 import { retriesByItself } from "@/model/latestOnly";
 import { fitModeOf } from "@/model/selection";
 import type { LiveCalc, LiveCurves } from "@/model/useLiveCurves";
 import { useSessionStore, type ChartTab } from "@/session/store";
 import { STRINGS } from "@/strings";
-import { plainSubscripts, Subscripted } from "@/lib/subscripts";
+import { Subscripted } from "@/lib/subscripts";
 
 const { chart: text } = STRINGS;
 
@@ -103,7 +90,11 @@ const SWEEP_MAX_K = 5000;
  * The temperature of the Pisarenko and Jonker charts, taken when the field is left. Keyed by the
  * temperature, so that a new one from elsewhere starts a new draft.
  */
-function SweepTemperatureField({ temperatureK }: { temperatureK: number }) {
+export function SweepTemperatureField({
+  temperatureK,
+}: {
+  temperatureK: number;
+}) {
   const setTemperature = useSessionStore((state) => state.setSweepTemperature);
   const [draft, setDraft] = useState(formatNumber(temperatureK));
   const [invalid, setInvalid] = useState(false);
@@ -150,56 +141,6 @@ function SweepTemperatureField({ temperatureK }: { temperatureK: number }) {
       </span>
     </label>
   );
-}
-
-/** Saves the numbers a derived chart draws as a CSV, beside its image. */
-function SaveDataButton({
-  view,
-  name,
-  xAxisTitle,
-}: {
-  view: ChartTabView;
-  name: string;
-  xAxisTitle: string;
-}) {
-  const plainName = plainSubscripts(name);
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="flex-none text-muted-foreground"
-          aria-label={text.saveData(plainName)}
-          onClick={() => {
-            download(
-              chartFileName(name, "csv"),
-              chartCsv(view, xAxisTitle),
-              "text/csv;charset=utf-8",
-            );
-          }}
-        >
-          <FileDownIcon aria-hidden="true" />
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{text.saveDataHint}</TooltipContent>
-    </Tooltip>
-  );
-}
-
-/** Whether a chart draws any number, so that its CSV is not a header alone. */
-function hasNumbers(view: ChartTabView): boolean {
-  return [
-    ...view.curves,
-    ...(view.measurements ? [view.measurements] : []),
-  ].some(({ values }) =>
-    values.some((value) => value !== null && Number.isFinite(value)),
-  );
-}
-
-/** The derived charts, which save their numbers too; the measured quantities have the exports. */
-function savesData(tab: ChartTab): boolean {
-  return !isQuantityTab(tab) && tab !== "band_diagram";
 }
 
 /** One chart of the grid, with its own choice of what it shows. */
@@ -361,8 +302,8 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
       <h2 id={labelId} className="sr-only">
         {text.panelLabel(index + 1)}
       </h2>
-      {/* One line, whatever it says, so the chart below never moves. A narrow chart with a
-          temperature field takes a second line for its right end, as long as it shows it. */}
+      {/* One line, whatever it says, so the chart below never moves. Only a chart too narrow
+          for its temperature field takes a second line for its right end. */}
       <div
         className={cn(
           "flex min-w-0 items-center gap-2",
@@ -398,24 +339,33 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
         >
           {/* In the head, so a chart keeps its height while it waits. It keeps the room of its
               word while empty, so that its coming and going moves nothing beside it. */}
-          <span
-            role="status"
-            className="inline-block min-w-[4.25rem] flex-none text-right"
-          >
-            {busy ? text.updating : ""}
-          </span>
+          {sweepTab ? (
+            // Beside a temperature field, a mark the size of an icon, so that the head fits on
+            // one line; the word is for a screen reader.
+            <span role="status" className="inline-flex size-4 flex-none">
+              {busy && (
+                <>
+                  <LoaderCircleIcon
+                    aria-hidden="true"
+                    className="size-4 animate-spin"
+                  />
+                  <span className="sr-only">{text.updating}</span>
+                </>
+              )}
+            </span>
+          ) : (
+            <span
+              role="status"
+              className="inline-block min-w-[4.25rem] flex-none text-right"
+            >
+              {busy ? text.updating : ""}
+            </span>
+          )}
           {/* At the right end, as on Results, with nothing else left on the right. */}
           {sweepTab && (
             <SweepTemperatureField
               key={sweepTemperatureK}
               temperatureK={sweepTemperatureK}
-            />
-          )}
-          {view.empty === null && savesData(tab) && hasNumbers(view) && (
-            <SaveDataButton
-              view={view}
-              name={text.tabs[tab]}
-              xAxisTitle={view.xAxis?.title ?? text.temperatureAxis}
             />
           )}
           {view.empty === null && (

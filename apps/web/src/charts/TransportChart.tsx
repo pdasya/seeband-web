@@ -192,10 +192,13 @@ function ChartEmptyState({ title, text }: EmptyState) {
 
 function Legend({
   curves,
+  references,
   measurementsLabel,
   interpolatedLabel,
 }: {
   curves: readonly ChartCurve[];
+  /** Reference curves named here rather than on the chart. */
+  references: readonly ReferenceLine[];
   measurementsLabel: string | null;
   interpolatedLabel: string | null;
 }) {
@@ -234,6 +237,15 @@ function Legend({
             }}
           />
           <Subscripted text={curve.label} />
+        </li>
+      ))}
+      {references.map((line) => (
+        <li key={line.label} className="inline-flex items-center gap-1.5">
+          <span
+            aria-hidden="true"
+            className="inline-block h-0 w-4 border-t border-dashed border-muted-foreground"
+          />
+          <Subscripted text={line.label} />
         </li>
       ))}
     </ul>
@@ -438,6 +450,9 @@ export function TransportChart({
     <figure className="m-0 flex flex-col gap-2">
       <Legend
         curves={curves}
+        references={referenceLines.filter(
+          (line) => line.curve !== undefined && line.inLegend === true,
+        )}
         measurementsLabel={measurements?.label ?? null}
         interpolatedLabel={interpolated?.label ?? null}
       />

@@ -290,6 +290,20 @@ describe("what the charts say about their own reach", () => {
     );
     expect(outside.note).toContain("outside the fit range");
     expect(outside.note).toContain("do not reach 300 K");
-    expect(outside.referenceLines[0]?.labelAtStart).toBe(true);
+    // The SPB curve is named in the legend, with no label on the chart.
+    expect(outside.referenceLines[0]?.inLegend).toBe(true);
+  });
+
+  test("a sweep within the fit range and the data has no note", () => {
+    const inside = chartTabView(
+      "jonker",
+      mode("dpb_s_rho"),
+      { ...WITH_RHO, fitRange: { minK: 50, maxK: 800 } },
+      null,
+      null,
+      null,
+      SWEEP,
+    );
+    expect(inside.note).toBeNull();
   });
 });

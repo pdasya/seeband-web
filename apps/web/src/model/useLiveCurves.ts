@@ -428,12 +428,14 @@ export function useLiveCurves(): LiveCurves {
 export function useResultCurves(enabled: boolean): {
   measured: LiveCalc;
   derived: Record<DerivedKind, LiveCalc>;
+  sweep: LiveCalc<DopingSweepResponse>;
 } {
   const { data: models } = useModels();
   const selection = useSessionStore((state) => state.selection);
   const parameters = useSessionStore((state) => state.parameters);
   const data = useSessionStore((state) => state.data);
   const interpolation = useSessionStore((state) => state.interpolation);
+  const sweepTemperatureK = useSessionStore((state) => state.sweepTemperatureK);
   const requests = useMemo(() => {
     const state = { selection, parameters, data, interpolation };
     const model = models?.models.find(({ id }) => id === selection.model);
@@ -442,13 +444,22 @@ export function useResultCurves(enabled: boolean): {
       body: request && JSON.stringify(request),
       scope: request && requestScope(request),
     });
+    // A mobility under another law has no curve, and its chart says so without asking.
     const derivedOf = (kind: DerivedKind) =>
       of(
         enabled &&
+          kindTakesScattering(kind, selection.scattering) &&
           mode?.curves.some((curve) => curve.kind === kind && curve.available)
           ? derivedRequest(state, models?.models, kind, WIDE)
           : null,
       );
+    // One sweep for the Pisarenko and the Jonker chart, which differ only in what they draw.
+    // Pisarenko needs R_H and Jonker ρ: in a mode with neither, both say so without asking.
+    const sweepRequest =
+      enabled &&
+      mode?.quantities.some((q) => q === "resistivity" || q === "hall") === true
+        ? dopingSweepRequest(state, models?.models, sweepTemperatureK)
+        : null;
     return {
       measured: of(enabled ? calcRequest(state, models?.models, WIDE) : null),
       chemical_potential: derivedOf("chemical_potential"),
@@ -457,12 +468,23 @@ export function useResultCurves(enabled: boolean): {
       thermal_conductivity: derivedOf("thermal_conductivity"),
       carrier_concentration_by_band: derivedOf("carrier_concentration_by_band"),
       lorenz_number: derivedOf("lorenz_number"),
-      // Results draws none of these, so it asks for none.
-      power_factor: of(null),
-      hall_mobility: of(null),
-      weighted_mobility: of(null),
+      power_factor: derivedOf("power_factor"),
+      hall_mobility: derivedOf("hall_mobility"),
+      weighted_mobility: derivedOf("weighted_mobility"),
+      sweep: {
+        body: sweepRequest && JSON.stringify(sweepRequest),
+        scope: sweepRequest && dopingSweepScope(sweepRequest),
+      },
     };
-  }, [enabled, selection, parameters, data, interpolation, models]);
+  }, [
+    enabled,
+    selection,
+    parameters,
+    data,
+    interpolation,
+    models,
+    sweepTemperatureK,
+  ]);
   const waiting = interpolation.enabled && interpolation.loading;
   return {
     measured: useLatest(
@@ -473,5 +495,12 @@ export function useResultCurves(enabled: boolean): {
       "result_measured",
     ),
     derived: useDerivedCurves(requests, "result_"),
+    sweep: useLatest(
+      DOPING_SWEEP,
+      requests.sweep.body,
+      requests.sweep.scope,
+      false,
+      "result_doping_sweep",
+    ),
   };
 }

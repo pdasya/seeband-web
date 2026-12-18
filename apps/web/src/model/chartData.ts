@@ -53,3 +53,13 @@ export function chartCsv(view: ChartTabView, xAxisTitle: string): string {
     "\n"
   );
 }
+
+/** Whether a chart draws any number, so that its CSV is not a header alone. */
+export function hasNumbers(view: ChartTabView): boolean {
+  return [
+    ...view.curves,
+    ...(view.measurements ? [view.measurements] : []),
+  ].some(({ values }) =>
+    values.some((value) => value !== null && Number.isFinite(value)),
+  );
+}

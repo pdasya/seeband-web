@@ -37,6 +37,8 @@ export interface ReferenceLine {
   /** For a curve: its label at its first point, with `value` its height there, where it is clear
    * of a curve that it meets at its last. */
   labelAtStart?: boolean;
+  /** For a curve: its label in the legend, with none on the chart. */
+  inLegend?: boolean;
   /** A reference that changes with temperature, drawn in the same style as a line. */
   curve?: {
     temperatureK: readonly number[];
@@ -515,31 +517,33 @@ export function buildFigure(
           line: { color: theme.axis, width: 1, dash: "dash" },
         })),
     ],
-    annotations: input.referenceLines.map((line) => ({
-      // A curve's label goes at its last point (or its first), a line's at the right edge.
-      ...(line.curve === undefined
-        ? { xref: "paper" as const, x: 1 }
-        : {
-            xref: "x" as const,
-            x: ((at: number) =>
-              input.xAxisLog === true ? Math.log10(at) : at)(
-              line.labelAtStart === true
-                ? firstTemperature(line.curve)
-                : lastTemperature(line.curve),
-            ),
-          }),
-      yref: "y",
-      // Plotly places on a log axis in decades.
-      y:
-        input.yAxisLog === true && line.value > 0
-          ? Math.log10(line.value)
-          : line.value,
-      xanchor: line.labelAtStart === true ? "left" : "right",
-      yanchor: line.labelBelow === true ? "top" : "bottom",
-      showarrow: false,
-      text: plotlySubscripts(line.label),
-      font: { size: 11, color: theme.titleText, family: theme.fontFamily },
-    })),
+    annotations: input.referenceLines
+      .filter((line) => !(line.curve !== undefined && line.inLegend === true))
+      .map((line) => ({
+        // A curve's label goes at its last point (or its first), a line's at the right edge.
+        ...(line.curve === undefined
+          ? { xref: "paper" as const, x: 1 }
+          : {
+              xref: "x" as const,
+              x: ((at: number) =>
+                input.xAxisLog === true ? Math.log10(at) : at)(
+                line.labelAtStart === true
+                  ? firstTemperature(line.curve)
+                  : lastTemperature(line.curve),
+              ),
+            }),
+        yref: "y",
+        // Plotly places on a log axis in decades.
+        y:
+          input.yAxisLog === true && line.value > 0
+            ? Math.log10(line.value)
+            : line.value,
+        xanchor: line.labelAtStart === true ? "left" : "right",
+        yanchor: line.labelBelow === true ? "top" : "bottom",
+        showarrow: false,
+        text: plotlySubscripts(line.label),
+        font: { size: 11, color: theme.titleText, family: theme.fontFamily },
+      })),
   };
   const interpolated: Data[] =
     input.interpolated == null
@@ -566,7 +570,7 @@ export function buildFigure(
             x: [...line.curve.temperatureK],
             y: [...line.curve.values],
             connectgaps: false,
-            showlegend: false,
+            showlegend: line.inLegend === true,
             hoverinfo: "skip",
             line: { color: theme.axis, width: 1, dash: "dash" },
           } satisfies Data,
