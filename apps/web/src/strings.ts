@@ -846,6 +846,10 @@ export const STRINGS = {
     sweepModel: "Model, doping varied",
     sweepSpb: (band: number) => `SPB, DOS mass of band ${String(band)}`,
     sweepPoint: (temperature: string) => `Data at ${temperature} K`,
+    pairedInterpolated: {
+      seebeck: "S is interpolated onto the ρ temperatures.",
+      hall: "R_H is interpolated onto the ρ temperatures.",
+    },
     sweepOutsideFit: "This temperature is outside the fit range.",
     sweepNoPoint: (temperature: string) =>
       `The data do not reach ${temperature} K, so no point is drawn.`,

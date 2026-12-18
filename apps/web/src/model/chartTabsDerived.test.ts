@@ -111,6 +111,43 @@ describe("power factor", () => {
     ).toBeNull();
   });
 
+  test("says so, only then, when S is interpolated onto the ρ temperatures", () => {
+    const points = answer(
+      {},
+      {
+        power_factor_w_per_m_k2: {
+          temperature_k: [100, 200],
+          values: [1e-3, 2e-3],
+        },
+      },
+    );
+    const withS = (temperatureK: number[]) => ({
+      ...WITH_RHO,
+      data: {
+        ...WITH_RHO.data,
+        seebeck: {
+          measurement: { temperature_k: temperatureK, values: [1e-4, 1e-4] },
+        } as unknown as SessionData,
+      },
+    });
+    const sameGrid = chartTabView(
+      "power_factor",
+      mode("dpb_s_rho"),
+      withS([100, 200]),
+      points,
+      answer({ power_factor_w_per_m_k2: [1e-3, 1.5e-3] }),
+    );
+    expect(sameGrid.note).toBeNull();
+    const otherGrid = chartTabView(
+      "power_factor",
+      mode("dpb_s_rho"),
+      withS([90, 210]),
+      points,
+      answer({ power_factor_w_per_m_k2: [1e-3, 1.5e-3] }),
+    );
+    expect(otherGrid.note).toContain("interpolated onto the ρ temperatures");
+  });
+
   test("needs ρ: not in an S-only mode", () => {
     const view = chartTabView("power_factor", mode("dpb_s"), STATE, null, null);
     expect(view.empty).not.toBeNull();

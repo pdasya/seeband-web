@@ -1126,6 +1126,32 @@ function pairedPoints(
   };
 }
 
+/**
+ * The note of paired points whose other quantity (S or R_H) the core interpolated onto the ρ
+ * temperatures, as it does where that one was measured at other temperatures; else none.
+ */
+function pairedNote(
+  measured: CalcResponse | null,
+  name: string,
+  quantity: "seebeck" | "hall",
+  state: ViewState,
+): string | null {
+  const answer = measured?.measured_points?.[name];
+  // Interpolated data share one grid, so nothing more is interpolated to pair them.
+  if (
+    answer === undefined ||
+    state.interpolation.enabled ||
+    pointsSource(answer.temperature_k, state) === null
+  ) {
+    return null;
+  }
+  const grid = state.data[quantity]?.measurement.temperature_k;
+  if (grid === undefined) return null;
+  return answer.temperature_k.every((temperature) => grid.includes(temperature))
+    ? null
+    : text.pairedInterpolated[quantity];
+}
+
 /** Each band's curve of a derived answer, in the colours of the other charts of bands. */
 function bandCurves(
   result: CalcResponse | null,
@@ -1180,6 +1206,7 @@ function powerFactorView(
           text.powerFactorPoints,
           state,
         ),
+        note: pairedNote(measured, POWER_FACTOR, "seebeck", state),
       };
 }
 
@@ -1237,6 +1264,7 @@ function hallMobilityView(
           text.hallMobilityPoints,
           state,
         ),
+        note: pairedNote(measured, HALL_MOBILITY, "hall", state),
       };
 }
 
@@ -1284,6 +1312,7 @@ function weightedMobilityView(
   return {
     ...view,
     measurements,
+    note: pairedNote(measured, SNYDER_MOBILITY, "seebeck", state),
     // A curve says what it is in the legend rather than on the chart.
     referenceLines: view.referenceLines.map((line) =>
       clippedBelow(
