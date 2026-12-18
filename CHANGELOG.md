@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Model fit: the hint icon of every parameter now gives a short text, its name,
+  other names and unit, for example "Acoustic-phonon conductivity coefficient;
+  also known as the transport coefficient σ_E0; in S/m". It covers all models
+  (SPB, DPB, TPB, SKB, KPB) and follows the chosen scattering law; under grain
+  boundaries A and F say they are the bulk part. Results, exports and the
+  Conventions page keep the full meanings with formulas.
+
 - Results now shows the derived charts of Model fit too: power factor S²σ(T),
   Hall mobility μ_H(T), weighted mobility μ_w(T), Pisarenko S(n_H) and Jonker
   S(σ), each with its picture and its data as a CSV. Pisarenko and Jonker have

@@ -33,6 +33,7 @@ import {
 } from "@/model/parameters";
 import { BoundsEditor } from "@/model/BoundsEditor";
 import { fitAssumptions } from "@/model/fitAssumptions";
+import { parameterHint } from "@/model/parameterHints";
 import { useFitMotion, useGlidingValues } from "@/model/useGlide";
 import { fitModeOf, defaultHeld, heldOf } from "@/model/selection";
 import { isFitActive, useSessionStore } from "@/session/store";
@@ -41,20 +42,6 @@ import { STRINGS } from "@/strings";
 import { plainSubscripts, Subscripted } from "@/lib/subscripts";
 
 const { parameters: text } = STRINGS;
-
-function hint({
-  name,
-  meaning,
-  display_unit: unit,
-}: ParameterDescription): string {
-  const special = text.hints[name];
-  if (special !== undefined) {
-    return special;
-  }
-  const known: Record<string, string> = text.units;
-  const shown = known[unit] ?? unit;
-  return shown === "" ? meaning : `${meaning}, ${shown}`;
-}
 
 // Arrows move by one step, Page keys by ten, and so do Shift and an arrow, as in the slider itself.
 const KEY_STEPS: Readonly<Record<string, number>> = {
@@ -72,8 +59,15 @@ function ParameterControl({
   disabled,
   onChange,
   held,
+  model,
+  law,
+  offered,
 }: {
   parameter: ParameterDescription;
+  /** What picks the short hover text: the model, the chosen law and the laws on offer. */
+  model: string | undefined;
+  law: string | null;
+  offered: readonly string[];
   /** While a fit moves the values, as it would overwrite a change. */
   disabled: boolean;
   /** In core units. */
@@ -83,6 +77,7 @@ function ParameterControl({
   held?: { value: boolean; onChange: (held: boolean) => void } | undefined;
 }) {
   const id = useId();
+  const hintText = parameterHint(parameter, model, law, offered);
   const hintId = useId();
   const errorId = useId();
   // Text only while it is being typed, or while it cannot be used.
@@ -147,7 +142,7 @@ function ParameterControl({
               </button>
             </TooltipTrigger>
             <TooltipContent className="max-w-64">
-              <Subscripted text={hint(parameter)} />
+              <Subscripted text={hintText} />
             </TooltipContent>
           </Tooltip>
           {band !== null && (
@@ -247,7 +242,7 @@ function ParameterControl({
       </div>
       {/* The tooltip shows it on demand, and the field keeps it as its description. */}
       <span id={hintId} className="sr-only">
-        {plainSubscripts(hint(parameter))}
+        {plainSubscripts(hintText)}
       </span>
       <Slider
         aria-label={plainSubscripts(label)}
@@ -350,6 +345,9 @@ export function ParametersPanel() {
                 parameter,
                 fitRanges.get(parameter.name),
               )}
+              model={model?.id}
+              law={selection.scattering ?? mode.default_scattering ?? null}
+              offered={mode.scattering}
               value={
                 shownValues[parameter.name] ?? parameter.core_range.default
               }
