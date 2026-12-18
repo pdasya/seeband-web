@@ -126,8 +126,19 @@ describe("short parameter hints", () => {
     expect(hint("spb", "fermi_energy", "acPh")).toContain("band edge");
   });
 
-  it("takes the default law when none is chosen", () => {
-    expect(hint("spb", "A", null)).toBe(hint("spb", "A", "acPh"));
+  it("without a law, keeps the law-free texts and falls back for the rest", () => {
+    const free = (name: string) =>
+      parameterHint(described(name), "spb", null, []);
+    expect(free("fermi_energy")).toContain("band edge");
+    expect(free("A")).toBe("server meaning, in eV");
+  });
+
+  it("picks the text of the law, not of another one", () => {
+    expect(hint("dpb", "A", "acPhDis")).toContain("without disorder");
+    expect(hint("dpb", "G", "dis")).toContain("disorder strength");
+    expect(hint("dpb", "B", "acPhDis")).toContain("deformation potential");
+    expect(hint("tpb", "F", "dis")).toContain("per kelvin");
+    expect(hint("spb", "band_mass", "acPh")).toContain("only with R_H");
   });
 
   it("falls back to the meaning and unit for a parameter it does not know", () => {

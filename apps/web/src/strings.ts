@@ -229,7 +229,7 @@ export const STRINGS = {
       } as Record<string, Record<string, string>>,
       byName: {
         band_mass:
-          "Density-of-states effective mass; sign sets the band: + conduction, − valence; in mₑ",
+          "Band-edge density-of-states effective mass; sign sets the band: + conduction, − valence; its size matters only with R_H; in mₑ",
         m1: "Single-valley effective mass of band 1; also known as the band mass m_b*; DOS mass = N₁^(2/3)·m₁; in mₑ",
         "b1.mass_me":
           "Single-valley effective mass of band 1; also known as the band mass m_b*; DOS mass = N₁^(2/3)·m₁; in mₑ",
