@@ -16,6 +16,15 @@ const NAMED: Readonly<Record<string, LoadedQuantity>> = {
   rh: "hall",
 };
 
+/**
+ * Whether a word of a file name only says which quantity the file holds, as "rho" or "S" in
+ * "BCSO858_rho" and "BCSO858_S", so that it is not part of the sample's name.
+ */
+export function isQuantityWord(word: string): boolean {
+  const lower = word.toLowerCase();
+  return lower === "s" || NAMED[lower] !== undefined;
+}
+
 /** The one quantity a file's name names, or null if it names none or several. */
 export function quantityFromName(name: string): LoadedQuantity | null {
   const stem = name.replace(/\.[^.]*$/, "").toLowerCase();

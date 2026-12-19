@@ -8,10 +8,16 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 
 import { useModels } from "@/api/queries";
 import { Button } from "@/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { DataPanel } from "@/data/DataPanel";
 import { SessionOpen } from "@/data/SessionOpen";
 import { DemoTry } from "@/data/DemoNotice";
 import { slotCheck } from "@/data/firstRowCheck";
+import { sampleName } from "@/data/sampleName";
 import { sessionMismatches } from "@/data/temperatureRanges";
 import { cn } from "@/lib/utils";
 import { fitModeOf } from "@/model/selection";
@@ -125,6 +131,7 @@ export function DataBar() {
     slotCheck(quantity, data[quantity])?.unusual === true;
   const temperatureHint = sessionMismatches(data).length > 0;
   const anyLoaded = QUANTITIES.some((quantity) => data[quantity] !== undefined);
+  const sample = sampleName(data);
   return (
     // One opener of sessions for the block, open or folded, so its dialog and notes are one.
     <SessionOpen>
@@ -159,49 +166,78 @@ export function DataBar() {
                 )}
               </span>
               <span className="text-[13px] font-semibold">{text.title}</span>
-              <ul className="m-0 flex flex-[1_1_auto] list-none flex-wrap gap-1.5 p-0">
-                {QUANTITIES.map((quantity) => {
-                  const points = data[quantity]?.measurement.points;
-                  const symbol =
-                    text.quantities[loadedAs(quantity, data[quantity])].symbol;
-                  const doubt = points !== undefined && doubted(quantity);
-                  return (
-                    <li
-                      key={quantity}
-                      className={cn(
-                        "inline-flex items-center gap-1 rounded-full border px-2.5 py-px text-xs font-medium",
-                        points === undefined
-                          ? "text-muted-foreground"
-                          : doubt
-                            ? "border-warning-border bg-warning-background text-warning-badge-foreground"
-                            : "border-green-200 bg-green-50 text-green-800",
-                      )}
-                    >
-                      {doubt && (
-                        <TriangleAlertIcon
-                          className="size-3"
-                          aria-hidden="true"
-                        />
-                      )}
-                      <Subscripted
-                        text={
-                          points === undefined
-                            ? text.bar.notLoaded(symbol)
-                            : doubt
-                              ? text.bar.checkUnit(symbol)
-                              : text.bar.points(symbol, points)
-                        }
-                      />
-                    </li>
-                  );
-                })}
-                {temperatureHint && (
-                  <li className="inline-flex items-center gap-1 rounded-full border border-warning-border bg-warning-background px-2.5 py-px text-xs font-medium text-warning-badge-foreground">
-                    <TriangleAlertIcon className="size-3" aria-hidden="true" />
-                    {text.bar.checkTemperature}
-                  </li>
+              {/*
+                The sample and the chips share the room left by the buttons. The sample's box starts
+                at no width, so it never pushes the bar onto a second row: it takes what is free,
+                up to its own width and 240 px, cut with "…", and shows in full on hover or focus.
+              */}
+              <div className="flex min-w-0 basis-full flex-wrap items-center gap-x-3 gap-y-2 md:flex-[1_1_0%]">
+                {sample !== null && (
+                  <span className="flex min-w-12 max-w-max flex-[1_1_100%] md:flex-[1_1_0%]">
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <span
+                          tabIndex={0}
+                          className="block min-w-0 max-w-[240px] truncate rounded-md border bg-muted px-2 py-px text-xs font-medium text-foreground/80"
+                        >
+                          <span className="sr-only">{text.bar.sample}</span>
+                          {sample.name}
+                        </span>
+                      </TooltipTrigger>
+                      <TooltipContent className="whitespace-pre-line">
+                        {sample.full}
+                      </TooltipContent>
+                    </Tooltip>
+                  </span>
                 )}
-              </ul>
+                <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
+                  {QUANTITIES.map((quantity) => {
+                    const points = data[quantity]?.measurement.points;
+                    const symbol =
+                      text.quantities[loadedAs(quantity, data[quantity])]
+                        .symbol;
+                    const doubt = points !== undefined && doubted(quantity);
+                    return (
+                      <li
+                        key={quantity}
+                        className={cn(
+                          "inline-flex items-center gap-1 rounded-full border px-2.5 py-px text-xs font-medium",
+                          points === undefined
+                            ? "text-muted-foreground"
+                            : doubt
+                              ? "border-warning-border bg-warning-background text-warning-badge-foreground"
+                              : "border-green-200 bg-green-50 text-green-800",
+                        )}
+                      >
+                        {doubt && (
+                          <TriangleAlertIcon
+                            className="size-3"
+                            aria-hidden="true"
+                          />
+                        )}
+                        <Subscripted
+                          text={
+                            points === undefined
+                              ? text.bar.notLoaded(symbol)
+                              : doubt
+                                ? text.bar.checkUnit(symbol)
+                                : text.bar.points(symbol, points)
+                          }
+                        />
+                      </li>
+                    );
+                  })}
+                  {temperatureHint && (
+                    <li className="inline-flex items-center gap-1 rounded-full border border-warning-border bg-warning-background px-2.5 py-px text-xs font-medium text-warning-badge-foreground">
+                      <TriangleAlertIcon
+                        className="size-3"
+                        aria-hidden="true"
+                      />
+                      {text.bar.checkTemperature}
+                    </li>
+                  )}
+                </ul>
+              </div>
               <DemoTry />
               {openSession}
               {toggle(barToggle)}
