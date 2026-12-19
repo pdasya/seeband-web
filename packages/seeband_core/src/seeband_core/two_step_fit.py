@@ -254,7 +254,10 @@ def fit_in_two_steps(
         request,
         start=values | equal,
         held=frozenset(request.held | set(rest)),
-        bounds={n: b for n, b in request.bounds.items() if n in band}
+        # Held parameters keep the request's bounds, which their start values are checked
+        # against (the mode's defaults otherwise: a start inside wider bounds the user set failed);
+        # a weight the S step sets equal is checked against the defaults, which hold that value.
+        bounds={n: b for n, b in request.bounds.items() if n not in equal}
         # G = 0 switches grain boundaries off; it lies below G's search bounds, held here.
         | (
             {grain_boundary.GB_RATIO: Bounds(0.0, grain_boundary.RATIO_BOUNDS[1])}
@@ -314,7 +317,10 @@ def fit_in_two_steps(
                 request,
                 start=tried,
                 held=frozenset(request.held | set(band)),
-                bounds={n: b for n, b in request.bounds.items() if n not in band},
+                # The band parameters keep the request's bounds although held: without them the
+                # held S-step values are checked against the mode's default bounds, and a fit
+                # whose S step went past those (with wider bounds the user set) failed.
+                bounds=dict(request.bounds),
                 budget_s=max(left(reserve + refit_s) / (len(candidates) - i), 1e-3),
                 band_parameters_from="joint",
             ),

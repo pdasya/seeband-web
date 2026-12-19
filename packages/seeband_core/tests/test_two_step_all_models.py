@@ -407,3 +407,49 @@ def test_the_offset_ranges_take_in_the_s_steps_other_minima(case):
         if span is not None:
             assert profile.lower <= span[0] + 1e-6 * abs(span[0]) + 1e-6, n
             assert span[1] - 1e-6 * abs(span[1]) - 1e-6 <= profile.upper, n
+
+
+def test_bands_past_the_default_bounds_keep_the_bounds_the_researcher_set():
+    """A degenerate metal-like SPB band with E_F past the default ±3000 K: with wider E_F bounds
+    typed by the researcher, the second step must check the held E_F against those bounds, not
+    against the mode's defaults (it failed with "The start values do not fit the bounds")."""
+    truth = {"band_mass": 1.0, "fermi_energy": 4500.0, "A": 3e4, "C": 100.0, "F": 4000.0}
+    data = _data("spb", "spb_s_rho", truth, "acPh", None)
+    result = registry.get("spb").fit(
+        FitRequest(
+            "spb_s_rho",
+            data,
+            truth | {"fermi_energy": 2000.0, "A": 2e4},
+            {"fermi_energy": Bounds(-38000.0, 38000.0), "A": Bounds(100.0, 1e7)},
+            "acPh",
+            algorithm="fit-engine-v1",
+            starts=2,
+            budget_s=60.0,
+            band_parameters_from="seebeck",
+        )
+    )
+    assert result.status != "failed", result.message
+    assert result.parameters["fermi_energy"] == pytest.approx(4500.0, rel=1e-3)
+
+
+def test_a_held_start_inside_wider_bounds_does_not_fail_the_s_step():
+    """The S step holds A at its start; a start past A's default upper bound (1e7 S/m, metals
+    reach it) but inside the bounds the researcher set is checked against those bounds."""
+    truth = {"band_mass": 1.0, "fermi_energy": 1500.0, "A": 3e9, "C": 100.0, "F": 4000.0}
+    data = _data("spb", "spb_s_rho", truth, "acPh", None)
+    result = registry.get("spb").fit(
+        FitRequest(
+            "spb_s_rho",
+            data,
+            truth | {"A": 2e9},
+            {"fermi_energy": Bounds(-3000.0, 3000.0), "A": Bounds(100.0, 1e11)},
+            "acPh",
+            algorithm="fit-engine-v1",
+            starts=2,
+            budget_s=60.0,
+            band_parameters_from="seebeck",
+        )
+    )
+    assert result.status != "failed", result.message
+    assert result.parameters["A"] == pytest.approx(3e9, rel=1e-3)
+    assert result.parameters["fermi_energy"] == pytest.approx(1500.0, rel=1e-3)
