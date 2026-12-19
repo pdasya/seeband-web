@@ -937,7 +937,9 @@ test("Data to file has the data, and the curves before and after the fit", async
   await toResults(page);
 
   bodies.length = 0;
-  const file = (await inFormat(page, "Text")).toString("utf8");
+  const file = (await inFormat(page, "Text", "Data to file", true)).toString(
+    "utf8",
+  );
   const lines = file.split("\n");
   expect(lines[0]).toMatch(/^# SeeBand Web /);
   expect(lines).toContain("# Model DPB, fit mode S + ρ");
@@ -945,7 +947,8 @@ test("Data to file has the data, and the curves before and after the fit", async
   expect(lines).toContain("# Curve core 0.1.0");
   expect(lines).toContain("# Fit converged, 5 iterations");
   const legends = lines.find((line) => line.startsWith("Temperature"));
-  expect(legends?.split("\t")).toEqual([
+  // The other graphs against T follow, which this route answers with the same curves.
+  expect(legends?.split("\t").slice(0, 12)).toEqual([
     "Temperature [K]",
     "Experimental Seebeck coefficient [V/K]",
     "Temperature [K]",
@@ -965,6 +968,69 @@ test("Data to file has the data, and the curves before and after the fit", async
   expect(new Set(bodies.map(({ parameters }) => parameters.band_gap))).toEqual(
     new Set([1000, 900]),
   );
+});
+
+test("by default, Data to file has the parameters, the data and the fitted curve only", async ({
+  page,
+}) => {
+  await openFit(page, serveCurves);
+  await finishWith(page, { core_version: "0.0.0" });
+  await toResults(page);
+
+  const lines = (await inFormat(page, "Text")).toString("utf8").split("\n");
+  expect(lines[0]).toMatch(/^# SeeBand Web /);
+  expect(lines).toContain("# Model DPB, fit mode S + ρ");
+  expect(lines).toContain("# Fit converged, 5 iterations");
+  expect(lines).toContain("# Parameter\tValue\tStatus");
+  expect(lines.some((line) => line.includes("core"))).toBe(false);
+  expect(
+    lines.find((line) => line.startsWith("Temperature"))?.split("\t"),
+  ).toEqual([
+    "Temperature [K]",
+    "Experimental Seebeck coefficient [V/K]",
+    "Temperature [K]",
+    "Fit Seebeck coefficient [V/K]",
+    "Temperature [K]",
+    "Experimental electrical resistivity [Ohm*m]",
+    "Temperature [K]",
+    "Fit electrical resistivity [Ohm*m]",
+  ]);
+
+  // The full summary adds every graph against T, and the dialog says what each holds.
+  const full = (await inFormat(page, "Text", "Data to file", true)).toString(
+    "utf8",
+  );
+  expect(full).toContain("Pre-fit Seebeck coefficient [V/K]");
+  expect(full).toContain("Chemical potential [eV]");
+  expect(full).toContain("Power factor S^2/rho [W/(m*K^2)]");
+});
+
+test("the Full summary switch explains itself, and a ZIP is always full", async ({
+  page,
+}) => {
+  await openFit(page);
+  await page.getByRole("button", { name: "Data to file" }).click();
+  const dialog = page.getByRole("dialog", { name: "Data to file" });
+  const full = dialog.getByRole("switch", { name: "Full summary" });
+  await expect(full).not.toBeChecked();
+  await expect(full).toHaveAccessibleDescription(/^Always: how the fit ended/);
+  // The keyboard opens the hint, as does the mouse.
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  await full.focus();
+  await expect(page.getByRole("tooltip")).toContainText(
+    "Full summary adds versions",
+  );
+  await full.hover();
+  await expect(page.getByRole("tooltip")).toContainText(
+    "Full summary adds versions",
+  );
+  await page.mouse.move(0, 0);
+  await dialog.getByRole("radio", { name: /^ZIP, a file each/ }).click();
+  await expect(full).toBeChecked();
+  await expect(full).toHaveAttribute("aria-disabled", "true");
+  // Playwright waits for an aria-disabled control; a user's click does nothing.
+  await full.click({ force: true });
+  await expect(full).toBeChecked();
 });
 
 test("Parameters to file has each value, its unit and how it was found", async ({
@@ -1085,9 +1151,13 @@ async function inFormat(
   page: Page,
   format: string,
   button = "Data to file",
+  full = false,
 ): Promise<Buffer> {
   await page.getByRole("button", { name: button }).click();
   await page.getByRole("radio", { name: new RegExp(`^${format}`) }).click();
+  if (full) {
+    await page.getByRole("switch", { name: "Full summary" }).click();
+  }
   const [file] = await Promise.all([
     page.waitForEvent("download"),
     page
@@ -1316,7 +1386,10 @@ test("ZIP export respects occupied calculation slots and retries temporary admis
       json: {
         ...CALC,
         core_version: "export-core",
-        curves: kind === "measured" ? CALC.curves : DERIVED[kind],
+        curves:
+          kind === "measured"
+            ? CALC.curves
+            : (DERIVED[kind] ?? CHART_ONLY[kind]),
         rmse: kind === "measured" ? RMSE : {},
       },
     });
@@ -1337,7 +1410,17 @@ test("ZIP export respects occupied calculation slots and retries temporary admis
   const metadata = strFromU8(zip["metadata.txt"] ?? new Uint8Array());
   expect(metadata).toContain("Fit core fit-core");
   expect(metadata).toContain("Curve core export-core");
-  expect(metadata).not.toContain("Not in this ZIP");
+  // Every curve asked for is there. The sweep of Pisarenko and Jonker, which this test does not
+  // serve, is named as missing, as are the charts that legacy DPB S + ρ has nothing to draw on.
+  expect(
+    metadata.split("\n").filter((line) => line.startsWith("Not in this ZIP")),
+  ).toEqual([
+    "Not in this ZIP: graphs/hall_mobility.csv, as its chart has nothing to draw for this model, fit mode or data",
+    "Not in this ZIP: graphs/weighted_mobility.csv, as its chart has nothing to draw for this model, fit mode or data",
+    "Not in this ZIP: graphs/pisarenko.csv, as its curve could not be asked for",
+    "Not in this ZIP: graphs/jonker.csv, as its curve could not be asked for",
+  ]);
+  expect(zip["graphs/power_factor.csv"]).toBeDefined();
 });
 
 for (const status of [429, 503]) {
@@ -1473,7 +1556,10 @@ test("during a fit, the curve before it still comes from its start, and the file
     page.getByRole("textbox", { name: "Eg", exact: true }),
   ).toHaveValue("0,08");
 
-  const lines = (await inFormat(page, "Text")).toString("utf8").split("\n");
+  // The curve before the fit is in the full summary.
+  const lines = (await inFormat(page, "Text", "Data to file", true))
+    .toString("utf8")
+    .split("\n");
   expect(lines).toContain(
     "# A fit is running, at iteration 2: no fitted curve yet",
   );

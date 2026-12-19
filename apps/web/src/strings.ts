@@ -1466,6 +1466,12 @@ export const STRINGS = {
       interpolated: (quantity: string) => `Interpolated ${quantity}`,
       preFit: (quantity: string) => `Pre-fit ${quantity}`,
       fit: (quantity: string) => `Fit ${quantity}`,
+      model: (quantity: string) =>
+        `Model ${quantity}, current values, not fitted`,
+      fromMeasurements: (quantity: string, interpolated: boolean) =>
+        interpolated
+          ? `Calculated from the interpolated measurements: ${quantity}`
+          : `Calculated from the measurements: ${quantity}`,
     },
     // As the desktop names them, in SI units.
     quantities: {
@@ -1497,6 +1503,10 @@ export const STRINGS = {
         "Carrier concentration of band 1, holes negative [1/cm^3]",
       carrier_concentration_band_2_per_cm3:
         "Carrier concentration of band 2, holes negative [1/cm^3]",
+      power_factor_w_per_m_k2: "Power factor S^2/rho [W/(m*K^2)]",
+      hall_mobility_cm2_per_v_s: "Hall mobility |R_H|/rho [cm^2/(V*s)]",
+      weighted_mobility_snyder_cm2_per_v_s:
+        "Weighted mobility, Snyder et al. 2020 eq. 1, one band, acoustic phonons [cm^2/(V*s)]",
     },
     // Curves of an energy, which the API gives in K, in the unit the screen shows them in.
     energyCurves: {
@@ -1616,6 +1626,12 @@ export const STRINGS = {
     parametersDialogText:
       "Every file starts with lines on the fit and its known issues. Values are as the screen shows them, with a decimal point.",
     format: "Format",
+    full: "Full summary",
+    fullHint: {
+      data: "Always: how the fit ended, its cautions, the parameters, the measured data and the model curve. Full summary adds versions, inputs, bounds, start values, diagnostics and every graph against T.",
+      parameters:
+        "Always: the model, how the fit ended, RMSE, cautions and the parameters. Full summary adds versions, inputs, bounds, start values and diagnostics.",
+    },
     download: "Download",
     close: "Close",
     formats: {
@@ -1629,7 +1645,7 @@ export const STRINGS = {
       },
       zip: {
         label: "ZIP, a file each",
-        text: "Plain tables of the data, curves, parameters and additional graphs, and the session file, which holds the full text of each data file. The app loads the data and curves again.",
+        text: "Always the full summary: plain tables of the data, curves, parameters and every graph, Pisarenko and Jonker too, and the session file, which holds the full text of each data file. The app loads the data and curves again.",
       },
     },
     csvFile: "seeband-data.csv",
@@ -1658,6 +1674,9 @@ export const STRINGS = {
       graph: (kind: string) => `graphs/${kind}.txt`,
       missing: (file: string) =>
         `Not in this ZIP: ${file}, as its curve could not be asked for`,
+      drawn: (tab: string) => `graphs/${tab}.csv`,
+      notDrawn: (file: string) =>
+        `Not in this ZIP: ${file}, as its chart has nothing to draw for this model, fit mode or data`,
     },
   },
   report: {

@@ -114,7 +114,7 @@ function inputLines(state: RunState, mode: FitModeDescription): string[] {
   });
 }
 
-function interpolationLines(
+export function interpolationLines(
   state: RunState,
   mode: FitModeDescription,
 ): string[] {
@@ -246,7 +246,7 @@ function boundLines(state: RunState, mode: FitModeDescription): string[] {
   ];
 }
 
-function rmseLines(
+export function rmseLines(
   rmse: CalcResponse["rmse"] | "failed" | null,
   fitted: boolean,
 ): string[] {

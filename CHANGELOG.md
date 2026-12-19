@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Exports are short by default. "Data to file" (Text, CSV) holds the
+  parameters as `#` lines and, for each quantity, the measured points and the
+  fitted curve only, under a short header (model, mode, scattering, range, how
+  the fit ended, RMSE and every caution). A "Full summary" switch in both
+  export dialogs, with a hover text that says what each setting holds, gives
+  today's full files, which now also carry every other curve against T (μ, S
+  by band, σ, κ_e, κ_bip, L, n by band, power factor, mobilities) and the
+  points made from the measurements. The ZIP is always full and now also holds
+  the power factor, mobility, Pisarenko and Jonker charts as drawn.
+
 - Model fit: the folded Data bar shows the sample's name, read from the data
   file name without its extension, after "Data". Separate S, ρ and R_H files
   give the part their names share before the quantity word, as BCSO858_S.csv and

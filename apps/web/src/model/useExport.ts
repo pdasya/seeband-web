@@ -1,7 +1,12 @@
 import { useState } from "react";
 import { limitedRanges } from "@/model/interpolatedRanges";
 
-import { apiClient, type CalcRequest, type CalcResponse } from "@/api/client";
+import {
+  apiClient,
+  type CalcRequest,
+  type CalcResponse,
+  type DopingSweepResponse,
+} from "@/api/client";
 import { ApiError } from "@/api/errors";
 import { APP_VERSION, withCommit } from "@/lib/version";
 import { useModels } from "@/api/queries";
@@ -9,22 +14,42 @@ import { strToU8, zipSync } from "fflate";
 
 import {
   CHART_ONLY_KINDS,
+  chartTabView,
   DERIVED_KINDS_ASKED,
   ENERGY_IN_K,
+  kindTakesScattering,
+  SWEEP_TABS,
+  type DerivedKind,
 } from "@/model/chartTabs";
+import { chartCsv, hasNumbers } from "@/model/chartData";
 import {
   csvFile,
   dataFile,
+  derivedColumns,
+  derivedRows,
   exportHeader,
+  exportShortHeader,
   graphFile,
   modeLabel,
   parametersCsv,
   parametersFile,
+  shortCsvFile,
+  shortDataFile,
   zipEntries,
+  type ParametersOfFile,
 } from "@/model/exportFiles";
-import { calcRequest, derivedRequest } from "@/model/liveCurves";
+import {
+  calcRequest,
+  derivedRequest,
+  dopingSweepRequest,
+} from "@/model/liveCurves";
 import { retriesByItself } from "@/model/latestOnly";
-import { recordedHolds, runLines } from "@/model/runRecord";
+import {
+  interpolationLines,
+  recordedHolds,
+  rmseLines,
+  runLines,
+} from "@/model/runRecord";
 import { fitRequest } from "@/model/fitRequest";
 import { sessionFile } from "@/session/sessionFile";
 import { hasFittedValues, resultIssues } from "@/model/resultSummary";
@@ -32,21 +57,34 @@ import { defaultHeld, fitModeOf } from "@/model/selection";
 import {
   loadedAs,
   QUANTITIES,
+  type ChartTab,
   useSessionStore,
   type SessionState,
 } from "@/session/store";
 import { STRINGS } from "@/strings";
 
-const { export: text } = STRINGS;
+const { export: text, chart: chartText } = STRINGS;
+
+/** The charts a ZIP saves as drawn: with measured points, or against their own x axis. */
+const DRAWN_TABS: readonly ChartTab[] = [
+  "power_factor",
+  "hall_mobility",
+  "weighted_mobility",
+  ...SWEEP_TABS,
+];
 
 // Long enough for a browser to take the file before its address is freed.
 const RELEASE_AFTER_MS = 60_000;
 
 /** Temporary admission failures can outlive a live curve; an export must still finish or fail. */
-async function exportCalc(request: CalcRequest): Promise<CalcResponse> {
+function exportCalc(request: CalcRequest): Promise<CalcResponse> {
+  return retried(() => apiClient.postCalc(request));
+}
+
+async function retried<T>(ask: () => Promise<T>): Promise<T> {
   for (let attempt = 0; ; attempt += 1) {
     try {
-      return await apiClient.postCalc(request);
+      return await ask();
     } catch (error) {
       if (
         attempt >= 2 ||
@@ -88,6 +126,11 @@ async function serverVersions() {
   } catch {
     return null;
   }
+}
+
+/** Whether interpolated values are those the curves were sent, as the session treats them. */
+function inUse(interpolation: SessionState["interpolation"]): boolean {
+  return interpolation.enabled && !interpolation.loading;
 }
 
 /**
@@ -171,8 +214,20 @@ export function useExport() {
           : (extraIssues.curve?.rmse ?? null),
         hasFittedValues(state.fit),
       ),
+      interpolation: interpolationLines(state, mode),
+      rmse: rmseLines(
+        extraIssues.curve === "failed"
+          ? "failed"
+          : (extraIssues.curve?.rmse ?? null),
+        hasFittedValues(state.fit),
+      ),
     };
-    return { state, mode, header: exportHeader(info) };
+    return {
+      state,
+      mode,
+      header: exportHeader(info),
+      shortHeader: exportShortHeader(info),
+    };
   };
 
   const run = async (work: () => Promise<void>) => {
@@ -212,56 +267,160 @@ export function useExport() {
   };
 
   /**
-   * The curves before and after the fit, and with `withGraphs` each additional kind the mode
-   * offers, with the header that names their flags.
+   * The curves of a file: `short` only that of the values in use, `full` also the curve before the
+   * fit and each other kind the mode offers over T, and `zip` as `full` with the charts saved as
+   * drawn (power factor, mobilities, Pisarenko and Jonker). With the header that names their flags.
    */
-  const everything = async (withGraphs: boolean) => {
+  const everything = async (scope: "short" | "full" | "zip") => {
     const now = snapshot();
     if (now === null) {
       return null;
     }
     const { state, mode } = now;
-    const kinds = withGraphs
-      ? DERIVED_KINDS_ASKED.filter(
-          (kind) =>
-            !CHART_ONLY_KINDS.includes(kind) &&
-            mode.curves.some((curve) => curve.kind === kind && curve.available),
-        )
-      : [];
+    const fitted = hasFittedValues(state.fit);
+    const kinds =
+      scope === "short"
+        ? []
+        : DERIVED_KINDS_ASKED.filter(
+            (kind) =>
+              kindTakesScattering(kind, state.selection.scattering) &&
+              mode.curves.some(
+                (curve) => curve.kind === kind && curve.available,
+              ),
+          );
     // Results also asks for live curves. Keep the export to one slot rather than submitting
     // every graph at once and exceeding the API's per-client calculation admission limit.
-    const preFit = await calc(preFitState(state, mode.id));
-    const fit = hasFittedValues(state.fit) ? await calc(state) : null;
-    const graphs: { kind: string; result: CalcResponse }[] = [];
+    // With no fit, the curve before it is that of the values in use.
+    const preFit =
+      scope === "short" && state.fit.status !== "idle"
+        ? null
+        : await calc(preFitState(state, mode.id));
+    const fit = fitted ? await calc(state) : null;
+    // After a failed fit the values in use are its last iteration's, which neither curve is of,
+    // so they get their own.
+    const inUse: CalcResponse | "failed" | null = fitted
+      ? fit
+      : state.fit.status === "idle"
+        ? preFit
+        : await calc(state).catch(() => "failed" as const);
+    const graphs: { kind: DerivedKind; result: CalcResponse }[] = [];
+    // A chart-only kind is an extra, which the file goes without, and names, if it fails.
+    const failedKinds: DerivedKind[] = [];
     for (const kind of kinds) {
       const request = derivedRequest(state, models?.models, kind);
-      if (request !== null) {
+      if (request === null) continue;
+      if (CHART_ONLY_KINDS.includes(kind)) {
+        const result = await exportCalc(request).catch(() => null);
+        if (result === null) failedKinds.push(kind);
+        else graphs.push({ kind, result });
+      } else {
         graphs.push({ kind, result: await exportCalc(request) });
       }
     }
+    const sweepRequest =
+      scope === "zip"
+        ? dopingSweepRequest(state, models?.models, state.sweepTemperatureK)
+        : null;
+    // Pisarenko and Jonker are extras of the ZIP, which goes without them, and says so, if their
+    // sweep cannot be made.
+    const sweep: DopingSweepResponse | "failed" | null =
+      sweepRequest === null
+        ? null
+        : await retried(() => apiClient.postDopingSweep(sweepRequest)).catch(
+            () => "failed" as const,
+          );
+    // Chart-only kinds go as drawn charts, so a missing one is named among those.
     const missing = kinds.filter(
-      (kind) => !graphs.some((graph) => graph.kind === kind),
+      (kind) =>
+        !CHART_ONLY_KINDS.includes(kind) &&
+        !graphs.some((graph) => graph.kind === kind),
     );
     const made = await context(now, {
       measured: [...(preFit?.known_issues ?? []), ...(fit?.known_issues ?? [])],
       derived: graphs.flatMap(({ result }) => result.known_issues),
-      coreVersions: [preFit, fit, ...graphs.map(({ result }) => result)]
-        .filter((result): result is CalcResponse => result !== null)
+      coreVersions: [
+        preFit,
+        fit,
+        ...graphs.map(({ result }) => result),
+        sweep === "failed" ? null : sweep,
+      ]
+        .filter(
+          (result): result is CalcResponse | DopingSweepResponse =>
+            result !== null,
+        )
         .map((result) => result.core_version),
-      // With no fit, the curve before it is that of the values in use. After a failed fit the
-      // values in use are its last iteration's, which neither curve is of, so they get their own.
-      curve: hasFittedValues(state.fit)
-        ? fit
-        : state.fit.status === "idle"
-          ? preFit
-          : await calc(state).catch(() => "failed" as const),
+      curve: inUse,
     });
-    return { ...made, preFit, fit, graphs, missing };
+    const parameters: ParametersOfFile = {
+      selection: state.selection,
+      saved: state.parameters[mode.id],
+      fit: state.fit,
+      held: recordedHolds(state, mode.id, defaultHeld(mode)),
+    };
+    const current = inUse === "failed" ? null : inUse;
+    // Charts against their own x axis, or with measured points, as their Save as data has them.
+    const drawnTabs = scope === "zip" ? DRAWN_TABS : [];
+    const drawn: Record<string, string> = {};
+    const notDrawn: { tab: string; failed: boolean }[] = [];
+    for (const tab of drawnTabs) {
+      if (
+        (sweep === "failed" && SWEEP_TABS.includes(tab)) ||
+        failedKinds.some((kind) => kind === tab)
+      ) {
+        notDrawn.push({ tab, failed: true });
+        continue;
+      }
+      const view = chartTabView(
+        tab,
+        mode,
+        {
+          data: state.data,
+          interpolation: state.interpolation,
+          energy,
+          fitRange:
+            state.selection.minTemperatureK === null ||
+            state.selection.maxTemperatureK === null
+              ? null
+              : {
+                  minK: state.selection.minTemperatureK,
+                  maxK: state.selection.maxTemperatureK,
+                },
+          scattering: state.selection.scattering,
+          sweepTemperatureK: state.sweepTemperatureK,
+        },
+        current,
+        graphs.find(({ kind }) => kind === tab)?.result ?? null,
+        null,
+        sweep === "failed" ? null : sweep,
+      );
+      if (view.empty === null && hasNumbers(view)) {
+        drawn[tab] = chartCsv(
+          view,
+          view.xAxis?.title ?? chartText.temperatureAxis,
+          made.header,
+        );
+      } else {
+        notDrawn.push({ tab, failed: false });
+      }
+    }
+    return {
+      ...made,
+      preFit,
+      fit,
+      graphs: graphs.filter(({ kind }) => !CHART_ONLY_KINDS.includes(kind)),
+      allGraphs: graphs,
+      missing,
+      notDrawn,
+      drawn,
+      parameters,
+      current: { result: current, fitted },
+    };
   };
 
   const parametersAs = (
     build: typeof parametersFile,
     name: string,
+    full: boolean,
     type?: string,
   ) =>
     run(async () => {
@@ -269,11 +428,13 @@ export function useExport() {
       if (now !== null) {
         // For the RMSE of the values in the file; a file without it still goes.
         const curve = await calc(now.state).catch(() => "failed" as const);
-        const { state, mode, header } = await context(now, { curve });
+        const { state, mode, header, shortHeader } = await context(now, {
+          curve,
+        });
         download(
           name,
           build(
-            header,
+            full ? header : shortHeader,
             mode,
             state.selection,
             state.parameters[mode.id],
@@ -288,32 +449,77 @@ export function useExport() {
   return {
     busy,
     failed,
-    /** Measured data, interpolated values, and the curves before and after the fit. */
-    data: () =>
+    /**
+     * By default the parameters, the measured data and the curve of the values in use; with `full`
+     * also the interpolated values, the curve before the fit and every other curve over T.
+     */
+    data: (full: boolean) =>
       run(async () => {
-        const made = await everything(false);
+        const made = await everything(full ? "full" : "short");
         if (made !== null) {
-          const { header, mode, state, preFit, fit } = made;
-          download(text.dataFile, dataFile(header, mode, state, preFit, fit));
+          const { mode, state } = made;
+          download(
+            text.dataFile,
+            full
+              ? dataFile(
+                  made.header,
+                  mode,
+                  state,
+                  made.preFit,
+                  made.fit,
+                  derivedColumns(
+                    made.allGraphs,
+                    (made.preFit ?? made.current.result)?.measured_points,
+                    energy,
+                    inUse(state.interpolation),
+                  ),
+                )
+              : shortDataFile(
+                  made.shortHeader,
+                  mode,
+                  state,
+                  made.current,
+                  made.parameters,
+                ),
+          );
         }
       }),
     /** The same points, as one table with a row each. */
-    csv: () =>
+    csv: (full: boolean) =>
       run(async () => {
-        const made = await everything(false);
+        const made = await everything(full ? "full" : "short");
         if (made !== null) {
-          const { header, mode, state, preFit, fit } = made;
+          const { mode, state } = made;
           download(
             text.csvFile,
-            csvFile(header, mode, state, preFit, fit),
+            full
+              ? csvFile(
+                  made.header,
+                  mode,
+                  state,
+                  made.preFit,
+                  made.fit,
+                  derivedRows(
+                    made.allGraphs,
+                    (made.preFit ?? made.current.result)?.measured_points,
+                    made.current.fitted,
+                  ),
+                )
+              : shortCsvFile(
+                  made.shortHeader,
+                  mode,
+                  state,
+                  made.current,
+                  made.parameters,
+                ),
             "text/csv;charset=utf-8",
           );
         }
       }),
-    /** A file for each part, in one ZIP, with the additional graphs. */
+    /** A file for each part, in one ZIP, with every graph: always the full summary. */
     zip: () =>
       run(async () => {
-        const made = await everything(true);
+        const made = await everything("zip");
         if (made !== null) {
           const { header, mode, state, preFit, fit, graphs, missing } = made;
           // The session is an extra of the ZIP, which goes without it if it cannot be made.
@@ -335,6 +541,7 @@ export function useExport() {
             graphs,
             energy,
             missing,
+            { files: made.drawn, absent: made.notDrawn },
           );
           download(
             text.zipFile,
@@ -350,13 +557,15 @@ export function useExport() {
           );
         }
       }),
-    /** The values in use, with how each was found, as text. */
-    parameters: () => parametersAs(parametersFile, text.parametersFile),
+    /** The values in use, with how each was found, as text: `full` with the whole header. */
+    parameters: (full: boolean) =>
+      parametersAs(parametersFile, text.parametersFile, full),
     /** The same, as a CSV. */
-    parametersCsv: () =>
+    parametersCsv: (full: boolean) =>
       parametersAs(
         parametersCsv,
         text.parametersCsvFile,
+        full,
         "text/csv;charset=utf-8",
       ),
     /** The session, to load back later: data, settings and the last fit, kept by the user only. */
