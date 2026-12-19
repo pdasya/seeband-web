@@ -1,8 +1,11 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { loadPlotly } from "@/charts/loadPlotly";
 import {
+  chartFileName,
+  fitToWidth,
+  plotlyPlainText,
   TransportChart,
   type TransportChartProps,
 } from "@/charts/TransportChart";
@@ -133,4 +136,39 @@ test("leaving before Plotly has loaded draws nothing", async () => {
   await new Promise((resolve) => setTimeout(resolve, 20));
 
   expect(react).not.toHaveBeenCalled();
+});
+
+describe("chartFileName", () => {
+  test("puts the sample first, in plain letters", () => {
+    expect(chartFileName("Seebeck S(T)", "png", "BCSO_858")).toBe(
+      "seeband-bcso-858-seebeck-s-t.png",
+    );
+  });
+
+  test("leaves the sample out when there is none", () => {
+    expect(chartFileName("Seebeck S(T)", "png")).toBe(
+      "seeband-seebeck-s-t.png",
+    );
+  });
+
+  test("keeps a long sample name short", () => {
+    const name = chartFileName("Seebeck S(T)", "png", "x".repeat(200));
+    expect(name).toBe(`seeband-${"x".repeat(60)}-seebeck-s-t.png`);
+  });
+});
+
+describe("fitToWidth", () => {
+  const measure = (text: string) => text.length * 10;
+
+  test("keeps text that fits whole", () => {
+    expect(fitToWidth("BCSO_858", 80, measure)).toBe("BCSO_858");
+  });
+
+  test("cuts text that does not fit, with an ellipsis", () => {
+    expect(fitToWidth("Fe2V0.95Al1.05_annealed", 60, measure)).toBe("Fe2V0…");
+  });
+});
+
+test("plotlyPlainText keeps a file name from reading as markup", () => {
+  expect(plotlyPlainText("a<b>&amp;")).toBe("a&lt;b&gt;&amp;amp;");
 });

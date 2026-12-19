@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Model fit: the folded Data bar shows the sample's name, read from the data
+  file name without its extension, after "Data". Separate S, ρ and R_H files
+  give the part their names share before the quantity word, as BCSO858_S.csv and
+  BCSO858_rho.csv give BCSO858; files of different samples show each name, so
+  two samples never pass as one. The name takes only room the bar has free, is
+  cut with "…", and the full file names show on hover. A saved chart picture
+  shows the name above its legend, and its file name starts with it.
+
 - Model fit: the hint icon of every parameter now gives a short text, its name,
   other names and unit, for example "Acoustic-phonon conductivity coefficient;
   also known as the transport coefficient σ_E0; in S/m". It covers all models

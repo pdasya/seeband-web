@@ -88,6 +88,7 @@ import { QUANTITIES, useSessionStore, type ChartTab } from "@/session/store";
 import { PageHeading, Panel } from "@/shell/layout";
 import { StatusBadge } from "@/shell/StatusBadge";
 import { TemperatureInformation } from "@/model/TemperatureInformation";
+import { sampleName } from "@/data/sampleName";
 import { STRINGS } from "@/strings";
 import { plainSubscripts, Subscripted } from "@/lib/subscripts";
 
@@ -223,6 +224,7 @@ function MoreGraph({
   onExportDrawn: Exporter["drawn"];
 }) {
   const data = useSessionStore((state) => state.data);
+  const sample = sampleName(data)?.name ?? null;
   const interpolation = useSessionStore((state) => state.interpolation);
   const parameters = useSessionStore((state) => state.parameters);
   const fit = useSessionStore((state) => state.fit);
@@ -376,7 +378,11 @@ function MoreGraph({
             />
           )}
           {view.empty === null && (
-            <SaveImageButton plotRef={plotRef} name={chartText.tabs[tab]} />
+            <SaveImageButton
+              plotRef={plotRef}
+              name={chartText.tabs[tab]}
+              sample={sample}
+            />
           )}
           <Tooltip>
             <TooltipTrigger asChild>

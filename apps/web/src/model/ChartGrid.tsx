@@ -35,6 +35,7 @@ import { retriesByItself } from "@/model/latestOnly";
 import { fitModeOf } from "@/model/selection";
 import type { LiveCalc, LiveCurves } from "@/model/useLiveCurves";
 import { useSessionStore, type ChartTab } from "@/session/store";
+import { sampleName } from "@/data/sampleName";
 import { STRINGS } from "@/strings";
 import { Subscripted } from "@/lib/subscripts";
 
@@ -153,6 +154,7 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
   const plotRef = useRef<HTMLDivElement>(null);
   const setPanel = useSessionStore((state) => state.setChartPanel);
   const data = useSessionStore((state) => state.data);
+  const sample = sampleName(data)?.name ?? null;
   const interpolation = useSessionStore((state) => state.interpolation);
   const parameters = useSessionStore((state) => state.parameters);
   const selection = useSessionStore((state) => state.selection);
@@ -369,7 +371,11 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
             />
           )}
           {view.empty === null && (
-            <SaveImageButton plotRef={plotRef} name={text.tabs[tab]} />
+            <SaveImageButton
+              plotRef={plotRef}
+              name={text.tabs[tab]}
+              sample={sample}
+            />
           )}
         </div>
       </div>
