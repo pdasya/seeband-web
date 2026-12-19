@@ -314,7 +314,10 @@ def fit_in_two_steps(
                 request,
                 start=tried,
                 held=frozenset(request.held | set(band)),
-                bounds={n: b for n, b in request.bounds.items() if n not in band},
+                # The band parameters keep the request's bounds although held: without them the
+                # held S-step values are checked against the mode's default bounds, and a fit
+                # whose S step went past those (with wider bounds the user set) failed.
+                bounds=dict(request.bounds),
                 budget_s=max(left(reserve + refit_s) / (len(candidates) - i), 1e-3),
                 band_parameters_from="joint",
             ),

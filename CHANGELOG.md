@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Two-step fits (S + ρ, S + ρ + R_H on the engine): bounds you widen on a band
+  parameter now hold in the second step too. That step holds the S-step values
+  and checked them against the default bounds, so an SPB fit with the Fermi
+  level bound widened past ±3000 K (a metal-like degenerate band) failed with
+  "The start values do not fit the bounds" whenever S put E_F past 3000 K. With
+  default bounds nothing changes.
+
 - Model fit: the hint icon of every parameter now gives a short text, its name,
   other names and unit, for example "Acoustic-phonon conductivity coefficient;
   also known as the transport coefficient σ_E0; in S/m". It covers all models
