@@ -254,23 +254,28 @@ With version 4.23.0, the registry's components import `cn` from the npm package 
 
 ## Exports
 
-"Data to file" and "Parameters to file", on the Result panel of the fit screen and on the results page, open a dialog with a choice of format. Each additional graph of the results page has a download of its own. Every file starts with `#` lines that say what it is of:
+"Data to file" and "Parameters to file", on the Result panel of the fit screen and on the results page, open a dialog with a choice of format and a "Full summary" switch, off by default, whose hover text says what each setting holds. Each additional graph of the results page has a download of its own.
 
-- the app's version and the API's;
-- the date;
+By default (switch off) a file is short. Its `#` lines say:
+
+- the app's version and the API's, and the date;
 - whether the data are a demo;
-- the model, fit mode, scattering, fit range and band degeneracies;
-- how the fit ended;
+- the model, fit mode, scattering and fit range;
+- how the fit ended, and the RMSE of each quantity;
 - each known issue that applies, with its severity and id.
 
-| Export             | Format           | Holds                                                                                                                                                                                               |
-| ------------------ | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Data to file       | Text             | `seeband-data.txt`, as the desktop's: for each quantity, pairs of temperature and value columns, for the measured data, the interpolated values in use, the curve before the fit and the fitted one |
-|                    | CSV, one table   | `seeband-data.csv`: the same points, a row each, as `quantity,curve,temperature_k,value,unit`                                                                                                       |
-|                    | ZIP, a file each | `seeband-export.zip`: `metadata.txt`, `parameters.txt`, `data/<quantity>.txt`, `curves/pre-fit.txt`, `curves/fit.txt` and `graphs/<kind>.txt`, each a plain table                                   |
-| Parameters to file | Text             | `seeband-parameters.txt`: each parameter as the screen shows it, with its meaning, unit and status (`fitted`, `fixed`, `fitted, at bound`, or `not fitted yet` with no fit), and N1, N2             |
-|                    | CSV, one table   | `seeband-parameters.csv`: the same, a row each, with N1 and N2 as rows of their own                                                                                                                 |
-| Each graph         | Text             | `seeband-<graph>.txt`: its curves on one temperature grid, with the flags of those curves                                                                                                           |
+The data files then hold the parameters as `#` lines, so that a program still reads the table below them, and for each quantity only the measured points and the curve of the values in use: the fitted curve, or with no fit the model's (`Model …, values in use`, curve `model` in the CSV).
+
+With "Full summary" on, a file also has the core versions, the inputs and how they were read, interpolation, start values, bounds, held values and the fit's diagnostics, and the data files hold the interpolated values in use, the curve before the fit and every other curve against T that the mode offers (μ, S by band, σ, κ_e and κ_bip, L, n by band, power factor, mobilities), each with its own temperature column, plus the points made from the measurements alone (σ, S²/ρ, |R_H|/ρ, Snyder's μ_w). A ZIP is always full.
+
+| Export             | Format           | Holds                                                                                                                                                                                                                                                                                                                                            |
+| ------------------ | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Data to file       | Text             | `seeband-data.txt`: for each quantity, pairs of temperature and value columns; by default the measured data and the fitted curve, with the full summary also as the desktop's (interpolated values, the curve before the fit) and every other curve against T                                                                                    |
+|                    | CSV, one table   | `seeband-data.csv`: the same points, a row each, as `quantity,curve,temperature_k,value,unit`; another curve is named as the API names it, with its unit in the name                                                                                                                                                                             |
+|                    | ZIP, a file each | `seeband-export.zip`: `metadata.txt`, `parameters.txt`, `data/<quantity>.txt`, `curves/pre-fit.txt`, `curves/fit.txt`, `graphs/<kind>.txt`, and as drawn `graphs/power_factor.csv`, `graphs/hall_mobility.csv`, `graphs/weighted_mobility.csv`, `graphs/pisarenko.csv` and `graphs/jonker.csv`; `metadata.txt` names any that is missing and why |
+| Parameters to file | Text             | `seeband-parameters.txt`: each parameter as the screen shows it, with its meaning, unit and status (`fitted`, `fixed`, `fitted, at bound`, or `not fitted yet` with no fit), and N1, N2                                                                                                                                                          |
+|                    | CSV, one table   | `seeband-parameters.csv`: the same, a row each, with N1 and N2 as rows of their own                                                                                                                                                                                                                                                              |
+| Each graph         | Text             | `seeband-<graph>.txt`: its curves on one temperature grid, with the flags of those curves                                                                                                                                                                                                                                                        |
 
 The server calculates the curves before and after the fit when a file is made. The curve before the fit uses the values the fit started from, which the session keeps, as the fit replaces those on screen.
 

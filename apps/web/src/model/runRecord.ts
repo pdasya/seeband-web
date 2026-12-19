@@ -246,7 +246,7 @@ function boundLines(state: RunState, mode: FitModeDescription): string[] {
   ];
 }
 
-function rmseLines(
+export function rmseLines(
   rmse: CalcResponse["rmse"] | "failed" | null,
   fitted: boolean,
 ): string[] {

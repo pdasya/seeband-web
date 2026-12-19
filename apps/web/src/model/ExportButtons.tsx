@@ -12,6 +12,12 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Switch } from "@/components/ui/switch";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import type { useExport } from "@/model/useExport";
 import { STRINGS } from "@/strings";
 
@@ -21,24 +27,35 @@ interface Format {
   id: string;
   label: string;
   text: string;
-  download: () => Promise<void>;
+  /** `full` with the full summary, else the short file. */
+  download: (full: boolean) => Promise<void>;
+  /** A format that always holds everything, such as the ZIP, which the switch does not change. */
+  alwaysFull?: boolean;
 }
 
-/** A button that opens a choice of formats, the first chosen, and downloads in the one picked. */
+/**
+ * A button that opens a choice of formats, the first chosen, and downloads in the one picked: the
+ * short file, unless the user turns on the full summary, whose hint says what each holds.
+ */
 function FormatDialog({
   title,
   description,
   formats,
+  fullHint,
   busy,
 }: {
   title: string;
   description: string;
   formats: readonly [Format, ...Format[]];
+  fullHint: string;
   busy: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [chosen, setChosen] = useState(formats[0].id);
+  const [full, setFull] = useState(false);
   const id = useId();
+  const format = formats.find(({ id: format }) => format === chosen);
+  const forced = format?.alwaysFull === true;
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
@@ -77,14 +94,37 @@ function FormatDialog({
             </div>
           ))}
         </RadioGroup>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <div className="flex w-fit items-center gap-2">
+              <Switch
+                id={`${id}-full`}
+                checked={forced || full}
+                disabled={forced}
+                onCheckedChange={setFull}
+                aria-describedby={`${id}-full-hint`}
+              />
+              <label
+                htmlFor={`${id}-full`}
+                className={`text-sm${forced ? " text-muted-foreground" : ""}`}
+              >
+                {text.full}
+              </label>
+              <span id={`${id}-full-hint`} className="sr-only">
+                {fullHint}
+              </span>
+            </div>
+          </TooltipTrigger>
+          <TooltipContent side="right" className="max-w-xs">
+            {fullHint}
+          </TooltipContent>
+        </Tooltip>
         <DialogFooter>
           <Button
             disabled={busy}
             onClick={() => {
               setOpen(false);
-              void formats
-                .find(({ id: format }) => format === chosen)
-                ?.download();
+              void format?.download(forced || full);
             }}
           >
             <DownloadIcon aria-hidden="true" />
@@ -112,8 +152,14 @@ export function ExportButtons({
         formats={[
           { id: "text", ...text.formats.data, download: exporter.data },
           { id: "csv", ...text.formats.csv, download: exporter.csv },
-          { id: "zip", ...text.formats.zip, download: exporter.zip },
+          {
+            id: "zip",
+            ...text.formats.zip,
+            download: exporter.zip,
+            alwaysFull: true,
+          },
         ]}
+        fullHint={text.fullHint.data}
       />
       <FormatDialog
         title={text.parameters}
@@ -131,6 +177,7 @@ export function ExportButtons({
             download: exporter.parametersCsv,
           },
         ]}
+        fullHint={text.fullHint.parameters}
       />
       <Button
         variant="outline"

@@ -1464,6 +1464,7 @@ export const STRINGS = {
       interpolated: (quantity: string) => `Interpolated ${quantity}`,
       preFit: (quantity: string) => `Pre-fit ${quantity}`,
       fit: (quantity: string) => `Fit ${quantity}`,
+      model: (quantity: string) => `Model ${quantity}, values in use`,
     },
     // As the desktop names them, in SI units.
     quantities: {
@@ -1495,6 +1496,10 @@ export const STRINGS = {
         "Carrier concentration of band 1, holes negative [1/cm^3]",
       carrier_concentration_band_2_per_cm3:
         "Carrier concentration of band 2, holes negative [1/cm^3]",
+      power_factor_w_per_m_k2: "Power factor S^2/rho [W/(m*K^2)]",
+      hall_mobility_cm2_per_v_s: "Hall mobility |R_H|/rho [cm^2/(V*s)]",
+      weighted_mobility_snyder_cm2_per_v_s:
+        "Weighted mobility, Snyder et al. 2020 [cm^2/(V*s)]",
     },
     // Curves of an energy, which the API gives in K, in the unit the screen shows them in.
     energyCurves: {
@@ -1614,6 +1619,12 @@ export const STRINGS = {
     parametersDialogText:
       "Every file starts with lines on the fit and its known issues. Values are as the screen shows them, with a decimal point.",
     format: "Format",
+    full: "Full summary",
+    fullHint: {
+      data: "Off: the parameters, the measured data and the fitted curve. On: also the versions, inputs, bounds, start values and diagnostics, the interpolated and pre-fit curves, and every graph against T. A ZIP always holds everything, Pisarenko and Jonker too.",
+      parameters:
+        "Off: the model, the fit's end, RMSE, cautions and the parameters. On: also the versions, inputs, bounds, start values and diagnostics.",
+    },
     download: "Download",
     close: "Close",
     formats: {
@@ -1656,6 +1667,9 @@ export const STRINGS = {
       graph: (kind: string) => `graphs/${kind}.txt`,
       missing: (file: string) =>
         `Not in this ZIP: ${file}, as its curve could not be asked for`,
+      drawn: (tab: string) => `graphs/${tab}.csv`,
+      notDrawn: (file: string) =>
+        `Not in this ZIP: ${file}, as its chart has nothing to draw for this model, fit mode or data`,
     },
   },
   report: {

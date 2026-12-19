@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Exports are short by default. "Data to file" (Text, CSV) holds the
+  parameters as `#` lines and, for each quantity, the measured points and the
+  fitted curve only, under a short header (model, mode, scattering, range, how
+  the fit ended, RMSE and every caution). A "Full summary" switch in both
+  export dialogs, with a hover text that says what each setting holds, gives
+  today's full files, which now also carry every other curve against T (μ, S
+  by band, σ, κ_e, κ_bip, L, n by band, power factor, mobilities) and the
+  points made from the measurements. The ZIP is always full and now also holds
+  the power factor, mobility, Pisarenko and Jonker charts as drawn.
+
 - Model fit: the hint icon of every parameter now gives a short text, its name,
   other names and unit, for example "Acoustic-phonon conductivity coefficient;
   also known as the transport coefficient σ_E0; in S/m". It covers all models

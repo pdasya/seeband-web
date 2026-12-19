@@ -10,11 +10,16 @@ import {
   csvField,
   csvFile,
   dataFile,
+  derivedColumns,
+  derivedRows,
   exportHeader,
+  exportShortHeader,
   graphFile,
   numberText,
   parametersCsv,
   parametersFile,
+  shortCsvFile,
+  shortDataFile,
   table,
   zipEntries,
   type ExportContext,
@@ -934,4 +939,191 @@ test("mixed parameter exports use the same active controls as the screen", () =>
     expect(s.split("\n").some((line) => line.startsWith(`${name},`))).toBe(
       false,
     );
+});
+
+describe("the short files, by default", () => {
+  const session: Pick<SessionState, "data"> = {
+    data: {
+      seebeck: {
+        measurement: {
+          temperature_k: [100, 150],
+          values: [1e-4, 1.5e-4],
+          points: 2,
+          min_temperature_k: 100,
+          max_temperature_k: 150,
+          loaded_as: "seebeck",
+        },
+        source: { kind: "file", name: "s.txt" },
+        extrapolated: false,
+        text: "",
+      },
+    },
+  };
+  const parameters = {
+    selection: SELECTION,
+    saved: undefined,
+    fit: DONE,
+    held: [],
+  };
+
+  test("the short header keeps the fit's end, its RMSE and every issue, and no run record", () => {
+    const header = exportShortHeader({
+      ...CONTEXT,
+      serverCoreVersion: "0.4.2",
+      run: ["Bounds: everything"],
+      rmse: ["RMSE S of the fitted curve: 2 %"],
+      issues: [
+        {
+          id: "x",
+          severity: "warning",
+          text: "Something is off",
+          quantities: [],
+          place: "fit",
+        } as unknown as ExportContext["issues"][number],
+      ],
+    });
+    expect(header).toContain("Model DPB, fit mode S + ρ");
+    expect(header).toContain("Fit converged, 2 iterations");
+    expect(header).toContain("RMSE S of the fitted curve: 2 %");
+    expect(header.some((line) => line.includes("Something is off"))).toBe(true);
+    expect(header.some((line) => line.includes("Bounds"))).toBe(false);
+    expect(header.some((line) => line.includes("core"))).toBe(false);
+  });
+
+  test("text: the parameters as comments, then measured and fitted columns only", () => {
+    const file = shortDataFile(
+      ["head"],
+      modeOf("dpb_s_rho"),
+      session,
+      {
+        result: curves({ seebeck_v_per_k: [5, 6], resistivity_ohm_m: [7, 8] }),
+        fitted: true,
+      },
+      parameters,
+    );
+    const lines = file.split("\n").slice(0, -1);
+    const comments = lines.filter((line) => line.startsWith("#"));
+    const rest = lines.filter((line) => !line.startsWith("#"));
+    expect(comments[0]).toBe("# head");
+    expect(comments).toContain("# Parameter\tValue\tStatus");
+    expect(comments.some((line) => line.startsWith("# N1, N2"))).toBe(true);
+    expect(rest[0]?.split("\t")).toEqual([
+      "Temperature [K]",
+      "Experimental Seebeck coefficient [V/K]",
+      "Temperature [K]",
+      "Fit Seebeck coefficient [V/K]",
+      "Temperature [K]",
+      "Fit electrical resistivity [Ohm*m]",
+    ]);
+    expect(rest.slice(1)).toEqual([
+      "100\t0.0001\t100\t5\t100\t7",
+      "150\t0.00015\t200\t6\t200\t8",
+    ]);
+    expect(file).not.toMatch(/Pre-fit|Interpolated/);
+  });
+
+  test("with no fit, the curve is the model's of the values in use", () => {
+    const file = shortDataFile(
+      [],
+      modeOf("dpb_s"),
+      session,
+      { result: curves({ seebeck_v_per_k: [5, 6] }), fitted: false },
+      { ...parameters, fit: { status: "idle" } as FitState },
+    );
+    expect(file).toContain("Model Seebeck coefficient [V/K], values in use");
+    expect(file).not.toContain("Fit Seebeck");
+  });
+
+  test("CSV: experimental and fit rows only, below the parameters", () => {
+    const lines = shortCsvFile(
+      ["head"],
+      modeOf("dpb_s"),
+      session,
+      { result: curves({ seebeck_v_per_k: [5, 6] }), fitted: true },
+      parameters,
+    )
+      .split("\n")
+      .slice(0, -1)
+      .filter((line) => !line.startsWith("#"));
+    expect(lines).toEqual([
+      "quantity,curve,temperature_k,value,unit",
+      "seebeck,experimental,100,0.0001,V/K",
+      "seebeck,experimental,150,0.00015,V/K",
+      "seebeck,fit,100,5,V/K",
+      "seebeck,fit,200,6,V/K",
+    ]);
+  });
+});
+
+describe("the full summary's other curves", () => {
+  const graphs = [
+    {
+      kind: "power_factor",
+      result: curves({ power_factor_w_per_m_k2: [1e-3, 2e-3] }),
+    },
+    {
+      kind: "chemical_potential",
+      result: curves({ chemical_potential_k: [10, 20] }),
+    },
+  ];
+  const points = {
+    power_factor_w_per_m_k2: { temperature_k: [150], values: [1.5e-3] },
+  };
+
+  test("as columns, each graph on its own temperatures, energies in the screen's unit", () => {
+    const columns = derivedColumns(graphs, points, {
+      unit: "eV",
+      per_kelvin: 0.5,
+    });
+    expect(columns.map(({ legend }) => legend)).toEqual([
+      "Temperature [K]",
+      "Power factor S^2/rho [W/(m*K^2)]",
+      "Temperature [K]",
+      "Chemical potential [eV]",
+      "Temperature [K]",
+      "Experimental Power factor S^2/rho [W/(m*K^2)]",
+    ]);
+    expect(columns[3]?.values).toEqual([5, 10]);
+  });
+
+  test("as CSV rows, named as the API names them", () => {
+    expect(derivedRows(graphs, points, true)).toEqual([
+      "power_factor_w_per_m_k2,fit,100,0.001,",
+      "power_factor_w_per_m_k2,fit,200,0.002,",
+      "chemical_potential_k,fit,100,10,",
+      "chemical_potential_k,fit,200,20,",
+      "power_factor_w_per_m_k2,experimental,150,0.0015,",
+    ]);
+  });
+
+  test("a ZIP holds the charts saved as drawn, and names those with nothing to draw", () => {
+    const entries = zipEntries(
+      ["head"],
+      modeOf("dpb_s"),
+      {
+        data: {},
+        interpolation: {
+          enabled: false,
+          loading: false,
+          values: {},
+          failed: [],
+          failure: null,
+        },
+      },
+      null,
+      null,
+      "parameters",
+      [],
+      { unit: "K", per_kelvin: 1 },
+      [],
+      {
+        files: { pisarenko: "x,y\n" },
+        absent: [{ tab: "jonker", failed: false }],
+      },
+    );
+    expect(entries["graphs/pisarenko.csv"]).toBe("x,y\n");
+    expect(entries["metadata.txt"]).toContain(
+      "Not in this ZIP: graphs/jonker.csv",
+    );
+  });
 });
