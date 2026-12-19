@@ -18,10 +18,13 @@ their value in both steps, and a held crossover sets the others of its group.
 
 Where the mode fits R_H and Hall data are loaded, the S step fits S and R_H (project owner,
 2026-12-15: masses and gaps come from S and R_H, never from ρ), with band 1's mass free as well,
-since it sets R_H and not S; the second step refits that mass from there. With S alone, a heavy
-band can run to its mass-ratio bound while S still improves; R_H counts the carriers and rules
-such a band out. A band parameter the S step leaves on a bound is reported not determined, and the
-fit with it: the data do not bracket it within the bounds.
+since at a fitted E_F it scales R_H and leaves S unchanged; the second step refits that mass from
+there. With S alone, a heavy band can run to its mass-ratio bound while S still improves; R_H,
+which weighs each band by its conductivity squared and so sees the carrier densities, makes such
+a band less likely. The equal-weights assumption of the S step then holds for R_H as well, which
+weighs it more heavily than S does. Explicit DPB at a fixed net density has no E_F: band 1's mass
+then sets S, so it is a band parameter. A band parameter the S step leaves on a bound is reported
+not determined, and the fit with it: the data do not bracket it within the bounds.
 
 Where S cannot tell band solutions apart, the S step's alternatives (its other minima within the
 engine's Δχ² window), the second step runs from the best and up to `TIE_CANDIDATES` − 1 of them,
@@ -79,9 +82,10 @@ _BAND_PARAMETERS = {
     "skb": ("fermi_energy", "kane_gap_ev"),
     "kpb": ("fermi_energy", "b2.edge_offset_k", "b2.mass_ratio", "kane_gap_ev"),
 }
-# Band 1's mass, by model: it leaves S unchanged and sets the carrier density, so R_H. Where R_H is
+# Band 1's mass, by model: at a fitted E_F it leaves S unchanged and scales R_H. Where R_H is
 # fitted, the S step frees it with the band parameters, so that R_H, not a held start mass, takes
-# part in choosing the bands; the second step refits it from there.
+# part in choosing the bands; the second step refits it from there with every quantity (at a fitted
+# E_F, ρ does not depend on it, its amplitude A does that).
 _HALL_MASS = {
     "spb": "band_mass",
     "dpb": "m1",
@@ -137,6 +141,13 @@ _TIE_CHOSEN = (
 )
 # Said where the S step left band parameters on a bound (`_two_step_result`).
 _AT_BOUND = "Band parameters on a bound, not determined by {}: "
+# Where the bound holds the fit back (`FitDiagnostics.bound_limited`): the data want a value past
+# it.
+_HELD_BACK = "held back by the bound: {}"
+# Where the curves are flat along the parameter at the bound.
+_FLAT = "flat at the bound: {}"
+# Said where a band offset ends on a bound: the band may not be needed at all.
+_OFFSET_AT_BOUND = "A band offset on its bound may mean the band is not needed"
 # Worse statuses first: a two-step fit has the worse of its steps' statuses.
 _STATUS_ORDER = (
     "failed",
@@ -222,12 +233,17 @@ def fit_in_two_steps(
     from seeband_core.engine_fit import PROFILE_BUDGET_S
 
     names = band_parameters(mode_id)
+    mass = _HALL_MASS[mode_id.split("_", 1)[0]]
+    if "fermi_energy" in names and "fermi_energy" not in fitted and mass in fitted:
+        # Explicit DPB at a fixed net density D has no E_F: band 1's mass then sets the Fermi level
+        # and so S, which makes it a band parameter, set in the S step and held after it.
+        names = (*names, mass)
     band = [n for n in names if n in fitted and n not in request.held]
     rest = [n for n in fitted if n not in names and n not in request.held]
     quantities = structure_quantities(mode_id, request)
-    # Where R_H takes part, band 1's mass, which sets R_H and not S, is free in the S step too: a
-    # held start mass would make R_H judge the bands at an arbitrary carrier density.
-    mass = _HALL_MASS[mode_id.split("_", 1)[0]]
+    # Where R_H takes part, band 1's mass, which scales R_H and leaves S unchanged at a fitted E_F,
+    # is free in the S step too: a held start mass would make R_H judge the bands at an arbitrary
+    # carrier density.
     helper = [mass] if "hall" in quantities and mass in rest else []
     if not band or not rest:
         # Nothing for S to set, or nothing for ρ to set: one fit of every quantity is the fit, so
@@ -476,9 +492,8 @@ def _another_band_solution(
 def structure_quantities(mode_id: str, request: FitRequest) -> tuple[Quantity, ...]:
     """The quantities the S step of a two-step fit in `mode_id` fits: S, and R_H where the mode
     fits R_H and the request has it, unless a nested grid runs the fit (`FitRequest.nested_step`).
-    Mass and gap come from S and R_H, never from ρ (project owner, 2026-12-15): R_H counts the
-    carriers, which tells a heavy band that S alone would let run to its bound from one the data
-    rule out."""
+    Mass and gap come from S and R_H, never from ρ (project owner, 2026-12-15): R_H sees the
+    carrier densities, which S alone leaves free along the trade-off of a heavy band."""
     if mode_id.endswith("_rh") and "hall" in request.measurements and not request.nested_step:
         return ("seebeck", "hall")
     return ("seebeck",)
@@ -537,11 +552,17 @@ def _two_step_result(
     # R_H (`hall_mass`) and the fit ends with it on a bound.
     # A nested grid's own fits (`FitRequest.nested_step`) take bounds from its cells: the grid
     # judges where its choice lies.
+    # Band 1's mass freed for R_H counts where either step left it on a bound: the bands were
+    # chosen at the S step's value.
     pinned = (
         []
         if request.nested_step
         else [n for n in band if n in s_result.at_bounds]
-        + [n for n in hall_mass if n in other.at_bounds and n not in band]
+        + [
+            n
+            for n in hall_mass
+            if (n in other.at_bounds or n in s_result.at_bounds) and n not in band
+        ]
     )
     for n in pinned:
         parameter_status[n] = "not_determined"
@@ -550,7 +571,20 @@ def _two_step_result(
         status = "not_determined"
     if pinned:
         by = "S and R_H" if "hall" in quantities else "S"
-        notes = (*notes, _AT_BOUND.format(by) + ", ".join(pinned))
+        limited = set(s_result.diagnostics.bound_limited if s_result.diagnostics else ()) | set(
+            other.diagnostics.bound_limited if other.diagnostics else ()
+        )
+        kinds = [
+            text.format(", ".join(names))
+            for text, names in (
+                (_HELD_BACK, [n for n in pinned if n in limited]),
+                (_FLAT, [n for n in pinned if n not in limited]),
+            )
+            if names
+        ]
+        notes = (*notes, _AT_BOUND.format(by) + "; ".join(kinds))
+        if any("offset" in n for n in pinned):
+            notes = (*notes, _OFFSET_AT_BOUND)
     diagnostics = other.diagnostics
     first = s_result.diagnostics
     if diagnostics is not None:

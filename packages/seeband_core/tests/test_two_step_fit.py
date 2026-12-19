@@ -526,7 +526,10 @@ def test_a_band_parameter_the_s_step_leaves_on_a_bound_is_not_determined():
     assert result.parameter_status["band_offset_k"] == "estimated"
     assert "mass_ratio" in result.at_bounds
     assert "mass_ratio" in result.diagnostics.unidentified
-    assert "Band parameters on a bound, not determined by S: mass_ratio" in result.message
+    assert (
+        "Band parameters on a bound, not determined by S: flat at the bound: mass_ratio"
+        in result.message
+    )
 
 
 def test_band_1_mass_freed_for_r_h_on_a_bound_is_not_determined():
@@ -550,7 +553,7 @@ def test_band_1_mass_freed_for_r_h_on_a_bound_is_not_determined():
     )
     assert result.status == "not_determined"
     assert result.parameter_status["m1"] == "not_determined"
-    assert "not determined by S and R_H: m1" in result.message
+    assert "not determined by S and R_H: flat at the bound: m1" in result.message
 
 
 def test_s_and_r_h_set_the_bands_and_m1_where_rho_disagrees():
@@ -567,3 +570,51 @@ def test_s_and_r_h_set_the_bands_and_m1_where_rho_disagrees():
     for name in (*BAND, "m1"):
         assert s_step is not None
         assert result.parameters[name] == pytest.approx(TRUTH[name], rel=1e-3, abs=1.0), name
+
+
+def test_a_bound_that_holds_the_fit_back_is_said_and_an_offset_may_be_unneeded():
+    from seeband_core import two_step_fit
+
+    def step_fit(step, callback, options):
+        if options.quantities is not None:
+            found = _engine_result(step.start | {"band_offset_k": 35000.0}, 3.0)
+            return dataclasses.replace(
+                found,
+                at_bounds=("band_offset_k",),
+                diagnostics=dataclasses.replace(
+                    found.diagnostics, bound_limited=("band_offset_k",)
+                ),
+            )
+        return _engine_result(step.start, 20.0)
+
+    result = two_step_fit.fit_in_two_steps(
+        _request(), "dpb_s_rho", [*BAND, "A", "B"], step_fit, lambda: None
+    )
+    assert result.parameter_status["band_offset_k"] == "not_determined"
+    assert "held back by the bound: band_offset_k" in result.message
+    assert "the band is not needed" in result.message
+
+
+def test_at_a_fixed_density_band_1_mass_is_a_band_parameter():
+    # Explicit DPB at a fixed net density has no E_F: m1 sets the Fermi level and so S. The S step
+    # fits it with the band parameters, and the second step holds it.
+    from seeband_core import two_step_fit
+
+    steps = []
+
+    def step_fit(step, callback, options):
+        steps.append((options.quantities, step))
+        return _engine_result(step.start, 3.0)
+
+    request = _request(held=frozenset())
+    two_step_fit.fit_in_two_steps(
+        request,
+        "dpb_s_rho",
+        ["mass_ratio", "band_offset_k", "m1", "A", "B"],
+        step_fit,
+        lambda: None,
+    )
+    s_step = steps[0][1]
+    second = next(step for q, step in steps if q is None)
+    assert "m1" not in s_step.held
+    assert "m1" in second.held

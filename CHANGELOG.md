@@ -2,16 +2,19 @@
 
 ## Unreleased
 
-- Fits of S + ρ + R_H in two steps (Refine, SPB, SKB, and any two-step fit
-  outside the nested grids): the first step now fits S and R_H, not S alone,
-  with band 1's mass free, as masses and gaps come from S and R_H and never
-  from ρ. The second step refits that mass with ρ. With Hall data loaded, a
-  heavy band can no longer run to the mass-ratio bound while S still improves.
-  A band parameter the first step leaves on a bound, and band 1's mass freed
-  for R_H when the fit ends on its bound, are now reported not determined, and
-  the fit with them, instead of converged; they stay listed at their bound.
-  S + ρ fits and the nested grids (DPB, TPB, KPB) choose as before. The result
-  note says "from S and R_H" where R_H took part.
+- Fits of S + ρ + R_H in two steps (Refine, SPB, SKB, the quick pre-fit of the
+  start values, and any two-step fit outside the nested grids): the first step
+  now fits S and R_H, not S alone, with band 1's mass free, as masses and gaps
+  come from S and R_H and never from ρ. The second step refits that mass with
+  every quantity. With Hall data loaded, a heavy band is less likely to run to
+  the mass-ratio bound while S still improves. A band parameter the first step
+  leaves on a bound, and band 1's mass freed for R_H when it ends on a bound,
+  are now reported not determined, and the fit with them, instead of converged;
+  they stay listed at their bound, and the note says whether the bound holds
+  the fit back or the curves are flat there. Explicit DPB at a fixed net density
+  takes band 1's mass, which then sets S, as a band parameter. S + ρ fits with
+  E_F and the nested grids (DPB, TPB, KPB) choose as before. The result note
+  says "from S and R_H" where R_H took part.
 
 - Model fit: the folded Data bar shows the sample's name, read from the data
   file name without its extension, after "Data". Separate S, ρ and R_H files
