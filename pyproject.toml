@@ -35,6 +35,10 @@ extend-exclude = [".claude/worktrees"]
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "T20"]
 
+[tool.ruff.lint.per-file-ignores]
+# A command-line tool: it prints its progress.
+"tools/neural_start/**" = ["T20"]
+
 [tool.mypy]
 python_version = "3.13"
 strict = true
@@ -50,7 +54,8 @@ venvPath = "."
 venv = ".venv"
 
 [tool.pytest.ini_options]
-testpaths = ["packages/seeband_core/tests", "apps/api/tests"]
+testpaths = ["packages/seeband_core/tests", "apps/api/tests", "tools/neural_start/tests"]
+pythonpath = ["tools/neural_start"]
 addopts = "--import-mode=importlib"
 markers = [
     "extended: long regression cases, skipped unless -m selects them or they are named",
