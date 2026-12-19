@@ -5,7 +5,8 @@ Steps, each skipped where its output already exists, so a stopped run continues:
 1. generate the training set (seed 1) and the test set (seed 2, other structures);
 2. examples with filling variant a and b;
 3. ladder: the flow on 10k, 30k, 100k, 300k structures (or the sizes given);
-4. at the largest size: mlp, mdn, flow_no_rho and the flow with filling variant b;
+4. at the variant size: mlp, mdn, flow_no_rho and the flow with filling variant b; at the
+   largest size flow_c (structure from S and R_H only, variant C of the strict scheme);
 5. recovery of the structure on the test windows, by group;
 6. fits by the core on a subset of test windows: app path vs net starts vs truth;
 7. report.md.
@@ -21,7 +22,12 @@ from pathlib import Path
 
 import numpy as np
 
-from neural_start.features import Examples, build_examples, split_by_structure
+from neural_start.features import (
+    Examples,
+    build_examples,
+    split_by_structure,
+    structure_examples,
+)
 from neural_start.generate import OFFSET_CLASSES, generate, load
 from neural_start.priors import CONFIGURATIONS, MODES, SCATTERING
 
@@ -76,6 +82,16 @@ def _runs(
                 "budget": budgets.get(variant_size, big_budget),
             }
         )
+    largest = max(sizes)
+    runs.append(
+        {
+            "name": f"flow_c_{largest // 1000}k",
+            "variant": "flow_c",
+            "filling": "a",
+            "size": largest,
+            "budget": budgets.get(largest, big_budget),
+        }
+    )
     return runs
 
 
@@ -189,13 +205,16 @@ def run(
     ex = {v: _examples(train_data, v, out / f"examples_train_{v}.npz") for v in ("a", "b")}
     tex = {v: _examples(test_data, v, out / f"examples_test_{v}.npz") for v in ("a", "b")}
     _say(f"{len(ex['a'].structure)} training windows, {len(tex['a'].structure)} test windows")
+    # flow_c reads its own inputs (no ρ); the points array is shared, not copied.
+    ex["c"] = structure_examples(ex["a"], train_data)
+    tex["c"] = structure_examples(tex["a"], test_data)
 
     variant_size = min(variant_size or max(sizes), max(sizes))
     runs = _runs(sizes, budgets, big_budget, variant_size)
     summaries = {}
     for spec in runs:
         net_dir = out / "nets" / str(spec["name"])
-        e = ex[str(spec["filling"])]
+        e = ex["c" if spec["variant"] == "flow_c" else str(spec["filling"])]
         if not (net_dir / "train.json").exists():
             pool = e.structure < int(spec["size"])
             val = split_by_structure(e.structure, VAL_FRACTION, 0) & pool
@@ -220,13 +239,17 @@ def run(
     noisy = evaluate.noisy_points(tex["a"], test_index)
     recovery = {}
     predictions = {}
+    rho_check: dict[str, bool] = {}
     for spec in runs:
         name = str(spec["name"])
         net, mean, std, _ = load_net(out / "nets" / name)
-        te = tex[str(spec["filling"])]
+        te = tex["c" if spec["variant"] == "flow_c" else str(spec["filling"])]
         samples, probs = evaluate.predict(net, mean, std, te, test_index, noisy)
         recovery[name] = evaluate.metrics(te, test_index, samples, probs)
         predictions[name] = (samples, probs)
+        if spec["variant"] == "flow_c":
+            rho_check[name] = _rho_invariance(net, te, noisy)
+            _say(f"{name}: output with ρ changed is bit for bit the same: {rho_check[name]}")
 
     _say(f"Fits by the core on {fit_windows} test windows ({processes} processes)")
     rng = np.random.default_rng(5)
@@ -239,6 +262,8 @@ def run(
     if variant_size != largest:
         fit_nets[f"flow_a_{variant_size // 1000}k"] = f"flow_a_{variant_size // 1000}k"
     fit_nets["flow_b"] = f"flow_b_{variant_size // 1000}k"
+    # flow_c with the shape not given (the stand frees B where ρ is fitted, as the app does).
+    fit_nets["flow_c"] = f"flow_c_{largest // 1000}k"
     for w, e in zip(windows, pick, strict=True):
         for label, name in fit_nets.items():
             samples, probs = predictions[name]
@@ -274,8 +299,41 @@ def run(
     (out / "fits.json").write_text(json.dumps(fit_results, default=float))
 
     report = _report(out, runs, summaries, recovery, tex["a"], test_data, fit_results, started)
+    if rho_check:
+        report += (
+            "\n## flow_c: no ρ in the output\n\n"
+            + "\n".join(
+                f"- {k}: samples with ρ changed bit for bit the same: {'yes' if v else 'NO'}"
+                for k, v in rho_check.items()
+            )
+            + "\n"
+        )
     (out / "report.md").write_text(report)
     _say(f"Report: {out / 'report.md'}")
+
+
+def _rho_invariance(net, te: Examples, noisy) -> bool:
+    """flow_c on the first 512 noisy test windows, once as they are and once with ρ scaled,
+    tilted and with its mask flipped: encoder output and samples at a fixed seed must be bit for
+    bit equal. On the CPU, where torch runs these layers deterministically."""
+    import torch
+
+    net = net.to("cpu").eval()
+    n = min(512, len(te.structure))
+    glob = torch.from_numpy(te.globals_[:n])
+    cond = torch.from_numpy(te.conditions[:n])
+    plain = noisy[:n].cpu()
+    changed = plain.clone()
+    changed[:, 1, :, 1] = changed[:, 1, :, 1] * 3.0 + 2.0 + changed[:, 1, :, 0]
+    changed[:, 1, :, 2] = 1.0 - changed[:, 1, :, 2]
+    out = []
+    for points in (plain, changed):
+        with torch.no_grad():
+            context = net.encoder(points, glob, cond)
+        torch.manual_seed(11)
+        samples, probs = net.sample(points, glob, cond, 16)
+        out.append((context, samples, probs))
+    return all(torch.equal(a, b) for a, b in zip(out[0], out[1], strict=True))
 
 
 def _run_window_safe(w):

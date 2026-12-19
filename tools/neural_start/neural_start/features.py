@@ -43,6 +43,24 @@ CONDITION_NAMES = (
 )
 GLOBAL_NAMES = ("has_rho", "has_hall", "log_rho_mean", "log_hall_scale", "log_t_min", "log_t_max")
 
+# Variant C (structure from S and R_H only, strict scheme review 19.12): inputs that carry nothing
+# of ρ. The mode is reduced to "Hall or not" (`has_hall`), the scattering law is shown only where
+# the fit mode has one, and the shape parameter (B, or G for dis) can be given as a condition.
+STRUCTURE_GLOBAL_NAMES = ("has_hall", "log_hall_scale", "log_t_min", "log_t_max")
+STRUCTURE_CONDITION_NAMES = (
+    *(f"configuration_{c}" for c in CONFIGURATIONS),
+    *(f"scattering_{s}" for s in SCATTERING),
+    "shape_given",
+    "log_shape_given",
+    "log_n1",
+    "log_n2",
+)
+SHAPE_GIVEN = STRUCTURE_CONDITION_NAMES.index("shape_given")
+LOG_SHAPE_GIVEN = STRUCTURE_CONDITION_NAMES.index("log_shape_given")
+SHAPE_COLUMN = TARGETS.index("log_shape")
+# The value is fed as log10(shape) / 2: B spans 0.1-10 for most laws, up to 1e-4-1e4 for ionized.
+LOG_SHAPE_INPUT_SCALE = 0.5
+
 
 @dataclass
 class Examples:
@@ -173,6 +191,86 @@ def build_examples(d: dict[str, np.ndarray], variant: str = "a") -> Examples:
     )
 
 
+def structure_examples(examples: Examples, d: dict[str, np.ndarray]) -> Examples:
+    """The same windows as net inputs for variant C: nothing of ρ goes in.
+
+    * `points` is shared, not copied (memory: ~10 GB at 1.2M structures); the encoder of `flow_c`
+      drops the ρ channel, and `tests/test_structure_inputs.py` checks that bit for bit;
+    * globals: has Hall, log R*, and the temperature range of the S and R_H points only;
+    * conditions: configuration, the law (zeros where the generated fit mode is S only, which has
+      no law), shape not given (training draws it per batch), valley counts;
+    * targets: the shape and C, D wherever the generated mode has a law; `effective_modes` masked
+      them where ρ was unmeasurable, a ρ threshold, which would leak into what is learned.
+    """
+    row_of = {int(i): r for r, i in enumerate(d["structure_index"].astype(np.int64))}
+    keys = examples.structure
+    rows = np.fromiter((row_of[int(s)] for s in keys), np.int64, keys.size)
+    n = rows.size
+
+    def col(name: str) -> np.ndarray:
+        return d[f"structure_{name}"][rows]
+
+    law_applies = col("mode").astype(int) != MODES.index("dpb_s")
+    scattering = col("scattering").astype(int)
+    law = np.array(SCATTERING)[scattering]
+
+    p = examples.points
+    glob = np.zeros((n, len(STRUCTURE_GLOBAL_NAMES)), dtype=np.float32)
+    # In chunks: temporaries of the whole 1.2M-structure set would take several GB.
+    for lo in range(0, n, 100_000):
+        sl = slice(lo, lo + 100_000)
+        sh = p[sl][:, [0, 2]]  # S and R_H: (n, 2, P, 3)
+        valid = sh[..., 2] > 0
+        log_t = sh[..., 0]
+        glob[sl, 2] = np.where(valid, log_t, np.inf).min(axis=(1, 2))
+        glob[sl, 3] = np.where(valid, log_t, -np.inf).max(axis=(1, 2))
+        glob[sl, 0] = valid[:, 1].any(axis=1)
+    has_hall = glob[:, 0] > 0
+    glob[:, 1] = np.where(has_hall, examples.globals_[:, GLOBAL_NAMES.index("log_hall_scale")], 0.0)
+
+    cond = np.zeros((n, len(STRUCTURE_CONDITION_NAMES)), dtype=np.float32)
+    cond[:, : len(CONFIGURATIONS)] = examples.conditions[:, : len(CONFIGURATIONS)]
+    cond[np.arange(n), len(CONFIGURATIONS) + scattering] = law_applies
+    cond[:, -2:] = examples.conditions[:, -2:]
+
+    targets = examples.targets.copy()
+    mask = examples.target_mask.copy()
+    shape = np.where(law == "dis", col("G"), col("B"))
+    targets[:, SHAPE_COLUMN] = np.log10(np.where(law_applies, shape, 1.0))
+    mask[:, SHAPE_COLUMN] = law_applies
+    mixed = law_applies & (law == "acPhDis")
+    targets[:, 4] = np.log10(np.where(mixed, col("C"), 1.0))
+    targets[:, 5] = np.log10(np.where(mixed, col("D"), 1.0))
+    mask[:, 4] = mask[:, 5] = mixed
+    return Examples(
+        p,
+        glob,
+        cond,
+        targets,
+        mask,
+        examples.zero_density,
+        examples.zero_gap,
+        examples.structure,
+        examples.window,
+        examples.rho_scale,
+        examples.hall_scale,
+        examples.mode,
+    )
+
+
+def with_shape_given(conditions: np.ndarray, log10_shape: np.ndarray | float | None) -> np.ndarray:
+    """Variant C conditions with the shape parameter given (the strict route without Hall holds
+    B = 1, or the user's value), or cleared with None."""
+    out = conditions.copy()
+    if log10_shape is None:
+        out[:, SHAPE_GIVEN] = 0.0
+        out[:, LOG_SHAPE_GIVEN] = 0.0
+    else:
+        out[:, SHAPE_GIVEN] = 1.0
+        out[:, LOG_SHAPE_GIVEN] = np.asarray(log10_shape, dtype=np.float32) * LOG_SHAPE_INPUT_SCALE
+    return out
+
+
 def effective_modes(mode: np.ndarray, has_rho: np.ndarray, has_hall: np.ndarray) -> np.ndarray:
     """The fit mode a user would choose for what the window holds: a window whose ρ points are all
     unmeasurable is an S-only window, one without usable Hall points an S + ρ window."""
@@ -190,3 +288,57 @@ def split_by_structure(structure: np.ndarray, fraction: float, seed: int) -> np.
     order = np.random.default_rng(seed).permutation(unique)
     chosen = set(order[: int(round(fraction * unique.size))].tolist())
     return np.array([s in chosen for s in structure.tolist()])
+
+
+def measured_structure_inputs(
+    measurements: dict[str, tuple[list[float], list[float]]],
+    configuration: str,
+    n1: float,
+    n2: float,
+    scattering: str | None,
+    log10_shape_given: float | None = None,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Variant C inputs of one measured window: (points, globals, conditions), batch of one.
+
+    Only `seebeck` and `hall` are read; any `resistivity` entry is ignored, whatever it holds.
+    `scattering` None means an S-only fit mode (no law). More than `MAX_POINTS` points of a
+    quantity are thinned evenly (training never saw more)."""
+    points = np.zeros((1, 3, MAX_POINTS, 3), dtype=np.float32)
+    glob = np.zeros((1, len(STRUCTURE_GLOBAL_NAMES)), dtype=np.float32)
+    log_t: list[np.ndarray] = []
+    for qi, name in enumerate(QUANTITY_NAMES):
+        if name not in ("seebeck", "hall") or name not in measurements:
+            continue
+        t = np.asarray(measurements[name][0], dtype=float)
+        v = np.asarray(measurements[name][1], dtype=float)
+        if t.size == 0:
+            continue
+        if t.size > MAX_POINTS:
+            keep = np.unique(np.round(np.linspace(0, t.size - 1, MAX_POINTS)).astype(int))
+            t, v = t[keep], v[keep]
+        m = t.size
+        points[0, qi, :m, 0] = np.log10(t)
+        points[0, qi, :m, 2] = 1.0
+        log_t.append(np.log10(t))
+        if name == "seebeck":
+            points[0, qi, :m, 1] = v / BOLTZMANN_OVER_E_V_PER_K
+        else:
+            scale = float(np.median(np.abs(v)))
+            if not scale > 0:
+                scale = 1e-12
+            points[0, qi, :m, 1] = np.arcsinh(v / scale)
+            glob[0, 0] = 1.0
+            glob[0, 1] = (np.log10(scale) + 3.0) / 3.0
+    if not log_t:
+        raise ValueError("no Seebeck or Hall points")
+    every = np.concatenate(log_t)
+    glob[0, 2], glob[0, 3] = every.min(), every.max()
+    cond = np.zeros((1, len(STRUCTURE_CONDITION_NAMES)), dtype=np.float32)
+    cond[0, CONFIGURATIONS.index(configuration)] = 1.0
+    if scattering is not None:
+        cond[0, len(CONFIGURATIONS) + SCATTERING.index(scattering)] = 1.0
+    cond[0, -2] = np.log(n1) / np.log(12.0)
+    cond[0, -1] = np.log(n2) / np.log(12.0)
+    if log10_shape_given is not None:
+        cond = with_shape_given(cond, log10_shape_given)
+    return points, glob, cond

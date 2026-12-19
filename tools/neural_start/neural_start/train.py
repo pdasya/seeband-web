@@ -12,7 +12,7 @@ import numpy as np
 import torch
 
 from neural_start.features import Examples
-from neural_start.nets import StartNet, add_noise
+from neural_start.nets import StartNet, add_noise, draw_shape_given
 
 
 @dataclass
@@ -83,6 +83,9 @@ def train(
     # The epoch count is set by the time budget, so the rate drops on a plateau, not on a plan.
     scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(optimizer, factor=0.3, patience=2)
     val_noise = torch.Generator(device=dev).manual_seed(1234)
+    shape_given = config.variant == "flow_c"
+    mean_t = torch.as_tensor(mean, dtype=torch.float32, device=dev)
+    std_t = torch.as_tensor(std, dtype=torch.float32, device=dev)
     start = time.perf_counter()
     history: list[dict[str, float]] = []
     best = math.inf
@@ -94,6 +97,8 @@ def train(
         for points, glob, cond, target, mask, branches in _batches(
             train_data, config.batch, True, dev
         ):
+            if shape_given:
+                cond, mask = draw_shape_given(cond, glob, target, mask, mean_t, std_t)
             loss = net.loss(add_noise(points, glob), glob, cond, target, mask, branches)
             optimizer.zero_grad(set_to_none=True)
             loss.backward()
@@ -106,6 +111,10 @@ def train(
         val_noise.manual_seed(1234)
         with torch.no_grad():
             for points, glob, cond, target, mask, branches in _batches(val_data, 2048, False, dev):
+                if shape_given:
+                    cond, mask = draw_shape_given(
+                        cond, glob, target, mask, mean_t, std_t, val_noise
+                    )
                 loss = net.loss(
                     add_noise(points, glob, val_noise), glob, cond, target, mask, branches
                 )

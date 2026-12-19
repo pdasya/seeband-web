@@ -6,7 +6,11 @@ Variants:
   parameter (the lower bound, like the old desktop net);
 * `mdn`: learned interpolation kernels + CNN encoder, a mixture of 8 diagonal Gaussians;
 * `flow`: the same encoder, a conditional neural spline flow (zuko NSF): the main candidate;
-* `flow_no_rho`: as `flow` with ρ removed from the input, to check that structure comes from S.
+* `flow_no_rho`: as `flow` with ρ removed from the input, to check that structure comes from S;
+* `flow_c`: variant C of the strict scheme: structure from S and R_H only. Inputs from
+  `features.structure_examples` / `measured_structure_inputs` (no ρ, no mode switch by a ρ
+  threshold, T range of S and R_H), the shape parameter given as a condition or predicted, and
+  the encoder drops the ρ channel itself, so no ρ value can reach the output.
 
 All have two logits for the discrete branches D = 0 and E_g = 0 (VB+CB only).
 """
@@ -19,11 +23,24 @@ import torch
 import zuko
 from torch import nn
 
-from neural_start.features import CONDITION_NAMES, GLOBAL_NAMES, TARGETS
+from neural_start.features import (
+    CONDITION_NAMES,
+    GLOBAL_NAMES,
+    LOG_SHAPE_GIVEN,
+    LOG_SHAPE_INPUT_SCALE,
+    SHAPE_COLUMN,
+    SHAPE_GIVEN,
+    STRUCTURE_CONDITION_NAMES,
+    STRUCTURE_GLOBAL_NAMES,
+    TARGETS,
+)
 
 GRID_NODES = 48
 LOG_T_RANGE = (math.log10(2.0), math.log10(1300.0))
-VARIANTS = ("mlp", "mdn", "flow", "flow_no_rho")
+VARIANTS = ("mlp", "mdn", "flow", "flow_no_rho", "flow_c")
+# Training of flow_c: share of windows whose shape is given, with and without Hall (without Hall
+# the strict route holds B, so the given case is the common one there).
+SHAPE_GIVEN_SHARE = {True: 0.3, False: 0.7}
 
 
 class KernelGrid(nn.Module):
@@ -56,7 +73,10 @@ class Encoder(nn.Module):
         super().__init__()
         self.variant = variant
         self.grid = KernelGrid(learnable=variant != "mlp", width_decades=0.05)
-        side = len(GLOBAL_NAMES) + len(CONDITION_NAMES)
+        if variant == "flow_c":
+            side = len(STRUCTURE_GLOBAL_NAMES) + len(STRUCTURE_CONDITION_NAMES)
+        else:
+            side = len(GLOBAL_NAMES) + len(CONDITION_NAMES)
         if variant == "mlp":
             self.body: nn.Module = nn.Sequential(
                 nn.Flatten(), nn.Linear(6 * GRID_NODES, 512), nn.GELU()
@@ -81,7 +101,11 @@ class Encoder(nn.Module):
         )
 
     def forward(self, points: torch.Tensor, glob: torch.Tensor, cond: torch.Tensor) -> torch.Tensor:
-        if self.variant == "flow_no_rho":
+        if self.variant == "flow_c":
+            # Values and mask of ρ dropped: the kernel grid then gives exact zeros for it.
+            points = points.clone()
+            points[:, 1] = 0.0
+        elif self.variant == "flow_no_rho":
             points = points.clone()
             points[:, 1] = 0.0
             glob = glob.clone()
@@ -168,6 +192,35 @@ class StartNet(nn.Module):
             return m + s * torch.randn_like(m), probs
         samples = self.flow(c).sample((count,))  # (count, B, dim)
         return samples.transpose(0, 1), probs
+
+
+def draw_shape_given(
+    cond: torch.Tensor,
+    glob: torch.Tensor,
+    target: torch.Tensor,
+    mask: torch.Tensor,
+    mean: torch.Tensor,
+    std: torch.Tensor,
+    generator: torch.Generator | None = None,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """flow_c training: per window, give the true shape as a condition (and mask it as a target)
+    with probability SHAPE_GIVEN_SHARE by Hall / no Hall, where the window's mode has a law."""
+    has_hall = glob[:, 0] > 0
+    share = torch.where(
+        has_hall,
+        torch.full_like(glob[:, 0], SHAPE_GIVEN_SHARE[True]),
+        torch.full_like(glob[:, 0], SHAPE_GIVEN_SHARE[False]),
+    )
+    draw = torch.rand(share.shape, device=share.device, generator=generator)
+    given = (draw < share) & (mask[:, SHAPE_COLUMN] > 0)
+    raw = target[:, SHAPE_COLUMN] * std[SHAPE_COLUMN] + mean[SHAPE_COLUMN]
+    cond = cond.clone()
+    cond[:, SHAPE_GIVEN] = given.float()
+    value = torch.where(given, raw * LOG_SHAPE_INPUT_SCALE, torch.zeros_like(raw))
+    cond[:, LOG_SHAPE_GIVEN] = value
+    mask = mask.clone()
+    mask[:, SHAPE_COLUMN] = mask[:, SHAPE_COLUMN] * (~given).float()
+    return cond, mask
 
 
 # Noise of a measurement (plan v3.1, 3.5), drawn per window at every read.
