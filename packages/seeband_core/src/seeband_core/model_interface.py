@@ -448,7 +448,8 @@ class FitRequest:
     set the rest with those held (`two_step_fit.fit_in_two_steps`); "joint" fits every quantity
     at once. "nested" (explicit DPB S + ρ (+ R_H) only, experimental) fits band 2 far away
     first, then sets its offset and mass ratio on a grid of two-step fits and keeps it only where
-    S (and R_H) need it (`nested_band_fit`). Other fits (S-only, legacy DPB, other algorithms) take "joint" only.
+    S (and R_H) need it (`nested_band_fit`). Other fits (S-only, legacy DPB, other algorithms)
+    take "joint" only.
     `measured_points` gives, for interpolated data, how many
     measured points each quantity has in the fit range: the fit then counts that quantity as that
     many points, not as the interpolated ones, which are not independent measurements.
