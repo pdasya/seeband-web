@@ -1556,7 +1556,10 @@ test("during a fit, the curve before it still comes from its start, and the file
     page.getByRole("textbox", { name: "Eg", exact: true }),
   ).toHaveValue("0,08");
 
-  const lines = (await inFormat(page, "Text")).toString("utf8").split("\n");
+  // The curve before the fit is in the full summary.
+  const lines = (await inFormat(page, "Text", "Data to file", true))
+    .toString("utf8")
+    .split("\n");
   expect(lines).toContain(
     "# A fit is running, at iteration 2: no fitted curve yet",
   );
