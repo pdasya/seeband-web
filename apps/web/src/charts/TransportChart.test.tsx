@@ -5,6 +5,7 @@ import { loadPlotly } from "@/charts/loadPlotly";
 import {
   chartFileName,
   fitToWidth,
+  plotlyPlainText,
   TransportChart,
   type TransportChartProps,
 } from "@/charts/TransportChart";
@@ -166,4 +167,8 @@ describe("fitToWidth", () => {
   test("cuts text that does not fit, with an ellipsis", () => {
     expect(fitToWidth("Fe2V0.95Al1.05_annealed", 60, measure)).toBe("Fe2V0…");
   });
+});
+
+test("plotlyPlainText keeps a file name from reading as markup", () => {
+  expect(plotlyPlainText("a<b>&amp;")).toBe("a&lt;b&gt;&amp;amp;");
 });

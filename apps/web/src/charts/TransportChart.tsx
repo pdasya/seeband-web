@@ -80,7 +80,7 @@ export function fitToWidth(
 }
 
 /** Text as Plotly shows it, so that a name with "<" or "&" is not read as markup. */
-function plotlyPlainText(text: string): string {
+export function plotlyPlainText(text: string): string {
   return text
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
@@ -98,6 +98,8 @@ function textMeasure(font: string): (text: string) => number {
 // The sample's name in a saved picture: a line above the legend.
 const SAMPLE_FONT_SIZE_PX = 13;
 const SAMPLE_HEIGHT_PX = 22;
+// Room left at the right edge, as a browser's text can differ a little from the measured width.
+const SAMPLE_SLACK_PX = 16;
 
 /**
  * Saves the chart as drawn, at twice its size on screen and named after it, with its legend, which
@@ -117,14 +119,17 @@ async function saveImage(
   const sampleHeight = sample === null ? 0 : SAMPLE_HEIGHT_PX;
   const height = drawn.clientHeight + LEGEND_HEIGHT_PX + sampleHeight;
   const margin = drawn.layout.margin ?? {};
-  const family = readChartTheme(drawn).fontFamily || "sans-serif";
+  const theme = readChartTheme(drawn);
+  const family = theme.fontFamily || "sans-serif";
+  // The web font must be in before text is measured with it.
+  if (sample !== null) await (document.fonts as FontFaceSet | undefined)?.ready;
   // The name starts where the legend does and stops at the picture's right edge.
   const sampleText =
     sample === null
       ? null
       : fitToWidth(
           sample,
-          width - (margin.l ?? 0) - 8,
+          width - (margin.l ?? 0) - SAMPLE_SLACK_PX,
           textMeasure(`600 ${String(SAMPLE_FONT_SIZE_PX)}px ${family}`),
         );
   const url = await plotly.toImage(
@@ -166,7 +171,7 @@ async function saveImage(
                     family,
                     size: SAMPLE_FONT_SIZE_PX,
                     weight: 600,
-                    color: readChartTheme(drawn).measurement,
+                    color: theme.titleText,
                   },
                 },
               ]),

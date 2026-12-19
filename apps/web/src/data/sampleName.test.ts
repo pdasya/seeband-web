@@ -36,17 +36,49 @@ describe("sampleName", () => {
       }),
     ).toEqual({
       name: "01_Fe2VAl09Si01",
-      full: "01_Fe2VAl09Si01_see.txt, 01_Fe2VAl09Si01_rho.txt, 01_Fe2VAl09Si01_hall.txt",
+      full: "01_Fe2VAl09Si01_see.txt\n01_Fe2VAl09Si01_rho.txt\n01_Fe2VAl09Si01_hall.txt",
     });
   });
 
-  test("names that share too little give the first file's name", () => {
+  test("names that share too little show each", () => {
     expect(
       sampleName({
         seebeck: file("S_BCSO.txt"),
         resistivity: file("Sb2Te3 rho.txt"),
       }),
-    ).toEqual({ name: "S_BCSO", full: "S_BCSO.txt, Sb2Te3 rho.txt" });
+    ).toEqual({
+      name: "S_BCSO · Sb2Te3 rho",
+      full: "S_BCSO.txt\nSb2Te3 rho.txt",
+    });
+  });
+
+  test.each([
+    ["BCSO858_S.csv", "BCSO859_rho.csv", "BCSO858_S · BCSO859_rho"],
+    ["Sample1_S.csv", "Sample12_rho.csv", "Sample1_S · Sample12_rho"],
+    [
+      "Fe2VAl09Si01_see.txt",
+      "Fe2VAl09Si02_rho.txt",
+      "Fe2VAl09Si01_see · Fe2VAl09Si02_rho",
+    ],
+    ["Fe2VAl_S.txt", "Fe2VAl09Si01_rho.txt", "Fe2VAl_S · Fe2VAl09Si01_rho"],
+    ["Fe2VAl.txt", "Fe2VAl_rho.txt", "Fe2VAl"],
+  ])("a shared start ends at a separator: %s + %s", (one, two, name) => {
+    expect(
+      sampleName({ seebeck: file(one), resistivity: file(two) })?.name,
+    ).toBe(name);
+  });
+
+  test("an empty file name gives no name", () => {
+    expect(sampleName({ seebeck: file("  ") })).toBeNull();
+  });
+
+  test("demo data beside a file show both", () => {
+    expect(
+      sampleName({
+        seebeck: { source: { kind: "demo", messageKey: "x" } },
+        resistivity: file("BCSO_858.csv"),
+      })?.name,
+    ).toBe(`${STRINGS.data.demoSource} · BCSO_858`);
   });
 
   test("demo data give the demo's label", () => {
@@ -59,6 +91,10 @@ describe("sampleName", () => {
 describe("fileStem", () => {
   test.each([
     ["Fe2V0.95Al1.05.csv", "Fe2V0.95Al1.05"],
+    ["Fe2V0.95Al1.05", "Fe2V0.95Al1.05"],
+    ["run 2.dat", "run 2"],
+    ["Fe2V0.95Al1.05", "Fe2V0.95Al1.05"],
+    ["run 2.dat", "run 2"],
     ["noextension", "noextension"],
     [".hidden", ".hidden"],
   ])("%s", (name, stem) => {
