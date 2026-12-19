@@ -20,6 +20,7 @@ import {
   type Selection,
   type SessionState,
 } from "@/session/store";
+import { structureSource } from "@/model/engineSummary";
 import { searchedBand, searchedBands } from "@/model/nestedBands";
 
 // The parameters a nested fit places on its grids (DPB, TPB, KPB).
@@ -256,6 +257,7 @@ export function exportHeader(context: ExportContext): string[] {
                   !GRID_CHOSEN.has(name),
               )
               .join(", "),
+            structureSource(context.fit.result.diagnostics.engine),
           ),
         ]
       : []),

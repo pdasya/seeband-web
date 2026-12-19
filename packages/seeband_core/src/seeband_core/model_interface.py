@@ -442,16 +442,21 @@ class FitRequest:
     error ε of each quantity (a quantity left out takes its default, see `fit_engine`), the time
     budget shared by all starts in seconds, the number of Latin-hypercube starts and their seed.
     None takes the engine's defaults. `band_parameters_from` "seebeck" fits S + ρ or
-    S + ρ + R_H on the engine in two steps, in desktop SeeBand's order: S alone sets the band
-    parameters (`two_step_fit.band_parameters`: E_F, band offsets, mass ratios, the Kane gap) with
-    every band scattering alike, then all quantities set the rest with those held
-    (`two_step_fit.fit_in_two_steps`); "joint" fits every quantity at once. "nested" (explicit
-    DPB S + ρ (+ R_H) only, experimental) fits band 2 far away first, then sets its offset and
-    mass ratio on a grid of two-step fits and keeps it only where S (and R_H) need it
-    (`nested_band_fit`). Other fits (S-only, legacy DPB, other algorithms) take "joint" only.
+    S + ρ + R_H on the engine in two steps, in desktop SeeBand's order: S, and R_H where it is
+    fitted (with band 1's mass free), set the band parameters (`two_step_fit.band_parameters`: E_F,
+    band offsets, mass ratios, the Kane gap) with every band scattering alike, then all quantities
+    set the rest with those held (`two_step_fit.fit_in_two_steps`); "joint" fits every quantity
+    at once. "nested" (explicit DPB S + ρ (+ R_H) only, experimental) fits band 2 far away
+    first, then sets its offset and mass ratio on a grid of two-step fits and keeps it only where
+    S (and R_H) need it (`nested_band_fit`). Other fits (S-only, legacy DPB, other algorithms)
+    take "joint" only.
     `measured_points` gives, for interpolated data, how many
     measured points each quantity has in the fit range: the fit then counts that quantity as that
     many points, not as the interpolated ones, which are not independent measurements.
+    `nested_step` marks the two-step fits a nested grid runs at its points and cells
+    (`nested_band_fit`, `nested_three_band_fit`): the grid chooses the band layout by the χ² of S
+    and R_H and says itself whether that choice is bracketed, so their S step fits S alone and
+    leaves bound checks of band parameters to the grid. It is never sent by the API.
     """
 
     fit_mode: str
@@ -473,6 +478,7 @@ class FitRequest:
     seed: int | None = None
     measured_points: Mapping[Quantity, int] | None = None
     band_parameters_from: BandParametersFrom = "joint"
+    nested_step: bool = False
 
 
 @dataclass(frozen=True)

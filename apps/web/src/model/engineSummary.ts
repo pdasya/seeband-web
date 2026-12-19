@@ -459,7 +459,19 @@ const WEIGHTS = new Set([
 ]);
 
 /**
- * What a two-step fit took from S alone, named by the symbols of the result table's `rows`, or
+ * What the S step of a two-step fit fitted: S, and R_H where its report has R_H (an S + ρ + R_H
+ * fit with Hall data). A nested fit's own S steps fit S alone.
+ */
+export function structureSource(engine: EngineReport): "S" | "S and R_H" {
+  return engine.band_parameters_from === "seebeck" &&
+    engine.seebeck_step?.adequacy != null &&
+    "hall" in engine.seebeck_step.adequacy
+    ? "S and R_H"
+    : "S";
+}
+
+/**
+ * What a two-step fit took from S (and R_H), named by the symbols of the result table's `rows`, or
  * null for any other fit. With more than one band it says how they were weighted in the S step:
  * alike, as started for ionized impurities, or with the weights the user held.
  */
@@ -505,5 +517,6 @@ export function twoStepNote(
     symbols.length === 0 ? 2 : symbols.length,
     bands,
     weights,
+    structureSource(engine),
   );
 }

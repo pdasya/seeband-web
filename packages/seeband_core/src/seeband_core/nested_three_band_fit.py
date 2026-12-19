@@ -356,6 +356,7 @@ def fit_nested_bands(
             held=frozenset(all_held),
             bounds={k: v for k, v in box.items() if k not in all_held},
             band_parameters_from="seebeck",
+            nested_step=True,
             starts=starts,
             budget_s=point_budget,
         )

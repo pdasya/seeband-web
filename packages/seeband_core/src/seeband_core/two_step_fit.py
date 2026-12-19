@@ -1,4 +1,4 @@
-"""Two-step fits on `fit-engine-v1`: S sets the bands, the other quantities the scattering.
+"""Two-step fits on `fit-engine-v1`: S (and R_H) set the bands, the other quantities the scattering.
 
 Desktop SeeBand fits S + ρ (+ R_H) in this order, and the project owner chose it for every band
 model (2026-12-11 for DPB, 2026-12-12 for SPB, TPB and the Kane models): S is far less sensitive
@@ -15,6 +15,16 @@ Ionized impurities keep their started channel factors instead, so their band par
 conditional on those, as in the S-only mode; equal impurities in isotropic valleys would mean
 bᵢ = Mᵢ² (#247), which a physicist has yet to choose for this step. Weights the user holds keep
 their value in both steps, and a held crossover sets the others of its group.
+
+Where the mode fits R_H and Hall data are loaded, the S step fits S and R_H (project owner,
+2026-12-15: masses and gaps come from S and R_H, never from ρ), with band 1's mass free as well,
+since at a fitted E_F it scales R_H and leaves S unchanged; the second step refits that mass from
+there. With S alone, a heavy band can run to its mass-ratio bound while S still improves; R_H,
+which weighs each band by its conductivity squared and so sees the carrier densities, makes such
+a band less likely. The equal-weights assumption of the S step then holds for R_H as well, which
+weighs it more heavily than S does. Explicit DPB at a fixed net density has no E_F: band 1's mass
+then sets S, so it is a band parameter. A band parameter the S step leaves on a bound is reported
+not determined, and the fit with it: the data do not bracket it within the bounds.
 
 Where S cannot tell band solutions apart, the S step's alternatives (its other minima within the
 engine's Δχ² window), the second step runs from the best and up to `TIE_CANDIDATES` − 1 of them,
@@ -72,6 +82,17 @@ _BAND_PARAMETERS = {
     "skb": ("fermi_energy", "kane_gap_ev"),
     "kpb": ("fermi_energy", "b2.edge_offset_k", "b2.mass_ratio", "kane_gap_ev"),
 }
+# Band 1's mass, by model: at a fitted E_F it leaves S unchanged and scales R_H. Where R_H is
+# fitted, the S step frees it with the band parameters, so that R_H, not a held start mass, takes
+# part in choosing the bands; the second step refits it from there with every quantity (at a fitted
+# E_F, ρ does not depend on it, its amplitude A does that).
+_HALL_MASS = {
+    "spb": "band_mass",
+    "dpb": "m1",
+    "tpb": "b1.mass_me",
+    "skb": "band_mass",
+    "kpb": "b1.mass_me",
+}
 # The scattering of the S step, every band alike, for every law but ionized impurities. With one
 # band (SPB, SKB) the scattering does not enter S at all. DPB: B = G = 1 and, for acPhDis, C = D;
 # TPB and Kane + parabolic: bᵢ = 1 and, for acPhDis, equal crossovers rᵢ. Equal crossovers cancel
@@ -118,6 +139,15 @@ _TIE_CHOSEN = (
     "S fits several band solutions about equally well; ρ and R_H chose one that is not the best of"
     " S"
 )
+# Said where the S step left band parameters on a bound (`_two_step_result`).
+_AT_BOUND = "Band parameters on a bound, not determined by {}: "
+# Where the bound holds the fit back (`FitDiagnostics.bound_limited`): the data want a value past
+# it.
+_HELD_BACK = "held back by the bound: {}"
+# Where the curves are flat along the parameter at the bound.
+_FLAT = "flat at the bound: {}"
+# Said where a band offset ends on a bound: the band may not be needed at all.
+_OFFSET_AT_BOUND = "A band offset on its bound may mean the band is not needed"
 # Worse statuses first: a two-step fit has the worse of its steps' statuses.
 _STATUS_ORDER = (
     "failed",
@@ -203,8 +233,18 @@ def fit_in_two_steps(
     from seeband_core.engine_fit import PROFILE_BUDGET_S
 
     names = band_parameters(mode_id)
+    mass = _HALL_MASS[mode_id.split("_", 1)[0]]
+    if "fermi_energy" in names and "fermi_energy" not in fitted and mass in fitted:
+        # Explicit DPB at a fixed net density D has no E_F: band 1's mass then sets the Fermi level
+        # and so S, which makes it a band parameter, set in the S step and held after it.
+        names = (*names, mass)
     band = [n for n in names if n in fitted and n not in request.held]
     rest = [n for n in fitted if n not in names and n not in request.held]
+    quantities = structure_quantities(mode_id, request)
+    # Where R_H takes part, band 1's mass, which scales R_H and leaves S unchanged at a fitted E_F,
+    # is free in the S step too: a held start mass would make R_H judge the bands at an arbitrary
+    # carrier density.
+    helper = [mass] if "hall" in quantities and mass in rest else []
     if not band or not rest:
         # Nothing for S to set, or nothing for ρ to set: one fit of every quantity is the fit, so
         # that ρ (and R_H) are never left out of it. It reports itself as joint.
@@ -253,8 +293,8 @@ def fit_in_two_steps(
     s_request = replace(
         request,
         start=values | equal,
-        held=frozenset(request.held | set(rest)),
-        bounds={n: b for n, b in request.bounds.items() if n in band}
+        held=frozenset(request.held | (set(rest) - set(helper))),
+        bounds={n: b for n, b in request.bounds.items() if n in band or n in helper}
         # G = 0 switches grain boundaries off; it lies below G's search bounds, held here.
         | (
             {grain_boundary.GB_RATIO: Bounds(0.0, grain_boundary.RATIO_BOUNDS[1])}
@@ -263,7 +303,7 @@ def fit_in_two_steps(
         ),
         # The error maps stay whole: the engine checks them against the mode's quantities and uses
         # only those it is given data for.
-        measured_points=_only_seebeck(request.measured_points),
+        measured_points=_only(request.measured_points, quantities),
         budget_s=max(SEEBECK_STEP_SHARE * budget, 1e-3),
         band_parameters_from="joint",
     )
@@ -271,7 +311,7 @@ def fit_in_two_steps(
     # leaves them to the end: the live feed keeps moving through the second step, and only the
     # wait after its result remains, as in a joint fit.
     s_result = step_fit(
-        s_request, relay("S:", (0, 0.0)), StepOptions(quantities=("seebeck",), profiles=False)
+        s_request, relay("S:", (0, 0.0)), StepOptions(quantities=quantities, profiles=False)
     )
     if s_result.status in ("failed", "stopped"):
         return _two_step_result(request, s_result, None, band)
@@ -307,7 +347,8 @@ def fit_in_two_steps(
     best_score = float("inf")
     chosen = 0
     for i, candidate in enumerate(candidates):
-        tried = values | {n: float(candidate[n]) for n in band}
+        # The second step starts band 1's mass where the S step left it, and refits it.
+        tried = values | {n: float(candidate[n]) for n in (*band, *helper) if n in candidate}
         scores: list[float] = []
         attempt = step_fit(
             replace(
@@ -343,12 +384,17 @@ def fit_in_two_steps(
         refit = step_fit(
             replace(
                 s_request,
-                start=dict(s_request.start) | {n: float(candidates[chosen][n]) for n in band},
+                start=dict(s_request.start)
+                | {
+                    n: float(candidates[chosen][n])
+                    for n in (*band, *helper)
+                    if n in candidates[chosen]
+                },
                 starts=0,
                 budget_s=max(min(left(reserve), TIE_REFIT_S), 1e-3),
             ),
             relay("S refit:", (counted[0], time.monotonic() - began)),
-            StepOptions(quantities=("seebeck",), subsets=False, profiles=False),
+            StepOptions(quantities=quantities, subsets=False, profiles=False),
         )
         if refit.status in ("failed", "stopped"):
             # No S result at the chosen minimum: its band values are the result, and nothing
@@ -397,12 +443,17 @@ def fit_in_two_steps(
         profiled = step_fit(
             replace(
                 s_request,
-                start=dict(s_request.start) | {n: float(s_result.parameters[n]) for n in band},
+                start=dict(s_request.start)
+                | {
+                    n: float(s_result.parameters[n])
+                    for n in (*band, *helper)
+                    if n in s_result.parameters
+                },
                 starts=0,
                 budget_s=left(),
             ),
             None,
-            StepOptions(quantities=("seebeck",), subsets=False, hints=alternatives),
+            StepOptions(quantities=quantities, subsets=False, hints=alternatives),
         )
         found = None if profiled.diagnostics is None else profiled.diagnostics.engine
         if found is None or profiled.status == "budget_reached":
@@ -420,7 +471,7 @@ def fit_in_two_steps(
                 s_engine.chi2 - 1e-6 * (1.0 + s_engine.chi2)
             ):
                 notes.append(_MISSED_MINIMUM + " than the fit: a better minimum exists")
-    return _two_step_result(request, s_result, other, band, profiles, notes)
+    return _two_step_result(request, s_result, other, band, profiles, notes, quantities, helper)
 
 
 def _another_band_solution(
@@ -438,8 +489,20 @@ def _another_band_solution(
     return False
 
 
-def _only_seebeck[V](mapping: Mapping[Quantity, V] | None) -> dict[Quantity, V] | None:
-    return None if mapping is None else {q: v for q, v in mapping.items() if q == "seebeck"}
+def structure_quantities(mode_id: str, request: FitRequest) -> tuple[Quantity, ...]:
+    """The quantities the S step of a two-step fit in `mode_id` fits: S, and R_H where the mode
+    fits R_H and the request has it, unless a nested grid runs the fit (`FitRequest.nested_step`).
+    Mass and gap come from S and R_H, never from ρ (project owner, 2026-12-15): R_H sees the
+    carrier densities, which S alone leaves free along the trade-off of a heavy band."""
+    if mode_id.endswith("_rh") and "hall" in request.measurements and not request.nested_step:
+        return ("seebeck", "hall")
+    return ("seebeck",)
+
+
+def _only[V](
+    mapping: Mapping[Quantity, V] | None, quantities: Sequence[Quantity]
+) -> dict[Quantity, V] | None:
+    return None if mapping is None else {q: v for q, v in mapping.items() if q in quantities}
 
 
 def _two_step_result(
@@ -449,9 +512,12 @@ def _two_step_result(
     band: Sequence[str],
     profiles: Mapping[str, ProfileRange] | None = None,
     notes: Sequence[str] = (),
+    quantities: Sequence[Quantity] = ("seebeck",),
+    hall_mass: Sequence[str] = (),
 ) -> FitResult:
     """One result from a two-step fit's S step and other step (`fit_in_two_steps`), with the S
-    step's band-offset `profiles` and their `notes` where they were computed apart from it."""
+    step's band-offset `profiles` and their `notes` where they were computed apart from it.
+    `quantities` are the S step's, and `hall_mass` band 1's mass where the S step freed it."""
     if other is None or other.status in ("failed", "stopped"):
         # A failed or stopped step ends the fit: the start values with what the step reached.
         base = s_result if other is None else other
@@ -479,6 +545,47 @@ def _two_step_result(
             )
         )
     )
+    # A band parameter the S step left on a bound is where the search stopped, not a value the
+    # data choose: they do not bracket a minimum inside the bounds. It is not determined, and so is
+    # the fit, whatever the second step's convergence (parameter convergence is not a band
+    # picture). It stays listed at its bound. So is band 1's mass where the S step freed it for
+    # R_H (`hall_mass`) and the fit ends with it on a bound.
+    # A nested grid's own fits (`FitRequest.nested_step`) take bounds from its cells: the grid
+    # judges where its choice lies.
+    # Band 1's mass freed for R_H counts where either step left it on a bound: the bands were
+    # chosen at the S step's value.
+    pinned = (
+        []
+        if request.nested_step
+        else [n for n in band if n in s_result.at_bounds]
+        + [
+            n
+            for n in hall_mass
+            if (n in other.at_bounds or n in s_result.at_bounds) and n not in band
+        ]
+    )
+    for n in pinned:
+        parameter_status[n] = "not_determined"
+        errors.pop(n, None)
+    if pinned and status == "converged":
+        status = "not_determined"
+    if pinned:
+        by = "S and R_H" if "hall" in quantities else "S"
+        limited = set(s_result.diagnostics.bound_limited if s_result.diagnostics else ()) | set(
+            other.diagnostics.bound_limited if other.diagnostics else ()
+        )
+        kinds = [
+            text.format(", ".join(names))
+            for text, names in (
+                (_HELD_BACK, [n for n in pinned if n in limited]),
+                (_FLAT, [n for n in pinned if n not in limited]),
+            )
+            if names
+        ]
+        notes = (*notes, _AT_BOUND.format(by) + "; ".join(kinds))
+        if any("offset" in n for n in pinned):
+            notes = (*notes, _OFFSET_AT_BOUND)
+        at_bounds = tuple(dict.fromkeys((*at_bounds, *pinned)))
     diagnostics = other.diagnostics
     first = s_result.diagnostics
     if diagnostics is not None:
@@ -526,6 +633,7 @@ def _two_step_result(
             dict.fromkeys(
                 (
                     *(n for n in (first.unidentified if first else ()) if n in band),
+                    *pinned,
                     *(n for n in diagnostics.unidentified if n not in band),
                 )
             )
