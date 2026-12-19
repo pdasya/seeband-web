@@ -114,7 +114,7 @@ function inputLines(state: RunState, mode: FitModeDescription): string[] {
   });
 }
 
-function interpolationLines(
+export function interpolationLines(
   state: RunState,
   mode: FitModeDescription,
 ): string[] {

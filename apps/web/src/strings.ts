@@ -1465,6 +1465,10 @@ export const STRINGS = {
       preFit: (quantity: string) => `Pre-fit ${quantity}`,
       fit: (quantity: string) => `Fit ${quantity}`,
       model: (quantity: string) => `Model ${quantity}, values in use`,
+      fromMeasurements: (quantity: string, interpolated: boolean) =>
+        interpolated
+          ? `From the interpolated measurements: ${quantity}`
+          : `From the measurements: ${quantity}`,
     },
     // As the desktop names them, in SI units.
     quantities: {
@@ -1499,7 +1503,7 @@ export const STRINGS = {
       power_factor_w_per_m_k2: "Power factor S^2/rho [W/(m*K^2)]",
       hall_mobility_cm2_per_v_s: "Hall mobility |R_H|/rho [cm^2/(V*s)]",
       weighted_mobility_snyder_cm2_per_v_s:
-        "Weighted mobility, Snyder et al. 2020 [cm^2/(V*s)]",
+        "Weighted mobility, Snyder et al. 2020 eq. 1, one band, acoustic phonons [cm^2/(V*s)]",
     },
     // Curves of an energy, which the API gives in K, in the unit the screen shows them in.
     energyCurves: {
@@ -1621,7 +1625,7 @@ export const STRINGS = {
     format: "Format",
     full: "Full summary",
     fullHint: {
-      data: "Off: the parameters, the measured data and the fitted curve. On: also the versions, inputs, bounds, start values and diagnostics, the interpolated and pre-fit curves, and every graph against T. A ZIP always holds everything, Pisarenko and Jonker too.",
+      data: "Off: the parameters, the measured data and the fitted curve (with no fit, the model's). On: also the versions, inputs, bounds, start values and diagnostics, the interpolated and pre-fit curves, and every graph against T. A ZIP always holds everything, Pisarenko and Jonker too.",
       parameters:
         "Off: the model, the fit's end, RMSE, cautions and the parameters. On: also the versions, inputs, bounds, start values and diagnostics.",
     },

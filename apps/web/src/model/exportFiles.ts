@@ -97,6 +97,8 @@ export interface ExportContext {
   run?: readonly string[];
   /** The RMSE of the curve in the file, which a short header keeps from `run`. */
   rmse?: readonly string[];
+  /** Whether interpolated values were in use, which a short header keeps from `run`. */
+  interpolation?: readonly string[];
 }
 
 function fitLine(fit: FitState): string {
@@ -138,6 +140,65 @@ export function coreVersionLines(
         curveVersions.map((version) => version ?? text.header.unknownVersion),
       ),
     ].map(text.header.curveCore),
+  ];
+}
+
+/**
+ * What qualifies a fit's values, which every file keeps: the bands a nested grid kept or dropped,
+ * the parameters found from S alone, how the fit ended and that physical adequacy is not assessed.
+ */
+function fitQualifiers(context: ExportContext): string[] {
+  return [
+    ...(context.fit.status === "done" &&
+    context.fit.result.diagnostics?.engine?.nested != null
+      ? [
+          (context.fit.result.diagnostics.engine.nested.bands ?? 2) === 3
+            ? fitText.algorithm.bandsFromGrids(
+                context.fit.result.diagnostics.engine.nested.points,
+                searchedBands(context.fit.result.diagnostics.engine.nested),
+                context.fit.result.diagnostics.engine.nested.bands_kept ?? [],
+                context.fit.result.diagnostics.engine.nested.settled !== false,
+                "hall" in context.fit.result.diagnostics.engine.errors
+                  ? "S and R_H"
+                  : "S",
+              )
+            : fitText.algorithm.bandsFromGrid(
+                context.fit.result.diagnostics.engine.nested.points,
+                context.fit.result.diagnostics.engine.nested.band_2_kept,
+                "hall" in context.fit.result.diagnostics.engine.errors
+                  ? "S and R_H"
+                  : "S",
+                searchedBand(context.fit.result.diagnostics.engine.nested),
+              ),
+        ]
+      : []),
+    ...(context.fit.status === "done" &&
+    (context.fit.result.diagnostics?.engine?.band_parameters_from ===
+      "seebeck" ||
+      context.fit.result.diagnostics?.engine?.band_parameters_from === "nested")
+      ? [
+          fitText.algorithm.bandsFromSeebeck(
+            // A nested fit chose the band offsets and mass ratios on its grids, not from S alone.
+            (context.fit.result.diagnostics.engine.conditional_on ?? [])
+              .filter(
+                (name) =>
+                  context.fit.status !== "done" ||
+                  context.fit.result.diagnostics?.engine
+                    ?.band_parameters_from !== "nested" ||
+                  !GRID_CHOSEN.has(name),
+              )
+              .join(", "),
+          ),
+        ]
+      : []),
+    ...(context.fit.status === "done" && context.fit.result.diagnostics != null
+      ? [
+          fitText.diagnostics.termination(
+            context.fit.result.diagnostics.termination,
+          ),
+          fitText.diagnostics.notAssessed,
+        ]
+      : []),
   ];
 }
 
@@ -219,56 +280,9 @@ export function exportHeader(context: ExportContext): string[] {
               : fitAlgorithm(selection),
           ),
         ]),
-    ...(context.fit.status === "done" &&
-    context.fit.result.diagnostics?.engine?.nested != null
-      ? [
-          (context.fit.result.diagnostics.engine.nested.bands ?? 2) === 3
-            ? fitText.algorithm.bandsFromGrids(
-                context.fit.result.diagnostics.engine.nested.points,
-                searchedBands(context.fit.result.diagnostics.engine.nested),
-                context.fit.result.diagnostics.engine.nested.bands_kept ?? [],
-                context.fit.result.diagnostics.engine.nested.settled !== false,
-                "hall" in context.fit.result.diagnostics.engine.errors
-                  ? "S and R_H"
-                  : "S",
-              )
-            : fitText.algorithm.bandsFromGrid(
-                context.fit.result.diagnostics.engine.nested.points,
-                context.fit.result.diagnostics.engine.nested.band_2_kept,
-                "hall" in context.fit.result.diagnostics.engine.errors
-                  ? "S and R_H"
-                  : "S",
-                searchedBand(context.fit.result.diagnostics.engine.nested),
-              ),
-        ]
-      : []),
-    ...(context.fit.status === "done" &&
-    (context.fit.result.diagnostics?.engine?.band_parameters_from ===
-      "seebeck" ||
-      context.fit.result.diagnostics?.engine?.band_parameters_from === "nested")
-      ? [
-          fitText.algorithm.bandsFromSeebeck(
-            // A nested fit chose the band offsets and mass ratios on its grids, not from S alone.
-            (context.fit.result.diagnostics.engine.conditional_on ?? [])
-              .filter(
-                (name) =>
-                  context.fit.status !== "done" ||
-                  context.fit.result.diagnostics?.engine
-                    ?.band_parameters_from !== "nested" ||
-                  !GRID_CHOSEN.has(name),
-              )
-              .join(", "),
-          ),
-        ]
-      : []),
+    ...fitQualifiers(context),
     ...(context.fit.status === "done" && context.fit.result.diagnostics != null
-      ? [
-          fitText.diagnostics.termination(
-            context.fit.result.diagnostics.termination,
-          ),
-          fitText.diagnostics.notAssessed,
-          JSON.stringify(context.fit.result.diagnostics),
-        ]
+      ? [JSON.stringify(context.fit.result.diagnostics)]
       : []),
     ...(context.run ?? []),
     ...context.issues.map(({ id, severity, text: issue }) =>
@@ -313,7 +327,9 @@ export function exportShortHeader(context: ExportContext): string[] {
     ...(context.fromConductivity === true
       ? [text.header.fromConductivity]
       : []),
+    ...(context.interpolation ?? []),
     fitLine(context.fit),
+    ...fitQualifiers(context),
     ...(context.rmse ?? []),
     ...context.issues.map(({ id, severity, text: issue }) =>
       text.header.issue(fitText.issueSeverity[severity], issue, id),
@@ -519,6 +535,8 @@ export function derivedColumns(
   graphs: readonly { kind: string; result: CalcResponse }[],
   measuredPoints: CalcResponse["measured_points"],
   energy: EnergyDisplay,
+  /** Whether the points were made from interpolated values, as the curves were sent them. */
+  interpolated = false,
 ): ExportColumn[] {
   return [
     ...graphs.flatMap(({ result }) => [
@@ -529,7 +547,10 @@ export function derivedColumns(
     ]),
     ...Object.entries(measuredPoints ?? {}).flatMap(([name, points]) =>
       pair(
-        text.columns.experimental(namedColumn(name, [], energy).legend),
+        text.columns.fromMeasurements(
+          namedColumn(name, [], energy).legend,
+          interpolated,
+        ),
         points.temperature_k,
         points.values,
       ),
@@ -537,7 +558,25 @@ export function derivedColumns(
   ];
 }
 
-/** The same curves as CSV rows, each named as the API names it, with its unit in the name. */
+// The unit an API curve name ends in, longest first, as the CSV's unit column gives it.
+const NAME_UNITS: readonly (readonly [string, string])[] = [
+  ["_w_ohm_per_k2", "W*Ohm/K^2"],
+  ["_w_per_m_k2", "W/(m*K^2)"],
+  ["_w_per_m_k", "W/(m*K)"],
+  ["_cm2_per_v_s", "cm^2/(V*s)"],
+  ["_v_per_k", "V/K"],
+  ["_s_per_m", "S/m"],
+  ["_per_cm3", "1/cm^3"],
+  ["_ohm_m", "Ohm*m"],
+  ["_m3_per_c", "m^3/C"],
+  ["_k", "K"],
+];
+
+function unitOfName(name: string): string {
+  return NAME_UNITS.find(([suffix]) => name.endsWith(suffix))?.[1] ?? "";
+}
+
+/** The same curves as CSV rows, each named as the API names it, with its unit. */
 export function derivedRows(
   graphs: readonly { kind: string; result: CalcResponse }[],
   measuredPoints: CalcResponse["measured_points"],
@@ -555,7 +594,7 @@ export function derivedRows(
         curve,
         numberText(temperature),
         numberText(values[at] ?? null),
-        "",
+        unitOfName(name),
       ].join(","),
     );
   return [

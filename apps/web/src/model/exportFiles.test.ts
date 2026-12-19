@@ -990,6 +990,38 @@ describe("the short files, by default", () => {
     expect(header.some((line) => line.includes("core"))).toBe(false);
   });
 
+  test("the short header keeps what qualifies the values: interpolation, S-only bands, adequacy", () => {
+    const fit = {
+      status: "done",
+      result: {
+        ...RESULT,
+        diagnostics: {
+          termination: "converged",
+          engine: {
+            band_parameters_from: "seebeck",
+            conditional_on: ["mass_ratio"],
+            errors: {},
+          },
+        },
+      },
+    } as unknown as FitState;
+    const header = exportShortHeader({
+      ...CONTEXT,
+      fit,
+      interpolation: ["Interpolation on"],
+    });
+    const full = exportHeader({ ...CONTEXT, fit });
+    expect(header).toContain("Interpolation on");
+    for (const line of full.filter(
+      (line) => !line.startsWith("{") && !/core|Fitting method/i.test(line),
+    )) {
+      if (!line.startsWith("Band degeneracies")) {
+        expect(header).toContain(line);
+      }
+    }
+    expect(header.some((line) => line.startsWith("{"))).toBe(false);
+  });
+
   test("text: the parameters as comments, then measured and fitted columns only", () => {
     const file = shortDataFile(
       ["head"],
@@ -1081,18 +1113,18 @@ describe("the full summary's other curves", () => {
       "Temperature [K]",
       "Chemical potential [eV]",
       "Temperature [K]",
-      "Experimental Power factor S^2/rho [W/(m*K^2)]",
+      "From the measurements: Power factor S^2/rho [W/(m*K^2)]",
     ]);
     expect(columns[3]?.values).toEqual([5, 10]);
   });
 
   test("as CSV rows, named as the API names them", () => {
     expect(derivedRows(graphs, points, true)).toEqual([
-      "power_factor_w_per_m_k2,fit,100,0.001,",
-      "power_factor_w_per_m_k2,fit,200,0.002,",
-      "chemical_potential_k,fit,100,10,",
-      "chemical_potential_k,fit,200,20,",
-      "power_factor_w_per_m_k2,experimental,150,0.0015,",
+      "power_factor_w_per_m_k2,fit,100,0.001,W/(m*K^2)",
+      "power_factor_w_per_m_k2,fit,200,0.002,W/(m*K^2)",
+      "chemical_potential_k,fit,100,10,K",
+      "chemical_potential_k,fit,200,20,K",
+      "power_factor_w_per_m_k2,experimental,150,0.0015,W/(m*K^2)",
     ]);
   });
 

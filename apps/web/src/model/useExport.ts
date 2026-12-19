@@ -44,7 +44,12 @@ import {
   dopingSweepRequest,
 } from "@/model/liveCurves";
 import { retriesByItself } from "@/model/latestOnly";
-import { recordedHolds, rmseLines, runLines } from "@/model/runRecord";
+import {
+  interpolationLines,
+  recordedHolds,
+  rmseLines,
+  runLines,
+} from "@/model/runRecord";
 import { fitRequest } from "@/model/fitRequest";
 import { sessionFile } from "@/session/sessionFile";
 import { hasFittedValues, resultIssues } from "@/model/resultSummary";
@@ -121,6 +126,11 @@ async function serverVersions() {
   } catch {
     return null;
   }
+}
+
+/** Whether interpolated values are those the curves were sent, as the session treats them. */
+function inUse(interpolation: SessionState["interpolation"]): boolean {
+  return interpolation.enabled && !interpolation.loading;
 }
 
 /**
@@ -204,6 +214,7 @@ export function useExport() {
           : (extraIssues.curve?.rmse ?? null),
         hasFittedValues(state.fit),
       ),
+      interpolation: interpolationLines(state, mode),
       rmse: rmseLines(
         extraIssues.curve === "failed"
           ? "failed"
@@ -293,9 +304,16 @@ export function useExport() {
         ? preFit
         : await calc(state).catch(() => "failed" as const);
     const graphs: { kind: DerivedKind; result: CalcResponse }[] = [];
+    // A chart-only kind is an extra, which the file goes without, and names, if it fails.
+    const failedKinds: DerivedKind[] = [];
     for (const kind of kinds) {
       const request = derivedRequest(state, models?.models, kind);
-      if (request !== null) {
+      if (request === null) continue;
+      if (CHART_ONLY_KINDS.includes(kind)) {
+        const result = await exportCalc(request).catch(() => null);
+        if (result === null) failedKinds.push(kind);
+        else graphs.push({ kind, result });
+      } else {
         graphs.push({ kind, result: await exportCalc(request) });
       }
     }
@@ -311,8 +329,11 @@ export function useExport() {
         : await retried(() => apiClient.postDopingSweep(sweepRequest)).catch(
             () => "failed" as const,
           );
+    // Chart-only kinds go as drawn charts, so a missing one is named among those.
     const missing = kinds.filter(
-      (kind) => !graphs.some((graph) => graph.kind === kind),
+      (kind) =>
+        !CHART_ONLY_KINDS.includes(kind) &&
+        !graphs.some((graph) => graph.kind === kind),
     );
     const made = await context(now, {
       measured: [...(preFit?.known_issues ?? []), ...(fit?.known_issues ?? [])],
@@ -342,7 +363,10 @@ export function useExport() {
     const drawn: Record<string, string> = {};
     const notDrawn: { tab: string; failed: boolean }[] = [];
     for (const tab of drawnTabs) {
-      if (sweep === "failed" && SWEEP_TABS.includes(tab)) {
+      if (
+        (sweep === "failed" && SWEEP_TABS.includes(tab)) ||
+        failedKinds.some((kind) => kind === tab)
+      ) {
         notDrawn.push({ tab, failed: true });
         continue;
       }
@@ -447,6 +471,7 @@ export function useExport() {
                     made.allGraphs,
                     (made.preFit ?? made.current.result)?.measured_points,
                     energy,
+                    inUse(state.interpolation),
                   ),
                 )
               : shortDataFile(
