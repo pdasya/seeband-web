@@ -301,16 +301,23 @@ def measured_structure_inputs(
     """Variant C inputs of one measured window: (points, globals, conditions), batch of one.
 
     Only `seebeck` and `hall` are read; any `resistivity` entry is ignored, whatever it holds.
-    `scattering` None means an S-only fit mode (no law). More than `MAX_POINTS` points of a
-    quantity are thinned evenly (training never saw more)."""
+    `scattering` None means an S-only fit mode (no law). Points with a non-finite value or T ≤ 0
+    are dropped. More than `MAX_POINTS` points of a quantity are thinned evenly over the window
+    (the generator never draws more; the training builder keeps the first 80, which it never
+    needs). When the shape is given, the net's sample of that column is filler noise: use the
+    given value instead."""
     points = np.zeros((1, 3, MAX_POINTS, 3), dtype=np.float32)
     glob = np.zeros((1, len(STRUCTURE_GLOBAL_NAMES)), dtype=np.float32)
     log_t: list[np.ndarray] = []
+    if scattering is None and log10_shape_given is not None:
+        raise ValueError("an S-only fit mode has no shape parameter to give")
     for qi, name in enumerate(QUANTITY_NAMES):
         if name not in ("seebeck", "hall") or name not in measurements:
             continue
         t = np.asarray(measurements[name][0], dtype=float)
         v = np.asarray(measurements[name][1], dtype=float)
+        ok = np.isfinite(t) & np.isfinite(v) & (t > 0)
+        t, v = t[ok], v[ok]
         if t.size == 0:
             continue
         if t.size > MAX_POINTS:

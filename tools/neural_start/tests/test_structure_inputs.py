@@ -68,7 +68,8 @@ def _base(rng: np.random.Generator) -> tuple[Examples, dict[str, np.ndarray]]:
     )
     d = {
         "structure_index": np.arange(N, dtype=np.int64),
-        "structure_mode": np.array([2 if k % 2 == 0 else 1 for k in range(N)]),
+        # Generated modes S+ρ+R_H, S+ρ and S only (no law), so both branches are exercised.
+        "structure_mode": np.array([2, 1, 0, 2, 1, 0]),
         "structure_scattering": np.array([k % 4 for k in range(N)]),
         "structure_configuration": np.array([k % 3 for k in range(N)]),
         "structure_B": np.full(N, 2.0),
@@ -138,9 +139,17 @@ def test_structure_inputs_content() -> None:
     assert np.allclose(s.globals_[:, 2], np.log10(300.0))
     assert not s.conditions[:, SHAPE_GIVEN].any() and not s.conditions[:, LOG_SHAPE_GIVEN].any()
     law = [SCATTERING[k % 4] for k in range(N)]
+    modes = d["structure_mode"]
+    laws = slice(len(CONFIGURATIONS), len(CONFIGURATIONS) + len(SCATTERING))
     for k in range(N):
+        if modes[k] == MODES.index("dpb_s"):
+            assert not s.conditions[k, laws].any()
+            assert not s.target_mask[k, SHAPE_COLUMN:].any()
+            continue
         expect = np.log10(3.0 if law[k] == "dis" else 2.0)
         assert np.isclose(s.targets[k, SHAPE_COLUMN], expect)
+        assert s.target_mask[k, SHAPE_COLUMN]
+        assert s.target_mask[k, SHAPE_COLUMN + 1] == (law[k] == "acPhDis")
         assert s.conditions[k, len(CONFIGURATIONS) + k % 4] == 1.0
 
 
@@ -156,6 +165,39 @@ def test_measured_inputs_ignore_rho() -> None:
     many = {"seebeck": (np.linspace(300, 700, 200).tolist(), np.full(200, 1e-4).tolist())}
     p, _, _ = measured_structure_inputs(many, "vb_vb", 4, 12, None)
     assert p[0, 0, :, 2].sum() == MAX_POINTS
+    with pytest.raises(ValueError):
+        measured_structure_inputs(base, "vb_cb", 1, 6, None, log10_shape_given=0.0)
+    bad = base | {"seebeck": (t + [800.0], [1e-4, 1.2e-4, 1.4e-4, 1.5e-4, float("nan")])}
+    for a, b in zip(ref, measured_structure_inputs(bad, "vb_cb", 1, 6, "acPh"), strict=True):
+        assert np.array_equal(a, b)
+
+
+def test_draw_shape_given() -> None:
+    torch = pytest.importorskip("torch")
+    pytest.importorskip("zuko")
+    from neural_start.nets import draw_shape_given
+
+    n = 4000
+    glob = torch.zeros(n, 4)
+    glob[: n // 2, 0] = 1.0  # first half has Hall
+    cond = torch.zeros(n, 11)
+    target = torch.randn(n, len(TARGETS))
+    mask = torch.ones(n, len(TARGETS))
+    mask[::5, SHAPE_COLUMN] = 0.0  # no law: never given
+    mean = torch.full((len(TARGETS),), 0.2)
+    std = torch.full((len(TARGETS),), 2.0)
+    torch.manual_seed(0)
+    c, m = draw_shape_given(cond, glob, target, mask, mean, std)
+    given = c[:, SHAPE_GIVEN] > 0
+    assert not given[::5].any()
+    assert torch.equal(m[:, SHAPE_COLUMN], mask[:, SHAPE_COLUMN] * (~given).float())
+    other = [i for i in range(len(TARGETS)) if i != SHAPE_COLUMN]
+    assert torch.equal(m[:, other], mask[:, other])
+    raw = target[:, SHAPE_COLUMN] * 2.0 + 0.2
+    assert torch.allclose(c[given, LOG_SHAPE_GIVEN], raw[given] * 0.5)
+    assert not c[~given, LOG_SHAPE_GIVEN].any()
+    hall, nohall = given[: n // 2].float().mean(), given[n // 2 :].float().mean()
+    assert abs(hall - 0.3 * 0.8) < 0.04 and abs(nohall - 0.7 * 0.8) < 0.04
 
 
 def test_flow_c_output_ignores_rho() -> None:

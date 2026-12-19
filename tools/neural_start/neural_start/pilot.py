@@ -240,6 +240,7 @@ def run(
     recovery = {}
     predictions = {}
     rho_check: dict[str, bool] = {}
+    shape_given: dict[str, dict[str, list[float]]] = {}
     for spec in runs:
         name = str(spec["name"])
         net, mean, std, _ = load_net(out / "nets" / name)
@@ -249,7 +250,8 @@ def run(
         predictions[name] = (samples, probs)
         if spec["variant"] == "flow_c":
             rho_check[name] = _rho_invariance(net, te, noisy)
-            _say(f"{name}: output with ρ changed is bit for bit the same: {rho_check[name]}")
+            _say(f"{name}: encoder drops ρ, samples bit for bit the same: {rho_check[name]}")
+            shape_given[name] = _shape_given_recovery(evaluate, net, mean, std, te, noisy)
 
     _say(f"Fits by the core on {fit_windows} test windows ({processes} processes)")
     rng = np.random.default_rng(5)
@@ -299,14 +301,17 @@ def run(
     (out / "fits.json").write_text(json.dumps(fit_results, default=float))
 
     report = _report(out, runs, summaries, recovery, tex["a"], test_data, fit_results, started)
-    if rho_check:
+    for k, v in rho_check.items():
         report += (
-            "\n## flow_c: no ρ in the output\n\n"
-            + "\n".join(
-                f"- {k}: samples with ρ changed bit for bit the same: {'yes' if v else 'NO'}"
-                for k, v in rho_check.items()
-            )
-            + "\n"
+            f"\n## {k}: no ρ in the output\n\n"
+            f"- encoder drops ρ (samples with ρ changed bit for bit the same): "
+            f"{'yes' if v else 'NO'}; the input builders are covered by the unit tests\n"
+        )
+    for k, v in shape_given.items():
+        report += (
+            f"\n### {k}: shape free vs given (windows with a law, median |error|)\n\n"
+            "| shape | offset eV | log ratio | filling |\n|---|---|---|---|\n"
+            + "".join(f"| {lab} | {a:.3f} | {b:.3f} | {c:.4f} |\n" for lab, (a, b, c) in v.items())
         )
     (out / "report.md").write_text(report)
     _say(f"Report: {out / 'report.md'}")
@@ -327,13 +332,40 @@ def _rho_invariance(net, te: Examples, noisy) -> bool:
     changed[:, 1, :, 1] = changed[:, 1, :, 1] * 3.0 + 2.0 + changed[:, 1, :, 0]
     changed[:, 1, :, 2] = 1.0 - changed[:, 1, :, 2]
     out = []
+    state = torch.get_rng_state()
     for points in (plain, changed):
         with torch.no_grad():
             context = net.encoder(points, glob, cond)
         torch.manual_seed(11)
         samples, probs = net.sample(points, glob, cond, 16)
         out.append((context, samples, probs))
+    torch.set_rng_state(state)
     return all(torch.equal(a, b) for a, b in zip(out[0], out[1], strict=True))
+
+
+def _shape_given_recovery(evaluate, net, mean, std, te: Examples, noisy) -> dict[str, list[float]]:
+    """flow_c recovery of offset, log ratio and filling on the windows with a law, three ways:
+    shape free (as the fit stand uses it), shape given at its true value, and B = 1 given whatever
+    the true value is (what holding B = 1 without Hall would feed; review 19.12: that is not the
+    same conditional, so it is measured here before the app uses it)."""
+    from neural_start.features import SHAPE_COLUMN, with_shape_given
+
+    has_law = np.flatnonzero(te.target_mask[:, SHAPE_COLUMN])
+    out: dict[str, list[float]] = {}
+    for label, value in (("free", None), ("true", "true"), ("B=1", 0.0)):
+        cond = te.conditions
+        if value == "true":
+            cond = with_shape_given(cond, te.targets[:, SHAPE_COLUMN])
+        elif value is not None:
+            cond = with_shape_given(cond, value)
+        mask = te.target_mask.copy()
+        if value is not None:
+            mask[:, SHAPE_COLUMN] = False
+        e = Examples(**(te.__dict__ | {"conditions": cond, "target_mask": mask}))
+        samples, probs = evaluate.predict(net, mean, std, e, has_law, noisy[has_law])
+        err = evaluate.metrics(e, has_law, samples, probs)["error"]
+        out[label] = [float(np.nanmedian(err[:, k])) for k in range(3)]
+    return out
 
 
 def _run_window_safe(w):
