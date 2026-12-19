@@ -8,10 +8,16 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 
 import { useModels } from "@/api/queries";
 import { Button } from "@/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { DataPanel } from "@/data/DataPanel";
 import { SessionOpen } from "@/data/SessionOpen";
 import { DemoTry } from "@/data/DemoNotice";
 import { slotCheck } from "@/data/firstRowCheck";
+import { sampleName } from "@/data/sampleName";
 import { sessionMismatches } from "@/data/temperatureRanges";
 import { cn } from "@/lib/utils";
 import { fitModeOf } from "@/model/selection";
@@ -125,6 +131,7 @@ export function DataBar() {
     slotCheck(quantity, data[quantity])?.unusual === true;
   const temperatureHint = sessionMismatches(data).length > 0;
   const anyLoaded = QUANTITIES.some((quantity) => data[quantity] !== undefined);
+  const sample = sampleName(data);
   return (
     // One opener of sessions for the block, open or folded, so its dialog and notes are one.
     <SessionOpen>
@@ -144,7 +151,7 @@ export function DataBar() {
           {!open && (
             <section
               aria-label={text.title}
-              className="flex min-h-[64px] flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border bg-card px-3 py-2.5 shadow-card"
+              className="flex min-h-[64px] flex-wrap items-center gap-x-3 md:flex-nowrap gap-y-2 rounded-xl border bg-card px-3 py-2.5 shadow-card"
             >
               <span
                 className={cn(
@@ -159,7 +166,22 @@ export function DataBar() {
                 )}
               </span>
               <span className="text-[13px] font-semibold">{text.title}</span>
-              <ul className="m-0 flex flex-[1_1_auto] list-none flex-wrap gap-1.5 p-0">
+              {/* The sample, from the file name; cut to fit, and in full on hover or focus. */}
+              {sample !== null && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span
+                      tabIndex={0}
+                      className="min-w-[4.5rem] max-w-[240px] shrink-[20] truncate rounded-md border bg-muted px-2 py-px text-xs font-medium text-foreground/80"
+                    >
+                      <span className="sr-only">{text.bar.sample}</span>
+                      {sample.name}
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent>{sample.full}</TooltipContent>
+                </Tooltip>
+              )}
+              <ul className="m-0 flex flex-[1_1_auto] list-none flex-wrap gap-1.5 p-0 md:flex-[1_0_auto]">
                 {QUANTITIES.map((quantity) => {
                   const points = data[quantity]?.measurement.points;
                   const symbol =

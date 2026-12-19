@@ -538,6 +538,8 @@ export const STRINGS = {
       notLoaded: (symbol: string) => `${symbol} · missing`,
       checkUnit: (symbol: string) => `${symbol} · check unit`,
       checkTemperature: "T · check the unit",
+      // Read by a screen reader only, before the file name of the sample.
+      sample: "Sample: ",
     },
     // The Data block's slots and footer.
     removeFileOf: (title: string) => `Remove ${title} file`,

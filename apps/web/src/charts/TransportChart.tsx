@@ -29,14 +29,75 @@ import { STRINGS } from "@/strings";
 
 const NO_REFERENCE_LINES: readonly ReferenceLine[] = [];
 
-/** A chart's file name, in plain letters only, as some browsers drop a name with others. */
-export function chartFileName(name: string, extension: string): string {
-  const slug = plainSubscripts(name)
+function slug(text: string): string {
+  return plainSubscripts(text)
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
-  return `seeband-${slug}.${extension}`;
 }
+
+// The sample's part of a file name, kept short, as some systems limit a name's length.
+const SAMPLE_SLUG_LENGTH = 60;
+
+/**
+ * A chart's file name, in plain letters only, as some browsers drop a name with others. A sample's
+ * name goes first, so that pictures of one sample sort together.
+ */
+export function chartFileName(
+  name: string,
+  extension: string,
+  sample?: string | null,
+): string {
+  const sampleSlug = slug(sample ?? "")
+    .slice(0, SAMPLE_SLUG_LENGTH)
+    .replace(/-$/, "");
+  const parts = [sampleSlug, slug(name)].filter((part) => part !== "");
+  return `seeband-${parts.join("-")}.${extension}`;
+}
+
+/**
+ * The longest start of `text` that fits `widthPx` as `measure` gives widths, with "…" where it is
+ * cut; text that fits stays whole.
+ */
+export function fitToWidth(
+  text: string,
+  widthPx: number,
+  measure: (text: string) => number,
+): string {
+  if (measure(text) <= widthPx) return text;
+  const characters = [...text];
+  let low = 0;
+  let high = characters.length;
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2);
+    if (measure(`${characters.slice(0, middle).join("")}…`) <= widthPx) {
+      low = middle;
+    } else {
+      high = middle - 1;
+    }
+  }
+  return `${characters.slice(0, low).join("")}…`;
+}
+
+/** Text as Plotly shows it, so that a name with "<" or "&" is not read as markup. */
+function plotlyPlainText(text: string): string {
+  return text
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+}
+
+function textMeasure(font: string): (text: string) => number {
+  const context = document.createElement("canvas").getContext("2d");
+  // Without a canvas, as in a test, an average width per character stands in.
+  if (context === null) return (text) => text.length * 8;
+  context.font = font;
+  return (text) => context.measureText(text).width;
+}
+
+// The sample's name in a saved picture: a line above the legend.
+const SAMPLE_FONT_SIZE_PX = 13;
+const SAMPLE_HEIGHT_PX = 22;
 
 /**
  * Saves the chart as drawn, at twice its size on screen and named after it, with its legend, which
@@ -45,6 +106,7 @@ export function chartFileName(name: string, extension: string): string {
 async function saveImage(
   element: HTMLDivElement | null,
   name: string,
+  sample: string | null,
 ): Promise<boolean> {
   const drawn = element as
     (HTMLDivElement & { data?: Data[]; layout?: Partial<Layout> }) | null;
@@ -52,7 +114,19 @@ async function saveImage(
   if (drawn?.data === undefined || drawn.layout === undefined) return false;
   const plotly = await loadPlotly();
   const width = drawn.clientWidth;
-  const height = drawn.clientHeight + LEGEND_HEIGHT_PX;
+  const sampleHeight = sample === null ? 0 : SAMPLE_HEIGHT_PX;
+  const height = drawn.clientHeight + LEGEND_HEIGHT_PX + sampleHeight;
+  const margin = drawn.layout.margin ?? {};
+  const family = readChartTheme(drawn).fontFamily || "sans-serif";
+  // The name starts where the legend does and stops at the picture's right edge.
+  const sampleText =
+    sample === null
+      ? null
+      : fitToWidth(
+          sample,
+          width - (margin.l ?? 0) - 8,
+          textMeasure(`600 ${String(SAMPLE_FONT_SIZE_PX)}px ${family}`),
+        );
   const url = await plotly.toImage(
     {
       data: drawn.data.map((trace) => ({
@@ -69,16 +143,41 @@ async function saveImage(
         showlegend: true,
         legend: { orientation: "h", x: 0, y: 1, yanchor: "bottom" },
         margin: {
-          ...drawn.layout.margin,
-          t: (drawn.layout.margin?.t ?? 10) + LEGEND_HEIGHT_PX,
+          ...margin,
+          t: (margin.t ?? 10) + LEGEND_HEIGHT_PX + sampleHeight,
         },
+        annotations: [
+          ...(drawn.layout.annotations ?? []),
+          ...(sampleText === null
+            ? []
+            : [
+                {
+                  // Plain text: a file name is not markup.
+                  text: plotlyPlainText(sampleText),
+                  xref: "paper" as const,
+                  yref: "paper" as const,
+                  x: 0,
+                  y: 1,
+                  xanchor: "left" as const,
+                  yanchor: "bottom" as const,
+                  yshift: LEGEND_HEIGHT_PX + 4,
+                  showarrow: false,
+                  font: {
+                    family,
+                    size: SAMPLE_FONT_SIZE_PX,
+                    weight: 600,
+                    color: readChartTheme(drawn).measurement,
+                  },
+                },
+              ]),
+        ],
       },
     },
     { format: "png", width, height, scale: 2 },
   );
   const link = document.createElement("a");
   link.href = url;
-  link.download = chartFileName(name, "png");
+  link.download = chartFileName(name, "png", sample);
   link.click();
   return true;
 }
@@ -87,10 +186,13 @@ async function saveImage(
 export function SaveImageButton({
   plotRef,
   name,
+  sample = null,
 }: {
   plotRef: RefObject<HTMLDivElement | null>;
   /** The chart's name, for the file and a screen reader. */
   name: string;
+  /** The sample's name, shown above the legend in the picture and put in the file name. */
+  sample?: string | null | undefined;
 }) {
   const [failed, setFailed] = useState(false);
   return (
@@ -104,7 +206,7 @@ export function SaveImageButton({
             aria-label={plainSubscripts(STRINGS.chart.saveImage(name))}
             onClick={() => {
               setFailed(false);
-              saveImage(plotRef.current, name).then(
+              saveImage(plotRef.current, name, sample).then(
                 (saved) => {
                   setFailed(!saved);
                 },
