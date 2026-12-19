@@ -62,11 +62,18 @@ describe("sampleName", () => {
     ],
     ["Fe2VAl_S.txt", "Fe2VAl09Si01_rho.txt", "Fe2VAl_S · Fe2VAl09Si01_rho"],
     ["Fe2VAl.txt", "Fe2VAl_rho.txt", "Fe2VAl"],
-  ])("a shared start ends at a separator: %s + %s", (one, two, name) => {
-    expect(
-      sampleName({ seebeck: file(one), resistivity: file(two) })?.name,
-    ).toBe(name);
-  });
+    ["BCSO_858_S.csv", "BCSO_859_rho.csv", "BCSO_858_S · BCSO_859_rho"],
+    ["Fe2VAl_01_S.txt", "Fe2VAl_02_rho.txt", "Fe2VAl_01_S · Fe2VAl_02_rho"],
+    ["BCSO_858_S.csv", "BCSO_858_rho.csv", "BCSO_858"],
+    ["03_AWI32_SI_see.txt", "03_AWI32_SI_RH.txt", "03_AWI32_SI"],
+  ])(
+    "a shared start is followed only by the quantity: %s + %s",
+    (one, two, name) => {
+      expect(
+        sampleName({ seebeck: file(one), resistivity: file(two) })?.name,
+      ).toBe(name);
+    },
+  );
 
   test("an empty file name gives no name", () => {
     expect(sampleName({ seebeck: file("  ") })).toBeNull();
@@ -91,8 +98,6 @@ describe("sampleName", () => {
 describe("fileStem", () => {
   test.each([
     ["Fe2V0.95Al1.05.csv", "Fe2V0.95Al1.05"],
-    ["Fe2V0.95Al1.05", "Fe2V0.95Al1.05"],
-    ["run 2.dat", "run 2"],
     ["Fe2V0.95Al1.05", "Fe2V0.95Al1.05"],
     ["run 2.dat", "run 2"],
     ["noextension", "noextension"],

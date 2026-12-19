@@ -1,3 +1,4 @@
+import { isQuantityWord } from "@/data/quantityFromName";
 import { QUANTITIES, type DataSource, type SessionData } from "@/session/store";
 import { STRINGS } from "@/strings";
 
@@ -24,12 +25,13 @@ export function fileStem(name: string): string {
 }
 
 /**
- * The start that every name shares, ended where each name has a separator or ends, so that
- * "BCSO858_S" and "BCSO858_rho" share "BCSO858", while "BCSO858_S" and "BCSO859_rho" share
- * nothing that names a sample.
+ * The start that every name shares, where each name goes on only with words that name its
+ * quantity, so that "BCSO_858_S" and "BCSO_858_rho" share "BCSO_858", while "BCSO_858_S" and
+ * "BCSO_859_rho", or "BCSO858_S" and "BCSO859_rho", share nothing that names one sample.
  */
 function sharedStart(names: readonly string[]): string {
-  const [first = [], ...rest] = names.map((name): string[] => [...name]);
+  const split = names.map((name): string[] => [...name]);
+  const [first = [], ...rest] = split;
   let length = first.length;
   for (const name of rest) {
     let index = 0;
@@ -41,11 +43,17 @@ function sharedStart(names: readonly string[]): string {
       index += 1;
     length = index;
   }
-  const atBoundary = (index: number) =>
-    [first, ...rest].every(
-      (name) => index === name.length || SEPARATOR.test(name[index] ?? ""),
-    );
-  while (length > 0 && !atBoundary(length)) length -= 1;
+  const onlyQuantity = (name: readonly string[], index: number) =>
+    index === name.length ||
+    (SEPARATOR.test(name[index] ?? "") &&
+      name
+        .slice(index)
+        .join("")
+        .split(/[\s._-]+/)
+        .filter((word) => word !== "")
+        .every(isQuantityWord));
+  while (length > 0 && !split.every((name) => onlyQuantity(name, length)))
+    length -= 1;
   return first
     .slice(0, length)
     .join("")
@@ -58,7 +66,7 @@ function label(source: DataSource): string {
 
 /**
  * The sample's name from the loaded data, in the order of the quantities: one file's name without
- * its extension, or the start that several files' names share up to a separator, as
+ * its extension, or the start that several files' names share before words that name the quantity, as
  * "BCSO858_S.csv" and "BCSO858_rho.csv" give "BCSO858". Names that share no such start show each,
  * so that data from two samples never pass as one. Demo data give the demo's label, and no data
  * give null. The files' names are never changed.
