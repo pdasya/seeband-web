@@ -1011,8 +1011,8 @@ export const STRINGS = {
         symbols: string,
       ) =>
         `Bands ${String(searched[0])} and ${String(searched[1])} placed one at a time on grids of ${String(points)} offsets and mass ratios by the χ² of ${symbols}; kept: ${kept.length === 0 ? "none" : kept.join(", ")}${settled ? "" : "; places not settled"}`,
-      bandsFromSeebeck: (names: string) =>
-        `Two steps: ${names === "" ? "band parameters" : names} from S alone, assuming every band scatters alike (ionized impurities and held weights: as started or held), then the other parameters with those held`,
+      bandsFromSeebeck: (names: string, source: "S" | "S and R_H" = "S") =>
+        `Two steps: ${names === "" ? "band parameters" : names} from ${source === "S" ? "S alone" : source}, assuming every band scatters alike (ionized impurities and held weights: as started or held), then the other parameters with those held`,
     },
     diagnostics: {
       title: "Numerical diagnostics",
@@ -1759,7 +1759,9 @@ export const STRINGS = {
       count: number,
       bands: number,
       weights: "alike" | "started" | "held",
+      source: "S" | "S and R_H" = "S",
     ) => {
+      const from = source === "S" ? "S alone" : source;
       const how =
         bands < 2
           ? ""
@@ -1769,8 +1771,8 @@ export const STRINGS = {
               held: ", with the held weights kept and the others alike",
             }[weights];
       return count === 1
-        ? `${symbols} comes from S alone${how}; the other values and their ± take it as fixed.`
-        : `${symbols} come from S alone${how}; the other values and their ± take them as fixed.`;
+        ? `${symbols} comes from ${from}${how}; the other values and their ± take it as fixed.`
+        : `${symbols} come from ${from}${how}; the other values and their ± take them as fixed.`;
     },
     engineTwoStepBands: "The band parameters",
     engineIncompleteNote:

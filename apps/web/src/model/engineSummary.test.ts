@@ -412,4 +412,24 @@ describe("twoStepNote", () => {
   test("nothing for a joint fit", () => {
     expect(twoStepNote(ENGINE, rows, 2, "acPh", [])).toBeNull();
   });
+  test("an S step that fitted R_H says so", () => {
+    const fit = ENGINE.adequacy.seebeck;
+    if (fit === undefined) throw new Error("the fixture has S");
+    const step = (quantities: string[]): EngineReport => ({
+      ...ENGINE,
+      adequacy: Object.fromEntries(quantities.map((q) => [q, fit])),
+    });
+    const engine = (quantities: string[]): EngineReport => ({
+      ...ENGINE,
+      band_parameters_from: "seebeck",
+      conditional_on: ["mass_ratio", "band_offset_k", "fermi_energy"],
+      seebeck_step: step(quantities),
+    });
+    expect(twoStepNote(engine(["seebeck", "hall"]), rows, 2, "acPh", [])).toBe(
+      "E_F, Δ and m_2/m_1 come from S and R_H, assuming every band scatters alike; the other values and their ± take them as fixed.",
+    );
+    expect(twoStepNote(engine(["seebeck"]), rows, 2, "acPh", [])).toBe(
+      "E_F, Δ and m_2/m_1 come from S alone, assuming every band scatters alike; the other values and their ± take them as fixed.",
+    );
+  });
 });
