@@ -585,6 +585,7 @@ def _two_step_result(
         notes = (*notes, _AT_BOUND.format(by) + "; ".join(kinds))
         if any("offset" in n for n in pinned):
             notes = (*notes, _OFFSET_AT_BOUND)
+        at_bounds = tuple(dict.fromkeys((*at_bounds, *pinned)))
     diagnostics = other.diagnostics
     first = s_result.diagnostics
     if diagnostics is not None:

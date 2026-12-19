@@ -618,3 +618,77 @@ def test_at_a_fixed_density_band_1_mass_is_a_band_parameter():
     second = next(step for q, step in steps if q is None)
     assert "m1" not in s_step.held
     assert "m1" in second.held
+
+
+def test_band_1_mass_on_a_bound_in_the_s_step_stays_listed_at_its_bound():
+    from seeband_core import two_step_fit
+
+    def step_fit(step, callback, options):
+        if options.quantities is not None:
+            found = _engine_result(step.start | {"m1": 20.0}, 3.0)
+            return dataclasses.replace(found, at_bounds=("m1",))
+        return _engine_result(step.start | {"m1": 5.0}, 20.0)
+
+    result = two_step_fit.fit_in_two_steps(
+        _request("dpb_s_rho_rh", held=frozenset()),
+        "dpb_s_rho_rh",
+        [*BAND, "A", "B", "m1"],
+        step_fit,
+        lambda: None,
+    )
+    assert result.parameter_status["m1"] == "not_determined"
+    assert "m1" in result.at_bounds
+
+
+def test_a_nested_grid_fit_keeps_the_s_only_step_and_its_cell_bounds():
+    # The grid chooses the layout by S and R_H and judges its bracketing itself.
+    from seeband_core import two_step_fit
+
+    steps = []
+
+    def step_fit(step, callback, options):
+        steps.append((options.quantities, step))
+        if options.quantities is not None:
+            found = _engine_result(step.start, 3.0)
+            return dataclasses.replace(found, at_bounds=("fermi_energy",))
+        return _engine_result(step.start, 20.0)
+
+    result = two_step_fit.fit_in_two_steps(
+        _request("dpb_s_rho_rh", held=frozenset(), nested_step=True),
+        "dpb_s_rho_rh",
+        [*BAND, "A", "B", "m1"],
+        step_fit,
+        lambda: None,
+    )
+    quantities, s_step = steps[0]
+    assert quantities == ("seebeck",)
+    assert "m1" in s_step.held
+    assert result.status == "converged"
+    assert "on a bound" not in (result.message or "")
+
+
+def test_the_tie_break_starts_each_solution_from_its_own_band_1_mass():
+    from seeband_core import two_step_fit
+
+    overlap = {"mass_ratio": 100.0, "band_offset_k": -800.0, "fermi_energy": 100.0, "m1": 3.0}
+    one_band = {"mass_ratio": 1.0, "band_offset_k": 18000.0, "fermi_energy": -300.0, "m1": 0.4}
+    seconds = []
+
+    def step_fit(step, callback, options):
+        if options.quantities is not None:
+            if step.starts == 0:
+                return _engine_result(step.start, 3.1)
+            return _engine_result(step.start | overlap, 3.0, [(step.start | one_band, 3.1)])
+        seconds.append(step.start["m1"])
+        options.score_sink.append(500.0 if step.start["m1"] == 3.0 else 20.0)
+        return _engine_result(step.start, 20.0)
+
+    result = two_step_fit.fit_in_two_steps(
+        _request("dpb_s_rho_rh", held=frozenset()),
+        "dpb_s_rho_rh",
+        [*BAND, "A", "B", "m1"],
+        step_fit,
+        lambda: None,
+    )
+    assert seconds == [3.0, 0.4]
+    assert result.parameters["band_offset_k"] == one_band["band_offset_k"]
