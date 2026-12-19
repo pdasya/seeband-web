@@ -457,3 +457,113 @@ def test_at_most_three_distinct_band_solutions_are_tried():
     )
     # The best, the one-band solution and the first other one; the near twin is the same solution.
     assert seconds == [-800.0, 18000.0, 9000.0]
+
+
+def test_with_r_h_the_s_step_fits_s_and_r_h_with_band_1_mass_free():
+    # Mass and gap come from S and R_H, never from ρ: with Hall data the S step fits both, and
+    # frees m1, which sets R_H but not S; the second step starts m1 there and refits it.
+    from seeband_core import two_step_fit
+
+    steps = []
+
+    def step_fit(step, callback, options):
+        steps.append((options.quantities, step))
+        if options.quantities is not None:
+            return _engine_result(step.start | {"m1": 0.7}, 3.0)
+        return _engine_result(step.start | {"m1": 0.75}, 20.0)
+
+    request = _request("dpb_s_rho_rh", held=frozenset())
+    result = two_step_fit.fit_in_two_steps(
+        request, "dpb_s_rho_rh", [*BAND, "A", "B", "m1"], step_fit, lambda: None
+    )
+    quantities, s_step = steps[0]
+    assert quantities == ("seebeck", "hall")
+    assert "m1" not in s_step.held and {"A", "B"} <= s_step.held
+    assert set(s_step.measurements) >= {"seebeck", "hall"}
+    second = next(step for q, step in steps if q is None)
+    assert second.start["m1"] == 0.7
+    assert "m1" not in second.held
+    assert result.parameters["m1"] == 0.75
+    assert result.diagnostics.engine.conditional_on == BAND
+
+
+def test_without_r_h_the_s_step_fits_s_alone():
+    from seeband_core import two_step_fit
+
+    assert two_step_fit.structure_quantities("dpb_s_rho", _request()) == ("seebeck",)
+    # A mode with R_H but no Hall data loaded: S alone.
+    request = _request("dpb_s_rho_rh")
+    no_hall = dataclasses.replace(
+        request, measurements={q: m for q, m in request.measurements.items() if q != "hall"}
+    )
+    assert two_step_fit.structure_quantities("dpb_s_rho_rh", no_hall) == ("seebeck",)
+    assert two_step_fit.structure_quantities("dpb_s_rho_rh", request) == ("seebeck", "hall")
+
+
+def test_a_band_parameter_the_s_step_leaves_on_a_bound_is_not_determined():
+    # S alone drives a heavy band to the mass-ratio bound: that is where the search stopped, not a
+    # value the data choose, so neither the ratio nor the fit is reported converged.
+    from seeband_core import two_step_fit
+
+    def step_fit(step, callback, options):
+        if options.quantities is not None:
+            found = _engine_result(step.start | {"mass_ratio": 100.0}, 3.0)
+            return dataclasses.replace(
+                found,
+                at_bounds=("mass_ratio",),
+                parameter_status={"mass_ratio": "at_bound", "band_offset_k": "estimated"},
+                parameter_errors={"band_offset_k": 10.0},
+            )
+        return dataclasses.replace(
+            _engine_result(step.start, 20.0), parameter_status={"A": "estimated"}
+        )
+
+    result = two_step_fit.fit_in_two_steps(
+        _request(), "dpb_s_rho", [*BAND, "A", "B"], step_fit, lambda: None
+    )
+    assert result.status == "not_determined"
+    assert result.parameter_status["mass_ratio"] == "not_determined"
+    assert result.parameter_status["band_offset_k"] == "estimated"
+    assert "mass_ratio" in result.at_bounds
+    assert "mass_ratio" in result.diagnostics.unidentified
+    assert "Band parameters on a bound, not determined by S: mass_ratio" in result.message
+
+
+def test_band_1_mass_freed_for_r_h_on_a_bound_is_not_determined():
+    from seeband_core import two_step_fit
+
+    def step_fit(step, callback, options):
+        if options.quantities is not None:
+            return _engine_result(step.start, 3.0)
+        return dataclasses.replace(
+            _engine_result(step.start | {"m1": 100.0}, 20.0),
+            at_bounds=("m1",),
+            parameter_status={"m1": "at_bound", "A": "estimated"},
+        )
+
+    result = two_step_fit.fit_in_two_steps(
+        _request("dpb_s_rho_rh", held=frozenset()),
+        "dpb_s_rho_rh",
+        [*BAND, "A", "B", "m1"],
+        step_fit,
+        lambda: None,
+    )
+    assert result.status == "not_determined"
+    assert result.parameter_status["m1"] == "not_determined"
+    assert "not determined by S and R_H: m1" in result.message
+
+
+def test_s_and_r_h_set_the_bands_and_m1_where_rho_disagrees():
+    # S and R_H come from the model; ρ does not (`_data`). With m1 free, the S step recovers the
+    # bands and band 1's mass from S and R_H, whatever m1 starts at.
+    request = _request(
+        "dpb_s_rho_rh", held=frozenset(), start=_request().start | {"m1": 2.0}, starts=4
+    )
+    request = dataclasses.replace(request, bounds=request.bounds | {"m1": Bounds(0.05, 20.0)})
+    result = registry.get("dpb").fit(request)
+    assert result.status != "failed", result.message
+    s_step = result.diagnostics.engine.seebeck_step
+    assert set(s_step.adequacy) == {"seebeck", "hall"}
+    for name in (*BAND, "m1"):
+        assert s_step is not None
+        assert result.parameters[name] == pytest.approx(TRUTH[name], rel=1e-3, abs=1.0), name

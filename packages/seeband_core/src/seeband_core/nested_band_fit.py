@@ -324,6 +324,7 @@ def fit_nested(
             held=frozenset(point_held),
             bounds={k: v for k, v in request.bounds.items() if k not in point_held},
             band_parameters_from="seebeck",
+            nested_step=True,
             starts=starts,
             budget_s=point_budget,
         )
@@ -362,6 +363,7 @@ def fit_nested(
             held=frozenset(held),
             bounds={k: v for k, v in bounds.items() if k not in held},
             band_parameters_from="seebeck",
+            nested_step=True,
             starts=REFINE_STARTS,
             budget_s=point_budget,
         )

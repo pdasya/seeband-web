@@ -136,7 +136,7 @@ _TIE_CHOSEN = (
     " S"
 )
 # Said where the S step left band parameters on a bound (`_two_step_result`).
-_AT_BOUND = "The fit to {} left band parameters on a bound, which the data do not determine: "
+_AT_BOUND = "Band parameters on a bound, not determined by {}: "
 # Worse statuses first: a two-step fit has the worse of its steps' statuses.
 _STATUS_ORDER = (
     "failed",
@@ -455,7 +455,7 @@ def fit_in_two_steps(
                 s_engine.chi2 - 1e-6 * (1.0 + s_engine.chi2)
             ):
                 notes.append(_MISSED_MINIMUM + " than the fit: a better minimum exists")
-    return _two_step_result(request, s_result, other, band, profiles, notes, quantities)
+    return _two_step_result(request, s_result, other, band, profiles, notes, quantities, helper)
 
 
 def _another_band_solution(
@@ -475,10 +475,11 @@ def _another_band_solution(
 
 def structure_quantities(mode_id: str, request: FitRequest) -> tuple[Quantity, ...]:
     """The quantities the S step of a two-step fit in `mode_id` fits: S, and R_H where the mode
-    fits R_H and the request has it. Mass and gap come from S and R_H, never from ρ (project
-    owner, 2026-12-15): R_H counts the carriers, which tells a heavy band that S alone would
-    let run to its bound from one the data rule out."""
-    if mode_id.endswith("_rh") and "hall" in request.measurements:
+    fits R_H and the request has it, unless a nested grid runs the fit (`FitRequest.nested_step`).
+    Mass and gap come from S and R_H, never from ρ (project owner, 2026-12-15): R_H counts the
+    carriers, which tells a heavy band that S alone would let run to its bound from one the data
+    rule out."""
+    if mode_id.endswith("_rh") and "hall" in request.measurements and not request.nested_step:
         return ("seebeck", "hall")
     return ("seebeck",)
 
@@ -497,9 +498,11 @@ def _two_step_result(
     profiles: Mapping[str, ProfileRange] | None = None,
     notes: Sequence[str] = (),
     quantities: Sequence[Quantity] = ("seebeck",),
+    hall_mass: Sequence[str] = (),
 ) -> FitResult:
     """One result from a two-step fit's S step and other step (`fit_in_two_steps`), with the S
-    step's band-offset `profiles` and their `notes` where they were computed apart from it."""
+    step's band-offset `profiles` and their `notes` where they were computed apart from it.
+    `quantities` are the S step's, and `hall_mass` band 1's mass where the S step freed it."""
     if other is None or other.status in ("failed", "stopped"):
         # A failed or stopped step ends the fit: the start values with what the step reached.
         base = s_result if other is None else other
@@ -530,8 +533,16 @@ def _two_step_result(
     # A band parameter the S step left on a bound is where the search stopped, not a value the
     # data choose: they do not bracket a minimum inside the bounds. It is not determined, and so is
     # the fit, whatever the second step's convergence (parameter convergence is not a band
-    # picture). It stays listed at its bound.
-    pinned = [n for n in band if n in s_result.at_bounds]
+    # picture). It stays listed at its bound. So is band 1's mass where the S step freed it for
+    # R_H (`hall_mass`) and the fit ends with it on a bound.
+    # A nested grid's own fits (`FitRequest.nested_step`) take bounds from its cells: the grid
+    # judges where its choice lies.
+    pinned = (
+        []
+        if request.nested_step
+        else [n for n in band if n in s_result.at_bounds]
+        + [n for n in hall_mass if n in other.at_bounds and n not in band]
+    )
     for n in pinned:
         parameter_status[n] = "not_determined"
         errors.pop(n, None)
