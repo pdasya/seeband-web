@@ -1013,15 +1013,24 @@ test("the Full summary switch explains itself, and a ZIP is always full", async 
   const dialog = page.getByRole("dialog", { name: "Data to file" });
   const full = dialog.getByRole("switch", { name: "Full summary" });
   await expect(full).not.toBeChecked();
-  await expect(full).toHaveAccessibleDescription(/^Off: the parameters/);
+  await expect(full).toHaveAccessibleDescription(/^Always: how the fit ended/);
+  // The keyboard opens the hint, as does the mouse.
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  await full.focus();
+  await expect(page.getByRole("tooltip")).toContainText(
+    "Full summary adds versions",
+  );
   await full.hover();
   await expect(page.getByRole("tooltip")).toContainText(
-    "A ZIP always holds everything",
+    "Full summary adds versions",
   );
   await page.mouse.move(0, 0);
   await dialog.getByRole("radio", { name: /^ZIP, a file each/ }).click();
   await expect(full).toBeChecked();
-  await expect(full).toBeDisabled();
+  await expect(full).toHaveAttribute("aria-disabled", "true");
+  // Playwright waits for an aria-disabled control; a user's click does nothing.
+  await full.click({ force: true });
+  await expect(full).toBeChecked();
 });
 
 test("Parameters to file has each value, its unit and how it was found", async ({

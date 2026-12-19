@@ -1062,7 +1062,9 @@ describe("the short files, by default", () => {
       { result: curves({ seebeck_v_per_k: [5, 6] }), fitted: false },
       { ...parameters, fit: { status: "idle" } as FitState },
     );
-    expect(file).toContain("Model Seebeck coefficient [V/K], values in use");
+    expect(file).toContain(
+      "Model Seebeck coefficient [V/K], current values, not fitted",
+    );
     expect(file).not.toContain("Fit Seebeck");
   });
 
@@ -1113,7 +1115,7 @@ describe("the full summary's other curves", () => {
       "Temperature [K]",
       "Chemical potential [eV]",
       "Temperature [K]",
-      "From the measurements: Power factor S^2/rho [W/(m*K^2)]",
+      "Calculated from the measurements: Power factor S^2/rho [W/(m*K^2)]",
     ]);
     expect(columns[3]?.values).toEqual([5, 10]);
   });

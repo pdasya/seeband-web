@@ -1464,11 +1464,12 @@ export const STRINGS = {
       interpolated: (quantity: string) => `Interpolated ${quantity}`,
       preFit: (quantity: string) => `Pre-fit ${quantity}`,
       fit: (quantity: string) => `Fit ${quantity}`,
-      model: (quantity: string) => `Model ${quantity}, values in use`,
+      model: (quantity: string) =>
+        `Model ${quantity}, current values, not fitted`,
       fromMeasurements: (quantity: string, interpolated: boolean) =>
         interpolated
-          ? `From the interpolated measurements: ${quantity}`
-          : `From the measurements: ${quantity}`,
+          ? `Calculated from the interpolated measurements: ${quantity}`
+          : `Calculated from the measurements: ${quantity}`,
     },
     // As the desktop names them, in SI units.
     quantities: {
@@ -1625,9 +1626,9 @@ export const STRINGS = {
     format: "Format",
     full: "Full summary",
     fullHint: {
-      data: "Off: the parameters, the measured data and the fitted curve (with no fit, the model's). On: also the versions, inputs, bounds, start values and diagnostics, the interpolated and pre-fit curves, and every graph against T. A ZIP always holds everything, Pisarenko and Jonker too.",
+      data: "Always: how the fit ended, its cautions, the parameters, the measured data and the model curve. Full summary adds versions, inputs, bounds, start values, diagnostics and every graph against T.",
       parameters:
-        "Off: the model, the fit's end, RMSE, cautions and the parameters. On: also the versions, inputs, bounds, start values and diagnostics.",
+        "Always: the model, how the fit ended, RMSE, cautions and the parameters. Full summary adds versions, inputs, bounds, start values and diagnostics.",
     },
     download: "Download",
     close: "Close",
@@ -1642,7 +1643,7 @@ export const STRINGS = {
       },
       zip: {
         label: "ZIP, a file each",
-        text: "Plain tables of the data, curves, parameters and additional graphs, and the session file, which holds the full text of each data file. The app loads the data and curves again.",
+        text: "Always the full summary: plain tables of the data, curves, parameters and every graph, Pisarenko and Jonker too, and the session file, which holds the full text of each data file. The app loads the data and curves again.",
       },
     },
     csvFile: "seeband-data.csv",

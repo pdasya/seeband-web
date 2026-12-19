@@ -100,8 +100,12 @@ function FormatDialog({
               <Switch
                 id={`${id}-full`}
                 checked={forced || full}
-                disabled={forced}
-                onCheckedChange={setFull}
+                // Still focusable, so that its hint says why a ZIP is always full.
+                aria-disabled={forced}
+                className={forced ? "cursor-not-allowed opacity-50" : undefined}
+                onCheckedChange={(on) => {
+                  if (!forced) setFull(on);
+                }}
                 aria-describedby={`${id}-full-hint`}
               />
               <label

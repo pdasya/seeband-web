@@ -264,7 +264,7 @@ By default (switch off) a file is short. Its `#` lines say:
 - how the fit ended, and the RMSE of each quantity;
 - each known issue that applies, with its severity and id.
 
-The data files then hold the parameters as `#` lines, so that a program still reads the table below them, and for each quantity only the measured points and the curve of the values in use: the fitted curve, or with no fit the model's (`Model …, values in use`, curve `model` in the CSV).
+The data files then hold the parameters as `#` lines, so that a program still reads the table below them, and for each quantity only the measured points and the curve of the values in use: the fitted curve, or with no fit the model's (`Model …, current values, not fitted`, curve `model` in the CSV).
 
 With "Full summary" on, a file also has the core versions, the inputs and how they were read, interpolation, start values, bounds, held values and the fit's diagnostics, and the data files hold the interpolated values in use, the curve before the fit and every other curve against T that the mode offers (μ, S by band, σ, κ_e and κ_bip, L, n by band, power factor, mobilities), each with its own temperature column, plus the points made from the measurements alone (σ, S²/ρ, |R_H|/ρ, Snyder's μ_w). A ZIP is always full.
 
