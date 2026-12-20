@@ -3,7 +3,7 @@
 // charts, `/api/calc` for the measured curves and `/api/band-diagram`, for DPB S and DPB S + ρ + R_H
 // on the desktop SeeBand's Fe2VAl0.9Si0.1 example, with E_F a step along. The bodies are built as
 // the screen builds them: core default values from `/api/models`, the points in the default fit
-// range, and S points of 0 kept. A step's time is its slower answer. It is the network and server
+// range, and no point of 0, as the RMSE is a percent of each value. A step's time is its slower answer. It is the network and server
 // baseline only: Node's fetch is not a browser, and measure-latency.mjs times the screen itself.
 //   node apps/web/scripts/replay-calc.mjs --base https://seeband.example --label home
 // Options:
@@ -63,7 +63,7 @@ const MODEL = "dpb";
 const SCATTERING = "acPh";
 const MODES = ["dpb_s", "dpb_s_rho_rh"];
 
-/** The points the screen sends: in the fit range, and for ρ and R_H not 0, as the API asks. */
+/** The points the screen sends: in the fit range, and not 0, as the API asks. */
 function measurement(quantity) {
   const rows = readFileSync(`${EXAMPLE}${FILES[quantity]}.txt`, "utf8")
     .trim()
@@ -75,7 +75,7 @@ function measurement(quantity) {
         Number.isFinite(value) &&
         t >= MIN_K &&
         t <= MAX_K &&
-        (quantity === "seebeck" || value !== 0),
+        value !== 0,
     );
   return {
     temperature_k: rows.map(([t]) => t),
