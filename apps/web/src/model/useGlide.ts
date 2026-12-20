@@ -80,7 +80,7 @@ export function useChartMotion(): boolean {
  * `target`, reached by a glide from what was shown while `moving`, and at once otherwise. `mix`
  * returns null where the two cannot blend, and the target then shows at once.
  */
-export function useGlide<T>(
+function useGlide<T>(
   target: T,
   moving: boolean,
   mix: (from: T, to: T, fraction: number) => T | null,

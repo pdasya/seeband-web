@@ -99,7 +99,7 @@ export const CALC = {
 };
 
 /** A band diagram for tests about other things. */
-export const BAND_DIAGRAM = {
+const BAND_DIAGRAM = {
   wavevector_nm_inv: [-2, 0, 2],
   curves: {
     band_1_energy_k: [-1768.52, 0, -1768.52],
@@ -112,7 +112,7 @@ export const BAND_DIAGRAM = {
 };
 
 /** Leaves the values as they are, for tests about other things. */
-export const NO_GUESS = {
+const NO_GUESS = {
   status: "no_net",
   reason: "temperature_span",
   first_temperature_k: 100,

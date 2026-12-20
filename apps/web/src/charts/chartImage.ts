@@ -5,7 +5,7 @@ import { loadPlotly } from "@/charts/loadPlotly";
  * The size a chart prints at, in CSS pixels: half the width of an A4 page within its margins, so
  * that two to a row keep the chart's text near its size on screen. Drawn at twice that, for paper.
  */
-export const PRINT_WIDTH_PX = 360;
+const PRINT_WIDTH_PX = 360;
 const PRINT_HEIGHT_PX = 260;
 const PRINT_SCALE = 2;
 // Plotly leaves its promise open when the browser cannot make the picture, so a report would wait

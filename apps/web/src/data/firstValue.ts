@@ -6,7 +6,7 @@ import { STRINGS } from "@/strings";
 const { data: text } = STRINGS;
 
 /** A value of a column: T as a plain number, a quantity with four digits and an exponent. */
-export function formatValue(
+function formatValue(
   value: number | null | undefined,
   isTemperature: boolean,
 ): string {

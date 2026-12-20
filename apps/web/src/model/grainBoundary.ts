@@ -6,7 +6,7 @@
 const SUFFIX = "GB";
 
 /** The core law with grain boundaries on `base`, such as acPhGB for acPh. */
-export function grainLaw(base: string): string {
+function grainLaw(base: string): string {
   return `${base}${SUFFIX}`;
 }
 

@@ -4,7 +4,7 @@
 // session. They hold durations only, never values or data, and stay in this tab.
 
 /** The prefix of every entry's name. */
-export const TIMING_PREFIX = "seeband:";
+const TIMING_PREFIX = "seeband:";
 
 let enabled =
   typeof location !== "undefined" &&
@@ -15,7 +15,7 @@ export function setTimingEnabled(on: boolean): void {
   enabled = on;
 }
 
-export function timingEnabled(): boolean {
+function timingEnabled(): boolean {
   return enabled && typeof performance !== "undefined";
 }
 

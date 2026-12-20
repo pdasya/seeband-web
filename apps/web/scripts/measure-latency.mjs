@@ -1,88 +1,147 @@
-// Steps a parameter slider on the running fit screen and prints how long a user waits for the
-// charts (FS12, #56). It opens the app with `?timing`, which turns on its User Timing entries,
-// presses an arrow key on the E_F slider, waits until every chart on screen shows the new values,
-// and takes the step's settle time: from the change of the values to the first frame after the
-// last chart drew them (`chart:<tab>:change-to-paint`, the largest of the step). It also counts
-// failed requests. A step that does not settle in --settle-timeout-ms fails the run, as dropping
-// it would hide exactly the slow cases.
+// Steps the E_F slider on the running fit screen and times how long a user waits for the charts
+// (FS12, #56): from the change of the values to the first frame after the last chart drew them.
+// The app must run with `?timing`, which turns on its User Timing entries. Needs Chrome.
 //   node apps/web/scripts/measure-latency.mjs --app https://seeband.example --label home
-// Options:
-//   --app        the app's address (default http://localhost:5173)
-//   --mode       "S" or "S + ρ + R_H" of DPB, repeatable (default both)
-//   --steps      settled steps per mode (default 300)
-//   --think-ms   pause after a step settles, before the next key (default 300)
-//   --settle-timeout-ms   (default 30000)
-//   --label      a name for the network, printed with the results
-// It needs Chrome, and prints one JSON line per mode. The start of each entry is when the new
-// values reach the request queue, after React has rendered them, not the key press itself.
+// Prints one JSON line per mode. A step that does not settle fails the run, as dropping it would
+// hide exactly the slow cases.
 import { cpus, platform, release } from "node:os";
 import { parseArgs } from "node:util";
-import { fileURLToPath } from "node:url";
 
 import { chromium } from "@playwright/test";
+
+import { wholeNumberOption, withoutTrailingSlash } from "./lib/cli.mjs";
+import {
+  EXAMPLE,
+  loadExample,
+  MODE_LABEL,
+  VIEWPORT,
+} from "./lib/fitScreen.mjs";
+import { ascending, percentile, percentileInterval } from "./lib/stats.mjs";
+
+const FILES_OF_MODE = {
+  [MODE_LABEL.S]: ["see"],
+  [MODE_LABEL.SRhoRh]: ["see", "rho", "hall"],
+};
 
 const { values: options } = parseArgs({
   options: {
     app: { type: "string", default: "http://localhost:5173" },
     mode: { type: "string", multiple: true },
     steps: { type: "string", default: "300" },
+    // Pause after a step settles, before the next key.
     "think-ms": { type: "string", default: "300" },
     "settle-timeout-ms": { type: "string", default: "30000" },
     label: { type: "string", default: "" },
   },
 });
-
-function count(name, min) {
-  const value = Number(options[name]);
-  if (!Number.isInteger(value) || value < min) {
-    throw new Error(
-      `--${name} must be a whole number from ${min}, not ${options[name]}`,
-    );
-  }
-  return value;
-}
-const APP = options.app.replace(/\/$/, "");
-const STEPS = count("steps", 1);
-const THINK_MS = count("think-ms", 0);
-const SETTLE_TIMEOUT_MS = count("settle-timeout-ms", 1);
-const FILES = { S: ["see"], "S + ρ + R_H": ["see", "rho", "hall"] };
-const MODES = options.mode ?? Object.keys(FILES);
+const APP_URL = withoutTrailingSlash(options.app);
+const STEPS = wholeNumberOption(options, "steps", 1);
+const THINK_MS = wholeNumberOption(options, "think-ms", 0);
+const SETTLE_TIMEOUT_MS = wholeNumberOption(options, "settle-timeout-ms", 1);
+const MODES = options.mode ?? Object.keys(FILES_OF_MODE);
 for (const mode of MODES) {
-  if (!(mode in FILES)) {
-    throw new Error(
-      `--mode must be one of ${Object.keys(FILES).join(", ")}, not ${mode}`,
-    );
+  if (!(mode in FILES_OF_MODE)) {
+    const known = Object.keys(FILES_OF_MODE).join(", ");
+    throw new Error(`--mode must be one of ${known}, not ${mode}`);
   }
 }
 
-const EXAMPLE = fileURLToPath(
-  new URL(
-    "../../../packages/seeband_core/tests/fixtures/examples/01_Fe2VAl09Si01_",
-    import.meta.url,
-  ),
-);
-const QUANTITY = { see: "S", rho: "ρ", hall: "R_H" };
+const DEFAULT_MODEL_LABEL = "DPB";
+const UI = { fermiSlider: "EF" };
+const ENTRY_PREFIX = "seeband:";
+const PAINT_SUFFIX = ":change-to-paint";
+const FAILED_SUFFIX = ":failed";
+const PAINT_ENTRY = new RegExp(`^${ENTRY_PREFIX}(chart:[^:]+)${PAINT_SUFFIX}$`);
+const FIRST_DRAW_WAIT_MS = 3000;
+const SETTLE_POLL_MS = 20;
+// Up and back, so that E_F stays near its start.
+const STEPS_EACH_WAY = 10;
+const MEDIAN = 50;
+const P95 = 95;
 
-/** Nearest-rank percentile of sorted values. */
-const percentile = (sorted, p) =>
-  sorted[Math.min(sorted.length - 1, Math.ceil((p / 100) * sorted.length) - 1)];
-
-/** The p-th percentile's 95 % confidence interval, from order statistics. */
-function interval(sorted, p) {
-  const n = sorted.length;
-  const q = p / 100;
-  const half = 1.96 * Math.sqrt(n * q * (1 - q));
-  const low = Math.max(0, Math.floor(n * q - half) - 1);
-  const high = Math.min(n - 1, Math.ceil(n * q + half) - 1);
-  return [Math.round(sorted[low]), Math.round(sorted[high])];
-}
-
-// What the page has timed so far: each chart's paint entries, and the number of failed requests.
-const readEntries = () =>
+// Both run in the page, so they get everything they need as an argument.
+const readEntries = (prefix) =>
   performance
     .getEntriesByType("measure")
-    .filter(({ name }) => name.startsWith("seeband:"))
+    .filter(({ name }) => name.startsWith(prefix))
     .map(({ name, duration }) => ({ name, duration }));
+
+/** The entries since `seen`, once every chart has painted the step, else null. */
+function entriesOnceAllPainted({ seen, charts, prefix, paint }) {
+  const entries = performance
+    .getEntriesByType("measure")
+    .filter(({ name }) => name.startsWith(prefix))
+    .slice(seen);
+  const painted = new Set(
+    entries
+      .map(({ name }) => new RegExp(paint).exec(name)?.[1])
+      .filter(Boolean),
+  );
+  return charts.every((chart) => painted.has(chart))
+    ? entries.map(({ name, duration }) => ({ name, duration }))
+    : null;
+}
+
+async function openFitScreen(browser, mode) {
+  const page = await browser.newPage({ viewport: VIEWPORT });
+  await page.goto(`${APP_URL}/fit?timing`);
+  await page.getByRole("radio", { name: mode, exact: true }).click();
+  await loadExample(page, EXAMPLE.fe2val, FILES_OF_MODE[mode]);
+  return page;
+}
+
+/** The charts on screen: those that paint after a probe step, as charts of an earlier mode may
+ * have drawn before and are gone. */
+async function chartsOnScreen(page, slider) {
+  await page.waitForTimeout(FIRST_DRAW_WAIT_MS);
+  const before = (await page.evaluate(readEntries, ENTRY_PREFIX)).length;
+  await slider.focus();
+  await slider.press("ArrowRight");
+  await page.waitForTimeout(FIRST_DRAW_WAIT_MS);
+  await slider.press("ArrowLeft");
+  await page.waitForTimeout(FIRST_DRAW_WAIT_MS);
+  const charts = new Set(
+    (await page.evaluate(readEntries, ENTRY_PREFIX))
+      .slice(before)
+      .map(({ name }) => PAINT_ENTRY.exec(name)?.[1])
+      .filter(Boolean),
+  );
+  if (charts.size === 0) {
+    throw new Error("No chart was timed: is this app built with timing?");
+  }
+  return [...charts];
+}
+
+async function measure(page, slider, mode, charts) {
+  const settleMs = [];
+  let failedRequests = 0;
+  let seen = (await page.evaluate(readEntries, ENTRY_PREFIX)).length;
+  await slider.focus();
+  for (let step = 0; step < STEPS; step += 1) {
+    const goingUp = step % (2 * STEPS_EACH_WAY) < STEPS_EACH_WAY;
+    await slider.press(goingUp ? "ArrowRight" : "ArrowLeft");
+    const fresh = await page
+      .waitForFunction(
+        entriesOnceAllPainted,
+        { seen, charts, prefix: ENTRY_PREFIX, paint: PAINT_ENTRY.source },
+        { timeout: SETTLE_TIMEOUT_MS, polling: SETTLE_POLL_MS },
+      )
+      .then((handle) => handle.jsonValue())
+      .catch(() => {
+        throw new Error(
+          `Step ${step + 1} of ${mode} did not settle in ${SETTLE_TIMEOUT_MS} ms`,
+        );
+      });
+    seen += fresh.length;
+    failedRequests += fresh.filter(({ name }) =>
+      name.endsWith(FAILED_SUFFIX),
+    ).length;
+    const paints = fresh.filter(({ name }) => name.endsWith(PAINT_SUFFIX));
+    settleMs.push(Math.max(...paints.map(({ duration }) => duration)));
+    await page.waitForTimeout(THINK_MS);
+  }
+  return { settleMs: ascending(settleMs), failedRequests };
+}
 
 const browser = await chromium.launch({ channel: "chrome" });
 try {
@@ -93,99 +152,29 @@ try {
     cpu: cpus()[0]?.model ?? "unknown",
   };
   for (const mode of MODES) {
-    const page = await browser.newPage({
-      viewport: { width: 1440, height: 1000 },
-    });
-    await page.goto(`${APP}/fit?timing`);
-    await page.getByRole("radio", { name: "DPB", exact: true }).click();
-    await page.getByRole("radio", { name: mode, exact: true }).click();
-    for (const kind of FILES[mode]) {
-      await page
-        .locator('input[type="file"]')
-        .first()
-        .setInputFiles(`${EXAMPLE}${kind}.txt`);
-      await page
-        .getByRole("combobox", { name: "Quantity for column Column 2" })
-        .click();
-      await page
-        .getByRole("option", { name: QUANTITY[kind], exact: true })
-        .click();
-      await page.getByText(`01_Fe2VAl09Si01_${kind}`).first().waitFor();
-    }
-    // The charts on screen, each of which must show a step before it counts as settled.
-    const slider = page.getByRole("slider", { name: "E_F" });
+    const page = await openFitScreen(browser, mode);
+    const slider = page.getByRole("slider", { name: UI.fermiSlider });
     await slider.waitFor();
-    await page.waitForTimeout(3000);
-    const charts = new Set(
-      (await page.evaluate(readEntries))
-        .map(({ name }) => /^seeband:(chart:[^:]+):draw$/.exec(name)?.[1])
-        .filter(Boolean),
+    const charts = await chartsOnScreen(page, slider);
+    const { settleMs, failedRequests } = await measure(
+      page,
+      slider,
+      mode,
+      charts,
     );
-    if (charts.size === 0) {
-      throw new Error("No chart was timed: is this app built with timing?");
-    }
-
-    const settle = [];
-    let failed = 0;
-    let seen = (await page.evaluate(readEntries)).length;
-    await slider.focus();
-    for (let step = 0; step < STEPS; step += 1) {
-      // Up and back, so that E_F stays near its start.
-      await slider.press(step % 20 < 10 ? "ArrowRight" : "ArrowLeft");
-      const fresh = await page
-        .waitForFunction(
-          ({ seen, charts }) => {
-            const entries = performance
-              .getEntriesByType("measure")
-              .filter(({ name }) => name.startsWith("seeband:"))
-              .slice(seen);
-            const painted = new Set(
-              entries
-                .map(
-                  ({ name }) =>
-                    /^seeband:(chart:[^:]+):change-to-paint$/.exec(name)?.[1],
-                )
-                .filter(Boolean),
-            );
-            return charts.every((chart) => painted.has(chart))
-              ? entries.map(({ name, duration }) => ({ name, duration }))
-              : null;
-          },
-          { seen, charts: [...charts] },
-          { timeout: SETTLE_TIMEOUT_MS, polling: 20 },
-        )
-        .then((handle) => handle.jsonValue())
-        .catch(() => {
-          throw new Error(
-            `Step ${step + 1} of ${mode} did not settle in ${SETTLE_TIMEOUT_MS} ms`,
-          );
-        });
-      seen += fresh.length;
-      failed += fresh.filter(({ name }) => name.endsWith(":failed")).length;
-      settle.push(
-        Math.max(
-          ...fresh
-            .filter(({ name }) => name.endsWith(":change-to-paint"))
-            .map(({ duration }) => duration),
-        ),
-      );
-      await page.waitForTimeout(THINK_MS);
-    }
-
-    const sorted = settle.toSorted((a, b) => a - b);
     console.log(
       JSON.stringify({
         label: options.label,
-        app: APP,
-        mode: `DPB ${mode}`,
-        charts: [...charts],
+        app: APP_URL,
+        mode: `${DEFAULT_MODEL_LABEL} ${mode}`,
+        charts,
         steps: STEPS,
-        failed_requests: failed,
-        valid: failed === 0,
-        settle_p50_ms: Math.round(percentile(sorted, 50)),
-        settle_p95_ms: Math.round(percentile(sorted, 95)),
-        settle_p95_ci_ms: interval(sorted, 95),
-        settle_max_ms: Math.round(sorted.at(-1)),
+        failed_requests: failedRequests,
+        valid: failedRequests === 0,
+        settle_p50_ms: Math.round(percentile(settleMs, MEDIAN)),
+        settle_p95_ms: Math.round(percentile(settleMs, P95)),
+        settle_p95_ci_ms: percentileInterval(settleMs, P95),
+        settle_max_ms: Math.round(settleMs.at(-1)),
         ...environment,
       }),
     );

@@ -167,7 +167,7 @@ export function streamFit(
  * Posts `body` to a route that answers with a stream of fit-like events, and gives them as they
  * arrive, as `streamFit` does. The last is `done` or `error`.
  */
-export async function* streamEvents<E extends { type: string }>(
+async function* streamEvents<E extends { type: string }>(
   client: ApiClient,
   path: string,
   body: unknown,

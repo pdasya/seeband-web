@@ -42,13 +42,13 @@ type RequestState = Pick<
 >;
 
 /** Where a chart's model curve starts when it shows the model beyond the fit range. */
-export const WIDE_CURVE_MIN_K = 1;
+const WIDE_CURVE_MIN_K = 1;
 /**
  * The most points of a curve drawn beyond the fit range: 50 points in a fit range of 100 K, from
  * 1 K to 800 K. Still fast enough to follow a slider: at 400 points SPB, explicit DPB and TPB
  * take 0.02 to 0.2 s, the most for κ of DPB.
  */
-export const WIDE_CURVE_MAX_POINTS = 400;
+const WIDE_CURVE_MAX_POINTS = 400;
 
 export interface CurveSpan {
   /**

@@ -266,7 +266,7 @@ export function isQuantityTab(tab: ChartTab): tab is Quantity {
  * The parameter a mode names as the edge of band 2, by `band_2_edge` in its description, so that
  * no model's parameter name is written here. None for a mode with one band.
  */
-export function band2EdgeParameter(mode: FitModeDescription | undefined) {
+function band2EdgeParameter(mode: FitModeDescription | undefined) {
   const name = mode?.band_2_edge;
   return name == null
     ? undefined
@@ -274,7 +274,7 @@ export function band2EdgeParameter(mode: FitModeDescription | undefined) {
 }
 
 /** The edge of band 2 above band 1, in K, from the current value or its default. */
-export function band2EdgeK(
+function band2EdgeK(
   mode: FitModeDescription | undefined,
   parameters: SessionState["parameters"],
 ): number | undefined {
