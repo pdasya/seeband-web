@@ -414,6 +414,7 @@ async function netGuess(page: Page, example: string) {
   expect(parsed.ok()).toBe(true);
   const { seebeck } = ((await parsed.json()) as Schemas["ParseResponse"])
     .measurements;
+
   if (!seebeck) throw new Error(`No Seebeck data in ${example}`);
   const answer = await page.request.post("/api/guess", {
     data: {
@@ -423,6 +424,7 @@ async function netGuess(page: Page, example: string) {
     },
   });
   expect(answer.ok()).toBe(true);
+
   return (await answer.json()) as Schemas["GuessFound"] | Schemas["GuessNoNet"];
 }
 
@@ -439,6 +441,7 @@ for (const [example, mass, gapK, fermiK] of [
     await useLegacyRegistry(page);
     await page.goto("/fit");
     const guess = await netGuess(page, example);
+
     if (guess.status !== "guess")
       throw new Error(`Expected a net guess, received ${guess.status}`);
     expect(guess.start_values).toEqual({
