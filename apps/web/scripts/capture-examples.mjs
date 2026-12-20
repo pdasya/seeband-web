@@ -53,7 +53,7 @@ const GUESS_SETTLE_MS = 1500;
 const RESULT_DRAW_MS = 1500;
 const EDIT_SETTLE_MS = 1500;
 
-// Si:P with E_g allowed up to 1.5 eV, after the paper's gap; values as typed, with a decimal comma.
+// Si:P with E_g allowed up to 1.5 eV, after the paper's gap.
 const SIP_WIDE_BOUNDS = [
   ["E_g", "0,5", "1,5"],
   ["E_F", "-1,5", "1,6"],
@@ -64,7 +64,6 @@ const SIP_GAP_EV = "1,08";
 const SIP_FERMI_IN_BAND_EV = "1,0805";
 const SIP_OTHER_FERMI_STARTS_EV = ["1,08", "1,09"];
 
-// The fit screen opens on two bands, which is DPB.
 async function newFitScreen(browser) {
   const page = await browser.newPage({
     viewport: VIEWPORT,
@@ -80,7 +79,6 @@ async function load(page, example, kinds) {
   await page.waitForTimeout(LOAD_SETTLE_MS);
 }
 
-/** With `guess`, starts from the neural net's estimate, which must exist. */
 async function chooseScattering(page, name, guess) {
   await page.getByRole("combobox", { name: UI.scattering }).click();
   await page.getByRole("option", { name: new RegExp(`^${name}`) }).click();
@@ -94,7 +92,6 @@ async function chooseScattering(page, name, guess) {
   await page.waitForTimeout(GUESS_SETTLE_MS);
 }
 
-/** The parameter fields' names and values, read from the card's accessibility tree. */
 async function startValues(page) {
   const snapshot = await card(page, UI.parametersCard).ariaSnapshot();
   return snapshot
@@ -106,8 +103,7 @@ async function startValues(page) {
 
 const oneLine = (text) => text.replace(/\s+/g, " ");
 
-/** Prints the start and what the screen says of the fit. Waits for the answer, as a fast fit can
- * end before Stop shows. */
+// Waits for the answer, as a fast fit can end before Stop shows.
 async function runFit(page, label) {
   console.log(`== ${label}`);
   console.log(`start: ${await startValues(page)}`);
@@ -204,7 +200,6 @@ async function captureFe2Val(browser) {
   await page.close();
 }
 
-// No neural net covers Si:P's range.
 async function captureSiPDefault(browser) {
   const page = await newFitScreen(browser);
   await load(page, EXAMPLE.siP, ["see", "rho"]);

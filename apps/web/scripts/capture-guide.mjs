@@ -48,7 +48,6 @@ const FINAL_STATUSES = [
   "Failed",
 ];
 const FINAL_STATUS = new RegExp(`^(${FINAL_STATUSES.join("|")})`);
-// Time for the charts to draw after their values change, before a screenshot.
 const RESULT_DRAW_MS = 1500;
 const CARDS_SETTLE_MS = 2000;
 const RESULTS_PAGE_DRAW_MS = 4000;

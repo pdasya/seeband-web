@@ -52,7 +52,6 @@ export async function loadExample(page, example, kinds) {
   }
 }
 
-/** The card section a heading belongs to. */
 export const card = (page, heading) =>
   page
     .getByRole("heading", { name: heading, exact: true })

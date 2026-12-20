@@ -46,8 +46,7 @@ for (const mode of MODES) {
   }
 }
 
-// The fit screen opens on two bands, which is DPB.
-const MODEL_LABEL = "DPB";
+const DEFAULT_MODEL_LABEL = "DPB";
 const UI = { fermiSlider: "EF" };
 const ENTRY_PREFIX = "seeband:";
 const PAINT_SUFFIX = ":change-to-paint";
@@ -167,7 +166,7 @@ try {
       JSON.stringify({
         label: options.label,
         app: APP_URL,
-        mode: `${MODEL_LABEL} ${mode}`,
+        mode: `${DEFAULT_MODEL_LABEL} ${mode}`,
         charts,
         steps: STEPS,
         failed_requests: failedRequests,
