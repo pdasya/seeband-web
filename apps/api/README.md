@@ -112,7 +112,7 @@ The contract holds the real response as its example, so `pnpm mock` serves real 
 
 `POST /api/fit` runs a fit in a new process, and answers with a stream of Server-Sent Events.
 
-- **Algorithm:** `algorithm` is `verified-sequential-v2` for SPB and DPB, its default, and `fit-engine-v1`, the shared fit engine, for three bands. SPB and explicit DPB (`explicit_fermi_v1`, and fixed-density explicit bands) also take `fit-engine-v1`, with the same forward curves, bounds and start checks as the verified fit; legacy DPB does not, as its two-band relabelling is not derived, and gets 422 `unsupported_algorithm`. A fit on the engine has no stability diagnostics. The legacy method, `legacy-sequential-v1`, was removed, and so was `joint-least-squares-v1`, which three bands used until the engine replaced it: a request for either gets 422. The response records the method that ran, and saved results of a retired method stay readable.
+- **Algorithm:** `algorithm` is `verified-sequential-v2` for SPB and DPB, its default, and `fit-engine-v1`, the shared fit engine, for three bands. SPB and explicit DPB (`explicit_fermi_v1`, and fixed-density explicit bands) also take `fit-engine-v1`, with the same forward curves, bounds and start checks as the verified fit; legacy DPB does not, as its two-band relabelling is not derived, and gets 422 `unsupported_algorithm`. The legacy method, `legacy-sequential-v1`, was removed, and so was `joint-least-squares-v1`, which three bands used until the engine replaced it: a request for either gets 422. The response records the method that ran, and saved results of a retired method stay readable.
 - **Status:** verified `converged` requires final-vector conditional-stage checks; it does not establish physical adequacy or identifiability. `stalled` retains an endpoint without a convergence certificate; `iteration_limit` reports a budget limit. `failed` is a 200, including invalid starts or unresolved numerical failures. Check `message`, `diagnostics`, `at_bounds` and `known_issues`. Diagnostics include per-quantity input-grid residuals, numerical consistency and detected unidentified parameters; for the verified method, residual adequacy and uncertainty remain `not_assessed` and fits supply no parameter error bars; `fit-engine-v1` (three bands) returns local standard errors in `parameter_errors` and `diagnostics.engine`. See [the numerical contract](../../packages/seeband_core/docs/verified-sequential-fit.md).
 - **Parameter status:** `parameter_status` says how the fit found each parameter, the first that applies of `held`, `fixed`, `not_assessed` (a failed fit, or a stage never reached, as m1 in a stopped Hall fit), `at_bound`, `not_assessed` (a stage with no more points than parameters to fit), `not_determined`, `not_assessed` (any other parameter of a fit that is stopped, at its iteration limit, stalled or `budget_reached`), `did_not_move` (within 1e-9 relative of its start) and `estimated`. `not_determined` comes from an unidentified parameter of the verified method, or the DPB E_F in the gap, 0 ≤ E_F ≤ E_g, with m_eff > 0: both bands are then empty at 0 K for every such E_F, so the curves are the same to the bit, and the data say only that E_F lies in the gap. `estimated` means only that no signal said otherwise. `uncertainty` is `not_assessed` for every verified fit until #182. A verified fit with E_F inside the gap fails its derivative check, so E_F is `not_assessed` there.
 - **Derived values:** `derived.dos_mass_1_me` is the DOS mass of all N₁ equivalent valleys of Band 1, m_DOS,1 = N₁^(2/3) m_b,1 in mₑ, from the result's single-valley mass (`m1` of DPB, `b1.mass_me` of three bands) and the request's N₁ (TDD §15.5). It is never fitted, and is left out of a result without that mass, as in SPB.
@@ -441,16 +441,6 @@ includes the detail code `fermi_energy_unoccupied_bands` for a same-type
 pair with zero carrier population, or `fermi_energy_carrier_mismatch` when
 the mixed-band excess conflicts with a supplied historical carrier type.
 
-`GET /api/dpb/parameter-domain` returns the admissible interval for one
-manual control (`fermi_energy`, `band_offset_k` or `mass_ratio`) at the
-current values of the other parameters. Energies use kelvin. A null endpoint
-is unbounded. The response distinguishes inclusive endpoints and empty intervals. The web Parameters panel uses it for `fermi_energy` in VB+VB and CB+CB, and shows the limit under the E_F control.
-In VB+CB the interval includes exact electron–hole compensation, including
-the whole gap when the bands are separated. With overlapping bands the
-compensation energy depends on the mass ratio and both valley multiplicities.
-A signed request can use this endpoint to inspect a one-parameter slice.
-The researcher chooses fit bounds independently.
-
 Request `GET /api/models?parameterization=explicit_density_v1` for the saved fixed-density
 parameter names and bounds. On calculation, fit and diagram requests send
 `model: "dpb"`, `parameterization: "explicit_density_v1"`, `band_configuration`
@@ -508,7 +498,7 @@ with ρ.
 A converged fit with a parameter not determined, by the identifiability
 assessment or because an alternative minimum puts it elsewhere, ends with
 status `not_determined` and the message "Parameters not uniquely
-determined". There is no initial guess and no stability diagnostic for three
+determined". There is no initial guess for three
 bands yet. A result may carry `three_band_near_coincident_edges`, a caution
 when all bands are of one type and their edges lie within the highest
 temperature's energy scale. It may also carry `three_band_fermi_energy_in_gap`,
