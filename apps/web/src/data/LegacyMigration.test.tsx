@@ -2,10 +2,10 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { apiClient, type FitRequest, type ModelsResponse } from "@/api/client";
-import { createQueryClient, modelsQuery } from "@/api/queries";
-import { checksum, sessionFile } from "@/session/sessionFile";
-import { createSessionStore, useSessionStore } from "@/session/store";
+import { apiClient, type FitRequest, type ModelsResponse } from "@api/client";
+import { createQueryClient, modelsQuery } from "@api/queries";
+import { checksum, sessionFile } from "@session/sessionFile";
+import { createSessionStore, useSessionStore } from "@session/store";
 import { SessionOpen } from "./SessionOpen";
 
 const original = useSessionStore.getState();

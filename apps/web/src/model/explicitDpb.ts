@@ -1,6 +1,6 @@
-import type { ApiErrorDetail } from "@/api/errors";
-import { STRINGS } from "@/strings";
-import type { Selection } from "@/session/store";
+import type { ApiErrorDetail } from "@api/errors";
+import { STRINGS } from "@strings";
+import type { Selection } from "@session/store";
 
 export function isExplicitDpb(
   selection: Pick<Selection, "model" | "parameterization">,

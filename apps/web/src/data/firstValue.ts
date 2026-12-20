@@ -1,7 +1,7 @@
-import type { Role } from "@/data/columnChoice";
-import { UNITS_OF, type Unit } from "@/data/units";
-import { formatNumber, withDecimalComma } from "@/lib/numbers";
-import { STRINGS } from "@/strings";
+import type { Role } from "@data/columnChoice";
+import { UNITS_OF, type Unit } from "@data/units";
+import { formatNumber, withDecimalComma } from "@lib/numbers";
+import { STRINGS } from "@strings";
 
 const { data: text } = STRINGS;
 

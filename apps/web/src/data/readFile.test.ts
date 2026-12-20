@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
-import { FileReadError, readFileText } from "@/data/readFile";
+import { FileReadError, readFileText } from "@data/readFile";
 
 const file = (parts: BlobPart[], name = "a.txt") => new File(parts, name);
 

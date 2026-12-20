@@ -1,17 +1,12 @@
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { packageFile } from "@e2e/support/paths";
 
 import type { Page } from "@playwright/test";
 
-import type { ModelDescription } from "../../src/model/selection";
+import type { ModelDescription } from "@model/selection";
 
 const contract = JSON.parse(
-  readFileSync(
-    fileURLToPath(
-      new URL("../../../../packages/api-client/openapi.json", import.meta.url),
-    ),
-    "utf8",
-  ),
+  readFileSync(packageFile("@seeband/api-client/openapi.json"), "utf8"),
 ) as {
   paths: {
     "/api/demo": {

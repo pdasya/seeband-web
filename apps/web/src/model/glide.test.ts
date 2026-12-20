@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { CalcResponse } from "@/api/client";
+import type { CalcResponse } from "@api/client";
 import {
   blend,
   blendCalc,
@@ -9,7 +9,7 @@ import {
   GLIDE_TIME_MS,
   glideFraction,
   valuesNear,
-} from "@/model/glide";
+} from "@model/glide";
 
 const calc = (
   temperatureK: number[],

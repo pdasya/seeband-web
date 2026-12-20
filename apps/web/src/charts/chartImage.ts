@@ -1,5 +1,5 @@
-import { buildFigure, readChartTheme, type FigureInput } from "@/charts/figure";
-import { loadPlotly } from "@/charts/loadPlotly";
+import { buildFigure, readChartTheme, type FigureInput } from "@charts/figure";
+import { loadPlotly } from "@charts/loadPlotly";
 
 /** Half an A4 text width in CSS pixels, so two per row keep text near screen size; drawn at 2×. */
 const PRINT_WIDTH_PX = 360;

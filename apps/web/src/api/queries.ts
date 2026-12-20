@@ -1,5 +1,5 @@
-import { isComposition } from "@/model/composition";
-import { useSessionStore } from "@/session/store";
+import { isComposition } from "@model/composition";
+import { useSessionStore } from "@session/store";
 import { QueryClient, queryOptions, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
@@ -7,8 +7,8 @@ import {
   apiClient,
   type DpbParameterDomainQuery,
   type ModelsResponse,
-} from "@/api/client";
-import { ApiError, NETWORK_ERROR } from "@/api/errors";
+} from "@api/client";
+import { ApiError, NETWORK_ERROR } from "@api/errors";
 
 const MAX_RETRIES = 1;
 

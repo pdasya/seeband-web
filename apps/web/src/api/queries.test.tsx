@@ -3,7 +3,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { createQueryClient, useModels } from "./queries";
-import { useSessionStore } from "@/session/store";
+import { useSessionStore } from "@session/store";
 
 const original = useSessionStore.getState();
 afterEach(() => {

@@ -1,4 +1,4 @@
-import type { IterationPoint } from "@/session/store";
+import type { IterationPoint } from "@session/store";
 
 /**
  * The fit itself or one of TPB's subset runs; labels are `start`, `subset:start` or

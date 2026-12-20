@@ -1,7 +1,7 @@
-import type { ChartTabView } from "@/model/chartTabs";
-import { plainSubscripts } from "@/lib/subscripts";
-import { commented, csvField, numberText } from "@/model/exportFiles";
-import { STRINGS } from "@/strings";
+import type { ChartTabView } from "@model/chartTabs";
+import { plainSubscripts } from "@lib/subscripts";
+import { commented, csvField, numberText } from "@model/exportFiles";
+import { STRINGS } from "@strings";
 
 const { chart: text } = STRINGS;
 

@@ -1,22 +1,22 @@
 import { AlertCircleIcon } from "lucide-react";
 import type { Ref } from "react";
 
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Alert, AlertDescription } from "@components/ui/alert";
+import { Button } from "@components/ui/button";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
-import { chosenQuantity, type Role } from "@/data/columnChoice";
-import { UnitSelect } from "@/data/UnitSelect";
-import { UNITS_OF, type Unit } from "@/data/units";
-import type { ColumnChoice } from "@/data/useFileUpload";
-import { LOADED_QUANTITIES, type LoadedQuantity } from "@/session/store";
-import { STRINGS } from "@/strings";
-import { Subscripted } from "@/lib/subscripts";
+} from "@components/ui/select";
+import { chosenQuantity, type Role } from "@data/columnChoice";
+import { UnitSelect } from "@data/UnitSelect";
+import { UNITS_OF, type Unit } from "@data/units";
+import type { ColumnChoice } from "@data/useFileUpload";
+import { LOADED_QUANTITIES, type LoadedQuantity } from "@session/store";
+import { STRINGS } from "@strings";
+import { Subscripted } from "@lib/subscripts";
 
 const { data: text } = STRINGS;
 const IGNORE = "ignore";

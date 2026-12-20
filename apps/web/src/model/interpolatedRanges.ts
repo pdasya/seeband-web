@@ -1,4 +1,4 @@
-import type { InterpolationState, Quantity } from "@/session/store";
+import type { InterpolationState, Quantity } from "@session/store";
 
 export interface LimitedRange {
   quantity: Quantity;

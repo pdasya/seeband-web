@@ -1,6 +1,6 @@
-import { isQuantityWord } from "@/data/quantityFromName";
-import { QUANTITIES, type DataSource, type SessionData } from "@/session/store";
-import { STRINGS } from "@/strings";
+import { isQuantityWord } from "@data/quantityFromName";
+import { QUANTITIES, type DataSource, type SessionData } from "@session/store";
+import { STRINGS } from "@strings";
 
 export interface SampleName {
   name: string;

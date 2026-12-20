@@ -1,17 +1,17 @@
 // @vitest-environment node
 import { expect, test } from "vitest";
 
-import { MODELS } from "../../e2e/support/models";
+import { MODELS } from "@e2e/support/models";
 
-import { exportHeader } from "@/model/exportFiles";
-import { runLines, unitSummary } from "@/model/runRecord";
-import type { FitModeDescription, ModelDescription } from "@/model/selection";
+import { exportHeader } from "@model/exportFiles";
+import { runLines, unitSummary } from "@model/runRecord";
+import type { FitModeDescription, ModelDescription } from "@model/selection";
 import {
   createSessionStore,
   type FitResult,
   type SessionData,
   type SessionState,
-} from "@/session/store";
+} from "@session/store";
 
 const modes = (MODELS.models as ModelDescription[]).flatMap(
   ({ fit_modes: fitModes }) => fitModes,

@@ -1,5 +1,5 @@
-import { Badge } from "@/components/ui/badge";
-import { STRINGS } from "@/strings";
+import { Badge } from "@components/ui/badge";
+import { STRINGS } from "@strings";
 
 export type FitStatus = keyof typeof STRINGS.status;
 

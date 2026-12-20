@@ -1,9 +1,9 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
-import { lastDrop, logRows, trendLines } from "@/model/iterationTrace";
-import type { FitModeDescription } from "@/model/selection";
-import type { IterationPoint } from "@/session/store";
+import { lastDrop, logRows, trendLines } from "@model/iterationTrace";
+import type { FitModeDescription } from "@model/selection";
+import type { IterationPoint } from "@session/store";
 
 const point = (
   iteration: number,

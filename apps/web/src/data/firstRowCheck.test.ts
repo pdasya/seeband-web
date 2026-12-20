@@ -7,7 +7,7 @@ import {
   writtenNumber,
   isUnusual,
   PLAUSIBLE,
-} from "@/data/firstRowCheck";
+} from "@data/firstRowCheck";
 
 describe("formatDisplay", () => {
   test("two decimals at most, with a comma and a real minus", () => {

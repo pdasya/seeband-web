@@ -1,38 +1,38 @@
 import type { ReactNode } from "react";
-import { fitModeOf, offersExplicitDpb } from "@/model/selection";
+import { fitModeOf, offersExplicitDpb } from "@model/selection";
 import {
   convertedSession,
   historicalSource,
   type HallMassConvention,
   legacyVector,
   withoutLegacyDpb,
-} from "@/session/legacyDpb";
+} from "@session/legacyDpb";
 import { FolderOpenIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { apiClient, type FitRequest } from "@/api/client";
-import { useModels } from "@/api/queries";
-import { Input } from "@/components/ui/input";
+import { apiClient, type FitRequest } from "@api/client";
+import { useModels } from "@api/queries";
+import { Input } from "@components/ui/input";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { formatNumber, parseNumber } from "@/lib/numbers";
-import type { SessionFile } from "@/session/sessionFile";
-import { Button } from "@/components/ui/button";
-import { fitRequest, withAssumptionsSpelledOut } from "@/model/fitRequest";
+} from "@components/ui/dialog";
+import { formatNumber, parseNumber } from "@lib/numbers";
+import type { SessionFile } from "@session/sessionFile";
+import { Button } from "@components/ui/button";
+import { fitRequest, withAssumptionsSpelledOut } from "@model/fitRequest";
 import {
   canonical,
   MAX_SESSION_BYTES,
   readSessionFile,
   restoredSession,
   type SessionFileProblem,
-} from "@/session/sessionFile";
-import { isFitActive, readsFiles, useSessionStore } from "@/session/store";
-import { STRINGS } from "@/strings";
+} from "@session/sessionFile";
+import { isFitActive, readsFiles, useSessionStore } from "@session/store";
+import { STRINGS } from "@strings";
 
 const text = STRINGS.session;
 

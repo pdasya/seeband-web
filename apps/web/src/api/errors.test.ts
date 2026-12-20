@@ -1,9 +1,9 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
-import { ApiClient } from "@/api/client";
-import { ApiError } from "@/api/errors";
-import { canRetry, createQueryClient } from "@/api/queries";
+import { ApiClient } from "@api/client";
+import { ApiError } from "@api/errors";
+import { canRetry, createQueryClient } from "@api/queries";
 
 function failing(error: unknown): ApiClient {
   return new ApiClient({ fetch: () => Promise.reject(error as Error) });

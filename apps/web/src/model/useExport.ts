@@ -1,15 +1,15 @@
 import { useState } from "react";
-import { limitedRanges } from "@/model/interpolatedRanges";
+import { limitedRanges } from "@model/interpolatedRanges";
 
 import {
   apiClient,
   type CalcRequest,
   type CalcResponse,
   type DopingSweepResponse,
-} from "@/api/client";
-import { ApiError } from "@/api/errors";
-import { APP_VERSION, withCommit } from "@/lib/version";
-import { useModels } from "@/api/queries";
+} from "@api/client";
+import { ApiError } from "@api/errors";
+import { APP_VERSION, withCommit } from "@lib/version";
+import { useModels } from "@api/queries";
 import { strToU8, zipSync } from "fflate";
 
 import {
@@ -20,8 +20,8 @@ import {
   kindTakesScattering,
   SWEEP_TABS,
   type DerivedKind,
-} from "@/model/chartTabs";
-import { chartCsv, hasNumbers } from "@/model/chartData";
+} from "@model/chartTabs";
+import { chartCsv, hasNumbers } from "@model/chartData";
 import {
   csvFile,
   dataFile,
@@ -37,31 +37,31 @@ import {
   shortDataFile,
   zipEntries,
   type ParametersOfFile,
-} from "@/model/exportFiles";
+} from "@model/exportFiles";
 import {
   calcRequest,
   derivedRequest,
   dopingSweepRequest,
-} from "@/model/liveCurves";
-import { retriesByItself } from "@/model/latestOnly";
+} from "@model/liveCurves";
+import { retriesByItself } from "@model/latestOnly";
 import {
   interpolationLines,
   recordedHolds,
   rmseLines,
   runLines,
-} from "@/model/runRecord";
-import { fitRequest } from "@/model/fitRequest";
-import { sessionFile } from "@/session/sessionFile";
-import { hasFittedValues, resultIssues } from "@/model/resultSummary";
-import { defaultHeld, fitModeOf } from "@/model/selection";
+} from "@model/runRecord";
+import { fitRequest } from "@model/fitRequest";
+import { sessionFile } from "@session/sessionFile";
+import { hasFittedValues, resultIssues } from "@model/resultSummary";
+import { defaultHeld, fitModeOf } from "@model/selection";
 import {
   loadedAs,
   QUANTITIES,
   type ChartTab,
   useSessionStore,
   type SessionState,
-} from "@/session/store";
-import { STRINGS } from "@/strings";
+} from "@session/store";
+import { STRINGS } from "@strings";
 
 const { export: text, chart: chartText } = STRINGS;
 

@@ -1,7 +1,7 @@
 import type { components } from "@seeband/api-client";
 
-import type { Role } from "@/data/columnChoice";
-import { STRINGS } from "@/strings";
+import type { Role } from "@data/columnChoice";
+import { STRINGS } from "@strings";
 
 type ColumnRole = components["schemas"]["ColumnRole"];
 type ColumnRead = components["schemas"]["ColumnRead"];

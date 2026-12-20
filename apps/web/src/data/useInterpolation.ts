@@ -1,9 +1,9 @@
 import { useEffect } from "react";
 
-import { apiClient, type ParseRequest } from "@/api/client";
-import { useModels } from "@/api/queries";
-import { failureMessage } from "@/data/messages";
-import { requestMapping } from "@/data/units";
+import { apiClient, type ParseRequest } from "@api/client";
+import { useModels } from "@api/queries";
+import { failureMessage } from "@data/messages";
+import { requestMapping } from "@data/units";
 import {
   QUANTITIES,
   loadedAs,
@@ -11,7 +11,7 @@ import {
   type InterpolatedQuantities,
   type InterpolationFailureReason,
   type Quantity,
-} from "@/session/store";
+} from "@session/store";
 
 // A field being typed in, or a slider, should not send a request for each step, as the API has a
 // limit on the rate of these.

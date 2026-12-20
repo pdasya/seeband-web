@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
-import { chartCsv, hasNumbers } from "@/model/chartData";
-import type { ChartTabView } from "@/model/chartTabs";
+import { chartCsv, hasNumbers } from "@model/chartData";
+import type { ChartTabView } from "@model/chartTabs";
 
 const VIEW = {
   empty: null,

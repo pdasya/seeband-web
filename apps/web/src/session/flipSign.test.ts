@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeEach, expect, test } from "vitest";
 
-import { fitData, useSessionStore, type SessionData } from "@/session/store";
+import { fitData, useSessionStore, type SessionData } from "@session/store";
 
 const state = () => useSessionStore.getState();
 

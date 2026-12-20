@@ -1,6 +1,6 @@
-import type { CalcResponse } from "@/api/client";
-import { formatNumber } from "@/lib/numbers";
-import { STRINGS } from "@/strings";
+import type { CalcResponse } from "@api/client";
+import { formatNumber } from "@lib/numbers";
+import { STRINGS } from "@strings";
 
 export function issueReason(code: string): string {
   const reasons: Record<string, string> = {

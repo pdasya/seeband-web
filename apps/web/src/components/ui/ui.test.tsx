@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-import { Slider } from "@/components/ui/slider";
+import { Slider } from "@components/ui/slider";
 
 // Radix's slider measures itself, and jsdom has no ResizeObserver.
 vi.stubGlobal(

@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 
-import { holdsFiles, useSessionStore } from "@/session/store";
+import { holdsFiles, useSessionStore } from "@session/store";
 
 /**
  * Only where the tab cannot keep its session, as with storage blocked or full; the browser words

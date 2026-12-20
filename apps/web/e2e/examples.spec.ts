@@ -1,15 +1,15 @@
 import { bands, bandRow, expectConfiguration } from "./support/bands";
 import { readFileSync } from "node:fs";
 import { clickRun } from "./support/fakeFit";
-import { fileURLToPath } from "node:url";
 
 import type { components } from "@seeband/api-client";
 import { strFromU8, unzipSync } from "fflate";
 
 import { expect, test, type Page } from "@playwright/test";
 
-import type { FitEvent } from "../src/api/fitStream";
+import type { FitEvent } from "@api/fitStream";
 import { chart, show, fitBadges } from "./support/fitScreen";
+import { EXAMPLES_DIR as EXAMPLES } from "./support/paths";
 
 // Against a real API, as the mock's answers do not depend on the file. See the README.
 /** A number of an example file as Row 1 shows it: two decimals, in exponent form if written so. */
@@ -40,13 +40,6 @@ async function useLegacyRegistry(page: Page) {
 }
 
 const slots = (page: Page) => page.locator("[data-file-slot]");
-
-const EXAMPLES = fileURLToPath(
-  new URL(
-    "../../../packages/seeband_core/tests/fixtures/examples/",
-    import.meta.url,
-  ),
-);
 
 type Schemas = components["schemas"];
 

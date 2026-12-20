@@ -7,9 +7,9 @@ import {
   type Ref,
 } from "react";
 
-import { ACCEPTED_EXTENSIONS } from "@/data/readFile";
-import { cn } from "@/lib/utils";
-import { STRINGS } from "@/strings";
+import { ACCEPTED_EXTENSIONS } from "@data/readFile";
+import { cn } from "@lib/utils";
+import { STRINGS } from "@strings";
 
 export interface FileDropHandlers {
   onFile: (file: File) => void;

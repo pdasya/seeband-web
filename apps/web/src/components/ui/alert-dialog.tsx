@@ -1,8 +1,8 @@
 import * as React from "react";
 import { AlertDialog as AlertDialogPrimitive } from "radix-ui";
 
-import { buttonVariants } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { buttonVariants } from "@components/ui/button";
+import { cn } from "@lib/utils";
 
 // shadcn/ui's alert dialog, on the radix-ui package the app already uses: a question that needs an
 // answer, so it has no close button and does not close on a click outside.

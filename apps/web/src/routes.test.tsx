@@ -7,12 +7,12 @@ import {
 } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { createQueryClient } from "@/api/queries";
-import { AppShell } from "@/shell/AppShell";
-import { PageErrorView, ShellErrorView } from "@/pages/messages";
-import { ROUTES } from "@/routes";
-import { StatusBadge, type FitStatus } from "@/shell/StatusBadge";
-import { STRINGS } from "@/strings";
+import { createQueryClient } from "@api/queries";
+import { AppShell } from "@shell/AppShell";
+import { PageErrorView, ShellErrorView } from "@pages/messages";
+import { ROUTES } from "@routes";
+import { StatusBadge, type FitStatus } from "@shell/StatusBadge";
+import { STRINGS } from "@strings";
 
 afterEach(cleanup);
 

@@ -1,15 +1,15 @@
 import type { components } from "@seeband/api-client";
 
-import { formatNumber } from "@/lib/numbers";
-import { searchedBand } from "@/model/nestedBands";
+import { formatNumber } from "@lib/numbers";
+import { searchedBand } from "@model/nestedBands";
 import {
   coreToDisplay,
   parameterSymbol,
   visibleParameters,
-} from "@/model/parameters";
-import type { FitModeDescription } from "@/model/selection";
-import type { FitRun, FitState } from "@/session/store";
-import { STRINGS } from "@/strings";
+} from "@model/parameters";
+import type { FitModeDescription } from "@model/selection";
+import type { FitRun, FitState } from "@session/store";
+import { STRINGS } from "@strings";
 
 export type EngineReport = components["schemas"]["EngineReport"];
 export type StatedErrorChi2 = components["schemas"]["StatedErrorChi2"];

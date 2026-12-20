@@ -1,5 +1,5 @@
-import type { BandShape, BandType } from "@/model/composition";
-import { isDisorder } from "@/model/grainBoundary";
+import type { BandShape, BandType } from "@model/composition";
+import { isDisorder } from "@model/grainBoundary";
 
 /**
  * Energies count from band 1's edge on the electron energy axis, masses and transport weights

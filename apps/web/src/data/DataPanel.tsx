@@ -1,21 +1,21 @@
 import { CheckIcon, InfoIcon } from "lucide-react";
 import { useEffect, useId, type ReactNode } from "react";
 
-import { Button } from "@/components/ui/button";
+import { Button } from "@components/ui/button";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@/components/ui/tooltip";
+} from "@components/ui/tooltip";
 
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { DemoNotice, DemoTry } from "@/data/DemoNotice";
-import { FileSlot } from "@/data/FileSlot";
-import { InterpolationSwitch } from "@/data/InterpolationSwitch";
-import { SingleFilePanel } from "@/data/SingleFilePanel";
-import { TemperatureRangeWarning } from "@/data/TemperatureRangeWarning";
-import { QUANTITIES, useSessionStore, type DataMode } from "@/session/store";
-import { STRINGS } from "@/strings";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@components/ui/tabs";
+import { DemoNotice, DemoTry } from "@data/DemoNotice";
+import { FileSlot } from "@data/FileSlot";
+import { InterpolationSwitch } from "@data/InterpolationSwitch";
+import { SingleFilePanel } from "@data/SingleFilePanel";
+import { TemperatureRangeWarning } from "@data/TemperatureRangeWarning";
+import { QUANTITIES, useSessionStore, type DataMode } from "@session/store";
+import { STRINGS } from "@strings";
 
 /** A file dropped just beside a slot would otherwise open in the tab, and lose the session.
  * Text is left alone, as a drop into a field is useful. */

@@ -1,17 +1,15 @@
 // @vitest-environment node
 import { type ChildProcess, spawn } from "node:child_process";
 import { createServer } from "node:net";
-import { fileURLToPath } from "node:url";
+import { packageFile } from "@e2e/support/paths";
 
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
-import { ApiClient, type CalcRequest, type FitRequest } from "@/api/client";
-import { streamFit, type FitEvent } from "@/api/fitStream";
+import { ApiClient, type CalcRequest, type FitRequest } from "@api/client";
+import { streamFit, type FitEvent } from "@api/fitStream";
 
 // The mock of A2, serving the contract, so that the client and the contract cannot drift apart.
-const MOCK = fileURLToPath(
-  new URL("../../../../packages/api-client/scripts/mock.mjs", import.meta.url),
-);
+const MOCK = packageFile("@seeband/api-client/mock");
 const STARTUP_TIMEOUT_MS = 30_000;
 
 let mock: ChildProcess;

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
-import { offsetSymbol, searchedBand, searchedBands } from "@/model/nestedBands";
-import { STRINGS } from "@/strings";
+import { offsetSymbol, searchedBand, searchedBands } from "@model/nestedBands";
+import { STRINGS } from "@strings";
 
 const text = STRINGS.results.engine;
 

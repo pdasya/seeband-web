@@ -1,10 +1,10 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { packageFile } from "@e2e/support/paths";
 
 import { describe, expect, test } from "vitest";
 
-import { mappingOf } from "@/data/columnChoice";
+import { mappingOf } from "@data/columnChoice";
 import {
   UNITS_OF,
   columnOf,
@@ -15,21 +15,13 @@ import {
   unitOf,
   withUnit,
   type Unit,
-} from "@/data/units";
-import { STRINGS } from "@/strings";
+} from "@data/units";
+import { STRINGS } from "@strings";
 
 /** The units the contract lets a column have, from `ColumnRole.unit`. */
 function contractUnits(): string[] {
   const contract = JSON.parse(
-    readFileSync(
-      fileURLToPath(
-        new URL(
-          "../../../../packages/api-client/openapi.json",
-          import.meta.url,
-        ),
-      ),
-      "utf8",
-    ),
+    readFileSync(packageFile("@seeband/api-client/openapi.json"), "utf8"),
   ) as {
     components: {
       schemas: {

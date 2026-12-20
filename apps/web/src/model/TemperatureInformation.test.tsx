@@ -5,8 +5,8 @@ import {
   growthShade,
   growthText,
   TemperatureInformation,
-} from "@/model/TemperatureInformation";
-import type { FitState } from "@/session/store";
+} from "@model/TemperatureInformation";
+import type { FitState } from "@session/store";
 
 afterEach(cleanup);
 

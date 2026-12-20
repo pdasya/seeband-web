@@ -1,4 +1,4 @@
-import type { CurveColor } from "@/charts/figure";
+import type { CurveColor } from "@charts/figure";
 
 /** Shared by the E(k) chart and the Model cards, so the two cannot drift apart. */
 const BAND_COLORS: readonly CurveColor[] = ["blue", "orange", "teal"];

@@ -1,9 +1,9 @@
 import type { components } from "@seeband/api-client";
 
-import { parseNumber } from "@/lib/numbers";
-import type { FitModeDescription } from "@/model/selection";
-import type { Selection } from "@/session/store";
-import { STRINGS } from "@/strings";
+import { parseNumber } from "@lib/numbers";
+import type { FitModeDescription } from "@model/selection";
+import type { Selection } from "@session/store";
+import { STRINGS } from "@strings";
 
 export type ParameterDescription = components["schemas"]["ParameterResponse"];
 export type FitBounds = components["schemas"]["BoundsInput"];

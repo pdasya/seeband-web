@@ -7,8 +7,8 @@ import {
   fitBlockerText,
   fitFailureText,
   missingDataText,
-} from "@/model/fitStatus";
-import type { FitResult, FitState } from "@/session/store";
+} from "@model/fitStatus";
+import type { FitResult, FitState } from "@session/store";
 
 const done = (result: Partial<FitResult>): FitState => ({
   status: "done",

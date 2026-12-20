@@ -1,16 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { apiClient, type CalcRequest, type CalcResponse } from "@/api/client";
-import { useModels } from "@/api/queries";
-import { TransportChart } from "@/charts/TransportChart";
+import { apiClient, type CalcRequest, type CalcResponse } from "@api/client";
+import { useModels } from "@api/queries";
+import { TransportChart } from "@charts/TransportChart";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
+} from "@components/ui/select";
 import {
   Table,
   TableBody,
@@ -18,33 +18,33 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
-import { formatNumber } from "@/lib/numbers";
-import { quantityChart } from "@/model/chartTabs";
-import { modeLabel } from "@/model/exportFiles";
-import { fitBadge } from "@/model/fitStatus";
-import { calcRequest } from "@/model/liveCurves";
-import { ParameterStatusBadge } from "@/model/ParameterStatusBadge";
+} from "@components/ui/table";
+import { formatNumber } from "@lib/numbers";
+import { quantityChart } from "@model/chartTabs";
+import { modeLabel } from "@model/exportFiles";
+import { fitBadge } from "@model/fitStatus";
+import { calcRequest } from "@model/liveCurves";
+import { ParameterStatusBadge } from "@model/ParameterStatusBadge";
 import {
   parameterRows,
   rmseSymbol,
   rmseText,
   type ParameterRow,
-} from "@/model/resultSummary";
+} from "@model/resultSummary";
 import {
   fitModeOf,
   type FitModeDescription,
   type ModelDescription,
-} from "@/model/selection";
+} from "@model/selection";
 import {
   useSessionStore,
   type FitResult,
   type FitRun,
   type Quantity,
-} from "@/session/store";
-import { Panel } from "@/shell/layout";
-import { STRINGS } from "@/strings";
-import { Subscripted } from "@/lib/subscripts";
+} from "@session/store";
+import { Panel } from "@shell/layout";
+import { STRINGS } from "@strings";
+import { Subscripted } from "@lib/subscripts";
 
 const text = STRINGS.runs;
 const { data: dataText, model: modelText } = STRINGS;

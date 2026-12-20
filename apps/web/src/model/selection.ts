@@ -1,7 +1,7 @@
 import type { components } from "@seeband/api-client";
 
-import type { ModelSettings } from "@/session/store";
-import { STRINGS } from "@/strings";
+import type { ModelSettings } from "@session/store";
+import { STRINGS } from "@strings";
 
 type Schemas = components["schemas"];
 export type ModelDescription = Schemas["ModelResponse"];

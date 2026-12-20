@@ -1,7 +1,7 @@
-import { apiClient, type ParseRequest } from "@/api/client";
-import { failureMessage } from "@/data/messages";
-import { readFileText } from "@/data/readFile";
-import { columnOf, requestMapping, unitDoubts, type Unit } from "@/data/units";
+import { apiClient, type ParseRequest } from "@api/client";
+import { failureMessage } from "@data/messages";
+import { readFileText } from "@data/readFile";
+import { columnOf, requestMapping, unitDoubts, type Unit } from "@data/units";
 import {
   firstRowOf,
   loadedAs,
@@ -11,7 +11,7 @@ import {
   type ParsedTable,
   type Quantity,
   type SessionData,
-} from "@/session/store";
+} from "@session/store";
 
 // Stops the request itself, so that a cancelled or replaced read uses nothing more on the server.
 let current: AbortController | null = null;

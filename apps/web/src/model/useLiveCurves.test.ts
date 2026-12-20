@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { expect, test } from "vitest";
 
-import type { CalcResponse } from "@/api/client";
-import { withSentRmse } from "@/model/useLiveCurves";
+import type { CalcResponse } from "@api/client";
+import { withSentRmse } from "@model/useLiveCurves";
 
 const answer = {
   temperature_k: [100],

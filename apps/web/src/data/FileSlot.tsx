@@ -6,18 +6,18 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import type { Role } from "@/data/columnChoice";
-import { DropArea, useFileDrop } from "@/data/DropArea";
-import { slotCheck } from "@/data/firstRowCheck";
-import { SlotColumns } from "@/data/SlotColumns";
-import { UnitSelect } from "@/data/UnitSelect";
-import { unitDoubtMessage, unitIsDefault, unitOf } from "@/data/units";
-import { useFileUpload, type UploadState } from "@/data/useFileUpload";
-import { cn } from "@/lib/utils";
-import { isLegacyDpb } from "@/model/guessRun";
+import { Alert, AlertDescription, AlertTitle } from "@components/ui/alert";
+import { Button } from "@components/ui/button";
+import { ToggleGroup, ToggleGroupItem } from "@components/ui/toggle-group";
+import type { Role } from "@data/columnChoice";
+import { DropArea, useFileDrop } from "@data/DropArea";
+import { slotCheck } from "@data/firstRowCheck";
+import { SlotColumns } from "@data/SlotColumns";
+import { UnitSelect } from "@data/UnitSelect";
+import { unitDoubtMessage, unitIsDefault, unitOf } from "@data/units";
+import { useFileUpload, type UploadState } from "@data/useFileUpload";
+import { cn } from "@lib/utils";
+import { isLegacyDpb } from "@model/guessRun";
 import {
   hasOpenUnitDoubt,
   loadedAs,
@@ -25,10 +25,10 @@ import {
   type LoadedQuantity,
   type Quantity,
   type SessionData,
-} from "@/session/store";
-import { withDecimalComma } from "@/lib/numbers";
-import { STRINGS } from "@/strings";
-import { plainSubscripts, Subscripted } from "@/lib/subscripts";
+} from "@session/store";
+import { withDecimalComma } from "@lib/numbers";
+import { STRINGS } from "@strings";
+import { plainSubscripts, Subscripted } from "@lib/subscripts";
 
 const TEMPERATURE_FORMAT = new Intl.NumberFormat("en", {
   maximumFractionDigits: 1,

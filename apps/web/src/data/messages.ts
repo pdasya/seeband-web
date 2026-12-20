@@ -1,8 +1,8 @@
 import type { components } from "@seeband/api-client";
 
-import { ApiError, NETWORK_ERROR } from "@/api/errors";
-import { FileReadError } from "@/data/readFile";
-import { STRINGS } from "@/strings";
+import { ApiError, NETWORK_ERROR } from "@api/errors";
+import { FileReadError } from "@data/readFile";
+import { STRINGS } from "@strings";
 
 type Issue = components["schemas"]["IssueResponse"];
 

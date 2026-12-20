@@ -1,5 +1,5 @@
-import { ApiError, NETWORK_ERROR } from "@/api/errors";
-import { measureSince } from "@/model/timing";
+import { ApiError, NETWORK_ERROR } from "@api/errors";
+import { measureSince } from "@model/timing";
 
 // Until the values rest, or at the latest at the longer delay, so that a curve follows a long drag.
 // The charts glide between the answers, so a drag stays smooth at about three answers a second,

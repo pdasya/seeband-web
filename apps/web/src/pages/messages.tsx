@@ -1,8 +1,8 @@
 import { Link } from "react-router";
 
-import { Button } from "@/components/ui/button";
-import { PageHeading } from "@/shell/layout";
-import { STRINGS } from "@/strings";
+import { Button } from "@components/ui/button";
+import { PageHeading } from "@shell/layout";
+import { STRINGS } from "@strings";
 
 export function NotFoundPage() {
   const { notFound } = STRINGS;

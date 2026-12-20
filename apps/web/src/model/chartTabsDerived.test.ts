@@ -1,13 +1,13 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
-import { MODELS } from "../../e2e/support/models";
+import { MODELS } from "@e2e/support/models";
 
-import type { CalcResponse, DopingSweepResponse } from "@/api/client";
-import { chartCsv } from "@/model/chartData";
-import { chartTabView, SWEEP_TABS } from "@/model/chartTabs";
-import type { FitModeDescription, ModelDescription } from "@/model/selection";
-import type { SessionData } from "@/session/store";
+import type { CalcResponse, DopingSweepResponse } from "@api/client";
+import { chartCsv } from "@model/chartData";
+import { chartTabView, SWEEP_TABS } from "@model/chartTabs";
+import type { FitModeDescription, ModelDescription } from "@model/selection";
+import type { SessionData } from "@session/store";
 
 const modes = (MODELS.models as ModelDescription[]).flatMap(
   ({ fit_modes }) => fit_modes,
@@ -286,7 +286,7 @@ describe("the data of a chart as CSV", () => {
 });
 
 test("a sweep at another temperature is another answer", async () => {
-  const { dopingSweepScope } = await import("@/model/liveCurves");
+  const { dopingSweepScope } = await import("@model/liveCurves");
   const request = {
     model: "spb",
     fit_mode: "spb_s_rho",

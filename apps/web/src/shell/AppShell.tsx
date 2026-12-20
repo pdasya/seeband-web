@@ -1,11 +1,11 @@
 import { useEffect, useRef } from "react";
 import { Outlet, useLocation, useNavigationType } from "react-router";
 
-import { useInterpolation } from "@/data/useInterpolation";
-import { AppHeader } from "@/shell/AppHeader";
-import { useLeaveWarning } from "@/shell/useLeaveWarning";
-import { useTabSession } from "@/session/useTabSession";
-import { STRINGS } from "@/strings";
+import { useInterpolation } from "@data/useInterpolation";
+import { AppHeader } from "@shell/AppHeader";
+import { useLeaveWarning } from "@shell/useLeaveWarning";
+import { useTabSession } from "@session/useTabSession";
+import { STRINGS } from "@strings";
 
 const MAIN_ID = "main";
 

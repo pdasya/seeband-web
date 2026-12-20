@@ -1,5 +1,5 @@
-import { typedIn } from "@/model/guessRun";
-import { ExplicitDpbControls } from "@/model/ExplicitDpbControls";
+import { typedIn } from "@model/guessRun";
+import { ExplicitDpbControls } from "@model/ExplicitDpbControls";
 import {
   compositionBands,
   KANE_PARABOLIC_MODEL,
@@ -7,7 +7,7 @@ import {
   THREE_BAND_MODEL,
   type BandType,
   type CompositionBand,
-} from "@/model/composition";
+} from "@model/composition";
 import {
   bandCount,
   configurationOf,
@@ -18,16 +18,16 @@ import {
   shapeOf,
   singleBandType,
   type BandShape,
-} from "@/model/bandRows";
-import { parameterValues } from "@/model/parameters";
+} from "@model/bandRows";
+import { parameterValues } from "@model/parameters";
 import {
   addBand,
   MAX_BANDS,
   removeBand,
   type Band,
   type BandEdit,
-} from "@/model/bandEdit";
-import { bandColor, colorVar } from "@/model/bandColors";
+} from "@model/bandEdit";
+import { bandColor, colorVar } from "@model/bandColors";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -37,37 +37,37 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+} from "@components/ui/alert-dialog";
 import { AlertCircleIcon, MinusIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 
-import { useModels } from "@/api/queries";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
-import { formatNumber, parseNumber } from "@/lib/numbers";
+import { useModels } from "@api/queries";
+import { Alert, AlertDescription } from "@components/ui/alert";
+import { Badge } from "@components/ui/badge";
+import { Button } from "@components/ui/button";
+import { Input } from "@components/ui/input";
+import { Switch } from "@components/ui/switch";
+import { formatNumber, parseNumber } from "@lib/numbers";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+} from "@components/ui/select";
+import { ToggleGroup, ToggleGroupItem } from "@components/ui/toggle-group";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@/components/ui/tooltip";
+} from "@components/ui/tooltip";
 import {
   bulkLaw,
   bulkLaws,
   grainBoundariesOffered,
   hasGrainBoundaries,
   withGrainBoundaries,
-} from "@/model/grainBoundary";
+} from "@model/grainBoundary";
 import {
   firstModel,
   modelLabel,
@@ -77,15 +77,11 @@ import {
   settingsFor,
   type FitModeDescription,
   type ModelDescription,
-} from "@/model/selection";
-import {
-  useSessionStore,
-  type Quantity,
-  type Selection,
-} from "@/session/store";
-import { Panel } from "@/shell/layout";
-import { STRINGS } from "@/strings";
-import { plainSubscripts, Subscripted } from "@/lib/subscripts";
+} from "@model/selection";
+import { useSessionStore, type Quantity, type Selection } from "@session/store";
+import { Panel } from "@shell/layout";
+import { STRINGS } from "@strings";
+import { plainSubscripts, Subscripted } from "@lib/subscripts";
 
 const { model: text, data: dataText, composition: compositionText } = STRINGS;
 

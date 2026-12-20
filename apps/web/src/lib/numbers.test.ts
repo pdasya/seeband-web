@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
-import { formatNumber, parseNumber, withDecimalComma } from "@/lib/numbers";
+import { formatNumber, parseNumber, withDecimalComma } from "@lib/numbers";
 
 describe("formatNumber", () => {
   test("uses a comma, with no grouping", () => {

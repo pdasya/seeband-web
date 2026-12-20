@@ -1,11 +1,11 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
-import { DEMO as EXAMPLE } from "../../e2e/support/models";
+import { DEMO as EXAMPLE } from "@e2e/support/models";
 
-import type { DemoResponse } from "@/api/client";
-import { demoEntries, demoText } from "@/data/useDemoData";
-import type { Measurement } from "@/session/store";
+import type { DemoResponse } from "@api/client";
+import { demoEntries, demoText } from "@data/useDemoData";
+import type { Measurement } from "@session/store";
 
 const DEMO = EXAMPLE as unknown as DemoResponse;
 
@@ -58,13 +58,13 @@ describe("demoEntries", () => {
 describe("explicit synthetic demo initialization", () => {
   test("opens a Fermi-energy session with the synthetic reference filling and mass", async () => {
     const { applyDemo } = await import("./useDemoData");
-    const { apiClient } = await import("@/api/client");
-    const { useSessionStore } = await import("@/session/store");
-    const { MODELS } = await import("../../e2e/support/models");
+    const { apiClient } = await import("@api/client");
+    const { useSessionStore } = await import("@session/store");
+    const { MODELS } = await import("@e2e/support/models");
     const { vi } = await import("vitest");
     const original = useSessionStore.getState();
     const legacy =
-      MODELS.models as import("@/model/selection").ModelDescription[];
+      MODELS.models as import("@model/selection").ModelDescription[];
     const models = legacy.map((model) =>
       model.id !== "dpb"
         ? model

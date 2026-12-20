@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
-import { MODELS, THREE_BAND_MODELS } from "../../e2e/support/models";
+import { MODELS, THREE_BAND_MODELS } from "@e2e/support/models";
 
 import {
   bandType,
@@ -20,8 +20,8 @@ import {
   typedDisplayValue,
   visibleParameters,
   type ParameterDescription,
-} from "@/model/parameters";
-import type { FitModeDescription, ModelDescription } from "@/model/selection";
+} from "@model/parameters";
+import type { FitModeDescription, ModelDescription } from "@model/selection";
 
 const models = MODELS.models as ModelDescription[];
 

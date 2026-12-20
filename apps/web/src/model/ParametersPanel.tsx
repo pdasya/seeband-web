@@ -1,19 +1,19 @@
-import { heldForFit } from "@/model/explicitDpb";
+import { heldForFit } from "@model/explicitDpb";
 import { InfoIcon, LockIcon, LockOpenIcon } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 
-import { useModels } from "@/api/queries";
-import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
-import { Slider } from "@/components/ui/slider";
-import { Toggle } from "@/components/ui/toggle";
+import { useModels } from "@api/queries";
+import { Badge } from "@components/ui/badge";
+import { Input } from "@components/ui/input";
+import { Slider } from "@components/ui/slider";
+import { Toggle } from "@components/ui/toggle";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@/components/ui/tooltip";
-import { formatNumber } from "@/lib/numbers";
-import { cn } from "@/lib/utils";
+} from "@components/ui/tooltip";
+import { formatNumber } from "@lib/numbers";
+import { cn } from "@lib/utils";
 import {
   coreToDisplay,
   displayToCore,
@@ -30,16 +30,16 @@ import {
   visibleParameters,
   withCustomRange,
   type ParameterDescription,
-} from "@/model/parameters";
-import { BoundsEditor } from "@/model/BoundsEditor";
-import { fitAssumptions } from "@/model/fitAssumptions";
-import { parameterHint } from "@/model/parameterHints";
-import { useFitMotion, useGlidingValues } from "@/model/useGlide";
-import { fitModeOf, defaultHeld, heldOf } from "@/model/selection";
-import { isFitActive, useSessionStore } from "@/session/store";
-import { Panel } from "@/shell/layout";
-import { STRINGS } from "@/strings";
-import { plainSubscripts, Subscripted } from "@/lib/subscripts";
+} from "@model/parameters";
+import { BoundsEditor } from "@model/BoundsEditor";
+import { fitAssumptions } from "@model/fitAssumptions";
+import { parameterHint } from "@model/parameterHints";
+import { useFitMotion, useGlidingValues } from "@model/useGlide";
+import { fitModeOf, defaultHeld, heldOf } from "@model/selection";
+import { isFitActive, useSessionStore } from "@session/store";
+import { Panel } from "@shell/layout";
+import { STRINGS } from "@strings";
+import { plainSubscripts, Subscripted } from "@lib/subscripts";
 
 const { parameters: text } = STRINGS;
 
