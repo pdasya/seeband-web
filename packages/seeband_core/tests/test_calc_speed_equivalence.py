@@ -46,7 +46,7 @@ def _outcome(call: Any) -> Any:
     """What a call gives: its values to the bit, or the kind and text of its error."""
     try:
         result = call()
-    except Exception as error:  # noqa: BLE001 - both paths must fail alike
+    except Exception as error:
         return ("error", type(error).__name__, str(error))
     return result
 
