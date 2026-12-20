@@ -10,15 +10,16 @@ import { wholeNumberOption, withoutTrailingSlash } from "./lib/cli.mjs";
 import { EXAMPLE, exampleFile } from "./lib/fitScreen.mjs";
 import { ascending, percentile, percentileInterval } from "./lib/stats.mjs";
 
+const SCREEN_DEBOUNCE_MS = 250;
+const SCREEN_STUCK_AFTER_MS = 60_000;
+
 const { values: options } = parseArgs({
   options: {
     base: { type: "string", default: "http://localhost:8000" },
     steps: { type: "string", default: "300" },
     warmup: { type: "string", default: "5" },
-    // The screen's debounce; it also keeps two requests per step under the API's 600 per minute.
-    "pause-ms": { type: "string", default: "250" },
-    // The screen's own request limit.
-    "timeout-ms": { type: "string", default: "60000" },
+    "pause-ms": { type: "string", default: String(SCREEN_DEBOUNCE_MS) },
+    "timeout-ms": { type: "string", default: String(SCREEN_STUCK_AFTER_MS) },
     label: { type: "string", default: "" },
   },
 });
