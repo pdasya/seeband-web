@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
-import type { FitResult } from "@shared/api";
+import type { Schema } from "@shared/api";
 
 import { SESSION_STRINGS } from "../config/strings";
 import type { FitRun, FitState } from "../model/store";
@@ -27,7 +27,10 @@ describe("engineReport", () => {
     expect(
       engineReport({
         status: "done",
-        result: { ...RESULT, diagnostics: null } as unknown as FitResult,
+        result: {
+          ...RESULT,
+          diagnostics: null,
+        } as unknown as Schema<"FitResponse">,
       }),
     ).toBeNull();
     expect(

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import type { Page } from "@playwright/test";
 
-import type { ModelDescription } from "@shared/api";
+import type { Schema } from "@shared/api";
 
 import { packageFile } from "./paths";
 
@@ -62,11 +62,11 @@ export const SYNTHETIC_SEEBECK_ISSUE = {
   curve_kinds: ["measured", "seebeck"],
   columns: ["seebeck_v_per_k"],
   affects_fit: true,
-} satisfies ModelDescription["fit_modes"][number]["known_issues"][number];
+} satisfies Schema<"ModelResponse">["fit_modes"][number]["known_issues"][number];
 
 export const MODELS_WITH_SEEBECK_ISSUE = {
   ...MODELS,
-  models: (MODELS.models as ModelDescription[]).map((model) => ({
+  models: (MODELS.models as Schema<"ModelResponse">[]).map((model) => ({
     ...model,
     fit_modes: model.fit_modes.map((mode) => ({
       ...mode,

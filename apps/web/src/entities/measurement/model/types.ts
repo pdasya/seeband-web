@@ -1,13 +1,6 @@
 import type { components } from "@seeband/api-client";
 
-import type {
-  ColumnRead,
-  ColumnRole,
-  LoadedQuantity,
-  Measurement,
-  ParsedTable,
-  Quantity,
-} from "@shared/api";
+import type { LoadedQuantity, Quantity, Schema } from "@shared/api";
 
 import type { UnitDoubtIssue } from "../lib/units";
 
@@ -23,13 +16,13 @@ export type DataSource =
   { kind: "file"; name: string } | { kind: "demo"; messageKey: string };
 
 export interface SessionData {
-  measurement: Measurement;
+  measurement: Schema<"MeasurementResponse">;
   source: DataSource;
   extrapolated: boolean;
   /** In memory only; interpolating sends it again. */
   text: string;
-  mapping?: readonly ColumnRole[] | undefined;
-  readAs?: readonly ColumnRead[] | undefined;
+  mapping?: readonly Schema<"ColumnRole">[] | undefined;
+  readAs?: readonly Schema<"ColumnRead">[] | undefined;
   unitDoubts?: readonly UnitDoubtIssue[] | undefined;
   firstRow?: FirstRow | undefined;
   unitConfirmed?: boolean | undefined;
@@ -48,15 +41,18 @@ export interface FirstRow {
 }
 
 export const writtenRow = (
-  table: ParsedTable,
+  table: Schema<"ParseResponse">,
   row: number,
 ): readonly string[] | undefined => {
-  const texts: ParsedTable["preview_text"] | undefined = table.preview_text;
+  const texts: Schema<"ParseResponse">["preview_text"] | undefined =
+    table.preview_text;
 
   return texts?.[row] ?? table.preview[row]?.map(String);
 };
 
-export const firstRowOf = (table: ParsedTable): FirstRow | undefined => {
+export const firstRowOf = (
+  table: Schema<"ParseResponse">,
+): FirstRow | undefined => {
   const written = writtenRow(table, 0);
   const si = table.preview_si[0];
 
@@ -87,8 +83,8 @@ export type DataMode = "separate" | "single";
 export interface SingleFile {
   name: string;
   text: string;
-  mapping: readonly ColumnRead[];
-  table: ParsedTable | null;
+  mapping: readonly Schema<"ColumnRead">[];
+  table: Schema<"ParseResponse"> | null;
   loading: boolean;
   failure: string | null;
   request: number;

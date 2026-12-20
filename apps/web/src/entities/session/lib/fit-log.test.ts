@@ -2,23 +2,19 @@
 import { describe, expect, test } from "vitest";
 
 import { MODELS } from "@e2e/support/models";
-import type {
-  FitModeDescription,
-  FitResult,
-  ModelDescription,
-} from "@shared/api";
+import type { Schema } from "@shared/api";
 
 import type { FitState } from "../model/store";
 import { ENGINE } from "./engine-e7.fixture";
 import { fitLog } from "./fit-log";
 
-const modes = (MODELS.models as ModelDescription[]).flatMap(
+const modes = (MODELS.models as Schema<"ModelResponse">[]).flatMap(
   ({ fit_modes: fitModes }) => fitModes,
 );
 const modeOf = (id: string) =>
-  modes.find((mode) => mode.id === id) as FitModeDescription;
+  modes.find((mode) => mode.id === id) as Schema<"FitModeResponse">;
 
-const RESULT: FitResult = {
+const RESULT: Schema<"FitResponse"> = {
   algorithm: "verified-sequential-v2",
   parameters: {},
   status: "converged",
@@ -29,7 +25,7 @@ const RESULT: FitResult = {
   known_issues: [],
   held: [],
 };
-const done = (result: Partial<FitResult> = {}): FitState => ({
+const done = (result: Partial<Schema<"FitResponse">> = {}): FitState => ({
   status: "done",
   result: { ...RESULT, ...result },
 });
@@ -205,7 +201,7 @@ test("an engine fit logs its starts and one joint fit, not the stages", () => {
       iterations: null,
       diagnostics: {
         engine: { ...ENGINE, errors: { seebeck: 0.05, resistivity: 0.05 } },
-      } as unknown as NonNullable<FitResult["diagnostics"]>,
+      } as unknown as NonNullable<Schema<"FitResponse">["diagnostics"]>,
     }),
     null,
   );
@@ -234,7 +230,7 @@ test("an engine log leaves out the m₁ that explicit DPB holds for itself", () 
     iterations: null,
     diagnostics: {
       engine: { ...ENGINE, errors: { seebeck: 0.05, resistivity: 0.05 } },
-    } as unknown as NonNullable<FitResult["diagnostics"]>,
+    } as unknown as NonNullable<Schema<"FitResponse">["diagnostics"]>,
   });
   const finds = (held: string[]) =>
     fitLog(mode, "acPh", result, null, false, held)[1]
@@ -266,7 +262,7 @@ test("a nested DPB fit logs the far band, the grid, the refined minima and the c
             elapsed_s: 20,
           },
         },
-      } as unknown as NonNullable<FitResult["diagnostics"]>,
+      } as unknown as NonNullable<Schema<"FitResponse">["diagnostics"]>,
     });
   const kept = fitLog(modeOf("dpb_s_rho_rh"), "acPh", nested(true), null);
   expect(kept.map(({ title }) => title)).toEqual([
@@ -313,7 +309,7 @@ test("a nested KPB fit names band 1 when band 1 was the band searched", () => {
           bands_kept: [],
         },
       },
-    } as unknown as NonNullable<FitResult["diagnostics"]>,
+    } as unknown as NonNullable<Schema<"FitResponse">["diagnostics"]>,
   });
   const log = fitLog(modeOf("dpb_s_rho"), "acPh", result, null);
   expect(log.map(({ title }) => title).slice(1, 3)).toEqual([
@@ -350,7 +346,7 @@ test("a nested TPB fit logs both far bands, the grids and which bands it kept", 
             elapsed_s: 79,
           },
         },
-      } as unknown as NonNullable<FitResult["diagnostics"]>,
+      } as unknown as NonNullable<Schema<"FitResponse">["diagnostics"]>,
     });
   // The log keys on the grid summary, not on the mode's parameters.
   const one = fitLog(modeOf("dpb_s_rho_rh"), "acPh", nested([3]), null);

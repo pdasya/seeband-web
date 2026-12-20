@@ -6,7 +6,7 @@ import {
   searchedBand,
   visibleParameters,
 } from "@entities/fit-model/@x/session";
-import type { FitModeDescription } from "@shared/api";
+import type { Schema } from "@shared/api";
 import { formatNumber } from "@shared/lib/numbers";
 
 import { SESSION_STRINGS } from "../config/strings";
@@ -118,7 +118,7 @@ export const reducedChi2 = (
 /** Display units: the span between disagreeing solutions, else one local standard error. */
 export const uncertainties = (
   fit: FitState,
-  mode: FitModeDescription,
+  mode: Schema<"FitModeResponse">,
   scattering: string | null,
 ): Map<string, { text: string; varies: boolean }> => {
   const found = new Map<string, { text: string; varies: boolean }>();
@@ -283,7 +283,7 @@ export const startText = (start: string, starts: number): string => {
 
 export const solutionTable = (
   fit: FitState,
-  mode: FitModeDescription,
+  mode: Schema<"FitModeResponse">,
   scattering: string | null,
 ): { columns: SolutionColumn[]; rows: SolutionRow[] } | null => {
   const report = engineReport(fit);

@@ -1,6 +1,5 @@
+import type { Schema } from "@seeband/api-client";
 import type { StateCreator } from "zustand";
-
-import type { Measurement } from "@shared/api";
 
 import { conflictSeen, withoutOldResult } from "./helpers";
 import type {
@@ -19,14 +18,14 @@ export interface GuessSlice {
   guessFinished: (
     outcome: GuessOutcome,
     model: string,
-    measurement: Measurement,
+    measurement: Schema<"MeasurementResponse">,
   ) => void;
   guessDropped: () => void;
   guessApplied: (
     modes: readonly { fitMode: string; values: Record<string, number> }[],
     outcome: GuessOutcome,
     model: string,
-    measurement: Measurement,
+    measurement: Schema<"MeasurementResponse">,
   ) => void;
 }
 

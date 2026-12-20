@@ -7,7 +7,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { useSessionStore } from "@entities/session";
-import type { ModelDescription } from "@shared/api";
+import type { Schema } from "@shared/api";
 
 import { ParametersPanel } from "./parameters-panel";
 
@@ -32,7 +32,7 @@ afterEach(() => {
 });
 
 test("ionized S-only structural B stays editable, with a closed lock set by the mode", () => {
-  const source = (MODELS.models as ModelDescription[]).find(
+  const source = (MODELS.models as Schema<"ModelResponse">[]).find(
     (model) => model.id === "dpb",
   );
   assert(source);

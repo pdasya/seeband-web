@@ -1,6 +1,8 @@
+import type { Schema } from "@seeband/api-client";
+
 import type { Selection } from "@entities/fit-model/@x/session";
 import type { InterpolationState } from "@entities/measurement/@x/session";
-import type { FitEvent, Measurement, Quantity } from "@shared/api";
+import type { FitEvent, Quantity } from "@shared/api";
 
 import type {
   CarryNotice,
@@ -39,7 +41,7 @@ export const filesToKeep = ({
 export const conflictSeen = (
   state: SessionState,
   outcome: GuessOutcome,
-  seebeck: Measurement,
+  seebeck: Schema<"MeasurementResponse">,
 ): SignConflictSeen | null => {
   const code = outcome.warnings.find(
     (warning): warning is HallSignConflict =>

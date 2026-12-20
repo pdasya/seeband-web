@@ -12,12 +12,15 @@ import {
 import {
   apiClient,
   createQueryClient,
-  type FitRequest,
   modelsQuery,
-  type ModelsResponse,
+  type Schema,
 } from "@shared/api";
 
 import { SessionOpen } from "./session-open";
+
+/** An answer of the client, as openapi-fetch gives it. */
+const answered = (data: unknown) =>
+  Promise.resolve({ data, response: new Response() }) as never;
 
 const original = useSessionStore.getState();
 afterEach(() => {
@@ -35,7 +38,7 @@ test.each([
   "Hall migration confirms $convention with saved N₁=$savedN",
   async ({ convention, savedN, expected }) => {
     vi.stubGlobal("crypto", {});
-    const request: FitRequest = {
+    const request: Schema<"FitApiRequest"> = {
       model: "dpb",
       fit_mode: "dpb_s_rho_rh",
       band_1_degeneracy: savedN,
@@ -106,10 +109,10 @@ test.each([
           ],
         },
       ],
-    } as ModelsResponse;
-    vi.spyOn(apiClient, "getModels").mockResolvedValue(models);
+    } as Schema<"ModelsResponse">;
+    vi.spyOn(apiClient, "GET").mockReturnValue(answered(models));
     const migrate = vi
-      .spyOn(apiClient, "migrateDpb")
+      .spyOn(apiClient, "POST")
       .mockRejectedValue(new Error("Stop after capturing conversion"));
     const client = createQueryClient();
     client.setQueryData(modelsQuery.queryKey, models);
@@ -144,7 +147,8 @@ test.each([
     ).toBe(String(expected).replace(".", ","));
     fireEvent.click(confirm);
     await vi.waitFor(() => expect(migrate).toHaveBeenCalled());
-    expect(migrate.mock.calls[0]?.[0]).toMatchObject({
+    expect(migrate.mock.calls[0]?.[0]).toBe("/api/dpb/migrate");
+    expect(migrate.mock.calls[0]?.[1]?.body).toMatchObject({
       m1: expect.closeTo(expected),
       band_1_degeneracy: 27,
       band_2_degeneracy: 3,

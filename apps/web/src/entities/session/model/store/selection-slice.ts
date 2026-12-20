@@ -1,7 +1,7 @@
+import type { Schema } from "@seeband/api-client";
 import type { StateCreator } from "zustand";
 
 import type { ModelSettings, Selection } from "@entities/fit-model/@x/session";
-import type { FitModeDescription } from "@shared/api";
 
 import { carriedNames, carryParameters } from "../carry";
 import {
@@ -37,13 +37,13 @@ export interface SelectionSlice {
   chooseModel: (
     model: string,
     settings: ModelSettings,
-    modes?: { from: FitModeDescription; to: FitModeDescription },
+    modes?: { from: Schema<"FitModeResponse">; to: Schema<"FitModeResponse"> },
   ) => void;
   setSelection: (selection: Partial<Selection>) => void;
   chooseFitMode: (
     selection: Partial<Selection>,
-    from: FitModeDescription,
-    to: FitModeDescription,
+    from: Schema<"FitModeResponse">,
+    to: Schema<"FitModeResponse">,
   ) => void;
   setParameters: (
     fitMode: string,

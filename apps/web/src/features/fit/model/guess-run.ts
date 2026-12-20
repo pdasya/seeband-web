@@ -9,10 +9,9 @@ import {
 import {
   apiClient,
   ApiError,
-  type FitRequest,
-  type Measurement,
-  type ModelDescription,
   NETWORK_ERROR,
+  type Schema,
+  unwrap,
 } from "@shared/api";
 
 let controller: AbortController | null = null;
@@ -20,10 +19,10 @@ let controller: AbortController | null = null;
 const store = () => useSessionStore.getState();
 
 export const guessModel = (
-  models: readonly ModelDescription[] | undefined,
+  models: readonly Schema<"ModelResponse">[] | undefined,
   selected = "dpb",
   selection?: SessionState["selection"],
-): ModelDescription | undefined => {
+): Schema<"ModelResponse"> | undefined => {
   if (selection !== undefined && isLegacyDpb(selection)) return undefined;
 
   return models?.find(({ id }) => id === selected);
@@ -35,7 +34,10 @@ const failure = (error: unknown): GuessOutcome => ({
   warnings: [],
 });
 
-const sameRows = (a: Measurement, b: Measurement): boolean =>
+const sameRows = (
+  a: Schema<"MeasurementResponse">,
+  b: Schema<"MeasurementResponse">,
+): boolean =>
   a.temperature_k.length === b.temperature_k.length &&
   a.temperature_k.every((value, index) => value === b.temperature_k[index]) &&
   a.values.every((value, index) => value === b.values[index]);
@@ -57,9 +59,9 @@ export const typedIn = (state: SessionState, mode: string): Set<string> => {
  */
 export const startRequest = (
   state: SessionState,
-  models: readonly ModelDescription[],
+  models: readonly Schema<"ModelResponse">[],
   intent: "automatic" | "requested",
-): FitRequest | null => {
+): Schema<"FitApiRequest"> | null => {
   const model = models.find(({ id }) => id === state.selection.model);
 
   if (model === undefined) return null;
@@ -146,9 +148,9 @@ export const startRequest = (
  * as does S going away; held, fixed and hand-set values stay.
  */
 export const runGuess = async (
-  model: ModelDescription,
-  models: readonly ModelDescription[],
-  measurement: Measurement,
+  model: Schema<"ModelResponse">,
+  models: readonly Schema<"ModelResponse">[],
+  measurement: Schema<"MeasurementResponse">,
   intent: "automatic" | "requested" = "requested",
 ): Promise<void> => {
   if (isLegacyDpb(store().selection)) return;
@@ -160,7 +162,7 @@ export const runGuess = async (
   controller = own;
   const { parameterEdits, selection } = store();
   store().guessStarted();
-  const current = (): Measurement | null => {
+  const current = (): Schema<"MeasurementResponse"> | null => {
     const now = store().data.seebeck?.measurement;
     const chosen = store().selection;
 
@@ -182,17 +184,20 @@ export const runGuess = async (
   try {
     // R_H that the mode does not fit still goes along, for the check of its sign against S.
     const hall = store().data.hall?.measurement;
-    const answer = await apiClient.postStart(
-      request.measurements.hall === undefined && hall !== undefined
-        ? {
-            ...request,
-            hall_check: {
-              temperature_k: [...hall.temperature_k],
-              values: [...hall.values],
-            },
-          }
-        : request,
-      own.signal,
+    const answer = await unwrap(
+      apiClient.POST("/api/start", {
+        body:
+          request.measurements.hall === undefined && hall !== undefined
+            ? {
+                ...request,
+                hall_check: {
+                  temperature_k: [...hall.temperature_k],
+                  values: [...hall.values],
+                },
+              }
+            : request,
+        signal: own.signal,
+      }),
     );
 
     if (own.signal.aborted) {
@@ -306,8 +311,8 @@ export const dropGuess = (): void => {
   }
 };
 
-const seenByModel = new Map<string, WeakSet<Measurement>>();
-const lastByModel = new Map<string, Measurement>();
+const seenByModel = new Map<string, WeakSet<Schema<"MeasurementResponse">>>();
+const lastByModel = new Map<string, Schema<"MeasurementResponse">>();
 
 const forgetLoads = (model: string): void => {
   for (const map of [seenByModel, lastByModel]) {
@@ -319,10 +324,11 @@ const forgetLoads = (model: string): void => {
 
 /** A tab revisit or a new table mapping can bring back the same rows, which is not a new load. */
 export const isNewLoad = (
-  measurement: Measurement | undefined,
+  measurement: Schema<"MeasurementResponse"> | undefined,
   model = "dpb",
 ): boolean => {
-  const seen = seenByModel.get(model) ?? new WeakSet<Measurement>();
+  const seen =
+    seenByModel.get(model) ?? new WeakSet<Schema<"MeasurementResponse">>();
   seenByModel.set(model, seen);
   const last = lastByModel.get(model);
 

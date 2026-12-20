@@ -17,21 +17,22 @@ import {
 import {
   apiClient,
   demoQuery,
-  type DemoResponse,
-  type Measurement,
-  type ModelDescription,
   QUANTITIES,
   type Quantity,
+  type Schema,
+  unwrap,
 } from "@shared/api";
 
 /** As a file would hold them, since interpolating sends a file's text to the API again. */
 export const demoText = ({
   temperature_k: rows,
   values,
-}: Measurement): string =>
+}: Schema<"MeasurementResponse">): string =>
   rows.map((row, index) => `${row} ${values[index]}`).join("\n");
 
-export const demoEntries = (demo: DemoResponse): [Quantity, SessionData][] =>
+export const demoEntries = (
+  demo: Schema<"DemoResponse">,
+): [Quantity, SessionData][] =>
   QUANTITIES.flatMap((quantity) => {
     const measurement = demo.measurements[quantity];
 
@@ -52,8 +53,8 @@ export const demoEntries = (demo: DemoResponse): [Quantity, SessionData][] =>
 
 /** Files of the user's are never replaced, or mixed with the demo. */
 export const applyDemo = async (
-  demo: DemoResponse,
-  models: readonly ModelDescription[],
+  demo: Schema<"DemoResponse">,
+  models: readonly Schema<"ModelResponse">[],
   signal?: AbortSignal,
 ) => {
   const state = useSessionStore.getState();
@@ -63,9 +64,7 @@ export const applyDemo = async (
   }
   const model = models.find(({ id }) => id === demo.model);
   let converted: {
-    configuration: Awaited<
-      ReturnType<typeof apiClient.migrateDpb>
-    >["band_configuration"];
+    configuration: Schema<"ConvertedDpbPoint">["band_configuration"];
     mass: number;
     fermiEnergy: number;
   } | null = null;
@@ -74,7 +73,9 @@ export const applyDemo = async (
 
   if (model && offersExplicitDpb(model)) {
     // This project-owned synthetic source supplies its absolute scale; measurements never do.
-    const legacy = await apiClient.getModels(signal);
+    const legacy = await unwrap(
+      apiClient.GET("/api/models", { signal: signal ?? null }),
+    );
     const mode = legacy.models
       .find(({ id }) => id === demo.model)
       ?.fit_modes.find(({ id }) => id === demo.fit_mode);
@@ -94,14 +95,16 @@ export const applyDemo = async (
       throw new Error("Synthetic source Fermi energy unavailable");
     band1 = mode.degeneracy?.band_1_default ?? 1;
     band2 = mode.degeneracy?.band_2_default ?? 1;
-    const point = await apiClient.migrateDpb(
-      {
-        parameters: values,
-        m1: mass,
-        band_1_degeneracy: band1,
-        band_2_degeneracy: band2,
-      },
-      signal,
+    const point = await unwrap(
+      apiClient.POST("/api/dpb/migrate", {
+        body: {
+          parameters: values,
+          m1: mass,
+          band_1_degeneracy: band1,
+          band_2_degeneracy: band2,
+        },
+        signal: signal ?? null,
+      }),
     );
 
     if (point.parameters.m1 === undefined)

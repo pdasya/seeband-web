@@ -2,18 +2,22 @@
 import { describe, expect, test } from "vitest";
 
 import { DEMO as EXAMPLE } from "@e2e/support/models";
-import type { DemoResponse, Measurement, ModelDescription } from "@shared/api";
+import type { Schema } from "@shared/api";
 
 import { demoEntries, demoText } from "./use-demo-data";
 
-const DEMO = EXAMPLE as unknown as DemoResponse;
+const DEMO = EXAMPLE as unknown as Schema<"DemoResponse">;
+
+/** An answer of the client, as openapi-fetch gives it. */
+const answered = (data: unknown) =>
+  Promise.resolve({ data, response: new Response() }) as never;
 
 describe("demoText", () => {
   test("holds each row, with numbers that read back exactly", () => {
     const measurement = {
       temperature_k: [50, 75.5],
       values: [1.2345678901234e-5, -3e-7],
-    } as Measurement;
+    } as Schema<"MeasurementResponse">;
 
     const lines = demoText(measurement).split("\n");
 
@@ -62,7 +66,7 @@ describe("explicit synthetic demo initialization", () => {
     const { MODELS } = await import("@e2e/support/models");
     const { vi } = await import("vitest");
     const original = useSessionStore.getState();
-    const legacy = MODELS.models as ModelDescription[];
+    const legacy = MODELS.models as Schema<"ModelResponse">[];
     const models = legacy.map((model) =>
       model.id !== "dpb"
         ? model
@@ -83,16 +87,18 @@ describe("explicit synthetic demo initialization", () => {
           },
     );
     const registry = vi
-      .spyOn(apiClient, "getModels")
-      .mockResolvedValue({ models: legacy } as Awaited<
-        ReturnType<typeof apiClient.getModels>
-      >);
-    const convert = vi.spyOn(apiClient, "migrateDpb").mockResolvedValue({
-      parameterization: "explicit_density_v1",
-      band_configuration: "vb_cb",
-      net_electron_density_per_m3: -3e24,
-      parameters: { m1: 1.4, mass_ratio: 1.2, band_offset_k: 800 },
-    });
+      .spyOn(apiClient, "GET")
+      .mockReturnValue(
+        answered({ models: legacy } as Schema<"ModelsResponse">),
+      );
+    const convert = vi.spyOn(apiClient, "POST").mockReturnValue(
+      answered({
+        parameterization: "explicit_density_v1",
+        band_configuration: "vb_cb",
+        net_electron_density_per_m3: -3e24,
+        parameters: { m1: 1.4, mass_ratio: 1.2, band_offset_k: 800 },
+      }),
+    );
     try {
       useSessionStore.setState({
         selection: {
@@ -105,14 +111,14 @@ describe("explicit synthetic demo initialization", () => {
       });
       await applyDemo(DEMO, models);
       const state = useSessionStore.getState();
-      expect(convert).toHaveBeenCalledWith(
-        expect.objectContaining({
+      expect(convert).toHaveBeenCalledWith("/api/dpb/migrate", {
+        body: expect.objectContaining({
           m1: 1.4,
           band_1_degeneracy: 1,
           band_2_degeneracy: 1,
-        }),
-        undefined,
-      );
+        }) as unknown,
+        signal: null,
+      });
       expect(state.selection).toMatchObject({
         parameterization: "explicit_fermi_v1",
         bandConfiguration: "vb_cb",
@@ -127,14 +133,15 @@ describe("explicit synthetic demo initialization", () => {
       expect(state.guessedParameters).toEqual({});
       expect(state.data.seebeck?.source.kind).toBe("demo");
       useSessionStore.setState(original, true);
-      let deliver: (
-        point: Awaited<ReturnType<typeof apiClient.migrateDpb>>,
-      ) => void = () => undefined;
+      let deliver: (point: Schema<"ConvertedDpbPoint">) => void = () =>
+        undefined;
       convert.mockImplementationOnce(
         () =>
           new Promise((resolve) => {
-            deliver = resolve;
-          }),
+            deliver = (data) => {
+              resolve({ data, response: new Response() } as never);
+            };
+          }) as never,
       );
       const hydration = applyDemo(DEMO, models);
       await vi.waitFor(() => expect(convert).toHaveBeenCalledTimes(2));

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import type { FitModeDescription } from "@shared/api";
+import type { Schema } from "@shared/api";
 
 import { carriedNames, carryParameters } from "./carry";
 
@@ -14,7 +14,7 @@ interface Spec {
 const mode = (
   id: string,
   specs: Record<string, number | Spec>,
-): FitModeDescription =>
+): Schema<"FitModeResponse"> =>
   ({
     id,
     parameters: Object.entries(specs).map(([name, spec]) => {
@@ -32,7 +32,7 @@ const mode = (
         core_range: { minimum: -1e6, maximum, step: 1, default: value },
       };
     }),
-  }) as unknown as FitModeDescription;
+  }) as unknown as Schema<"FitModeResponse">;
 
 // As SPB: the mass is fixed in S and S + ρ, the modes start from other values, only S + ρ has A,
 // and the user cannot bound E_F or A.
@@ -271,11 +271,11 @@ test("explicit ionized B carries with its override range, also from S-only", () 
     bounds_editable: true,
     core_range: { minimum: 0, maximum: 100, step: 0.0001, default: 1 },
   };
-  const withWideB = (description: FitModeDescription) =>
+  const withWideB = (description: Schema<"FitModeResponse">) =>
     ({
       ...description,
       parameter_overrides: { ionized: [wide] },
-    }) as unknown as FitModeDescription;
+    }) as unknown as Schema<"FitModeResponse">;
   const narrowB = { value: 1, maximum: 1.1 };
   const s = withWideB(mode("dpb_s", { band_offset_k: 100 }));
   const rho = withWideB(mode("dpb_s_rho", { band_offset_k: 100, B: narrowB }));

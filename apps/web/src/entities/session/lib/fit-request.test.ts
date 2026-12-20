@@ -6,7 +6,7 @@ import { describe, expect, test } from "vitest";
 import { MODELS } from "@e2e/support/models";
 import { visibleParameters } from "@entities/fit-model/@x/session";
 import type { SessionData } from "@entities/measurement/@x/session";
-import type { ModelDescription } from "@shared/api";
+import type { Schema } from "@shared/api";
 
 import {
   bandParametersFrom,
@@ -19,7 +19,7 @@ import {
 } from "./fit-request";
 import { bandDiagramRequest, calcRequest, requestScope } from "./live-curves";
 
-const models = MODELS.models as ModelDescription[];
+const models = MODELS.models as Schema<"ModelResponse">[];
 
 const entry = (temperature_k: number[], extrapolated = false) =>
   ({

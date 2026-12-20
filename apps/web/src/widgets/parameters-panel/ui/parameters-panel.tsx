@@ -30,7 +30,7 @@ import {
   useSessionStore,
 } from "@entities/session";
 import { useFitMotion, useGlidingValues } from "@features/glide";
-import type { ParameterDescription } from "@shared/api";
+import type { Schema } from "@shared/api";
 import { formatNumber } from "@shared/lib/numbers";
 import { plainSubscripts, Subscripted } from "@shared/lib/subscripts";
 import { cn } from "@shared/lib/utils";
@@ -65,7 +65,7 @@ const ParameterControl = ({
   law,
   offered,
 }: {
-  parameter: ParameterDescription;
+  parameter: Schema<"ParameterResponse">;
   model: string | undefined;
   law: string | null;
   offered: readonly string[];

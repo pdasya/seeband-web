@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 
 import { packageFile } from "@e2e/support/paths";
-import type { ModelDescription } from "@shared/api";
+import type { Schema } from "@shared/api";
 
 import {
   defaultHeld,
@@ -31,7 +31,7 @@ const contract = JSON.parse(
               {
                 examples: Record<
                   string,
-                  { value: { models: ModelDescription[] } }
+                  { value: { models: Schema<"ModelResponse">[] } }
                 >;
               }
             >;
@@ -46,8 +46,8 @@ const examples =
     "application/json"
   ]?.examples ?? {};
 const models = Object.values(examples)[0]?.value.models ?? [];
-const spb = models.find(({ id }) => id === "spb") as ModelDescription;
-const dpb = models.find(({ id }) => id === "dpb") as ModelDescription;
+const spb = models.find(({ id }) => id === "spb") as Schema<"ModelResponse">;
+const dpb = models.find(({ id }) => id === "dpb") as Schema<"ModelResponse">;
 
 describe("firstModel", () => {
   test("is the design's, or the first there is", () => {
@@ -130,7 +130,7 @@ describe("settingsFor", () => {
 });
 
 describe("held by default (SKB's Kane gap)", () => {
-  const skb = models.find(({ id }) => id === "skb") as ModelDescription;
+  const skb = models.find(({ id }) => id === "skb") as Schema<"ModelResponse">;
 
   test("the Kane gap starts held, and a choice of the user replaces it", () => {
     for (const mode of skb.fit_modes) {

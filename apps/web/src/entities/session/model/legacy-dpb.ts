@@ -1,7 +1,7 @@
 import type { components } from "@seeband/api-client";
 
 import { parameterValues } from "@entities/fit-model/@x/session";
-import type { FitModeDescription } from "@shared/api";
+import type { Schema } from "@shared/api";
 
 import { archivedDpbControls } from "./carry";
 import {
@@ -16,7 +16,7 @@ export type HallMassConvention = "single_valley" | "all_valley";
 /** Keep final fit energies and final mass together; defaults only fill fixed inputs. */
 export const legacyVector = (
   content: SessionContent,
-  description?: FitModeDescription,
+  description?: Schema<"FitModeResponse">,
 ): Record<string, number> => {
   const mode = content.selection.fitMode ?? "dpb_s_rho";
   const defaults = description ? parameterValues(description, undefined) : {};

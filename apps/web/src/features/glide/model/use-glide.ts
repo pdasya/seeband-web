@@ -5,7 +5,7 @@ import {
   type LiveCurves,
   useSessionStore,
 } from "@entities/session";
-import type { CalcResponse } from "@shared/api";
+import type { Schema } from "@shared/api";
 
 import {
   blendCalc,
@@ -137,7 +137,7 @@ export const useGlidingValues = (values: Values, moving: boolean): Values =>
   useGlide(values, moving, blendValues, valuesNear);
 
 const useGlidingCalc = (live: LiveCalc, moving: boolean): LiveCalc => {
-  const result = useGlide<CalcResponse | null>(
+  const result = useGlide<Schema<"CalcResponse"> | null>(
     live.result,
     moving,
     blendCalc,

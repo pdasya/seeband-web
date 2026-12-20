@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
-import type { FitModeDescription } from "@shared/api";
+import type { Schema } from "@shared/api";
 
 import type { IterationPoint } from "../model/store";
 import { lastDrop, logRows, trendLines } from "./iteration-trace";
@@ -39,7 +39,7 @@ const MODE = {
     },
     { name: "A", display_scale: 1, fit_scale: 1, display_factor: 1 },
   ],
-} as unknown as FitModeDescription;
+} as unknown as Schema<"FitModeResponse">;
 
 describe("the iteration trace", () => {
   test("the last drop is within a stage, and none where a stage begins", () => {

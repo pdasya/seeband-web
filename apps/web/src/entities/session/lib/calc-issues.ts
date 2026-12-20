@@ -1,4 +1,4 @@
-import type { CalcResponse } from "@shared/api";
+import type { Schema } from "@shared/api";
 import { SHARED_STRINGS } from "@shared/config";
 import { formatNumber } from "@shared/lib/numbers";
 
@@ -30,7 +30,7 @@ export const issueTemperatures = (temperatures: readonly number[]): string => {
 };
 
 export const rmseIssueText = (
-  result: CalcResponse | null | undefined,
+  result: Schema<"CalcResponse"> | null | undefined,
   quantity: string,
 ): string | null => {
   const issues = (result?.issues ?? []).filter(

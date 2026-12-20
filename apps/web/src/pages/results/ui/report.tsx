@@ -21,12 +21,7 @@ import {
   useModels,
   useSessionStore,
 } from "@entities/session";
-import {
-  apiClient,
-  type CalcResponse,
-  type FitModeDescription,
-  QUANTITIES,
-} from "@shared/api";
+import { apiClient, QUANTITIES, type Schema, unwrap } from "@shared/api";
 import { SHARED_STRINGS } from "@shared/config";
 import { plainSubscripts, Subscripted } from "@shared/lib/subscripts";
 import { APP_VERSION, withCommit } from "@shared/lib/version";
@@ -73,7 +68,7 @@ export const useReport = ({
   measured,
   derived,
 }: {
-  mode: FitModeDescription | undefined;
+  mode: Schema<"FitModeResponse"> | undefined;
   measured: LiveCalc;
   derived: Record<DerivedKind, LiveCalc>;
 }) => {
@@ -187,7 +182,9 @@ export const useReport = ({
         }),
       );
       setCharts(made);
-      const server = await apiClient.getHealth().catch(() => null);
+      const server = await unwrap(apiClient.GET("/api/health")).catch(
+        () => null,
+      );
       setApiVersion(
         server === null ? null : withCommit(server.version, server.commit),
       );
@@ -240,8 +237,8 @@ export const ReportHeader = ({
   apiVersion: string | null;
   serverCoreVersion?: string | null;
   curveCoreVersions?: readonly (string | undefined)[];
-  mode?: FitModeDescription | undefined;
-  curve?: CalcResponse | null;
+  mode?: Schema<"FitModeResponse"> | undefined;
+  curve?: Schema<"CalcResponse"> | null;
 }) => {
   const session = useSessionStore(
     useShallow((state) => ({

@@ -1,4 +1,4 @@
-import type { CalcResponse } from "@shared/api";
+import type { Schema } from "@shared/api";
 
 /**
  * What is drawn between two answers blends two computed states: not a model result, and every glide
@@ -70,10 +70,10 @@ const sameGrid = (a: readonly number[], b: readonly number[]): boolean =>
   a.length === b.length && a.every((t, i) => t === b[i]);
 
 export const blendCalc = (
-  from: CalcResponse | null,
-  to: CalcResponse | null,
+  from: Schema<"CalcResponse"> | null,
+  to: Schema<"CalcResponse"> | null,
   fraction: number,
-): CalcResponse | null => {
+): Schema<"CalcResponse"> | null => {
   if (
     from === null ||
     to === null ||
@@ -103,12 +103,12 @@ export const blendCalc = (
     });
   }
 
-  return { ...to, curves: curves as CalcResponse["curves"] };
+  return { ...to, curves: curves as Schema<"CalcResponse">["curves"] };
 };
 
 export const calcNear = (
-  a: CalcResponse | null,
-  b: CalcResponse | null,
+  a: Schema<"CalcResponse"> | null,
+  b: Schema<"CalcResponse"> | null,
 ): boolean => {
   if (a === null || b === null) {
     return a === b;

@@ -12,11 +12,7 @@ import {
   type Selection,
 } from "@entities/fit-model/@x/session";
 import type { SessionData } from "@entities/measurement/@x/session";
-import {
-  joinModels,
-  type ModelDescription,
-  type ModelsResponse,
-} from "@shared/api";
+import { joinModels, type Schema } from "@shared/api";
 
 import { fitRequest } from "./fit-request";
 import {
@@ -27,9 +23,9 @@ import {
 } from "./live-curves";
 
 const models = joinModels(
-  MODELS as ModelsResponse,
-  THREE_BAND_MODELS as ModelsResponse,
-)?.models as ModelDescription[];
+  MODELS as Schema<"ModelsResponse">,
+  THREE_BAND_MODELS as Schema<"ModelsResponse">,
+)?.models as Schema<"ModelResponse">[];
 
 const entry = (temperature_k: number[]) =>
   ({
@@ -147,9 +143,12 @@ describe("three-band requests", () => {
       "tpb",
       "kpb",
     ]);
-    expect(joinModels(MODELS as ModelsResponse, MODELS as ModelsResponse)).toBe(
-      MODELS,
-    );
+    expect(
+      joinModels(
+        MODELS as Schema<"ModelsResponse">,
+        MODELS as Schema<"ModelsResponse">,
+      ),
+    ).toBe(MODELS);
   });
 
   test("curves send the bands and no two-band degeneracy", () => {

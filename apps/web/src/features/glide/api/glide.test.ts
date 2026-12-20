@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { CalcResponse } from "@shared/api";
+import type { Schema } from "@shared/api";
 
 import {
   blend,
@@ -14,8 +14,8 @@ import {
 
 const calc = (
   temperatureK: number[],
-  curves: CalcResponse["curves"],
-): CalcResponse => ({
+  curves: Schema<"CalcResponse">["curves"],
+): Schema<"CalcResponse"> => ({
   temperature_k: temperatureK,
   curves,
   known_issues: [],

@@ -8,7 +8,7 @@ import {
   SESSION_STRINGS,
   solutionTable,
 } from "@entities/session";
-import type { FitModeDescription } from "@shared/api";
+import type { Schema } from "@shared/api";
 import { SHARED_STRINGS } from "@shared/config";
 import { formatNumber } from "@shared/lib/numbers";
 import { Subscripted } from "@shared/lib/subscripts";
@@ -44,7 +44,7 @@ export const OtherSolutions = ({
   interpolated = false,
 }: {
   fit: FitState;
-  mode: FitModeDescription;
+  mode: Schema<"FitModeResponse">;
   scattering: string | null;
   /** The fit used interpolated data, so its χ² per quantity tests nothing. */
   interpolated?: boolean;

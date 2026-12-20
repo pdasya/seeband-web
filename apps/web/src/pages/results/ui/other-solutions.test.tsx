@@ -9,7 +9,7 @@ import {
   mode,
   RESULT,
 } from "@entities/session/lib/engine-e7.fixture";
-import type { FitResult } from "@shared/api";
+import type { Schema } from "@shared/api";
 
 import { OtherSolutions } from "./other-solutions";
 
@@ -20,7 +20,7 @@ const withEngine = (engine: Partial<typeof ENGINE>): FitState => ({
   result: {
     ...RESULT,
     diagnostics: { engine: { ...ENGINE, ...engine } },
-  } as unknown as FitResult,
+  } as unknown as Schema<"FitResponse">,
 });
 
 test("shows each solution beside the best and marks the parameters that differ", () => {

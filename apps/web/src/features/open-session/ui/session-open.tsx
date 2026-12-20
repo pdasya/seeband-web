@@ -27,7 +27,7 @@ import {
   withAssumptionsSpelledOut,
   withoutLegacyDpb,
 } from "@entities/session";
-import { apiClient, type FitRequest } from "@shared/api";
+import { apiClient, type Schema, unwrap } from "@shared/api";
 import { formatNumber, parseNumber } from "@shared/lib/numbers";
 import { Button } from "@shared/ui/button";
 import {
@@ -42,6 +42,10 @@ import { Input } from "@shared/ui/input";
 import { OPEN_SESSION_STRINGS } from "../config/strings";
 
 const text = OPEN_SESSION_STRINGS.session;
+
+const EXPLICIT_FERMI = {
+  params: { query: { parameterization: "explicit_fermi_v1" as const } },
+};
 
 type Problem = SessionFileProblem | "read_failed" | "migration_failed";
 
@@ -79,7 +83,7 @@ const useSessionOpen = () => {
       ) {
         const models =
           catalog ??
-          (await apiClient.getModels(undefined, "explicit_fermi_v1"));
+          (await unwrap(apiClient.GET("/api/models", EXPLICIT_FERMI)));
 
         if (models.models.some(offersExplicitDpb)) {
           setPending(session);
@@ -100,7 +104,8 @@ const useSessionOpen = () => {
         ) ||
           session.content.savedModelSettings?.dpb !== undefined) &&
         (
-          catalog ?? (await apiClient.getModels(undefined, "explicit_fermi_v1"))
+          catalog ??
+          (await unwrap(apiClient.GET("/api/models", EXPLICIT_FERMI)))
         ).models.some(offersExplicitDpb);
       const content = dormantDpb
         ? {
@@ -125,7 +130,9 @@ const useSessionOpen = () => {
           }
         : session.content;
       setArchivedDpb(dormantDpb);
-      const server = await apiClient.getHealth().catch(() => null);
+      const server = await unwrap(apiClient.GET("/api/health")).catch(
+        () => null,
+      );
       restore(restoredSession(content), {
         saved: session.saved,
         appVersion: session.appVersion,
@@ -149,7 +156,7 @@ const useSessionOpen = () => {
     setBusy(true);
     try {
       const content = pending.content;
-      const legacyModels = await apiClient.getModels();
+      const legacyModels = await unwrap(apiClient.GET("/api/models"));
       const description = legacyModels.models
         .find((model) => model.id === "dpb")
         ?.fit_modes.find((mode) => mode.id === content.selection.fitMode);
@@ -159,13 +166,19 @@ const useSessionOpen = () => {
       const fermiEnergyK = vector.fermi_energy;
 
       if (fermiEnergyK === undefined) throw new Error("Legacy EF unavailable");
-      const converted = await apiClient.migrateDpb({
-        parameters: vector,
-        m1,
-        band_1_degeneracy: band1,
-        band_2_degeneracy: band2,
-      });
-      const server = await apiClient.getHealth().catch(() => null);
+      const converted = await unwrap(
+        apiClient.POST("/api/dpb/migrate", {
+          body: {
+            parameters: vector,
+            m1,
+            band_1_degeneracy: band1,
+            band_2_degeneracy: band2,
+          },
+        }),
+      );
+      const server = await unwrap(apiClient.GET("/api/health")).catch(
+        () => null,
+      );
       const restored = restoredSession(
         convertedSession(
           pending,
@@ -205,8 +218,8 @@ const useSessionOpen = () => {
 };
 
 /** A request's inputs, all but where it starts, which a fit run again from it would change. */
-const inputsOf = (request: FitRequest): string => {
-  const inputs: Partial<FitRequest> = { ...request };
+const inputsOf = (request: Schema<"FitApiRequest">): string => {
+  const inputs: Partial<Schema<"FitApiRequest">> = { ...request };
   delete inputs.start;
 
   // With sorted keys, as a file read back need not keep the order its keys were written in.

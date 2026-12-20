@@ -21,13 +21,7 @@ import {
   writtenRow,
 } from "@entities/measurement";
 import { useSessionStore } from "@entities/session";
-import {
-  type ColumnRead,
-  type ColumnRole,
-  LOADED_QUANTITIES,
-  type ParsedTable,
-  QUANTITIES,
-} from "@shared/api";
+import { LOADED_QUANTITIES, QUANTITIES, type Schema } from "@shared/api";
 import { SHARED_STRINGS } from "@shared/config";
 import { plainSubscripts, Subscripted } from "@shared/lib/subscripts";
 import { cn } from "@shared/lib/utils";
@@ -64,14 +58,14 @@ import { UnitSelect } from "./unit-select";
 
 const IGNORE = "ignore";
 const PREVIEW_ROWS = 3;
-const ROLES: readonly ColumnRole["role"][] = [
+const ROLES: readonly Schema<"ColumnRole">["role"][] = [
   "temperature",
   ...LOADED_QUANTITIES,
 ];
 
 const { data: text } = MEASUREMENT_STRINGS;
 
-const roleSymbol = (role: ColumnRole["role"]): string =>
+const roleSymbol = (role: Schema<"ColumnRole">["role"]): string =>
   role === "temperature" ? "T" : SHARED_STRINGS.data.quantities[role].symbol;
 
 const FileIcon = () => (
@@ -80,13 +74,13 @@ const FileIcon = () => (
   </div>
 );
 
-const columnName = (table: ParsedTable, column: number): string =>
+const columnName = (table: Schema<"ParseResponse">, column: number): string =>
   table.headers?.[column] ?? `${text.single.column} ${String(column + 1)}`;
 
 /** In SI from the server's conversion when its unit is another. */
 const firstValue = (
-  table: ParsedTable,
-  item: ColumnRead | undefined,
+  table: Schema<"ParseResponse">,
+  item: Schema<"ColumnRead"> | undefined,
   column: number,
 ): string => {
   const written = writtenRow(table, 0)?.[column];
@@ -107,8 +101,8 @@ const ColumnMapping = ({
   table,
   mapping,
 }: {
-  table: ParsedTable;
-  mapping: readonly ColumnRead[];
+  table: Schema<"ParseResponse">;
+  mapping: readonly Schema<"ColumnRead">[];
 }) => {
   const itemOf = (column: number) =>
     mapping.find((item) => item.column === column);
@@ -144,7 +138,9 @@ const ColumnMapping = ({
               onValueChange={(value) => {
                 void assignColumn(
                   column,
-                  value === IGNORE ? null : (value as ColumnRole["role"]),
+                  value === IGNORE
+                    ? null
+                    : (value as Schema<"ColumnRole">["role"]),
                 );
               }}
             >
@@ -185,8 +181,8 @@ const ColumnMapping = ({
 };
 
 const unitWarningMessage = (
-  warning: ParsedTable["warnings"][number],
-  mapping: readonly ColumnRead[],
+  warning: Schema<"ParseResponse">["warnings"][number],
+  mapping: readonly Schema<"ColumnRead">[],
 ): string => {
   const item = mapping.find(({ column }) => column === warning.column);
 
@@ -237,8 +233,8 @@ const Preview = ({
   table,
   mapping,
 }: {
-  table: ParsedTable;
-  mapping: readonly ColumnRead[];
+  table: Schema<"ParseResponse">;
+  mapping: readonly Schema<"ColumnRead">[];
 }) => {
   const roleOf = (column: number) =>
     mapping.find((item) => item.column === column)?.role;
@@ -301,7 +297,7 @@ const Problems = ({
   table,
   usable,
 }: {
-  table: ParsedTable;
+  table: Schema<"ParseResponse">;
   usable: boolean;
 }) => {
   const hasErrors = table.errors.length > 0;

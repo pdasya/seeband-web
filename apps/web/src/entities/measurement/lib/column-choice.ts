@@ -1,8 +1,8 @@
-import { type ColumnRole, type Quantity, quantityOf } from "@shared/api";
+import { type Quantity, quantityOf, type Schema } from "@shared/api";
 
 import type { Unit } from "./units";
 
-export type Role = ColumnRole["role"];
+export type Role = Schema<"ColumnRole">["role"];
 
 /** T first, as the desktop reads it; values alone cannot tell ρ from S, so the user names it. */
 export const initialRoles = (columns: number): (Role | null)[] =>
@@ -27,7 +27,7 @@ export const chosenQuantity = (
 export const mappingOf = (
   roles: readonly (Role | null)[],
   units: readonly (Unit | null)[] = [],
-): ColumnRole[] =>
+): Schema<"ColumnRole">[] =>
   roles.flatMap((role, column) => {
     if (role === null) {
       return [];

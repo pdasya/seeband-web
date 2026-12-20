@@ -1,6 +1,6 @@
-import type { components } from "@seeband/api-client";
+import type { components, Schema } from "@seeband/api-client";
 
-import type { ApiClient, FitRequest } from "./client";
+import type { ApiClient } from "./client";
 import {
   ApiError,
   fetchOrThrow,
@@ -161,14 +161,14 @@ const readNext = async (
  * Aborting `signal` stops the fit on the server. No last event means a lost connection, not a Stop.
  */
 export const streamFit = (
-  client: ApiClient,
-  request: FitRequest,
+  client: Pick<ApiClient, "baseUrl" | "fetch">,
+  request: Schema<"FitApiRequest">,
   signal?: AbortSignal,
 ): AsyncGenerator<FitEvent, void, undefined> =>
   streamEvents<FitEvent>(client, "/api/fit", request, signal);
 
 async function* streamEvents<E extends { type: string }>(
-  client: ApiClient,
+  client: Pick<ApiClient, "baseUrl" | "fetch">,
   path: string,
   body: unknown,
   signal?: AbortSignal,

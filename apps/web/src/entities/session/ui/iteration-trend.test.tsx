@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
-import type { FitModeDescription } from "@shared/api";
+import type { Schema } from "@shared/api";
 
 import type { IterationPoint } from "../model/store";
 import { IterationLog } from "./iteration-log";
@@ -60,7 +60,7 @@ test("the log gives each move in its display unit", () => {
         display_unit: "eV",
       },
     ],
-  } as unknown as FitModeDescription;
+  } as unknown as Schema<"FitModeResponse">;
   render(<IterationLog trace={QUICK} mode={mode} />);
   // Folded, it draws no rows: a fit can send thousands.
   expect(screen.queryByText(/ eV$/)).toBeNull();

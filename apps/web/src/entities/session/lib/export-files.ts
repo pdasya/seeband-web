@@ -9,7 +9,7 @@ import {
   type Selection,
   visibleParameters,
 } from "@entities/fit-model/@x/session";
-import type { CalcResponse, FitModeDescription, Quantity } from "@shared/api";
+import type { Quantity, Schema } from "@shared/api";
 
 import type { FitState, SessionState } from "../model/store";
 import { type EnergyDisplay, quantityCurve } from "./chart-tabs";
@@ -311,7 +311,7 @@ export const exportShortHeader = (context: ExportContext): string[] => {
   ];
 };
 
-export const modeLabel = (mode: FitModeDescription): string =>
+export const modeLabel = (mode: Schema<"FitModeResponse">): string =>
   mode.quantities
     .map(
       (quantity: Quantity) => SHARED_STRINGS.data.quantities[quantity].symbol,
@@ -336,10 +336,10 @@ const inUse = (interpolation: SessionState["interpolation"]): boolean =>
 
 export const dataFile = (
   header: readonly string[],
-  mode: FitModeDescription,
+  mode: Schema<"FitModeResponse">,
   session: Pick<SessionState, "data" | "interpolation">,
-  preFit: CalcResponse | null,
-  fitted: CalcResponse | null,
+  preFit: Schema<"CalcResponse"> | null,
+  fitted: Schema<"CalcResponse"> | null,
   extra: readonly ExportColumn[] = [],
 ): string => {
   const columns = mode.quantities.flatMap((quantity) => {
@@ -388,13 +388,13 @@ export const dataFile = (
 };
 
 export interface CurveInUse {
-  result: CalcResponse | null;
+  result: Schema<"CalcResponse"> | null;
   fitted: boolean;
 }
 
 export const shortDataFile = (
   header: readonly string[],
-  mode: FitModeDescription,
+  mode: Schema<"FitModeResponse">,
   session: Pick<SessionState, "data">,
   { result, fitted }: CurveInUse,
   parameters: ParametersOfFile,
@@ -428,7 +428,7 @@ export const shortDataFile = (
 
 export const shortCsvFile = (
   header: readonly string[],
-  mode: FitModeDescription,
+  mode: Schema<"FitModeResponse">,
   session: Pick<SessionState, "data">,
   { result, fitted }: CurveInUse,
   parameters: ParametersOfFile,
@@ -492,8 +492,8 @@ const namedColumn = (
 };
 
 export const derivedColumns = (
-  graphs: readonly { kind: string; result: CalcResponse }[],
-  measuredPoints: CalcResponse["measured_points"],
+  graphs: readonly { kind: string; result: Schema<"CalcResponse"> }[],
+  measuredPoints: Schema<"CalcResponse">["measured_points"],
   energy: EnergyDisplay,
   interpolated = false,
 ): ExportColumn[] => [
@@ -532,8 +532,8 @@ const unitOfName = (name: string): string =>
   NAME_UNITS.find(([suffix]) => name.endsWith(suffix))?.[1] ?? "";
 
 export const derivedRows = (
-  graphs: readonly { kind: string; result: CalcResponse }[],
-  measuredPoints: CalcResponse["measured_points"],
+  graphs: readonly { kind: string; result: Schema<"CalcResponse"> }[],
+  measuredPoints: Schema<"CalcResponse">["measured_points"],
   fitted: boolean,
 ): string[] => {
   const rows = (
@@ -575,7 +575,7 @@ interface ParameterRecord {
 }
 
 const parameterRecords = (
-  mode: FitModeDescription,
+  mode: Schema<"FitModeResponse">,
   scattering: string | null,
   saved: Readonly<Record<string, number>> | undefined,
   fit: FitState,
@@ -684,11 +684,11 @@ const explicitIdentityRows = (selection: DegeneracySelection): string[][] => {
   ];
 };
 
-const hasDegeneracy = (mode: FitModeDescription): boolean =>
+const hasDegeneracy = (mode: Schema<"FitModeResponse">): boolean =>
   mode.degeneracy !== null && mode.degeneracy !== undefined;
 
 const parameterTable = (
-  mode: FitModeDescription,
+  mode: Schema<"FitModeResponse">,
   selection: DegeneracySelection,
   saved: Readonly<Record<string, number>> | undefined,
   fit: FitState,
@@ -732,7 +732,7 @@ const parameterTable = (
 
 export const parametersFile = (
   header: readonly string[],
-  mode: FitModeDescription,
+  mode: Schema<"FitModeResponse">,
   selection: DegeneracySelection,
   saved: Readonly<Record<string, number>> | undefined,
   fit: FitState,
@@ -751,7 +751,7 @@ export interface ParametersOfFile {
 
 const headerWithParameters = (
   header: readonly string[],
-  mode: FitModeDescription,
+  mode: Schema<"FitModeResponse">,
   { selection, saved, fit, held }: ParametersOfFile,
 ): string =>
   commented([
@@ -770,7 +770,7 @@ export const csvField = (value: string): string =>
 
 export const parametersCsv = (
   header: readonly string[],
-  mode: FitModeDescription,
+  mode: Schema<"FitModeResponse">,
   selection: DegeneracySelection,
   saved: Readonly<Record<string, number>> | undefined,
   fit: FitState,
@@ -847,10 +847,10 @@ export const graphFile = (
 type CurveKindOfFile = "experimental" | "interpolated" | "pre_fit" | "fit";
 
 const series = (
-  mode: FitModeDescription,
+  mode: Schema<"FitModeResponse">,
   session: Pick<SessionState, "data" | "interpolation">,
-  preFit: CalcResponse | null,
-  fitted: CalcResponse | null,
+  preFit: Schema<"CalcResponse"> | null,
+  fitted: Schema<"CalcResponse"> | null,
 ): {
   quantity: Quantity;
   curve: CurveKindOfFile;
@@ -883,10 +883,10 @@ const series = (
 
 export const csvFile = (
   header: readonly string[],
-  mode: FitModeDescription,
+  mode: Schema<"FitModeResponse">,
   session: Pick<SessionState, "data" | "interpolation">,
-  preFit: CalcResponse | null,
-  fitted: CalcResponse | null,
+  preFit: Schema<"CalcResponse"> | null,
+  fitted: Schema<"CalcResponse"> | null,
   extra: readonly string[] = [],
 ): string => {
   const units: Record<Quantity, string> = text.quantityUnits;
@@ -925,12 +925,12 @@ const readableTable = (
 
 export const zipEntries = (
   header: readonly string[],
-  mode: FitModeDescription,
+  mode: Schema<"FitModeResponse">,
   session: Pick<SessionState, "data" | "interpolation">,
-  preFit: CalcResponse | null,
-  fitted: CalcResponse | null,
+  preFit: Schema<"CalcResponse"> | null,
+  fitted: Schema<"CalcResponse"> | null,
   parameters: string,
-  graphs: readonly { kind: string; result: CalcResponse }[],
+  graphs: readonly { kind: string; result: Schema<"CalcResponse"> }[],
   energy: EnergyDisplay,
   missing: readonly string[] = [],
   drawn: {

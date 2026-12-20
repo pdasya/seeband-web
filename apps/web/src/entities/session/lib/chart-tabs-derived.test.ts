@@ -3,21 +3,16 @@ import { describe, expect, test } from "vitest";
 
 import { MODELS } from "@e2e/support/models";
 import type { SessionData } from "@entities/measurement/@x/session";
-import type {
-  CalcResponse,
-  DopingSweepResponse,
-  FitModeDescription,
-  ModelDescription,
-} from "@shared/api";
+import type { Schema } from "@shared/api";
 
 import { chartCsv } from "./chart-data";
 import { chartTabView, SWEEP_TABS } from "./chart-tabs";
 
-const modes = (MODELS.models as ModelDescription[]).flatMap(
+const modes = (MODELS.models as Schema<"ModelResponse">[]).flatMap(
   ({ fit_modes }) => fit_modes,
 );
 
-const mode = (id: string): FitModeDescription => {
+const mode = (id: string): Schema<"FitModeResponse"> => {
   const found = modes.find((candidate) => candidate.id === id);
 
   if (found === undefined) throw new Error(id);
@@ -39,8 +34,8 @@ const STATE = {
 
 const answer = (
   curves: Record<string, (number | null)[]>,
-  measuredPoints: CalcResponse["measured_points"] = {},
-): CalcResponse => ({
+  measuredPoints: Schema<"CalcResponse">["measured_points"] = {},
+): Schema<"CalcResponse"> => ({
   temperature_k: [100, 200],
   curves,
   known_issues: [],
@@ -48,7 +43,7 @@ const answer = (
   measured_points: measuredPoints,
 });
 
-const SWEEP: DopingSweepResponse = {
+const SWEEP: Schema<"DopingSweepResponse"> = {
   temperature_k: 300,
   core_version: "test",
   curves: {

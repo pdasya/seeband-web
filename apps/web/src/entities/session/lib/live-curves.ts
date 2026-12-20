@@ -6,13 +6,7 @@ import {
   parameterValues,
   twoBandDegeneracy,
 } from "@entities/fit-model/@x/session";
-import type {
-  BandDiagramRequest,
-  CalcRequest,
-  DopingSweepRequest,
-  ModelDescription,
-  Quantity,
-} from "@shared/api";
+import type { Quantity, Schema } from "@shared/api";
 
 import { type FitData, fitData, type SessionState } from "../model/store";
 
@@ -74,7 +68,10 @@ const curveGrid = (
   minK: number,
   maxK: number,
   span: CurveSpan,
-): Pick<CalcRequest, "min_temperature_k" | "max_temperature_k" | "points"> => {
+): Pick<
+  Schema<"CalcRequest">,
+  "min_temperature_k" | "max_temperature_k" | "points"
+> => {
   const lastK = span.wide === true ? lastMeasuredK(state, quantities) : null;
 
   if (lastK === null || minK >= maxK) {
@@ -95,9 +92,9 @@ const curveGrid = (
 
 export const calcRequest = (
   state: RequestState,
-  models: readonly ModelDescription[] | undefined,
+  models: readonly Schema<"ModelResponse">[] | undefined,
   span: CurveSpan = {},
-): CalcRequest | null => {
+): Schema<"CalcRequest"> | null => {
   const { selection } = state;
   const model = models?.find(({ id }) => id === selection.model);
   const mode = fitModeOf(model, selection.fitMode);
@@ -116,7 +113,7 @@ export const calcRequest = (
     return null;
   }
 
-  const measurements: NonNullable<CalcRequest["measurements"]> = {};
+  const measurements: NonNullable<Schema<"CalcRequest">["measurements"]> = {};
   let extrapolated = false;
   for (const quantity of mode.quantities) {
     const data = fitData(state, quantity);
@@ -152,7 +149,7 @@ export const calcRequest = (
 };
 
 /** Another scope's answer must not pass for this curve; one of the same scope only lags behind. */
-export const requestScope = (request: CalcRequest): string =>
+export const requestScope = (request: Schema<"CalcRequest">): string =>
   JSON.stringify([
     request.model,
     request.fit_mode,
@@ -163,8 +160,8 @@ export const requestScope = (request: CalcRequest): string =>
 
 export const bandDiagramRequest = (
   state: RequestState,
-  models: readonly ModelDescription[] | undefined,
-): BandDiagramRequest | null => {
+  models: readonly Schema<"ModelResponse">[] | undefined,
+): Schema<"BandDiagramRequest"> | null => {
   const { selection } = state;
   const model = models?.find(({ id }) => id === selection.model);
   const mode = fitModeOf(model, selection.fitMode);
@@ -184,7 +181,9 @@ export const bandDiagramRequest = (
       };
 };
 
-export const bandDiagramScope = (request: BandDiagramRequest): string =>
+export const bandDiagramScope = (
+  request: Schema<"BandDiagramRequest">,
+): string =>
   JSON.stringify([
     request.model,
     request.fit_mode,
@@ -204,13 +203,15 @@ const CALC_ONLY_KEYS: ReadonlySet<string> = new Set(CALC_ONLY);
 
 export const dopingSweepRequest = (
   state: RequestState,
-  models: readonly ModelDescription[] | undefined,
+  models: readonly Schema<"ModelResponse">[] | undefined,
   temperatureK: number,
-): DopingSweepRequest | null => {
+): Schema<"DopingSweepRequest"> | null => {
   const request = calcRequest(state, models);
 
   if (request === null) return null;
-  const measurements: NonNullable<DopingSweepRequest["measurements"]> = {};
+  const measurements: NonNullable<
+    Schema<"DopingSweepRequest">["measurements"]
+  > = {};
   for (const quantity of ["seebeck", "resistivity", "hall"] as const) {
     const data = fitData(state, quantity);
     const points = data === null ? [] : usablePoints(data, 0, Infinity);
@@ -229,7 +230,9 @@ export const dopingSweepRequest = (
   return { ...model, temperature_k: temperatureK, measurements };
 };
 
-export const dopingSweepScope = (request: DopingSweepRequest): string =>
+export const dopingSweepScope = (
+  request: Schema<"DopingSweepRequest">,
+): string =>
   JSON.stringify([
     request.model,
     request.fit_mode,
@@ -241,10 +244,10 @@ export const dopingSweepScope = (request: DopingSweepRequest): string =>
 
 export const derivedRequest = (
   state: RequestState,
-  models: readonly ModelDescription[] | undefined,
-  kind: NonNullable<CalcRequest["kind"]>,
+  models: readonly Schema<"ModelResponse">[] | undefined,
+  kind: NonNullable<Schema<"CalcRequest">["kind"]>,
   span: CurveSpan = {},
-): CalcRequest | null => {
+): Schema<"CalcRequest"> | null => {
   const request = calcRequest(state, models, span);
 
   return (
@@ -266,7 +269,7 @@ export interface RmseGaps {
 
 export const rmseGaps = (
   state: RequestState,
-  models: readonly ModelDescription[] | undefined,
+  models: readonly Schema<"ModelResponse">[] | undefined,
 ): RmseGaps => {
   const gaps: RmseGaps = {
     hasData: false,
@@ -309,7 +312,10 @@ export const rmseGaps = (
 };
 
 const explicitDpbInputsFromRequest = (
-  request: CalcRequest | BandDiagramRequest | DopingSweepRequest,
+  request:
+    | Schema<"CalcRequest">
+    | Schema<"BandDiagramRequest">
+    | Schema<"DopingSweepRequest">,
 ) => {
   if (request.parameterization === "explicit_fermi_v1")
     return {

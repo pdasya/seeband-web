@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 
-import type { ModelDescription } from "@shared/api";
+import type { Schema } from "@shared/api";
 
 import { bands } from "./support/bands";
 import { clickRun, fakeFit } from "./support/fake-fit";
@@ -461,7 +461,7 @@ test("an error of the fit alone goes under the fitted values, once", async ({
   };
   const models = {
     ...MODELS,
-    models: (MODELS.models as ModelDescription[]).map((model) => ({
+    models: (MODELS.models as Schema<"ModelResponse">[]).map((model) => ({
       ...model,
       fit_modes: model.fit_modes.map((mode) => ({
         ...mode,

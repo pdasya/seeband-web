@@ -5,11 +5,11 @@ import {
   hasOpenUnitDoubt,
   type SessionData,
 } from "@entities/measurement/@x/session";
-import type { FitResult, ModelDescription, ParsedTable } from "@shared/api";
+import type { Schema } from "@shared/api";
 
 import { createSessionStore, currentGuess, fitData, holdsFiles } from "./store";
 
-const RESULT: FitResult = {
+const RESULT: Schema<"FitResponse"> = {
   parameters: { m_eff: 1 },
   status: "converged",
   parameter_errors: {},
@@ -315,7 +315,7 @@ describe("the source of data", () => {
     errors: [],
     warnings: [],
     warnings_omitted: 0,
-  } as unknown as ParsedTable;
+  } as unknown as Schema<"ParseResponse">;
 
   test("changing it clears the data and the table, and leaves a running fit", () => {
     state().setData("seebeck", DATA);
@@ -1116,7 +1116,7 @@ test("ionized S-only manual B and rho held B survive mode switches independently
   const { MODELS } = await import("@e2e/support/models");
   const { parameterValues, visibleParameters } =
     await import("@entities/fit-model/@x/session");
-  const descriptions = MODELS.models as ModelDescription[];
+  const descriptions = MODELS.models as Schema<"ModelResponse">[];
   const dpb = descriptions.find((model) => model.id === "dpb");
 
   if (!dpb) throw new Error("Missing DPB fixture");
@@ -1166,7 +1166,7 @@ test("ionized S-only manual B and rho held B survive mode switches independently
 test("mixed transport drafts and controls survive S-only and scattering switches", async () => {
   const { MODELS } = await import("@e2e/support/models");
   const { visibleParameters } = await import("@entities/fit-model/@x/session");
-  const descriptions = MODELS.models as ModelDescription[];
+  const descriptions = MODELS.models as Schema<"ModelResponse">[];
   const dpb = descriptions.find(({ id }) => id === "dpb");
   const s = dpb?.fit_modes.find(({ id }) => id === "dpb_s");
   const rho = dpb?.fit_modes.find(({ id }) => id === "dpb_s_rho");

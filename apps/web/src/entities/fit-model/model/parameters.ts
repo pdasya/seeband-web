@@ -1,8 +1,4 @@
-import type {
-  FitBounds,
-  FitModeDescription,
-  ParameterDescription,
-} from "@shared/api";
+import type { Schema } from "@shared/api";
 import { parseNumber } from "@shared/lib/numbers";
 
 import { FIT_MODEL_STRINGS } from "../config/strings";
@@ -16,7 +12,7 @@ export const parameterSymbol = (name: string): string => {
 
 /** The band that the sign of the SPB mass selects, from its core value, or none at 0. */
 export const bandType = (
-  parameter: ParameterDescription,
+  parameter: Schema<"ParameterResponse">,
   value: number,
 ): { short: string; name: string; conduction: boolean } | null => {
   if (
@@ -42,9 +38,9 @@ export const bandType = (
 
 /** A mode with no choice of scattering uses all its parameters, whatever they list. */
 export const visibleParameters = (
-  mode: FitModeDescription,
+  mode: Schema<"FitModeResponse">,
   scattering: string | null,
-): ParameterDescription[] => {
+): Schema<"ParameterResponse">[] => {
   const chosen = scattering ?? mode.default_scattering;
 
   return parametersForScattering(mode, chosen).filter(
@@ -56,9 +52,9 @@ export const visibleParameters = (
 };
 
 export const parametersForScattering = (
-  mode: FitModeDescription,
+  mode: Schema<"FitModeResponse">,
   scattering: string | null | undefined,
-): ParameterDescription[] => {
+): Schema<"ParameterResponse">[] => {
   const overrides = mode.parameter_overrides?.[scattering ?? ""] ?? [];
 
   return [
@@ -69,9 +65,12 @@ export const parametersForScattering = (
 };
 
 export const editableParameters = (
-  mode: FitModeDescription,
+  mode: Schema<"FitModeResponse">,
   scattering: string | null,
-): { parameter: ParameterDescription; bounds: FitBounds }[] =>
+): {
+  parameter: Schema<"ParameterResponse">;
+  bounds: Schema<"BoundsInput">;
+}[] =>
   visibleParameters(mode, scattering).flatMap((parameter) => {
     const { fit_bounds: bounds, role, bounds_editable: editable } = parameter;
 
@@ -85,9 +84,9 @@ export const editableParameters = (
  * takes them on its start's branch, as a fit keeps that branch.
  */
 export const explorationBounds = (
-  parameter: ParameterDescription,
+  parameter: Schema<"ParameterResponse">,
   start: number,
-): FitBounds | null => {
+): Schema<"BoundsInput"> | null => {
   const preset = parameter.exploration_bounds;
 
   if (preset == null) {
@@ -104,7 +103,7 @@ export const explorationBounds = (
  * a preset, such as the SPB mass, the preset's, of either sign where it bounds a magnitude.
  */
 export const entryRange = (
-  parameter: ParameterDescription,
+  parameter: Schema<"ParameterResponse">,
 ): {
   minimum: number;
   maximum: number;
@@ -125,9 +124,9 @@ export const entryRange = (
 };
 
 export const withCustomRange = (
-  parameter: ParameterDescription,
-  bounds: FitBounds | undefined,
-): ParameterDescription =>
+  parameter: Schema<"ParameterResponse">,
+  bounds: Schema<"BoundsInput"> | undefined,
+): Schema<"ParameterResponse"> =>
   bounds === undefined
     ? parameter
     : {
@@ -147,7 +146,7 @@ export type ParameterSelection = Pick<
 
 /** Every parameter in core units. Virgin E_F starts follow the selected bands; stored values win. */
 export const parameterValues = (
-  mode: FitModeDescription,
+  mode: Schema<"FitModeResponse">,
   saved: Readonly<Record<string, number>> | undefined,
   selection?: ParameterSelection,
 ): Record<string, number> => {
@@ -192,7 +191,7 @@ const scaled = (value: number, scale: number): number =>
   scale > 0 && scale < 1 ? value / Math.round(1 / scale) : value * scale;
 
 export const coreToDisplay = (
-  parameter: ParameterDescription,
+  parameter: Schema<"ParameterResponse">,
   value: number,
 ): number => {
   const inControl =
@@ -207,7 +206,7 @@ export const coreToDisplay = (
 
 /** Tidied, so 2.55 at display scale 0.01 gives 255 as the desktop sends, not 254.99999999999997. */
 export const displayToCore = (
-  parameter: ParameterDescription,
+  parameter: Schema<"ParameterResponse">,
   value: number,
 ): number => {
   // Tidied as below, so that an energy shown in eV comes back to the same whole kelvin.
@@ -225,7 +224,7 @@ export const tidy = (value: number): number => Number(value.toPrecision(12));
 
 /** Energies to their 0.01 eV step, as finer digits cannot be set; the session keeps every digit. */
 export const shownValue = (
-  parameter: ParameterDescription,
+  parameter: Schema<"ParameterResponse">,
   value: number,
 ): number => {
   if (parameter.display_factor === 1) {
@@ -242,7 +241,7 @@ export const shownValue = (
 
 /** Such as 0,12 for a fitted 1234.567 K, so that leaving a field as it is changes nothing. */
 export const isShownValue = (
-  parameter: ParameterDescription,
+  parameter: Schema<"ParameterResponse">,
   displayed: number,
   typed: number,
 ): boolean => typed === displayed || typed === shownValue(parameter, displayed);
@@ -252,7 +251,7 @@ export const shortened = (value: number): number =>
   Number(value.toPrecision(6));
 
 export const typedDisplayValue = (
-  parameter: ParameterDescription,
+  parameter: Schema<"ParameterResponse">,
   text: string,
 ): number | null => {
   const value = parseNumber(text);
@@ -270,7 +269,7 @@ export const typedDisplayValue = (
  * By whole control units, as on the desktop, but never more than the description's step, so a mass
  * or ratio moves by 0.01 in every model; an energy in eV moves by its eV step.
  */
-export const sliderStep = (parameter: ParameterDescription): number => {
+export const sliderStep = (parameter: Schema<"ParameterResponse">): number => {
   const { step } = parameter.display_range;
 
   return parameter.display_factor === 1
@@ -280,7 +279,7 @@ export const sliderStep = (parameter: ParameterDescription): number => {
 
 /** One keyboard step from a displayed value. A step is an increment, not a grid. */
 export const steppedDisplayValue = (
-  parameter: ParameterDescription,
+  parameter: Schema<"ParameterResponse">,
   value: number,
   steps: number,
 ): number => {

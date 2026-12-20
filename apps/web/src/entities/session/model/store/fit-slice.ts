@@ -1,6 +1,7 @@
+import type { Schema } from "@seeband/api-client";
 import type { StateCreator } from "zustand";
 
-import type { FitEvent, NetRange } from "@shared/api";
+import type { FitEvent } from "@shared/api";
 
 import { bestSoFar } from "../best-so-far";
 import {
@@ -21,7 +22,7 @@ import {
 
 export interface FitSlice {
   fit: FitState;
-  fitStartNet: NetRange | null;
+  fitStartNet: Schema<"NetRange"> | null;
   fitStartNumerical: boolean;
   /** In core units. */
   fitStartValues: Record<string, number> | null;

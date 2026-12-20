@@ -2,7 +2,7 @@
 import { expect, test } from "vitest";
 
 import { MODELS } from "@e2e/support/models";
-import type { FitModeDescription, ModelDescription } from "@shared/api";
+import type { Schema } from "@shared/api";
 
 import { convertedSession, legacyVector } from "./legacy-dpb";
 import { readSessionFile, restoredSession, sessionFile } from "./session-file";
@@ -102,7 +102,7 @@ test("conversion keeps historical bounds and results as provenance, with fresh e
       { name: "band_gap", core_range: { default: 600 } },
       { name: "fermi_energy", core_range: { default: 80 } },
     ],
-  } as FitModeDescription;
+  } as Schema<"FitModeResponse">;
   expect(legacyVector(sparse, description)).toEqual({
     m_eff: 3,
     band_gap: 900,
@@ -262,7 +262,7 @@ test.each(["ionized", "acPh"])(
       fitCoreVersion: null,
       serverCoreVersion: null,
     });
-    const descriptions = (MODELS.models as ModelDescription[]).flatMap(
+    const descriptions = (MODELS.models as Schema<"ModelResponse">[]).flatMap(
       (model) => model.fit_modes,
     );
     const description = (id: string | null) => {

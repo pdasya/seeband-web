@@ -11,12 +11,30 @@ import {
 import {
   apiClient,
   createQueryClient,
-  type HealthResponse,
   modelsQuery,
-  type ModelsResponse,
+  type Schema,
 } from "@shared/api";
 
 import { SessionOpen } from "./session-open";
+
+/** An answer of the client, as openapi-fetch gives it. */
+const answered = (data: unknown) =>
+  Promise.resolve({ data, response: new Response() }) as never;
+
+interface GetOptions {
+  params?: { query?: { parameterization?: string } };
+}
+
+/** Answers each GET by its path and the parameterization it asks for. */
+const answerGets = (
+  answer: (path: string, parameterization: string | undefined) => unknown,
+) =>
+  vi
+    .spyOn(apiClient, "GET")
+    .mockImplementation(((path: string, options?: GetOptions) =>
+      answered(
+        answer(path, options?.params?.query?.parameterization),
+      )) as never);
 
 const original = useSessionStore.getState();
 afterEach(() => {
@@ -59,7 +77,7 @@ test("signed-mass conversion keeps EF from the exact vector validated by migrati
         fit_modes: [{ id: "dpb_s_rho", parameters: [{ name: "mass_ratio" }] }],
       },
     ],
-  } as ModelsResponse;
+  } as Schema<"ModelsResponse">;
   const historicalModels = {
     models: [
       {
@@ -76,20 +94,22 @@ test("signed-mass conversion keeps EF from the exact vector validated by migrati
         ],
       },
     ],
-  } as ModelsResponse;
-  vi.spyOn(apiClient, "getModels").mockImplementation(
-    async (_signal, parameterization) =>
-      parameterization === undefined ? historicalModels : explicitModels,
+  } as Schema<"ModelsResponse">;
+  answerGets((path, parameterization) =>
+    path === "/api/health"
+      ? ({ core_version: "current" } as Schema<"HealthResponse">)
+      : parameterization === undefined
+        ? historicalModels
+        : explicitModels,
   );
-  vi.spyOn(apiClient, "getHealth").mockResolvedValue({
-    core_version: "current",
-  } as HealthResponse);
-  const migrate = vi.spyOn(apiClient, "migrateDpb").mockResolvedValue({
-    parameterization: "explicit_density_v1",
-    band_configuration: "vb_cb",
-    net_electron_density_per_m3: -2e24,
-    parameters: { mass_ratio: 3, band_offset_k: 600, m1: 1.7 },
-  });
+  const migrate = vi.spyOn(apiClient, "POST").mockReturnValue(
+    answered({
+      parameterization: "explicit_density_v1",
+      band_configuration: "vb_cb",
+      net_electron_density_per_m3: -2e24,
+      parameters: { mass_ratio: 3, band_offset_k: 600, m1: 1.7 },
+    }),
+  );
   const client = createQueryClient();
   client.setQueryData(modelsQuery.queryKey, explicitModels);
   render(
@@ -110,11 +130,13 @@ test("signed-mass conversion keeps EF from the exact vector validated by migrati
       "explicit_fermi_v1",
     ),
   );
-  expect(migrate).toHaveBeenCalledWith({
-    parameters: { m_eff: -3, band_gap: 600, fermi_energy: -175 },
-    m1: 1.7,
-    band_1_degeneracy: state.selection.band1Degeneracy,
-    band_2_degeneracy: state.selection.band2Degeneracy,
+  expect(migrate).toHaveBeenCalledWith("/api/dpb/migrate", {
+    body: {
+      parameters: { m_eff: -3, band_gap: 600, fermi_energy: -175 },
+      m1: 1.7,
+      band_1_degeneracy: state.selection.band1Degeneracy,
+      band_2_degeneracy: state.selection.band2Degeneracy,
+    },
   });
   expect(useSessionStore.getState().parameters.dpb_s_rho).toEqual({
     mass_ratio: 3,
@@ -221,12 +243,13 @@ test.each(["legacy", "plain-spb", "values", "bounds-only", "settings-only"])(
           ],
         },
       ],
-    } as ModelsResponse;
-    vi.spyOn(apiClient, "getModels").mockResolvedValue(models);
-    vi.spyOn(apiClient, "getHealth").mockResolvedValue({
-      core_version: "legacy",
-    } as HealthResponse);
-    const migrate = vi.spyOn(apiClient, "migrateDpb");
+    } as Schema<"ModelsResponse">;
+    answerGets((path) =>
+      path === "/api/health"
+        ? ({ core_version: "legacy" } as Schema<"HealthResponse">)
+        : models,
+    );
+    const migrate = vi.spyOn(apiClient, "POST");
     const client = createQueryClient();
     client.setQueryData(modelsQuery.queryKey, models);
     render(

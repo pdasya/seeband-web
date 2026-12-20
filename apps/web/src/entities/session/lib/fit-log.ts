@@ -5,7 +5,7 @@ import {
   searchedBands,
   visibleParameters,
 } from "@entities/fit-model/@x/session";
-import type { FitModeDescription, NetRange } from "@shared/api";
+import type { Schema } from "@shared/api";
 import { SHARED_STRINGS } from "@shared/config";
 import { formatNumber } from "@shared/lib/numbers";
 
@@ -34,7 +34,7 @@ const iterationsOf = (fit: FitState): number | null => {
 };
 
 const endOf = (
-  mode: FitModeDescription,
+  mode: Schema<"FitModeResponse">,
   fit: FitState,
   iterations: number | null,
 ): LogStep => {
@@ -97,10 +97,10 @@ const endOf = (
 
 /** Steps come from the description's solver runs; a stopped fit ran only its loop. */
 export const fitLog = (
-  mode: FitModeDescription,
+  mode: Schema<"FitModeResponse">,
   scattering: string | null,
   fit: FitState,
-  startNet: NetRange | null,
+  startNet: Schema<"NetRange"> | null,
   numerical = false,
   held: readonly string[] = [],
 ): LogStep[] => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { ParameterDescription } from "@shared/api";
+import type { Schema } from "@shared/api";
 
 import { parameterHint } from "./parameter-hints";
 
@@ -14,12 +14,12 @@ const LAWS = [
   "acPhDisGB",
 ];
 
-const described = (name: string): ParameterDescription =>
+const described = (name: string): Schema<"ParameterResponse"> =>
   ({
     name,
     meaning: "server meaning",
     display_unit: "eV",
-  }) as ParameterDescription;
+  }) as Schema<"ParameterResponse">;
 
 const hint = (model: string, name: string, law: string | null) =>
   parameterHint(described(name), model, law ?? "acPh", LAWS);

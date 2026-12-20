@@ -1,12 +1,21 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
-import { ApiClient } from "./client";
+import { type ApiClient, createApiClient, unwrap } from "./client";
 import { ApiError } from "./errors";
 import { canRetry, createQueryClient } from "./query-client";
 
+// openapi-fetch builds a `Request`, which needs an absolute URL outside a browser.
+const BASE_URL = "http://api.test";
+
+const answering = (fetch: typeof globalThis.fetch): ApiClient =>
+  createApiClient({ baseUrl: BASE_URL, fetch });
+
 const failing = (error: unknown): ApiClient =>
-  new ApiClient({ fetch: () => Promise.reject(error as Error) });
+  answering(() => Promise.reject(error as Error));
+
+const health = (client: ApiClient, signal?: AbortSignal) =>
+  unwrap(client.GET("/api/health", signal === undefined ? {} : { signal }));
 
 describe("errors of a call", () => {
   test("the server's format is kept", async () => {
@@ -15,12 +24,11 @@ describe("errors of a call", () => {
       message: "m",
       details: [{ location: ["body"], code: "x", message: "y" }],
     };
-    const client = new ApiClient({
-      fetch: () =>
-        Promise.resolve(new Response(JSON.stringify(body), { status: 422 })),
-    });
+    const client = answering(() =>
+      Promise.resolve(new Response(JSON.stringify(body), { status: 422 })),
+    );
 
-    await expect(client.getHealth()).rejects.toMatchObject({
+    await expect(health(client)).rejects.toMatchObject({
       status: 422,
       code: "invalid_fit",
       details: body.details,
@@ -33,30 +41,28 @@ describe("errors of a call", () => {
     ["JSON in another format", '{"detail":"x"}'],
     ["null", "null"],
   ])("%s becomes a code of the client's", async (_, text) => {
-    const client = new ApiClient({
-      fetch: () => Promise.resolve(new Response(text, { status: 500 })),
-    });
+    const client = answering(() =>
+      Promise.resolve(new Response(text, { status: 500 })),
+    );
 
-    await expect(client.getHealth()).rejects.toMatchObject({
+    await expect(health(client)).rejects.toMatchObject({
       status: 500,
       code: "unexpected_response",
     });
   });
 
   test("a 200 that is not JSON is an error", async () => {
-    const client = new ApiClient({
-      fetch: () => Promise.resolve(new Response("<html>")),
-    });
+    const client = answering(() => Promise.resolve(new Response("<html>")));
 
-    await expect(client.getHealth()).rejects.toMatchObject({
+    await expect(health(client)).rejects.toMatchObject({
       code: "unexpected_response",
     });
   });
 
   test("a failure to reach the server has a code, and no text of its own", async () => {
-    const error = await failing(new TypeError("SECRET-VALUE"))
-      .getHealth()
-      .catch((caught: unknown) => caught);
+    const error = await health(failing(new TypeError("SECRET-VALUE"))).catch(
+      (caught: unknown) => caught,
+    );
 
     expect(error).toMatchObject({ status: 0, code: "network_error" });
     expect((error as Error).message).not.toContain("SECRET-VALUE");
@@ -67,9 +73,7 @@ describe("errors of a call", () => {
     controller.abort();
     const abort = controller.signal.reason as Error;
 
-    await expect(failing(abort).getHealth(controller.signal)).rejects.toBe(
-      abort,
-    );
+    await expect(health(failing(abort), controller.signal)).rejects.toBe(abort);
   });
 
   test("an abort while reading an error's body stays an abort", async () => {
@@ -79,11 +83,11 @@ describe("errors of a call", () => {
         controller.error(abort);
       },
     });
-    const client = new ApiClient({
-      fetch: () => Promise.resolve(new Response(body, { status: 429 })),
-    });
+    const client = answering(() =>
+      Promise.resolve(new Response(body, { status: 429 })),
+    );
 
-    await expect(client.getHealth()).rejects.toBe(abort);
+    await expect(health(client)).rejects.toBe(abort);
   });
 
   test.each([
@@ -98,38 +102,67 @@ describe("errors of a call", () => {
       message: "m",
       details: [],
     });
-    const client = new ApiClient({
-      fetch: () =>
-        Promise.resolve(
-          new Response(body, {
-            status: 429,
-            headers: { "Retry-After": header },
-          }),
-        ),
-    });
+    const client = answering(() =>
+      Promise.resolve(
+        new Response(body, {
+          status: 429,
+          headers: { "Retry-After": header },
+        }),
+      ),
+    );
 
-    await expect(client.getHealth()).rejects.toMatchObject({
+    await expect(health(client)).rejects.toMatchObject({
       retryAfterS: expected,
     });
   });
 
   test("a request sends its body as JSON, and calls fetch with no other this", async () => {
-    let seen: RequestInit | undefined;
-    const client = new ApiClient({
-      fetch: (_, init) => {
-        seen = init;
+    let seen: Request | undefined;
+    const client = answering((input, init) => {
+      seen = new Request(input, init);
 
-        return Promise.resolve(Response.json({}));
-      },
+      return Promise.resolve(Response.json({}));
     });
 
-    await client.postParse({ text: "x" });
+    await unwrap(client.POST("/api/parse", { body: { text: "x" } }));
 
+    expect(seen?.url).toBe(`${BASE_URL}/api/parse`);
     expect(seen?.method).toBe("POST");
-    expect(seen?.body).toBe('{"text":"x"}');
-    expect(new Headers(seen?.headers).get("content-type")).toBe(
-      "application/json",
+    expect(await seen?.text()).toBe('{"text":"x"}');
+    expect(seen?.headers.get("content-type")).toBe("application/json");
+  });
+
+  test("a success with no body is an error", async () => {
+    const client = answering(() =>
+      Promise.resolve(
+        new Response(null, { headers: { "Content-Length": "0" } }),
+      ),
     );
+
+    await expect(health(client)).rejects.toMatchObject({
+      code: "unexpected_response",
+    });
+  });
+
+  test("a query parameter is sent only when given", async () => {
+    const urls: string[] = [];
+    const client = answering((input, init) => {
+      urls.push(new Request(input, init).url);
+
+      return Promise.resolve(Response.json({ models: [] }));
+    });
+
+    await unwrap(client.GET("/api/models"));
+    await unwrap(
+      client.GET("/api/models", {
+        params: { query: { parameterization: "explicit_fermi_v1" } },
+      }),
+    );
+
+    expect(urls).toEqual([
+      `${BASE_URL}/api/models`,
+      `${BASE_URL}/api/models?parameterization=explicit_fermi_v1`,
+    ]);
   });
 });
 

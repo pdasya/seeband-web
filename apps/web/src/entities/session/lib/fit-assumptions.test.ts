@@ -3,11 +3,11 @@ import { describe, expect, test } from "vitest";
 
 import { MODELS } from "@e2e/support/models";
 import { fitModeOf, type Selection } from "@entities/fit-model/@x/session";
-import type { ModelDescription } from "@shared/api";
+import type { Schema } from "@shared/api";
 
 import { assumptionsKey, fitAssumptions } from "./fit-assumptions";
 
-const models = MODELS.models as ModelDescription[];
+const models = MODELS.models as Schema<"ModelResponse">[];
 
 const modeOf = (model: string, fitMode: string) => {
   const mode = fitModeOf(

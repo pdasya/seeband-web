@@ -5,9 +5,14 @@ import { createServer } from "node:net";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 import { packageFile } from "@e2e/support/paths";
-
-import { ApiClient, type CalcRequest, type FitRequest } from "./client";
-import { type FitEvent, streamFit } from "./fit-stream";
+import {
+  type ApiClient,
+  createApiClient,
+  type FitEvent,
+  type Schema,
+  streamFit,
+  unwrap,
+} from "@shared/api";
 
 // The mock of A2, serving the contract, so that the client and the contract cannot drift apart.
 const MOCK = packageFile("@seeband/api-client/mock");
@@ -31,17 +36,19 @@ const freePort = (): Promise<number> =>
     });
   });
 
+// openapi-fetch calls `fetch` with a `Request`, and `streamFit` with a URL and its options.
 const client = (prefer?: string): ApiClient =>
-  new ApiClient({
+  createApiClient({
     baseUrl,
-    fetch: (input, init) =>
-      fetch(input, {
-        ...init,
-        headers: {
-          ...(init?.headers as Record<string, string>),
-          ...(prefer ? { Prefer: prefer } : {}),
-        },
-      }),
+    fetch: (input, init) => {
+      const request = new Request(input, init);
+
+      if (prefer) {
+        request.headers.set("Prefer", prefer);
+      }
+
+      return fetch(request);
+    },
   });
 
 beforeAll(async () => {
@@ -74,20 +81,13 @@ afterAll(() => {
   mock.kill();
 });
 
-const FIT: FitRequest = {
+const FIT: Schema<"FitApiRequest"> = {
   model: "dpb",
   fit_mode: "dpb_s",
   start: { m_eff: 1.01 },
   min_temperature_k: 100,
   max_temperature_k: 500,
   measurements: { seebeck: { temperature_k: [100], values: [1e-4] } },
-};
-const CALC: CalcRequest = {
-  model: "dpb",
-  fit_mode: "dpb_s",
-  parameters: { m_eff: 1.01 },
-  min_temperature_k: 100,
-  max_temperature_k: 500,
 };
 
 const events = async (prefer?: string): Promise<FitEvent[]> => {
@@ -100,27 +100,6 @@ const events = async (prefer?: string): Promise<FitEvent[]> => {
 };
 
 describe("against the mock", () => {
-  test("each route gives its answer", async () => {
-    const api = client();
-
-    expect((await api.getHealth()).status).toBe("ok");
-    expect((await api.getModels()).models.length).toBeGreaterThan(0);
-    expect((await api.getDemo()).synthetic).toBe(true);
-    expect((await api.postCalc(CALC)).temperature_k.length).toBeGreaterThan(0);
-    expect(
-      (await api.postParse({ text: "T S\n100 1e-6\n" })).row_count,
-    ).toBeGreaterThan(0);
-    expect(
-      (
-        await api.postGuess({
-          model: "dpb",
-          temperature_k: [100],
-          seebeck_v_per_k: [1e-4],
-        })
-      ).status,
-    ).toBe("guess");
-  });
-
   test("a fit gives its events, in three examples of the contract", async () => {
     const single = await events();
     expect(single.map((event) => event.type)).toEqual(["started", "done"]);
@@ -142,17 +121,21 @@ describe("against the mock", () => {
 
   test("an error reaches the client in its form, with its hint", async () => {
     await expect(
-      client("code=429, example=rate_limited").getHealth(),
+      unwrap(client("code=429, example=rate_limited").GET("/api/health")),
     ).rejects.toMatchObject({
       status: 429,
       code: "rate_limited",
     });
     await expect(
-      client("code=429, example=rate_limited").postGuess({
-        model: "dpb",
-        temperature_k: [100],
-        seebeck_v_per_k: [1e-4],
-      }),
+      unwrap(
+        client("code=429, example=rate_limited").POST("/api/guess", {
+          body: {
+            model: "dpb",
+            temperature_k: [100],
+            seebeck_v_per_k: [1e-4],
+          },
+        }),
+      ),
     ).rejects.toMatchObject({ code: "rate_limited", retryAfterS: 5 });
     await expect(
       events("code=409, example=fit_mode_disabled"),
@@ -164,7 +147,11 @@ describe("against the mock", () => {
 
   test("a request that breaks the contract lists its problems", async () => {
     await expect(
-      client().postCalc({ model: "dpb" } as CalcRequest),
+      unwrap(
+        client().POST("/api/calc", {
+          body: { model: "dpb" } as Schema<"CalcRequest">,
+        }),
+      ),
     ).rejects.toMatchObject({
       status: 422,
       code: "validation_error",

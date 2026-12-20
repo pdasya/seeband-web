@@ -4,12 +4,7 @@ import assert from "node:assert/strict";
 import { describe, expect, test } from "vitest";
 
 import { MODELS } from "@e2e/support/models";
-import type {
-  CalcResponse,
-  FitModeDescription,
-  FitResult,
-  ModelDescription,
-} from "@shared/api";
+import type { Schema } from "@shared/api";
 
 import {
   createSessionStore,
@@ -36,13 +31,13 @@ import {
   zipEntries,
 } from "./export-files";
 
-const modes = (MODELS.models as ModelDescription[]).flatMap(
+const modes = (MODELS.models as Schema<"ModelResponse">[]).flatMap(
   ({ fit_modes: fitModes }) => fitModes,
 );
 const modeOf = (id: string) =>
-  modes.find((mode) => mode.id === id) as FitModeDescription;
+  modes.find((mode) => mode.id === id) as Schema<"FitModeResponse">;
 
-const RESULT: FitResult = {
+const RESULT: Schema<"FitResponse"> = {
   parameters: {},
   status: "converged",
   iterations: 2,
@@ -53,7 +48,7 @@ const RESULT: FitResult = {
   held: [],
 };
 const DONE: FitState = { status: "done", result: RESULT };
-const AT_BOUND: FitResult = {
+const AT_BOUND: Schema<"FitResponse"> = {
   ...RESULT,
   at_bounds: ["band_gap"],
   parameter_status: { band_gap: "at_bound", fermi_energy: "not_determined" },
@@ -223,7 +218,7 @@ describe("the header", () => {
 const curves = (
   values: Record<string, number[]>,
   temperatureK = [100, 200],
-): CalcResponse => ({
+): Schema<"CalcResponse"> => ({
   temperature_k: temperatureK,
   curves: values,
   known_issues: [],
@@ -789,12 +784,12 @@ test("Fermi exports retain an explicitly stored legacy carrier sign", () => {
   );
 });
 
-const ABSOLUTE_MASS_MODE: FitModeDescription = {
+const ABSOLUTE_MASS_MODE: Schema<"FitModeResponse"> = {
   ...modeOf("dpb_s_rho"),
   parameters: [
     {
       ...(modeOf("dpb_s_rho")
-        .parameters[0] as FitModeDescription["parameters"][number]),
+        .parameters[0] as Schema<"FitModeResponse">["parameters"][number]),
       name: "m1",
       role: "fitted",
     },

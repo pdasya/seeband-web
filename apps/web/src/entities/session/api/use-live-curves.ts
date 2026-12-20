@@ -1,16 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { fitModeOf } from "@entities/fit-model/@x/session";
-import {
-  apiClient,
-  type ApiError,
-  type BandDiagramRequest,
-  type BandDiagramResponse,
-  type CalcRequest,
-  type CalcResponse,
-  type DopingSweepRequest,
-  type DopingSweepResponse,
-} from "@shared/api";
+import { apiClient, type ApiError, type Schema, unwrap } from "@shared/api";
 import { LatestOnly } from "@shared/lib/latest-only";
 
 import {
@@ -39,7 +30,7 @@ const WIDE: CurveSpan = { wide: true };
 // only flicker.
 const BUSY_AFTER_MS = 600;
 
-export interface LiveCalc<Result = CalcResponse> {
+export interface LiveCalc<Result = Schema<"CalcResponse">> {
   result: Result | null;
   busy: boolean;
   stale?: boolean;
@@ -51,8 +42,8 @@ export interface LiveCalc<Result = CalcResponse> {
 export interface LiveCurves {
   measured: LiveCalc;
   derived: Record<DerivedKind, LiveCalc>;
-  diagram: LiveCalc<BandDiagramResponse>;
-  sweep: LiveCalc<DopingSweepResponse>;
+  diagram: LiveCalc<Schema<"BandDiagramResponse">>;
+  sweep: LiveCalc<Schema<"DopingSweepResponse">>;
 }
 
 interface Answers<Result> {
@@ -78,22 +69,40 @@ interface Route<Result> {
   scopeOf: (body: string) => string;
 }
 
-const CALC: Route<CalcResponse> = {
+const CALC: Route<Schema<"CalcResponse">> = {
   send: (body, signal) =>
-    apiClient.postCalc(JSON.parse(body) as CalcRequest, signal),
-  scopeOf: (body) => requestScope(JSON.parse(body) as CalcRequest),
+    unwrap(
+      apiClient.POST("/api/calc", {
+        body: JSON.parse(body) as Schema<"CalcRequest">,
+        signal,
+      }),
+    ),
+  scopeOf: (body) => requestScope(JSON.parse(body) as Schema<"CalcRequest">),
 };
 
-const BAND_DIAGRAM: Route<BandDiagramResponse> = {
+const BAND_DIAGRAM: Route<Schema<"BandDiagramResponse">> = {
+  // openapi-fetch reads the pair `energy_window_k` as an array of any length; the contract says two.
   send: (body, signal) =>
-    apiClient.postBandDiagram(JSON.parse(body) as BandDiagramRequest, signal),
-  scopeOf: (body) => bandDiagramScope(JSON.parse(body) as BandDiagramRequest),
+    unwrap(
+      apiClient.POST("/api/band-diagram", {
+        body: JSON.parse(body) as Schema<"BandDiagramRequest">,
+        signal,
+      }),
+    ) as Promise<Schema<"BandDiagramResponse">>,
+  scopeOf: (body) =>
+    bandDiagramScope(JSON.parse(body) as Schema<"BandDiagramRequest">),
 };
 
-const DOPING_SWEEP: Route<DopingSweepResponse> = {
+const DOPING_SWEEP: Route<Schema<"DopingSweepResponse">> = {
   send: (body, signal) =>
-    apiClient.postDopingSweep(JSON.parse(body) as DopingSweepRequest, signal),
-  scopeOf: (body) => dopingSweepScope(JSON.parse(body) as DopingSweepRequest),
+    unwrap(
+      apiClient.POST("/api/doping-sweep", {
+        body: JSON.parse(body) as Schema<"DopingSweepRequest">,
+        signal,
+      }),
+    ),
+  scopeOf: (body) =>
+    dopingSweepScope(JSON.parse(body) as Schema<"DopingSweepRequest">),
 };
 
 const useLatest = <Result>(
@@ -265,9 +274,9 @@ const useDerivedCurves = (
 
 /** An answer may still be for data since removed: its curves can stay, its RMSE cannot. */
 export const withSentRmse = (
-  result: CalcResponse | null,
+  result: Schema<"CalcResponse"> | null,
   sent: ReadonlySet<string>,
-): CalcResponse | null => {
+): Schema<"CalcResponse"> | null => {
   if (result === null) return null;
   const rmse = Object.fromEntries(
     Object.entries(result.rmse ?? {}).filter(([quantity]) =>
@@ -291,7 +300,7 @@ const useSentRmse = (live: LiveCalc, body: string | null): LiveCalc => {
         Object.keys(
           body === null
             ? {}
-            : ((JSON.parse(body) as CalcRequest).measurements ?? {}),
+            : ((JSON.parse(body) as Schema<"CalcRequest">).measurements ?? {}),
         ),
       ),
     [body],
@@ -414,7 +423,7 @@ export const useResultCurves = (
 ): {
   measured: LiveCalc;
   derived: Record<DerivedKind, LiveCalc>;
-  sweep: LiveCalc<DopingSweepResponse>;
+  sweep: LiveCalc<Schema<"DopingSweepResponse">>;
 } => {
   const { data: models } = useModels();
   const selection = useSessionStore((state) => state.selection);
@@ -426,7 +435,7 @@ export const useResultCurves = (
     const state = { selection, parameters, data, interpolation };
     const model = models?.models.find(({ id }) => id === selection.model);
     const mode = fitModeOf(model, selection.fitMode);
-    const of = (request: CalcRequest | null) => ({
+    const of = (request: Schema<"CalcRequest"> | null) => ({
       body: request && JSON.stringify(request),
       scope: request && requestScope(request),
     });

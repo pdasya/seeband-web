@@ -17,15 +17,7 @@ import {
   useModels,
   useSessionStore,
 } from "@entities/session";
-import {
-  apiClient,
-  type CalcRequest,
-  type CalcResponse,
-  type FitModeDescription,
-  type FitResult,
-  type ModelDescription,
-  type Quantity,
-} from "@shared/api";
+import { apiClient, type Quantity, type Schema, unwrap } from "@shared/api";
 import { SHARED_STRINGS } from "@shared/config";
 import { formatNumber } from "@shared/lib/numbers";
 import { Subscripted } from "@shared/lib/subscripts";
@@ -66,7 +58,10 @@ const scatteringName = (id: string | null): string => {
 const runKey = (run: FitRun): string =>
   `${run.finishedAt}#${String(run.number)}`;
 
-const modeOf = (run: FitRun, models: readonly ModelDescription[] | undefined) =>
+const modeOf = (
+  run: FitRun,
+  models: readonly Schema<"ModelResponse">[] | undefined,
+) =>
   fitModeOf(
     models?.find(({ id }) => id === run.selection.model),
     run.selection.fitMode,
@@ -74,8 +69,8 @@ const modeOf = (run: FitRun, models: readonly ModelDescription[] | undefined) =>
 
 const runName = (
   run: FitRun,
-  mode: FitModeDescription | undefined,
-  current: FitResult | null,
+  mode: Schema<"FitModeResponse"> | undefined,
+  current: Schema<"FitResponse"> | null,
 ): string =>
   text.runName(
     run.number,
@@ -93,8 +88,8 @@ const runName = (
 
 const requestOf = (
   run: FitRun | undefined,
-  models: readonly ModelDescription[] | undefined,
-): CalcRequest | null => {
+  models: readonly Schema<"ModelResponse">[] | undefined,
+): Schema<"CalcRequest"> | null => {
   const mode = run === undefined ? undefined : modeOf(run, models);
 
   return run === undefined || mode === undefined
@@ -111,17 +106,25 @@ const requestOf = (
 };
 
 /** Asked once: a run never changes, so neither does its answer. */
-const useRunCurve = (request: CalcRequest | null, run: FitRun | undefined) =>
+const useRunCurve = (
+  request: Schema<"CalcRequest"> | null,
+  run: FitRun | undefined,
+) =>
   useQuery({
     queryKey: ["run-curve", run === undefined ? null : runKey(run)],
     queryFn: () =>
-      request === null ? Promise.resolve(null) : apiClient.postCalc(request),
+      request === null
+        ? Promise.resolve(null)
+        : unwrap(apiClient.POST("/api/calc", { body: request })),
     enabled: request !== null,
     staleTime: Number.POSITIVE_INFINITY,
     retry: 1,
   });
 
-const statusText = (run: FitRun, mode: FitModeDescription | undefined) => {
+const statusText = (
+  run: FitRun,
+  mode: Schema<"FitModeResponse"> | undefined,
+) => {
   const badge = fitBadge(
     { status: "done", result: run.result },
     mode?.iterative === true,
@@ -143,7 +146,10 @@ const rangeText = (run: FitRun): string => {
     : text.rangeValue(formatNumber(low), formatNumber(high));
 };
 
-const samePoints = (a: CalcRequest | null, b: CalcRequest | null): boolean =>
+const samePoints = (
+  a: Schema<"CalcRequest"> | null,
+  b: Schema<"CalcRequest"> | null,
+): boolean =>
   a !== null &&
   b !== null &&
   JSON.stringify(a.measurements) === JSON.stringify(b.measurements);
@@ -180,7 +186,7 @@ const RunSelect = ({
 
 const rowsOf = (
   run: FitRun,
-  mode: FitModeDescription | undefined,
+  mode: Schema<"FitModeResponse"> | undefined,
 ): ParameterRow[] =>
   mode === undefined
     ? []
@@ -221,15 +227,15 @@ const QuantityChart = ({
   quantity: Quantity;
   nameA: string;
   nameB: string;
-  requestA: CalcRequest | null;
-  requestB: CalcRequest | null;
-  curveA: CalcResponse | null | undefined;
-  curveB: CalcResponse | null | undefined;
+  requestA: Schema<"CalcRequest"> | null;
+  requestB: Schema<"CalcRequest"> | null;
+  curveA: Schema<"CalcResponse"> | null | undefined;
+  curveB: Schema<"CalcResponse"> | null | undefined;
 }) => {
   const { curve, factor, axis } = quantityChart(quantity);
   const scaled = (values: readonly (number | null)[]) =>
     values.map((value) => (value === null ? null : value * factor));
-  const pointsOf = (request: CalcRequest | null, name: string) => {
+  const pointsOf = (request: Schema<"CalcRequest"> | null, name: string) => {
     const points = request?.measurements?.[quantity];
 
     return points === undefined
@@ -241,7 +247,7 @@ const QuantityChart = ({
         };
   };
   const curveOf = (
-    answer: CalcResponse | null | undefined,
+    answer: Schema<"CalcResponse"> | null | undefined,
     name: string,
     dashed: boolean,
   ) => {
@@ -338,7 +344,7 @@ export const RunComparison = () => {
     modeB?.quantities.includes(quantity),
   );
   const rmseOf = (
-    answer: CalcResponse | null | undefined,
+    answer: Schema<"CalcResponse"> | null | undefined,
     quantity: Quantity,
   ) => {
     const rmse = answer?.rmse[quantity];
