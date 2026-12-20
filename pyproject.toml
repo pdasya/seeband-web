@@ -35,6 +35,14 @@ extend-exclude = [".claude/worktrees"]
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "T20", "RUF100"]
 
+# Thresholds for the complexity report (`pnpm lint:py-complexity`), which warns and never fails.
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+max-branches = 12
+max-statements = 50
+
 [tool.mypy]
 python_version = "3.13"
 strict = true

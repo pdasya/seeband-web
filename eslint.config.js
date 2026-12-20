@@ -113,6 +113,20 @@ export default tseslint.config(
       ],
     },
   },
+  // Complexity warns and does not fail; the shadcn files and tests are left out.
+  {
+    files: ["apps/web/src/**/*.{ts,tsx}", "packages/ui/src/**/*.{ts,tsx}"],
+    ignores: ["**/*.test.{ts,tsx}", "apps/web/src/shared/ui/*.tsx"],
+    rules: {
+      complexity: ["warn", 10],
+      "max-depth": ["warn", 4],
+      "max-lines-per-function": [
+        "warn",
+        { max: 80, skipBlankLines: true, skipComments: true },
+      ],
+      "max-params": ["warn", 4],
+    },
+  },
   // Stubs and ignored promises in tests and scripts are empty on purpose.
   {
     files: ["**/*.test.{ts,tsx}", "**/e2e/**", "**/scripts/**"],

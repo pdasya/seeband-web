@@ -32,3 +32,7 @@ Write commit messages in English.
 ## File names
 
 Files in `apps/web`, `apps/site` and `packages/ui` are named in kebab-case, as `model-panel.tsx`; `pnpm lint` checks it. Python modules keep snake_case, as a module name cannot hold a hyphen.
+
+## Complexity
+
+ESLint and a ruff report flag functions above a complexity of 10, 80 lines (TypeScript), 12 branches or 50 statements (Python), more than 4 parameters or nesting deeper than 4. They warn and do not fail the checks: split such a function along its own steps when you change it, and leave numerical kernels whose evaluation order matters as they are. `pnpm lint:py-complexity` prints the Python report.
