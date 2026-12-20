@@ -53,7 +53,6 @@ def _edges_k(request: CurveRequest) -> list[float]:
 
 
 def _doping_grid(request: CurveRequest, temperature_k: float, points: int) -> np.ndarray:
-    """E_F at log-spaced depths on both sides of each band edge, ascending, about `points`."""
     edges = sorted(set(_edges_k(request)))
     per_side = max(5, points // (2 * len(edges)))
     low, high = SWEEP_DEPTH_KT
@@ -123,12 +122,9 @@ def doping_sweep(
 ) -> dict[str, np.ndarray]:
     """S, σ (modes with ρ) and n_H = 1/(e|R_H|) (modes with R_H) along the doping coordinate.
 
-    The coordinate ascends from holes to electrons. n_H is NaN where R_H has the other sign than
-    at the request's own doping, as a Pisarenko plot is for one carrier type, and also past the
-    least n_H on the way from heavy doping towards intrinsic: there R_H → 0 at the bipolar
-    crossover and n_H = 1/(e|R_H|) rises again, folding back over the real branch with another S.
-    Points where the forward calculation has no result are left out, and so are repeats of one
-    state, such as E_F at several depths inside a gap.
+    n_H is NaN where R_H has the other sign than at the request's own doping, and past the least n_H
+    towards intrinsic, where R_H → 0 at the bipolar crossover and n_H folds back over the real
+    branch.
     """
     function = calc if calc is not None else model.calculate
     if not (np.isfinite(temperature_k) and temperature_k > 0):

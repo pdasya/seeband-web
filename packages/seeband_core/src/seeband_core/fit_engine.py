@@ -1,48 +1,21 @@
-"""One fit engine for every band model, `fit-engine-v1` (fit redesign, phase 1).
+"""One fit engine for every band model, `fit-engine-v1`. The model gives only its physics.
 
-A model describes only its physics through a `FitProblem`: its free parameters and bounds, a
-forward calculation that raises `OutsideDomain` where the model has no result, optional start
-hints, and optional exact relabellings. The engine owns every fitting decision.
+Error model: σ² = (ε_q·ŷ)² + a_q² with ŷ the model's value and a_q the largest of
+ε_q·f·max|y_q| (f = `RELATIVE_FLOOR_FRACTION`), `ABSOLUTE_FLOORS` (1 µV/K for S, of the order of
+thermocouple offsets) and `FLOOR_FRACTIONS`·max|y_q| (2 % for R_H, of the order of a Hall
+misalignment voltage), so that a value near a sign change does not weigh like an exact point.
+σ from the data would favour low measured values, so the search runs with ŷ = y, then the best
+solution is reweighted once with σ from its own curves, every solution rescored and the best
+refined again. Default ε are 5 % for S and ρ and 10 % for R_H, the ranges of round-robin
+measurements (Naithani et al., Phys. Rev. Applied 24, 044085, 2025), not values from any sample.
+An absolute model takes σ_q as given; χ²/dof near 1 means the residuals match the stated errors.
 
-**Error model.** Each point gets an uncertainty σ. With a relative model,
-σ² = (ε_q·ŷ)² + a_q² for quantity q, where ŷ is the model's value and a_q an absolute floor:
-the largest of ε_q·f·max|y_q| (f = `RELATIVE_FLOOR_FRACTION`), `ABSOLUTE_FLOORS` (1 µV/K for S,
-of the order of thermocouple offsets) and `FLOOR_FRACTIONS`·max|y_q| (2 % for R_H, of the order of
-a Hall misalignment voltage). The floor keeps a value near zero, such as S or R_H at a sign change,
-from weighing like a point with almost no error. σ is taken from the model rather than the data,
-which would favour low measured values: the search runs with ŷ = y, and the best solution is then
-reweighted once with σ from its own curves, every solution rescored and the best refined again.
-The defaults ε are 5 % for S and ρ and 10 % for R_H: the ranges of round-robin measurements
-(Naithani et al., Phys. Rev. Applied 24, 044085, 2025), not values from any sample here.
-An absolute model takes σ_q as given. χ² is then Σ((model − data)/σ)², and χ²/dof near 1
-means the residuals match the stated errors.
-
-**Starts.** The researcher's start, then the model's hints, then `starts` Latin-hypercube points in
-the solver's unit coordinates with a fixed, recorded seed. Every start is screened with one forward
-calculation on a coarse subset of the points; starts where the model has no result are counted and
-skipped, and the others are refined on that subset in order, the Latin-hypercube points by their
-screened χ², with loose tolerances and at most `_COARSE_EVALUATIONS` evaluations: this pass only
-ranks basins, so every start gets one within its share of the budget. Each distinct coarse
-minimum is then evaluated once on every point, and the best few by that χ², one per basin (a
-midpoint no higher than the higher end is one basin), are refined on every point.
-
-**Solver and budget.** Each start is refined by bounded trust-region least squares on the whitened
-residuals, in unit coordinates (logarithmic for a positive interval over more than a decade). One
-time budget is shared by all starts. A refinement the budget interrupts returns the best point it
-had reached. The fit's status is `budget_reached` only when the budget cut the best solution
-itself; starts and refinements the budget did not reach are counted, never silently dropped, and
-`budget_reached` on the outcome says that some were.
-
-**Choosing the result.** The lowest χ² wins. Other distinct minima within
-Δχ² = `ALTERNATIVE_DELTA_CHI2`·max(1, χ²/dof) are kept as alternatives. Each solution is first
-mapped to the model's canonical labelling when that twin lies inside the bounds, so an exact twin is
-one solution, not an alternative; a twin outside the bounds, or of a solution held by a bound, keeps
-the original labels. A coarse minimum not refined is still a witness, `not_refined`, because
-refining only lowers χ²: within the window it is an alternative.
-Active bounds come from the solver's active set. A converged best solution's bound is limiting
-(#325) when its descent direction points through that bound by more than the stationarity
-tolerance, measured as in `verified_fit`, by one-sided differences on every point, and a step past
-it would lower χ² by at least `BOUND_LIMITED_DELTA_CHI2` to first order.
+Starts that the budget did not reach are counted, never dropped silently, and the status is
+`budget_reached` only when the budget cut the best solution itself. Distinct minima within
+Δχ² = `ALTERNATIVE_DELTA_CHI2`·max(1, χ²/dof) are alternatives; an exact twin inside the bounds
+is mapped to the canonical labelling and is one solution. An unrefined coarse minimum is still a
+witness, as refining only lowers χ². A converged best solution's bound is limiting (#325) when a
+step past it would lower χ² by at least `BOUND_LIMITED_DELTA_CHI2` to first order.
 """
 
 import time
@@ -150,7 +123,6 @@ def error_model(
     relative: Mapping[Quantity, float] | None = None,
     absolute: Mapping[Quantity, float] | None = None,
 ) -> ErrorModel:
-    """The request's error model: absolute when it gives absolute errors, else relative."""
     if relative and absolute:
         raise ValueError("Give relative or absolute errors, not both")
     given = absolute or relative or {}
@@ -198,13 +170,10 @@ class FitProblem:
 
 @dataclass(frozen=True)
 class Progress:
-    """One iteration of the solver, of whichever start it refines (`_Reporter` says which are sent).
+    """One iteration of the solver, of whichever start it refines.
 
-    `stage` is "quick" (the coarse pass, on a subset of each quantity's points), "all" (the fine
-    refinements on every point) or "final" (the best refined again with σ from its own curves).
-    χ² compares only within a stage: each has its own points or errors, and a start refined after a
-    better one reports χ² above that one's. `iteration` counts every solver iteration of the fit, so
-    it skips those that were not sent.
+    `stage` is "quick" (coarse pass on a subset), "all" (fine refinements) or "final" (the best
+    refined again with σ from its own curves); χ² compares only within a stage.
     """
 
     iteration: int
@@ -232,7 +201,6 @@ class _Reporter:
     def stepper(
         self, stage: str, start: str, full: Callable[[np.ndarray], dict[str, float]]
     ) -> Callable[[float, np.ndarray], None]:
-        """What one refinement calls with each iteration's χ² and unit coordinates."""
 
         def step(chi2: float, x: np.ndarray) -> None:
             self.step(stage, start, chi2, x, full)
@@ -288,13 +256,7 @@ class Solution:
 
 @dataclass(frozen=True)
 class StartCount:
-    """Counts of starts: `requested` = `outside_domain` + `refined` + `not_reached`.
-
-    `refined` counts starts refined in the first pass, `not_reached` the starts the budget left
-    unrefined, and `refinements_not_reached` the fine refinements of first-pass minima it cut or
-    left out. `refinements_outside_domain` counts first-pass minima where the model has no result on
-    every point.
-    """
+    """Counts of starts: `requested` = `outside_domain` + `refined` + `not_reached`."""
 
     requested: int
     outside_domain: int
@@ -337,7 +299,6 @@ def log_scaled(bound: Bounds) -> bool:
 
 
 def to_unit_coordinate(bound: Bounds, value: float, log: bool) -> float:
-    """`value` on [0, 1] over `bound`, 0 at the lower bound, in log|v| where `log`."""
     lo, hi = bound.lower, bound.upper
     if not log:
         return float((value - lo) / (hi - lo))
@@ -347,7 +308,6 @@ def to_unit_coordinate(bound: Bounds, value: float, log: bool) -> float:
 
 
 def from_unit_coordinate(bound: Bounds, unit: float, log: bool) -> float:
-    """The inverse of `to_unit_coordinate`, kept inside `bound`."""
     lo, hi = bound.lower, bound.upper
     if not log:
         value = float(lo + unit * (hi - lo))
@@ -359,8 +319,6 @@ def from_unit_coordinate(bound: Bounds, unit: float, log: bool) -> float:
 
 
 class _Coordinates:
-    """Each free parameter on [0, 1], in its logarithm for an interval of one sign over a decade."""
-
     def __init__(self, free: Sequence[str], bounds: Mapping[str, Bounds]) -> None:
         self.free, self.bounds = tuple(free), bounds
         self.log = {n: log_scaled(bounds[n]) for n in free}
@@ -387,12 +345,8 @@ def run(
 ) -> EngineOutcome:
     """Fit `problem`. Never raises for the model's domain; an invalid problem raises ValueError.
 
-    `progress` hears of each solver iteration that lowers its stage's best χ², and of the others at
-    most every `REPORT_INTERVAL_S` (`Progress`); an exception it raises ends the fit and propagates.
-
-    Two passes share the budget. The coarse pass screens and refines every start on a subset of
-    each quantity's points, spread evenly over temperature; the fine pass refines the best
-    `FINE_REFINEMENTS` distinct coarse minima on every point. Only fine solutions are results.
+    An exception `progress` raises ends the fit and propagates. Only fine solutions, refined on
+    every point, are results; the coarse pass on a subset of the points only ranks basins.
     """
     began = time.monotonic()
     reporter = _Reporter(progress, began)
@@ -442,7 +396,6 @@ def run(
     def full(x: np.ndarray) -> dict[str, float]:
         return dict(problem.start) | coordinates.from_unit(x)
 
-    # Starts, in order: the researcher's, the hints, then Latin-hypercube points by screened χ².
     named: list[tuple[str, np.ndarray]] = [("start", coordinates.to_unit(problem.start))]
     for i, hint in enumerate(problem.hints):
         named.append((f"hint[{i}]", coordinates.to_unit(dict(problem.start) | dict(hint))))
@@ -584,7 +537,6 @@ def run(
         )
         budget_reached = budget_reached or cut
     if coarse is None:
-        # Without a first pass the fine refinements are the starts themselves.
         refined = len(candidates) - cut_refinements
         not_reached, cut_refinements = cut_refinements, 0
     distinct = _distinct(sorted(solutions, key=lambda s: s.chi2), coordinates)
@@ -625,7 +577,6 @@ def run(
 
 
 def _coarse_subset(problem: FitProblem, free: int) -> dict[Quantity, np.ndarray] | None:
-    """Evenly spread points of each quantity, enough for the free parameters, or None."""
     subset: dict[Quantity, np.ndarray] = {}
     for q, y in problem.data.items():
         n = len(y)
@@ -844,13 +795,7 @@ def _reweight(
     on_step: Callable[[str], Callable[[float, np.ndarray], None]] | None = None,
 ) -> tuple[list[Solution], list[Solution], bool]:
     """σ from the best solution's curves, in place in `sigma`; every solution rescored with it, and
-    the best refined again from where it was, while the budget lasts.
-
-    Only the best is certified under the new σ. The others keep the status their refinement under
-    the search's σ ended with; they serve as alternatives by their rescored χ². When the budget
-    leaves no time to refine the best again, or cuts that refinement, the best is `budget_reached`
-    and the third value is True.
-    """
+    the best refined again while the budget lasts. Only the best is certified under the new σ."""
     lead = min(solutions, key=lambda s: s.chi2)
     try:
         predicted = problem.predict(lead.values, None)
@@ -893,11 +838,8 @@ def _reweight(
         evaluations=again.evaluations + lead.evaluations,
         relabelled=again.relabelled or lead.relabelled,
     )
-    # Refining starts from the lead and keeps the best point, so it can come out higher only by
-    # the forward model's rounding: re-evaluating the lead need not repeat its χ² to the bit (the
-    # TPB fit model warm-starts μ(T) from its last solve). Allow the fine tolerance, relative, and
-    # as much again absolute, so an exact fit (χ² near 0) is never stalled by that rounding; both
-    # are far below a statistically meaningful Δχ².
+    # Refining keeps the best point, so it can come out higher only by the forward model's rounding.
+    # Allow the fine tolerance, relative and absolute, so an exact fit is never stalled by it.
     if again.chi2 <= lead.chi2 + problem.fine_tolerance * (1.0 + lead.chi2):
         solutions = [again if s is lead else s for s in solutions]
     else:

@@ -1,36 +1,19 @@
-"""How a fit found each parameter (R7), from the signals the fit already has.
+"""How a fit found each parameter, from the signals the fit already has; the first rule wins.
 
-A fit that ends normally still says nothing about whether the data determine a parameter. These
-statuses say what the fit can tell, and no more:
-
-- `held`: the request held it at its start value.
-- `fixed`: the fit mode does not fit it, or it belongs to another scattering type.
-- `not_assessed`: the fit failed, or ended before the stage that fits it, as a stopped Hall fit
-  never reaches m1.
+- `held`: the request held it. `fixed`: the mode does not fit it.
+- `not_assessed`: the fit failed or ended before its stage; or the stage had no more points than
+  parameters; or a legacy stage error is not finite (scipy could not estimate a covariance).
 - `at_bound`: it ended at a bound, which may be what set it.
-- `not_assessed` also when the fit cannot tell: its stage had no more points than parameters to
-  fit (for a joint fit without stages, all its points against all its free parameters), or a
-  legacy stage error is not finite, which scipy gives when it cannot estimate a covariance at
-  all. The values may then fit the data exactly.
-- `not_determined`: the data do not depend on it. Either the solver saw no effect of it on its
-  data (a legacy stage error of exactly 0, from a Jacobian column of zeros, or an unidentified
-  parameter of the verified method), or it is the DPB Fermi energy in a positive gap,
-  0 <= E_F <= E_g with m_eff > 0. The carrier populations at 0 K vanish throughout that interval,
-  so with the other parameters fixed, transport cannot distinguish these energies. The same holds
-  for three bands of both types whose 0 K Fermi energy fills none of them, edges included, which
-  the caller passes as `fermi_energy_in_gap_of_bands`. A converged fit
-  also says `not_determined` where its local identifiability assessment (P23,
-  `seeband_core.identifiability`) found a rank-deficient direction or a relative standard error
-  above 100 %.
-- `not_assessed` again for any other parameter of a fit that did not converge: one stopped, at its
-  iteration limit or stalled has values that did not settle.
-- `did_not_move`: it ended within `DID_NOT_MOVE_TOLERANCE`, relative, of its start.
-- `weakly_identified`: the identifiability assessment found a relative standard error above 10 %,
-  one above half the width of its bounds, or |correlation| above 0.99 with another parameter.
-- `estimated`: none of the above. This does not mean that the data determine it well, or that it
-  is right; its uncertainty is not assessed (#182).
-
-The first that applies, in this order, is the status.
+- `not_determined`: the data do not depend on it (a legacy stage error of exactly 0, an
+  unidentified verified parameter, or the identifiability assessment found a rank-deficient
+  direction or a relative error above 100 %), or it is a Fermi energy in a gap: for DPB
+  0 <= E_F <= E_g with m_eff > 0, for three bands one that fills none, edges included. The 0 K
+  populations vanish throughout, so transport cannot distinguish these energies.
+- `not_assessed` for any other parameter of a fit that did not converge.
+- `did_not_move`: within `DID_NOT_MOVE_TOLERANCE`, relative, of its start.
+- `weakly_identified`: relative error above 10 %, above half its bound width, or |correlation|
+  above 0.99.
+- `estimated`: none of the above, which does not mean the value is right (#182).
 """
 
 from collections.abc import Collection, Mapping
@@ -58,12 +41,7 @@ def parameter_statuses(
     weak: Collection[str] = (),
     fermi_energy_in_gap_of_bands: bool = False,
 ) -> dict[str, ParameterStatus]:
-    """The status of each parameter in `parameters`. `reached` None means every fitted one.
-
-    `points` is the number of points of each quantity the fit used, and `unassessed` names
-    parameters whose stage could not say, such as a legacy error that is not finite. `weak` names
-    parameters the identifiability assessment found weakly identified.
-    """
+    """The status of each parameter in `parameters`. `reached` None means every fitted one."""
     active = {spec.name for spec in fit_mode.parameters_for(scattering)}
     unassessed = set(unassessed) | _without_spare_points(fit_mode, active, held, points)
     in_gap = fermi_energy_in_gap_of_bands or (

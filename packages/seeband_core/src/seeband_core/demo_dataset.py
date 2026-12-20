@@ -63,7 +63,6 @@ class DemoDataset:
 
 
 def clean_curves() -> tuple[np.ndarray, dict[Quantity, np.ndarray]]:
-    """Calculate the curves of the true parameters through the registry, with no noise."""
     model = registry.get(MODEL)
     values = default_start(model.describe().fit_mode(FIT_MODE)) | dict(TRUE_PARAMETERS)
     curve = model.calculate(
@@ -75,7 +74,6 @@ def clean_curves() -> tuple[np.ndarray, dict[Quantity, np.ndarray]]:
 
 
 def generate_demo_dataset() -> dict[str, Any]:
-    """Calculate the dataset through the registry, with seeded noise, as a document to store."""
     temperature_k, clean = clean_curves()
     generator = np.random.default_rng(SEED)
     noisy: dict[Quantity, np.ndarray] = {

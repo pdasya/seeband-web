@@ -1,45 +1,18 @@
 """Nested TPB and KPB fits: one band first, then each other band on a grid, one at a time.
 
-The nested explicit DPB fit (`nested_band_fit`) chooses band 2 on a grid of offsets and mass
-ratios instead of a multistart from S alone. TPB has two bands besides its reference, so a full
-grid would be the square of DPB's. This fit grids one band at a time, with the same grids, rules
-and inner fit (`two_step_fit` at each point) as DPB:
+A full TPB grid would be the square of DPB's, so this places one band at a time with the grids,
+rules and inner fit of `nested_band_fit`. The anchor is the band nearest the gap of the majority
+carrier type (band 1 stays the energy zero); the other bands start `FAR_EV` away on their empty
+side. Each band is added only if it lowers the χ² of S (and R_H) by the DPB threshold; a band not
+kept leaves its offset, ratio, weight and crossover, and the fit, `not_determined`: the data do not
+need it. A kept third band triggers one more search of the first, so that each window is that of
+the three-band layout.
 
-1. The anchor is the band nearest the gap of the majority carrier type (the user's band order
-   need not put it first; band 1 stays the parameters' energy zero). The two other bands are put
-   far away (`FAR_EV` on their empty side of the anchor), which is the single-band model inside
-   TPB, and the two-step fit finds E_F, m₁ and the scattering for it.
-2. Each other band in turn is set on its grid (offset from the anchor × single-valley mass ratio to
-   the anchor's, `nested_band_fit.GAPS_EV` for a band of the other type, `SHIFTS_EV` for one of the
-   anchor's type, `RATIOS`) with the third band far away, searched adaptively and its best grid
-   valleys refined between grid neighbours (moved on to the next cell, as in DPB, when a
-   minimum sits on a cell side). These are two DPB searches; the band whose
-   choice has the lower χ² of S (and R_H) is the first band added. It is kept only if it lowers
-   that χ² below the single-band fit's by more than 3 ln N times max(1, χ²/ν), as in DPB.
-3. With the first band held at its choice, the remaining band is searched on its grid the same
-   way, and its best valleys are refined with both bands' offsets and ratios free between their
-   grid neighbours. It is kept only if it lowers the χ² below the two-band choice's by the same
-   threshold.
-4. If it is kept, the first band is searched on its grid again with the remaining band held at
-   its new choice, so that the first band's χ² window is that of the three-band layout, and a
-   better layout it finds is refined and taken.
-5. Each kept band's offset and ratio are `estimated` when its χ² window lies inside its grid and
-   `not_determined` when the window reaches an edge, as in DPB. A band that is not kept has its
-   offset, ratio, weight and crossover `not_determined`, and the fit is then `not_determined`:
-   the data do not need three bands.
-
-KPB (one Kane and one parabolic band) runs steps 1, 2 and 5 with its single other band, as DPB
-does with band 2 but from the anchor of the majority type. Its Kane gap E_K is not on a grid: it
-is held at the researcher's value by default, and when it is freed the two-step fit at each grid
-point fits it from S with the band's place. A Kane band that is far away holds E_K, and when it
-is not kept E_K is not determined.
-
-The bands' offsets, ratios (and, for a band far away, weight and crossover) are held by the
-search, not by the user, and are reported free. Grid values outside the request's bounds are
-skipped. A parameter the user holds keeps its value: with the anchor as band 1, a held offset or
-ratio leaves that band one grid point. When the anchor is not band 1, an offset or ratio the user
-holds ties the two other bands together, which this search does not do; that request is fitted in
-two steps from S (`band_parameters_from` "seebeck"), as before.
+KPB places its one other band the same way. Its E_K is not on a grid: it is held by default, or
+fitted from S at each grid point when freed, and is not determined when the Kane band is not kept.
+The searched offsets and ratios are reported free. When the anchor is not band 1, a user-held
+offset or ratio ties the two other bands together, which this search does not do; that request is
+fitted in two steps from S (`band_parameters_from` "seebeck").
 """
 
 import dataclasses
@@ -130,7 +103,6 @@ class _Frame:
         return tuple(j for j in range(self.bands) if j != self.anchor)
 
     def side(self, band: int) -> float:
-        """+1 for a conduction band, −1 for a valence band: the way its empty side lies."""
         return 1.0 if self.types[band] == "cb" else -1.0
 
     def grid(self, band: int, layout: Layout, far: set[int]) -> list[float]:
@@ -150,7 +122,6 @@ class _Frame:
         return [reference + self.side(band) * g * K_PER_EV for g in GAPS_EV]
 
     def overlap(self, layout: Layout, far: set[int]) -> bool:
-        """Whether a conduction band edge of the placed bands lies below a valence band edge."""
         placed = [j for j in range(self.bands) if j not in far]
         cb = [layout[j][0] for j in placed if self.types[j] == "cb"]
         vb = [layout[j][0] for j in placed if self.types[j] == "vb"]
@@ -177,7 +148,6 @@ class _Frame:
         return values
 
     def from_parameters(self, values: Mapping[str, float]) -> tuple[Layout, float]:
-        """The layout and E_F from the anchor of the model's parameters."""
         others = range(1, self.bands)
         edges = [0.0, *(float(values[_offset(j)]) for j in others)]
         ratios = [1.0, *(float(values[_ratio(j)]) for j in others)]
@@ -198,9 +168,6 @@ def fit_nested_three_bands(
     two_step: TwoStepFit,
     on_iteration: IterationCallback | None = None,
 ) -> FitResult:
-    """Fit a TPB S + ρ (+ R_H) request as described in the module docstring.
-
-    `two_step` runs one two-step fit (`band_parameters_from` "seebeck") of a request."""
     structure = request.band_structure
     if (
         mode_id not in NESTED_THREE_BAND_MODES
@@ -218,11 +185,6 @@ def fit_nested_kane_parabolic(
     two_step: TwoStepFit,
     on_iteration: IterationCallback | None = None,
 ) -> FitResult:
-    """Fit a KPB S + ρ (+ R_H) request: the band of the majority type is the anchor and the other
-    band is placed on its grid, as in the module docstring with one band to place (steps 1, 2 and
-    5). E_K is not on the grid: it stays where the user holds it (the default) or, freed, the
-    two-step fit at each point fits it from S with the band's place. It is held while the Kane band
-    is far away, and is not determined when the Kane band is not kept."""
     structure = request.band_structure
     if (
         mode_id not in NESTED_KANE_PARABOLIC_MODES
@@ -239,7 +201,6 @@ def fit_nested_bands(
     two_step: TwoStepFit,
     on_iteration: IterationCallback | None = None,
 ) -> FitResult:
-    """The nested fit of a two- or three-band composition (TPB, KPB) in the bN.* parameters."""
     structure = request.band_structure
     assert structure is not None
     n_bands = len(structure.types)
@@ -292,7 +253,6 @@ def fit_nested_bands(
         return float(np.clip(value, b.lower + 1e-6 * span, b.upper - 1e-6 * span))
 
     def grids(band: int, layout: Layout, far: set[int]) -> tuple[list[float], list[float]]:
-        """The band's grid of edges and of ratios, within the bounds and the user's holds."""
         edges, ratios = frame.grid(band, layout, far), list(RATIOS)
         if anchor == 0:
             if _offset(band) in request.held:
@@ -822,9 +782,6 @@ def fit_nested_bands(
 
 @dataclasses.dataclass(frozen=True)
 class Search:
-    """One band's grid search: the grid rows, the best refined fit, the grids, the grid points
-    skipped as outside the bounds or overlapping (by index), and how many bands were placed."""
-
     rows: Rows
     refined: FitResult | None
     edges: list[float]
@@ -833,7 +790,6 @@ class Search:
     placed: int
 
     def best(self) -> FitResult | None:
-        """The lowest χ² of S (+ R_H), refined or grid point."""
         if not self.rows:
             return self.refined
         grid_best: FitResult = min(self.rows, key=lambda r: r[2])[3]
