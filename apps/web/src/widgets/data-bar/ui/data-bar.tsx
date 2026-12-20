@@ -33,7 +33,7 @@ const { data: text } = MEASUREMENT_STRINGS;
 // any data.
 const OPEN_KEY = "seeband:data-open";
 
-function storedOpen(): boolean | null {
+const storedOpen = (): boolean | null => {
   try {
     const value = localStorage.getItem(OPEN_KEY);
 
@@ -42,17 +42,17 @@ function storedOpen(): boolean | null {
     // Storage can be blocked, as in a private window: the block then opens as it would.
     return null;
   }
-}
+};
 
-function storeOpen(open: boolean) {
+const storeOpen = (open: boolean) => {
   try {
     localStorage.setItem(OPEN_KEY, String(open));
   } catch {
     // Not kept, as above; the block still works.
   }
-}
+};
 
-export function DataBar() {
+export const DataBar = () => {
   const { data: models } = useModels();
   const data = useSessionStore((state) => state.data);
   const selection = useSessionStore((state) => state.selection);
@@ -243,4 +243,4 @@ export function DataBar() {
       )}
     </SessionOpen>
   );
-}
+};

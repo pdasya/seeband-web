@@ -23,10 +23,10 @@ export interface FitAssumptions {
   degeneracy: { band1: number; band2: number } | null;
 }
 
-export function fitAssumptions(
+export const fitAssumptions = (
   state: Pick<SessionState, "selection" | "customBounds">,
   mode: FitModeDescription,
-): FitAssumptions {
+): FitAssumptions => {
   const { selection } = state;
   const custom = state.customBounds[mode.id] ?? {};
 
@@ -59,18 +59,18 @@ export function fitAssumptions(
             band2: selection.band2Degeneracy,
           },
   };
-}
+};
 
 /**
  * An acceptance holds only while this stays; held parameters count, as releasing one fits it within
  * the accepted bounds.
  */
-export function assumptionsKey(
+export const assumptionsKey = (
   mode: FitModeDescription,
   scattering: string | null,
   assumptions: FitAssumptions,
-): string {
-  return JSON.stringify({
+): string =>
+  JSON.stringify({
     mode: mode.id,
     scattering,
     // Every parameter, so that a description of other parameters, as explicit bands, differs.
@@ -84,4 +84,3 @@ export function assumptionsKey(
       .sort(([a], [b]) => String(a).localeCompare(String(b))),
     degeneracy: assumptions.degeneracy,
   });
-}

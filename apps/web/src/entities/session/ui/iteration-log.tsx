@@ -18,18 +18,17 @@ import type { IterationPoint } from "../model/store";
 const { iterationLog: text } = SESSION_STRINGS.fit;
 const units: Record<string, string> = SESSION_STRINGS.fit.valueUnits;
 
-function signed(value: number, digits: number): string {
-  return `${value > 0 ? "+" : value < 0 ? "−" : ""}${shortNumber(Math.abs(value), digits)}`;
-}
+const signed = (value: number, digits: number): string =>
+  `${value > 0 ? "+" : value < 0 ? "−" : ""}${shortNumber(Math.abs(value), digits)}`;
 
 /** Rows are drawn only while it is open: a fit can send thousands, many each second. */
-export function IterationLog({
+export const IterationLog = ({
   trace,
   mode,
 }: {
   trace: readonly IterationPoint[];
   mode: FitModeDescription | undefined;
-}) {
+}) => {
   const [open, setOpen] = useState(false);
 
   if (trace.length === 0) {
@@ -106,4 +105,4 @@ export function IterationLog({
       </div>
     </details>
   );
-}
+};

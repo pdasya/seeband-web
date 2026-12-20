@@ -19,7 +19,7 @@ import { CLEAR_RESULTS_STRINGS } from "../config/strings";
 const { clearResults: text } = CLEAR_RESULTS_STRINGS;
 
 /** Results can outlive the data they came from, as removing a file leaves the earlier runs. */
-export function ClearResults() {
+export const ClearResults = () => {
   const clear = useSessionStore((state) => state.clearResults);
   const something = useSessionStore(
     (state) =>
@@ -65,4 +65,4 @@ export function ClearResults() {
       </AlertDialog>
     </>
   );
-}
+};

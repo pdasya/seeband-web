@@ -3,17 +3,14 @@ import type { ApiErrorDetail } from "@shared/api";
 import { FIT_MODEL_STRINGS } from "../config/strings";
 import type { Selection } from "./selection-state";
 
-export function isExplicitDpb(
+export const isExplicitDpb = (
   selection: Pick<Selection, "model" | "parameterization">,
-): boolean {
-  return (
-    selection.model === "dpb" &&
-    (selection.parameterization === "explicit_density_v1" ||
-      selection.parameterization === "explicit_fermi_v1")
-  );
-}
+): boolean =>
+  selection.model === "dpb" &&
+  (selection.parameterization === "explicit_density_v1" ||
+    selection.parameterization === "explicit_fermi_v1");
 
-export function explicitDpbInputs(selection: Selection) {
+export const explicitDpbInputs = (selection: Selection) => {
   if (
     selection.model === "dpb" &&
     selection.parameterization === "explicit_fermi_v1"
@@ -33,10 +30,10 @@ export function explicitDpbInputs(selection: Selection) {
         net_electron_density_per_m3: selection.netElectronDensityPerM3 ?? null,
       }
     : {};
-}
+};
 
 /** A same-type pair has no finite-temperature solution at zero carrier density. */
-export function isValidCarrierDensity(selection: Selection): boolean {
+export const isValidCarrierDensity = (selection: Selection): boolean => {
   if (
     selection.parameterization !== "explicit_density_v1" ||
     !isExplicitDpb(selection)
@@ -52,32 +49,33 @@ export function isValidCarrierDensity(selection: Selection): boolean {
   if (band_configuration === "vb_vb") return density < 0;
 
   return true;
-}
+};
 
 /**
  * Held in S and S + ρ. In S + ρ + R_H with E_F as the parameter, m₁ moves only n and so R_H, and is
  * fitted unless the padlock holds it; an archived fixed-density session, where m₁ also moves μ(T),
  * keeps it held unless released.
  */
-export function heldForFit(
+export const heldForFit = (
   selection: Pick<
     Selection,
     "model" | "parameterization" | "fitMode" | "fitAbsoluteMass"
   >,
   held: readonly string[],
-): string[] {
-  return isExplicitDpb(selection) &&
-    !(
-      selection.fitMode === "dpb_s_rho_rh" &&
-      (selection.parameterization === "explicit_fermi_v1"
-        ? selection.fitAbsoluteMass !== false
-        : selection.fitAbsoluteMass === true)
-    )
+): string[] =>
+  isExplicitDpb(selection) &&
+  !(
+    selection.fitMode === "dpb_s_rho_rh" &&
+    (selection.parameterization === "explicit_fermi_v1"
+      ? selection.fitAbsoluteMass !== false
+      : selection.fitAbsoluteMass === true)
+  )
     ? [...new Set([...held, "m1"])].sort()
     : [...held];
-}
 
-export function carrierValidationMessage(details: readonly ApiErrorDetail[]) {
+export const carrierValidationMessage = (
+  details: readonly ApiErrorDetail[],
+) => {
   for (const { code } of details) {
     if (code === "fermi_energy_unoccupied_bands")
       return FIT_MODEL_STRINGS.explicitDpb.unoccupiedBands;
@@ -87,4 +85,4 @@ export function carrierValidationMessage(details: readonly ApiErrorDetail[]) {
   }
 
   return null;
-}
+};

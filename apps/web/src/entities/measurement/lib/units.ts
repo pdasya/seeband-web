@@ -22,38 +22,33 @@ export const UNITS_OF: Readonly<Record<Role, readonly [Unit, ...Unit[]]>> = {
   hall: ["m^3/C", "cm^3/C"],
 };
 
-export function unitOf(
+export const unitOf = (
   mapping: readonly ColumnRole[] | undefined,
   role: Role,
-): Unit {
-  return mapping?.find((item) => item.role === role)?.unit ?? UNITS_OF[role][0];
-}
+): Unit =>
+  mapping?.find((item) => item.role === role)?.unit ?? UNITS_OF[role][0];
 
 /** No header unit, an unreadable one or no header; a user's choice, even of SI, ends it. */
-export function unitIsDefault(
+export const unitIsDefault = (
   item: Pick<ColumnRead, "unit_source"> | undefined,
-) {
-  return item?.unit_source === "default";
-}
+) => item?.unit_source === "default";
 
 /**
  * Units only where a user chose them, so header units are read again and SI defaults stay marked.
  */
-export function requestMapping(readAs: readonly ColumnRead[]): ColumnRole[] {
-  return readAs.map(({ column, role, unit, unit_source: source }) =>
+export const requestMapping = (readAs: readonly ColumnRead[]): ColumnRole[] =>
+  readAs.map(({ column, role, unit, unit_source: source }) =>
     unit != null && (source === "chosen" || source == null)
       ? { column, role, unit }
       : { column, role },
   );
-}
 
-export function withUnit(
+export const withUnit = (
   mapping: readonly ColumnRole[],
   role: Role,
   unit: Unit,
-): ColumnRole[] {
-  return mapping.map((item) => (item.role === role ? { ...item, unit } : item));
-}
+): ColumnRole[] =>
+  mapping.map((item) => (item.role === role ? { ...item, unit } : item));
 
 /** A user must see either kind of doubt before a fit. */
 export type UnitDoubt = Extract<
@@ -66,21 +61,18 @@ export interface UnitDoubtIssue {
   direction?: Issue["direction"];
 }
 
-export function isUnitDoubt(code: Issue["code"]): code is UnitDoubt {
-  return code === "implausible_magnitude" || code === "unit_assumed";
-}
+export const isUnitDoubt = (code: Issue["code"]): code is UnitDoubt =>
+  code === "implausible_magnitude" || code === "unit_assumed";
 
-export function columnOf(
+export const columnOf = (
   mapping: readonly ColumnRole[] | undefined,
   role: Role,
-): number | undefined {
-  return mapping?.find((item) => item.role === role)?.column;
-}
+): number | undefined => mapping?.find((item) => item.role === role)?.column;
 
-export function unitDoubts(
+export const unitDoubts = (
   warnings: readonly Issue[],
   column: number | undefined,
-): UnitDoubtIssue[] {
+): UnitDoubtIssue[] => {
   if (column === undefined) {
     return [];
   }
@@ -88,17 +80,17 @@ export function unitDoubts(
   return warnings.flatMap(({ code, column: at, direction }) =>
     at === column && isUnitDoubt(code) ? [{ code, direction }] : [],
   );
-}
+};
 
 /**
  * For a unit read in SI by default, names the lab units that would give that side; else the unit to
  * check. Without a side, only that the size looks wrong.
  */
-export function unitDoubtMessage(
+export const unitDoubtMessage = (
   doubt: UnitDoubtIssue,
   role: Role,
   item: Pick<ColumnRead, "unit" | "unit_source"> | undefined,
-): string {
+): string => {
   const { data: text } = MEASUREMENT_STRINGS;
   const { direction } = doubt;
 
@@ -124,4 +116,4 @@ export function unitDoubtMessage(
     text.implausible.hints[role]?.[direction] ?? text.implausible.checkColumn;
 
   return `${text.implausible.inSi(size, text.implausible.names[role], label)} ${hint}`;
-}
+};

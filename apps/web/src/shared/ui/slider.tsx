@@ -3,7 +3,7 @@ import * as React from "react";
 
 import { cn } from "../lib/utils";
 
-function Slider({
+const Slider = ({
   className,
   defaultValue,
   value,
@@ -12,7 +12,7 @@ function Slider({
   "aria-label": ariaLabel,
   "aria-labelledby": ariaLabelledBy,
   ...props
-}: React.ComponentProps<typeof SliderPrimitive.Root>) {
+}: React.ComponentProps<typeof SliderPrimitive.Root>) => {
   const _values = React.useMemo(
     () =>
       Array.isArray(value)
@@ -61,6 +61,6 @@ function Slider({
       ))}
     </SliderPrimitive.Root>
   );
-}
+};
 
 export { Slider };

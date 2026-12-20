@@ -5,12 +5,12 @@ import { FileReadError, readFileText } from "./read-file";
 
 const file = (parts: BlobPart[], name = "a.txt") => new File(parts, name);
 
-async function problem(input: File): Promise<string> {
+const problem = async (input: File): Promise<string> => {
   const error = await readFileText(input).catch((caught: unknown) => caught);
   expect(error).toBeInstanceOf(FileReadError);
 
   return (error as FileReadError).problem;
-}
+};
 
 describe("readFileText", () => {
   test.each(["a.txt", "a.csv", "a.dat", "A.TXT", "a.b.Dat"])(

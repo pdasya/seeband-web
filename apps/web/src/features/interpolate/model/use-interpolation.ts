@@ -24,7 +24,7 @@ export interface FitRange {
   maxK: number;
 }
 
-export function useFitRange(): FitRange | null {
+export const useFitRange = (): FitRange | null => {
   const selected = useSessionStore((state) => state.selection);
   const { data } = useModels();
   const model = data?.models[0];
@@ -32,14 +32,14 @@ export function useFitRange(): FitRange | null {
   const maxK = selected.maxTemperatureK ?? model?.default_max_temperature_k;
 
   return minK === undefined || maxK === undefined ? null : { minK, maxK };
-}
+};
 
 interface InterpolationRequest {
   body: ParseRequest;
   quantities: readonly Quantity[];
 }
 
-function requestsFor(range: FitRange): InterpolationRequest[] {
+const requestsFor = (range: FitRange): InterpolationRequest[] => {
   const { data, dataMode, singleFile } = useSessionStore.getState();
   const interpolate = {
     min_temperature_k: range.minK,
@@ -85,13 +85,13 @@ function requestsFor(range: FitRange): InterpolationRequest[] {
           },
         ];
   });
-}
+};
 
 /**
  * In the shell, not the data panel, so moving between screens neither resends nor stops it. The API
  * keeps nothing, so each change asks again.
  */
-export function useInterpolation() {
+export const useInterpolation = () => {
   const range = useFitRange();
   const enabled = useSessionStore((state) => state.interpolation.enabled);
   const data = useSessionStore((state) => state.data);
@@ -164,4 +164,4 @@ export function useInterpolation() {
       controller.abort();
     };
   }, [enabled, minK, maxK, data, start, stop, finish]);
-}
+};

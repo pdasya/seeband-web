@@ -35,11 +35,11 @@ const ALLOWED_EXTENSIONS = new Set([
 ]);
 
 /** One with no extension must be text, which the server checks. */
-export function allowedName(name: string): boolean {
+export const allowedName = (name: string): boolean => {
   const dot = name.lastIndexOf(".");
 
   return dot <= 0 || ALLOWED_EXTENSIONS.has(name.slice(dot + 1).toLowerCase());
-}
+};
 
 export interface ReportFile {
   name: string;
@@ -48,17 +48,16 @@ export interface ReportFile {
 
 const encoder = new TextEncoder();
 
-function json(value: object): Uint8Array {
-  return encoder.encode(`${JSON.stringify(value, null, 2)}\n`);
-}
+const json = (value: object): Uint8Array =>
+  encoder.encode(`${JSON.stringify(value, null, 2)}\n`);
 
 /** Drops the oldest bodies, then the oldest calls, until it fits, and says so in its comment. */
-export function fittedHar(
+export const fittedHar = (
   network: readonly NetworkEntry[],
   budget: number,
   origin: string,
   version: string,
-): Uint8Array {
+): Uint8Array => {
   let entries = [...network];
   let stripped = 0;
   let dropped = 0;
@@ -91,17 +90,17 @@ export function fittedHar(
       dropped += 1;
     }
   }
-}
+};
 
 /** Built at send time, so they hold everything until then; the HAR file gets the room left. */
-export function generatedFiles(
+export const generatedFiles = (
   state: object,
   network: readonly NetworkEntry[],
   consoleEntries: readonly ConsoleEntry[],
   origin: string,
   version: string,
   userBytes = 0,
-): ReportFile[] {
+): ReportFile[] => {
   const stateFile = { name: "app-state.json", bytes: json(state) };
   const consoleFile = {
     name: "console.log",
@@ -123,16 +122,16 @@ export function generatedFiles(
     },
     consoleFile,
   ];
-}
+};
 
 export type LimitProblem =
   | { kind: "too_many" }
   | { kind: "too_large"; name: string }
   | { kind: "too_large_total" };
 
-export function limitProblem(
+export const limitProblem = (
   files: readonly ReportFile[],
-): LimitProblem | null {
+): LimitProblem | null => {
   if (files.length > MAX_USER_FILES) {
     return { kind: "too_many" };
   }
@@ -145,13 +144,12 @@ export function limitProblem(
   return totalBytes(files) > MAX_USER_TOTAL_BYTES
     ? { kind: "too_large_total" }
     : null;
-}
+};
 
-export function totalBytes(files: readonly ReportFile[]): number {
-  return files.reduce((sum, file) => sum + file.bytes.length, 0);
-}
+export const totalBytes = (files: readonly ReportFile[]): number =>
+  files.reduce((sum, file) => sum + file.bytes.length, 0);
 
-export function toBase64(bytes: Uint8Array): string {
+export const toBase64 = (bytes: Uint8Array): string => {
   let binary = "";
   const chunk = 0x8000;
   for (let start = 0; start < bytes.length; start += chunk) {
@@ -159,29 +157,27 @@ export function toBase64(bytes: Uint8Array): string {
   }
 
   return btoa(binary);
-}
+};
 
-export function feedbackRequest(
+export const feedbackRequest = (
   fields: Pick<FeedbackRequest, "kind" | "title" | "description" | "email">,
   files: readonly ReportFile[],
   page: string,
   version: string,
-): FeedbackRequest {
-  return {
-    kind: fields.kind,
-    title: fields.title.trim(),
-    description: fields.description.trim(),
-    email: fields.email.trim(),
-    page,
-    app_version: version,
-    attachments: files.map((file) => ({
-      name: file.name,
-      content_base64: toBase64(file.bytes),
-    })),
-  };
-}
+): FeedbackRequest => ({
+  kind: fields.kind,
+  title: fields.title.trim(),
+  description: fields.description.trim(),
+  email: fields.email.trim(),
+  page,
+  app_version: version,
+  attachments: files.map((file) => ({
+    name: file.name,
+    content_base64: toBase64(file.bytes),
+  })),
+});
 
-export function formatBytes(bytes: number): string {
+export const formatBytes = (bytes: number): string => {
   if (bytes < 1000) {
     return `${String(bytes)} B`;
   }
@@ -191,4 +187,4 @@ export function formatBytes(bytes: number): string {
   }
 
   return `${(bytes / 1_000_000).toFixed(1)} MB`;
-}
+};

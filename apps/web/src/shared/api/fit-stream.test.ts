@@ -7,11 +7,13 @@ import { type FitEvent, readEventData, streamFit } from "./fit-stream";
 
 const REQUEST = { model: "dpb" } as FitRequest;
 
-function streamOf(chunks: (string | Uint8Array)[]): ReadableStream<Uint8Array> {
+const streamOf = (
+  chunks: (string | Uint8Array)[],
+): ReadableStream<Uint8Array> => {
   const encoder = new TextEncoder();
 
   return new ReadableStream({
-    start(controller) {
+    start: (controller) => {
       for (const chunk of chunks) {
         controller.enqueue(
           typeof chunk === "string" ? encoder.encode(chunk) : chunk,
@@ -20,25 +22,24 @@ function streamOf(chunks: (string | Uint8Array)[]): ReadableStream<Uint8Array> {
       controller.close();
     },
   });
-}
+};
 
-async function collect<T>(items: AsyncIterable<T>): Promise<T[]> {
+const collect = async <T>(items: AsyncIterable<T>): Promise<T[]> => {
   const found: T[] = [];
   for await (const item of items) {
     found.push(item);
   }
 
   return found;
-}
+};
 
-function clientAnswering(
+const clientAnswering = (
   response: Response | (() => Promise<Response>),
-): ApiClient {
-  return new ApiClient({
+): ApiClient =>
+  new ApiClient({
     fetch: () =>
       response instanceof Response ? Promise.resolve(response) : response(),
   });
-}
 
 const STARTED = 'data: {"type":"started"}\n\n';
 const ITERATION =
@@ -228,10 +229,10 @@ describe("streamFit", () => {
   test("a connection lost midway is an error", async () => {
     const encoder = new TextEncoder();
     const body = new ReadableStream<Uint8Array>({
-      start(controller) {
+      start: (controller) => {
         controller.enqueue(encoder.encode(STARTED));
       },
-      pull(controller) {
+      pull: (controller) => {
         controller.error(new TypeError("network"));
       },
     });
@@ -245,7 +246,7 @@ describe("streamFit", () => {
     const encoder = new TextEncoder();
     const controller = new AbortController();
     const body = new ReadableStream<Uint8Array>({
-      start(stream) {
+      start: (stream) => {
         stream.enqueue(encoder.encode(STARTED));
         controller.signal.addEventListener("abort", () => {
           stream.error(controller.signal.reason);
@@ -274,10 +275,10 @@ describe("streamFit", () => {
     let cancelled = false;
     const encoder = new TextEncoder();
     const body = new ReadableStream<Uint8Array>({
-      start(controller) {
+      start: (controller) => {
         controller.enqueue(encoder.encode(STARTED));
       },
-      cancel() {
+      cancel: () => {
         cancelled = true;
       },
     });

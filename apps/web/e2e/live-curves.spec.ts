@@ -43,10 +43,10 @@ const withRmse = (value: number | null) => ({
   rmse: { seebeck: { value, unit: "uV/K" } },
 });
 
-async function open(
+const open = async (
   page: Page,
   { calc }: { calc?: (route: Route) => Promise<void> } = {},
-) {
+) => {
   await serveModels(page);
   await page.route("**/api/parse", (route) => route.fulfill({ json: PARSED }));
 
@@ -61,9 +61,9 @@ async function open(
   if (calc === undefined) {
     await expect(modelLine(page)).toBeVisible();
   }
-}
+};
 
-async function load(page: Page) {
+const load = async (page: Page) => {
   await page
     .locator('input[type="file"]')
     .first()
@@ -72,15 +72,15 @@ async function load(page: Page) {
       mimeType: "text/plain",
       buffer: Buffer.from("T S\n100 1\n"),
     });
-}
+};
 
 /** Every calc request, answered by `answer`, in order. */
-async function collect(
+const collect = async (
   page: Page,
   answer: (route: Route, index: number) => Promise<void> = (route) =>
     route.fulfill({ json: CALC }),
   { fromData = false }: { fromData?: boolean } = {},
-) {
+) => {
   const bodies: CalcBody[] = [];
   await page.route("**/api/calc", (route) => {
     const body = route.request().postDataJSON() as CalcBody;
@@ -99,7 +99,7 @@ async function collect(
   });
 
   return bodies;
-}
+};
 
 const eg = (page: Page) =>
   page.getByRole("slider", { name: "Eg", exact: true });

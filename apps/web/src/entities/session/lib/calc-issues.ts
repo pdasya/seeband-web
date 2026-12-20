@@ -4,7 +4,7 @@ import { formatNumber } from "@shared/lib/numbers";
 
 import { SESSION_STRINGS } from "../config/strings";
 
-export function issueReason(code: string): string {
+export const issueReason = (code: string): string => {
   const reasons: Record<string, string> = {
     ...SESSION_STRINGS.calculation.reasons,
     ...SESSION_STRINGS.chart.calculationDetails,
@@ -13,10 +13,10 @@ export function issueReason(code: string): string {
   return (
     reasons[code] ?? SESSION_STRINGS.calculation.reasons.calculation_failed
   );
-}
+};
 
 /** Temperatures to 0.1 K, with their unit. A semicolon separates them, as a comma is decimal. */
-export function issueTemperatures(temperatures: readonly number[]): string {
+export const issueTemperatures = (temperatures: readonly number[]): string => {
   const unique = [...new Set(temperatures)].sort((a, b) => a - b);
   const shown = (value: number) => formatNumber(Math.round(value * 10) / 10);
 
@@ -27,12 +27,12 @@ export function issueTemperatures(temperatures: readonly number[]): string {
         shown(unique.at(-1) ?? 0),
         unique.length,
       );
-}
+};
 
-export function rmseIssueText(
+export const rmseIssueText = (
   result: CalcResponse | null | undefined,
   quantity: string,
-): string | null {
+): string | null => {
   const issues = (result?.issues ?? []).filter(
     (issue) => issue.scope === "rmse" && issue.quantity === quantity,
   );
@@ -50,4 +50,4 @@ export function rmseIssueText(
             )} ${issueReason(issue.code)}`,
         )
         .join(" ");
-}
+};

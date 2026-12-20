@@ -11,21 +11,19 @@ import { useDemoData } from "../model/use-demo-data";
 
 const { data: text } = MEASUREMENT_STRINGS;
 
-export function noticeText(messageKey: string): string {
+export const noticeText = (messageKey: string): string => {
   const known: Record<string, string> = text.demoNotices;
 
   return known[messageKey] ?? text.demoNoticeOther;
-}
+};
 
-function Line({ children }: { children: string }) {
-  return (
-    <p className="m-0 text-xs text-muted-foreground">
-      <Subscripted text={children} />
-    </p>
-  );
-}
+const Line = ({ children }: { children: string }) => (
+  <p className="m-0 text-xs text-muted-foreground">
+    <Subscripted text={children} />
+  </p>
+);
 
-export function DemoTry() {
+export const DemoTry = () => {
   const { wanted } = useDemoData();
   const hasFiles = useSessionStore(holdsFiles);
   const reading = useSessionStore(readsFiles);
@@ -42,10 +40,10 @@ export function DemoTry() {
       <Link to="/fit?demo=1">{text.demoTry}</Link>
     </Button>
   );
-}
+};
 
 /** Says that demo data are not a measurement, for as long as any are in use. */
-export function DemoNotice() {
+export const DemoNotice = () => {
   const { loading, failed } = useDemoData();
   const data = useSessionStore((state) => state.data);
   const hasFiles = useSessionStore(holdsFiles);
@@ -94,4 +92,4 @@ export function DemoNotice() {
       )}
     </div>
   );
-}
+};

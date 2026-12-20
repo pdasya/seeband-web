@@ -31,13 +31,13 @@ const { fit: text } = SESSION_STRINGS;
 
 type Control = ReturnType<typeof useFitControl>;
 
-export function FitStatusBadge({
+export const FitStatusBadge = ({
   control,
   guess,
 }: {
   control: Control;
   guess: ReturnType<typeof useGuess>;
-}) {
+}) => {
   const badge =
     guessBadge(guess.outcome, control.fit) ??
     fitBadge(control.fit, control.iterative);
@@ -79,11 +79,11 @@ export function FitStatusBadge({
       </span>
     </>
   );
-}
+};
 
 const BLOCKER_ID = "fit-blocker";
 
-function blockerMessage(control: Control): string | null {
+const blockerMessage = (control: Control): string | null => {
   if (control.active) {
     return null;
   }
@@ -95,81 +95,79 @@ function blockerMessage(control: Control): string | null {
   return control.blocker.reason !== "missing_data"
     ? fitBlockerText(control.blocker)
     : null;
-}
+};
 
-function ignoreHeldKey(event: KeyboardEvent) {
+const ignoreHeldKey = (event: KeyboardEvent) => {
   if (event.repeat) {
     event.preventDefault();
   }
-}
+};
 
-export function FitActions({
+export const FitActions = ({
   control,
   guess,
 }: {
   control: Control;
   guess: ReturnType<typeof useGuess>;
-}) {
-  return (
-    <>
-      <Button variant="ghost" size="sm" onClick={control.reset}>
-        <RotateCcwIcon aria-hidden="true" />
-        {text.reset}
-      </Button>
+}) => (
+  <>
+    <Button variant="ghost" size="sm" onClick={control.reset}>
+      <RotateCcwIcon aria-hidden="true" />
+      {text.reset}
+    </Button>
+    <Button
+      variant="outline"
+      size="sm"
+      disabled={guess.disabled}
+      title={guess.title}
+      onClick={guess.run}
+    >
+      <SparklesIcon aria-hidden="true" />
+      {text.guess}
+    </Button>
+    {control.active ? (
       <Button
-        variant="outline"
         size="sm"
-        disabled={guess.disabled}
-        title={guess.title}
-        onClick={guess.run}
-      >
-        <SparklesIcon aria-hidden="true" />
-        {text.guess}
-      </Button>
-      {control.active ? (
-        <Button
-          size="sm"
-          onClick={(event) => {
-            // Run turns into this in place, so the rest of a double click must not stop the fit.
-            if (event.detail <= 1) {
-              control.stop();
-            }
-          }}
-          onKeyDown={ignoreHeldKey}
-        >
-          <SquareIcon aria-hidden="true" />
-          {text.stop}
-        </Button>
-      ) : (
-        <Button
-          size="sm"
-          disabled={control.blocker !== null}
-          aria-describedby={
-            blockerMessage(control) === null ? undefined : BLOCKER_ID
+        onClick={(event) => {
+          // Run turns into this in place, so the rest of a double click must not stop the fit.
+          if (event.detail <= 1) {
+            control.stop();
           }
-          onClick={control.run}
-          onKeyDown={ignoreHeldKey}
-        >
-          <PlayIcon aria-hidden="true" />
-          {text.run}
-        </Button>
-      )}
-      <FitReview
-        review={control.review}
-        onAccept={control.acceptAndRun}
-        onCancel={control.cancelReview}
-      />
-    </>
-  );
-}
+        }}
+        onKeyDown={ignoreHeldKey}
+      >
+        <SquareIcon aria-hidden="true" />
+        {text.stop}
+      </Button>
+    ) : (
+      <Button
+        size="sm"
+        disabled={control.blocker !== null}
+        aria-describedby={
+          blockerMessage(control) === null ? undefined : BLOCKER_ID
+        }
+        onClick={control.run}
+        onKeyDown={ignoreHeldKey}
+      >
+        <PlayIcon aria-hidden="true" />
+        {text.run}
+      </Button>
+    )}
+    <FitReview
+      review={control.review}
+      onAccept={control.acceptAndRun}
+      onCancel={control.cancelReview}
+    />
+  </>
+);
 
-export function FitMessages({
+export const FitMessages = ({
   control,
   guess,
 }: {
   control: Control;
   guess: ReturnType<typeof useGuess>;
-}) {
+}) => {
   const failure = fitFailureText(control.fit);
   const limited = boundLimitedText(control.fit);
 
@@ -211,4 +209,4 @@ export function FitMessages({
       )}
     </>
   );
-}
+};

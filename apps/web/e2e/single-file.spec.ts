@@ -19,62 +19,60 @@ const ALL_MAPPING = [
   { column: 3, role: "hall" },
 ];
 
-function parsed(overrides: object = {}) {
-  return {
-    headers: ["T", "S", "rho", "R_H"],
-    column_count: 4,
-    row_count: 3,
-    preview: [
-      [100, 1e-4, 1e-5, 1e-7],
-      [200, 2e-4, 2e-5, 2e-7],
-      [300, 3e-4, 3e-5, 3e-7],
-    ],
-    preview_text: [
-      ["100", "1.0e-4", "1e-5", "1e-7"],
-      ["200", "2.0e-4", "2e-5", "2e-7"],
-      ["300", "3.0e-4", "3e-5", "3e-7"],
-    ],
-    preview_si: [
-      [100, 1e-4, 1e-5, 1e-7],
-      [200, 2e-4, 2e-5, 2e-7],
-      [300, 3e-4, 3e-5, 3e-7],
-    ],
-    mapping: ALL_MAPPING,
-    measurements: {
-      seebeck: measurement,
-      resistivity: measurement,
-      hall: measurement,
-    },
-    errors: [],
-    warnings: [],
-    warnings_omitted: 0,
-    interpolated: {},
-    interpolation_failed: [],
-    interpolation_failure_reasons: {},
-    ...overrides,
-  };
-}
+const parsed = (overrides: object = {}) => ({
+  headers: ["T", "S", "rho", "R_H"],
+  column_count: 4,
+  row_count: 3,
+  preview: [
+    [100, 1e-4, 1e-5, 1e-7],
+    [200, 2e-4, 2e-5, 2e-7],
+    [300, 3e-4, 3e-5, 3e-7],
+  ],
+  preview_text: [
+    ["100", "1.0e-4", "1e-5", "1e-7"],
+    ["200", "2.0e-4", "2e-5", "2e-7"],
+    ["300", "3.0e-4", "3e-5", "3e-7"],
+  ],
+  preview_si: [
+    [100, 1e-4, 1e-5, 1e-7],
+    [200, 2e-4, 2e-5, 2e-7],
+    [300, 3e-4, 3e-5, 3e-7],
+  ],
+  mapping: ALL_MAPPING,
+  measurements: {
+    seebeck: measurement,
+    resistivity: measurement,
+    hall: measurement,
+  },
+  errors: [],
+  warnings: [],
+  warnings_omitted: 0,
+  interpolated: {},
+  interpolation_failed: [],
+  interpolation_failure_reasons: {},
+  ...overrides,
+});
 
-async function openSingleFile(page: Page) {
+const openSingleFile = async (page: Page) => {
   await serveModels(page);
   await page.goto("/fit");
   await page.getByRole("tab", { name: "One table" }).click();
-}
+};
 
-async function choose(page: Page, name = "all.csv", text = TABLE) {
+const choose = async (page: Page, name = "all.csv", text = TABLE) => {
   await page.locator('input[type="file"]').setInputFiles({
     name,
     mimeType: "text/plain",
     buffer: Buffer.from(text),
   });
-}
+};
 
-async function pickRole(page: Page, column: string, role: string) {
+const pickRole = async (page: Page, column: string, role: string) => {
   await page
     .getByRole("combobox", { name: `Quantity for column ${column}` })
     .click();
   await page.getByRole("option", { name: role, exact: true }).click();
-}
+};
 
 const slot = (page: Page) => page.locator('[data-file-slot="table"]');
 

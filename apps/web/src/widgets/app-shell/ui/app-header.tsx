@@ -11,7 +11,7 @@ import { APP_SHELL_STRINGS } from "../config/strings";
 // Overview, Conventions and the guide belong to the public site, so they leave the app's router.
 const SITE_LINKS = new Set(["overview", "conventions", "guide"]);
 
-export function AppHeader() {
+export const AppHeader = () => {
   const { navigation } = APP_SHELL_STRINGS;
   const page = useLocation().pathname;
 
@@ -56,4 +56,4 @@ export function AppHeader() {
       }
     />
   );
-}
+};

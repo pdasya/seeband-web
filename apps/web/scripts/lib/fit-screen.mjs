@@ -38,7 +38,7 @@ export const launchBrowser = () =>
     process.env.SEEBAND_CHROME === "0" ? {} : { channel: "chrome" },
   );
 
-export async function loadExample(page, example, kinds) {
+export const loadExample = async (page, example, kinds) => {
   for (const kind of kinds) {
     await page
       .locator(UI.fileInput)
@@ -50,7 +50,7 @@ export async function loadExample(page, example, kinds) {
       .click();
     await page.getByText(`${example}_${kind}`).first().waitFor();
   }
-}
+};
 
 export const card = (page, heading) =>
   page
@@ -58,7 +58,7 @@ export const card = (page, heading) =>
     .first()
     .locator("xpath=ancestor::section[1]");
 
-export async function screenshotDownTo(page, element, path) {
+export const screenshotDownTo = async (page, element, path) => {
   const box = await element.boundingBox();
   await page.screenshot({
     path,
@@ -70,4 +70,4 @@ export async function screenshotDownTo(page, element, path) {
       height: Math.ceil(box.y + box.height + SCREENSHOT_MARGIN_PX),
     },
   });
-}
+};

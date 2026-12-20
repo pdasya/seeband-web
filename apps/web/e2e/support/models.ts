@@ -118,19 +118,17 @@ const NO_GUESS = {
 };
 
 /** The start estimate that keeps the start it was sent, for tests about other things. */
-export function keptStart(body: { start: Record<string, number> }) {
-  return {
-    values: body.start,
-    source: "given",
-    carrier_type: null,
-    carrier_type_from_s: false,
-    chi2: null,
-    chi2_given: null,
-    hall_sign_conflict: false,
-  };
-}
+export const keptStart = (body: { start: Record<string, number> }) => ({
+  values: body.start,
+  source: "given",
+  carrier_type: null,
+  carrier_type_from_s: false,
+  chi2: null,
+  chi2_given: null,
+  hall_sign_conflict: false,
+});
 
-export async function serveModels(page: Page, models = MODELS) {
+export const serveModels = async (page: Page, models = MODELS) => {
   await page.route(/\/api\/models(?:\?.*)?$/, (route) =>
     route.fulfill({ json: models }),
   );
@@ -145,4 +143,4 @@ export async function serveModels(page: Page, models = MODELS) {
   await page.route("**/api/band-diagram", (route) =>
     route.fulfill({ json: BAND_DIAGRAM }),
   );
-}
+};

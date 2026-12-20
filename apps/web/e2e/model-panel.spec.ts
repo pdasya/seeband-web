@@ -4,13 +4,13 @@ import { bandRow, bands } from "./support/bands";
 import { fitBadges } from "./support/fit-screen";
 import { serveModels, THREE_BAND_MODELS } from "./support/models";
 
-async function open(page: Page) {
+const open = async (page: Page) => {
   await serveModels(page);
   await page.goto("/fit");
   await expect(bandRow(page, 2)).toBeVisible();
-}
+};
 
-async function serveParse(page: Page, bodies: object[]) {
+const serveParse = async (page: Page, bodies: object[]) => {
   await page.route("**/api/parse", (route: Route) => {
     bodies.push(route.request().postDataJSON() as object);
 
@@ -40,7 +40,7 @@ async function serveParse(page: Page, bodies: object[]) {
       },
     });
   });
-}
+};
 
 const mode = (page: Page, name: string) =>
   page.getByRole("radio", { name, exact: true });
@@ -530,7 +530,7 @@ test("mixed scattering and ionized impurities are separate choices in both model
 });
 
 /** The registry's models, and three bands where they are asked for, as the API lists them. */
-async function openWithThreeBands(page: Page) {
+const openWithThreeBands = async (page: Page) => {
   await serveModels(page);
   await page.route(
     /\/api\/models\?parameterization=band_composition_v1$/,
@@ -538,7 +538,7 @@ async function openWithThreeBands(page: Page) {
   );
   await page.goto("/fit");
   await expect(bandRow(page, 2)).toBeVisible();
-}
+};
 
 const checked = (page: Page, band: number, group: "type" | "dispersion") =>
   page

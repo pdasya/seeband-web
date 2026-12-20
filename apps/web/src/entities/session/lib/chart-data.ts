@@ -7,11 +7,11 @@ import { commented, csvField, numberText } from "./export-files";
 const { chart: text } = SESSION_STRINGS;
 
 /** Long format, so that series on different x grids need no blank cells. */
-export function chartCsv(
+export const chartCsv = (
   view: ChartTabView,
   xAxisTitle: string,
   sessionHeader: readonly string[] = [],
-): string {
+): string => {
   const series = [
     ...view.curves.map(({ label, temperatureK, values }) => ({
       label,
@@ -53,13 +53,10 @@ export function chartCsv(
     [header, ...rows].join("\n") +
     "\n"
   );
-}
+};
 
-export function hasNumbers(view: ChartTabView): boolean {
-  return [
-    ...view.curves,
-    ...(view.measurements ? [view.measurements] : []),
-  ].some(({ values }) =>
-    values.some((value) => value !== null && Number.isFinite(value)),
+export const hasNumbers = (view: ChartTabView): boolean =>
+  [...view.curves, ...(view.measurements ? [view.measurements] : [])].some(
+    ({ values }) =>
+      values.some((value) => value !== null && Number.isFinite(value)),
   );
-}

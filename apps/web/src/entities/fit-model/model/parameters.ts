@@ -8,17 +8,17 @@ import { parseNumber } from "@shared/lib/numbers";
 import { FIT_MODEL_STRINGS } from "../config/strings";
 import type { Selection } from "./selection-state";
 
-export function parameterSymbol(name: string): string {
+export const parameterSymbol = (name: string): string => {
   const known: Record<string, string> = FIT_MODEL_STRINGS.parameters.symbols;
 
   return known[name] ?? name;
-}
+};
 
 /** The band that the sign of the SPB mass selects, from its core value, or none at 0. */
-export function bandType(
+export const bandType = (
   parameter: ParameterDescription,
   value: number,
-): { short: string; name: string; conduction: boolean } | null {
+): { short: string; name: string; conduction: boolean } | null => {
   if (
     parameter.name !== "band_mass" ||
     !Number.isFinite(value) ||
@@ -38,13 +38,13 @@ export function bandType(
         name: FIT_MODEL_STRINGS.parameters.bandType.valenceName,
         conduction: false,
       };
-}
+};
 
 /** A mode with no choice of scattering uses all its parameters, whatever they list. */
-export function visibleParameters(
+export const visibleParameters = (
   mode: FitModeDescription,
   scattering: string | null,
-): ParameterDescription[] {
+): ParameterDescription[] => {
   const chosen = scattering ?? mode.default_scattering;
 
   return parametersForScattering(mode, chosen).filter(
@@ -53,12 +53,12 @@ export function visibleParameters(
       parameter.scattering.length === 0 ||
       (chosen != null && parameter.scattering.includes(chosen)),
   );
-}
+};
 
-export function parametersForScattering(
+export const parametersForScattering = (
   mode: FitModeDescription,
   scattering: string | null | undefined,
-): ParameterDescription[] {
+): ParameterDescription[] => {
   const overrides = mode.parameter_overrides?.[scattering ?? ""] ?? [];
 
   return [
@@ -66,29 +66,28 @@ export function parametersForScattering(
       [...mode.parameters, ...overrides].map((p) => [p.name, p]),
     ).values(),
   ];
-}
+};
 
-export function editableParameters(
+export const editableParameters = (
   mode: FitModeDescription,
   scattering: string | null,
-): { parameter: ParameterDescription; bounds: FitBounds }[] {
-  return visibleParameters(mode, scattering).flatMap((parameter) => {
+): { parameter: ParameterDescription; bounds: FitBounds }[] =>
+  visibleParameters(mode, scattering).flatMap((parameter) => {
     const { fit_bounds: bounds, role, bounds_editable: editable } = parameter;
 
     return role === "fitted" && editable && bounds != null
       ? [{ parameter, bounds }]
       : [];
   });
-}
 
 /**
  * In core units. Numerical allowances for a first look, not bounds for a sample; a signed mass
  * takes them on its start's branch, as a fit keeps that branch.
  */
-export function explorationBounds(
+export const explorationBounds = (
   parameter: ParameterDescription,
   start: number,
-): FitBounds | null {
+): FitBounds | null => {
   const preset = parameter.exploration_bounds;
 
   if (preset == null) {
@@ -98,16 +97,18 @@ export function explorationBounds(
   return parameter.exploration_by_branch === true && start < 0
     ? { lower: -preset.upper, upper: -preset.lower }
     : { lower: preset.lower, upper: preset.upper };
-}
+};
 
 /**
  * The range a typed value may take, in display units: the control's, or for a fixed parameter with
  * a preset, such as the SPB mass, the preset's, of either sign where it bounds a magnitude.
  */
-export function entryRange(parameter: ParameterDescription): {
+export const entryRange = (
+  parameter: ParameterDescription,
+): {
   minimum: number;
   maximum: number;
-} {
+} => {
   const preset = parameter.exploration_bounds;
   const { minimum, maximum } = parameter.display_range;
 
@@ -121,13 +122,13 @@ export function entryRange(parameter: ParameterDescription): {
     minimum: Math.min(minimum, coreToDisplay(parameter, lower)),
     maximum: Math.max(maximum, coreToDisplay(parameter, preset.upper)),
   };
-}
+};
 
-export function withCustomRange(
+export const withCustomRange = (
   parameter: ParameterDescription,
   bounds: FitBounds | undefined,
-): ParameterDescription {
-  return bounds === undefined
+): ParameterDescription =>
+  bounds === undefined
     ? parameter
     : {
         ...parameter,
@@ -137,7 +138,6 @@ export function withCustomRange(
           maximum: coreToDisplay(parameter, bounds.upper),
         },
       };
-}
 
 export type ParameterSelection = Pick<
   Selection,
@@ -146,11 +146,11 @@ export type ParameterSelection = Pick<
   Partial<Pick<Selection, "scattering">>;
 
 /** Every parameter in core units. Virgin E_F starts follow the selected bands; stored values win. */
-export function parameterValues(
+export const parameterValues = (
   mode: FitModeDescription,
   saved: Readonly<Record<string, number>> | undefined,
   selection?: ParameterSelection,
-): Record<string, number> {
+): Record<string, number> => {
   const values = Object.fromEntries(
     parametersForScattering(
       mode,
@@ -185,17 +185,16 @@ export function parameterValues(
   }
 
   return values;
-}
+};
 
 // As the core converts: dividing where a scale is a fraction, which keeps the last bit.
-function scaled(value: number, scale: number): number {
-  return scale > 0 && scale < 1 ? value / Math.round(1 / scale) : value * scale;
-}
+const scaled = (value: number, scale: number): number =>
+  scale > 0 && scale < 1 ? value / Math.round(1 / scale) : value * scale;
 
-export function coreToDisplay(
+export const coreToDisplay = (
   parameter: ParameterDescription,
   value: number,
-): number {
+): number => {
   const inControl =
     parameter.display_scale === parameter.fit_scale
       ? value
@@ -204,13 +203,13 @@ export function coreToDisplay(
   return parameter.display_factor === 1
     ? inControl
     : inControl * parameter.display_factor;
-}
+};
 
 /** Tidied, so 2.55 at display scale 0.01 gives 255 as the desktop sends, not 254.99999999999997. */
-export function displayToCore(
+export const displayToCore = (
   parameter: ParameterDescription,
   value: number,
-): number {
+): number => {
   // Tidied as below, so that an energy shown in eV comes back to the same whole kelvin.
   const inControl =
     parameter.display_factor === 1
@@ -220,17 +219,15 @@ export function displayToCore(
   return parameter.display_scale === parameter.fit_scale
     ? inControl
     : tidy(scaled(inControl, parameter.fit_scale / parameter.display_scale));
-}
+};
 
-export function tidy(value: number): number {
-  return Number(value.toPrecision(12));
-}
+export const tidy = (value: number): number => Number(value.toPrecision(12));
 
 /** Energies to their 0.01 eV step, as finer digits cannot be set; the session keeps every digit. */
-export function shownValue(
+export const shownValue = (
   parameter: ParameterDescription,
   value: number,
-): number {
+): number => {
   if (parameter.display_factor === 1) {
     return shortened(value);
   }
@@ -241,26 +238,23 @@ export function shownValue(
 
   // Adding 0 turns -0 into 0, so that no "-0" shows.
   return Number(value.toFixed(decimals)) + 0;
-}
+};
 
 /** Such as 0,12 for a fitted 1234.567 K, so that leaving a field as it is changes nothing. */
-export function isShownValue(
+export const isShownValue = (
   parameter: ParameterDescription,
   displayed: number,
   typed: number,
-): boolean {
-  return typed === displayed || typed === shownValue(parameter, displayed);
-}
+): boolean => typed === displayed || typed === shownValue(parameter, displayed);
 
 /** The session keeps every digit. */
-export function shortened(value: number): number {
-  return Number(value.toPrecision(6));
-}
+export const shortened = (value: number): number =>
+  Number(value.toPrecision(6));
 
-export function typedDisplayValue(
+export const typedDisplayValue = (
   parameter: ParameterDescription,
   text: string,
-): number | null {
+): number | null => {
   const value = parseNumber(text);
   const { minimum, maximum } = entryRange(parameter);
 
@@ -270,29 +264,29 @@ export function typedDisplayValue(
     value <= Math.max(maximum, shownValue(parameter, maximum))
     ? Math.min(maximum, Math.max(minimum, value))
     : null;
-}
+};
 
 /**
  * By whole control units, as on the desktop, but never more than the description's step, so a mass
  * or ratio moves by 0.01 in every model; an energy in eV moves by its eV step.
  */
-export function sliderStep(parameter: ParameterDescription): number {
+export const sliderStep = (parameter: ParameterDescription): number => {
   const { step } = parameter.display_range;
 
   return parameter.display_factor === 1
     ? Math.min(parameter.display_scale, step)
     : step;
-}
+};
 
 /** One keyboard step from a displayed value. A step is an increment, not a grid. */
-export function steppedDisplayValue(
+export const steppedDisplayValue = (
   parameter: ParameterDescription,
   value: number,
   steps: number,
-): number {
+): number => {
   const { step } = parameter.display_range;
   // Within what a value may be typed, so that a key never drops a fixed SPB mass typed past the slider.
   const { minimum, maximum } = entryRange(parameter);
 
   return Math.min(maximum, Math.max(minimum, tidy(value + steps * step)));
-}
+};

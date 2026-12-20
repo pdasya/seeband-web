@@ -7,12 +7,11 @@ const WIDTH = 44;
 const HEIGHT = 28;
 
 /** Short enough for the header: an early χ² far from the data can be 1e40. */
-function compact(value: number): string {
-  return shortNumber(value, value >= 1e5 ? 2 : 4);
-}
+const compact = (value: number): string =>
+  shortNumber(value, value >= 1e5 ? 2 : 4);
 
 /** The quick pass's χ² is on a few points, so it shows the stage instead. */
-export function IterationTrend({
+export const IterationTrend = ({
   trace,
   line = true,
   shown,
@@ -20,7 +19,7 @@ export function IterationTrend({
   trace: readonly IterationPoint[];
   line?: boolean;
   shown?: number | undefined;
-}) {
+}) => {
   const lines = trendLines(trace, WIDTH, HEIGHT);
   const upTo = shown === undefined ? trace : trace.slice(0, shown + 1);
   const last = upTo.at(-1);
@@ -81,4 +80,4 @@ export function IterationTrend({
       {!line && <span className="sr-only">{title}</span>}
     </span>
   );
-}
+};

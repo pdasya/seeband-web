@@ -55,7 +55,7 @@ const KEY_STEPS: Readonly<Record<string, number>> = {
   PageDown: -10,
 };
 
-function ParameterControl({
+const ParameterControl = ({
   parameter,
   value,
   disabled,
@@ -75,7 +75,7 @@ function ParameterControl({
   value: number;
   onChange: (value: number) => void;
   held?: { value: boolean; onChange: (held: boolean) => void } | undefined;
-}) {
+}) => {
   const id = useId();
   const hintText = parameterHint(parameter, model, law, offered);
   const hintId = useId();
@@ -293,9 +293,9 @@ function ParameterControl({
       )}
     </div>
   );
-}
+};
 
-export function ParametersPanel() {
+export const ParametersPanel = () => {
   const { data } = useModels();
   const selection = useSessionStore((state) => state.selection);
   const saved = useSessionStore((state) => state.parameters);
@@ -386,4 +386,4 @@ export function ParametersPanel() {
       )}
     </Panel>
   );
-}
+};

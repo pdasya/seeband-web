@@ -3,7 +3,7 @@ import { useSessionStore } from "@entities/session";
 
 const text = FIT_MODEL_STRINGS.explicitDpb;
 
-export function ExplicitDpbControls() {
+export const ExplicitDpbControls = () => {
   const selection = useSessionStore((state) => state.selection);
   const archivedDensity = selection.parameterization === "explicit_density_v1";
 
@@ -26,4 +26,4 @@ export function ExplicitDpbControls() {
       )}
     </div>
   );
-}
+};

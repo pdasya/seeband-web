@@ -15,7 +15,7 @@ import { useSessionStore } from "../model/store";
  * Three bands are listed only with `band_composition_v1`, so that list is asked too; a three-band
  * selection waits for both, and if only it fails the other models stay.
  */
-export function useModels() {
+export const useModels = () => {
   const parameterization = useSessionStore(
     (state) => state.selection.parameterization ?? "explicit_fermi_v1",
   );
@@ -41,4 +41,4 @@ export function useModels() {
     isPending: listed.isPending || (!failed && !settled),
     isError: listed.isError || failed,
   };
-}
+};

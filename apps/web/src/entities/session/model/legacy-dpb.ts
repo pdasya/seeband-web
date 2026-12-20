@@ -14,10 +14,10 @@ import {
 export type HallMassConvention = "single_valley" | "all_valley";
 
 /** Keep final fit energies and final mass together; defaults only fill fixed inputs. */
-export function legacyVector(
+export const legacyVector = (
   content: SessionContent,
   description?: FitModeDescription,
-): Record<string, number> {
+): Record<string, number> => {
   const mode = content.selection.fitMode ?? "dpb_s_rho";
   const defaults = description ? parameterValues(description, undefined) : {};
   const drafts = {
@@ -35,16 +35,16 @@ export function legacyVector(
       ...content.fit.result.parameters,
     }).filter((entry): entry is [string, number] => entry[1] !== null),
   );
-}
+};
 
-export function convertedSession(
+export const convertedSession = (
   session: SessionFile,
   point: components["schemas"]["ConvertedDpbPoint"],
   band1: number,
   band2: number,
   fermiEnergyK: number,
   hallMassConvention?: HallMassConvention,
-): SessionContent {
+): SessionContent => {
   const content = session.content;
   const mode = content.selection.fitMode ?? "dpb_s_rho";
   const restoreStructuralB =
@@ -115,18 +115,17 @@ export function convertedSession(
     fit: null,
     fitStart: { values: null, net: null, numerical: false },
   };
-}
+};
 
-function archivedControlsOf<T>(values: Record<string, T>): Record<string, T> {
-  return Object.fromEntries(
+const archivedControlsOf = <T>(values: Record<string, T>): Record<string, T> =>
+  Object.fromEntries(
     Object.entries(values).filter(([name]) => archivedDpbControls.has(name)),
   );
-}
 
-function legacyControls<T>(
+const legacyControls = <T>(
   modes: Record<string, Record<string, T>>,
-): Record<string, Record<string, T>> {
-  return Object.fromEntries(
+): Record<string, Record<string, T>> =>
+  Object.fromEntries(
     Object.entries(modes).flatMap(([mode, values]) => {
       const kept = archivedControlsOf(values);
 
@@ -135,18 +134,16 @@ function legacyControls<T>(
         : [];
     }),
   );
-}
 
-export function withoutLegacyDpb<T>(
+export const withoutLegacyDpb = <T>(
   modes: Record<string, T>,
-): Record<string, T> {
-  return Object.fromEntries(
+): Record<string, T> =>
+  Object.fromEntries(
     Object.entries(modes).filter(([mode]) => !mode.startsWith("dpb_")),
   );
-}
 
 /** Preserve the actual fit request, including interpolated points, independently of the raw files. */
-export function historicalSource(
+export const historicalSource = (
   session: SessionFile,
   migration?: {
     hallMassConvention: HallMassConvention;
@@ -155,7 +152,7 @@ export function historicalSource(
     band1Degeneracy: number;
     band2Degeneracy: number;
   },
-): string {
+): string => {
   const { data, singleFile, otherSource, ...settings } = session.content;
   void singleFile;
   void otherSource;
@@ -181,4 +178,4 @@ export function historicalSource(
       ),
     },
   });
-}
+};

@@ -31,7 +31,7 @@ const { parameters: parameterText } = FIT_MODEL_STRINGS;
 const text = fitText.review;
 
 /** They can change them here, or accept them as shown; nothing else does either for them. */
-export function FitReview({
+export const FitReview = ({
   review,
   onAccept,
   onCancel,
@@ -39,7 +39,7 @@ export function FitReview({
   review: { mode: FitModeDescription; assumptions: FitAssumptions } | null;
   onAccept: () => void;
   onCancel: () => void;
-}) {
+}) => {
   // Rows that hold no valid bounds, which the dialog will not accept, so as not to drop them unsaid.
   const [invalidRows, setInvalidRows] = useState<ReadonlySet<string>>(
     new Set(),
@@ -165,10 +165,10 @@ export function FitReview({
       )}
     </Dialog>
   );
-}
+};
 
 /** Bounds the description does not let change, shown so that they too are seen and accepted. */
-function FixedBoundsRow({
+const FixedBoundsRow = ({
   parameter,
   lower,
   upper,
@@ -176,7 +176,7 @@ function FixedBoundsRow({
   parameter: FitAssumptions["bounds"][number]["parameter"];
   lower: number;
   upper: number;
-}) {
+}) => {
   const symbol = parameterSymbol(parameter.name);
   const shown = (core: number) =>
     formatNumber(shownValue(parameter, coreToDisplay(parameter, core)));
@@ -198,4 +198,4 @@ function FixedBoundsRow({
       </span>
     </div>
   );
-}
+};

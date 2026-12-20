@@ -12,7 +12,7 @@ interface SentReport {
   attachments: { name: string; content_base64: string }[];
 }
 
-async function openPanel(page: Page) {
+const openPanel = async (page: Page) => {
   await serveModels(page);
   await page.goto("/fit");
   await expect(page.getByRole("link", { name: "Guide" })).toBeVisible();
@@ -21,7 +21,7 @@ async function openPanel(page: Page) {
   await expect(panel).toBeVisible();
 
   return panel;
-}
+};
 
 test("the button sits at the right of the header and opens a panel from the right", async ({
   page,

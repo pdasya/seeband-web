@@ -28,7 +28,7 @@ interface Format {
   alwaysFull?: boolean;
 }
 
-function FormatDialog({
+const FormatDialog = ({
   title,
   description,
   formats,
@@ -40,7 +40,7 @@ function FormatDialog({
   formats: readonly [Format, ...Format[]];
   fullHint: string;
   busy: boolean;
-}) {
+}) => {
   const [open, setOpen] = useState(false);
   const [chosen, setChosen] = useState(formats[0].id);
   const [full, setFull] = useState(false);
@@ -130,13 +130,13 @@ function FormatDialog({
       </DialogContent>
     </Dialog>
   );
-}
+};
 
-export function ExportButtons({
+export const ExportButtons = ({
   exporter,
 }: {
   exporter: ReturnType<typeof useExport>;
-}) {
+}) => {
   const { busy } = exporter;
 
   return (
@@ -186,4 +186,4 @@ export function ExportButtons({
       </Button>
     </>
   );
-}
+};

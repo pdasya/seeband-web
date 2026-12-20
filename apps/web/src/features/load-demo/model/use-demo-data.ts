@@ -25,12 +25,14 @@ import {
 } from "@shared/api";
 
 /** As a file would hold them, since interpolating sends a file's text to the API again. */
-export function demoText({ temperature_k: rows, values }: Measurement): string {
-  return rows.map((row, index) => `${row} ${values[index]}`).join("\n");
-}
+export const demoText = ({
+  temperature_k: rows,
+  values,
+}: Measurement): string =>
+  rows.map((row, index) => `${row} ${values[index]}`).join("\n");
 
-export function demoEntries(demo: DemoResponse): [Quantity, SessionData][] {
-  return QUANTITIES.flatMap((quantity) => {
+export const demoEntries = (demo: DemoResponse): [Quantity, SessionData][] =>
+  QUANTITIES.flatMap((quantity) => {
     const measurement = demo.measurements[quantity];
 
     return measurement === undefined
@@ -47,14 +49,13 @@ export function demoEntries(demo: DemoResponse): [Quantity, SessionData][] {
           ] as [Quantity, SessionData],
         ];
   });
-}
 
 /** Files of the user's are never replaced, or mixed with the demo. */
-export async function applyDemo(
+export const applyDemo = async (
   demo: DemoResponse,
   models: readonly ModelDescription[],
   signal?: AbortSignal,
-) {
+) => {
   const state = useSessionStore.getState();
 
   if (holdsFiles(state) || readsFiles(state)) {
@@ -166,13 +167,13 @@ export async function applyDemo(
   for (const [quantity, data] of demoEntries(demo)) {
     state.setData(quantity, data);
   }
-}
+};
 
 /**
  * The address then drops the request, so coming back cannot replace the user's work; a failure
  * keeps it for a retry.
  */
-export function useDemoData() {
+export const useDemoData = () => {
   const [params, setParams] = useSearchParams();
   const [initializationFailed, setInitializationFailed] = useState(false);
   const wanted = params.get("demo") === "1";
@@ -219,4 +220,4 @@ export function useDemoData() {
   const failed = wanted && (demoFailed || modelsFailed || initializationFailed);
 
   return { wanted, loading: wanted && !failed, failed };
-}
+};

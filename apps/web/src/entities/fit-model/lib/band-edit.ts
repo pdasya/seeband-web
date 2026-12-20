@@ -50,11 +50,11 @@ export interface BandEdit {
   fresh: string[];
 }
 
-function bandNames(
+const bandNames = (
   model: string,
   index: number,
   scattering: string | null,
-): string[] {
+): string[] => {
   if (model === "dpb")
     return ["mass_ratio", "band_offset_k", dpbWeight(scattering), "D"];
 
@@ -67,7 +67,7 @@ function bandNames(
   }
 
   return [];
-}
+};
 
 export const MAX_BANDS = 3;
 
@@ -82,25 +82,23 @@ const amplitudeName = (scattering: string | null) =>
 const dpbWeight = (scattering: string | null) =>
   isDisorder(scattering) ? "G" : "B";
 
-function read(
+const read = (
   model: string,
   bands: readonly Band[],
   values: Readonly<Record<string, number>>,
   scattering: string | null,
-): Reading {
-  return {
-    ...readBands(model, bands, values, scattering),
-    amplitude: finite(values[amplitudeName(scattering)]),
-    firstValleys: bands[0]?.valleys,
-  };
-}
+): Reading => ({
+  ...readBands(model, bands, values, scattering),
+  amplitude: finite(values[amplitudeName(scattering)]),
+  firstValleys: bands[0]?.valleys,
+});
 
-function readBands(
+const readBands = (
   model: string,
   bands: readonly Band[],
   values: Readonly<Record<string, number>>,
   scattering: string | null,
-): Reading {
+): Reading => {
   const get = (name: string) => finite(values[name]);
 
   if (model === "spb" || model === "skb") {
@@ -169,10 +167,10 @@ function readBands(
     massMe: get("b1.mass_me"),
     kaneGapEv: get("kane_gap_ev"),
   };
-}
+};
 
 /** The model a set of bands makes: one Kane band at most, and three bands parabolic only. */
-export function modelOfBands(bands: readonly Band[]): string {
+export const modelOfBands = (bands: readonly Band[]): string => {
   const kane = bands.some(({ shape }) => shape === "kane");
 
   if (bands.length >= 3) return "tpb";
@@ -180,7 +178,7 @@ export function modelOfBands(bands: readonly Band[]): string {
   if (bands.length === 2) return kane ? "kpb" : "dpb";
 
   return kane ? "skb" : "spb";
-}
+};
 
 const minus = (a: number | undefined, b: number | undefined) =>
   a === undefined || b === undefined ? undefined : a - b;
@@ -190,7 +188,7 @@ const times = (a: number | undefined, b: number | undefined) =>
   a === undefined || b === undefined ? undefined : a * b;
 
 /** The reading with its band `reference` as band 1: every value relative to that band instead. */
-function rebased(reading: Reading, reference: number): Reading {
+const rebased = (reading: Reading, reference: number): Reading => {
   const base = reading.bands[reference];
 
   if (base === undefined) return reading;
@@ -215,13 +213,13 @@ function rebased(reading: Reading, reference: number): Reading {
     ),
     firstValleys: base.valleys,
   };
-}
+};
 
-function write(
+const write = (
   model: string,
   reading: Reading,
   scattering: string | null,
-): Record<string, number> {
+): Record<string, number> => {
   const values: Record<string, number> = {};
   const set = (name: string, value: number | undefined) => {
     if (value !== undefined && Number.isFinite(value)) values[name] = value;
@@ -272,14 +270,12 @@ function write(
   if (model === "kpb") set("kane_gap_ev", reading.kaneGapEv);
 
   return values;
-}
+};
 
 /** Explicit DPB orders a valence band before a conduction band: the order the bands take there. */
-function ordered(
-  model: string,
-  count: number,
-): (bands: BandValues[]) => number[] {
-  return (bands) => {
+const ordered =
+  (model: string, count: number): ((bands: BandValues[]) => number[]) =>
+  (bands) => {
     const order = Array.from({ length: count }, (_, at) => at);
 
     if (model !== "dpb") return order;
@@ -287,13 +283,12 @@ function ordered(
 
     return first?.type === "cb" && second?.type === "vb" ? [1, 0] : order;
   };
-}
 
-function finish(
+const finish = (
   reading: Reading,
   formerNumbers: readonly number[],
   scattering: string | null,
-): BandEdit {
+): BandEdit => {
   const model = modelOfBands(reading.bands);
   const order = ordered(model, reading.bands.length)(reading.bands);
   const reference = order[0] ?? 0;
@@ -312,15 +307,15 @@ function finish(
     newReference: formerReference === 1 ? null : formerReference,
     fresh: [],
   };
-}
+};
 
-export function removeBand(
+export const removeBand = (
   model: string,
   bands: readonly Band[],
   values: Readonly<Record<string, number>>,
   scattering: string | null,
   index: number,
-): BandEdit | null {
+): BandEdit | null => {
   if (bands.length <= 1 || index < 0 || index >= bands.length) return null;
   const reading = read(model, bands, values, scattering);
   const kept = reading.bands.filter((_, at) => at !== index);
@@ -330,14 +325,14 @@ export function removeBand(
 
   // Without the Kane band there is no Kane gap to keep.
   return finish({ ...reading, bands: kept }, formerNumbers, scattering);
-}
+};
 
-export function addBand(
+export const addBand = (
   model: string,
   bands: readonly Band[],
   values: Readonly<Record<string, number>>,
   scattering: string | null,
-): BandEdit | null {
+): BandEdit | null => {
   if (bands.length >= MAX_BANDS || bands.length === 0) return null;
   const reading = read(model, bands, values, scattering);
   const last = bands[bands.length - 1];
@@ -371,4 +366,4 @@ export function addBand(
     ...edit,
     fresh: bandNames(edit.model, edit.bands.length - 1, scattering),
   };
-}
+};

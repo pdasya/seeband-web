@@ -15,11 +15,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function Catalog() {
+const Catalog = () => {
   const { data } = useModels();
 
   return <output>{data?.models[0]?.name}</output>;
-}
+};
 
 test("new sessions request Fermi metadata and restored density sessions request historical metadata", async () => {
   const requests: string[] = [];
@@ -99,7 +99,7 @@ test("a selection of three bands waits for their list, so it never meets one wit
     }),
   );
   act(() => useSessionStore.getState().setSelection({ model: "tpb" }));
-  function Names() {
+  const Names = () => {
     const { data, isPending } = useModels();
 
     return (
@@ -107,7 +107,7 @@ test("a selection of three bands waits for their list, so it never meets one wit
         {isPending ? "pending" : data?.models.map(({ id }) => id).join(",")}
       </output>
     );
-  }
+  };
   const client = createQueryClient();
   render(
     <QueryClientProvider client={client}>

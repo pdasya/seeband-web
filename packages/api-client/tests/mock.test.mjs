@@ -13,19 +13,18 @@ const POST_CONTRACT = fileURLToPath(
 );
 const JSON_HEADERS = { "content-type": "application/json" };
 
-function freePort() {
-  return new Promise((resolve) => {
+const freePort = () =>
+  new Promise((resolve) => {
     const probe = createServer();
     probe.listen(0, "127.0.0.1", () => {
       const { port } = probe.address();
       probe.close(() => resolve(port));
     });
   });
-}
 
 const running = new Set();
 
-function spawnMock({ contract, env = {} } = {}) {
+const spawnMock = ({ contract, env = {} } = {}) => {
   const mock = spawn(
     process.execPath,
     [MOCK, ...(contract ? [contract] : [])],
@@ -40,9 +39,9 @@ function spawnMock({ contract, env = {} } = {}) {
   mock.on("exit", () => running.delete(mock));
 
   return mock;
-}
+};
 
-async function startMock({ contract, env = {} } = {}) {
+const startMock = async ({ contract, env = {} } = {}) => {
   const port = await freePort();
   const mock = spawnMock({
     contract,
@@ -59,9 +58,9 @@ async function startMock({ contract, env = {} } = {}) {
     }
   }
   throw new Error(`The mock stopped: ${mock.stderrText}`);
-}
+};
 
-function isRunning(pid) {
+const isRunning = (pid) => {
   try {
     process.kill(pid, 0);
 
@@ -69,23 +68,22 @@ function isRunning(pid) {
   } catch {
     return false;
   }
-}
+};
 
-function prismPid(mock) {
-  return Number(
+const prismPid = (mock) =>
+  Number(
     execFileSync("pgrep", ["-P", String(mock.pid)], {
       encoding: "utf8",
     }).trim(),
   );
-}
 
-async function waitUntilStopped(pid) {
+const waitUntilStopped = async (pid) => {
   for (let attempt = 0; attempt < 200 && isRunning(pid); attempt += 1) {
     await sleep(50);
   }
 
   return !isRunning(pid);
-}
+};
 
 after(() => {
   for (const mock of running) {
@@ -230,7 +228,7 @@ describe("the mock of the real contract", async () => {
     accept: "text/event-stream, application/json",
   };
 
-  async function fitEvents(prefer) {
+  const fitEvents = async (prefer) => {
     const response = await fetch(`${url}/api/fit`, {
       method: "POST",
       headers: { ...STREAM_HEADERS, ...(prefer ? { prefer } : {}) },
@@ -243,7 +241,7 @@ describe("the mock of the real contract", async () => {
       .split("\n\n")
       .filter(Boolean)
       .map((event) => JSON.parse(event.replace(/^data: /, "")));
-  }
+  };
 
   test("serves the events of a single-pass fit by default", async () => {
     const events = await fitEvents();

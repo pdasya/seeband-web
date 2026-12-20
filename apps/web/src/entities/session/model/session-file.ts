@@ -93,7 +93,7 @@ export type SessionFileProblem =
   | "invalid"
   | "checksum";
 
-export function canonical(value: unknown): string {
+export const canonical = (value: unknown): string => {
   if (Array.isArray(value)) {
     return `[${value.map(canonical).join(",")}]`;
   }
@@ -108,14 +108,13 @@ export function canonical(value: unknown): string {
   }
 
   return JSON.stringify(value);
-}
+};
 
-export function checksum(content: SessionContent): Promise<string> {
-  return sha256Hex(new TextEncoder().encode(canonical(content)));
-}
+export const checksum = (content: SessionContent): Promise<string> =>
+  sha256Hex(new TextEncoder().encode(canonical(content)));
 
-function savedSingleFile(file: SingleFile | null): SavedSingleFile | null {
-  return file === null
+const savedSingleFile = (file: SingleFile | null): SavedSingleFile | null =>
+  file === null
     ? null
     : {
         name: file.name,
@@ -123,24 +122,23 @@ function savedSingleFile(file: SingleFile | null): SavedSingleFile | null {
         mapping: file.mapping,
         table: file.table,
       };
-}
 
-export async function sessionFile(
+export const sessionFile = async (
   state: SessionState,
   versions: { appVersion: string; apiVersion: string | null; saved: string },
   fitRequestOf: (state: SessionState) => FitRequest | null,
-): Promise<SessionFile> {
+): Promise<SessionFile> => {
   const file = uncheckedSessionFile(state, versions, fitRequestOf);
 
   return { ...file, checksum: await checksum(file.content) };
-}
+};
 
 /** Without the async checksum, as a page about to go must write the tab's copy at once. */
-export function uncheckedSessionFile(
+export const uncheckedSessionFile = (
   state: SessionState,
   versions: { appVersion: string; apiVersion: string | null; saved: string },
   fitRequestOf: (state: SessionState) => FitRequest | null,
-): SessionFile {
+): SessionFile => {
   const done = state.fit.status === "done" ? state.fit.result : null;
   const kept =
     done !== null && state.restored?.result === done
@@ -214,7 +212,7 @@ export function uncheckedSessionFile(
     checksum: "",
     content,
   };
-}
+};
 
 // The checks below follow the types the app reads, so that nothing in a file it accepts can make
 // a screen fail later. Numbers must be finite: JSON can spell 1e999, which reads as Infinity.
@@ -489,11 +487,11 @@ const isSessionFile = shape({
   content: isContent,
 });
 
-export async function readSessionFile(
+export const readSessionFile = async (
   text: string,
   // The tab's own copy has no checksum: the app wrote it, and checks every field as for a file.
   { verifyChecksum = true }: { verifyChecksum?: boolean } = {},
-): Promise<{ session: SessionFile } | { problem: SessionFileProblem }> {
+): Promise<{ session: SessionFile } | { problem: SessionFileProblem }> => {
   if (text.length > MAX_SESSION_BYTES) {
     return { problem: "too_large" };
   }
@@ -563,10 +561,10 @@ export async function readSessionFile(
   }
 
   return { session };
-}
+};
 
 /** Only version 3 holds a band composition, with valid valley counts and a fit of those bands. */
-function threeBandsAgree(session: SessionFile): boolean {
+const threeBandsAgree = (session: SessionFile): boolean => {
   const { selection, fit } = session.content;
   // Older files name the method with the selection.
   const { algorithm } = selection as { algorithm?: string };
@@ -608,16 +606,13 @@ function threeBandsAgree(session: SessionFile): boolean {
         request.parameterization === "band_composition_v1" &&
         JSON.stringify(request.bands) === JSON.stringify(selection.bands)))
   );
-}
+};
 
 /** Three bands were fit by joint least squares before the shared engine replaced it. */
-function isThreeBandAlgorithm(algorithm: string | null | undefined): boolean {
-  return (
-    algorithm === "joint-least-squares-v1" || algorithm === "fit-engine-v1"
-  );
-}
+const isThreeBandAlgorithm = (algorithm: string | null | undefined): boolean =>
+  algorithm === "joint-least-squares-v1" || algorithm === "fit-engine-v1";
 
-export function restoredSession(content: SessionContent): RestoredSession {
+export const restoredSession = (content: SessionContent): RestoredSession => {
   const compatible = historicalIonizedControls(content);
   // A fit by the removed legacy method, or by a server too old to name its method, cannot be
   // run again, so the session opens with its values and without that result. Three bands are
@@ -650,33 +645,33 @@ export function restoredSession(content: SessionContent): RestoredSession {
       interpolation: { ...run.interpolation, loading: false },
     })),
   };
-}
+};
 
-export function currentSelection(selection: Selection): Selection {
+export const currentSelection = (selection: Selection): Selection => {
   const current: Selection & { algorithm?: string } = { ...selection };
   delete current.algorithm;
 
   return current;
-}
+};
 
-export function historicalIonizedControls(
+export const historicalIonizedControls = (
   content: SessionContent,
   explicitDpb = content.selection.parameterization !== undefined,
-) {
+) => {
   const controls = historicalBandWeights(content, explicitDpb);
 
   return {
     ...controls,
     parameters: historicalSOnlyWeights(content, controls.parameters),
   };
-}
+};
 
 // Before S-only took B, G, C and D as inputs it used 1, 1, 0 and 0 (B as given for ionized), so
 // an older file opens with those values and its S-only curves stay as they were.
-function historicalSOnlyWeights(
+const historicalSOnlyWeights = (
   content: SessionContent,
   parameters: SessionContent["parameters"],
-): SessionContent["parameters"] {
+): SessionContent["parameters"] => {
   const saved = parameters.dpb_s;
 
   if (content.sOnlyWeightInputs === true || saved === undefined)
@@ -695,9 +690,12 @@ function historicalSOnlyWeights(
   return Object.keys(reset).length === 0
     ? parameters
     : { ...parameters, dpb_s: { ...saved, ...reset } };
-}
+};
 
-function historicalBandWeights(content: SessionContent, explicitDpb: boolean) {
+const historicalBandWeights = (
+  content: SessionContent,
+  explicitDpb: boolean,
+) => {
   const scattering =
     content.selection.model === "dpb"
       ? content.selection.scattering
@@ -733,4 +731,4 @@ function historicalBandWeights(content: SessionContent, explicitDpb: boolean) {
   }
 
   return { parameters, customBounds };
-}
+};

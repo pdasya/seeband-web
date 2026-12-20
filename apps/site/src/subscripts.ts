@@ -10,12 +10,10 @@ const ESCAPES: Record<string, string> = {
   '"': "&quot;",
 };
 
-export function subscripts(text: string): string {
-  return text
+export const subscripts = (text: string): string =>
+  text
     .replace(/[&<>"]/g, (character) => ESCAPES[character] ?? character)
     .replace(SUBSCRIPT, "$1$2<sub>$3</sub>");
-}
 
-export function plainSubscripts(text: string): string {
-  return text.replace(SUBSCRIPT, "$1$2$3");
-}
+export const plainSubscripts = (text: string): string =>
+  text.replace(SUBSCRIPT, "$1$2$3");

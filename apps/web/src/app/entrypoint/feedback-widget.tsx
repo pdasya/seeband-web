@@ -16,7 +16,7 @@ export const MOUNT_ID = "sb-feedback";
  * A browser takes Tailwind's `@property` rules only from the document, not a shadow root; without
  * them borders vanish. The site does not use `--tw-…`.
  */
-function registerProperties(css: string) {
+const registerProperties = (css: string) => {
   const rules = css.match(/@property\s+[\w-]+\s*\{[^}]*\}/g) ?? [];
 
   if (rules.length > 0) {
@@ -25,9 +25,9 @@ function registerProperties(css: string) {
     style.textContent = rules.join("\n");
     document.head.append(style);
   }
-}
+};
 
-function mount(host: HTMLElement) {
+const mount = (host: HTMLElement) => {
   registerProperties(styles);
   const shadow = host.attachShadow({ mode: "open" });
   const style = document.createElement("style");
@@ -48,7 +48,7 @@ function mount(host: HTMLElement) {
       </QueryClientProvider>
     </StrictMode>,
   );
-}
+};
 
 feedbackRecorder.install(window);
 const host = document.getElementById(MOUNT_ID);

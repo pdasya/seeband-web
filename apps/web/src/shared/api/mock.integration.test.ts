@@ -17,8 +17,8 @@ let mock: ChildProcess;
 let baseUrl: string;
 let mockErrors = "";
 
-function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
+const freePort = (): Promise<number> =>
+  new Promise((resolve, reject) => {
     const server = createServer();
     server.once("error", reject);
     server.listen(0, "127.0.0.1", () => {
@@ -30,10 +30,9 @@ function freePort(): Promise<number> {
       });
     });
   });
-}
 
-function client(prefer?: string): ApiClient {
-  return new ApiClient({
+const client = (prefer?: string): ApiClient =>
+  new ApiClient({
     baseUrl,
     fetch: (input, init) =>
       fetch(input, {
@@ -44,7 +43,6 @@ function client(prefer?: string): ApiClient {
         },
       }),
   });
-}
 
 beforeAll(async () => {
   const port = await freePort();
@@ -92,14 +90,14 @@ const CALC: CalcRequest = {
   max_temperature_k: 500,
 };
 
-async function events(prefer?: string): Promise<FitEvent[]> {
+const events = async (prefer?: string): Promise<FitEvent[]> => {
   const found: FitEvent[] = [];
   for await (const event of streamFit(client(prefer), FIT)) {
     found.push(event);
   }
 
   return found;
-}
+};
 
 describe("against the mock", () => {
   test("each route gives its answer", async () => {

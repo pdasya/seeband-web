@@ -3,11 +3,11 @@ import { expect, type Page, test } from "@playwright/test";
 import { bands } from "./support/bands";
 import { serveModels } from "./support/models";
 
-async function open(page: Page) {
+const open = async (page: Page) => {
   await serveModels(page);
   await page.goto("/fit");
   await expect(page.getByRole("slider", { name: "EF" })).toBeVisible();
-}
+};
 
 const field = (page: Page, name: string) =>
   page.getByRole("textbox", { name, exact: true });
@@ -16,19 +16,19 @@ const slider = (page: Page, name: string) =>
 const choose = (page: Page, name: string) =>
   page.getByRole("radio", { name, exact: true }).click();
 
-async function chooseScattering(page: Page, name: RegExp) {
+const chooseScattering = async (page: Page, name: RegExp) => {
   await page.getByRole("combobox", { name: "Scattering" }).click();
   await page.getByRole("option", { name }).click();
-}
+};
 
-async function moveAway(page: Page) {
+const moveAway = async (page: Page) => {
   await page.getByRole("link", { name: "Results", exact: true }).click();
   await page.getByRole("link", { name: "Model fit" }).click();
-}
+};
 
 /** What the session holds for a mode, in core units. */
-function stored(page: Page, fitMode: string) {
-  return page.evaluate(async (id) => {
+const stored = (page: Page, fitMode: string) =>
+  page.evaluate(async (id) => {
     const path = "/src/entities/session/model/store.ts";
     const { useSessionStore } = (await import(/* @vite-ignore */ path)) as {
       useSessionStore: {
@@ -38,7 +38,6 @@ function stored(page: Page, fitMode: string) {
 
     return useSessionStore.getState().parameters[id];
   }, fitMode);
-}
 
 test("starts with the mode's parameters, defaults and ranges", async ({
   page,

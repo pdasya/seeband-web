@@ -49,25 +49,21 @@ const ABOUT_THE_FILE: ReadonlySet<Issue["code"]> = new Set([
   "preamble_skipped",
 ]);
 
-export function errorsAChoiceCanMend(errors: readonly Issue[]): boolean {
-  return errors.every(({ code }) => MENDED_BY_A_CHOICE.has(code));
-}
+export const errorsAChoiceCanMend = (errors: readonly Issue[]): boolean =>
+  errors.every(({ code }) => MENDED_BY_A_CHOICE.has(code));
 
-export function fileWarnings(warnings: readonly Issue[]): Issue[] {
-  return warnings.filter(({ code }) => ABOUT_THE_FILE.has(code));
-}
+export const fileWarnings = (warnings: readonly Issue[]): Issue[] =>
+  warnings.filter(({ code }) => ABOUT_THE_FILE.has(code));
 
-export function errorsAreAboutTheMapping(errors: readonly Issue[]): boolean {
-  return errors.every(({ code }) => ABOUT_THE_MAPPING.has(code));
-}
+export const errorsAreAboutTheMapping = (errors: readonly Issue[]): boolean =>
+  errors.every(({ code }) => ABOUT_THE_MAPPING.has(code));
 
-export function explainingWarnings(warnings: readonly Issue[]): Issue[] {
-  return warnings.filter(
+export const explainingWarnings = (warnings: readonly Issue[]): Issue[] =>
+  warnings.filter(
     ({ code }) => !ONLY_INFORMATION.has(code) && !QUANTITY_MISSING.has(code),
   );
-}
 
-export function issueMessage(issue: Issue): string {
+export const issueMessage = (issue: Issue): string => {
   const { data } = MEASUREMENT_STRINGS;
   const text = data.issues[issue.code];
 
@@ -84,15 +80,15 @@ export function issueMessage(issue: Issue): string {
   }
 
   return text;
-}
+};
 
 const MAX_SHOWN_ERRORS = 3;
 
 /** Errors if any; else the missing quantity and what may explain it, as other warnings distract. */
-export function noDataMessages(
+export const noDataMessages = (
   errors: readonly Issue[],
   warnings: readonly Issue[],
-): string[] {
+): string[] => {
   const { data } = MEASUREMENT_STRINGS;
 
   if (errors.length > 0) {
@@ -104,10 +100,10 @@ export function noDataMessages(
   const reasons = explainingWarnings(warnings);
 
   return [data.quantityNotFound, ...reasons.map(issueMessage)];
-}
+};
 
 /** It never shows an error's own text. */
-export function failureMessage(error: unknown): string {
+export const failureMessage = (error: unknown): string => {
   const { data } = MEASUREMENT_STRINGS;
 
   if (error instanceof FileReadError) {
@@ -139,4 +135,4 @@ export function failureMessage(error: unknown): string {
       // This is the server's or a proxy's trouble, such as a 502, and the file may be fine.
       return error.status >= 500 ? data.serverUnavailable : data.parseFailed;
   }
-}
+};

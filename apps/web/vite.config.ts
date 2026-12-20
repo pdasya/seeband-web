@@ -55,7 +55,7 @@ const SHORT = 12;
  * repository would otherwise name that one's commit. Read when the config loads, so the dev
  * server's -dirty is that of its start.
  */
-function commit(): string | null {
+const commit = (): string | null => {
   const chosen = process.env.SEEBAND_COMMIT?.trim();
 
   if (chosen) {
@@ -81,7 +81,7 @@ function commit(): string | null {
   } catch {
     return null;
   }
-}
+};
 
 /**
  * The feedback panel for the public site's pages, at a fixed address they can load:
@@ -92,31 +92,29 @@ function commit(): string | null {
 const WIDGET_PATH = "/feedback/widget.js";
 const WIDGET_ENTRY = "src/app/entrypoint/feedback-widget.tsx";
 
-function feedbackWidget(): Plugin {
-  return {
-    name: "seeband-feedback-widget",
-    configureServer(server) {
-      server.middlewares.use((request, response, next) => {
-        if (request.url?.split("?")[0] !== WIDGET_PATH) {
-          next();
+const feedbackWidget = (): Plugin => ({
+  name: "seeband-feedback-widget",
+  configureServer: (server) => {
+    server.middlewares.use((request, response, next) => {
+      if (request.url?.split("?")[0] !== WIDGET_PATH) {
+        next();
 
-          return;
-        }
-        response.setHeader("Content-Type", "text/javascript");
-        response.end(
-          [
-            'import RefreshRuntime from "/@react-refresh";',
-            "RefreshRuntime.injectIntoGlobalHook(window);",
-            "window.$RefreshReg$ = () => {};",
-            "window.$RefreshSig$ = () => (type) => type;",
-            "window.__vite_plugin_react_preamble_installed__ = true;",
-            `await import("/${WIDGET_ENTRY}");`,
-          ].join("\n"),
-        );
-      });
-    },
-  };
-}
+        return;
+      }
+      response.setHeader("Content-Type", "text/javascript");
+      response.end(
+        [
+          'import RefreshRuntime from "/@react-refresh";',
+          "RefreshRuntime.injectIntoGlobalHook(window);",
+          "window.$RefreshReg$ = () => {};",
+          "window.$RefreshSig$ = () => (type) => type;",
+          "window.__vite_plugin_react_preamble_installed__ = true;",
+          `await import("/${WIDGET_ENTRY}");`,
+        ].join("\n"),
+      );
+    });
+  },
+});
 
 export default defineConfig({
   define: {

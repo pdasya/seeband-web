@@ -16,24 +16,22 @@ import type {
 
 import { type FitData, fitData, type SessionState } from "../model/store";
 
-function pointsInRange(
+const pointsInRange = (
   data: FitData,
   minK: number,
   maxK: number,
-): { temperature: number; value: number }[] {
-  return data.temperature_k.flatMap((temperature, index) => {
+): { temperature: number; value: number }[] =>
+  data.temperature_k.flatMap((temperature, index) => {
     const value = data.values[index];
 
     return temperature >= minK && temperature <= maxK && value !== undefined
       ? [{ temperature, value }]
       : [];
   });
-}
 
 // The RMSE of every quantity is a percent of the data, which the API refuses at 0.
-function usablePoints(data: FitData, minK: number, maxK: number) {
-  return pointsInRange(data, minK, maxK).filter(({ value }) => value !== 0);
-}
+const usablePoints = (data: FitData, minK: number, maxK: number) =>
+  pointsInRange(data, minK, maxK).filter(({ value }) => value !== 0);
 
 type RequestState = Pick<
   SessionState,
@@ -49,10 +47,10 @@ export interface CurveSpan {
   wide?: boolean;
 }
 
-function lastMeasuredK(
+const lastMeasuredK = (
   state: RequestState,
   quantities: readonly Quantity[],
-): number | null {
+): number | null => {
   let last: number | null = null;
   for (const quantity of quantities) {
     for (const temperatureK of state.data[quantity]?.measurement
@@ -67,16 +65,16 @@ function lastMeasuredK(
   }
 
   return last;
-}
+};
 
-function curveGrid(
+const curveGrid = (
   state: RequestState,
   quantities: readonly Quantity[],
   defaultPoints: number,
   minK: number,
   maxK: number,
   span: CurveSpan,
-): Pick<CalcRequest, "min_temperature_k" | "max_temperature_k" | "points"> {
+): Pick<CalcRequest, "min_temperature_k" | "max_temperature_k" | "points"> => {
   const lastK = span.wide === true ? lastMeasuredK(state, quantities) : null;
 
   if (lastK === null || minK >= maxK) {
@@ -93,13 +91,13 @@ function curveGrid(
   );
 
   return { min_temperature_k: fromK, max_temperature_k: toK, points };
-}
+};
 
-export function calcRequest(
+export const calcRequest = (
   state: RequestState,
   models: readonly ModelDescription[] | undefined,
   span: CurveSpan = {},
-): CalcRequest | null {
+): CalcRequest | null => {
   const { selection } = state;
   const model = models?.find(({ id }) => id === selection.model);
   const mode = fitModeOf(model, selection.fitMode);
@@ -151,23 +149,22 @@ export function calcRequest(
     extrapolated,
     measurements,
   };
-}
+};
 
 /** Another scope's answer must not pass for this curve; one of the same scope only lags behind. */
-export function requestScope(request: CalcRequest): string {
-  return JSON.stringify([
+export const requestScope = (request: CalcRequest): string =>
+  JSON.stringify([
     request.model,
     request.fit_mode,
     request.scattering,
     request.kind ?? "measured",
     ...Object.values(explicitDpbInputsFromRequest(request)),
   ]);
-}
 
-export function bandDiagramRequest(
+export const bandDiagramRequest = (
   state: RequestState,
   models: readonly ModelDescription[] | undefined,
-): BandDiagramRequest | null {
+): BandDiagramRequest | null => {
   const { selection } = state;
   const model = models?.find(({ id }) => id === selection.model);
   const mode = fitModeOf(model, selection.fitMode);
@@ -185,15 +182,14 @@ export function bandDiagramRequest(
         parameters: parameterValues(mode, state.parameters[mode.id], selection),
         ...twoBandDegeneracy(selection),
       };
-}
+};
 
-export function bandDiagramScope(request: BandDiagramRequest): string {
-  return JSON.stringify([
+export const bandDiagramScope = (request: BandDiagramRequest): string =>
+  JSON.stringify([
     request.model,
     request.fit_mode,
     ...Object.values(explicitDpbInputsFromRequest(request)),
   ]);
-}
 
 const CALC_ONLY = [
   "min_temperature_k",
@@ -206,11 +202,11 @@ const CALC_ONLY = [
 type CalcOnlyKey = (typeof CALC_ONLY)[number];
 const CALC_ONLY_KEYS: ReadonlySet<string> = new Set(CALC_ONLY);
 
-export function dopingSweepRequest(
+export const dopingSweepRequest = (
   state: RequestState,
   models: readonly ModelDescription[] | undefined,
   temperatureK: number,
-): DopingSweepRequest | null {
+): DopingSweepRequest | null => {
   const request = calcRequest(state, models);
 
   if (request === null) return null;
@@ -231,10 +227,10 @@ export function dopingSweepRequest(
   ) as Omit<typeof request, CalcOnlyKey>;
 
   return { ...model, temperature_k: temperatureK, measurements };
-}
+};
 
-export function dopingSweepScope(request: DopingSweepRequest): string {
-  return JSON.stringify([
+export const dopingSweepScope = (request: DopingSweepRequest): string =>
+  JSON.stringify([
     request.model,
     request.fit_mode,
     request.scattering,
@@ -242,14 +238,13 @@ export function dopingSweepScope(request: DopingSweepRequest): string {
     request.temperature_k,
     ...Object.values(explicitDpbInputsFromRequest(request)),
   ]);
-}
 
-export function derivedRequest(
+export const derivedRequest = (
   state: RequestState,
   models: readonly ModelDescription[] | undefined,
   kind: NonNullable<CalcRequest["kind"]>,
   span: CurveSpan = {},
-): CalcRequest | null {
+): CalcRequest | null => {
   const request = calcRequest(state, models, span);
 
   return (
@@ -260,7 +255,7 @@ export function derivedRequest(
       extrapolated: false,
     }
   );
-}
+};
 
 export interface RmseGaps {
   hasData: boolean;
@@ -269,10 +264,10 @@ export interface RmseGaps {
   zerosLeftOut: Quantity[];
 }
 
-export function rmseGaps(
+export const rmseGaps = (
   state: RequestState,
   models: readonly ModelDescription[] | undefined,
-): RmseGaps {
+): RmseGaps => {
   const gaps: RmseGaps = {
     hasData: false,
     noPointsInRange: [],
@@ -311,11 +306,11 @@ export function rmseGaps(
   }
 
   return gaps;
-}
+};
 
-function explicitDpbInputsFromRequest(
+const explicitDpbInputsFromRequest = (
   request: CalcRequest | BandDiagramRequest | DopingSweepRequest,
-) {
+) => {
   if (request.parameterization === "explicit_fermi_v1")
     return {
       parameterization: request.parameterization,
@@ -342,4 +337,4 @@ function explicitDpbInputsFromRequest(
     band_1_degeneracy: request.band_1_degeneracy,
     band_2_degeneracy: request.band_2_degeneracy,
   };
-}
+};

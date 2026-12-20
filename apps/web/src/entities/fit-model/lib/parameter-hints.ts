@@ -12,12 +12,12 @@ const CONDUCTIVITY_SCALES = new Set(["A", "F"]);
  * Most specific first: model, bulk law, then name; else meaning and unit, so a new one needs no
  * change.
  */
-export function parameterHint(
+export const parameterHint = (
   parameter: ParameterDescription,
   model: string | undefined,
   law: string | null,
   offered: readonly string[],
-): string {
+): string => {
   const { name } = parameter;
   const bulk = law === null ? null : bulkLaw(law, offered);
   const short =
@@ -32,14 +32,14 @@ export function parameterHint(
   return CONDUCTIVITY_SCALES.has(name) && hasGrainBoundaries(law, offered)
     ? `${short}${text.hints.bulk}`
     : short;
-}
+};
 
-function meaningHint({
+const meaningHint = ({
   meaning,
   display_unit: unit,
-}: ParameterDescription): string {
+}: ParameterDescription): string => {
   const known: Record<string, string> = text.units;
   const shown = known[unit] ?? unit;
 
   return shown === "" ? meaning : `${meaning}, ${shown}`;
-}
+};

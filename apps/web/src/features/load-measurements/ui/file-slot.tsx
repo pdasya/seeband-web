@@ -38,20 +38,24 @@ const TEMPERATURE_FORMAT = new Intl.NumberFormat("en", {
   useGrouping: false,
 });
 
-function Symbol({ children, filled }: { children: string; filled: boolean }) {
-  return (
-    <div
-      className={cn(
-        "flex size-7 flex-none items-center justify-center rounded-md font-mono text-xs font-medium",
-        filled ? "bg-muted" : "border bg-background",
-      )}
-    >
-      <Subscripted text={children} />
-    </div>
-  );
-}
+const Symbol = ({
+  children,
+  filled,
+}: {
+  children: string;
+  filled: boolean;
+}) => (
+  <div
+    className={cn(
+      "flex size-7 flex-none items-center justify-center rounded-md font-mono text-xs font-medium",
+      filled ? "bg-muted" : "border bg-background",
+    )}
+  >
+    <Subscripted text={children} />
+  </div>
+);
 
-function fileSummary(quantity: Quantity, entry: SessionData): string {
+const fileSummary = (quantity: Quantity, entry: SessionData): string => {
   const { data } = MEASUREMENT_STRINGS;
   const { measurement } = entry;
   const loaded = loadedAs(quantity, entry);
@@ -66,16 +70,16 @@ function fileSummary(quantity: Quantity, entry: SessionData): string {
   const read = loaded === quantity ? unit : `${unit} · ${data.readAsInverse}`;
 
   return `${String(measurement.points)} ${data.points} · ${low}–${high} K · ${read}`;
-}
+};
 
 /** In the slot's foot, so the tops of the three slots stay level. */
-function ReadAs({
+const ReadAs = ({
   value,
   onChange,
 }: {
   value: LoadedQuantity;
   onChange: (value: LoadedQuantity) => void;
-}) {
+}) => {
   const { data: text } = MEASUREMENT_STRINGS;
 
   return (
@@ -102,27 +106,21 @@ function ReadAs({
       ))}
     </ToggleGroup>
   );
-}
+};
 
-function cardRoles(quantity: Quantity, entry: SessionData) {
-  return ["temperature", loadedAs(quantity, entry)] as const;
-}
+const cardRoles = (quantity: Quantity, entry: SessionData) =>
+  ["temperature", loadedAs(quantity, entry)] as const;
 
-function FileName({ children }: { children: string }) {
-  return (
-    <div className="truncate font-mono text-xs font-medium" title={children}>
-      {children}
-    </div>
-  );
-}
+const FileName = ({ children }: { children: string }) => (
+  <div className="truncate font-mono text-xs font-medium" title={children}>
+    {children}
+  </div>
+);
 
-function dataName({ source }: SessionData): string {
-  return source.kind === "file"
-    ? source.name
-    : MEASUREMENT_STRINGS.data.demoSource;
-}
+const dataName = ({ source }: SessionData): string =>
+  source.kind === "file" ? source.name : MEASUREMENT_STRINGS.data.demoSource;
 
-export function FileSlot({ quantity }: { quantity: Quantity }) {
+export const FileSlot = ({ quantity }: { quantity: Quantity }) => {
   const { data: text } = MEASUREMENT_STRINGS;
   const data = useSessionStore((state) => state.data[quantity]);
   const confirmUnit = useSessionStore((state) => state.confirmUnit);
@@ -546,4 +544,4 @@ export function FileSlot({ quantity }: { quantity: Quantity }) {
       )}
     </div>
   );
-}
+};

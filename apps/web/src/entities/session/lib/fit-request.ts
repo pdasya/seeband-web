@@ -50,32 +50,31 @@ export type FitBlocker =
 type InputBlocker = Exclude<FitBlocker, { reason: "start_outside_bounds" }>;
 
 /** Legacy DPB (m_eff, band gap) stays on the verified method, which the engine refuses. */
-export function fitAlgorithm(
+export const fitAlgorithm = (
   selection: Pick<Selection, "model" | "parameterization">,
-): "fit-engine-v1" | "verified-sequential-v2" {
-  return isComposition(selection) ||
-    selection.model === "spb" ||
-    selection.model === "skb" ||
-    isExplicitDpb(selection)
+): "fit-engine-v1" | "verified-sequential-v2" =>
+  isComposition(selection) ||
+  selection.model === "spb" ||
+  selection.model === "skb" ||
+  isExplicitDpb(selection)
     ? "fit-engine-v1"
     : "verified-sequential-v2";
-}
 
 /** The shared engine refines several starts and has no iteration count or limit. */
-export function countsIterations(
+export const countsIterations = (
   fit: FitState,
   selection: Pick<Selection, "model" | "parameterization">,
-): boolean {
+): boolean => {
   const algorithm =
     fit.status === "done" ? fit.result.algorithm : fitAlgorithm(selection);
 
   return algorithm !== "fit-engine-v1";
-}
+};
 
-export function fitRequest(
+export const fitRequest = (
   state: FitInputs,
   models: readonly ModelDescription[] | undefined,
-): { request: FitRequest } | { blocked: InputBlocker } {
+): { request: FitRequest } | { blocked: InputBlocker } => {
   const { selection } = state;
   const model = models?.find(({ id }) => id === selection.model);
   const mode = fitModeOf(model, selection.fitMode);
@@ -213,43 +212,39 @@ export function fitRequest(
         : {}),
     },
   };
-}
+};
 
 /**
  * Explicit DPB chooses band 2, TPB bands 2 and 3 one at a time, and KPB the band beside the one of
  * the majority carrier type, on grids of offsets and mass ratios, by the χ² of S (and R_H); every
  * other model takes its band parameters from S alone.
  */
-export function bandParametersFrom(
+export const bandParametersFrom = (
   selection: Pick<Selection, "model" | "parameterization">,
-): "nested" | "seebeck" {
-  return (selection.model === "dpb" &&
+): "nested" | "seebeck" =>
+  (selection.model === "dpb" &&
     selection.parameterization === "explicit_fermi_v1") ||
-    selection.model === THREE_BAND_MODEL ||
-    selection.model === KANE_PARABOLIC_MODEL
+  selection.model === THREE_BAND_MODEL ||
+  selection.model === KANE_PARABOLIC_MODEL
     ? "nested"
     : "seebeck";
-}
 
 /** As desktop SeeBand: engine fits of S with ρ (and R_H) take band parameters from S alone. */
-export function bandsFromSeebeck(
+export const bandsFromSeebeck = (
   selection: Pick<Selection, "model" | "parameterization">,
   modeId: string,
-): boolean {
-  return (
-    fitAlgorithm(selection) === "fit-engine-v1" && /_s_rho(_rh)?$/.test(modeId)
-  );
-}
+): boolean =>
+  fitAlgorithm(selection) === "fit-engine-v1" && /_s_rho(_rh)?$/.test(modeId);
 
 /**
  * Separate from the request, as a fit moves values: with N2/N1 ≠ 1 they can read past the bounds
  * (D12), which must not look like a change of what is fitted. A start outside the description's
  * bounds is the API's to report, except with explicit bands.
  */
-export function startsOutsideBounds(
+export const startsOutsideBounds = (
   request: FitRequest,
   custom: Readonly<Record<string, FitBounds>> = {},
-): string[] {
+): string[] => {
   const explicit = request.band_configuration != null;
 
   return Object.entries(request.bounds ?? {}).flatMap(
@@ -263,21 +258,20 @@ export function startsOutsideBounds(
         : [];
     },
   );
-}
+};
 
 /** Without start values, which the fit itself moves; any other change makes it another fit. */
-export function fitInputsKey(request: FitRequest): string {
-  return JSON.stringify({ ...request, start: undefined });
-}
+export const fitInputsKey = (request: FitRequest): string =>
+  JSON.stringify({ ...request, start: undefined });
 
 /**
  * As an older client meant it: an omitted bound was the description's, and so were N1 = N2 = 1, so
  * that an older session file compares with a request of now.
  */
-export function withAssumptionsSpelledOut(
+export const withAssumptionsSpelledOut = (
   request: FitRequest,
   mode: FitModeDescription,
-): FitRequest {
+): FitRequest => {
   const bounds = { ...request.bounds };
   const held = request.held ?? [];
   for (const parameter of visibleParameters(mode, request.scattering ?? null)) {
@@ -300,4 +294,4 @@ export function withAssumptionsSpelledOut(
   }
 
   return spelled;
-}
+};

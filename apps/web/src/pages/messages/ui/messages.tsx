@@ -6,7 +6,7 @@ import { PageHeading } from "@shared/ui/layout";
 
 import { MESSAGES_STRINGS } from "../config/strings";
 
-export function NotFoundPage() {
+export const NotFoundPage = () => {
   const { notFound } = MESSAGES_STRINGS;
 
   return (
@@ -23,9 +23,9 @@ export function NotFoundPage() {
       />
     </>
   );
-}
+};
 
-function ErrorMessage() {
+const ErrorMessage = () => {
   const { error } = MESSAGES_STRINGS;
 
   return (
@@ -47,18 +47,14 @@ function ErrorMessage() {
       />
     </>
   );
-}
+};
 
 /** Neither view shows details of the error, whose message could quote a user's data. */
-export function PageErrorView() {
-  return <ErrorMessage />;
-}
+export const PageErrorView = () => <ErrorMessage />;
 
 /** Uses nothing of the shell, or it would fail too. */
-export function ShellErrorView() {
-  return (
-    <main className="mx-auto box-border max-w-[var(--layout-max-width)] p-6">
-      <ErrorMessage />
-    </main>
-  );
-}
+export const ShellErrorView = () => (
+  <main className="mx-auto box-border max-w-[var(--layout-max-width)] p-6">
+    <ErrorMessage />
+  </main>
+);

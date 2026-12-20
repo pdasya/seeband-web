@@ -9,7 +9,7 @@ const eligibility = {
   dpb_s_rho_rh: { fermi_energy: ef, A: acoustic },
 };
 
-function migrateHolds(content, eligible) {
+const migrateHolds = (content, eligible) => {
   const votes = new Map();
   const modes = new Set([
     ...Object.keys(content.held),
@@ -38,7 +38,7 @@ function migrateHolds(content, eligible) {
   }
 
   return { holds, conflicts };
-}
+};
 for (const version of [1, 2]) {
   const content = {
     selection: { model: "dpb", scattering: "acPh", fitMode: "dpb_s" },

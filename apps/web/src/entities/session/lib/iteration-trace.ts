@@ -4,41 +4,33 @@ import { formatNumber } from "@shared/lib/numbers";
 
 import type { FitState, IterationPoint } from "../model/store";
 
-export function traceOf(fit: FitState): readonly IterationPoint[] {
-  return fit.status === "running" ||
-    fit.status === "stopped" ||
-    fit.status === "done"
+export const traceOf = (fit: FitState): readonly IterationPoint[] =>
+  fit.status === "running" || fit.status === "stopped" || fit.status === "done"
     ? (fit.trace ?? [])
     : [];
-}
 
-export function shortNumber(value: number, digits = 4): string {
-  return formatNumber(Number(value.toPrecision(digits)));
-}
+export const shortNumber = (value: number, digits = 4): string =>
+  formatNumber(Number(value.toPrecision(digits)));
 
-export function seconds(value: number): string {
-  return formatNumber(Math.round(value * 100) / 100);
-}
+export const seconds = (value: number): string =>
+  formatNumber(Math.round(value * 100) / 100);
 
-function continues(
+const continues = (
   before: IterationPoint | undefined,
   point: IterationPoint,
-): before is IterationPoint {
-  return (
-    before !== undefined &&
-    before.stage === point.stage &&
-    before.start === point.start
-  );
-}
+): before is IterationPoint =>
+  before !== undefined &&
+  before.stage === point.stage &&
+  before.start === point.start;
 
-export function lastDrop(trace: readonly IterationPoint[]): number | null {
+export const lastDrop = (trace: readonly IterationPoint[]): number | null => {
   const last = trace.at(-1);
   const before = trace.at(-2);
 
   return last === undefined || !continues(before, last)
     ? null
     : before.chi2 - last.chi2;
-}
+};
 
 export interface TrendLines {
   /** SVG polyline points of each refinement in turn; a new stage or start breaks the line. */
@@ -46,12 +38,12 @@ export interface TrendLines {
   last: { x: number; y: number };
 }
 
-export function trendLines(
+export const trendLines = (
   trace: readonly IterationPoint[],
   width: number,
   height: number,
   pad = 2,
-): TrendLines | null {
+): TrendLines | null => {
   if (trace.length === 0) {
     return null;
   }
@@ -83,7 +75,7 @@ export function trendLines(
     segments: segments.filter(({ points }) => points.includes(" ")),
     last: { x: x(end), y: y(logs[end] ?? low) },
   };
-}
+};
 
 export interface LogRow {
   iteration: number;
@@ -95,11 +87,11 @@ export interface LogRow {
   begins: "all" | "final" | "result" | "start" | null;
 }
 
-function beginning(
+const beginning = (
   before: IterationPoint | undefined,
   point: IterationPoint,
   same: boolean,
-): LogRow["begins"] {
+): LogRow["begins"] => {
   if (before === undefined || same) return null;
 
   if (before.stage !== point.stage && point.stage !== "quick") {
@@ -107,12 +99,12 @@ function beginning(
   }
 
   return "start";
-}
+};
 
-export function logRows(
+export const logRows = (
   trace: readonly IterationPoint[],
   mode: FitModeDescription | undefined,
-): LogRow[] {
+): LogRow[] => {
   const rows = trace.map((point, i): LogRow => {
     const before = i === 0 ? undefined : trace[i - 1];
     const same = continues(before, point);
@@ -152,4 +144,4 @@ export function logRows(
   });
 
   return rows.reverse();
-}
+};

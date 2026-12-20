@@ -53,33 +53,31 @@ const text = RESULTS_STRINGS.runs;
 const { data: dataText } = SHARED_STRINGS;
 const { model: modelText } = FIT_MODEL_STRINGS;
 
-function scatteringName(id: string | null): string {
+const scatteringName = (id: string | null): string => {
   if (id === null) {
     return text.noScattering;
   }
   const known: Record<string, string> = modelText.scatteringNames;
 
   return known[id] ?? id;
-}
+};
 
 /** Its end time and number, as numbering starts again with a restored session. */
-function runKey(run: FitRun): string {
-  return `${run.finishedAt}#${String(run.number)}`;
-}
+const runKey = (run: FitRun): string =>
+  `${run.finishedAt}#${String(run.number)}`;
 
-function modeOf(run: FitRun, models: readonly ModelDescription[] | undefined) {
-  return fitModeOf(
+const modeOf = (run: FitRun, models: readonly ModelDescription[] | undefined) =>
+  fitModeOf(
     models?.find(({ id }) => id === run.selection.model),
     run.selection.fitMode,
   );
-}
 
-function runName(
+const runName = (
   run: FitRun,
   mode: FitModeDescription | undefined,
   current: FitResult | null,
-): string {
-  return text.runName(
+): string =>
+  text.runName(
     run.number,
     new Date(run.finishedAt).toLocaleTimeString("en-GB"),
     [
@@ -92,12 +90,11 @@ function runName(
       .join(", "),
     run.result === current,
   );
-}
 
-function requestOf(
+const requestOf = (
   run: FitRun | undefined,
   models: readonly ModelDescription[] | undefined,
-): CalcRequest | null {
+): CalcRequest | null => {
   const mode = run === undefined ? undefined : modeOf(run, models);
 
   return run === undefined || mode === undefined
@@ -111,11 +108,11 @@ function requestOf(
         },
         models,
       );
-}
+};
 
 /** Asked once: a run never changes, so neither does its answer. */
-function useRunCurve(request: CalcRequest | null, run: FitRun | undefined) {
-  return useQuery({
+const useRunCurve = (request: CalcRequest | null, run: FitRun | undefined) =>
+  useQuery({
     queryKey: ["run-curve", run === undefined ? null : runKey(run)],
     queryFn: () =>
       request === null ? Promise.resolve(null) : apiClient.postCalc(request),
@@ -123,9 +120,8 @@ function useRunCurve(request: CalcRequest | null, run: FitRun | undefined) {
     staleTime: Number.POSITIVE_INFINITY,
     retry: 1,
   });
-}
 
-function statusText(run: FitRun, mode: FitModeDescription | undefined) {
+const statusText = (run: FitRun, mode: FitModeDescription | undefined) => {
   const badge = fitBadge(
     { status: "done", result: run.result },
     mode?.iterative === true,
@@ -137,25 +133,22 @@ function statusText(run: FitRun, mode: FitModeDescription | undefined) {
   const words = SHARED_STRINGS.status[badge.status];
 
   return badge.detail === undefined ? words : `${words} ${badge.detail}`;
-}
+};
 
-function rangeText(run: FitRun): string {
+const rangeText = (run: FitRun): string => {
   const { minTemperatureK: low, maxTemperatureK: high } = run.selection;
 
   return low === null || high === null
     ? text.none
     : text.rangeValue(formatNumber(low), formatNumber(high));
-}
+};
 
-function samePoints(a: CalcRequest | null, b: CalcRequest | null): boolean {
-  return (
-    a !== null &&
-    b !== null &&
-    JSON.stringify(a.measurements) === JSON.stringify(b.measurements)
-  );
-}
+const samePoints = (a: CalcRequest | null, b: CalcRequest | null): boolean =>
+  a !== null &&
+  b !== null &&
+  JSON.stringify(a.measurements) === JSON.stringify(b.measurements);
 
-function RunSelect({
+const RunSelect = ({
   label,
   runs,
   names,
@@ -167,31 +160,29 @@ function RunSelect({
   names: ReadonlyMap<FitRun, string>;
   value: string;
   onChange: (run: string) => void;
-}) {
-  return (
-    <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs text-muted-foreground">
-      {label}
-      <Select value={value} onValueChange={onChange}>
-        <SelectTrigger className="w-full" aria-label={label}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {runs.map((run) => (
-            <SelectItem key={runKey(run)} value={runKey(run)}>
-              {names.get(run)}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </label>
-  );
-}
+}) => (
+  <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs text-muted-foreground">
+    {label}
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger className="w-full" aria-label={label}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {runs.map((run) => (
+          <SelectItem key={runKey(run)} value={runKey(run)}>
+            {names.get(run)}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  </label>
+);
 
-function rowsOf(
+const rowsOf = (
   run: FitRun,
   mode: FitModeDescription | undefined,
-): ParameterRow[] {
-  return mode === undefined
+): ParameterRow[] =>
+  mode === undefined
     ? []
     : parameterRows(
         mode,
@@ -202,9 +193,8 @@ function rowsOf(
         run.held,
         run.selection,
       );
-}
 
-function Cell({ row }: { row: ParameterRow | undefined }) {
+const Cell = ({ row }: { row: ParameterRow | undefined }) => {
   if (row === undefined) {
     return <TableCell className="text-muted-foreground">{text.none}</TableCell>;
   }
@@ -217,9 +207,9 @@ function Cell({ row }: { row: ParameterRow | undefined }) {
       </span>
     </TableCell>
   );
-}
+};
 
-function QuantityChart({
+const QuantityChart = ({
   quantity,
   nameA,
   nameB,
@@ -235,7 +225,7 @@ function QuantityChart({
   requestB: CalcRequest | null;
   curveA: CalcResponse | null | undefined;
   curveB: CalcResponse | null | undefined;
-}) {
+}) => {
   const { curve, factor, axis } = quantityChart(quantity);
   const scaled = (values: readonly (number | null)[]) =>
     values.map((value) => (value === null ? null : value * factor));
@@ -295,10 +285,10 @@ function QuantityChart({
       />
     </figure>
   );
-}
+};
 
 /** The other runs are earlier fits, never the result of the current values. Not printed. */
-export function RunComparison() {
+export const RunComparison = () => {
   const runs = useSessionStore((state) => state.runs);
   const fit = useSessionStore((state) => state.fit);
   const { data: models } = useModels();
@@ -484,4 +474,4 @@ export function RunComparison() {
       </Panel>
     </div>
   );
-}
+};

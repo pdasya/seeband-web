@@ -62,7 +62,7 @@ const RESULT: FitResult = {
   held: ["B"],
 };
 
-function session(): SessionState {
+const session = (): SessionState => {
   const store = createSessionStore();
   store.setState({
     data: { seebeck: SEEBECK, resistivity: RESISTIVITY },
@@ -82,7 +82,7 @@ function session(): SessionState {
   });
 
   return store.getState();
-}
+};
 
 const RMSE = {
   seebeck: { value: 1.1e-6, unit: "V/K" },

@@ -13,13 +13,13 @@ export class FileReadError extends Error {
   }
 }
 
-function hasAcceptedExtension(name: string): boolean {
+const hasAcceptedExtension = (name: string): boolean => {
   const lower = name.toLowerCase();
 
   return ACCEPTED_EXTENSIONS.some((extension) => lower.endsWith(extension));
-}
+};
 
-function encodingOf(bytes: Uint8Array): "utf-16le" | "utf-16be" | "utf-8" {
+const encodingOf = (bytes: Uint8Array): "utf-16le" | "utf-16be" | "utf-8" => {
   if (bytes[0] === 0xff && bytes[1] === 0xfe) {
     return "utf-16le";
   }
@@ -29,13 +29,13 @@ function encodingOf(bytes: Uint8Array): "utf-16le" | "utf-16be" | "utf-8" {
   }
 
   return "utf-8";
-}
+};
 
 /**
  * Windows spreadsheets often save UTF-16 with a BOM; else UTF-8, and the server reports what
  * spoils.
  */
-export async function readFileText(file: File): Promise<string> {
+export const readFileText = async (file: File): Promise<string> => {
   if (!hasAcceptedExtension(file.name)) {
     throw new FileReadError("wrong_file_type");
   }
@@ -57,4 +57,4 @@ export async function readFileText(file: File): Promise<string> {
   }
 
   return text;
-}
+};

@@ -27,7 +27,7 @@ declare global {
  * Presses Run fit, and accepts the bounds and multiplicities as shown if it asks for them (#260),
  * as a researcher who has checked them would, for tests about something else.
  */
-export async function clickRun(scope: Page | Locator) {
+export const clickRun = async (scope: Page | Locator) => {
   const page = "page" in scope ? scope.page() : scope;
   await scope.getByRole("button", { name: "Run fit", exact: true }).click();
   const accept = page
@@ -37,10 +37,10 @@ export async function clickRun(scope: Page | Locator) {
   if (await accept.isVisible()) {
     await accept.click();
   }
-}
+};
 
 /** A fake `POST /api/fit`, whose stream the test feeds event by event. */
-export async function fakeFit(page: Page) {
+export const fakeFit = async (page: Page) => {
   await page.addInitScript(() => {
     const encoder = new TextEncoder();
     let stream: ReadableStreamDefaultController<Uint8Array> | null = null;
@@ -95,4 +95,4 @@ export async function fakeFit(page: Page) {
       );
     };
   });
-}
+};

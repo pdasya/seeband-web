@@ -32,7 +32,7 @@ const mathOutDir = mkdtempSync(join(tmpdir(), "seeband-site-math-"));
 const publicOutDir = mkdtempSync(join(tmpdir(), "seeband-site-public-"));
 const SITE_URL = "https://seeband.example";
 
-function build(root, out, siteUrl) {
+const build = (root, out, siteUrl) => {
   const env = { ...process.env, ASTRO_TELEMETRY_DISABLED: "1" };
   delete env.SEEBAND_SITE_URL;
 
@@ -47,13 +47,12 @@ function build(root, out, siteUrl) {
     },
   );
   assert.equal(built.status, 0, built.stderr + built.stdout);
-}
+};
 
-function files(dir) {
-  return readdirSync(dir, { recursive: true })
+const files = (dir) =>
+  readdirSync(dir, { recursive: true })
     .map((name) => join(dir, name))
     .filter((path) => statSync(path).isFile());
-}
 
 const page = (path) => readFileSync(join(outDir, path), "utf8");
 const publicPage = (path) => readFileSync(join(publicOutDir, path), "utf8");
@@ -366,15 +365,14 @@ test("a build without a site address keeps every page out of search", () => {
  * Whether robots.txt keeps a crawler out of a path, as Google reads it: a rule matches the start
  * of the path, `*` matches anything and a last `$` ends it, which a RegExp reads the same way.
  */
-function disallows(robots, path) {
-  return [...robots.matchAll(/^Disallow: (.+)$/gm)].some(([, rule]) => {
+const disallows = (robots, path) =>
+  [...robots.matchAll(/^Disallow: (.+)$/gm)].some(([, rule]) => {
     const pattern = rule
       .replace(/[.+?^{}()|[\]\\]/g, "\\$&")
       .replace(/\*/g, ".*");
 
     return new RegExp(`^${pattern}`).test(path);
   });
-}
 
 test("a public build lists its pages and keeps the app and the API out of search", () => {
   const robots = publicPage("robots.txt");

@@ -5,9 +5,8 @@ import { ApiClient } from "./client";
 import { ApiError } from "./errors";
 import { canRetry, createQueryClient } from "./query-client";
 
-function failing(error: unknown): ApiClient {
-  return new ApiClient({ fetch: () => Promise.reject(error as Error) });
-}
+const failing = (error: unknown): ApiClient =>
+  new ApiClient({ fetch: () => Promise.reject(error as Error) });
 
 describe("errors of a call", () => {
   test("the server's format is kept", async () => {
@@ -76,7 +75,7 @@ describe("errors of a call", () => {
   test("an abort while reading an error's body stays an abort", async () => {
     const abort = new DOMException("Aborted", "AbortError");
     const body = new ReadableStream<Uint8Array>({
-      start(controller) {
+      start: (controller) => {
         controller.error(abort);
       },
     });

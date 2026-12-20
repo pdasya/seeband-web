@@ -28,13 +28,12 @@ const MAX_MESSAGE_CHARACTERS = 4_000;
 // The report itself is not worth recording, and would hold the previous one.
 const IGNORED_PATHS = ["/api/feedback"];
 
-function truncated(text: string, limit: number): string {
-  return text.length <= limit
+const truncated = (text: string, limit: number): string =>
+  text.length <= limit
     ? text
     : `${text.slice(0, limit)}… [${String(text.length - limit)} characters cut]`;
-}
 
-function describe(value: unknown): string {
+const describe = (value: unknown): string => {
   try {
     if (value instanceof Error) {
       return value.stack ?? `${value.name}: ${value.message}`;
@@ -52,14 +51,17 @@ function describe(value: unknown): string {
     // An object with no prototype has no `toString`, and a circular one no JSON.
     return "[unprintable]";
   }
-}
+};
 
 /** Larger answers, or ones that are not text, are recorded without their body. */
 const MAX_READ_BYTES = 1_000_000;
 const TEXT_TYPE = /json|text|xml|csv/i;
 
 /** Reads no further than `limit`, so a large answer is not held whole a second time. */
-async function readLimited(response: Response, limit: number): Promise<string> {
+const readLimited = async (
+  response: Response,
+  limit: number,
+): Promise<string> => {
   const reader = response.body?.getReader();
 
   if (reader === undefined) {
@@ -82,7 +84,7 @@ async function readLimited(response: Response, limit: number): Promise<string> {
       return text;
     }
   }
-}
+};
 
 const INSTALLED = Symbol.for("seeband.feedbackRecorder");
 
@@ -215,67 +217,64 @@ export class FeedbackRecorder {
 export const feedbackRecorder = new FeedbackRecorder();
 
 /** The recorded calls as a HAR 1.2 log. Without `bodies`, it says only how long each body was. */
-export function toHar(
+export const toHar = (
   entries: readonly NetworkEntry[],
   bodies: boolean,
   origin: string,
   version: string,
-): object {
-  return {
-    log: {
-      version: "1.2",
-      creator: { name: "SeeBand Web feedback", version },
-      comment: bodies
-        ? "Recorded by the app, not the browser: its last calls to /api, bodies cut at 50000 characters."
-        : "Recorded by the app, not the browser: its last calls to /api, without bodies.",
-      entries: entries.map((entry) => ({
-        startedDateTime: entry.startedAt,
-        time: entry.durationMs ?? 0,
-        request: {
-          method: entry.method,
-          url: origin + entry.url,
-          httpVersion: "HTTP/1.1",
-          headers: [],
-          queryString: [],
-          cookies: [],
-          headersSize: -1,
-          bodySize: entry.requestBody?.length ?? 0,
-          ...(entry.requestBody === null
-            ? {}
-            : {
-                postData: {
-                  mimeType: entry.requestType ?? "",
-                  text: bodies ? entry.requestBody : "",
-                },
-              }),
+): object => ({
+  log: {
+    version: "1.2",
+    creator: { name: "SeeBand Web feedback", version },
+    comment: bodies
+      ? "Recorded by the app, not the browser: its last calls to /api, bodies cut at 50000 characters."
+      : "Recorded by the app, not the browser: its last calls to /api, without bodies.",
+    entries: entries.map((entry) => ({
+      startedDateTime: entry.startedAt,
+      time: entry.durationMs ?? 0,
+      request: {
+        method: entry.method,
+        url: origin + entry.url,
+        httpVersion: "HTTP/1.1",
+        headers: [],
+        queryString: [],
+        cookies: [],
+        headersSize: -1,
+        bodySize: entry.requestBody?.length ?? 0,
+        ...(entry.requestBody === null
+          ? {}
+          : {
+              postData: {
+                mimeType: entry.requestType ?? "",
+                text: bodies ? entry.requestBody : "",
+              },
+            }),
+      },
+      response: {
+        status: entry.status ?? 0,
+        statusText: entry.statusText,
+        httpVersion: "HTTP/1.1",
+        headers: [],
+        cookies: [],
+        content: {
+          size: entry.responseBody?.length ?? 0,
+          mimeType: entry.responseType ?? "",
+          ...(bodies && entry.responseBody !== null
+            ? { text: entry.responseBody }
+            : {}),
         },
-        response: {
-          status: entry.status ?? 0,
-          statusText: entry.statusText,
-          httpVersion: "HTTP/1.1",
-          headers: [],
-          cookies: [],
-          content: {
-            size: entry.responseBody?.length ?? 0,
-            mimeType: entry.responseType ?? "",
-            ...(bodies && entry.responseBody !== null
-              ? { text: entry.responseBody }
-              : {}),
-          },
-          redirectURL: "",
-          headersSize: -1,
-          bodySize: entry.responseBody?.length ?? -1,
-          ...(entry.error === null ? {} : { _error: entry.error }),
-        },
-        cache: {},
-        timings: { send: 0, wait: entry.durationMs ?? 0, receive: 0 },
-      })),
-    },
-  };
-}
+        redirectURL: "",
+        headersSize: -1,
+        bodySize: entry.responseBody?.length ?? -1,
+        ...(entry.error === null ? {} : { _error: entry.error }),
+      },
+      cache: {},
+      timings: { send: 0, wait: entry.durationMs ?? 0, receive: 0 },
+    })),
+  },
+});
 
-export function consoleText(entries: readonly ConsoleEntry[]): string {
-  return entries
+export const consoleText = (entries: readonly ConsoleEntry[]): string =>
+  entries
     .map((entry) => `${entry.time} [${entry.level}] ${entry.message}`)
     .join("\n");
-}

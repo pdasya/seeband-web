@@ -68,11 +68,10 @@ const DRAWN_TABS: readonly ChartTab[] = [
 const RELEASE_AFTER_MS = 60_000;
 
 /** Temporary admission failures can outlive a live curve; an export must still finish or fail. */
-function exportCalc(request: CalcRequest): Promise<CalcResponse> {
-  return retried(() => apiClient.postCalc(request));
-}
+const exportCalc = (request: CalcRequest): Promise<CalcResponse> =>
+  retried(() => apiClient.postCalc(request));
 
-async function retried<T>(ask: () => Promise<T>): Promise<T> {
+const retried = async <T>(ask: () => Promise<T>): Promise<T> => {
   for (let attempt = 0; ; attempt += 1) {
     try {
       return await ask();
@@ -89,13 +88,13 @@ async function retried<T>(ask: () => Promise<T>): Promise<T> {
       );
     }
   }
-}
+};
 
-export function download(
+export const download = (
   name: string,
   contents: string | Uint8Array<ArrayBuffer>,
   type = "text/plain;charset=utf-8",
-): void {
+): void => {
   const url = URL.createObjectURL(new Blob([contents], { type }));
   const link = document.createElement("a");
   link.href = url;
@@ -108,31 +107,30 @@ export function download(
   setTimeout(() => {
     URL.revokeObjectURL(url);
   }, RELEASE_AFTER_MS);
-}
+};
 
-async function serverVersions() {
+const serverVersions = async () => {
   try {
     return await apiClient.getHealth();
   } catch {
     return null;
   }
-}
+};
 
-function inUse(interpolation: SessionState["interpolation"]): boolean {
-  return interpolation.enabled && !interpolation.loading;
-}
+const inUse = (interpolation: SessionState["interpolation"]): boolean =>
+  interpolation.enabled && !interpolation.loading;
 
 /** Also while a fit runs or after it failed, as each iteration overwrites the values on screen. */
-function preFitState(state: SessionState, modeId: string): SessionState {
+const preFitState = (state: SessionState, modeId: string): SessionState => {
   const start = state.fitStartValues;
 
   return state.fit.status !== "idle" && start !== null
     ? { ...state, parameters: { ...state.parameters, [modeId]: start } }
     : state;
-}
+};
 
 /** Asks the server for every curve, as the client calculates nothing. */
-export function useExport() {
+export const useExport = () => {
   const { data: models } = useModels();
   const energy = models?.energy_display ?? ENERGY_IN_K;
   const [failed, setFailed] = useState(false);
@@ -589,4 +587,4 @@ export function useExport() {
         }
       }),
   };
-}
+};

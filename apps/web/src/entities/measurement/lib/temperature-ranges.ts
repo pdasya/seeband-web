@@ -21,11 +21,13 @@ const CELSIUS_OFFSET_K = 273.15;
  */
 const SHIFT_TOLERANCE_K = 10;
 
-function isOffset(difference: number): boolean {
-  return Math.abs(difference - CELSIUS_OFFSET_K) <= SHIFT_TOLERANCE_K;
-}
+const isOffset = (difference: number): boolean =>
+  Math.abs(difference - CELSIUS_OFFSET_K) <= SHIFT_TOLERANCE_K;
 
-function lowerOf(a: TemperatureRange, b: TemperatureRange): "a" | "b" | null {
+const lowerOf = (
+  a: TemperatureRange,
+  b: TemperatureRange,
+): "a" | "b" | null => {
   const shiftedBy = (low: TemperatureRange, high: TemperatureRange) =>
     isOffset(high.min_temperature_k - low.min_temperature_k) &&
     isOffset(high.max_temperature_k - low.max_temperature_k);
@@ -35,12 +37,12 @@ function lowerOf(a: TemperatureRange, b: TemperatureRange): "a" | "b" | null {
   }
 
   return shiftedBy(b, a) ? "b" : null;
-}
+};
 
 /** A hint, not a check: nothing is changed, and only a user knows which T is right. */
-export function temperatureMismatches(
+export const temperatureMismatches = (
   ranges: Partial<Record<Quantity, TemperatureRange>>,
-): RangeMismatch[] {
+): RangeMismatch[] => {
   const loaded = QUANTITIES.filter(
     (quantity) => ranges[quantity] !== undefined,
   );
@@ -62,12 +64,12 @@ export function temperatureMismatches(
       ];
     }),
   );
-}
+};
 
-export function sessionMismatches(
+export const sessionMismatches = (
   data: Partial<Record<Quantity, Pick<SessionData, "measurement">>>,
-): RangeMismatch[] {
-  return temperatureMismatches(
+): RangeMismatch[] =>
+  temperatureMismatches(
     Object.fromEntries(
       QUANTITIES.flatMap((quantity) => {
         const measurement = data[quantity]?.measurement;
@@ -76,4 +78,3 @@ export function sessionMismatches(
       }),
     ),
   );
-}

@@ -7,16 +7,15 @@ let enabled =
   typeof location !== "undefined" &&
   new URLSearchParams(location.search).has("timing");
 
-export function setTimingEnabled(on: boolean): void {
+export const setTimingEnabled = (on: boolean): void => {
   enabled = on;
-}
+};
 
-function timingEnabled(): boolean {
-  return enabled && typeof performance !== "undefined";
-}
+const timingEnabled = (): boolean =>
+  enabled && typeof performance !== "undefined";
 
 /** Records `name` as lasting from `startMs` to now, both on `performance.now()`'s clock. */
-export function measureSince(name: string, startMs: number): void {
+export const measureSince = (name: string, startMs: number): void => {
   if (!timingEnabled()) {
     return;
   }
@@ -28,4 +27,4 @@ export function measureSince(name: string, startMs: number): void {
   } catch {
     // A browser without User Timing Level 3 options only loses the measurement.
   }
-}
+};

@@ -2,9 +2,9 @@
  * The browser's own needs HTTPS or localhost; over plain HTTP a FIPS 180-4 one gives the same
  * digest.
  */
-export async function sha256Hex(
+export const sha256Hex = async (
   bytes: Uint8Array<ArrayBuffer>,
-): Promise<string> {
+): Promise<string> => {
   const subtle = globalThis.crypto?.subtle as SubtleCrypto | undefined;
   const digest =
     subtle === undefined
@@ -12,7 +12,7 @@ export async function sha256Hex(
       : new Uint8Array(await subtle.digest("SHA-256", bytes));
 
   return [...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-}
+};
 
 const K = new Uint32Array([
   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1,
@@ -30,7 +30,7 @@ const K = new Uint32Array([
 
 const rotate = (x: number, n: number) => (x >>> n) | (x << (32 - n));
 
-export function sha256(bytes: Uint8Array): Uint8Array {
+export const sha256 = (bytes: Uint8Array): Uint8Array => {
   const bits = bytes.length * 8;
   // The message, a 1 bit, zeros, and its length in bits as 64 bits, to a multiple of 64 bytes.
   const padded = new Uint8Array(Math.ceil((bytes.length + 9) / 64) * 64);
@@ -94,4 +94,4 @@ export function sha256(bytes: Uint8Array): Uint8Array {
   });
 
   return out;
-}
+};

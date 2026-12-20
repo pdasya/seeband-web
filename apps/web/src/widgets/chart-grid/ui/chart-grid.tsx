@@ -50,10 +50,10 @@ const { chart: text } = SESSION_STRINGS;
 
 const NOTHING: LiveCalc = { result: null, busy: false, error: null };
 
-export function beyondFitRange(
+export const beyondFitRange = (
   fitRange: ChartFitRange | null,
-): { label: string; description: string } | undefined {
-  return fitRange === null
+): { label: string; description: string } | undefined =>
+  fitRange === null
     ? undefined
     : {
         label: text.beyondFitRange.label,
@@ -62,9 +62,8 @@ export function beyondFitRange(
           formatNumber(fitRange.maxK),
         ),
       };
-}
 
-export function failureText(error: ApiError): string {
+export const failureText = (error: ApiError): string => {
   switch (error.code) {
     case "validation_error":
       return carrierValidationMessage(error.details) ?? text.calcFailed;
@@ -88,17 +87,17 @@ export function failureText(error: ApiError): string {
     default:
       return error.status >= 500 ? text.serverUnavailable : text.calcFailed;
   }
-}
+};
 
 /** The highest temperature the doping sweep takes, as the server limits it. */
 const SWEEP_MAX_K = 5000;
 
 /** Keyed by the temperature, so that a new one from elsewhere starts a new draft. */
-export function SweepTemperatureField({
+export const SweepTemperatureField = ({
   temperatureK,
 }: {
   temperatureK: number;
-}) {
+}) => {
   const setTemperature = useSessionStore((state) => state.setSweepTemperature);
   const [draft, setDraft] = useState(formatNumber(temperatureK));
   const [invalid, setInvalid] = useState(false);
@@ -150,9 +149,9 @@ export function SweepTemperatureField({
       </span>
     </label>
   );
-}
+};
 
-function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
+const ChartPanel = ({ index, live }: { index: number; live: LiveCurves }) => {
   const { measured, diagram } = live;
   const labelId = useId();
   const { data: models } = useModels();
@@ -421,9 +420,9 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
       )}
     </section>
   );
-}
+};
 
-export function ChartGrid({ live }: { live: LiveCurves }) {
+export const ChartGrid = ({ live }: { live: LiveCurves }) => {
   const panels = useSessionStore((state) => state.chartPanels);
 
   return (
@@ -433,4 +432,4 @@ export function ChartGrid({ live }: { live: LiveCurves }) {
       ))}
     </div>
   );
-}
+};

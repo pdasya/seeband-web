@@ -13,7 +13,7 @@ import { EXAMPLES_DIR as EXAMPLES } from "./support/paths";
 
 // Against a real API, as the mock's answers do not depend on the file. See the README.
 /** A number of an example file as Row 1 shows it: two decimals, in exponent form if written so. */
-function twoDecimals(written: string | undefined): string {
+const twoDecimals = (written: string | undefined): string => {
   const value = Number(written);
   const text = /e/i.test(written ?? "")
     ? value
@@ -23,7 +23,7 @@ function twoDecimals(written: string | undefined): string {
     : String(Number(value.toFixed(2)));
 
   return text.replace(".", ",").replaceAll("-", "−");
-}
+};
 
 test.skip(
   process.env.SEEBAND_API_TARGET === undefined,
@@ -31,14 +31,14 @@ test.skip(
 );
 
 /** Historical neural parity deliberately asks the same real server for its legacy registry. */
-async function useLegacyRegistry(page: Page) {
+const useLegacyRegistry = async (page: Page) => {
   await page.route(/\/api\/models(?:\?.*)?$/, async (route) => {
     const url = new URL(route.request().url());
     url.searchParams.delete("parameterization");
     const response = await route.fetch({ url: url.toString() });
     await route.fulfill({ response });
   });
-}
+};
 
 const slots = (page: Page) => page.locator("[data-file-slot]");
 
@@ -50,7 +50,7 @@ const SYMBOL_OF_SUFFIX = { see: "S", rho: "ρ", hall: "RH" } as const;
  * Chooses a file for the next empty slot, then names the quantity of its second column, which
  * loads it, as the examples have no header.
  */
-async function loadExample(page: Page, name: string) {
+const loadExample = async (page: Page, name: string) => {
   const suffix = /_(see|rho|hall)\.txt$/.exec(name)?.[1] as
     keyof typeof SYMBOL_OF_SUFFIX | undefined;
 
@@ -67,7 +67,7 @@ async function loadExample(page: Page, name: string) {
   await page
     .getByRole("option", { name: SYMBOL_OF_SUFFIX[suffix], exact: true })
     .click();
-}
+};
 
 for (const example of ["01_Fe2VAl09Si01", "02_SiP", "03_AWI32_SI"]) {
   test(`all files of ${example} load`, async ({ page }) => {
@@ -404,7 +404,7 @@ test("the charts draw real curves through the real API", async ({ page }) => {
  * The net's guess for an example's Seebeck rows as the real parser reads them, every row as the
  * desktop takes them. The app no longer asks for it (#402), so the parity is the API's.
  */
-async function netGuess(page: Page, example: string) {
+const netGuess = async (page: Page, example: string) => {
   const parsed = await page.request.post("/api/parse", {
     data: {
       text: readFileSync(`${EXAMPLES}${example}_see.txt`, "utf8"),
@@ -426,7 +426,7 @@ async function netGuess(page: Page, example: string) {
   expect(answer.ok()).toBe(true);
 
   return (await answer.json()) as Schemas["GuessFound"] | Schemas["GuessNoNet"];
-}
+};
 
 const NO_LEGACY_GUESS = "Initial guess is not available for legacy DPB";
 
@@ -530,7 +530,7 @@ test("the real API draws physical explicit bands and follows the signed offset",
  * Compare the visible result with the terminal event of the same real fit. Explicit DPB and SPB
  * fit on the shared engine.
  */
-async function runEngineFit(page: Page, atBound = false) {
+const runEngineFit = async (page: Page, atBound = false) => {
   // Chromium does not retain fetch-event-stream bodies for response.text(). Read a
   // clone in the page so the application still consumes its original stream live.
   const capture = await page.evaluateHandle(() => {
@@ -583,7 +583,7 @@ async function runEngineFit(page: Page, atBound = false) {
   );
 
   return result;
-}
+};
 
 /** D36: explicit DPB offsets span ±3 eV by default. */
 const OFFSET_BOUNDS_EV = "-3 … 3";
@@ -616,11 +616,11 @@ test.describe("real fits", () => {
     await expect(badge(/^Stopped/)).toBeVisible();
     await expect(gap).toHaveValue("0,09");
 
-    async function expectFittedGap(gapK: number | null | undefined) {
+    const expectFittedGap = async (gapK: number | null | undefined) => {
       if (gapK == null) throw new Error("Fit result is missing Δ");
       const displayedEv = Number((await gap.inputValue()).replace(",", "."));
       expect(displayedEv).toBeCloseTo(gapK * 8.617333262e-5, 2);
-    }
+    };
     const joint = await runEngineFit(page);
     await expectFittedGap(joint.parameters.band_offset_k);
     await expect(page.getByRole("alert")).toHaveCount(0);

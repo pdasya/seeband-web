@@ -11,7 +11,7 @@ test.skip(
   "Requires the real API via SEEBAND_API_TARGET",
 );
 
-function canonical(value: unknown): string {
+const canonical = (value: unknown): string => {
   if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
 
   if (typeof value === "object" && value !== null)
@@ -21,9 +21,9 @@ function canonical(value: unknown): string {
       .join(",")}}`;
 
   return JSON.stringify(value);
-}
+};
 
-async function openSession(page: Page, buffer: Buffer) {
+const openSession = async (page: Page, buffer: Buffer) => {
   const [chooser] = await Promise.all([
     page.waitForEvent("filechooser"),
     page.getByRole("button", { name: "Open session" }).click(),
@@ -33,7 +33,7 @@ async function openSession(page: Page, buffer: Buffer) {
     mimeType: "application/json",
     buffer,
   });
-}
+};
 
 test("explicit CB+CB curves and confirmed historical conversion round-trip", async ({
   page,

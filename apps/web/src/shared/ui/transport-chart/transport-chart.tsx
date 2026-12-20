@@ -25,12 +25,11 @@ import { CHART_STRINGS } from "./strings";
 
 const NO_REFERENCE_LINES: readonly ReferenceLine[] = [];
 
-function slug(text: string): string {
-  return plainSubscripts(text)
+const slug = (text: string): string =>
+  plainSubscripts(text)
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
-}
 
 // The sample's part of a file name, kept short, as some systems limit a name's length.
 const SAMPLE_SLUG_LENGTH = 60;
@@ -38,24 +37,24 @@ const SAMPLE_SLUG_LENGTH = 60;
 /**
  * ASCII letters only, as some browsers drop others; sample first, so its pictures sort together.
  */
-export function chartFileName(
+export const chartFileName = (
   name: string,
   extension: string,
   sample?: string | null,
-): string {
+): string => {
   const sampleSlug = slug(sample ?? "")
     .slice(0, SAMPLE_SLUG_LENGTH)
     .replace(/-$/, "");
   const parts = [sampleSlug, slug(name)].filter((part) => part !== "");
 
   return `seeband-${parts.join("-")}.${extension}`;
-}
+};
 
-export function fitToWidth(
+export const fitToWidth = (
   text: string,
   widthPx: number,
   measure: (text: string) => number,
-): string {
+): string => {
   if (measure(text) <= widthPx) return text;
   const characters = [...text];
   let low = 0;
@@ -71,16 +70,12 @@ export function fitToWidth(
   }
 
   return `${characters.slice(0, low).join("")}…`;
-}
+};
 
-export function plotlyPlainText(text: string): string {
-  return text
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
-}
+export const plotlyPlainText = (text: string): string =>
+  text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
-function textMeasure(font: string): (text: string) => number {
+const textMeasure = (font: string): ((text: string) => number) => {
   const context = document.createElement("canvas").getContext("2d");
 
   // Without a canvas, as in a test, an average width per character stands in.
@@ -88,18 +83,18 @@ function textMeasure(font: string): (text: string) => number {
   context.font = font;
 
   return (text) => context.measureText(text).width;
-}
+};
 
 const SAMPLE_FONT_SIZE_PX = 13;
 const SAMPLE_HEIGHT_PX = 22;
 // Room left at the right edge, as a browser's text can differ a little from the measured width.
 const SAMPLE_SLACK_PX = 16;
 
-async function saveImage(
+const saveImage = async (
   element: HTMLDivElement | null,
   name: string,
   sample: string | null,
-): Promise<boolean> {
+): Promise<boolean> => {
   const drawn = element as
     (HTMLDivElement & { data?: Data[]; layout?: Partial<Layout> }) | null;
 
@@ -174,9 +169,9 @@ async function saveImage(
   link.click();
 
   return true;
-}
+};
 
-export function SaveImageButton({
+export const SaveImageButton = ({
   plotRef,
   name,
   sample = null,
@@ -184,7 +179,7 @@ export function SaveImageButton({
   plotRef: RefObject<HTMLDivElement | null>;
   name: string;
   sample?: string | null | undefined;
-}) {
+}) => {
   const [failed, setFailed] = useState(false);
 
   return (
@@ -219,7 +214,7 @@ export function SaveImageButton({
       </span>
     </>
   );
-}
+};
 
 const LEGEND_HEIGHT_PX = 28;
 
@@ -255,23 +250,21 @@ export interface TransportChartProps {
   changedAtMs?: number | null | undefined;
 }
 
-function ChartEmptyState({ title, text }: EmptyState) {
-  return (
-    <div className="flex min-h-[340px] flex-col items-center justify-center gap-2 rounded-lg border border-dashed p-6 text-center">
-      <div className="flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
-        <ChartLineIcon className="size-[18px]" aria-hidden="true" />
-      </div>
-      <div className="font-semibold">
-        <Subscripted text={title} />
-      </div>
-      <div className="max-w-[420px] text-muted-foreground">
-        <Subscripted text={text} />
-      </div>
+const ChartEmptyState = ({ title, text }: EmptyState) => (
+  <div className="flex min-h-[340px] flex-col items-center justify-center gap-2 rounded-lg border border-dashed p-6 text-center">
+    <div className="flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
+      <ChartLineIcon className="size-[18px]" aria-hidden="true" />
     </div>
-  );
-}
+    <div className="font-semibold">
+      <Subscripted text={title} />
+    </div>
+    <div className="max-w-[420px] text-muted-foreground">
+      <Subscripted text={text} />
+    </div>
+  </div>
+);
 
-function Legend({
+const Legend = ({
   curves,
   references,
   measurementsLabel,
@@ -281,7 +274,7 @@ function Legend({
   references: readonly ReferenceLine[];
   measurementsLabel: string | null;
   interpolatedLabel: string | null;
-}) {
+}) => {
   if (
     curves.length === 0 &&
     references.length === 0 &&
@@ -340,9 +333,9 @@ function Legend({
       ))}
     </ul>
   );
-}
+};
 
-function Plot({
+const Plot = ({
   curves,
   measurements,
   interpolated,
@@ -380,7 +373,7 @@ function Plot({
   timing?: string | undefined;
   changedAtMs?: number | null | undefined;
   plotRef: RefObject<HTMLDivElement | null>;
-}) {
+}) => {
   const container = plotRef;
   // Read when a drawing ends, so that a new time alone does not draw again.
   const changedAt = useRef<number | null>(null);
@@ -510,9 +503,9 @@ function Plot({
       style={{ minHeight: CHART_HEIGHT_PX }}
     />
   );
-}
+};
 
-export function TransportChart({
+export const TransportChart = ({
   empty = null,
   curves,
   measurements = null,
@@ -532,7 +525,7 @@ export function TransportChart({
   timing,
   changedAtMs,
   plotRef: givenRef,
-}: TransportChartProps) {
+}: TransportChartProps) => {
   const ownRef = useRef<HTMLDivElement>(null);
   const plotRef = givenRef ?? ownRef;
 
@@ -576,4 +569,4 @@ export function TransportChart({
       />
     </figure>
   );
-}
+};

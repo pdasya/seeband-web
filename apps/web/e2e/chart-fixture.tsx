@@ -10,7 +10,7 @@ const TEMPERATURE_K = [50, 100, 200, 300, 400, 500, 600, 700, 800];
 const MODEL = [10, 40, 90, null, 120, 110, 95, 80, 70];
 const MEASURED = [12, 38, 92, 118, 121, 109, 96, 78, 71];
 
-function Fixture() {
+const Fixture = () => {
   const [shift, setShift] = useState(0);
   const empty = new URLSearchParams(window.location.search).has("empty");
 
@@ -52,7 +52,7 @@ function Fixture() {
       />
     </main>
   );
-}
+};
 
 const root = document.getElementById("root");
 

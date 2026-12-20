@@ -18,55 +18,49 @@ type Carried = Pick<
 
 type CarryState = Carried & Partial<Pick<SessionState, "selection">>;
 
-function keepsHistoricalControls(
+const keepsHistoricalControls = (
   state: CarryState,
   from: FitModeDescription,
   to: FitModeDescription,
-): boolean {
-  return (
-    Boolean(state.selection?.legacySource) &&
-    state.selection?.parameterization !== undefined &&
-    from.id.startsWith("dpb_") &&
-    to.id.startsWith("dpb_")
-  );
-}
+): boolean =>
+  Boolean(state.selection?.legacySource) &&
+  state.selection?.parameterization !== undefined &&
+  from.id.startsWith("dpb_") &&
+  to.id.startsWith("dpb_");
 
-function sameEntries<T>(
+const sameEntries = <T>(
   a: Readonly<Record<string, T>> | undefined,
   b: Readonly<Record<string, T>>,
   same: (x: T, y: T) => boolean = Object.is,
-): boolean {
+): boolean => {
   const left = Object.entries(a ?? {});
 
   return (
     left.length === Object.keys(b).length &&
     left.every(([name, value]) => name in b && same(value, b[name] as T))
   );
-}
+};
 
-function withEntries<T>(
+const withEntries = <T>(
   record: Readonly<Record<string, T>> | undefined,
   names: ReadonlySet<string>,
   from: Readonly<Record<string, T>>,
   same?: (x: T, y: T) => boolean,
-): Record<string, T> | undefined {
+): Record<string, T> | undefined => {
   const next = Object.fromEntries([
     ...Object.entries(record ?? {}).filter(([name]) => !names.has(name)),
     ...Object.entries(from).filter(([name]) => names.has(name)),
   ]);
 
   return sameEntries(record, next, same) ? record : next;
-}
+};
 
-function withMode<T>(
+const withMode = <T>(
   map: Readonly<Record<string, T>>,
   id: string,
   value: T | undefined,
-): Record<string, T> {
-  return value === undefined || map[id] === value
-    ? map
-    : { ...map, [id]: value };
-}
+): Record<string, T> =>
+  value === undefined || map[id] === value ? map : { ...map, [id]: value };
 
 const sameBounds = (
   a: { lower: number; upper: number },
@@ -76,11 +70,11 @@ const sameBounds = (
 const takesBounds = (parameter: ParameterDescription) =>
   parameter.role === "fitted" && parameter.bounds_editable === true;
 
-function plan(
+const plan = (
   state: CarryState,
   from: FitModeDescription,
   to: FitModeDescription,
-) {
+) => {
   // As each mode shows them for the chosen scattering, with its overrides, such as the wide B
   // of explicit DPB with ionized impurities, and the B that only that override gives dpb_s.
   const scattering = state.selection?.scattering;
@@ -134,18 +128,18 @@ function plan(
   );
 
   return { shared, values, replaceable, bounded, fitted };
-}
+};
 
 /**
  * A shared name has one core unit and scale in every mode, so values need no conversion; E_F keeps
  * its number although SPB counts it from the band edge and DPB from the top of band 1. Unchanged
  * maps keep their object, so a recorded guess still holds.
  */
-export function carryParameters(
+export const carryParameters = (
   state: CarryState,
   from: FitModeDescription,
   to: FitModeDescription,
-): Carried {
+): Carried => {
   if (from.id === to.id) {
     return state;
   }
@@ -186,12 +180,10 @@ export function carryParameters(
       withEntries(state.guessedParameters[to.id], shared, replaceable),
     ),
   };
-}
+};
 
-export function carriedNames(
+export const carriedNames = (
   state: CarryState,
   from: FitModeDescription,
   to: FitModeDescription,
-): string[] {
-  return from.id === to.id ? [] : [...plan(state, from, to).shared];
-}
+): string[] => (from.id === to.id ? [] : [...plan(state, from, to).shared]);

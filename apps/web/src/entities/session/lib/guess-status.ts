@@ -6,15 +6,14 @@ import type { FitBadge } from "./fit-status";
 
 const { fit: text } = SESSION_STRINGS;
 
-function kelvin(value: number): string {
-  return withDecimalComma(String(Math.round(value * 10) / 10));
-}
+const kelvin = (value: number): string =>
+  withDecimalComma(String(Math.round(value * 10) / 10));
 
-export function guessBadge(
+export const guessBadge = (
   outcome: GuessOutcome | null,
   fit: FitState,
-): FitBadge | null {
-  return outcome?.kind === "applied" && fit.status === "idle"
+): FitBadge | null =>
+  outcome?.kind === "applied" && fit.status === "idle"
     ? {
         status: "suggested",
         detail: outcome.netRange
@@ -25,9 +24,8 @@ export function guessBadge(
           : text.guessNumericalBadge,
       }
     : null;
-}
 
-export function guessMessages(outcome: GuessOutcome | null): string[] {
+export const guessMessages = (outcome: GuessOutcome | null): string[] => {
   if (outcome === null) {
     return [];
   }
@@ -69,4 +67,4 @@ export function guessMessages(outcome: GuessOutcome | null): string[] {
     default:
       return [];
   }
-}
+};

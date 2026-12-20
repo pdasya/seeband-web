@@ -54,7 +54,7 @@ const RESULT = {
 };
 
 /** DPB S + ρ with its data, with Eg starting at 1000 K, shown as 0,09 eV. */
-async function open(page: Page) {
+const open = async (page: Page) => {
   await fakeFit(page);
   await serveModels(page);
   await page.route("**/api/parse", (route) => {
@@ -78,7 +78,7 @@ async function open(page: Page) {
     await expect(page.getByText(/^2 points/)).toHaveCount(filled + 1);
   }
   await expect(run(page)).toBeEnabled();
-}
+};
 
 const run = (page: Page) => page.getByRole("button", { name: "Run fit" });
 const stop = (page: Page) => page.getByRole("button", { name: "Stop" });
@@ -113,18 +113,18 @@ const openEditor = (page: Page) =>
 const done = (page: Page) => page.getByRole("button", { name: "Done" }).click();
 
 /** Through the dialog, as the screen behind it is closed to the keyboard and to these queries. */
-async function setBounds(
+const setBounds = async (
   page: Page,
   symbol: string,
   low: string,
   high: string,
-) {
+) => {
   await openEditor(page);
   await lower(page, symbol).fill(low);
   await upper(page, symbol).fill(high);
   await done(page);
   await expect(editor(page)).toHaveCount(0);
-}
+};
 
 test("the button is beside the title, and the bounds open in a dialog", async ({
   page,

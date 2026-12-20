@@ -118,10 +118,10 @@ interface DataSourceFiles {
   singleFile: SingleFile | null;
 }
 
-function filesToKeep({
+const filesToKeep = ({
   data,
   singleFile,
-}: DataSourceFiles): DataSourceFiles | null {
+}: DataSourceFiles): DataSourceFiles | null => {
   if (singleFile?.loading === true && singleFile.table === null) {
     return null;
   }
@@ -139,7 +139,7 @@ function filesToKeep({
             request: 0,
           },
   };
-}
+};
 
 /** R_H > 0 on n-type S, or R_H < 0 on p-type, with bands of one type. */
 export type HallSignConflict = "hall_positive_on_n" | "hall_negative_on_p";
@@ -149,11 +149,11 @@ export interface SignConflictSeen {
   hallTemperatures: readonly number[];
 }
 
-function conflictSeen(
+const conflictSeen = (
   state: SessionState,
   outcome: GuessOutcome,
   seebeck: Measurement,
-): SignConflictSeen | null {
+): SignConflictSeen | null => {
   const code = outcome.warnings.find(
     (warning): warning is HallSignConflict =>
       warning === "hall_positive_on_n" || warning === "hall_negative_on_p",
@@ -163,7 +163,7 @@ function conflictSeen(
   return code === undefined || hall === undefined
     ? null
     : { code, seebeck, hallTemperatures: hall.temperature_k };
-}
+};
 type GuessWarnings = (
   Schemas["GuessFound"]["warnings"][number] | HallSignConflict
 )[];
@@ -379,52 +379,51 @@ export interface Restored extends RestoredFrom {
   stale: boolean;
 }
 
-function withoutMode<T>(
+const withoutMode = <T>(
   values: Record<string, T>,
   fitMode: string,
-): Record<string, T> {
-  return Object.fromEntries(
+): Record<string, T> =>
+  Object.fromEntries(
     Object.entries(values).filter(([name]) => name !== fitMode),
   );
-}
 
-function withoutValues(interpolation: InterpolationState): InterpolationState {
-  return { ...interpolation, values: {}, failed: [], failure: null };
-}
+const withoutValues = (
+  interpolation: InterpolationState,
+): InterpolationState => ({
+  ...interpolation,
+  values: {},
+  failed: [],
+  failure: null,
+});
 
-export function isFitActive(fit: FitState): boolean {
-  return fit.status === "waiting" || fit.status === "running";
-}
+export const isFitActive = (fit: FitState): boolean =>
+  fit.status === "waiting" || fit.status === "running";
 
 const withoutOldResult = (fit: FitState): FitState =>
   isFitActive(fit) ? fit : { status: "idle" };
 
-function selectionChange(
+const selectionChange = (
   state: SessionState,
   selection: Partial<Selection>,
-): Partial<SessionState> {
-  return {
-    selection: { ...state.selection, ...selection },
-    ...(selection.scattering !== undefined &&
-    selection.scattering !== state.selection.scattering
-      ? { guess: null }
-      : {}),
-    fit: withoutOldResult(state.fit),
-  };
-}
+): Partial<SessionState> => ({
+  selection: { ...state.selection, ...selection },
+  ...(selection.scattering !== undefined &&
+  selection.scattering !== state.selection.scattering
+    ? { guess: null }
+    : {}),
+  fit: withoutOldResult(state.fit),
+});
 
-function noticeOf(
+const noticeOf = (
   fromModel: string,
   names: readonly string[],
-): CarryNotice | null {
-  return names.length === 0 ? null : { fromModel, names };
-}
+): CarryNotice | null => (names.length === 0 ? null : { fromModel, names });
 
-function withFitValues(
+const withFitValues = (
   parameters: SessionState["parameters"],
   fitMode: string | null,
   event: FitEvent,
-): SessionState["parameters"] {
+): SessionState["parameters"] => {
   const values =
     event.type === "iteration"
       ? event.parameters
@@ -443,14 +442,14 @@ function withFitValues(
   }
 
   return { ...parameters, [fitMode]: { ...parameters[fitMode], ...finite } };
-}
+};
 
 /** A fit's values may be replaced by the next estimate; typed values it left stay the user's. */
-function withFitGuesses(
+const withFitGuesses = (
   state: SessionState,
   parameters: SessionState["parameters"],
   fitMode: string | null,
-): SessionState["guessedParameters"] {
+): SessionState["guessedParameters"] => {
   if (fitMode === null || parameters === state.parameters) {
     return state.guessedParameters;
   }
@@ -463,9 +462,9 @@ function withFitGuesses(
   }
 
   return { ...state.guessedParameters, [fitMode]: guessed };
-}
+};
 
-function afterEvent(fit: FitState, event: FitEvent): FitState {
+const afterEvent = (fit: FitState, event: FitEvent): FitState => {
   switch (event.type) {
     case "started":
       return {
@@ -513,11 +512,11 @@ function afterEvent(fit: FitState, event: FitEvent): FitState {
     default:
       return fit;
   }
-}
+};
 
-export function currentGuess(
+export const currentGuess = (
   state: Pick<SessionState, "guess" | "data" | "parameters" | "selection">,
-): GuessOutcome | null {
+): GuessOutcome | null => {
   const { guess } = state;
 
   if (guess === null || state.data.seebeck?.measurement !== guess.measurement) {
@@ -536,17 +535,16 @@ export function currentGuess(
   }
 
   return guess.outcome;
-}
+};
 
-export function readsFiles(
+export const readsFiles = (
   state: Pick<SessionState, "slotsReading" | "singleFile">,
-): boolean {
-  return state.slotsReading.length > 0 || state.singleFile?.loading === true;
-}
+): boolean =>
+  state.slotsReading.length > 0 || state.singleFile?.loading === true;
 
-export function holdsFiles(
+export const holdsFiles = (
   state: Pick<SessionState, "data" | "singleFile" | "otherSource">,
-): boolean {
+): boolean => {
   const { data, singleFile, otherSource } = state;
 
   return (
@@ -556,7 +554,7 @@ export function holdsFiles(
       (Object.keys(otherSource.data).length > 0 ||
         otherSource.singleFile?.table != null))
   );
-}
+};
 
 /** In memory only, never persisted, as measurements must not be stored. No display text. */
 export const createSessionStore = () =>
@@ -1198,10 +1196,10 @@ export const createSessionStore = () =>
   });
 
 /** With the switch on, no usable finite values gives null rather than the measured data. */
-export function fitData(
+export const fitData = (
   state: Pick<SessionState, "data" | "interpolation">,
   quantity: Quantity,
-): FitData | null {
+): FitData | null => {
   const entry = state.data[quantity];
 
   if (entry === undefined) {
@@ -1228,6 +1226,6 @@ export function fitData(
     values: result.values as number[],
     extrapolated: result.extrapolated,
   };
-}
+};
 
 export const useSessionStore = createSessionStore();

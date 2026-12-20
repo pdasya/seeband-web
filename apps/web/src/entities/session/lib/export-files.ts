@@ -42,14 +42,13 @@ export interface ExportColumn {
 }
 
 /** A decimal point and full precision for programs; nothing for a non-finite value. */
-export function numberText(value: number | null): string {
-  return value === null || !Number.isFinite(value) ? "" : String(value);
-}
+export const numberText = (value: number | null): string =>
+  value === null || !Number.isFinite(value) ? "" : String(value);
 
 /**
  * As the desktop's `save_data`: tab-separated, a heading line, empty fields past a short column.
  */
-export function table(columns: readonly ExportColumn[]): string {
+export const table = (columns: readonly ExportColumn[]): string => {
   const rows = Math.max(0, ...columns.map(({ values }) => values.length));
   const lines = [columns.map(({ legend }) => legend).join("\t")];
   for (let row = 0; row < rows; row += 1) {
@@ -63,11 +62,10 @@ export function table(columns: readonly ExportColumn[]): string {
   }
 
   return `${lines.join("\n")}\n`;
-}
+};
 
-export function commented(lines: readonly string[]): string {
-  return lines.map((line) => `# ${line}\n`).join("");
-}
+export const commented = (lines: readonly string[]): string =>
+  lines.map((line) => `# ${line}\n`).join("");
 
 export interface ExportContext {
   appVersion: string;
@@ -90,7 +88,7 @@ export interface ExportContext {
   interpolation?: readonly string[];
 }
 
-function fitLine(fit: FitState): string {
+const fitLine = (fit: FitState): string => {
   switch (fit.status) {
     case "done":
       return text.header.fit(fit.result.status, fit.result.iterations ?? null);
@@ -105,90 +103,85 @@ function fitLine(fit: FitState): string {
     default:
       return text.header.noFit;
   }
-}
+};
 
 /** Source versions stay distinct: a newly deployed server does not relabel an old fit. */
-export function coreVersionLines(
+export const coreVersionLines = (
   serverVersion: string | null | undefined,
   fit: FitState,
   curveVersions: readonly (string | undefined)[] = [],
-): string[] {
-  return [
-    text.header.serverCore(serverVersion ?? text.header.unknownVersion),
-    ...(fit.status === "done"
-      ? [
-          text.header.fitCore(
-            fit.result.core_version ?? text.header.unknownVersion,
-          ),
-        ]
-      : fit.status === "stopped"
-        ? [text.header.fitCore(text.header.unknownVersion)]
-        : []),
-    ...[
-      ...new Set(
-        curveVersions.map((version) => version ?? text.header.unknownVersion),
-      ),
-    ].map(text.header.curveCore),
-  ];
-}
+): string[] => [
+  text.header.serverCore(serverVersion ?? text.header.unknownVersion),
+  ...(fit.status === "done"
+    ? [
+        text.header.fitCore(
+          fit.result.core_version ?? text.header.unknownVersion,
+        ),
+      ]
+    : fit.status === "stopped"
+      ? [text.header.fitCore(text.header.unknownVersion)]
+      : []),
+  ...[
+    ...new Set(
+      curveVersions.map((version) => version ?? text.header.unknownVersion),
+    ),
+  ].map(text.header.curveCore),
+];
 
 /** Every file keeps these, including that physical adequacy is not assessed. */
-function fitQualifiers(context: ExportContext): string[] {
-  return [
-    ...(context.fit.status === "done" &&
-    context.fit.result.diagnostics?.engine?.nested != null
-      ? [
-          (context.fit.result.diagnostics.engine.nested.bands ?? 2) === 3
-            ? fitText.algorithm.bandsFromGrids(
-                context.fit.result.diagnostics.engine.nested.points,
-                searchedBands(context.fit.result.diagnostics.engine.nested),
-                context.fit.result.diagnostics.engine.nested.bands_kept ?? [],
-                context.fit.result.diagnostics.engine.nested.settled !== false,
-                "hall" in context.fit.result.diagnostics.engine.errors
-                  ? "S and R_H"
-                  : "S",
-              )
-            : fitText.algorithm.bandsFromGrid(
-                context.fit.result.diagnostics.engine.nested.points,
-                context.fit.result.diagnostics.engine.nested.band_2_kept,
-                "hall" in context.fit.result.diagnostics.engine.errors
-                  ? "S and R_H"
-                  : "S",
-                searchedBand(context.fit.result.diagnostics.engine.nested),
-              ),
-        ]
-      : []),
-    ...(context.fit.status === "done" &&
-    (context.fit.result.diagnostics?.engine?.band_parameters_from ===
-      "seebeck" ||
-      context.fit.result.diagnostics?.engine?.band_parameters_from === "nested")
-      ? [
-          fitText.algorithm.bandsFromSeebeck(
-            // A nested fit chose the band offsets and mass ratios on its grids, not from S alone.
-            (context.fit.result.diagnostics.engine.conditional_on ?? [])
-              .filter(
-                (name) =>
-                  context.fit.status !== "done" ||
-                  context.fit.result.diagnostics?.engine
-                    ?.band_parameters_from !== "nested" ||
-                  !GRID_CHOSEN.has(name),
-              )
-              .join(", "),
-          ),
-        ]
-      : []),
-    ...(context.fit.status === "done" && context.fit.result.diagnostics != null
-      ? [
-          fitText.diagnostics.termination(
-            context.fit.result.diagnostics.termination,
-          ),
-          fitText.diagnostics.notAssessed,
-        ]
-      : []),
-  ];
-}
+const fitQualifiers = (context: ExportContext): string[] => [
+  ...(context.fit.status === "done" &&
+  context.fit.result.diagnostics?.engine?.nested != null
+    ? [
+        (context.fit.result.diagnostics.engine.nested.bands ?? 2) === 3
+          ? fitText.algorithm.bandsFromGrids(
+              context.fit.result.diagnostics.engine.nested.points,
+              searchedBands(context.fit.result.diagnostics.engine.nested),
+              context.fit.result.diagnostics.engine.nested.bands_kept ?? [],
+              context.fit.result.diagnostics.engine.nested.settled !== false,
+              "hall" in context.fit.result.diagnostics.engine.errors
+                ? "S and R_H"
+                : "S",
+            )
+          : fitText.algorithm.bandsFromGrid(
+              context.fit.result.diagnostics.engine.nested.points,
+              context.fit.result.diagnostics.engine.nested.band_2_kept,
+              "hall" in context.fit.result.diagnostics.engine.errors
+                ? "S and R_H"
+                : "S",
+              searchedBand(context.fit.result.diagnostics.engine.nested),
+            ),
+      ]
+    : []),
+  ...(context.fit.status === "done" &&
+  (context.fit.result.diagnostics?.engine?.band_parameters_from === "seebeck" ||
+    context.fit.result.diagnostics?.engine?.band_parameters_from === "nested")
+    ? [
+        fitText.algorithm.bandsFromSeebeck(
+          // A nested fit chose the band offsets and mass ratios on its grids, not from S alone.
+          (context.fit.result.diagnostics.engine.conditional_on ?? [])
+            .filter(
+              (name) =>
+                context.fit.status !== "done" ||
+                context.fit.result.diagnostics?.engine?.band_parameters_from !==
+                  "nested" ||
+                !GRID_CHOSEN.has(name),
+            )
+            .join(", "),
+        ),
+      ]
+    : []),
+  ...(context.fit.status === "done" && context.fit.result.diagnostics != null
+    ? [
+        fitText.diagnostics.termination(
+          context.fit.result.diagnostics.termination,
+        ),
+        fitText.diagnostics.notAssessed,
+      ]
+    : []),
+];
 
-export function exportHeader(context: ExportContext): string[] {
+export const exportHeader = (context: ExportContext): string[] => {
   const { selection } = context;
 
   return [
@@ -274,9 +267,9 @@ export function exportHeader(context: ExportContext): string[] {
       text.header.issue(fitText.issueSeverity[severity], issue, id),
     ),
   ];
-}
+};
 
-export function exportShortHeader(context: ExportContext): string[] {
+export const exportShortHeader = (context: ExportContext): string[] => {
   const { selection } = context;
 
   return [
@@ -316,42 +309,39 @@ export function exportShortHeader(context: ExportContext): string[] {
       text.header.issue(fitText.issueSeverity[severity], issue, id),
     ),
   ];
-}
+};
 
-export function modeLabel(mode: FitModeDescription): string {
-  return mode.quantities
+export const modeLabel = (mode: FitModeDescription): string =>
+  mode.quantities
     .map(
       (quantity: Quantity) => SHARED_STRINGS.data.quantities[quantity].symbol,
     )
     .join(" + ");
-}
 
-function pair(
+const pair = (
   legend: string,
   temperatureK: readonly number[],
   values: readonly (number | null)[] | undefined,
-): ExportColumn[] {
-  return values === undefined
+): ExportColumn[] =>
+  values === undefined
     ? []
     : [
         { legend: text.columns.temperature, values: temperatureK },
         { legend, values },
       ];
-}
 
 /** Not while values for another range are on their way, as the session treats them then. */
-function inUse(interpolation: SessionState["interpolation"]): boolean {
-  return interpolation.enabled && !interpolation.loading;
-}
+const inUse = (interpolation: SessionState["interpolation"]): boolean =>
+  interpolation.enabled && !interpolation.loading;
 
-export function dataFile(
+export const dataFile = (
   header: readonly string[],
   mode: FitModeDescription,
   session: Pick<SessionState, "data" | "interpolation">,
   preFit: CalcResponse | null,
   fitted: CalcResponse | null,
   extra: readonly ExportColumn[] = [],
-): string {
+): string => {
   const columns = mode.quantities.flatMap((quantity) => {
     const name = text.quantities[quantity];
     const curve = quantityCurve(quantity);
@@ -395,20 +385,20 @@ export function dataFile(
   });
 
   return commented(header) + table([...columns, ...extra]);
-}
+};
 
 export interface CurveInUse {
   result: CalcResponse | null;
   fitted: boolean;
 }
 
-export function shortDataFile(
+export const shortDataFile = (
   header: readonly string[],
   mode: FitModeDescription,
   session: Pick<SessionState, "data">,
   { result, fitted }: CurveInUse,
   parameters: ParametersOfFile,
-): string {
+): string => {
   const columns = mode.quantities.flatMap((quantity) => {
     const name = text.quantities[quantity];
     const measured = session.data[quantity]?.measurement;
@@ -434,15 +424,15 @@ export function shortDataFile(
   });
 
   return headerWithParameters(header, mode, parameters) + table(columns);
-}
+};
 
-export function shortCsvFile(
+export const shortCsvFile = (
   header: readonly string[],
   mode: FitModeDescription,
   session: Pick<SessionState, "data">,
   { result, fitted }: CurveInUse,
   parameters: ParametersOfFile,
-): string {
+): string => {
   const units: Record<Quantity, string> = text.quantityUnits;
   const rows = mode.quantities.flatMap((quantity) => {
     const measured = session.data[quantity]?.measurement;
@@ -479,13 +469,13 @@ export function shortCsvFile(
     [text.csvColumns, ...rows].join("\n") +
     "\n"
   );
-}
+};
 
-function namedColumn(
+const namedColumn = (
   name: string,
   values: readonly (number | null)[],
   energy: EnergyDisplay,
-): ExportColumn {
+): ExportColumn => {
   const labels: Record<string, string | undefined> = text.curves;
   const energyLabels: Record<string, ((unit: string) => string) | undefined> =
     text.energyCurves;
@@ -499,33 +489,31 @@ function namedColumn(
           value === null ? null : value * energy.per_kelvin,
         ),
       };
-}
+};
 
-export function derivedColumns(
+export const derivedColumns = (
   graphs: readonly { kind: string; result: CalcResponse }[],
   measuredPoints: CalcResponse["measured_points"],
   energy: EnergyDisplay,
   interpolated = false,
-): ExportColumn[] {
-  return [
-    ...graphs.flatMap(({ result }) => [
-      { legend: text.columns.temperature, values: result.temperature_k },
-      ...Object.entries(result.curves).map(([name, values]) =>
-        namedColumn(name, values, energy),
-      ),
-    ]),
-    ...Object.entries(measuredPoints ?? {}).flatMap(([name, points]) =>
-      pair(
-        text.columns.fromMeasurements(
-          namedColumn(name, [], energy).legend,
-          interpolated,
-        ),
-        points.temperature_k,
-        points.values,
-      ),
+): ExportColumn[] => [
+  ...graphs.flatMap(({ result }) => [
+    { legend: text.columns.temperature, values: result.temperature_k },
+    ...Object.entries(result.curves).map(([name, values]) =>
+      namedColumn(name, values, energy),
     ),
-  ];
-}
+  ]),
+  ...Object.entries(measuredPoints ?? {}).flatMap(([name, points]) =>
+    pair(
+      text.columns.fromMeasurements(
+        namedColumn(name, [], energy).legend,
+        interpolated,
+      ),
+      points.temperature_k,
+      points.values,
+    ),
+  ),
+];
 
 const NAME_UNITS: readonly (readonly [string, string])[] = [
   ["_w_ohm_per_k2", "W*Ohm/K^2"],
@@ -540,15 +528,14 @@ const NAME_UNITS: readonly (readonly [string, string])[] = [
   ["_k", "K"],
 ];
 
-function unitOfName(name: string): string {
-  return NAME_UNITS.find(([suffix]) => name.endsWith(suffix))?.[1] ?? "";
-}
+const unitOfName = (name: string): string =>
+  NAME_UNITS.find(([suffix]) => name.endsWith(suffix))?.[1] ?? "";
 
-export function derivedRows(
+export const derivedRows = (
   graphs: readonly { kind: string; result: CalcResponse }[],
   measuredPoints: CalcResponse["measured_points"],
   fitted: boolean,
-): string[] {
+): string[] => {
   const rows = (
     name: string,
     curve: string,
@@ -575,7 +562,7 @@ export function derivedRows(
       rows(name, "experimental", points.temperature_k, points.values),
     ),
   ];
-}
+};
 
 interface ParameterRecord {
   name: string;
@@ -587,14 +574,14 @@ interface ParameterRecord {
   status: string;
 }
 
-function parameterRecords(
+const parameterRecords = (
   mode: FitModeDescription,
   scattering: string | null,
   saved: Readonly<Record<string, number>> | undefined,
   fit: FitState,
   held: readonly string[],
   selection: DegeneracySelection,
-): ParameterRecord[] {
+): ParameterRecord[] => {
   const values = parameterValues(mode, saved, { ...selection, scattering });
   const effectiveHeld =
     fit.status === "done"
@@ -630,7 +617,7 @@ function parameterRecords(
                 : text.status.found[found.status],
     };
   });
-}
+};
 
 type DegeneracySelection = Pick<
   Selection,
@@ -648,7 +635,7 @@ type DegeneracySelection = Pick<
     >
   >;
 
-function explicitIdentityRows(selection: DegeneracySelection): string[][] {
+const explicitIdentityRows = (selection: DegeneracySelection): string[][] => {
   if (selection.model !== "dpb" || selection.parameterization === undefined)
     return [];
 
@@ -695,19 +682,18 @@ function explicitIdentityRows(selection: DegeneracySelection): string[][] {
             ],
           ]),
   ];
-}
+};
 
-function hasDegeneracy(mode: FitModeDescription): boolean {
-  return mode.degeneracy !== null && mode.degeneracy !== undefined;
-}
+const hasDegeneracy = (mode: FitModeDescription): boolean =>
+  mode.degeneracy !== null && mode.degeneracy !== undefined;
 
-function parameterTable(
+const parameterTable = (
   mode: FitModeDescription,
   selection: DegeneracySelection,
   saved: Readonly<Record<string, number>> | undefined,
   fit: FitState,
   held: readonly string[],
-): string[] {
+): string[] => {
   const lines = parameterRecords(
     mode,
     selection.scattering,
@@ -742,22 +728,19 @@ function parameterTable(
     ...lines,
     ...degeneracy,
   ];
-}
+};
 
-export function parametersFile(
+export const parametersFile = (
   header: readonly string[],
   mode: FitModeDescription,
   selection: DegeneracySelection,
   saved: Readonly<Record<string, number>> | undefined,
   fit: FitState,
   held: readonly string[] = [],
-): string {
-  return (
-    commented([...header, ...uncertaintyNotes(fit)]) +
-    parameterTable(mode, selection, saved, fit, held).join("\n") +
-    "\n"
-  );
-}
+): string =>
+  commented([...header, ...uncertaintyNotes(fit)]) +
+  parameterTable(mode, selection, saved, fit, held).join("\n") +
+  "\n";
 
 export interface ParametersOfFile {
   selection: DegeneracySelection;
@@ -766,36 +749,33 @@ export interface ParametersOfFile {
   held: readonly string[];
 }
 
-function headerWithParameters(
+const headerWithParameters = (
   header: readonly string[],
   mode: FitModeDescription,
   { selection, saved, fit, held }: ParametersOfFile,
-): string {
-  return commented([
+): string =>
+  commented([
     ...header,
     ...uncertaintyNotes(fit),
     "",
     ...parameterTable(mode, selection, saved, fit, held),
     "",
   ]);
-}
 
-function uncertaintyNotes(fit: FitState): string[] {
-  return hasFittedValues(fit) ? [text.uncertaintyNote] : [];
-}
+const uncertaintyNotes = (fit: FitState): string[] =>
+  hasFittedValues(fit) ? [text.uncertaintyNote] : [];
 
-export function csvField(value: string): string {
-  return /[",\n\r]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
-}
+export const csvField = (value: string): string =>
+  /[",\n\r]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
 
-export function parametersCsv(
+export const parametersCsv = (
   header: readonly string[],
   mode: FitModeDescription,
   selection: DegeneracySelection,
   saved: Readonly<Record<string, number>> | undefined,
   fit: FitState,
   held: readonly string[] = [],
-): string {
+): string => {
   const records = [
     ...parameterRecords(
       mode,
@@ -850,26 +830,23 @@ export function parametersCsv(
     ].join("\n") +
     "\n"
   );
-}
+};
 
-export function graphFile(
+export const graphFile = (
   header: readonly string[],
   temperatureK: readonly number[],
   curves: readonly { name: string; values: readonly (number | null)[] }[],
   energy: EnergyDisplay,
-): string {
-  return (
-    commented(header) +
-    table([
-      { legend: text.columns.temperature, values: temperatureK },
-      ...curves.map(({ name, values }) => namedColumn(name, values, energy)),
-    ])
-  );
-}
+): string =>
+  commented(header) +
+  table([
+    { legend: text.columns.temperature, values: temperatureK },
+    ...curves.map(({ name, values }) => namedColumn(name, values, energy)),
+  ]);
 
 type CurveKindOfFile = "experimental" | "interpolated" | "pre_fit" | "fit";
 
-function series(
+const series = (
   mode: FitModeDescription,
   session: Pick<SessionState, "data" | "interpolation">,
   preFit: CalcResponse | null,
@@ -879,7 +856,7 @@ function series(
   curve: CurveKindOfFile;
   temperatureK: readonly number[];
   values: readonly (number | null)[];
-}[] {
+}[] => {
   return mode.quantities.flatMap((quantity) => {
     const column = quantityCurve(quantity);
     const measured = session.data[quantity]?.measurement;
@@ -902,16 +879,16 @@ function series(
       ...of("fit", fitted?.temperature_k, fitted?.curves[column]),
     ];
   });
-}
+};
 
-export function csvFile(
+export const csvFile = (
   header: readonly string[],
   mode: FitModeDescription,
   session: Pick<SessionState, "data" | "interpolation">,
   preFit: CalcResponse | null,
   fitted: CalcResponse | null,
   extra: readonly string[] = [],
-): string {
+): string => {
   const units: Record<Quantity, string> = text.quantityUnits;
   const rows = series(mode, session, preFit, fitted).flatMap(
     ({ quantity, curve, temperatureK, values }) =>
@@ -929,25 +906,24 @@ export function csvFile(
   return (
     commented(header) + [text.csvColumns, ...rows, ...extra].join("\n") + "\n"
   );
-}
+};
 
-function readableTable(
+const readableTable = (
   temperatureK: readonly number[],
   columns: readonly {
     quantity: Quantity;
     values: readonly (number | null)[];
   }[],
-): string {
-  return table([
+): string =>
+  table([
     { legend: text.readable.temperature, values: temperatureK },
     ...columns.map(({ quantity, values }) => ({
       legend: text.readable[quantity],
       values,
     })),
   ]);
-}
 
-export function zipEntries(
+export const zipEntries = (
   header: readonly string[],
   mode: FitModeDescription,
   session: Pick<SessionState, "data" | "interpolation">,
@@ -961,7 +937,7 @@ export function zipEntries(
     files: Readonly<Record<string, string>>;
     absent: readonly { tab: string; failed: boolean }[];
   } = { files: {}, absent: [] },
-): Record<string, string> {
+): Record<string, string> => {
   const head = commented(header);
   const entries: Record<string, string> = {
     [text.zip.metadata]: [
@@ -1019,9 +995,9 @@ export function zipEntries(
   }
 
   return entries;
-}
+};
 
-function legacyProvenance(source: string): string {
+const legacyProvenance = (source: string): string => {
   try {
     const saved = JSON.parse(source) as {
       format?: string;
@@ -1073,4 +1049,4 @@ function legacyProvenance(source: string): string {
   } catch {
     return source;
   }
-}
+};

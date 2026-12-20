@@ -17,37 +17,30 @@ import {
 
 let controller: AbortController | null = null;
 
-function store() {
-  return useSessionStore.getState();
-}
+const store = () => useSessionStore.getState();
 
-export function guessModel(
+export const guessModel = (
   models: readonly ModelDescription[] | undefined,
   selected = "dpb",
   selection?: SessionState["selection"],
-): ModelDescription | undefined {
+): ModelDescription | undefined => {
   if (selection !== undefined && isLegacyDpb(selection)) return undefined;
 
   return models?.find(({ id }) => id === selected);
-}
+};
 
-function failure(error: unknown): GuessOutcome {
-  return {
-    kind: "failed",
-    code: error instanceof ApiError ? error.code : NETWORK_ERROR,
-    warnings: [],
-  };
-}
+const failure = (error: unknown): GuessOutcome => ({
+  kind: "failed",
+  code: error instanceof ApiError ? error.code : NETWORK_ERROR,
+  warnings: [],
+});
 
-function sameRows(a: Measurement, b: Measurement): boolean {
-  return (
-    a.temperature_k.length === b.temperature_k.length &&
-    a.temperature_k.every((value, index) => value === b.temperature_k[index]) &&
-    a.values.every((value, index) => value === b.values[index])
-  );
-}
+const sameRows = (a: Measurement, b: Measurement): boolean =>
+  a.temperature_k.length === b.temperature_k.length &&
+  a.temperature_k.every((value, index) => value === b.temperature_k[index]) &&
+  a.values.every((value, index) => value === b.values[index]);
 
-export function typedIn(state: SessionState, mode: string): Set<string> {
+export const typedIn = (state: SessionState, mode: string): Set<string> => {
   const values = state.parameters[mode] ?? {};
   const guessed = state.guessedParameters[mode] ?? {};
 
@@ -56,17 +49,17 @@ export function typedIn(state: SessionState, mode: string): Set<string> {
       .filter(([name, value]) => guessed[name] !== value)
       .map(([name]) => name),
   );
-}
+};
 
 /**
  * While data of the selected mode are still to come, the mode using most of the loaded data (S at
  * least). Points outside the fit range are left out, and what the user set by hand is held.
  */
-export function startRequest(
+export const startRequest = (
   state: SessionState,
   models: readonly ModelDescription[],
   intent: "automatic" | "requested",
-): FitRequest | null {
+): FitRequest | null => {
   const model = models.find(({ id }) => id === state.selection.model);
 
   if (model === undefined) return null;
@@ -146,18 +139,18 @@ export function startRequest(
   }
 
   return null;
-}
+};
 
 /**
  * Carrier type from the sign of S, then a short fit on a few points. An edit while it waits wins,
  * as does S going away; held, fixed and hand-set values stay.
  */
-export async function runGuess(
+export const runGuess = async (
   model: ModelDescription,
   models: readonly ModelDescription[],
   measurement: Measurement,
   intent: "automatic" | "requested" = "requested",
-): Promise<void> {
+): Promise<void> => {
   if (isLegacyDpb(store().selection)) return;
   const request = startRequest(store(), models, intent);
 
@@ -302,33 +295,33 @@ export async function runGuess(
       controller = null;
     }
   }
-}
+};
 
 /** A fit starts from the values on screen, so a late guess must not change them. */
-export function dropGuess(): void {
+export const dropGuess = (): void => {
   if (controller !== null) {
     controller.abort();
     controller = null;
     store().guessDropped();
   }
-}
+};
 
 const seenByModel = new Map<string, WeakSet<Measurement>>();
 const lastByModel = new Map<string, Measurement>();
 
-function forgetLoads(model: string): void {
+const forgetLoads = (model: string): void => {
   for (const map of [seenByModel, lastByModel]) {
     for (const key of [...map.keys()]) {
       if (key === model || key.startsWith(`${model}:`)) map.delete(key);
     }
   }
-}
+};
 
 /** A tab revisit or a new table mapping can bring back the same rows, which is not a new load. */
-export function isNewLoad(
+export const isNewLoad = (
   measurement: Measurement | undefined,
   model = "dpb",
-): boolean {
+): boolean => {
   const seen = seenByModel.get(model) ?? new WeakSet<Measurement>();
   seenByModel.set(model, seen);
   const last = lastByModel.get(model);
@@ -343,4 +336,4 @@ export function isNewLoad(
   lastByModel.set(model, measurement);
 
   return known !== true;
-}
+};

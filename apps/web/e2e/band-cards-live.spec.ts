@@ -55,12 +55,12 @@ const THREE = {
   "b3.weight": 6,
 };
 
-async function threeBands(page: Page) {
+const threeBands = async (page: Page) => {
   await page.goto("/fit");
   await bands(page, 3);
   await expect(typeOf(page, 3)).toHaveAccessibleName("VB");
   await setValues(page, THREE);
-}
+};
 
 test("removing band 2 of three makes band 3 band 2, with its own values", async ({
   page,

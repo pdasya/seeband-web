@@ -21,7 +21,7 @@ export class ApiError extends Error {
   }
 }
 
-function isErrorBody(body: unknown): body is ErrorBody {
+const isErrorBody = (body: unknown): body is ErrorBody => {
   if (typeof body !== "object" || body === null) {
     return false;
   }
@@ -32,17 +32,17 @@ function isErrorBody(body: unknown): body is ErrorBody {
     typeof message === "string" &&
     Array.isArray(details)
   );
-}
+};
 
-function retryAfterS(response: Response): number | null {
+const retryAfterS = (response: Response): number | null => {
   // The other form is a date, which the API does not send.
   const header = response.headers.get("retry-after");
 
   return header !== null && /^\d+$/.test(header) ? Number(header) : null;
-}
+};
 
 /** Not every error response is in the API's format, as when a proxy answers. */
-export async function toApiError(response: Response): Promise<ApiError> {
+export const toApiError = async (response: Response): Promise<ApiError> => {
   let body: unknown;
   try {
     body = await response.json();
@@ -68,13 +68,13 @@ export async function toApiError(response: Response): Promise<ApiError> {
     UNEXPECTED_RESPONSE,
     "The response is not in the API's format",
   );
-}
+};
 
-export async function fetchOrThrow(
+export const fetchOrThrow = async (
   fetchFunction: typeof fetch,
   url: string,
   init: RequestInit,
-): Promise<Response> {
+): Promise<Response> => {
   try {
     return await fetchFunction(url, init);
   } catch (error) {
@@ -83,4 +83,4 @@ export async function fetchOrThrow(
     }
     throw new ApiError(0, NETWORK_ERROR, "The server could not be reached");
   }
-}
+};

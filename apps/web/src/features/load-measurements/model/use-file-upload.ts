@@ -63,19 +63,18 @@ type ChoiceState = Extract<UploadState, { status: "choose" }>;
 
 type Issue = Parameters<typeof issueMessage>[0];
 
-function listedWarnings(warnings: readonly Issue[]): string[] {
-  return warnings.filter(({ code }) => !isUnitDoubt(code)).map(issueMessage);
-}
+const listedWarnings = (warnings: readonly Issue[]): string[] =>
+  warnings.filter(({ code }) => !isUnitDoubt(code)).map(issueMessage);
 
 /**
  * The last chosen file counts, and a failed one clears the old data, which would pass for the new
  * file's. Values alone cannot tell ρ from S, so a headerless file waits for the user; `expected`
  * reads it as σ in place of ρ, which the server turns into 1/σ.
  */
-export function useFileUpload(
+export const useFileUpload = (
   quantity: Quantity,
   expected: LoadedQuantity = quantity,
-) {
+) => {
   const setData = useSessionStore((state) => state.setData);
   const removeData = useSessionStore((state) => state.removeData);
   const readStarted = useSessionStore((state) => state.fileReadStarted);
@@ -446,4 +445,4 @@ export function useFileUpload(
     remove,
     fail,
   };
-}
+};

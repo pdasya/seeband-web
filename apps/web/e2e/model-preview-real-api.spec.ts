@@ -13,8 +13,8 @@ test.skip(
 test.setTimeout(90_000);
 
 /** Read the data owned by the rendered Plotly graph, rather than React state or API answers. */
-async function traces(page: Page, index: number, mode: "lines" | "markers") {
-  return chart(page, index)
+const traces = async (page: Page, index: number, mode: "lines" | "markers") =>
+  chart(page, index)
     .locator(".js-plotly-plot")
     .evaluate((element, wanted) => {
       const graph = element as PlotlyHTMLElement;
@@ -26,13 +26,11 @@ async function traces(page: Page, index: number, mode: "lines" | "markers") {
           y: "y" in trace ? Array.from(trace.y as (number | null)[]) : [],
         }));
     }, mode);
-}
 
-async function curves(page: Page) {
-  return Promise.all([1, 2, 3].map((index) => traces(page, index, "lines")));
-}
+const curves = async (page: Page) =>
+  Promise.all([1, 2, 3].map((index) => traces(page, index, "lines")));
 
-async function expectCurves(page: Page) {
+const expectCurves = async (page: Page) => {
   for (const index of [1, 2, 3]) {
     await expect
       .poll(async () => (await traces(page, index, "lines")).length)
@@ -45,19 +43,19 @@ async function expectCurves(page: Page) {
     ).toBe(true);
     await expect(chart(page, index).locator("path.js-line")).toBeVisible();
   }
-}
+};
 
-async function selectTransportCharts(page: Page) {
+const selectTransportCharts = async (page: Page) => {
   await show(page, "Seebeck S(T)", 1);
   await show(page, "Resistivity ρ(T)", 2);
   await show(page, "Hall coefficient RH(T)", 3);
-}
+};
 
-async function setParameter(page: Page, name: string, value: string) {
+const setParameter = async (page: Page, name: string, value: string) => {
   const field = page.getByRole("textbox", { name, exact: true });
   await field.fill(value);
   await field.press("Enter");
-}
+};
 
 test("fresh DPB transport curves respond to mass ratio and survive measurements pointwise", async ({
   page,

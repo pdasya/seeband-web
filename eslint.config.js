@@ -1,5 +1,6 @@
 import js from "@eslint/js";
 import stylistic from "@stylistic/eslint-plugin";
+import preferArrow from "eslint-plugin-prefer-arrow-functions";
 import reactHooks from "eslint-plugin-react-hooks";
 import simpleImportSort from "eslint-plugin-simple-import-sort";
 import tseslint from "typescript-eslint";
@@ -49,6 +50,7 @@ export default tseslint.config(
   {
     plugins: {
       "@stylistic": stylistic,
+      "prefer-arrow-functions": preferArrow,
       "simple-import-sort": simpleImportSort,
     },
     rules: {
@@ -72,6 +74,14 @@ export default tseslint.config(
         },
       ],
       "simple-import-sort/exports": "error",
+      "prefer-arrow-functions/prefer-arrow-functions": [
+        "error",
+        {
+          returnStyle: "unchanged",
+          allowNamedFunctions: false,
+          classPropertiesAllowed: false,
+        },
+      ],
       "@stylistic/padding-line-between-statements": [
         "error",
         { blankLine: "always", prev: "*", next: ["return", "if"] },

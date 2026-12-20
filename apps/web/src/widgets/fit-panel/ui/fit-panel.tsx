@@ -6,13 +6,13 @@ import type { useFitControl, useGuess } from "@features/fit";
 
 import { FitActions, FitMessages, FitStatusBadge } from "./fit-controls";
 
-export function FitPanel({
+export const FitPanel = ({
   control,
   guess,
 }: {
   control: ReturnType<typeof useFitControl>;
   guess: ReturnType<typeof useGuess>;
-}) {
+}) => {
   const titleId = useId();
 
   return (
@@ -41,4 +41,4 @@ export function FitPanel({
       </div>
     </section>
   );
-}
+};

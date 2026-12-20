@@ -25,24 +25,19 @@ import {
 
 const text = SESSION_STRINGS.results.engine;
 
-function Summary({ children }: { children: string }) {
-  return (
-    <div
-      role="note"
-      className="mt-3 flex gap-2.5 rounded-lg border border-warning-border bg-warning-background px-3 py-2.5 text-[13px] text-warning-foreground"
-    >
-      <AlertTriangleIcon
-        className="mt-0.5 size-4 flex-none"
-        aria-hidden="true"
-      />
-      <p className="m-0">
-        <Subscripted text={children} />
-      </p>
-    </div>
-  );
-}
+const Summary = ({ children }: { children: string }) => (
+  <div
+    role="note"
+    className="mt-3 flex gap-2.5 rounded-lg border border-warning-border bg-warning-background px-3 py-2.5 text-[13px] text-warning-foreground"
+  >
+    <AlertTriangleIcon className="mt-0.5 size-4 flex-none" aria-hidden="true" />
+    <p className="m-0">
+      <Subscripted text={children} />
+    </p>
+  </div>
+);
 
-export function OtherSolutions({
+export const OtherSolutions = ({
   fit,
   mode,
   scattering,
@@ -53,7 +48,7 @@ export function OtherSolutions({
   scattering: string | null;
   /** The fit used interpolated data, so its χ² per quantity tests nothing. */
   interpolated?: boolean;
-}) {
+}) => {
   const report = engineReport(fit);
   const table = solutionTable(fit, mode, scattering);
 
@@ -204,4 +199,4 @@ export function OtherSolutions({
       </dl>
     </Panel>
   );
-}
+};

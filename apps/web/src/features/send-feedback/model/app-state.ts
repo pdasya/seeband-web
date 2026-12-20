@@ -2,11 +2,11 @@ import type { SessionState } from "@entities/session";
 import { QUANTITIES } from "@shared/api";
 
 /** Without any measured or fitted value. */
-export function appState(
+export const appState = (
   session: Pick<SessionState, "selection" | "fit" | "data">,
   page: string,
   version: string,
-): object {
+): object => {
   const { selection, fit, data } = session;
 
   return {
@@ -47,4 +47,4 @@ export function appState(
       }),
     ),
   };
-}
+};

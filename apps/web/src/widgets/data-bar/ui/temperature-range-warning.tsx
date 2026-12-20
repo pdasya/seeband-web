@@ -15,14 +15,16 @@ import { Alert, AlertDescription, AlertTitle } from "@shared/ui/alert";
 
 const { data: text } = MEASUREMENT_STRINGS;
 
-function rangeText({
+const rangeText = ({
   min_temperature_k: low,
   max_temperature_k: high,
-}: TemperatureRange) {
-  return `${formatNumber(low)}–${formatNumber(high)} K`;
-}
+}: TemperatureRange) => `${formatNumber(low)}–${formatNumber(high)} K`;
 
-export function TemperatureRangeWarning({ className }: { className?: string }) {
+export const TemperatureRangeWarning = ({
+  className,
+}: {
+  className?: string;
+}) => {
   const data = useSessionStore((state) => state.data);
   const mismatches = sessionMismatches(data);
 
@@ -61,4 +63,4 @@ export function TemperatureRangeWarning({ className }: { className?: string }) {
       </AlertDescription>
     </Alert>
   );
-}
+};

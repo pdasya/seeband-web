@@ -13,7 +13,7 @@ import { useFitRange } from "../model/use-interpolation";
 
 const { data: text } = MEASUREMENT_STRINGS;
 
-export function InterpolationSwitch({ trail }: { trail?: ReactNode } = {}) {
+export const InterpolationSwitch = ({ trail }: { trail?: ReactNode } = {}) => {
   const id = useId();
   const interpolation = useSessionStore((state) => state.interpolation);
   const setEnabled = useSessionStore((state) => state.setInterpolationEnabled);
@@ -74,4 +74,4 @@ export function InterpolationSwitch({ trail }: { trail?: ReactNode } = {}) {
       )}
     </div>
   );
-}
+};
