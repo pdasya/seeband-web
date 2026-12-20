@@ -27,7 +27,6 @@ const { fit: text, parameters: parameterText } = STRINGS;
 type IssueDescription = FitModeDescription["known_issues"][number];
 export type IssueSeverity = IssueDescription["severity"];
 
-/** The iteration a fit is at or ended on. A single-pass mode must not show it. */
 export function fitIterations(fit: FitState): number | null {
   switch (fit.status) {
     case "running":
@@ -40,7 +39,6 @@ export function fitIterations(fit: FitState): number | null {
   }
 }
 
-/** What the values on screen are, when a fit ended without converging. */
 export function fitEndNote(
   fit: FitState,
   maxIterations: number | null,
@@ -77,10 +75,7 @@ export function fitEndNote(
   }
 }
 
-/**
- * What an RMSE of a quantity is named with. ρ from a σ file is ρ = 1/σ, as its RMSE compares the
- * curve with 1/σ, not with what was loaded (D31).
- */
+/** ρ from a σ file is named ρ = 1/σ, as its RMSE compares with 1/σ, not what was loaded (D31). */
 export function rmseSymbol(
   quantity: Quantity,
   data: SessionState["data"],
@@ -90,7 +85,6 @@ export function rmseSymbol(
     : STRINGS.data.quantities[quantity].symbol;
 }
 
-/** An RMSE as the panels show it, with the unit the user reads. */
 export function rmseText(rmse: { value: number | null; unit: string }): string {
   if (rmse.value === null) {
     return text.rmseNotFinite;
@@ -121,7 +115,6 @@ function withUnit(value: number, unit: string): string {
 export const DOS_MASS = "dos_mass_1";
 // The single-valley masses of band 1 the server derives it from, as `dos_mass.py` names them.
 const SINGLE_VALLEY_MASSES = ["m1", "b1.mass_me"];
-// How a fit may report a mass that it did not find.
 const NOT_FOUND: readonly FoundStatus[] = [
   // A mass at its bound was set by the bound, not by the data.
   "at_bound",
@@ -131,7 +124,6 @@ const NOT_FOUND: readonly FoundStatus[] = [
   "not_determined",
 ];
 
-/** N₁ of the session: band 1's of a band composition, else the two-band count, or null if not known. */
 function dosMassValleys(
   selection:
     Partial<Pick<Selection, "model" | "band1Degeneracy" | "bands">> | undefined,
@@ -146,14 +138,12 @@ function dosMassValleys(
   return selection.band1Degeneracy ?? null;
 }
 
-/** The parameters in use, as they are on screen, in the units the user sees. */
 export function parameterRows(
   mode: FitModeDescription,
   scattering: string | null,
   saved: Readonly<Record<string, number>> | undefined,
   fit: FitState,
   custom?: Readonly<Record<string, FitBounds>>,
-  /** Fitted parameters the fit kept at their values, which no bound sets. */
   held: readonly string[] = [],
   selection?: ParameterSelection &
     Partial<Pick<Selection, "model" | "band1Degeneracy" | "bands">>,
@@ -227,7 +217,6 @@ export function parameterRows(
   return rows;
 }
 
-/** Whether the values on screen came from a fit, so that a summary of it can be shown. */
 export function hasFittedValues(fit: FitState): boolean {
   switch (fit.status) {
     case "done":
@@ -239,13 +228,11 @@ export function hasFittedValues(fit: FitState): boolean {
   }
 }
 
-/** How the server says a fit found a parameter, see `FitResponse.parameter_status`. */
 export type FoundStatus = FitResult["parameter_status"][string];
 
 /**
- * How a fit found a parameter the mode fits, as its result says, or `not_assessed` for the values
- * of a fit stopped here, which came with no result. `free` before any fit, or after one that
- * failed, as the values are then the user's.
+ * `not_assessed` for a fit stopped here; `free` before any fit or after a failed one, as the values
+ * are then the user's.
  */
 export function foundStatus(
   fit: FitState,
@@ -266,10 +253,6 @@ export function foundStatus(
   return { kind: "found", status: status ?? "not_assessed" };
 }
 
-/**
- * Found by a fit, as `foundStatus` says, fixed by the mode, held at its value by the user, or
- * known only with data that this fit mode does not use.
- */
 export type ParameterStatus =
   | { kind: "found"; status: FoundStatus }
   | { kind: "free"; afterFailure: boolean }
@@ -282,18 +265,12 @@ export interface ResultRow {
   name: string;
   symbol: string;
   meaning: string;
-  /** Empty while the parameter needs other data. */
   value: string;
-  /** Empty when nothing bounds it: it is not fitted, or needs other data. */
   bounds: string;
   atBound: boolean;
   status: ParameterStatus;
 }
 
-/**
- * The parameters of a summary. On top of those in use, the band degeneracies, and each parameter
- * that another fit mode of the model finds with more data, as one that needs those data.
- */
 export function resultRows(
   model: ModelDescription,
   mode: FitModeDescription,
@@ -329,7 +306,6 @@ export function resultRows(
               valleysOf === null ? null : formatNumber(valleysOf),
             )
           : (parameter?.meaning ?? ""),
-      // The status says it is not fitted, so its bounds are left empty.
       bounds: kept ? "" : row.bounds,
     };
   });
@@ -344,7 +320,6 @@ export function resultRows(
       status: { kind: "fixed" },
     });
   }
-  // From the mode that needs the fewest data on top of these.
   const needed = new Map<string, { meaning: string; quantities: Quantity[] }>();
   for (const other of model.fit_modes) {
     // A mode that cannot run finds nothing, so it is no reason to load more data.
@@ -357,7 +332,6 @@ export function resultRows(
     const more = other.quantities.filter(
       (quantity) => !mode.quantities.includes(quantity),
     );
-    // With no scattering here, only what the other mode has whatever its scattering.
     const found =
       scattering === null
         ? other.parameters.filter(
@@ -398,9 +372,7 @@ export interface ResultIssue {
   id: string;
   text: string;
   severity: IssueSeverity;
-  /** The measured quantities whose values it changes, so whose RMSE it changes. */
   quantities: readonly Quantity[];
-  /** Beside the numbers it is about: the RMSE and curves, or the fitted values. */
   place: "curves" | "fit";
 }
 
@@ -423,10 +395,7 @@ function quantitiesOf(description: IssueDescription | undefined): Quantity[] {
   );
 }
 
-/**
- * Everything known to be wrong with what is on screen. Curves from a fit carry that fit's errors
- * too, so this takes the flags of both, and each comes once.
- */
+/** Curves from a fit carry that fit's errors too, so this takes the flags of both, each once. */
 export function resultIssues(
   mode: FitModeDescription | undefined,
   flags: {
@@ -451,7 +420,6 @@ export function resultIssues(
   });
 }
 
-/** The worst of the issues on one quantity, or null if it has none. */
 export function quantityMark(
   issues: readonly ResultIssue[],
   quantity: Quantity,

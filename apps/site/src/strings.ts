@@ -1,4 +1,4 @@
-/** Every string the site shows. English only for now; another language gets its own routes. */
+/** English only for now; another language gets its own routes. */
 export const REPOSITORY_URL = "https://github.com/pdasya/seeband-web";
 export const ISSUES_URL = `${REPOSITORY_URL}/issues`;
 export const ORIGINAL_URL = "https://github.com/xAngelswordx/SeeBand";
@@ -12,11 +12,9 @@ export const CHANGELOG_URL = "/changelog/";
 export const GUIDE_URL = "/guide/";
 
 export const LANGUAGE = "en";
-// Open Graph's form of the language.
 export const LOCALE = "en_GB";
-// What robots.txt keeps search engines out of. Its rules match the start of a path, so a screen
-// is closed exactly, with and without a query or slash after it, and /results does not also close
-// /results-…/. A new app screen needs its path here.
+// robots.txt rules match a path's start, so each screen is closed exactly; a new app screen needs
+// its path here.
 export const APP_SCREENS = [APP_FIT_URL, APP_RESULTS_URL];
 // The API, and the app's licence texts, which are files, not pages. The app's /assets/ stay open,
 // as a search engine needs them to render its pages.
@@ -24,14 +22,12 @@ export const NOT_FOR_SEARCH_PREFIXES = ["/api/", "/licenses/"];
 
 export const STRINGS = {
   siteName: "SeeBand",
-  // schema.org's description of the app, on the overview.
   application: {
     name: "SeeBand Web",
     category: "Scientific data analysis",
     operatingSystem: "Any, in a web browser",
     licence: "https://opensource.org/license/mit",
   },
-  // The link that the header's logo and name make, for a screen reader.
   homeLabel: "SeeBand, overview",
   stage: "web · prototype",
   navigationLabel: "Sections",
@@ -58,12 +54,10 @@ export const STRINGS = {
         "Schematic of one DPB case: a valence band 1 with its top at zero, a conduction band 2 starting at E_g, and E_F between them",
       energy: "E",
       wavevector: "k",
-      // A symbol and its subscript, which the sketch sets lower.
       fermi: ["E", "F"],
       gap: ["E", "g"],
       band2Bottom: "band 2 bottom",
       band1Top: "band 1 top",
-      // A band's name, and its kind, which a phone leaves out for room.
       band1: ["band 1", " · valence"],
       band2: ["band 2", " · conduction"],
     },

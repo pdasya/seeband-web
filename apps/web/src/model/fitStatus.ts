@@ -12,10 +12,7 @@ export interface FitBadge {
   detail?: string;
 }
 
-/**
- * A nested fit's events are its far fit, grid points and refinements, not iterations: the badge
- * names the event instead of a counter. null for any other fit.
- */
+/** A nested fit's events are not iterations, so the badge names the event instead of a counter. */
 function nestedDetail(
   fit: Extract<FitState, { status: "running" }>,
 ): string | null {
@@ -37,9 +34,6 @@ function atIteration(iterative: boolean, iteration: number | null) {
   return iterative && iteration !== null ? iteration : null;
 }
 
-/**
- * A single-pass mode has no iterations, so it never shows a counter. Before a fit there is no status.
- */
 export function fitBadge(fit: FitState, iterative: boolean): FitBadge | null {
   switch (fit.status) {
     case "idle":
@@ -48,7 +42,6 @@ export function fitBadge(fit: FitState, iterative: boolean): FitBadge | null {
       return { status: "running", detail: text.queued };
     case "running": {
       const iteration = atIteration(iterative, fit.iteration);
-      // A nested fit (DPB or TPB) names its event instead of a counter: its events are not iterations.
       const nested = nestedDetail(fit);
       if (nested !== null) {
         return { status: "running", detail: nested };
@@ -94,10 +87,7 @@ export function fitBadge(fit: FitState, iterative: boolean): FitBadge | null {
   }
 }
 
-/**
- * The symbols of the parameters whose bound holds a converged verified fit (#325): the stage that
- * fits each would still improve past it. Null when there are none.
- */
+/** Parameters whose bound holds a converged verified fit that would improve past it. */
 export function boundLimited(fit: FitState): string | null {
   if (fit.status !== "done" || fit.result.status !== "converged") {
     return null;
@@ -106,7 +96,6 @@ export function boundLimited(fit: FitState): string | null {
   return names.length === 0 ? null : names.map(parameterSymbol).join(", ");
 }
 
-/** The warning for a fit that its bounds limit, see `boundLimited`. */
 export function boundLimitedText(fit: FitState): string | null {
   const names = boundLimited(fit);
   if (names === null) return null;
@@ -116,7 +105,7 @@ export function boundLimitedText(fit: FitState): string | null {
     : text.diagnostics.boundLimited(names);
 }
 
-/** What went wrong, in our own words, as the server's text is for developers. */
+/** In our own words, as the server's text is for developers. */
 export function fitFailureText(fit: FitState): string | null {
   if (fit.status === "done") {
     if (fit.result.status !== "failed") {
@@ -140,14 +129,12 @@ function symbols(quantities: readonly Quantity[]): string {
     .join(", ");
 }
 
-/** The data that a fit mode still lacks, in place of a status while nothing has been fitted. */
 export function missingDataText(blocker: FitBlocker | null): string | null {
   return blocker?.reason === "missing_data"
     ? text.missingData(symbols(blocker.quantities))
     : null;
 }
 
-/** Why Run fit cannot be pressed. The panel shows missing data as a badge instead. */
 export function fitBlockerText(blocker: FitBlocker): string {
   switch (blocker.reason) {
     case "no_mode":

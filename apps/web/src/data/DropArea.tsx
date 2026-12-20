@@ -16,7 +16,6 @@ export interface FileDropHandlers {
   onSeveralFiles: () => void;
 }
 
-/** What makes an element take a dropped file. It lights up only for a file, not for text. */
 export function useFileDrop({ onFile, onSeveralFiles }: FileDropHandlers) {
   const [dragging, setDragging] = useState(false);
   return {
@@ -47,8 +46,7 @@ export function useFileDrop({ onFile, onSeveralFiles }: FileDropHandlers) {
 }
 
 /**
- * The dashed place to drop or choose a file. A `footer` sits inside the same frame, below the part
- * that opens the file picker, so a control there neither opens it nor shifts the slot.
+ * A `footer` sits below the picker's part, so a control there neither opens it nor shifts the slot.
  */
 export function DropArea({
   icon,
@@ -64,7 +62,6 @@ export function DropArea({
   inputRef?: Ref<HTMLInputElement>;
   slotId: string;
   footer?: ReactNode;
-  /** A slot of the three: symbol and name on top, the hint at the foot, all the slot's height. */
   tall?: boolean;
 }) {
   const { dragging, dropTarget } = useFileDrop(handlers);

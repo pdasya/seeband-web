@@ -1,7 +1,6 @@
 /**
- * SHA-256 in hex. The browser's own is used where it has one, which it has only on HTTPS or
- * localhost; a page opened over plain HTTP on a local network has none, so a plain one, from
- * FIPS 180-4, takes its place, and gives the same digest.
+ * The browser's own needs HTTPS or localhost; over plain HTTP a FIPS 180-4 one gives the same
+ * digest.
  */
 export async function sha256Hex(
   bytes: Uint8Array<ArrayBuffer>,
@@ -30,7 +29,6 @@ const K = new Uint32Array([
 
 const rotate = (x: number, n: number) => (x >>> n) | (x << (32 - n));
 
-/** SHA-256 of bytes, as FIPS 180-4 defines it. */
 export function sha256(bytes: Uint8Array): Uint8Array {
   const bits = bytes.length * 8;
   // The message, a 1 bit, zeros, and its length in bits as 64 bits, to a multiple of 64 bytes.

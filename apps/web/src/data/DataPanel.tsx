@@ -41,9 +41,7 @@ export function DataPanel({
   openSession,
 }: {
   action?: ReactNode;
-  /** The Open session button, which the folded row shares. */
   openSession?: ReactNode;
-  /** Folds the block as Hide does, once the data are in. */
   onFinish?: () => void;
 }) {
   useNoDropOutsideSlots();

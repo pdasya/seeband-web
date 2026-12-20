@@ -10,10 +10,6 @@ import { useGuess } from "@/model/useGuess";
 import { useLiveCurves } from "@/model/useLiveCurves";
 import { STRINGS } from "@/strings";
 
-/**
- * The fit screen, as the design's four-chart layout: the data and the charts, then the result,
- * beside the fit, the model and the parameters. The two wrap into one column on a narrow screen.
- */
 export function FitPage() {
   const { fit } = STRINGS;
   const live = useLiveCurves();

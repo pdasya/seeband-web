@@ -32,7 +32,6 @@ import {
 import { fitModeOf } from "@/model/selection";
 import { useSessionStore } from "@/session/store";
 
-// Charts show the model beyond the fit range, from 1 K to the last measured temperature.
 const WIDE: CurveSpan = { wide: true };
 
 // From the change, which includes the debounce. A quick answer shows no indicator, as it would
@@ -40,26 +39,18 @@ const WIDE: CurveSpan = { wide: true };
 const BUSY_AFTER_MS = 600;
 
 export interface LiveCalc<Result = CalcResponse> {
-  /** The latest answer, kept through later requests and errors, so that the chart stays. */
   result: Result | null;
   busy: boolean;
   stale?: boolean;
   error: ApiError | null;
-  /**
-   * When the values `result` answers were set, on `performance.now()`'s clock, for timing how long
-   * a chart took to show them; null for an answer to values already left.
-   */
+  /** On `performance.now()`'s clock; null for an answer to values already left. */
   changedAtMs?: number | null;
 }
 
 export interface LiveCurves {
-  /** The curves that measurements go with, and their RMSE. */
   measured: LiveCalc;
-  /** Other curves, of each kind that a chart shows. */
   derived: Record<DerivedKind, LiveCalc>;
-  /** The sketch of the bands, while a chart shows it. */
   diagram: LiveCalc<BandDiagramResponse>;
-  /** S, σ and n_H against the doping, while a Pisarenko or Jonker chart shows them. */
   sweep: LiveCalc<DopingSweepResponse>;
 }
 
@@ -68,7 +59,6 @@ interface Answers<Result> {
   resultScope: string | null;
   error: ApiError | null;
   errorScope: string | null;
-  /** The values that the last answer or failure ended. */
   settled: string | null;
   changedAtMs: number | null;
 }
@@ -82,7 +72,6 @@ const NOTHING: Answers<never> = {
   changedAtMs: null,
 };
 
-/** What to send a request's body with, and what its answer is of. */
 interface Route<Result> {
   send: (body: string, signal: AbortSignal) => Promise<Result>;
   scopeOf: (body: string) => string;
@@ -106,7 +95,6 @@ const DOPING_SWEEP: Route<DopingSweepResponse> = {
   scopeOf: (body) => dopingSweepScope(JSON.parse(body) as DopingSweepRequest),
 };
 
-/** One request at a time for these values, with the state to show while it lasts. */
 function useLatest<Result>(
   route: Route<Result>,
   body: string | null,
@@ -187,10 +175,7 @@ type DerivedRequests = Record<
   { body: string | null; scope: string | null }
 >;
 
-/**
- * The latest answer for each kind of curve, asked in a fixed order, as hooks must be. `prefix`
- * keeps the timing entries of one screen apart from another's.
- */
+/** Fixed order, as hooks must be; `prefix` keeps one screen's timing entries apart. */
 function useDerivedCurves(
   requests: DerivedRequests,
   prefix = "",
@@ -273,10 +258,7 @@ function useDerivedCurves(
   };
 }
 
-/**
- * The answer with the RMSE, and RMSE issues, only of the measurements the current request sends.
- * An answer may still be for data since removed: its curves can stay, its comparison cannot.
- */
+/** An answer may still be for data since removed: its curves can stay, its RMSE cannot. */
 export function withSentRmse(
   result: CalcResponse | null,
   sent: ReadonlySet<string>,
@@ -315,7 +297,6 @@ function useSentRmse(live: LiveCalc, body: string | null): LiveCalc {
   return result === live.result ? live : { ...live, result };
 }
 
-/** Curves and RMSE for the current values, from the server. */
 export function useLiveCurves(): LiveCurves {
   const { data: models } = useModels();
   const selection = useSessionStore((state) => state.selection);
@@ -338,7 +319,6 @@ export function useLiveCurves(): LiveCurves {
       hasData || panels.some((tab) => drawsMeasuredCurves(tab, mode, data))
         ? calcRequest(state, models?.models, WIDE)
         : null;
-    // A mobility under another law has no curve, and its chart says so without asking.
     const asked = new Set(
       panels
         .map((tab) => derivedKind(tab, mode))
@@ -395,7 +375,6 @@ export function useLiveCurves(): LiveCurves {
     panels,
     sweepTemperatureK,
   ]);
-  // New interpolated values are on their way, and the old ones are for another range.
   const waiting = interpolation.enabled && interpolation.loading;
 
   return {
@@ -421,10 +400,6 @@ export function useLiveCurves(): LiveCurves {
   };
 }
 
-/**
- * Curves for a summary of a fit: the measured ones, with their RMSE and the total of S, and each
- * other kind the mode offers. With `enabled` false it asks for nothing.
- */
 export function useResultCurves(enabled: boolean): {
   measured: LiveCalc;
   derived: Record<DerivedKind, LiveCalc>;
@@ -444,7 +419,6 @@ export function useResultCurves(enabled: boolean): {
       body: request && JSON.stringify(request),
       scope: request && requestScope(request),
     });
-    // A mobility under another law has no curve, and its chart says so without asking.
     const derivedOf = (kind: DerivedKind) =>
       of(
         enabled &&

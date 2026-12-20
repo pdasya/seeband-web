@@ -16,7 +16,6 @@ import { Subscripted } from "@/lib/subscripts";
 
 const { data: text } = STRINGS;
 
-/** What a user must know about each quantity's interpolated values. */
 export function flagsOf(
   quantity: Quantity,
   interpolation: Pick<
@@ -62,7 +61,6 @@ export function flagsOf(
   return messages.map((message) => `${symbol}: ${message}`);
 }
 
-/** The one switch of the design, for all the data. The desktop has one for each quantity. */
 export function InterpolationSwitch({ trail }: { trail?: ReactNode } = {}) {
   const id = useId();
   const interpolation = useSessionStore((state) => state.interpolation);

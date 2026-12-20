@@ -22,11 +22,7 @@ import { STRINGS } from "@/strings";
 const { fit: fitText, parameters: parameterText } = STRINGS;
 const text = fitText.review;
 
-/**
- * What Run fit shows before a fit whose bounds and valley multiplicities the user has not accepted
- * as they stand (#260). They can change them here, or accept them as shown; nothing else does
- * either for them.
- */
+/** They can change them here, or accept them as shown; nothing else does either for them. */
 export function FitReview({
   review,
   onAccept,

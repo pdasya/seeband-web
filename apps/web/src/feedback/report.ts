@@ -15,7 +15,6 @@ const GENERATED_FILES = 3;
 const GENERATED_RESERVE_BYTES = 500_000;
 export const MAX_USER_FILES = MAX_FILES - GENERATED_FILES;
 export const MAX_USER_TOTAL_BYTES = MAX_TOTAL_BYTES - GENERATED_RESERVE_BYTES;
-/** What the server takes, as it publishes each file: data, logs and pictures. */
 export const ALLOWED_EXTENSIONS = new Set([
   "txt",
   "csv",
@@ -34,7 +33,7 @@ export const ALLOWED_EXTENSIONS = new Set([
   "pdf",
 ]);
 
-/** Whether the server takes a file of this name. One with no extension must be text, which it checks. */
+/** One with no extension must be text, which the server checks. */
 export function allowedName(name: string): boolean {
   const dot = name.lastIndexOf(".");
   return dot <= 0 || ALLOWED_EXTENSIONS.has(name.slice(dot + 1).toLowerCase());
@@ -51,10 +50,7 @@ function json(value: object): Uint8Array {
   return encoder.encode(`${JSON.stringify(value, null, 2)}\n`);
 }
 
-/**
- * The HAR file within `budget` bytes: whole if it fits, else without the bodies of the oldest
- * calls, then without the oldest calls, and saying so in its comment.
- */
+/** Drops the oldest bodies, then the oldest calls, until it fits, and says so in its comment. */
 export function fittedHar(
   network: readonly NetworkEntry[],
   budget: number,
@@ -91,11 +87,7 @@ export function fittedHar(
   }
 }
 
-/**
- * The files every report sends besides the user's own: the app's state, a HAR file with bodies,
- * and the console. Built when the report is sent, so that they hold what happened until then. The
- * HAR file takes the room the user's files and the others leave.
- */
+/** Built at send time, so they hold everything until then; the HAR file gets the room left. */
 export function generatedFiles(
   state: object,
   network: readonly NetworkEntry[],
@@ -131,7 +123,6 @@ export type LimitProblem =
   | { kind: "too_large"; name: string }
   | { kind: "too_large_total" };
 
-/** Whether the user's files fit beside the generated ones. */
 export function limitProblem(
   files: readonly ReportFile[],
 ): LimitProblem | null {

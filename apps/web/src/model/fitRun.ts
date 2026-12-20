@@ -14,7 +14,6 @@ const sentRequests = new WeakMap<
   FitRequest
 >();
 
-/** The request a result of a fit run in this tab came from, or undefined. */
 export function sentRequestOf(
   result: components["schemas"]["FitResponse"],
 ): FitRequest | undefined {
@@ -25,14 +24,12 @@ function store() {
   return useSessionStore.getState();
 }
 
-/** Ends a running fit. The values of its best iteration so far stay (`FitState` "stopped"). */
 export function stopFit(): void {
   controller?.abort();
   controller = null;
   store().fitStopped(currentRun);
 }
 
-/** Runs a fit, and any other that was running ends. It ends in the store's fit state. */
 export async function runFit(request: FitRequest): Promise<void> {
   controller?.abort();
   const own = new AbortController();

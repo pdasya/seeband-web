@@ -43,11 +43,8 @@ export const demoQuery = queryOptions({
 });
 
 /**
- * Historical density sessions retain their own metadata and parameter meanings. Three bands are
- * listed only with `band_composition_v1`, so their list is asked for too and joins the end of the
- * other. A selection of three bands has the models only once both lists have answered, so it
- * never meets a list without them. If only that list fails, the others stay offered, and a session that
- * chose three bands reports the failure.
+ * Three bands are listed only with `band_composition_v1`, so that list is asked too; a three-band
+ * selection waits for both, and if only it fails the other models stay.
  */
 export function useModels() {
   const parameterization = useSessionStore(
@@ -60,7 +57,6 @@ export function useModels() {
     queryFn: ({ signal }) => apiClient.getModels(signal, parameterization),
   });
   const composition = useQuery(compositionModelsQuery);
-  // Only a selection of three bands waits for their list; the others add it when it comes.
   const settled = !threeBand || !composition.isPending;
   const failed = threeBand && composition.isError;
   const data = useMemo(
@@ -82,7 +78,6 @@ export const compositionModelsQuery = queryOptions({
   queryFn: ({ signal }) => apiClient.getModels(signal, "band_composition_v1"),
 });
 
-/** The models of the first list, then those of the second it does not have. */
 export function joinModels(
   listed: ModelsResponse | undefined,
   more: ModelsResponse | undefined,
@@ -95,7 +90,6 @@ export function joinModels(
     : { ...listed, models: [...listed.models, ...added] };
 }
 
-/** The admissible interval of one explicit DPB control at the other current values, or none. */
 export function useDpbParameterDomain(query: DpbParameterDomainQuery | null) {
   return useQuery({
     queryKey: ["dpb-parameter-domain", query],

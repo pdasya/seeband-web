@@ -64,10 +64,7 @@ function fileSummary(quantity: Quantity, entry: SessionData): string {
   return `${String(measurement.points)} ${data.points} · ${low}–${high} K · ${read}`;
 }
 
-/**
- * Whether the ρ slot reads its next file as σ, which the server turns into ρ = 1/σ: a small ρ | σ
- * switch in the slot's foot, so the tops of the three slots stay level.
- */
+/** In the slot's foot, so the tops of the three slots stay level. */
 function ReadAs({
   value,
   onChange,
@@ -102,13 +99,11 @@ function ReadAs({
   );
 }
 
-/** T and what was loaded, in the order the card shows their units. */
 function cardRoles(quantity: Quantity, entry: SessionData) {
   return ["temperature", loadedAs(quantity, entry)] as const;
 }
 
 function FileName({ children }: { children: string }) {
-  // It is cut short in the card, so the full name is in its tooltip.
   return (
     <div className="truncate font-mono text-xs font-medium" title={children}>
       {children}
@@ -120,7 +115,6 @@ function dataName({ source }: SessionData): string {
   return source.kind === "file" ? source.name : STRINGS.data.demoSource;
 }
 
-/** One quantity's file: a place to drop or choose it, then its card. */
 export function FileSlot({ quantity }: { quantity: Quantity }) {
   const { data: text } = STRINGS;
   const data = useSessionStore((state) => state.data[quantity]);
@@ -137,7 +131,6 @@ export function FileSlot({ quantity }: { quantity: Quantity }) {
       ? seen.code
       : null;
   });
-  // Only ρ has another quantity a file can hold in its place.
   const [readAs, setReadAs] = useState<LoadedQuantity>(quantity);
   // A loaded file's header can say otherwise than the switch did, so the next file is read as
   // what the card shows, not as a switch that is hidden while a file is loaded.
@@ -160,10 +153,8 @@ export function FileSlot({ quantity }: { quantity: Quantity }) {
   const input = useRef<HTMLInputElement>(null);
   const removeButton = useRef<HTMLButtonElement>(null);
   const firstSelect = useRef<HTMLButtonElement>(null);
-  // The element with focus goes away when a slot changes, so it comes back to the slot's control.
-  // It holds the slot as it was when the change began. A render can come before the change does,
-  // as an update of the store may be drawn before the slot's own state, and focus must not move
-  // in it: the control that has focus is still there, and goes only with the change.
+  // Focus returns to the slot's control when a slot changes. It holds the slot from when the change
+  // began: the store may render first, and focus must not move then, as its control is still there.
   const keepFocus = useRef<{
     state: UploadState;
     data: SessionData | undefined;
@@ -179,7 +170,6 @@ export function FileSlot({ quantity }: { quantity: Quantity }) {
   const rereading = state.status === "idle" && state.rereading === true;
 
   useEffect(() => {
-    // A file on its way, or a choice the server is reading, has not settled yet.
     const settling =
       state.status === "loading" ||
       (state.status === "choose" && state.applying);

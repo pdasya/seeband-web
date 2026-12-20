@@ -1,9 +1,6 @@
 /**
- * The feedback button and panel for the public site's pages, which are static and have no React.
- *
- * The site's header holds `<div id="sb-feedback">` and loads this file as `/feedback/widget.js`.
- * It draws in a shadow root, with its own styles, so that the app's Tailwind and the site's CSS
- * stay apart.
+ * For the static site: its header holds `<div id="sb-feedback">` and loads `/feedback/widget.js`. A
+ * shadow root keeps the app's Tailwind and the site's CSS apart.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
@@ -17,9 +14,8 @@ import styles from "./widget.css?inline";
 export const MOUNT_ID = "sb-feedback";
 
 /**
- * Tailwind's `@property` rules, which a browser takes only from the document, not from a shadow
- * root. Without them, values such as a border's style have no initial value, and borders vanish.
- * They register custom properties named `--tw-…`, which the site does not use.
+ * A browser takes Tailwind's `@property` rules only from the document, not a shadow root; without
+ * them borders vanish. The site does not use `--tw-…`.
  */
 function registerProperties(css: string) {
   const rules = css.match(/@property\s+[\w-]+\s*\{[^}]*\}/g) ?? [];

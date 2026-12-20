@@ -24,7 +24,6 @@ const CHI2_HIGH = 2;
 
 const text = STRINGS.results.engine;
 
-/** What the shared fit engine reported about a finished fit, or null for any other result. */
 export function engineReport(fit: FitState): EngineReport | null {
   if (fit.status !== "done" || fit.result.status === "failed") {
     return null;
@@ -32,12 +31,10 @@ export function engineReport(fit: FitState): EngineReport | null {
   return fit.result.diagnostics?.engine ?? null;
 }
 
-/** A number in the units the user sees, to four significant digits. */
 function shown(value: number): string {
   return formatNumber(Number(value.toPrecision(4)));
 }
 
-/** A text in the unit the user sees, as the value beside it has it. */
 function withUnit(value: string, unit: string): string {
   const units: Record<string, string> = STRINGS.fit.valueUnits;
   const shownUnit = units[unit];
@@ -45,8 +42,7 @@ function withUnit(value: string, unit: string): string {
 }
 
 /**
- * χ² under the documented errors of a finished verified fit, which minimised its own stage
- * objectives, or null for an engine fit, which reports its own, and for any other result.
+ * χ² under the documented errors of a verified fit, which minimised its stage objectives instead.
  */
 export function statedErrorChi2(fit: FitState): StatedErrorChi2 | null {
   if (fit.status !== "done" || fit.result.status === "failed") {
@@ -59,7 +55,6 @@ export function statedErrorChi2(fit: FitState): StatedErrorChi2 | null {
   return diagnostics.stated_errors ?? null;
 }
 
-/** The documented errors a verified fit's χ² is under, as "5 % S, 5 % ρ, 10 % R_H". */
 function errorsText(report: StatedErrorChi2): string {
   const symbol = (quantity: string) =>
     text.quantitySymbols[quantity] ?? quantity;
@@ -78,9 +73,8 @@ function errorsText(report: StatedErrorChi2): string {
 }
 
 /**
- * χ²/dof as the tile shows it, with what it says about the stated errors. A verified fit's
- * `stated` χ² also says which errors those are and that the fit did not minimise it, so a large
- * value can also mean the fit stopped away from its minimum.
+ * A verified fit did not minimise `stated` χ², so a large value may also mean it is off its
+ * minimum.
  */
 export function reducedChi2(
   report: EngineReport | StatedErrorChi2,
@@ -114,10 +108,7 @@ export function reducedChi2(
   };
 }
 
-/**
- * The uncertainty of each fitted parameter in the units the user sees: the span between solutions
- * where they disagree, else one local standard error. Missing for a parameter with neither.
- */
+/** Display units: the span between disagreeing solutions, else one local standard error. */
 export function uncertainties(
   fit: FitState,
   mode: FitModeDescription,
@@ -191,9 +182,8 @@ export function uncertainties(
 }
 
 /**
- * The range of values the data allow, from a parameter's χ² profile, in the units the user sees:
- * an end where the profile stopped before χ² rose past the threshold (at a bound, outside the
- * model's domain or out of time) is open, "≤" or "≥" it. Null without a profile.
+ * From the χ² profile, in display units; an end where the profile stopped short of the threshold
+ * (at a bound, outside the domain or out of time) is open, shown as ≤ or ≥.
  */
 function profileText(
   profile: ProfileRange | undefined,
@@ -232,7 +222,6 @@ export interface SolutionColumn {
 export interface SolutionRow {
   name: string;
   symbol: string;
-  /** The unit of the values, as the user sees it, or empty for a plain number. */
   unit: string;
   values: string[];
   varies: boolean;
@@ -252,7 +241,6 @@ function alternativeStatus(status: string): AlternativeStatus {
   }
 }
 
-/** How far the best solution got, from the status of the whole fit. */
 function bestStatus(status: string): AlternativeStatus {
   switch (status) {
     case "stalled":
@@ -265,12 +253,10 @@ function bestStatus(status: string): AlternativeStatus {
   }
 }
 
-/** A difference with its sign, so that one below the best is not shown as one above it. */
 function signed(value: number): string {
   return value < 0 ? shown(value) : `+${shown(value)}`;
 }
 
-/** Where a start came from: the user's values or one of the Latin-hypercube points. */
 export function startText(start: string, starts: number): string {
   if (start === "start") {
     return text.fromYourStart;
@@ -281,10 +267,6 @@ export function startText(start: string, starts: number): string {
     : text.fromLhs(Number(lhs[1]) + 1, Math.max(starts - 1, 0));
 }
 
-/**
- * The best solution and every other one within Δχ², side by side, over the fitted parameters.
- * Null when the result is not the engine's, and empty columns past the best when it found none.
- */
 export function solutionTable(
   fit: FitState,
   mode: FitModeDescription,
@@ -342,7 +324,6 @@ export function solutionTable(
   return { columns, rows };
 }
 
-/** How the search went, the errors it used and how well each quantity fits, one line each. */
 export function searchFacts(
   report: EngineReport,
   symbol: (quantity: string) => string,
@@ -410,9 +391,7 @@ export function searchFacts(
 }
 
 /**
- * The χ²/dof tile of a finished fit, or null when there is none to show. Interpolated data are a
- * smooth curve through the measurements, so χ² against them stays well below 1 for a correct model
- * and says nothing about the noise: such a fit shows no tile.
+ * Interpolated data are a smooth curve, so χ² against them says nothing about the noise: no tile.
  */
 export function fitChi2(
   fit: FitState,
@@ -429,10 +408,7 @@ export function fitChi2(
   return stated === null ? null : reducedChi2(stated, true);
 }
 
-/**
- * Whether `fit` was made on interpolated data: as the session's runs recorded it when the fit
- * started, as the switch can move while a fit runs; otherwise, as for a restored fit, the switch.
- */
+/** As the run recorded it at the start, since the switch can move during a fit; else the switch. */
 export function fitInterpolated(
   fit: FitState,
   runs: readonly FitRun[],
@@ -459,9 +435,8 @@ const WEIGHTS = new Set([
 ]);
 
 /**
- * What a two-step fit took from S alone, named by the symbols of the result table's `rows`, or
- * null for any other fit. With more than one band it says how they were weighted in the S step:
- * alike, as started for ionized impurities, or with the weights the user held.
+ * With several bands, says how the S step weighted them: alike, as started for ionized impurities,
+ * or as the user held them.
  */
 export function twoStepNote(
   engine: EngineReport,

@@ -10,7 +10,6 @@ import { STRINGS } from "@/strings";
 // Overview, Conventions and the guide belong to the public site, so they leave the app's router.
 const SITE_LINKS = new Set(["overview", "conventions", "guide"]);
 
-/** The shared header, with the app's links going through its router. */
 export function AppHeader() {
   const { navigation } = STRINGS;
   const page = useLocation().pathname;

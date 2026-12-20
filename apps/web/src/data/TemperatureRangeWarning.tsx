@@ -19,7 +19,6 @@ function rangeText({
   return `${formatNumber(low)}–${formatNumber(high)} K`;
 }
 
-/** Separate files whose T ranges look like K beside °C read as K. */
 export function TemperatureRangeWarning({ className }: { className?: string }) {
   const data = useSessionStore((state) => state.data);
   const mismatches = sessionMismatches(data);

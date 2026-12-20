@@ -12,10 +12,7 @@ export const STUCK_AFTER_MS = 60_000;
 // If a limit asks for longer, the next change tries again anyway.
 const MAX_RETRY_AFTER_S = 30;
 
-/**
- * Whether a failure sends the latest values again by itself: a 429 of the rate, or of one client's
- * calculations, and a 503 of a busy server, each when it says when to try again.
- */
+/** A 429 (rate or calculations) or a 503 (busy) that says when to try again. */
 export function retriesByItself(error: ApiError): boolean {
   return (
     (error.status === 429 || error.status === 503) &&
@@ -26,12 +23,8 @@ export function retriesByItself(error: ApiError): boolean {
 
 export interface LatestOnlyHandlers<Result> {
   send: (body: string, signal: AbortSignal) => Promise<Result>;
-  /**
-   * `changedAtMs` is when the values it answers were set, on `performance.now()`'s clock, if they
-   * are still the latest, or null for an answer to values already left.
-   */
+  /** On `performance.now()`'s clock while the values are the latest, else null. */
   onResult: (result: Result, body: string, changedAtMs: number | null) => void;
-  /** `settled` is the body this ends, or null if another try is on its way. `sent` is the body. */
   onFailure: (error: ApiError, settled: string | null, sent: string) => void;
   /**
    * Names User Timing entries for each request: `<timing>:request`, from sending to the answer;
@@ -43,10 +36,9 @@ export interface LatestOnlyHandlers<Result> {
 }
 
 /**
- * Sends one request at a time, and always the latest values, so that requests cannot pile up on a
- * server that is slower than the changes. The server cannot stop a calculation that has started,
- * so a change does not abort the running request. Its answer comes first, then the latest values
- * go. So an old answer can never arrive after a newer one.
+ * One request at a time, always the latest values, so requests cannot pile up on a slower server.
+ * The server cannot stop a started calculation, so a change does not abort it, and an old answer
+ * never arrives after a newer one.
  */
 export class LatestOnly<Result> {
   private latest: string | null = null;
@@ -55,7 +47,6 @@ export class LatestOnly<Result> {
   private running: AbortController | null = null;
   private run = 0;
   private firstChangeAtMs: number | null = null;
-  // On performance.now()'s clock, for the timing entries.
   private lastChangeAtMs = 0;
   private notBeforeMs = 0;
   private debounceTimer: ReturnType<typeof setTimeout> | null = null;
@@ -64,10 +55,7 @@ export class LatestOnly<Result> {
 
   constructor(private readonly handlers: LatestOnlyHandlers<Result>) {}
 
-  /**
-   * The current values, or null with nothing to ask, which ends what is running. `waiting` holds
-   * requests back, as while the data they need are on their way.
-   */
+  /** `waiting` holds requests back while their data are on their way; null ends what is running. */
   change(body: string | null, waiting: boolean): void {
     if (body === this.latest && waiting === this.waiting) {
       return;
@@ -86,7 +74,6 @@ export class LatestOnly<Result> {
     }
   }
 
-  /** Ends everything. A later change starts again. */
   dispose(): void {
     this.stop();
     this.latest = null;
@@ -191,7 +178,6 @@ export class LatestOnly<Result> {
       return;
     }
     measureSince(`${timing}:request`, sentAtMs);
-    // Only an answer for the values now shown ends what the user waited for.
     if (changedAtMs !== null) {
       measureSince(`${timing}:change-to-answer`, changedAtMs);
     }
