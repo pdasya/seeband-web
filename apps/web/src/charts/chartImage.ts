@@ -1,10 +1,7 @@
 import { buildFigure, readChartTheme, type FigureInput } from "@/charts/figure";
 import { loadPlotly } from "@/charts/loadPlotly";
 
-/**
- * The size a chart prints at, in CSS pixels: half the width of an A4 page within its margins, so
- * that two to a row keep the chart's text near its size on screen. Drawn at twice that, for paper.
- */
+/** Half an A4 text width in CSS pixels, so two per row keep text near screen size; drawn at 2×. */
 const PRINT_WIDTH_PX = 360;
 const PRINT_HEIGHT_PX = 260;
 const PRINT_SCALE = 2;
@@ -30,10 +27,7 @@ function withinTime<T>(work: Promise<T>): Promise<T> {
   });
 }
 
-/**
- * A chart as a PNG data URL, from the same figure as on screen. A printed page does not resize a
- * live chart, so a report holds pictures of a known size instead.
- */
+/** Print does not resize a live chart, so a report holds pictures of a known size. */
 export async function chartImage(input: FigureInput): Promise<string> {
   const plotly = await loadPlotly();
   const { data, layout } = buildFigure(

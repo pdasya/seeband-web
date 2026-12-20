@@ -1,5 +1,4 @@
 ---
-// Every page: the shared tokens, fonts and header, and a footer.
 import "@seeband/ui/tokens.css";
 import "@seeband/ui/fonts.css";
 import "@seeband/ui/header.css";
@@ -21,7 +20,6 @@ import {
 interface Props {
   title: string;
   description: string;
-  /** The header link this page is, if any. */
   current?: "overview" | "conventions" | "guide";
   /** Keeps the page out of search even on a public build, as for the 404 page. */
   noindex?: boolean;

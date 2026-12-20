@@ -13,7 +13,6 @@ export interface ChartCurve {
   values: readonly (number | null)[];
   color?: CurveColor;
   dashed?: boolean;
-  /** Dotted, for a part of another curve drawn in the same colour. */
   dotted?: boolean;
 }
 
@@ -32,14 +31,9 @@ export interface ReferenceLine {
   /** The line's height, or for a curve its value at the last point, where the label goes. */
   value: number;
   label: string;
-  /** Puts the label under the line, so it stays clear of curves that lie on it. */
   labelBelow?: boolean;
-  /** For a curve: its label at its first point, with `value` its height there, where it is clear
-   * of a curve that it meets at its last. */
   labelAtStart?: boolean;
-  /** For a curve: its label in the legend, with none on the chart. */
   inLegend?: boolean;
-  /** A reference that changes with temperature, drawn in the same style as a line. */
   curve?: {
     temperatureK: readonly number[];
     values: readonly (number | null)[];
@@ -54,22 +48,16 @@ export interface FigureInput {
   fitRange: ChartFitRange | null;
   referenceLines: readonly ReferenceLine[];
   xAxisTitle: string;
-  /** False for an axis with a title only: no values, units or tick marks. */
   xAxisScale?: boolean | undefined;
   yAxisTitle: string;
   /** A logarithmic y axis: values that are not positive leave a gap. */
   yAxisLog?: boolean | undefined;
-  /** For an axis that is not temperature: its span, once known. */
   xAxisSpan?: readonly [number, number] | null | undefined;
-  /** A logarithmic x axis, for an axis that is not temperature: its span is then positive. */
   xAxisLog?: boolean | undefined;
-  /** Added to a curve's name where it lies beyond the fit range, as its hover text. */
   outsideRangeLabel?: string | undefined;
-  /** What the y axis may span at most, so a curve far off does not squeeze the rest. */
   yLimit?: YLimit | null | undefined;
 }
 
-/** The plausible span of a quantity on its axis; what lies beyond is cut off. */
 export interface YLimit {
   min: number;
   max: number;
@@ -141,7 +129,6 @@ function axisMaxK(input: FigureInput): number {
   return maxK > 0 ? Math.ceil(maxK / AXIS_STEP_K) * AXIS_STEP_K : DEFAULT_MAX_K;
 }
 
-// About this many intervals fit the chart's height.
 const Y_INTERVALS = 6;
 
 function niceStep(span: number): number {
@@ -151,7 +138,6 @@ function niceStep(span: number): number {
   return multiple * magnitude;
 }
 
-/** Ends the axis on round ticks beyond the values, so that the top and bottom have labels. */
 function yAxisTicks(
   input: FigureInput,
 ): { range: [number, number]; dtick: number; tick0: number } | null {
@@ -202,7 +188,6 @@ function yAxisTicks(
 const LOG_AXIS_DECADES = 7;
 
 function logAxisRange(input: FigureInput): { range?: [number, number] } {
-  // The curves and the points, so that no measured point falls off the chart.
   const positive = [
     ...input.curves,
     ...(input.measurements === null ? [] : [input.measurements]),
@@ -214,7 +199,6 @@ function logAxisRange(input: FigureInput): { range?: [number, number] } {
         value !== null && Number.isFinite(value) && value > 0,
     );
   if (positive.length === 0) return {};
-  // Within the quantity's plausible span, as on a linear axis.
   const limit = input.yLimit;
   const top = limit != null && limit.max > 0 ? Math.log10(limit.max) : Infinity;
   const bottom =
@@ -276,11 +260,7 @@ function loneMarkerSizes(values: readonly (number | null)[]): number[] {
   );
 }
 
-/**
- * The values of a curve inside the fit range, and those beyond it, each with nulls elsewhere.
- * The part beyond keeps the nearest point inside, so that the two parts meet. Null when the curve
- * has nothing beyond the range.
- */
+/** The part beyond the fit range keeps the nearest point inside, so that the two parts meet. */
 function splitAtFitRange(
   curve: ChartCurve,
   fitRange: ChartFitRange | null,
@@ -313,7 +293,6 @@ function splitAtFitRange(
   };
 }
 
-/** Whether any curve has a value beyond the fit range, which the chart then draws faded. */
 export function hasCurveBeyond(
   curves: readonly ChartCurve[],
   fitRange: ChartFitRange | null,
@@ -338,7 +317,6 @@ function isInside(temperatureK: number, fitRange: ChartFitRange | null) {
   );
 }
 
-/** The temperature of a reference curve's last finite value, where its label goes. */
 function firstTemperature(curve: NonNullable<ReferenceLine["curve"]>): number {
   const point = curve.values.findIndex(
     (value) => value !== null && Number.isFinite(value),
@@ -356,7 +334,7 @@ function lastTemperature(curve: NonNullable<ReferenceLine["curve"]>): number {
   return curve.temperatureK.at(-1) ?? 0;
 }
 
-/** Turns what a chart shows into Plotly's terms. It calculates nothing about the physics. */
+/** It calculates nothing about the physics. */
 export function buildFigure(
   input: FigureInput,
   theme: ChartTheme,
@@ -397,7 +375,6 @@ export function buildFigure(
     if (parts === null) {
       return [trace(curve.values, 2, 1)];
     }
-    // The model beyond the fit range is faded and thinner, under the fitted part.
     return [
       trace(
         parts.outside,
@@ -458,7 +435,6 @@ export function buildFigure(
     showlegend: false,
     hovermode: "closest",
     xaxis: {
-      // Plotly takes a log axis's range, and positions on it, in decades.
       range:
         input.xAxisSpan == null
           ? [0, maxK]
@@ -520,7 +496,6 @@ export function buildFigure(
     annotations: input.referenceLines
       .filter((line) => !(line.curve !== undefined && line.inLegend === true))
       .map((line) => ({
-        // A curve's label goes at its last point (or its first), a line's at the right edge.
         ...(line.curve === undefined
           ? { xref: "paper" as const, x: 1 }
           : {
@@ -533,7 +508,6 @@ export function buildFigure(
               ),
             }),
         yref: "y",
-        // Plotly places on a log axis in decades.
         y:
           input.yAxisLog === true && line.value > 0
             ? Math.log10(line.value)

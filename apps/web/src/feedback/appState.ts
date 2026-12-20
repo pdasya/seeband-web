@@ -1,6 +1,6 @@
 import { QUANTITIES, type SessionState } from "@/session/store";
 
-/** What the app's state says about a problem, without any measured or fitted value. */
+/** Without any measured or fitted value. */
 export function appState(
   session: Pick<SessionState, "selection" | "fit" | "data">,
   page: string,

@@ -27,16 +27,10 @@ interface Format {
   id: string;
   label: string;
   text: string;
-  /** `full` with the full summary, else the short file. */
   download: (full: boolean) => Promise<void>;
-  /** A format that always holds everything, such as the ZIP, which the switch does not change. */
   alwaysFull?: boolean;
 }
 
-/**
- * A button that opens a choice of formats, the first chosen, and downloads in the one picked: the
- * short file, unless the user turns on the full summary, whose hint says what each holds.
- */
 function FormatDialog({
   title,
   description,
@@ -140,7 +134,6 @@ function FormatDialog({
   );
 }
 
-/** The design's two exports, each in a format the user picks in a dialog. */
 export function ExportButtons({
   exporter,
 }: {

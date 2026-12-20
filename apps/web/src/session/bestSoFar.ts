@@ -1,8 +1,8 @@
 import type { IterationPoint } from "@/session/store";
 
 /**
- * The run an iteration belongs to: the fit itself, or one of its subset runs (TPB's two-band runs,
- * one per subset and stage). A start label is `start`, `subset:start` or `subset:stage:start`.
+ * The fit itself or one of TPB's subset runs; labels are `start`, `subset:start` or
+ * `subset:stage:start`.
  */
 function runOf(point: IterationPoint): string {
   const label = point.start ?? "";
@@ -10,11 +10,7 @@ function runOf(point: IterationPoint): string {
   return cut < 0 ? "" : label.slice(0, cut);
 }
 
-/**
- * The index of the best iteration so far that compares with the last: the lowest χ² of the last
- * one's stage and run, or null without iterations. The engine also sends starts worse than an
- * earlier one, so the last iteration need not be it.
- */
+/** Lowest χ² of the last stage and run: the engine also sends starts worse than an earlier one. */
 export function bestSoFar(trace: readonly IterationPoint[]): number | null {
   const last = trace.at(-1);
   if (last === undefined) return null;

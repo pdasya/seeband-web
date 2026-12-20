@@ -17,10 +17,7 @@ import { STRINGS } from "@/strings";
 
 const { clearResults: text } = STRINGS;
 
-/**
- * Clears what fits gave, after a yes: results can outlive the data they came from, as removing a
- * file leaves the earlier runs. Off while a fit runs, or with nothing to clear.
- */
+/** Results can outlive the data they came from, as removing a file leaves the earlier runs. */
 export function ClearResults() {
   const clear = useSessionStore((state) => state.clearResults);
   const something = useSessionStore(

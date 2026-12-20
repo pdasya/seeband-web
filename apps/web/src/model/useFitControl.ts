@@ -13,7 +13,6 @@ import { dropGuess } from "@/model/guessRun";
 import { fitModeOf } from "@/model/selection";
 import { isFitActive, useSessionStore } from "@/session/store";
 
-/** Run, Stop and Reset for the fit screen, and what they depend on. */
 export function useFitControl() {
   const { data: models } = useModels();
   const selection = useSessionStore((state) => state.selection);
@@ -51,7 +50,7 @@ export function useFitControl() {
     mode === undefined || assumptions === null
       ? null
       : assumptionsKey(mode, selection.scattering, assumptions);
-  // A fit runs only on bounds and multiplicities the user accepted as they now stand (#260).
+  // A fit runs only on bounds and multiplicities the user accepted as they now stand.
   const unreviewed =
     mode !== undefined && key !== null && accepted[mode.id] !== key;
   const inputs = request === null ? null : fitInputsKey(request);
@@ -84,9 +83,7 @@ export function useFitControl() {
     active,
     iterative: mode?.iterative === true,
     blocker,
-    /** Whether Run asks first to review the bounds and multiplicities, as they are unaccepted. */
     unreviewed,
-    /** Whether they were accepted before, and have changed since. */
     changedSinceAccepted:
       unreviewed && mode !== undefined && accepted[mode.id] !== undefined,
     review:
@@ -104,7 +101,6 @@ export function useFitControl() {
       dropGuess();
       void runFit(request);
     },
-    /** Accepts what the review shows, as it stands now, and runs the fit on it. */
     acceptAndRun: () => {
       setReviewing(false);
       // From the store as it is now, so that a bound committed as focus left it counts.

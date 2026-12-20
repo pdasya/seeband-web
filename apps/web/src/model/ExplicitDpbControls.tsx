@@ -3,10 +3,6 @@ import { STRINGS } from "@/strings";
 
 const text = STRINGS.explicitDpb;
 
-/**
- * What only an archived or migrated DPB session has: its fixed-density note and the original
- * result. Band types and valley counts are in the band rows.
- */
 export function ExplicitDpbControls() {
   const selection = useSessionStore((state) => state.selection);
   const archivedDensity = selection.parameterization === "explicit_density_v1";

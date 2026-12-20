@@ -1,14 +1,13 @@
 import type { ReactNode } from "react";
 
 /**
- * A one-letter symbol and its index written as `E_g`, `R_H`, `κ_e` or `σ_E0`, as the strings hold them,
- * after what comes before it. Not a name such as `fermi_energy`, whose letter before `_` follows
- * another. No lookbehind, which Safari before 16.4 cannot read at all.
+ * `E_g`, `R_H`, `κ_e` or `σ_E0`, not `fermi_energy`. No lookbehind, which Safari before 16.4 cannot
+ * parse.
  */
 const SUBSCRIPT =
   /(^|[^\p{L}\p{N}_])(\p{L})_(\p{L}+\p{N}*|\p{N}+)(?![\p{L}\p{N}_])/gu;
 
-/** The text with each `E_g` drawn as E with a lowered g, in one span so that a flex row keeps it whole. */
+/** In one span, so that a flex row keeps it whole. */
 export function Subscripted({ text }: { text: string | null }): ReactNode {
   if (text === null) {
     return null;
@@ -41,10 +40,7 @@ export function plotlySubscripts(text: string): string {
     .replace(SUBSCRIPT, "$1$2<sub>$3</sub>");
 }
 
-/**
- * The same text as a screen reader gets it from the drawn one, `Eg` for `E_g`, for a name given
- * as an attribute, so that it holds the visible text.
- */
+/** `Eg` for `E_g`, so a name given as an attribute holds the visible text. */
 export function plainSubscripts(text: string): string {
   return text.replace(SUBSCRIPT, "$1$2$3");
 }

@@ -38,11 +38,7 @@ const text = STRINGS.session;
 
 type Problem = SessionFileProblem | "read_failed" | "migration_failed";
 
-/**
- * Opens a session file in place of this session, after `readSessionFile` has checked it. The
- * server's core is asked for once, so that the fit screen can say when it differs from the core
- * the file's fit ran on.
- */
+/** The server's core is asked once, so the fit screen can say when it differs from the file's. */
 function useSessionOpen() {
   const restore = useSessionStore((state) => state.restoreSession);
   const { data: catalog } = useModels();
@@ -124,7 +120,6 @@ function useSessionOpen() {
         serverCoreVersion: server?.core_version ?? null,
       });
     } catch {
-      // A file that cannot be read, or a digest that fails, opens nothing.
       setProblem("read_failed");
     } finally {
       setBusy(false);
@@ -202,9 +197,8 @@ function inputsOf(request: FitRequest): string {
 }
 
 /**
- * Takes the restored fit off the screen once the inputs this server gives differ from those it
- * used, as a newer server can interpolate otherwise, or offer the mode no longer. It waits while
- * interpolation is on its way, and checks each time the inputs change.
+ * Removes the restored fit once this server's inputs differ, as a newer one can interpolate
+ * otherwise.
  */
 function useStaleRestoredFit() {
   const { data: models } = useModels();
@@ -288,11 +282,6 @@ function chooseFile(onChosen: (file: File) => void) {
   input.click();
 }
 
-/** The Open session button, what went wrong with a file, and what a restored session came from. */
-/**
- * Opening a saved session: its button, and what it says about the session opened. `children` places
- * the two, as the Data block puts the button in its header and the notes under the slots.
- */
 export function SessionOpen({
   children,
 }: {

@@ -7,14 +7,12 @@ type Schemas = components["schemas"];
 export type ModelDescription = Schemas["ModelResponse"];
 export type FitModeDescription = Schemas["FitModeResponse"];
 
-/** The parameters a mode starts with held, such as SKB's Kane gap, before any choice of the user. */
 export function defaultHeld(mode: FitModeDescription): string[] {
   return mode.parameters
     .filter((parameter) => parameter.held_by_default === true)
     .map(({ name }) => name);
 }
 
-/** The held parameters of a mode: the user's choice, or the description's defaults before one. */
 export function heldOf(
   held: Readonly<Record<string, readonly string[]>>,
   mode: FitModeDescription,
@@ -22,9 +20,7 @@ export function heldOf(
   return held[mode.id] ?? defaultHeld(mode);
 }
 
-/** The short name the app shows for a model, such as SPB or TPB. */
 /** A model's short name; Kane + parabolic names its bands in order, so the Kane one shows. */
-/** The key of a model's label and name: Kane + parabolic names its bands in order. */
 function modelKey(
   id: string,
   bands?: readonly { shape?: "parabolic" | "kane" }[],
@@ -42,7 +38,6 @@ export function modelLabel(
   return known[modelKey(id, bands)] ?? id.toUpperCase();
 }
 
-/** What a model's abbreviation stands for, or null for a model with no name in the strings. */
 export function modelName(
   id: string,
   bands?: readonly { shape?: "parabolic" | "kane" }[],
@@ -76,10 +71,6 @@ function usableMode(
   return named !== undefined && !named.disabled ? named : undefined;
 }
 
-/**
- * Settings that a model can really use: those given where they still hold, and otherwise its own
- * defaults. A disabled mode is never chosen. With no mode that can run, the fit mode is null.
- */
 export function settingsFor(
   model: ModelDescription,
   wanted?: Partial<ModelSettings>,
@@ -114,7 +105,6 @@ export function settingsFor(
   };
 }
 
-/** Only opt in when the server describes the explicit public parameters. */
 export function offersExplicitDpb(model: ModelDescription): boolean {
   return (
     model.id === "dpb" &&

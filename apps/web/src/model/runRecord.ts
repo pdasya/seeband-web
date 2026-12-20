@@ -15,7 +15,6 @@ import { STRINGS } from "@/strings";
 
 const { export: exportText, data: dataText } = STRINGS;
 
-/** The parts of a session that say what a run used. */
 export type RunState = Pick<
   SessionState,
   | "data"
@@ -32,10 +31,7 @@ export type RunState = Pick<
   Partial<Pick<SessionState, "runs" | "restored">>;
 const text = exportText.run;
 
-/**
- * The roles of the columns a quantity was loaded from: temperature, and its own, or σ for a ρ
- * loaded as σ. A file with both ρ and σ columns gives ρ from one of them only.
- */
+/** A file with both ρ and σ columns gives ρ from one of them only. */
 function rolesOf(
   quantity: string,
   entry: SessionState["data"][keyof SessionState["data"]],
@@ -67,7 +63,6 @@ function valueText(
   return unit === "" ? shown : `${shown} ${unit}`;
 }
 
-/** Where each quantity came from, the column and unit of each of its columns, and doubts. */
 function inputLines(state: RunState, mode: FitModeDescription): string[] {
   return mode.quantities.flatMap((quantity) => {
     const entry = state.data[quantity];
@@ -130,7 +125,6 @@ export function interpolationLines(
   ];
 }
 
-/** The values in use, which the file's fitted curve and parameters are of. */
 function valueLines(state: RunState, mode: FitModeDescription): string[] {
   const values = parameterValues(
     mode,
@@ -146,7 +140,6 @@ function valueLines(state: RunState, mode: FitModeDescription): string[] {
   return [text.values(listed)];
 }
 
-/** The values a fit started from, and where they came from, in the units the screen shows. */
 function startLines(state: RunState, mode: FitModeDescription): string[] {
   const start = state.fitStartValues;
   if (state.fit.status === "idle" || start === null) {
@@ -192,7 +185,6 @@ export function recordedHolds(
   return heldForFit(state.selection, state.held[modeId] ?? defaults);
 }
 
-/** The bounds of each parameter a fit finds, which ones the user set, and those held. */
 function boundLines(state: RunState, mode: FitModeDescription): string[] {
   const result = state.fit.status === "done" ? state.fit.result : null;
   const historical =
@@ -233,7 +225,7 @@ function boundLines(state: RunState, mode: FitModeDescription): string[] {
         ),
       ];
     });
-  // The API echoes what the request accepted; a result of a server before #260 has none.
+  // The API echoes what the request accepted; an older server's result has none.
   const accepted = result?.accepted;
   return [
     ...(bounds.length > 0 ? [text.bounds(bounds.join("; "))] : []),
@@ -267,12 +259,7 @@ export function rmseLines(
   );
 }
 
-/**
- * What a run used, so that it can be made again: the data and how they were read, interpolation,
- * where the fit started, its bounds and the RMSE of the curve in the file.
- * `rmse` is that of the fitted curve if `fitted`, else of the values in use, "failed" if its
- * curve could not be calculated, which the file then says, or null if none was asked for.
- */
+/** `rmse`: of the fitted curve if `fitted`, else of the values in use; "failed" or null if none. */
 export function runLines(
   state: RunState,
   mode: FitModeDescription,
@@ -289,10 +276,7 @@ export function runLines(
   ];
 }
 
-/**
- * The unit each quantity was read in, with its temperature's if not kelvin, and any doubt about
- * it, for the results subtitle: a fit from µV/K read as V/K must not look clean.
- */
+/** A fit from µV/K read as V/K must not look clean. */
 export function unitSummary(
   data: SessionState["data"],
   mode: FitModeDescription,

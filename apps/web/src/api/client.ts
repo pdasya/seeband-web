@@ -39,7 +39,6 @@ export interface ApiClientOptions {
   fetch?: typeof fetch;
 }
 
-/** The calls of the API. Each takes a signal, to stop it. */
 export class ApiClient {
   readonly baseUrl: string;
   readonly fetch: typeof fetch;

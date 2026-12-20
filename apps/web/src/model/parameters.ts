@@ -8,7 +8,6 @@ import { STRINGS } from "@/strings";
 export type ParameterDescription = components["schemas"]["ParameterResponse"];
 export type FitBounds = components["schemas"]["BoundsInput"];
 
-/** How a parameter is written. Any other shows its name, so a new one needs no change. */
 export function parameterSymbol(name: string): string {
   const known: Record<string, string> = STRINGS.parameters.symbols;
   return known[name] ?? name;
@@ -53,7 +52,6 @@ export function visibleParameters(
   );
 }
 
-/** Server-described overrides replace existing names and may add structural inputs. */
 export function parametersForScattering(
   mode: FitModeDescription,
   scattering: string | null | undefined,
@@ -66,7 +64,6 @@ export function parametersForScattering(
   ];
 }
 
-/** What a fit of this mode lets the user bound, with the bounds of its description. */
 export function editableParameters(
   mode: FitModeDescription,
   scattering: string | null,
@@ -80,9 +77,8 @@ export function editableParameters(
 }
 
 /**
- * The wide exploration preset of a parameter (#261), in core units, or null where it has none. A
- * signed mass takes it on the branch of its start's sign, as a fit keeps that branch. These are
- * numerical allowances for a first look, not bounds for a sample.
+ * In core units. Numerical allowances for a first look, not bounds for a sample; a signed mass
+ * takes them on its start's branch, as a fit keeps that branch.
  */
 export function explorationBounds(
   parameter: ParameterDescription,
@@ -118,10 +114,6 @@ export function entryRange(parameter: ParameterDescription): {
   };
 }
 
-/**
- * The control of a parameter over the bounds a fit uses: the user's, as on the desktop they set its
- * range, or else the description's fit bounds.
- */
 export function withCustomRange(
   parameter: ParameterDescription,
   bounds: FitBounds | undefined,
@@ -196,16 +188,12 @@ export function coreToDisplay(
     parameter.display_scale === parameter.fit_scale
       ? value
       : scaled(value, parameter.display_scale / parameter.fit_scale);
-  // To the unit a user sees, such as eV for an energy in K.
   return parameter.display_factor === 1
     ? inControl
     : inControl * parameter.display_factor;
 }
 
-/**
- * Tidied where the scales differ, so 2.55 at a display scale of 0.01 and a fit scale of 1 gives 255,
- * as the desktop's slider sends, where 2.55 * 100 is 254.99999999999997.
- */
+/** Tidied, so 2.55 at display scale 0.01 gives 255 as the desktop sends, not 254.99999999999997. */
 export function displayToCore(
   parameter: ParameterDescription,
   value: number,
@@ -220,15 +208,11 @@ export function displayToCore(
     : tidy(scaled(inControl, parameter.fit_scale / parameter.display_scale));
 }
 
-/** A displayed number, without the noise of binary fractions such as 1.1500000000000001. */
 export function tidy(value: number): number {
   return Number(value.toPrecision(12));
 }
 
-/**
- * A displayed value as the screen shows it: an energy in eV to its step, 0.01 eV, as more digits
- * say nothing a user can set, and any other value shortened. The session keeps every digit.
- */
+/** Energies to their 0.01 eV step, as finer digits cannot be set; the session keeps every digit. */
 export function shownValue(
   parameter: ParameterDescription,
   value: number,
@@ -244,10 +228,7 @@ export function shownValue(
   return Number(value.toFixed(decimals)) + 0;
 }
 
-/**
- * Whether a typed number is what a field shows for a value, such as 0,12 for a fitted 1234.567 K,
- * so that leaving a field as it is changes nothing, to the last bit.
- */
+/** Such as 0,12 for a fitted 1234.567 K, so that leaving a field as it is changes nothing. */
 export function isShownValue(
   parameter: ParameterDescription,
   displayed: number,
@@ -256,12 +237,11 @@ export function isShownValue(
   return typed === displayed || typed === shownValue(parameter, displayed);
 }
 
-/** What a field shows, as a fit's value has more digits than fit. The session keeps them all. */
+/** The session keeps every digit. */
 export function shortened(value: number): number {
   return Number(value.toPrecision(6));
 }
 
-/** The displayed number a typed text stands for, or null if it is not one within the range. */
 export function typedDisplayValue(
   parameter: ParameterDescription,
   text: string,
@@ -277,9 +257,8 @@ export function typedDisplayValue(
 }
 
 /**
- * How far the slider moves, in displayed units: by whole control units, as on the desktop, but
- * never by more than the description's step, so a mass or a ratio moves by 0.01 in every model.
- * A value shown in another unit, as an energy in eV, moves by the step of that unit.
+ * By whole control units, as on the desktop, but never more than the description's step, so a mass
+ * or ratio moves by 0.01 in every model; an energy in eV moves by its eV step.
  */
 export function sliderStep(parameter: ParameterDescription): number {
   const { step } = parameter.display_range;

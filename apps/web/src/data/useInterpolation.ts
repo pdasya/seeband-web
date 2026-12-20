@@ -22,7 +22,6 @@ export interface FitRange {
   maxK: number;
 }
 
-/** The selected fit range, or the default of the models until one is chosen. */
 export function useFitRange(): FitRange | null {
   const selected = useSessionStore((state) => state.selection);
   const { data } = useModels();
@@ -34,7 +33,6 @@ export function useFitRange(): FitRange | null {
 
 interface InterpolationRequest {
   body: ParseRequest;
-  /** Which quantities to take from its answer. */
   quantities: readonly Quantity[];
 }
 
@@ -45,7 +43,6 @@ function requestsFor(range: FitRange): InterpolationRequest[] {
     max_temperature_k: range.maxK,
   };
   if (dataMode === "single") {
-    // With no data, a table has errors, or is on its way, and an answer could only be empty.
     return singleFile === null || Object.keys(data).length === 0
       ? []
       : [
@@ -85,11 +82,8 @@ function requestsFor(range: FitRange): InterpolationRequest[] {
 }
 
 /**
- * Keeps the interpolated values up to date with the switch, the data and the fit range. The API
- * keeps nothing, so each change asks again. The measured data stay as they are in the store.
- *
- * It runs in the app's shell rather than the data panel, so that moving between screens neither
- * sends requests again nor stops following a change.
+ * In the shell, not the data panel, so moving between screens neither resends nor stops it. The API
+ * keeps nothing, so each change asks again.
  */
 export function useInterpolation() {
   const range = useFitRange();
@@ -129,7 +123,6 @@ export function useInterpolation() {
         answers.forEach((answer, index) => {
           const quantities = requests[index]?.quantities ?? [];
           if (answer.status === "rejected") {
-            // One file's failure leaves the others, and the flags name it.
             failed.push(...quantities);
             failure ??= failureMessage(answer.reason);
             return;

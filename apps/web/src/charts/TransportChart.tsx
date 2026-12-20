@@ -40,8 +40,7 @@ function slug(text: string): string {
 const SAMPLE_SLUG_LENGTH = 60;
 
 /**
- * A chart's file name, in plain letters only, as some browsers drop a name with others. A sample's
- * name goes first, so that pictures of one sample sort together.
+ * ASCII letters only, as some browsers drop others; sample first, so its pictures sort together.
  */
 export function chartFileName(
   name: string,
@@ -55,10 +54,6 @@ export function chartFileName(
   return `seeband-${parts.join("-")}.${extension}`;
 }
 
-/**
- * The longest start of `text` that fits `widthPx` as `measure` gives widths, with "…" where it is
- * cut; text that fits stays whole.
- */
 export function fitToWidth(
   text: string,
   widthPx: number,
@@ -79,7 +74,6 @@ export function fitToWidth(
   return `${characters.slice(0, low).join("")}…`;
 }
 
-/** Text as Plotly shows it, so that a name with "<" or "&" is not read as markup. */
 export function plotlyPlainText(text: string): string {
   return text
     .replaceAll("&", "&amp;")
@@ -95,16 +89,11 @@ function textMeasure(font: string): (text: string) => number {
   return (text) => context.measureText(text).width;
 }
 
-// The sample's name in a saved picture: a line above the legend.
 const SAMPLE_FONT_SIZE_PX = 13;
 const SAMPLE_HEIGHT_PX = 22;
 // Room left at the right edge, as a browser's text can differ a little from the measured width.
 const SAMPLE_SLACK_PX = 16;
 
-/**
- * Saves the chart as drawn, at twice its size on screen and named after it, with its legend, which
- * the page shows beside the drawing. A faded part beyond the fit range has no entry of its own.
- */
 async function saveImage(
   element: HTMLDivElement | null,
   name: string,
@@ -112,7 +101,6 @@ async function saveImage(
 ): Promise<boolean> {
   const drawn = element as
     (HTMLDivElement & { data?: Data[]; layout?: Partial<Layout> }) | null;
-  // Not drawn yet, or the drawing failed: nothing to save.
   if (drawn?.data === undefined || drawn.layout === undefined) return false;
   const plotly = await loadPlotly();
   const width = drawn.clientWidth;
@@ -123,7 +111,6 @@ async function saveImage(
   const family = theme.fontFamily || "sans-serif";
   // The web font must be in before text is measured with it.
   if (sample !== null) await (document.fonts as FontFaceSet | undefined)?.ready;
-  // The name starts where the legend does and stops at the picture's right edge.
   const sampleText =
     sample === null
       ? null
@@ -136,7 +123,6 @@ async function saveImage(
     {
       data: drawn.data.map((trace) => ({
         ...trace,
-        // A trace kept out of the legend on screen, such as a limit of L, stays out of it here.
         showlegend:
           !("showlegend" in trace && trace.showlegend === false) &&
           (!("opacity" in trace) || trace.opacity === 1),
@@ -157,7 +143,6 @@ async function saveImage(
             ? []
             : [
                 {
-                  // Plain text: a file name is not markup.
                   text: plotlyPlainText(sampleText),
                   xref: "paper" as const,
                   yref: "paper" as const,
@@ -187,16 +172,13 @@ async function saveImage(
   return true;
 }
 
-/** Saves the chart its `plotRef` draws as a picture; its tooltip says so. */
 export function SaveImageButton({
   plotRef,
   name,
   sample = null,
 }: {
   plotRef: RefObject<HTMLDivElement | null>;
-  /** The chart's name, for the file and a screen reader. */
   name: string;
-  /** The sample's name, shown above the legend in the picture and put in the file name. */
   sample?: string | null | undefined;
 }) {
   const [failed, setFailed] = useState(false);
@@ -234,7 +216,6 @@ export function SaveImageButton({
   );
 }
 
-// Room above the drawing for the legend in a saved picture.
 const LEGEND_HEIGHT_PX = 28;
 
 interface EmptyState {
@@ -243,34 +224,22 @@ interface EmptyState {
 }
 
 export interface TransportChartProps {
-  /** When set, this shows instead of a chart, and Plotly does not load. */
   empty?: EmptyState | null;
-  /** The drawing's element, for a `SaveImageButton` beside the chart's title. */
   plotRef?: RefObject<HTMLDivElement | null> | undefined;
   curves: readonly ChartCurve[];
   measurements?: ChartMeasurements | null;
-  /** Shown and hidden together with the measurements, as they stand for them. */
   interpolated?: ChartMeasurements | null;
   fitRange?: ChartFitRange | null;
   referenceLines?: readonly ReferenceLine[];
   xAxisTitle: string;
   xAxisScale?: boolean | undefined;
   xAxisSpan?: readonly [number, number] | null | undefined;
-  /** A logarithmic x axis, for an axis that is not temperature. */
   xAxisLog?: boolean | undefined;
   yAxisTitle: string;
-  /** The y axis's widest span, past which curves are cut. */
   yLimit?: YLimit | null | undefined;
-  /** A logarithmic y axis, for values that span decades. */
   yAxisLog?: boolean | undefined;
-  /** What a screen reader says about the chart, as it cannot read the drawing. */
   description: string;
-  /** Shown if Plotly cannot load, or cannot draw this data. */
   failedText: string;
-  /**
-   * Says what the faded curve beyond the fit range is: `label` in its hover text, and
-   * `description` added to what a screen reader says, while any curve reaches beyond the range.
-   */
   beyondFitRange?: { label: string; description: string } | undefined;
   /**
    * Names the chart's User Timing entries: `<timing>:draw` for each drawing, and
@@ -304,7 +273,6 @@ function Legend({
   interpolatedLabel,
 }: {
   curves: readonly ChartCurve[];
-  /** Reference curves named here rather than on the chart. */
   references: readonly ReferenceLine[];
   measurementsLabel: string | null;
   interpolatedLabel: string | null;
@@ -405,7 +373,6 @@ function Plot({
   outsideRangeLabel: string | undefined;
   timing?: string | undefined;
   changedAtMs?: number | null | undefined;
-  /** The drawing's element, for a picture of it. */
   plotRef: RefObject<HTMLDivElement | null>;
 }) {
   const container = plotRef;
@@ -532,10 +499,6 @@ function Plot({
   );
 }
 
-/**
- * A chart of a quantity against temperature: measurements, model curves, the area outside the fit
- * range, and reference lines. All text comes in as props, for i18n.
- */
 export function TransportChart({
   empty = null,
   curves,

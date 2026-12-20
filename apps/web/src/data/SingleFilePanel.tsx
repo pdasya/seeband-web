@@ -89,10 +89,7 @@ function columnName(table: ParsedTable, column: number): string {
   );
 }
 
-/**
- * The first value of a column as written, and in SI when its unit is another, from the server's
- * conversion.
- */
+/** In SI from the server's conversion when its unit is another. */
 function firstValue(
   table: ParsedTable,
   item: ColumnRead | undefined,
@@ -136,7 +133,6 @@ function ColumnMapping({
             key={column}
             className="grid grid-cols-2 items-center gap-2 sm:grid-cols-[minmax(0,1fr)_96px_96px]"
           >
-            {/* On a narrow screen the name takes a line, and the two choices the next. */}
             <div className="col-span-2 min-w-0 sm:col-span-1">
               <div className="truncate font-mono text-[13px] font-medium">
                 {name}
@@ -190,7 +186,6 @@ function ColumnMapping({
   );
 }
 
-/** A doubt about a column's unit, in the words of the quantity the column holds. */
 function unitWarningMessage(
   warning: ParsedTable["warnings"][number],
   mapping: readonly ColumnRead[],
@@ -329,7 +324,6 @@ function Problems({ table, usable }: { table: ParsedTable; usable: boolean }) {
   );
 }
 
-/** One table with several quantities, whose columns a user can assign. */
 export function SingleFilePanel() {
   const file = useSessionStore((state) => state.singleFile);
   const handlers = {
@@ -345,7 +339,6 @@ export function SingleFilePanel() {
 
   const data = useSessionStore((state) => state.data);
   const confirmUnit = useSessionStore((state) => state.confirmUnit);
-  // Quantities whose unit is in doubt and not confirmed, which stop a fit.
   const doubted = QUANTITIES.filter((quantity) =>
     hasOpenUnitDoubt(data[quantity]),
   );

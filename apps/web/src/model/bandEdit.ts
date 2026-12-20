@@ -2,18 +2,11 @@ import type { BandShape, BandType } from "@/model/composition";
 import { isDisorder } from "@/model/grainBoundary";
 
 /**
- * Removing or adding a band of the Model's cards, with each remaining band's values kept on that
- * band. Each model names a band's values its own way: one band has a signed `band_mass`, explicit
- * DPB has `m1`, `mass_ratio`, `band_offset_k` and B or G, and band compositions have `bᵢ.*`. So
- * the values are read into one description per band, the band removed or added, and written in
- * the names of the model the bands now make.
- *
  * Energies count from band 1's edge on the electron energy axis, masses and transport weights
- * relative to band 1's, in every model. When band 1 goes, or explicit DPB needs its valence band
- * first, another band becomes the reference: its edge, mass and weight become the zero and the
- * units, so that every band keeps its absolute edge, mass and weight. The conductivity scale (A,
- * or F for alloy disorder) is band 1's channel, A·(N/N₁)·b·m₁/m for each band, so it becomes the
- * new reference band's, as the core's own relabelling of three bands does.
+ * relative to band 1's. When band 1 goes, or explicit DPB needs its VB first, another band becomes
+ * the reference, so every band keeps its absolute edge, mass and weight. The conductivity scale (A,
+ * or F for alloy disorder) is band 1's channel, A·(N/N₁)·b·m₁/m per band, so it moves to the new
+ * reference, as in the core's three-band relabelling.
  */
 
 export interface Band {
@@ -22,7 +15,6 @@ export interface Band {
   valleys: number;
 }
 
-/** One band's values, relative to the band 1 they were read with. */
 interface BandValues extends Band {
   /** Edge minus band 1's edge, in K. */
   edgeK?: number | undefined;
@@ -49,19 +41,15 @@ interface Reading {
 }
 
 export interface BandEdit {
-  /** The model the bands make. */
   model: string;
-  /** In their new order, which explicit DPB may change. */
   bands: Band[];
   /** In the new model's names; a value left out keeps what that model had. */
   values: Record<string, number>;
   /** The former number (1-based) of the band that is now band 1, when it is not the old band 1. */
   newReference: number | null;
-  /** The parameters of an added band, which start from the new model's defaults. */
   fresh: string[];
 }
 
-/** The names of band `index`'s own values (0-based, not band 1) in `model`. */
 function bandNames(
   model: string,
   index: number,
@@ -150,7 +138,6 @@ function readBands(
       massMe: get("m1"),
     };
   }
-  // Band compositions: three parabolic bands, and Kane + parabolic.
   return {
     bands: bands.map((band, at) => {
       const prefix = `b${String(at + 1)}.`;
@@ -231,7 +218,7 @@ function write(
   set(amplitudeName(scattering), reading.amplitude);
   if (model === "spb" || model === "skb") {
     // The sign of the one band's mass is its type. Its N valleys go into its density-of-states
-    // mass, N^(2/3) times one valley's (TDD §15.5), as one band has no valley count.
+    // mass, N^(2/3) times one valley's as one band has no valley count.
     const valleys = first?.valleys ?? 1;
     const sign = first?.type === "vb" ? -1 : 1;
     set(
@@ -303,10 +290,6 @@ function finish(
   };
 }
 
-/**
- * The bands without band `index` (0-based), renumbered, with each remaining band's values in the
- * names of the model they make. One band is always left.
- */
 export function removeBand(
   model: string,
   bands: readonly Band[],
@@ -324,10 +307,6 @@ export function removeBand(
   return finish({ ...reading, bands: kept }, formerNumbers, scattering);
 }
 
-/**
- * The bands with a parabolic band of one valley after the last, of the other type where the model
- * can take it in that place, and its values left to the new model. Null at the band limit.
- */
 export function addBand(
   model: string,
   bands: readonly Band[],
@@ -362,7 +341,6 @@ export function addBand(
     bands.map((_, at) => at + 1),
     scattering,
   );
-  // The new band is the last, as no reference changes on adding one.
   return {
     ...edit,
     fresh: bandNames(edit.model, edit.bands.length - 1, scattering),

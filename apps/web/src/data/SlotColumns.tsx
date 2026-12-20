@@ -26,7 +26,6 @@ function roleSymbol(role: Role): string {
   return role === "temperature" ? "T" : text.quantities[role].symbol;
 }
 
-/** What each column of a file with no header holds, as for a single file, then the slot to use. */
 export function SlotColumns({
   expected,
   choice,
@@ -35,14 +34,11 @@ export function SlotColumns({
   onUnit,
   onRetry,
 }: {
-  /** What the slot reads a file as, which may be σ in place of ρ. */
   expected: LoadedQuantity;
   choice: ColumnChoice;
-  /** Where focus goes once the choice shows. */
   firstSelect: Ref<HTMLButtonElement>;
   onRole: (column: number, role: Role | null) => void;
   onUnit: (column: number, unit: Unit) => void;
-  /** Reads the same choice again, once what was wrong with it is mended. */
   onRetry: () => void;
 }) {
   const target = chosenQuantity(choice.roles);
@@ -72,8 +68,6 @@ export function SlotColumns({
         const role = choice.roles[column] ?? null;
         const name = `${text.single.column} ${String(column + 1)}`;
         return (
-          // The card is narrow, so the column's name and value take a line of their own, and the
-          // choices of quantity and unit the next.
           <div key={column} className="flex flex-col gap-1">
             <div className="flex min-w-0 items-baseline gap-2">
               <span className="flex-none font-mono text-[13px] font-medium">

@@ -7,14 +7,10 @@ import {
 } from "@/session/store";
 import { STRINGS } from "@/strings";
 
-/**
- * A file's first row in familiar units, as a check of the units chosen for it. The server converts
- * each value to SI; here SI is only scaled for display, as the charts scale it.
- */
+/** The server converts each value to SI; here SI is only scaled for display, as the charts do. */
 
 export type CheckedRole = "temperature" | LoadedQuantity;
 
-/** The unit each role shows in, and the factor from its SI value to it. */
 const DISPLAY_UNITS: Readonly<
   Record<CheckedRole, { unit: string; factor: number }>
 > = {
@@ -26,9 +22,8 @@ const DISPLAY_UNITS: Readonly<
 };
 
 /**
- * The magnitudes, in display units, that real samples give. A value outside is probably in another
- * unit than chosen; it can still be right, so it is a warning that never stops a fit. Kept in one
- * place to tune.
+ * In display units. Outside them a value is probably in another unit, but may be right, so it only
+ * warns.
  */
 export const PLAUSIBLE: Readonly<
   Record<CheckedRole, { min: number; max: number }>
@@ -42,10 +37,6 @@ export const PLAUSIBLE: Readonly<
 
 const MINUS = "−";
 
-/**
- * A display value: one decimal from 10 up, three below, and an exponent below 0,01 or from 10⁵,
- * with a decimal comma and a real minus sign.
- */
 export function formatDisplay(value: number): string {
   return roundedNumber(
     value,
@@ -53,10 +44,6 @@ export function formatDisplay(value: number): string {
   );
 }
 
-/**
- * A number to two decimals, of its mantissa when `exponential`, with a decimal comma and real minus
- * signs. Trailing zeros go, so 300 K reads 300 and not 300,00.
- */
 function roundedNumber(value: number, exponential: boolean): string {
   if (value === 0) return "0";
   const size = Math.abs(value);
@@ -71,7 +58,6 @@ function roundedNumber(value: number, exponential: boolean): string {
   return `${value < 0 ? MINUS : ""}${text.replace(".", ",")}`;
 }
 
-/** Whether a value in display units is outside what real samples give. */
 export function isUnusual(role: CheckedRole, display: number): boolean {
   const { min, max } = PLAUSIBLE[role];
   const size = role === "temperature" ? display : Math.abs(display);
@@ -85,16 +71,11 @@ export interface CheckedValue {
   unusual: boolean;
 }
 
-/** A role's first-row SI value in display units, with whether it looks like another unit. */
 export function checkValue(role: CheckedRole, si: number): CheckedValue {
   const value = si * DISPLAY_UNITS[role].factor;
   return { role, value, unusual: isUnusual(role, value) };
 }
 
-/**
- * A number as the file writes it, to two decimals: in its exponent form when the file uses one, or
- * when two decimals would show nothing of it. Text that is not a number stays as written.
- */
 export function writtenNumber(written: string): string {
   const text = written.trim();
   const value = Number(text.replace(",", "."));
@@ -108,10 +89,6 @@ export function writtenNumber(written: string): string {
   );
 }
 
-/**
- * One value of the first row: as the file writes it in the unit chosen, then in familiar units
- * where those differ, as "S −2,458e−4 V/K = −245,8 µV/K".
- */
 export function checkedText(
   symbol: string,
   written: string,
@@ -119,13 +96,11 @@ export function checkedText(
   checked: CheckedValue,
 ): string {
   const familiar = `${formatDisplay(checked.value)} ${DISPLAY_UNITS[checked.role].unit}`;
-  // In the familiar unit already, the number is the file's own, rounded.
   return unit === DISPLAY_UNITS[checked.role].unit
     ? `${symbol} ${writtenNumber(written)} ${unit}`
     : `${symbol} ${writtenNumber(written)} ${unit} = ${familiar}`;
 }
 
-/** The first-row check of a slot's data: its line, and whether a value looks like another unit. */
 export function slotCheck(
   quantity: Quantity,
   entry: SessionData | undefined,

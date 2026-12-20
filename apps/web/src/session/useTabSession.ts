@@ -11,9 +11,8 @@ import {
 import { holdsFiles, useSessionStore, type Restored } from "@/session/store";
 
 /**
- * The session of this tab, kept in the tab's own storage, so that it survives a move to the site's
- * pages and back, and a reload. The browser drops it when the tab closes, and no other tab or site
- * reads it. Nothing goes to the server.
+ * In the tab's own storage, so it survives a reload and the site's pages; gone when the tab closes,
+ * read by no other tab or site, never sent to the server.
  */
 const TAB_SESSION_KEY = "seeband:tab-session";
 // After the last change, so that a drag writes once when it rests. A page that goes writes at once.
@@ -24,16 +23,13 @@ type KeptOrigin = Omit<Restored, "result">;
 interface Kept {
   /** The session, as a session file has it, so that it is checked as one when it is read. */
   file: string;
-  /** What a restored session came from, or null for one built in this tab. */
   restored: KeptOrigin | null;
-  /** Whether the restored fit is still the one on screen. */
   restoredFitStands: boolean;
 }
 
 const isString = (value: unknown): value is string => typeof value === "string";
 const orNullString = (value: unknown) => value === null || isString(value);
 
-/** The tab's copy, checked as far as it is not a session file, which is checked when read. */
 function read(): Kept | null {
   try {
     const text = sessionStorage.getItem(TAB_SESSION_KEY);
@@ -82,9 +78,8 @@ function forget(): void {
 }
 
 /**
- * Restores the tab's session once, when the app opens on a fresh session, and keeps it after each
- * change, and at once when the page goes, so that a quick reload loses nothing. Returns whether the
- * last write succeeded, which the leave warning reads: false while the tab cannot keep the session.
+ * Saves after each change and at once when the page goes. Returns false while the tab cannot keep
+ * the session, which the leave warning reads.
  */
 export function useTabSession(): boolean {
   const { data: models } = useModels();
@@ -124,7 +119,6 @@ export function useTabSession(): boolean {
             fitCoreVersion: session.content.fit?.result.core_version ?? null,
             serverCoreVersion: null,
           });
-        // As it was in this tab: from a file, with that file's origin, or built here.
         const state = useSessionStore.getState();
         useSessionStore.setState({
           restored:

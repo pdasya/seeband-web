@@ -9,7 +9,6 @@ import { STRINGS } from "@/strings";
 
 const MAIN_ID = "main";
 
-/** What every screen shares. */
 export function AppShell() {
   const { pathname, hash } = useLocation();
   const navigation = useNavigationType();
@@ -18,9 +17,8 @@ export function AppShell() {
   const main = useRef<HTMLElement>(null);
   const shownPath = useRef(pathname);
 
-  // After a move inside the app, focus would stay on a link, and a screen reader would say nothing.
-  // A new screen starts at its top, with the header in view: focus alone would scroll it away.
-  // Back and forward keep where the browser puts them, and so does a link to a place on the page.
+  // After an in-app move, focus and scroll go to the new screen's top so a screen reader speaks;
+  // back, forward and anchors keep the browser's place.
   useEffect(() => {
     if (shownPath.current !== pathname) {
       shownPath.current = pathname;

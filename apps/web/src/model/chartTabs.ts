@@ -22,7 +22,6 @@ import { STRINGS } from "@/strings";
 
 const { chart: text } = STRINGS;
 
-/** Every choice of a chart, in the order of its select. */
 export const CHART_TABS: readonly ChartTab[] = [
   "seebeck",
   "conductivity",
@@ -42,10 +41,8 @@ export const CHART_TABS: readonly ChartTab[] = [
   "band_diagram",
 ];
 
-/** The tabs that draw S against the doping at one temperature, from one sweep. */
 export const SWEEP_TABS: readonly ChartTab[] = ["pisarenko", "jonker"];
 
-/** The tabs whose points pair measured quantities, which come with the measured curves. */
 export const PAIRED_POINT_TABS: readonly ChartTab[] = [
   "power_factor",
   "hall_mobility",
@@ -55,7 +52,6 @@ export const PAIRED_POINT_TABS: readonly ChartTab[] = [
 /** The scattering laws the mobilities are defined for, as the core takes them. */
 const MOBILITY_SCATTERING: readonly string[] = ["acPh", "dis", "acPhDis"];
 
-/** Whether a kind of curve is drawn with this scattering law: mobilities take only some. */
 export function kindTakesScattering(
   kind: DerivedKind | null,
   scattering: string | null | undefined,
@@ -67,7 +63,6 @@ export function kindTakesScattering(
   );
 }
 
-/** What each tab with measurements draws, from the core's units to those of its axis. */
 const QUANTITY_TABS: Record<
   Quantity,
   { curve: string; factor: number; axis: string }
@@ -124,7 +119,6 @@ function energyLimit(energy: EnergyDisplay): YLimit {
   return { min: -span, max: span };
 }
 
-/** Whether a model curve lies wholly beyond its chart's span, so that the chart cannot show it. */
 function beyondSpan(view: ChartTabView): boolean {
   const limit = view.yLimit;
   if (limit == null) return false;
@@ -140,7 +134,6 @@ function beyondSpan(view: ChartTabView): boolean {
   });
 }
 
-/** How a chart draws a quantity: its column in a measured result, its factor and its axis. */
 export function quantityChart(quantity: Quantity): {
   curve: string;
   factor: number;
@@ -149,7 +142,6 @@ export function quantityChart(quantity: Quantity): {
   return QUANTITY_TABS[quantity];
 }
 
-/** The column of a quantity in a measured result. */
 export function quantityCurve(quantity: Quantity): string {
   return QUANTITY_TABS[quantity].curve;
 }
@@ -181,7 +173,6 @@ const POWER_FACTOR_FACTOR = 1e4;
 
 type CurveKind = FitModeDescription["curves"][number]["kind"];
 
-/** The kinds of curve that charts ask for on top of the measured ones. */
 export const DERIVED_KINDS_ASKED = [
   "chemical_potential",
   "seebeck_by_band",
@@ -194,17 +185,12 @@ export const DERIVED_KINDS_ASKED = [
   "weighted_mobility",
 ] as const;
 export type DerivedKind = (typeof DERIVED_KINDS_ASKED)[number];
-/**
- * Kinds that only their charts draw, each saving its own numbers as CSV: the data exports and
- * the report keep to the kinds they have always held.
- */
 export const CHART_ONLY_KINDS: readonly DerivedKind[] = [
   "power_factor",
   "hall_mobility",
   "weighted_mobility",
 ];
 
-/** The kind of curve a tab asks for on top of the measured ones, as measurements need those. */
 const DERIVED_KINDS: Partial<Record<ChartTab, DerivedKind>> = {
   chemical_potential: "chemical_potential",
   bands: "seebeck_by_band",
@@ -223,7 +209,6 @@ function availabilityOf(mode: FitModeDescription, kind: CurveKind) {
   return mode.curves.find((curve) => curve.kind === kind);
 }
 
-/** What to ask for this tab, or null if it needs no other curves or its mode has none. */
 export function derivedKind(
   tab: ChartTab,
   mode: FitModeDescription | undefined,
@@ -236,17 +221,14 @@ export function derivedKind(
     : null;
 }
 
-/** Whether what the open tab draws comes from the measured request. */
 export function drawsMeasuredCurves(
   tab: ChartTab,
   mode: FitModeDescription | undefined,
   data: SessionState["data"],
 ): boolean {
-  // The total of S goes with the contributions, even with no data.
   if (tab === "bands") {
     return derivedKind(tab, mode) !== null;
   }
-  // Its points come with the measured curves, from the ρ data.
   if (tab === "conductivity" || PAIRED_POINT_TABS.includes(tab)) {
     return (
       derivedKind(tab, mode) !== null &&
@@ -257,15 +239,11 @@ export function drawsMeasuredCurves(
   return isQuantityTab(tab) && mode?.quantities.includes(tab) === true;
 }
 
-/** Whether a tab shows a measured quantity, with its points. */
 export function isQuantityTab(tab: ChartTab): tab is Quantity {
   return tab in QUANTITY_TABS;
 }
 
-/**
- * The parameter a mode names as the edge of band 2, by `band_2_edge` in its description, so that
- * no model's parameter name is written here. None for a mode with one band.
- */
+/** From `band_2_edge` in the description, so no model's parameter name is written here. */
 function band2EdgeParameter(mode: FitModeDescription | undefined) {
   const name = mode?.band_2_edge;
   return name == null
@@ -273,7 +251,6 @@ function band2EdgeParameter(mode: FitModeDescription | undefined) {
     : mode?.parameters.find((parameter) => parameter.name === name);
 }
 
-/** The edge of band 2 above band 1, in K, from the current value or its default. */
 function band2EdgeK(
   mode: FitModeDescription | undefined,
   parameters: SessionState["parameters"],
@@ -284,10 +261,6 @@ function band2EdgeK(
     : parameterValues(mode, parameters[mode.id])[edge.name];
 }
 
-/**
- * The edge of band 2 as its field shows it, in the unit a user sees and to the same step, for the
- * band diagram's E_g. None for a mode with one band.
- */
 export function band2EdgeShown(
   mode: FitModeDescription | undefined,
   parameters: SessionState["parameters"],
@@ -299,10 +272,7 @@ export function band2EdgeShown(
     : shownValue(edge, coreToDisplay(edge, value));
 }
 
-/**
- * The edges of three bands relative to band 1, in K, for the lines on μ and for that tab only:
- * band 1 at 0, bands 2 and 3 at their offsets, from the current values or their defaults.
- */
+/** Relative to band 1, in K, for that tab only: band 1 at 0, bands 2 and 3 at their offsets. */
 export function compositionEdgesForTab(
   tab: ChartTab,
   mode: FitModeDescription | undefined,
@@ -313,7 +283,6 @@ export function compositionEdgesForTab(
   const second = values["b2.edge_offset_k"];
   const third = values["b3.edge_offset_k"];
   if (second === undefined) return undefined;
-  // Kane + parabolic has two bands, so no band 3.
   return third === undefined ? [0, second] : [0, second, third];
 }
 
@@ -344,7 +313,6 @@ interface EmptyState {
 
 export interface ChartTabView {
   empty: EmptyState | null;
-  /** The quantity's plausible span on the y axis, for S, ρ, R_H and σ. */
   yLimit?: YLimit | null;
   curves: ChartCurve[];
   measurements: ChartMeasurements | null;
@@ -352,16 +320,12 @@ export interface ChartTabView {
   referenceLines: ReferenceLine[];
   yAxisTitle: string;
   description: string;
-  /** Says what a chart with points only leaves out, or what is known to be wrong with it. */
   note: string | null;
-  /** A logarithmic y axis, for values that span decades; they are all positive. */
   yAxisLog?: boolean;
-  /** For a chart that is not against temperature. `scale: false` leaves out its values. */
   xAxis?: {
     title: string;
     scale: boolean;
     span: readonly [number, number] | null;
-    /** A logarithmic x axis, for densities and conductivities that span decades. */
     log?: boolean;
   };
 }
@@ -374,29 +338,23 @@ const NO_CHART = {
   note: null,
 };
 
-/** How energies that come in K are shown, from the model descriptions, such as in eV. */
 export type EnergyDisplay = ModelsResponse["energy_display"];
 
-/** Until the descriptions come, in K as the core has them. No chart has a mode before then. */
+/** In K as the core has them, until the descriptions come. */
 export const ENERGY_IN_K: EnergyDisplay = { unit: "K", per_kelvin: 1 };
 
 type ViewState = Pick<SessionState, "data" | "interpolation"> & {
-  /** False when no temperature range is set, so that no curve is requested. */
   temperatureRangeSet?: boolean;
-  /** The fit range, so that a note on a gap beyond it can say the fit does not use it. */
   fitRange?: { minK: number; maxK: number } | null;
   bandGapK?: number | undefined;
   bandConfiguration?: SessionState["selection"]["bandConfiguration"];
   parameterization?:
     SessionState["selection"]["parameterization"] | "band_composition_v1";
-  /** The bands of a three-band selection, which name the bands of its diagram and curves. */
   bands?: readonly CompositionBand[];
-  /** The edges of three bands relative to band 1, in K, for the lines on μ. */
+  /** Relative to band 1, in K. */
   bandEdgesK?: readonly number[];
   energy: EnergyDisplay;
-  /** The scattering law chosen, for the charts that take only some. */
   scattering?: string | null | undefined;
-  /** The temperature of the Pisarenko and Jonker charts, in K. */
   sweepTemperatureK?: number;
 };
 
@@ -453,7 +411,6 @@ function quantityView(
     inMode &&
     (mode?.disabled === true || state.temperatureRangeSet === false)
   ) {
-    // No request goes out, so nothing else would explain the empty chart.
     return { ...NO_CHART, ...base, empty: text.noModelCurve };
   }
   if (entry === undefined && !inMode) {
@@ -618,7 +575,6 @@ function conductivityView(
   };
 }
 
-/** Which ρ the points of σ are at: those in use now, measured or interpolated, or neither. */
 function pointsSource(
   temperatureK: readonly number[],
   state: ViewState,
@@ -637,7 +593,6 @@ function pointsSource(
     : null;
 }
 
-/** A curve the derived request gives alone, with what is said about it. */
 function derivedView(
   tab: ChartTab,
   mode: FitModeDescription | undefined,
@@ -676,10 +631,7 @@ function derivedView(
   };
 }
 
-/**
- * A limit from the server, such as one of L: a horizontal line when it is constant, else a curve
- * in the same style, such as a Kane band's nondegenerate L, which changes with T.
- */
+/** A limit from the server, such as L: a line when constant, else a curve (a Kane band's L(T)). */
 function referenceOf(
   result: CalcResponse | null,
   name: string,
@@ -744,7 +696,6 @@ function thermalConductivityView(
   });
 }
 
-/** κ_bip and κ_e + κ_bip, which the core gives for models with more than one band (#312). */
 function bipolarThermalConductivityView(
   mode: FitModeDescription | undefined,
   derived: CalcResponse | null,
@@ -798,7 +749,6 @@ function bipolarThermalConductivityView(
     : view;
 }
 
-/** The legend of band i: its type for three bands, else the given text. */
 function bandName(
   bands: readonly CompositionBand[] | undefined,
   index: number,
@@ -855,7 +805,6 @@ function lorenzView(
     yAxisTitle: text.axes.lorenz,
     yLimit: DERIVED_LIMITS.lorenz,
     description: text.lorenzDescription,
-    // Why the total can lie above both bands, and what one band tends to.
     note:
       derived?.curves[LORENZ_BAND_3] !== undefined
         ? text.lorenzThreeBandsNote
@@ -869,10 +818,7 @@ function lorenzView(
   });
 }
 
-/**
- * One band's carrier density as its magnitude, for a log axis, named by its carriers: the core
- * gives electron densities as positive and hole densities as negative.
- */
+/** Magnitude for a log axis: the core gives electron densities positive, holes negative. */
 function carrierMagnitude(
   result: CalcResponse | null,
   name: string,
@@ -1011,7 +957,6 @@ function bandsView(
   };
 }
 
-/** Band i of a composition, by its type, as explicit DPB names its two. */
 function compositionBandLabel(
   name: string,
   bands: readonly CompositionBand[],
@@ -1075,7 +1020,6 @@ function bandDiagramView(
       scale: false,
       span: first === undefined || last === undefined ? [-2, 2] : [first, last],
     },
-    // Each name comes from the server, so a model with other bands needs no change here.
     curves: Object.entries(diagram?.curves ?? {})
       .filter(
         ([name]) =>
@@ -1101,14 +1045,12 @@ function bandDiagramView(
         temperatureK: wavevector,
         values: energies(values, energy),
         dashed: name.startsWith("fermi_energy"),
-        // Each band in the colour of its Model card, whatever order the server sends them in.
         ...curveColorOf(name),
       })),
     note: notes.join(" "),
   };
 }
 
-/** Points the server made from the measurements with the measured curves, at the ρ in use. */
 function pairedPoints(
   measured: CalcResponse | null,
   name: string,
@@ -1126,10 +1068,7 @@ function pairedPoints(
   };
 }
 
-/**
- * The note of paired points whose other quantity (S or R_H) the core interpolated onto the ρ
- * temperatures, as it does where that one was measured at other temperatures; else none.
- */
+/** The note of paired points whose S or R_H the core interpolated onto the ρ temperatures. */
 function pairedNote(
   measured: CalcResponse | null,
   name: string,
@@ -1152,7 +1091,6 @@ function pairedNote(
     : text.pairedInterpolated[quantity];
 }
 
-/** Each band's curve of a derived answer, in the colours of the other charts of bands. */
 function bandCurves(
   result: CalcResponse | null,
   nameOf: (band: number) => string,
@@ -1313,7 +1251,6 @@ function weightedMobilityView(
     ...view,
     measurements,
     note: pairedNote(measured, SNYDER_MOBILITY, "seebeck", state),
-    // A curve says what it is in the legend rather than on the chart.
     referenceLines: view.referenceLines.map((line) =>
       clippedBelow(
         line.curve === undefined ? line : { ...line, inLegend: true },
@@ -1323,10 +1260,7 @@ function weightedMobilityView(
   };
 }
 
-/**
- * A reference curve cut where it falls below everything else on a log axis, so that it
- * does not stretch the axis and its label, at its last point, stays beside it. For drawing only.
- */
+/** Cut below the other curves on a log axis, so it does not stretch the axis; drawing only. */
 function clippedBelow(
   line: ReferenceLine,
   others: readonly { values: readonly (number | null)[] }[],
@@ -1346,7 +1280,6 @@ function clippedBelow(
     : { ...line, value: last, curve: { ...line.curve, values } };
 }
 
-/** The finite, positive pairs of two series, in their order, for a log x axis. */
 function pairs(
   x: readonly (number | null)[] | undefined,
   y: readonly (number | null)[] | undefined,
@@ -1447,7 +1380,6 @@ function sweepView(
     state.fitRange != null &&
     (temperatureK < state.fitRange.minK || temperatureK > state.fitRange.maxK);
   const noPoint = measurements === null && Object.keys(state.data).length > 0;
-  // Only what the chart cannot show by itself; what the curves are, the legend says.
   const notes = [
     ...(outsideFit ? [text.sweepOutsideFit] : []),
     ...(noPoint && sweep !== null ? [text.sweepNoPoint(shownT)] : []),
@@ -1559,7 +1491,6 @@ function outsideFitRange(
   );
 }
 
-/** Availability follows the same selected curves on every chart consumer. */
 export function chartTabView(
   ...[tab, mode, state, measured, derived, diagram, sweep]: Parameters<
     typeof baseChartTabView

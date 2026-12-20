@@ -5,7 +5,6 @@ import { STRINGS } from "@/strings";
 
 const { data: text } = STRINGS;
 
-/** A value of a column: T as a plain number, a quantity with four digits and an exponent. */
 function formatValue(
   value: number | null | undefined,
   isTemperature: boolean,
@@ -18,10 +17,7 @@ function formatValue(
     : withDecimalComma(value.toExponential(3));
 }
 
-/**
- * A value exactly as the file writes it, in its unit, and in SI from the server's conversion where
- * the unit is another, so that a user can find it in their file and check the unit against it.
- */
+/** As written, and in SI from the server's conversion, so a user can find it in their file. */
 export function valueInUnit(
   written: string | undefined,
   si: number | null | undefined,

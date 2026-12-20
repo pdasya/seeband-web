@@ -42,7 +42,6 @@ type FitInputs = Pick<
   | "held"
 >;
 
-/** Why a fit cannot start, for a text that names the quantities. */
 export type FitBlocker =
   | { reason: "no_mode" }
   | { reason: "missing_data"; quantities: Quantity[] }
@@ -55,13 +54,9 @@ export type FitBlocker =
   | { reason: "invalid_valleys" }
   | { reason: "start_outside_bounds"; parameters: string[] };
 
-/** Blockers that come from the request as it is, and so before it is built. */
 type InputBlocker = Exclude<FitBlocker, { reason: "start_outside_bounds" }>;
 
-/**
- * The method the app asks for. Three bands, Kane + parabolic, SPB, SKB and explicit DPB fit by the shared engine. DPB in
- * the legacy parameters (m_eff, band gap) stays on the verified method, which the engine refuses.
- */
+/** Legacy DPB (m_eff, band gap) stays on the verified method, which the engine refuses. */
 export function fitAlgorithm(
   selection: Pick<Selection, "model" | "parameterization">,
 ): "fit-engine-v1" | "verified-sequential-v2" {
@@ -73,10 +68,7 @@ export function fitAlgorithm(
     : "verified-sequential-v2";
 }
 
-/**
- * Whether the fit on screen counts iterations. The shared engine refines several starts and has
- * no iteration count or limit, so only a fit by another method shows them.
- */
+/** The shared engine refines several starts and has no iteration count or limit. */
 export function countsIterations(
   fit: FitState,
   selection: Pick<Selection, "model" | "parameterization">,
@@ -86,7 +78,6 @@ export function countsIterations(
   return algorithm !== "fit-engine-v1";
 }
 
-/** A request for the current values, or why there can be none. */
 export function fitRequest(
   state: FitInputs,
   models: readonly ModelDescription[] | undefined,
@@ -138,7 +129,6 @@ export function fitRequest(
     } else if (!data.temperature_k.some((t) => t >= minK && t <= maxK)) {
       noPoints.push(quantity);
     } else {
-      // The API takes only the points in the range into the fit.
       measurements[quantity] = {
         temperature_k: [...data.temperature_k],
         values: [...data.values],
@@ -174,8 +164,8 @@ export function fitRequest(
     return { blocked: { reason: "all_held" } };
   }
 
-  // Every bound the fit rests on goes with it, the description's too, so the request and the
-  // record of the fit say what it assumed, and no server default stands in unseen (#260).
+  // Every bound the fit rests on goes with it, the description's too, so the request and the record
+  // of the fit say what it assumed, and no server default stands in unseen.
   const assumptions = fitAssumptions(state, mode);
   const bounds = Object.fromEntries(
     assumptions.bounds
@@ -201,7 +191,6 @@ export function fitRequest(
       ...(held.length === 0 ? {} : { held }),
       min_temperature_k: minK,
       max_temperature_k: maxK,
-      // Only a mode with valley multiplicities takes them.
       ...(assumptions.degeneracy === null
         ? {}
         : {
@@ -222,9 +211,9 @@ export function fitRequest(
 }
 
 /**
- * Explicit DPB chooses band 2, TPB bands 2 and 3 one at a time, and KPB the band beside the one
- * of the majority carrier type, on grids of offsets and mass ratios, by the χ² of S (and
- * R_H); every other model takes its band parameters from S alone (project owner, 2026-12-16).
+ * Explicit DPB chooses band 2, TPB bands 2 and 3 one at a time, and KPB the band beside the one of
+ * the majority carrier type, on grids of offsets and mass ratios, by the χ² of S (and R_H); every
+ * other model takes its band parameters from S alone.
  */
 export function bandParametersFrom(
   selection: Pick<Selection, "model" | "parameterization">,
@@ -237,10 +226,7 @@ export function bandParametersFrom(
     : "seebeck";
 }
 
-/**
- * Fits of S with ρ (and R_H) on the shared engine take their band parameters from S alone, as
- * desktop SeeBand does: every model but legacy DPB, which fits on the verified method.
- */
+/** As desktop SeeBand: engine fits of S with ρ (and R_H) take band parameters from S alone. */
 export function bandsFromSeebeck(
   selection: Pick<Selection, "model" | "parameterization">,
   modeId: string,
@@ -251,11 +237,9 @@ export function bandsFromSeebeck(
 }
 
 /**
- * What a request starts outside the bounds the user set. It is separate from the request because it
- * is about values, which a fit moves as it runs: with N2/N1 other than 1 they can read past the
- * bounds (D12), and that must not look like a change of what is being fitted. A request holds the
- * description's bounds too (#260), and a start outside those is for the API to report, except with
- * explicit bands, whose bounds are all the user's to choose.
+ * Separate from the request, as a fit moves values: with N2/N1 ≠ 1 they can read past the bounds
+ * (D12), which must not look like a change of what is fitted. A start outside the description's
+ * bounds is the API's to report, except with explicit bands.
  */
 export function startsOutsideBounds(
   request: FitRequest,
@@ -274,18 +258,14 @@ export function startsOutsideBounds(
   );
 }
 
-/**
- * What a running fit depends on. Its start values are not part of this, as the fit itself moves
- * them, and a change to anything else makes it a fit of something no longer on screen.
- */
+/** Without start values, which the fit itself moves; any other change makes it another fit. */
 export function fitInputsKey(request: FitRequest): string {
   return JSON.stringify({ ...request, start: undefined });
 }
 
 /**
- * A request as a client from before #260 meant it: a bound it left out was the description's, and
- * so were N1 = N2 = 1, which it sent for a mode without valley multiplicities too. This lets a
- * session file of that time compare with a request of now.
+ * As an older client meant it: an omitted bound was the description's, and so were N1 = N2 = 1, so
+ * that an older session file compares with a request of now.
  */
 export function withAssumptionsSpelledOut(
   request: FitRequest,

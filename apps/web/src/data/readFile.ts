@@ -29,8 +29,8 @@ function encodingOf(bytes: Uint8Array): "utf-16le" | "utf-16be" | "utf-8" {
 }
 
 /**
- * The text of a file, for the server to read. Spreadsheets on Windows often save UTF-16 with a
- * byte order mark. Anything else is read as UTF-8, and the server reports what that spoils.
+ * Windows spreadsheets often save UTF-16 with a BOM; else UTF-8, and the server reports what
+ * spoils.
  */
 export async function readFileText(file: File): Promise<string> {
   if (!hasAcceptedExtension(file.name)) {

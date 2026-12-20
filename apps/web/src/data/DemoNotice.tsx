@@ -14,7 +14,6 @@ import { Subscripted } from "@/lib/subscripts";
 
 const { data: text } = STRINGS;
 
-/** What a demo says about itself, by the key the API gives. */
 export function noticeText(messageKey: string): string {
   const known: Record<string, string> = text.demoNotices;
   return known[messageKey] ?? text.demoNoticeOther;
@@ -28,7 +27,6 @@ function Line({ children }: { children: string }) {
   );
 }
 
-/** Loads the demo data, offered while no data are loaded or on their way. */
 export function DemoTry() {
   const { wanted } = useDemoData();
   const hasFiles = useSessionStore(holdsFiles);

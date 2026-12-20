@@ -21,10 +21,7 @@ function signed(value: number, digits: number): string {
   return `${value > 0 ? "+" : value < 0 ? "−" : ""}${shortNumber(Math.abs(value), digits)}`;
 }
 
-/**
- * The engine's iterations, newest first, folded until opened. Nothing for a fit that sent none.
- * Its rows are drawn only while it is open: a fit can send thousands, many each second.
- */
+/** Rows are drawn only while it is open: a fit can send thousands, many each second. */
 export function IterationLog({
   trace,
   mode,

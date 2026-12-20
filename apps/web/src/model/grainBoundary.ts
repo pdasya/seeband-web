@@ -1,16 +1,14 @@
 /**
- * Grain boundaries are a switch on top of a bulk scattering law, not an entry of their own: the
- * core's laws acPhGB, disGB and acPhDisGB are acPh, dis and acPhDis with the boundary term.
+ * Grain boundaries are a switch on a bulk law: acPhGB, disGB and acPhDisGB are acPh, dis and
+ * acPhDis plus the boundary term.
  */
 
 const SUFFIX = "GB";
 
-/** The core law with grain boundaries on `base`, such as acPhGB for acPh. */
 function grainLaw(base: string): string {
   return `${base}${SUFFIX}`;
 }
 
-/** The bulk law under a scattering id: acPh for acPhGB, and any other id as it is. */
 export function bulkLaw(
   scattering: string,
   offered: readonly string[],
@@ -34,12 +32,10 @@ export function isDisorder(scattering: string | null): boolean {
   return scattering === "dis" || scattering === grainLaw("dis");
 }
 
-/** The laws the scattering menu lists: the bulk laws, without their grain-boundary variants. */
 export function bulkLaws(offered: readonly string[]): string[] {
   return offered.filter((id) => bulkLaw(id, offered) === id);
 }
 
-/** Whether the mode offers grain boundaries on this bulk law. */
 export function grainBoundariesOffered(
   base: string,
   offered: readonly string[],
@@ -47,10 +43,7 @@ export function grainBoundariesOffered(
   return offered.includes(grainLaw(base));
 }
 
-/**
- * The scattering after a change of the bulk law or of the switch. A bulk law without a
- * grain-boundary variant, such as ionized impurities, turns them off.
- */
+/** A bulk law without a grain-boundary variant, such as ionized impurities, turns them off. */
 export function withGrainBoundaries(
   base: string,
   on: boolean,

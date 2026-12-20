@@ -17,12 +17,7 @@ import { plainSubscripts } from "@/lib/subscripts";
 
 const { data: text } = STRINGS;
 
-/**
- * The unit a column is written in. The server converts it to SI.
- *
- * A unit `assumed` as nothing named one shows as such, with no unit selected, so that choosing
- * even the same unit is a choice the user made, and the mark goes.
- */
+/** An `assumed` unit shows none selected, so even choosing the same unit is the user's choice. */
 export function UnitSelect({
   role,
   value,
@@ -36,21 +31,17 @@ export function UnitSelect({
 }: {
   role: Role;
   value: Unit;
-  /** The name of what the unit is for, for a screen reader. */
   label: string;
   assumed?: boolean;
   disabled?: boolean;
   onChange: (unit: Unit) => void;
   ref?: Ref<HTMLButtonElement>;
-  /** The control's whole name, in place of one made from `label`. */
   ariaLabel?: string;
-  /** Shown before the unit, as "T ·" in a file's card. */
   prefix?: string;
 }) {
   return (
     <Select
       disabled={disabled}
-      // An empty value shows the placeholder, and leaves every unit to choose.
       value={assumed ? "" : value}
       onValueChange={(chosen) => {
         onChange(chosen as Unit);

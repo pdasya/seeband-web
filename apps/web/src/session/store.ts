@@ -10,16 +10,14 @@ import { carriedNames, carryParameters } from "@/session/carry";
 
 type Schemas = components["schemas"];
 
-/** A quantity a fit uses. A conductivity loads as the resistivity 1/σ, so it is not one. */
+/** A conductivity loads as the resistivity ρ = 1/σ, so it is not a fit quantity. */
 export type Quantity = Schemas["FitStageResponse"]["quantity"];
-/** What a file can hold for a quantity: the quantity itself, or σ in place of ρ. */
 export type LoadedQuantity = NonNullable<Schemas["ParseRequest"]["expected"]>;
 export const QUANTITIES: readonly Quantity[] = [
   "seebeck",
   "resistivity",
   "hall",
 ];
-/** What a file can hold, in the order a choice lists them: σ beside ρ, which it takes the place of. */
 export const LOADED_QUANTITIES: readonly LoadedQuantity[] = [
   "seebeck",
   "resistivity",
@@ -27,12 +25,10 @@ export const LOADED_QUANTITIES: readonly LoadedQuantity[] = [
   "hall",
 ];
 
-/** The quantity a fit takes from what a file held: ρ = 1/σ for a conductivity. */
 export function quantityOf(loaded: LoadedQuantity): Quantity {
   return loaded === "conductivity" ? "resistivity" : loaded;
 }
 
-/** What the data of a quantity were loaded as, which is the quantity itself unless ρ came from σ. */
 export function loadedAs(
   quantity: Quantity,
   data: Pick<SessionData, "measurement"> | undefined,
@@ -41,7 +37,6 @@ export function loadedAs(
 }
 export type ParsedTable = Schemas["ParseResponse"];
 export type ColumnRole = Schemas["ColumnRole"];
-/** A column as the server read it, with where its unit came from. */
 export type ColumnRead = Schemas["ColumnRead"];
 export type ModelSettings = Pick<
   Selection,
@@ -52,7 +47,7 @@ type FitBounds = Schemas["BoundsInput"];
 export type FitResult = Schemas["FitResponse"];
 type FitFailure = Schemas["ErrorResponse"];
 
-/** Where data came from. Demo data keep their label, as it must show wherever they appear. */
+/** Demo data keep their label, as it must show wherever they appear. */
 export type DataSource =
   { kind: "file"; name: string } | { kind: "demo"; messageKey: string };
 
@@ -60,46 +55,28 @@ export interface SessionData {
   measurement: Measurement;
   source: DataSource;
   extrapolated: boolean;
-  /** The file's text, in memory only, as interpolating sends it again. */
+  /** In memory only; interpolating sends it again. */
   text: string;
-  /** The columns and units a user chose, sent again with the text. */
   mapping?: readonly ColumnRole[] | undefined;
-  /** The columns as the server read them, with the unit of each, so that a unit can change. */
   readAs?: readonly ColumnRead[] | undefined;
-  /** Why the unit of the quantity's column may be wrong, which a user must see before a fit. */
   unitDoubts?: readonly UnitDoubtIssue[] | undefined;
-  /** The file's first row, as written and in SI, so that a user can check the units against it. */
   firstRow?: FirstRow | undefined;
-  /**
-   * The user said the values are right despite `unitDoubts`, so a fit may use them. It lasts until
-   * the file or its unit changes, as those give new data.
-   */
   unitConfirmed?: boolean | undefined;
-  /**
-   * The user flipped the sign of these values, as R_H files can hold |R_H| or another sign
-   * convention. The file's text stays as written; `measurement` and interpolated values carry
-   * the flip, and the run record says so.
-   */
+  /** R_H files may hold |R_H| or another sign convention; the file's text keeps the original. */
   signFlipped?: boolean | undefined;
 }
 
-/** Whether data have a doubt about their unit that the user has not confirmed, which stops a fit. */
 export function hasOpenUnitDoubt(
   entry: Pick<SessionData, "unitDoubts" | "unitConfirmed"> | undefined,
 ): boolean {
   return (entry?.unitDoubts?.length ?? 0) > 0 && entry?.unitConfirmed !== true;
 }
 
-/** One row of a file by column: exactly as written, and in SI, with null for a column not read. */
 export interface FirstRow {
   written: readonly string[];
   si: readonly (number | null)[];
 }
 
-/**
- * A row of an answer's preview exactly as the text writes it. An answer from before the server
- * sent the text gives the values as read instead.
- */
 export function writtenRow(
   table: ParsedTable,
   row: number,
@@ -108,7 +85,6 @@ export function writtenRow(
   return texts?.[row] ?? table.preview[row]?.map(String);
 }
 
-/** The first row of an answer, if it has one. */
 export function firstRowOf(table: ParsedTable): FirstRow | undefined {
   const written = writtenRow(table, 0);
   const si = table.preview_si[0];
@@ -121,7 +97,6 @@ export type InterpolatedQuantities = Partial<
   Record<Quantity, Schemas["InterpolatedResponse"]>
 >;
 
-/** Interpolated values sit beside the measured data, so that turning it off restores those. */
 export type InterpolationFailureReason =
   Schemas["ParseResponse"]["interpolation_failure_reasons"][string];
 
@@ -130,22 +105,18 @@ export interface InterpolationState {
   loading: boolean;
   values: InterpolatedQuantities;
   failed: readonly Quantity[];
-  /** Why the server could not interpolate a quantity in `failed`. None for a lost request. */
   failureReasons?: Partial<Record<Quantity, InterpolationFailureReason>>;
   failure: string | null;
 }
 
-/** What a fit reads for a quantity. */
 export interface FitData {
   temperature_k: readonly number[];
   values: readonly number[];
   extrapolated: boolean;
 }
 
-/** Data come from a file for each quantity, or from one table. Only one way counts at a time. */
 export type DataMode = "separate" | "single";
 
-/** What the fit screen's chart shows. */
 export type ChartTab =
   | Quantity
   | "conductivity"
@@ -162,10 +133,8 @@ export type ChartTab =
   | "jonker"
   | "band_diagram";
 
-/** The temperature of the Pisarenko and Jonker charts at first, in K. */
 const INITIAL_SWEEP_TEMPERATURE_K = 300;
 
-/** What the four charts show at first: the measured quantities, and the bands. */
 const INITIAL_CHART_PANELS: readonly ChartTab[] = [
   "seebeck",
   "resistivity",
@@ -173,14 +142,10 @@ const INITIAL_CHART_PANELS: readonly ChartTab[] = [
   "band_diagram",
 ];
 
-/**
- * One table, kept with its text in memory only, as a new mapping sends it again. `table` is the
- * last answer, which stays on screen during the next.
- */
+/** Kept with its text in memory only, as a new mapping sends it again. */
 export interface SingleFile {
   name: string;
   text: string;
-  /** The user's mapping while it is read, then the server's, with where each unit came from. */
   mapping: readonly ColumnRead[];
   table: ParsedTable | null;
   loading: boolean;
@@ -189,16 +154,13 @@ export interface SingleFile {
 }
 
 export interface Selection {
-  /** Explicit DPB's. Three bands are the model `tpb` alone, and leave it as DPB had it. */
   parameterization?: "explicit_density_v1" | "explicit_fermi_v1";
-  /** The type and valley count of each of three bands, in the order b1, b2, b3. */
   bands?: CompositionBand[];
   carrierType?: "p" | "n" | undefined;
   bandConfiguration?: "vb_vb" | "vb_cb" | "cb_cb";
   netElectronDensityPerM3?: number | undefined;
   /** False holds m₁ in an explicit DPB S + ρ + R_H fit; unset or true fits it (`heldForFit`). */
   fitAbsoluteMass?: boolean | undefined;
-  /** Original verified session, including its fit, holds, units and bounds. */
   legacySource?: string | undefined;
   model: string | null;
   fitMode: string | null;
@@ -212,28 +174,19 @@ export interface Selection {
 type IterationParameters = Record<string, number | null>;
 
 /**
- * One iteration of an engine fit: each that lowered its stage's χ², and others at most about 20 a
- * second, of whichever start is being refined. χ² compares only within a stage:
- * "quick" is on a subset of the points, "all" on every point, and "final" on every point with the
- * errors taken from the best curves.
+ * χ² compares only within a stage: "quick" uses a subset of the points, "final" the best curves'
+ * errors.
  */
 export interface IterationPoint {
   iteration: number;
   chi2: number;
-  /** "result" is the fit's result, sent where it differs from the last iteration. */
   stage: "quick" | "all" | "final" | "result";
-  /** The start the iteration refines; a change of start is a jump between minima, not a step. */
+  /** A change of start is a jump between minima, not a step. */
   start: string | null;
   elapsedS: number;
   parameters: IterationParameters;
 }
 
-/**
- * `waiting` holds until the fit leaves the queue. `stopped` keeps the values of the best iteration
- * so far of the last one's stage (`bestSoFar`, at `kept` in the trace), or the last values received
- * by a fit with no trace; the start values if `lastParameters` is null. A value that is not finite
- * is null.
- */
 export type FitState =
   | { status: "idle" }
   | { status: "waiting" }
@@ -241,9 +194,7 @@ export type FitState =
       status: "running";
       iteration: number | null;
       lastParameters: IterationParameters | null;
-      /** The engine's iterations so far; absent for a method that sends no χ². */
       trace?: readonly IterationPoint[];
-      /** The start the last iteration named, such as a nested fit's grid point. */
       lastStart?: string | null;
     }
   | {
@@ -251,7 +202,6 @@ export type FitState =
       iteration: number | null;
       lastParameters: IterationParameters | null;
       trace?: readonly IterationPoint[];
-      /** The index in `trace` of the iteration whose values were kept. */
       kept?: number;
     }
   | { status: "done"; result: FitResult; trace?: readonly IterationPoint[] }
@@ -280,8 +230,6 @@ interface DataSourceFiles {
   singleFile: SingleFile | null;
 }
 
-// Leaving a way of loading ends its read. A table on its way goes, and a change of mapping on its
-// way leaves the last answer, which the data belong to.
 function filesToKeep({
   data,
   singleFile,
@@ -304,10 +252,7 @@ function filesToKeep({
   };
 }
 
-/**
- * R_H has the other sign than the carrier type S gives, with bands of one type (`POST /api/start`):
- * R_H > 0 on n-type S, or R_H < 0 on p-type.
- */
+/** R_H > 0 on n-type S, or R_H < 0 on p-type, with bands of one type. */
 export type HallSignConflict = "hall_positive_on_n" | "hall_negative_on_p";
 export interface SignConflictSeen {
   code: HallSignConflict;
@@ -315,7 +260,6 @@ export interface SignConflictSeen {
   hallTemperatures: readonly number[];
 }
 
-/** The conflict an estimate that just ended found, against the data now loaded. */
 function conflictSeen(
   state: SessionState,
   outcome: GuessOutcome,
@@ -335,7 +279,6 @@ type GuessWarnings = (
 )[];
 export type NetRange = Schemas["NetRange"];
 
-/** How the last initial guess ended. Only `applied` changed any value. */
 export type GuessOutcome =
   | {
       kind: "unsupported";
@@ -366,15 +309,12 @@ export type GuessOutcome =
 
 interface GuessRecord {
   outcome: GuessOutcome;
-  /** Stable selector result for a mode that received no values. */
   unchanged: Extract<GuessOutcome, { kind: "unchanged" }>;
   model: string;
   measurement: Measurement;
-  /** The values it left, as a badge about it holds only while they stand. */
   parameters: SessionState["parameters"];
 }
 
-/** Parameters a change of model took along from the other model, by name. */
 export interface CarryNotice {
   fromModel: string;
   names: readonly string[];
@@ -383,84 +323,46 @@ export interface CarryNotice {
 export interface SessionState {
   data: Partial<Record<Quantity, SessionData>>;
   selection: Selection;
-  /**
-   * What was set, per fit mode, in core units as the API takes them. Modes have their own defaults;
-   * a change of mode or model carries the values they share (`carryParameters`).
-   * `parameterValues` adds the defaults.
-   */
+  /** Per fit mode, in core units as the API takes them. */
   parameters: Record<string, Record<string, number>>;
-  /**
-   * Values an automatic guess may replace, unlike manual starts: its last estimates, and defaults
-   * that a change of mode carried from another.
-   */
+  /** Values an automatic guess may replace, unlike values the user typed. */
   guessedParameters: Record<string, Record<string, number>>;
   fit: FitState;
   dataMode: DataMode;
   singleFile: SingleFile | null;
-  /** The files of the way not in use. */
   otherSource: DataSourceFiles | null;
   interpolation: InterpolationState;
-  /** What each of the four charts shows. */
   chartPanels: readonly ChartTab[];
-  /** The temperature of the Pisarenko and Jonker charts, in K. */
   sweepTemperatureK: number;
   guessPending: boolean;
-  /**
-   * The Hall sign conflict of the last estimate that ended, for the S and the R_H file it saw (R_H
-   * by its temperatures, which a flip keeps). An estimate on its way, failed or dropped leaves it.
-   */
   hallSignConflict: SignConflictSeen | null;
   guess: GuessRecord | null;
-  /** The net whose guess the last fit started from, or null if it started from other values. */
   fitStartNet: NetRange | null;
   fitStartNumerical: boolean;
-  /** The values the last fit started from, in core units, for its curve before the fit. */
+  /** In core units. */
   fitStartValues: Record<string, number> | null;
-  /** Counts resets, so that fields can start again even if the values do not change. */
   parameterResets: number;
-  /**
-   * Counts changes of values by the user, a guess, a fit or a session file, but not by a change
-   * of mode, so that a guess on its way can tell whether the values it read still stand.
-   */
+  /** Not bumped by a change of mode, so a pending guess can tell if its values still stand. */
   parameterEdits: number;
-  /** What the last change of model took along, for the panel to say so, or null. */
   carryNotice: CarryNotice | null;
-  /** Bounds a fit of each mode uses in place of the description's, in core units. */
+  /** In core units. */
   customBounds: Record<string, Record<string, FitBounds>>;
-  /** Fitted parameters a fit of each mode keeps at their values, as the design's fix toggle. */
   held: Record<string, readonly string[]>;
-  /**
-   * The fit assumptions, bounds and valley multiplicities, the user accepted for each mode, as the
-   * key `assumptionsKey` gives. A fit runs only while the key of what is on screen equals it, so a
-   * change of these asks again. It is the user's own choice, so no guess, session file or default
-   * sets it, and a session file does not keep it.
-   */
+  /** Only the user sets it; a fit runs only while it equals the current `assumptionsKey`. */
   acceptedAssumptions: Record<string, string>;
-  /** Slots with a file on its way or waiting for a choice, which is the user's though not in `data`. */
   slotsReading: readonly Quantity[];
-  /** What each model had when another was chosen, as the design keeps them apart. */
   savedModelSettings: Record<string, ModelSettings>;
-  /** The session file this session came from, until a fit runs, or null. */
   restored: Restored | null;
-  /**
-   * Fits that finished in this session, oldest first, each as it was when it ended and kept so
-   * whatever changes after: a change of values ends the current result, not these. At most
-   * `MAX_RUNS`, in memory only.
-   */
+  /** In memory only, at most `MAX_RUNS`, each kept as it was when it ended. */
   runs: readonly FitRun[];
 
   setChartPanel: (index: number, tab: ChartTab) => void;
   setSweepTemperature: (temperatureK: number) => void;
-  /**
-   * Keeps the current model's settings, and takes up these for the new one. With the fit modes it
-   * goes from and to, it takes along the parameters both have, as `chooseFitMode` does.
-   */
   chooseModel: (
     model: string,
     settings: ModelSettings,
     modes?: { from: FitModeDescription; to: FitModeDescription },
   ) => void;
-  /** Flips the sign of a quantity's values, or flips it back. */
   flipSign: (quantity: Quantity) => void;
   setInterpolationEnabled: (enabled: boolean) => void;
   startInterpolation: () => void;
@@ -471,7 +373,6 @@ export interface SessionState {
     failure?: string | null,
     failureReasons?: Partial<Record<Quantity, InterpolationFailureReason>>,
   ) => void;
-  /** What the other way loaded stays for coming back, and does not count until then. */
   setDataMode: (mode: DataMode) => void;
   /** Returns the id of this request, so that a late answer to an older one can be ignored. */
   startSingleFile: (
@@ -482,40 +383,27 @@ export interface SessionState {
   clearSingleFile: () => void;
   setData: (quantity: Quantity, data: SessionData) => void;
   removeData: (quantity: Quantity) => void;
-  /**
-   * Clears the fit result, the earlier runs and a result restored from a session file. Data,
-   * parameters and settings stay. A fit on its way is left to finish or stop.
-   */
   clearResults: () => void;
-  /** The user says the values of a quantity are right despite a doubt about their unit. */
   confirmUnit: (quantity: Quantity) => void;
   setSelection: (selection: Partial<Selection>) => void;
-  /** A change of fit mode within the model, which takes along the parameters both modes have. */
   chooseFitMode: (
     selection: Partial<Selection>,
     from: FitModeDescription,
     to: FitModeDescription,
   ) => void;
-  /**
-   * `replaceable` names values an automatic estimate may still replace, as no one typed them: a
-   * band edit's values derived from defaults or estimates.
-   */
   setParameters: (
     fitMode: string,
     values: Record<string, number>,
     replaceable?: readonly string[],
   ) => void;
   setParameter: (fitMode: string, name: string, value: number) => void;
-  /** Back to the defaults of a fit mode, also for a number being typed. */
   resetParameters: (fitMode: string) => void;
-  /** With null, the parameter goes back to the bounds of its description. */
   setCustomBounds: (
     fitMode: string,
     parameter: string,
     bounds: FitBounds | null,
   ) => void;
   clearCustomBounds: (fitMode: string) => void;
-  /** `defaults` are the mode's held parameters before any choice of the user (`defaultHeld`). */
   setHeld: (
     fitMode: string,
     parameter: string,
@@ -531,7 +419,6 @@ export interface SessionState {
     model: string,
     measurement: Measurement,
   ) => void;
-  /** It ended with nothing to say, as the user moved on from it. */
   guessDropped: () => void;
   guessApplied: (
     modes: readonly { fitMode: string; values: Record<string, number> }[],
@@ -539,18 +426,14 @@ export interface SessionState {
     model: string,
     measurement: Measurement,
   ) => void;
-  /** Starts a new run, which replaces any other, and returns its id for the calls below. */
   fitRequested: (fitMode?: string, start?: Record<string, number>) => number;
   fitEvent: (run: number, event: FitEvent) => void;
   fitStopped: (run: number) => void;
   fitFailed: (run: number, failure: FitFailure) => void;
-  /** Takes up a session from a file in place of this one, its last fit as it was. */
   restoreSession: (session: RestoredSession, from: RestoredFrom) => void;
-  /** The restored fit used other data than the session has now, so it goes. */
   restoredFitStale: () => void;
 }
 
-/** What a session file gives the store. `sessionFile` checks it before. */
 export interface RestoredSession {
   dataMode: DataMode;
   data: Partial<Record<Quantity, SessionData>>;
@@ -573,37 +456,24 @@ export interface RestoredSession {
     numerical: boolean;
   };
   result: FitResult | null;
-  /** The request that made `result`, kept as it was so that saving again keeps it too. */
   request: Schemas["FitApiRequest"] | null;
-  /** The runs the file kept, oldest first; none from a file saved before runs were kept. */
   runs?: readonly FitRun[];
 }
 
-/** Where a restored session came from, which the fit screen names. */
 interface RestoredFrom {
   saved: string;
   appVersion: string;
-  /** The core the restored fit ran on, or null with no fit. */
   fitCoreVersion: string | null;
-  /** The core of the server when the file was loaded, or null if it did not answer. */
   serverCoreVersion: string | null;
 }
 
-/** How many finished fits a session keeps to compare, the oldest going first. */
 export const MAX_RUNS = 10;
 
-/**
- * A fit as it was when it ended: what it was of, and what it found. The data, interpolation and
- * values are the session's own objects of that moment, which the store never changes in place, so
- * that a run is a snapshot that costs no copy, and `data === state.data` says the data are the same.
- */
+/** The session's own objects, never changed in place: a run is a snapshot without a copy. */
 export interface FitRun {
-  /** Counts from 1 in a session, so that a run keeps its name as older ones go. */
   number: number;
-  /** When it ended, as ISO 8601. */
   finishedAt: string;
   selection: Selection;
-  /** Every parameter of its mode, the fitted ones at what the fit found. */
   parameters: Record<string, number>;
   start: Record<string, number> | null;
   customBounds: Record<string, FitBounds>;
@@ -613,15 +483,10 @@ export interface FitRun {
   result: FitResult;
 }
 
-/** A restored session's origin, its fit and that fit's request, as the store keeps them. */
 export interface Restored extends RestoredFrom {
   /** The restored fit, the same object as `fit.result` while it stands. */
   result: FitResult | null;
   request: Schemas["FitApiRequest"] | null;
-  /**
-   * The data this server gives now differ from those the restored fit used, as a server can
-   * interpolate otherwise, so that fit was taken off the screen.
-   */
   stale: boolean;
 }
 
@@ -642,12 +507,9 @@ export function isFitActive(fit: FitState): boolean {
   return fit.status === "waiting" || fit.status === "running";
 }
 
-// A fit moves the values on screen as it goes, so a Stop keeps the last ones. A value that is not
-// finite has nothing to show, and the last one stays.
 const withoutOldResult = (fit: FitState): FitState =>
   isFitActive(fit) ? fit : { status: "idle" };
 
-/** What a change of selection does, which a change of fit mode does too. */
 function selectionChange(
   state: SessionState,
   selection: Partial<Selection>,
@@ -692,10 +554,7 @@ function withFitValues(
   return { ...parameters, [fitMode]: { ...parameters[fitMode], ...finite } };
 }
 
-/**
- * Values a fit moved are the fit's, not the user's, so that an estimate for the next file may
- * replace them; a value the user typed that the fit left as it was, as when held, stays theirs.
- */
+/** A fit's values may be replaced by the next estimate; typed values it left stay the user's. */
 function withFitGuesses(
   state: SessionState,
   parameters: SessionState["parameters"],
@@ -763,10 +622,6 @@ function afterEvent(fit: FitState, event: FitEvent): FitState {
   }
 }
 
-/**
- * The last guess, while what it says still holds. New data end any of them, and new values end the
- * badge of one that was applied, as these are no longer its values.
- */
 export function currentGuess(
   state: Pick<SessionState, "guess" | "data" | "parameters" | "selection">,
 ): GuessOutcome | null {
@@ -786,14 +641,12 @@ export function currentGuess(
   return guess.outcome;
 }
 
-/** Whether a file of the user's is on its way, in either way of loading. */
 export function readsFiles(
   state: Pick<SessionState, "slotsReading" | "singleFile">,
 ): boolean {
   return state.slotsReading.length > 0 || state.singleFile?.loading === true;
 }
 
-/** Whether a reload would lose any file, in the way in use or the other. */
 export function holdsFiles(
   state: Pick<SessionState, "data" | "singleFile" | "otherSource">,
 ): boolean {
@@ -807,13 +660,7 @@ export function holdsFiles(
   );
 }
 
-/**
- * The session, in memory only and with no persistence, as measurements must not be stored.
- *
- * It holds codes and numbers, and no text in any language. A change to the data, selection or
- * parameters leaves a running fit alone, as stopping it is the caller's, but a finished result no
- * longer matches them, so that goes back to `idle`.
- */
+/** In memory only, never persisted, as measurements must not be stored. No display text. */
 export const createSessionStore = () =>
   create<SessionState>()((set) => {
     // Late events of an old run must not reach a newer one, or the wrong result would show.
@@ -856,7 +703,6 @@ export const createSessionStore = () =>
       runs: [],
 
       restoreSession: (session, from) => {
-        // Events of a fit that ran before belong to no session now.
         currentRun += 1;
         currentFitMode = null;
         set((state) => ({
@@ -910,7 +756,6 @@ export const createSessionStore = () =>
           hallSignConflict: null,
           slotsReading: [],
           savedModelSettings: session.savedModelSettings,
-          // Fields being typed in start again from the restored values.
           parameterResets: state.parameterResets + 1,
           parameterEdits: state.parameterEdits + 1,
           carryNotice: null,
@@ -920,7 +765,6 @@ export const createSessionStore = () =>
             request: session.request,
             stale: false,
           },
-          // The file's own runs; those of the session left behind were of other data and settings.
           runs: session.runs ?? [],
         }));
       },
@@ -1063,7 +907,6 @@ export const createSessionStore = () =>
             : state,
         );
       },
-      // What leads here has already cleared a fit's result: new data, a range or the switch.
       finishInterpolation: (
         values,
         failed,
@@ -1275,7 +1118,6 @@ export const createSessionStore = () =>
               ...state.held,
               [fitMode]: held ? [...kept, parameter] : kept,
             },
-            // A result of a fit that held other parameters is not one of this.
             fit: withoutOldResult(state.fit),
           };
         });
@@ -1312,7 +1154,6 @@ export const createSessionStore = () =>
       fitRequested: (fitMode, start) => {
         currentRun += 1;
         currentFitMode = fitMode ?? null;
-        // A guess wrote the values of its own model only, so a fit of another did not start from it.
         set((state) => {
           const guess = currentGuess(state);
           currentInputs =
@@ -1327,7 +1168,6 @@ export const createSessionStore = () =>
                   interpolation: state.interpolation,
                 };
           return {
-            // The fit restored from a file is replaced, and with it what the file said of it.
             restored: null,
             fit: { status: "waiting" },
             fitStartValues: start ?? null,
@@ -1358,7 +1198,6 @@ export const createSessionStore = () =>
           const fit = afterEvent(state.fit, event);
           const mode = currentFitMode;
           const inputs = currentInputs;
-          // A finished fit with values is kept, as it was asked and as it ended, to compare.
           const kept =
             event.type === "done" &&
             event.result.status !== "failed" &&
@@ -1442,11 +1281,7 @@ export const createSessionStore = () =>
     };
   });
 
-/**
- * What a fit reads for a quantity: its interpolated values with the switch on, or else the measured
- * data. With the switch on, a quantity with no usable values gives null rather than quietly falling
- * back to measured data, and so does a value that is not finite, which the API would refuse.
- */
+/** With the switch on, no usable finite values gives null rather than the measured data. */
 export function fitData(
   state: Pick<SessionState, "data" | "interpolation">,
   quantity: Quantity,
@@ -1459,7 +1294,6 @@ export function fitData(
     const { temperature_k, values } = entry.measurement;
     return { temperature_k, values, extrapolated: entry.extrapolated };
   }
-  // While it waits for an answer, the values are for an older range.
   if (state.interpolation.loading) {
     return null;
   }
