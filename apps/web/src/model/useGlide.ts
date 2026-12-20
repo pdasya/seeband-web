@@ -31,7 +31,6 @@ function subscribeMotion(onChange: () => void): () => void {
   return () => query?.removeEventListener("change", onChange);
 }
 
-/** Whether the user asks for reduced motion, following a change of the setting. */
 function useReducedMotion(): boolean {
   return useSyncExternalStore(
     subscribeMotion,
@@ -41,9 +40,8 @@ function useReducedMotion(): boolean {
 }
 
 /**
- * Whether values on screen glide: while a fit runs, and with `tail` for a moment after it ends so
- * that they reach its result smoothly. Never with reduced motion. Values the user can edit take no
- * tail: once a fit ends, they show what is stored, so that a key or a drag starts from it.
+ * Never with reduced motion. Editable values take no tail, so a key or drag starts from what is
+ * stored.
  */
 export function useFitMotion({ tail: withTail }: { tail: boolean }): boolean {
   const reduced = useReducedMotion();
@@ -68,19 +66,12 @@ export function useFitMotion({ tail: withTail }: { tail: boolean }): boolean {
   return (running || (withTail && tail)) && !reduced;
 }
 
-/**
- * Whether the charts glide from one answer to the next: always, as a slider drag gets an answer only
- * every few hundred milliseconds and a fit one at each iteration, but never with reduced motion.
- */
+/** Always but with reduced motion, as answers come only every few hundred ms or per iteration. */
 export function useChartMotion(): boolean {
   return !useReducedMotion();
 }
 
-/**
- * `target`, reached by a glide from what was shown while `moving`, and at once otherwise. `mix`
- * returns null where the two cannot blend, and the target then shows at once.
- */
-export function useGlide<T>(
+function useGlide<T>(
   target: T,
   moving: boolean,
   mix: (from: T, to: T, fraction: number) => T | null,
@@ -142,10 +133,7 @@ function useGlidingCalc(live: LiveCalc, moving: boolean): LiveCalc {
   return result === live.result ? live : { ...live, result };
 }
 
-/**
- * The curves the charts draw, gliding while `moving`. Only the curves glide: the RMSE and issues
- * are those of the latest answer, and the Result panel takes the answers as they come.
- */
+/** Only the curves glide; the RMSE and issues are those of the latest answer. */
 export function useGlidingCurves(
   live: LiveCurves,
   moving: boolean,

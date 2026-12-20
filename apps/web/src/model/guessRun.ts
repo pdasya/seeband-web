@@ -22,7 +22,6 @@ export function isLegacyDpb(selection: SessionState["selection"]): boolean {
   return selection.model === "dpb" && selection.parameterization === undefined;
 }
 
-/** The selected model, when start values can be estimated for it: any but legacy DPB. */
 export function guessModel(
   models: readonly ModelDescription[] | undefined,
   selected = "dpb",
@@ -48,10 +47,6 @@ function sameRows(a: Measurement, b: Measurement): boolean {
   );
 }
 
-/**
- * The values of a mode the user typed, which an automatic estimate leaves as they are: those no
- * estimate, fit or carried default gave.
- */
 export function typedIn(state: SessionState, mode: string): Set<string> {
   const values = state.parameters[mode] ?? {};
   const guessed = state.guessedParameters[mode] ?? {};
@@ -63,10 +58,8 @@ export function typedIn(state: SessionState, mode: string): Set<string> {
 }
 
 /**
- * The fit request the estimate starts from: the selected fit mode, or, while some of its data are
- * still to come, the mode of the model that uses the most of the data loaded (S at least). Points
- * outside the fit range are left out, as in a fit. An automatic estimate also holds what the user
- * set by hand.
+ * While data of the selected mode are still to come, the mode using most of the loaded data (S at
+ * least). Points outside the fit range are left out, and what the user set by hand is held.
  */
 export function startRequest(
   state: SessionState,
@@ -123,7 +116,6 @@ export function startRequest(
       ...typedIn(state, mode.id),
       ...Object.keys(carried),
     ]);
-    // Only what this scattering shows: a value kept for another one is no part of this fit.
     const fitted = visibleParameters(mode, state.selection.scattering)
       .filter(({ role }) => role === "fitted")
       .map(({ name }) => name);
@@ -133,7 +125,6 @@ export function startRequest(
         ...fitted.filter((name) => edited.has(name)),
       ]),
     ].sort();
-    // At least one value must stay free, or there is nothing to estimate.
     if (fitted.every((name) => held.includes(name))) return null;
     const bounds = Object.fromEntries(
       Object.entries(request.bounds ?? {}).filter(
@@ -150,11 +141,8 @@ export function startRequest(
 }
 
 /**
- * Estimates start values from the data in the fit range (`POST /api/start`): the carrier type from
- * the sign of S, then a short fit on a few points. They go into every fit mode of the model that
- * has those parameters; held and fixed values stay, and an automatic estimate keeps what the user
- * set by hand. An edit while it waits wins, as the user has moved on from these values, and so
- * does S going away, as they would describe nothing on screen.
+ * Carrier type from the sign of S, then a short fit on a few points. An edit while it waits wins,
+ * as does S going away; held, fixed and hand-set values stay.
  */
 export async function runGuess(
   model: ModelDescription,
@@ -170,7 +158,6 @@ export async function runGuess(
   controller = own;
   const { parameterEdits, selection } = store();
   store().guessStarted();
-  // The data this answer is still about, if the user has not moved on.
   const current = (): Measurement | null => {
     const now = store().data.seebeck?.measurement;
     const chosen = store().selection;
@@ -295,10 +282,7 @@ export async function runGuess(
   }
 }
 
-/**
- * Ends a guess on its way, for a fit: that starts from the values on screen, so they must stay the
- * ones it uses, even if it ends before the answer comes.
- */
+/** A fit starts from the values on screen, so a late guess must not change them. */
 export function dropGuess(): void {
   if (controller !== null) {
     controller.abort();
@@ -310,7 +294,6 @@ export function dropGuess(): void {
 const seenByModel = new Map<string, WeakSet<Measurement>>();
 const lastByModel = new Map<string, Measurement>();
 
-/** Forgets the loads seen for a model, keyed `model` or `model:quantity`. */
 function forgetLoads(model: string): void {
   for (const map of [seenByModel, lastByModel]) {
     for (const key of [...map.keys()]) {
@@ -319,10 +302,7 @@ function forgetLoads(model: string): void {
   }
 }
 
-/**
- * Whether a measurement just came from a new load. Coming back to a tab brings back the same
- * data, and a new mapping of a table can read the same rows, which are no such thing.
- */
+/** A tab revisit or a new table mapping can bring back the same rows, which is not a new load. */
 export function isNewLoad(
   measurement: Measurement | undefined,
   model = "dpb",

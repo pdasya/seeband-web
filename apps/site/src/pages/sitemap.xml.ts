@@ -1,6 +1,5 @@
-// The sitemap: every page of the site but the 404 page, at its address with a trailing slash, as
-// the build writes each page as a directory. It needs absolute addresses, so a build for a closed
-// host, without a site address, lists none.
+// Every page but 404, with a trailing slash as the build writes directories; absolute addresses
+// need a site address, so a closed-host build lists none.
 import type { APIRoute } from "astro";
 
 const PAGES = Object.keys(import.meta.glob("./**/*.{astro,md,mdx}"));

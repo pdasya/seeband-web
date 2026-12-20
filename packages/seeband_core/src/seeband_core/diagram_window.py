@@ -1,22 +1,10 @@
 """The window every band diagram is drawn in: an energy span and a wavevector extent.
 
-The diagram is a sketch of how the bands sit against each other, not a plot to read k from, so the
-web draws k without numbers. Two rules keep it readable for any parameters (project owner,
-2026-12-16):
-
-- Energy. The levels that matter are the band edges and the Fermi energy (or the interval the
-  Fermi energy lies in). With Δ their spread, usually the gap, the window runs from the lowest of
-  them minus h to the highest plus h, where h = max(Δ, 0.1 eV): the gap takes about a third of the
-  height and a narrow gap still gets 0.1 eV on each side. The margin stops at −5 and 10 eV, the
-  energies these models are used at, but every level stays in view with at least 0.1 eV around it.
-  Curves beyond the window are cut by the chart, so one very light band no longer stretches the
-  energy axis over tens of eV.
-- Wavevector. A band of the reference mass, 1 mₑ, rises by h at the end of the k axis (a Kane
-  band with that mass, in a model that has one, so that a degenerate E_F still meets it), so k no
-  longer follows the heaviest band and every mass, m₁ included, changes how steep its band looks.
-  Only when even the lightest band is lighter than 1/4 mₑ is the reference that band's mass × 4, so
-  that it still reaches the window's edge no closer than half way out, not as a needle at k = 0.
-  There, as all masses scale with m₁ at fixed ratios, m₁ again changes only the scale of k.
+The diagram is a sketch, not a plot to read k from. With Δ the spread of the band edges and the
+Fermi energy, the window runs h = max(Δ, 0.1 eV) beyond them, so the gap takes about a third of
+the height; the margin stops at −5 and 10 eV. A band of 1 mₑ (a Kane band in a model with one)
+rises by h at the end of the k axis, unless the lightest band is lighter than 1/4 mₑ, so that a
+very light band does not become a needle at k = 0.
 """
 
 from collections.abc import Iterable

@@ -57,15 +57,11 @@ function scatteringName(id: string | null): string {
   return known[id] ?? id;
 }
 
-/**
- * What tells a run from every other in this tab: when it ended and its number, as numbering
- * starts again with a restored session.
- */
+/** Its end time and number, as numbering starts again with a restored session. */
 function runKey(run: FitRun): string {
   return `${run.finishedAt}#${String(run.number)}`;
 }
 
-/** A run's mode in the model descriptions, if the server still offers it. */
 function modeOf(run: FitRun, models: readonly ModelDescription[] | undefined) {
   return fitModeOf(
     models?.find(({ id }) => id === run.selection.model),
@@ -73,10 +69,6 @@ function modeOf(run: FitRun, models: readonly ModelDescription[] | undefined) {
   );
 }
 
-/**
- * A run's name: its number and time, and what tells it from the others, its mode and scattering,
- * and whether it is the result now on the fit screen.
- */
 function runName(
   run: FitRun,
   mode: FitModeDescription | undefined,
@@ -97,7 +89,6 @@ function runName(
   );
 }
 
-/** The request of a run's curve: its values over the points it was fit to. */
 function requestOf(
   run: FitRun | undefined,
   models: readonly ModelDescription[] | undefined,
@@ -116,10 +107,7 @@ function requestOf(
       );
 }
 
-/**
- * The curve of a run's values over its own points, with their RMSE, asked once: a run never
- * changes, so neither does its answer.
- */
+/** Asked once: a run never changes, so neither does its answer. */
 function useRunCurve(request: CalcRequest | null, run: FitRun | undefined) {
   return useQuery({
     queryKey: ["run-curve", run === undefined ? null : runKey(run)],
@@ -131,7 +119,6 @@ function useRunCurve(request: CalcRequest | null, run: FitRun | undefined) {
   });
 }
 
-/** The status of a run's fit in the words the fit screen uses, not its code. */
 function statusText(run: FitRun, mode: FitModeDescription | undefined) {
   const badge = fitBadge(
     { status: "done", result: run.result },
@@ -151,7 +138,6 @@ function rangeText(run: FitRun): string {
     : text.rangeValue(formatNumber(low), formatNumber(high));
 }
 
-/** Whether two requests fit the same points, whatever their values. */
 function samePoints(a: CalcRequest | null, b: CalcRequest | null): boolean {
   return (
     a !== null &&
@@ -223,10 +209,6 @@ function Cell({ row }: { row: ParameterRow | undefined }) {
   );
 }
 
-/**
- * One chart of a quantity both runs fit: the points each was fit to, as the RMSE compares with
- * them, and each run's curve, A solid and B dashed.
- */
 function QuantityChart({
   quantity,
   nameA,
@@ -288,7 +270,6 @@ function QuantityChart({
           ...curveOf(curveB, nameB, true),
         ]}
         measurements={pointsOf(requestA, own ? text.bothRuns : nameA)}
-        // Run B's own points, when they are not run A's.
         interpolated={own ? null : pointsOf(requestB, nameB)}
         xAxisTitle={STRINGS.chart.temperatureAxis}
         yAxisTitle={axis}
@@ -303,17 +284,11 @@ function QuantityChart({
   );
 }
 
-/**
- * Fits that ended in this session, each kept as it was, and two of them side by side: their
- * settings, statuses, RMSE, parameters and curves. The run that is the result now on the fit
- * screen says so; the others are earlier fits, never the result of the current values. It is not
- * printed, as the report is of the current result.
- */
+/** The other runs are earlier fits, never the result of the current values. Not printed. */
 export function RunComparison() {
   const runs = useSessionStore((state) => state.runs);
   const fit = useSessionStore((state) => state.fit);
   const { data: models } = useModels();
-  // By `runKey`, which no other run of any session in this tab shares.
   const [chosenA, setA] = useState<string | null>(null);
   const [chosenB, setB] = useState<string | null>(null);
   const a = runs.find((run) => runKey(run) === chosenA) ?? runs.at(-2);
@@ -394,7 +369,6 @@ export function RunComparison() {
       b: b.result.iterations == null ? text.none : String(b.result.iterations),
     },
     ...quantities.map((quantity) => ({
-      // As the results name it, 1/σ for ρ from a σ file.
       label: text.rmse(rmseSymbol(quantity, a.data)),
       a: rmseOf(curveA.data, quantity),
       b: rmseOf(curveB.data, quantity),

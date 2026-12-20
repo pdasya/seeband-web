@@ -1,26 +1,14 @@
 """Two-step fits on `fit-engine-v1`: S sets the bands, the other quantities the scattering.
 
-Desktop SeeBand fits S + ρ (+ R_H) in this order, and the project owner chose it for every band
-model (2026-12-11 for DPB, 2026-12-12 for SPB, TPB and the Kane models): S is far less sensitive
-to the sample's microstructure than ρ, so S alone sets the band picture, and ρ (and R_H) set the
-scattering and normalisation with that picture held. One pass, no alternation: alternating the
-steps with the weights free drifts along the trade-off between a band's distance and its weight.
+Desktop SeeBand fits S + ρ (+ R_H) in this order: S is far less sensitive to the sample's
+microstructure than ρ. One pass, no alternation: alternating with the weights free drifts along
+the trade-off between a band's distance and its weight. The S step holds every band scattering
+alike (`equal_weights`). Ionized impurities keep their started channel factors instead, so their
+band parameters are conditional on those; bᵢ = Mᵢ² (#247) has not been chosen by a physicist.
 
-Which parameters are band parameters is each model's (`band_parameters`): the Fermi energy, the
-band offsets and mass ratios, and the Kane gap, the parameters that set S at equal scattering.
-They exclude the band-1 mass, which only sets n and so R_H, and the amplitudes, weights and
-crossovers of scattering. The S step holds the scattering at the S-only modes' default
-assumption, every band scattering alike (`equal_weights`), which leaves the weights out of S.
-Ionized impurities keep their started channel factors instead, so their band parameters are
-conditional on those, as in the S-only mode; equal impurities in isotropic valleys would mean
-bᵢ = Mᵢ² (#247), which a physicist has yet to choose for this step. Weights the user holds keep
-their value in both steps, and a held crossover sets the others of its group.
-
-Where S cannot tell band solutions apart, the S step's alternatives (its other minima within the
-engine's Δχ² window), the second step runs from the best and up to `TIE_CANDIDATES` − 1 of them,
-and ρ (and R_H) choose by the χ² of every quantity (project owner, 2026-12-12): on n-PbTe, S fits
-a band overlap with a heavy valence band and the one-band solution about equally, and only ρ and
-R_H separate them. Where S separates them by more than the window, S alone decides.
+Where S cannot tell band solutions apart within the engine's Δχ² window, the second step runs from
+the best and up to `TIE_CANDIDATES` − 1 alternatives, and ρ (and R_H) choose: on n-PbTe, S fits a
+band overlap with a heavy valence band and the one-band solution about equally.
 """
 
 import time
@@ -95,7 +83,6 @@ _CROSSOVER_GROUPS = (
     ("C", "D"),
     ("b1.crossover_ratio", "b2.crossover_ratio", "b3.crossover_ratio"),
 )
-# Why a request for a two-step fit is refused.
 TWO_STEP_REFUSAL = (
     "Band parameters from S alone need an S + ρ or S + ρ + R_H fit on fit-engine-v1, in the"
     " explicit parameterization for DPB"
@@ -150,24 +137,19 @@ class StepOptions:
         fit.score_sink = self.score_sink
 
 
-# A fit that is not a step of a two-step fit.
 WHOLE_FIT = StepOptions()
-# One step's fit: the request for the step, its iteration callback and how to run it.
 StepFit = Callable[[FitRequest, IterationCallback | None, StepOptions], FitResult]
 
 
 def two_step_mode(mode_id: str) -> bool:
-    """Whether a fit in `mode_id` can take its band parameters from S alone."""
     return mode_id in TWO_STEP_MODES
 
 
 def band_parameters(mode_id: str) -> tuple[str, ...]:
-    """The parameters that S sets in a two-step fit in `mode_id`."""
     return _BAND_PARAMETERS[mode_id.split("_", 1)[0]]
 
 
 def equal_weights(mode_id: str, scattering: str | None) -> Mapping[str, float]:
-    """The scattering parameters the S step sets so that every band scatters alike."""
     if scattering == "ionized":
         return {}
     weights = _EQUAL_WEIGHTS[mode_id.split("_", 1)[0]]
@@ -188,18 +170,10 @@ def fit_in_two_steps(
 ) -> FitResult:
     """A fit of S + ρ (+ R_H) in desktop SeeBand's order, in one pass.
 
-    The S step fits the band parameters among `fitted` to S alone with the mode's own model and
-    every band scattering alike (`equal_weights`), every other parameter held, within
-    `SEEBECK_STEP_SHARE` of the budget. The second step fits the other parameters to all of the
-    mode's quantities, S included, with the band parameters held, from the request's start; where it
-    moves the weights away from equal, the S curve it ends with differs from the S step's, which the
-    S residuals show. `joint_fit` is the fit when the user holds every band parameter, or every
-    other one, so that no fit leaves ρ (and R_H) out.
-
-    The result has the S step's values, statuses, errors and profiles for the band parameters and
-    the second step's for the others, which are conditional on the band parameters
-    (`EngineReport.conditional_on`); its status is the worse of the two steps'. The S step reaches
-    `on_iteration` as the quick pass, labelled "S:" and carrying every parameter."""
+    The S step fits the band parameters to S alone with every band scattering alike; the second step
+    fits the rest to every quantity with the band parameters held. Where it moves the weights away
+    from equal, its S curve differs from the S step's, which the S residuals show. The second step's
+    values are conditional on the band parameters; the status is the worse of the two steps'."""
     from seeband_core.engine_fit import PROFILE_BUDGET_S
 
     names = band_parameters(mode_id)
@@ -385,12 +359,9 @@ def fit_in_two_steps(
     values |= {n: float(s_result.parameters[n]) for n in band}
     profiles = None
     if other.status not in ("failed", "stopped") and offsets and s_engine is not None:
-        # The profiles, from a refit of S at the S step's solution with its other minima as starts,
-        # so that they enter the ranges: it starts at that minimum, so it ends there within the
-        # engine's tolerance, and only its profiles are used. Silent, as its updates would draw
-        # the S step's curves over the result.
-        # Where ρ chose another S minimum, the S minima it passed over are not starts here: the
-        # refit would return to the best of S.
+        # The profiles, from a silent refit of S at the S step's solution with its other minima as
+        # starts, so that they enter the ranges. Where ρ chose another S minimum, those passed over
+        # are not starts: the refit would return to the best of S.
         alternatives = (
             tuple(dict(a.parameters) for a in s_engine.alternatives) if chosen == 0 else ()
         )

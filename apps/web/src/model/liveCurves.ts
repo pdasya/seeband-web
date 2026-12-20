@@ -41,24 +41,15 @@ type RequestState = Pick<
   "selection" | "parameters" | "data" | "interpolation"
 >;
 
-/** Where a chart's model curve starts when it shows the model beyond the fit range. */
-export const WIDE_CURVE_MIN_K = 1;
-/**
- * The most points of a curve drawn beyond the fit range: 50 points in a fit range of 100 K, from
- * 1 K to 800 K. Still fast enough to follow a slider: at 400 points SPB, explicit DPB and TPB
- * take 0.02 to 0.2 s, the most for κ of DPB.
- */
-export const WIDE_CURVE_MAX_POINTS = 400;
+const WIDE_CURVE_MIN_K = 1;
+/** SPB, explicit DPB and TPB take 0.02–0.2 s at 400 points, fast enough to follow a slider. */
+const WIDE_CURVE_MAX_POINTS = 400;
 
 export interface CurveSpan {
-  /**
-   * Draws the model from 1 K to the last measured temperature, to show how it behaves beyond the
-   * fit range. The RMSE still compares only the points in the fit range.
-   */
+  /** The RMSE still compares only the points in the fit range. */
   wide?: boolean;
 }
 
-/** The highest measured temperature of the mode's quantities, as loaded, or null with no data. */
 function lastMeasuredK(
   state: RequestState,
   quantities: readonly Quantity[],
@@ -78,10 +69,6 @@ function lastMeasuredK(
   return last;
 }
 
-/**
- * The curve's grid. A wide curve keeps at least the default number of points in the fit range,
- * up to `WIDE_CURVE_MAX_POINTS` in all.
- */
 function curveGrid(
   state: RequestState,
   quantities: readonly Quantity[],
@@ -96,7 +83,6 @@ function curveGrid(
   }
   const fromK = Math.min(WIDE_CURVE_MIN_K, minK);
   const toK = Math.max(maxK, lastK);
-  // A model whose default is above the cap keeps its default.
   const points = Math.max(
     defaultPoints,
     Math.min(
@@ -107,10 +93,6 @@ function curveGrid(
   return { min_temperature_k: fromK, max_temperature_k: toK, points };
 }
 
-/**
- * The model curves to ask for, or null without a runnable mode and temperature range.
- * Measurements are optional and hold only points in the fit range, as the API asks.
- */
 export function calcRequest(
   state: RequestState,
   models: readonly ModelDescription[] | undefined,
@@ -167,10 +149,7 @@ export function calcRequest(
   };
 }
 
-/**
- * What a curve is of. An answer for other values of the same scope may stay while waiting, as it
- * only lags behind. One of another scope is a different curve, and must not pass for this one.
- */
+/** Another scope's answer must not pass for this curve; one of the same scope only lags behind. */
 export function requestScope(request: CalcRequest): string {
   return JSON.stringify([
     request.model,
@@ -181,7 +160,6 @@ export function requestScope(request: CalcRequest): string {
   ]);
 }
 
-/** The sketch of the bands for the current values, which needs no data, or null with no mode. */
 export function bandDiagramRequest(
   state: RequestState,
   models: readonly ModelDescription[] | undefined,
@@ -204,7 +182,6 @@ export function bandDiagramRequest(
       };
 }
 
-/** As `requestScope`: another mode has other bands, and must not pass for this one's. */
 export function bandDiagramScope(request: BandDiagramRequest): string {
   return JSON.stringify([
     request.model,
@@ -213,7 +190,6 @@ export function bandDiagramScope(request: BandDiagramRequest): string {
   ]);
 }
 
-/** What only a curve request takes, which a sweep leaves out. */
 const CALC_ONLY = [
   "min_temperature_k",
   "max_temperature_k",
@@ -225,11 +201,6 @@ const CALC_ONLY = [
 type CalcOnlyKey = (typeof CALC_ONLY)[number];
 const CALC_ONLY_KEYS: ReadonlySet<string> = new Set(CALC_ONLY);
 
-/**
- * S, σ and n_H against the doping at one temperature, for Pisarenko and Jonker plots, with every
- * loaded point of the data, so that the sample's own point at that temperature can be read off,
- * fit range or not. Null with no mode, as for the curves.
- */
 export function dopingSweepRequest(
   state: RequestState,
   models: readonly ModelDescription[] | undefined,
@@ -248,14 +219,12 @@ export function dopingSweepRequest(
       };
     }
   }
-  // The model and its values alone: the sweep takes no range, grid or chart kind.
   const model = Object.fromEntries(
     Object.entries(request).filter(([key]) => !CALC_ONLY_KEYS.has(key)),
   ) as Omit<typeof request, CalcOnlyKey>;
   return { ...model, temperature_k: temperatureK, measurements };
 }
 
-/** As `requestScope`, for a sweep. */
 export function dopingSweepScope(request: DopingSweepRequest): string {
   return JSON.stringify([
     request.model,
@@ -267,7 +236,6 @@ export function dopingSweepScope(request: DopingSweepRequest): string {
   ]);
 }
 
-/** Other curves of the same values. These take no measurements, and need no data. */
 export function derivedRequest(
   state: RequestState,
   models: readonly ModelDescription[] | undefined,
@@ -286,17 +254,12 @@ export function derivedRequest(
 }
 
 export interface RmseGaps {
-  /** Whether any data of this fit mode are loaded. */
   hasData: boolean;
-  /** Data are loaded, and no point lies in the fit range. */
   noPointsInRange: Quantity[];
-  /** The switch is on, and these have no usable interpolated values. */
   notInterpolated: Quantity[];
-  /** Points with a value of 0 were left out of the RMSE. */
   zerosLeftOut: Quantity[];
 }
 
-/** Why an RMSE is missing or leaves points out, though data are loaded. */
 export function rmseGaps(
   state: RequestState,
   models: readonly ModelDescription[] | undefined,

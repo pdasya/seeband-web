@@ -10,10 +10,6 @@ import { useGuess } from "@model/useGuess";
 import { useLiveCurves } from "@model/useLiveCurves";
 import { STRINGS } from "@strings";
 
-/**
- * The fit screen, as the design's four-chart layout: the data and the charts, then the result,
- * beside the fit, the model and the parameters. The two wrap into one column on a narrow screen.
- */
 export function FitPage() {
   const { fit } = STRINGS;
   const live = useLiveCurves();
@@ -25,7 +21,6 @@ export function FitPage() {
   return (
     <>
       <title>{`${fit.pageTitle} · ${STRINGS.appName}`}</title>
-      {/* The charts take what the right column leaves, and above 1200 px it stands beside them. */}
       <div className="grid grid-cols-1 items-start gap-4 min-[1200px]:grid-cols-[minmax(0,1fr)_600px]">
         <div className="flex min-w-0 flex-col gap-3">
           <DataBar />
@@ -36,7 +31,6 @@ export function FitPage() {
           className="flex min-w-0 flex-col gap-3"
         >
           <FitPanel control={control} guess={guess} />
-          {/* Side by side and of one size where both fit, one under the other on a narrow screen. */}
           <div className="grid grid-cols-1 gap-3 min-[640px]:grid-cols-2">
             <ParametersPanel />
             <ModelPanel />

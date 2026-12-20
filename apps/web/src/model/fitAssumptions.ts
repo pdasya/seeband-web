@@ -6,24 +6,19 @@ import {
 import type { FitModeDescription } from "@model/selection";
 import type { SessionState } from "@session/store";
 
-/** One bound a fit rests on, as the review before a fit shows it. */
-export interface AssumedBound {
+interface AssumedBound {
   parameter: ParameterDescription;
   /** In core units: the user's own, else the description's. */
   bounds: FitBounds;
-  /** Whether the user set them, rather than taking the description's. */
   custom: boolean;
 }
 
 /**
- * What a fit of this mode assumes and the user must accept first (#260): the bounds of every
- * parameter it can find, and N1 and N2 where the mode has valley multiplicities. The defaults are
- * starting assumptions, not values for a sample. Start values are not among them, as a fit moves
- * those.
+ * What the user must accept first. The defaults are starting assumptions, not values for a sample;
+ * start values are not included, as a fit moves them.
  */
 export interface FitAssumptions {
   bounds: AssumedBound[];
-  /** Null for a mode without valley multiplicities. */
   degeneracy: { band1: number; band2: number } | null;
 }
 
@@ -63,8 +58,8 @@ export function fitAssumptions(
 }
 
 /**
- * Names the assumptions of a fit of one mode, so that an acceptance holds only while they stay as
- * they were. Held parameters are part of it, as releasing one fits it within the bounds accepted.
+ * An acceptance holds only while this stays; held parameters count, as releasing one fits it within
+ * the accepted bounds.
  */
 export function assumptionsKey(
   mode: FitModeDescription,

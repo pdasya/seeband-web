@@ -34,7 +34,6 @@ import { plainSubscripts, Subscripted } from "@lib/subscripts";
 
 const { report: text, chart: chartText, data: dataText } = STRINGS;
 
-/** The charts of a report: the measured quantities with their fit, then the additional graphs. */
 const ADDITIONAL: readonly ChartTab[] = [
   "chemical_potential",
   "bands",
@@ -47,7 +46,6 @@ const ADDITIONAL: readonly ChartTab[] = [
 export interface ReportChart {
   tab: ChartTab;
   title: string;
-  /** A picture, or null for a chart the mode does not draw. */
   src: string | null;
   /** What each line and set of points is, as a picture has no legend of its own. */
   legend: string;
@@ -64,10 +62,6 @@ async function decoded(src: string): Promise<string> {
   return src;
 }
 
-/**
- * Prepares a report and prints it: each chart becomes a picture first, then the browser's print
- * dialog opens, from which a user saves a PDF.
- */
 export function useReport({
   mode,
   measured,
@@ -227,7 +221,6 @@ export function useReport({
   };
 }
 
-/** What a printed report opens with, which the screen does not show. */
 export function ReportHeader({
   apiVersion,
   serverCoreVersion,
@@ -238,7 +231,6 @@ export function ReportHeader({
   apiVersion: string | null;
   serverCoreVersion?: string | null;
   curveCoreVersions?: readonly (string | undefined)[];
-  /** The mode in use, and the curve whose RMSE the report names. */
   mode?: FitModeDescription | undefined;
   curve?: CalcResponse | null;
 }) {
@@ -322,7 +314,6 @@ export function ReportHeader({
   );
 }
 
-/** The charts of a report, as pictures, on paper only. */
 export function ReportCharts({
   charts,
 }: {

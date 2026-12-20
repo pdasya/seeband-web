@@ -37,10 +37,6 @@ function Summary({ children }: { children: string }) {
   );
 }
 
-/**
- * The other minima the shared fit engine found within Δχ² of the best, side by side with it, the
- * parameters that differ between them, and how the search went. Nothing for any other fit.
- */
 export function OtherSolutions({
   fit,
   mode,

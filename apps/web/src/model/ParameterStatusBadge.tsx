@@ -17,22 +17,18 @@ const FOUND_VARIANTS = {
   held: "neutral",
 } as const satisfies Record<FoundStatus, string>;
 
-/** The words of a status, with those for fixed and held as everywhere else. */
 export function foundText(status: FoundStatus): string {
   return status === "fixed" || status === "held"
     ? text[status]
     : text.found[status];
 }
 
-/**
- * Statuses that say something is wrong with a value, which the fit screen shows beside it. Not
- * assessed is left to the results page: after a stop it would stand beside every value.
- */
+/** Not assessed is left to Results: after a stop it would stand beside every value. */
 export function isWarning(status: ParameterStatus): boolean {
   return status.kind === "found" && FOUND_VARIANTS[status.status] === "warning";
 }
 
-/** How a fit found a parameter, as a badge with its words, so that it never rests on colour. */
+/** So that a status never rests on colour. */
 export function ParameterStatusBadge({ status }: { status: ParameterStatus }) {
   switch (status.kind) {
     case "found":

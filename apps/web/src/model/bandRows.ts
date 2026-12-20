@@ -5,10 +5,6 @@ export type { BandShape };
 
 export type DpbConfiguration = NonNullable<Selection["bandConfiguration"]>;
 
-/**
- * The model each number of bands selects, with a Kane band among them or not. Model ids stay as
- * they were: one band is SPB or SKB, two DPB or Kane + parabolic, three TPB (parabolic only).
- */
 export function modelForBands(count: number, shape: BandShape): string {
   if (count >= 3) return "tpb";
   if (count === 2) return shape === "kane" ? "kpb" : "dpb";
@@ -25,7 +21,6 @@ export function shapeOf(model: string | null): BandShape {
   return model === "skb" ? "kane" : "parabolic";
 }
 
-/** The types of explicit DPB's two bands. */
 export function configurationTypes(
   configuration: DpbConfiguration,
 ): [BandType, BandType] {
@@ -49,10 +44,7 @@ export function singleBandType(mass: number | undefined): BandType | null {
   return mass > 0 ? "cb" : "vb";
 }
 
-/**
- * The parameters that change sign with a single band's type: its mass, and the Fermi energy, which
- * both SPB and SKB need on the mass's side (sign(m)·E_F > 0) for a chemical potential to exist.
- */
+/** Mass and E_F: SPB and SKB need sign(m)·E_F > 0 for a chemical potential to exist. */
 export function flippedForType(
   values: Readonly<Record<string, number>>,
   type: BandType,

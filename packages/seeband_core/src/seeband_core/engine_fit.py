@@ -1,19 +1,10 @@
 """A band model's fit on `fit-engine-v1`, from the engine's outcome to a `FitResult`.
 
-`seeband_core.fit_engine` owns the search; this module owns what every model reports from it in the
-same way: the status, the local identifiability assessment under the stated errors, alternatives
-and the parameters they leave open, χ² per quantity, residual runs and the engine's report. A model
-subclasses `EngineFit` and gives its physics only: `predict`, and where they apply, a canonical
-labelling, exact twins, the energies that take a temperature scale, an in-gap Fermi energy and its
-known issues. TPB (P36) and SPB and DPB (fit redesign, phase 2) use it.
-
-At a converged result, the local identifiability assessment (#180) uses the same whitened
-residuals, with errors at least the stated ones, scaled up by χ²/n of each quantity. A converged
-fit in which a parameter is not determined (rank-deficient, a relative error above 100 %, a
-different value at another minimum, a free E_F on an exact in-gap plateau, or a free band offset
-past 15 k_B·T_max on the empty side of E_F whose band, moved 100 k_B·T_max further out, raises χ²
-by less than max(1, χ²/ν)) reports `not_determined`; such an offset whose probe cannot be
-evaluated is not assessed.
+A converged fit reports `not_determined` for a parameter that is rank-deficient, has a relative
+error above 100 %, differs at another minimum, is a free E_F on an exact in-gap plateau, or is a
+free band offset past 15 k_B·T_max on the empty side of E_F whose band, moved 100 k_B·T_max further
+out, raises χ² by less than max(1, χ²/ν). Errors are at least the stated ones, scaled up by χ²/n
+of each quantity.
 """
 
 import time
@@ -73,8 +64,6 @@ ALGORITHM: FitAlgorithm = "fit-engine-v1"
 
 
 class CallbackFailed(Exception):
-    """The iteration callback raised `error`, which ended the fit."""
-
     def __init__(self, error: Exception) -> None:
         super().__init__(error)
         self.error = error
@@ -93,8 +82,6 @@ _TWIN_MOVES = 1e-9
 
 
 def check_engine_options(request: FitRequest, quantities: Sequence[Quantity]) -> None:
-    """Raise ValueError for engine options a fit cannot run with, before any solve."""
-    # The error model checks its own values.
     error_model(quantities, request.relative_errors, request.error_scales)
     if request.budget_s is not None and not (isfinite(request.budget_s) and request.budget_s > 0):
         raise ValueError("The time budget must be finite and positive")
@@ -116,11 +103,8 @@ def unit_coordinate(bound: Bounds, value: float) -> float:
     return to_unit_coordinate(bound, value, log_scaled(bound))
 
 
-# A band offset's χ² profile (`EngineFit._profile`): the first step out from the best, in units of
-# the highest fitted temperature, doubled after each point within the threshold up to the largest
-# step; the edge is then bisected `_PROFILE_BISECTIONS` times between the last point within and the
-# first past it, so it is known to 1/16 of the last step. The profiles of one fit share at most
-# `PROFILE_BUDGET_S` of the time left in its budget.
+# A band offset's χ² profile (`EngineFit._profile`) doubles its step from the best while within the
+# threshold, then bisects the edge to 1/16 of the last step, within `PROFILE_BUDGET_S`.
 _PROFILE_FIRST_STEP = 0.25
 _PROFILE_LARGEST_STEP = 16.0
 _PROFILE_BISECTIONS = 4
@@ -174,8 +158,6 @@ class EngineFit:
         )
         self.energy_floor = float(max(np.max(t) for t, _ in data.values()))
 
-    # The model's part.
-
     def predict(
         self,
         values: Mapping[str, float],
@@ -204,7 +186,6 @@ class EngineFit:
         return identifiability
 
     def canonical_labelling(self) -> bool:
-        """Whether `canonical` relabels anything; the engine skips it otherwise."""
         return False
 
     def canonical(self, values: Mapping[str, float]) -> Mapping[str, float]:
@@ -250,7 +231,6 @@ class EngineFit:
         return []
 
     def issues(self, values: Mapping[str, float]) -> tuple[str, ...]:
-        """The known issues of a result at `values`."""
         del values
         return ()
 
@@ -272,7 +252,6 @@ class EngineFit:
         labelling keeps the search to one side."""
         return self.bounds[name]
 
-    # A subset fit's name in the iteration feed (`subsets`).
     label: str = ""
     # Where `run` puts the best solution's `chi2_on_data_sigma`, for a caller that compares fits
     # with different curves (`two_step_fit.fit_in_two_steps`); None leaves it out.
@@ -301,10 +280,7 @@ class EngineFit:
         at or below a subset's χ²."""
         return []
 
-    # The engine's part, the same for every model.
-
     def problem(self, hints: tuple[Mapping[str, float], ...] = ()) -> FitProblem:
-        """This fit as the engine's problem, with `hints` as extra starts."""
         return FitProblem(
             free=tuple(self.free),
             bounds=self.bounds,
@@ -319,14 +295,8 @@ class EngineFit:
         )
 
     def run(self, on_iteration: IterationCallback | None = None) -> FitResult:
-        """Fit, telling `on_iteration` of each solver iteration that lowers its stage's χ² and of
-        others at most every `fit_engine.REPORT_INTERVAL_S`, then of the result where it differs
-        from the last of them.
-
-        An error the callback raises, `FitStopped` included, ends the fit and reaches the caller as
-        `CallbackFailed`, so that a caller which reports the model's own errors as a failed fit can
-        tell it apart. The API stops a fit by ending its process instead.
-        """
+        """Fit. An error the callback raises, `FitStopped` included, reaches the caller as
+        `CallbackFailed`, so that it is told apart from the model's own errors."""
         last: list[IterationUpdate] = []
         began = time.monotonic()
 
@@ -351,11 +321,9 @@ class EngineFit:
                 )
             )
 
-        # Subset fits first, within `SUBSET_BUDGET_SHARE` of the budget; their best solutions
-        # become this fit's hints. Their iterations are reported as the quick pass, a step before
-        # this fit's, under their own start labels, with the stage in the label past their own
-        # quick pass, so that the feed never joins two problems or two stages in one line and never
-        # sits still while a subset refines; iteration numbers run on across all the runs.
+        # Subset fits first; their best solutions become this fit's hints. Their iterations are
+        # reported under their own start labels, so that the feed never joins two problems in one
+        # line.
         hints: list[Mapping[str, float]] = list(self.hints)
         subsets = self.subsets() if self.use_subsets else []
         subsets_cut = False
@@ -544,9 +512,8 @@ class EngineFit:
             undetermined = tuple(dict.fromkeys((*undetermined, "fermi_energy")))
         # A band the curves do not see leaves its edge undetermined, even where the local
         # assessment, flat in that direction to rounding, gives a small error. A far band is one
-        # only if moving it much further out raises χ² by less than 1, each quantity's part under
-        # the errors the assessment scaled for it; one whose probe cannot be evaluated is not
-        # assessed. Without an assessment, every quantity takes the scale max(1, χ²/ν).
+        # only if moving it much further out raises χ² by less than 1; one whose probe fails is not
+        # assessed.
         noise: Mapping[Quantity, float] = (
             identifiability.noise
             if identifiability is not None
@@ -726,7 +693,6 @@ class EngineFit:
             diagnostics=FitDiagnostics(
                 termination=f"{best.status} from {best.start}",
                 stage_consistent=status not in ("iteration_limit", "budget_reached", "stalled"),
-                # χ² under the stated error model, and each quantity's own sum.
                 objectives={"joint": best.chi2} | chi2_by_quantity,
                 optimality={} if best.stationarity is None else {"joint": best.stationarity},
                 evaluations=sum(s.evaluations for s in outcome.solutions),
@@ -910,12 +876,10 @@ class EngineFit:
                     abs(float(a.values[name]) - float(values[name])) > limit for a in alternatives
                 )
             else:
-                # Without an error, the change must also be a tenth of the bound interval, in the
-                # solver's coordinate, so that round-off at a bound of 0 is not a difference. An
-                # energy's scale is at least T_max, which already keeps round-off out, and its
-                # interval can span tens of thousands of kelvin (E_F ±3 eV, about ±34800 K), where
-                # a tenth of it would hide minima eV apart; so an energy needs only the change in
-                # kelvin.
+                # Without an error, the change must also be a tenth of the bound interval, so that
+                # round-off at a bound of 0 is not a difference. An energy's scale is already at
+                # least T_max, and a tenth of its interval (E_F ±3 eV) would hide minima eV apart,
+                # so an energy needs only the change in kelvin.
                 energy = name in self.energies
                 scale = max(abs(float(values[name])), self.energy_floor if energy else 0.0)
                 b = self.bounds[name]

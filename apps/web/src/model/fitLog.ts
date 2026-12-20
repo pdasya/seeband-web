@@ -15,7 +15,6 @@ export interface LogStep {
   text: string;
 }
 
-/** The iterations a fit went through, as far as it went. */
 function iterationsOf(fit: FitState): number | null {
   if (fit.status === "done") {
     return fit.result.iterations ?? null;
@@ -76,11 +75,7 @@ function endOf(
     : { title: STRINGS.status.settledAtBound, text: limited };
 }
 
-/**
- * What a fit did, from its start values to why it ended. The steps are the solver
- * runs of the mode's description, so a new mode needs no change here. A stopped fit ran only its
- * loop.
- */
+/** Steps come from the description's solver runs; a stopped fit ran only its loop. */
 export function fitLog(
   mode: FitModeDescription,
   scattering: string | null,

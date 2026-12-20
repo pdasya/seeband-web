@@ -135,7 +135,6 @@ function Kpi({
   );
 }
 
-/** The steps of a fit, numbered and joined by a line, as the design draws them. */
 function FitLog({ steps }: { steps: readonly LogStep[] }) {
   return (
     <ol
@@ -174,10 +173,6 @@ function FitLog({ steps }: { steps: readonly LogStep[] }) {
   );
 }
 
-/**
- * Whether an issue is a fit's caution about one measured quantity, such as too few points of R_H,
- * which the result panel shows beside that quantity's RMSE and no derived graph draws.
- */
 function measuredOnly(mode: FitModeDescription, id: string): boolean {
   const issue = mode.known_issues.find((known) => known.id === id);
   return issue?.condition === "fit_result" && issue.columns.length > 0;
@@ -185,7 +180,6 @@ function measuredOnly(mode: FitModeDescription, id: string): boolean {
 
 const NOTHING: LiveCalc = { result: null, busy: false, error: null };
 
-/** The design's additional graphs, each in a chart of its own. */
 const MORE_GRAPHS: readonly ChartTab[] = [
   "chemical_potential",
   "bands",
@@ -200,12 +194,10 @@ const MORE_GRAPHS: readonly ChartTab[] = [
   "jonker",
 ];
 
-/** The graphs whose x axis is not only temperature, or that pair measured points, saved as drawn. */
 function savedAsDrawn(tab: ChartTab): boolean {
   return SWEEP_TABS.includes(tab) || PAIRED_POINT_TABS.includes(tab);
 }
 
-/** One additional graph, with what is known to be wrong with its curve. */
 function MoreGraph({
   tab,
   mode,
@@ -243,8 +235,6 @@ function MoreGraph({
   const energy = models?.energy_display ?? ENERGY_IN_K;
   const plotRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
-  // The total of S of the bands, and the points of σ and of the paired quantities, come with the
-  // measured curves.
   const usesMeasured =
     tab === "bands" ||
     tab === "conductivity" ||
@@ -286,8 +276,6 @@ function MoreGraph({
       swept,
     ],
   );
-  // Each flag of the curves it draws: its own kind, and for S by band also the total of S, which
-  // comes with the measured curves and their flags of other quantities.
   const drawn = view.empty === null;
   const own = drawn ? (derived.result?.known_issues ?? []) : [];
   // An issue of the fit itself, with no quantity of its own, applies to every curve of its values.
@@ -320,7 +308,6 @@ function MoreGraph({
   const busy = sweepTab
     ? sweep.busy
     : derived.busy || (fromMeasured && measured.busy);
-  // What it drew, with the API's names: the total of S of the bands comes with the measured curves.
   const answer = drawn ? derived.result : null;
   const totalS = total?.curves.seebeck_v_per_k;
   const exported =
@@ -352,7 +339,6 @@ function MoreGraph({
             </Badge>
           ))}
         </h3>
-        {/* Saving the picture and the data, side by side at the end. */}
         <div className="flex flex-none items-center gap-0.5">
           {/* The graphs from Model fit say when they update, as they do there. */}
           {asDrawn && (
@@ -398,7 +384,6 @@ function MoreGraph({
                     : answer === null || exported === null
                 }
                 onClick={() => {
-                  // As drawn: against the chart's own x axis, with its measured points.
                   if (asDrawn) {
                     const xAxisTitle =
                       view.xAxis?.title ?? chartText.temperatureAxis;
@@ -439,7 +424,6 @@ function MoreGraph({
         measurements={view.measurements}
         interpolated={view.interpolated}
         referenceLines={view.referenceLines}
-        // Its model curve runs beyond the fit range, so the chart shows where that is.
         fitRange={view.xAxis === undefined ? fitRange : null}
         xAxisTitle={view.xAxis?.title ?? chartText.temperatureAxis}
         xAxisScale={view.xAxis?.scale ?? true}
@@ -468,7 +452,6 @@ function MoreGraph({
   );
 }
 
-/** Where the page stands before there is a fit to sum up. */
 function NoResult({ message }: { message: string }) {
   return (
     <div className="flex flex-col items-start gap-3 rounded-xl border bg-card p-5 shadow-card">
@@ -482,7 +465,6 @@ function NoResult({ message }: { message: string }) {
   );
 }
 
-/** The last fit: what was fitted, how well, and what is known to be wrong with it. */
 export function ResultsPage() {
   const { data: models, isPending, isError } = useModels();
   const selection = useSessionStore((state) => state.selection);
@@ -896,7 +878,6 @@ export function ResultsPage() {
   );
 }
 
-/** How many bands the selection has, for how a two-step fit weighed them. */
 function bandCount(selection: Selection): number {
   if (selection.model === "spb" || selection.model === "skb") return 1;
   return isComposition(selection) ? compositionBands(selection).length : 2;

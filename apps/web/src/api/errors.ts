@@ -3,16 +3,11 @@ import type { components } from "@seeband/api-client";
 type ErrorBody = components["schemas"]["ErrorResponse"];
 export type ApiErrorDetail = components["schemas"]["ErrorDetail"];
 
-/** The client's own codes, for what the server's error format cannot say. */
 export const NETWORK_ERROR = "network_error";
 export const UNEXPECTED_RESPONSE = "unexpected_response";
 export const STREAM_ENDED = "stream_ended";
 
-/**
- * Any failure of a call, in the form of the server's errors.
- *
- * Show `code` through i18n. `message` is English text for developers.
- */
+/** Show `code` through i18n. `message` is English text for developers. */
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -44,7 +39,7 @@ function retryAfterS(response: Response): number | null {
   return header !== null && /^\d+$/.test(header) ? Number(header) : null;
 }
 
-/** Reads an error response. Not every one is in the API's format, as when a proxy answers. */
+/** Not every error response is in the API's format, as when a proxy answers. */
 export async function toApiError(response: Response): Promise<ApiError> {
   let body: unknown;
   try {
@@ -71,7 +66,6 @@ export async function toApiError(response: Response): Promise<ApiError> {
   );
 }
 
-/** Fetches, and turns a failure to reach the server into an `ApiError`. A stop stays as it is. */
 export async function fetchOrThrow(
   fetchFunction: typeof fetch,
   url: string,

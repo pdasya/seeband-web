@@ -1,41 +1,23 @@
-"""Whether the data determine each fitted parameter at a fit result (P23, #180).
+"""Whether the data determine each fitted parameter, from the local shape of the data at a result.
 
-This looks only at the local shape of the fit's data around the returned values. It says nothing
-about whether the model describes the sample, and a converged fit at a poor local minimum can look
-well determined here.
+It says nothing about whether the model describes the sample, and a poor local minimum can look
+well determined here. Until per-quantity uncertainties exist (#179), each quantity has one
+constant absolute noise level from its own residuals, sigma_q^2 = RSS_q / n_q * n / (n - p), so
+it includes any model error and every error is conditional on the model.
 
-The joint residual vector holds every point of every quantity the fit mode fits, each divided by a
-noise level for its quantity. Until per-quantity uncertainties exist (#179), the stated noise model
-is: independent errors with one constant absolute standard deviation per quantity, estimated from
-the fit's own residuals of that quantity, with the degrees of freedom of the whole fit,
-sigma_q^2 = RSS_q / n_q * n / (n - p). The estimate therefore includes any model error, and the
-standard errors below are conditional on that model and on every other assumption of the fit.
+The Jacobian is d r / d(theta / s) by central differences, one-sided at a bound or the domain
+edge. s = |theta| (1 at 0), but an energy with an arbitrary origin takes s = max(|theta|, highest
+measured temperature): otherwise its step would fall below roundoff near 0 K and a few K of error
+would read as above 100 %. A parameter at a bound is left out, so every error and correlation is
+conditional on those left out and can be too small.
 
-The Jacobian is taken in relative coordinates, d r / d(theta / s), by central differences with a
-relative step of `RELATIVE_STEP`, one-sided where a bound or the model's domain is in the way. The
-scale is s = |theta| (or 1 at 0), except that an energy measured from an arbitrary origin, such as
-a Fermi energy or a band offset in K, takes s = max(|theta|, floor) with a floor in the same unit,
-the highest measured temperature: otherwise an energy near its origin would get a step below
-roundoff, and an error of a few K would read as above 100 % of a value near 0 K. The relative
-error of the rules is the standard error over s.
-
-A parameter that ended at a bound is left out, because a bound and not the data set it; its status
-says so already. Every error and correlation is then conditional on the parameters left out (at a
-bound, held, or removed by the rank test) staying where they are, so it can be too small.
-
-Rules, in this order:
-
-- `rank_deficient` when s_min / s_max < `RANK_RATIO`. The parameter with the largest component in
-  the weakest direction is `not_determined` and left out, and the test repeats.
-- `not_determined` when the relative standard error is above `UNDETERMINED_RELATIVE_ERROR`.
-  The rank test catches an exactly flat direction; with this step, a nearly flat one can stay above
-  `RANK_RATIO` and is caught by the error and correlation rules instead.
-- `weakly_identified` when it is above `WEAK_RELATIVE_ERROR`, when the standard error is above half
-  the width of the bounds, or when |correlation| with another parameter is above
-  `WEAK_CORRELATION`.
-
-When a quantity fits exactly, its noise level is 0, so standard errors are not assessed. The rank
-and correlation rules still apply, with each quantity divided by the root mean square of its data.
+Rules, in order: `rank_deficient` when s_min / s_max < `RANK_RATIO` (the parameter with the largest
+component in the weakest direction is `not_determined`, left out, and the test repeats);
+`not_determined` above `UNDETERMINED_RELATIVE_ERROR`; `weakly_identified` above
+`WEAK_RELATIVE_ERROR`, with a standard error above half the bound width, or with |correlation|
+above `WEAK_CORRELATION`. A nearly flat direction can stay above `RANK_RATIO` and is caught by the
+error and correlation rules. When a quantity fits exactly its noise level is 0: standard errors are
+not assessed, and the other rules divide it by the root mean square of its data.
 """
 
 from collections.abc import Callable, Mapping, Sequence
@@ -87,20 +69,11 @@ def assess(
 ) -> Identifiability:
     """Assess `names` at `values`. `residuals` returns model minus data for each quantity.
 
-    `data` holds the measured values of each quantity, in the same order as its residuals, and
-    `bounds` the bounds of each name. `values` is not changed. An exception in `domain_errors`
-    marks a trial point outside the model's domain, so the difference goes the other way.
-    `scale_floors` gives the smallest scale of a parameter whose origin is arbitrary.
-
-    `noise_floor` is for residuals already divided by their stated errors (`fit_engine`): each
-    quantity's noise is then at least that floor, so the errors are the stated ones scaled up by
-    the residuals where those are larger, never scaled down, and noise-free data still get them.
-
-    `counts` gives the number of points each quantity counts as, where that is fewer than its
-    residuals (interpolated data, weighted by the caller to that count).
-
-    `temperatures` gives the temperature of each residual, in the same order; with it the result
-    says which temperature ranges determine each assessed parameter (`by_temperature`).
+    An exception in `domain_errors` marks a trial point outside the model's domain, so the
+    difference goes the other way. With `noise_floor` (residuals already divided by stated errors)
+    the errors are the stated ones scaled up by the residuals where those are larger, never down, so
+    noise-free data still get them. `counts` gives each quantity's point count where interpolation
+    made it fewer than its residuals.
     """
     base = dict(values)
     at_values = residuals(base)
@@ -280,10 +253,8 @@ def _by_temperature(
 ) -> tuple[TemperatureRange, ...]:
     """Each range's share of the information, and each parameter's standard error without it.
 
-    The ratio is that of standard errors under the same noise levels of every quantity: a common
-    factor cancels, but with several quantities it depends on their relative noise levels (#179).
-    A range with fewer points than the larger of the parameters and 3 joins its higher neighbour,
-    or the last its lower one, so no column rests on a point or two.
+    With several quantities the ratio depends on their relative noise levels (#179). A range with
+    too few points joins a neighbour, so no column rests on a point or two.
     """
     if jacobian.shape[0] != temperature.shape[0]:
         raise ValueError("Every residual needs its temperature")

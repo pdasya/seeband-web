@@ -8,16 +8,13 @@ const { parameters: text } = STRINGS;
 const CONDUCTIVITY_SCALES = new Set(["A", "F"]);
 
 /**
- * The short hover text of a parameter: name, other names and unit. The most specific text wins,
- * by model, then by the bulk scattering law, then by name; a parameter with none shows its
- * meaning and unit, so a new one needs no change here.
+ * Most specific first: model, bulk law, then name; else meaning and unit, so a new one needs no
+ * change.
  */
 export function parameterHint(
   parameter: ParameterDescription,
   model: string | undefined,
-  /** The chosen law, or the mode's default where none is chosen. */
   law: string | null,
-  /** The laws the mode offers. */
   offered: readonly string[],
 ): string {
   const { name } = parameter;

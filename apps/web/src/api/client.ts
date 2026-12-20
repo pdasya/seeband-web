@@ -21,14 +21,14 @@ export type BandDiagramResponse = Schemas["BandDiagramResponse"];
 export type ParseRequest = Schemas["ParseRequest"];
 export type ParseResponse = Schemas["ParseResponse"];
 export type GuessRequest = Schemas["GuessRequest"];
-export type GuessResponse =
+type GuessResponse =
   operations["post_guess"]["responses"][200]["content"]["application/json"];
 export type DemoResponse = Schemas["DemoResponse"];
 export type FitRequest = Schemas["FitApiRequest"];
 export type StartRequest = Schemas["StartRequest"];
-export type StartResponse = Schemas["StartResponse"];
+type StartResponse = Schemas["StartResponse"];
 export type FeedbackRequest = Schemas["FeedbackRequest"];
-export type FeedbackResponse = Schemas["FeedbackResponse"];
+type FeedbackResponse = Schemas["FeedbackResponse"];
 export type DpbParameterDomainQuery =
   operations["get_dpb_parameter_domain"]["parameters"]["query"];
 export type ParameterDomain = Schemas["ParameterDomain"];
@@ -39,7 +39,6 @@ export interface ApiClientOptions {
   fetch?: typeof fetch;
 }
 
-/** The calls of the API. Each takes a signal, to stop it. */
 export class ApiClient {
   readonly baseUrl: string;
   readonly fetch: typeof fetch;

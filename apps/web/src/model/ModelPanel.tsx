@@ -93,7 +93,6 @@ function modeLabel(mode: FitModeDescription): string {
   return mode.quantities.map(quantitySymbol).join(" + ");
 }
 
-/** The same, without spaces, where a segment is narrow; its name keeps them. */
 function compactModeLabel(mode: FitModeDescription): string {
   return mode.quantities.map(quantitySymbol).join("+");
 }
@@ -111,10 +110,7 @@ function scatteringLabel(id: string): string {
   return known[id] ?? id;
 }
 
-/**
- * Grain boundaries on top of the chosen bulk law: off and disabled where the law has none, such
- * as ionized impurities. Turning them on adds G_GB and E_b to the parameters.
- */
+/** Off and disabled where the bulk law has none (ionized impurities); on, it adds G_GB and E_b. */
 function GrainBoundarySwitch({
   scattering,
   offered,
@@ -158,7 +154,6 @@ function Group({
   children,
 }: {
   label: string;
-  /** For a choice that its options explain, such as SPB and DPB. Its control keeps the name. */
   hideLabel?: boolean;
   children: React.ReactNode;
 }) {
@@ -185,9 +180,7 @@ function ChoiceGroup({
 }: {
   label: string;
   hideLabel?: boolean;
-  /** Smaller items, for a band row. */
   compact?: boolean;
-  /** Segments on a muted track, the chosen one raised: the band cards' and fit settings' style. */
   segmented?: boolean;
   value: string | null;
   onChange: (value: string) => void;
@@ -195,9 +188,7 @@ function ChoiceGroup({
     id: string;
     label: string;
     disabled?: boolean;
-    /** Shown on hover or focus, and read as the option's description. */
     hint?: string;
-    /** The option's name where its label is abbreviated. */
     ariaLabel?: string;
   }[];
 }) {
@@ -266,10 +257,7 @@ function ChoiceGroup({
   );
 }
 
-/**
- * A number being typed stays as text, and reaches the session on leaving the field or on Enter, so
- * the steps on the way to it do not count. An unchanged value does not, as that would clear a result.
- */
+/** Commits on blur or Enter, and not when unchanged, as that would clear a result. */
 function DegeneracyField({
   label,
   value,
@@ -285,7 +273,6 @@ function DegeneracyField({
   errorId: string;
   onInvalidChange: (invalid: boolean) => void;
   onCommit: (value: number) => void;
-  /** Beside its label, as in a band row. */
   compact?: boolean;
 }) {
   const id = useId();
@@ -456,11 +443,6 @@ function FitRangeFields({
   );
 }
 
-/**
- * One row per band: its type, its shape and, with more than one band, its valley count N. The rows
- * choose the model: one band is SPB or SKB, two explicit DPB or Kane + parabolic (one Kane band,
- * #284), and three TPB, which is parabolic only.
- */
 /** A control that explains on hover or focus why it does nothing, as a disabled one takes neither. */
 function Explained({
   reason,
@@ -478,10 +460,6 @@ function Explained({
   );
 }
 
-/**
- * N of a band: − and + step it, and its field takes a typed count, which reaches the session on
- * leaving the field or on Enter. The three are joined, 24 px high.
- */
 function ValleyStepper({
   band,
   value,
@@ -500,7 +478,6 @@ function ValleyStepper({
   const card = text.bandCard;
   const [draft, setDraft] = useState(formatNumber(value));
   const [shown, setShown] = useState(value);
-  // A value set elsewhere, as by a step, starts the field again.
   if (shown !== value) {
     setShown(value);
     setDraft(formatNumber(value));
@@ -569,7 +546,6 @@ function ValleyStepper({
   );
 }
 
-/** The selection a set of bands needs beside its model, as `switchTo` takes it. */
 function selectionOf(edit: BandEdit): Partial<Selection> {
   const [first, second] = edit.bands;
   if (edit.model === "dpb")
@@ -615,7 +591,6 @@ function BandCards({
     setFlagsFor(bandsKey);
     setInvalid([false, false, false]);
   }
-  // A removal that makes another band the reference waits for a yes.
   const [pending, setPending] = useState<{
     band: number;
     edit: BandEdit;
@@ -660,7 +635,6 @@ function BandCards({
       : kane
         ? composition.map(({ shape }) => shape ?? "parabolic")
         : types.map(() => "parabolic");
-  // Two bands take a Kane band where explicit types exist and the API offers Kane + parabolic.
   const kaneOffered =
     count === 1
       ? available.has(modelForBands(1, "kane"))
@@ -668,10 +642,7 @@ function BandCards({
         available.has(KANE_PARABOLIC_MODEL) &&
         (kane || explicitTypes);
 
-  /**
-   * The bands as `bandEdit` reads them, where the session's values have the names it knows: one
-   * band, explicit DPB and band compositions. Archived and legacy DPB keep their own way.
-   */
+  /** Where `bandEdit` knows the value names; archived and legacy DPB keep their own way. */
   const editable: Band[] | null =
     fixedTypes || types.some((type) => type === null)
       ? null
@@ -680,7 +651,6 @@ function BandCards({
           shape: shapes[at] ?? "parabolic",
           valleys: count === 1 ? 1 : (valleys[at] ?? 1),
         }));
-  /** An edit the models can take: explicit DPB only where the API offers it. */
   const usable = (edit: BandEdit | null) =>
     edit !== null &&
     available.has(edit.model) &&
@@ -688,7 +658,6 @@ function BandCards({
       ? edit
       : null;
 
-  /** The new bands, then each band's values in the new model's names, in its current mode. */
   const apply = (edit: BandEdit) => {
     const before = useSessionStore.getState();
     const typed =
@@ -717,7 +686,6 @@ function BandCards({
     );
   };
 
-  /** Two bands as a composition, with the Kane band at `kaneAt`. */
   const twoBands = (kaneAt: number): CompositionBand[] =>
     types.slice(0, 2).map((type, at) => ({
       type: type ?? (at === 0 ? "vb" : "cb"),
@@ -725,10 +693,7 @@ function BandCards({
       shape: at === kaneAt ? "kane" : "parabolic",
     }));
 
-  /**
-   * Sets the single band's type: the mass and E_F change sign together, and custom bounds of
-   * either are mirrored with them, so the start stays inside its bounds.
-   */
+  /** Mass and E_F flip sign together and their custom bounds mirror, keeping the start inside. */
   const applySingleType = (type: BandType | null) => {
     const state = useSessionStore.getState();
     const current = models.find(({ id }) => id === state.selection.model);
@@ -770,10 +735,7 @@ function BandCards({
     }
   };
 
-  /**
-   * Two Kane + parabolic bands of one type need E_F inside band 1 to have carriers at all: as for
-   * one band, E_F and its custom bounds move to that side.
-   */
+  /** With bands of one type, E_F and its bounds move inside band 1, or there are no carriers. */
   const fillOneType = (next: readonly CompositionBand[]) => {
     const [first, second] = next;
     if (
@@ -823,7 +785,6 @@ function BandCards({
       });
   };
 
-  /** Archived and legacy DPB sessions keep their own bands, as before the cards. */
   const addKeptBand = () => {
     const [first, second] = types;
     if (count === 1) {
@@ -886,7 +847,6 @@ function BandCards({
     }
   };
 
-  /** Archived and legacy DPB go back to one band as it was left, which keeps its own values. */
   const removeKeptBand = () => {
     switchTo(modelForBands(1, shapes[0] ?? "parabolic"));
   };
@@ -1130,7 +1090,6 @@ function ModelControls({ models }: { models: readonly ModelDescription[] }) {
       <BandCards models={models} switchTo={switchTo} />
       {offersExplicitDpb(model) && <ExplicitDpbControls />}
 
-      {/* The fit settings, each under its name. */}
       <div className="flex flex-col gap-3 border-t pt-3">
         <ChoiceGroup
           label={text.fitMode}
@@ -1172,7 +1131,6 @@ function ModelControls({ models }: { models: readonly ModelDescription[] }) {
                   : bulkLaw(selection.scattering, mode.scattering)
               }
               onValueChange={(base) => {
-                // The switch stays on where the new law has grain boundaries too.
                 const on = hasGrainBoundaries(
                   selection.scattering,
                   mode.scattering,
@@ -1222,10 +1180,6 @@ function ModelControls({ models }: { models: readonly ModelDescription[] }) {
   );
 }
 
-/**
- * The model the bands make, by its abbreviation; hover or focus says what it stands for, which a
- * screen reader hears as its description.
- */
 function ModelBadge({ label, name }: { label: string; name: string | null }) {
   const badge = (
     <Badge
@@ -1245,7 +1199,7 @@ function ModelBadge({ label, name }: { label: string; name: string | null }) {
   );
 }
 
-/** Which fit can run: all of it comes from the model descriptions of the API. */
+/** Which fit can run comes from the API's model descriptions alone. */
 export function ModelPanel() {
   const { data, isPending, isError } = useModels();
   const models = data?.models;

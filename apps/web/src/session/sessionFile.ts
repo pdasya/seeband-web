@@ -24,28 +24,21 @@ import {
 } from "@session/store";
 
 /**
- * A session as a file, which the user keeps and loads back: nothing is stored on the server.
- *
- * It holds the data as read, with the text of each file and how each column was read, the choices
- * of the fit screen, and the last finished fit with the request that made it. Loading it gives the
- * same session back; a fit it holds is shown as it was, never run again by a newer model on its
- * own. Versions 1 and 2 remain readable. Version 4 marks explicit DPB sessions with user B
- * inputs, so older clients reject them rather than reinterpret their physical inputs.
+ * Nothing is stored on the server: the user keeps this file. Loading it gives the same session
+ * back, and a fit it holds is shown as it was, never run again by a newer model. Versions 1 and 2
+ * remain readable. Version 4 marks explicit DPB sessions with user B inputs, so older clients
+ * reject them rather than reinterpret their physical inputs.
  */
-export const SESSION_FORMAT = "seeband-session";
+const SESSION_FORMAT = "seeband-session";
 // Version 3 is reserved for composition sessions.
 export const SESSION_VERSION = 4;
-/**
- * The largest session file, in bytes of the file and characters of its text alike: the text of
- * three data files of 2 MB, their tables, and a fit, with room to spare.
- */
+/** Room for three 2 MB data files, their tables and a fit, in bytes and characters alike. */
 export const MAX_SESSION_BYTES = 50_000_000;
 /** The most points of one quantity, far above the API's own limit, so a file cannot freeze the page. */
 const MAX_POINTS = 1_000_000;
 
 type SavedSingleFile = Pick<SingleFile, "name" | "text" | "mapping" | "table">;
 
-/** What a session holds, which the checksum covers. */
 export interface SessionContent {
   /** Explicit user B semantics; absent in historical v1/v2 files. */
   ionizedBInputs?: boolean;
@@ -53,7 +46,6 @@ export interface SessionContent {
   sOnlyWeightInputs?: boolean;
   dataMode: DataMode;
   data: Partial<Record<Quantity, SessionData>>;
-  /** The files of the way of loading not in use, which count again when the user goes back. */
   otherSource: {
     data: Partial<Record<Quantity, SessionData>>;
     singleFile: SavedSingleFile | null;
@@ -67,18 +59,12 @@ export interface SessionContent {
   interpolation: { enabled: boolean };
   chartPanels: readonly ChartTab[];
   savedModelSettings: Record<string, ModelSettings>;
-  /** The start of the last fit and where it came from. */
   fitStart: {
     values: Record<string, number> | null;
     net: NetRange | null;
     numerical: boolean;
   };
-  /** The last finished fit, with the request that made it, or null with none. */
   fit: { request: FitRequest | null; result: FitResult } | null;
-  /**
-   * The session's earlier runs, oldest first, each with the data, settings and result it had, to
-   * compare on Results. Absent in files saved before runs were kept, and when there are none.
-   */
   runs?: readonly FitRun[];
 }
 
@@ -86,20 +72,14 @@ export interface SessionContent {
 export interface SessionFile {
   format: typeof SESSION_FORMAT;
   version: 1 | 2 | 3 | 4;
-  /** When it was saved, as ISO 8601. */
   saved: string;
-  /** The app's and the API's versions with their commits, as exports name them. */
   appVersion: string;
   apiVersion: string | null;
-  /**
-   * SHA-256 of `content`, as JSON with sorted keys, in hex. It shows a file damaged or edited by
-   * accident; anyone can work it out again, so it is no proof that nobody changed the file.
-   */
+  /** SHA-256 hex of `content` as sorted-key JSON: catches accidental damage, proves nothing. */
   checksum: string;
   content: SessionContent;
 }
 
-/** Why a file cannot be loaded, as a code for a text. */
 export type SessionFileProblem =
   | "too_large"
   | "not_json"
@@ -108,7 +88,6 @@ export type SessionFileProblem =
   | "invalid"
   | "checksum";
 
-/** JSON with the keys of each object sorted, so the same content gives the same text. */
 export function canonical(value: unknown): string {
   if (Array.isArray(value)) {
     return `[${value.map(canonical).join(",")}]`;
@@ -123,7 +102,6 @@ export function canonical(value: unknown): string {
   return JSON.stringify(value);
 }
 
-/** The checksum of a session's content. */
 export function checksum(content: SessionContent): Promise<string> {
   return sha256Hex(new TextEncoder().encode(canonical(content)));
 }
@@ -139,10 +117,6 @@ function savedSingleFile(file: SingleFile | null): SavedSingleFile | null {
       };
 }
 
-/**
- * The session as a file. The request of its fit is the one kept from a restored file while that
- * fit stands, and otherwise that of the fit's start values, built as a fit from them would be.
- */
 export async function sessionFile(
   state: SessionState,
   versions: { appVersion: string; apiVersion: string | null; saved: string },
@@ -152,10 +126,7 @@ export async function sessionFile(
   return { ...file, checksum: await checksum(file.content) };
 }
 
-/**
- * The session as a file at once, without its checksum, which needs an asynchronous digest: for the
- * tab's own copy, which a page about to go must write at once.
- */
+/** Without the async checksum, as a page about to go must write the tab's copy at once. */
 export function uncheckedSessionFile(
   state: SessionState,
   versions: { appVersion: string; apiVersion: string | null; saved: string },
@@ -508,11 +479,6 @@ const isSessionFile = shape({
   content: isContent,
 });
 
-/**
- * A session from a file's text, or why it cannot be loaded. It checks the size, the format and its
- * version, migrates an older one, checks every field the app reads, and the checksum, so a file
- * that is broken is refused rather than loaded wrong.
- */
 export async function readSessionFile(
   text: string,
   // The tab's own copy has no checksum: the app wrote it, and checks every field as for a file.
@@ -578,11 +544,7 @@ export async function readSessionFile(
   return { session };
 }
 
-/**
- * Version 3, and only it, holds a band composition: three parabolic bands, or one Kane and one
- * parabolic band, each with a valid valley count, fit by the joint method or the engine, and a
- * saved fit of those same bands.
- */
+/** Only version 3 holds a band composition, with valid valley counts and a fit of those bands. */
 function threeBandsAgree(session: SessionFile): boolean {
   const { selection, fit } = session.content;
   // Older files name the method with the selection.
@@ -630,7 +592,6 @@ function isThreeBandAlgorithm(algorithm: string | null | undefined): boolean {
   );
 }
 
-/** What a checked file gives the store to restore. */
 export function restoredSession(content: SessionContent): RestoredSession {
   const compatible = historicalIonizedControls(content);
   // A fit by the removed legacy method, or by a server too old to name its method, cannot be
@@ -665,14 +626,12 @@ export function restoredSession(content: SessionContent): RestoredSession {
   };
 }
 
-/** A file's selection without the fitting method an older file kept with it. */
 export function currentSelection(selection: Selection): Selection {
   const current: Selection & { algorithm?: string } = { ...selection };
   delete current.algorithm;
   return current;
 }
 
-/** Restore controls without rewriting the saved fit or its original submitted inputs. */
 export function historicalIonizedControls(
   content: SessionContent,
   explicitDpb = content.selection.parameterization !== undefined,

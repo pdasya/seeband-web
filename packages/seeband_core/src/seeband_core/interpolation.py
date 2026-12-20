@@ -18,13 +18,10 @@ MAX_GRID_POINTS = 10_000
 # than one value; the desktop rule gives one point from 20 K and two from 40 K.
 MIN_LIMITED_GRID_POINTS = 2
 
-# Why a quantity could not be interpolated, as a client shows it.
 InterpolationFailure = Literal["no_overlap", "overlap_too_short", "fit_failed"]
 
 
 class InterpolationRefused(ValueError):
-    """A quantity that cannot be interpolated over the range, and why."""
-
     def __init__(self, reason: InterpolationFailure, message: str) -> None:
         super().__init__(message)
         self.reason: InterpolationFailure = reason
@@ -34,10 +31,7 @@ class InterpolationRefused(ValueError):
 class InterpolatedData:
     """The data on the grid, and what a client must show about it.
 
-    `range_limited` means the requested range extends beyond the measured range. `extrapolated`
-    is retained for compatibility and is always false for new results. `measured_points_in_range`
-    counts source points in the requested range; zero can occur between sparse measurements.
-    `underdetermined` means that the data do not set the polynomial.
+    `extrapolated` is kept for compatibility and is always false for new results.
     """
 
     measurement: Measurement
@@ -66,7 +60,6 @@ def interpolation_grid_k(min_temperature_k: float, max_temperature_k: float) -> 
 def interpolate(
     measurement: Measurement, min_temperature_k: float, max_temperature_k: float
 ) -> InterpolatedData:
-    """Interpolate one quantity within its measured range, fitting all of its data."""
     measurement.check("data")
     # Validate the original request, including its cost limit, before clipping it.
     interpolation_grid_k(min_temperature_k, max_temperature_k)

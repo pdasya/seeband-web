@@ -16,7 +16,6 @@ import { Subscripted } from "@lib/subscripts";
 
 const { data: text } = STRINGS;
 
-/** What a user must know about each quantity's interpolated values. */
 export function flagsOf(
   quantity: Quantity,
   interpolation: Pick<
@@ -62,7 +61,6 @@ export function flagsOf(
   return messages.map((message) => `${symbol}: ${message}`);
 }
 
-/** The one switch of the design, for all the data. The desktop has one for each quantity. */
 export function InterpolationSwitch({ trail }: { trail?: ReactNode } = {}) {
   const id = useId();
   const interpolation = useSessionStore((state) => state.interpolation);
@@ -74,7 +72,6 @@ export function InterpolationSwitch({ trail }: { trail?: ReactNode } = {}) {
     : [];
   return (
     <div className="flex flex-col gap-1.5">
-      {/* One line: the switch on the left, what `trail` holds on the right. */}
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
         <div className="flex items-center gap-2">
           <Switch

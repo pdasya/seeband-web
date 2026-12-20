@@ -49,11 +49,9 @@ export function isValidCarrierDensity(selection: Selection): boolean {
 }
 
 /**
- * The held parameters a fit sends. Explicit DPB holds m₁ in S and S + ρ. In S + ρ + R_H, with E_F
- * as the parameter (explicit_fermi_v1), m₁ moves neither S nor ρ, only n and so R_H, and is
- * fitted by default (project owner, 2026-12-13); the padlock holds it (`fitAbsoluteMass` false).
- * An archived fixed-density session (explicit_density_v1), where m₁ also moves μ(T) and so S and
- * ρ, keeps it held unless released (`fitAbsoluteMass` true), as before.
+ * Held in S and S + ρ. In S + ρ + R_H with E_F as the parameter, m₁ moves only n and so R_H, and is
+ * fitted unless the padlock holds it; an archived fixed-density session, where m₁ also moves μ(T),
+ * keeps it held unless released.
  */
 export function heldForFit(
   selection: Pick<
@@ -73,7 +71,6 @@ export function heldForFit(
     : [...held];
 }
 
-/** Validation details shared by live transport curves and fits. */
 export function carrierValidationMessage(details: readonly ApiErrorDetail[]) {
   for (const { code } of details) {
     if (code === "fermi_energy_unoccupied_bands")

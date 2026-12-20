@@ -12,10 +12,6 @@ import { STRINGS } from "@strings";
 
 const { fit: text } = STRINGS;
 
-/**
- * The Initial guess button, and the estimate that each new file of data starts: start values from
- * the data in the fit range, for any model but legacy DPB.
- */
 export function useGuess() {
   const { data: models } = useModels();
   const selection = useSessionStore((state) => state.selection);

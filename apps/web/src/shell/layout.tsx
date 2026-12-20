@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { Subscripted } from "@lib/subscripts";
 
-/** The title of a screen. `status` is the slot for its status badge, and `actions` for buttons. */
 export function PageHeading({
   title,
   subtitle,
@@ -35,7 +34,6 @@ export function PageHeading({
   );
 }
 
-/** A card with a heading, as the design draws its sections. */
 export function Panel({
   title,
   subtitle,
@@ -44,7 +42,6 @@ export function Panel({
 }: {
   title: string;
   subtitle?: string;
-  /** Beside the title, for what acts on the whole section. */
   action?: ReactNode;
   children?: ReactNode;
 }) {

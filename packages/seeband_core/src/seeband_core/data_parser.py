@@ -1,11 +1,7 @@
-"""Read measured data from text, as the Conventions page describes.
+"""Read measured data from text into SI, as the Conventions page describes.
 
-Columns are separated by spaces, tabs or commas. Each column is read in a unit of `UNITS`, from its
-header or a user's choice, and measurements are converted to SI here, so nothing after this reads a
-unit.
-Where it is not clear what a column holds, it stays unassigned for a user to assign, because a wrong
-guess gives numbers that look fine. Problems come back as codes with no text and no measured values,
-so that a client can translate them and a log can hold them.
+A column whose content is unclear stays unassigned for a user to assign, because a wrong guess
+gives numbers that look fine. Problems come back as codes with no text and no measured values.
 """
 
 import dataclasses
@@ -25,7 +21,6 @@ from seeband_core.model_interface import Measurement, Quantity
 LoadedQuantity = Literal["seebeck", "resistivity", "conductivity", "hall"]
 Role = Literal["temperature", "seebeck", "resistivity", "conductivity", "hall"]
 IssueCode = Literal[
-    # Errors
     "no_data",
     "wrong_encoding",
     "line_too_long",
@@ -44,7 +39,6 @@ IssueCode = Literal[
     "resistivity_and_conductivity",
     "repeated_role",
     "unit_not_allowed",
-    # Warnings
     "preamble_skipped",
     "header_mismatch",
     "unit_differs",
@@ -74,9 +68,7 @@ Unit = Literal[
     "m^3/C",
     "cm^3/C",
 ]
-# Which limit of `PLAUSIBLE_MAGNITUDE` a quantity's largest |value| is beyond.
 Direction = Literal["above", "below"]
-# Where a column's unit came from: a user's choice, its header, or SI as nothing named one.
 UnitSource = Literal["chosen", "header", "default"]
 
 MIN_ROWS = 2
@@ -133,7 +125,6 @@ UNITS: Mapping[Role, Mapping[Unit, Conversion]] = {
     "conductivity": {"S/m": Conversion(), "S/cm": Conversion(2)},
     "hall": {"m^3/C": Conversion(), "cm^3/C": Conversion(-6)},
 }
-# How a header writes each unit, after `_unit_key`.
 _HEADER_UNITS: Mapping[Role, Mapping[str, Unit]] = {
     "temperature": {"k": "K", "kelvin": "K", "c": "C", "°c": "C", "degc": "C", "celsius": "C"},
     "seebeck": {"v/k": "V/K", "uv/k": "uV/K", "mv/k": "mV/K"},
@@ -165,7 +156,6 @@ PLAUSIBLE_MAGNITUDE: Mapping[LoadedQuantity, tuple[float, float]] = {
     "conductivity": (1.0, 1e10),
     "hall": (1e-13, 1e-1),
 }
-# The quantity each column gives a fit.
 QUANTITY_OF: Mapping[LoadedQuantity, Quantity] = {
     "seebeck": "seebeck",
     "resistivity": "resistivity",
@@ -189,9 +179,8 @@ _NAME_AND_UNIT = re.compile(r"([^(\[]*)(?:[(\[]([^)\]]*)[)\]])?\s*")
 class ParseIssue:
     """A problem in the data. `line` counts every line of the text from 1, and `column` from 0.
 
-    `direction` says, for `implausible_magnitude`, whether the largest |value| is `above` the
-    quantity's upper limit or `below` its lower one, so that a client can say which way a unit is
-    likely wrong. It carries no measured value.
+    `direction` says which way a unit is likely wrong for `implausible_magnitude`; no measured
+    value.
     """
 
     code: IssueCode
@@ -204,16 +193,10 @@ class ParseIssue:
 class ParsedTable:
     """The columns of a text, and what they seem to hold.
 
-    `columns` holds every row that could be read, for a preview, in the order of the text and in its
-    units, with `lines` giving each row's line, and `texts` the same values as written.
-    `column_count` is that of the first row of numbers, and 0 if no row set one. `mapping` goes
-    from column to role, as a suggestion or as a user chose it, and `units` gives the unit each
-    mapped column is read in. `measurements` is in SI, sorted by temperature, and is empty with any
-    `errors`. `loaded_as` names what the text held for each measurement: `conductivity` for a
-    resistivity that is 1/sigma of a conductivity column. `header_units` holds the unit text of each
-    header that has one, so that a column assigned by hand is read in it. `unit_sources` says where
-    the unit of each column in `units` came from: `default` is SI taken as nothing named a unit, or
-    as the header named one this cannot read, which `unit_assumed` then says.
+    `columns` is in the text's own units, for a preview; `measurements` is in SI, sorted by
+    temperature, and empty with any `errors`. `loaded_as` says `conductivity` for a resistivity that
+    is 1/sigma of a conductivity column. `unit_sources` `default` is SI taken because nothing named
+    a unit, or the header named one this cannot read (`unit_assumed`).
     """
 
     headers: tuple[str, ...] | None
@@ -293,7 +276,6 @@ def _quantity(role: Role) -> Quantity | Literal["temperature"]:
 
 
 def header_unit(role: Role, unit: str) -> Unit | None:
-    """The unit a header's text names for a role, or None for one this cannot read."""
     key = _unit_key(unit)
     return None if key is None else _HEADER_UNITS[role].get(key)
 
@@ -360,8 +342,6 @@ def _convert(text: str, value: float, conversion: Conversion) -> float:
 
 
 def si_column(table: ParsedTable, index: int, rows: int | None = None) -> np.ndarray | None:
-    """A mapped column in SI, in the order of the text, or None for a column with no role or no
-    unit, as with errors. With `rows`, only the first rows, so a preview converts no more."""
     role = table.mapping.get(index)
     unit = table.units.get(index)
     if role is None or unit is None:
@@ -515,11 +495,8 @@ _FROM_MAPPING: frozenset[str] = frozenset(
 def with_mapping(
     table: ParsedTable, mapping: Mapping[int, Role], units: Mapping[int, Unit] | None = None
 ) -> ParsedTable:
-    """Return the table with a mapping a user chose, and the units of any columns they chose.
-
-    A column or role that does not exist raises. A unit for a column outside the mapping is
-    ignored, and one its role cannot have is an error, as the values would be wrong by a factor.
-    """
+    """Return the table with a mapping a user chose. A unit its role cannot have is an error, as the
+    values would be wrong by a factor."""
     for index, role in mapping.items():
         if not 0 <= index < len(table.columns):
             raise ValueError(f"The table has no column {index}")
@@ -618,12 +595,9 @@ def parse_table(
 ) -> ParsedTable:
     """Read a text of measured data.
 
-    `expected` names the quantity of a file meant to hold one. It gives the second column of a file
-    with two columns and no header. A file of rho meets an `expected` conductivity, and the other
-    way, as both give a fit its resistivity. `mapping` replaces the suggested mapping with a user's
-    choice, and `units` the unit of a column, which is otherwise its header's, or SI.
-    Text before a table is skipped with a warning, its last line is the header, and `#` starts a
-    comment.
+    `expected` gives the second column of a two-column file with no header; rho and conductivity
+    meet each other's `expected`, as both give a fit its resistivity. Text before a table is skipped
+    with a warning, its last line is the header, and `#` starts a comment.
     """
     if expected is not None and expected not in _LOADED_QUANTITIES:
         raise ValueError(f"Unknown quantity: {expected}")

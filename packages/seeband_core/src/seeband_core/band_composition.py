@@ -1,36 +1,30 @@
-"""One to three explicit parabolic bands from a zero-temperature Fermi energy (P36, #282).
+"""One to three explicit parabolic bands, or one Kane band among them, from a 0 K Fermi energy.
 
-This is the forward model of the band-composition design (TDD v0.7, #272) for parabolic bands:
-SPB, the explicit two-band core and three parabolic bands (TPB) in one calculation. The models
-`tpb` and `kpb` use it.
+Core units: energies E/k_B in K, masses in m_e, SI elsewhere.
 
-Conventions, all in core units (energies E/k_B in K, masses in m_e, SI elsewhere):
-
-- Band 1 is the reference: its edge is 0 K, its mass ratio M₁ = 1 and its weight b₁ = 1. Band i
-  has a type (VB or CB), a signed edge offset Eᵢ − E₁, a positive single-valley mass mᵢ = m₁Mᵢ and
-  a positive integer valley count Nᵢ excluding spin. sᵢ = +1 for CB and −1 for VB; qᵢ = −sᵢe.
-- E_F, relative to edge 1, fixes the zero-temperature excess D = n − p at each trial point. One
-  chemical potential μ(T) solves Σᵢ sᵢCᵢ(T, μ) = D at every temperature, and ηᵢ = sᵢ(μ − Eᵢ)/T.
+- Band 1 is the reference: edge 0 K, mass ratio M₁ = 1, weight b₁ = 1. Band i has a type (VB or
+  CB), a signed edge offset Eᵢ − E₁, a positive single-valley mass mᵢ = m₁Mᵢ and a positive integer
+  valley count Nᵢ excluding spin. sᵢ = +1 for CB and −1 for VB; qᵢ = −sᵢe.
+- E_F, relative to edge 1, fixes the zero-temperature excess D = n − p. One chemical potential μ(T)
+  solves Σᵢ sᵢCᵢ(T, μ) = D at every temperature, and ηᵢ = sᵢ(μ − Eᵢ)/T.
 - σᵢ = a(T)·(Nᵢ/N₁)(bᵢ/Mᵢ)·F_λ(ηᵢ), with a(T) = A (acPh), F·T (dis) or A(T/300 K)³ (ionized).
-  The weight (Nᵢ/N₁)bᵢ/Mᵢ is the two-band P18 normalization extended to a third band: an
-  empirical relative channel factor, not a measured conductivity ratio (TDD §4, §11).
-- With acPh + dis, band i also carries T/(T + 300 K·rᵢ), rᵢ = τ_ac,ᵢ/τ_dis,ᵢ at 300 K (the old C
-  and D), in the modes with ρ. With `structural_s_only`, S-only follows the desktop structural sum
-  gᵢ = (Nᵢ/N₁)F₀(ηᵢ)/Mᵢ and ignores bᵢ and rᵢ (TDD §14). The models `tpb` and `kpb` turn this
-  off: their S-only uses the same bᵢ and rᵢ as their modes with ρ.
+  The weight (Nᵢ/N₁)bᵢ/Mᵢ is an empirical relative channel factor, not a measured conductivity
+  ratio (TDD §4, §11).
+- With acPh + dis, band i also carries T/(T + 300 K·rᵢ), rᵢ = τ_ac,ᵢ/τ_dis,ᵢ at 300 K, in the
+  modes with ρ. With `structural_s_only`, S-only follows the desktop structural sum
+  gᵢ = (Nᵢ/N₁)F₀(ηᵢ)/Mᵢ and ignores bᵢ and rᵢ (TDD §14); `tpb` and `kpb` turn it off.
 - With a single mechanism, S-only uses the researcher's bᵢ (default 1), which stay fixed.
 - S = ΣwᵢSᵢ, R_H = Σwᵢ²R_H,ᵢ and L = ΣwᵢLᵢ with wᵢ = σᵢ/Σσⱼ. The bipolar part Σwᵢ(Sᵢ − S)² is
-  reported separately, as in the two-band core.
+  reported separately.
 
-One band may be a Kane band (#284, P38): `kane_gap_ev` > 0 gives it the dispersion
-E(1 + E/E_K) = ħ²k²/2mᵢ and the acoustic rate of `kane_band` (Lin and Liu 2022, K = Ξ_v/Ξ_c = 1),
-with acoustic phonons only. Its density is Cᵢ = Gᵢ(k_BT)^{3/2}·(2/3)V(ηᵢ, εᵢ), εᵢ = T/E_K, and its
-channel 3J₀(ηᵢ, εᵢ) takes the place of F₀(ηᵢ), which it equals as E_K → ∞. The weight is the same
-constant (Nᵢ/N₁)bᵢ/Mᵢ (the project owner's choice, 2026-12-11), b = (Ξ₁/Ξᵢ)² as in the literature's
-multiband models with fixed masses and gap (Chasapis et al., PRB 91, 085207 (2015)), and
-on p-PbSe no constant weight reproduced the high-temperature Hall downturn (#284).
+A Kane band (`kane_gap_ev` > 0) has E(1 + E/E_K) = ħ²k²/2mᵢ and the acoustic rate of `kane_band`
+(Lin and Liu 2022, K = Ξ_v/Ξ_c = 1), acoustic phonons only. Its density is
+Cᵢ = Gᵢ(k_BT)^{3/2}·(2/3)V(ηᵢ, εᵢ), εᵢ = T/E_K, and its channel 3J₀(ηᵢ, εᵢ) replaces F₀(ηᵢ), which
+it equals as E_K → ∞. Its weight is the same constant (Nᵢ/N₁)bᵢ/Mᵢ, b = (Ξ₁/Ξᵢ)², as in multiband
+models with fixed masses and gap (Chasapis et al., PRB 91, 085207 (2015)). On p-PbSe no constant
+weight reproduced the high-temperature Hall downturn (#284).
 
-Ionized impurities use the #247 weight for every band. For three bands it was checked against an
+Ionized impurities use the #247 weight for every band, checked for three bands against an
 independent three-channel Boltzmann calculation (TDD §11, `tests/test_three_band_ionized.py`).
 """
 
@@ -62,8 +56,6 @@ _SIGN = {"vb": -1, "cb": 1}
 
 
 class UnsupportedCompositionError(ValueError):
-    """The composition, mechanism and mode are outside what the core supports."""
-
     def __init__(self, reason: str, *, code: str) -> None:
         super().__init__(reason)
         self.code = code
@@ -200,7 +192,6 @@ def potential_key(composition: BandComposition) -> tuple[object, ...]:
 
 
 def check_supported(composition: BandComposition, scattering: str, fit_mode: str) -> None:
-    """Refuse what the core does not support: unknown fit modes and scattering names."""
     if fit_mode not in COMPOSITION_FIT_MODES:
         raise UnsupportedCompositionError(f"Unknown fit mode {fit_mode!r}", code="fit_mode")
     if scattering not in COMPOSITION_SCATTERING:
@@ -331,7 +322,6 @@ def _logsumexp_rows(a: np.ndarray) -> np.ndarray:
 
 
 def _less(first: tuple[np.ndarray, ...], second: tuple[np.ndarray, ...]) -> np.ndarray:
-    """Where the tuple `first` is less than `second`, as Python compares tuples of floats."""
     result = np.zeros(first[0].shape, dtype=bool)
     equal = np.ones(first[0].shape, dtype=bool)
     for a, b in zip(first, second, strict=True):
@@ -342,8 +332,6 @@ def _less(first: tuple[np.ndarray, ...], second: tuple[np.ndarray, ...]) -> np.n
 
 @dataclass
 class _Solved:
-    """Each solved temperature's residual, μ − Eᵢ, μ and whether its root is unrepresentable."""
-
     lanes: np.ndarray
     residual: np.ndarray
     offsets: np.ndarray
@@ -521,7 +509,6 @@ class _ChargeBalance:
             flat = eta.ravel()
             half = fast_scaled_fermi_integrals(0.5, flat)
             ratio = (fast_scaled_fermi_integrals(-0.5, flat) / half).reshape(eta.shape)
-            # log F½ as `_log_fhalf_array` takes it, from the same integrals.
             log_half = np.where(
                 flat < -36, flat + lgamma(1.5), np.minimum(flat, 0.0) + np.log(half)
             ).reshape(eta.shape)
@@ -619,7 +606,7 @@ class _ChargeBalance:
             closer = np.flatnonzero(np.abs(root - edge) < np.abs(root - center))
             if closer.size:
                 # A few kelvin from a distant edge, one float of absolute μ can move a population
-                # by more than the tolerance; μ − Eⱼ resolves it there (P34, #264).
+                # by more than the tolerance; μ − Eⱼ resolves it there.
                 near, _ = self.solve_about(
                     solved[closer],
                     edge[closer],
@@ -669,7 +656,6 @@ class _ChargeBalance:
 
 
 def _bulk_law(scattering: str) -> str:
-    """The law whose energy exponent and T power each band's channel takes."""
     base = gb.base_scattering(scattering)
     return "acPh" if base == "acPhDis" else str(base)
 
@@ -695,16 +681,9 @@ def composition_curves(
 ) -> dict[str, np.ndarray]:
     """Every curve of the composition at once, from one μ(T) and one set of channel weights.
 
-    `amplitude` is A in S/m (acPh, acPhDis, ionized, and with grain boundaries) or F in S/(m·K)
-    (dis, disGB). S-only ignores it.
-    `structural_s_only` keeps desktop SeeBand's acPh + dis S-only sum, which leaves out bᵢ and the
-    crossovers. False weighs S-only by the same conductivity fractions as the modes with ρ.
-    Keys carry their units; per-band keys use the band IDs. ρ is returned in the modes with ρ and
-    R_H in S + ρ + Hall.
-
-    `potentials`, when given, must be `chemical_potentials` of a composition with the same
-    `potential_key` at the same temperatures; it saves the μ(T) solve when only weights, crossovers
-    or the amplitude change.
+    `amplitude` is A in S/m, or F in S/(m·K) for dis and disGB. `structural_s_only` keeps the
+    desktop acPh + dis S-only sum without bᵢ and the crossovers. `potentials` must come from a
+    composition with the same `potential_key` at the same temperatures.
     """
     check_supported(composition, scattering, fit_mode)
     only_s = fit_mode == "s"
@@ -844,10 +823,8 @@ def composition_curves(
 def fermi_energy_in_gap(composition: BandComposition) -> bool:
     """Whether a mixed composition's E_F fills no band at T = 0, edges included.
 
-    Every such E_F gives the same zero excess D, so μ(T) and every curve are the same throughout
-    the gap (as DPB's `fermi_energy_in_gap`): with the other parameters fixed, transport cannot
-    tell these Fermi energies apart. A one-type composition always fills a band, or has no
-    carriers and no result.
+    Every such E_F gives the same zero excess, so μ(T) and every curve are the same throughout the
+    gap: transport cannot tell these Fermi energies apart.
     """
     filling = composition.signs * (composition.fermi_energy_k - composition.edges_k)
     return bool(composition.mixed and np.all(filling <= 0.0))
@@ -886,16 +863,10 @@ def lone_band_starts(
     temperature_k: float,
 ) -> dict[int, tuple[float, float]]:
     """The 0 K Fermi energy and band 2's edge offset that start a subset fit of each band of two
-    alone (`EngineFit.subsets`), by band number; a band missing where the bounds cannot take the
-    other band `DISTANT_BAND_REACH`·T out of reach.
-
-    The band left out goes `SUBSET_REACH`·T onto its empty side of E_F (above it for a CB, sign
-    +1, below it for a VB, sign −1). The band kept takes the larger filling s·(E_F − edge) of the
-    two at the start, so that a start whose carriers sit in the other band does not become an
-    intrinsic one with E_F in the gap; a start with E_F in the gap keeps band 2's filling. Band 1
-    alone with E_F held and band 1 empty is left out, as nothing could fill it. Band 1 is the
-    energy zero: band 2 alone moves E_F and the offset together, and needs E_F free
-    (`fermi_bounds_k`, None if E_F is held); band 1 alone moves E_F only if it is free."""
+    alone, by band number; a band is missing where the bounds cannot take the other band
+    `DISTANT_BAND_REACH`·T out of reach. The band kept takes the larger filling of the two, so that
+    a start whose carriers sit in the other band does not become an intrinsic one with E_F in the
+    gap."""
     s1, s2 = signs
     filling = max(s1 * fermi_energy_k, s2 * (fermi_energy_k - edge_offset_k))
     found: dict[int, tuple[float, float]] = {}
@@ -944,15 +915,10 @@ def near_coincident_edges(
 ) -> tuple[tuple[str, str, float], ...]:
     """Every pair of bands, with |ΔE| in K, when all bands are of one type within `energy_scale_k`.
 
-    When all bands are of one type and share one edge, with one mechanism (or equal crossover
-    ratios), every band has the same η: S then cannot tell their masses and weights apart, and with
-    Hall, a common mass rescale and the amplitude remove what (Mⱼ, bⱼ) changes (TDD §6.1). Near
-    that case the directions are close to flat, so these pairs are a caution, not a finding. A
-    coincident pair beside a band at another edge or of the other type is not flagged (decided
-    2026-12-01): the pair still enters μ(T) through its summed DOS and weight. The result is empty
-    unless every band is of one type and the edges span less than `energy_scale_k`. A caller passes
-    the scale it resolves energies on, such as the highest measured temperature, which
-    identifiability also uses as its energy floor.
+    At one shared edge and one mechanism every band has the same η: S cannot tell their masses and
+    weights apart, and with Hall a common mass rescale and the amplitude remove what (Mⱼ, bⱼ)
+    changes (TDD §6.1). Near that case the directions are nearly flat, so these pairs are a caution,
+    not a finding.
     """
     if not (isfinite(energy_scale_k) and energy_scale_k > 0):
         raise ValueError("The energy scale must be finite and positive")

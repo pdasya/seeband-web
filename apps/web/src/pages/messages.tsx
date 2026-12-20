@@ -45,16 +45,12 @@ function ErrorMessage() {
   );
 }
 
-/**
- * For an error in a page. It appears inside the shell, as navigation is a way out.
- *
- * Neither view shows details of the error, whose message could quote a user's data.
- */
+/** Neither view shows details of the error, whose message could quote a user's data. */
 export function PageErrorView() {
   return <ErrorMessage />;
 }
 
-/** For an error in the shell itself. So it uses nothing of the shell, or it would fail too. */
+/** Uses nothing of the shell, or it would fail too. */
 export function ShellErrorView() {
   return (
     <main className="mx-auto box-border max-w-[var(--layout-max-width)] p-6">

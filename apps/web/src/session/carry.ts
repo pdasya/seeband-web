@@ -45,7 +45,6 @@ function sameEntries<T>(
   );
 }
 
-/** The record with these names replaced by `from`'s, or the record itself if nothing changes. */
 function withEntries<T>(
   record: Readonly<Record<string, T>> | undefined,
   names: ReadonlySet<string>,
@@ -59,7 +58,6 @@ function withEntries<T>(
   return sameEntries(record, next, same) ? record : next;
 }
 
-/** The map with `id` set to `value`, or the map itself if that is what it held. */
 function withMode<T>(
   map: Readonly<Record<string, T>>,
   id: string,
@@ -78,7 +76,6 @@ const sameBounds = (
 const takesBounds = (parameter: ParameterDescription) =>
   parameter.role === "fitted" && parameter.bounds_editable === true;
 
-/** What a change of mode takes along, by name. See `carryParameters`. */
 function plan(
   state: CarryState,
   from: FitModeDescription,
@@ -121,7 +118,6 @@ function plan(
       replaceable[name] = value;
     }
   }
-  // Bounds and holds go only where the new mode lets the user set them.
   const bounded = new Set(
     [...shared].filter((name) => {
       const parameter = target.get(name);
@@ -135,14 +131,9 @@ function plan(
 }
 
 /**
- * What a change from one fit mode to another takes along, within a model or from SPB to DPB and
- * back: each parameter they share by name, with the value it shows, whether an automatic guess may
- * replace it, its bounds if the new mode lets the user set them, and whether it is held if it is
- * fitted there. A shared name has one core unit and scale in every mode, so a value needs no
- * conversion; E_F keeps its number although SPB counts it from the band edge and DPB from the top
- * of band 1. A value outside the new mode's range stays behind, and a parameter only the new mode
- * has keeps what it had there, or its default. What does not change keeps its object, so that a
- * guess recorded against the values still holds.
+ * A shared name has one core unit and scale in every mode, so values need no conversion; E_F keeps
+ * its number although SPB counts it from the band edge and DPB from the top of band 1. Unchanged
+ * maps keep their object, so a recorded guess still holds.
  */
 export function carryParameters(
   state: CarryState,
@@ -190,7 +181,6 @@ export function carryParameters(
   };
 }
 
-/** The names of the parameters whose value a change of mode takes along. */
 export function carriedNames(
   state: CarryState,
   from: FitModeDescription,

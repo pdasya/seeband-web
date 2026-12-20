@@ -27,7 +27,6 @@ function tooLong(): ApiError {
   return new ApiError(200, UNEXPECTED_RESPONSE, "An event is too long");
 }
 
-/** Reads the lines of an event stream, and collects the `data` of each event. */
 class EventParser {
   private line = "";
   private data: string[] = [];
@@ -35,7 +34,6 @@ class EventParser {
   // A CR may be half of a CRLF cut between chunks.
   private skipLineFeed = false;
 
-  /** Takes more text, and returns the `data` of the events that it finished. */
   feed(text: string): string[] {
     const finished: string[] = [];
     let start = 0;
@@ -92,7 +90,6 @@ class EventParser {
   }
 }
 
-/** The `data` of each Server-Sent Event, as they arrive. An unfinished last event is dropped. */
 export async function* readEventData(
   body: ReadableStream<Uint8Array>,
 ): AsyncGenerator<string, void, undefined> {
@@ -149,11 +146,7 @@ async function readNext(
 }
 
 /**
- * Starts a fit, and gives its events as they arrive. The last is `done` or `error`.
- *
- * Aborting `signal` is how to stop a fit: the server ends it, and this throws an `AbortError`. A
- * refusal throws an `ApiError`, as does a stream that ends with no last event, which is a lost
- * connection or a stop of the server, not a Stop.
+ * Aborting `signal` stops the fit on the server. No last event means a lost connection, not a Stop.
  */
 export function streamFit(
   client: ApiClient,
@@ -163,11 +156,7 @@ export function streamFit(
   return streamEvents<FitEvent>(client, "/api/fit", request, signal);
 }
 
-/**
- * Posts `body` to a route that answers with a stream of fit-like events, and gives them as they
- * arrive, as `streamFit` does. The last is `done` or `error`.
- */
-export async function* streamEvents<E extends { type: string }>(
+async function* streamEvents<E extends { type: string }>(
   client: ApiClient,
   path: string,
   body: unknown,
@@ -226,7 +215,6 @@ export type FitStabilityEvent =
   | Schemas["FitStabilityDone"]
   | Schemas["FitStabilityError"];
 
-/** Profiles and fit-range refits around a converged fit (P23). Stops as `streamFit` does. */
 export function streamFitStability(
   client: ApiClient,
   request: Schemas["FitStabilityRequest"],

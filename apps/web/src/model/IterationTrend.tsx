@@ -11,21 +11,14 @@ function compact(value: number): string {
   return shortNumber(value, value >= 1e5 ? 2 : 4);
 }
 
-/**
- * The Fit header's small χ² line while a fit runs or after a stop: χ² by iteration on a log scale,
- * the quick pass grey and broken at each new stage or start, then the latest χ². The quick pass's χ²
- * is on a few points, so it shows the stage instead. Its title and the line's accessible name add the
- * stage, the iteration and how much it lowered χ²; the Result panel's log has them all.
- */
+/** The quick pass's χ² is on a few points, so it shows the stage instead. */
 export function IterationTrend({
   trace,
   line = true,
   shown,
 }: {
   trace: readonly IterationPoint[];
-  /** Without the line, where the header has no room for it. */
   line?: boolean;
-  /** The index of the iteration whose χ² to show, the last by default: after a stop, the kept one. */
   shown?: number | undefined;
 }) {
   const lines = trendLines(trace, WIDTH, HEIGHT);

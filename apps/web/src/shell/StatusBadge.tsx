@@ -16,10 +16,7 @@ const VARIANTS = {
   suggested: "suggestion",
 } as const satisfies Record<FitStatus, string>;
 
-/**
- * It is not a live region: with an iteration in `detail`, a screen reader would read out each one.
- * FS8 decides what to announce.
- */
+/** Not a live region: with an iteration in `detail`, a screen reader would read out each one. */
 export function StatusBadge({
   status,
   detail,

@@ -20,14 +20,12 @@ type TemperatureRange = components["schemas"]["TemperatureRange"];
 
 const text = STRINGS.results.temperatureInformation;
 
-/** The ranges of a converged fit's assessment, or none. */
-export function temperatureRanges(fit: FitState): readonly TemperatureRange[] {
+function temperatureRanges(fit: FitState): readonly TemperatureRange[] {
   return fit.status === "done"
     ? (fit.result.diagnostics?.identifiability?.by_temperature ?? [])
     : [];
 }
 
-/** × growth to two significant figures, as the screen writes numbers. */
 export function growthText(growth: number | null): string {
   if (growth === null) return text.lost;
   return `×${growth >= 10 ? formatNumber(Math.round(growth)) : withDecimalComma(growth.toPrecision(2))}`;
@@ -54,11 +52,7 @@ const UNSET: readonly FoundStatus[] = ["not_determined"];
 const FLAGGED: readonly FoundStatus[] = ["not_determined", "weakly_identified"];
 const OUT: readonly FoundStatus[] = ["fixed", "held"];
 
-/**
- * Which temperatures determine each parameter of a converged fit: how much each standard error
- * grows without the points of one range, folded until opened and left off paper. Nothing where the
- * fit has no assessment by temperature.
- */
+/** How much each standard error grows without one range's points; folded, and left off paper. */
 export function TemperatureInformation({ fit }: { fit: FitState }) {
   const ranges = temperatureRanges(fit);
   const first = ranges[0];

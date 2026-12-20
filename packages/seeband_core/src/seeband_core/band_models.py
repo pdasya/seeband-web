@@ -1,8 +1,4 @@
-"""SPB and DPB behind the model interface, with the numbers of the ported calculations.
-
-Everything here is in core units, so nothing here converts a scale. Results keep the order of the
-calculations they come from.
-"""
+"""SPB and DPB behind the model interface, in core units, so nothing here converts a scale."""
 
 import dataclasses
 import functools
@@ -94,10 +90,10 @@ LORENZ_LIMIT_CURVES = (
 # κ_e = L₀σT with the Sommerfeld L₀, beside the model's κ_e = LσT.
 THERMAL_SOMMERFELD_CURVE = "thermal_conductivity_sommerfeld_w_per_m_k"
 # κ_bip = L_bip σT, which κ_e = LσT leaves out. κ_e + κ_bip is the open-circuit electronic
-# thermal conductivity, the desktop's two-band κ_e (#312).
+# thermal conductivity, the desktop's two-band κ_e.
 THERMAL_BIPOLAR_CURVE = "thermal_conductivity_bipolar_w_per_m_k"
 # Computed by every model with more than one band; `calculate` reports κ_bip and keeps L_bip
-# inside the core for checks (the project owner's choice, 2026-12-12).
+# inside the core for checks.
 BIPOLAR_CURVES = frozenset({LORENZ_BIPOLAR_CURVE, THERMAL_BIPOLAR_CURVE})
 # Curves for comparison that `calculate` adds, and the desktop never had.
 REFERENCE_CURVES = frozenset({*LORENZ_LIMIT_CURVES, THERMAL_SOMMERFELD_CURVE})
@@ -153,7 +149,6 @@ def _degeneracy_ratio(request: CurveRequest | FitRequest) -> float:
 
 
 def _mode_degeneracy_ratio(request: CurveRequest | FitRequest, fit_mode: FitMode) -> float:
-    """N₂/N₁ for a two-band mode, and 1 for one band."""
     return _degeneracy_ratio(request) if fit_mode.degeneracy is not None else 1.0
 
 
@@ -162,19 +157,16 @@ _MOMENT_SCATTERING = frozenset({None, "acPh", "dis", "acPhDis"})
 
 
 def _amplitude_name(scattering: str | None) -> str:
-    """The conductivity amplitude of a mechanism: F for alloy disorder, A otherwise."""
     return "F" if grain_boundary.base_scattering(scattering) == "dis" else "A"
 
 
 def _measurement_arrays(
     measurements: Mapping[Quantity, Measurement], quantities: Iterable[Quantity]
 ) -> list[Any]:
-    """Each quantity's temperatures and values, in ascending order of temperature.
+    """Each quantity's temperatures and values, in ascending order of temperature (D22).
 
-    The chemical potential is solved from one temperature to the next, starting each from the root
-    of the one before, which can miss the root on a step down to a much lower temperature. Files
-    come sorted (D22), and an API client's order now gives the same fit. Least squares does not
-    depend on the order of the points, so sorted data fit as before.
+    μ(T) is solved from each temperature's root to the next, which can miss the root on a step down
+    to a much lower temperature. Least squares does not depend on the order of the points.
     """
     arrays: list[Any] = []
     for quantity in quantities:
@@ -190,7 +182,6 @@ def _measurement_arrays(
 
 
 def _points(request: FitRequest) -> dict[Quantity, int]:
-    """The points of each quantity the fit was given, for the stages that fit to it."""
     return {
         quantity: int(np.size(measurement.values))
         for quantity, measurement in request.measurements.items()
@@ -211,9 +202,7 @@ def _reusing_chemical_potential[**P, R](method: Callable[P, R]) -> Callable[P, R
 def _with_parameter_status[**P](method: Callable[P, FitResult]) -> Callable[P, FitResult]:
     """Gives a result the status of each parameter, if its fit has not.
 
-    The legacy fit does that itself, from its stage errors. A verified fit has its unidentified
-    parameters and, when it converged, its identifiability assessment (P23), and a failed fit
-    of either kind leaves every fitted parameter not assessed.
+    A failed fit leaves every fitted parameter not assessed.
     """
 
     @functools.wraps(method)
@@ -300,15 +289,12 @@ def _log_failure(error: Exception) -> None:
 
 
 def _fitted_names(fit_mode: FitMode, scattering: str | None) -> frozenset[str]:
-    """The parameters a fit finds, for its scattering type."""
     return frozenset(
         spec.name for spec in fit_mode.parameters_for(scattering) if spec.role == "fitted"
     )
 
 
 class _BandModel:
-    """What SPB and DPB share: checks, bounds and naming of results."""
-
     def __init__(self, description: ModelDescription) -> None:
         self._description = description
 
@@ -346,10 +332,7 @@ class _BandModel:
         time_budget_s: float,
         on_progress: Callable[[StabilityProgress], None] | None = None,
     ) -> FitStability:
-        """Profiles and fit-range stability around `values`, which `request` returned (P23).
-
-        See `seeband_core.fit_stability`. Refits run through `fit`, so they take its checks.
-        """
+        """Profiles and fit-range stability around `values`; refits take the checks of `fit`."""
         from seeband_core.verified_fit import (
             NonFiniteModelError,
             fitted_bounds,
@@ -428,7 +411,7 @@ class _BandModel:
     @_reusing_chemical_potential
     def calculate(self, request: CurveRequest) -> CurveResult:
         """The model's curves with the reference curves of L and κ_e and, for two bands, the
-        bipolar κ_bip = L_bip σT that κ_e leaves out (#312). L_bip itself stays in the core."""
+        bipolar κ_bip = L_bip σT that κ_e leaves out. L_bip itself stays in the core."""
         if request.kind in DERIVED_KINDS:
             return derived_curves.calculate(self, request)  # type: ignore[arg-type]
         result = self._calculate_with_bipolar(request)
@@ -616,13 +599,9 @@ class _BandModel:
     def _thermal_conductivity(
         self, request: CurveRequest, fit_mode: FitMode, scattering: str | None
     ) -> CurveResult:
-        """κ_e = LσT in W/(m K), with L from the same moments as the Lorenz curve.
-
-        One source for L keeps κ_e/(σT) equal to the Lorenz curve by construction. L does not
-        depend on the conductivity amplitude, so it is formed at unit amplitude; σ carries the
-        amplitude, and a zero amplitude gives κ_e = 0. Ionized impurities form κ_e the same way
-        in `transport.ionized_transport`.
-        """
+        """κ_e = LσT in W/(m K), with L from the same moments as the Lorenz curve, so κ_e/(σT)
+        equals the Lorenz curve by construction. L is formed at unit amplitude; a zero amplitude
+        gives κ_e = 0."""
         unit = dict(request.parameters) | {_amplitude_name(scattering): 1.0}
         lorenz = self._lorenz_number(
             dataclasses.replace(request, kind="lorenz_number", parameters=unit),
@@ -654,10 +633,9 @@ class _BandModel:
     ) -> CurveResult:
         """Calculate absolute L in W Ω/K² from transport moments.
 
-        DPB gives the conductivity-weighted band moments w₁L₁ + w₂L₂, and the bipolar part
-        w₁w₂(S₁ − S₂)² as a separate curve that L leaves out. The shared conductivity
-        amplitude cancels; an explicit zero keeps the historical undefined effective L,
-        while each band's L remains defined.
+        DPB gives w₁L₁ + w₂L₂ and the bipolar part w₁w₂(S₁ − S₂)² as a separate curve. An explicit
+        zero amplitude keeps the historical undefined effective L, while each band's L remains
+        defined.
         """
         temperature_k = np.linspace(
             request.min_temperature_k, request.max_temperature_k, request.points
@@ -731,7 +709,6 @@ class _BandModel:
         return CurveResult(temperature_k, curves, issues)
 
     def band_diagram(self, request: BandDiagramRequest) -> BandDiagramResult:
-        """Return the local parabolic bands and constant Fermi energy."""
         if request.explicit_bands is not None:
             from seeband_core.explicit_transport import explicit_diagram
 
@@ -866,7 +843,6 @@ class DpbModel(_BandModel):
     def _diagram_bands(
         self, request: BandDiagramRequest, fit_mode: FitMode
     ) -> list[tuple[str, float, float]]:
-        """Convert the Hall density-of-states mass to a signed single-valley mass."""
         mass_1 = -1.0
         if "hall" in fit_mode.quantities:
             mass_1 = -abs(_value(request.parameters, "m1")) / request.band_1_degeneracy ** (2 / 3)

@@ -20,12 +20,11 @@ import {
   type SessionData,
 } from "@session/store";
 
-/** The rows as a file would hold them, since interpolating sends a file's text to the API again. */
+/** As a file would hold them, since interpolating sends a file's text to the API again. */
 export function demoText({ temperature_k: rows, values }: Measurement): string {
   return rows.map((row, index) => `${row} ${values[index]}`).join("\n");
 }
 
-/** What the demo puts in each slot, labelled as demo data. */
 export function demoEntries(demo: DemoResponse): [Quantity, SessionData][] {
   return QUANTITIES.flatMap((quantity) => {
     const measurement = demo.measurements[quantity];
@@ -45,7 +44,7 @@ export function demoEntries(demo: DemoResponse): [Quantity, SessionData][] {
   });
 }
 
-/** Opens the fit the demo was made for. Files of the user's are never replaced, or mixed with it. */
+/** Files of the user's are never replaced, or mixed with the demo. */
 export async function applyDemo(
   demo: DemoResponse,
   models: readonly ModelDescription[],
@@ -156,9 +155,8 @@ export async function applyDemo(
 }
 
 /**
- * Loads the demo when the address asks for it, as the link from Overview does. The address then
- * drops that, so that coming back cannot replace what the user did since. After a failure it stays,
- * so that a reload tries again.
+ * The address then drops the request, so coming back cannot replace the user's work; a failure
+ * keeps it for a retry.
  */
 export function useDemoData() {
   const [params, setParams] = useSearchParams();
@@ -201,7 +199,6 @@ export function useDemoData() {
     return undefined;
   }, [wanted, selected, demo, descriptions, setParams]);
 
-  // With no descriptions it cannot open a fit, however the demo's own request went.
   const failed = wanted && (demoFailed || modelsFailed || initializationFailed);
   return { wanted, loading: wanted && !failed, failed };
 }

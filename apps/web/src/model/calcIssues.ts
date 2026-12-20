@@ -23,7 +23,6 @@ export function issueTemperatures(temperatures: readonly number[]): string {
       );
 }
 
-/** Availability belongs to this response, separately for curves and measurement RMSE. */
 export function rmseIssueText(
   result: CalcResponse | null | undefined,
   quantity: string,

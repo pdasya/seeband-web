@@ -47,15 +47,12 @@ function errorText(error: unknown): string {
 }
 
 export interface FeedbackPanelProps {
-  /** The page the report is about, as its path. */
   page: string;
   /** What the app's state says about the problem, read when the report is sent. */
   state: () => object;
-  /** Where the panel draws, for a page that holds it in a shadow root. The body by default. */
   container?: HTMLElement | null;
 }
 
-/** The header's feedback button and the panel it opens from the right. */
 export function FeedbackPanel({ page, state, container }: FeedbackPanelProps) {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -71,7 +68,6 @@ export function FeedbackPanel({ page, state, container }: FeedbackPanelProps) {
   });
 
   const [fileProblem, setFileProblem] = useState<string | null>(null);
-  // Set by a try to send, after which each missing field says so.
   const [attempted, setAttempted] = useState(false);
 
   const version = __APP_VERSION__;

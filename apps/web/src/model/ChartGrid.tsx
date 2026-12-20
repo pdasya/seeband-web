@@ -43,7 +43,6 @@ const { chart: text } = STRINGS;
 
 const NOTHING: LiveCalc = { result: null, busy: false, error: null };
 
-/** What a chart says of its faded curve beyond the fit range, for a screen reader and hover. */
 export function beyondFitRange(
   fitRange: ChartFitRange | null,
 ): { label: string; description: string } | undefined {
@@ -58,7 +57,6 @@ export function beyondFitRange(
       };
 }
 
-/** What a chart says of a failed curve, in our own words. */
 export function failureText(error: ApiError): string {
   switch (error.code) {
     case "validation_error":
@@ -87,10 +85,7 @@ export function failureText(error: ApiError): string {
 /** The highest temperature the doping sweep takes, as the server limits it. */
 const SWEEP_MAX_K = 5000;
 
-/**
- * The temperature of the Pisarenko and Jonker charts, taken when the field is left. Keyed by the
- * temperature, so that a new one from elsewhere starts a new draft.
- */
+/** Keyed by the temperature, so that a new one from elsewhere starts a new draft. */
 export function SweepTemperatureField({
   temperatureK,
 }: {
@@ -144,7 +139,6 @@ export function SweepTemperatureField({
   );
 }
 
-/** One chart of the grid, with its own choice of what it shows. */
 function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
   const { measured, diagram } = live;
   const labelId = useId();
@@ -363,7 +357,6 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
               {busy ? text.updating : ""}
             </span>
           )}
-          {/* At the right end, as on Results, with nothing else left on the right. */}
           {sweepTab && (
             <SweepTemperatureField
               key={sweepTemperatureK}
@@ -417,7 +410,6 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
   );
 }
 
-/** Four charts, each with its own choice, as the design draws them. */
 export function ChartGrid({ live }: { live: LiveCurves }) {
   const panels = useSessionStore((state) => state.chartPanels);
   return (

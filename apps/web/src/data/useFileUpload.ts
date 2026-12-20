@@ -34,25 +34,20 @@ import {
 } from "@session/store";
 import { STRINGS } from "@strings";
 
-/** A file with no header, which waits for the user to say what its columns hold. */
 export interface ColumnChoice {
   name: string;
   /** Kept to send again with the user's mapping, as the API keeps nothing. */
   text: string;
   columns: number;
   rows: number;
-  /** The first row exactly as the file writes it. */
   firstRow: readonly string[];
   roles: readonly (Role | null)[];
   /** The unit chosen for each column, or null for SI. */
   units: readonly (Unit | null)[];
-  /** Another quantity the file's name names, if any. */
   named: LoadedQuantity | null;
   /** Values below 0 for ρ, or 0 and below for σ, which the slot's quantity cannot have. */
   belowZero: "resistivity" | "conductivity" | null;
-  /** A header that does not fit the columns, so the parser named none. */
   mismatch: boolean;
-  /** What stays true of the file whatever its columns hold. */
   fileWarnings: readonly string[];
   problems: readonly string[];
   applying: boolean;
@@ -62,9 +57,7 @@ export type UploadState =
   | {
       status: "idle";
       warnings: readonly string[];
-      /** The loaded file is read again in another unit. */
       rereading?: boolean;
-      /** Why it could not be, while its data stay as they were. */
       failures?: readonly string[];
     }
   | { status: "loading"; name: string }
@@ -77,19 +70,14 @@ type ChoiceState = Extract<UploadState, { status: "choose" }>;
 
 type Issue = Parameters<typeof issueMessage>[0];
 
-/** Warnings shown under a file. A doubt about its unit shows on its own, as an alert. */
 function listedWarnings(warnings: readonly Issue[]): string[] {
   return warnings.filter(({ code }) => !isUnitDoubt(code)).map(issueMessage);
 }
 
 /**
- * Loads a file into one quantity of the session. A new file replaces the last one, and stops a
- * read still under way, so the last chosen is the one that counts. A file that fails clears the
- * old data, as a fit from them would look like a fit from the new file.
- *
- * A file with no header waits for the user to choose what its columns hold, as values alone cannot
- * tell ρ from S. A choice of another quantity puts the file in that quantity's slot. `expected` is
- * what the slot reads a file with no header as: σ in place of ρ, which the server turns into 1/σ.
+ * The last chosen file counts, and a failed one clears the old data, which would pass for the new
+ * file's. Values alone cannot tell ρ from S, so a headerless file waits for the user; `expected`
+ * reads it as σ in place of ρ, which the server turns into 1/σ.
  */
 export function useFileUpload(
   quantity: Quantity,
@@ -222,7 +210,6 @@ export function useFileUpload(
     [endRead, expected, quantity, removeData, setData, startRead],
   );
 
-  /** Reads the file again with the user's choice, into the slot of the quantity chosen. */
   const applyChoice = useCallback(
     async (choice: ChoiceState) => {
       const target = chosenQuantity(choice.roles);
@@ -230,7 +217,6 @@ export function useFileUpload(
         return;
       }
       const { data: text } = STRINGS;
-      // The slot's name, which a σ file takes as ρ = 1/σ.
       const title = text.quantities[target].title;
       const session = useSessionStore.getState();
       // Another slot with a file of its own on the way would write over this one later.
@@ -306,7 +292,6 @@ export function useFileUpload(
     [endRead, quantity, setData],
   );
 
-  /** Sets a new choice, and reads the file at once if it has T and one quantity. */
   const choose = useCallback(
     (change: (choice: ChoiceState) => ChoiceState): boolean => {
       if (state.status !== "choose" || state.applying) {
@@ -323,11 +308,7 @@ export function useFileUpload(
     [applyChoice, state],
   );
 
-  /**
-   * What one column holds, or nothing. A choice of T and one quantity reads the file at once, as
-   * for a single table: choosing is the user's confirmation, so nothing is chosen for them.
-   * Returns whether the file is read.
-   */
+  /** Choosing is the user's confirmation, so nothing is chosen for them. */
   const chooseRole = useCallback(
     (column: number, role: Role | null) =>
       choose((choice) => ({
@@ -335,7 +316,6 @@ export function useFileUpload(
         roles: choice.roles.map((old, index) =>
           index === column ? role : old,
         ),
-        // A unit belongs to the role it was chosen for.
         units: choice.units.map((old, index) =>
           index === column ? null : old,
         ),
@@ -343,10 +323,6 @@ export function useFileUpload(
     [choose],
   );
 
-  /**
-   * The unit one column of a file with no header is written in. With T and one quantity chosen, it
-   * reads the file again, as after a problem the unit may be what mends it.
-   */
   const chooseColumnUnit = useCallback(
     (column: number, unit: Unit) =>
       choose((choice) => ({
@@ -358,13 +334,8 @@ export function useFileUpload(
     [choose],
   );
 
-  /** Reads the same choice again, once what was wrong with it, such as a full slot, is mended. */
   const retryChoice = useCallback(() => choose((choice) => choice), [choose]);
 
-  /**
-   * Reads the loaded file again with its values in another unit. A failure keeps the data as they
-   * were, in the unit the card still shows.
-   */
   const changeUnit = useCallback(
     async (role: Role, unit: Unit) => {
       const entry = useSessionStore.getState().data[quantity];
@@ -428,7 +399,6 @@ export function useFileUpload(
           failed([failureMessage(error)]);
         }
       } finally {
-        // A newer file or a removal has taken over the count of an aborted read.
         if (!signal.aborted) {
           endRead();
         }
@@ -444,7 +414,6 @@ export function useFileUpload(
     endRead();
   }, [endRead, quantity, removeData]);
 
-  /** For a problem found before there is a file to read, such as several dropped at once. */
   const fail = useCallback(
     (error: string) => {
       current.current?.abort();

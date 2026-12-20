@@ -36,23 +36,18 @@ import type { LimitedRange } from "@model/interpolatedRanges";
 
 const { export: text, fit: fitText } = STRINGS;
 
-/** A column of a file: its heading, with the unit, and its values. */
 export interface ExportColumn {
   legend: string;
   values: readonly (number | null)[];
 }
 
-/**
- * Numbers as a program reads them back: a decimal point, full precision, and nothing for a value
- * that is not finite. The screen's decimal comma is for people.
- */
+/** A decimal point and full precision for programs; nothing for a non-finite value. */
 export function numberText(value: number | null): string {
   return value === null || !Number.isFinite(value) ? "" : String(value);
 }
 
 /**
- * Columns side by side, as the desktop's `save_data` writes them: a tab between columns, a line
- * of headings, and an empty field where a column is shorter than the longest.
+ * As the desktop's `save_data`: tab-separated, a heading line, empty fields past a short column.
  */
 export function table(columns: readonly ExportColumn[]): string {
   const rows = Math.max(0, ...columns.map(({ values }) => values.length));
@@ -69,7 +64,6 @@ export function table(columns: readonly ExportColumn[]): string {
   return `${lines.join("\n")}\n`;
 }
 
-/** Lines that a reader, and the app's own parser, take as comments. */
 export function commented(lines: readonly string[]): string {
   return lines.map((line) => `# ${line}\n`).join("");
 }
@@ -79,25 +73,19 @@ export interface ExportContext {
   apiVersion: string | null;
   serverCoreVersion?: string | null;
   curveCoreVersions?: readonly (string | undefined)[];
-  /** When the file was made, as ISO 8601. */
   date: string;
   modelId: string;
   modeLabel: string;
   selection: Selection;
-  /** Whether the mode has band degeneracies, which only a model with two bands has. */
   degeneracy: boolean;
   fit: FitState;
   demo: boolean;
   issues: readonly ResultIssue[];
-  /** Quantities whose data narrowed their interpolation, and the range a fit used. */
   limitedRanges?: readonly LimitedRange[];
   /** Whether ρ is 1/σ of a σ file, as its points and RMSE are then not what was loaded. */
   fromConductivity?: boolean;
-  /** What the run used, so that it can be made again: see `runLines`. */
   run?: readonly string[];
-  /** The RMSE of the curve in the file, which a short header keeps from `run`. */
   rmse?: readonly string[];
-  /** Whether interpolated values were in use, which a short header keeps from `run`. */
   interpolation?: readonly string[];
 }
 
@@ -143,10 +131,7 @@ export function coreVersionLines(
   ];
 }
 
-/**
- * What qualifies a fit's values, which every file keeps: the bands a nested grid kept or dropped,
- * the parameters found from S alone, how the fit ended and that physical adequacy is not assessed.
- */
+/** Every file keeps these, including that physical adequacy is not assessed. */
 function fitQualifiers(context: ExportContext): string[] {
   return [
     ...(context.fit.status === "done" &&
@@ -202,7 +187,6 @@ function fitQualifiers(context: ExportContext): string[] {
   ];
 }
 
-/** What a file is of: the app, the model and fit, and what is known to be wrong with it. */
 export function exportHeader(context: ExportContext): string[] {
   const { selection } = context;
   return [
@@ -270,7 +254,6 @@ export function exportHeader(context: ExportContext): string[] {
         ]
       : []),
     fitLine(context.fit),
-    // The method of a fit that ran, which the app always asks for.
     ...(context.fit.status === "idle"
       ? []
       : [
@@ -291,11 +274,6 @@ export function exportHeader(context: ExportContext): string[] {
   ];
 }
 
-/**
- * The short header of a file by default: what it is of, how the fit ended, how well it matches the
- * data, and every known issue. Versions of the core, the inputs, bounds and diagnostics are in the
- * full one (`exportHeader`).
- */
 export function exportShortHeader(context: ExportContext): string[] {
   const { selection } = context;
   return [
@@ -337,7 +315,6 @@ export function exportShortHeader(context: ExportContext): string[] {
   ];
 }
 
-/** The label of a fit mode in a file, from the symbols of its quantities. */
 export function modeLabel(mode: FitModeDescription): string {
   return mode.quantities
     .map((quantity: Quantity) => STRINGS.data.quantities[quantity].symbol)
@@ -357,25 +334,17 @@ function pair(
       ];
 }
 
-/**
- * Whether the interpolated values are those a fit uses now: not while new ones for another range
- * are on their way, as the session treats them then.
- */
+/** Not while values for another range are on their way, as the session treats them then. */
 function inUse(interpolation: SessionState["interpolation"]): boolean {
   return interpolation.enabled && !interpolation.loading;
 }
 
-/**
- * The data and curves of each quantity of the mode, as the desktop's data file has them: measured
- * points, then the interpolated values a fit used, the curve before the fit, and the fitted one.
- */
 export function dataFile(
   header: readonly string[],
   mode: FitModeDescription,
   session: Pick<SessionState, "data" | "interpolation">,
   preFit: CalcResponse | null,
   fitted: CalcResponse | null,
-  /** With the full summary, the model's other curves over T: see `derivedColumns`. */
   extra: readonly ExportColumn[] = [],
 ): string {
   const columns = mode.quantities.flatMap((quantity) => {
@@ -421,16 +390,11 @@ export function dataFile(
   return commented(header) + table([...columns, ...extra]);
 }
 
-/** A model curve of the values in use: the fitted one, or with no fit that of the screen's values. */
 export interface CurveInUse {
   result: CalcResponse | null;
   fitted: boolean;
 }
 
-/**
- * The file by default: the parameters as comments, then for each quantity its measured points and
- * the curve of the values in use, side by side.
- */
 export function shortDataFile(
   header: readonly string[],
   mode: FitModeDescription,
@@ -463,7 +427,6 @@ export function shortDataFile(
   return headerWithParameters(header, mode, parameters) + table(columns);
 }
 
-/** The same as a CSV, a row for each point, with the parameters as comments above. */
 export function shortCsvFile(
   header: readonly string[],
   mode: FitModeDescription,
@@ -507,7 +470,6 @@ export function shortCsvFile(
   );
 }
 
-/** A column of a curve, named for people, with an energy in the unit the screen shows. */
 function namedColumn(
   name: string,
   values: readonly (number | null)[],
@@ -527,15 +489,10 @@ function namedColumn(
       };
 }
 
-/**
- * The model's other curves over T, each graph with its own temperatures, and the points made from
- * the measurements alone (σ, power factor, mobilities), for the full summary.
- */
 export function derivedColumns(
   graphs: readonly { kind: string; result: CalcResponse }[],
   measuredPoints: CalcResponse["measured_points"],
   energy: EnergyDisplay,
-  /** Whether the points were made from interpolated values, as the curves were sent them. */
   interpolated = false,
 ): ExportColumn[] {
   return [
@@ -558,7 +515,6 @@ export function derivedColumns(
   ];
 }
 
-// The unit an API curve name ends in, longest first, as the CSV's unit column gives it.
 const NAME_UNITS: readonly (readonly [string, string])[] = [
   ["_w_ohm_per_k2", "W*Ohm/K^2"],
   ["_w_per_m_k2", "W/(m*K^2)"],
@@ -576,7 +532,6 @@ function unitOfName(name: string): string {
   return NAME_UNITS.find(([suffix]) => name.endsWith(suffix))?.[1] ?? "";
 }
 
-/** The same curves as CSV rows, each named as the API names it, with its unit. */
 export function derivedRows(
   graphs: readonly { kind: string; result: CalcResponse }[],
   measuredPoints: CalcResponse["measured_points"],
@@ -619,7 +574,6 @@ interface ParameterRecord {
   status: string;
 }
 
-/** The values in use, as the user sees them, with how each was found. */
 function parameterRecords(
   mode: FitModeDescription,
   scattering: string | null,
@@ -731,7 +685,6 @@ function hasDegeneracy(mode: FitModeDescription): boolean {
   return mode.degeneracy !== null && mode.degeneracy !== undefined;
 }
 
-/** The table of the values in use, a line each, with its line of headings. */
 function parameterTable(
   mode: FitModeDescription,
   selection: DegeneracySelection,
@@ -774,7 +727,6 @@ function parameterTable(
   ];
 }
 
-/** The values in use as text, a line each, as the desktop's parameter file has them. */
 export function parametersFile(
   header: readonly string[],
   mode: FitModeDescription,
@@ -790,7 +742,6 @@ export function parametersFile(
   );
 }
 
-/** The values in use, for the short data files, where they go as comments above the data. */
 export interface ParametersOfFile {
   selection: DegeneracySelection;
   saved: Readonly<Record<string, number>> | undefined;
@@ -798,7 +749,6 @@ export interface ParametersOfFile {
   held: readonly string[];
 }
 
-/** The header, then the values in use as comments, so that a program still reads the table. */
 function headerWithParameters(
   header: readonly string[],
   mode: FitModeDescription,
@@ -813,17 +763,14 @@ function headerWithParameters(
   ]);
 }
 
-/** What every status of a fit leaves open, written with the values it qualifies. */
 function uncertaintyNotes(fit: FitState): string[] {
   return hasFittedValues(fit) ? [text.uncertaintyNote] : [];
 }
 
-/** A field of a CSV, quoted when it holds a comma, a quote or a line break, as RFC 4180 asks. */
 export function csvField(value: string): string {
   return /[",\n\r]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
 }
 
-/** The values in use as a CSV, a row each, with N1 and N2 as rows of their own. */
 export function parametersCsv(
   header: readonly string[],
   mode: FitModeDescription,
@@ -887,7 +834,6 @@ export function parametersCsv(
   );
 }
 
-/** The curves of one additional graph, on one temperature grid, with the API's own names. */
 export function graphFile(
   header: readonly string[],
   temperatureK: readonly number[],
@@ -898,7 +844,6 @@ export function graphFile(
     commented(header) +
     table([
       { legend: text.columns.temperature, values: temperatureK },
-      // An energy is in the unit the screen shows, as the parameters are.
       ...curves.map(({ name, values }) => namedColumn(name, values, energy)),
     ])
   );
@@ -906,7 +851,6 @@ export function graphFile(
 
 type CurveKindOfFile = "experimental" | "interpolated" | "pre_fit" | "fit";
 
-/** Every series of the mode's quantities, as one list, for the files that are not side by side. */
 function series(
   mode: FitModeDescription,
   session: Pick<SessionState, "data" | "interpolation">,
@@ -941,14 +885,12 @@ function series(
   });
 }
 
-/** One table of every point, a row each, for a program such as pandas or R. */
 export function csvFile(
   header: readonly string[],
   mode: FitModeDescription,
   session: Pick<SessionState, "data" | "interpolation">,
   preFit: CalcResponse | null,
   fitted: CalcResponse | null,
-  /** With the full summary, the model's other curves: see `derivedRows`. */
   extra: readonly string[] = [],
 ): string {
   const units: Record<Quantity, string> = text.quantityUnits;
@@ -969,7 +911,6 @@ export function csvFile(
   );
 }
 
-/** A temperature column and others on its grid, with names the app's parser reads back. */
 function readableTable(
   temperatureK: readonly number[],
   columns: readonly {
@@ -986,10 +927,6 @@ function readableTable(
   ]);
 }
 
-/**
- * The files of a ZIP: each a plain table. The measured data and the curves have the app's own
- * column names, so a file of them loads again.
- */
 export function zipEntries(
   header: readonly string[],
   mode: FitModeDescription,
@@ -999,11 +936,7 @@ export function zipEntries(
   parameters: string,
   graphs: readonly { kind: string; result: CalcResponse }[],
   energy: EnergyDisplay,
-  /** Kinds the mode offers that have no curve here, so that metadata says why a file is missing. */
   missing: readonly string[] = [],
-  /**
-   * Charts saved as drawn, against their own x axis, by chart, and those with nothing to draw.
-   */
   drawn: {
     files: Readonly<Record<string, string>>;
     absent: readonly { tab: string; failed: boolean }[];
@@ -1066,7 +999,6 @@ export function zipEntries(
   return entries;
 }
 
-/** Export provenance without repeating the original measurement files in every curve header. */
 function legacyProvenance(source: string): string {
   try {
     const saved = JSON.parse(source) as {

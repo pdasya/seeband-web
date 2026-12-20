@@ -89,13 +89,11 @@ function Issues({ issues }: { issues: readonly ResultIssue[] }) {
   ));
 }
 
-/** A scattering mechanism by name, as the Model block shows it. */
 function scatteringName(id: string): string {
   const known: Record<string, string> = STRINGS.model.scatteringNames;
   return known[id] ?? id;
 }
 
-/** What the current values give, and what is known about them. */
 export function ResultPanel({ live }: { live: LiveCurves }) {
   const { result, error } = live.measured;
   const { data: models } = useModels();

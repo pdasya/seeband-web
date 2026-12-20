@@ -55,10 +55,6 @@ function storeOpen(open: boolean) {
   }
 }
 
-/**
- * The data, which fold into one line on Hide once separate files give the fit mode all it needs,
- * and open again when it lacks some. A page opened with complete data starts folded.
- */
 export function DataBar() {
   const { data: models } = useModels();
   const data = useSessionStore((state) => state.data);
@@ -69,9 +65,8 @@ export function DataBar() {
     models?.models.find(({ id }) => id === selection.model),
     selection.fitMode,
   );
-  // A table stays open, as its mapping is what a user checks after loading it. So do data with
-  // a doubt about their unit, as a fit from them would be wrong by a factor. T ranges that look like
-  // °C beside K are only a hint, as two runs can cover such ranges, so they show but do not hold it.
+  // Tables and unconfirmed units hold it open, as a user must check them; °C-like T ranges are only
+  // a hint.
   const complete =
     dataMode === "separate" &&
     mode !== undefined &&
@@ -79,7 +74,6 @@ export function DataBar() {
     mode.quantities.every((quantity) => data[quantity] !== undefined) &&
     !QUANTITIES.some((quantity) => hasOpenUnitDoubt(data[quantity]));
 
-  // As the user left it last, in this browser; with no choice yet, open unless the data are in.
   const [open, setOpen] = useState(() => storedOpen() ?? !complete);
   const choose = (next: boolean) => {
     setOpen(next);
@@ -125,7 +119,6 @@ export function DataBar() {
     </Button>
   );
 
-  // A unit in doubt: the server's, which a user confirms, or a first row that looks like another unit.
   const doubted = (quantity: (typeof QUANTITIES)[number]) =>
     hasOpenUnitDoubt(data[quantity]) ||
     slotCheck(quantity, data[quantity])?.unusual === true;
@@ -133,7 +126,6 @@ export function DataBar() {
   const anyLoaded = QUANTITIES.some((quantity) => data[quantity] !== undefined);
   const sample = sampleName(data);
   return (
-    // One opener of sessions for the block, open or folded, so its dialog and notes are one.
     <SessionOpen>
       {(openSession, sessionDetails) => (
         <>

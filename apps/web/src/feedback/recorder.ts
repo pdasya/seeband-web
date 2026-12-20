@@ -1,9 +1,4 @@
-/**
- * Keeps the app's last API calls and console errors in memory, for a feedback report.
- *
- * Nothing leaves the page from here. The feedback panel attaches them, with request and response
- * bodies, to every report.
- */
+/** In memory only; nothing leaves the page from here except as the user sends a report. */
 
 export interface NetworkEntry {
   startedAt: string;
@@ -16,7 +11,6 @@ export interface NetworkEntry {
   requestType: string | null;
   responseBody: string | null;
   responseType: string | null;
-  /** Why there is no response, such as a network failure or a stop. */
   error: string | null;
 }
 
@@ -27,7 +21,7 @@ export interface ConsoleEntry {
 }
 
 export const MAX_NETWORK_ENTRIES = 30;
-export const MAX_CONSOLE_ENTRIES = 100;
+const MAX_CONSOLE_ENTRIES = 100;
 /** Per body, so that a report with bodies stays under the server's 4 MB per file. */
 export const MAX_BODY_CHARACTERS = 50_000;
 const MAX_MESSAGE_CHARACTERS = 4_000;
@@ -63,10 +57,7 @@ function describe(value: unknown): string {
 const MAX_READ_BYTES = 1_000_000;
 const TEXT_TYPE = /json|text|xml|csv/i;
 
-/**
- * At most `limit` characters of a body, read until then and no further, so that a large answer
- * is not held whole a second time.
- */
+/** Reads no further than `limit`, so a large answer is not held whole a second time. */
 async function readLimited(response: Response, limit: number): Promise<string> {
   const reader = response.body?.getReader();
   if (reader === undefined) {
@@ -88,7 +79,6 @@ async function readLimited(response: Response, limit: number): Promise<string> {
   }
 }
 
-// Marks a window whose fetch and console are already recorded.
 const INSTALLED = Symbol.for("seeband.feedbackRecorder");
 
 export class FeedbackRecorder {
@@ -121,7 +111,6 @@ export class FeedbackRecorder {
     );
   }
 
-  /** Wraps `fetch` so that calls to `/api` are recorded. Returns the wrapped function. */
   wrapFetch(original: typeof fetch, origin: string): typeof fetch {
     return async (input, init) => {
       const isRequest = typeof input === "object" && "method" in input;
@@ -185,7 +174,6 @@ export class FeedbackRecorder {
     };
   }
 
-  /** Records `fetch`, console errors and warnings, and uncaught errors of a window. */
   install(target: Window & typeof globalThis): void {
     const marked = target as unknown as Record<symbol, boolean | undefined>;
     if (marked[INSTALLED] === true) {

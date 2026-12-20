@@ -1,8 +1,4 @@
-/**
- * Every text the app shows, in one place until U3 brings i18n.
- *
- * Add new text here rather than in a component, so that U3 can move it all at once.
- */
+/** Every text the app shows. Add new text here rather than in a component. */
 export const STRINGS = {
   explicitDpb: {
     unoccupiedBands:
@@ -68,7 +64,6 @@ export const STRINGS = {
     rmseUnavailable: (quantity: string, temperatures: string) =>
       `RMSE, ${quantity}: unavailable at ${temperatures}. The model curve has its own availability.`,
   },
-  // The link that the header's logo and name make, for a screen reader.
   appHomeLabel: "SeeBand, overview",
   appStage: "web · prototype",
   skipToContent: "Skip to content",
@@ -131,7 +126,6 @@ export const STRINGS = {
     fixed: "not fitted",
     held: "held",
     hold: (symbol: string) => `Hold ${symbol} at its value in a fit`,
-    // The three states of a row's fit lock (TDD §15.4), in the glossary's words.
     eligibleToFit:
       "Eligible to fit: a fit may move it. Lock it to keep its value.",
     heldByYou: "Held: a fit keeps this value. Unlock it to let a fit move it.",
@@ -139,7 +133,6 @@ export const STRINGS = {
     setByModeHint:
       "Set manually in this mode: this fit mode does not fit it and uses the value you set. Where it still enters the model, the result depends on that value. A mode with more data may fit it.",
     about: (symbol: string) => `About ${symbol}`,
-    // How a parameter is written. Any other shows its name, so a new one needs no change here.
     symbols: {
       band_mass: "m",
       mass_ratio: "m₂/m₁",
@@ -149,7 +142,7 @@ export const STRINGS = {
       fermi_energy: "E_F",
       kane_gap_ev: "E_K",
       m1: "m₁",
-      // Three bands (#282): edges, masses and weights relative to band 1.
+      // Three bands: edges, masses and weights relative to band 1.
       "b2.edge_offset_k": "E₂ − E₁",
       "b3.edge_offset_k": "E₃ − E₁",
       "b1.mass_me": "m₁",
@@ -164,14 +157,10 @@ export const STRINGS = {
       gb_ratio: "G_GB",
       gb_barrier_k: "E_b",
     },
-    // A longer name for the control, where the symbol alone hides what the value is.
     labels: {
       band_mass: "m*/mₑ",
     } as Record<string, string>,
-    // Short hover texts: name; also known as …; unit. The formulas stay on the Conventions page,
-    // and the description's meaning stays in Results and exports. The most specific text wins:
-    // by model, then by bulk scattering law, then by name. A parameter with none of them shows
-    // its meaning and unit.
+    // Short hover texts: name; also known as …; unit. The formulas stay on the Conventions page.
     hints: {
       byModel: {
         spb: {
@@ -328,7 +317,6 @@ export const STRINGS = {
       kpbKaneSecond: "SPB + SKB",
       tpb: "TPB",
     },
-    // What each abbreviation stands for, on the Model badge's tooltip.
     modelNames: {
       spb: "Single parabolic band",
       skb: "Single Kane band",
@@ -345,7 +333,6 @@ export const STRINGS = {
     kaneUnavailable: "Kane: not for archived DPB",
     kaneThreeBands: "Kane: one or two bands only; three bands are parabolic",
     addBand: "Add band",
-    // The band cards of the Model block.
     bandCard: {
       remove: (band: number) => `Remove band ${String(band)}`,
       lastBand: "At least one band is required",
@@ -487,7 +474,6 @@ export const STRINGS = {
         "This fit range cannot be interpolated. It must start above 0 K, and span 20 to 200000 K.",
       flags: {
         failed: "could not be interpolated, so a fit cannot use it.",
-        // Why the server refused, by its reason code.
         failedBecause: {
           no_overlap:
             "its measured range does not overlap the fit range, so a fit cannot use it.",
@@ -541,13 +527,11 @@ export const STRINGS = {
       // Read by a screen reader only, before the file name of the sample.
       sample: "Sample: ",
     },
-    // The Data block's slots and footer.
     removeFileOf: (title: string) => `Remove ${title} file`,
     temperatureUnitOf: (title: string) => `Temperature unit, ${title}`,
     quantityUnitOf: (title: string) => `${title} unit`,
     slotSummary: (points: number, low: string, high: string) =>
       `${String(points)} points · ${low}–${high} K`,
-    // The first row in familiar units, to check the units chosen for it.
     firstRowCheck: (values: string) => `Row 1: ${values}`,
     unusualUnit: " — unusual, check unit",
     unitsHint: "Units from the file header; otherwise K, V/K, Ω·m (S/m), m³/C",
@@ -636,7 +620,6 @@ export const STRINGS = {
     undoFlipLabel: "Undo sign flip of R_H",
     unitConfirmed:
       "You confirmed these values despite the unit check, so a fit uses them as they are.",
-    /** The name of a unit select whose unit is SI only because nothing named one. */
     unitAssumedOf: (name: string, unit: string) =>
       `Unit of ${name}: ${unit}, assumed`,
     unitAssumedNamed: (name: string, unit: string) =>
@@ -731,7 +714,6 @@ export const STRINGS = {
     saveImageFailed: "The chart could not be saved as an image.",
     temperatureAxis: "T, K",
     failed: "The chart could not be shown. Try reloading the page.",
-    // The model curve beyond the fit range, which was not fitted there (#353).
     beyondFitRange: {
       label: "outside the fit range, not fitted",
       description: (minK: string, maxK: string) =>
@@ -906,7 +888,6 @@ export const STRINGS = {
     band1: "band 1",
     band2: "band 2",
     band3: "band 3",
-    // A band of three, named by its type, as "band 2 (CB)".
     compositionBand: (band: number, kind: string) => `band ${band} (${kind})`,
     // The weighted share wᵢSᵢ of band i of three in S, as "band 2 (CB) contribution".
     compositionContribution: (band: number, kind: string) =>
@@ -914,7 +895,6 @@ export const STRINGS = {
     // The edge of band i of three on μ: a valence band's top, a conduction band's bottom.
     compositionEdge: (band: number, kind: string, valence: boolean) =>
       `band ${band} ${valence ? "top" : "bottom"} (${kind})`,
-    // Power factor, mobilities, Pisarenko and Jonker (#7, #11 of the backlog).
     powerFactorDescription:
       "Chart of the power factor S²σ against temperature, of the model and of S²/ρ of the data",
     powerFactorPoints: "S²/ρ of the data",
@@ -1030,7 +1010,6 @@ export const STRINGS = {
         evaluation_budget: "Evaluation budget reached",
         numerical_failure: "Numerical failure",
       },
-      // The shared engine names the start its best solution came from.
       engineTermination: (start: string) => `Converged, best solution ${start}`,
       otherTermination: "Other numerical stop",
       consistent: "Stages consistent at the returned parameters",
@@ -1229,7 +1208,6 @@ export const STRINGS = {
     stop: "Stop",
     queued: "waiting in the queue",
     atIteration: (iteration: number) => `iteration ${String(iteration)}`,
-    // A nested fit's event: a grid point, a refinement, or the one-band fit.
     gridPoint: (point: string) => `grid ${point}`,
     gridRefining: "refining",
     gridOneBand: "one band",
@@ -1266,7 +1244,6 @@ export const STRINGS = {
       },
     },
     resultFailed: "The fit could not finish. Change the values, and try again.",
-    // The API's fixed text for a fit that ends without a result.
     resultFailures: {
       "The start values do not fit the bounds.":
         "The start values do not fit the bounds.",
@@ -1312,7 +1289,7 @@ export const STRINGS = {
     },
     rmse: "RMSE",
     degeneracySymbol: "N₁, N₂",
-    // The DOS mass of all N₁ valleys of band 1, which the server derives from m₁ (TDD §15.5).
+    // The DOS mass of all N₁ valleys of band 1, which the server derives from m₁.
     dosMassSymbol: "m_DOS",
     dosMassMeaning: (valleys: string | null) =>
       `DOS mass of all ${valleys ?? "N₁"} equivalent valleys of band 1, N₁^(2/3)|m₁|, derived from m₁`,
@@ -1479,7 +1456,6 @@ export const STRINGS = {
       resistivity: "electrical resistivity [Ohm*m]",
       hall: "Hall coefficient [m^3/C]",
     },
-    // Each column of an additional graph. Any other keeps the API's name, which states its unit.
     curves: {
       electrical_conductivity_s_per_m: "Electrical conductivity [S/m]",
       thermal_conductivity_w_per_m_k:
@@ -1545,7 +1521,6 @@ export const STRINGS = {
     },
     uncertaintyNote:
       "The uncertainty of the values is not assessed. Estimated means only that the fit gave no sign of a problem with a value, not that the data determine it.",
-    // What a run used, so that it can be made again.
     run: {
       demo: "demo data",
       file: (name: string) => `file "${name}"`,
@@ -1611,7 +1586,6 @@ export const STRINGS = {
             ? ", unit in doubt"
             : ", unit in doubt, confirmed"),
     },
-    // A unit as a file writes it, plain text.
     units: {
       m_e: "m_e",
       K: "K",
@@ -1794,7 +1768,6 @@ export const STRINGS = {
     engineTwoStepBands: "The band parameters",
     engineIncompleteNote:
       "The time budget left some starts or minima unrefined, so a better solution may exist, and no value is shown as better than weakly determined.",
-    // What the shared fit engine reports: the quality of the fit and the other solutions it found.
     engine: {
       uncertaintyColumn: "± or range",
       uncertaintyAbout: "What ± means",

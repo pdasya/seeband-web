@@ -161,7 +161,6 @@ export function BoundsRow({
   );
 }
 
-/** The bounds a fit of this mode may use, where the description lets them change. */
 export function BoundsEditor({
   mode,
   scattering,
@@ -189,7 +188,7 @@ export function BoundsEditor({
   const selection = useSessionStore((state) => state.selection);
   const editable = editableParameters(mode, scattering);
   const hasCustom = custom !== undefined && Object.keys(custom).length > 0;
-  // The preset of each row, on the branch of the start where it bounds a signed mass (#261).
+  // The preset of each row, on the branch of the start where it bounds a signed mass.
   const starts = parameterValues(mode, saved, selection);
   const presets = editable.flatMap(({ parameter, bounds: defaults }) => {
     const preset = explorationBounds(

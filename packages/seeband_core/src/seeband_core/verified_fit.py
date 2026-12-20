@@ -1,4 +1,4 @@
-"""P19 sequential absolute least squares, sharing the unchanged P13 physical kernels.
+"""Sequential absolute least squares (verified-sequential-v2) on the unchanged physical kernels.
 
 The public coordinates (including R=m_eff) are retained throughout. Residuals
 are scaled by the historical stage factors, never by sample-dependent weights.
@@ -78,7 +78,7 @@ class _RootArguments(TypedDict, total=False):
 
 
 class _CheckedRootProvider:
-    """Fit-local exact reuse of successful P8 roots, never of failures.
+    """Fit-local exact reuse of successful μ(T) roots, never of failures.
 
     At most 32 arrays of 10000 points; keys and roots together use about 5 MB.
     Scalar types, signed zero, temperature dtype and iteration order stay distinct.
@@ -111,7 +111,7 @@ class _CheckedRootProvider:
         )
         key = (model, t.shape, t.dtype.str, t.tobytes(), scalars)
         if key not in self._roots:
-            # Copies keep a two-band root's certified μ − E_g, which `.copy()` drops (P34, #264).
+            # Copies keep a two-band root's certified μ − E_g, which `.copy()` drops (#264).
             roots = mm.copy_potentials(solve())
             roots.setflags(write=False)
             self._roots[key] = roots
@@ -326,11 +326,8 @@ def _held_fermi_gap_candidate(
 ) -> tuple[np.ndarray, float]:
     """The lowest true Seebeck cost found over [lower, edge] for the gap, and its point.
 
-    `onset` is the held E_F in the gap's coordinate, where band 2 starts to hold carriers.
-
-    A finite search: it compares the true objective on the mesh, then polishes the brackets of
-    the lowest discrete minima. It can miss a basin narrower than the mesh near no minimum, and
-    certifies no global optimum. The edge itself wins ties.
+    A finite search over a mesh with polished brackets: it can miss a basin narrower than the mesh
+    and certifies no global optimum. The edge wins ties.
     """
     upper = float(edge[0])
     if not np.isfinite(lower):
@@ -360,7 +357,6 @@ def _held_fermi_gap_candidate(
     costs = np.array([compare(float(point)) for point in points[:-1]] + [initial_cost])
     if best_cost == 0.0:
         return best, best_cost
-    # Discrete local minima of the mesh, lowest first; each brackets with its neighbours.
     minima = [
         k
         for k in range(len(points))
@@ -477,12 +473,8 @@ def _projected_optimality(
 def _bound_binds(
     jac: np.ndarray, residual: np.ndarray, x: np.ndarray, lower: np.ndarray, upper: np.ndarray
 ) -> list[bool]:
-    """#325: whether each coordinate's bound holds the stage away from its unconstrained optimum.
-
-    A coordinate binds when it lies at the edge that its descent direction points to, and its
-    gradient there, measured as in `_projected_optimality` but without the projection, is above
-    `_STATIONARITY_TOL`: without the bound, this stage would not pass the convergence certificate.
-    """
+    """#325: whether each coordinate's bound holds the stage away from its unconstrained optimum,
+    with a gradient at that edge above `_STATIONARITY_TOL`."""
     gradient = jac.T @ residual
     norms = np.linalg.norm(jac, axis=0)
     denominator = norms * max(1.0, float(np.linalg.norm(residual)))
@@ -548,7 +540,7 @@ class _Engine:
                 if self.values[name] <= 0 or (name in self.fitted and self.bound(name).lower < 0):
                     raise ValueError(f"{name} must remain on the positive mass branch")
         elif self.dpb and self.values["m_eff"] == 0:
-            # P13: zero selects no carrier branch, as in the legacy fit.
+            # Zero selects no carrier branch, as in the legacy fit.
             raise ValueError("The start band mass is outside the bounds of its carrier branch.")
         if not self.dpb:
             mass = self.values["band_mass"]
@@ -653,7 +645,6 @@ class _Engine:
     def profiled_resistivity_derivative(
         self, p: Mapping[str, float], amplitude: str, relative: str
     ) -> np.ndarray | None:
-        """Exact shape derivative for a free interior DPB inverse amplitude."""
         b = p[relative]
         if b <= 0:
             return None
@@ -782,13 +773,9 @@ class _Engine:
     ) -> np.ndarray:
         """Certify DPB derivatives without crossing the carrier onset from inside the gap.
 
-        Movement out of the plateau adds carriers as the distance to the edge to the power 3/2.
-        The Fermi-energy derivative is zero, but the gap derivative is generally nonzero. On the
-        plateau, widening the gap gives the smooth side of the same first derivative. Clip only
-        the stencil, never the optimizer's bounds, and use the ordinary half-step certificate.
-        At the upper gap bound, an equivalent reference can make room for a shrinking stencil
-        without crossing the carrier onset. With held EF, zero-target roots provide the same
-        first derivative at the edge, where the density target itself has zero derivative.
+        Leaving the plateau adds carriers as the distance to the edge to the power 3/2, so the
+        stencil is clipped, never the optimizer's bounds. On the plateau, widening the gap gives the
+        smooth side of the same first derivative.
         """
         if self.held_fermi_at_gap_limit(q, coordinates, base, point):
             # The gate is specific to Seebeck, which has no profiled amplitude.
@@ -864,7 +851,6 @@ class _Engine:
         point: np.ndarray,
         cost: float,
     ) -> list[tuple[np.ndarray, float]]:
-        """Select an improving physical seed on each reachable side of the fitted gap."""
         i = coordinates.names.index("fermi_energy")
         bounds = self.bound("fermi_energy")
         gap = parameters[self.gap_name]
@@ -902,7 +888,6 @@ class _Engine:
     def opposite_gap_seed(
         self, coordinates: _Coordinates, parameters: Mapping[str, float], point: np.ndarray
     ) -> np.ndarray | None:
-        """Cross a positive gap when the fitted energy is a stencil step outside one edge."""
         gap = parameters["band_gap"]
         energy = parameters["fermi_energy"]
         if parameters["m_eff"] <= 0.0 or gap <= 0.0:
@@ -1034,9 +1019,7 @@ class _Engine:
             error = evaluate(z)
             return float(np.dot(error, error))
 
-        # Independently audit scaled projected stationarity at the supplied vector.
         # An xtol/ftol exit or an unchanged candidate cannot certify convergence.
-        # Keep the amplitude exactly as returned during this derivative audit.
         profiling = amp is not None and base[amp] == 0.0
         audit_residual = evaluate(x)
         try:
@@ -1059,7 +1042,6 @@ class _Engine:
             best, best_cost = _held_fermi_gap_candidate(
                 residual, x, float(lower[0]), initial_cost, onset
             )
-            # The local solve starts from the best searched point; the edge wins ties.
             origin = best
             if origin is not x:
                 self.recoveries += 1
@@ -1100,8 +1082,6 @@ class _Engine:
                 uncertified_cost = cost_at(rejected_trial)
             else:
                 cost = float(np.dot(result.fun, result.fun))
-                # Without a search, the local solve's result replaces the start; after one, only
-                # a lower cost does.
                 if (origin is x and not gap_searched) or cost < best_cost:
                     best, best_cost = result.x, cost
         # Flat initial derivatives can terminate immediately in a populated/hidden-band limit.
@@ -1365,7 +1345,6 @@ class _Engine:
         )
 
     def at_bounds(self) -> list[str]:
-        """The free parameters within 1e-6, relative, of a finite public bound."""
         found: list[str] = []
         for n in sorted(self.free):
             b = self.bound(n)
@@ -1412,24 +1391,18 @@ def _failed(
     )
 
 
-# P35 (#265): plain sweeps are kept while each sweep shortens the step by at least this factor.
+# Plain sweeps are kept while each sweep shortens the step by at least this factor (#265).
 _SWEEP_CONTRACTION = 0.9
 
 
 class _SweepAcceleration:
-    """Locate the sweep fixed point when plain sweeps do not contract.
+    """Locate the sweep fixed point v = G(v) when plain sweeps do not contract.
 
-    A sweep maps a free vector v to G(v), the result of every stage in turn. The estimator is the
-    fixed point v = G(v), where each stage is conditionally optimal; the stage audits certify it.
-    Plain sweeps are block Gauss-Seidel and approach it only when G contracts there. With a
-    shared band parameter its linearization can have an eigenvalue above one, as for DPB
-    ionized (≈1.05) and acPhDis (≈2.6) on #265's samples, and the sweeps then drift away.
-
-    After a step that grows, or two in a row that do not shrink by `_SWEEP_CONTRACTION`, the next
-    sweep starts from the Anderson (type II) combination of the recent sweeps, which for a linear
-    map is GMRES on v − G(v) and needs no contraction. This changes only where a sweep starts:
-    every returned vector is a sweep output, audited as before. An extrapolated start outside the
-    bounds is clipped, and one that has no valid prediction restarts the history.
+    Plain sweeps are block Gauss-Seidel and converge only when G contracts; with a shared band
+    parameter its linearization can have an eigenvalue above one (DPB ionized ≈1.05 and acPhDis ≈2.6
+    on #265's samples). After a growing step, or two that do not shrink by `_SWEEP_CONTRACTION`, the
+    next sweep starts from the Anderson (type II) combination, GMRES on v − G(v) for a linear map.
+    Only the start changes: every returned vector is a sweep output, audited as before.
     """
 
     def __init__(self, engine: _Engine) -> None:
@@ -1457,7 +1430,6 @@ class _SweepAcceleration:
         norms = [float(np.linalg.norm(f)) for f in steps]
         if not self.active:
             ratios = [b / a for a, b in zip(norms, norms[1:], strict=False) if a > 0]
-            # A growing step, or two in a row that shrink by less than the contraction factor.
             self.active = bool(ratios) and (
                 ratios[-1] >= 1.0 or (len(ratios) >= 2 and min(ratios[-2:]) >= _SWEEP_CONTRACTION)
             )
@@ -1468,7 +1440,6 @@ class _SweepAcceleration:
             steps = steps[-3:]
         if len(steps) < 2 or not np.all(np.isfinite(steps)):
             return final
-        # Columns are successive differences of the steps and of the sweep outputs.
         step_changes = np.diff(np.asarray(steps), axis=0).T
         output_changes = np.diff(np.asarray(self.outputs), axis=0).T
         gamma = np.linalg.lstsq(step_changes, steps[-1], rcond=None)[0]
@@ -1495,7 +1466,6 @@ class _SweepAcceleration:
 def fit_verified(
     request: FitRequest, mode: FitMode, on_iteration: IterationCallback | None = None
 ) -> FitResult:
-    """Fit each declared stage and audit every stage at the exact returned vector."""
     if grain_boundary.has_grain_boundary(request.scattering):
         # No declared stage holds the grain-boundary parameters, which would never move.
         raise ValueError("Grain boundaries use fit-engine-v1")
@@ -1503,7 +1473,6 @@ def fit_verified(
     callback_error: Exception | None = None
     try:
         engine = _Engine(request, mode)
-        # The S stage precedes rho, but an explicit measured vector includes rho.
         # Profile a free zero conductivity amplitude before computing the first curve.
         if request.explicit_bands is not None and "resistivity" in mode.quantities:
             amplitude = engine.amplitude("resistivity")
@@ -1588,15 +1557,10 @@ STAGE_CONFLICT_RATIO = 2.0
 class _StageConflict:
     """Whether the stages, each at its own conditional optimum, have undone one another.
 
-    Each stage fits only its own parameters, so a later stage can move the shared ones where an
-    earlier quantity fits much worse, and the sweep can settle there with every stage at its
-    conditional optimum and the data as a whole badly missed. At the end of each sweep this keeps
-    χ² over every quantity under the documented default errors (`fit_engine.error_model`, σ from
-    the data, so the same σ for every sweep), and a settled end is undone when its χ² is above
-    `STAGE_CONFLICT_RATIO` times the best earlier sweep end, plus 1. The fit then returns the last
-    sweep's values, as a stalled result. S always has its absolute floor; a ρ or R_H measured as
-    exactly 0 at every point has no error scale and is left out. Every verified fit with more than
-    one quantity has the check, SPB and explicit DPB as well as legacy DPB.
+    A later stage can move shared parameters where an earlier quantity fits much worse, with every
+    stage still conditionally optimal. A settled sweep end is undone when its χ² under the default
+    errors (σ from the data, the same for every sweep) is above `STAGE_CONFLICT_RATIO` times the
+    best earlier sweep end, plus 1; the fit then returns the last sweep as stalled.
     """
 
     def __init__(self, engine: _Engine) -> None:
@@ -1643,11 +1607,6 @@ def fitted_bounds(request: FitRequest, mode: FitMode) -> dict[str, Bounds]:
 def fitted_predictor(
     request: FitRequest, mode: FitMode
 ) -> Callable[[Mapping[str, float]], dict[Quantity, np.ndarray]]:
-    """The model's value of each quantity of `mode` at the request's temperatures, in their order.
-
-    It evaluates as a verified fit does, without reusing roots, and raises
-    `mm.ChemicalPotentialError` or `NonFiniteModelError` outside the model's domain.
-    """
     ratio = request.band_2_degeneracy / request.band_1_degeneracy
     temperatures = {
         q: np.asarray(request.measurements[q].temperature_k, dtype=float) for q in mode.quantities
@@ -1686,7 +1645,6 @@ def evaluate(
     band_2_degeneracy: float | None = None,
     explicit_bands: ExplicitBands | None = None,
 ) -> dict[Quantity, np.ndarray]:
-    """Evaluate built-in measured quantities on the supplied temperatures in core units."""
     from seeband_core.model_descriptions import explicit_dpb_description, load_desktop_descriptions
 
     if model_id not in ("spb", "dpb") or not fit_mode.startswith(model_id + "_"):
@@ -1738,7 +1696,6 @@ def evaluate(
 # A band 2 past this many T_max on its empty side of E_F is probed (`band_composition`), by moving
 # it `DISTANT_BAND_PUSH`·T_max further out, or failing that, these shorter pushes.
 _PROBE_PUSHES = (100.0, 30.0, 15.0)
-# The parameters a band 2 the data do not see leaves undetermined, where they are assessed.
 _BAND_2_PARAMETERS = ("band_gap", "m_eff", "B", "G", "D")
 
 
@@ -1783,8 +1740,6 @@ def _stated_error_chi2(
 def _documented_sigma(
     predicted: Mapping[Quantity, np.ndarray], data: Mapping[Quantity, np.ndarray]
 ) -> dict[Quantity, np.ndarray]:
-    """σ of each point under the engine's documented default errors, from the model's curves
-    with the floors from the data (`fit_engine.error_model`)."""
     from seeband_core.fit_engine import error_model
 
     errors = error_model(tuple(predicted))
@@ -1803,13 +1758,8 @@ def _with_unseen_band_2(
 ) -> Identifiability:
     """`found`, with band 2's parameters not determined where the data do not see band 2.
 
-    Band 2 of a legacy DPB fit (band 1 a valence band at 0, band 2 at `band_gap` of the type of
-    sign(m_eff)) is a candidate past `DISTANT_BAND_REACH`·T_max on its empty side of the 0 K E_F.
-    It is unseen when moving it further out raises χ² by less than 1, each quantity's part under
-    the errors the assessment scaled for it (`identifiability.scaled_rise`). A probe that fails
-    at every push leaves those parameters not assessed. Local errors at the fit are flat in that
-    direction to rounding, so without the probe such a gap could get a small error on smooth
-    data.
+    Local errors are flat in that direction to rounding, so without the probe such a gap could get a
+    small error on smooth data. A probe that fails at every push leaves them not assessed.
     """
     from seeband_core.band_composition import distant_bands
 

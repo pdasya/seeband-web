@@ -64,7 +64,6 @@ function ParameterControl({
   offered,
 }: {
   parameter: ParameterDescription;
-  /** What picks the short hover text: the model, the chosen law and the laws on offer. */
   model: string | undefined;
   law: string | null;
   offered: readonly string[];
@@ -73,14 +72,12 @@ function ParameterControl({
   /** In core units. */
   value: number;
   onChange: (value: number) => void;
-  /** For a fitted parameter: whether a fit keeps it at its value, and how to change that. */
   held?: { value: boolean; onChange: (held: boolean) => void } | undefined;
 }) {
   const id = useId();
   const hintText = parameterHint(parameter, model, law, offered);
   const hintId = useId();
   const errorId = useId();
-  // Text only while it is being typed, or while it cannot be used.
   const [draft, setDraft] = useState<string | null>(null);
   const [invalid, setInvalid] = useState(false);
   const [hintOpen, setHintOpen] = useState(false);
@@ -291,7 +288,6 @@ function ParameterControl({
   );
 }
 
-/** The parameters of the chosen fit mode. All of them come from its description. */
 export function ParametersPanel() {
   const { data } = useModels();
   const selection = useSessionStore((state) => state.selection);
@@ -338,7 +334,6 @@ export function ParametersPanel() {
         <div className="mt-2 flex flex-col gap-3">
           {visibleParameters(mode, selection.scattering).map((parameter) => (
             <ParameterControl
-              // A new mode or a reset starts its fields again.
               key={`${mode.id}:${parameter.name}:${String(resets)}`}
               disabled={active}
               parameter={withCustomRange(

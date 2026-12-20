@@ -8,7 +8,6 @@ import { STRINGS } from "../strings";
 interface PageProps {
   title: string;
   description: string;
-  /** The header link this page is, if any. */
   current?: "conventions" | "guide";
 }
 interface Heading {
@@ -22,7 +21,6 @@ type Props = PageProps | { frontmatter: PageProps; headings?: Heading[] };
 
 const { title, description, current } =
   "frontmatter" in Astro.props ? Astro.props.frontmatter : Astro.props;
-// Its sections, for a side list of them, when there are enough to need one.
 const sections =
   "headings" in Astro.props
     ? (Astro.props.headings ?? []).filter((heading) => heading.depth === 2)
@@ -72,7 +70,6 @@ const sections =
     font-size: 14px;
   }
 
-  /* Beside the text, it stays in view while the text scrolls. */
   @media (min-width: 900px) {
     .toc {
       position: sticky;
@@ -166,7 +163,6 @@ const sections =
     font-weight: 600;
   }
 
-  /* A screenshot fits the column, keeping its proportions. */
   .prose figure {
     margin: 24px 0;
   }

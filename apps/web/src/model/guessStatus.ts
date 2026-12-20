@@ -9,7 +9,6 @@ function kelvin(value: number): string {
   return withDecimalComma(String(Math.round(value * 10) / 10));
 }
 
-/** The badge says where start values came from, until a fit takes over. */
 export function guessBadge(
   outcome: GuessOutcome | null,
   fit: FitState,

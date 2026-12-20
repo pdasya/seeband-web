@@ -3,7 +3,6 @@ import { formatNumber } from "@lib/numbers";
 import { coreToDisplay, parameterSymbol } from "@model/parameters";
 import type { FitState, IterationPoint } from "@session/store";
 
-/** The engine's iterations of the fit on screen, oldest first; empty for a fit that sent none. */
 export function traceOf(fit: FitState): readonly IterationPoint[] {
   return fit.status === "running" ||
     fit.status === "stopped" ||
@@ -12,17 +11,14 @@ export function traceOf(fit: FitState): readonly IterationPoint[] {
     : [];
 }
 
-/** A number to `digits` significant figures, as the screen writes numbers. */
 export function shortNumber(value: number, digits = 4): string {
   return formatNumber(Number(value.toPrecision(digits)));
 }
 
-/** Seconds since the fit began, to a hundredth, as the screen writes numbers. */
 export function seconds(value: number): string {
   return formatNumber(Math.round(value * 100) / 100);
 }
 
-/** Whether `point` continues the same refinement as `before`: one stage, one start. */
 function continues(
   before: IterationPoint | undefined,
   point: IterationPoint,
@@ -34,7 +30,6 @@ function continues(
   );
 }
 
-/** How much the last iteration lowered χ², or null where it began a stage or a start. */
 export function lastDrop(trace: readonly IterationPoint[]): number | null {
   const last = trace.at(-1);
   const before = trace.at(-2);
@@ -49,7 +44,6 @@ export interface TrendLines {
   last: { x: number; y: number };
 }
 
-/** χ² by iteration on a log scale, drawn into `width` × `height` with `pad` at the sides. */
 export function trendLines(
   trace: readonly IterationPoint[],
   width: number,
@@ -90,13 +84,10 @@ export function trendLines(
 export interface LogRow {
   iteration: number;
   chi2: number;
-  /** χ² minus the previous row's, null where the row begins a stage or a start. */
   delta: number | null;
   elapsedS: number;
-  /** The parameter that moved most since the previous row, if of the same start, relative to its
-   * value; `change` is in its display unit. */
+  /** Relative to its value, and only within the same start; `change` is in its display unit. */
   moved: { symbol: string; change: number; unit: string } | null;
-  /** The stage or the start this row begins, other than the first; "result" is the fit's result. */
   begins: "all" | "final" | "result" | "start" | null;
 }
 
@@ -112,7 +103,6 @@ function beginning(
   return "start";
 }
 
-/** The rows of the iteration log, newest first, with changes in the units the screen shows. */
 export function logRows(
   trace: readonly IterationPoint[],
   mode: FitModeDescription | undefined,

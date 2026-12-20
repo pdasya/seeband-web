@@ -31,7 +31,6 @@ const { fit: text } = STRINGS;
 
 type Control = ReturnType<typeof useFitControl>;
 
-/** The badge, which changes with each iteration, and one quiet line that a screen reader reads. */
 export function FitStatusBadge({
   control,
   guess,
@@ -42,7 +41,6 @@ export function FitStatusBadge({
   const badge =
     guessBadge(guess.outcome, control.fit) ??
     fitBadge(control.fit, control.iterative);
-  // Before any fit there is no status to show, only what keeps one from running.
   const missing = badge === null ? missingDataText(control.blocker) : null;
   return (
     <>
@@ -84,10 +82,6 @@ export function FitStatusBadge({
 
 const BLOCKER_ID = "fit-blocker";
 
-/**
- * Why Run fit cannot be pressed, in words, or that the accepted assumptions changed;
- * missing data show as a badge instead.
- */
 function blockerMessage(control: Control): string | null {
   if (control.active) {
     return null;
@@ -166,7 +160,6 @@ export function FitActions({
   );
 }
 
-/** Why a fit cannot start, or what went wrong with the last one. */
 export function FitMessages({
   control,
   guess,

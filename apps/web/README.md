@@ -243,7 +243,7 @@ So a few sizes differ a little from the design: for example, Switch is 32 × 18 
 
 ## Adding a component
 
-The `shadcn` skill in `apps/web/.claude/skills` is pinned to this version of the CLI. See [`THIRD_PARTY.md`](../../.claude/skills/THIRD_PARTY.md).
+The `shadcn` skill in `.claude/skills/shadcn` is pinned to this version of the CLI. See [`THIRD_PARTY.md`](../../.claude/skills/THIRD_PARTY.md).
 
 ```sh
 cd apps/web

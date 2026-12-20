@@ -32,17 +32,12 @@ function clearData() {
   }
 }
 
-/** The column and unit a quantity was read from, which a confirmation of its values is about. */
 function readFrom(entry: SessionData, quantity: Quantity) {
   const role = loadedAs(quantity, entry);
   return entry.readAs?.find((item) => item.role === role);
 }
 
-/**
- * Whether the user confirmed these very values before a re-read of the same table, as when only
- * another column changed. New values, or the same read from another column or unit, need a new
- * confirmation.
- */
+/** New values, or the same read from another column or unit, need a new confirmation. */
 function stillConfirmed(
   before: SessionData | undefined,
   after: SessionData,
@@ -96,12 +91,7 @@ function applyTable(
   }
 }
 
-/**
- * Reads a table, or reads it again with a user's mapping, as the API keeps nothing between calls.
- *
- * The state is in the store, so it stays across screens, and the last request is the one that
- * counts. Old data go first, as a fit from them would not match what the screen shows.
- */
+/** The API keeps nothing between calls; old data go first, as a fit would not match the screen. */
 async function read(
   name: string,
   text: string,
@@ -162,10 +152,7 @@ export function failSingleFile(message: string) {
   store().failSingleFile(message);
 }
 
-/**
- * Gives a column a role, or none. The server says if the result will not do. A new role starts in
- * the unit of the column's header, or SI, as a unit belongs to the quantity it was chosen for.
- */
+/** A new role starts in the header's unit, or SI, as a unit belongs to its quantity. */
 export async function assignColumn(
   column: number,
   role: ColumnRole["role"] | null,
@@ -181,7 +168,6 @@ export async function assignColumn(
   await read(current.name, current.text, mapping, current.table);
 }
 
-/** Reads a column in another unit. */
 export async function chooseUnit(column: number, unit: Unit) {
   const current = store().singleFile;
   if (current === null) {

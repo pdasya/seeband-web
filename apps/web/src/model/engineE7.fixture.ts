@@ -4,7 +4,6 @@ import type { EngineReport } from "@model/engineSummary";
 import type { FitModeDescription, ModelDescription } from "@model/selection";
 import type { FitResult, FitState } from "@session/store";
 
-/** Blind set E7 of the TPB engine test, for tests only. */
 const examples = contract.paths["/api/models"].get.responses["200"].content[
   "application/json"
 ].examples as unknown as Record<

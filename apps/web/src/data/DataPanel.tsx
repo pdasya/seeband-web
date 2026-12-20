@@ -41,9 +41,7 @@ export function DataPanel({
   openSession,
 }: {
   action?: ReactNode;
-  /** The Open session button, which the folded row shares. */
   openSession?: ReactNode;
-  /** Folds the block as Hide does, once the data are in. */
   onFinish?: () => void;
 }) {
   useNoDropOutsideSlots();
@@ -67,7 +65,6 @@ export function DataPanel({
           }}
           className="gap-3"
         >
-          {/* One line: the title, the source of the data, and what acts on the whole block. */}
           <div className="flex flex-wrap items-center gap-2">
             <h2
               id="data-title"

@@ -6,7 +6,6 @@ import { STRINGS } from "@strings";
 
 type Issue = components["schemas"]["IssueResponse"];
 
-// These name a column, and a file can have several of them.
 const ABOUT_A_COLUMN: ReadonlySet<Issue["code"]> = new Set([
   "unit_differs",
   "unit_assumed",
@@ -17,7 +16,6 @@ const ABOUT_A_COLUMN: ReadonlySet<Issue["code"]> = new Set([
   "resistivity_and_conductivity",
 ]);
 
-// These say something about usable data, not why a file gave none.
 const ONLY_INFORMATION: ReadonlySet<Issue["code"]> = new Set([
   "few_rows",
   "unsorted_temperature",
@@ -25,13 +23,11 @@ const ONLY_INFORMATION: ReadonlySet<Issue["code"]> = new Set([
   "preamble_skipped",
 ]);
 
-// Both say that the slot's quantity is missing, which is said once.
 const QUANTITY_MISSING: ReadonlySet<Issue["code"]> = new Set([
   "expected_not_found",
   "no_quantity",
 ]);
 
-// These are about the choice of columns, and the rest about the file.
 const ABOUT_THE_MAPPING: ReadonlySet<Issue["code"]> = new Set([
   "missing_temperature",
   "repeated_role",
@@ -64,7 +60,6 @@ export function errorsAreAboutTheMapping(errors: readonly Issue[]): boolean {
   return errors.every(({ code }) => ABOUT_THE_MAPPING.has(code));
 }
 
-/** What may explain why no column holds a quantity, out of a file's warnings. */
 export function explainingWarnings(warnings: readonly Issue[]): Issue[] {
   return warnings.filter(
     ({ code }) => !ONLY_INFORMATION.has(code) && !QUANTITY_MISSING.has(code),
@@ -89,10 +84,7 @@ export function issueMessage(issue: Issue): string {
 
 const MAX_SHOWN_ERRORS = 3;
 
-/**
- * Why a file gave no data. Errors say it, if there are any. Otherwise, it is that the quantity is
- * missing, along with what may explain that. Other warnings would only distract.
- */
+/** Errors if any; else the missing quantity and what may explain it, as other warnings distract. */
 export function noDataMessages(
   errors: readonly Issue[],
   warnings: readonly Issue[],
@@ -107,7 +99,7 @@ export function noDataMessages(
   return [data.quantityNotFound, ...reasons.map(issueMessage)];
 }
 
-/** Says what went wrong in words, by code. It never shows an error's own text. */
+/** It never shows an error's own text. */
 export function failureMessage(error: unknown): string {
   const { data } = STRINGS;
   if (error instanceof FileReadError) {

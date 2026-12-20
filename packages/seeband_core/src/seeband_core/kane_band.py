@@ -1,7 +1,7 @@
 """Single Kane band (SKB): acoustic-phonon transport in one band with two-band Kane dispersion.
 
-Source: Lin and Liu, Sci. Rep. 12, 7056 (2022), Eqs. (1)–(14), (19)–(26); TDD §12–13 (#272) and
-P37 (#283). Every formula here is the TDD's; nothing is tuned to a sample.
+Source: Lin and Liu, Sci. Rep. 12, 7056 (2022), Eqs. (1)–(14), (19)–(26); TDD §12–13. Every
+formula here is the TDD's; nothing is tuned to a sample.
 
 Dispersion: E(1 + E/E_K) = ħ²k²/(2m_b), with E_K > 0 the Kane gap (α = 1/E_K). In reduced
 energy x = E/k_BT, with ε = k_BT/E_K: z = x(1 + εx), d = 1 + 2εx, Q = d² + 2.
@@ -95,7 +95,6 @@ def _grid(eta: np.ndarray, eps: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.
 
 
 def _density_terms(eta: np.ndarray, eps: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """ln V and d ln V/dη at each (η, ε)."""
     x, w, slope = _grid(eta, eps)
     z = x * (1.0 + eps[:, None] * x)
     v = np.sum(w * z**1.5, axis=1)
@@ -113,7 +112,6 @@ def density_terms(eta: np.ndarray, eps: np.ndarray) -> tuple[np.ndarray, np.ndar
 
 
 def moments(eta: np.ndarray, eps: np.ndarray) -> KaneMoments:
-    """The SKB integrals at reduced Fermi levels `eta` and nonparabolicities ε = k_BT/E_K."""
     eta = np.asarray(eta, dtype=float)
     eps = np.broadcast_to(np.asarray(eps, dtype=float), eta.shape)
     x, w, _ = _grid(eta, eps)

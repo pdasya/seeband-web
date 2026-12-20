@@ -79,7 +79,6 @@ class ModelRegistry:
         return self._models[model_id]
 
     def descriptions(self) -> tuple[ModelDescription, ...]:
-        """Return the descriptions in the order the models were registered."""
         return tuple(self._descriptions.values())
 
 

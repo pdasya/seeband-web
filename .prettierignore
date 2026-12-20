@@ -13,5 +13,5 @@ packages/seeband_core/docs/golden-results-summary.md
 packages/api-client/openapi.json
 packages/api-client/src/schema.d.ts
 apps/web/public/licenses/
-apps/web/.claude/skills/
+.claude/skills/shadcn/
 docs/superpowers/specs/band-composition-v0.7/evidence/mixed_reference.json

@@ -14,7 +14,7 @@ const hasClass = (node, name) => {
  * scrolled without a mouse. A table stays a table, as a screen reader loses its role if the table
  * itself scrolls.
  */
-export function rehypeScrollBoxes() {
+function rehypeScrollBoxes() {
   const walk = (node) => {
     if (!Array.isArray(node.children)) {
       return;
