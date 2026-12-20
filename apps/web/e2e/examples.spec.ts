@@ -87,15 +87,13 @@ for (const example of ["01_Fe2VAl09Si01", "02_SiP", "03_AWI32_SI"]) {
     for (const name of names) {
       await expect(slots(page).getByText(name)).toBeVisible();
     }
-    await expect(
-      slots(page).getByText(/\d+ points · .* K · V\/K/),
-    ).toBeVisible();
-    await expect(
-      slots(page).getByText(/\d+ points · .* K · Ω·m/),
-    ).toBeVisible();
-    await expect(
-      slots(page).getByText(/\d+ points · .* K · m³\/C/),
-    ).toBeVisible();
+    await expect(slots(page).getByText(/^\d+ points · .* K$/)).toHaveCount(3);
+    // The card shows the unit in its select; its status announces it with the summary.
+    for (const unit of [/ K · V\/K$/, / K · Ω·m$/, / K · m³\/C$/]) {
+      await expect(
+        page.getByRole("status").filter({ hasText: unit }),
+      ).toHaveCount(1);
+    }
   });
 }
 
@@ -280,7 +278,10 @@ test("the SPB Hall mode is selectable and draws its calculated coefficient", asy
   });
   await hallMode.click();
   await expect(hallMode).toBeChecked();
-  // Put the Fermi energy inside the default electron band.
+  // S + ρ starts from a valence band, which the mode keeps; R_H of this sample is negative.
+  await bandRow(page, 1)
+    .getByRole("radio", { name: "CB", exact: true })
+    .click();
   const fermi = page.getByRole("textbox", { name: "EF", exact: true });
   await fermi.fill("0,02");
   await fermi.blur();
@@ -302,9 +303,10 @@ test("the SPB Hall mode is selectable and draws its calculated coefficient", asy
     ),
   ).toBe(true);
   await show(page, "Hall coefficient RH(T)");
+  // The fitted part, and below the fit range's 50 K the faded rest of the model (#354).
   await expect(
     chart(page).locator(".scatterlayer .trace path.js-line"),
-  ).toBeVisible();
+  ).toHaveCount(2);
 });
 
 test("the real descriptions fill the parameters", async ({ page }) => {
@@ -333,6 +335,9 @@ test("the real descriptions fill the parameters", async ({ page }) => {
   ).toHaveAttribute("aria-valuemin", "-3");
 });
 
+/** The RMSE of S is a percent of each measured value, as those of ρ and R_H. */
+const RMSE_PERCENT = /^[\d,]+ %$/;
+
 test("an example through the real API draws the curve, with its RMSE", async ({
   page,
 }) => {
@@ -340,13 +345,14 @@ test("an example through the real API draws the curve, with its RMSE", async ({
   await loadExample(page, "01_Fe2VAl09Si01_see.txt");
 
   await expect(page.getByText("RMSE, S")).toBeVisible();
-  await expect(page.getByText(/^[\d,]+ µV\/K$/)).toBeVisible();
+  const rmse = page.getByText(RMSE_PERCENT);
+  await expect(rmse).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
-  const before = await page.getByText(/^[\d,]+ µV\/K$/).textContent();
+  const before = await rmse.textContent();
 
   await page.getByRole("slider", { name: "Δ" }).press("PageUp");
 
-  await expect(page.getByText(/^[\d,]+ µV\/K$/)).not.toHaveText(before ?? "");
+  await expect(rmse).not.toHaveText(before ?? "");
 });
 
 test("a zero in resistivity does not stop the real API from answering", async ({
@@ -394,29 +400,62 @@ test("the charts draw real curves through the real API", async ({ page }) => {
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
-// From `packages/seeband_core/tests/fixtures/neural_net_references.json`, recorded on the desktop:
-// E_g 554 K and 1947 K, E_F 1170 K and -350 K, as eV shows them.
-for (const [example, mass, gap, fermi] of [
-  ["01_Fe2VAl09Si01", "1,57", "0,05", "0,1"],
-  ["03_AWI32_SI", "1,22", "0,17", "-0,03"],
+/**
+ * The net's guess for an example's Seebeck rows as the real parser reads them, every row as the
+ * desktop takes them. The app no longer asks for it (#402), so the parity is the API's.
+ */
+async function netGuess(page: Page, example: string) {
+  const parsed = await page.request.post("/api/parse", {
+    data: {
+      text: readFileSync(`${EXAMPLES}${example}_see.txt`, "utf8"),
+      expected: "seebeck",
+    },
+  });
+  expect(parsed.ok()).toBe(true);
+  const { seebeck } = ((await parsed.json()) as Schemas["ParseResponse"])
+    .measurements;
+  if (!seebeck) throw new Error(`No Seebeck data in ${example}`);
+  const answer = await page.request.post("/api/guess", {
+    data: {
+      model: "dpb",
+      temperature_k: seebeck.temperature_k,
+      seebeck_v_per_k: seebeck.values,
+    },
+  });
+  expect(answer.ok()).toBe(true);
+  return (await answer.json()) as Schemas["GuessFound"] | Schemas["GuessNoNet"];
+}
+
+const NO_LEGACY_GUESS = "Initial guess is not available for legacy DPB";
+
+// From `packages/seeband_core/tests/fixtures/neural_net_references.json`, recorded on the desktop.
+for (const [example, mass, gapK, fermiK] of [
+  ["01_Fe2VAl09Si01", 1.57, 554, 1170],
+  ["03_AWI32_SI", 1.22, 1947, -350],
 ] as const) {
   test(`the net's start values for ${example} match the desktop`, async ({
     page,
   }) => {
     await useLegacyRegistry(page);
     await page.goto("/fit");
-    await loadExample(page, `${example}_see.txt`);
-    const field = (name: string) =>
-      page.getByRole("textbox", { name, exact: true });
+    const guess = await netGuess(page, example);
+    if (guess.status !== "guess")
+      throw new Error(`Expected a net guess, received ${guess.status}`);
+    expect(guess.start_values).toEqual({
+      m_eff: mass,
+      band_gap: gapK,
+      fermi_energy: fermiK,
+    });
 
-    await expect(field("m₂/m₁")).toHaveValue(mass);
-    await expect(field("Eg")).toHaveValue(gap);
-    await expect(field("EF")).toHaveValue(fermi);
+    // Legacy DPB has no estimate in the app, so a file leaves its values.
+    const ratio = page.getByRole("textbox", { name: "m₂/m₁", exact: true });
+    const before = await ratio.inputValue();
+    await loadExample(page, `${example}_see.txt`);
+    await expect(slots(page).getByText(/^\d+ points/)).toBeVisible();
+    await expect(ratio).toHaveValue(before);
     await expect(
-      page
-        .locator('[data-slot="badge"]')
-        .filter({ hasText: /^Initial guess · net \d+–\d+ K$/ }),
-    ).toBeVisible();
+      page.getByRole("button", { name: "Initial guess", exact: true }),
+    ).toHaveAttribute("title", NO_LEGACY_GUESS);
   });
 }
 
@@ -425,9 +464,14 @@ test("02_SiP has no net for its span, and keeps the desktop's values", async ({
 }) => {
   await useLegacyRegistry(page);
   await page.goto("/fit");
-  await loadExample(page, "02_SiP_see.txt");
+  expect(await netGuess(page, "02_SiP")).toMatchObject({
+    status: "no_net",
+    reason: "temperature_span",
+    last_temperature_k: 650,
+  });
 
-  await expect(page.getByText(/No neural net covers/)).toBeVisible();
+  await loadExample(page, "02_SiP_see.txt");
+  await expect(slots(page).getByText(/^\d+ points/)).toBeVisible();
   await expect(
     page.getByRole("textbox", { name: "Eg", exact: true }),
   ).toHaveValue("0,09");
@@ -538,6 +582,9 @@ async function runEngineFit(page: Page, atBound = false) {
   return result;
 }
 
+/** D36: explicit DPB offsets span ±3 eV by default. */
+const OFFSET_BOUNDS_EV = "-3 … 3";
+
 // One after another, as the API limits the fits of a client, and all tests here are one client.
 test.describe("real fits", () => {
   test.describe.configure({ mode: "serial" });
@@ -584,7 +631,7 @@ test.describe("real fits", () => {
     await expect(iterations).toHaveCount(0);
     await expect(
       parameters.getByRole("row").filter({ hasText: /^Δ/ }),
-    ).toContainText("-3,02 … 3,02");
+    ).toContainText(OFFSET_BOUNDS_EV);
 
     await page.getByRole("button", { name: "Reset" }).click();
     await expect(gap).toHaveValue("0,09");
