@@ -51,7 +51,7 @@ def _explicit_data(mode_id, parameters, settings, scattering, n1, n2):
 
 def _adapter(mode_id, parameters, settings, scattering, n1, n2, free):
     model = registry.get("dpb")
-    fit_mode, _ = model._mode_and_scattering(mode_id, scattering, settings)
+    fit_mode, _ = model.mode_and_scattering(mode_id, scattering, settings)
     _, data = _explicit_data(mode_id, parameters, settings, scattering, n1, n2)
     request = FitRequest(
         mode_id,
@@ -374,7 +374,7 @@ def test_an_error_inside_the_domain_fails_the_fit_instead_of_a_silent_penalty(
     import seeband_core.band_engine_fit as adapter
 
     calls = [0]
-    real = adapter._evaluate_quantity
+    real = adapter.evaluate_quantity
 
     def flaky(*args, **kwargs):
         calls[0] += 1
@@ -382,7 +382,7 @@ def test_an_error_inside_the_domain_fails_the_fit_instead_of_a_silent_penalty(
             raise error
         return real(*args, **kwargs)
 
-    monkeypatch.setattr(adapter, "_evaluate_quantity", flaky)
+    monkeypatch.setattr(adapter, "evaluate_quantity", flaky)
     model = registry.get("spb")
     mode = load_desktop_descriptions()["spb"].fit_mode("spb_s_rho_rh")
     truth = default_start(mode) | {"band_mass": -1.4, "fermi_energy": -900.0, "A": 6e4}
@@ -471,7 +471,7 @@ def _one_band_vb_cb(truth, start):
         relative_errors={q: 1e-3 for q in data},
         **ONE_START,
     )
-    fit_mode, _ = registry.get("dpb")._mode_and_scattering(mode_id, "acPh", settings)
+    fit_mode, _ = registry.get("dpb").mode_and_scattering(mode_id, "acPh", settings)
     free = [s.name for s in fit_mode.parameters if s.role == "fitted"]
     arrays = {q: (m.temperature_k, m.values) for q, m in data.items()}
     adapter = _BandEngineFit(
@@ -796,7 +796,7 @@ def test_interpolated_seebeck_sets_no_carrier_type():
     truth = {"m1": 0.8, "mass_ratio": 1.0, "band_offset_k": 3000.0, "fermi_energy": 3500.0}
     request, _ = _one_band_vb_cb(truth, {})
     request = replace(request, measured_points={q: 4 for q in request.measurements})
-    fit_mode, _ = registry.get("dpb")._mode_and_scattering(
+    fit_mode, _ = registry.get("dpb").mode_and_scattering(
         "dpb_s_rho_rh", "acPh", request.explicit_bands
     )
     free = [s.name for s in fit_mode.parameters if s.role == "fitted"]

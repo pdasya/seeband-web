@@ -29,7 +29,7 @@ from scipy.optimize import least_squares
 from scipy.stats import qmc
 
 from seeband_core.model_interface import Bounds, Quantity
-from seeband_core.verified_fit import _STATIONARITY_TOL, _bound_binds, _projected_optimality
+from seeband_core.verified_fit import STATIONARITY_TOL, bound_binds, projected_optimality
 
 ENGINE = "fit-engine-v1"
 DEFAULT_RELATIVE_ERRORS: Mapping[Quantity, float] = {
@@ -669,8 +669,8 @@ def _refine(
         )
     status: SolutionStatus = "converged" if result.status > 0 else "iteration_limit"
     zeros, ones = np.zeros_like(result.x), np.ones_like(result.x)
-    stationarity = _projected_optimality(result.jac, result.fun, result.x, zeros, ones)
-    if status == "converged" and not stationarity <= _STATIONARITY_TOL:
+    stationarity = projected_optimality(result.jac, result.fun, result.x, zeros, ones)
+    if status == "converged" and not stationarity <= STATIONARITY_TOL:
         status = "stalled"
     active = tuple(
         name
@@ -741,7 +741,7 @@ def _bound_limited(
         except OutsideDomain:
             columns.append(np.zeros_like(r))
     jac = np.column_stack(columns)
-    binds = _bound_binds(jac, r, x, np.zeros_like(x), np.ones_like(x))
+    binds = bound_binds(jac, r, x, np.zeros_like(x), np.ones_like(x))
     gradient = jac.T @ r
     norms = np.sum(jac**2, axis=0)
     # The χ² a step along this column alone would gain past the bound, to first order; freeing the

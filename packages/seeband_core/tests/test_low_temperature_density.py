@@ -443,7 +443,7 @@ def test_p33_every_in_gap_fermi_energy_gives_the_same_state(gap_ev):
 
 def test_verified_fit_root_provider_keeps_the_certified_offset():
     """The fit evaluator and the drawn curve read the same μ − E_g (review of #317)."""
-    from seeband_core.verified_fit import _CheckedRootProvider
+    from seeband_core.verified_fit import CheckedRootProvider
 
     degeneracy = P34_VALLEYS[1] / P34_VALLEYS[0]
     # Near 2.04 K the absolute μ − E_g misses the tolerance by the widest margin in 2–4 K.
@@ -451,7 +451,7 @@ def test_verified_fit_root_provider_keeps_the_certified_offset():
     expected = mm.dpb_chemPot_vs_temp(
         temperatures, P34_GAP_K, P34_MASS_RATIO, P34_FERMI_ENERGY_K, degeneracy
     )
-    provider = _CheckedRootProvider()
+    provider = CheckedRootProvider()
     for _ in range(2):  # a fresh solve, then the cached copy
         roots = provider(
             "dpb", temperatures, P34_MASS_RATIO, P34_FERMI_ENERGY_K, P34_GAP_K, degeneracy

@@ -81,7 +81,7 @@ from seeband_core.model_scales import (
     BOLTZMANN_EV_PER_K,
     ENERGY_DISPLAY_UNIT,
 )
-from seeband_core.three_band_model import FERMI_ENERGY_IN_GAP, _select
+from seeband_core.three_band_model import FERMI_ENERGY_IN_GAP, select_curves
 from seeband_core.two_step_fit import WHOLE_FIT, StepOptions
 
 MODEL_ID = "kpb"
@@ -447,7 +447,7 @@ class KaneParabolicModel:
         )
         return CurveResult(
             t,
-            _select(request.kind, fit_mode, curves, composition, t, scattering),
+            select_curves(request.kind, fit_mode, curves, composition, t, scattering),
             _issues(composition, request.max_temperature_k, request.extrapolated),
         )
 

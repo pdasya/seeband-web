@@ -1,4 +1,4 @@
-"""SPB and DPB on `fit-engine-v1`, with the physics of `verified_fit._evaluate_quantity` unchanged.
+"""SPB and DPB on `fit-engine-v1`, with the physics of `verified_fit.evaluate_quantity` unchanged.
 
 The bounds are limited to the start's carrier branch as in `verified_fit.fitted_bounds`. Two bands
 of the same type give the same curves when they swap: band 1 takes band 2's edge, N^(2/3)·m and
@@ -59,9 +59,9 @@ if TYPE_CHECKING:
     from seeband_core.band_models import DpbModel
     from seeband_core.two_step_fit import StepOptions
 from seeband_core.verified_fit import (
+    CheckedRootProvider,
     NonFiniteModelError,
-    _CheckedRootProvider,
-    _evaluate_quantity,
+    evaluate_quantity,
     fitted_bounds,
 )
 
@@ -163,13 +163,13 @@ def fit_on_engine(
 
 
 def _failed(request: FitRequest, error: ValueError) -> FitResult:
-    from seeband_core.band_models import _failure_message, _log_failure
+    from seeband_core.band_models import failure_message, log_failure
 
-    _log_failure(error)
+    log_failure(error)
     return FitResult(
         dict(request.start),
         "failed",
-        message=_failure_message(error),
+        message=failure_message(error),
         held=tuple(sorted(request.held)),
         algorithm=ALGORITHM,
     )
@@ -242,7 +242,7 @@ class _BandEngineFit(EngineFit):
         self._disorder = grain_boundary.base_scattering(scattering) == "dis"
         # Exact reuse of successful SPB and legacy μ(T) roots, keyed by every input, as in the
         # verified fit; explicit DPB reuses its roots through `reuse_explicit_potentials`.
-        self._roots = _CheckedRootProvider()
+        self._roots = CheckedRootProvider()
         # Explicit DPB fits run on the fast model (`_predict_explicit`), accurate to about 1e-10,
         # so their refinements stop above that rounding; SPB keeps the exact model and 1e-12.
         self._last_mu: dict[tuple[str, bytes], np.ndarray] = {}
@@ -601,7 +601,7 @@ class _BandEngineFit(EngineFit):
             temperatures = t if subset is None else t[subset[q]]
             try:
                 with np.errstate(all="ignore"):
-                    prediction = _evaluate_quantity(
+                    prediction = evaluate_quantity(
                         q,
                         temperatures,
                         values,
@@ -637,7 +637,7 @@ class _BandEngineFit(EngineFit):
         subset: Mapping[Quantity, np.ndarray] | None,
     ) -> dict[Quantity, np.ndarray]:
         """Explicit DPB from the fit's fast model (`fast_explicit_curves`), each quantity at its own
-        temperatures and of the same kind as `_evaluate_quantity` asks for: S alone for S, so that
+        temperatures and of the same kind as `evaluate_quantity` asks for: S alone for S, so that
         σ and ρ cannot fail a trial point at temperatures only S was measured at. μ(T) is
         warm-started from the last solve on that quantity's grid."""
         assert self.explicit is not None
@@ -927,10 +927,10 @@ def fit_in_two_steps(
     trade off), so the S step fixes the weights as the S-only mode does; desktop SeeBand does much
     the same with B bound to 0.9–1.1."""
     from seeband_core import two_step_fit
-    from seeband_core.band_models import _fitted_names
+    from seeband_core.band_models import fitted_parameter_names
     from seeband_core.explicit_transport import reuse_explicit_potentials
 
-    fit_mode, _ = model._mode_and_scattering(
+    fit_mode, _ = model.mode_and_scattering(
         request.fit_mode, request.scattering, request.explicit_bands
     )
 
@@ -943,7 +943,7 @@ def fit_in_two_steps(
     return two_step_fit.fit_in_two_steps(
         request,
         fit_mode.id,
-        sorted(_fitted_names(fit_mode, request.scattering)),
+        sorted(fitted_parameter_names(fit_mode, request.scattering)),
         step_fit,
         lambda: model.fit(replace(request, band_parameters_from="joint"), on_iteration),
         on_iteration,

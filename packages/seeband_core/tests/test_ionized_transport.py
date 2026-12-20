@@ -74,7 +74,7 @@ def test_ionized_band_matches_independent_integrals(eta):
 def test_fitter_measured_and_additional_curves_agree(model, mode, parameters, n):
     from seeband_core.model_interface import CurveRequest
     from seeband_core.transport import ionized_transport
-    from seeband_core.verified_fit import _evaluate_quantity
+    from seeband_core.verified_fit import evaluate_quantity
 
     t = np.linspace(200.0, 700.0, 9)
     prediction = ionized_transport(t, parameters, mode, n)
@@ -92,7 +92,7 @@ def test_fitter_measured_and_additional_curves_agree(model, mode, parameters, n)
         ("hall", "hall_m3_per_c"),
     ]:
         np.testing.assert_allclose(
-            _evaluate_quantity(quantity, t, parameters, mode, "ionized", n),
+            evaluate_quantity(quantity, t, parameters, mode, "ionized", n),
             measured[column],
             rtol=1e-13,
         )

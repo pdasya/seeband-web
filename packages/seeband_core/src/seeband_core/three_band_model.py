@@ -451,7 +451,7 @@ class ThreeBandModel:
         )
         return CurveResult(
             t,
-            _select(request.kind, fit_mode, curves, composition, t, scattering),
+            select_curves(request.kind, fit_mode, curves, composition, t, scattering),
             _issues(composition, t, request.extrapolated),
         )
 
@@ -590,7 +590,7 @@ class ThreeBandModel:
             raise failed.error from None
 
 
-def _select(
+def select_curves(
     kind: CurveKind,
     fit_mode: FitMode,
     curves: Mapping[str, np.ndarray],

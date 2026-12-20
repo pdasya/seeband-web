@@ -223,7 +223,7 @@ def test_verified_recovers_with_the_gap_free_at_the_conduction_edge(
     mode = model.describe().fit_mode("dpb_s")
     start = default_start(mode) | {"m_eff": 1.2, "band_gap": 800.0, "fermi_energy": 800.0}
     bounds = {"band_gap": Bounds(300.0, gap_upper_k), "fermi_energy": Bounds(fermi_lower_k, 3000.0)}
-    original = verified_fit._evaluate_quantity
+    original = verified_fit.evaluate_quantity
 
     def check_bounds(quantity, temperatures, parameters, *args, **kwargs):
         for name, limit in bounds.items():
@@ -231,7 +231,7 @@ def test_verified_recovers_with_the_gap_free_at_the_conduction_edge(
         assert parameters["m_eff"] == 1.2
         return original(quantity, temperatures, parameters, *args, **kwargs)
 
-    monkeypatch.setattr(verified_fit, "_evaluate_quantity", check_bounds)
+    monkeypatch.setattr(verified_fit, "evaluate_quantity", check_bounds)
     result = model.fit(
         FitRequest(
             mode.id,
@@ -322,7 +322,7 @@ def test_verified_recovers_with_fermi_energy_held_at_the_upper_gap_edge(monkeypa
             data.temperature_k,
             mm.dpb_see_vs_temp(data.temperature_k, 1.2, true_gap, 800.0, 1.0),
         )
-    original = verified_fit._evaluate_quantity
+    original = verified_fit.evaluate_quantity
 
     def check_bounds(quantity, temperatures, parameters, *args, **kwargs):
         assert 300.0 <= parameters["band_gap"] <= 800.0
@@ -330,7 +330,7 @@ def test_verified_recovers_with_fermi_energy_held_at_the_upper_gap_edge(monkeypa
         assert parameters["m_eff"] == 1.2
         return original(quantity, temperatures, parameters, *args, **kwargs)
 
-    monkeypatch.setattr(verified_fit, "_evaluate_quantity", check_bounds)
+    monkeypatch.setattr(verified_fit, "evaluate_quantity", check_bounds)
     result = DpbModel().fit(
         FitRequest(
             "dpb_s",
@@ -1208,7 +1208,7 @@ def test_exact_prediction_memo_reuses_only_bounded_complete_inputs(monkeypatch, 
         actual.append((q, dict(parameters)))
         return np.full(t.shape, parameters["fermi_energy"])
 
-    monkeypatch.setattr(verified_fit, "_evaluate_quantity", physical)
+    monkeypatch.setattr(verified_fit, "evaluate_quantity", physical)
     first = engine.predict("seebeck", p)
     first[0] = np.nan
     second = engine.predict("seebeck", dict(reversed(list(p.items()))))
@@ -1231,7 +1231,7 @@ def test_prediction_memo_evicts_after_32_entries(monkeypatch):
     def physical(q, t, parameters, *args, **kwargs):
         return np.full(t.shape, parameters["fermi_energy"])
 
-    monkeypatch.setattr(verified_fit, "_evaluate_quantity", physical)
+    monkeypatch.setattr(verified_fit, "evaluate_quantity", physical)
     for i in range(33):
         engine.predict("seebeck", p | {"fermi_energy": -100.0 - i})
     assert engine.evaluations == 33

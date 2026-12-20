@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict
 from seeband_core.interpolation import in_fit_range
 from seeband_core.model_interface import CarrierType
 
-from seeband_api.fit import FitApiRequest, _refuse, _to_core_request
+from seeband_api.fit import FitApiRequest, refuse, to_core_request
 from seeband_api.fit_runner import FitRunnerDep
 from seeband_api.fit_worker import run_start
 from seeband_api.request_checks import (
@@ -81,8 +81,8 @@ async def post_start(
     body: StartRequest, runner: FitRunnerDep, max_points: MaxPointsDep
 ) -> StartResponse:
     if body.hall_check is not None and len(body.hall_check.temperature_k) > max_points:
-        raise _refuse([too_many_points(max_points, ["hall_check"])])
-    model_id, request = _to_core_request(body, max_points)
+        raise refuse([too_many_points(max_points, ["hall_check"])])
+    model_id, request = to_core_request(body, max_points)
     hall_check = None
     if body.hall_check is not None:
         hall = to_measurements({"hall": body.hall_check})["hall"]

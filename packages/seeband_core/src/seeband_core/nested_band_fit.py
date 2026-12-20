@@ -94,14 +94,14 @@ def _inside(request: FitRequest, name: str, value: float) -> bool:
     return b is None or b.lower <= value <= b.upper
 
 
-def _score(result: FitResult) -> float:
+def grid_score(result: FitResult) -> float:
     if result.diagnostics is None or result.status == "failed":
         return math.inf
     o = result.diagnostics.objectives
     return float(o.get("seebeck", math.inf)) + float(o.get("hall", 0.0))
 
 
-def _points_of(request: FitRequest, quantities: tuple[Quantity, ...]) -> int:
+def points_of(request: FitRequest, quantities: tuple[Quantity, ...]) -> int:
     counted = request.measured_points or {}
     return sum(
         int(counted.get(q, len(request.measurements[q].temperature_k)))
@@ -110,7 +110,7 @@ def _points_of(request: FitRequest, quantities: tuple[Quantity, ...]) -> int:
     )
 
 
-def _window(best: float, dof: int, widths: float = 1.0) -> float:
+def score_window(best: float, dof: int, widths: float = 1.0) -> float:
     """The χ² of S (+ R_H) up to which a grid point is as good as the best (one width)."""
     return best + widths * 4 * max(1.0, best / dof)
 
@@ -167,7 +167,7 @@ def adaptive_grid(
         if not finite:
             break
         # Wider than the window, so that a second valley the coarse pass only grazed is found.
-        window = _window(min(finite), dof, EXPLORE_WIDTHS)
+        window = score_window(min(finite), dof, EXPLORE_WIDTHS)
         todo = sorted(
             {
                 (i + di, j + dj)
@@ -194,7 +194,7 @@ def grid_valleys(
     finite = [score for score in by_point.values() if math.isfinite(score)]
     if not finite:
         return []
-    explore = _window(min(finite), dof, EXPLORE_WIDTHS)
+    explore = score_window(min(finite), dof, EXPLORE_WIDTHS)
     return sorted(
         (
             (i, j)
@@ -350,8 +350,8 @@ def fit_nested(
         centre = (offset, ratio)
         seen = {centre}
         found = refine_once(point, offset, ratio)
-        best = found if found is not None and math.isfinite(_score(found[0])) else None
-        while moves_left > 0 and found is not None and math.isfinite(_score(found[0])):
+        best = found if found is not None and math.isfinite(grid_score(found[0])) else None
+        while moves_left > 0 and found is not None and math.isfinite(grid_score(found[0])):
             result, boxes = found
             moved = {"band_offset_k": centre[0], "mass_ratio": centre[1]}
             for name, grid in (("band_offset_k", offsets), ("mass_ratio", ratios)):
@@ -372,8 +372,8 @@ def fit_nested(
             centre = key
             moves_left -= 1
             found = refine_once(result, *key)
-            if found is not None and math.isfinite(_score(found[0])):
-                if best is None or _score(found[0]) < _score(best[0]):
+            if found is not None and math.isfinite(grid_score(found[0])):
+                if best is None or grid_score(found[0]) < grid_score(best[0]):
                     best = found
         if best is None:
             return None
@@ -435,7 +435,7 @@ def fit_nested(
     step_e = abs(request.start.get("fermi_energy", 100.0)) or 100.0
     start["fermi_energy"] = edge + (step_e if n_type else -step_e)
     far_fit = run(start, None)
-    far_score = _score(far_fit)
+    far_score = grid_score(far_fit)
     report(far_fit, far_score, "far")
     depth = far_fit.parameters["fermi_energy"] - edge
     mass_dos = far_fit.parameters.get("m1", 1.0) * (
@@ -464,7 +464,7 @@ def fit_nested(
     quantities: tuple[Quantity, ...] = tuple(
         q for q in ("seebeck", "hall") if q in request.measurements
     )
-    dof = max(_points_of(request, quantities) - 4, 1)
+    dof = max(points_of(request, quantities) - 4, 1)
     rows: list[tuple[float, float, float, FitResult]] = []
 
     def evaluate(i: int, j: int) -> float:
@@ -487,11 +487,11 @@ def fit_nested(
                 result = run(start, POINT_STARTS)
             except ValueError:  # a start the model refuses, e.g. same-type bands left empty
                 continue
-            if found is None or _score(result) < _score(found):
+            if found is None or grid_score(result) < grid_score(found):
                 found = result
         if found is None:
             return math.inf
-        score = _score(found)
+        score = grid_score(found)
         if math.isfinite(score):
             report(found, score)
             rows.append((offset, ratio, score, found))
@@ -512,16 +512,16 @@ def fit_nested(
         valleys = [index[point] for point in grid_valleys(by_point, dof)]
         for valley in valleys:
             refined = refine(valley[3], valley[0], valley[1])
-            if refined is None or not math.isfinite(_score(refined)):
+            if refined is None or not math.isfinite(grid_score(refined)):
                 continue
             refined_count += 1
-            report(refined, _score(refined), "refined")
-            if refined_best is None or _score(refined) < _score(refined_best):
+            report(refined, grid_score(refined), "refined")
+            if refined_best is None or grid_score(refined) < grid_score(refined_best):
                 refined_best = refined
         # A refined minimum below every grid point may lie in a cell whose grid corners the
         # search never visited (after a move): visit them, so that the χ² window of step 5 is
         # bracketed by evaluated points, not assumed.
-        if refined_best is not None and _score(refined_best) <= best[2]:
+        if refined_best is not None and grid_score(refined_best) <= best[2]:
             corners = [
                 (i, j)
                 for i in _bracket(offsets, refined_best.parameters["band_offset_k"])
@@ -534,8 +534,8 @@ def fit_nested(
             best = min(rows, key=lambda r: r[2])
     # 4. Keep band 2 only if it pays for itself.
     best_score = best[2] if best is not None else math.inf
-    if refined_best is not None and _score(refined_best) <= best_score:
-        best_fit, best_score = refined_best, _score(refined_best)
+    if refined_best is not None and grid_score(refined_best) <= best_score:
+        best_fit, best_score = refined_best, grid_score(refined_best)
     else:
         best_fit = best[3] if best is not None else far_fit
     # BIC's 3 ln N, on the same χ² scale as the window: when χ²/ν > 1 the misfit inflates every
@@ -543,7 +543,7 @@ def fit_nested(
     # N ≥ 4 points the threshold is then wider than the window, so a far fit as good as the
     # choice can never be called worse.
     scale = max(1.0, best_score / dof) if math.isfinite(best_score) else 1.0
-    threshold = 3 * math.log(max(_points_of(request, quantities), 2)) * scale
+    threshold = 3 * math.log(max(points_of(request, quantities), 2)) * scale
     keep = best is not None and best_score < far_score - threshold
     chosen = best_fit if keep else far_fit
     chosen_score = best_score if keep else far_score
@@ -551,7 +551,7 @@ def fit_nested(
     window_ranges: dict[str, tuple[float, float]] = {}
     window_open: dict[str, tuple[bool, bool]] = {}
     if keep and best is not None:
-        window = _window(chosen_score, dof)
+        window = score_window(chosen_score, dof)
         near = [r for r in rows if r[2] <= window]
         # The choice itself counts too: a refined point can lie below every grid point's window.
         found = {

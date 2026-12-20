@@ -272,7 +272,7 @@ def test_a_wide_gap_intrinsic_composition_takes_the_fast_solve(gap_ev, monkeypat
     def no_fallback(self):
         raise AssertionError("the fast solve fell back")
 
-    monkeypatch.setattr(band_composition._ChargeBalance, "solve", no_fallback)
+    monkeypatch.setattr(band_composition.ChargeBalance, "solve", no_fallback)
     fast = chemical_potentials(composition, temperatures, fast=True)
     np.testing.assert_allclose(fast.mu_k, exact.mu_k, atol=1e-8)
 

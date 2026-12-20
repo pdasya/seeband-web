@@ -104,7 +104,7 @@ def partial_curve(
     kernels on singleton grids; measured observables can additionally run independently.
     """
     from seeband_core.band_models import (
-        _CURVE_NAMES,
+        CURVE_KIND_NAMES,
         LORENZ_BAND_CURVES,
         LORENZ_CURVE,
         LORENZ_LIMIT_CURVES,
@@ -177,11 +177,15 @@ def partial_curve(
                 if request.kind == "lorenz_number" and isinstance(model, DpbModel)
                 else (LORENZ_CURVE, *LORENZ_LIMIT_CURVES)
                 if request.kind == "lorenz_number"
-                else (*_CURVE_NAMES[request.kind], THERMAL_BIPOLAR_CURVE, THERMAL_SOMMERFELD_CURVE)
+                else (
+                    *CURVE_KIND_NAMES[request.kind],
+                    THERMAL_BIPOLAR_CURVE,
+                    THERMAL_SOMMERFELD_CURVE,
+                )
                 if request.kind == "thermal_conductivity" and isinstance(model, DpbModel)
-                else (*_CURVE_NAMES[request.kind], THERMAL_SOMMERFELD_CURVE)
+                else (*CURVE_KIND_NAMES[request.kind], THERMAL_SOMMERFELD_CURVE)
                 if request.kind == "thermal_conductivity"
-                else _CURVE_NAMES[request.kind]
+                else CURVE_KIND_NAMES[request.kind]
             )
             temperatures = np.linspace(
                 request.min_temperature_k, request.max_temperature_k, request.points
@@ -223,7 +227,7 @@ def partial_curve(
                                     else single
                                 )
                                 isolated_mode = model.describe().fit_mode(isolated.fit_mode)
-                                function, arguments = model._curve_call(
+                                function, arguments = model.curve_call(
                                     isolated, isolated_mode, request.scattering
                                 )
                                 result = function(

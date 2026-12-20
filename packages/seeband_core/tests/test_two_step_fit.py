@@ -83,7 +83,7 @@ def test_the_bands_are_the_s_fit_at_the_start_values_of_the_others():
     assert engine.seebeck_step is not None
     from seeband_core.band_engine_fit import fit_on_engine
 
-    fit_mode, _ = model._mode_and_scattering("dpb_s_rho", "acPh", VB_CB)
+    fit_mode, _ = model.mode_and_scattering("dpb_s_rho", "acPh", VB_CB)
     s_alone = fit_on_engine(
         dataclasses.replace(
             request,
@@ -125,7 +125,7 @@ def test_a_held_weight_keeps_its_value_in_the_s_step():
     assert result.parameters["B"] == 0.5
     from seeband_core.band_engine_fit import fit_on_engine
 
-    fit_mode, _ = model._mode_and_scattering("dpb_s_rho", "acPh", VB_CB)
+    fit_mode, _ = model.mode_and_scattering("dpb_s_rho", "acPh", VB_CB)
     s_alone = fit_on_engine(
         dataclasses.replace(
             request,

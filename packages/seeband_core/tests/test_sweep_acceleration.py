@@ -169,10 +169,10 @@ def test_a_bound_binds_only_where_descent_presses_on_it():
     lower, upper = np.zeros(3), np.ones(3)
     # Residual r = x - target: descent moves x towards the target.
     residual = x - np.array([2.0, -1.0, 0.5 + 1e-9])
-    assert verified_fit._bound_binds(jac, residual, x, lower, upper) == [True, True, False]
+    assert verified_fit.bound_binds(jac, residual, x, lower, upper) == [True, True, False]
     # At a bound, a target inside the bounds pulls inwards, so the bound does not bind.
     residual = x - np.array([0.5, 0.5, 0.5])
-    assert verified_fit._bound_binds(jac, residual, x, lower, upper) == [False, False, False]
+    assert verified_fit.bound_binds(jac, residual, x, lower, upper) == [False, False, False]
 
 
 def test_a_bound_binds_by_the_nearer_finite_edge():
@@ -184,4 +184,4 @@ def test_a_bound_binds_by_the_nearer_finite_edge():
     upper = np.array([np.log(1.0), np.inf])
     # Descent lowers the first towards its bound; the second presses on an infinite edge.
     residual = np.array([1.0, -1.0])
-    assert verified_fit._bound_binds(jac, residual, x, lower, upper) == [True, False]
+    assert verified_fit.bound_binds(jac, residual, x, lower, upper) == [True, False]

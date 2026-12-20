@@ -44,12 +44,12 @@ from seeband_core.nested_band_fit import (
     REFINE_MOVES,
     REFINE_STARTS,
     SHIFTS_EV,
-    _points_of,
-    _score,
-    _window,
     adaptive_grid,
+    grid_score,
     grid_valleys,
     grid_window,
+    points_of,
+    score_window,
 )
 
 NESTED_THREE_BAND_MODES = ("tpb_s_rho", "tpb_s_rho_rh")
@@ -235,7 +235,7 @@ def fit_nested_bands(
     quantities: tuple[Quantity, ...] = tuple(
         q for q in ("seebeck", "hall") if q in request.measurements
     )
-    n_points = _points_of(request, quantities)
+    n_points = points_of(request, quantities)
     point_budget = min(request.budget_s or POINT_BUDGET_S, POINT_BUDGET_S)
     began = time.perf_counter()
     iteration = 0
@@ -357,7 +357,7 @@ def fit_nested_bands(
     for j in frame.others:
         far_hold |= far_held(j)
     far_fit = run(far_values, far_hold, None)
-    far_score = _score(far_fit)
+    far_score = grid_score(far_fit)
     report(far_fit, far_score, "far")
 
     def search(band: int, base: FitResult, far: set[int], joint: int | None) -> Search:
@@ -390,7 +390,7 @@ def fit_nested_bands(
                 result = run(values, extra, POINT_STARTS)
             except ValueError:  # a start the model refuses
                 return math.inf
-            score = _score(result)
+            score = grid_score(result)
             if math.isfinite(score):
                 counts["points"] += 1
                 report(result, score, f"grid {counts['points']}")
@@ -411,11 +411,11 @@ def fit_nested_bands(
             refined = follow(
                 row[3], (row[0], row[1]), boxes, extra, far, edges, ratios, band, joint, moves
             )
-            if refined is None or not math.isfinite(_score(refined)):
+            if refined is None or not math.isfinite(grid_score(refined)):
                 continue
             counts["refined"] += 1
-            report(refined, _score(refined), "refined")
-            if refined_best is None or _score(refined) < _score(refined_best):
+            report(refined, grid_score(refined), "refined")
+            if refined_best is None or grid_score(refined) < grid_score(refined_best):
                 refined_best = refined
         return Search(rows, refined_best, edges, ratios, infeasible, placed)
 
@@ -497,7 +497,7 @@ def fit_nested_bands(
         found = refine(point, boxes, extra, far)
         best = found
         seen = {centre}
-        while moves[0] > 0 and found is not None and math.isfinite(_score(found)):
+        while moves[0] > 0 and found is not None and math.isfinite(grid_score(found)):
             layout, _ = frame.from_parameters(found.parameters)
             values = layout[band]
             target = list(centre)
@@ -522,8 +522,8 @@ def fit_nested_bands(
                 j_edges, j_ratios = grids(joint, j_layout, far | {joint})
                 boxes[joint] = _neighbours(j_edges, j_ratios, *j_layout[joint])
             found = refine(found, boxes, extra, far)
-            if found is not None and math.isfinite(_score(found)):
-                if best is None or _score(found) < _score(best):
+            if found is not None and math.isfinite(grid_score(found)):
+                if best is None or grid_score(found) < grid_score(best):
                     best = found
         return best
 
@@ -543,9 +543,9 @@ def fit_nested_bands(
     chosen_score = far_score
     last_threshold = math.nan
     if candidates:
-        band_a = min(candidates, key=lambda b: _score(candidates[b]))
+        band_a = min(candidates, key=lambda b: grid_score(candidates[b]))
         fit_a = candidates[band_a]
-        score_a = _score(fit_a)
+        score_a = grid_score(fit_a)
         last_threshold = threshold(score_a, 1)
         if score_a < far_score - last_threshold:
             kept.append(band_a)
@@ -558,7 +558,7 @@ def fit_nested_bands(
             found_b = search(band_b, fit_a, {band_b}, band_a) if remaining else None
             fit_b = found_b.best() if found_b is not None else None
             if found_b is not None and fit_b is not None:
-                score_b = _score(fit_b)
+                score_b = grid_score(fit_b)
                 last_threshold = threshold(score_b, 2)
                 if score_b < score_a - last_threshold:
                     kept.append(band_b)
@@ -570,13 +570,13 @@ def fit_nested_bands(
                     found_a = search(band_a, fit_b, set(), band_b)
                     windows[band_a] = found_a
                     fit_a2 = found_a.best()
-                    if fit_a2 is not None and _score(fit_a2) < chosen_score:
-                        chosen, chosen_score = fit_a2, _score(fit_a2)
+                    if fit_a2 is not None and grid_score(fit_a2) < chosen_score:
+                        chosen, chosen_score = fit_a2, grid_score(fit_a2)
                         found_b2 = search(band_b, fit_a2, set(), band_a)
                         windows[band_b] = found_b2
                         fit_b2 = found_b2.best()
-                        if fit_b2 is not None and _score(fit_b2) < chosen_score:
-                            chosen, chosen_score = fit_b2, _score(fit_b2)
+                        if fit_b2 is not None and grid_score(fit_b2) < chosen_score:
+                            chosen, chosen_score = fit_b2, grid_score(fit_b2)
                             settled = False
 
     # 5. Statuses: each kept band's window on its grid; a band not kept is not known.
@@ -623,7 +623,7 @@ def fit_nested_bands(
             if shapes[band] == "kane":
                 not_known({KANE_GAP})
             continue
-        window = _window(chosen_score, max(n_points - 2 - 2 * found.placed, 1))
+        window = score_window(chosen_score, max(n_points - 2 - 2 * found.placed, 1))
         near = [r for r in found.rows if r[2] <= window]
         # A window next to a skipped grid point (outside the bounds, or overlapping bands) is
         # open there: the grid cannot say the χ² rises beyond it.
@@ -793,7 +793,7 @@ class Search:
         if not self.rows:
             return self.refined
         grid_best: FitResult = min(self.rows, key=lambda r: r[2])[3]
-        if self.refined is not None and _score(self.refined) <= _score(grid_best):
+        if self.refined is not None and grid_score(self.refined) <= grid_score(grid_best):
             return self.refined
         return grid_best
 

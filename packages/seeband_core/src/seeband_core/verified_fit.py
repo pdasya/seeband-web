@@ -45,8 +45,8 @@ from seeband_core.model_interface import (
 _AUDIT_RTOL = float(np.sqrt(np.finfo(float).eps))
 # The stationarity certificate must resolve a smaller derivative error than its
 # acceptance threshold. Half-step refinement checks that condition explicitly.
-_STATIONARITY_TOL = float(np.finfo(float).eps ** 0.25)
-_DERIVATIVE_RTOL = _STATIONARITY_TOL / 4
+STATIONARITY_TOL = float(np.finfo(float).eps ** 0.25)
+_DERIVATIVE_RTOL = STATIONARITY_TOL / 4
 _MAX_EVALUATIONS = 12000
 # Physical floors on a one-branch SPB fit (D33, D35): the smallest single-band mass a
 # parabolic band takes, in mₑ, and a 0 K Fermi energy of 0.1 K, about 10¹⁴ cm⁻³ at 1 mₑ. Each keeps
@@ -77,7 +77,7 @@ class _RootArguments(TypedDict, total=False):
     potentials: np.ndarray
 
 
-class _CheckedRootProvider:
+class CheckedRootProvider:
     """Fit-local exact reuse of successful μ(T) roots, never of failures.
 
     At most 32 arrays of 10000 points; keys and roots together use about 5 MB.
@@ -121,7 +121,7 @@ class _CheckedRootProvider:
         return mm.copy_potentials(self._roots[key])
 
 
-def _evaluate_quantity(
+def evaluate_quantity(
     q: Quantity,
     t: np.ndarray,
     p: Mapping[str, float],
@@ -129,7 +129,7 @@ def _evaluate_quantity(
     scattering: str | None,
     degen: float,
     check_finite: bool = True,
-    root_provider: _CheckedRootProvider | None = None,
+    root_provider: CheckedRootProvider | None = None,
     *,
     band_1_degeneracy: float = 1.0,
     potentials: np.ndarray | None = None,
@@ -175,7 +175,7 @@ def _evaluate_quantity(
             raise ValueError("Grain boundaries need SPB or explicit DPB bands")
         # One band: the boundary factor g/f changes ρ alone (`grain_boundary`).
         base = grain_boundary.base_scattering(scattering)
-        out = _evaluate_quantity(
+        out = evaluate_quantity(
             q,
             t,
             p,
@@ -455,7 +455,7 @@ def _validated_jacobian(
     return np.asarray(columns).T
 
 
-def _projected_optimality(
+def projected_optimality(
     jac: np.ndarray, residual: np.ndarray, x: np.ndarray, lower: np.ndarray, upper: np.ndarray
 ) -> float:
     gradient = jac.T @ residual
@@ -470,11 +470,11 @@ def _projected_optimality(
     )
 
 
-def _bound_binds(
+def bound_binds(
     jac: np.ndarray, residual: np.ndarray, x: np.ndarray, lower: np.ndarray, upper: np.ndarray
 ) -> list[bool]:
     """#325: whether each coordinate's bound holds the stage away from its unconstrained optimum,
-    with a gradient at that edge above `_STATIONARITY_TOL`."""
+    with a gradient at that edge above `STATIONARITY_TOL`."""
     gradient = jac.T @ residual
     norms = np.linalg.norm(jac, axis=0)
     denominator = norms * max(1.0, float(np.linalg.norm(residual)))
@@ -489,7 +489,7 @@ def _bound_binds(
     other = np.where(gradient > 0.0, upper, lower)
     with np.errstate(invalid="ignore"):
         touching = np.isfinite(edge) & (np.abs(x - edge) <= np.abs(x - other))
-    return [bool(t and m > _STATIONARITY_TOL) for t, m in zip(touching, measure, strict=True)]
+    return [bool(t and m > STATIONARITY_TOL) for t, m in zip(touching, measure, strict=True)]
 
 
 class _Engine:
@@ -520,7 +520,7 @@ class _Engine:
         # Per-fit cache: at most 32 curves of at most 10000 points (~2.6 MB).
         # Its temperatures, scattering, branch and degeneracy are fixed by this engine.
         self._cached_prediction = lru_cache(maxsize=32)(self._uncached_prediction)
-        self._root_provider: _CheckedRootProvider | None = _CheckedRootProvider()
+        self._root_provider: CheckedRootProvider | None = CheckedRootProvider()
         if not 0 < self.n < np.inf:
             raise ValueError("Band degeneracies must be positive")
         for quantity, count in (request.measured_points or {}).items():
@@ -577,7 +577,7 @@ class _Engine:
         if self.evaluations >= _MAX_EVALUATIONS:
             raise _BudgetReached
         self.evaluations += 1
-        values = _evaluate_quantity(
+        values = evaluate_quantity(
             q,
             self.data[q][0],
             {name: value for name, _, value, _ in parameters},
@@ -790,7 +790,7 @@ class _Engine:
                 gap, mass = parameters["band_gap"], parameters["m_eff"] / self.n
                 with mm.independent_chemical_potential():
                     potentials = mm.dpb_chemPot_vs_temp(temperatures, gap, mass, gap, self.n)
-                    prediction = _evaluate_quantity(
+                    prediction = evaluate_quantity(
                         q,
                         temperatures,
                         parameters,
@@ -1031,7 +1031,7 @@ class _Engine:
             return p, np.inf
         finally:
             profiling = True
-        stationarity = _projected_optimality(start_jac, audit_residual, x, lower, upper)
+        stationarity = projected_optimality(start_jac, audit_residual, x, lower, upper)
         initial_cost = float(np.dot(initial, initial))
         best, best_cost = x, initial_cost
         flat_fermi_only = self.dpb and names == ["fermi_energy"] and self.in_intrinsic_gap(p)
@@ -1045,7 +1045,7 @@ class _Engine:
             origin = best
             if origin is not x:
                 self.recoveries += 1
-        stationary_edge = gap_searched and origin is x and stationarity <= _STATIONARITY_TOL
+        stationary_edge = gap_searched and origin is x and stationarity <= STATIONARITY_TOL
         uncertified_cost = np.inf
         rejected_trial: np.ndarray | None = None
 
@@ -1088,7 +1088,7 @@ class _Engine:
         # A stationary full-rank nonzero-residual optimum does not need recovery.
         # Rank loss can conceal a useful direction even when its computed gradient is zero.
         deficient = np.linalg.matrix_rank(start_jac) < len(names)
-        nonstationary = stationarity > _STATIONARITY_TOL
+        nonstationary = stationarity > STATIONARITY_TOL
         seeds: list[tuple[np.ndarray, float | None]] = []
         best_parameters = p | coordinates.decode(best)
         if self.dpb and "fermi_energy" in names and best_cost > _AUDIT_RTOL:
@@ -1175,7 +1175,7 @@ class _Engine:
             from seeband_core.explicit_transport import independent_explicit_potentials
 
             with mm.independent_chemical_potential(), independent_explicit_potentials():
-                return _evaluate_quantity(
+                return evaluate_quantity(
                     q,
                     self.data[q][0],
                     p,
@@ -1249,7 +1249,7 @@ class _Engine:
                 lower = np.append(lower, inv_low)
                 upper = np.append(upper, inv_high)
             self.optimality[q] = (
-                _projected_optimality(jac, delta * _SCALE[q], x, lower, upper)
+                projected_optimality(jac, delta * _SCALE[q], x, lower, upper)
                 if jac.shape[1]
                 else 0.0
             )
@@ -1259,7 +1259,7 @@ class _Engine:
                     name
                     for name, binds in zip(
                         columns,
-                        _bound_binds(jac, delta * _SCALE[q], x, lower, upper),
+                        bound_binds(jac, delta * _SCALE[q], x, lower, upper),
                         strict=True,
                     )
                     if binds and name in at_bounds
@@ -1363,9 +1363,9 @@ def _failed(
     error: Exception,
     termination: str = "numerical_failure",
 ) -> FitResult:
-    from seeband_core.band_models import _failure_message, _log_failure
+    from seeband_core.band_models import failure_message, log_failure
 
-    _log_failure(error)
+    log_failure(error)
     if isinstance(error, DerivativeValidationError):
         termination = "derivative_validation_failure"
     return FitResult(
@@ -1374,7 +1374,7 @@ def _failed(
         message=(
             "The fit derivative could not be verified in the admissible domain."
             if isinstance(error, DerivativeValidationError)
-            else _failure_message(error)
+            else failure_message(error)
         ),
         held=tuple(sorted(request.held)),
         algorithm="verified-sequential-v2",
@@ -1523,7 +1523,7 @@ def fit_verified(
                 old, new = float(np.dot(before, before)), float(np.dot(after, after))
                 gain = max(0.0, old - new)
                 engine.optimality[q] = stationarity
-                if gain > _AUDIT_RTOL * max(1.0, old) or stationarity > _STATIONARITY_TOL:
+                if gain > _AUDIT_RTOL * max(1.0, old) or stationarity > STATIONARITY_TOL:
                     consistent = False
             if consistent and conflict.undone():
                 return engine.result("stalled", "stages_conflict", False)
@@ -1652,7 +1652,7 @@ def evaluate(
         )
         return {q: curves[CURVE_NAMES[q]] for q in selected}
     return {
-        q: _evaluate_quantity(
+        q: evaluate_quantity(
             q,
             temperature_k,
             parameters,
