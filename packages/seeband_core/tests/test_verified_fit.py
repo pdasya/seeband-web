@@ -40,14 +40,16 @@ def test_verified_recovers_from_the_dpb_gap_and_both_edges(fermi_start_k):
 
 @pytest.mark.parametrize("scattering", ["acPh", "dis"])
 def test_failed_exploratory_derivative_keeps_checked_endpoint(scattering, monkeypatch):
-    from seeband_core import verified_fit
+    from seeband_core import spb_dpb_evaluation, verified_fit
 
     model = DpbModel()
     mode = model.describe().fit_mode("dpb_s_rho")
     start = default_start(mode) | {"m_eff": 1.2, "band_gap": 800.0, "fermi_energy": 400.0}
     t = np.linspace(100.0, 800.0, 18)
     bounds = Bounds(-300.0, 800.0)
-    data = verified_fit.evaluate("dpb", mode.id, start | {"fermi_energy": -150.0}, t, scattering)
+    data = spb_dpb_evaluation.evaluate(
+        "dpb", mode.id, start | {"fermi_energy": -150.0}, t, scattering
+    )
     fitted = {spec.name for spec in mode.parameters_for(scattering) if spec.role == "fitted"}
     original_jacobian = verified_fit._Engine.jacobian
     rejected = []
@@ -77,7 +79,7 @@ def test_failed_exploratory_derivative_keeps_checked_endpoint(scattering, monkey
     assert not result.diagnostics.stage_consistent
     assert result.diagnostics.termination == "derivative_search_stall"
     assert result.diagnostics.recoveries > 0
-    for q, curve in verified_fit.evaluate("dpb", mode.id, start, t, scattering).items():
+    for q, curve in spb_dpb_evaluation.evaluate("dpb", mode.id, start, t, scattering).items():
         rmse = np.sqrt(np.mean((curve - data[q]) ** 2))
         assert result.diagnostics.residuals[q].rmse == pytest.approx(rmse, rel=1e-12)
 
@@ -177,7 +179,7 @@ def test_verified_all_free_demo_escapes_the_conduction_onset(mode_id):
 def test_verified_can_recover_to_the_conduction_side_when_the_valence_side_is_excluded(
     fermi_start_k, lower_k
 ):
-    from seeband_core.verified_fit import evaluate
+    from seeband_core.spb_dpb_evaluation import evaluate
 
     model = DpbModel()
     mode = model.describe().fit_mode("dpb_s")
@@ -666,7 +668,7 @@ def test_seebeck_only_uses_public_coordinates_and_custom_bounds(model_id, sign, 
 
 
 def test_inverse_amplitude_respects_active_user_bound_and_measured_residuals():
-    from seeband_core.verified_fit import evaluate
+    from seeband_core.spb_dpb_evaluation import evaluate
 
     t = np.array([101.0, 153.0, 251.0, 589.0, 799.0])
     p = dict(band_mass=-1.0, fermi_energy=-165.0, A=1e5, F=1.0)
@@ -741,7 +743,7 @@ def test_nonunit_degeneracy_fits_mass_in_public_custom_interval(mode_id, sign):
 
 @pytest.mark.parametrize("scattering", ["acPh", "dis", "ionized"])
 def test_compensated_zero_hall_keeps_unidentified_mass_and_nullable_relative_residual(scattering):
-    from seeband_core.verified_fit import evaluate
+    from seeband_core.spb_dpb_evaluation import evaluate
 
     model = DpbModel()
     mode = model.describe().fit_mode("dpb_s_rho_rh")
@@ -792,7 +794,7 @@ def test_compensated_zero_hall_keeps_unidentified_mass_and_nullable_relative_res
 
 
 def test_zero_amplitude_remains_an_admissible_fit_start():
-    from seeband_core.verified_fit import evaluate
+    from seeband_core.spb_dpb_evaluation import evaluate
 
     mode = SpbModel().describe().fit_mode("spb_s_rho")
     p = dict(default_start(mode), band_mass=-1.0, fermi_energy=-165.0, A=1e5)
@@ -846,7 +848,7 @@ def test_verified_derivative_reverses_real_density_domain_stencil(monkeypatch):
 
 
 def _callback_request():
-    from seeband_core.verified_fit import evaluate
+    from seeband_core.spb_dpb_evaluation import evaluate
 
     p = dict(
         default_start(DpbModel().describe().fit_mode("dpb_s_rho")),
@@ -947,7 +949,7 @@ def test_held_value_outside_original_bounds_is_a_failed_start():
 
 
 def test_free_zero_amplitude_start_is_eliminated_without_a_mass_floor():
-    from seeband_core.verified_fit import evaluate
+    from seeband_core.spb_dpb_evaluation import evaluate
 
     p = dict(band_mass=-1.0, fermi_energy=-165.0, A=1e5, F=1.0)
     t = np.array([100.0, 200.0, 500.0])
@@ -967,7 +969,7 @@ def test_free_zero_amplitude_start_is_eliminated_without_a_mass_floor():
 
 
 def test_final_identifiability_drops_transient_compensated_hall_flag():
-    from seeband_core.verified_fit import evaluate
+    from seeband_core.spb_dpb_evaluation import evaluate
 
     mode = DpbModel().describe().fit_mode("dpb_s_rho_rh")
     p = dict(default_start(mode), m_eff=1.0, band_gap=0.0, fermi_energy=0.0, A=1e5, B=2.0, m1=2.3)
@@ -991,7 +993,7 @@ def test_final_identifiability_drops_transient_compensated_hall_flag():
 
 
 def test_stationary_nonzero_residual_stage_does_not_restart():
-    from seeband_core.verified_fit import evaluate
+    from seeband_core.spb_dpb_evaluation import evaluate
 
     p = dict(band_mass=-1.0, fermi_energy=-165.0)
     t = np.array([100.0, 200.0, 500.0])
@@ -1010,7 +1012,7 @@ def test_stationary_nonzero_residual_stage_does_not_restart():
 
 def test_budget_before_first_rho_stage_never_loses_singular_start_endpoint(monkeypatch):
     from seeband_core import verified_fit
-    from seeband_core.verified_fit import evaluate
+    from seeband_core.spb_dpb_evaluation import evaluate
 
     p = dict(band_mass=-1.0, fermi_energy=-165.0, A=1e5, F=1.0)
     t = np.array([100.0, 200.0, 500.0])
@@ -1037,7 +1039,7 @@ def test_budget_before_first_rho_stage_never_loses_singular_start_endpoint(monke
 
 @pytest.mark.parametrize("mass,message", [(0.0, "bounds"), (1.0, "sign of the start band mass")])
 def test_verified_hall_rejects_singular_or_wrong_carrier_start(mass, message):
-    from seeband_core.verified_fit import evaluate
+    from seeband_core.spb_dpb_evaluation import evaluate
 
     mode = SpbModel().describe().fit_mode("spb_s_rho_rh")
     p = dict(default_start(mode), band_mass=-1.0, fermi_energy=-165.0, A=1e5)

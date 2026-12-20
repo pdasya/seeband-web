@@ -23,7 +23,7 @@ from collections.abc import Mapping
 
 import numpy as np
 
-from seeband_core.fit_engine import ABSOLUTE_FLOORS
+from seeband_core.engine_search import ABSOLUTE_FLOORS
 from seeband_core.model_interface import KnownIssue, Quantity
 
 FEW_POINTS = 2

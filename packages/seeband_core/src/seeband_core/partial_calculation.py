@@ -6,7 +6,7 @@ from typing import Literal
 
 import numpy as np
 
-from seeband_core import derived_curves, grain_boundary
+from seeband_core import derived_curves, grain_boundary, spb_dpb_evaluation
 from seeband_core.derived_curves import DERIVED_KINDS
 from seeband_core.fit_quality import CURVE_NAMES, Rmse, curve_rmse
 from seeband_core.math_module import (
@@ -114,7 +114,6 @@ def partial_curve(
         SpbModel,
     )
     from seeband_core.known_issues import active_issue_ids
-    from seeband_core.verified_fit import evaluate
 
     explicit = request.explicit_bands
     if explicit is not None:
@@ -239,7 +238,7 @@ def partial_curve(
                                 )
                                 available[name] = result[-1]
                             else:
-                                available[name] = evaluate(
+                                available[name] = spb_dpb_evaluation.evaluate(
                                     model.describe().id,
                                     request.fit_mode,
                                     request.parameters,

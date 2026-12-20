@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 from seeband_core import verified_fit
 from seeband_core.band_models import DpbModel
-from seeband_core.engine_fit import EngineFit
+from seeband_core.engine_result import EngineFit
 from seeband_core.fit_quality import CURVE_NAMES
 from seeband_core.model_interface import (
     Bounds,
@@ -175,7 +175,7 @@ def test_the_legacy_probe_takes_a_shorter_push_when_the_first_fails():
 
 
 def test_an_engine_offset_the_data_do_not_see_has_no_error_in_the_details():
-    from seeband_core.engine_fit import _with_far_offsets
+    from seeband_core.engine_result import _with_far_offsets
 
     after = _with_far_offsets(_found("delta_2", "delta_3", "m1"), ["delta_2"], ["delta_3"])
     assert after.by_parameter["delta_2"].identification == "not_determined"

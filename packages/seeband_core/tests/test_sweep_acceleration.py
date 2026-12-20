@@ -9,11 +9,11 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
-from seeband_core import verified_fit
+from seeband_core import optimality, verified_fit
 from seeband_core.band_models import DpbModel
 from seeband_core.model_interface import Bounds, FitRequest, FitStopped, Measurement
 from seeband_core.model_scales import default_start
-from seeband_core.verified_fit import evaluate
+from seeband_core.spb_dpb_evaluation import evaluate
 
 TEMPERATURES_K = np.linspace(100.0, 850.0, 13)
 # #265's sample: unit valley multiplicities, R = 1.2, E_g/kB = 450 K, E_F/kB = −180 K.
@@ -169,10 +169,10 @@ def test_a_bound_binds_only_where_descent_presses_on_it():
     lower, upper = np.zeros(3), np.ones(3)
     # Residual r = x - target: descent moves x towards the target.
     residual = x - np.array([2.0, -1.0, 0.5 + 1e-9])
-    assert verified_fit.bound_binds(jac, residual, x, lower, upper) == [True, True, False]
+    assert optimality.bound_binds(jac, residual, x, lower, upper) == [True, True, False]
     # At a bound, a target inside the bounds pulls inwards, so the bound does not bind.
     residual = x - np.array([0.5, 0.5, 0.5])
-    assert verified_fit.bound_binds(jac, residual, x, lower, upper) == [False, False, False]
+    assert optimality.bound_binds(jac, residual, x, lower, upper) == [False, False, False]
 
 
 def test_a_bound_binds_by_the_nearer_finite_edge():
@@ -184,4 +184,4 @@ def test_a_bound_binds_by_the_nearer_finite_edge():
     upper = np.array([np.log(1.0), np.inf])
     # Descent lowers the first towards its bound; the second presses on an infinite edge.
     residual = np.array([1.0, -1.0])
-    assert verified_fit.bound_binds(jac, residual, x, lower, upper) == [True, False]
+    assert optimality.bound_binds(jac, residual, x, lower, upper) == [True, False]

@@ -24,7 +24,7 @@ from collections.abc import Callable, Mapping
 import numpy as np
 
 from seeband_core import math_module as mm
-from seeband_core.band_engine_fit import carrier_type_from_seebeck
+from seeband_core.carrier_type import carrier_type_from_seebeck
 from seeband_core.model_interface import (
     Bounds,
     FitRequest,
@@ -34,7 +34,7 @@ from seeband_core.model_interface import (
     NestedGrid,
     Quantity,
 )
-from seeband_core.nested_band_fit import (
+from seeband_core.nested_grid import (
     FAR_EV,
     GAPS_EV,
     K_PER_EV,

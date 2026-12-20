@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from seeband_core import math_module as mm
 from seeband_core.band_composition import lone_band_starts
-from seeband_core.band_engine_fit import _BandEngineFit, carrier_type_from_seebeck
+from seeband_core.carrier_type import carrier_type_from_seebeck
 from seeband_core.constants import BOLTZMANN_EV_PER_K
 from seeband_core.explicit_transport import fermi_energy_at_density, zero_temperature_density
 from seeband_core.fit_quality import CURVE_NAMES
@@ -23,7 +23,8 @@ from seeband_core.model_interface import (
     ParameterIdentifiability,
 )
 from seeband_core.model_scales import default_start
-from seeband_core.verified_fit import evaluate
+from seeband_core.spb_dpb_engine import _BandEngineFit
+from seeband_core.spb_dpb_evaluation import evaluate
 
 # One start and precise stated errors: a test of one refinement, not of the multistart.
 ONE_START = {"starts": 0, "budget_s": 120.0, "algorithm": "fit-engine-v1"}
@@ -371,7 +372,7 @@ def test_two_valence_bands_of_different_valleys_report_their_twin():
 def test_an_error_inside_the_domain_fails_the_fit_instead_of_a_silent_penalty(
     monkeypatch, error, message
 ):
-    import seeband_core.band_engine_fit as adapter
+    import seeband_core.spb_dpb_engine as adapter
 
     calls = [0]
     real = adapter.evaluate_quantity

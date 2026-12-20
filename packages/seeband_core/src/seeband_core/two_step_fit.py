@@ -14,10 +14,10 @@ band overlap with a heavy valence band and the one-band solution about equally.
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING
 
 from seeband_core import grain_boundary
-from seeband_core.fit_engine import DEFAULT_BUDGET_S
+from seeband_core.engine_result import PROFILE_BUDGET_S, EngineFit
+from seeband_core.engine_search import DEFAULT_BUDGET_S
 from seeband_core.model_interface import (
     Bounds,
     FitRequest,
@@ -28,9 +28,6 @@ from seeband_core.model_interface import (
     ProfileRange,
     Quantity,
 )
-
-if TYPE_CHECKING:
-    from seeband_core.engine_fit import EngineFit
 
 # The fit modes of each model that a two-step fit applies to: S with ρ, and S with ρ and R_H.
 TWO_STEP_MODES = (
@@ -130,7 +127,7 @@ class StepOptions:
     # Where the step puts its result's χ² with σ from the data (`EngineFit.score_sink`).
     score_sink: list[float] | None = None
 
-    def apply(self, fit: "EngineFit") -> None:
+    def apply(self, fit: EngineFit) -> None:
         fit.profile_offsets = self.profiles
         fit.use_subsets = self.subsets
         fit.hints = self.hints
@@ -174,7 +171,6 @@ def fit_in_two_steps(
     fits the rest to every quantity with the band parameters held. Where it moves the weights away
     from equal, its S curve differs from the S step's, which the S residuals show. The second step's
     values are conditional on the band parameters; the status is the worse of the two steps'."""
-    from seeband_core.engine_fit import PROFILE_BUDGET_S
 
     names = band_parameters(mode_id)
     band = [n for n in names if n in fitted and n not in request.held]

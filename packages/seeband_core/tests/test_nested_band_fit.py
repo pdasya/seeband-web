@@ -13,7 +13,8 @@ from seeband_core.model_interface import (
     FitRequest,
     Measurement,
 )
-from seeband_core.nested_band_fit import K_PER_EV, NESTED_REFUSAL
+from seeband_core.nested_band_fit import NESTED_REFUSAL
+from seeband_core.nested_grid import K_PER_EV
 
 T = np.linspace(300.0, 700.0, 9)
 VB_CB = ExplicitBands("vb_cb")

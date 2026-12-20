@@ -18,12 +18,9 @@ from seeband_core.model_interface import (
     Measurement,
 )
 from seeband_core.model_scales import AMPLITUDE_BOUNDS, IONIZED_WEIGHT_BOUNDS, default_start
+from seeband_core.spb_dpb_evaluation import SPB_FERMI_ENERGY_FLOOR_K, SPB_MASS_FLOOR_ME
 from seeband_core.three_band_model import describe_three_bands
-from seeband_core.verified_fit import (
-    SPB_FERMI_ENERGY_FLOOR_K,
-    SPB_MASS_FLOOR_ME,
-    fitted_bounds,
-)
+from seeband_core.verified_fit import fitted_bounds
 
 T = np.linspace(150.0, 600.0, 8)
 
@@ -384,8 +381,8 @@ def test_a_partner_of_a_crossover_at_a_user_bound_gets_no_bound_conditional_erro
 def test_a_crossover_at_its_upper_bound_offers_a_move_along_its_trade_off():
     from types import SimpleNamespace
 
-    from seeband_core.band_engine_fit import _BandEngineFit
-    from seeband_core.fit_engine import from_unit_coordinate
+    from seeband_core.engine_search import from_unit_coordinate
+    from seeband_core.spb_dpb_engine import _BandEngineFit
 
     bounds = {"C": Bounds(1e-3, 1e3), "D": Bounds(1e-3, 1e3)}
     fit = SimpleNamespace(scattering="acPhDis", bounds=bounds, free=["A", "B", "C"])

@@ -443,7 +443,7 @@ def test_p33_every_in_gap_fermi_energy_gives_the_same_state(gap_ev):
 
 def test_verified_fit_root_provider_keeps_the_certified_offset():
     """The fit evaluator and the drawn curve read the same μ − E_g (review of #317)."""
-    from seeband_core.verified_fit import CheckedRootProvider
+    from seeband_core.spb_dpb_evaluation import CheckedRootProvider
 
     degeneracy = P34_VALLEYS[1] / P34_VALLEYS[0]
     # Near 2.04 K the absolute μ − E_g misses the tolerance by the widest margin in 2–4 K.

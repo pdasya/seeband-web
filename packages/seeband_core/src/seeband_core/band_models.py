@@ -4,10 +4,8 @@ import dataclasses
 import functools
 import logging
 import math
-import traceback
 from collections.abc import Callable, Iterable, Mapping
 from numbers import Real
-from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -19,7 +17,7 @@ from seeband_core.known_issues import (
     active_issue_ids,
     band_diagram_issue_ids,
 )
-from seeband_core.math_module import ChemicalPotentialError, reuse_chemical_potential
+from seeband_core.math_module import reuse_chemical_potential
 from seeband_core.model_descriptions import (
     DPB_BANDS as _DPB_BANDS,
 )
@@ -240,51 +238,6 @@ def _with_parameter_status[**P](method: Callable[P, FitResult]) -> Callable[P, F
         )
 
     return with_status
-
-
-_NO_ROOT_FAILURE = "The fit encountered band parameters with no finite chemical potential."
-# Optimizer trials in a no-root domain are rejected, so one reaching here is a stage start,
-# normally the supplied start values. Each text names the analytic domain it violates.
-_NO_ROOT_FAILURES = {
-    "chemical_potential_zero_mass": (
-        "The fit started from a zero band mass, which has no finite chemical potential."
-    ),
-    "chemical_potential_spb_fermi_energy": (
-        "The fit started from a Fermi energy outside the band selected by the mass sign, "
-        "which has no finite chemical potential."
-    ),
-    "chemical_potential_dpb_fermi_energy": (
-        "The fit started from a Fermi energy at or above the higher edge of two valence bands, "
-        "which has no finite chemical potential."
-    ),
-}
-
-
-def failure_message(error: Exception) -> str:
-    """Return fixed text for a failed fit, because solver messages are not written for users."""
-    if isinstance(error, _CORE_MATH.NoFiniteChemicalPotentialError):
-        return _NO_ROOT_FAILURES.get(error.code or "", _NO_ROOT_FAILURE)
-    if isinstance(error, ChemicalPotentialError):
-        return "The chemical-potential balance could not be verified during the fit."
-    text = str(error)
-    if isinstance(error, ValueError) and "finite lower gap bound" in text:
-        return "A gap fit with the Fermi energy held needs a finite lower bound of the gap."
-    if isinstance(error, ValueError) and "bounds" in text:
-        return "The start values do not fit the bounds."
-    if isinstance(error, ValueError) and "contradicts the sign of R_H" in text:
-        return "The sign of the start band mass does not match the sign of R_H."
-    if isinstance(error, ValueError) and "not finite" in text:
-        return "The model gave values that are not finite during the fit."
-    if isinstance(error, RuntimeError) and "Optimal parameters not found" in text:
-        return "The fit reached its limit of function evaluations."
-    return "The fit failed with an internal error."
-
-
-def log_failure(error: Exception) -> None:
-    """Log where a fit failed, without the error's text, which could hold measured values."""
-    frames = traceback.extract_tb(error.__traceback__)
-    place = f"{Path(frames[-1].filename).name}:{frames[-1].lineno}" if frames else "unknown"
-    logger.warning("A fit failed with %s at %s", type(error).__name__, place)
 
 
 def fitted_parameter_names(fit_mode: FitMode, scattering: str | None) -> frozenset[str]:
@@ -772,7 +725,7 @@ class SpbModel(_BandModel):
             raise ValueError(NESTED_REFUSAL)
         if request.band_parameters_from == "seebeck":
             from seeband_core import two_step_fit
-            from seeband_core.band_engine_fit import fit_on_engine
+            from seeband_core.spb_dpb_engine import fit_on_engine
 
             if request.algorithm != "fit-engine-v1" or not two_step_fit.two_step_mode(fit_mode.id):
                 raise ValueError(TWO_STEP_REFUSAL)
@@ -797,7 +750,7 @@ class SpbModel(_BandModel):
                 on_iteration,
             )
         if request.algorithm == "fit-engine-v1":
-            from seeband_core.band_engine_fit import fit_on_engine
+            from seeband_core.spb_dpb_engine import fit_on_engine
 
             return fit_on_engine(request, fit_mode, on_iteration)
         from seeband_core.verified_fit import fit_verified
@@ -889,7 +842,7 @@ class DpbModel(_BandModel):
                 on_iteration,
             )
         if request.band_parameters_from == "seebeck":
-            from seeband_core.band_engine_fit import fit_in_two_steps
+            from seeband_core.spb_dpb_engine import fit_dpb_in_two_steps
             from seeband_core.two_step_fit import two_step_mode
 
             if (
@@ -898,10 +851,10 @@ class DpbModel(_BandModel):
                 or not two_step_mode(fit_mode.id)
             ):
                 raise ValueError(TWO_STEP_REFUSAL)
-            return fit_in_two_steps(self, request, on_iteration)
+            return fit_dpb_in_two_steps(self, request, on_iteration)
         if request.algorithm == "fit-engine-v1":
-            from seeband_core.band_engine_fit import fit_on_engine
             from seeband_core.explicit_transport import reuse_explicit_potentials
+            from seeband_core.spb_dpb_engine import fit_on_engine
 
             with reuse_explicit_potentials():
                 return fit_on_engine(request, fit_mode, on_iteration)

@@ -18,7 +18,7 @@ from seeband_core import kane_band as kb
 from seeband_core import math_module as mm
 from seeband_core.kane_model import GAP_BELOW_BIPOLAR_LIMIT, GAP_BOUNDS, SkbModel
 from seeband_core.model_interface import CurveRequest, FitRequest, Measurement
-from seeband_core.verified_fit import evaluate_quantity
+from seeband_core.spb_dpb_evaluation import evaluate_quantity
 
 T = np.linspace(50.0, 800.0, 40)
 

@@ -16,7 +16,7 @@ from fastapi.sse import EventSourceResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from seeband_core import __version__ as CORE_VERSION
 from seeband_core.dos_mass import derived_masses
-from seeband_core.fit_engine import DEFAULT_BUDGET_S, DEFAULT_SEED, DEFAULT_STARTS, error_model
+from seeband_core.engine_search import DEFAULT_BUDGET_S, DEFAULT_SEED, DEFAULT_STARTS, error_model
 from seeband_core.grain_boundary import has_grain_boundary
 from seeband_core.interpolation import in_fit_range
 from seeband_core.model_interface import (

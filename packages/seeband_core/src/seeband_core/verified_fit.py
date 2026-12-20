@@ -6,23 +6,24 @@ Free inverse amplitudes are eliminated by bounded linear least squares.
 """
 
 import dataclasses
-from collections import OrderedDict
 from collections.abc import Callable, Mapping
 from functools import lru_cache
-from typing import TypedDict
 
 import numpy as np
 from scipy.optimize import least_squares, minimize_scalar
 
 from seeband_core import grain_boundary
 from seeband_core import math_module as mm
+from seeband_core.band_composition import distant_bands
+from seeband_core.engine_search import error_model
+from seeband_core.explicit_transport import independent_explicit_potentials
+from seeband_core.fit_failure import failure_message, log_failure
 from seeband_core.fit_module import _dpb_branch_bounds, branch_bounds
 from seeband_core.identifiability import assess, scaled_rise
 from seeband_core.known_issues import active_issue_ids, fermi_energy_in_gap
 from seeband_core.model_interface import (
     QUANTITY_UNITS,
     Bounds,
-    ExplicitBands,
     FitDiagnostics,
     FitMode,
     FitRequest,
@@ -39,26 +40,21 @@ from seeband_core.model_interface import (
     ResidualDiagnostics,
     StatedErrorChi2,
 )
+from seeband_core.optimality import STATIONARITY_TOL, bound_binds, projected_optimality
+from seeband_core.spb_dpb_evaluation import (
+    SPB_FERMI_ENERGY_FLOOR_K,
+    SPB_MASS_FLOOR_ME,
+    CheckedRootProvider,
+    NonFiniteModelError,
+    evaluate_quantity,
+)
 
 # sqrt(eps) is the natural relative floor for a least-squares objective audit.
 # Fourth-order derivatives use eps**(1/5), independently checked at half-step.
 _AUDIT_RTOL = float(np.sqrt(np.finfo(float).eps))
-# The stationarity certificate must resolve a smaller derivative error than its
-# acceptance threshold. Half-step refinement checks that condition explicitly.
-STATIONARITY_TOL = float(np.finfo(float).eps ** 0.25)
 _DERIVATIVE_RTOL = STATIONARITY_TOL / 4
 _MAX_EVALUATIONS = 12000
-# Physical floors on a one-branch SPB fit (D33, D35): the smallest single-band mass a
-# parabolic band takes, in mₑ, and a 0 K Fermi energy of 0.1 K, about 10¹⁴ cm⁻³ at 1 mₑ. Each keeps
-# the branch interval positive, so the fit engine searches it on a log coordinate.
-SPB_MASS_FLOOR_ME = 0.01
-SPB_FERMI_ENERGY_FLOOR_K = 0.1
 _SCALE: dict[Quantity, float] = {"seebeck": 1e6, "resistivity": 1e8, "hall": 1e10}
-
-
-class NonFiniteModelError(ValueError):
-    """A trial gave non-finite predictions, as near a vanishing band mass. A fit rejects that
-    trial like a point outside the density domain; a single evaluation still raises."""
 
 
 class DerivativeValidationError(ValueError):
@@ -71,195 +67,6 @@ class _BudgetReached(Exception):
 
 class _UnattainedAmplitude(ValueError):
     """The finite user interval has no finite least-squares minimizer."""
-
-
-class _RootArguments(TypedDict, total=False):
-    potentials: np.ndarray
-
-
-class CheckedRootProvider:
-    """Fit-local exact reuse of successful μ(T) roots, never of failures.
-
-    At most 32 arrays of 10000 points; keys and roots together use about 5 MB.
-    Scalar types, signed zero, temperature dtype and iteration order stay distinct.
-    """
-
-    def __init__(self) -> None:
-        self._roots: OrderedDict[tuple[object, ...], np.ndarray] = OrderedDict()
-
-    def __call__(
-        self,
-        model: str,
-        t: np.ndarray,
-        mass: float,
-        ef: float,
-        gap: float | None = None,
-        degen: float = 1.0,
-    ) -> np.ndarray:
-        def solve() -> np.ndarray:
-            if model == "spb":
-                return mm.spb_chemPot_vs_temp(t, mass, ef)
-            assert gap is not None
-            return mm.dpb_chemPot_vs_temp(t, gap, mass, ef, degen)
-
-        if t.size > 10000:
-            return solve()
-        scalars = tuple(
-            (type(value), np.asarray(value).dtype.str, np.asarray(value).tobytes())
-            for value in (mass, ef, gap, degen)
-            if value is not None
-        )
-        key = (model, t.shape, t.dtype.str, t.tobytes(), scalars)
-        if key not in self._roots:
-            # Copies keep a two-band root's certified μ − E_g, which `.copy()` drops (#264).
-            roots = mm.copy_potentials(solve())
-            roots.setflags(write=False)
-            self._roots[key] = roots
-            if len(self._roots) > 32:
-                self._roots.popitem(last=False)
-        self._roots.move_to_end(key)
-        return mm.copy_potentials(self._roots[key])
-
-
-def evaluate_quantity(
-    q: Quantity,
-    t: np.ndarray,
-    p: Mapping[str, float],
-    fit_mode: str,
-    scattering: str | None,
-    degen: float,
-    check_finite: bool = True,
-    root_provider: CheckedRootProvider | None = None,
-    *,
-    band_1_degeneracy: float = 1.0,
-    potentials: np.ndarray | None = None,
-    band_2_degeneracy: float = 1.0,
-    explicit_bands: ExplicitBands | None = None,
-) -> np.ndarray:
-    if explicit_bands is not None:
-        from seeband_core.explicit_transport import explicit_curves
-        from seeband_core.fit_quality import CURVE_NAMES
-
-        # The S stage asks for S only, so that sigma and rho cannot fail its trial points.
-        # The others need the measured vector, the only one that holds R_H.
-        curves = explicit_curves(
-            explicit_bands,
-            fit_mode,
-            p,
-            t,
-            scattering,
-            band_1_degeneracy,
-            band_2_degeneracy,
-            kind="seebeck" if q == "seebeck" else "measured",
-        )
-        return curves[CURVE_NAMES[q]]
-    if scattering == "ionized":
-        from seeband_core.transport import ionized_transport
-
-        if potentials is None and root_provider is not None:
-            if fit_mode.startswith("dpb"):
-                potentials = root_provider(
-                    "dpb", t, p["m_eff"] / degen, p["fermi_energy"], p["band_gap"], degen
-                )
-            else:
-                potentials = root_provider("spb", t, p["band_mass"], p["fermi_energy"])
-        out = ionized_transport(
-            t, p, fit_mode, degen, potentials=potentials, band_1_degeneracy=band_1_degeneracy
-        )[q]
-        if check_finite and not np.all(np.isfinite(out)):
-            raise NonFiniteModelError("The model gave values that are not finite")
-        return out
-    dpb = fit_mode.startswith("dpb")
-    if grain_boundary.has_grain_boundary(scattering):
-        if dpb:
-            raise ValueError("Grain boundaries need SPB or explicit DPB bands")
-        # One band: the boundary factor g/f changes ρ alone (`grain_boundary`).
-        base = grain_boundary.base_scattering(scattering)
-        out = evaluate_quantity(
-            q,
-            t,
-            p,
-            fit_mode,
-            base,
-            degen,
-            check_finite,
-            root_provider,
-            band_1_degeneracy=band_1_degeneracy,
-            potentials=potentials,
-            band_2_degeneracy=band_2_degeneracy,
-        )
-        if q == "resistivity":
-            ratio, barrier = grain_boundary.parameters_of(p)
-            crossover = p.get("C", 0.0) if base == "acPhDis" else 0.0
-            log_factor = grain_boundary.spb_log_factor(
-                np.asarray(t, dtype=float),
-                crossover,
-                ratio,
-                barrier,
-                grain_boundary.temperature_power(scattering),
-            )
-            out = grain_boundary.scale_positive(out, -log_factor)
-            if check_finite and not np.all(np.isfinite(out)):
-                raise NonFiniteModelError("The model gave values that are not finite")
-        return out
-    ef = p["fermi_energy"]
-    sc = scattering
-    a = p.get("F" if sc == "dis" else "A", 1.0)
-    b = p.get("G" if sc == "dis" else "B", 1.0)
-    c, d = 300.0 * p.get("C", 0.0), 300.0 * p.get("D", 0.0)
-    roots: _RootArguments
-    with np.errstate(all="ignore"):
-        if dpb:
-            r, gap = p["m_eff"] / degen, p["band_gap"]
-            if potentials is None and root_provider is not None:
-                potentials = root_provider("dpb", t, r, ef, gap, degen)
-            roots = {} if potentials is None else {"potentials": potentials}
-            if q == "seebeck":
-                if fit_mode == "dpb_s":
-                    out = mm.dpb_see_vs_temp(t, r, gap, ef, degen, **roots)
-                elif sc == "acPhDis":
-                    out = mm.dpb_see_vs_temp_double_scatter(t, r, gap, ef, degen, b, c, d, **roots)
-                else:
-                    out = mm.dpb_see_vs_temp_single_scatter(t, r, gap, ef, degen, b, **roots)
-            else:
-                f1, f2 = mm.dpb_fermiInt_vs_temp(0, t, r, gap, ef, degen, **roots)
-                suffix = {"acPh": "acPh", "dis": "dis", "acPhDis": "acPh_dis"}[str(sc)]
-                rho_args = [t, f1, f2, a, b] + ([c, d] if sc == "acPhDis" else []) + [r]
-                rho = getattr(mm, "dpb_rho_vs_temp_" + suffix)(*rho_args)
-                if q == "resistivity":
-                    out = rho
-                else:
-                    fm1, fm2 = mm.dpb_fermiInt_vs_temp(-0.5, t, r, gap, ef, degen, **roots)
-                    args = [t, rho, fm1, fm2, r, degen, a, b]
-                    args += ([c, d] if sc == "acPhDis" else []) + [p["m1"] ** 1.5]
-                    out = getattr(mm, "dpb_hall_vs_temp_" + suffix)(
-                        *args, band_1_degeneracy=band_1_degeneracy
-                    )
-        else:
-            mass = p["band_mass"]
-            root_mass = mass if q == "seebeck" else np.sign(mass)
-            root_t = np.asarray(t, dtype=float) if q == "hall" else t
-            roots = (
-                {}
-                if root_provider is None
-                else {"potentials": root_provider("spb", root_t, root_mass, ef)}
-            )
-            if q == "seebeck":
-                out = mm.spb_see_vs_temp(t, ef, mass, **roots)
-            elif q == "hall":
-                out = mm.spb_hall_vs_temp(
-                    t, ef, np.sign(mass), -np.sign(mass) * abs(mass) ** 1.5, **roots
-                )
-            else:
-                f = mm.spb_fermiInt_vs_temp(0, t, np.sign(mass), ef, **roots)
-                if sc == "acPhDis":
-                    out = mm.spb_rho_vs_temp_acPh_dis(t, f, a, c)
-                else:
-                    out = getattr(mm, "spb_rho_vs_temp_" + str(sc))(t, f, a)
-    out = np.asarray(out, dtype=float)
-    if check_finite and not np.all(np.isfinite(out)):
-        raise NonFiniteModelError("The model gave values that are not finite")
-    return out
 
 
 class _Coordinates:
@@ -453,43 +260,6 @@ def _validated_jacobian(
         else:
             raise DerivativeValidationError("No validated admissible derivative stencil")
     return np.asarray(columns).T
-
-
-def projected_optimality(
-    jac: np.ndarray, residual: np.ndarray, x: np.ndarray, lower: np.ndarray, upper: np.ndarray
-) -> float:
-    gradient = jac.T @ residual
-    norms = np.linalg.norm(jac, axis=0)
-    distance = np.where(gradient > 0.0, x - lower, upper - x)
-    projected = np.abs(gradient) * np.minimum(1.0, np.maximum(0.0, distance))
-    denominator = norms * max(1.0, float(np.linalg.norm(residual)))
-    return float(
-        np.max(
-            np.divide(projected, denominator, out=np.zeros_like(projected), where=denominator > 0)
-        )
-    )
-
-
-def bound_binds(
-    jac: np.ndarray, residual: np.ndarray, x: np.ndarray, lower: np.ndarray, upper: np.ndarray
-) -> list[bool]:
-    """#325: whether each coordinate's bound holds the stage away from its unconstrained optimum,
-    with a gradient at that edge above `STATIONARITY_TOL`."""
-    gradient = jac.T @ residual
-    norms = np.linalg.norm(jac, axis=0)
-    denominator = norms * max(1.0, float(np.linalg.norm(residual)))
-    measure = np.divide(
-        np.abs(gradient), denominator, out=np.zeros_like(gradient), where=denominator > 0
-    )
-    # Descent lowers a coordinate with a positive gradient, so it presses on the lower edge. The
-    # caller keeps only parameters at a public bound, by the tolerance of `at_bounds`, so here it is
-    # enough that this edge is finite and the nearer one: a coordinate tolerance would disagree with
-    # that public one in log coordinates of bounds below 1.
-    edge = np.where(gradient > 0.0, lower, upper)
-    other = np.where(gradient > 0.0, upper, lower)
-    with np.errstate(invalid="ignore"):
-        touching = np.isfinite(edge) & (np.abs(x - edge) <= np.abs(x - other))
-    return [bool(t and m > STATIONARITY_TOL) for t, m in zip(touching, measure, strict=True)]
 
 
 class _Engine:
@@ -1172,7 +942,6 @@ class _Engine:
         # outside the optimization budget, always at the exact retained endpoint.
         def final_prediction(q: Quantity, p: Mapping[str, float]) -> np.ndarray:
             self.evaluations += 1
-            from seeband_core.explicit_transport import independent_explicit_potentials
 
             with mm.independent_chemical_potential(), independent_explicit_potentials():
                 return evaluate_quantity(
@@ -1363,7 +1132,6 @@ def _failed(
     error: Exception,
     termination: str = "numerical_failure",
 ) -> FitResult:
-    from seeband_core.band_models import failure_message, log_failure
 
     log_failure(error)
     if isinstance(error, DerivativeValidationError):
@@ -1564,7 +1332,6 @@ class _StageConflict:
     """
 
     def __init__(self, engine: _Engine) -> None:
-        from seeband_core.fit_engine import error_model
 
         self.engine = engine
         errors = error_model(tuple(engine.mode.quantities))
@@ -1604,68 +1371,6 @@ def fitted_bounds(request: FitRequest, mode: FitMode) -> dict[str, Bounds]:
     return {name: engine.bound(name) for name in sorted(engine.fitted)}
 
 
-def evaluate(
-    model_id: str,
-    fit_mode: str,
-    parameters: Mapping[str, float],
-    temperature_k: np.ndarray,
-    scattering: str | None,
-    degen: float = 1.0,
-    *,
-    quantities: tuple[Quantity, ...] | None = None,
-    check_finite: bool = True,
-    band_1_degeneracy: float = 1.0,
-    band_2_degeneracy: float | None = None,
-    explicit_bands: ExplicitBands | None = None,
-) -> dict[Quantity, np.ndarray]:
-    from seeband_core.model_descriptions import explicit_dpb_description, load_desktop_descriptions
-
-    if model_id not in ("spb", "dpb") or not fit_mode.startswith(model_id + "_"):
-        raise ValueError("Unknown built-in model")
-    mode = (
-        explicit_dpb_description(explicit_bands.uses_fermi_energy).fit_mode(fit_mode)
-        if explicit_bands is not None and model_id == "dpb"
-        else load_desktop_descriptions()[model_id].fit_mode(fit_mode)
-    )
-    mode.parameters_for(scattering)
-    if not (0 < degen < np.inf and 0 < band_1_degeneracy < np.inf):
-        raise ValueError("Band degeneracies must be positive")
-    selected = mode.quantities if quantities is None else quantities
-    if any(q not in mode.quantities for q in selected):
-        raise ValueError("Quantity is not available for this fit mode")
-    if explicit_bands is not None:
-        from seeband_core.explicit_transport import explicit_curves
-        from seeband_core.fit_quality import CURVE_NAMES
-
-        if model_id != "dpb" or band_2_degeneracy is None:
-            raise ValueError("Explicit DPB requires both absolute valley multiplicities")
-        # S alone needs no conductivity scale, so it stays available where rho and R_H are not.
-        curves = explicit_curves(
-            explicit_bands,
-            fit_mode,
-            parameters,
-            temperature_k,
-            scattering,
-            band_1_degeneracy,
-            band_2_degeneracy,
-            kind="seebeck" if tuple(selected) == ("seebeck",) else "measured",
-        )
-        return {q: curves[CURVE_NAMES[q]] for q in selected}
-    return {
-        q: evaluate_quantity(
-            q,
-            temperature_k,
-            parameters,
-            fit_mode,
-            scattering,
-            degen,
-            check_finite,
-            band_1_degeneracy=band_1_degeneracy,
-        )
-        for q in selected
-    }
-
-
 # A band 2 past this many T_max on its empty side of E_F is probed (`band_composition`), by moving
 # it `DISTANT_BAND_PUSH`·T_max further out, or failing that, these shorter pushes.
 _PROBE_PUSHES = (100.0, 30.0, 15.0)
@@ -1681,7 +1386,6 @@ def _stated_error_chi2(
     """χ² of the returned `curves` under the documented default errors; None where a curve is not
     finite. A quantity of n interpolated points from m measured ones (`measured`) counts as
     min(n, m) points, each residual weighing m/n in χ², as in the engine. See `StatedErrorChi2`."""
-    from seeband_core.fit_engine import error_model
 
     if not all(np.all(np.isfinite(c)) for c in curves.values()):
         return None
@@ -1713,7 +1417,6 @@ def _stated_error_chi2(
 def _documented_sigma(
     predicted: Mapping[Quantity, np.ndarray], data: Mapping[Quantity, np.ndarray]
 ) -> dict[Quantity, np.ndarray]:
-    from seeband_core.fit_engine import error_model
 
     errors = error_model(tuple(predicted))
     return {
@@ -1734,7 +1437,6 @@ def _with_unseen_band_2(
     Local errors are flat in that direction to rounding, so without the probe such a gap could get a
     small error on smooth data. A probe that fails at every push leaves them not assessed.
     """
-    from seeband_core.band_composition import distant_bands
 
     t_max = max(float(np.max(t)) for t, _ in data.values())
     sign = 1.0 if values["m_eff"] > 0 else -1.0

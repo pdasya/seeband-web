@@ -5,7 +5,8 @@ import pytest
 from seeband_core import math_module as mm
 from seeband_core.band_models import DpbModel
 from seeband_core.model_interface import Bounds, FitRequest, Measurement
-from seeband_core.verified_fit import CheckedRootProvider, _Engine, evaluate_quantity
+from seeband_core.spb_dpb_evaluation import CheckedRootProvider, evaluate_quantity
+from seeband_core.verified_fit import _Engine
 
 
 def test_scattering_predictions_reuse_checked_density(monkeypatch):

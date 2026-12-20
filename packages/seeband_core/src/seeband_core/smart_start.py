@@ -14,8 +14,8 @@ from typing import Literal
 
 import numpy as np
 
-from seeband_core.band_engine_fit import carrier_type_from_seebeck
-from seeband_core.fit_engine import error_model
+from seeband_core.carrier_type import carrier_type_from_seebeck
+from seeband_core.engine_search import error_model
 from seeband_core.model_catalog import registry
 from seeband_core.model_interface import (
     CarrierType,

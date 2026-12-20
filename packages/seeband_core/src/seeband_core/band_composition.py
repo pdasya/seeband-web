@@ -834,7 +834,7 @@ def fermi_energy_in_gap(composition: BandComposition) -> bool:
 # Fermi energy before it is a candidate for having no effect. Distance from the 0 K E_F alone does
 # not settle it: in a lightly filled or intrinsic case μ(T) moves several k_B·T into the gap, and a
 # heavy or strongly weighted band's tail still shows. A fit confirms each candidate by moving the
-# band `DISTANT_BAND_PUSH`·T_max further out and comparing χ² (`engine_fit`).
+# band `DISTANT_BAND_PUSH`·T_max further out and comparing χ² (`engine_result`).
 DISTANT_BAND_REACH = 15.0
 DISTANT_BAND_PUSH = 100.0
 # How far onto its empty side a subset fit (`EngineFit.subsets`) moves a band, in units of T_max.

@@ -40,9 +40,9 @@ from seeband_core.band_composition import (
     potential_key,
 )
 from seeband_core.derived_curves import DERIVED_KINDS
-from seeband_core.engine_fit import ALGORITHM as ENGINE_ALGORITHM
-from seeband_core.engine_fit import CallbackFailed, EngineFit, check_engine_options
-from seeband_core.fit_engine import OutsideDomain
+from seeband_core.engine_result import ALGORITHM as ENGINE_ALGORITHM
+from seeband_core.engine_result import CallbackFailed, EngineFit, check_engine_options
+from seeband_core.engine_search import OutsideDomain
 from seeband_core.kane_model import (
     BIPOLAR_GAP_THERMAL_ENERGIES,
     GAP,

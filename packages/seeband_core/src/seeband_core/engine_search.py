@@ -1,4 +1,4 @@
-"""One fit engine for every band model, `fit-engine-v1`. The model gives only its physics.
+"""The search of `fit-engine-v1` for every band model: starts, refinement, reweighting, minima.
 
 Error model: σ² = (ε_q·ŷ)² + a_q² with ŷ the model's value and a_q the largest of
 ε_q·f·max|y_q| (f = `RELATIVE_FLOOR_FRACTION`), `ABSOLUTE_FLOORS` (1 µV/K for S, of the order of
@@ -29,7 +29,7 @@ from scipy.optimize import least_squares
 from scipy.stats import qmc
 
 from seeband_core.model_interface import Bounds, Quantity
-from seeband_core.verified_fit import STATIONARITY_TOL, bound_binds, projected_optimality
+from seeband_core.optimality import STATIONARITY_TOL, bound_binds, projected_optimality
 
 ENGINE = "fit-engine-v1"
 DEFAULT_RELATIVE_ERRORS: Mapping[Quantity, float] = {
@@ -698,10 +698,10 @@ def refine_held(
     label: str = "profile",
 ) -> Solution:
     """One fine refinement of `free` from `start`, every other parameter kept at its value there,
-    such as a profile point with one parameter held (`engine_fit`). `whitened` gives the residuals
-    divided by their errors and raises `OutsideDomain` where the model has no result, as the
-    search's own; the start must be inside the domain. A deadline the refinement reaches returns
-    the best point so far as `budget_reached`."""
+    such as a profile point with one parameter held (`engine_result`). `whitened` gives the
+    residuals divided by their errors and raises `OutsideDomain` where the model has no result, as
+    the search's own; the start must be inside the domain. A deadline the refinement reaches
+    returns the best point so far as `budget_reached`."""
     coordinates = _Coordinates(free, bounds)
 
     def full(x: np.ndarray) -> dict[str, float]:

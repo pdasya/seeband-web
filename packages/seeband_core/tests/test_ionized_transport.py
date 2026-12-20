@@ -73,8 +73,8 @@ def test_ionized_band_matches_independent_integrals(eta):
 )
 def test_fitter_measured_and_additional_curves_agree(model, mode, parameters, n):
     from seeband_core.model_interface import CurveRequest
+    from seeband_core.spb_dpb_evaluation import evaluate_quantity
     from seeband_core.transport import ionized_transport
-    from seeband_core.verified_fit import evaluate_quantity
 
     t = np.linspace(200.0, 700.0, 9)
     prediction = ionized_transport(t, parameters, mode, n)
@@ -109,7 +109,7 @@ def test_fitter_measured_and_additional_curves_agree(model, mode, parameters, n)
 def test_verified_fit_recovers_ionized_conductivity_amplitude(model_id):
     from seeband_core.model_interface import FitRequest, Measurement
     from seeband_core.model_scales import default_start
-    from seeband_core.verified_fit import evaluate
+    from seeband_core.spb_dpb_evaluation import evaluate
 
     model = registry.get(model_id)
     mode = model.describe().fit_mode(model_id + "_s_rho")

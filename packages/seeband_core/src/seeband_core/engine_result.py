@@ -14,7 +14,7 @@ from math import isfinite
 
 import numpy as np
 
-from seeband_core.fit_engine import (
+from seeband_core.engine_search import (
     ALTERNATIVE_DELTA_CHI2,
     BOUND_LIMITED_DELTA_CHI2,
     DEFAULT_BUDGET_S,
@@ -32,7 +32,7 @@ from seeband_core.fit_engine import (
     runs_test,
     to_unit_coordinate,
 )
-from seeband_core.fit_engine import run as run_engine
+from seeband_core.engine_search import run as run_engine
 from seeband_core.fit_warnings import quality_issues
 from seeband_core.identifiability import assess, scaled_rise
 from seeband_core.model_interface import (
@@ -125,7 +125,7 @@ _PARTNER_NEAR = 0.9
 
 
 class EngineFit:
-    """A model's fit as a `fit_engine.FitProblem`, and the engine's outcome as a result.
+    """A model's fit as a `engine_search.FitProblem`, and the engine's outcome as a result.
 
     `data` holds each fitted quantity's temperatures and values. `energies` names the parameters in
     kelvin, whose scale is at least the highest fitted temperature where a value is near 0.
