@@ -32,6 +32,8 @@ jobs:
         run: uv run ruff check .
       - name: Ruff format
         run: uv run ruff format --check .
+      - name: Complexity report (warns only)
+        run: uv run ruff check --select C901,PLR0912,PLR0915 --exit-zero --extend-exclude math_module.py,fit_module.py,data_processing.py packages/seeband_core/src apps/api/src
       - name: Mypy
         run: uv run mypy
       - name: Built package
