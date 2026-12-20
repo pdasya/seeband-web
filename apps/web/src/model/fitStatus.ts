@@ -98,7 +98,7 @@ export function fitBadge(fit: FitState, iterative: boolean): FitBadge | null {
  * The symbols of the parameters whose bound holds a converged verified fit (#325): the stage that
  * fits each would still improve past it. Null when there are none.
  */
-export function boundLimited(fit: FitState): string | null {
+function boundLimited(fit: FitState): string | null {
   if (fit.status !== "done" || fit.result.status !== "converged") {
     return null;
   }

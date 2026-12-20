@@ -1,0 +1,20 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignore": ["docs/**", "apps/web/.claude/**", "apps/web/src/components/ui/**"],
+  "ignoreBinaries": ["uv"],
+  "workspaces": {
+    "apps/web": {
+      "entry": ["scripts/*.mjs", "e2e/chart-fixture.tsx"]
+    },
+    "apps/site": {
+      "entry": ["src/layouts/*.astro", "tests/fixtures/**"]
+    },
+    "packages/ui": {
+      "entry": ["tests/**/*.test.{ts,tsx}"]
+    },
+    "packages/api-client": {
+      "ignoreBinaries": ["prism"],
+      "ignoreDependencies": ["@stoplight/prism-cli", "prism"]
+    }
+  }
+}

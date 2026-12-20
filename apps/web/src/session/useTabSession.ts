@@ -15,7 +15,7 @@ import { holdsFiles, useSessionStore, type Restored } from "@/session/store";
  * pages and back, and a reload. The browser drops it when the tab closes, and no other tab or site
  * reads it. Nothing goes to the server.
  */
-export const TAB_SESSION_KEY = "seeband:tab-session";
+const TAB_SESSION_KEY = "seeband:tab-session";
 // After the last change, so that a drag writes once when it rests. A page that goes writes at once.
 const SAVE_AFTER_MS = 500;
 
