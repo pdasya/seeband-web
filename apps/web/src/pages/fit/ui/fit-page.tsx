@@ -9,7 +9,7 @@ import { ModelPanel } from "@widgets/model-panel";
 import { ParametersPanel } from "@widgets/parameters-panel";
 import { ResultPanel } from "@widgets/result-panel";
 
-export function FitPage() {
+export const FitPage = () => {
   const { fit } = SESSION_STRINGS;
   const live = useLiveCurves();
   // The charts glide to each answer, of a fit's iteration or of a slider's move, so that they move
@@ -40,4 +40,4 @@ export function FitPage() {
       </div>
     </>
   );
-}
+};

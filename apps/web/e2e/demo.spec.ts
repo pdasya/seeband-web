@@ -30,21 +30,21 @@ const PARSED = {
   interpolation_failure_reasons: {},
 };
 
-function hold() {
+const hold = () => {
   let release: () => void = () => undefined;
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
 
   return { held, release: () => release() };
-}
+};
 
-async function open(
+const open = async (
   page: Page,
   address = "/fit?demo=1",
   answer: (route: Route) => Promise<void> = (route) =>
     route.fulfill({ json: DEMO }),
-) {
+) => {
   await serveModels(page);
   const demos: string[] = [];
   await page.route("**/api/demo", (route) => {
@@ -55,9 +55,9 @@ async function open(
   await page.goto(address);
 
   return demos;
-}
+};
 
-async function upload(page: Page) {
+const upload = async (page: Page) => {
   await page
     .locator('input[type="file"]')
     .first()
@@ -66,12 +66,12 @@ async function upload(page: Page) {
       mimeType: "text/plain",
       buffer: Buffer.from("T S\n100 1\n"),
     });
-}
+};
 
 /** The notice, in the data, which stay open as the demo comes in. */
-async function seeNotice(page: Page) {
+const seeNotice = async (page: Page) => {
   await expect(notice(page)).toBeVisible();
-}
+};
 
 const notice = (page: Page) =>
   page.getByRole("button", { name: "Clear demo data" });

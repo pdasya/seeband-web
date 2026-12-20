@@ -10,7 +10,7 @@ import { AppHeader } from "./app-header";
 
 const MAIN_ID = "main";
 
-export function AppShell() {
+export const AppShell = () => {
   const { pathname, hash } = useLocation();
   const navigation = useNavigationType();
   useInterpolation();
@@ -50,4 +50,4 @@ export function AppShell() {
       </main>
     </div>
   );
-}
+};

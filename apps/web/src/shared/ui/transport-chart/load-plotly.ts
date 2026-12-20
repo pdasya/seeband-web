@@ -5,7 +5,7 @@ export type PlotlyModule = typeof Plotly;
 let loading: Promise<PlotlyModule> | null = null;
 
 /** Loads Plotly once, on first use, as it is 400 KB compressed and the first screen has no chart. */
-export function loadPlotly(): Promise<PlotlyModule> {
+export const loadPlotly = (): Promise<PlotlyModule> => {
   loading ??= import("plotly.js-basic-dist-min").then(
     (module) => module.default,
     (error: unknown) => {
@@ -16,4 +16,4 @@ export function loadPlotly(): Promise<PlotlyModule> {
   );
 
   return loading;
-}
+};

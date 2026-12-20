@@ -14,13 +14,12 @@ const LAWS = [
   "acPhDisGB",
 ];
 
-function described(name: string): ParameterDescription {
-  return {
+const described = (name: string): ParameterDescription =>
+  ({
     name,
     meaning: "server meaning",
     display_unit: "eV",
-  } as ParameterDescription;
-}
+  }) as ParameterDescription;
 
 const hint = (model: string, name: string, law: string | null) =>
   parameterHint(described(name), model, law ?? "acPh", LAWS);

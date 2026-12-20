@@ -13,13 +13,10 @@ export const STUCK_AFTER_MS = 60_000;
 const MAX_RETRY_AFTER_S = 30;
 
 /** A 429 (rate or calculations) or a 503 (busy) that says when to try again. */
-export function retriesByItself(error: ApiError): boolean {
-  return (
-    (error.status === 429 || error.status === 503) &&
-    error.retryAfterS !== null &&
-    error.retryAfterS <= MAX_RETRY_AFTER_S
-  );
-}
+export const retriesByItself = (error: ApiError): boolean =>
+  (error.status === 429 || error.status === 503) &&
+  error.retryAfterS !== null &&
+  error.retryAfterS <= MAX_RETRY_AFTER_S;
 
 export interface LatestOnlyHandlers<Result> {
   send: (body: string, signal: AbortSignal) => Promise<Result>;

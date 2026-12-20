@@ -3,77 +3,71 @@ import type { FitModeDescription, ModelDescription } from "@shared/api";
 import { FIT_MODEL_STRINGS } from "../config/strings";
 import type { ModelSettings } from "./selection-state";
 
-export function defaultHeld(mode: FitModeDescription): string[] {
-  return mode.parameters
+export const defaultHeld = (mode: FitModeDescription): string[] =>
+  mode.parameters
     .filter((parameter) => parameter.held_by_default === true)
     .map(({ name }) => name);
-}
 
-export function heldOf(
+export const heldOf = (
   held: Readonly<Record<string, readonly string[]>>,
   mode: FitModeDescription,
-): readonly string[] {
-  return held[mode.id] ?? defaultHeld(mode);
-}
+): readonly string[] => held[mode.id] ?? defaultHeld(mode);
 
 /** A model's short name; Kane + parabolic names its bands in order, so the Kane one shows. */
-function modelKey(
+const modelKey = (
   id: string,
   bands?: readonly { shape?: "parabolic" | "kane" }[],
-): string {
-  return id === "kpb" && bands?.length === 2 && bands[1]?.shape === "kane"
+): string =>
+  id === "kpb" && bands?.length === 2 && bands[1]?.shape === "kane"
     ? "kpbKaneSecond"
     : id;
-}
 
-export function modelLabel(
+export const modelLabel = (
   id: string,
   bands?: readonly { shape?: "parabolic" | "kane" }[],
-): string {
+): string => {
   const known: Record<string, string> = FIT_MODEL_STRINGS.model.modelLabels;
 
   return known[modelKey(id, bands)] ?? id.toUpperCase();
-}
+};
 
-export function modelName(
+export const modelName = (
   id: string,
   bands?: readonly { shape?: "parabolic" | "kane" }[],
-): string | null {
+): string | null => {
   const known: Record<string, string> = FIT_MODEL_STRINGS.model.modelNames;
 
   return known[modelKey(id, bands)] ?? null;
-}
+};
 
 // The design's first state. If a model goes, the first of the descriptions takes over.
 const FIRST_MODEL = "dpb";
 const FIRST_FIT_MODE = "dpb_s_rho";
 
-export function firstModel(
+export const firstModel = (
   models: readonly ModelDescription[],
-): ModelDescription | undefined {
-  return models.find((model) => model.id === FIRST_MODEL) ?? models[0];
-}
+): ModelDescription | undefined =>
+  models.find((model) => model.id === FIRST_MODEL) ?? models[0];
 
-export function fitModeOf(
+export const fitModeOf = (
   model: ModelDescription | undefined,
   id: string | null,
-): FitModeDescription | undefined {
-  return model?.fit_modes.find((mode) => mode.id === id);
-}
+): FitModeDescription | undefined =>
+  model?.fit_modes.find((mode) => mode.id === id);
 
-function usableMode(
+const usableMode = (
   model: ModelDescription,
   id: string | null | undefined,
-): FitModeDescription | undefined {
+): FitModeDescription | undefined => {
   const named = model.fit_modes.find((mode) => mode.id === id);
 
   return named !== undefined && !named.disabled ? named : undefined;
-}
+};
 
-export function settingsFor(
+export const settingsFor = (
   model: ModelDescription,
   wanted?: Partial<ModelSettings>,
-): ModelSettings {
+): ModelSettings => {
   const mode =
     usableMode(model, wanted?.fitMode) ??
     usableMode(model, FIRST_FIT_MODE) ??
@@ -103,13 +97,10 @@ export function settingsFor(
         ? 1
         : (wanted?.band2Degeneracy ?? mode.degeneracy.band_2_default),
   };
-}
+};
 
-export function offersExplicitDpb(model: ModelDescription): boolean {
-  return (
-    model.id === "dpb" &&
-    model.fit_modes.some((mode) =>
-      mode.parameters.some((parameter) => parameter.name === "mass_ratio"),
-    )
+export const offersExplicitDpb = (model: ModelDescription): boolean =>
+  model.id === "dpb" &&
+  model.fit_modes.some((mode) =>
+    mode.parameters.some((parameter) => parameter.name === "mass_ratio"),
   );
-}

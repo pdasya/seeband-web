@@ -9,7 +9,7 @@ import { positiveOrNull } from "../lib/positive-or-null";
 const { model: text } = FIT_MODEL_STRINGS;
 
 /** Commits on blur or Enter, and not when unchanged, as that would clear a result. */
-function DegeneracyField({
+const DegeneracyField = ({
   label,
   value,
   invalid,
@@ -25,7 +25,7 @@ function DegeneracyField({
   onInvalidChange: (invalid: boolean) => void;
   onCommit: (value: number) => void;
   compact?: boolean;
-}) {
+}) => {
   const id = useId();
   const [draft, setDraft] = useState(formatNumber(value));
   const commit = () => {
@@ -75,9 +75,9 @@ function DegeneracyField({
       />
     </div>
   );
-}
+};
 
-export function DegeneracyFields({
+export const DegeneracyFields = ({
   band1,
   band2,
   onBand1Commit,
@@ -87,7 +87,7 @@ export function DegeneracyFields({
   band2: number;
   onBand1Commit: (value: number) => void;
   onBand2Commit: (value: number) => void;
-}) {
+}) => {
   const errorId = useId();
   const [band1Invalid, setBand1Invalid] = useState(false);
   const [band2Invalid, setBand2Invalid] = useState(false);
@@ -123,4 +123,4 @@ export function DegeneracyFields({
       )}
     </div>
   );
-}
+};

@@ -20,9 +20,9 @@ export interface FitBadge {
 }
 
 /** A nested fit's events are not iterations, so the badge names the event instead of a counter. */
-function nestedDetail(
+const nestedDetail = (
   fit: Extract<FitState, { status: "running" }>,
-): string | null {
+): string | null => {
   const start = fit.lastStart ?? "";
   const point = /^grid (\d+) /.exec(start);
 
@@ -39,13 +39,15 @@ function nestedDetail(
   }
 
   return null;
-}
+};
 
-function atIteration(iterative: boolean, iteration: number | null) {
-  return iterative && iteration !== null ? iteration : null;
-}
+const atIteration = (iterative: boolean, iteration: number | null) =>
+  iterative && iteration !== null ? iteration : null;
 
-export function fitBadge(fit: FitState, iterative: boolean): FitBadge | null {
+export const fitBadge = (
+  fit: FitState,
+  iterative: boolean,
+): FitBadge | null => {
   switch (fit.status) {
     case "idle":
       return null;
@@ -106,19 +108,19 @@ export function fitBadge(fit: FitState, iterative: boolean): FitBadge | null {
     default:
       return null;
   }
-}
+};
 
 /** Parameters whose bound holds a converged verified fit that would improve past it. */
-function boundLimited(fit: FitState): string | null {
+const boundLimited = (fit: FitState): string | null => {
   if (fit.status !== "done" || fit.result.status !== "converged") {
     return null;
   }
   const names = fit.result.diagnostics?.bound_limited ?? [];
 
   return names.length === 0 ? null : names.map(parameterSymbol).join(", ");
-}
+};
 
-export function boundLimitedText(fit: FitState): string | null {
+export const boundLimitedText = (fit: FitState): string | null => {
   const names = boundLimited(fit);
 
   if (names === null) return null;
@@ -127,10 +129,10 @@ export function boundLimitedText(fit: FitState): string | null {
   return fit.status === "done" && fit.result.algorithm === "fit-engine-v1"
     ? text.diagnostics.engineBoundLimited(names)
     : text.diagnostics.boundLimited(names);
-}
+};
 
 /** In our own words, as the server's text is for developers. */
-export function fitFailureText(fit: FitState): string | null {
+export const fitFailureText = (fit: FitState): string | null => {
   if (fit.status === "done") {
     if (fit.result.status !== "failed") {
       return null;
@@ -149,21 +151,17 @@ export function fitFailureText(fit: FitState): string | null {
   const known: Record<string, string> = text.failures;
 
   return known[fit.failure.code] ?? text.failureOther;
-}
+};
 
-function symbols(quantities: readonly Quantity[]): string {
-  return quantities
-    .map((quantity) => dataText.quantities[quantity].symbol)
-    .join(", ");
-}
+const symbols = (quantities: readonly Quantity[]): string =>
+  quantities.map((quantity) => dataText.quantities[quantity].symbol).join(", ");
 
-export function missingDataText(blocker: FitBlocker | null): string | null {
-  return blocker?.reason === "missing_data"
+export const missingDataText = (blocker: FitBlocker | null): string | null =>
+  blocker?.reason === "missing_data"
     ? text.missingData(symbols(blocker.quantities))
     : null;
-}
 
-export function fitBlockerText(blocker: FitBlocker): string {
+export const fitBlockerText = (blocker: FitBlocker): string => {
   switch (blocker.reason) {
     case "no_mode":
       return text.blockers.noMode;
@@ -188,4 +186,4 @@ export function fitBlockerText(blocker: FitBlocker): string {
     default:
       return text.blockers.noMode;
   }
-}
+};

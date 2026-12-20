@@ -26,7 +26,7 @@ interface Call {
   reject: (error: unknown) => void;
 }
 
-function setUp() {
+const setUp = () => {
   const calls: Call[] = [];
   const results: [string, string][] = [];
   const failures: [string, string | null][] = [];
@@ -44,7 +44,7 @@ function setUp() {
   });
 
   return { calls, results, failures, sentBodies, sender };
-}
+};
 
 const rest = () => vi.advanceTimersByTimeAsync(DEBOUNCE_MS);
 const limit = (retryAfterS: number | null) =>
@@ -396,7 +396,7 @@ describe("timing", () => {
     vi.restoreAllMocks();
   });
 
-  function timed() {
+  const timed = () => {
     const calls: Call[] = [];
     const answers: (number | null)[] = [];
     const sender = new LatestOnly<string>({
@@ -410,7 +410,7 @@ describe("timing", () => {
     });
 
     return { calls, answers, sender };
-  }
+  };
 
   test("times a request from sending, and the wait from the last change, to the answer", async () => {
     const { calls, answers, sender } = timed();

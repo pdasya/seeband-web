@@ -9,10 +9,10 @@ import { formatNumber, withDecimalComma } from "@shared/lib/numbers";
 
 const { data: text } = MEASUREMENT_STRINGS;
 
-function formatValue(
+const formatValue = (
   value: number | null | undefined,
   isTemperature: boolean,
-): string {
+): string => {
   if (value === undefined || value === null) {
     return "";
   }
@@ -20,15 +20,15 @@ function formatValue(
   return isTemperature
     ? formatNumber(value)
     : withDecimalComma(value.toExponential(3));
-}
+};
 
 /** As written, and in SI from the server's conversion, so a user can find it in their file. */
-export function valueInUnit(
+export const valueInUnit = (
   written: string | undefined,
   si: number | null | undefined,
   role: Role,
   unit: Unit,
-): string {
+): string => {
   const isTemperature = role === "temperature";
   const shown = written ?? "";
 
@@ -42,4 +42,4 @@ export function valueInUnit(
   return unit === siUnit || converted === ""
     ? inUnit
     : text.inSi(inUnit, `${converted} ${SHARED_STRINGS.data.units[siUnit]}`);
-}
+};

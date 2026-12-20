@@ -16,7 +16,7 @@ export interface FileDropHandlers {
   onSeveralFiles: () => void;
 }
 
-export function useFileDrop({ onFile, onSeveralFiles }: FileDropHandlers) {
+export const useFileDrop = ({ onFile, onSeveralFiles }: FileDropHandlers) => {
   const [dragging, setDragging] = useState(false);
 
   return {
@@ -45,12 +45,12 @@ export function useFileDrop({ onFile, onSeveralFiles }: FileDropHandlers) {
       },
     },
   };
-}
+};
 
 /**
  * A `footer` sits below the picker's part, so a control there neither opens it nor shifts the slot.
  */
-export function DropArea({
+export const DropArea = ({
   icon,
   title,
   inputRef,
@@ -65,7 +65,7 @@ export function DropArea({
   slotId: string;
   footer?: ReactNode;
   tall?: boolean;
-}) {
+}) => {
   const { dragging, dropTarget } = useFileDrop(handlers);
   const onChoose = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -144,4 +144,4 @@ export function DropArea({
       )}
     </div>
   );
-}
+};

@@ -10,9 +10,8 @@ import {
 
 const ORIGIN = "https://seeband.test";
 
-function answer(body: string, type = "application/json", status = 200) {
-  return new Response(body, { status, headers: { "Content-Type": type } });
-}
+const answer = (body: string, type = "application/json", status = 200) =>
+  new Response(body, { status, headers: { "Content-Type": type } });
 
 describe("the network record", () => {
   test("keeps calls to /api with their bodies, and passes others untouched", async () => {

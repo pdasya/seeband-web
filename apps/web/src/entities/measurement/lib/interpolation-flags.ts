@@ -7,13 +7,13 @@ import type { InterpolationState } from "../model/types";
 
 const { data: text } = MEASUREMENT_STRINGS;
 
-export function flagsOf(
+export const flagsOf = (
   quantity: Quantity,
   interpolation: Pick<
     InterpolationState,
     "values" | "failed" | "failureReasons"
   >,
-): string[] {
+): string[] => {
   const { symbol } = SHARED_STRINGS.data.quantities[quantity];
   const flags = text.interpolation.flags;
 
@@ -58,4 +58,4 @@ export function flagsOf(
   }
 
   return messages.map((message) => `${symbol}: ${message}`);
-}
+};

@@ -25,35 +25,33 @@ interface Body {
   mapping?: unknown[];
 }
 
-function parsed(overrides: object = {}) {
-  return {
-    headers: ["T", "S"],
-    column_count: 2,
-    row_count: 3,
-    preview: [],
-    preview_si: [],
-    mapping: [
-      { column: 0, role: "temperature" },
-      { column: 1, role: "seebeck" },
-    ],
-    measurements: { seebeck: MEASUREMENT },
-    errors: [],
-    warnings: [],
-    warnings_omitted: 0,
-    interpolated: {},
-    interpolation_failed: [],
-    interpolation_failure_reasons: {},
-    ...overrides,
-  };
-}
+const parsed = (overrides: object = {}) => ({
+  headers: ["T", "S"],
+  column_count: 2,
+  row_count: 3,
+  preview: [],
+  preview_si: [],
+  mapping: [
+    { column: 0, role: "temperature" },
+    { column: 1, role: "seebeck" },
+  ],
+  measurements: { seebeck: MEASUREMENT },
+  errors: [],
+  warnings: [],
+  warnings_omitted: 0,
+  interpolated: {},
+  interpolation_failed: [],
+  interpolation_failure_reasons: {},
+  ...overrides,
+});
 
 // The summary also appears in a hidden status for a screen reader, so this looks at the cards.
 const slots = (page: Page) => page.locator("[data-file-slot]");
 
-async function setUp(
+const setUp = async (
   page: Page,
   answer: (body: Body, route: Route) => Promise<void> | void,
-) {
+) => {
   const bodies: Body[] = [];
   await serveModels(page);
   await page.route("**/api/parse", (route) => {
@@ -65,9 +63,9 @@ async function setUp(
   await page.goto("/fit");
 
   return bodies;
-}
+};
 
-async function loadSeebeck(page: Page, name = "s.txt") {
+const loadSeebeck = async (page: Page, name = "s.txt") => {
   await page
     .locator('input[type="file"]')
     .first()
@@ -77,7 +75,7 @@ async function loadSeebeck(page: Page, name = "s.txt") {
       buffer: Buffer.from("T S\n100 1e-4\n"),
     });
   await expect(slots(page).getByText("3 points · 100–300 K")).toBeVisible();
-}
+};
 
 const interpolationSwitch = (page: Page) =>
   page.getByRole("switch", { name: "Interpolate data" });

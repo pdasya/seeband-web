@@ -32,7 +32,7 @@ interface Kept {
 const isString = (value: unknown): value is string => typeof value === "string";
 const orNullString = (value: unknown) => value === null || isString(value);
 
-function read(): Kept | null {
+const read = (): Kept | null => {
   try {
     const text = sessionStorage.getItem(TAB_SESSION_KEY);
 
@@ -61,10 +61,10 @@ function read(): Kept | null {
   } catch {
     return null;
   }
-}
+};
 
 /** Whether `text` is now the tab's copy. A failed write leaves the last good copy as it was. */
-function write(text: string): boolean {
+const write = (text: string): boolean => {
   try {
     sessionStorage.setItem(TAB_SESSION_KEY, text);
 
@@ -73,21 +73,21 @@ function write(text: string): boolean {
     // Storage blocked or full: the last copy stays, and the leave warning says the rest may go.
     return false;
   }
-}
+};
 
-function forget(): void {
+const forget = (): void => {
   try {
     sessionStorage.removeItem(TAB_SESSION_KEY);
   } catch {
     // Nothing to remove.
   }
-}
+};
 
 /**
  * Saves after each change and at once when the page goes. Returns false while the tab cannot keep
  * the session, which the leave warning reads.
  */
-export function useTabSession(): boolean {
+export const useTabSession = (): boolean => {
   const { data: models } = useModels();
   // What to restore, read once: nothing for a link with a demo, which asks for the demo instead,
   // or for a session already holding data, which wins.
@@ -232,4 +232,4 @@ export function useTabSession(): boolean {
   }, [canSave]);
 
   return kept;
-}
+};

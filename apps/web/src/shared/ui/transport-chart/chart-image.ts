@@ -9,8 +9,8 @@ const PRINT_SCALE = 2;
 // for ever without this.
 const GIVE_UP_AFTER_MS = 10_000;
 
-function withinTime<T>(work: Promise<T>): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
+const withinTime = <T>(work: Promise<T>): Promise<T> =>
+  new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => {
       reject(new Error("The chart's picture took too long"));
     }, GIVE_UP_AFTER_MS);
@@ -25,10 +25,9 @@ function withinTime<T>(work: Promise<T>): Promise<T> {
       },
     );
   });
-}
 
 /** Print does not resize a live chart, so a report holds pictures of a known size. */
-export async function chartImage(input: FigureInput): Promise<string> {
+export const chartImage = async (input: FigureInput): Promise<string> => {
   const plotly = await loadPlotly();
   const { data, layout } = buildFigure(
     input,
@@ -49,4 +48,4 @@ export async function chartImage(input: FigureInput): Promise<string> {
       },
     ),
   );
-}
+};

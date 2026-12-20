@@ -21,7 +21,7 @@ import {
 } from "./units";
 
 /** The units the contract lets a column have, from `ColumnRole.unit`. */
-function contractUnits(): string[] {
+const contractUnits = (): string[] => {
   const contract = JSON.parse(
     readFileSync(packageFile("@seeband/api-client/openapi.json"), "utf8"),
   ) as {
@@ -37,7 +37,7 @@ function contractUnits(): string[] {
   return contract.components.schemas.ColumnRole.properties.unit.anyOf.flatMap(
     (option) => option.enum ?? [],
   );
-}
+};
 
 describe("UNITS_OF", () => {
   test("offers every unit of the contract, each once, with SI first", () => {

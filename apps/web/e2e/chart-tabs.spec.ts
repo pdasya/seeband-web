@@ -49,7 +49,7 @@ const parsedFor = (quantity: string) => ({
   interpolation_failure_reasons: {},
 });
 
-async function open(page: Page) {
+const open = async (page: Page) => {
   await serveModels(page);
   const bodies: CalcBody[] = [];
   await page.route("**/api/calc", (route) => {
@@ -76,7 +76,7 @@ async function open(page: Page) {
   await expect(page.getByRole("slider", { name: "EF" })).toBeVisible();
 
   return bodies;
-}
+};
 
 // The first chart, which each test sets to what it is about. The others keep their own.
 const lines = (page: Page) =>
@@ -87,7 +87,7 @@ const legend = (page: Page, name: string) =>
     .filter({ hasText: new RegExp(`^${name}$`) });
 const yTitle = (page: Page) => chart(page).locator(".ytitle");
 
-async function load(page: Page, slot: number) {
+const load = async (page: Page, slot: number) => {
   await page
     .locator('input[type="file"]')
     .nth(slot)
@@ -97,7 +97,7 @@ async function load(page: Page, slot: number) {
       buffer: Buffer.from("T x\n100 1\n"),
     });
   await expect(page.getByText(/^2 points/).first()).toBeVisible();
-}
+};
 
 test("each chart has a choice of what it shows, by name", async ({ page }) => {
   await open(page);
@@ -452,14 +452,14 @@ test("known errors of a tab's curves are named while it is open", async ({
   );
 });
 
-function hold() {
+const hold = () => {
   let release: () => void = () => undefined;
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
 
   return { held, release: () => release() };
-}
+};
 
 const answerFor = (body: CalcBody, issues: string[] = []) => ({
   temperature_k: [100, 300, 500],

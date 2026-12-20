@@ -15,7 +15,7 @@ import { TemperatureRangeWarning } from "./temperature-range-warning";
 
 /** A file dropped just beside a slot would otherwise open in the tab, and lose the session.
  * Text is left alone, as a drop into a field is useful. */
-function useNoDropOutsideSlots() {
+const useNoDropOutsideSlots = () => {
   useEffect(() => {
     const prevent = (event: DragEvent) => {
       if (event.dataTransfer?.types.includes("Files") === true) {
@@ -30,9 +30,9 @@ function useNoDropOutsideSlots() {
       window.removeEventListener("drop", prevent);
     };
   }, []);
-}
+};
 
-export function DataPanel({
+export const DataPanel = ({
   action,
   onFinish,
   openSession,
@@ -40,7 +40,7 @@ export function DataPanel({
   action?: ReactNode;
   openSession?: ReactNode;
   onFinish?: () => void;
-}) {
+}) => {
   useNoDropOutsideSlots();
   const { data } = MEASUREMENT_STRINGS;
   const mode = useSessionStore((state) => state.dataMode);
@@ -139,4 +139,4 @@ export function DataPanel({
       </div>
     </section>
   );
-}
+};

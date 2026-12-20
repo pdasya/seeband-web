@@ -8,7 +8,7 @@ const SUBSCRIPT =
   /(^|[^\p{L}\p{N}_])(\p{L})_(\p{L}+\p{N}*|\p{N}+)(?![\p{L}\p{N}_])/gu;
 
 /** In one span, so that a flex row keeps it whole. */
-export function Subscripted({ text }: { text: string | null }): ReactNode {
+export const Subscripted = ({ text }: { text: string | null }): ReactNode => {
   if (text === null) {
     return null;
   }
@@ -27,7 +27,7 @@ export function Subscripted({ text }: { text: string | null }): ReactNode {
   parts.push(text.slice(from));
 
   return <span>{parts}</span>;
-}
+};
 
 const ESCAPES: Record<string, string> = {
   "&": "&amp;",
@@ -36,13 +36,11 @@ const ESCAPES: Record<string, string> = {
 };
 
 /** The same for Plotly, which reads its text as a little HTML: `E<sub>g</sub>`, the rest escaped. */
-export function plotlySubscripts(text: string): string {
-  return text
+export const plotlySubscripts = (text: string): string =>
+  text
     .replace(/[&<>]/g, (character) => ESCAPES[character] ?? character)
     .replace(SUBSCRIPT, "$1$2<sub>$3</sub>");
-}
 
 /** `Eg` for `E_g`, so a name given as an attribute holds the visible text. */
-export function plainSubscripts(text: string): string {
-  return text.replace(SUBSCRIPT, "$1$2$3");
-}
+export const plainSubscripts = (text: string): string =>
+  text.replace(SUBSCRIPT, "$1$2$3");

@@ -53,11 +53,11 @@ const RMSE = {
 };
 
 /** DPB S + ρ with its data, the design's first state. */
-async function open(
+const open = async (
   page: Page,
   calc: object = { ...CALC, rmse: RMSE },
   models = MODELS,
-) {
+) => {
   await fakeFit(page);
   await serveModels(page, models);
   await page.route("**/api/calc", (route) => route.fulfill({ json: calc }));
@@ -82,24 +82,24 @@ async function open(
     await expect(page.getByText(/^2 points/)).toHaveCount(filled + 1);
   }
   await expect(page.getByRole("button", { name: "Run fit" })).toBeEnabled();
-}
+};
 
 const send = (page: Page, event: object) =>
   page.evaluate((value) => {
     window.fitTest.send(value);
   }, event);
 
-async function startFit(page: Page) {
+const startFit = async (page: Page) => {
   await clickRun(page);
   await send(page, { type: "started" });
   await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
-}
+};
 
-async function finishWith(page: Page, result: object) {
+const finishWith = async (page: Page, result: object) => {
   await startFit(page);
   await send(page, { type: "done", result: { ...RESULT, ...result } });
   await expect(page.getByRole("button", { name: "Run fit" })).toBeVisible();
-}
+};
 
 const table = (page: Page) =>
   page.getByRole("table", { name: "Parameters in use" });

@@ -1,4 +1,4 @@
-export function wholeNumberOption(options, name, min) {
+export const wholeNumberOption = (options, name, min) => {
   const value = Number(options[name]);
 
   if (!Number.isInteger(value) || value < min) {
@@ -8,6 +8,6 @@ export function wholeNumberOption(options, name, min) {
   }
 
   return value;
-}
+};
 
 export const withoutTrailingSlash = (url) => url.replace(/\/$/, "");

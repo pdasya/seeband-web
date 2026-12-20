@@ -59,7 +59,7 @@ const RMSE = {
   resistivity: { value: 22, unit: "%" },
 };
 
-async function stub(page: Page) {
+const stub = async (page: Page) => {
   await fakeFit(page);
   await serveModels(page);
   await page.route("**/api/calc", (route) =>
@@ -72,14 +72,14 @@ async function stub(page: Page) {
 
     return route.fulfill({ json: PARSED(expected) });
   });
-}
+};
 
 /** DPB S + ρ with its data, the design's first state. */
-async function openFit(
+const openFit = async (
   page: Page,
   // After the stubs, as a later route takes over from them.
   more: (page: Page) => Promise<unknown> = async () => {},
-) {
+) => {
   await stub(page);
   await more(page);
   await page.goto("/fit");
@@ -96,29 +96,29 @@ async function openFit(
     await expect(page.getByText(/^2 points/)).toHaveCount(filled + 1);
   }
   await expect(page.getByRole("button", { name: "Run fit" })).toBeEnabled();
-}
+};
 
 const send = (page: Page, event: object) =>
   page.evaluate((value) => {
     window.fitTest.send(value);
   }, event);
 
-async function finishWith(page: Page, result: object = {}) {
+const finishWith = async (page: Page, result: object = {}) => {
   await clickRun(page);
   await send(page, { type: "started" });
   await send(page, { type: "done", result: { ...RESULT, ...result } });
   await expect(page.getByRole("button", { name: "Run fit" })).toBeVisible();
-}
+};
 
 // Inside the app, as a reload would start a new session. It waits for the page, as the fit
 // screen has its own Data to file, which a test must not open on the way.
-async function toResults(page: Page) {
+const toResults = async (page: Page) => {
   await page.getByRole("link", { name: "Results", exact: true }).click();
   await expect(page).toHaveURL(/\/results$/);
   await expect(
     page.getByRole("heading", { level: 1, name: "Results", exact: true }),
   ).toBeVisible();
-}
+};
 
 const table = (page: Page) =>
   page.getByRole("table", { name: "Fit parameters" });
@@ -755,7 +755,7 @@ const CHART_ONLY: Record<string, Record<string, number[]>> = {
   },
 };
 
-async function serveCurves(page: Page) {
+const serveCurves = async (page: Page) => {
   await page.route(/\/api\/models(?:\?.*)?$/, (route) =>
     route.fulfill({ json: MODELS_WITH_SEEBECK_ISSUE }),
   );
@@ -787,7 +787,7 @@ async function serveCurves(page: Page) {
   });
 
   return kinds;
-}
+};
 
 const graph = (page: Page, name: string) =>
   page.getByRole("region", { name: "Additional graphs" }).getByRole("region", {
@@ -902,7 +902,7 @@ test("in S mode, the graphs that need ρ say so, and nothing is asked for them",
   expect(kinds).not.toContain("lorenz_number");
 });
 
-async function downloaded(page: Page, button: string): Promise<string> {
+const downloaded = async (page: Page, button: string): Promise<string> => {
   const [file] = await Promise.all([
     page.waitForEvent("download"),
     page.getByRole("button", { name: button }).click(),
@@ -910,7 +910,7 @@ async function downloaded(page: Page, button: string): Promise<string> {
   const path = await file.path();
 
   return readFileSync(path, "utf8");
-}
+};
 
 test("Data to file has the data, and the curves before and after the fit", async ({
   page,
@@ -1154,12 +1154,12 @@ test("a failed export says so, and downloads nothing", async ({ page }) => {
 });
 
 /** An export, in a format chosen in its dialog. */
-async function inFormat(
+const inFormat = async (
   page: Page,
   format: string,
   button = "Data to file",
   full = false,
-): Promise<Buffer> {
+): Promise<Buffer> => {
   await page.getByRole("button", { name: button }).click();
   await page.getByRole("radio", { name: new RegExp(`^${format}`) }).click();
 
@@ -1175,7 +1175,7 @@ async function inFormat(
   ]);
 
   return readFileSync(await file.path());
-}
+};
 
 test("Data to file also gives a CSV, and a ZIP of plain tables", async ({
   page,
@@ -1238,16 +1238,16 @@ test("a ZIP of a fit with bounds of the user's holds them, the start values and 
 });
 
 /** Opens a session file through the chooser of Open session, which leaves no input in the page. */
-async function openSession(
+const openSession = async (
   page: Page,
   file: { name: string; mimeType: string; buffer: Buffer },
-) {
+) => {
   const [chooser] = await Promise.all([
     page.waitForEvent("filechooser"),
     page.getByRole("button", { name: "Open session" }).click(),
   ]);
   await chooser.setFiles(file);
-}
+};
 
 test("a session saved to file opens in a new tab as it was, and fits again with the same inputs", async ({
   page,

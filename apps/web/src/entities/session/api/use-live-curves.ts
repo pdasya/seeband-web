@@ -96,13 +96,13 @@ const DOPING_SWEEP: Route<DopingSweepResponse> = {
   scopeOf: (body) => dopingSweepScope(JSON.parse(body) as DopingSweepRequest),
 };
 
-function useLatest<Result>(
+const useLatest = <Result>(
   route: Route<Result>,
   body: string | null,
   scope: string | null,
   waiting: boolean,
   timing: string,
-): LiveCalc<Result> {
+): LiveCalc<Result> => {
   const [answers, setAnswers] = useState<Answers<Result>>(NOTHING);
 
   // With nothing to ask, the old curve goes at once, and does not return with new data.
@@ -172,7 +172,7 @@ function useLatest<Result>(
     error: answers.errorScope === scope ? answers.error : null,
     changedAtMs: answers.resultScope === scope ? answers.changedAtMs : null,
   };
-}
+};
 
 type DerivedRequests = Record<
   DerivedKind,
@@ -180,10 +180,10 @@ type DerivedRequests = Record<
 >;
 
 /** Fixed order, as hooks must be; `prefix` keeps one screen's timing entries apart. */
-function useDerivedCurves(
+const useDerivedCurves = (
   requests: DerivedRequests,
   prefix = "",
-): Record<DerivedKind, LiveCalc> {
+): Record<DerivedKind, LiveCalc> => {
   const {
     chemical_potential: chemical,
     seebeck_by_band: bands,
@@ -261,13 +261,13 @@ function useDerivedCurves(
       `${prefix}weighted_mobility`,
     ),
   };
-}
+};
 
 /** An answer may still be for data since removed: its curves can stay, its RMSE cannot. */
-export function withSentRmse(
+export const withSentRmse = (
   result: CalcResponse | null,
   sent: ReadonlySet<string>,
-): CalcResponse | null {
+): CalcResponse | null => {
   if (result === null) return null;
   const rmse = Object.fromEntries(
     Object.entries(result.rmse ?? {}).filter(([quantity]) =>
@@ -282,9 +282,9 @@ export function withSentRmse(
     issues.length === (result.issues ?? []).length
     ? result
     : { ...result, rmse, issues };
-}
+};
 
-function useSentRmse(live: LiveCalc, body: string | null): LiveCalc {
+const useSentRmse = (live: LiveCalc, body: string | null): LiveCalc => {
   const sent = useMemo(
     () =>
       new Set(
@@ -302,9 +302,9 @@ function useSentRmse(live: LiveCalc, body: string | null): LiveCalc {
   );
 
   return result === live.result ? live : { ...live, result };
-}
+};
 
-export function useLiveCurves(): LiveCurves {
+export const useLiveCurves = (): LiveCurves => {
   const { data: models } = useModels();
   const selection = useSessionStore((state) => state.selection);
   const parameters = useSessionStore((state) => state.parameters);
@@ -407,13 +407,15 @@ export function useLiveCurves(): LiveCurves {
       "doping_sweep",
     ),
   };
-}
+};
 
-export function useResultCurves(enabled: boolean): {
+export const useResultCurves = (
+  enabled: boolean,
+): {
   measured: LiveCalc;
   derived: Record<DerivedKind, LiveCalc>;
   sweep: LiveCalc<DopingSweepResponse>;
-} {
+} => {
   const { data: models } = useModels();
   const selection = useSessionStore((state) => state.selection);
   const parameters = useSessionStore((state) => state.parameters);
@@ -488,4 +490,4 @@ export function useResultCurves(enabled: boolean): {
       "result_doping_sweep",
     ),
   };
-}
+};

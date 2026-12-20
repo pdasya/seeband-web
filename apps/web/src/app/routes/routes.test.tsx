@@ -22,7 +22,7 @@ import { ROUTES } from "./routes";
 
 afterEach(cleanup);
 
-function renderAt(path: string, routes: RouteObject[] = ROUTES) {
+const renderAt = (path: string, routes: RouteObject[] = ROUTES) => {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   render(
     <QueryClientProvider client={createQueryClient()}>
@@ -31,9 +31,9 @@ function renderAt(path: string, routes: RouteObject[] = ROUTES) {
   );
 
   return router;
-}
+};
 
-function currentLink() {
+const currentLink = () => {
   const nav = screen.getByRole("navigation", {
     name: APP_SHELL_STRINGS.navigation.label,
   });
@@ -42,7 +42,7 @@ function currentLink() {
     .getAllByRole("link")
     .filter((link) => link.getAttribute("aria-current") === "page")
     .map((link) => link.textContent);
-}
+};
 
 test("the root leads to the fit page", () => {
   const router = renderAt("/");
@@ -116,11 +116,11 @@ test("the first thing to focus skips to the content", () => {
   expect(skip.getAttribute("href")).toBe(`#${main.id}`);
 });
 
-function Broken(): never {
+const Broken = (): never => {
   throw new Error("SECRET-VALUE");
-}
+};
 
-function expectErrorViewWithNoDetails() {
+const expectErrorViewWithNoDetails = () => {
   expect(
     screen.getByRole("heading", {
       level: 1,
@@ -131,7 +131,7 @@ function expectErrorViewWithNoDetails() {
     screen.getByRole("button", { name: MESSAGES_STRINGS.error.action }),
   ).toBeTruthy();
   expect(document.body.textContent).not.toContain("SECRET-VALUE");
-}
+};
 
 test("a page that throws shows the error view inside the shell", () => {
   const silence = vi

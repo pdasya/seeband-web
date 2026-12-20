@@ -23,7 +23,7 @@ export interface LogStep {
   text: string;
 }
 
-function iterationsOf(fit: FitState): number | null {
+const iterationsOf = (fit: FitState): number | null => {
   if (fit.status === "done") {
     return fit.result.iterations ?? null;
   }
@@ -31,13 +31,13 @@ function iterationsOf(fit: FitState): number | null {
   return fit.status === "stopped" || fit.status === "running"
     ? fit.iteration
     : null;
-}
+};
 
-function endOf(
+const endOf = (
   mode: FitModeDescription,
   fit: FitState,
   iterations: number | null,
-): LogStep {
+): LogStep => {
   const stopped = {
     title: log.stopped,
     text: iterations === null ? log.stoppedText : log.stoppedAt(iterations),
@@ -93,17 +93,17 @@ function endOf(
         text: SESSION_STRINGS.fit.diagnostics.settled,
       }
     : { title: SHARED_STRINGS.status.settledAtBound, text: limited };
-}
+};
 
 /** Steps come from the description's solver runs; a stopped fit ran only its loop. */
-export function fitLog(
+export const fitLog = (
   mode: FitModeDescription,
   scattering: string | null,
   fit: FitState,
   startNet: NetRange | null,
   numerical = false,
   held: readonly string[] = [],
-): LogStep[] {
+): LogStep[] => {
   const iterations = iterationsOf(fit);
   // A held parameter keeps its value, so no step finds it.
   const fitted = new Set(
@@ -221,4 +221,4 @@ export function fitLog(
   });
 
   return [start, ...stages, endOf(mode, fit, iterations)];
-}
+};

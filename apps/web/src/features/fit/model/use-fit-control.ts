@@ -16,7 +16,7 @@ import {
 import { runFit, stopFit } from "./fit-run";
 import { dropGuess } from "./guess-run";
 
-export function useFitControl() {
+export const useFitControl = () => {
   const { data: models } = useModels();
   const selection = useSessionStore((state) => state.selection);
   const parameters = useSessionStore((state) => state.parameters);
@@ -153,4 +153,4 @@ export function useFitControl() {
       }
     },
   };
-}
+};

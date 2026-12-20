@@ -65,14 +65,14 @@ const SCREENSHOT = {
 };
 const outPath = (name) => OUT_DIR + name;
 
-async function newFitScreen(browser) {
+const newFitScreen = async (browser) => {
   const page = await browser.newPage({ viewport: VIEWPORT });
   await page.goto(`${APP_URL}/fit`);
 
   return page;
-}
+};
 
-async function setFitRange(page, [lowK, highK]) {
+const setFitRange = async (page, [lowK, highK]) => {
   for (const [name, value] of [
     [UI.minTemperature, lowK],
     [UI.maxTemperature, highK],
@@ -81,10 +81,10 @@ async function setFitRange(page, [lowK, highK]) {
     await field.fill(value);
     await field.press("Enter");
   }
-}
+};
 
 /** Waits for the final status, as a fast fit can end before its Stop button shows. */
-async function runFit(page) {
+const runFit = async (page) => {
   await page.getByRole("button", { name: UI.runFit }).click();
   const accept = page
     .getByRole("dialog", { name: UI.assumptionsDialog })
@@ -101,15 +101,15 @@ async function runFit(page) {
     .getByRole("heading", { name: UI.resultHeading, exact: true })
     .waitFor();
   await page.waitForTimeout(RESULT_DRAW_MS);
-}
+};
 
-async function printCard(page, heading) {
+const printCard = async (page, heading) => {
   const text = await card(page, heading).innerText();
   console.log(`--- ${heading}\n${text}\n`);
-}
+};
 
 // One band, S only: band 2 removed and band 1 a conduction band, as S < 0.
-async function captureSpb(browser) {
+const captureSpb = async (browser) => {
   const page = await newFitScreen(browser);
   await loadExample(page, EXAMPLE.fe2val, ["see"]);
   await page.getByRole("button", { name: UI.removeBand2 }).click();
@@ -127,10 +127,10 @@ async function captureSpb(browser) {
     outPath(SCREENSHOT.spb),
   );
   await page.close();
-}
+};
 
 // Two bands, S + ρ + R_H, with m₁ released so that R_H sets it.
-async function captureDpb(browser) {
+const captureDpb = async (browser) => {
   const page = await newFitScreen(browser);
   await page
     .getByRole("radio", { name: MODE_LABEL.SRhoRh, exact: true })
@@ -165,7 +165,7 @@ async function captureDpb(browser) {
     .getByRole("region", { name: UI.additionalGraphs })
     .screenshot({ path: outPath(SCREENSHOT.additionalGraphs) });
   await page.close();
-}
+};
 
 const browser = await launchBrowser();
 try {

@@ -17,9 +17,8 @@ export const LOADED_QUANTITIES: readonly LoadedQuantity[] = [
   "hall",
 ];
 
-export function quantityOf(loaded: LoadedQuantity): Quantity {
-  return loaded === "conductivity" ? "resistivity" : loaded;
-}
+export const quantityOf = (loaded: LoadedQuantity): Quantity =>
+  loaded === "conductivity" ? "resistivity" : loaded;
 
 export type ParsedTable = Schemas["ParseResponse"];
 export type ColumnRole = Schemas["ColumnRole"];

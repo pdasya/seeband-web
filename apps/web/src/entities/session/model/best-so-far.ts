@@ -4,15 +4,15 @@ import type { IterationPoint } from "./store";
  * The fit itself or one of TPB's subset runs; labels are `start`, `subset:start` or
  * `subset:stage:start`.
  */
-function runOf(point: IterationPoint): string {
+const runOf = (point: IterationPoint): string => {
   const label = point.start ?? "";
   const cut = label.lastIndexOf(":");
 
   return cut < 0 ? "" : label.slice(0, cut);
-}
+};
 
 /** Lowest χ² of the last stage and run: the engine also sends starts worse than an earlier one. */
-export function bestSoFar(trace: readonly IterationPoint[]): number | null {
+export const bestSoFar = (trace: readonly IterationPoint[]): number | null => {
   const last = trace.at(-1);
 
   if (last === undefined) return null;
@@ -32,4 +32,4 @@ export function bestSoFar(trace: readonly IterationPoint[]): number | null {
   });
 
   return best;
-}
+};

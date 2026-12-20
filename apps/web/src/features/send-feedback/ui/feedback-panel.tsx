@@ -38,7 +38,7 @@ const text = FEEDBACK_STRINGS.feedback;
 // The server's check: something, an @, and a domain with a dot.
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
-function errorText(error: unknown): string {
+const errorText = (error: unknown): string => {
   if (error instanceof ApiError) {
     const known = text.errors as Record<string, string>;
 
@@ -46,7 +46,7 @@ function errorText(error: unknown): string {
   }
 
   return text.errors.fallback;
-}
+};
 
 export interface FeedbackPanelProps {
   page: string;
@@ -55,7 +55,11 @@ export interface FeedbackPanelProps {
   container?: HTMLElement | null;
 }
 
-export function FeedbackPanel({ page, state, container }: FeedbackPanelProps) {
+export const FeedbackPanel = ({
+  page,
+  state,
+  container,
+}: FeedbackPanelProps) => {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<Kind>("bug");
@@ -81,7 +85,7 @@ export function FeedbackPanel({ page, state, container }: FeedbackPanelProps) {
     ...(EMAIL.test(email.trim()) ? [] : [text.missingEmail]),
   ];
 
-  async function addFiles(list: FileList | null) {
+  const addFiles = async (list: FileList | null) => {
     const chosen = Array.from(list ?? []);
 
     if (fileInput.current !== null) {
@@ -113,18 +117,18 @@ export function FeedbackPanel({ page, state, container }: FeedbackPanelProps) {
     } catch {
       setFileProblem(text.unreadable(chosen[0]?.name ?? ""));
     }
-  }
+  };
 
-  function reset() {
+  const reset = () => {
     setTitle("");
     setDescription("");
     setFiles([]);
     setFileProblem(null);
     setAttempted(false);
     mutation.reset();
-  }
+  };
 
-  function submit(event: React.FormEvent) {
+  const submit = (event: React.FormEvent) => {
     event.preventDefault();
     setAttempted(true);
 
@@ -148,7 +152,7 @@ export function FeedbackPanel({ page, state, container }: FeedbackPanelProps) {
         version,
       ),
     );
-  }
+  };
 
   const problemText =
     problem === null
@@ -369,4 +373,4 @@ export function FeedbackPanel({ page, state, container }: FeedbackPanelProps) {
       </SheetContent>
     </Sheet>
   );
-}
+};

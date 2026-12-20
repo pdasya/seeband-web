@@ -13,12 +13,10 @@ import type { UnitDoubtIssue } from "../lib/units";
 
 type Schemas = components["schemas"];
 
-export function loadedAs(
+export const loadedAs = (
   quantity: Quantity,
   data: Pick<SessionData, "measurement"> | undefined,
-): LoadedQuantity {
-  return data?.measurement.loaded_as ?? quantity;
-}
+): LoadedQuantity => data?.measurement.loaded_as ?? quantity;
 
 /** Demo data keep their label, as it must show wherever they appear. */
 export type DataSource =
@@ -39,34 +37,33 @@ export interface SessionData {
   signFlipped?: boolean | undefined;
 }
 
-export function hasOpenUnitDoubt(
+export const hasOpenUnitDoubt = (
   entry: Pick<SessionData, "unitDoubts" | "unitConfirmed"> | undefined,
-): boolean {
-  return (entry?.unitDoubts?.length ?? 0) > 0 && entry?.unitConfirmed !== true;
-}
+): boolean =>
+  (entry?.unitDoubts?.length ?? 0) > 0 && entry?.unitConfirmed !== true;
 
 export interface FirstRow {
   written: readonly string[];
   si: readonly (number | null)[];
 }
 
-export function writtenRow(
+export const writtenRow = (
   table: ParsedTable,
   row: number,
-): readonly string[] | undefined {
+): readonly string[] | undefined => {
   const texts: ParsedTable["preview_text"] | undefined = table.preview_text;
 
   return texts?.[row] ?? table.preview[row]?.map(String);
-}
+};
 
-export function firstRowOf(table: ParsedTable): FirstRow | undefined {
+export const firstRowOf = (table: ParsedTable): FirstRow | undefined => {
   const written = writtenRow(table, 0);
   const si = table.preview_si[0];
 
   return written === undefined || si === undefined
     ? undefined
     : { written, si };
-}
+};
 
 export type InterpolatedQuantities = Partial<
   Record<Quantity, Schemas["InterpolatedResponse"]>

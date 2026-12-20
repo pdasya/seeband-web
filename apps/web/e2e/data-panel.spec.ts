@@ -10,24 +10,22 @@ const SEEBECK = {
   max_temperature_k: 300,
 };
 
-function parsed(overrides: object = {}) {
-  return {
-    headers: ["T", "S"],
-    column_count: 2,
-    row_count: 3,
-    preview: [],
-    preview_si: [],
-    mapping: [],
-    measurements: { seebeck: SEEBECK },
-    errors: [],
-    warnings: [],
-    warnings_omitted: 0,
-    interpolated: {},
-    interpolation_failed: [],
-    interpolation_failure_reasons: {},
-    ...overrides,
-  };
-}
+const parsed = (overrides: object = {}) => ({
+  headers: ["T", "S"],
+  column_count: 2,
+  row_count: 3,
+  preview: [],
+  preview_si: [],
+  mapping: [],
+  measurements: { seebeck: SEEBECK },
+  errors: [],
+  warnings: [],
+  warnings_omitted: 0,
+  interpolated: {},
+  interpolation_failed: [],
+  interpolation_failure_reasons: {},
+  ...overrides,
+});
 
 const answerWith =
   (body: object, status = 200) =>
@@ -39,23 +37,23 @@ const slots = (page: Page) => page.locator("[data-file-slot]");
 
 const seebeckInput = (page: Page) => page.locator('input[type="file"]').nth(0);
 
-async function choose(page: Page, name: string, text = "T S\n100 1e-4\n") {
+const choose = async (page: Page, name: string, text = "T S\n100 1e-4\n") => {
   await seebeckInput(page).setInputFiles({
     name,
     mimeType: "text/plain",
     buffer: Buffer.from(text),
   });
-}
+};
 
 // A browser skips its question on \`page.reload()\`, which comes from outside the page.
-async function reloadAsAUserWould(page: Page) {
+const reloadAsAUserWould = async (page: Page) => {
   await Promise.all([
     page.waitForEvent("load"),
     page.evaluate(() => {
       location.reload();
     }),
   ]);
-}
+};
 
 const PARSED_FOR_RELOAD = {
   headers: ["T", "x"],

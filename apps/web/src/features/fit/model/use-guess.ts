@@ -13,7 +13,7 @@ import { guessModel, isNewLoad, runGuess } from "./guess-run";
 
 const { fit: text } = SESSION_STRINGS;
 
-export function useGuess() {
+export const useGuess = () => {
   const { data: models } = useModels();
   const selection = useSessionStore((state) => state.selection);
   const seebeck = useSessionStore((state) => state.data.seebeck?.measurement);
@@ -76,4 +76,4 @@ export function useGuess() {
     },
     outcome: offered ? guess : null,
   };
-}
+};

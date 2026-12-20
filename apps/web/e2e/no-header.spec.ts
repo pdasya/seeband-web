@@ -55,7 +55,7 @@ interface Stub {
  * As the API answers: with no header it leaves `headers` out, and with a mapping it gives the
  * quantity chosen. A text that starts with `T ` has a header.
  */
-async function open(
+const open = async (
   page: Page,
   {
     columns = 2,
@@ -64,7 +64,7 @@ async function open(
     firstWarnings = [],
     apply,
   }: Stub = {},
-) {
+) => {
   await serveModels(page);
   const bodies: ParseBody[] = [];
   const guesses: unknown[] = [];
@@ -120,18 +120,18 @@ async function open(
   await expect(page.getByRole("slider", { name: "EF" })).toBeVisible();
 
   return { bodies, guesses };
-}
+};
 
-function hold() {
+const hold = () => {
   let release: () => void = () => undefined;
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
 
   return { held, release: () => release() };
-}
+};
 
-async function choose(page: Page, name: string, slot = 0, header = false) {
+const choose = async (page: Page, name: string, slot = 0, header = false) => {
   await page
     .locator('input[type="file"]')
     .nth(slot)
@@ -140,7 +140,7 @@ async function choose(page: Page, name: string, slot = 0, header = false) {
       mimeType: "text/plain",
       buffer: Buffer.from(header ? "T x\n100 1\n200 2\n" : "100 1\n200 2\n"),
     });
-}
+};
 
 const question = (page: Page) =>
   page.getByText(
@@ -155,10 +155,10 @@ const hint = (page: Page) => page.getByText(/^Choose the column that holds /);
 const slot = (page: Page, quantity: string) =>
   page.locator(`[data-file-slot="${quantity}"]`);
 
-async function pick(page: Page, column: number, option: string) {
+const pick = async (page: Page, column: number, option: string) => {
   await role(page, column).click();
   await page.getByRole("option", { name: option, exact: true }).click();
-}
+};
 
 const fileReads = (page: Page) =>
   page.evaluate(async () => {

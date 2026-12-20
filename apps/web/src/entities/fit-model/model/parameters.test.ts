@@ -28,7 +28,7 @@ import {
 
 const models = MODELS.models as ModelDescription[];
 
-function mode(id: string): FitModeDescription {
+const mode = (id: string): FitModeDescription => {
   const found = models
     .flatMap((model) => model.fit_modes)
     .find((candidate) => candidate.id === id);
@@ -38,9 +38,9 @@ function mode(id: string): FitModeDescription {
   }
 
   return found;
-}
+};
 
-function parameter(modeId: string, name: string): ParameterDescription {
+const parameter = (modeId: string, name: string): ParameterDescription => {
   const found = mode(modeId).parameters.find((p) => p.name === name);
 
   if (found === undefined) {
@@ -48,7 +48,7 @@ function parameter(modeId: string, name: string): ParameterDescription {
   }
 
   return found;
-}
+};
 
 const names = (modeId: string, scattering: string | null) =>
   visibleParameters(mode(modeId), scattering).map(({ name }) => name);
@@ -337,7 +337,7 @@ describe("withCustomRange", () => {
 });
 
 // Synthetic metadata keeps generic scale-conversion coverage after C was retired.
-function scaledParameter() {
+const scaledParameter = () => {
   const base = parameter("spb_s_rho", "A");
 
   return {
@@ -348,7 +348,7 @@ function scaledParameter() {
     core_range: { minimum: 0, maximum: 300, step: 1, default: 100 },
     display_range: { minimum: 0, maximum: 3, step: 0.01, default: 1 },
   };
-}
+};
 
 test("virgin Fermi starts follow configuration, offset and mode without becoming saved edits", () => {
   const selection = {

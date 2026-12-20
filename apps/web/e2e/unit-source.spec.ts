@@ -18,19 +18,17 @@ interface ParseBody {
 
 type Source = "chosen" | "header" | "default";
 
-function measurement(minK: number, maxK: number, loadedAs: string) {
-  return {
-    temperature_k: [minK, maxK],
-    values: [1e-4, 2e-4],
-    points: 2,
-    min_temperature_k: minK,
-    max_temperature_k: maxK,
-    loaded_as: loadedAs,
-  };
-}
+const measurement = (minK: number, maxK: number, loadedAs: string) => ({
+  temperature_k: [minK, maxK],
+  values: [1e-4, 2e-4],
+  points: 2,
+  min_temperature_k: minK,
+  max_temperature_k: maxK,
+  loaded_as: loadedAs,
+});
 
 /** An answer of `POST /api/parse` for T and one quantity, with where each unit came from. */
-function parsed({
+const parsed = ({
   quantity = "seebeck",
   units = ["K", "V/K"],
   sources = ["default", "default"],
@@ -48,37 +46,35 @@ function parsed({
   previewSi?: [number, number];
   rangeK?: [number, number];
   warnings?: object[];
-} = {}) {
-  return {
-    headers: ["T", "x"],
-    column_count: 2,
-    row_count: 2,
-    preview: [preview],
-    preview_text: [previewText],
-    preview_si: [previewSi],
-    mapping: [
-      {
-        column: 0,
-        role: "temperature",
-        unit: units[0],
-        unit_source: sources[0],
-      },
-      { column: 1, role: quantity, unit: units[1], unit_source: sources[1] },
-    ],
-    measurements: {
-      [quantity]: measurement(rangeK[0], rangeK[1], quantity),
+} = {}) => ({
+  headers: ["T", "x"],
+  column_count: 2,
+  row_count: 2,
+  preview: [preview],
+  preview_text: [previewText],
+  preview_si: [previewSi],
+  mapping: [
+    {
+      column: 0,
+      role: "temperature",
+      unit: units[0],
+      unit_source: sources[0],
     },
-    errors: [],
-    warnings,
-    warnings_omitted: 0,
-    interpolated: {},
-    interpolation_failed: [],
-    interpolation_failure_reasons: {},
-  };
-}
+    { column: 1, role: quantity, unit: units[1], unit_source: sources[1] },
+  ],
+  measurements: {
+    [quantity]: measurement(rangeK[0], rangeK[1], quantity),
+  },
+  errors: [],
+  warnings,
+  warnings_omitted: 0,
+  interpolated: {},
+  interpolation_failed: [],
+  interpolation_failure_reasons: {},
+});
 
 /** Answers each request with the next answer, and keeps the bodies sent. */
-async function serveParse(page: Page, ...answers: object[]) {
+const serveParse = async (page: Page, ...answers: object[]) => {
   const bodies: ParseBody[] = [];
   await page.route("**/api/parse", (route: Route) => {
     bodies.push(route.request().postDataJSON() as ParseBody);
@@ -88,9 +84,9 @@ async function serveParse(page: Page, ...answers: object[]) {
   });
 
   return bodies;
-}
+};
 
-async function load(page: Page, quantity: string, name = "s.txt") {
+const load = async (page: Page, quantity: string, name = "s.txt") => {
   await page
     .locator(`[data-file-slot="${quantity}"] input[type="file"]`)
     .setInputFiles({
@@ -98,7 +94,7 @@ async function load(page: Page, quantity: string, name = "s.txt") {
       mimeType: "text/plain",
       buffer: Buffer.from("T x\n100 1\n"),
     });
-}
+};
 
 const seebeckUnit = (page: Page) =>
   page.getByRole("combobox", { name: "Seebeck coefficient unit" });

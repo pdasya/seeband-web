@@ -67,7 +67,7 @@ const readEntries = (prefix) =>
     .map(({ name, duration }) => ({ name, duration }));
 
 /** The entries since `seen`, once every chart has painted the step, else null. */
-function entriesOnceAllPainted({ seen, charts, prefix, paint }) {
+const entriesOnceAllPainted = ({ seen, charts, prefix, paint }) => {
   const entries = performance
     .getEntriesByType("measure")
     .filter(({ name }) => name.startsWith(prefix))
@@ -81,20 +81,20 @@ function entriesOnceAllPainted({ seen, charts, prefix, paint }) {
   return charts.every((chart) => painted.has(chart))
     ? entries.map(({ name, duration }) => ({ name, duration }))
     : null;
-}
+};
 
-async function openFitScreen(browser, mode) {
+const openFitScreen = async (browser, mode) => {
   const page = await browser.newPage({ viewport: VIEWPORT });
   await page.goto(`${APP_URL}/fit?timing`);
   await page.getByRole("radio", { name: mode, exact: true }).click();
   await loadExample(page, EXAMPLE.fe2val, FILES_OF_MODE[mode]);
 
   return page;
-}
+};
 
 /** The charts on screen: those that paint after a probe step, as charts of an earlier mode may
  * have drawn before and are gone. */
-async function chartsOnScreen(page, slider) {
+const chartsOnScreen = async (page, slider) => {
   await page.waitForTimeout(FIRST_DRAW_WAIT_MS);
   const before = (await page.evaluate(readEntries, ENTRY_PREFIX)).length;
   await slider.focus();
@@ -114,9 +114,9 @@ async function chartsOnScreen(page, slider) {
   }
 
   return [...charts];
-}
+};
 
-async function measure(page, slider, mode, charts) {
+const measure = async (page, slider, mode, charts) => {
   const settleMs = [];
   let failedRequests = 0;
   let seen = (await page.evaluate(readEntries, ENTRY_PREFIX)).length;
@@ -146,7 +146,7 @@ async function measure(page, slider, mode, charts) {
   }
 
   return { settleMs: ascending(settleMs), failedRequests };
-}
+};
 
 const browser = await chromium.launch({ channel: "chrome" });
 try {

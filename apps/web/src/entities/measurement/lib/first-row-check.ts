@@ -35,14 +35,13 @@ export const PLAUSIBLE: Readonly<
 
 const MINUS = "−";
 
-export function formatDisplay(value: number): string {
-  return roundedNumber(
+export const formatDisplay = (value: number): string =>
+  roundedNumber(
     value,
     value !== 0 && (Math.abs(value) < 0.01 || Math.abs(value) >= 1e5),
   );
-}
 
-function roundedNumber(value: number, exponential: boolean): string {
+const roundedNumber = (value: number, exponential: boolean): string => {
   if (value === 0) return "0";
   const size = Math.abs(value);
   let text: string;
@@ -56,14 +55,14 @@ function roundedNumber(value: number, exponential: boolean): string {
   }
 
   return `${value < 0 ? MINUS : ""}${text.replace(".", ",")}`;
-}
+};
 
-export function isUnusual(role: CheckedRole, display: number): boolean {
+export const isUnusual = (role: CheckedRole, display: number): boolean => {
   const { min, max } = PLAUSIBLE[role];
   const size = role === "temperature" ? display : Math.abs(display);
 
   return size < min || size > max;
-}
+};
 
 export interface CheckedValue {
   role: CheckedRole;
@@ -72,13 +71,13 @@ export interface CheckedValue {
   unusual: boolean;
 }
 
-export function checkValue(role: CheckedRole, si: number): CheckedValue {
+export const checkValue = (role: CheckedRole, si: number): CheckedValue => {
   const value = si * DISPLAY_UNITS[role].factor;
 
   return { role, value, unusual: isUnusual(role, value) };
-}
+};
 
-export function writtenNumber(written: string): string {
+export const writtenNumber = (written: string): string => {
   const text = written.trim();
   const value = Number(text.replace(",", "."));
 
@@ -91,25 +90,25 @@ export function writtenNumber(written: string): string {
     value,
     /e/i.test(text) || (size !== 0 && (size < 0.01 || size >= 1e5)),
   );
-}
+};
 
-export function checkedText(
+export const checkedText = (
   symbol: string,
   written: string,
   unit: string,
   checked: CheckedValue,
-): string {
+): string => {
   const familiar = `${formatDisplay(checked.value)} ${DISPLAY_UNITS[checked.role].unit}`;
 
   return unit === DISPLAY_UNITS[checked.role].unit
     ? `${symbol} ${writtenNumber(written)} ${unit}`
     : `${symbol} ${writtenNumber(written)} ${unit} = ${familiar}`;
-}
+};
 
-export function slotCheck(
+export const slotCheck = (
   quantity: Quantity,
   entry: SessionData | undefined,
-): { line: string; unusual: boolean } | null {
+): { line: string; unusual: boolean } | null => {
   const { firstRow, readAs } = entry ?? {};
 
   if (entry === undefined || firstRow === undefined || readAs === undefined)
@@ -150,4 +149,4 @@ export function slotCheck(
       ) + (unusual ? MEASUREMENT_STRINGS.data.unusualUnit : ""),
     unusual,
   };
-}
+};

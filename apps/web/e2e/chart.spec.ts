@@ -3,7 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 const FIXTURE = "/e2e/chart-fixture.html";
 const POINTS = 9;
 
-async function openChart(page: Page) {
+const openChart = async (page: Page) => {
   const problems: string[] = [];
   page.on("pageerror", (error) => problems.push(error.message));
   page.on("console", (message) => {
@@ -19,7 +19,7 @@ async function openChart(page: Page) {
   await expect(page.locator(".main-svg").first()).toBeVisible();
 
   return problems;
-}
+};
 
 // The curves are the traces with a line; the points, markers only, come before them. The fit range
 // of 100 to 700 K splits each curve in two: its faded part beyond the range, then the fitted part.

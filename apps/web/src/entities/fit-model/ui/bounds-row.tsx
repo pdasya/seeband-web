@@ -15,7 +15,7 @@ import {
 
 const { parameters: text } = FIT_MODEL_STRINGS;
 
-export function BoundsRow({
+export const BoundsRow = ({
   parameter,
   bounds,
   disabled,
@@ -28,7 +28,7 @@ export function BoundsRow({
   disabled: boolean;
   onChange: (bounds: FitBounds) => void;
   onValidity: (invalid: boolean) => void;
-}) {
+}) => {
   const errorId = useId();
   const [lowerDraft, setLowerDraft] = useState<string | null>(null);
   const [upperDraft, setUpperDraft] = useState<string | null>(null);
@@ -144,4 +144,4 @@ export function BoundsRow({
       )}
     </div>
   );
-}
+};

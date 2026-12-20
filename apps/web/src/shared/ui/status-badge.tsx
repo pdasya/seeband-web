@@ -17,7 +17,7 @@ const VARIANTS = {
 } as const satisfies Record<FitStatus, string>;
 
 /** Not a live region: with an iteration in `detail`, a screen reader would read out each one. */
-export function StatusBadge({
+export const StatusBadge = ({
   status,
   detail,
   className,
@@ -25,7 +25,7 @@ export function StatusBadge({
   status: FitStatus;
   detail?: string;
   className?: string;
-}) {
+}) => {
   const text = SHARED_STRINGS.status[status];
 
   return (
@@ -33,4 +33,4 @@ export function StatusBadge({
       {detail === undefined ? text : `${text} ${detail}`}
     </Badge>
   );
-}
+};

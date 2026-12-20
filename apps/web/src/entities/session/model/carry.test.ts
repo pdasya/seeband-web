@@ -11,11 +11,11 @@ interface Spec {
   maximum?: number;
 }
 
-function mode(
+const mode = (
   id: string,
   specs: Record<string, number | Spec>,
-): FitModeDescription {
-  return {
+): FitModeDescription =>
+  ({
     id,
     parameters: Object.entries(specs).map(([name, spec]) => {
       const {
@@ -32,8 +32,7 @@ function mode(
         core_range: { minimum: -1e6, maximum, step: 1, default: value },
       };
     }),
-  } as unknown as FitModeDescription;
-}
+  }) as unknown as FitModeDescription;
 
 // As SPB: the mass is fixed in S and S + ρ, the modes start from other values, only S + ρ has A,
 // and the user cannot bound E_F or A.

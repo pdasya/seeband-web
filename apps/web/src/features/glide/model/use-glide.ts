@@ -22,33 +22,34 @@ const FRAME_MS = 33;
 
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 
-function motionQuery(): MediaQueryList | null {
-  return typeof window !== "undefined" &&
-    typeof window.matchMedia === "function"
+const motionQuery = (): MediaQueryList | null =>
+  typeof window !== "undefined" && typeof window.matchMedia === "function"
     ? window.matchMedia(REDUCED_MOTION)
     : null;
-}
 
-function subscribeMotion(onChange: () => void): () => void {
+const subscribeMotion = (onChange: () => void): (() => void) => {
   const query = motionQuery();
   query?.addEventListener("change", onChange);
 
   return () => query?.removeEventListener("change", onChange);
-}
+};
 
-function useReducedMotion(): boolean {
-  return useSyncExternalStore(
+const useReducedMotion = (): boolean =>
+  useSyncExternalStore(
     subscribeMotion,
     () => motionQuery()?.matches === true,
     () => false,
   );
-}
 
 /**
  * Never with reduced motion. Editable values take no tail, so a key or drag starts from what is
  * stored.
  */
-export function useFitMotion({ tail: withTail }: { tail: boolean }): boolean {
+export const useFitMotion = ({
+  tail: withTail,
+}: {
+  tail: boolean;
+}): boolean => {
   const reduced = useReducedMotion();
   const running = useSessionStore((state) => state.fit.status === "running");
   const [wasRunning, setWasRunning] = useState(running);
@@ -72,19 +73,17 @@ export function useFitMotion({ tail: withTail }: { tail: boolean }): boolean {
   }, [tail]);
 
   return (running || (withTail && tail)) && !reduced;
-}
+};
 
 /** Always but with reduced motion, as answers come only every few hundred ms or per iteration. */
-export function useChartMotion(): boolean {
-  return !useReducedMotion();
-}
+export const useChartMotion = (): boolean => !useReducedMotion();
 
-function useGlide<T>(
+const useGlide = <T>(
   target: T,
   moving: boolean,
   mix: (from: T, to: T, fraction: number) => T | null,
   reached: (shown: T, to: T) => boolean,
-): T {
+): T => {
   const [shown, setShown] = useState(target);
   const current = useRef(target);
   // Kept across targets: iterations can come faster than frames, and each must not start the
@@ -131,14 +130,13 @@ function useGlide<T>(
   }, [target, moving, mix, reached]);
 
   return moving ? shown : target;
-}
+};
 
 /** Parameter values that glide while `moving`. Pass a stable object for unchanged values. */
-export function useGlidingValues(values: Values, moving: boolean): Values {
-  return useGlide(values, moving, blendValues, valuesNear);
-}
+export const useGlidingValues = (values: Values, moving: boolean): Values =>
+  useGlide(values, moving, blendValues, valuesNear);
 
-function useGlidingCalc(live: LiveCalc, moving: boolean): LiveCalc {
+const useGlidingCalc = (live: LiveCalc, moving: boolean): LiveCalc => {
   const result = useGlide<CalcResponse | null>(
     live.result,
     moving,
@@ -147,13 +145,13 @@ function useGlidingCalc(live: LiveCalc, moving: boolean): LiveCalc {
   );
 
   return result === live.result ? live : { ...live, result };
-}
+};
 
 /** Only the curves glide; the RMSE and issues are those of the latest answer. */
-export function useGlidingCurves(
+export const useGlidingCurves = (
   live: LiveCurves,
   moving: boolean,
-): LiveCurves {
+): LiveCurves => {
   const measured = useGlidingCalc(live.measured, moving);
   const { derived } = live;
   const chemical = useGlidingCalc(derived.chemical_potential, moving);
@@ -184,4 +182,4 @@ export function useGlidingCurves(
       weighted_mobility: weightedMobility,
     },
   };
-}
+};

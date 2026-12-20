@@ -71,32 +71,24 @@ const ROLES: readonly ColumnRole["role"][] = [
 
 const { data: text } = MEASUREMENT_STRINGS;
 
-function roleSymbol(role: ColumnRole["role"]): string {
-  return role === "temperature"
-    ? "T"
-    : SHARED_STRINGS.data.quantities[role].symbol;
-}
+const roleSymbol = (role: ColumnRole["role"]): string =>
+  role === "temperature" ? "T" : SHARED_STRINGS.data.quantities[role].symbol;
 
-function FileIcon() {
-  return (
-    <div className="flex size-8 flex-none items-center justify-center rounded-md bg-muted">
-      <Table2Icon className="size-4" aria-hidden="true" />
-    </div>
-  );
-}
+const FileIcon = () => (
+  <div className="flex size-8 flex-none items-center justify-center rounded-md bg-muted">
+    <Table2Icon className="size-4" aria-hidden="true" />
+  </div>
+);
 
-function columnName(table: ParsedTable, column: number): string {
-  return (
-    table.headers?.[column] ?? `${text.single.column} ${String(column + 1)}`
-  );
-}
+const columnName = (table: ParsedTable, column: number): string =>
+  table.headers?.[column] ?? `${text.single.column} ${String(column + 1)}`;
 
 /** In SI from the server's conversion when its unit is another. */
-function firstValue(
+const firstValue = (
   table: ParsedTable,
   item: ColumnRead | undefined,
   column: number,
-): string {
+): string => {
   const written = writtenRow(table, 0)?.[column];
 
   if (item === undefined) {
@@ -109,15 +101,15 @@ function firstValue(
     item.role,
     item.unit ?? UNITS_OF[item.role][0],
   );
-}
+};
 
-function ColumnMapping({
+const ColumnMapping = ({
   table,
   mapping,
 }: {
   table: ParsedTable;
   mapping: readonly ColumnRead[];
-}) {
+}) => {
   const itemOf = (column: number) =>
     mapping.find((item) => item.column === column);
 
@@ -190,12 +182,12 @@ function ColumnMapping({
       })}
     </>
   );
-}
+};
 
-function unitWarningMessage(
+const unitWarningMessage = (
   warning: ParsedTable["warnings"][number],
   mapping: readonly ColumnRead[],
-): string {
+): string => {
   const item = mapping.find(({ column }) => column === warning.column);
 
   if (item === undefined || !isUnitDoubt(warning.code)) {
@@ -207,10 +199,10 @@ function unitWarningMessage(
     item.role,
     item,
   );
-}
+};
 
 /** From the session, not the last answer, as this is what a fit would use. */
-function ParsedChips() {
+const ParsedChips = () => {
   const data = useSessionStore((state) => state.data);
 
   return (
@@ -239,15 +231,15 @@ function ParsedChips() {
       })}
     </div>
   );
-}
+};
 
-function Preview({
+const Preview = ({
   table,
   mapping,
 }: {
   table: ParsedTable;
   mapping: readonly ColumnRead[];
-}) {
+}) => {
   const roleOf = (column: number) =>
     mapping.find((item) => item.column === column)?.role;
   const columns = Array.from({ length: table.column_count }, (_, c) => c);
@@ -303,9 +295,15 @@ function Preview({
       </Table>
     </div>
   );
-}
+};
 
-function Problems({ table, usable }: { table: ParsedTable; usable: boolean }) {
+const Problems = ({
+  table,
+  usable,
+}: {
+  table: ParsedTable;
+  usable: boolean;
+}) => {
   const hasErrors = table.errors.length > 0;
 
   if (!hasErrors && usable) {
@@ -337,9 +335,9 @@ function Problems({ table, usable }: { table: ParsedTable; usable: boolean }) {
       </AlertDescription>
     </Alert>
   );
-}
+};
 
-export function SingleFilePanel() {
+export const SingleFilePanel = () => {
   const file = useSessionStore((state) => state.singleFile);
   const handlers = {
     onFile: (chosen: File) => {
@@ -540,4 +538,4 @@ export function SingleFilePanel() {
       )}
     </div>
   );
-}
+};

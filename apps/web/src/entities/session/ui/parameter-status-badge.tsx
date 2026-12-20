@@ -19,19 +19,19 @@ const FOUND_VARIANTS = {
   held: "neutral",
 } as const satisfies Record<FoundStatus, string>;
 
-export function foundText(status: FoundStatus): string {
-  return status === "fixed" || status === "held"
-    ? text[status]
-    : text.found[status];
-}
+export const foundText = (status: FoundStatus): string =>
+  status === "fixed" || status === "held" ? text[status] : text.found[status];
 
 /** Not assessed is left to Results: after a stop it would stand beside every value. */
-export function isWarning(status: ParameterStatus): boolean {
-  return status.kind === "found" && FOUND_VARIANTS[status.status] === "warning";
-}
+export const isWarning = (status: ParameterStatus): boolean =>
+  status.kind === "found" && FOUND_VARIANTS[status.status] === "warning";
 
 /** So that a status never rests on colour. */
-export function ParameterStatusBadge({ status }: { status: ParameterStatus }) {
+export const ParameterStatusBadge = ({
+  status,
+}: {
+  status: ParameterStatus;
+}) => {
   switch (status.kind) {
     case "found":
       return (
@@ -66,4 +66,4 @@ export function ParameterStatusBadge({ status }: { status: ParameterStatus }) {
         </Badge>
       );
   }
-}
+};

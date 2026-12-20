@@ -39,7 +39,7 @@ for (const mechanism of ["ac", "dis", "ion", "mix"]) {
   assert.equal(JSON.stringify(w.fitGuide.snapshot()), initialSnapshot);
 }
 // The canonical editor owns the retired Model-only fixture's behavior checks.
-function verifyModelControls(w) {
+const verifyModelControls = (w) => {
   const d = w.document;
   const one = (selector) => d.querySelector(selector);
   const equal = (actual, expected, message) => {
@@ -186,7 +186,7 @@ function verifyModelControls(w) {
     "decimal temperatures survive navigation and restore",
   );
   w.fitGuide.restore(saved);
-}
+};
 verifyModelControls(w);
 console.log(
   "Item 17: canonical Model labels, VB/CB/VB, 1–3 bands/valley fields, all mode/scattering restrictions and temperature/count persistence passed.",
@@ -414,7 +414,7 @@ for (const t of [0, 1]) {
 }
 // Item 8: exercise edits through the rendered controls, without depending on
 // the private snapshot's parameter-key format.
-function verifyBandTransitions(w) {
+const verifyBandTransitions = (w) => {
   const d = w.document;
   const one = (selector) => d.querySelector(selector);
   const field = (id, selector) => one('[data-field="' + id + '"] ' + selector);
@@ -629,10 +629,10 @@ function verifyBandTransitions(w) {
   expectField("scale", 11000, 110, 77000);
   expectField("gap1", 0.08, -0.1, 0.3);
   expectField("mass", 2.6, 0.4, 6, false);
-}
+};
 // Item 9: configuration cautions and opt-in illustrative results are distinct.
 // This same DOM contract runs under jsdom and the installed Chrome browser.
-function verifyIdentifiability(w, copy) {
+const verifyIdentifiability = (w, copy) => {
   const d = w.document;
   const one = (selector) => d.querySelector(selector);
   const equal = (actual, expected, message) => {
@@ -890,10 +890,10 @@ function verifyIdentifiability(w, copy) {
   cue(false, "Other fit modes hide conditional cue");
 
   return count;
-}
+};
 // Item 10: literal N=8 examples distinguish single-valley and total DOS mass.
 // Rendered controls and the standalone fixture API form the test boundary.
-function verifyMassConvention(w) {
+const verifyMassConvention = (w) => {
   const d = w.document;
   const one = (selector) => d.querySelector(selector);
   const text = (selector) =>
@@ -1023,17 +1023,17 @@ function verifyMassConvention(w) {
     earlier,
     "Earlier metadata survives mode changes",
   );
-}
-function verifyFitReplay(w) {
+};
+const verifyFitReplay = (w) => {
   const assert = {
-    equal(actual, expected) {
+    equal: (actual, expected) => {
       if (actual !== expected)
         throw new Error(JSON.stringify({ actual, expected }));
     },
     deepEqual(actual, expected) {
       this.equal(JSON.stringify(actual), JSON.stringify(expected));
     },
-    match(actual, expected) {
+    match: (actual, expected) => {
       if (!expected.test(actual))
         throw new Error(actual + " does not match " + expected);
     },
@@ -1199,9 +1199,9 @@ function verifyFitReplay(w) {
     ),
     null,
   );
-}
+};
 // Item 12: public notation, holds and integer valley validation through real controls.
-function verifyParameterNotation(w) {
+const verifyParameterNotation = (w) => {
   const d = w.document;
   const one = (s) => d.querySelector(s);
   const field = (id, s) => one('[data-field="' + id + '"] ' + s);
@@ -1380,10 +1380,10 @@ function verifyParameterNotation(w) {
     "Pa/eV²",
     "Kane units retained",
   );
-}
+};
 // Item 13: visible decimals stay comma-formatted while browser state stays numeric.
 // Shared by jsdom and Chrome; native keyboard/paste coverage follows below.
-function verifyDecimalInputs(w) {
+const verifyDecimalInputs = (w) => {
   const d = w.document;
   const one = (s) => d.querySelector(s);
   const field = (id) => one('[data-field="' + id + '"] input[data-number]');
@@ -1665,10 +1665,10 @@ function verifyDecimalInputs(w) {
       );
       one("#sb-replay-cancel").click();
     }
-}
+};
 
 // Item 14: standalone persistence and parameter meaning through real controls.
-function verifyStandaloneParameters(w) {
+const verifyStandaloneParameters = (w) => {
   const d = w.document;
   const one = (s) => d.querySelector(s);
   const field = (id, s = "input[data-number]") =>
@@ -1846,7 +1846,7 @@ function verifyStandaloneParameters(w) {
   );
   one("#sb-fit-replay").open = false;
   equal(w.openai, undefined, "interactions never create a host bridge");
-}
+};
 verifyStandaloneParameters(w);
 console.log(
   "Item 14: standalone fixtures, shared acoustic state, dimensionless S-only strengths, independent rho U and composition cancellation passed.",

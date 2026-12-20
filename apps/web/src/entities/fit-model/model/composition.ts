@@ -30,21 +30,18 @@ export const DEFAULT_KANE_BANDS: readonly CompositionBand[] = [
   { type: "vb", valleys: 1, shape: "parabolic" },
 ];
 
-function isThreeBand(selection: Pick<Selection, "model">): boolean {
-  return selection.model === THREE_BAND_MODEL;
-}
+const isThreeBand = (selection: Pick<Selection, "model">): boolean =>
+  selection.model === THREE_BAND_MODEL;
 
-export function isKaneParabolic(selection: Pick<Selection, "model">): boolean {
-  return selection.model === KANE_PARABOLIC_MODEL;
-}
+export const isKaneParabolic = (selection: Pick<Selection, "model">): boolean =>
+  selection.model === KANE_PARABOLIC_MODEL;
 
-export function isComposition(selection: Pick<Selection, "model">): boolean {
-  return isThreeBand(selection) || isKaneParabolic(selection);
-}
+export const isComposition = (selection: Pick<Selection, "model">): boolean =>
+  isThreeBand(selection) || isKaneParabolic(selection);
 
-export function compositionBands(
+export const compositionBands = (
   selection: Pick<Selection, "bands" | "model">,
-): CompositionBand[] {
+): CompositionBand[] => {
   const defaults = isKaneParabolic(selection)
     ? DEFAULT_KANE_BANDS
     : DEFAULT_BANDS;
@@ -52,41 +49,37 @@ export function compositionBands(
     selection.bands?.length === defaults.length ? selection.bands : defaults;
 
   return bands.map((band) => ({ ...band }));
-}
+};
 
 /** A bad count is never rounded or replaced: calculation waits for the user. */
-export function hasValidValleys(
+export const hasValidValleys = (
   selection: Pick<Selection, "bands" | "model">,
-): boolean {
-  return compositionBands(selection).every(
+): boolean =>
+  compositionBands(selection).every(
     ({ valleys }) =>
       Number.isInteger(valleys) && valleys >= 1 && valleys <= MAX_VALLEYS,
   );
-}
 
-export function compositionInputs(
+export const compositionInputs = (
   selection: Pick<Selection, "model" | "bands">,
-) {
-  return isComposition(selection)
+) =>
+  isComposition(selection)
     ? {
         parameterization: "band_composition_v1" as const,
         bands: compositionBands(selection),
       }
     : {};
-}
 
-export function bandInputs(selection: Selection) {
-  return isComposition(selection)
+export const bandInputs = (selection: Selection) =>
+  isComposition(selection)
     ? compositionInputs(selection)
     : explicitDpbInputs(selection);
-}
 
 /** A composition sends its own in `bands`; these stay 1, which the API requires. */
-export function twoBandDegeneracy(selection: Selection) {
-  return isComposition(selection)
+export const twoBandDegeneracy = (selection: Selection) =>
+  isComposition(selection)
     ? {}
     : {
         band_1_degeneracy: selection.band1Degeneracy,
         band_2_degeneracy: selection.band2Degeneracy,
       };
-}

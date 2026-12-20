@@ -61,7 +61,7 @@ const REQUEST: FitRequest = {
 };
 
 /** A session with data, settings, a held parameter, custom bounds and a finished fit. */
-function session(): SessionState {
+const session = (): SessionState => {
   const store = createSessionStore();
   store.setState({
     data: { seebeck: SEEBECK },
@@ -94,7 +94,7 @@ function session(): SessionState {
   });
 
   return store.getState();
-}
+};
 
 const VERSIONS = {
   appVersion: "1.0.0 (commit abc)",
@@ -102,11 +102,10 @@ const VERSIONS = {
   saved: "2026-11-16T12:00:00.000Z",
 };
 
-async function saved(state = session()): Promise<string> {
-  return JSON.stringify(await sessionFile(state, VERSIONS, () => REQUEST));
-}
+const saved = async (state = session()): Promise<string> =>
+  JSON.stringify(await sessionFile(state, VERSIONS, () => REQUEST));
 
-async function opened(text: string): Promise<SessionFile> {
+const opened = async (text: string): Promise<SessionFile> => {
   const read = await readSessionFile(text);
 
   if (!("session" in read)) {
@@ -114,9 +113,9 @@ async function opened(text: string): Promise<SessionFile> {
   }
 
   return read.session;
-}
+};
 
-function restoredInto(file: SessionFile) {
+const restoredInto = (file: SessionFile) => {
   const store = createSessionStore();
   store.getState().restoreSession(restoredSession(file.content), {
     saved: file.saved,
@@ -126,7 +125,7 @@ function restoredInto(file: SessionFile) {
   });
 
   return store;
-}
+};
 
 test("a saved session loads back into a new one as it was, its fit not run again", async () => {
   const after = restoredInto(await opened(await saved())).getState();
@@ -282,9 +281,9 @@ test.each([
 });
 
 /** A saved file with one change made to its content, its checksum worked out again. */
-async function edited(
+const edited = async (
   change: (content: Record<string, unknown>) => void,
-): Promise<string> {
+): Promise<string> => {
   const file = JSON.parse(await saved()) as {
     content: Record<string, unknown>;
     checksum: string;
@@ -293,7 +292,7 @@ async function edited(
   file.checksum = await checksum(file.content as never);
 
   return JSON.stringify(file);
-}
+};
 
 test.each([
   [

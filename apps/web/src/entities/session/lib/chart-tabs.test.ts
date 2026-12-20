@@ -26,7 +26,7 @@ const modes = [
   ...(THREE_BAND_MODELS.models as ModelDescription[]),
 ].flatMap(({ fit_modes }) => fit_modes);
 
-function mode(id: string): FitModeDescription {
+const mode = (id: string): FitModeDescription => {
   const found = modes.find((candidate) => candidate.id === id);
 
   if (found === undefined) {
@@ -34,7 +34,7 @@ function mode(id: string): FitModeDescription {
   }
 
   return found;
-}
+};
 
 // Energies as the core has them, so that expected values stay those of the curves.
 const KELVIN = { unit: "K", per_kelvin: 1 };
@@ -47,7 +47,7 @@ const NO_INTERPOLATION = {
   failure: null,
 };
 
-function loaded(...quantities: Quantity[]) {
+const loaded = (...quantities: Quantity[]) => {
   const data: Partial<Record<Quantity, SessionData>> = {};
   for (const quantity of quantities) {
     data[quantity] = {
@@ -65,7 +65,7 @@ function loaded(...quantities: Quantity[]) {
   }
 
   return { data, interpolation: NO_INTERPOLATION, energy: KELVIN };
-}
+};
 
 const answer = (curves: Record<string, (number | null)[]>): CalcResponse => ({
   temperature_k: [100],

@@ -35,7 +35,7 @@ const { parameters: parameterText } = FIT_MODEL_STRINGS;
 type IssueDescription = FitModeDescription["known_issues"][number];
 export type IssueSeverity = IssueDescription["severity"];
 
-export function fitIterations(fit: FitState): number | null {
+export const fitIterations = (fit: FitState): number | null => {
   switch (fit.status) {
     case "running":
     case "stopped":
@@ -45,12 +45,12 @@ export function fitIterations(fit: FitState): number | null {
     default:
       return null;
   }
-}
+};
 
-export function fitEndNote(
+export const fitEndNote = (
   fit: FitState,
   maxIterations: number | null,
-): string | null {
+): string | null => {
   if (fit.status === "failed") {
     return text.endNotes.failed;
   }
@@ -83,19 +83,21 @@ export function fitEndNote(
     default:
       return null;
   }
-}
+};
 
 /** ρ from a σ file is named ρ = 1/σ, as its RMSE compares with 1/σ, not what was loaded (D31). */
-export function rmseSymbol(
+export const rmseSymbol = (
   quantity: Quantity,
   data: SessionState["data"],
-): string {
-  return loadedAs(quantity, data[quantity]) === "conductivity"
+): string =>
+  loadedAs(quantity, data[quantity]) === "conductivity"
     ? MEASUREMENT_STRINGS.data.inverseSigma
     : SHARED_STRINGS.data.quantities[quantity].symbol;
-}
 
-export function rmseText(rmse: { value: number | null; unit: string }): string {
+export const rmseText = (rmse: {
+  value: number | null;
+  unit: string;
+}): string => {
   if (rmse.value === null) {
     return text.rmseNotFinite;
   }
@@ -103,7 +105,7 @@ export function rmseText(rmse: { value: number | null; unit: string }): string {
   const value = formatNumber(Number(rmse.value.toPrecision(4)));
 
   return `${value} ${units[rmse.unit] ?? rmse.unit}`;
-}
+};
 
 export interface ParameterRow {
   name: string;
@@ -114,14 +116,14 @@ export interface ParameterRow {
   status: ParameterStatus;
 }
 
-function withUnit(value: number, unit: string): string {
+const withUnit = (value: number, unit: string): string => {
   const units: Record<string, string> = text.valueUnits;
   const shown = units[unit];
 
   return shown === undefined
     ? formatNumber(value)
     : `${formatNumber(value)} ${shown}`;
-}
+};
 
 /** The row of the derived DOS mass of all N₁ valleys of band 1. */
 const DOS_MASS = "dos_mass_1";
@@ -136,10 +138,10 @@ const NOT_FOUND: readonly FoundStatus[] = [
   "not_determined",
 ];
 
-function dosMassValleys(
+const dosMassValleys = (
   selection:
     Partial<Pick<Selection, "model" | "band1Degeneracy" | "bands">> | undefined,
-): number | null {
+): number | null => {
   if (selection === undefined) return null;
   const { model = null, bands } = selection;
 
@@ -150,9 +152,9 @@ function dosMassValleys(
   }
 
   return selection.band1Degeneracy ?? null;
-}
+};
 
-export function parameterRows(
+export const parameterRows = (
   mode: FitModeDescription,
   scattering: string | null,
   saved: Readonly<Record<string, number>> | undefined,
@@ -161,7 +163,7 @@ export function parameterRows(
   held: readonly string[] = [],
   selection?: ParameterSelection &
     Partial<Pick<Selection, "model" | "band1Degeneracy" | "bands">>,
-): ParameterRow[] {
+): ParameterRow[] => {
   const values = parameterValues(mode, saved, { ...selection, scattering });
   // A failed fit has fitted nothing, so it has reached no bound.
   const atBounds =
@@ -232,9 +234,9 @@ export function parameterRows(
   }
 
   return rows;
-}
+};
 
-export function hasFittedValues(fit: FitState): boolean {
+export const hasFittedValues = (fit: FitState): boolean => {
   switch (fit.status) {
     case "done":
       return fit.result.status !== "failed";
@@ -243,7 +245,7 @@ export function hasFittedValues(fit: FitState): boolean {
     default:
       return false;
   }
-}
+};
 
 export type FoundStatus = FitResult["parameter_status"][string];
 
@@ -251,12 +253,12 @@ export type FoundStatus = FitResult["parameter_status"][string];
  * `not_assessed` for a fit stopped here; `free` before any fit or after a failed one, as the values
  * are then the user's.
  */
-export function foundStatus(
+export const foundStatus = (
   fit: FitState,
   name: string,
 ):
   | { kind: "found"; status: FoundStatus }
-  | { kind: "free"; afterFailure: boolean } {
+  | { kind: "free"; afterFailure: boolean } => {
   if (!hasFittedValues(fit)) {
     const failed =
       fit.status === "failed" ||
@@ -270,7 +272,7 @@ export function foundStatus(
   const status = statuses?.[name];
 
   return { kind: "found", status: status ?? "not_assessed" };
-}
+};
 
 export type ParameterStatus =
   | { kind: "found"; status: FoundStatus }
@@ -290,7 +292,7 @@ export interface ResultRow {
   status: ParameterStatus;
 }
 
-export function resultRows(
+export const resultRows = (
   model: ModelDescription,
   mode: FitModeDescription,
   selection: Pick<
@@ -302,7 +304,7 @@ export function resultRows(
   fit: FitState,
   custom?: Readonly<Record<string, FitBounds>>,
   held: readonly string[] = [],
-): ResultRow[] {
+): ResultRow[] => {
   const { scattering } = selection;
   const inUse = visibleParameters(mode, scattering);
   const valleysOf = dosMassValleys(selection);
@@ -389,7 +391,7 @@ export function resultRows(
   }
 
   return rows;
-}
+};
 
 export interface ResultIssue {
   id: string;
@@ -399,16 +401,18 @@ export interface ResultIssue {
   place: "curves" | "fit";
 }
 
-function issueText(id: string, description?: IssueDescription): string {
+const issueText = (id: string, description?: IssueDescription): string => {
   const known: Record<string, string> = text.knownIssueTexts;
 
   return (
     known[description?.message_key ?? `known_issue.${id}`] ??
     text.knownIssueOther
   );
-}
+};
 
-function quantitiesOf(description: IssueDescription | undefined): Quantity[] {
+const quantitiesOf = (
+  description: IssueDescription | undefined,
+): Quantity[] => {
   if (!description?.curve_kinds.includes("measured")) {
     return [];
   }
@@ -418,17 +422,17 @@ function quantitiesOf(description: IssueDescription | undefined): Quantity[] {
     (quantity) =>
       columns.length === 0 || columns.includes(quantityCurve(quantity)),
   );
-}
+};
 
 /** Curves from a fit carry that fit's errors too, so this takes the flags of both, each once. */
-export function resultIssues(
+export const resultIssues = (
   mode: FitModeDescription | undefined,
   flags: {
     fit: readonly string[];
     measured: readonly string[];
     derived: readonly string[];
   },
-): ResultIssue[] {
+): ResultIssue[] => {
   const ids = [...new Set([...flags.fit, ...flags.measured, ...flags.derived])];
 
   return ids.map((id) => {
@@ -445,12 +449,12 @@ export function resultIssues(
         quantities.length === 0 && flags.fit.includes(id) ? "fit" : "curves",
     };
   });
-}
+};
 
-export function quantityMark(
+export const quantityMark = (
   issues: readonly ResultIssue[],
   quantity: Quantity,
-): IssueSeverity | null {
+): IssueSeverity | null => {
   const on = issues.filter(({ quantities }) => quantities.includes(quantity));
 
   if (on.length === 0) {
@@ -461,4 +465,4 @@ export function quantityMark(
     on.every(({ severity }) => severity === "caution")
     ? "caution"
     : "unreliable";
-}
+};

@@ -23,9 +23,8 @@ export type FitEvent =
 // grow without limit.
 const MAX_EVENT_CHARACTERS = 1_000_000;
 
-function tooLong(): ApiError {
-  return new ApiError(200, UNEXPECTED_RESPONSE, "An event is too long");
-}
+const tooLong = (): ApiError =>
+  new ApiError(200, UNEXPECTED_RESPONSE, "An event is too long");
 
 class EventParser {
   private line = "";
@@ -120,7 +119,7 @@ export async function* readEventData(
   }
 }
 
-function parseEvent<E extends { type: string }>(data: string): E {
+const parseEvent = <E extends { type: string }>(data: string): E => {
   let event: unknown;
   try {
     event = JSON.parse(data);
@@ -137,13 +136,13 @@ function parseEvent<E extends { type: string }>(data: string): E {
   }
 
   return event as E;
-}
+};
 
 /** A failure to read is a lost connection, unless it is a stop or already says what it is. */
-async function readNext(
+const readNext = async (
   events: AsyncGenerator<string, void, undefined>,
   signal: AbortSignal | undefined,
-): Promise<IteratorResult<string, void>> {
+): Promise<IteratorResult<string, void>> => {
   try {
     return await events.next();
   } catch (error) {
@@ -156,18 +155,17 @@ async function readNext(
       "The connection was lost during the fit",
     );
   }
-}
+};
 
 /**
  * Aborting `signal` stops the fit on the server. No last event means a lost connection, not a Stop.
  */
-export function streamFit(
+export const streamFit = (
   client: ApiClient,
   request: FitRequest,
   signal?: AbortSignal,
-): AsyncGenerator<FitEvent, void, undefined> {
-  return streamEvents<FitEvent>(client, "/api/fit", request, signal);
-}
+): AsyncGenerator<FitEvent, void, undefined> =>
+  streamEvents<FitEvent>(client, "/api/fit", request, signal);
 
 async function* streamEvents<E extends { type: string }>(
   client: ApiClient,

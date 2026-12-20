@@ -46,7 +46,7 @@ const text = OPEN_SESSION_STRINGS.session;
 type Problem = SessionFileProblem | "read_failed" | "migration_failed";
 
 /** The server's core is asked once, so the fit screen can say when it differs from the file's. */
-function useSessionOpen() {
+const useSessionOpen = () => {
   const restore = useSessionStore((state) => state.restoreSession);
   const { data: catalog } = useModels();
   const [pending, setPending] = useState<SessionFile | null>(null);
@@ -202,22 +202,22 @@ function useSessionOpen() {
     },
     convert,
   };
-}
+};
 
 /** A request's inputs, all but where it starts, which a fit run again from it would change. */
-function inputsOf(request: FitRequest): string {
+const inputsOf = (request: FitRequest): string => {
   const inputs: Partial<FitRequest> = { ...request };
   delete inputs.start;
 
   // With sorted keys, as a file read back need not keep the order its keys were written in.
   return canonical(inputs);
-}
+};
 
 /**
  * Removes the restored fit once this server's inputs differ, as a newer one can interpolate
  * otherwise.
  */
-function useStaleRestoredFit() {
+const useStaleRestoredFit = () => {
   const { data: models } = useModels();
   const restored = useSessionStore((state) => state.restored);
   const fit = useSessionStore((state) => state.fit);
@@ -287,10 +287,10 @@ function useStaleRestoredFit() {
     fitStartValues,
     stale,
   ]);
-}
+};
 
 /** Opens a file chooser, with no input left in the page, as a file slot's input is the page's own. */
-function chooseFile(onChosen: (file: File) => void) {
+const chooseFile = (onChosen: (file: File) => void) => {
   const input = document.createElement("input");
   input.type = "file";
   input.accept = ".json,application/json";
@@ -302,13 +302,13 @@ function chooseFile(onChosen: (file: File) => void) {
     }
   });
   input.click();
-}
+};
 
-export function SessionOpen({
+export const SessionOpen = ({
   children,
 }: {
   children?: (button: ReactNode, details: ReactNode) => ReactNode;
-} = {}) {
+} = {}) => {
   const { open, busy, problem, pending, cancel, convert, archivedDpb } =
     useSessionOpen();
   useStaleRestoredFit();
@@ -395,9 +395,9 @@ export function SessionOpen({
       {details}
     </div>
   );
-}
+};
 
-function LegacyMigration({
+const LegacyMigration = ({
   session,
   busy,
   failed,
@@ -414,7 +414,7 @@ function LegacyMigration({
     band2: number,
     hallMassConvention?: HallMassConvention,
   ) => Promise<void>;
-}) {
+}) => {
   const text = FIT_MODEL_STRINGS.explicitDpb;
   const mode = session.content.selection.fitMode ?? "dpb_s_rho";
   const vector = legacyVector(session.content);
@@ -556,4 +556,4 @@ function LegacyMigration({
       </DialogContent>
     </Dialog>
   );
-}
+};

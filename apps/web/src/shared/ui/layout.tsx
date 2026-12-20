@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { Subscripted } from "../lib/subscripts";
 
-export function PageHeading({
+export const PageHeading = ({
   title,
   subtitle,
   status,
@@ -12,30 +12,28 @@ export function PageHeading({
   subtitle?: string;
   status?: ReactNode;
   actions?: ReactNode;
-}) {
-  return (
-    <div className="flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="m-0 text-2xl font-semibold tracking-[-0.02em]">
-            <Subscripted text={title} />
-          </h1>
-          {status}
-        </div>
-        {subtitle !== undefined && (
-          <p className="mt-1 mb-0 text-muted-foreground">
-            <Subscripted text={subtitle} />
-          </p>
-        )}
+}) => (
+  <div className="flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="m-0 text-2xl font-semibold tracking-[-0.02em]">
+          <Subscripted text={title} />
+        </h1>
+        {status}
       </div>
-      {actions !== undefined && (
-        <div className="flex flex-wrap gap-2 print:hidden">{actions}</div>
+      {subtitle !== undefined && (
+        <p className="mt-1 mb-0 text-muted-foreground">
+          <Subscripted text={subtitle} />
+        </p>
       )}
     </div>
-  );
-}
+    {actions !== undefined && (
+      <div className="flex flex-wrap gap-2 print:hidden">{actions}</div>
+    )}
+  </div>
+);
 
-export function Panel({
+export const Panel = ({
   title,
   subtitle,
   action,
@@ -45,23 +43,21 @@ export function Panel({
   subtitle?: string;
   action?: ReactNode;
   children?: ReactNode;
-}) {
-  return (
-    <section className="rounded-xl border bg-card shadow-card">
-      <div className="p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="m-0 text-base font-semibold tracking-[-0.01em]">
-            <Subscripted text={title} />
-          </h2>
-          {action}
-        </div>
-        {subtitle !== undefined && (
-          <p className="mt-1 mb-0 text-[13px] text-muted-foreground">
-            <Subscripted text={subtitle} />
-          </p>
-        )}
-        {children}
+}) => (
+  <section className="rounded-xl border bg-card shadow-card">
+    <div className="p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="m-0 text-base font-semibold tracking-[-0.01em]">
+          <Subscripted text={title} />
+        </h2>
+        {action}
       </div>
-    </section>
-  );
-}
+      {subtitle !== undefined && (
+        <p className="mt-1 mb-0 text-[13px] text-muted-foreground">
+          <Subscripted text={subtitle} />
+        </p>
+      )}
+      {children}
+    </div>
+  </section>
+);

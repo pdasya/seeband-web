@@ -34,16 +34,16 @@ export type RunState = Pick<
 const text = exportText.run;
 
 /** A file with both ρ and σ columns gives ρ from one of them only. */
-function rolesOf(
+const rolesOf = (
   quantity: string,
   entry: SessionState["data"][keyof SessionState["data"]],
-): readonly Role[] {
+): readonly Role[] => {
   const loaded = entry?.measurement.loaded_as ?? quantity;
 
   return ["temperature", loaded as Role];
-}
+};
 
-function roleLabel(role: Role): string {
+const roleLabel = (role: Role): string => {
   if (role === "temperature") {
     return text.temperature;
   }
@@ -53,12 +53,12 @@ function roleLabel(role: Role): string {
   }
 
   return dataText.quantities[role].symbol;
-}
+};
 
-function valueText(
+const valueText = (
   parameter: ReturnType<typeof visibleParameters>[number],
   core: number,
-): string {
+): string => {
   const units: Record<string, string | undefined> = exportText.units;
   const unit = units[parameter.display_unit] ?? parameter.display_unit;
   // Twelve figures: all a value holds, without the noise of converting units, as 0.04999999999997.
@@ -67,10 +67,10 @@ function valueText(
   );
 
   return unit === "" ? shown : `${shown} ${unit}`;
-}
+};
 
-function inputLines(state: RunState, mode: FitModeDescription): string[] {
-  return mode.quantities.flatMap((quantity) => {
+const inputLines = (state: RunState, mode: FitModeDescription): string[] =>
+  mode.quantities.flatMap((quantity) => {
     const entry = state.data[quantity];
 
     if (entry === undefined) {
@@ -116,12 +116,11 @@ function inputLines(state: RunState, mode: FitModeDescription): string[] {
       ...(entry.signFlipped === true ? [text.signFlipped(symbol)] : []),
     ];
   });
-}
 
-export function interpolationLines(
+export const interpolationLines = (
   state: RunState,
   mode: FitModeDescription,
-): string[] {
+): string[] => {
   const { interpolation } = state;
   const failed = interpolation.failed
     .filter((quantity) => mode.quantities.includes(quantity))
@@ -133,9 +132,9 @@ export function interpolationLines(
       ? [text.interpolationFailed(failed.join(", "))]
       : []),
   ];
-}
+};
 
-function valueLines(state: RunState, mode: FitModeDescription): string[] {
+const valueLines = (state: RunState, mode: FitModeDescription): string[] => {
   const values = parameterValues(
     mode,
     state.parameters[mode.id],
@@ -150,9 +149,9 @@ function valueLines(state: RunState, mode: FitModeDescription): string[] {
     .join(", ");
 
   return [text.values(listed)];
-}
+};
 
-function startLines(state: RunState, mode: FitModeDescription): string[] {
+const startLines = (state: RunState, mode: FitModeDescription): string[] => {
   const start = state.fitStartValues;
 
   if (state.fit.status === "idle" || start === null) {
@@ -177,14 +176,14 @@ function startLines(state: RunState, mode: FitModeDescription): string[] {
     .join(", ");
 
   return [text.start(source, listed)];
-}
+};
 
 /** Older results can omit held; prefer the submitted request to later screen settings. */
-export function recordedHolds(
+export const recordedHolds = (
   state: RunState,
   modeId: string,
   defaults: readonly string[] = [],
-): readonly string[] {
+): readonly string[] => {
   if (state.fit.status === "done") {
     const result = state.fit.result;
 
@@ -202,9 +201,9 @@ export function recordedHolds(
   }
 
   return heldForFit(state.selection, state.held[modeId] ?? defaults);
-}
+};
 
-function boundLines(state: RunState, mode: FitModeDescription): string[] {
+const boundLines = (state: RunState, mode: FitModeDescription): string[] => {
   const result = state.fit.status === "done" ? state.fit.result : null;
   const historical =
     result === null
@@ -258,12 +257,12 @@ function boundLines(state: RunState, mode: FitModeDescription): string[] {
       ? [text.held(held.map((name) => parameterSymbol(name)).join(", "))]
       : []),
   ];
-}
+};
 
-export function rmseLines(
+export const rmseLines = (
   rmse: CalcResponse["rmse"] | "failed" | null,
   fitted: boolean,
-): string[] {
+): string[] => {
   if (rmse === null) {
     return [];
   }
@@ -281,31 +280,29 @@ export function rmseLines(
       fitted,
     ),
   );
-}
+};
 
 /** `rmse`: of the fitted curve if `fitted`, else of the values in use; "failed" or null if none. */
-export function runLines(
+export const runLines = (
   state: RunState,
   mode: FitModeDescription,
   rmse: CalcResponse["rmse"] | "failed" | null,
   fitted: boolean,
-): string[] {
-  return [
-    ...inputLines(state, mode),
-    ...interpolationLines(state, mode),
-    ...valueLines(state, mode),
-    ...startLines(state, mode),
-    ...boundLines(state, mode),
-    ...rmseLines(rmse, fitted),
-  ];
-}
+): string[] => [
+  ...inputLines(state, mode),
+  ...interpolationLines(state, mode),
+  ...valueLines(state, mode),
+  ...startLines(state, mode),
+  ...boundLines(state, mode),
+  ...rmseLines(rmse, fitted),
+];
 
 /** A fit from µV/K read as V/K must not look clean. */
-export function unitSummary(
+export const unitSummary = (
   data: SessionState["data"],
   mode: FitModeDescription,
-): string[] {
-  return mode.quantities.flatMap((quantity) => {
+): string[] =>
+  mode.quantities.flatMap((quantity) => {
     const entry = data[quantity];
 
     if (entry === undefined || entry.source.kind === "demo") {
@@ -335,4 +332,3 @@ export function unitSummary(
       ),
     ];
   });
-}

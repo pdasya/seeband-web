@@ -14,19 +14,19 @@ const NEAR = 1e-4;
 /** A longer frame, as after a hidden tab, moves no further than this one would. */
 const MAX_FRAME_MS = 100;
 
-export function glideFraction(frameMs: number): number {
+export const glideFraction = (frameMs: number): number => {
   const ms = Math.min(Math.max(frameMs, 0), MAX_FRAME_MS);
 
   return 1 - Math.exp(-ms / GLIDE_TIME_MS);
-}
+};
 
 /** On a log scale between two positive values, as many parameters and curves span decades. */
-export function blend(
+export const blend = (
   from: number,
   to: number,
   fraction: number,
   logScale = from > 0 && to > 0,
-): number {
+): number => {
   if (from === to || !Number.isFinite(from) || !Number.isFinite(to)) {
     return to;
   }
@@ -38,21 +38,18 @@ export function blend(
   return logScale
     ? from * (to / from) ** fraction
     : from + (to - from) * fraction;
-}
+};
 
-function near(a: number, b: number): boolean {
-  return (
-    a === b || Math.abs(a - b) <= NEAR * Math.max(Math.abs(a), Math.abs(b))
-  );
-}
+const near = (a: number, b: number): boolean =>
+  a === b || Math.abs(a - b) <= NEAR * Math.max(Math.abs(a), Math.abs(b));
 
 export type Values = Readonly<Record<string, number>>;
 
-export function blendValues(
+export const blendValues = (
   from: Values,
   to: Values,
   fraction: number,
-): Values {
+): Values => {
   const out: Record<string, number> = {};
   for (const [name, value] of Object.entries(to)) {
     const start = from[name];
@@ -60,25 +57,23 @@ export function blendValues(
   }
 
   return out;
-}
+};
 
-export function valuesNear(a: Values, b: Values): boolean {
-  return Object.entries(b).every(
+export const valuesNear = (a: Values, b: Values): boolean =>
+  Object.entries(b).every(
     ([name, value]) => a[name] !== undefined && near(a[name], value),
   );
-}
 
 type Curve = readonly (number | null)[];
 
-function sameGrid(a: readonly number[], b: readonly number[]): boolean {
-  return a.length === b.length && a.every((t, i) => t === b[i]);
-}
+const sameGrid = (a: readonly number[], b: readonly number[]): boolean =>
+  a.length === b.length && a.every((t, i) => t === b[i]);
 
-export function blendCalc(
+export const blendCalc = (
   from: CalcResponse | null,
   to: CalcResponse | null,
   fraction: number,
-): CalcResponse | null {
+): CalcResponse | null => {
   if (
     from === null ||
     to === null ||
@@ -109,12 +104,12 @@ export function blendCalc(
   }
 
   return { ...to, curves: curves as CalcResponse["curves"] };
-}
+};
 
-export function calcNear(
+export const calcNear = (
   a: CalcResponse | null,
   b: CalcResponse | null,
-): boolean {
+): boolean => {
   if (a === null || b === null) {
     return a === b;
   }
@@ -133,4 +128,4 @@ export function calcNear(
       })
     );
   });
-}
+};

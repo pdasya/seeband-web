@@ -60,15 +60,15 @@ export interface ReportChart {
 }
 
 /** A picture ready to paint, so that print does not take the page before it is. */
-async function decoded(src: string): Promise<string> {
+const decoded = async (src: string): Promise<string> => {
   const picture = new Image();
   picture.src = src;
   await picture.decode();
 
   return src;
-}
+};
 
-export function useReport({
+export const useReport = ({
   mode,
   measured,
   derived,
@@ -76,7 +76,7 @@ export function useReport({
   mode: FitModeDescription | undefined;
   measured: LiveCalc;
   derived: Record<DerivedKind, LiveCalc>;
-}) {
+}) => {
   const { data: models } = useModels();
   const energy = models?.energy_display ?? ENERGY_IN_K;
   const [charts, setCharts] = useState<readonly ReportChart[] | null>(null);
@@ -228,9 +228,9 @@ export function useReport({
     ready,
     prepare,
   };
-}
+};
 
-export function ReportHeader({
+export const ReportHeader = ({
   apiVersion,
   serverCoreVersion,
   curveCoreVersions,
@@ -242,7 +242,7 @@ export function ReportHeader({
   curveCoreVersions?: readonly (string | undefined)[];
   mode?: FitModeDescription | undefined;
   curve?: CalcResponse | null;
-}) {
+}) => {
   const session = useSessionStore(
     useShallow((state) => ({
       data: state.data,
@@ -326,13 +326,13 @@ export function ReportHeader({
       )}
     </div>
   );
-}
+};
 
-export function ReportCharts({
+export const ReportCharts = ({
   charts,
 }: {
   charts: readonly ReportChart[] | null;
-}) {
+}) => {
   if (charts === null) {
     return null;
   }
@@ -382,4 +382,4 @@ export function ReportCharts({
       </div>
     </section>
   );
-}
+};

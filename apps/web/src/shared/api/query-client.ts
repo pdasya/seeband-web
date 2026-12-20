@@ -6,23 +6,22 @@ import { ApiError, NETWORK_ERROR } from "./errors";
 const MAX_RETRIES = 1;
 
 /** Only what can pass by itself. A 429 says when to try again, and FS tasks show that. */
-export function canRetry(failures: number, error: unknown): boolean {
+export const canRetry = (failures: number, error: unknown): boolean => {
   if (failures >= MAX_RETRIES || !(error instanceof ApiError)) {
     return false;
   }
 
   return error.code === NETWORK_ERROR || error.status === 503;
-}
+};
 
 /** Answers stay in memory only, as measurements must not be stored. */
-export function createQueryClient(): QueryClient {
-  return new QueryClient({
+export const createQueryClient = (): QueryClient =>
+  new QueryClient({
     defaultOptions: {
       queries: { retry: canRetry, refetchOnWindowFocus: false },
       mutations: { retry: false },
     },
   });
-}
 
 export const modelsQuery = queryOptions({
   queryKey: ["models", "explicit_fermi_v1"],
@@ -41,10 +40,10 @@ export const compositionModelsQuery = queryOptions({
   queryFn: ({ signal }) => apiClient.getModels(signal, "band_composition_v1"),
 });
 
-export function joinModels(
+export const joinModels = (
   listed: ModelsResponse | undefined,
   more: ModelsResponse | undefined,
-): ModelsResponse | undefined {
+): ModelsResponse | undefined => {
   if (listed === undefined || more === undefined) return listed;
   const known = new Set(listed.models.map(({ id }) => id));
   const added = more.models.filter(({ id }) => !known.has(id));
@@ -52,4 +51,4 @@ export function joinModels(
   return added.length === 0
     ? listed
     : { ...listed, models: [...listed.models, ...added] };
-}
+};

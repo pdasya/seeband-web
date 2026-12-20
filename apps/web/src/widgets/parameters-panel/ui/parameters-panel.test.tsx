@@ -107,9 +107,9 @@ test("ionized S-only structural B stays editable, with a closed lock set by the 
 
 // A fit searches the fit bounds, which can be far wider than the desktop's slider, such as
 // B in 0.1 to 10 against 0.9 to 1.1, so a fitted B of 10 sat past its slider's end.
-function bPanel(
+const bPanel = (
   customBounds: Record<string, { lower: number; upper: number }>,
-) {
+) => {
   const query = new QueryClient({
     defaultOptions: { queries: { staleTime: Infinity, retry: false } },
   });
@@ -133,7 +133,7 @@ function bPanel(
   );
 
   return screen.getByRole("textbox", { name: "B" }) as HTMLInputElement;
-}
+};
 
 test("a fitted parameter's control spans the fit bounds of the description", () => {
   const field = bPanel({});

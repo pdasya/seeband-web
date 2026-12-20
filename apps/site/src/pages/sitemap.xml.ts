@@ -5,14 +5,14 @@ import type { APIRoute } from "astro";
 const PAGES = Object.keys(import.meta.glob("./**/*.{astro,md,mdx}"));
 
 /** A page's address from its file: ./guide.mdx and ./guide/index.mdx are both /guide/. */
-function pathOf(file: string): string {
+const pathOf = (file: string): string => {
   const path = file
     .replace(/^\.\//, "")
     .replace(/\.(astro|md|mdx)$/, "")
     .replace(/(^|\/)index$/, "");
 
   return path === "" ? "/" : `/${path}/`;
-}
+};
 
 export const GET: APIRoute = ({ site }) => {
   const urls = (site === undefined ? [] : PAGES)

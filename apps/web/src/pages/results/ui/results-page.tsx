@@ -110,13 +110,13 @@ const { report: reportText } = RESULTS_STRINGS;
 
 type Exporter = ReturnType<typeof useExport>;
 
-function scatteringName(id: string): string {
+const scatteringName = (id: string): string => {
   const known: Record<string, string> = modelText.scatteringNames;
 
   return known[id] ?? id;
-}
+};
 
-function Kpi({
+const Kpi = ({
   label,
   value,
   detail,
@@ -124,68 +124,64 @@ function Kpi({
   label: string;
   value: ReactNode;
   detail?: string;
-}) {
-  return (
-    <div className="min-w-0 flex-[1_1_180px] rounded-xl border bg-card px-4 py-3.5 shadow-card">
-      <dt className="text-xs text-muted-foreground">
-        <Subscripted text={label} />
-      </dt>
-      <dd className="m-0 text-[22px] font-semibold tracking-[-0.02em] tabular-nums">
-        {value}
+}) => (
+  <div className="min-w-0 flex-[1_1_180px] rounded-xl border bg-card px-4 py-3.5 shadow-card">
+    <dt className="text-xs text-muted-foreground">
+      <Subscripted text={label} />
+    </dt>
+    <dd className="m-0 text-[22px] font-semibold tracking-[-0.02em] tabular-nums">
+      {value}
+    </dd>
+    {detail !== undefined && (
+      <dd className="m-0 text-xs text-muted-foreground">
+        <Subscripted text={detail} />
       </dd>
-      {detail !== undefined && (
-        <dd className="m-0 text-xs text-muted-foreground">
-          <Subscripted text={detail} />
-        </dd>
-      )}
-    </div>
-  );
-}
+    )}
+  </div>
+);
 
-function FitLog({ steps }: { steps: readonly LogStep[] }) {
-  return (
-    <ol
-      aria-label={text.log.title}
-      className="m-0 mt-3 flex list-none flex-col p-0"
-    >
-      {steps.map((step, at) => {
-        const last = at === steps.length - 1;
+const FitLog = ({ steps }: { steps: readonly LogStep[] }) => (
+  <ol
+    aria-label={text.log.title}
+    className="m-0 mt-3 flex list-none flex-col p-0"
+  >
+    {steps.map((step, at) => {
+      const last = at === steps.length - 1;
 
-        return (
-          <li key={step.title} className="flex gap-3">
-            <div className="flex flex-none flex-col items-center">
-              <span
-                aria-hidden="true"
-                className={
-                  last
-                    ? "flex size-6 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground"
-                    : "flex size-6 items-center justify-center rounded-full border bg-muted text-xs font-semibold"
-                }
-              >
-                {at + 1}
-              </span>
-              {!last && <span className="min-h-3 w-px flex-auto bg-border" />}
+      return (
+        <li key={step.title} className="flex gap-3">
+          <div className="flex flex-none flex-col items-center">
+            <span
+              aria-hidden="true"
+              className={
+                last
+                  ? "flex size-6 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground"
+                  : "flex size-6 items-center justify-center rounded-full border bg-muted text-xs font-semibold"
+              }
+            >
+              {at + 1}
+            </span>
+            {!last && <span className="min-h-3 w-px flex-auto bg-border" />}
+          </div>
+          <div className="min-w-0 pb-4">
+            <div className="font-medium">
+              <Subscripted text={step.title} />
             </div>
-            <div className="min-w-0 pb-4">
-              <div className="font-medium">
-                <Subscripted text={step.title} />
-              </div>
-              <div className="text-[13px] text-muted-foreground">
-                <Subscripted text={step.text} />
-              </div>
+            <div className="text-[13px] text-muted-foreground">
+              <Subscripted text={step.text} />
             </div>
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
+          </div>
+        </li>
+      );
+    })}
+  </ol>
+);
 
-function measuredOnly(mode: FitModeDescription, id: string): boolean {
+const measuredOnly = (mode: FitModeDescription, id: string): boolean => {
   const issue = mode.known_issues.find((known) => known.id === id);
 
   return issue?.condition === "fit_result" && issue.columns.length > 0;
-}
+};
 
 const NOTHING: LiveCalc = { result: null, busy: false, error: null };
 
@@ -203,11 +199,10 @@ const MORE_GRAPHS: readonly ChartTab[] = [
   "jonker",
 ];
 
-function savedAsDrawn(tab: ChartTab): boolean {
-  return SWEEP_TABS.includes(tab) || PAIRED_POINT_TABS.includes(tab);
-}
+const savedAsDrawn = (tab: ChartTab): boolean =>
+  SWEEP_TABS.includes(tab) || PAIRED_POINT_TABS.includes(tab);
 
-function MoreGraph({
+const MoreGraph = ({
   tab,
   mode,
   measured,
@@ -223,7 +218,7 @@ function MoreGraph({
   sweep: LiveCalc<DopingSweepResponse>;
   onExport: Exporter["graph"];
   onExportDrawn: Exporter["drawn"];
-}) {
+}) => {
   const data = useSessionStore((state) => state.data);
   const sample = sampleName(data)?.name ?? null;
   const interpolation = useSessionStore((state) => state.interpolation);
@@ -460,22 +455,20 @@ function MoreGraph({
       ))}
     </section>
   );
-}
+};
 
-function NoResult({ message }: { message: string }) {
-  return (
-    <div className="flex flex-col items-start gap-3 rounded-xl border bg-card p-5 shadow-card">
-      <p className="m-0 text-muted-foreground">
-        <Subscripted text={message} />
-      </p>
-      <Button variant="outline" asChild>
-        <Link to="/fit">{text.toFit}</Link>
-      </Button>
-    </div>
-  );
-}
+const NoResult = ({ message }: { message: string }) => (
+  <div className="flex flex-col items-start gap-3 rounded-xl border bg-card p-5 shadow-card">
+    <p className="m-0 text-muted-foreground">
+      <Subscripted text={message} />
+    </p>
+    <Button variant="outline" asChild>
+      <Link to="/fit">{text.toFit}</Link>
+    </Button>
+  </div>
+);
 
-export function ResultsPage() {
+export const ResultsPage = () => {
   const { data: models, isPending, isError } = useModels();
   const selection = useSessionStore((state) => state.selection);
   const parameters = useSessionStore((state) => state.parameters);
@@ -894,10 +887,10 @@ export function ResultsPage() {
       )}
     </div>
   );
-}
+};
 
-function bandCount(selection: Selection): number {
+const bandCount = (selection: Selection): number => {
   if (selection.model === "spb" || selection.model === "skb") return 1;
 
   return isComposition(selection) ? compositionBands(selection).length : 2;
-}
+};

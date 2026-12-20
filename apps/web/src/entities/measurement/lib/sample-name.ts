@@ -16,16 +16,16 @@ const SEPARATOR = /[\s._-]/;
 // An extension: letters first, as "Fe2V0.95Al1.05" ends in a number, not in an extension.
 const EXTENSION = /\.[A-Za-z][A-Za-z0-9]{0,4}$/;
 
-export function fileStem(name: string): string {
+export const fileStem = (name: string): string => {
   const stem = name.trim().replace(EXTENSION, "");
 
   return stem === "" ? name.trim() : stem;
-}
+};
 
 /**
  * "BCSO_858_S" and "BCSO_858_rho" share "BCSO_858"; "BCSO_858_S" and "BCSO_859_rho" share nothing.
  */
-function sharedStart(names: readonly string[]): string {
+const sharedStart = (names: readonly string[]): string => {
   const split = names.map((name): string[] => [...name]);
   const [first = [], ...rest] = split;
   let length = first.length;
@@ -55,20 +55,17 @@ function sharedStart(names: readonly string[]): string {
     .slice(0, length)
     .join("")
     .replace(/[\s._-]+$/, "");
-}
+};
 
-function label(source: DataSource): string {
-  return source.kind === "file"
-    ? source.name
-    : MEASUREMENT_STRINGS.data.demoSource;
-}
+const label = (source: DataSource): string =>
+  source.kind === "file" ? source.name : MEASUREMENT_STRINGS.data.demoSource;
 
 /** Unrelated names show each, so two samples never pass as one; the names are never changed. */
-export function sampleName(
+export const sampleName = (
   data: Partial<
     Record<(typeof QUANTITIES)[number], Pick<SessionData, "source">>
   >,
-): SampleName | null {
+): SampleName | null => {
   const sources = QUANTITIES.flatMap((quantity) => {
     const source = data[quantity]?.source;
 
@@ -99,4 +96,4 @@ export function sampleName(
         : names.join(NAME_SEPARATOR);
 
   return { name, full };
-}
+};

@@ -9,10 +9,10 @@ export interface LimitedRange {
 }
 
 /** As the fit range alone would claim more; none while new values are on their way. */
-export function limitedRanges(
+export const limitedRanges = (
   interpolation: Pick<InterpolationState, "enabled" | "loading" | "values">,
   quantities: readonly Quantity[],
-): LimitedRange[] {
+): LimitedRange[] => {
   if (!interpolation.enabled || interpolation.loading) {
     return [];
   }
@@ -32,4 +32,4 @@ export function limitedRanges(
       },
     ];
   });
-}
+};

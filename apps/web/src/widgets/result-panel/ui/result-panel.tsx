@@ -50,21 +50,16 @@ import {
 const { fit } = SESSION_STRINGS;
 const { data: dataText } = SHARED_STRINGS;
 
-function symbols(quantities: readonly Quantity[]): string {
-  return quantities
-    .map((quantity) => dataText.quantities[quantity].symbol)
-    .join(", ");
-}
+const symbols = (quantities: readonly Quantity[]): string =>
+  quantities.map((quantity) => dataText.quantities[quantity].symbol).join(", ");
 
-function Note({ children }: { children: string }) {
-  return (
-    <p className="mt-3 mb-0 text-xs text-muted-foreground">
-      <Subscripted text={children} />
-    </p>
-  );
-}
+const Note = ({ children }: { children: string }) => (
+  <p className="mt-3 mb-0 text-xs text-muted-foreground">
+    <Subscripted text={children} />
+  </p>
+);
 
-function Metric({
+const Metric = ({
   label,
   mark,
   detail,
@@ -74,36 +69,33 @@ function Metric({
   mark?: ReactNode;
   detail?: string;
   children: ReactNode;
-}) {
-  return (
-    <div className="min-w-0 rounded-lg border px-3 py-2.5">
-      <dt className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-        <Subscripted text={label} />
-        {mark}
-      </dt>
-      <dd className="m-0 text-base font-semibold tabular-nums">{children}</dd>
-      {detail !== undefined && (
-        <dd className="m-0 text-[11px] text-muted-foreground">
-          <Subscripted text={detail} />
-        </dd>
-      )}
-    </div>
-  );
-}
+}) => (
+  <div className="min-w-0 rounded-lg border px-3 py-2.5">
+    <dt className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+      <Subscripted text={label} />
+      {mark}
+    </dt>
+    <dd className="m-0 text-base font-semibold tabular-nums">{children}</dd>
+    {detail !== undefined && (
+      <dd className="m-0 text-[11px] text-muted-foreground">
+        <Subscripted text={detail} />
+      </dd>
+    )}
+  </div>
+);
 
-function Issues({ issues }: { issues: readonly ResultIssue[] }) {
-  return issues.map(({ id, severity, text }) => (
+const Issues = ({ issues }: { issues: readonly ResultIssue[] }) =>
+  issues.map(({ id, severity, text }) => (
     <Note key={id}>{`${fit.issueSeverity[severity]}: ${text}`}</Note>
   ));
-}
 
-function scatteringName(id: string): string {
+const scatteringName = (id: string): string => {
   const known: Record<string, string> = FIT_MODEL_STRINGS.model.scatteringNames;
 
   return known[id] ?? id;
-}
+};
 
-export function ResultPanel({ live }: { live: LiveCurves }) {
+export const ResultPanel = ({ live }: { live: LiveCurves }) => {
   const { result, error } = live.measured;
   const { data: models } = useModels();
   const selection = useSessionStore((state) => state.selection);
@@ -300,4 +292,4 @@ export function ResultPanel({ live }: { live: LiveCurves }) {
       )}
     </Panel>
   );
-}
+};

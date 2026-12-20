@@ -11,17 +11,15 @@ import {
 let controller: AbortController | null = null;
 let currentRun = 0;
 
-function store() {
-  return useSessionStore.getState();
-}
+const store = () => useSessionStore.getState();
 
-export function stopFit(): void {
+export const stopFit = (): void => {
   controller?.abort();
   controller = null;
   store().fitStopped(currentRun);
-}
+};
 
-export async function runFit(request: FitRequest): Promise<void> {
+export const runFit = async (request: FitRequest): Promise<void> => {
   controller?.abort();
   const own = new AbortController();
   controller = own;
@@ -47,4 +45,4 @@ export async function runFit(request: FitRequest): Promise<void> {
       controller = null;
     }
   }
-}
+};

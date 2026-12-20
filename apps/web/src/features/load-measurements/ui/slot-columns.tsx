@@ -28,13 +28,10 @@ const { data: text } = MEASUREMENT_STRINGS;
 const IGNORE = "ignore";
 const ROLES: readonly Role[] = ["temperature", ...LOADED_QUANTITIES];
 
-function roleSymbol(role: Role): string {
-  return role === "temperature"
-    ? "T"
-    : SHARED_STRINGS.data.quantities[role].symbol;
-}
+const roleSymbol = (role: Role): string =>
+  role === "temperature" ? "T" : SHARED_STRINGS.data.quantities[role].symbol;
 
-export function SlotColumns({
+export const SlotColumns = ({
   expected,
   choice,
   firstSelect,
@@ -48,7 +45,7 @@ export function SlotColumns({
   onRole: (column: number, role: Role | null) => void;
   onUnit: (column: number, unit: Unit) => void;
   onRetry: () => void;
-}) {
+}) => {
   const target = chosenQuantity(choice.roles);
   const named =
     choice.named === null ? null : SHARED_STRINGS.data.quantities[choice.named];
@@ -166,4 +163,4 @@ export function SlotColumns({
       )}
     </div>
   );
-}
+};

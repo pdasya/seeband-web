@@ -47,20 +47,20 @@ interface DiagramBody {
   band_2_degeneracy: number;
 }
 
-function hold() {
+const hold = () => {
   let release: () => void = () => undefined;
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
 
   return { held, release: () => release() };
-}
+};
 
-async function open(
+const open = async (
   page: Page,
   answer: (route: Route, body: DiagramBody) => Promise<void> = (route, body) =>
     route.fulfill({ json: body.model === "spb" ? SPB : DPB }),
-) {
+) => {
   await serveModels(page);
   const bodies: DiagramBody[] = [];
   await page.route("**/api/band-diagram", (route) => {
@@ -73,7 +73,7 @@ async function open(
   await expect(page.getByRole("slider", { name: "EF" })).toBeVisible();
 
   return bodies;
-}
+};
 
 // The last chart shows the bands from the start.
 const diagram = (page: Page) => chart(page, 4);

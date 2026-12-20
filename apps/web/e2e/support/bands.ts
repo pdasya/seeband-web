@@ -8,7 +8,7 @@ export const bandRow = (page: Page, band: number) =>
   page.getByRole("radiogroup", { name: `Band ${String(band)} type` });
 
 /** Adds bands, or removes the last, until there are `count`: 1 is SPB or SKB, 2 DPB and 3 TPB. */
-export async function bands(page: Page, count: number) {
+export const bands = async (page: Page, count: number) => {
   // A change of model renders in more than one step, so each try reads the rows again.
   await expect(async () => {
     const now = await rows(page).count();
@@ -26,7 +26,7 @@ export async function bands(page: Page, count: number) {
       await confirm.getByRole("button", { name: "Remove band" }).click();
     await expect(rows(page)).toHaveCount(count, { timeout: 1000 });
   }).toPass({ timeout: 15000 });
-}
+};
 
 type Configuration = "vb_vb" | "vb_cb" | "cb_cb";
 
@@ -34,7 +34,7 @@ const typeOf = (configuration: Configuration, band: 1 | 2) =>
   configuration.split("_")[band - 1] === "vb" ? "VB" : "CB";
 
 /** Sets the two bands' types in an order explicit DPB allows: VB before CB. */
-export async function configure(page: Page, configuration: Configuration) {
+export const configure = async (page: Page, configuration: Configuration) => {
   const first = typeOf(configuration, 1);
   const second = typeOf(configuration, 2);
   const order: [number, string][] =
@@ -51,12 +51,12 @@ export async function configure(page: Page, configuration: Configuration) {
     await bandRow(page, band)
       .getByRole("radio", { name: type, exact: true })
       .click();
-}
+};
 
-export async function expectConfiguration(
+export const expectConfiguration = async (
   page: Page,
   configuration: Configuration,
-) {
+) => {
   for (const band of [1, 2] as const)
     await expect(
       bandRow(page, band).getByRole("radio", {
@@ -64,4 +64,4 @@ export async function expectConfiguration(
         exact: true,
       }),
     ).toBeChecked();
-}
+};

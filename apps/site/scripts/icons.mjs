@@ -21,12 +21,11 @@ if (viewBox === null || viewBox[1] !== viewBox[2]) {
 const svgSize = Number(viewBox[1]);
 
 /** The SVG drawn square at `size` pixels, as PNG. */
-function png(source, size) {
-  return sharp(Buffer.from(source), { density: (72 * size) / svgSize })
+const png = (source, size) =>
+  sharp(Buffer.from(source), { density: (72 * size) / svgSize })
     .resize(size, size)
     .png({ compressionLevel: 9 })
     .toBuffer();
-}
 
 // An ICO file holding PNG images, which every browser since 2007 reads.
 const sizes = [16, 32, 48];

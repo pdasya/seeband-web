@@ -21,35 +21,33 @@ const RESISTIVITY = {
   loaded_as: "conductivity",
 };
 
-function parsedSigma(unit: string, overrides: object = {}) {
-  return {
-    headers: ["T", "sigma"],
-    column_count: 2,
-    row_count: 2,
-    preview: [
-      [100, 4e4],
-      [200, 5e4],
-    ],
-    preview_si: [
-      [100, 4e4],
-      [200, 5e4],
-    ],
-    mapping: [
-      { column: 0, role: "temperature", unit: "K" },
-      { column: 1, role: "conductivity", unit },
-    ],
-    measurements: { resistivity: RESISTIVITY },
-    errors: [],
-    warnings: [],
-    warnings_omitted: 0,
-    interpolated: {},
-    interpolation_failed: [],
-    interpolation_failure_reasons: {},
-    ...overrides,
-  };
-}
+const parsedSigma = (unit: string, overrides: object = {}) => ({
+  headers: ["T", "sigma"],
+  column_count: 2,
+  row_count: 2,
+  preview: [
+    [100, 4e4],
+    [200, 5e4],
+  ],
+  preview_si: [
+    [100, 4e4],
+    [200, 5e4],
+  ],
+  mapping: [
+    { column: 0, role: "temperature", unit: "K" },
+    { column: 1, role: "conductivity", unit },
+  ],
+  measurements: { resistivity: RESISTIVITY },
+  errors: [],
+  warnings: [],
+  warnings_omitted: 0,
+  interpolated: {},
+  interpolation_failed: [],
+  interpolation_failure_reasons: {},
+  ...overrides,
+});
 
-async function serveParse(page: Page, ...answers: object[]) {
+const serveParse = async (page: Page, ...answers: object[]) => {
   const bodies: ParseBody[] = [];
   await page.route("**/api/parse", (route: Route) => {
     bodies.push(route.request().postDataJSON() as ParseBody);
@@ -59,9 +57,9 @@ async function serveParse(page: Page, ...answers: object[]) {
   });
 
   return bodies;
-}
+};
 
-async function loadRhoSlot(page: Page, name = "sigma.txt") {
+const loadRhoSlot = async (page: Page, name = "sigma.txt") => {
   await page
     .locator('input[type="file"]')
     .nth(1)
@@ -70,7 +68,7 @@ async function loadRhoSlot(page: Page, name = "sigma.txt") {
       mimeType: "text/plain",
       buffer: Buffer.from("T sigma\n100 4e4\n200 5e4\n"),
     });
-}
+};
 
 const rhoSlot = (page: Page) => page.locator('[data-file-slot="resistivity"]');
 // The ρ | σ choice in the ρ slot: σ chosen reads the file as σ.

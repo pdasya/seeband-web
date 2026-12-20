@@ -51,7 +51,7 @@ const CALC_PATH = "/api/calc";
 const BAND_DIAGRAM_PATH = "/api/band-diagram";
 
 /** The points the screen sends: in the fit range, and not 0, as the RMSE is a percent of each. */
-function measurement(quantity) {
+const measurement = (quantity) => {
   const rows = readFileSync(
     exampleFile(EXAMPLE.fe2val, FILE_SUFFIX[quantity]),
     "utf8",
@@ -72,9 +72,9 @@ function measurement(quantity) {
     temperature_k: rows.map(([temperatureK]) => temperatureK),
     values: rows.map(([, value]) => value),
   };
-}
+};
 
-async function timed(path, body) {
+const timed = async (path, body) => {
   const started = performance.now();
   try {
     const response = await fetch(`${BASE_URL}${path}`, {
@@ -96,18 +96,18 @@ async function timed(path, body) {
   } catch (error) {
     return { ms: performance.now() - started, status: error.name, bytes: 0 };
   }
-}
+};
 
 const isSuccess = (status) => status >= 200 && status < 300;
 
-function fermiOffsetK(step) {
+const fermiOffsetK = (step) => {
   const position = step % STEPS_EACH_WAY;
   const goingUp = step % (2 * STEPS_EACH_WAY) < STEPS_EACH_WAY;
 
   return goingUp ? position : STEPS_EACH_WAY - position;
-}
+};
 
-async function loadModels() {
+const loadModels = async () => {
   const response = await fetch(`${BASE_URL}${MODELS_PATH}`, {
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
@@ -117,9 +117,9 @@ async function loadModels() {
   }
 
   return response.json();
-}
+};
 
-function fitModeOf(models, fitMode) {
+const fitModeOf = (models, fitMode) => {
   const mode = models.models
     .find(({ id }) => id === MODEL)
     ?.fit_modes.find(({ id }) => id === fitMode);
@@ -129,9 +129,9 @@ function fitModeOf(models, fitMode) {
   }
 
   return mode;
-}
+};
 
-async function replay(mode) {
+const replay = async (mode) => {
   const defaults = Object.fromEntries(
     mode.parameters.map(({ name, core_range }) => [name, core_range.default]),
   );
@@ -184,7 +184,7 @@ async function replay(mode) {
   }
 
   return { stepMs: ascending(stepMs), failures, calcAnswer };
-}
+};
 
 const roundedOrNull = (sorted, value) =>
   sorted.length ? Math.round(value) : null;

@@ -23,36 +23,35 @@ type TemperatureRange = components["schemas"]["TemperatureRange"];
 
 const text = SESSION_STRINGS.results.temperatureInformation;
 
-function temperatureRanges(fit: FitState): readonly TemperatureRange[] {
-  return fit.status === "done"
+const temperatureRanges = (fit: FitState): readonly TemperatureRange[] =>
+  fit.status === "done"
     ? (fit.result.diagnostics?.identifiability?.by_temperature ?? [])
     : [];
-}
 
-export function growthText(growth: number | null): string {
+export const growthText = (growth: number | null): string => {
   if (growth === null) return text.lost;
 
   return `×${growth >= 10 ? formatNumber(Math.round(growth)) : withDecimalComma(growth.toPrecision(2))}`;
-}
+};
 
 /** Shading from none below ×1,25 to full at ×10 and more, on a log scale; none left counts as full. */
-export function growthShade(growth: number | null): number {
+export const growthShade = (growth: number | null): number => {
   if (growth === null) return 1;
 
   if (growth < 1.25) return 0;
 
   return Math.min(1, Math.log10(growth));
-}
+};
 
 /** A range's edges to three significant figures; the outer ones are the data's own limits. */
-function rangeText({
+const rangeText = ({
   lower_k: lower,
   upper_k: upper,
-}: TemperatureRange): string {
+}: TemperatureRange): string => {
   const edge = (value: number) => formatNumber(Number(value.toPrecision(3)));
 
   return text.range(edge(lower), edge(upper));
-}
+};
 
 /** Not determined at the result: its growths are of an ± that is already larger than its value. */
 const UNSET: readonly FoundStatus[] = ["not_determined"];
@@ -60,7 +59,7 @@ const FLAGGED: readonly FoundStatus[] = ["not_determined", "weakly_identified"];
 const OUT: readonly FoundStatus[] = ["fixed", "held"];
 
 /** How much each standard error grows without one range's points; folded, and left off paper. */
-export function TemperatureInformation({ fit }: { fit: FitState }) {
+export const TemperatureInformation = ({ fit }: { fit: FitState }) => {
   const ranges = temperatureRanges(fit);
   const first = ranges[0];
 
@@ -178,4 +177,4 @@ export function TemperatureInformation({ fit }: { fit: FitState }) {
       )}
     </details>
   );
-}
+};

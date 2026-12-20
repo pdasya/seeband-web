@@ -34,7 +34,7 @@ const WITH_LANGUAGES: HeaderModel = {
 };
 
 /** Compares what a browser would build, as the two write the same markup differently. */
-function normalise(html: string): string {
+const normalise = (html: string): string => {
   const withoutAstro = html
     .replace(/<script[\s\S]*?<\/script>/g, "")
     .replace(/\sdata-astro-[\w-]*(="[^"]*")?/g, "")
@@ -54,15 +54,15 @@ function normalise(html: string): string {
     )
     .replace(/<path ([^>]*?)\s*\/?>(<\/path>)?/g, "<path $1/>")
     .trim();
-}
+};
 
-async function renderAstro(model: HeaderModel): Promise<string> {
+const renderAstro = async (model: HeaderModel): Promise<string> => {
   const container = await AstroContainer.create();
 
   return container.renderToString(AstroHeader as never, {
     props: model as never,
   });
-}
+};
 
 describe("both wrappers", () => {
   test.each([
@@ -79,7 +79,7 @@ describe("both wrappers", () => {
 });
 
 /** The brand link: its attributes, in any order, and what it holds. */
-function homeLink(html: string) {
+const homeLink = (html: string) => {
   const match =
     /<a\b([^>]*\bclass="sb-header__home"[^>]*)>([\s\S]*?)<\/a>/.exec(html);
 
@@ -94,7 +94,7 @@ function homeLink(html: string) {
   );
 
   return { attributes, content: match[2] ?? "" };
-}
+};
 
 describe("the logo and the name", () => {
   test("are one link to the overview, with the stage outside it", async () => {

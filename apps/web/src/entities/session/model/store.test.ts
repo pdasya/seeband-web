@@ -851,7 +851,7 @@ describe("the start of a fit", () => {
     band2Degeneracy: 1,
   };
 
-  function guessed() {
+  const guessed = () => {
     state().setData("seebeck", DATA);
     state().chooseModel("dpb", SETTINGS);
     state().guessApplied(
@@ -860,7 +860,7 @@ describe("the start of a fit", () => {
       "dpb",
       DATA.measurement,
     );
-  }
+  };
 
   test("names the net whose guess it starts from", () => {
     guessed();
@@ -951,7 +951,7 @@ describe("a doubt about a unit", () => {
 });
 
 describe("earlier runs", () => {
-  function fitTo(mode: string, values: Record<string, number>) {
+  const fitTo = (mode: string, values: Record<string, number>) => {
     const run = state().fitRequested(mode, { m_eff: 1 });
     state().fitEvent(run, { type: "started" });
 
@@ -961,7 +961,7 @@ describe("earlier runs", () => {
         result: { ...RESULT, parameters: values },
       });
     };
-  }
+  };
 
   test("clearing results drops the result and the runs, and keeps the data and values", () => {
     state().setData("seebeck", DATA);

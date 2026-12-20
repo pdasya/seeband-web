@@ -84,7 +84,7 @@ const DEFAULT_MAX_K = 800;
 const MAX_TICKED_K = 1200;
 export const CHART_HEIGHT_PX = 340;
 
-export function readChartTheme(root: Element): ChartTheme {
+export const readChartTheme = (root: Element): ChartTheme => {
   const styles = getComputedStyle(root);
   const token = (name: string) => styles.getPropertyValue(name).trim();
 
@@ -105,13 +105,12 @@ export function readChartTheme(root: Element): ChartTheme {
     },
     fontFamily: token("--font-family-sans"),
   };
-}
+};
 
-export function curveColor(curve: ChartCurve, index: number): CurveColor {
-  return curve.color ?? CURVE_COLORS[index % CURVE_COLORS.length] ?? "blue";
-}
+export const curveColor = (curve: ChartCurve, index: number): CurveColor =>
+  curve.color ?? CURVE_COLORS[index % CURVE_COLORS.length] ?? "blue";
 
-function axisMaxK(input: FigureInput): number {
+const axisMaxK = (input: FigureInput): number => {
   let maxK = 0;
   const include = (temperatures: readonly number[]) => {
     // A loop, as spreading a very long array into `Math.max` overflows the stack.
@@ -129,21 +128,21 @@ function axisMaxK(input: FigureInput): number {
   include(input.fitRange === null ? [] : [input.fitRange.maxK]);
 
   return maxK > 0 ? Math.ceil(maxK / AXIS_STEP_K) * AXIS_STEP_K : DEFAULT_MAX_K;
-}
+};
 
 const Y_INTERVALS = 6;
 
-function niceStep(span: number): number {
+const niceStep = (span: number): number => {
   const rough = span / Y_INTERVALS;
   const magnitude = 10 ** Math.floor(Math.log10(rough));
   const multiple = [1, 2, 5].find((value) => value * magnitude >= rough) ?? 10;
 
   return multiple * magnitude;
-}
+};
 
-function yAxisTicks(
+const yAxisTicks = (
   input: FigureInput,
-): { range: [number, number]; dtick: number; tick0: number } | null {
+): { range: [number, number]; dtick: number; tick0: number } | null => {
   let low = Number.POSITIVE_INFINITY;
   let high = Number.NEGATIVE_INFINITY;
   const include = (values: readonly (number | null)[]) => {
@@ -187,13 +186,13 @@ function yAxisTicks(
     dtick: step,
     tick0: 0,
   };
-}
+};
 
 // A log axis spans at most this many decades below its largest value, so that a density that
 // falls towards zero at low temperature does not squeeze the rest into the top of the chart.
 const LOG_AXIS_DECADES = 7;
 
-function logAxisRange(input: FigureInput): { range?: [number, number] } {
+const logAxisRange = (input: FigureInput): { range?: [number, number] } => {
   const positive = [
     ...input.curves,
     ...(input.measurements === null ? [] : [input.measurements]),
@@ -226,13 +225,13 @@ function logAxisRange(input: FigureInput): { range?: [number, number] } {
   const pad = Math.max((high - low) * 0.05, 0.1);
 
   return { range: [low - pad, high + pad] };
-}
+};
 
-function outsideRangeShapes(
+const outsideRangeShapes = (
   fitRange: ChartFitRange,
   maxK: number,
   theme: ChartTheme,
-): Partial<Shape>[] {
+): Partial<Shape>[] => {
   const spans: [number, number][] = [
     [0, Math.min(fitRange.minK, maxK)],
     [Math.min(fitRange.maxK, maxK), maxK],
@@ -252,14 +251,14 @@ function outsideRangeShapes(
       fillcolor: theme.outsideRange,
       line: { width: 0 },
     }));
-}
+};
 
 // The model beyond the fit range: drawn, but plainly not what was fitted.
 const OUTSIDE_LINE_WIDTH = 1.5;
 const OUTSIDE_LINE_OPACITY = 0.4;
 
 /** A line cannot show a finite point with no finite neighbour, so that one gets a marker. */
-function loneMarkerSizes(values: readonly (number | null)[]): number[] {
+const loneMarkerSizes = (values: readonly (number | null)[]): number[] => {
   const finite = (value: number | null | undefined) =>
     value !== null && value !== undefined && Number.isFinite(value);
 
@@ -268,17 +267,17 @@ function loneMarkerSizes(values: readonly (number | null)[]): number[] {
       ? 6
       : 0,
   );
-}
+};
 
 /** The part beyond the fit range keeps the nearest point inside, so that the two parts meet. */
-function splitAtFitRange(
+const splitAtFitRange = (
   curve: ChartCurve,
   fitRange: ChartFitRange | null,
 ): {
   inside: (number | null)[];
   outside: (number | null)[];
   insideRange: boolean[];
-} | null {
+} | null => {
   if (fitRange === null) {
     return null;
   }
@@ -303,41 +302,39 @@ function splitAtFitRange(
         : null,
     ),
   };
-}
+};
 
-export function hasCurveBeyond(
+export const hasCurveBeyond = (
   curves: readonly ChartCurve[],
   fitRange: ChartFitRange | null,
-): boolean {
-  return (
-    fitRange !== null &&
-    curves.some((curve) =>
-      curve.temperatureK.some(
-        (temperatureK, point) =>
-          !isInside(temperatureK, fitRange) &&
-          curve.values[point] !== null &&
-          Number.isFinite(curve.values[point]),
-      ),
-    )
+): boolean =>
+  fitRange !== null &&
+  curves.some((curve) =>
+    curve.temperatureK.some(
+      (temperatureK, point) =>
+        !isInside(temperatureK, fitRange) &&
+        curve.values[point] !== null &&
+        Number.isFinite(curve.values[point]),
+    ),
   );
-}
 
-function isInside(temperatureK: number, fitRange: ChartFitRange | null) {
-  return (
-    fitRange === null ||
-    (temperatureK >= fitRange.minK && temperatureK <= fitRange.maxK)
-  );
-}
+const isInside = (temperatureK: number, fitRange: ChartFitRange | null) =>
+  fitRange === null ||
+  (temperatureK >= fitRange.minK && temperatureK <= fitRange.maxK);
 
-function firstTemperature(curve: NonNullable<ReferenceLine["curve"]>): number {
+const firstTemperature = (
+  curve: NonNullable<ReferenceLine["curve"]>,
+): number => {
   const point = curve.values.findIndex(
     (value) => value !== null && Number.isFinite(value),
   );
 
   return curve.temperatureK[Math.max(point, 0)] ?? 0;
-}
+};
 
-function lastTemperature(curve: NonNullable<ReferenceLine["curve"]>): number {
+const lastTemperature = (
+  curve: NonNullable<ReferenceLine["curve"]>,
+): number => {
   for (let point = curve.values.length - 1; point >= 0; point -= 1) {
     const value = curve.values[point];
 
@@ -347,13 +344,13 @@ function lastTemperature(curve: NonNullable<ReferenceLine["curve"]>): number {
   }
 
   return curve.temperatureK.at(-1) ?? 0;
-}
+};
 
 /** It calculates nothing about the physics. */
-export function buildFigure(
+export const buildFigure = (
   input: FigureInput,
   theme: ChartTheme,
-): { data: Data[]; layout: Partial<Layout> } {
+): { data: Data[]; layout: Partial<Layout> } => {
   const { measurements, fitRange } = input;
   const maxK = axisMaxK(input);
 
@@ -583,7 +580,7 @@ export function buildFigure(
     ],
     layout,
   };
-}
+};
 
 export const PLOT_CONFIG: Partial<Config> = {
   displayModeBar: false,

@@ -3,9 +3,10 @@ import { describe, expect, test } from "vitest";
 
 import { temperatureMismatches } from "./temperature-ranges";
 
-function range(min: number, max: number) {
-  return { min_temperature_k: min, max_temperature_k: max };
-}
+const range = (min: number, max: number) => ({
+  min_temperature_k: min,
+  max_temperature_k: max,
+});
 
 describe("temperatureMismatches", () => {
   test("finds a file in °C read as K beside one in K, and names the lower", () => {

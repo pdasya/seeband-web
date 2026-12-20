@@ -81,35 +81,32 @@ import { ExplicitDpbControls } from "./explicit-dpb-controls";
 const { model: text, composition: compositionText } = FIT_MODEL_STRINGS;
 const { data: dataText } = SHARED_STRINGS;
 
-function quantitySymbol(quantity: Quantity): string {
-  return dataText.quantities[quantity].symbol;
-}
+const quantitySymbol = (quantity: Quantity): string =>
+  dataText.quantities[quantity].symbol;
 
-function modeLabel(mode: FitModeDescription): string {
-  return mode.quantities.map(quantitySymbol).join(" + ");
-}
+const modeLabel = (mode: FitModeDescription): string =>
+  mode.quantities.map(quantitySymbol).join(" + ");
 
-function compactModeLabel(mode: FitModeDescription): string {
-  return mode.quantities.map(quantitySymbol).join("+");
-}
+const compactModeLabel = (mode: FitModeDescription): string =>
+  mode.quantities.map(quantitySymbol).join("+");
 
-function disabledReason(mode: FitModeDescription): string {
+const disabledReason = (mode: FitModeDescription): string => {
   const issue = mode.known_issues.find(({ id }) =>
     mode.disabled_by.includes(id),
   );
   const known: Record<string, string> = text.disabledReasons;
 
   return (issue && known[issue.message_key]) ?? text.disabledReason;
-}
+};
 
-function scatteringLabel(id: string): string {
+const scatteringLabel = (id: string): string => {
   const known: Record<string, string> = text.scatteringNames;
 
   return known[id] ?? id;
-}
+};
 
 /** Off and disabled where the bulk law has none (ionized impurities); on, it adds G_GB and E_b. */
-function GrainBoundarySwitch({
+const GrainBoundarySwitch = ({
   scattering,
   offered,
   onChange,
@@ -117,7 +114,7 @@ function GrainBoundarySwitch({
   scattering: string | null;
   offered: readonly string[];
   onChange: (scattering: string) => void;
-}) {
+}) => {
   const id = useId();
   const base = scattering === null ? null : bulkLaw(scattering, offered);
   const available = base !== null && grainBoundariesOffered(base, offered);
@@ -140,9 +137,9 @@ function GrainBoundarySwitch({
       </label>
     </div>
   );
-}
+};
 
-function Group({
+const Group = ({
   label,
   hideLabel = false,
   children,
@@ -150,20 +147,18 @@ function Group({
   label: string;
   hideLabel?: boolean;
   children: React.ReactNode;
-}) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      {!hideLabel && (
-        <span className="text-[13px] font-medium">
-          <Subscripted text={label} />
-        </span>
-      )}
-      {children}
-    </div>
-  );
-}
+}) => (
+  <div className="flex flex-col gap-1.5">
+    {!hideLabel && (
+      <span className="text-[13px] font-medium">
+        <Subscripted text={label} />
+      </span>
+    )}
+    {children}
+  </div>
+);
 
-function ChoiceGroup({
+const ChoiceGroup = ({
   label,
   hideLabel = false,
   compact = false,
@@ -185,7 +180,7 @@ function ChoiceGroup({
     hint?: string;
     ariaLabel?: string;
   }[];
-}) {
+}) => {
   const hintId = useId();
 
   return (
@@ -251,11 +246,11 @@ function ChoiceGroup({
       )}
     </Group>
   );
-}
+};
 
 const SUBSCRIPT_DIGITS = ["₁", "₂", "₃"];
 
-function FitRangeFields({
+const FitRangeFields = ({
   minK,
   maxK,
   onCommit,
@@ -263,7 +258,7 @@ function FitRangeFields({
   minK: number;
   maxK: number;
   onCommit: (minK: number, maxK: number) => void;
-}) {
+}) => {
   const errorId = useId();
   const [minDraft, setMinDraft] = useState(formatNumber(minK));
   const [maxDraft, setMaxDraft] = useState(formatNumber(maxK));
@@ -326,16 +321,16 @@ function FitRangeFields({
       )}
     </Group>
   );
-}
+};
 
 /** A control that explains on hover or focus why it does nothing, as a disabled one takes neither. */
-function Explained({
+const Explained = ({
   reason,
   children,
 }: {
   reason: string | null;
   children: React.ReactElement;
-}) {
+}) => {
   if (reason === null) return children;
 
   return (
@@ -344,9 +339,9 @@ function Explained({
       <TooltipContent>{reason}</TooltipContent>
     </Tooltip>
   );
-}
+};
 
-function ValleyStepper({
+const ValleyStepper = ({
   band,
   value,
   invalid,
@@ -360,7 +355,7 @@ function ValleyStepper({
   errorId: string;
   onInvalidChange: (invalid: boolean) => void;
   onCommit: (value: number) => void;
-}) {
+}) => {
   const card = text.bandCard;
   const [draft, setDraft] = useState(formatNumber(value));
   const [shown, setShown] = useState(value);
@@ -435,9 +430,9 @@ function ValleyStepper({
       </button>
     </div>
   );
-}
+};
 
-function selectionOf(edit: BandEdit): Partial<Selection> {
+const selectionOf = (edit: BandEdit): Partial<Selection> => {
   const [first, second] = edit.bands;
 
   if (edit.model === "dpb")
@@ -459,15 +454,15 @@ function selectionOf(edit: BandEdit): Partial<Selection> {
     };
 
   return {};
-}
+};
 
-function BandCards({
+const BandCards = ({
   models,
   switchTo,
 }: {
   models: readonly ModelDescription[];
   switchTo: (id: string, then?: Partial<Selection>) => void;
-}) {
+}) => {
   const selection = useSessionStore((state) => state.selection);
   const parameters = useSessionStore((state) => state.parameters);
   const setSelection = useSessionStore((state) => state.setSelection);
@@ -945,9 +940,9 @@ function BandCards({
       </AlertDialog>
     </div>
   );
-}
+};
 
-function ModelControls({ models }: { models: readonly ModelDescription[] }) {
+const ModelControls = ({ models }: { models: readonly ModelDescription[] }) => {
   const selection = useSessionStore((state) => state.selection);
   const saved = useSessionStore((state) => state.savedModelSettings);
   const setSelection = useSessionStore((state) => state.setSelection);
@@ -966,7 +961,7 @@ function ModelControls({ models }: { models: readonly ModelDescription[] }) {
   }
   const disabledModes = model.fit_modes.filter(({ disabled }) => disabled);
 
-  function switchTo(id: string, then: Partial<Selection> = {}) {
+  const switchTo = (id: string, then: Partial<Selection> = {}) => {
     const next = models.find((candidate) => candidate.id === id);
 
     if (next === undefined || selection.model === id) return;
@@ -996,7 +991,7 @@ function ModelControls({ models }: { models: readonly ModelDescription[] }) {
       });
 
     if (Object.keys(then).length > 0) setSelection(then);
-  }
+  };
 
   return (
     <div className="mt-3 flex flex-col gap-2">
@@ -1092,9 +1087,15 @@ function ModelControls({ models }: { models: readonly ModelDescription[] }) {
       </div>
     </div>
   );
-}
+};
 
-function ModelBadge({ label, name }: { label: string; name: string | null }) {
+const ModelBadge = ({
+  label,
+  name,
+}: {
+  label: string;
+  name: string | null;
+}) => {
   const badge = (
     <Badge
       variant="outline"
@@ -1113,10 +1114,10 @@ function ModelBadge({ label, name }: { label: string; name: string | null }) {
       <TooltipContent>{name}</TooltipContent>
     </Tooltip>
   );
-}
+};
 
 /** Which fit can run comes from the API's model descriptions alone. */
-export function ModelPanel() {
+export const ModelPanel = () => {
   const { data, isPending, isError } = useModels();
   const models = data?.models;
   const selected = useSessionStore((state) => state.selection.model);
@@ -1170,4 +1171,4 @@ export function ModelPanel() {
       {models !== undefined && <ModelControls models={models} />}
     </Panel>
   );
-}
+};

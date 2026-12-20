@@ -6,7 +6,7 @@ import { holdsFiles, useSessionStore } from "@entities/session";
  * Only where the tab cannot keep its session, as with storage blocked or full; the browser words
  * the prompt.
  */
-export function useLeaveWarning(kept: boolean) {
+export const useLeaveWarning = (kept: boolean) => {
   const warn = useSessionStore(holdsFiles) && !kept;
 
   useEffect(() => {
@@ -22,4 +22,4 @@ export function useLeaveWarning(kept: boolean) {
       window.removeEventListener("beforeunload", ask);
     };
   }, [warn]);
-}
+};

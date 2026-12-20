@@ -22,35 +22,33 @@ import { readFileText } from "@shared/lib/read-file";
 // Stops the request itself, so that a cancelled or replaced read uses nothing more on the server.
 let current: AbortController | null = null;
 
-function stopCurrentRequest(): AbortSignal {
+const stopCurrentRequest = (): AbortSignal => {
   current?.abort();
   current = new AbortController();
 
   return current.signal;
-}
+};
 
-function store() {
-  return useSessionStore.getState();
-}
+const store = () => useSessionStore.getState();
 
-function clearData() {
+const clearData = () => {
   for (const quantity of QUANTITIES) {
     store().removeData(quantity);
   }
-}
+};
 
-function readFrom(entry: SessionData, quantity: Quantity) {
+const readFrom = (entry: SessionData, quantity: Quantity) => {
   const role = loadedAs(quantity, entry);
 
   return entry.readAs?.find((item) => item.role === role);
-}
+};
 
 /** New values, or the same read from another column or unit, need a new confirmation. */
-function stillConfirmed(
+const stillConfirmed = (
   before: SessionData | undefined,
   after: SessionData,
   quantity: Quantity,
-): boolean {
+): boolean => {
   if (before?.unitConfirmed !== true || before.text !== after.text) {
     return false;
   }
@@ -65,14 +63,14 @@ function stillConfirmed(
     same(before.measurement.values, after.measurement.values) &&
     same(before.measurement.temperature_k, after.measurement.temperature_k)
   );
-}
+};
 
-function applyTable(
+const applyTable = (
   name: string,
   text: string,
   table: ParsedTable,
   before: Partial<Record<Quantity, SessionData>> = {},
-) {
+) => {
   for (const quantity of QUANTITIES) {
     const measurement = table.measurements[quantity];
 
@@ -99,15 +97,15 @@ function applyTable(
       });
     }
   }
-}
+};
 
 /** The API keeps nothing between calls; old data go first, as a fit would not match the screen. */
-async function read(
+const read = async (
   name: string,
   text: string,
   mapping: ColumnRole[] | null,
   table: ParsedTable | null,
-) {
+) => {
   const request = store().startSingleFile({
     name,
     text,
@@ -131,9 +129,9 @@ async function read(
       store().failSingleFile(failureMessage(error));
     }
   }
-}
+};
 
-export async function loadSingleFile(file: File) {
+export const loadSingleFile = async (file: File) => {
   // This takes the place of anything before it now, so that a read of a slow file cannot come back
   // after a removal, a change of source or a newer file.
   const request = store().startSingleFile({
@@ -157,19 +155,19 @@ export async function loadSingleFile(file: File) {
   if (store().singleFile?.request === request) {
     await read(file.name, text, null, null);
   }
-}
+};
 
-export function failSingleFile(message: string) {
+export const failSingleFile = (message: string) => {
   clearData();
   store().startSingleFile({ name: "", text: "", mapping: [], table: null });
   store().failSingleFile(message);
-}
+};
 
 /** A new role starts in the header's unit, or SI, as a unit belongs to its quantity. */
-export async function assignColumn(
+export const assignColumn = async (
   column: number,
   role: ColumnRole["role"] | null,
-) {
+) => {
   const current = store().singleFile;
 
   if (current === null) {
@@ -180,9 +178,9 @@ export async function assignColumn(
   );
   const mapping = role === null ? others : [...others, { column, role }];
   await read(current.name, current.text, mapping, current.table);
-}
+};
 
-export async function chooseUnit(column: number, unit: Unit) {
+export const chooseUnit = async (column: number, unit: Unit) => {
   const current = store().singleFile;
 
   if (current === null) {
@@ -193,10 +191,10 @@ export async function chooseUnit(column: number, unit: Unit) {
     item.column === column ? { ...item, unit } : item,
   );
   await read(current.name, current.text, mapping, current.table);
-}
+};
 
-export function removeSingleFile() {
+export const removeSingleFile = () => {
   stopCurrentRequest();
   clearData();
   store().clearSingleFile();
-}
+};

@@ -25,13 +25,13 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@shared/ui/tooltip";
 
 const { parameters: text } = FIT_MODEL_STRINGS;
 
-export function BoundsEditor({
+export const BoundsEditor = ({
   mode,
   scattering,
 }: {
   mode: FitModeDescription;
   scattering: string | null;
-}) {
+}) => {
   const [open, setOpen] = useState(false);
   const [tipOpen, setTipOpen] = useState(false);
   const gear = useRef<HTMLButtonElement>(null);
@@ -211,4 +211,4 @@ export function BoundsEditor({
       </DialogContent>
     </Dialog>
   );
-}
+};

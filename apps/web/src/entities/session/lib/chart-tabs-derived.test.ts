@@ -17,13 +17,13 @@ const modes = (MODELS.models as ModelDescription[]).flatMap(
   ({ fit_modes }) => fit_modes,
 );
 
-function mode(id: string): FitModeDescription {
+const mode = (id: string): FitModeDescription => {
   const found = modes.find((candidate) => candidate.id === id);
 
   if (found === undefined) throw new Error(id);
 
   return found;
-}
+};
 
 const STATE = {
   data: {},

@@ -25,29 +25,28 @@ const CHI2_HIGH = 2;
 
 const text = SESSION_STRINGS.results.engine;
 
-export function engineReport(fit: FitState): EngineReport | null {
+export const engineReport = (fit: FitState): EngineReport | null => {
   if (fit.status !== "done" || fit.result.status === "failed") {
     return null;
   }
 
   return fit.result.diagnostics?.engine ?? null;
-}
+};
 
-function shown(value: number): string {
-  return formatNumber(Number(value.toPrecision(4)));
-}
+const shown = (value: number): string =>
+  formatNumber(Number(value.toPrecision(4)));
 
-function withUnit(value: string, unit: string): string {
+const withUnit = (value: string, unit: string): string => {
   const units: Record<string, string> = SESSION_STRINGS.fit.valueUnits;
   const shownUnit = units[unit];
 
   return shownUnit === undefined ? value : `${value} ${shownUnit}`;
-}
+};
 
 /**
  * χ² under the documented errors of a verified fit, which minimised its stage objectives instead.
  */
-export function statedErrorChi2(fit: FitState): StatedErrorChi2 | null {
+export const statedErrorChi2 = (fit: FitState): StatedErrorChi2 | null => {
   if (fit.status !== "done" || fit.result.status === "failed") {
     return null;
   }
@@ -58,9 +57,9 @@ export function statedErrorChi2(fit: FitState): StatedErrorChi2 | null {
   }
 
   return diagnostics.stated_errors ?? null;
-}
+};
 
-function errorsText(report: StatedErrorChi2): string {
+const errorsText = (report: StatedErrorChi2): string => {
   const symbol = (quantity: string) =>
     text.quantitySymbols[quantity] ?? quantity;
   const errors = Object.entries(report.errors)
@@ -76,19 +75,19 @@ function errorsText(report: StatedErrorChi2): string {
   return left.length === 0
     ? errors
     : `${errors}; ${text.leftOut(left.map(symbol).join(", "))}`;
-}
+};
 
 /**
  * A verified fit did not minimise `stated` χ², so a large value may also mean it is off its
  * minimum.
  */
-export function reducedChi2(
+export const reducedChi2 = (
   report: EngineReport | StatedErrorChi2,
   stated = false,
 ): {
   value: string;
   detail: string;
-} {
+} => {
   const chi2 = shown(report.chi2);
   const errors = stated ? errorsText(report as StatedErrorChi2) : "";
 
@@ -114,14 +113,14 @@ export function reducedChi2(
       ? text.chi2VerifiedDetail(chi2, report.dof, errors, reading)
       : text.chi2Detail(chi2, report.dof, reading),
   };
-}
+};
 
 /** Display units: the span between disagreeing solutions, else one local standard error. */
-export function uncertainties(
+export const uncertainties = (
   fit: FitState,
   mode: FitModeDescription,
   scattering: string | null,
-): Map<string, { text: string; varies: boolean }> {
+): Map<string, { text: string; varies: boolean }> => {
   const found = new Map<string, { text: string; varies: boolean }>();
   const report = engineReport(fit);
 
@@ -192,16 +191,16 @@ export function uncertainties(
   }
 
   return found;
-}
+};
 
 /**
  * From the χ² profile, in display units; an end where the profile stopped short of the threshold
  * (at a bound, outside the domain or out of time) is open, shown as ≤ or ≥.
  */
-function profileText(
+const profileText = (
   profile: ProfileRange | undefined,
   toDisplay: (value: number) => number,
-): string | null {
+): string | null => {
   if (profile === undefined) {
     return null;
   }
@@ -225,7 +224,7 @@ function profileText(
     low.open ? text.atMost(shown(low.value)) : shown(low.value),
     high.open ? text.atLeast(shown(high.value)) : shown(high.value),
   );
-}
+};
 
 export interface SolutionColumn {
   label: string;
@@ -243,7 +242,7 @@ export interface SolutionRow {
 }
 
 /** Only a converged refinement is "refined": one the budget or the solver stopped is not. */
-function alternativeStatus(status: string): AlternativeStatus {
+const alternativeStatus = (status: string): AlternativeStatus => {
   switch (status) {
     case "converged":
       return "refined";
@@ -254,9 +253,9 @@ function alternativeStatus(status: string): AlternativeStatus {
     default:
       return "cut_short";
   }
-}
+};
 
-function bestStatus(status: string): AlternativeStatus {
+const bestStatus = (status: string): AlternativeStatus => {
   switch (status) {
     case "stalled":
       return "stalled";
@@ -266,13 +265,12 @@ function bestStatus(status: string): AlternativeStatus {
     default:
       return "refined";
   }
-}
+};
 
-function signed(value: number): string {
-  return value < 0 ? shown(value) : `+${shown(value)}`;
-}
+const signed = (value: number): string =>
+  value < 0 ? shown(value) : `+${shown(value)}`;
 
-export function startText(start: string, starts: number): string {
+export const startText = (start: string, starts: number): string => {
   if (start === "start") {
     return text.fromYourStart;
   }
@@ -281,13 +279,13 @@ export function startText(start: string, starts: number): string {
   return lhs === null
     ? start
     : text.fromLhs(Number(lhs[1]) + 1, Math.max(starts - 1, 0));
-}
+};
 
-export function solutionTable(
+export const solutionTable = (
   fit: FitState,
   mode: FitModeDescription,
   scattering: string | null,
-): { columns: SolutionColumn[]; rows: SolutionRow[] } | null {
+): { columns: SolutionColumn[]; rows: SolutionRow[] } | null => {
   const report = engineReport(fit);
 
   if (report === null || fit.status !== "done") {
@@ -341,13 +339,13 @@ export function solutionTable(
   }));
 
   return { columns, rows };
-}
+};
 
-export function searchFacts(
+export const searchFacts = (
   report: EngineReport,
   symbol: (quantity: string) => string,
   interpolated = false,
-): { label: string; value: string }[] {
+): { label: string; value: string }[] => {
   const quantities = Object.keys(report.errors);
   const percent = (value: number) =>
     `${formatNumber(Number((value * 100).toPrecision(3)))} %`;
@@ -408,15 +406,15 @@ export function searchFacts(
         .join(" · "),
     },
   ];
-}
+};
 
 /**
  * Interpolated data are a smooth curve, so χ² against them says nothing about the noise: no tile.
  */
-export function fitChi2(
+export const fitChi2 = (
   fit: FitState,
   interpolated: boolean,
-): { value: string; detail: string } | null {
+): { value: string; detail: string } | null => {
   if (interpolated) {
     return null;
   }
@@ -428,21 +426,21 @@ export function fitChi2(
   const stated = statedErrorChi2(fit);
 
   return stated === null ? null : reducedChi2(stated, true);
-}
+};
 
 /** As the run recorded it at the start, since the switch can move during a fit; else the switch. */
-export function fitInterpolated(
+export const fitInterpolated = (
   fit: FitState,
   runs: readonly FitRun[],
   switchedOn: boolean,
-): boolean {
+): boolean => {
   if (fit.status !== "done") {
     return switchedOn;
   }
   const run = runs.find(({ result }) => result === fit.result);
 
   return run === undefined ? switchedOn : run.interpolation.enabled;
-}
+};
 
 // The scattering weights and crossovers a two-step fit's S step sets alike, unless held.
 const WEIGHTS = new Set([
@@ -461,13 +459,13 @@ const WEIGHTS = new Set([
  * With several bands, says how the S step weighted them: alike, as started for ionized impurities,
  * or as the user held them.
  */
-export function twoStepNote(
+export const twoStepNote = (
   engine: EngineReport,
   rows: readonly { name: string; symbol: string }[],
   bands: number,
   scattering: string | null,
   held: readonly string[],
-): string | null {
+): string | null => {
   if (
     engine.band_parameters_from !== "seebeck" &&
     engine.band_parameters_from !== "nested"
@@ -506,4 +504,4 @@ export function twoStepNote(
     bands,
     weights,
   );
-}
+};
