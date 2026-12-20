@@ -8,7 +8,7 @@ const require = createRequire(import.meta.url);
 export const packageFile = (specifier: string): string =>
   require.resolve(specifier);
 
-export const REPO_ROOT = fileURLToPath(
+const REPO_ROOT = fileURLToPath(
   new URL("../../../../", import.meta.url),
 );
 

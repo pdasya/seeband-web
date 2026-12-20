@@ -7,7 +7,7 @@ export const VIEWPORT = { width: 1440, height: 1000 };
 export const FIT_TIMEOUT_MS = 300_000;
 const SCREENSHOT_MARGIN_PX = 24;
 
-export const EXAMPLES_DIR = fileURLToPath(
+const EXAMPLES_DIR = fileURLToPath(
   new URL(
     "../../../../packages/seeband_core/tests/fixtures/examples/",
     import.meta.url,
@@ -22,7 +22,7 @@ export const exampleFile = (example, kind) =>
   `${EXAMPLES_DIR}${example}_${kind}.txt`;
 
 // Keyed by the file suffix of the example sets.
-export const QUANTITY_LABEL = { see: "S", rho: "ρ", hall: "RH" };
+const QUANTITY_LABEL = { see: "S", rho: "ρ", hall: "RH" };
 export const MODE_LABEL = { S: "S", SRho: "S + ρ", SRhoRh: "S + ρ + RH" };
 export const modeOf = (kinds) =>
   ({ 1: MODE_LABEL.S, 2: MODE_LABEL.SRho, 3: MODE_LABEL.SRhoRh })[kinds.length];
