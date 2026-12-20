@@ -8,9 +8,7 @@ const require = createRequire(import.meta.url);
 export const packageFile = (specifier: string): string =>
   require.resolve(specifier);
 
-const REPO_ROOT = fileURLToPath(
-  new URL("../../../../", import.meta.url),
-);
+const REPO_ROOT = fileURLToPath(new URL("../../../../", import.meta.url));
 
 // seeband_core is a Python package, so its fixtures are found from the repository root.
 export const EXAMPLES_DIR = join(
