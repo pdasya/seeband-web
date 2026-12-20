@@ -52,7 +52,7 @@
       "scope": "production baseline",
       "status": "passed",
       "claim": "Domain checks, explicit DPB transport and the existing two-band fit.",
-      "command": "uv run --frozen python docs/superpowers/specs/band-composition-v0.7/evidence/replay_p18.py --only P18-BASE",
+      "command": "uv run --frozen python docs/band-design-evidence/replay_p18.py --only P18-BASE",
       "cwd": "REPO",
       "output": "evidence/p18-baseline.txt",
       "metrics": {
@@ -133,7 +133,7 @@
       "scope": "production vs reference",
       "status": "exceeds_proposed_tolerance",
       "claim": "Largest discrepancy for CB+CB, dis, S+ρ+Hall at 800 K.",
-      "command": "uv run --frozen python docs/superpowers/specs/band-composition-v0.7/evidence/replay_p18.py --only DPB-HALL",
+      "command": "uv run --frozen python docs/band-design-evidence/replay_p18.py --only DPB-HALL",
       "cwd": "REPO",
       "output": "evidence/explicit_curves_spb_result.txt",
       "metrics": {
@@ -173,7 +173,7 @@
       "replay_status": "reproduced_from_separate_p18",
       "claim": "The corrected quadrature meets the Hall budget and regression target across the same cases as DPB-HALL.",
       "cwd": "REPO",
-      "command": "uv run --frozen python docs/superpowers/specs/band-composition-v0.7/evidence/replay_p18.py --only DPB-HALL-FIX",
+      "command": "uv run --frozen python docs/band-design-evidence/replay_p18.py --only DPB-HALL-FIX",
       "output": "evidence/dpb_hall_p18_fixed.txt",
       "metrics": {
         "cases": 27,
@@ -205,7 +205,7 @@
       },
       "quadrature_tests": {
         "passed": 28,
-        "command": "uv run --frozen python docs/superpowers/specs/band-composition-v0.7/evidence/replay_p18.py --only DPB-HALL-REGRESSION"
+        "command": "uv run --frozen python docs/band-design-evidence/replay_p18.py --only DPB-HALL-REGRESSION"
       }
     },
     {
@@ -491,7 +491,7 @@
       "scope": "reference and archived functions",
       "status": "passed",
       "claim": "Sum of acPh and dis rates, pure limits and the archived P18 legacy functions.",
-      "command": "uv run --frozen python docs/superpowers/specs/band-composition-v0.7/evidence/replay_p18.py --only MIX-P18",
+      "command": "uv run --frozen python docs/band-design-evidence/replay_p18.py --only MIX-P18",
       "cwd": "REPO",
       "output": "evidence/verify_mixed_scattering_design.txt",
       "metrics": {
@@ -532,7 +532,7 @@
       "status": "passed",
       "claim": "Exercise every ordered band composition, scattering mechanism and fit mode through the editor restore boundary and inspect rendered controls. Preserve the editor and stored draft on incompatible requests.",
       "cwd": "REPO",
-      "command": "node docs/superpowers/specs/band-composition-v0.7/evidence/verify_scattering_matrix.mjs",
+      "command": "node docs/band-design-evidence/verify_scattering_matrix.mjs",
       "output": "evidence/scattering-matrix.txt",
       "metrics": {
         "distinct_requests": 576,
@@ -583,7 +583,7 @@
       "status": "passed",
       "claim": "Field visibility and eligibility, signed offsets, and preservation of values, bounds and holds across VB/CB and Parabolic/Kane changes for surviving bands. The same Fit/Guide controls exercise model labels, band counts, scattering eligibility and integer valley counts.",
       "cwd": "REPO",
-      "command": "node docs/superpowers/specs/band-composition-v0.7/evidence/verify_fit_guide.mjs --browser",
+      "command": "node docs/band-design-evidence/verify_fit_guide.mjs --browser",
       "output": "evidence/fit-guide-v0.7.txt",
       "metrics": {
         "allowed_ui_configurations": 198,
@@ -696,7 +696,7 @@
       "scope": "design reference calculations",
       "status": "passed",
       "cwd": "REPO",
-      "command": "uv run --frozen python docs/superpowers/specs/band-composition-v0.7/evidence/verify_valley_counts.py",
+      "command": "uv run --frozen python docs/band-design-evidence/verify_valley_counts.py",
       "output": "evidence/valley-inputs.txt",
       "output_sha256": "94b9cba470982683b29e0aab2327739fd146a701d610ebe6a54f870df3e4ebbd",
       "replay_status": "reproduced_from_pr",
@@ -712,7 +712,7 @@
       "status": "passed",
       "claim": "72 synthetic fixed-filling comparisons, including the parabolic limit, N > 1 and zero nonreference weight; absolute tolerance 1e-14 V/K.",
       "cwd": "REPO",
-      "command": "uv run --frozen python docs/superpowers/specs/band-composition-v0.7/evidence/verify_kane_weights.py",
+      "command": "uv run --frozen python docs/band-design-evidence/verify_kane_weights.py",
       "output": "evidence/kane-weights.txt",
       "output_sha256": "eb6672c16d693f790f297fdc50a9bc455a86b53e50ceee4194eb218fd48a02f3",
       "replay_status": "reproduced_from_pr",
@@ -731,7 +731,7 @@
       "status": "passed",
       "claim": "Hold decisions on validated source content with mapped identities. File decoding, checksum and the production v3 importer are outside this fixture.",
       "cwd": "REPO",
-      "command": "node docs/superpowers/specs/band-composition-v0.7/evidence/verify_hold_migration.mjs",
+      "command": "node docs/band-design-evidence/verify_hold_migration.mjs",
       "output": "evidence/hold-migration.txt",
       "output_sha256": "9c63997b356ec2a9ed7ef7499f2593627a732851f929ad6c88b309784c1fd9e3",
       "replay_status": "reproduced_from_pr"
@@ -742,7 +742,7 @@
       "status": "constant weight misses observed Hall downturn at the tested band parameters",
       "claim": "Profile one constant prefactor ratio per specimen in moving and fixed band structures against measured S and Hall.",
       "cwd": "REPO",
-      "command": "uv run --frozen python docs/superpowers/specs/band-composition-v0.7/evidence/chasapis/compare.py",
+      "command": "uv run --frozen python docs/band-design-evidence/chasapis/compare.py",
       "output": "evidence/chasapis/results.txt",
       "output_sha256": "99448d373e6a63498ccecc705e5669c2beba6f1684d2aee49db03fe25ea10267",
       "replay_status": "reproduced_from_pr",

@@ -2,7 +2,7 @@
   "schema_version": 1,
   "provenance": {
     "method": "Current synthetic direct=True Matthiessen outputs; explicit capture",
-    "command": "uv run --frozen python scripts/verify_mixed_scattering_design.py --write-reference docs/superpowers/specs/band-composition-v0.7/evidence/mixed_reference.json",
+    "command": "uv run --frozen python scripts/verify_mixed_scattering_design.py --write-reference docs/band-design-evidence/mixed_reference.json",
     "numpy": "2.5.4",
     "scipy": "1.18.1",
     "python": "3.13.18",
