@@ -7,6 +7,17 @@ import {
 } from "lucide-react";
 import type { KeyboardEvent } from "react";
 
+import {
+  boundLimitedText,
+  fitBadge,
+  fitBlockerText,
+  fitFailureText,
+  guessBadge,
+  guessMessages,
+  IterationTrend,
+  missingDataText,
+  traceOf,
+} from "@entities/session";
 import { Subscripted } from "@shared/lib/subscripts";
 import { Alert, AlertDescription } from "@shared/ui/alert";
 import { Badge } from "@shared/ui/badge";
@@ -15,16 +26,6 @@ import { StatusBadge } from "@shared/ui/status-badge";
 import { STRINGS } from "@strings";
 
 import { FitReview } from "./fit-review";
-import {
-  boundLimitedText,
-  fitBadge,
-  fitBlockerText,
-  fitFailureText,
-  missingDataText,
-} from "./fit-status";
-import { guessBadge, guessMessages } from "./guess-status";
-import { traceOf } from "./iteration-trace";
-import { IterationTrend } from "./iteration-trend";
 import type { useFitControl } from "./use-fit-control";
 import type { useGuess } from "./use-guess";
 

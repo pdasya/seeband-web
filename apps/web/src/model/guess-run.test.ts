@@ -1,9 +1,9 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
-import type { SessionData } from "@data/types";
 import { MODELS } from "@e2e/support/models";
-import { currentGuess, useSessionStore } from "@session/store";
+import type { SessionData } from "@entities/measurement";
+import { currentGuess, useSessionStore } from "@entities/session";
 import {
   apiClient,
   type Measurement,

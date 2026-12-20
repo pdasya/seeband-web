@@ -1,7 +1,7 @@
 import { flushSync } from "react-dom";
 import { Link } from "react-router";
 
-import { holdsFiles, readsFiles, useSessionStore } from "@session/store";
+import { holdsFiles, readsFiles, useSessionStore } from "@entities/session";
 import { QUANTITIES } from "@shared/api";
 import { Subscripted } from "@shared/lib/subscripts";
 import { Button } from "@shared/ui/button";

@@ -402,7 +402,7 @@ test("leaving a field unchanged keeps a result, and changing one clears it", asy
   await open(page);
   const fitStatus = () =>
     page.evaluate(async () => {
-      const path = "/src/session/store.ts";
+      const path = "/src/entities/session/model/store.ts";
       const { useSessionStore } = (await import(/* @vite-ignore */ path)) as {
         useSessionStore: { getState: () => { fit: { status: string } } };
       };
@@ -410,7 +410,7 @@ test("leaving a field unchanged keeps a result, and changing one clears it", asy
       return useSessionStore.getState().fit.status;
     });
   await page.evaluate(async () => {
-    const path = "/src/session/store.ts";
+    const path = "/src/entities/session/model/store.ts";
     const { useSessionStore } = (await import(/* @vite-ignore */ path)) as {
       useSessionStore: {
         getState: () => {

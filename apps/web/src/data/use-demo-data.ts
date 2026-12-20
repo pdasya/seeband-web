@@ -2,10 +2,18 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 
-import { useModels } from "@api/use-models";
-import { parameterValues } from "@model/parameters";
-import { offersExplicitDpb, settingsFor } from "@model/selection";
-import { holdsFiles, readsFiles, useSessionStore } from "@session/store";
+import {
+  offersExplicitDpb,
+  parameterValues,
+  settingsFor,
+} from "@entities/fit-model";
+import type { SessionData } from "@entities/measurement";
+import {
+  holdsFiles,
+  readsFiles,
+  useModels,
+  useSessionStore,
+} from "@entities/session";
 import {
   apiClient,
   demoQuery,
@@ -15,8 +23,6 @@ import {
   QUANTITIES,
   type Quantity,
 } from "@shared/api";
-
-import type { SessionData } from "./types";
 
 /** As a file would hold them, since interpolating sends a file's text to the API again. */
 export function demoText({ temperature_k: rows, values }: Measurement): string {

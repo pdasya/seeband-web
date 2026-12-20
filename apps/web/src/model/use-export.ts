@@ -1,14 +1,48 @@
 import { strToU8, zipSync } from "fflate";
 import { useState } from "react";
 
-import { useModels } from "@api/use-models";
-import { loadedAs } from "@data/types";
-import { sessionFile } from "@session/session-file";
+import { defaultHeld, fitModeOf } from "@entities/fit-model";
+import { limitedRanges, loadedAs } from "@entities/measurement";
 import {
+  calcRequest,
+  CHART_ONLY_KINDS,
+  chartCsv,
   type ChartTab,
+  chartTabView,
+  csvFile,
+  dataFile,
+  DERIVED_KINDS_ASKED,
+  derivedColumns,
+  type DerivedKind,
+  derivedRequest,
+  derivedRows,
+  dopingSweepRequest,
+  ENERGY_IN_K,
+  exportHeader,
+  exportShortHeader,
+  fitRequest,
+  graphFile,
+  hasFittedValues,
+  hasNumbers,
+  interpolationLines,
+  kindTakesScattering,
+  modeLabel,
+  parametersCsv,
+  parametersFile,
+  type ParametersOfFile,
+  recordedHolds,
+  resultIssues,
+  rmseLines,
+  runLines,
+  sessionFile,
   type SessionState,
+  shortCsvFile,
+  shortDataFile,
+  SWEEP_TABS,
+  useModels,
   useSessionStore,
-} from "@session/store";
+  zipEntries,
+} from "@entities/session";
 import {
   apiClient,
   ApiError,
@@ -20,44 +54,6 @@ import {
 import { retriesByItself } from "@shared/lib/latest-only";
 import { APP_VERSION, withCommit } from "@shared/lib/version";
 import { STRINGS } from "@strings";
-
-import { chartCsv, hasNumbers } from "./chart-data";
-import {
-  CHART_ONLY_KINDS,
-  chartTabView,
-  DERIVED_KINDS_ASKED,
-  type DerivedKind,
-  ENERGY_IN_K,
-  kindTakesScattering,
-  SWEEP_TABS,
-} from "./chart-tabs";
-import {
-  csvFile,
-  dataFile,
-  derivedColumns,
-  derivedRows,
-  exportHeader,
-  exportShortHeader,
-  graphFile,
-  modeLabel,
-  parametersCsv,
-  parametersFile,
-  type ParametersOfFile,
-  shortCsvFile,
-  shortDataFile,
-  zipEntries,
-} from "./export-files";
-import { fitRequest } from "./fit-request";
-import { limitedRanges } from "./interpolated-ranges";
-import { calcRequest, derivedRequest, dopingSweepRequest } from "./live-curves";
-import { hasFittedValues, resultIssues } from "./result-summary";
-import {
-  interpolationLines,
-  recordedHolds,
-  rmseLines,
-  runLines,
-} from "./run-record";
-import { defaultHeld, fitModeOf } from "./selection";
 
 const { export: text, chart: chartText } = STRINGS;
 

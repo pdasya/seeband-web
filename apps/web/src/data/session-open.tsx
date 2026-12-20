@@ -2,25 +2,26 @@ import { FolderOpenIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 
-import { useModels } from "@api/use-models";
-import { fitRequest, withAssumptionsSpelledOut } from "@model/fit-request";
-import { fitModeOf, offersExplicitDpb } from "@model/selection";
-import {
-  convertedSession,
-  type HallMassConvention,
-  historicalSource,
-  legacyVector,
-  withoutLegacyDpb,
-} from "@session/legacy-dpb";
+import { fitModeOf, offersExplicitDpb } from "@entities/fit-model";
 import {
   canonical,
+  convertedSession,
+  fitRequest,
+  type HallMassConvention,
+  historicalSource,
+  isFitActive,
+  legacyVector,
   MAX_SESSION_BYTES,
   readSessionFile,
+  readsFiles,
   restoredSession,
   type SessionFile,
   type SessionFileProblem,
-} from "@session/session-file";
-import { isFitActive, readsFiles, useSessionStore } from "@session/store";
+  useModels,
+  useSessionStore,
+  withAssumptionsSpelledOut,
+  withoutLegacyDpb,
+} from "@entities/session";
 import { apiClient, type FitRequest } from "@shared/api";
 import { formatNumber, parseNumber } from "@shared/lib/numbers";
 import { Button } from "@shared/ui/button";

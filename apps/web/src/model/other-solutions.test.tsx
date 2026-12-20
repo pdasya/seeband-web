@@ -2,10 +2,9 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
-import type { FitState } from "@session/store";
+import { done, ENGINE, type FitState, mode, RESULT } from "@entities/session";
 import type { FitResult } from "@shared/api";
 
-import { done, ENGINE, mode, RESULT } from "./engine-e7.fixture";
 import { OtherSolutions } from "./other-solutions";
 
 afterEach(cleanup);

@@ -1,6 +1,12 @@
 import { AlertCircleIcon } from "lucide-react";
 import type { Ref } from "react";
 
+import {
+  chosenQuantity,
+  type Role,
+  type Unit,
+  UNITS_OF,
+} from "@entities/measurement";
 import { LOADED_QUANTITIES, type LoadedQuantity } from "@shared/api";
 import { Subscripted } from "@shared/lib/subscripts";
 import { Alert, AlertDescription } from "@shared/ui/alert";
@@ -14,9 +20,7 @@ import {
 } from "@shared/ui/select";
 import { STRINGS } from "@strings";
 
-import { chosenQuantity, type Role } from "./column-choice";
 import { UnitSelect } from "./unit-select";
-import { type Unit, UNITS_OF } from "./units";
 import type { ColumnChoice } from "./use-file-upload";
 
 const { data: text } = STRINGS;

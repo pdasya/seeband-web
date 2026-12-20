@@ -6,7 +6,20 @@ import {
   XIcon,
 } from "lucide-react";
 
-import { useSessionStore } from "@session/store";
+import {
+  errorsAreAboutTheMapping,
+  explainingWarnings,
+  hasOpenUnitDoubt,
+  issueMessage,
+  isUnitDoubt,
+  loadedAs,
+  noDataMessages,
+  unitDoubtMessage,
+  unitIsDefault,
+  UNITS_OF,
+  writtenRow,
+} from "@entities/measurement";
+import { useSessionStore } from "@entities/session";
 import {
   type ColumnRead,
   type ColumnRole,
@@ -40,26 +53,13 @@ import { STRINGS } from "@strings";
 import { DropArea, useFileDrop } from "./drop-area";
 import { valueInUnit } from "./first-value";
 import {
-  errorsAreAboutTheMapping,
-  explainingWarnings,
-  issueMessage,
-  noDataMessages,
-} from "./messages";
-import {
   assignColumn,
   chooseUnit,
   failSingleFile,
   loadSingleFile,
   removeSingleFile,
 } from "./single-file";
-import { hasOpenUnitDoubt, loadedAs, writtenRow } from "./types";
 import { UnitSelect } from "./unit-select";
-import {
-  isUnitDoubt,
-  unitDoubtMessage,
-  unitIsDefault,
-  UNITS_OF,
-} from "./units";
 
 const IGNORE = "ignore";
 const PREVIEW_ROWS = 3;

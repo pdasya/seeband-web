@@ -6,9 +6,15 @@ import {
 } from "lucide-react";
 import { type RefObject, useEffect, useRef, useState } from "react";
 
-import { useModels } from "@api/use-models";
-import { fitModeOf } from "@model/selection";
-import { readsFiles, useSessionStore } from "@session/store";
+import { fitModeOf } from "@entities/fit-model";
+import {
+  hasOpenUnitDoubt,
+  loadedAs,
+  sampleName,
+  sessionMismatches,
+  slotCheck,
+} from "@entities/measurement";
+import { readsFiles, useModels, useSessionStore } from "@entities/session";
 import { QUANTITIES } from "@shared/api";
 import { Subscripted } from "@shared/lib/subscripts";
 import { cn } from "@shared/lib/utils";
@@ -18,11 +24,7 @@ import { STRINGS } from "@strings";
 
 import { DataPanel } from "./data-panel";
 import { DemoTry } from "./demo-notice";
-import { slotCheck } from "./first-row-check";
-import { sampleName } from "./sample-name";
 import { SessionOpen } from "./session-open";
-import { sessionMismatches } from "./temperature-ranges";
-import { hasOpenUnitDoubt, loadedAs } from "./types";
 
 const { data: text } = STRINGS;
 

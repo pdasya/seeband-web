@@ -1,33 +1,30 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { useSessionStore } from "@session/store";
-import { apiClient, type LoadedQuantity, type Quantity } from "@shared/api";
-import { readFileText } from "@shared/lib/read-file";
-import { STRINGS } from "@strings";
-
 import {
   chosenQuantity,
-  initialRoles,
-  mappingOf,
-  type Role,
-} from "./column-choice";
-import {
+  columnOf,
   errorsAChoiceCanMend,
   failureMessage,
   fileWarnings,
+  firstRowOf,
+  initialRoles,
   issueMessage,
-  noDataMessages,
-} from "./messages";
-import { quantityFromName } from "./quantity-from-name";
-import { firstRowOf, loadedAs, writtenRow } from "./types";
-import {
-  columnOf,
   isUnitDoubt,
+  loadedAs,
+  mappingOf,
+  noDataMessages,
+  quantityFromName,
   requestMapping,
+  type Role,
   type Unit,
   unitDoubts,
   withUnit,
-} from "./units";
+  writtenRow,
+} from "@entities/measurement";
+import { useSessionStore } from "@entities/session";
+import { apiClient, type LoadedQuantity, type Quantity } from "@shared/api";
+import { readFileText } from "@shared/lib/read-file";
+import { STRINGS } from "@strings";
 
 export interface ColumnChoice {
   name: string;

@@ -1,20 +1,21 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { useModels } from "@api/use-models";
-import { quantityChart } from "@model/chart-tabs";
-import { modeLabel } from "@model/export-files";
-import { fitBadge } from "@model/fit-status";
-import { calcRequest } from "@model/live-curves";
-import { ParameterStatusBadge } from "@model/parameter-status-badge";
+import { fitModeOf } from "@entities/fit-model";
 import {
+  calcRequest,
+  fitBadge,
+  type FitRun,
+  modeLabel,
   type ParameterRow,
   parameterRows,
+  ParameterStatusBadge,
+  quantityChart,
   rmseSymbol,
   rmseText,
-} from "@model/result-summary";
-import { fitModeOf } from "@model/selection";
-import { type FitRun, useSessionStore } from "@session/store";
+  useModels,
+  useSessionStore,
+} from "@entities/session";
 import {
   apiClient,
   type CalcRequest,

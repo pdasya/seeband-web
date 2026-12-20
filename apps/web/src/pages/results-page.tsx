@@ -7,58 +7,61 @@ import {
 import { type ReactNode, useId, useMemo, useRef } from "react";
 import { Link } from "react-router";
 
-import { useModels } from "@api/use-models";
 import { noticeText } from "@data/demo-notice";
-import { sampleName } from "@data/sample-name";
-import { rmseIssueText } from "@model/calc-issues";
-import { chartCsv, hasNumbers } from "@model/chart-data";
+import {
+  compositionBands,
+  fitModeOf,
+  heldForFit,
+  isComposition,
+  modelLabel,
+  type Selection,
+} from "@entities/fit-model";
+import { limitedRanges, sampleName } from "@entities/measurement";
+import {
+  bandGapForTab,
+  chartCsv,
+  type ChartTab,
+  chartTabView,
+  countsIterations,
+  derivedKind,
+  drawsMeasuredCurves,
+  ENERGY_IN_K,
+  engineReport,
+  fitBadge,
+  fitChi2,
+  fitEndNote,
+  fitInterpolated,
+  fitIterations,
+  fitLog,
+  hasFittedValues,
+  hasNumbers,
+  type LiveCalc,
+  type LogStep,
+  PAIRED_POINT_TABS,
+  ParameterStatusBadge,
+  resultIssues,
+  resultRows,
+  rmseIssueText,
+  rmseSymbol,
+  rmseText,
+  SWEEP_TABS,
+  twoStepNote,
+  uncertainties,
+  unitSummary,
+  useModels,
+  useResultCurves,
+  useSessionStore,
+} from "@entities/session";
 import {
   beyondFitRange,
   failureText,
   SweepTemperatureField,
 } from "@model/chart-grid";
-import {
-  bandGapForTab,
-  chartTabView,
-  derivedKind,
-  drawsMeasuredCurves,
-  ENERGY_IN_K,
-  PAIRED_POINT_TABS,
-  SWEEP_TABS,
-} from "@model/chart-tabs";
 import { ClearResults } from "@model/clear-results";
-import { compositionBands, isComposition } from "@model/composition";
-import {
-  engineReport,
-  fitChi2,
-  fitInterpolated,
-  twoStepNote,
-  uncertainties,
-} from "@model/engine-summary";
-import { heldForFit } from "@model/explicit-dpb";
 import { ExportButtons } from "@model/export-buttons";
-import { fitLog, type LogStep } from "@model/fit-log";
-import { countsIterations } from "@model/fit-request";
-import { fitBadge } from "@model/fit-status";
-import { limitedRanges } from "@model/interpolated-ranges";
 import { OtherSolutions } from "@model/other-solutions";
-import { ParameterStatusBadge } from "@model/parameter-status-badge";
-import {
-  fitEndNote,
-  fitIterations,
-  hasFittedValues,
-  resultIssues,
-  resultRows,
-  rmseSymbol,
-  rmseText,
-} from "@model/result-summary";
-import { unitSummary } from "@model/run-record";
-import { fitModeOf, modelLabel } from "@model/selection";
-import type { Selection } from "@model/selection-state";
 import { TemperatureInformation } from "@model/temperature-information";
 import { useExport } from "@model/use-export";
-import { type LiveCalc, useResultCurves } from "@model/use-live-curves";
-import { type ChartTab, useSessionStore } from "@session/store";
 import {
   type DopingSweepResponse,
   type FitModeDescription,

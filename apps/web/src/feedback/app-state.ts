@@ -1,4 +1,4 @@
-import type { SessionState } from "@session/store";
+import type { SessionState } from "@entities/session";
 import { QUANTITIES } from "@shared/api";
 
 /** Without any measured or fitted value. */

@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useSessionStore } from "@session/store";
+import { useSessionStore } from "@entities/session";
 
 import { FIT_TAIL_MS, SETTLE_MS } from "./glide";
 import { useFitMotion, useGlidingValues } from "./use-glide";

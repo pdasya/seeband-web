@@ -1,25 +1,26 @@
 import { useEffect, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 
-import { useModels } from "@api/use-models";
-import { loadedAs } from "@data/types";
-import { rmseIssueText } from "@model/calc-issues";
-import { beyondFitRange } from "@model/chart-grid";
+import { loadedAs } from "@entities/measurement";
 import {
   bandGapForTab,
   CHART_ONLY_KINDS,
+  type ChartTab,
   chartTabView,
+  coreVersionLines,
   DERIVED_KINDS_ASKED,
   type DerivedKind,
   derivedKind,
   ENERGY_IN_K,
+  hasFittedValues,
   isQuantityTab,
-} from "@model/chart-tabs";
-import { coreVersionLines } from "@model/export-files";
-import { hasFittedValues } from "@model/result-summary";
-import { runLines } from "@model/run-record";
-import type { LiveCalc } from "@model/use-live-curves";
-import { type ChartTab, useSessionStore } from "@session/store";
+  type LiveCalc,
+  rmseIssueText,
+  runLines,
+  useModels,
+  useSessionStore,
+} from "@entities/session";
+import { beyondFitRange } from "@model/chart-grid";
 import {
   apiClient,
   type CalcResponse,

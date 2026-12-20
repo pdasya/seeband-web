@@ -1,7 +1,8 @@
 import { AlertCircleIcon } from "lucide-react";
 import { type ReactNode, useId } from "react";
 
-import { useSessionStore } from "@session/store";
+import { flagsOf } from "@entities/measurement";
+import { useSessionStore } from "@entities/session";
 import { QUANTITIES } from "@shared/api";
 import { formatNumber } from "@shared/lib/numbers";
 import { Subscripted } from "@shared/lib/subscripts";
@@ -9,7 +10,6 @@ import { Alert, AlertDescription } from "@shared/ui/alert";
 import { Switch } from "@shared/ui/switch";
 import { STRINGS } from "@strings";
 
-import { flagsOf } from "./interpolation-flags";
 import { useFitRange } from "./use-interpolation";
 
 const { data: text } = STRINGS;

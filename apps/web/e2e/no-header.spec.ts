@@ -162,7 +162,7 @@ async function pick(page: Page, column: number, option: string) {
 
 const fileReads = (page: Page) =>
   page.evaluate(async () => {
-    const path = "/src/session/store.ts";
+    const path = "/src/entities/session/model/store.ts";
     const { useSessionStore } = (await import(/* @vite-ignore */ path)) as {
       useSessionStore: { getState: () => { slotsReading: string[] } };
     };

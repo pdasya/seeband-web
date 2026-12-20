@@ -1,18 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { useModels } from "@api/use-models";
-import { isFitActive, useSessionStore } from "@session/store";
-
-import { assumptionsKey, fitAssumptions } from "./fit-assumptions";
+import { fitModeOf } from "@entities/fit-model";
 import {
+  assumptionsKey,
+  fitAssumptions,
   type FitBlocker,
   fitInputsKey,
   fitRequest,
+  isFitActive,
   startsOutsideBounds,
-} from "./fit-request";
+  useModels,
+  useSessionStore,
+} from "@entities/session";
+
 import { runFit, stopFit } from "./fit-run";
 import { dropGuess } from "./guess-run";
-import { fitModeOf } from "./selection";
 
 export function useFitControl() {
   const { data: models } = useModels();

@@ -1,8 +1,45 @@
 import { AlertCircleIcon, MinusIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 
-import { useModels } from "@api/use-models";
-import { useSessionStore } from "@session/store";
+import {
+  addBand,
+  type Band,
+  bandColor,
+  bandCount,
+  type BandEdit,
+  type BandShape,
+  type BandType,
+  bulkLaw,
+  bulkLaws,
+  colorVar,
+  type CompositionBand,
+  compositionBands,
+  configurationOf,
+  configurationTypes,
+  firstModel,
+  fitModeOf,
+  flippedForType,
+  grainBoundariesOffered,
+  hasGrainBoundaries,
+  KANE_PARABOLIC_MODEL,
+  MAX_BANDS,
+  MAX_VALLEYS,
+  mirroredBounds,
+  modelForBands,
+  modelLabel,
+  modelName,
+  offersExplicitDpb,
+  parameterValues,
+  positiveOrNull,
+  removeBand,
+  type Selection,
+  settingsFor,
+  shapeOf,
+  singleBandType,
+  THREE_BAND_MODEL,
+  withGrainBoundaries,
+} from "@entities/fit-model";
+import { useModels, useSessionStore } from "@entities/session";
 import type {
   FitModeDescription,
   ModelDescription,
@@ -37,53 +74,8 @@ import { ToggleGroup, ToggleGroupItem } from "@shared/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@shared/ui/tooltip";
 import { STRINGS } from "@strings";
 
-import { bandColor, colorVar } from "./band-colors";
-import {
-  addBand,
-  type Band,
-  type BandEdit,
-  MAX_BANDS,
-  removeBand,
-} from "./band-edit";
-import {
-  bandCount,
-  type BandShape,
-  configurationOf,
-  configurationTypes,
-  flippedForType,
-  mirroredBounds,
-  modelForBands,
-  shapeOf,
-  singleBandType,
-} from "./band-rows";
-import {
-  type BandType,
-  type CompositionBand,
-  compositionBands,
-  KANE_PARABOLIC_MODEL,
-  MAX_VALLEYS,
-  THREE_BAND_MODEL,
-} from "./composition";
 import { ExplicitDpbControls } from "./explicit-dpb-controls";
-import {
-  bulkLaw,
-  bulkLaws,
-  grainBoundariesOffered,
-  hasGrainBoundaries,
-  withGrainBoundaries,
-} from "./grain-boundary";
 import { typedIn } from "./guess-run";
-import { parameterValues } from "./parameters";
-import { positiveOrNull } from "./positive-or-null";
-import {
-  firstModel,
-  fitModeOf,
-  modelLabel,
-  modelName,
-  offersExplicitDpb,
-  settingsFor,
-} from "./selection";
-import type { Selection } from "./selection-state";
 
 const { model: text, data: dataText, composition: compositionText } = STRINGS;
 

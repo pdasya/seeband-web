@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { useSessionStore } from "@session/store";
+import { useSessionStore } from "@entities/session";
 import type { ModelDescription } from "@shared/api";
 
 import { ParametersPanel } from "./parameters-panel";

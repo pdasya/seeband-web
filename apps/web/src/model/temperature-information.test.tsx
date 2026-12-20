@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
-import type { FitState } from "@session/store";
+import type { FitState } from "@entities/session";
 
 import {
   growthShade,

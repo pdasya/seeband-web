@@ -335,7 +335,7 @@ test("the repaired SPB Hall mode requests its band diagram", async ({
 }) => {
   const bodies = await open(page);
   await page.evaluate(async () => {
-    const path = "/src/session/store.ts";
+    const path = "/src/entities/session/model/store.ts";
     const { useSessionStore } = (await import(/* @vite-ignore */ path)) as {
       useSessionStore: {
         getState: () => {

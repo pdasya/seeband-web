@@ -1,0 +1,458 @@
+import {
+  compositionBands,
+  coreToDisplay,
+  isComposition,
+  type ParameterSelection,
+  parameterSymbol,
+  parameterValues,
+  type Selection,
+  shownValue,
+  visibleParameters,
+} from "@entities/fit-model/@x/session";
+import { loadedAs } from "@entities/measurement/@x/session";
+import {
+  type FitBounds,
+  type FitModeDescription,
+  type FitResult,
+  type ModelDescription,
+  QUANTITIES,
+  type Quantity,
+} from "@shared/api";
+import { formatNumber } from "@shared/lib/numbers";
+import { STRINGS } from "@strings";
+
+import type { FitState, SessionState } from "../model/store";
+import { quantityCurve } from "./chart-tabs";
+
+const { fit: text, parameters: parameterText } = STRINGS;
+
+type IssueDescription = FitModeDescription["known_issues"][number];
+export type IssueSeverity = IssueDescription["severity"];
+
+export function fitIterations(fit: FitState): number | null {
+  switch (fit.status) {
+    case "running":
+    case "stopped":
+      return fit.iteration;
+    case "done":
+      return fit.result.iterations ?? null;
+    default:
+      return null;
+  }
+}
+
+export function fitEndNote(
+  fit: FitState,
+  maxIterations: number | null,
+): string | null {
+  if (fit.status === "failed") {
+    return text.endNotes.failed;
+  }
+
+  if (fit.status === "stopped") {
+    // An engine fit keeps its best iteration so far (`bestSoFar`), another its last values.
+    return fit.lastParameters === null
+      ? text.endNotes.stoppedAtStart
+      : fit.kept === undefined
+        ? text.endNotes.stopped
+        : text.endNotes.stoppedBest;
+  }
+
+  if (fit.status !== "done") {
+    return null;
+  }
+  switch (fit.result.status) {
+    case "stalled":
+      return text.diagnostics.stalled;
+    case "iteration_limit":
+      return text.endNotes.iterationLimit(maxIterations);
+    case "not_determined":
+      return text.endNotes.notDetermined;
+    case "budget_reached":
+      return text.endNotes.budgetReached;
+    case "stopped":
+      return text.endNotes.stopped;
+    case "failed":
+      return text.endNotes.failed;
+    default:
+      return null;
+  }
+}
+
+/** ρ from a σ file is named ρ = 1/σ, as its RMSE compares with 1/σ, not what was loaded (D31). */
+export function rmseSymbol(
+  quantity: Quantity,
+  data: SessionState["data"],
+): string {
+  return loadedAs(quantity, data[quantity]) === "conductivity"
+    ? STRINGS.data.inverseSigma
+    : STRINGS.data.quantities[quantity].symbol;
+}
+
+export function rmseText(rmse: { value: number | null; unit: string }): string {
+  if (rmse.value === null) {
+    return text.rmseNotFinite;
+  }
+  const units: Record<string, string> = text.rmseUnits;
+  const value = formatNumber(Number(rmse.value.toPrecision(4)));
+
+  return `${value} ${units[rmse.unit] ?? rmse.unit}`;
+}
+
+export interface ParameterRow {
+  name: string;
+  symbol: string;
+  value: string;
+  bounds: string;
+  atBound: boolean;
+  status: ParameterStatus;
+}
+
+function withUnit(value: number, unit: string): string {
+  const units: Record<string, string> = text.valueUnits;
+  const shown = units[unit];
+
+  return shown === undefined
+    ? formatNumber(value)
+    : `${formatNumber(value)} ${shown}`;
+}
+
+/** The row of the derived DOS mass of all N₁ valleys of band 1. */
+const DOS_MASS = "dos_mass_1";
+// The single-valley masses of band 1 the server derives it from, as `dos_mass.py` names them.
+const SINGLE_VALLEY_MASSES = ["m1", "b1.mass_me"];
+const NOT_FOUND: readonly FoundStatus[] = [
+  // A mass at its bound was set by the bound, not by the data.
+  "at_bound",
+  "fixed",
+  "held",
+  "not_assessed",
+  "not_determined",
+];
+
+function dosMassValleys(
+  selection:
+    Partial<Pick<Selection, "model" | "band1Degeneracy" | "bands">> | undefined,
+): number | null {
+  if (selection === undefined) return null;
+  const { model = null, bands } = selection;
+
+  if (isComposition({ model })) {
+    return (
+      compositionBands({ model, ...(bands && { bands }) })[0]?.valleys ?? 1
+    );
+  }
+
+  return selection.band1Degeneracy ?? null;
+}
+
+export function parameterRows(
+  mode: FitModeDescription,
+  scattering: string | null,
+  saved: Readonly<Record<string, number>> | undefined,
+  fit: FitState,
+  custom?: Readonly<Record<string, FitBounds>>,
+  held: readonly string[] = [],
+  selection?: ParameterSelection &
+    Partial<Pick<Selection, "model" | "band1Degeneracy" | "bands">>,
+): ParameterRow[] {
+  const values = parameterValues(mode, saved, { ...selection, scattering });
+  // A failed fit has fitted nothing, so it has reached no bound.
+  const atBounds =
+    fit.status === "done" && fit.result.status !== "failed"
+      ? fit.result.at_bounds
+      : [];
+  const usedBounds =
+    fit.status === "done" ? fit.result.accepted?.bounds : undefined;
+  const rows: ParameterRow[] = visibleParameters(mode, scattering).map(
+    (parameter) => {
+      const { name, role, display_unit: unit } = parameter;
+      // After a fit, the bounds it ran within, as its answer says; before, those it would use.
+      const bounds =
+        usedBounds?.[name] ?? custom?.[name] ?? parameter.fit_bounds;
+      const value = values[name] ?? parameter.core_range.default;
+      const inDisplay = (core: number) => coreToDisplay(parameter, core);
+
+      return {
+        name,
+        symbol: parameterSymbol(name),
+        value: withUnit(shownValue(parameter, inDisplay(value)), unit),
+        bounds:
+          role === "fixed"
+            ? parameterText.fixed
+            : held.includes(name)
+              ? parameterText.held
+              : bounds === undefined || bounds === null
+                ? text.noBounds
+                : text.boundsRange(
+                    formatNumber(
+                      shownValue(parameter, inDisplay(bounds.lower)),
+                    ),
+                    formatNumber(
+                      shownValue(parameter, inDisplay(bounds.upper)),
+                    ),
+                  ),
+        atBound: atBounds.includes(name),
+        status:
+          role === "fixed"
+            ? { kind: "fixed" }
+            : held.includes(name)
+              ? { kind: "held" }
+              : foundStatus(fit, name),
+      };
+    },
+  );
+  // The DOS mass of all N₁ valleys, which the server derives from m₁. With one valley it is m₁.
+  // Only a mass the fit found gives a result: one the mode sets, the user holds, or a failed or
+  // undetermined fit leaves is the value entered, and one at its bound the bound's, not a result.
+  const dosMass =
+    fit.status === "done" ? fit.result.derived?.dos_mass_1_me : undefined;
+  const valleys = dosMassValleys(selection);
+  const mass = rows.find((row) => SINGLE_VALLEY_MASSES.includes(row.name));
+  const massFound =
+    mass?.status.kind === "found" &&
+    !NOT_FOUND.includes(mass.status.status) &&
+    !mass.atBound;
+
+  if (dosMass !== undefined && valleys !== 1 && massFound) {
+    rows.push({
+      name: DOS_MASS,
+      symbol: text.dosMassSymbol,
+      value: withUnit(dosMass, "m_e"),
+      bounds: "",
+      atBound: false,
+      status: { kind: "derived" },
+    });
+  }
+
+  return rows;
+}
+
+export function hasFittedValues(fit: FitState): boolean {
+  switch (fit.status) {
+    case "done":
+      return fit.result.status !== "failed";
+    case "stopped":
+      return fit.lastParameters !== null;
+    default:
+      return false;
+  }
+}
+
+export type FoundStatus = FitResult["parameter_status"][string];
+
+/**
+ * `not_assessed` for a fit stopped here; `free` before any fit or after a failed one, as the values
+ * are then the user's.
+ */
+export function foundStatus(
+  fit: FitState,
+  name: string,
+):
+  | { kind: "found"; status: FoundStatus }
+  | { kind: "free"; afterFailure: boolean } {
+  if (!hasFittedValues(fit)) {
+    const failed =
+      fit.status === "failed" ||
+      (fit.status === "done" && fit.result.status === "failed");
+
+    return { kind: "free", afterFailure: failed };
+  }
+  // An older server, or a stub, may send none: then nothing is assessed, not all estimated.
+  const statuses: Readonly<Record<string, FoundStatus>> | undefined =
+    fit.status === "done" ? fit.result.parameter_status : undefined;
+  const status = statuses?.[name];
+
+  return { kind: "found", status: status ?? "not_assessed" };
+}
+
+export type ParameterStatus =
+  | { kind: "found"; status: FoundStatus }
+  | { kind: "free"; afterFailure: boolean }
+  | { kind: "fixed" }
+  | { kind: "held" }
+  | { kind: "needs"; quantities: Quantity[] }
+  | { kind: "derived" };
+
+export interface ResultRow {
+  name: string;
+  symbol: string;
+  meaning: string;
+  value: string;
+  bounds: string;
+  atBound: boolean;
+  status: ParameterStatus;
+}
+
+export function resultRows(
+  model: ModelDescription,
+  mode: FitModeDescription,
+  selection: Pick<
+    Selection,
+    "scattering" | "band1Degeneracy" | "band2Degeneracy" | "model" | "bands"
+  > &
+    ParameterSelection,
+  saved: Readonly<Record<string, number>> | undefined,
+  fit: FitState,
+  custom?: Readonly<Record<string, FitBounds>>,
+  held: readonly string[] = [],
+): ResultRow[] {
+  const { scattering } = selection;
+  const inUse = visibleParameters(mode, scattering);
+  const valleysOf = dosMassValleys(selection);
+  const rows: ResultRow[] = parameterRows(
+    mode,
+    scattering,
+    saved,
+    fit,
+    custom,
+    held,
+    selection,
+  ).map((row, at) => {
+    const parameter = inUse[at];
+    const kept = row.status.kind === "fixed" || row.status.kind === "held";
+
+    return {
+      ...row,
+      meaning:
+        row.name === DOS_MASS
+          ? text.dosMassMeaning(
+              valleysOf === null ? null : formatNumber(valleysOf),
+            )
+          : (parameter?.meaning ?? ""),
+      bounds: kept ? "" : row.bounds,
+    };
+  });
+
+  if (mode.degeneracy !== null && mode.degeneracy !== undefined) {
+    rows.push({
+      name: "degeneracy",
+      symbol: text.degeneracySymbol,
+      meaning: text.degeneracyMeaning,
+      value: `${formatNumber(selection.band1Degeneracy)}, ${formatNumber(selection.band2Degeneracy)}`,
+      bounds: "",
+      atBound: false,
+      status: { kind: "fixed" },
+    });
+  }
+  const needed = new Map<string, { meaning: string; quantities: Quantity[] }>();
+  for (const other of model.fit_modes) {
+    // A mode that cannot run finds nothing, so it is no reason to load more data.
+    if (
+      other.disabled ||
+      !mode.quantities.every((quantity) => other.quantities.includes(quantity))
+    ) {
+      continue;
+    }
+    const more = other.quantities.filter(
+      (quantity) => !mode.quantities.includes(quantity),
+    );
+    const found =
+      scattering === null
+        ? other.parameters.filter(
+            (parameter) =>
+              parameter.scattering.length === 0 ||
+              other.scattering.every((id) => parameter.scattering.includes(id)),
+          )
+        : visibleParameters(other, scattering);
+    for (const parameter of found) {
+      const known = needed.get(parameter.name);
+
+      if (
+        more.length > 0 &&
+        !inUse.some(({ name }) => name === parameter.name) &&
+        (known === undefined || more.length < known.quantities.length)
+      ) {
+        needed.set(parameter.name, {
+          meaning: parameter.meaning,
+          quantities: more,
+        });
+      }
+    }
+  }
+  for (const [name, { meaning, quantities }] of needed) {
+    rows.push({
+      name,
+      symbol: parameterSymbol(name),
+      meaning,
+      value: "",
+      bounds: "",
+      atBound: false,
+      status: { kind: "needs", quantities },
+    });
+  }
+
+  return rows;
+}
+
+export interface ResultIssue {
+  id: string;
+  text: string;
+  severity: IssueSeverity;
+  quantities: readonly Quantity[];
+  place: "curves" | "fit";
+}
+
+function issueText(id: string, description?: IssueDescription): string {
+  const known: Record<string, string> = text.knownIssueTexts;
+
+  return (
+    known[description?.message_key ?? `known_issue.${id}`] ??
+    text.knownIssueOther
+  );
+}
+
+function quantitiesOf(description: IssueDescription | undefined): Quantity[] {
+  if (!description?.curve_kinds.includes("measured")) {
+    return [];
+  }
+  const { columns } = description;
+
+  return QUANTITIES.filter(
+    (quantity) =>
+      columns.length === 0 || columns.includes(quantityCurve(quantity)),
+  );
+}
+
+/** Curves from a fit carry that fit's errors too, so this takes the flags of both, each once. */
+export function resultIssues(
+  mode: FitModeDescription | undefined,
+  flags: {
+    fit: readonly string[];
+    measured: readonly string[];
+    derived: readonly string[];
+  },
+): ResultIssue[] {
+  const ids = [...new Set([...flags.fit, ...flags.measured, ...flags.derived])];
+
+  return ids.map((id) => {
+    const description = mode?.known_issues.find((issue) => issue.id === id);
+    const onMeasured = flags.fit.includes(id) || flags.measured.includes(id);
+    const quantities = onMeasured ? quantitiesOf(description) : [];
+
+    return {
+      id,
+      text: issueText(id, description),
+      severity: description?.severity ?? "unreliable",
+      quantities,
+      place:
+        quantities.length === 0 && flags.fit.includes(id) ? "fit" : "curves",
+    };
+  });
+}
+
+export function quantityMark(
+  issues: readonly ResultIssue[],
+  quantity: Quantity,
+): IssueSeverity | null {
+  const on = issues.filter(({ quantities }) => quantities.includes(quantity));
+
+  if (on.length === 0) {
+    return null;
+  }
+
+  return on.some(({ severity }) => severity === "caution") &&
+    on.every(({ severity }) => severity === "caution")
+    ? "caution"
+    : "unreliable";
+}

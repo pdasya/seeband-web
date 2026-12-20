@@ -1,8 +1,28 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 
-import { useModels } from "@api/use-models";
-import { useSessionStore } from "@session/store";
+import { fitModeOf, heldOf, modelLabel } from "@entities/fit-model";
+import { limitedRanges } from "@entities/measurement";
+import {
+  countsIterations,
+  fitEndNote,
+  fitIterations,
+  isWarning,
+  IterationLog,
+  type LiveCurves,
+  parameterRows,
+  ParameterStatusBadge,
+  quantityMark,
+  type ResultIssue,
+  resultIssues,
+  rmseGaps,
+  rmseIssueText,
+  rmseSymbol,
+  rmseText,
+  traceOf,
+  useModels,
+  useSessionStore,
+} from "@entities/session";
 import { QUANTITIES, type Quantity } from "@shared/api";
 import { formatNumber } from "@shared/lib/numbers";
 import { Subscripted } from "@shared/lib/subscripts";
@@ -19,28 +39,9 @@ import {
 } from "@shared/ui/table";
 import { STRINGS } from "@strings";
 
-import { rmseIssueText } from "./calc-issues";
 import { ClearResults } from "./clear-results";
 import { ExportButtons } from "./export-buttons";
-import { countsIterations } from "./fit-request";
-import { limitedRanges } from "./interpolated-ranges";
-import { IterationLog } from "./iteration-log";
-import { traceOf } from "./iteration-trace";
-import { rmseGaps } from "./live-curves";
-import { isWarning, ParameterStatusBadge } from "./parameter-status-badge";
-import {
-  fitEndNote,
-  fitIterations,
-  parameterRows,
-  quantityMark,
-  type ResultIssue,
-  resultIssues,
-  rmseSymbol,
-  rmseText,
-} from "./result-summary";
-import { fitModeOf, heldOf, modelLabel } from "./selection";
 import { useExport } from "./use-export";
-import type { LiveCurves } from "./use-live-curves";
 
 const { fit, data: dataText } = STRINGS;
 

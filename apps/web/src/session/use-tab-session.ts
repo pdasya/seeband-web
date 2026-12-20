@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 
-import { useModels } from "@api/use-models";
-import { fitRequest } from "@model/fit-request";
-import { APP_VERSION } from "@shared/lib/version";
-
 import {
+  fitRequest,
+  holdsFiles,
   readSessionFile,
+  type Restored,
   restoredSession,
   uncheckedSessionFile,
-} from "./session-file";
-import { holdsFiles, type Restored, useSessionStore } from "./store";
+  useModels,
+  useSessionStore,
+} from "@entities/session";
+import { APP_VERSION } from "@shared/lib/version";
 
 /**
  * In the tab's own storage, so it survives a reload and the site's pages; gone when the tab closes,

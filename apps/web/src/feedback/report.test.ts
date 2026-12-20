@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { createSessionStore } from "@session/store";
+import { createSessionStore } from "@entities/session";
 
 import { appState } from "./app-state";
 import {

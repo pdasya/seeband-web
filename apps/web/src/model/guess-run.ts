@@ -1,9 +1,11 @@
+import { isLegacyDpb, visibleParameters } from "@entities/fit-model";
 import {
+  fitRequest,
   type GuessOutcome,
   type HallSignConflict,
   type SessionState,
   useSessionStore,
-} from "@session/store";
+} from "@entities/session";
 import {
   apiClient,
   ApiError,
@@ -12,10 +14,6 @@ import {
   type ModelDescription,
   NETWORK_ERROR,
 } from "@shared/api";
-
-import { fitRequest } from "./fit-request";
-import { isLegacyDpb } from "./is-legacy-dpb";
-import { visibleParameters } from "./parameters";
 
 let controller: AbortController | null = null;
 

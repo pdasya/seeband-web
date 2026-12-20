@@ -1,21 +1,19 @@
 import { useEffect } from "react";
 
-import { useModels } from "@api/use-models";
-import { useSessionStore } from "@session/store";
+import {
+  failureMessage,
+  type InterpolatedQuantities,
+  type InterpolationFailureReason,
+  loadedAs,
+  requestMapping,
+} from "@entities/measurement";
+import { useModels, useSessionStore } from "@entities/session";
 import {
   apiClient,
   type ParseRequest,
   QUANTITIES,
   type Quantity,
 } from "@shared/api";
-
-import { failureMessage } from "./messages";
-import {
-  type InterpolatedQuantities,
-  type InterpolationFailureReason,
-  loadedAs,
-} from "./types";
-import { requestMapping } from "./units";
 
 // A field being typed in, or a slider, should not send a request for each step, as the API has a
 // limit on the rate of these.

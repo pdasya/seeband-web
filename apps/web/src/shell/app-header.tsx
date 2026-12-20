@@ -2,9 +2,9 @@ import { linkClass } from "@seeband/ui/header-model";
 import { SiteHeader } from "@seeband/ui/site-header";
 import { NavLink, useLocation } from "react-router";
 
+import { useSessionStore } from "@entities/session";
 import { appState } from "@feedback/app-state";
 import { FeedbackPanel } from "@feedback/feedback-panel";
-import { useSessionStore } from "@session/store";
 import { STRINGS } from "@strings";
 
 // Overview, Conventions and the guide belong to the public site, so they leave the app's router.

@@ -1,8 +1,33 @@
 import { InfoIcon, LockIcon, LockOpenIcon } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 
-import { useModels } from "@api/use-models";
-import { isFitActive, useSessionStore } from "@session/store";
+import {
+  bandType,
+  coreToDisplay,
+  defaultHeld,
+  displayToCore,
+  entryRange,
+  fitModeOf,
+  heldForFit,
+  heldOf,
+  isShownValue,
+  parameterHint,
+  parameterSymbol,
+  parameterValues,
+  shownValue,
+  sliderStep,
+  steppedDisplayValue,
+  tidy,
+  typedDisplayValue,
+  visibleParameters,
+  withCustomRange,
+} from "@entities/fit-model";
+import {
+  fitAssumptions,
+  isFitActive,
+  useModels,
+  useSessionStore,
+} from "@entities/session";
 import type { ParameterDescription } from "@shared/api";
 import { formatNumber } from "@shared/lib/numbers";
 import { plainSubscripts, Subscripted } from "@shared/lib/subscripts";
@@ -16,26 +41,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@shared/ui/tooltip";
 import { STRINGS } from "@strings";
 
 import { BoundsEditor } from "./bounds-editor";
-import { heldForFit } from "./explicit-dpb";
-import { fitAssumptions } from "./fit-assumptions";
-import { parameterHint } from "./parameter-hints";
-import {
-  bandType,
-  coreToDisplay,
-  displayToCore,
-  entryRange,
-  isShownValue,
-  parameterSymbol,
-  parameterValues,
-  shownValue,
-  sliderStep,
-  steppedDisplayValue,
-  tidy,
-  typedDisplayValue,
-  visibleParameters,
-  withCustomRange,
-} from "./parameters";
-import { defaultHeld, fitModeOf, heldOf } from "./selection";
 import { useFitMotion, useGlidingValues } from "./use-glide";
 
 const { parameters: text } = STRINGS;

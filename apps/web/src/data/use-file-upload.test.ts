@@ -1,10 +1,10 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { useSessionStore } from "@session/store";
+import type { SessionData } from "@entities/measurement";
+import { useSessionStore } from "@entities/session";
 import { apiClient, type ParseResponse } from "@shared/api";
 
-import type { SessionData } from "./types";
 import { useFileUpload } from "./use-file-upload";
 
 const state = () => useSessionStore.getState();

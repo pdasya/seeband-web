@@ -1,7 +1,7 @@
 import { EraserIcon } from "lucide-react";
 import { useState } from "react";
 
-import { isFitActive, useSessionStore } from "@session/store";
+import { isFitActive, useSessionStore } from "@entities/session";
 import {
   AlertDialog,
   AlertDialogAction,

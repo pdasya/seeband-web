@@ -1,7 +1,13 @@
 import { SettingsIcon } from "lucide-react";
 import { useRef, useState } from "react";
 
-import { isFitActive, useSessionStore } from "@session/store";
+import {
+  BoundsRow,
+  editableParameters,
+  explorationBounds,
+  parameterValues,
+} from "@entities/fit-model";
+import { isFitActive, useSessionStore } from "@entities/session";
 import type { FitModeDescription } from "@shared/api";
 import { Subscripted } from "@shared/lib/subscripts";
 import { Button } from "@shared/ui/button";
@@ -16,13 +22,6 @@ import {
 } from "@shared/ui/dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@shared/ui/tooltip";
 import { STRINGS } from "@strings";
-
-import { BoundsRow } from "./bounds-row";
-import {
-  editableParameters,
-  explorationBounds,
-  parameterValues,
-} from "./parameters";
 
 const { parameters: text } = STRINGS;
 

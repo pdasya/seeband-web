@@ -1,4 +1,14 @@
-import { useSessionStore } from "@session/store";
+import {
+  columnOf,
+  failureMessage,
+  firstRowOf,
+  loadedAs,
+  requestMapping,
+  type SessionData,
+  type Unit,
+  unitDoubts,
+} from "@entities/measurement";
+import { useSessionStore } from "@entities/session";
 import {
   apiClient,
   type ColumnRole,
@@ -8,10 +18,6 @@ import {
   type Quantity,
 } from "@shared/api";
 import { readFileText } from "@shared/lib/read-file";
-
-import { failureMessage } from "./messages";
-import { firstRowOf, loadedAs, type SessionData } from "./types";
-import { columnOf, requestMapping, type Unit, unitDoubts } from "./units";
 
 // Stops the request itself, so that a cancelled or replaced read uses nothing more on the server.
 let current: AbortController | null = null;

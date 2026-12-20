@@ -1,9 +1,30 @@
 import { AlertCircleIcon, LoaderCircleIcon } from "lucide-react";
 import { useId, useMemo, useRef, useState } from "react";
 
-import { useModels } from "@api/use-models";
-import { sampleName } from "@data/sample-name";
-import { type ChartTab, useSessionStore } from "@session/store";
+import {
+  carrierValidationMessage,
+  compositionBands,
+  fitModeOf,
+  isComposition,
+} from "@entities/fit-model";
+import { sampleName } from "@entities/measurement";
+import {
+  bandGapForTab,
+  CHART_TABS,
+  type ChartTab,
+  chartTabView,
+  compositionEdgesForTab,
+  derivedKind,
+  drawsMeasuredCurves,
+  ENERGY_IN_K,
+  isQuantityTab,
+  type LiveCalc,
+  type LiveCurves,
+  PAIRED_POINT_TABS,
+  SWEEP_TABS,
+  useModels,
+  useSessionStore,
+} from "@entities/session";
 import { type ApiError, NETWORK_ERROR } from "@shared/api";
 import { retriesByItself } from "@shared/lib/latest-only";
 import { formatNumber, parseNumber } from "@shared/lib/numbers";
@@ -24,23 +45,6 @@ import {
   TransportChart,
 } from "@shared/ui/transport-chart";
 import { STRINGS } from "@strings";
-
-import {
-  bandGapForTab,
-  CHART_TABS,
-  chartTabView,
-  compositionEdgesForTab,
-  derivedKind,
-  drawsMeasuredCurves,
-  ENERGY_IN_K,
-  isQuantityTab,
-  PAIRED_POINT_TABS,
-  SWEEP_TABS,
-} from "./chart-tabs";
-import { compositionBands, isComposition } from "./composition";
-import { carrierValidationMessage } from "./explicit-dpb";
-import { fitModeOf } from "./selection";
-import type { LiveCalc, LiveCurves } from "./use-live-curves";
 
 const { chart: text } = STRINGS;
 

@@ -6,8 +6,18 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { isLegacyDpb } from "@model/is-legacy-dpb";
-import { useSessionStore } from "@session/store";
+import { isLegacyDpb } from "@entities/fit-model";
+import {
+  hasOpenUnitDoubt,
+  loadedAs,
+  type Role,
+  type SessionData,
+  slotCheck,
+  unitDoubtMessage,
+  unitIsDefault,
+  unitOf,
+} from "@entities/measurement";
+import { useSessionStore } from "@entities/session";
 import type { LoadedQuantity, Quantity } from "@shared/api";
 import { withDecimalComma } from "@shared/lib/numbers";
 import { plainSubscripts, Subscripted } from "@shared/lib/subscripts";
@@ -17,13 +27,9 @@ import { Button } from "@shared/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@shared/ui/toggle-group";
 import { STRINGS } from "@strings";
 
-import type { Role } from "./column-choice";
 import { DropArea, useFileDrop } from "./drop-area";
-import { slotCheck } from "./first-row-check";
 import { SlotColumns } from "./slot-columns";
-import { hasOpenUnitDoubt, loadedAs, type SessionData } from "./types";
 import { UnitSelect } from "./unit-select";
-import { unitDoubtMessage, unitIsDefault, unitOf } from "./units";
 import { type UploadState, useFileUpload } from "./use-file-upload";
 
 const TEMPERATURE_FORMAT = new Intl.NumberFormat("en", {

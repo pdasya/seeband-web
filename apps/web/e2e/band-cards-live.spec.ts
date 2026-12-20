@@ -17,7 +17,7 @@ interface Store {
 
 const store = async (page: Page) =>
   page.evaluate(async () => {
-    const path = "/src/session/store.ts";
+    const path = "/src/entities/session/model/store.ts";
     const { useSessionStore } = (await import(/* @vite-ignore */ path)) as {
       useSessionStore: Store;
     };
@@ -29,7 +29,7 @@ const store = async (page: Page) =>
 
 const setValues = (page: Page, values: Record<string, number>) =>
   page.evaluate(async (entries) => {
-    const path = "/src/session/store.ts";
+    const path = "/src/entities/session/model/store.ts";
     const { useSessionStore } = (await import(/* @vite-ignore */ path)) as {
       useSessionStore: Store;
     };

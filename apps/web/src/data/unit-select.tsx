@@ -1,5 +1,6 @@
 import type { Ref } from "react";
 
+import { type Role, type Unit, UNITS_OF } from "@entities/measurement";
 import { plainSubscripts } from "@shared/lib/subscripts";
 import { cn } from "@shared/lib/utils";
 import {
@@ -12,9 +13,6 @@ import {
   SelectValue,
 } from "@shared/ui/select";
 import { STRINGS } from "@strings";
-
-import type { Role } from "./column-choice";
-import { type Unit, UNITS_OF } from "./units";
 
 const { data: text } = STRINGS;
 

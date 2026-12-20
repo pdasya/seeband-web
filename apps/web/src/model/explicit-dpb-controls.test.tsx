@@ -2,7 +2,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
-import { useSessionStore } from "@session/store";
+import { useSessionStore } from "@entities/session";
 
 import { ExplicitDpbControls } from "./explicit-dpb-controls";
 

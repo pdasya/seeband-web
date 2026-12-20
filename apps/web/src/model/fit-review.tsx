@@ -1,6 +1,13 @@
 import { useState } from "react";
 
-import { useSessionStore } from "@session/store";
+import {
+  BoundsRow,
+  coreToDisplay,
+  DegeneracyFields,
+  parameterSymbol,
+  shownValue,
+} from "@entities/fit-model";
+import { type FitAssumptions, useSessionStore } from "@entities/session";
 import type { FitModeDescription } from "@shared/api";
 import { formatNumber } from "@shared/lib/numbers";
 import { plainSubscripts, Subscripted } from "@shared/lib/subscripts";
@@ -14,11 +21,6 @@ import {
   DialogTitle,
 } from "@shared/ui/dialog";
 import { STRINGS } from "@strings";
-
-import { BoundsRow } from "./bounds-row";
-import { DegeneracyFields } from "./degeneracy-fields";
-import type { FitAssumptions } from "./fit-assumptions";
-import { coreToDisplay, parameterSymbol, shownValue } from "./parameters";
 
 const { fit: fitText, parameters: parameterText } = STRINGS;
 const text = fitText.review;

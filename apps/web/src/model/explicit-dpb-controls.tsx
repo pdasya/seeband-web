@@ -1,4 +1,4 @@
-import { useSessionStore } from "@session/store";
+import { useSessionStore } from "@entities/session";
 import { STRINGS } from "@strings";
 
 const text = STRINGS.explicitDpb;

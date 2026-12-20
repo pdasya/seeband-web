@@ -3,8 +3,12 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { checksum, sessionFile } from "@session/session-file";
-import { createSessionStore, useSessionStore } from "@session/store";
+import {
+  checksum,
+  createSessionStore,
+  sessionFile,
+  useSessionStore,
+} from "@entities/session";
 import {
   apiClient,
   createQueryClient,
