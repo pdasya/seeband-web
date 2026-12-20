@@ -1,106 +1,81 @@
-// Replays what the fit screen sends while a slider moves, against an API, and prints how long the
-// answers took (FS12, #56). Each step sends, at the same time as the screen does with its default
-// charts, `/api/calc` for the measured curves and `/api/band-diagram`, for DPB S and DPB S + ρ + R_H
-// on the desktop SeeBand's Fe2VAl0.9Si0.1 example, with E_F a step along. The bodies are built as
-// the screen builds them: core default values from `/api/models`, the points in the default fit
-// range, and no point of 0, as the RMSE is a percent of each value. A step's time is its slower answer. It is the network and server
-// baseline only: Node's fetch is not a browser, and measure-latency.mjs times the screen itself.
+// Replays the requests the fit screen sends while the E_F slider moves, and times the answers.
+// It measures network and server only; measure-latency.mjs times the screen itself (FS12, #56).
 //   node apps/web/scripts/replay-calc.mjs --base https://seeband.example --label home
-// Options:
-//   --base        the API's address (default http://localhost:8000)
-//   --steps       timed steps per mode (default 300)
-//   --warmup      steps first, not timed (default 5)
-//   --pause-ms    between steps (default 250, the screen's debounce, which also keeps two
-//                 requests per step under the API's 600 per minute)
-//   --timeout-ms  for one request (default 60000, the screen's own limit)
-//   --label       a name for the network, printed with the results
-// It prints one JSON line per mode. Only answers with status 2xx enter the percentiles; a run
-// with any failure is marked invalid, with the failures counted by status. The first request of
-// a new connection is reported apart, as `cold_ms`, and a probe of `/api/health` gives the
-// network's round trip.
+// Prints one JSON line per mode. A run with any non-2xx answer is marked invalid.
 import { readFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
-import { fileURLToPath } from "node:url";
+
+import { wholeNumberOption, withoutTrailingSlash } from "./lib/cli.mjs";
+import { EXAMPLE, exampleFile } from "./lib/fitScreen.mjs";
+import { ascending, percentile, percentileInterval } from "./lib/stats.mjs";
 
 const { values: options } = parseArgs({
   options: {
     base: { type: "string", default: "http://localhost:8000" },
     steps: { type: "string", default: "300" },
     warmup: { type: "string", default: "5" },
+    // The screen's debounce; it also keeps two requests per step under the API's 600 per minute.
     "pause-ms": { type: "string", default: "250" },
+    // The screen's own request limit.
     "timeout-ms": { type: "string", default: "60000" },
     label: { type: "string", default: "" },
   },
 });
+const BASE_URL = withoutTrailingSlash(options.base);
+const STEPS = wholeNumberOption(options, "steps", 1);
+const WARMUP_STEPS = wholeNumberOption(options, "warmup", 0);
+const PAUSE_MS = wholeNumberOption(options, "pause-ms", 0);
+const TIMEOUT_MS = wholeNumberOption(options, "timeout-ms", 1);
 
-function count(name, min) {
-  const value = Number(options[name]);
-  if (!Number.isInteger(value) || value < min) {
-    throw new Error(
-      `--${name} must be a whole number from ${min}, not ${options[name]}`,
-    );
-  }
-  return value;
-}
-const BASE = options.base.replace(/\/$/, "");
-const STEPS = count("steps", 1);
-const WARMUP = count("warmup", 0);
-const PAUSE_MS = count("pause-ms", 0);
-const TIMEOUT_MS = count("timeout-ms", 1);
-
-const EXAMPLE = fileURLToPath(
-  new URL(
-    "../../../packages/seeband_core/tests/fixtures/examples/01_Fe2VAl09Si01_",
-    import.meta.url,
-  ),
-);
-const FILES = { seebeck: "see", resistivity: "rho", hall: "hall" };
-// The screen's default fit range, and its default model and scattering.
-const MIN_K = 50;
-const MAX_K = 800;
+// The screen's defaults.
 const MODEL = "dpb";
 const SCATTERING = "acPh";
-const MODES = ["dpb_s", "dpb_s_rho_rh"];
+const FIT_MODES = ["dpb_s", "dpb_s_rho_rh"];
+const MIN_TEMPERATURE_K = 50;
+const MAX_TEMPERATURE_K = 800;
+const BAND_DEGENERACY = 1;
 
-/** The points the screen sends: in the fit range, and not 0, as the API asks. */
+const FILE_SUFFIX = { seebeck: "see", resistivity: "rho", hall: "hall" };
+const FERMI_ENERGY = "fermi_energy";
+// E_F goes up and back by one arrow-key step (1 K) at a time.
+const STEPS_EACH_WAY = 10;
+const HEALTH_PROBES = 20;
+const MEDIAN = 50;
+const P95 = 95;
+
+const HEALTH_PATH = "/api/health";
+const MODELS_PATH = "/api/models";
+const CALC_PATH = "/api/calc";
+const BAND_DIAGRAM_PATH = "/api/band-diagram";
+
+/** The points the screen sends: in the fit range, and not 0, as the RMSE is a percent of each. */
 function measurement(quantity) {
-  const rows = readFileSync(`${EXAMPLE}${FILES[quantity]}.txt`, "utf8")
+  const rows = readFileSync(
+    exampleFile(EXAMPLE.fe2val, FILE_SUFFIX[quantity]),
+    "utf8",
+  )
     .trim()
     .split("\n")
     .map((line) => line.trim().split(/\s+/).map(Number))
     .filter(
-      ([t, value]) =>
-        Number.isFinite(t) &&
+      ([temperatureK, value]) =>
+        Number.isFinite(temperatureK) &&
         Number.isFinite(value) &&
-        t >= MIN_K &&
-        t <= MAX_K &&
+        temperatureK >= MIN_TEMPERATURE_K &&
+        temperatureK <= MAX_TEMPERATURE_K &&
         value !== 0,
     );
   return {
-    temperature_k: rows.map(([t]) => t),
+    temperature_k: rows.map(([temperatureK]) => temperatureK),
     values: rows.map(([, value]) => value),
   };
 }
 
-const percentile = (sorted, p) =>
-  sorted[Math.min(sorted.length - 1, Math.ceil((p / 100) * sorted.length) - 1)];
-
-/** The p-th percentile's 95 % confidence interval, from order statistics. */
-function interval(sorted, p) {
-  const n = sorted.length;
-  const q = p / 100;
-  const half = 1.96 * Math.sqrt(n * q * (1 - q));
-  const low = Math.max(0, Math.floor(n * q - half) - 1);
-  const high = Math.min(n - 1, Math.ceil(n * q + half) - 1);
-  return [Math.round(sorted[low]), Math.round(sorted[high])];
-}
-
-/** One request: its time to the whole answer, its status, and the answer's size on the wire. */
 async function timed(path, body) {
   const started = performance.now();
   try {
-    const response = await fetch(`${BASE}${path}`, {
+    const response = await fetch(`${BASE_URL}${path}`, {
       method: body === undefined ? "GET" : "POST",
       headers: body === undefined ? {} : { "Content-Type": "application/json" },
       body,
@@ -120,111 +95,119 @@ async function timed(path, body) {
   }
 }
 
-// The first request opens the connection; it is the cold case, kept apart.
-const cold = await timed("/api/health");
-const probe = [];
-for (let step = 0; step < 20; step += 1) {
-  probe.push((await timed("/api/health")).ms);
-}
-const modelsAnswer = await fetch(`${BASE}/api/models`, {
-  signal: AbortSignal.timeout(TIMEOUT_MS),
-});
-if (!modelsAnswer.ok) {
-  throw new Error(`GET /api/models answered ${modelsAnswer.status}`);
-}
-const models = await modelsAnswer.json();
+const isSuccess = (status) => status >= 200 && status < 300;
 
-for (const fitMode of MODES) {
+function fermiOffsetK(step) {
+  const position = step % STEPS_EACH_WAY;
+  const goingUp = step % (2 * STEPS_EACH_WAY) < STEPS_EACH_WAY;
+  return goingUp ? position : STEPS_EACH_WAY - position;
+}
+
+async function loadModels() {
+  const response = await fetch(`${BASE_URL}${MODELS_PATH}`, {
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (!response.ok) {
+    throw new Error(`GET ${MODELS_PATH} answered ${response.status}`);
+  }
+  return response.json();
+}
+
+function fitModeOf(models, fitMode) {
   const mode = models.models
     .find(({ id }) => id === MODEL)
     ?.fit_modes.find(({ id }) => id === fitMode);
   if (mode === undefined) {
     throw new Error(`The API has no fit mode ${MODEL}/${fitMode}`);
   }
-  const parameters = Object.fromEntries(
+  return mode;
+}
+
+async function replay(mode) {
+  const defaults = Object.fromEntries(
     mode.parameters.map(({ name, core_range }) => [name, core_range.default]),
   );
   const fermi = mode.parameters.find(
-    ({ name }) => name === "fermi_energy",
+    ({ name }) => name === FERMI_ENERGY,
   ).core_range;
   const measurements = Object.fromEntries(
     mode.quantities.map((quantity) => [quantity, measurement(quantity)]),
   );
-  const steps = [];
+  const stepMs = [];
   const failures = {};
-  let calcBytes = 0;
-  let encoding = "identity";
-  for (let step = 0; step < WARMUP + STEPS; step += 1) {
-    // Up and back by 1 K, as arrow keys move E_F, within its bounds.
-    const offset = step % 20 < 10 ? step % 10 : 10 - (step % 10);
-    const values = {
-      ...parameters,
-      fermi_energy: Math.min(
-        fermi.maximum,
-        Math.max(fermi.minimum, fermi.default + offset),
-      ),
-    };
+  let calcAnswer = { bytes: 0, encoding: "identity" };
+  for (let step = 0; step < WARMUP_STEPS + STEPS; step += 1) {
+    const fermiEnergyK = Math.min(
+      fermi.maximum,
+      Math.max(fermi.minimum, fermi.default + fermiOffsetK(step)),
+    );
     const shared = {
       model: MODEL,
-      fit_mode: fitMode,
-      parameters: values,
-      band_1_degeneracy: 1,
-      band_2_degeneracy: 1,
+      fit_mode: mode.id,
+      parameters: { ...defaults, [FERMI_ENERGY]: fermiEnergyK },
+      band_1_degeneracy: BAND_DEGENERACY,
+      band_2_degeneracy: BAND_DEGENERACY,
+    };
+    const calcBody = {
+      ...shared,
+      scattering: SCATTERING,
+      min_temperature_k: MIN_TEMPERATURE_K,
+      max_temperature_k: MAX_TEMPERATURE_K,
+      extrapolated: false,
+      measurements,
     };
     const [calc, diagram] = await Promise.all([
-      timed(
-        "/api/calc",
-        JSON.stringify({
-          ...shared,
-          scattering: SCATTERING,
-          min_temperature_k: MIN_K,
-          max_temperature_k: MAX_K,
-          extrapolated: false,
-          measurements,
-        }),
-      ),
-      timed("/api/band-diagram", JSON.stringify(shared)),
+      timed(CALC_PATH, JSON.stringify(calcBody)),
+      timed(BAND_DIAGRAM_PATH, JSON.stringify(shared)),
     ]);
-    if (step >= WARMUP) {
-      const answers = [calc, diagram];
-      const bad = answers.filter(
-        ({ status }) => !(status >= 200 && status < 300),
-      );
-      for (const { status } of bad) {
+    if (step >= WARMUP_STEPS) {
+      const failed = [calc, diagram].filter(({ status }) => !isSuccess(status));
+      for (const { status } of failed) {
         failures[status] = (failures[status] ?? 0) + 1;
       }
-      if (bad.length === 0) {
-        steps.push(Math.max(calc.ms, diagram.ms));
-        calcBytes = calc.bytes;
-        encoding = calc.encoding;
+      if (failed.length === 0) {
+        stepMs.push(Math.max(calc.ms, diagram.ms));
+        calcAnswer = calc;
       }
     }
     await sleep(PAUSE_MS);
   }
-  const sorted = steps.toSorted((a, b) => a - b);
-  const failed = Object.values(failures).reduce((sum, n) => sum + n, 0);
+  return { stepMs: ascending(stepMs), failures, calcAnswer };
+}
+
+const roundedOrNull = (sorted, value) =>
+  sorted.length ? Math.round(value) : null;
+
+// The first request opens the connection, so it is reported apart.
+const cold = await timed(HEALTH_PATH);
+const healthMs = [];
+for (let probe = 0; probe < HEALTH_PROBES; probe += 1) {
+  healthMs.push((await timed(HEALTH_PATH)).ms);
+}
+const models = await loadModels();
+
+for (const fitMode of FIT_MODES) {
+  const { stepMs, failures, calcAnswer } = await replay(
+    fitModeOf(models, fitMode),
+  );
+  const failureCount = Object.values(failures).reduce((sum, n) => sum + n, 0);
   console.log(
     JSON.stringify({
       label: options.label,
-      base: BASE,
+      base: BASE_URL,
       mode: `${MODEL}/${fitMode}/${SCATTERING}`,
       steps: STEPS,
-      answered_steps: sorted.length,
+      answered_steps: stepMs.length,
       failures,
-      valid: failed === 0,
-      step_p50_ms: sorted.length ? Math.round(percentile(sorted, 50)) : null,
-      step_p95_ms: sorted.length ? Math.round(percentile(sorted, 95)) : null,
-      step_p95_ci_ms: sorted.length ? interval(sorted, 95) : null,
-      step_max_ms: sorted.length ? Math.round(sorted.at(-1)) : null,
-      calc_answer_bytes: calcBytes,
-      calc_answer_encoding: encoding,
+      valid: failureCount === 0,
+      step_p50_ms: roundedOrNull(stepMs, percentile(stepMs, MEDIAN)),
+      step_p95_ms: roundedOrNull(stepMs, percentile(stepMs, P95)),
+      step_p95_ci_ms: stepMs.length ? percentileInterval(stepMs, P95) : null,
+      step_max_ms: roundedOrNull(stepMs, stepMs.at(-1)),
+      calc_answer_bytes: calcAnswer.bytes,
+      calc_answer_encoding: calcAnswer.encoding,
       cold_ms: Math.round(cold.ms),
-      health_rtt_p50_ms: Math.round(
-        percentile(
-          probe.toSorted((a, b) => a - b),
-          50,
-        ),
-      ),
+      health_rtt_p50_ms: Math.round(percentile(ascending(healthMs), MEDIAN)),
       node: process.version,
     }),
   );
