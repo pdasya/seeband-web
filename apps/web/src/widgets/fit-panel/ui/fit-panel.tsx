@@ -1,8 +1,8 @@
 import { ActivityIcon } from "lucide-react";
 import { useId } from "react";
 
+import { SESSION_STRINGS } from "@entities/session";
 import type { useFitControl, useGuess } from "@features/fit";
-import { STRINGS } from "@strings";
 
 import { FitActions, FitMessages, FitStatusBadge } from "./fit-controls";
 
@@ -27,7 +27,7 @@ export function FitPanel({
           the buttons to a line of their own. Digits keep one width as the iteration counts up. */}
       <div className="flex min-w-0 flex-1 basis-0 items-center gap-x-2.5 overflow-hidden whitespace-nowrap tabular-nums">
         <h1 id={titleId} className="m-0 text-[13px] font-semibold">
-          {STRINGS.fit.panelTitle}
+          {SESSION_STRINGS.fit.panelTitle}
         </h1>
         <FitStatusBadge control={control} guess={guess} />
       </div>

@@ -3,11 +3,13 @@ import type { Ref } from "react";
 
 import {
   chosenQuantity,
+  MEASUREMENT_STRINGS,
   type Role,
   type Unit,
   UNITS_OF,
 } from "@entities/measurement";
 import { LOADED_QUANTITIES, type LoadedQuantity } from "@shared/api";
+import { SHARED_STRINGS } from "@shared/config";
 import { Subscripted } from "@shared/lib/subscripts";
 import { Alert, AlertDescription } from "@shared/ui/alert";
 import { Button } from "@shared/ui/button";
@@ -18,17 +20,18 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@shared/ui/select";
-import { STRINGS } from "@strings";
 
 import type { ColumnChoice } from "../model/use-file-upload";
 import { UnitSelect } from "./unit-select";
 
-const { data: text } = STRINGS;
+const { data: text } = MEASUREMENT_STRINGS;
 const IGNORE = "ignore";
 const ROLES: readonly Role[] = ["temperature", ...LOADED_QUANTITIES];
 
 function roleSymbol(role: Role): string {
-  return role === "temperature" ? "T" : text.quantities[role].symbol;
+  return role === "temperature"
+    ? "T"
+    : SHARED_STRINGS.data.quantities[role].symbol;
 }
 
 export function SlotColumns({
@@ -47,7 +50,8 @@ export function SlotColumns({
   onRetry: () => void;
 }) {
   const target = chosenQuantity(choice.roles);
-  const named = choice.named === null ? null : text.quantities[choice.named];
+  const named =
+    choice.named === null ? null : SHARED_STRINGS.data.quantities[choice.named];
   // The column a user decides on first: the second, or the first with nothing chosen.
   const focusColumn = choice.roles.findIndex(
     (role, column) => column > 0 && (role === null || column === 1),
@@ -157,7 +161,7 @@ export function SlotColumns({
       )}
       {target === null && (
         <p className="m-0 text-xs text-muted-foreground">
-          {text.chooseColumns(text.quantities[expected].symbol)}
+          {text.chooseColumns(SHARED_STRINGS.data.quantities[expected].symbol)}
         </p>
       )}
     </div>

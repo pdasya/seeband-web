@@ -1,3 +1,4 @@
+export { FIT_MODEL_STRINGS } from "../config/strings";
 export { bandColor, bandOfCurve, FERMI_COLOR } from "../lib/band-colors";
 export {
   bandInputs,

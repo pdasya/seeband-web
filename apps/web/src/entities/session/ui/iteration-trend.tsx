@@ -1,9 +1,8 @@
-import { STRINGS } from "@strings";
-
+import { SESSION_STRINGS } from "../config/strings";
 import { lastDrop, shortNumber, trendLines } from "../lib/iteration-trace";
 import type { IterationPoint } from "../model/store";
 
-const { trend: text } = STRINGS.fit;
+const { trend: text } = SESSION_STRINGS.fit;
 const WIDTH = 44;
 const HEIGHT = 28;
 

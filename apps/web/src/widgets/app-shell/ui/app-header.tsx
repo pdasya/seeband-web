@@ -4,20 +4,22 @@ import { NavLink, useLocation } from "react-router";
 
 import { useSessionStore } from "@entities/session";
 import { appState, FeedbackPanel } from "@features/send-feedback";
-import { STRINGS } from "@strings";
+import { SHARED_STRINGS } from "@shared/config";
+
+import { APP_SHELL_STRINGS } from "../config/strings";
 
 // Overview, Conventions and the guide belong to the public site, so they leave the app's router.
 const SITE_LINKS = new Set(["overview", "conventions", "guide"]);
 
 export function AppHeader() {
-  const { navigation } = STRINGS;
+  const { navigation } = APP_SHELL_STRINGS;
   const page = useLocation().pathname;
 
   return (
     <SiteHeader
-      name={STRINGS.appName}
-      homeLabel={STRINGS.appHomeLabel}
-      stage={STRINGS.appStage}
+      name={SHARED_STRINGS.appName}
+      homeLabel={APP_SHELL_STRINGS.appHomeLabel}
+      stage={APP_SHELL_STRINGS.appStage}
       navigationLabel={navigation.label}
       actions={
         <FeedbackPanel

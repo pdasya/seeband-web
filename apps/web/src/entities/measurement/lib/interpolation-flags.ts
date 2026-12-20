@@ -1,10 +1,11 @@
 import { type Quantity } from "@shared/api";
+import { SHARED_STRINGS } from "@shared/config";
 import { formatNumber } from "@shared/lib/numbers";
-import { STRINGS } from "@strings";
 
+import { MEASUREMENT_STRINGS } from "../config/strings";
 import type { InterpolationState } from "../model/types";
 
-const { data: text } = STRINGS;
+const { data: text } = MEASUREMENT_STRINGS;
 
 export function flagsOf(
   quantity: Quantity,
@@ -13,7 +14,7 @@ export function flagsOf(
     "values" | "failed" | "failureReasons"
   >,
 ): string[] {
-  const { symbol } = text.quantities[quantity];
+  const { symbol } = SHARED_STRINGS.data.quantities[quantity];
   const flags = text.interpolation.flags;
 
   if (interpolation.failed.includes(quantity)) {

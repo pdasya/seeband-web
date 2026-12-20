@@ -1,7 +1,12 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 
-import { fitModeOf, heldOf, modelLabel } from "@entities/fit-model";
+import {
+  FIT_MODEL_STRINGS,
+  fitModeOf,
+  heldOf,
+  modelLabel,
+} from "@entities/fit-model";
 import { limitedRanges } from "@entities/measurement";
 import {
   countsIterations,
@@ -19,6 +24,7 @@ import {
   rmseIssueText,
   rmseSymbol,
   rmseText,
+  SESSION_STRINGS,
   traceOf,
   useModels,
   useSessionStore,
@@ -26,6 +32,7 @@ import {
 import { ClearResults } from "@features/clear-results";
 import { ExportButtons, useExport } from "@features/export";
 import { QUANTITIES, type Quantity } from "@shared/api";
+import { SHARED_STRINGS } from "@shared/config";
 import { formatNumber } from "@shared/lib/numbers";
 import { Subscripted } from "@shared/lib/subscripts";
 import { Badge } from "@shared/ui/badge";
@@ -39,9 +46,9 @@ import {
   TableHeader,
   TableRow,
 } from "@shared/ui/table";
-import { STRINGS } from "@strings";
 
-const { fit, data: dataText } = STRINGS;
+const { fit } = SESSION_STRINGS;
+const { data: dataText } = SHARED_STRINGS;
 
 function symbols(quantities: readonly Quantity[]): string {
   return quantities
@@ -91,7 +98,7 @@ function Issues({ issues }: { issues: readonly ResultIssue[] }) {
 }
 
 function scatteringName(id: string): string {
-  const known: Record<string, string> = STRINGS.model.scatteringNames;
+  const known: Record<string, string> = FIT_MODEL_STRINGS.model.scatteringNames;
 
   return known[id] ?? id;
 }
@@ -276,7 +283,7 @@ export function ResultPanel({ live }: { live: LiveCurves }) {
       )}
       {table.some(({ atBound }) => atBound) && <Note>{fit.atBoundNote}</Note>}
       {table.some(({ status }) => status.kind === "found") && (
-        <Note>{STRINGS.results.uncertaintyNote}</Note>
+        <Note>{SESSION_STRINGS.results.uncertaintyNote}</Note>
       )}
       <Issues issues={issues.filter(({ place }) => place === "fit")} />
       <IterationLog trace={traceOf(fitState)} mode={mode} />
@@ -288,7 +295,7 @@ export function ResultPanel({ live }: { live: LiveCurves }) {
       </div>
       {exporter.failed && (
         <p role="alert" className="mt-2 mb-0 text-xs text-destructive">
-          {STRINGS.export.failed}
+          {SESSION_STRINGS.export.failed}
         </p>
       )}
     </Panel>

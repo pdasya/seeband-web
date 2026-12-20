@@ -1,7 +1,7 @@
+import { FIT_MODEL_STRINGS } from "@entities/fit-model";
 import { useSessionStore } from "@entities/session";
-import { STRINGS } from "@strings";
 
-const text = STRINGS.explicitDpb;
+const text = FIT_MODEL_STRINGS.explicitDpb;
 
 export function ExplicitDpbControls() {
   const selection = useSessionStore((state) => state.selection);

@@ -1,10 +1,14 @@
 import { expect, test } from "vitest";
 
-import { STRINGS } from "@strings";
+import {
+  offsetSymbol,
+  searchedBand,
+  searchedBands,
+} from "@entities/fit-model/@x/session";
 
-import { offsetSymbol, searchedBand, searchedBands } from "./nested-bands";
+import { SESSION_STRINGS } from "../config/strings";
 
-const text = STRINGS.results.engine;
+const text = SESSION_STRINGS.results.engine;
 
 test("the searched bands default to 2 and 3 for a response without them", () => {
   expect(searchedBands({})).toEqual([2, 3]);
@@ -15,7 +19,7 @@ test("the searched bands default to 2 and 3 for a response without them", () => 
 test("a two-band fit searched band 2 unless KPB's majority band was band 2", () => {
   expect(searchedBand({})).toBe(2);
   expect(searchedBand({ bands_searched: [1] })).toBe(1);
-  expect(STRINGS.results.log.nestedFar(1)).toBe("Band 1 far away");
+  expect(SESSION_STRINGS.results.log.nestedFar(1)).toBe("Band 1 far away");
   expect(text.noneGrid(false, 1, "E₂ − E₁")).toBe(
     "Band 1 is not needed, so no layout of it is reported.",
   );
@@ -39,7 +43,13 @@ test("the other-solutions line claims no range for bands that did not settle", (
 
 test("the export line says when the bands did not settle", () => {
   expect(
-    STRINGS.fit.algorithm.bandsFromGrids(180, [2, 3], [2, 3], false, "S"),
+    SESSION_STRINGS.fit.algorithm.bandsFromGrids(
+      180,
+      [2, 3],
+      [2, 3],
+      false,
+      "S",
+    ),
   ).toBe(
     "Bands 2 and 3 placed one at a time on grids of 180 offsets and mass ratios by the χ² of S; kept: 2, 3; places not settled",
   );

@@ -4,14 +4,14 @@ import { hasOpenUnitDoubt } from "@entities/measurement";
 import {
   currentGuess,
   isFitActive,
+  SESSION_STRINGS,
   useModels,
   useSessionStore,
 } from "@entities/session";
-import { STRINGS } from "@strings";
 
 import { guessModel, isNewLoad, runGuess } from "./guess-run";
 
-const { fit: text } = STRINGS;
+const { fit: text } = SESSION_STRINGS;
 
 export function useGuess() {
   const { data: models } = useModels();

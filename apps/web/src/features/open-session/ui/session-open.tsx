@@ -2,7 +2,11 @@ import { FolderOpenIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 
-import { fitModeOf, offersExplicitDpb } from "@entities/fit-model";
+import {
+  FIT_MODEL_STRINGS,
+  fitModeOf,
+  offersExplicitDpb,
+} from "@entities/fit-model";
 import {
   canonical,
   convertedSession,
@@ -15,6 +19,7 @@ import {
   readSessionFile,
   readsFiles,
   restoredSession,
+  SESSION_STRINGS,
   type SessionFile,
   type SessionFileProblem,
   useModels,
@@ -33,9 +38,10 @@ import {
   DialogTitle,
 } from "@shared/ui/dialog";
 import { Input } from "@shared/ui/input";
-import { STRINGS } from "@strings";
 
-const text = STRINGS.session;
+import { OPEN_SESSION_STRINGS } from "../config/strings";
+
+const text = OPEN_SESSION_STRINGS.session;
 
 type Problem = SessionFileProblem | "read_failed" | "migration_failed";
 
@@ -350,7 +356,7 @@ export function SessionOpen({
         {problem === null
           ? ""
           : problem === "migration_failed"
-            ? STRINGS.explicitDpb.migrationFailed
+            ? FIT_MODEL_STRINGS.explicitDpb.migrationFailed
             : text.problems[problem]}
       </p>
       {archivedDpb && (
@@ -409,7 +415,7 @@ function LegacyMigration({
     hallMassConvention?: HallMassConvention,
   ) => Promise<void>;
 }) {
-  const text = STRINGS.explicitDpb;
+  const text = FIT_MODEL_STRINGS.explicitDpb;
   const mode = session.content.selection.fitMode ?? "dpb_s_rho";
   const vector = legacyVector(session.content);
   const hallMass = mode === "dpb_s_rho_rh" ? vector?.m1 : undefined;
@@ -510,7 +516,7 @@ function LegacyMigration({
           />
         </label>
         <label>
-          {STRINGS.fit.degeneracyOf(1)}
+          {SESSION_STRINGS.fit.degeneracyOf(1)}
           <Input
             value={n1}
             disabled={busy}
@@ -518,7 +524,7 @@ function LegacyMigration({
           />
         </label>
         <label>
-          {STRINGS.fit.degeneracyOf(2)}
+          {SESSION_STRINGS.fit.degeneracyOf(2)}
           <Input
             value={n2}
             disabled={busy}

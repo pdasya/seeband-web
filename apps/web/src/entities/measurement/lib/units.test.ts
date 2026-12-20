@@ -4,8 +4,9 @@ import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 
 import { packageFile } from "@e2e/support/paths";
-import { STRINGS } from "@strings";
+import { SHARED_STRINGS } from "@shared/config";
 
+import { MEASUREMENT_STRINGS } from "../config/strings";
 import { mappingOf } from "./column-choice";
 import {
   columnOf,
@@ -57,7 +58,7 @@ describe("UNITS_OF", () => {
 
   test("has a label for every unit", () => {
     for (const unit of contractUnits()) {
-      expect(STRINGS.data.units[unit as Unit]).toMatch(/\S/);
+      expect(SHARED_STRINGS.data.units[unit as Unit]).toMatch(/\S/);
     }
   });
 });
@@ -194,7 +195,7 @@ describe("unitIsDefault", () => {
 });
 
 describe("unitDoubtMessage", () => {
-  const { data: text } = STRINGS;
+  const { data: text } = MEASUREMENT_STRINGS;
   const assumed = (unit: Unit) => ({ unit, unit_source: "default" as const });
   const above = {
     code: "implausible_magnitude" as const,

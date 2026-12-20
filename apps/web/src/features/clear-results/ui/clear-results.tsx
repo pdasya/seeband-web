@@ -13,9 +13,10 @@ import {
   AlertDialogTitle,
 } from "@shared/ui/alert-dialog";
 import { Button } from "@shared/ui/button";
-import { STRINGS } from "@strings";
 
-const { clearResults: text } = STRINGS;
+import { CLEAR_RESULTS_STRINGS } from "../config/strings";
+
+const { clearResults: text } = CLEAR_RESULTS_STRINGS;
 
 /** Results can outlive the data they came from, as removing a file leaves the earlier runs. */
 export function ClearResults() {

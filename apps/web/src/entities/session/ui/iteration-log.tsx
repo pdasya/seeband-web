@@ -10,13 +10,13 @@ import {
   TableHeader,
   TableRow,
 } from "@shared/ui/table";
-import { STRINGS } from "@strings";
 
+import { SESSION_STRINGS } from "../config/strings";
 import { logRows, seconds, shortNumber } from "../lib/iteration-trace";
 import type { IterationPoint } from "../model/store";
 
-const { iterationLog: text } = STRINGS.fit;
-const units: Record<string, string> = STRINGS.fit.valueUnits;
+const { iterationLog: text } = SESSION_STRINGS.fit;
+const units: Record<string, string> = SESSION_STRINGS.fit.valueUnits;
 
 function signed(value: number, digits: number): string {
   return `${value > 0 ? "+" : value < 0 ? "−" : ""}${shortNumber(Math.abs(value), digits)}`;

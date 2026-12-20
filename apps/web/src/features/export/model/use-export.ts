@@ -34,6 +34,7 @@ import {
   resultIssues,
   rmseLines,
   runLines,
+  SESSION_STRINGS,
   sessionFile,
   type SessionState,
   shortCsvFile,
@@ -53,9 +54,8 @@ import {
 } from "@shared/api";
 import { retriesByItself } from "@shared/lib/latest-only";
 import { APP_VERSION, withCommit } from "@shared/lib/version";
-import { STRINGS } from "@strings";
 
-const { export: text, chart: chartText } = STRINGS;
+const { export: text, chart: chartText } = SESSION_STRINGS;
 
 const DRAWN_TABS: readonly ChartTab[] = [
   "power_factor",

@@ -1,6 +1,6 @@
 import type { FitModeDescription, ModelDescription } from "@shared/api";
-import { STRINGS } from "@strings";
 
+import { FIT_MODEL_STRINGS } from "../config/strings";
 import type { ModelSettings } from "./selection-state";
 
 export function defaultHeld(mode: FitModeDescription): string[] {
@@ -30,7 +30,7 @@ export function modelLabel(
   id: string,
   bands?: readonly { shape?: "parabolic" | "kane" }[],
 ): string {
-  const known: Record<string, string> = STRINGS.model.modelLabels;
+  const known: Record<string, string> = FIT_MODEL_STRINGS.model.modelLabels;
 
   return known[modelKey(id, bands)] ?? id.toUpperCase();
 }
@@ -39,7 +39,7 @@ export function modelName(
   id: string,
   bands?: readonly { shape?: "parabolic" | "kane" }[],
 ): string | null {
-  const known: Record<string, string> = STRINGS.model.modelNames;
+  const known: Record<string, string> = FIT_MODEL_STRINGS.model.modelNames;
 
   return known[modelKey(id, bands)] ?? null;
 }

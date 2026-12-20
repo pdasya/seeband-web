@@ -11,8 +11,7 @@
       "@features/*": ["./src/features/*"],
       "@entities/*": ["./src/entities/*"],
       "@shared/*": ["./src/shared/*"],
-      "@e2e/*": ["./e2e/*"],
-      "@strings": ["./src/strings"]
+      "@e2e/*": ["./e2e/*"]
     }
   },
   "include": ["src", "e2e", "vite.config.ts", "playwright.config.ts"]

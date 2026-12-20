@@ -1,10 +1,11 @@
+import { SHARED_STRINGS } from "@shared/config";
 import { Subscripted } from "@shared/lib/subscripts";
 import { Badge } from "@shared/ui/badge";
-import { STRINGS } from "@strings";
 
+import { SESSION_STRINGS } from "../config/strings";
 import type { FoundStatus, ParameterStatus } from "../lib/result-summary";
 
-const text = STRINGS.results.status;
+const text = SESSION_STRINGS.results.status;
 
 /** No status is green: none of them says that a value is right. */
 const FOUND_VARIANTS = {
@@ -56,7 +57,9 @@ export function ParameterStatusBadge({ status }: { status: ParameterStatus }) {
           <Subscripted
             text={text.needs(
               status.quantities
-                .map((quantity) => STRINGS.data.quantities[quantity].symbol)
+                .map(
+                  (quantity) => SHARED_STRINGS.data.quantities[quantity].symbol,
+                )
                 .join(", "),
             )}
           />

@@ -1,6 +1,7 @@
 import type { LoadedQuantity, Quantity } from "@shared/api";
-import { STRINGS } from "@strings";
+import { SHARED_STRINGS } from "@shared/config";
 
+import { MEASUREMENT_STRINGS } from "../config/strings";
 import { loadedAs, type SessionData } from "../model/types";
 import { columnOf, unitOf } from "./units";
 
@@ -122,7 +123,9 @@ export function slotCheck(
     if (si === null || si === undefined || written === undefined) return [];
     const checked = checkValue(role, si);
     const symbol =
-      role === "temperature" ? "T" : STRINGS.data.quantities[role].symbol;
+      role === "temperature"
+        ? "T"
+        : SHARED_STRINGS.data.quantities[role].symbol;
 
     return [
       {
@@ -130,7 +133,7 @@ export function slotCheck(
         text: checkedText(
           symbol,
           written,
-          STRINGS.data.units[unitOf(readAs, role)],
+          SHARED_STRINGS.data.units[unitOf(readAs, role)],
           checked,
         ),
       },
@@ -142,8 +145,9 @@ export function slotCheck(
 
   return {
     line:
-      STRINGS.data.firstRowCheck(values.map(({ text }) => text).join(" · ")) +
-      (unusual ? STRINGS.data.unusualUnit : ""),
+      MEASUREMENT_STRINGS.data.firstRowCheck(
+        values.map(({ text }) => text).join(" · "),
+      ) + (unusual ? MEASUREMENT_STRINGS.data.unusualUnit : ""),
     unusual,
   };
 }

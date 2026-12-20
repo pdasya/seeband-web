@@ -1,8 +1,7 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
-import { STRINGS } from "@strings";
-
+import { MEASUREMENT_STRINGS } from "../config/strings";
 import { fileStem, sampleName } from "./sample-name";
 
 const file = (name: string) => ({ source: { kind: "file" as const, name } });
@@ -86,13 +85,16 @@ describe("sampleName", () => {
         seebeck: { source: { kind: "demo", messageKey: "x" } },
         resistivity: file("BCSO_858.csv"),
       })?.name,
-    ).toBe(`${STRINGS.data.demoSource} · BCSO_858`);
+    ).toBe(`${MEASUREMENT_STRINGS.data.demoSource} · BCSO_858`);
   });
 
   test("demo data give the demo's label", () => {
     expect(
       sampleName({ seebeck: { source: { kind: "demo", messageKey: "x" } } }),
-    ).toEqual({ name: STRINGS.data.demoSource, full: STRINGS.data.demoSource });
+    ).toEqual({
+      name: MEASUREMENT_STRINGS.data.demoSource,
+      full: MEASUREMENT_STRINGS.data.demoSource,
+    });
   });
 });
 

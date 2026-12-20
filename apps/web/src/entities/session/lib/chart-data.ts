@@ -1,10 +1,10 @@
 import { plainSubscripts } from "@shared/lib/subscripts";
-import { STRINGS } from "@strings";
 
+import { SESSION_STRINGS } from "../config/strings";
 import type { ChartTabView } from "./chart-tabs";
 import { commented, csvField, numberText } from "./export-files";
 
-const { chart: text } = STRINGS;
+const { chart: text } = SESSION_STRINGS;
 
 /** Long format, so that series on different x grids need no blank cells. */
 export function chartCsv(

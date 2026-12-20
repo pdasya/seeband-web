@@ -21,6 +21,7 @@ import {
   type LiveCalc,
   type LiveCurves,
   PAIRED_POINT_TABS,
+  SESSION_STRINGS,
   SWEEP_TABS,
   useModels,
   useSessionStore,
@@ -44,9 +45,8 @@ import {
   SaveImageButton,
   TransportChart,
 } from "@shared/ui/transport-chart";
-import { STRINGS } from "@strings";
 
-const { chart: text } = STRINGS;
+const { chart: text } = SESSION_STRINGS;
 
 const NOTHING: LiveCalc = { result: null, busy: false, error: null };
 

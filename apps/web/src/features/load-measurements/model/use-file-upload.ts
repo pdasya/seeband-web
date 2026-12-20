@@ -12,6 +12,7 @@ import {
   isUnitDoubt,
   loadedAs,
   mappingOf,
+  MEASUREMENT_STRINGS,
   noDataMessages,
   quantityFromName,
   requestMapping,
@@ -23,8 +24,8 @@ import {
 } from "@entities/measurement";
 import { useSessionStore } from "@entities/session";
 import { apiClient, type LoadedQuantity, type Quantity } from "@shared/api";
+import { SHARED_STRINGS } from "@shared/config";
 import { readFileText } from "@shared/lib/read-file";
-import { STRINGS } from "@strings";
 
 export interface ColumnChoice {
   name: string;
@@ -216,8 +217,8 @@ export function useFileUpload(
       if (target === null) {
         return;
       }
-      const { data: text } = STRINGS;
-      const title = text.quantities[target].title;
+      const { data: text } = MEASUREMENT_STRINGS;
+      const title = SHARED_STRINGS.data.quantities[target].title;
       const session = useSessionStore.getState();
       // Another slot with a file of its own on the way would write over this one later.
       const problem =

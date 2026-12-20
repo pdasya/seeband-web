@@ -1,9 +1,9 @@
 import type { ParameterDescription } from "@shared/api";
-import { STRINGS } from "@strings";
 
+import { FIT_MODEL_STRINGS } from "../config/strings";
 import { bulkLaw, hasGrainBoundaries } from "../model/grain-boundary";
 
-const { parameters: text } = STRINGS;
+const { parameters: text } = FIT_MODEL_STRINGS;
 
 // The parameters whose size sets σ, whose hint marks the bulk part under grain boundaries.
 const CONDUCTIVITY_SCALES = new Set(["A", "F"]);

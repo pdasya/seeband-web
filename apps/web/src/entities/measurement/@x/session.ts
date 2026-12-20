@@ -1,3 +1,4 @@
+export { MEASUREMENT_STRINGS } from "../config/strings";
 export type { Role } from "../lib/column-choice";
 export { PLAUSIBLE } from "../lib/first-row-check";
 export type { LimitedRange } from "../lib/interpolated-ranges";

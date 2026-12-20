@@ -4,12 +4,12 @@ import type {
   ParameterDescription,
 } from "@shared/api";
 import { parseNumber } from "@shared/lib/numbers";
-import { STRINGS } from "@strings";
 
+import { FIT_MODEL_STRINGS } from "../config/strings";
 import type { Selection } from "./selection-state";
 
 export function parameterSymbol(name: string): string {
-  const known: Record<string, string> = STRINGS.parameters.symbols;
+  const known: Record<string, string> = FIT_MODEL_STRINGS.parameters.symbols;
 
   return known[name] ?? name;
 }
@@ -29,13 +29,13 @@ export function bandType(
 
   return value > 0
     ? {
-        short: STRINGS.parameters.bandType.conduction,
-        name: STRINGS.parameters.bandType.conductionName,
+        short: FIT_MODEL_STRINGS.parameters.bandType.conduction,
+        name: FIT_MODEL_STRINGS.parameters.bandType.conductionName,
         conduction: true,
       }
     : {
-        short: STRINGS.parameters.bandType.valence,
-        name: STRINGS.parameters.bandType.valenceName,
+        short: FIT_MODEL_STRINGS.parameters.bandType.valence,
+        name: FIT_MODEL_STRINGS.parameters.bandType.valenceName,
         conduction: false,
       };
 }

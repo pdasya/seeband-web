@@ -2,11 +2,11 @@ import { useId, useState } from "react";
 
 import { formatNumber } from "@shared/lib/numbers";
 import { Input } from "@shared/ui/input";
-import { STRINGS } from "@strings";
 
+import { FIT_MODEL_STRINGS } from "../config/strings";
 import { positiveOrNull } from "../lib/positive-or-null";
 
-const { model: text } = STRINGS;
+const { model: text } = FIT_MODEL_STRINGS;
 
 /** Commits on blur or Enter, and not when unchanged, as that would clear a result. */
 function DegeneracyField({

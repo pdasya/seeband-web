@@ -7,6 +7,7 @@ import {
   defaultHeld,
   displayToCore,
   entryRange,
+  FIT_MODEL_STRINGS,
   fitModeOf,
   heldForFit,
   heldOf,
@@ -39,11 +40,10 @@ import { Panel } from "@shared/ui/layout";
 import { Slider } from "@shared/ui/slider";
 import { Toggle } from "@shared/ui/toggle";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@shared/ui/tooltip";
-import { STRINGS } from "@strings";
 
 import { BoundsEditor } from "./bounds-editor";
 
-const { parameters: text } = STRINGS;
+const { parameters: text } = FIT_MODEL_STRINGS;
 
 // Arrows move by one step, Page keys by ten, and so do Shift and an arrow, as in the slider itself.
 const KEY_STEPS: Readonly<Record<string, number>> = {

@@ -7,11 +7,16 @@ import {
 } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { PageErrorView, ShellErrorView } from "@pages/messages";
+import { SESSION_STRINGS } from "@entities/session";
+import {
+  MESSAGES_STRINGS,
+  PageErrorView,
+  ShellErrorView,
+} from "@pages/messages";
 import { createQueryClient } from "@shared/api";
+import { SHARED_STRINGS } from "@shared/config";
 import { type FitStatus, StatusBadge } from "@shared/ui/status-badge";
-import { STRINGS } from "@strings";
-import { AppShell } from "@widgets/app-shell";
+import { APP_SHELL_STRINGS, AppShell } from "@widgets/app-shell";
 
 import { ROUTES } from "./routes";
 
@@ -30,7 +35,7 @@ function renderAt(path: string, routes: RouteObject[] = ROUTES) {
 
 function currentLink() {
   const nav = screen.getByRole("navigation", {
-    name: STRINGS.navigation.label,
+    name: APP_SHELL_STRINGS.navigation.label,
   });
 
   return within(nav)
@@ -44,13 +49,20 @@ test("the root leads to the fit page", () => {
 
   expect(router.state.location.pathname).toBe("/fit");
   expect(
-    screen.getByRole("heading", { level: 1, name: STRINGS.fit.panelTitle }),
+    screen.getByRole("heading", {
+      level: 1,
+      name: SESSION_STRINGS.fit.panelTitle,
+    }),
   ).toBeTruthy();
 });
 
 test.each([
-  ["/fit", STRINGS.navigation.fit, STRINGS.fit.panelTitle],
-  ["/results", STRINGS.navigation.results, STRINGS.results.title],
+  ["/fit", APP_SHELL_STRINGS.navigation.fit, SESSION_STRINGS.fit.panelTitle],
+  [
+    "/results",
+    APP_SHELL_STRINGS.navigation.results,
+    SESSION_STRINGS.results.title,
+  ],
 ])("%s has its heading and marks its link", (path, link, heading) => {
   renderAt(path);
 
@@ -62,16 +74,16 @@ test("links to the public site leave the app's router", () => {
   renderAt("/fit");
 
   const overview = screen.getByRole("link", {
-    name: STRINGS.navigation.overview,
+    name: APP_SHELL_STRINGS.navigation.overview,
   });
   const conventions = screen.getByRole("link", {
-    name: STRINGS.navigation.conventions,
+    name: APP_SHELL_STRINGS.navigation.conventions,
   });
   expect(overview.getAttribute("href")).toBe("/");
   expect(conventions.getAttribute("href")).toBe("/conventions/");
   expect(
     screen
-      .getByRole("link", { name: STRINGS.navigation.guide })
+      .getByRole("link", { name: APP_SHELL_STRINGS.navigation.guide })
       .getAttribute("href"),
   ).toBe("/guide/");
 });
@@ -80,12 +92,15 @@ test("an unknown path has the not-found view inside the shell", () => {
   renderAt("/nothing");
 
   expect(
-    screen.getByRole("heading", { level: 1, name: STRINGS.notFound.title }),
+    screen.getByRole("heading", {
+      level: 1,
+      name: MESSAGES_STRINGS.notFound.title,
+    }),
   ).toBeTruthy();
   expect(screen.getByRole("navigation")).toBeTruthy();
   expect(
     screen
-      .getByRole("link", { name: STRINGS.notFound.action })
+      .getByRole("link", { name: MESSAGES_STRINGS.notFound.action })
       .getAttribute("href"),
   ).toBe("/fit");
 });
@@ -93,7 +108,9 @@ test("an unknown path has the not-found view inside the shell", () => {
 test("the first thing to focus skips to the content", () => {
   renderAt("/fit");
 
-  const skip = screen.getByRole("link", { name: STRINGS.skipToContent });
+  const skip = screen.getByRole("link", {
+    name: APP_SHELL_STRINGS.skipToContent,
+  });
   const main = screen.getByRole("main");
   expect(document.body.querySelector("a")).toBe(skip);
   expect(skip.getAttribute("href")).toBe(`#${main.id}`);
@@ -105,10 +122,13 @@ function Broken(): never {
 
 function expectErrorViewWithNoDetails() {
   expect(
-    screen.getByRole("heading", { level: 1, name: STRINGS.error.title }),
+    screen.getByRole("heading", {
+      level: 1,
+      name: MESSAGES_STRINGS.error.title,
+    }),
   ).toBeTruthy();
   expect(
-    screen.getByRole("button", { name: STRINGS.error.action }),
+    screen.getByRole("button", { name: MESSAGES_STRINGS.error.action }),
   ).toBeTruthy();
   expect(document.body.textContent).not.toContain("SECRET-VALUE");
 }
@@ -177,15 +197,18 @@ test("a move inside the app takes focus to the content, and the first page leave
 
   expect(document.activeElement).toBe(main);
   expect(
-    screen.getByRole("heading", { level: 1, name: STRINGS.results.title }),
+    screen.getByRole("heading", {
+      level: 1,
+      name: SESSION_STRINGS.results.title,
+    }),
   ).toBeTruthy();
 });
 
-test.each(Object.keys(STRINGS.status) as FitStatus[])(
+test.each(Object.keys(SHARED_STRINGS.status) as FitStatus[])(
   "status %s has its text",
   (status) => {
     render(<StatusBadge status={status} detail="7" />);
 
-    expect(screen.getByText(`${STRINGS.status[status]} 7`)).toBeTruthy();
+    expect(screen.getByText(`${SHARED_STRINGS.status[status]} 7`)).toBeTruthy();
   },
 );

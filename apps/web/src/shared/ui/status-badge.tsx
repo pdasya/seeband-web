@@ -1,8 +1,8 @@
-import { STRINGS } from "@strings";
+import { SHARED_STRINGS } from "@shared/config";
 
 import { Badge } from "./badge";
 
-export type FitStatus = keyof typeof STRINGS.status;
+export type FitStatus = keyof typeof SHARED_STRINGS.status;
 
 const VARIANTS = {
   running: "info",
@@ -27,7 +27,7 @@ export function StatusBadge({
   detail?: string;
   className?: string;
 }) {
-  const text = STRINGS.status[status];
+  const text = SHARED_STRINGS.status[status];
 
   return (
     <Badge variant={VARIANTS[status]} className={className}>

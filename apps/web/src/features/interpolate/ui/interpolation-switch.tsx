@@ -1,18 +1,17 @@
 import { AlertCircleIcon } from "lucide-react";
 import { type ReactNode, useId } from "react";
 
-import { flagsOf } from "@entities/measurement";
+import { flagsOf, MEASUREMENT_STRINGS } from "@entities/measurement";
 import { useSessionStore } from "@entities/session";
 import { QUANTITIES } from "@shared/api";
 import { formatNumber } from "@shared/lib/numbers";
 import { Subscripted } from "@shared/lib/subscripts";
 import { Alert, AlertDescription } from "@shared/ui/alert";
 import { Switch } from "@shared/ui/switch";
-import { STRINGS } from "@strings";
 
 import { useFitRange } from "../model/use-interpolation";
 
-const { data: text } = STRINGS;
+const { data: text } = MEASUREMENT_STRINGS;
 
 export function InterpolationSwitch({ trail }: { trail?: ReactNode } = {}) {
   const id = useId();

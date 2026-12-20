@@ -8,8 +8,8 @@ import {
 } from "@entities/fit-model/@x/session";
 import type { FitModeDescription } from "@shared/api";
 import { formatNumber } from "@shared/lib/numbers";
-import { STRINGS } from "@strings";
 
+import { SESSION_STRINGS } from "../config/strings";
 import type { FitRun, FitState } from "../model/store";
 
 export type EngineReport = components["schemas"]["EngineReport"];
@@ -23,7 +23,7 @@ type AlternativeStatus =
 const CHI2_LOW = 0.5;
 const CHI2_HIGH = 2;
 
-const text = STRINGS.results.engine;
+const text = SESSION_STRINGS.results.engine;
 
 export function engineReport(fit: FitState): EngineReport | null {
   if (fit.status !== "done" || fit.result.status === "failed") {
@@ -38,7 +38,7 @@ function shown(value: number): string {
 }
 
 function withUnit(value: string, unit: string): string {
-  const units: Record<string, string> = STRINGS.fit.valueUnits;
+  const units: Record<string, string> = SESSION_STRINGS.fit.valueUnits;
   const shownUnit = units[unit];
 
   return shownUnit === undefined ? value : `${value} ${shownUnit}`;
@@ -94,7 +94,7 @@ export function reducedChi2(
 
   if (report.reduced_chi2 === null || report.reduced_chi2 === undefined) {
     return {
-      value: STRINGS.results.noValue,
+      value: SESSION_STRINGS.results.noValue,
       detail: stated ? text.chi2VerifiedNoDof(chi2, errors) : text.noDof(chi2),
     };
   }
@@ -325,7 +325,7 @@ export function solutionTable(
     name: parameter.name,
     symbol: parameterSymbol(parameter.name),
     unit:
-      (STRINGS.fit.valueUnits as Record<string, string>)[
+      (SESSION_STRINGS.fit.valueUnits as Record<string, string>)[
         parameter.display_unit
       ] ?? "",
     values: [best, ...report.alternatives.map((a) => a.parameters)].map(
@@ -333,7 +333,7 @@ export function solutionTable(
         const value = values[parameter.name];
 
         return value === undefined || value === null
-          ? STRINGS.results.noValue
+          ? SESSION_STRINGS.results.noValue
           : shown(coreToDisplay(parameter, value));
       },
     ),
@@ -498,10 +498,10 @@ export function twoStepNote(
         ? "held"
         : "alike";
 
-  return STRINGS.results.engineTwoStepNote(
+  return SESSION_STRINGS.results.engineTwoStepNote(
     symbols.length === 0
-      ? STRINGS.results.engineTwoStepBands
-      : STRINGS.results.engineTwoStepList(symbols),
+      ? SESSION_STRINGS.results.engineTwoStepBands
+      : SESSION_STRINGS.results.engineTwoStepList(symbols),
     symbols.length === 0 ? 2 : symbols.length,
     bands,
     weights,

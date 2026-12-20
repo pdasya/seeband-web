@@ -148,10 +148,6 @@ export default defineConfig({
         replacement: fileURLToPath(new URL("./src/$1", import.meta.url)),
       },
       {
-        find: /^@strings$/,
-        replacement: fileURLToPath(new URL("./src/strings", import.meta.url)),
-      },
-      {
         find: /^@e2e(?=\/)/,
         replacement: fileURLToPath(new URL("./e2e", import.meta.url)),
       },

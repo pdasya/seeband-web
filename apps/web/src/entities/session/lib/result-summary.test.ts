@@ -8,8 +8,8 @@ import type {
   FitResult,
   ModelDescription,
 } from "@shared/api";
-import { STRINGS } from "@strings";
 
+import { SESSION_STRINGS } from "../config/strings";
 import type { FitState } from "../model/store";
 import {
   fitEndNote,
@@ -225,7 +225,7 @@ describe("resultIssues", () => {
   };
 
   test("every known error of every mode has its own text", () => {
-    const known: Record<string, string> = STRINGS.fit.knownIssueTexts;
+    const known: Record<string, string> = SESSION_STRINGS.fit.knownIssueTexts;
     for (const { known_issues: issues } of allModes) {
       for (const { message_key: key } of issues) {
         expect(known[key], key).toBeDefined();
@@ -234,7 +234,7 @@ describe("resultIssues", () => {
   });
 
   test("texts name no ids", () => {
-    for (const text of Object.values(STRINGS.fit.knownIssueTexts)) {
+    for (const text of Object.values(SESSION_STRINGS.fit.knownIssueTexts)) {
       expect(text).not.toMatch(/[a-z]+_[a-z]+/);
     }
   });
@@ -312,7 +312,7 @@ describe("resultIssues", () => {
       measured: ["new_one"],
     });
     expect(issue).toMatchObject({
-      text: STRINGS.fit.knownIssueOther,
+      text: SESSION_STRINGS.fit.knownIssueOther,
       severity: "unreliable",
       quantities: [],
     });

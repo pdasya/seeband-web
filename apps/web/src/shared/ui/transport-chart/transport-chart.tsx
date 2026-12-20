@@ -7,7 +7,6 @@ import { measureSince } from "@shared/lib/timing";
 import { Alert, AlertDescription } from "@shared/ui/alert";
 import { Button } from "@shared/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@shared/ui/tooltip";
-import { STRINGS } from "@strings";
 
 import {
   buildFigure,
@@ -23,6 +22,7 @@ import {
   type YLimit,
 } from "./figure";
 import { loadPlotly, type PlotlyModule } from "./load-plotly";
+import { CHART_STRINGS } from "./strings";
 
 const NO_REFERENCE_LINES: readonly ReferenceLine[] = [];
 
@@ -196,7 +196,7 @@ export function SaveImageButton({
             variant="ghost"
             size="icon-sm"
             className="flex-none text-muted-foreground"
-            aria-label={plainSubscripts(STRINGS.chart.saveImage(name))}
+            aria-label={plainSubscripts(CHART_STRINGS.chart.saveImage(name))}
             onClick={() => {
               setFailed(false);
               saveImage(plotRef.current, name, sample).then(
@@ -212,11 +212,11 @@ export function SaveImageButton({
             <SaveIcon aria-hidden="true" />
           </Button>
         </TooltipTrigger>
-        <TooltipContent>{STRINGS.chart.saveImageHint}</TooltipContent>
+        <TooltipContent>{CHART_STRINGS.chart.saveImageHint}</TooltipContent>
       </Tooltip>
       {/* Always there, so a screen reader hears a failure when it comes. */}
       <span role="status" className="text-xs text-destructive empty:hidden">
-        {failed ? STRINGS.chart.saveImageFailed : ""}
+        {failed ? CHART_STRINGS.chart.saveImageFailed : ""}
       </span>
     </>
   );

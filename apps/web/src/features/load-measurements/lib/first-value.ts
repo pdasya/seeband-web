@@ -1,8 +1,13 @@
-import { type Role, type Unit, UNITS_OF } from "@entities/measurement";
+import {
+  MEASUREMENT_STRINGS,
+  type Role,
+  type Unit,
+  UNITS_OF,
+} from "@entities/measurement";
+import { SHARED_STRINGS } from "@shared/config";
 import { formatNumber, withDecimalComma } from "@shared/lib/numbers";
-import { STRINGS } from "@strings";
 
-const { data: text } = STRINGS;
+const { data: text } = MEASUREMENT_STRINGS;
 
 function formatValue(
   value: number | null | undefined,
@@ -31,10 +36,10 @@ export function valueInUnit(
     return "";
   }
   const siUnit = UNITS_OF[role][0];
-  const inUnit = `${shown} ${text.units[unit]}`;
+  const inUnit = `${shown} ${SHARED_STRINGS.data.units[unit]}`;
   const converted = formatValue(si, isTemperature);
 
   return unit === siUnit || converted === ""
     ? inUnit
-    : text.inSi(inUnit, `${converted} ${text.units[siUnit]}`);
+    : text.inSi(inUnit, `${converted} ${SHARED_STRINGS.data.units[siUnit]}`);
 }

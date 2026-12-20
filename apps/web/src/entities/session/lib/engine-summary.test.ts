@@ -2,8 +2,8 @@
 import { describe, expect, test } from "vitest";
 
 import type { FitResult } from "@shared/api";
-import { STRINGS } from "@strings";
 
+import { SESSION_STRINGS } from "../config/strings";
 import type { FitRun, FitState } from "../model/store";
 import { done, ENGINE, mode, RESULT } from "./engine-e7.fixture";
 import {
@@ -353,7 +353,7 @@ describe("fitInterpolated", () => {
 test("χ² per quantity is not tested on interpolated data", () => {
   const facts = (interpolated: boolean) =>
     searchFacts(ENGINE, (q) => q, interpolated).find(
-      ({ label }) => label === STRINGS.results.engine.chi2PerQuantity,
+      ({ label }) => label === SESSION_STRINGS.results.engine.chi2PerQuantity,
     )?.value;
   expect(facts(false)).not.toContain("not tested");
   expect(facts(true)).toMatch(/not tested/);

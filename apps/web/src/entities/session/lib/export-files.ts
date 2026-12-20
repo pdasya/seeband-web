@@ -1,5 +1,6 @@
 import {
   coreToDisplay,
+  FIT_MODEL_STRINGS,
   heldForFit,
   parameterSymbol,
   parameterValues,
@@ -29,9 +30,11 @@ const GRID_CHOSEN = new Set([
   "b3.mass_ratio",
 ]);
 import type { LimitedRange } from "@entities/measurement/@x/session";
-import { STRINGS } from "@strings";
+import { SHARED_STRINGS } from "@shared/config";
 
-const { export: text, fit: fitText } = STRINGS;
+import { SESSION_STRINGS } from "../config/strings";
+
+const { export: text, fit: fitText } = SESSION_STRINGS;
 
 export interface ExportColumn {
   legend: string;
@@ -199,7 +202,7 @@ export function exportHeader(context: ExportContext): string[] {
     ...(selection.model === "dpb" &&
     selection.parameterization === "explicit_fermi_v1"
       ? [
-          STRINGS.explicitDpb.fermiIdentity(
+          FIT_MODEL_STRINGS.explicitDpb.fermiIdentity(
             selection.bandConfiguration ?? "vb_cb",
             selection.carrierType,
           ),
@@ -209,7 +212,7 @@ export function exportHeader(context: ExportContext): string[] {
     selection.parameterization === "explicit_density_v1" &&
     selection.netElectronDensityPerM3 !== undefined
       ? [
-          STRINGS.explicitDpb.identity(
+          FIT_MODEL_STRINGS.explicitDpb.identity(
             selection.bandConfiguration ?? "vb_cb",
             selection.netElectronDensityPerM3,
           ),
@@ -217,7 +220,7 @@ export function exportHeader(context: ExportContext): string[] {
       : []),
     ...(selection.model === "dpb" && selection.legacySource
       ? [
-          STRINGS.explicitDpb.legacyResult,
+          FIT_MODEL_STRINGS.explicitDpb.legacyResult,
           legacyProvenance(selection.legacySource),
         ]
       : []),
@@ -236,7 +239,7 @@ export function exportHeader(context: ExportContext): string[] {
         ]),
     ...(context.limitedRanges ?? []).map(({ quantity, minK, maxK }) =>
       text.header.limitedRange(
-        STRINGS.data.quantities[quantity].symbol,
+        SHARED_STRINGS.data.quantities[quantity].symbol,
         numberText(minK),
         numberText(maxK),
       ),
@@ -280,7 +283,7 @@ export function exportShortHeader(context: ExportContext): string[] {
     text.header.app(context.appVersion, context.apiVersion),
     text.header.date(context.date),
     ...(selection.model === "dpb" && selection.legacySource
-      ? [STRINGS.explicitDpb.legacyResult]
+      ? [FIT_MODEL_STRINGS.explicitDpb.legacyResult]
       : []),
     ...(context.demo ? [text.header.demo] : []),
     text.header.model(context.modelId.toUpperCase(), context.modeLabel),
@@ -297,7 +300,7 @@ export function exportShortHeader(context: ExportContext): string[] {
         ]),
     ...(context.limitedRanges ?? []).map(({ quantity, minK, maxK }) =>
       text.header.limitedRange(
-        STRINGS.data.quantities[quantity].symbol,
+        SHARED_STRINGS.data.quantities[quantity].symbol,
         numberText(minK),
         numberText(maxK),
       ),
@@ -317,7 +320,9 @@ export function exportShortHeader(context: ExportContext): string[] {
 
 export function modeLabel(mode: FitModeDescription): string {
   return mode.quantities
-    .map((quantity: Quantity) => STRINGS.data.quantities[quantity].symbol)
+    .map(
+      (quantity: Quantity) => SHARED_STRINGS.data.quantities[quantity].symbol,
+    )
     .join(" + ");
 }
 
@@ -651,7 +656,7 @@ function explicitIdentityRows(selection: DegeneracySelection): string[][] {
     [
       "parameterization",
       "parameterization",
-      STRINGS.explicitDpb.representationLabel,
+      FIT_MODEL_STRINGS.explicitDpb.representationLabel,
       "",
       selection.parameterization,
       text.status.fixed,
@@ -659,7 +664,7 @@ function explicitIdentityRows(selection: DegeneracySelection): string[][] {
     [
       "band_configuration",
       "band_configuration",
-      STRINGS.explicitDpb.configuration,
+      FIT_MODEL_STRINGS.explicitDpb.configuration,
       "",
       selection.bandConfiguration ?? "vb_cb",
       text.status.fixed,
@@ -671,7 +676,7 @@ function explicitIdentityRows(selection: DegeneracySelection): string[][] {
             [
               "carrier_type",
               "carrier_type",
-              STRINGS.explicitDpb.carrierType,
+              FIT_MODEL_STRINGS.explicitDpb.carrierType,
               "",
               selection.carrierType,
               text.status.fixed,
@@ -682,9 +687,9 @@ function explicitIdentityRows(selection: DegeneracySelection): string[][] {
         : [
             [
               "net_electron_density_per_m3",
-              STRINGS.explicitDpb.densitySymbol,
-              STRINGS.explicitDpb.densityMeaning,
-              STRINGS.explicitDpb.densityUnit,
+              FIT_MODEL_STRINGS.explicitDpb.densitySymbol,
+              FIT_MODEL_STRINGS.explicitDpb.densityMeaning,
+              FIT_MODEL_STRINGS.explicitDpb.densityUnit,
               numberText(selection.netElectronDensityPerM3),
               text.status.fixed,
             ],

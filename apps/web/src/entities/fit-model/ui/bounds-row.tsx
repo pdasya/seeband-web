@@ -4,8 +4,8 @@ import type { FitBounds, ParameterDescription } from "@shared/api";
 import { formatNumber, parseNumber } from "@shared/lib/numbers";
 import { plainSubscripts, Subscripted } from "@shared/lib/subscripts";
 import { Input } from "@shared/ui/input";
-import { STRINGS } from "@strings";
 
+import { FIT_MODEL_STRINGS } from "../config/strings";
 import {
   coreToDisplay,
   displayToCore,
@@ -13,7 +13,7 @@ import {
   shownValue,
 } from "../model/parameters";
 
-const { parameters: text } = STRINGS;
+const { parameters: text } = FIT_MODEL_STRINGS;
 
 export function BoundsRow({
   parameter,

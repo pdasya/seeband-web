@@ -13,6 +13,7 @@ import {
   issueMessage,
   isUnitDoubt,
   loadedAs,
+  MEASUREMENT_STRINGS,
   noDataMessages,
   unitDoubtMessage,
   unitIsDefault,
@@ -27,6 +28,7 @@ import {
   type ParsedTable,
   QUANTITIES,
 } from "@shared/api";
+import { SHARED_STRINGS } from "@shared/config";
 import { plainSubscripts, Subscripted } from "@shared/lib/subscripts";
 import { cn } from "@shared/lib/utils";
 import { Alert, AlertDescription, AlertTitle } from "@shared/ui/alert";
@@ -48,7 +50,6 @@ import {
   TableHeader,
   TableRow,
 } from "@shared/ui/table";
-import { STRINGS } from "@strings";
 
 import { valueInUnit } from "../lib/first-value";
 import {
@@ -68,10 +69,12 @@ const ROLES: readonly ColumnRole["role"][] = [
   ...LOADED_QUANTITIES,
 ];
 
-const { data: text } = STRINGS;
+const { data: text } = MEASUREMENT_STRINGS;
 
 function roleSymbol(role: ColumnRole["role"]): string {
-  return role === "temperature" ? "T" : text.quantities[role].symbol;
+  return role === "temperature"
+    ? "T"
+    : SHARED_STRINGS.data.quantities[role].symbol;
 }
 
 function FileIcon() {
@@ -215,7 +218,7 @@ function ParsedChips() {
       {QUANTITIES.map((quantity) => {
         const measurement = data[quantity]?.measurement;
         const loaded = loadedAs(quantity, data[quantity]);
-        const { symbol } = text.quantities[loaded];
+        const { symbol } = SHARED_STRINGS.data.quantities[loaded];
         // A fit takes ρ = 1/σ from a σ column, which the chip says.
         const read = loaded === quantity ? "" : ` · ${text.readAsInverse}`;
 
@@ -355,7 +358,7 @@ export function SingleFilePanel() {
     hasOpenUnitDoubt(data[quantity]),
   );
   const loaded = QUANTITIES.filter((q) => data[q] !== undefined)
-    .map((q) => text.quantities[loadedAs(q, data[q])].title)
+    .map((q) => SHARED_STRINGS.data.quantities[loadedAs(q, data[q])].title)
     .join(", ");
   let announcement = "";
 
@@ -498,7 +501,11 @@ export function SingleFilePanel() {
               aria-label={plainSubscripts(
                 text.confirmUnitOf(
                   doubted
-                    .map((q) => text.quantities[loadedAs(q, data[q])].symbol)
+                    .map(
+                      (q) =>
+                        SHARED_STRINGS.data.quantities[loadedAs(q, data[q])]
+                          .symbol,
+                    )
                     .join(", "),
                 ),
               )}

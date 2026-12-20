@@ -1,6 +1,12 @@
 import type { Ref } from "react";
 
-import { type Role, type Unit, UNITS_OF } from "@entities/measurement";
+import {
+  MEASUREMENT_STRINGS,
+  type Role,
+  type Unit,
+  UNITS_OF,
+} from "@entities/measurement";
+import { SHARED_STRINGS } from "@shared/config";
 import { plainSubscripts } from "@shared/lib/subscripts";
 import { cn } from "@shared/lib/utils";
 import {
@@ -12,9 +18,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@shared/ui/select";
-import { STRINGS } from "@strings";
 
-const { data: text } = STRINGS;
+const { data: text } = MEASUREMENT_STRINGS;
 
 /** An `assumed` unit shows none selected, so even choosing the same unit is the user's choice. */
 export function UnitSelect({
@@ -62,14 +67,17 @@ export function UnitSelect({
         aria-label={plainSubscripts(
           ariaLabel === undefined
             ? assumed
-              ? text.unitAssumedOf(label, text.units[value])
+              ? text.unitAssumedOf(label, SHARED_STRINGS.data.units[value])
               : text.unitOf(label)
             : assumed
-              ? text.unitAssumedNamed(ariaLabel, text.units[value])
+              ? text.unitAssumedNamed(
+                  ariaLabel,
+                  SHARED_STRINGS.data.units[value],
+                )
               : ariaLabel,
         )}
       >
-        <SelectValue placeholder={text.units[value]} />
+        <SelectValue placeholder={SHARED_STRINGS.data.units[value]} />
       </SelectTrigger>
       <SelectContent>
         {role === "resistivity"
@@ -83,14 +91,14 @@ export function UnitSelect({
                   )
                   .map((unit) => (
                     <SelectItem key={unit} value={unit} className="font-mono">
-                      {text.units[unit]}
+                      {SHARED_STRINGS.data.units[unit]}
                     </SelectItem>
                   ))}
               </SelectGroup>
             ))
           : UNITS_OF[role].map((unit) => (
               <SelectItem key={unit} value={unit} className="font-mono">
-                {text.units[unit]}
+                {SHARED_STRINGS.data.units[unit]}
               </SelectItem>
             ))}
       </SelectContent>

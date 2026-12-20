@@ -5,8 +5,7 @@ import simpleImportSort from "eslint-plugin-simple-import-sort";
 import tseslint from "typescript-eslint";
 
 // The web app's folder aliases, which would otherwise sort among npm scopes.
-const OWN_ALIASES =
-  "@(app|pages|widgets|features|entities|shared|e2e|strings)(/|$)";
+const OWN_ALIASES = "@(app|pages|widgets|features|entities|shared|e2e)(/|$)";
 
 export default tseslint.config(
   {

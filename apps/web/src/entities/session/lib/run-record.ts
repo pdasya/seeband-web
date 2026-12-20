@@ -8,12 +8,14 @@ import {
 } from "@entities/fit-model/@x/session";
 import { type Role, unitDoubtMessage } from "@entities/measurement/@x/session";
 import type { CalcResponse, FitModeDescription } from "@shared/api";
-import { STRINGS } from "@strings";
+import { SHARED_STRINGS } from "@shared/config";
 
+import { SESSION_STRINGS } from "../config/strings";
 import type { SessionState } from "../model/store";
 import { numberText } from "./export-files";
 
-const { export: exportText, data: dataText } = STRINGS;
+const { export: exportText } = SESSION_STRINGS;
+const { data: dataText } = SHARED_STRINGS;
 
 export type RunState = Pick<
   SessionState,
@@ -269,7 +271,7 @@ export function rmseLines(
   if (rmse === "failed") {
     return [text.rmseFailed];
   }
-  const units: Record<string, string> = STRINGS.fit.rmseUnits;
+  const units: Record<string, string> = SESSION_STRINGS.fit.rmseUnits;
 
   return Object.entries(rmse).map(([quantity, { value, unit }]) =>
     text.rmse(

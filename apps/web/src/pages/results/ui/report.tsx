@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 
-import { loadedAs } from "@entities/measurement";
+import { loadedAs, MEASUREMENT_STRINGS } from "@entities/measurement";
 import {
   bandGapForTab,
   CHART_ONLY_KINDS,
@@ -17,6 +17,7 @@ import {
   type LiveCalc,
   rmseIssueText,
   runLines,
+  SESSION_STRINGS,
   useModels,
   useSessionStore,
 } from "@entities/session";
@@ -26,13 +27,17 @@ import {
   type FitModeDescription,
   QUANTITIES,
 } from "@shared/api";
+import { SHARED_STRINGS } from "@shared/config";
 import { plainSubscripts, Subscripted } from "@shared/lib/subscripts";
 import { APP_VERSION, withCommit } from "@shared/lib/version";
 import { chartImage, hasCurveBeyond } from "@shared/ui/transport-chart";
-import { STRINGS } from "@strings";
 import { beyondFitRange } from "@widgets/chart-grid";
 
-const { report: text, chart: chartText, data: dataText } = STRINGS;
+import { RESULTS_STRINGS } from "../config/strings";
+
+const { report: text } = RESULTS_STRINGS;
+const { chart: chartText } = SESSION_STRINGS;
+const { data: dataText } = MEASUREMENT_STRINGS;
 
 const ADDITIONAL: readonly ChartTab[] = [
   "chemical_potential",
@@ -295,7 +300,8 @@ export function ReportHeader({
             <li key={quantity}>
               <Subscripted
                 text={text.file(
-                  dataText.quantities[loadedAs(quantity, entry)].symbol,
+                  SHARED_STRINGS.data.quantities[loadedAs(quantity, entry)]
+                    .symbol,
                   source.kind === "file" ? source.name : dataText.demoSource,
                   measurement.points,
                   measurement.min_temperature_k,

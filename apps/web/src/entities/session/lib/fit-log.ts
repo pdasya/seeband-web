@@ -6,14 +6,16 @@ import {
   visibleParameters,
 } from "@entities/fit-model/@x/session";
 import type { FitModeDescription, NetRange } from "@shared/api";
+import { SHARED_STRINGS } from "@shared/config";
 import { formatNumber } from "@shared/lib/numbers";
-import { STRINGS } from "@strings";
 
+import { SESSION_STRINGS } from "../config/strings";
 import type { FitState } from "../model/store";
 import { engineReport } from "./engine-summary";
 import { boundLimitedText } from "./fit-status";
 
-const { results: text, data: dataText } = STRINGS;
+const { results: text } = SESSION_STRINGS;
+const { data: dataText } = SHARED_STRINGS;
 const { log } = text;
 
 export interface LogStep {
@@ -59,22 +61,22 @@ function endOf(
 
   if (status === "stalled") {
     return {
-      title: STRINGS.status.stalled,
-      text: STRINGS.fit.diagnostics.stalled,
+      title: SHARED_STRINGS.status.stalled,
+      text: SESSION_STRINGS.fit.diagnostics.stalled,
     };
   }
 
   if (status === "not_determined") {
     return {
-      title: STRINGS.status.notDetermined,
-      text: STRINGS.fit.endNotes.notDetermined,
+      title: SHARED_STRINGS.status.notDetermined,
+      text: SESSION_STRINGS.fit.endNotes.notDetermined,
     };
   }
 
   if (status === "budget_reached") {
     return {
-      title: STRINGS.status.budgetReached,
-      text: STRINGS.fit.endNotes.budgetReached,
+      title: SHARED_STRINGS.status.budgetReached,
+      text: SESSION_STRINGS.fit.endNotes.budgetReached,
     };
   }
 
@@ -86,8 +88,11 @@ function endOf(
   const limited = boundLimitedText(fit);
 
   return limited === null
-    ? { title: STRINGS.status.settled, text: STRINGS.fit.diagnostics.settled }
-    : { title: STRINGS.status.settledAtBound, text: limited };
+    ? {
+        title: SHARED_STRINGS.status.settled,
+        text: SESSION_STRINGS.fit.diagnostics.settled,
+      }
+    : { title: SHARED_STRINGS.status.settledAtBound, text: limited };
 }
 
 /** Steps come from the description's solver runs; a stopped fit ran only its loop. */

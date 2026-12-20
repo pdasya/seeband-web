@@ -6,6 +6,7 @@ import {
   type FoundStatus,
   foundText,
   ParameterStatusBadge,
+  SESSION_STRINGS,
 } from "@entities/session";
 import { formatNumber, withDecimalComma } from "@shared/lib/numbers";
 import { Subscripted } from "@shared/lib/subscripts";
@@ -17,11 +18,10 @@ import {
   TableHeader,
   TableRow,
 } from "@shared/ui/table";
-import { STRINGS } from "@strings";
 
 type TemperatureRange = components["schemas"]["TemperatureRange"];
 
-const text = STRINGS.results.temperatureInformation;
+const text = SESSION_STRINGS.results.temperatureInformation;
 
 function temperatureRanges(fit: FitState): readonly TemperatureRange[] {
   return fit.status === "done"

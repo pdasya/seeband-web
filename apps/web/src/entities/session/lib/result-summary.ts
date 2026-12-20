@@ -1,6 +1,7 @@
 import {
   compositionBands,
   coreToDisplay,
+  FIT_MODEL_STRINGS,
   isComposition,
   type ParameterSelection,
   parameterSymbol,
@@ -9,7 +10,10 @@ import {
   shownValue,
   visibleParameters,
 } from "@entities/fit-model/@x/session";
-import { loadedAs } from "@entities/measurement/@x/session";
+import {
+  loadedAs,
+  MEASUREMENT_STRINGS,
+} from "@entities/measurement/@x/session";
 import {
   type FitBounds,
   type FitModeDescription,
@@ -18,13 +22,15 @@ import {
   QUANTITIES,
   type Quantity,
 } from "@shared/api";
+import { SHARED_STRINGS } from "@shared/config";
 import { formatNumber } from "@shared/lib/numbers";
-import { STRINGS } from "@strings";
 
+import { SESSION_STRINGS } from "../config/strings";
 import type { FitState, SessionState } from "../model/store";
 import { quantityCurve } from "./chart-tabs";
 
-const { fit: text, parameters: parameterText } = STRINGS;
+const { fit: text } = SESSION_STRINGS;
+const { parameters: parameterText } = FIT_MODEL_STRINGS;
 
 type IssueDescription = FitModeDescription["known_issues"][number];
 export type IssueSeverity = IssueDescription["severity"];
@@ -85,8 +91,8 @@ export function rmseSymbol(
   data: SessionState["data"],
 ): string {
   return loadedAs(quantity, data[quantity]) === "conductivity"
-    ? STRINGS.data.inverseSigma
-    : STRINGS.data.quantities[quantity].symbol;
+    ? MEASUREMENT_STRINGS.data.inverseSigma
+    : SHARED_STRINGS.data.quantities[quantity].symbol;
 }
 
 export function rmseText(rmse: { value: number | null; unit: string }): string {

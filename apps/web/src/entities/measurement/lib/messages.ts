@@ -2,7 +2,8 @@ import type { components } from "@seeband/api-client";
 
 import { ApiError, NETWORK_ERROR } from "@shared/api";
 import { FileReadError } from "@shared/lib/read-file";
-import { STRINGS } from "@strings";
+
+import { MEASUREMENT_STRINGS } from "../config/strings";
 
 type Issue = components["schemas"]["IssueResponse"];
 
@@ -67,7 +68,7 @@ export function explainingWarnings(warnings: readonly Issue[]): Issue[] {
 }
 
 export function issueMessage(issue: Issue): string {
-  const { data } = STRINGS;
+  const { data } = MEASUREMENT_STRINGS;
   const text = data.issues[issue.code];
 
   if (issue.line !== undefined && issue.line !== null) {
@@ -92,7 +93,7 @@ export function noDataMessages(
   errors: readonly Issue[],
   warnings: readonly Issue[],
 ): string[] {
-  const { data } = STRINGS;
+  const { data } = MEASUREMENT_STRINGS;
 
   if (errors.length > 0) {
     const shown = errors.slice(0, MAX_SHOWN_ERRORS).map(issueMessage);
@@ -107,7 +108,7 @@ export function noDataMessages(
 
 /** It never shows an error's own text. */
 export function failureMessage(error: unknown): string {
-  const { data } = STRINGS;
+  const { data } = MEASUREMENT_STRINGS;
 
   if (error instanceof FileReadError) {
     return data.fileProblems[error.problem];

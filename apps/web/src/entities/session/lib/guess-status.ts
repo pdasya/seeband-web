@@ -1,10 +1,10 @@
 import { formatNumber, withDecimalComma } from "@shared/lib/numbers";
-import { STRINGS } from "@strings";
 
+import { SESSION_STRINGS } from "../config/strings";
 import type { FitState, GuessOutcome } from "../model/store";
 import type { FitBadge } from "./fit-status";
 
-const { fit: text } = STRINGS;
+const { fit: text } = SESSION_STRINGS;
 
 function kelvin(value: number): string {
   return withDecimalComma(String(Math.round(value * 10) / 10));

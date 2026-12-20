@@ -2,8 +2,8 @@ import { useEffect, useRef } from "react";
 import { Outlet, useLocation, useNavigationType } from "react-router";
 
 import { useInterpolation } from "@features/interpolate";
-import { STRINGS } from "@strings";
 
+import { APP_SHELL_STRINGS } from "../config/strings";
 import { useLeaveWarning } from "../model/use-leave-warning";
 import { useTabSession } from "../model/use-tab-session";
 import { AppHeader } from "./app-header";
@@ -37,7 +37,7 @@ export function AppShell() {
         href={`#${MAIN_ID}`}
         className="sr-only rounded-md bg-background px-3 py-1.5 font-medium focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-10"
       >
-        {STRINGS.skipToContent}
+        {APP_SHELL_STRINGS.skipToContent}
       </a>
       <AppHeader />
       <main

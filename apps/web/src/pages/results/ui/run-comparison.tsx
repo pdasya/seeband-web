@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { fitModeOf } from "@entities/fit-model";
+import { FIT_MODEL_STRINGS, fitModeOf } from "@entities/fit-model";
 import {
   calcRequest,
   fitBadge,
@@ -13,6 +13,7 @@ import {
   quantityChart,
   rmseSymbol,
   rmseText,
+  SESSION_STRINGS,
   useModels,
   useSessionStore,
 } from "@entities/session";
@@ -25,6 +26,7 @@ import {
   type ModelDescription,
   type Quantity,
 } from "@shared/api";
+import { SHARED_STRINGS } from "@shared/config";
 import { formatNumber } from "@shared/lib/numbers";
 import { Subscripted } from "@shared/lib/subscripts";
 import { Panel } from "@shared/ui/layout";
@@ -44,10 +46,12 @@ import {
   TableRow,
 } from "@shared/ui/table";
 import { TransportChart } from "@shared/ui/transport-chart";
-import { STRINGS } from "@strings";
 
-const text = STRINGS.runs;
-const { data: dataText, model: modelText } = STRINGS;
+import { RESULTS_STRINGS } from "../config/strings";
+
+const text = RESULTS_STRINGS.runs;
+const { data: dataText } = SHARED_STRINGS;
+const { model: modelText } = FIT_MODEL_STRINGS;
 
 function scatteringName(id: string | null): string {
   if (id === null) {
@@ -130,7 +134,7 @@ function statusText(run: FitRun, mode: FitModeDescription | undefined) {
   if (badge === null) {
     return text.none;
   }
-  const words = STRINGS.status[badge.status];
+  const words = SHARED_STRINGS.status[badge.status];
 
   return badge.detail === undefined ? words : `${words} ${badge.detail}`;
 }
@@ -280,14 +284,14 @@ function QuantityChart({
         ]}
         measurements={pointsOf(requestA, own ? text.bothRuns : nameA)}
         interpolated={own ? null : pointsOf(requestB, nameB)}
-        xAxisTitle={STRINGS.chart.temperatureAxis}
+        xAxisTitle={SESSION_STRINGS.chart.temperatureAxis}
         yAxisTitle={axis}
         description={text.chartDescription(
           dataText.quantities[quantity].title,
           nameA,
           nameB,
         )}
-        failedText={STRINGS.chart.failed}
+        failedText={SESSION_STRINGS.chart.failed}
       />
     </figure>
   );

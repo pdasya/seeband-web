@@ -16,8 +16,8 @@ import {
 } from "@shared/ui/sheet";
 import { Textarea } from "@shared/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@shared/ui/toggle-group";
-import { STRINGS } from "@strings";
 
+import { FEEDBACK_STRINGS } from "../config/strings";
 import { feedbackRecorder } from "../model/recorder";
 import {
   allowedName,
@@ -34,7 +34,7 @@ import {
 type Kind = "bug" | "idea" | "question";
 const KINDS: readonly Kind[] = ["bug", "idea", "question"];
 
-const text = STRINGS.feedback;
+const text = FEEDBACK_STRINGS.feedback;
 // The server's check: something, an @, and a domain with a dot.
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 

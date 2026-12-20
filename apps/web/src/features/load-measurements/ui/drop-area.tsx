@@ -7,9 +7,9 @@ import {
   useState,
 } from "react";
 
+import { MEASUREMENT_STRINGS } from "@entities/measurement";
 import { ACCEPTED_EXTENSIONS } from "@shared/lib/read-file";
 import { cn } from "@shared/lib/utils";
-import { STRINGS } from "@strings";
 
 export interface FileDropHandlers {
   onFile: (file: File) => void;
@@ -110,7 +110,7 @@ export function DropArea({
             )}
           >
             <UploadIcon className="size-3.5" aria-hidden="true" />
-            {STRINGS.data.dropHint}
+            {MEASUREMENT_STRINGS.data.dropHint}
           </span>
           {input}
         </label>
@@ -128,7 +128,7 @@ export function DropArea({
         <div className="min-w-0 flex-auto">
           <div className="text-[13px] font-medium">{title}</div>
           <div className="text-xs text-muted-foreground">
-            {STRINGS.data.dropHint}
+            {MEASUREMENT_STRINGS.data.dropHint}
           </div>
         </div>
         <UploadIcon

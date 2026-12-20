@@ -1,15 +1,17 @@
 import { Link } from "react-router";
 
+import { SHARED_STRINGS } from "@shared/config";
 import { Button } from "@shared/ui/button";
 import { PageHeading } from "@shared/ui/layout";
-import { STRINGS } from "@strings";
+
+import { MESSAGES_STRINGS } from "../config/strings";
 
 export function NotFoundPage() {
-  const { notFound } = STRINGS;
+  const { notFound } = MESSAGES_STRINGS;
 
   return (
     <>
-      <title>{`${notFound.pageTitle} · ${STRINGS.appName}`}</title>
+      <title>{`${notFound.pageTitle} · ${SHARED_STRINGS.appName}`}</title>
       <PageHeading
         title={notFound.title}
         subtitle={notFound.text}
@@ -24,11 +26,11 @@ export function NotFoundPage() {
 }
 
 function ErrorMessage() {
-  const { error } = STRINGS;
+  const { error } = MESSAGES_STRINGS;
 
   return (
     <>
-      <title>{`${error.pageTitle} · ${STRINGS.appName}`}</title>
+      <title>{`${error.pageTitle} · ${SHARED_STRINGS.appName}`}</title>
       <PageHeading
         title={error.title}
         subtitle={error.text}

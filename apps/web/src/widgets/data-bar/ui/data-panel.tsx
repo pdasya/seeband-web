@@ -1,7 +1,7 @@
 import { CheckIcon, InfoIcon } from "lucide-react";
 import { type ReactNode, useEffect, useId } from "react";
 
-import type { DataMode } from "@entities/measurement";
+import { type DataMode, MEASUREMENT_STRINGS } from "@entities/measurement";
 import { useSessionStore } from "@entities/session";
 import { InterpolationSwitch } from "@features/interpolate";
 import { DemoNotice, DemoTry } from "@features/load-demo";
@@ -10,7 +10,6 @@ import { QUANTITIES } from "@shared/api";
 import { Button } from "@shared/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@shared/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@shared/ui/tooltip";
-import { STRINGS } from "@strings";
 
 import { TemperatureRangeWarning } from "./temperature-range-warning";
 
@@ -43,7 +42,7 @@ export function DataPanel({
   onFinish?: () => void;
 }) {
   useNoDropOutsideSlots();
-  const { data } = STRINGS;
+  const { data } = MEASUREMENT_STRINGS;
   const mode = useSessionStore((state) => state.dataMode);
   const setMode = useSessionStore((state) => state.setDataMode);
   const anyLoaded = useSessionStore((state) =>

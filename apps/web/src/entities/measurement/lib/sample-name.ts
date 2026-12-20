@@ -1,6 +1,6 @@
 import { QUANTITIES } from "@shared/api";
-import { STRINGS } from "@strings";
 
+import { MEASUREMENT_STRINGS } from "../config/strings";
 import type { DataSource, SessionData } from "../model/types";
 import { isQuantityWord } from "./quantity-from-name";
 
@@ -58,7 +58,9 @@ function sharedStart(names: readonly string[]): string {
 }
 
 function label(source: DataSource): string {
-  return source.kind === "file" ? source.name : STRINGS.data.demoSource;
+  return source.kind === "file"
+    ? source.name
+    : MEASUREMENT_STRINGS.data.demoSource;
 }
 
 /** Unrelated names show each, so two samples never pass as one; the names are never changed. */

@@ -9,13 +9,18 @@ import { Link } from "react-router";
 
 import {
   compositionBands,
+  FIT_MODEL_STRINGS,
   fitModeOf,
   heldForFit,
   isComposition,
   modelLabel,
   type Selection,
 } from "@entities/fit-model";
-import { limitedRanges, sampleName } from "@entities/measurement";
+import {
+  limitedRanges,
+  MEASUREMENT_STRINGS,
+  sampleName,
+} from "@entities/measurement";
 import {
   bandGapForTab,
   chartCsv,
@@ -43,6 +48,7 @@ import {
   rmseIssueText,
   rmseSymbol,
   rmseText,
+  SESSION_STRINGS,
   SWEEP_TABS,
   twoStepNote,
   uncertainties,
@@ -59,6 +65,7 @@ import {
   type FitModeDescription,
   QUANTITIES,
 } from "@shared/api";
+import { SHARED_STRINGS } from "@shared/config";
 import { formatNumber } from "@shared/lib/numbers";
 import { plainSubscripts, Subscripted } from "@shared/lib/subscripts";
 import { Badge } from "@shared/ui/badge";
@@ -79,13 +86,13 @@ import {
   SaveImageButton,
   TransportChart,
 } from "@shared/ui/transport-chart";
-import { STRINGS } from "@strings";
 import {
   beyondFitRange,
   failureText,
   SweepTemperatureField,
 } from "@widgets/chart-grid";
 
+import { RESULTS_STRINGS } from "../config/strings";
 import { OtherSolutions } from "./other-solutions";
 import { ReportCharts, ReportHeader, useReport } from "./report";
 import { RunComparison } from "./run-comparison";
@@ -94,12 +101,12 @@ import { TemperatureInformation } from "./temperature-information";
 const {
   results: text,
   fit: fitText,
-  data: dataText,
-  model: modelText,
   chart: chartText,
   export: exportText,
-  report: reportText,
-} = STRINGS;
+} = SESSION_STRINGS;
+const { data: dataText } = MEASUREMENT_STRINGS;
+const { model: modelText } = FIT_MODEL_STRINGS;
+const { report: reportText } = RESULTS_STRINGS;
 
 type Exporter = ReturnType<typeof useExport>;
 
@@ -491,7 +498,9 @@ export function ResultsPage() {
   const report = useReport({ mode, measured, derived });
   const reportStatusId = useId();
   const badge = fitBadge(fit, mode?.iterative === true);
-  const title = <title>{`${text.pageTitle} · ${STRINGS.appName}`}</title>;
+  const title = (
+    <title>{`${text.pageTitle} · ${SHARED_STRINGS.appName}`}</title>
+  );
 
   if (!summed || model === undefined || mode === undefined) {
     // A change of values on the fit screen ends its result, so "no fit" is about these values.
@@ -535,7 +544,9 @@ export function ResultsPage() {
       modelLabel(model.id),
       scattering === null ? null : scatteringName(scattering),
       text.modeLabel(
-        mode.quantities.map((quantity) => dataText.quantities[quantity].symbol),
+        mode.quantities.map(
+          (quantity) => SHARED_STRINGS.data.quantities[quantity].symbol,
+        ),
       ),
       minK === null || maxK === null
         ? null
@@ -543,7 +554,7 @@ export function ResultsPage() {
       ...limitedRanges(interpolation, mode.quantities).map(
         ({ quantity, minK: low, maxK: high }) =>
           fitText.limitedRangeSummary(
-            dataText.quantities[quantity].symbol,
+            SHARED_STRINGS.data.quantities[quantity].symbol,
             formatNumber(low),
             formatNumber(high),
           ),

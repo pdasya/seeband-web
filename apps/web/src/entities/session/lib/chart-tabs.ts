@@ -4,6 +4,7 @@ import {
   type CompositionBand,
   coreToDisplay,
   FERMI_COLOR,
+  FIT_MODEL_STRINGS,
   parameterValues,
   shownValue,
 } from "@entities/fit-model/@x/session";
@@ -23,12 +24,12 @@ import type {
   ReferenceLine,
   YLimit,
 } from "@shared/ui/transport-chart";
-import { STRINGS } from "@strings";
 
+import { SESSION_STRINGS } from "../config/strings";
 import type { ChartTab, SessionState } from "../model/store";
 import { issueReason, issueTemperatures } from "./calc-issues";
 
-const { chart: text } = STRINGS;
+const { chart: text } = SESSION_STRINGS;
 
 export const CHART_TABS: readonly ChartTab[] = [
   "seebeck",
@@ -530,7 +531,7 @@ function chemicalPotentialView(
             value: (state.bandEdgesK?.[index] ?? 0) * state.energy.per_kelvin,
             label: text.compositionEdge(
               index + 1,
-              STRINGS.composition.types[band.type],
+              FIT_MODEL_STRINGS.composition.types[band.type],
               band.type === "vb",
             ),
           }))
@@ -799,7 +800,7 @@ function bandName(
 
   return band === undefined
     ? otherwise
-    : name(index, STRINGS.composition.types[band.type]);
+    : name(index, FIT_MODEL_STRINGS.composition.types[band.type]);
 }
 
 function lorenzView(
@@ -1014,9 +1015,9 @@ function compositionBandLabel(
 
   return band === undefined || index === undefined
     ? (labels[name] ?? name)
-    : STRINGS.explicitDpb.bandLabel(
+    : FIT_MODEL_STRINGS.explicitDpb.bandLabel(
         Number(index),
-        STRINGS.composition.types[band.type],
+        FIT_MODEL_STRINGS.composition.types[band.type],
       );
 }
 
@@ -1037,7 +1038,7 @@ function bandDiagramView(
   parameterization?: ViewState["parameterization"],
   bands?: readonly CompositionBand[],
 ): ChartTabView {
-  const { fit } = STRINGS;
+  const { fit } = SESSION_STRINGS;
   const labels: Record<string, string> = text.diagramCurves;
   const issueTexts: Record<string, string> = fit.knownIssueTexts;
   const wavevector = diagram?.wavevector_nm_inv ?? [];
@@ -1087,7 +1088,7 @@ function bandDiagramView(
             ? compositionBandLabel(name, bands, labels)
             : configuration &&
                 (name === "band_1_energy_k" || name === "band_2_energy_k")
-              ? STRINGS.explicitDpb.bandLabel(
+              ? FIT_MODEL_STRINGS.explicitDpb.bandLabel(
                   name === "band_1_energy_k" ? 1 : 2,
                   configuration
                     .split("_")
@@ -1595,7 +1596,7 @@ export function chartTabView(
           ? []
           : [
               [
-                STRINGS.calculation.curveUnavailable(
+                SESSION_STRINGS.calculation.curveUnavailable(
                   curve.label === text.model ? view.yAxisTitle : curve.label,
                   issueTemperatures(issue.temperature_k),
                 ),

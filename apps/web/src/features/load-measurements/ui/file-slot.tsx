@@ -10,6 +10,7 @@ import { isLegacyDpb } from "@entities/fit-model";
 import {
   hasOpenUnitDoubt,
   loadedAs,
+  MEASUREMENT_STRINGS,
   type Role,
   type SessionData,
   slotCheck,
@@ -19,13 +20,13 @@ import {
 } from "@entities/measurement";
 import { useSessionStore } from "@entities/session";
 import type { LoadedQuantity, Quantity } from "@shared/api";
+import { SHARED_STRINGS } from "@shared/config";
 import { withDecimalComma } from "@shared/lib/numbers";
 import { plainSubscripts, Subscripted } from "@shared/lib/subscripts";
 import { cn } from "@shared/lib/utils";
 import { Alert, AlertDescription, AlertTitle } from "@shared/ui/alert";
 import { Button } from "@shared/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@shared/ui/toggle-group";
-import { STRINGS } from "@strings";
 
 import { type UploadState, useFileUpload } from "../model/use-file-upload";
 import { DropArea, useFileDrop } from "./drop-area";
@@ -51,7 +52,7 @@ function Symbol({ children, filled }: { children: string; filled: boolean }) {
 }
 
 function fileSummary(quantity: Quantity, entry: SessionData): string {
-  const { data } = STRINGS;
+  const { data } = MEASUREMENT_STRINGS;
   const { measurement } = entry;
   const loaded = loadedAs(quantity, entry);
   const low = withDecimalComma(
@@ -60,7 +61,7 @@ function fileSummary(quantity: Quantity, entry: SessionData): string {
   const high = withDecimalComma(
     TEMPERATURE_FORMAT.format(measurement.max_temperature_k),
   );
-  const unit = data.quantities[loaded].unit;
+  const unit = SHARED_STRINGS.data.quantities[loaded].unit;
   // A fit takes ρ = 1/σ from a σ file, which the card says beside what was loaded.
   const read = loaded === quantity ? unit : `${unit} · ${data.readAsInverse}`;
 
@@ -75,7 +76,7 @@ function ReadAs({
   value: LoadedQuantity;
   onChange: (value: LoadedQuantity) => void;
 }) {
-  const { data: text } = STRINGS;
+  const { data: text } = MEASUREMENT_STRINGS;
 
   return (
     <ToggleGroup
@@ -93,10 +94,10 @@ function ReadAs({
         <ToggleGroupItem
           key={option}
           value={option}
-          aria-label={text.quantities[option].title}
+          aria-label={SHARED_STRINGS.data.quantities[option].title}
           className="h-6 min-w-7 px-1.5 font-mono text-xs text-zinc-600 hover:bg-transparent hover:text-foreground aria-checked:bg-background aria-checked:text-foreground aria-checked:shadow-sm data-[spacing=0]:rounded-sm data-[spacing=0]:first:rounded-sm data-[spacing=0]:last:rounded-sm data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm"
         >
-          {text.quantities[option].symbol}
+          {SHARED_STRINGS.data.quantities[option].symbol}
         </ToggleGroupItem>
       ))}
     </ToggleGroup>
@@ -116,11 +117,13 @@ function FileName({ children }: { children: string }) {
 }
 
 function dataName({ source }: SessionData): string {
-  return source.kind === "file" ? source.name : STRINGS.data.demoSource;
+  return source.kind === "file"
+    ? source.name
+    : MEASUREMENT_STRINGS.data.demoSource;
 }
 
 export function FileSlot({ quantity }: { quantity: Quantity }) {
-  const { data: text } = STRINGS;
+  const { data: text } = MEASUREMENT_STRINGS;
   const data = useSessionStore((state) => state.data[quantity]);
   const confirmUnit = useSessionStore((state) => state.confirmUnit);
   const flipSign = useSessionStore((state) => state.flipSign);
@@ -145,7 +148,9 @@ export function FileSlot({ quantity }: { quantity: Quantity }) {
     setReadAs(shown);
   }
   const names =
-    text.quantities[data === undefined ? readAs : loadedAs(quantity, data)];
+    SHARED_STRINGS.data.quantities[
+      data === undefined ? readAs : loadedAs(quantity, data)
+    ];
   const {
     state,
     upload,

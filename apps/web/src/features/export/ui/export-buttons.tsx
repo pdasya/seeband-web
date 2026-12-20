@@ -1,6 +1,7 @@
 import { DownloadIcon, SaveIcon } from "lucide-react";
 import { useId, useState } from "react";
 
+import { SESSION_STRINGS } from "@entities/session";
 import { Button } from "@shared/ui/button";
 import {
   Dialog,
@@ -14,11 +15,10 @@ import {
 import { RadioGroup, RadioGroupItem } from "@shared/ui/radio-group";
 import { Switch } from "@shared/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@shared/ui/tooltip";
-import { STRINGS } from "@strings";
 
 import type { useExport } from "../model/use-export";
 
-const { export: text } = STRINGS;
+const { export: text } = SESSION_STRINGS;
 
 interface Format {
   id: string;

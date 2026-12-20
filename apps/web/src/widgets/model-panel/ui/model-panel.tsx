@@ -17,6 +17,7 @@ import {
   configurationOf,
   configurationTypes,
   firstModel,
+  FIT_MODEL_STRINGS,
   fitModeOf,
   flippedForType,
   grainBoundariesOffered,
@@ -46,6 +47,7 @@ import type {
   ModelDescription,
   Quantity,
 } from "@shared/api";
+import { SHARED_STRINGS } from "@shared/config";
 import { formatNumber } from "@shared/lib/numbers";
 import { plainSubscripts, Subscripted } from "@shared/lib/subscripts";
 import { Alert, AlertDescription } from "@shared/ui/alert";
@@ -73,11 +75,11 @@ import {
 import { Switch } from "@shared/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@shared/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@shared/ui/tooltip";
-import { STRINGS } from "@strings";
 
 import { ExplicitDpbControls } from "./explicit-dpb-controls";
 
-const { model: text, data: dataText, composition: compositionText } = STRINGS;
+const { model: text, composition: compositionText } = FIT_MODEL_STRINGS;
+const { data: dataText } = SHARED_STRINGS;
 
 function quantitySymbol(quantity: Quantity): string {
   return dataText.quantities[quantity].symbol;

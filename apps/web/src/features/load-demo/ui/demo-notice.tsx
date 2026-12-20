@@ -1,15 +1,15 @@
 import { flushSync } from "react-dom";
 import { Link } from "react-router";
 
+import { MEASUREMENT_STRINGS } from "@entities/measurement";
 import { holdsFiles, readsFiles, useSessionStore } from "@entities/session";
 import { QUANTITIES } from "@shared/api";
 import { Subscripted } from "@shared/lib/subscripts";
 import { Button } from "@shared/ui/button";
-import { STRINGS } from "@strings";
 
 import { useDemoData } from "../model/use-demo-data";
 
-const { data: text } = STRINGS;
+const { data: text } = MEASUREMENT_STRINGS;
 
 export function noticeText(messageKey: string): string {
   const known: Record<string, string> = text.demoNotices;

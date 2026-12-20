@@ -1,7 +1,8 @@
 import type { components } from "@seeband/api-client";
 
-import { STRINGS } from "@strings";
+import { SHARED_STRINGS } from "@shared/config";
 
+import { MEASUREMENT_STRINGS } from "../config/strings";
 import type { Role } from "./column-choice";
 
 type ColumnRole = components["schemas"]["ColumnRole"];
@@ -98,7 +99,7 @@ export function unitDoubtMessage(
   role: Role,
   item: Pick<ColumnRead, "unit" | "unit_source"> | undefined,
 ): string {
-  const { data: text } = STRINGS;
+  const { data: text } = MEASUREMENT_STRINGS;
   const { direction } = doubt;
 
   if (
@@ -110,7 +111,7 @@ export function unitDoubtMessage(
   }
   const size = text.implausible.size[direction];
   const unit = item?.unit ?? UNITS_OF[role][0];
-  const label = text.units[unit];
+  const label = SHARED_STRINGS.data.units[unit];
 
   if (item?.unit_source === "header") {
     return text.implausible.inHeaderUnit(size, label);

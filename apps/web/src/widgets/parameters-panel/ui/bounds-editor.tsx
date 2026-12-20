@@ -5,6 +5,7 @@ import {
   BoundsRow,
   editableParameters,
   explorationBounds,
+  FIT_MODEL_STRINGS,
   parameterValues,
 } from "@entities/fit-model";
 import { isFitActive, useSessionStore } from "@entities/session";
@@ -21,9 +22,8 @@ import {
   DialogTrigger,
 } from "@shared/ui/dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@shared/ui/tooltip";
-import { STRINGS } from "@strings";
 
-const { parameters: text } = STRINGS;
+const { parameters: text } = FIT_MODEL_STRINGS;
 
 export function BoundsEditor({
   mode,

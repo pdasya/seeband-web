@@ -3,8 +3,8 @@ import { describe, expect, test } from "vitest";
 
 import { ApiError } from "@shared/api";
 import { FileReadError } from "@shared/lib/read-file";
-import { STRINGS } from "@strings";
 
+import { MEASUREMENT_STRINGS } from "../config/strings";
 import {
   errorsAreAboutTheMapping,
   failureMessage,
@@ -12,7 +12,7 @@ import {
   noDataMessages,
 } from "./messages";
 
-const { data } = STRINGS;
+const { data } = MEASUREMENT_STRINGS;
 
 describe("issueMessage", () => {
   test("names the line", () => {

@@ -1,6 +1,6 @@
 import type { ApiErrorDetail } from "@shared/api";
-import { STRINGS } from "@strings";
 
+import { FIT_MODEL_STRINGS } from "../config/strings";
 import type { Selection } from "./selection-state";
 
 export function isExplicitDpb(
@@ -80,10 +80,10 @@ export function heldForFit(
 export function carrierValidationMessage(details: readonly ApiErrorDetail[]) {
   for (const { code } of details) {
     if (code === "fermi_energy_unoccupied_bands")
-      return STRINGS.explicitDpb.unoccupiedBands;
+      return FIT_MODEL_STRINGS.explicitDpb.unoccupiedBands;
 
     if (code === "fermi_energy_carrier_mismatch")
-      return STRINGS.explicitDpb.carrierMismatch;
+      return FIT_MODEL_STRINGS.explicitDpb.carrierMismatch;
   }
 
   return null;

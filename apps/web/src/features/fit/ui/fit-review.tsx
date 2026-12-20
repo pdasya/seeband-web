@@ -4,10 +4,15 @@ import {
   BoundsRow,
   coreToDisplay,
   DegeneracyFields,
+  FIT_MODEL_STRINGS,
   parameterSymbol,
   shownValue,
 } from "@entities/fit-model";
-import { type FitAssumptions, useSessionStore } from "@entities/session";
+import {
+  type FitAssumptions,
+  SESSION_STRINGS,
+  useSessionStore,
+} from "@entities/session";
 import type { FitModeDescription } from "@shared/api";
 import { formatNumber } from "@shared/lib/numbers";
 import { plainSubscripts, Subscripted } from "@shared/lib/subscripts";
@@ -20,9 +25,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@shared/ui/dialog";
-import { STRINGS } from "@strings";
 
-const { fit: fitText, parameters: parameterText } = STRINGS;
+const { fit: fitText } = SESSION_STRINGS;
+const { parameters: parameterText } = FIT_MODEL_STRINGS;
 const text = fitText.review;
 
 /** They can change them here, or accept them as shown; nothing else does either for them. */

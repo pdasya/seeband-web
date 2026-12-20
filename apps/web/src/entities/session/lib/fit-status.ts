@@ -1,15 +1,18 @@
 import {
   carrierValidationMessage,
+  FIT_MODEL_STRINGS,
   parameterSymbol,
 } from "@entities/fit-model/@x/session";
 import type { Quantity } from "@shared/api";
+import { SHARED_STRINGS } from "@shared/config";
 import type { FitStatus } from "@shared/ui/status-badge";
-import { STRINGS } from "@strings";
 
+import { SESSION_STRINGS } from "../config/strings";
 import type { FitState } from "../model/store";
 import type { FitBlocker } from "./fit-request";
 
-const { fit: text, data: dataText } = STRINGS;
+const { fit: text } = SESSION_STRINGS;
+const { data: dataText } = SHARED_STRINGS;
 
 export interface FitBadge {
   status: FitStatus;
@@ -165,9 +168,9 @@ export function fitBlockerText(blocker: FitBlocker): string {
     case "no_mode":
       return text.blockers.noMode;
     case "invalid_density":
-      return STRINGS.explicitDpb.densityRequired;
+      return FIT_MODEL_STRINGS.explicitDpb.densityRequired;
     case "invalid_valleys":
-      return STRINGS.composition.valleysRequired;
+      return FIT_MODEL_STRINGS.composition.valleysRequired;
     case "interpolating":
       return text.blockers.interpolating;
     case "missing_data":

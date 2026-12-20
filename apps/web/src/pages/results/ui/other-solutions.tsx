@@ -5,9 +5,11 @@ import {
   engineReport,
   type FitState,
   searchFacts,
+  SESSION_STRINGS,
   solutionTable,
 } from "@entities/session";
 import type { FitModeDescription } from "@shared/api";
+import { SHARED_STRINGS } from "@shared/config";
 import { formatNumber } from "@shared/lib/numbers";
 import { Subscripted } from "@shared/lib/subscripts";
 import { Badge } from "@shared/ui/badge";
@@ -20,9 +22,8 @@ import {
   TableHeader,
   TableRow,
 } from "@shared/ui/table";
-import { STRINGS } from "@strings";
 
-const text = STRINGS.results.engine;
+const text = SESSION_STRINGS.results.engine;
 
 function Summary({ children }: { children: string }) {
   return (
@@ -61,7 +62,7 @@ export function OtherSolutions({
   }
   // A quantity the app does not know shows by its name, so that the page still renders.
   const known: Record<string, { symbol: string } | undefined> =
-    STRINGS.data.quantities;
+    SHARED_STRINGS.data.quantities;
   const symbol = (quantity: string) => known[quantity]?.symbol ?? quantity;
   // Scaled by χ²/dof when the residuals exceed the stated errors, so it is rarely a round number.
   const deltaChi2 = formatNumber(Number(report.delta_chi2.toPrecision(3)));

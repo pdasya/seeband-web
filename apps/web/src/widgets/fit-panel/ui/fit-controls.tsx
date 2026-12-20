@@ -16,17 +16,18 @@ import {
   guessMessages,
   IterationTrend,
   missingDataText,
+  SESSION_STRINGS,
   traceOf,
 } from "@entities/session";
 import { FitReview, type useFitControl, type useGuess } from "@features/fit";
+import { SHARED_STRINGS } from "@shared/config";
 import { Subscripted } from "@shared/lib/subscripts";
 import { Alert, AlertDescription } from "@shared/ui/alert";
 import { Badge } from "@shared/ui/badge";
 import { Button } from "@shared/ui/button";
 import { StatusBadge } from "@shared/ui/status-badge";
-import { STRINGS } from "@strings";
 
-const { fit: text } = STRINGS;
+const { fit: text } = SESSION_STRINGS;
 
 type Control = ReturnType<typeof useFitControl>;
 
@@ -73,8 +74,8 @@ export function FitStatusBadge({
         {badge === null
           ? ""
           : badge.status === "running" || badge.detail === undefined
-            ? STRINGS.status[badge.status]
-            : `${STRINGS.status[badge.status]} ${badge.detail}`}
+            ? SHARED_STRINGS.status[badge.status]
+            : `${SHARED_STRINGS.status[badge.status]} ${badge.detail}`}
       </span>
     </>
   );
