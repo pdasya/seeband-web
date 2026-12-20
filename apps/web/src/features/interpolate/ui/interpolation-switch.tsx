@@ -10,7 +10,7 @@ import { Alert, AlertDescription } from "@shared/ui/alert";
 import { Switch } from "@shared/ui/switch";
 import { STRINGS } from "@strings";
 
-import { useFitRange } from "./use-interpolation";
+import { useFitRange } from "../model/use-interpolation";
 
 const { data: text } = STRINGS;
 

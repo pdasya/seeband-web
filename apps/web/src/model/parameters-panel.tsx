@@ -28,6 +28,7 @@ import {
   useModels,
   useSessionStore,
 } from "@entities/session";
+import { useFitMotion, useGlidingValues } from "@features/glide";
 import type { ParameterDescription } from "@shared/api";
 import { formatNumber } from "@shared/lib/numbers";
 import { plainSubscripts, Subscripted } from "@shared/lib/subscripts";
@@ -41,7 +42,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@shared/ui/tooltip";
 import { STRINGS } from "@strings";
 
 import { BoundsEditor } from "./bounds-editor";
-import { useFitMotion, useGlidingValues } from "./use-glide";
 
 const { parameters: text } = STRINGS;
 

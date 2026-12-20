@@ -50,15 +50,15 @@ import {
 } from "@shared/ui/table";
 import { STRINGS } from "@strings";
 
-import { DropArea, useFileDrop } from "./drop-area";
-import { valueInUnit } from "./first-value";
+import { valueInUnit } from "../lib/first-value";
 import {
   assignColumn,
   chooseUnit,
   failSingleFile,
   loadSingleFile,
   removeSingleFile,
-} from "./single-file";
+} from "../model/single-file";
+import { DropArea, useFileDrop } from "./drop-area";
 import { UnitSelect } from "./unit-select";
 
 const IGNORE = "ignore";

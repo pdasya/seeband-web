@@ -40,6 +40,7 @@ import {
   withGrainBoundaries,
 } from "@entities/fit-model";
 import { useModels, useSessionStore } from "@entities/session";
+import { typedIn } from "@features/fit";
 import type {
   FitModeDescription,
   ModelDescription,
@@ -75,7 +76,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@shared/ui/tooltip";
 import { STRINGS } from "@strings";
 
 import { ExplicitDpbControls } from "./explicit-dpb-controls";
-import { typedIn } from "./guess-run";
 
 const { model: text, data: dataText, composition: compositionText } = STRINGS;
 

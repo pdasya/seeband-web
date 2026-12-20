@@ -3,16 +3,15 @@ import { type ReactNode, useEffect, useId } from "react";
 
 import type { DataMode } from "@entities/measurement";
 import { useSessionStore } from "@entities/session";
+import { InterpolationSwitch } from "@features/interpolate";
+import { DemoNotice, DemoTry } from "@features/load-demo";
+import { FileSlot, SingleFilePanel } from "@features/load-measurements";
 import { QUANTITIES } from "@shared/api";
 import { Button } from "@shared/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@shared/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@shared/ui/tooltip";
 import { STRINGS } from "@strings";
 
-import { DemoNotice, DemoTry } from "./demo-notice";
-import { FileSlot } from "./file-slot";
-import { InterpolationSwitch } from "./interpolation-switch";
-import { SingleFilePanel } from "./single-file-panel";
 import { TemperatureRangeWarning } from "./temperature-range-warning";
 
 /** A file dropped just beside a slot would otherwise open in the tab, and lose the session.

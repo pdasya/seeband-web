@@ -7,7 +7,7 @@ import { Subscripted } from "@shared/lib/subscripts";
 import { Button } from "@shared/ui/button";
 import { STRINGS } from "@strings";
 
-import { useDemoData } from "./use-demo-data";
+import { useDemoData } from "../model/use-demo-data";
 
 const { data: text } = STRINGS;
 

@@ -20,8 +20,8 @@ import {
 } from "@shared/ui/select";
 import { STRINGS } from "@strings";
 
+import type { ColumnChoice } from "../model/use-file-upload";
 import { UnitSelect } from "./unit-select";
-import type { ColumnChoice } from "./use-file-upload";
 
 const { data: text } = STRINGS;
 const IGNORE = "ignore";

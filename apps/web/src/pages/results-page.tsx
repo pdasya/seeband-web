@@ -7,7 +7,6 @@ import {
 import { type ReactNode, useId, useMemo, useRef } from "react";
 import { Link } from "react-router";
 
-import { noticeText } from "@data/demo-notice";
 import {
   compositionBands,
   fitModeOf,
@@ -52,16 +51,16 @@ import {
   useResultCurves,
   useSessionStore,
 } from "@entities/session";
+import { ClearResults } from "@features/clear-results";
+import { ExportButtons, useExport } from "@features/export";
+import { noticeText } from "@features/load-demo";
 import {
   beyondFitRange,
   failureText,
   SweepTemperatureField,
 } from "@model/chart-grid";
-import { ClearResults } from "@model/clear-results";
-import { ExportButtons } from "@model/export-buttons";
 import { OtherSolutions } from "@model/other-solutions";
 import { TemperatureInformation } from "@model/temperature-information";
-import { useExport } from "@model/use-export";
 import {
   type DopingSweepResponse,
   type FitModeDescription,

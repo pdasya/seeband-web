@@ -1,13 +1,12 @@
 import { DataBar } from "@data/data-bar";
 import { useLiveCurves } from "@entities/session";
+import { useFitControl, useGuess } from "@features/fit";
+import { useChartMotion, useGlidingCurves } from "@features/glide";
 import { ChartGrid } from "@model/chart-grid";
 import { FitPanel } from "@model/fit-panel";
 import { ModelPanel } from "@model/model-panel";
 import { ParametersPanel } from "@model/parameters-panel";
 import { ResultPanel } from "@model/result-panel";
-import { useFitControl } from "@model/use-fit-control";
-import { useChartMotion, useGlidingCurves } from "@model/use-glide";
-import { useGuess } from "@model/use-guess";
 import { STRINGS } from "@strings";
 
 export function FitPage() {

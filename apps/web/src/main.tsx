@@ -3,7 +3,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, RouterProvider } from "react-router";
 
-import { feedbackRecorder } from "@feedback/recorder";
+import { feedbackRecorder } from "@features/send-feedback";
 import { ROUTES } from "@routes";
 import { createQueryClient } from "@shared/api";
 

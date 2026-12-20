@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useSessionStore } from "@entities/session";
 
-import { FIT_TAIL_MS, SETTLE_MS } from "./glide";
+import { FIT_TAIL_MS, SETTLE_MS } from "../api/glide";
 import { useFitMotion, useGlidingValues } from "./use-glide";
 
 describe("useGlidingValues", () => {

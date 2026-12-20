@@ -1,11 +1,10 @@
 import { ActivityIcon } from "lucide-react";
 import { useId } from "react";
 
+import type { useFitControl, useGuess } from "@features/fit";
 import { STRINGS } from "@strings";
 
 import { FitActions, FitMessages, FitStatusBadge } from "./fit-controls";
-import type { useFitControl } from "./use-fit-control";
-import type { useGuess } from "./use-guess";
 
 export function FitPanel({
   control,

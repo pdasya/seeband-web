@@ -16,7 +16,7 @@ import {
   SETTLE_MS,
   type Values,
   valuesNear,
-} from "./glide";
+} from "../api/glide";
 
 const FRAME_MS = 33;
 

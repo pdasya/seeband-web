@@ -23,6 +23,8 @@ import {
   useModels,
   useSessionStore,
 } from "@entities/session";
+import { ClearResults } from "@features/clear-results";
+import { ExportButtons, useExport } from "@features/export";
 import { QUANTITIES, type Quantity } from "@shared/api";
 import { formatNumber } from "@shared/lib/numbers";
 import { Subscripted } from "@shared/lib/subscripts";
@@ -38,10 +40,6 @@ import {
   TableRow,
 } from "@shared/ui/table";
 import { STRINGS } from "@strings";
-
-import { ClearResults } from "./clear-results";
-import { ExportButtons } from "./export-buttons";
-import { useExport } from "./use-export";
 
 const { fit, data: dataText } = STRINGS;
 

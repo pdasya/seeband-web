@@ -15,6 +15,8 @@ import {
   slotCheck,
 } from "@entities/measurement";
 import { readsFiles, useModels, useSessionStore } from "@entities/session";
+import { DemoTry } from "@features/load-demo";
+import { SessionOpen } from "@features/open-session";
 import { QUANTITIES } from "@shared/api";
 import { Subscripted } from "@shared/lib/subscripts";
 import { cn } from "@shared/lib/utils";
@@ -23,8 +25,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@shared/ui/tooltip";
 import { STRINGS } from "@strings";
 
 import { DataPanel } from "./data-panel";
-import { DemoTry } from "./demo-notice";
-import { SessionOpen } from "./session-open";
 
 const { data: text } = STRINGS;
 

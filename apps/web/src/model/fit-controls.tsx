@@ -18,16 +18,13 @@ import {
   missingDataText,
   traceOf,
 } from "@entities/session";
+import { FitReview, type useFitControl, type useGuess } from "@features/fit";
 import { Subscripted } from "@shared/lib/subscripts";
 import { Alert, AlertDescription } from "@shared/ui/alert";
 import { Badge } from "@shared/ui/badge";
 import { Button } from "@shared/ui/button";
 import { StatusBadge } from "@shared/ui/status-badge";
 import { STRINGS } from "@strings";
-
-import { FitReview } from "./fit-review";
-import type { useFitControl } from "./use-fit-control";
-import type { useGuess } from "./use-guess";
 
 const { fit: text } = STRINGS;
 

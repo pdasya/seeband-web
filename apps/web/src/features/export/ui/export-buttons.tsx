@@ -16,7 +16,7 @@ import { Switch } from "@shared/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@shared/ui/tooltip";
 import { STRINGS } from "@strings";
 
-import type { useExport } from "./use-export";
+import type { useExport } from "../model/use-export";
 
 const { export: text } = STRINGS;
 

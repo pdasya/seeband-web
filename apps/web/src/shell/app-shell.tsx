@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Outlet, useLocation, useNavigationType } from "react-router";
 
-import { useInterpolation } from "@data/use-interpolation";
+import { useInterpolation } from "@features/interpolate";
 import { useTabSession } from "@session/use-tab-session";
 import { STRINGS } from "@strings";
 

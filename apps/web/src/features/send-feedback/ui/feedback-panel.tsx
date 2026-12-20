@@ -18,7 +18,7 @@ import { Textarea } from "@shared/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@shared/ui/toggle-group";
 import { STRINGS } from "@strings";
 
-import { feedbackRecorder } from "./recorder";
+import { feedbackRecorder } from "../model/recorder";
 import {
   allowedName,
   feedbackRequest,
@@ -29,7 +29,7 @@ import {
   MAX_USER_FILES,
   type ReportFile,
   totalBytes,
-} from "./report";
+} from "../model/report";
 
 type Kind = "bug" | "idea" | "question";
 const KINDS: readonly Kind[] = ["bug", "idea", "question"];

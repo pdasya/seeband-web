@@ -27,10 +27,10 @@ import { Button } from "@shared/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@shared/ui/toggle-group";
 import { STRINGS } from "@strings";
 
+import { type UploadState, useFileUpload } from "../model/use-file-upload";
 import { DropArea, useFileDrop } from "./drop-area";
 import { SlotColumns } from "./slot-columns";
 import { UnitSelect } from "./unit-select";
-import { type UploadState, useFileUpload } from "./use-file-upload";
 
 const TEMPERATURE_FORMAT = new Intl.NumberFormat("en", {
   maximumFractionDigits: 1,
