@@ -1,9 +1,8 @@
 """What runs in a fit's own process. It imports nothing of the web framework."""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from multiprocessing.connection import Connection
 
-from seeband_core.fit_stability import FitStability, StabilityProgress
 from seeband_core.model_catalog import registry
 from seeband_core.model_interface import FitRequest, FitResult, IterationUpdate, Measurement
 from seeband_core.smart_start import SmartStart, smart_start
@@ -15,23 +14,6 @@ def run_fit(
     model_id: str, request: FitRequest, send_iteration: Callable[[IterationUpdate], None]
 ) -> FitResult:
     return registry.get(model_id).fit(request, send_iteration)
-
-
-def run_stability(
-    model_id: str,
-    request: FitRequest,
-    values: Mapping[str, float],
-    time_budget_s: float,
-    send_progress: Callable[[StabilityProgress], None],
-) -> FitStability:
-    model = registry.get(model_id)
-    stability = getattr(model, "stability", None)
-    if stability is None:
-        raise ValueError("This model has no stability diagnostics")
-    result: FitStability = stability(
-        request, values, time_budget_s=time_budget_s, on_progress=send_progress
-    )
-    return result
 
 
 def run_in_child(job: Connection, events: Connection) -> None:
