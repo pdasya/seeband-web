@@ -14,17 +14,13 @@ import {
 } from "@shared/api";
 
 import { fitRequest } from "./fit-request";
+import { isLegacyDpb } from "./is-legacy-dpb";
 import { visibleParameters } from "./parameters";
 
 let controller: AbortController | null = null;
 
 function store() {
   return useSessionStore.getState();
-}
-
-/** Legacy DPB (m_eff, band gap) fits on the verified method, which the start estimate does not use. */
-export function isLegacyDpb(selection: SessionState["selection"]): boolean {
-  return selection.model === "dpb" && selection.parameterization === undefined;
 }
 
 export function guessModel(

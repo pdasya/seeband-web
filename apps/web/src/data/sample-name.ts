@@ -1,8 +1,8 @@
-import type { DataSource, SessionData } from "@session/store";
 import { QUANTITIES } from "@shared/api";
 import { STRINGS } from "@strings";
 
 import { isQuantityWord } from "./quantity-from-name";
+import type { DataSource, SessionData } from "./types";
 
 export interface SampleName {
   name: string;

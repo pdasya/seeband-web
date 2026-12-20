@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
+import type { SessionData } from "@data/types";
 import { MODELS } from "@e2e/support/models";
-import type { SessionData } from "@session/store";
 import type { ModelDescription } from "@shared/api";
 
 import {

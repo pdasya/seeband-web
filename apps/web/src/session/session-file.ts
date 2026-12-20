@@ -1,9 +1,11 @@
+import type { DataMode, SessionData, SingleFile } from "@data/types";
 import {
   hasValidValleys,
   isComposition,
   isKaneParabolic,
 } from "@model/composition";
 import { isExplicitDpb } from "@model/explicit-dpb";
+import type { ModelSettings, Selection } from "@model/selection-state";
 import {
   type FitRequest,
   type FitResult,
@@ -15,15 +17,10 @@ import { sha256Hex } from "@shared/lib/sha256";
 
 import {
   type ChartTab,
-  type DataMode,
   type FitRun,
   MAX_RUNS,
-  type ModelSettings,
   type RestoredSession,
-  type Selection,
-  type SessionData,
   type SessionState,
-  type SingleFile,
 } from "./store";
 
 /**

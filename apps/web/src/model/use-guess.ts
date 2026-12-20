@@ -1,12 +1,8 @@
 import { useEffect } from "react";
 
 import { useModels } from "@api/use-models";
-import {
-  currentGuess,
-  hasOpenUnitDoubt,
-  isFitActive,
-  useSessionStore,
-} from "@session/store";
+import { hasOpenUnitDoubt } from "@data/types";
+import { currentGuess, isFitActive, useSessionStore } from "@session/store";
 import { STRINGS } from "@strings";
 
 import { guessModel, isNewLoad, runGuess } from "./guess-run";

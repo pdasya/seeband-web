@@ -1,12 +1,9 @@
 // @vitest-environment node
 import { expect, test } from "vitest";
 
+import type { SessionData } from "@data/types";
 import { MODELS } from "@e2e/support/models";
-import {
-  createSessionStore,
-  type SessionData,
-  type SessionState,
-} from "@session/store";
+import { createSessionStore, type SessionState } from "@session/store";
 import type {
   FitModeDescription,
   FitResult,

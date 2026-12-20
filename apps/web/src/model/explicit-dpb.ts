@@ -1,6 +1,7 @@
-import type { Selection } from "@session/store";
 import type { ApiErrorDetail } from "@shared/api";
 import { STRINGS } from "@strings";
+
+import type { Selection } from "./selection-state";
 
 export function isExplicitDpb(
   selection: Pick<Selection, "model" | "parameterization">,

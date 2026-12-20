@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 
 import { useModels } from "@api/use-models";
+import { loadedAs } from "@data/types";
 import { rmseIssueText } from "@model/calc-issues";
 import { beyondFitRange } from "@model/chart-grid";
 import {
@@ -18,7 +19,7 @@ import { coreVersionLines } from "@model/export-files";
 import { hasFittedValues } from "@model/result-summary";
 import { runLines } from "@model/run-record";
 import type { LiveCalc } from "@model/use-live-curves";
-import { type ChartTab, loadedAs, useSessionStore } from "@session/store";
+import { type ChartTab, useSessionStore } from "@session/store";
 import {
   apiClient,
   type CalcResponse,

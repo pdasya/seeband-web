@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
+import type { SessionData } from "@data/types";
 import { MODELS, THREE_BAND_MODELS } from "@e2e/support/models";
-import type { Selection, SessionData } from "@session/store";
 import {
   joinModels,
   type ModelDescription,
@@ -24,6 +24,7 @@ import {
   calcRequest,
   requestScope,
 } from "./live-curves";
+import type { Selection } from "./selection-state";
 
 const models = joinModels(
   MODELS as ModelsResponse,

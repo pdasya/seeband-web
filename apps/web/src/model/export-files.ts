@@ -1,4 +1,4 @@
-import type { FitState, Selection, SessionState } from "@session/store";
+import type { FitState, SessionState } from "@session/store";
 import type { CalcResponse, FitModeDescription, Quantity } from "@shared/api";
 
 import { type EnergyDisplay, quantityCurve } from "./chart-tabs";
@@ -16,6 +16,7 @@ import {
   hasFittedValues,
   type ResultIssue,
 } from "./result-summary";
+import type { Selection } from "./selection-state";
 
 // The parameters a nested fit places on its grids (DPB, TPB, KPB).
 const GRID_CHOSEN = new Set([

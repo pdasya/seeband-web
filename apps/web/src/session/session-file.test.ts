@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { expect, test } from "vitest";
 
+import type { SessionData } from "@data/types";
 import type { FitRequest, FitResult } from "@shared/api";
 import { sha256, sha256Hex } from "@shared/lib/sha256";
 
@@ -12,12 +13,7 @@ import {
   type SessionFile,
   sessionFile,
 } from "./session-file";
-import {
-  createSessionStore,
-  type FitRun,
-  type SessionData,
-  type SessionState,
-} from "./store";
+import { createSessionStore, type FitRun, type SessionState } from "./store";
 
 const SEEBECK: SessionData = {
   measurement: {

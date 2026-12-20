@@ -1,9 +1,8 @@
 // @vitest-environment node
 import { expect, test } from "vitest";
 
-import type { Selection } from "@session/store";
-
 import { explicitDpbInputs, heldForFit } from "./explicit-dpb";
+import type { Selection } from "./selection-state";
 const selection: Selection = {
   model: "dpb",
   fitMode: "dpb_s_rho",

@@ -2,10 +2,10 @@ import { strToU8, zipSync } from "fflate";
 import { useState } from "react";
 
 import { useModels } from "@api/use-models";
+import { loadedAs } from "@data/types";
 import { sessionFile } from "@session/session-file";
 import {
   type ChartTab,
-  loadedAs,
   type SessionState,
   useSessionStore,
 } from "@session/store";

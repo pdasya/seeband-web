@@ -15,9 +15,9 @@ import {
 } from "@shared/ui/dialog";
 import { STRINGS } from "@strings";
 
-import { BoundsRow } from "./bounds-editor";
+import { BoundsRow } from "./bounds-row";
+import { DegeneracyFields } from "./degeneracy-fields";
 import type { FitAssumptions } from "./fit-assumptions";
-import { DegeneracyFields } from "./model-panel";
 import { coreToDisplay, parameterSymbol, shownValue } from "./parameters";
 
 const { fit: fitText, parameters: parameterText } = STRINGS;

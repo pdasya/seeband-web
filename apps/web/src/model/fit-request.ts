@@ -1,10 +1,5 @@
-import {
-  fitData,
-  type FitState,
-  hasOpenUnitDoubt,
-  type Selection,
-  type SessionState,
-} from "@session/store";
+import { hasOpenUnitDoubt } from "@data/types";
+import { fitData, type FitState, type SessionState } from "@session/store";
 import type {
   FitBounds,
   FitModeDescription,
@@ -28,6 +23,7 @@ import {
 import { fitAssumptions } from "./fit-assumptions";
 import { parameterValues, visibleParameters } from "./parameters";
 import { fitModeOf, heldOf } from "./selection";
+import type { Selection } from "./selection-state";
 
 type FitInputs = Pick<
   SessionState,

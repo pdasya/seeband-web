@@ -1,9 +1,5 @@
-import {
-  type FitState,
-  loadedAs,
-  type Selection,
-  type SessionState,
-} from "@session/store";
+import { loadedAs } from "@data/types";
+import type { FitState, SessionState } from "@session/store";
 import {
   type FitBounds,
   type FitModeDescription,
@@ -25,6 +21,7 @@ import {
   shownValue,
   visibleParameters,
 } from "./parameters";
+import type { Selection } from "./selection-state";
 
 const { fit: text, parameters: parameterText } = STRINGS;
 

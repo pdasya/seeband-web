@@ -6,12 +6,7 @@ import {
   XIcon,
 } from "lucide-react";
 
-import {
-  hasOpenUnitDoubt,
-  loadedAs,
-  useSessionStore,
-  writtenRow,
-} from "@session/store";
+import { useSessionStore } from "@session/store";
 import {
   type ColumnRead,
   type ColumnRole,
@@ -57,6 +52,7 @@ import {
   loadSingleFile,
   removeSingleFile,
 } from "./single-file";
+import { hasOpenUnitDoubt, loadedAs, writtenRow } from "./types";
 import { UnitSelect } from "./unit-select";
 import {
   isUnitDoubt,

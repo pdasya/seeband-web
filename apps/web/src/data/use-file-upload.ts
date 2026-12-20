@@ -1,11 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import {
-  firstRowOf,
-  loadedAs,
-  useSessionStore,
-  writtenRow,
-} from "@session/store";
+import { useSessionStore } from "@session/store";
 import { apiClient, type LoadedQuantity, type Quantity } from "@shared/api";
 import { readFileText } from "@shared/lib/read-file";
 import { STRINGS } from "@strings";
@@ -24,6 +19,7 @@ import {
   noDataMessages,
 } from "./messages";
 import { quantityFromName } from "./quantity-from-name";
+import { firstRowOf, loadedAs, writtenRow } from "./types";
 import {
   columnOf,
   isUnitDoubt,

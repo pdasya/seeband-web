@@ -1,9 +1,4 @@
-import {
-  firstRowOf,
-  loadedAs,
-  type SessionData,
-  useSessionStore,
-} from "@session/store";
+import { useSessionStore } from "@session/store";
 import {
   apiClient,
   type ColumnRole,
@@ -15,6 +10,7 @@ import {
 import { readFileText } from "@shared/lib/read-file";
 
 import { failureMessage } from "./messages";
+import { firstRowOf, loadedAs, type SessionData } from "./types";
 import { columnOf, requestMapping, type Unit, unitDoubts } from "./units";
 
 // Stops the request itself, so that a cancelled or replaced read uses nothing more on the server.

@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
-import { flagsOf } from "@data/interpolation-switch";
-import type { InterpolatedQuantities } from "@session/store";
+import { flagsOf } from "@data/interpolation-flags";
+import type { InterpolatedQuantities } from "@data/types";
 
 import { limitedRanges } from "./interpolated-ranges";
 

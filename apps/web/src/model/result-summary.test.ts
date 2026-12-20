@@ -1,8 +1,9 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
+import type { SessionData } from "@data/types";
 import { MODELS, SYNTHETIC_SEEBECK_ISSUE } from "@e2e/support/models";
-import type { FitState, SessionData } from "@session/store";
+import type { FitState } from "@session/store";
 import type {
   FitModeDescription,
   FitResult,

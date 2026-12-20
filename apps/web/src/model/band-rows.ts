@@ -1,6 +1,5 @@
-import type { Selection } from "@session/store";
-
 import type { BandShape, BandType } from "./composition";
+import type { Selection } from "./selection-state";
 
 export type { BandShape };
 

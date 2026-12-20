@@ -1,6 +1,7 @@
-import type { ModelSettings } from "@session/store";
 import type { FitModeDescription, ModelDescription } from "@shared/api";
 import { STRINGS } from "@strings";
+
+import type { ModelSettings } from "./selection-state";
 
 export function defaultHeld(mode: FitModeDescription): string[] {
   return mode.parameters

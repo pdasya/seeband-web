@@ -1,4 +1,3 @@
-import type { Selection } from "@session/store";
 import type {
   FitBounds,
   FitModeDescription,
@@ -6,6 +5,8 @@ import type {
 } from "@shared/api";
 import { parseNumber } from "@shared/lib/numbers";
 import { STRINGS } from "@strings";
+
+import type { Selection } from "./selection-state";
 
 export function parameterSymbol(name: string): string {
   const known: Record<string, string> = STRINGS.parameters.symbols;

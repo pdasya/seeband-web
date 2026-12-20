@@ -54,10 +54,11 @@ import {
 } from "@model/result-summary";
 import { unitSummary } from "@model/run-record";
 import { fitModeOf, modelLabel } from "@model/selection";
+import type { Selection } from "@model/selection-state";
 import { TemperatureInformation } from "@model/temperature-information";
 import { useExport } from "@model/use-export";
 import { type LiveCalc, useResultCurves } from "@model/use-live-curves";
-import { type ChartTab, type Selection, useSessionStore } from "@session/store";
+import { type ChartTab, useSessionStore } from "@session/store";
 import {
   type DopingSweepResponse,
   type FitModeDescription,

@@ -1,70 +1,18 @@
 import { AlertCircleIcon } from "lucide-react";
 import { type ReactNode, useId } from "react";
 
-import { type InterpolationState, useSessionStore } from "@session/store";
-import { QUANTITIES, type Quantity } from "@shared/api";
+import { useSessionStore } from "@session/store";
+import { QUANTITIES } from "@shared/api";
 import { formatNumber } from "@shared/lib/numbers";
 import { Subscripted } from "@shared/lib/subscripts";
 import { Alert, AlertDescription } from "@shared/ui/alert";
 import { Switch } from "@shared/ui/switch";
 import { STRINGS } from "@strings";
 
+import { flagsOf } from "./interpolation-flags";
 import { useFitRange } from "./use-interpolation";
 
 const { data: text } = STRINGS;
-
-export function flagsOf(
-  quantity: Quantity,
-  interpolation: Pick<
-    InterpolationState,
-    "values" | "failed" | "failureReasons"
-  >,
-): string[] {
-  const { symbol } = text.quantities[quantity];
-  const flags = text.interpolation.flags;
-
-  if (interpolation.failed.includes(quantity)) {
-    const reason = interpolation.failureReasons?.[quantity];
-
-    return [
-      `${symbol}: ${reason === undefined ? flags.failed : flags.failedBecause[reason]}`,
-    ];
-  }
-  const interpolated = interpolation.values;
-  const result = interpolated[quantity];
-
-  if (result === undefined) {
-    return [];
-  }
-  const messages: string[] = [];
-
-  if (result.values.some((value) => value === null)) {
-    messages.push(flags.notFinite);
-  }
-
-  if (result.range_limited && result.temperature_k.length > 0) {
-    messages.push(
-      flags.rangeLimited(
-        formatNumber(Math.min(...result.temperature_k)),
-        formatNumber(Math.max(...result.temperature_k)),
-      ),
-    );
-  }
-
-  // With no measured point in the window, the polynomial alone sets every value, whether the window
-  // lies between measurements or beyond them.
-  if (result.measured_points_in_range === 0) {
-    messages.push(flags.noMeasuredPoints);
-  } else if (result.extrapolated) {
-    messages.push(flags.extrapolated);
-  }
-
-  if (result.underdetermined) {
-    messages.push(flags.underdetermined);
-  }
-
-  return messages.map((message) => `${symbol}: ${message}`);
-}
 
 export function InterpolationSwitch({ trail }: { trail?: ReactNode } = {}) {
   const id = useId();

@@ -1,12 +1,7 @@
 import { useEffect } from "react";
 
 import { useModels } from "@api/use-models";
-import {
-  type InterpolatedQuantities,
-  type InterpolationFailureReason,
-  loadedAs,
-  useSessionStore,
-} from "@session/store";
+import { useSessionStore } from "@session/store";
 import {
   apiClient,
   type ParseRequest,
@@ -15,6 +10,11 @@ import {
 } from "@shared/api";
 
 import { failureMessage } from "./messages";
+import {
+  type InterpolatedQuantities,
+  type InterpolationFailureReason,
+  loadedAs,
+} from "./types";
 import { requestMapping } from "./units";
 
 // A field being typed in, or a slider, should not send a request for each step, as the API has a

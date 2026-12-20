@@ -1,6 +1,6 @@
 import { TriangleAlertIcon } from "lucide-react";
 
-import { loadedAs, useSessionStore } from "@session/store";
+import { useSessionStore } from "@session/store";
 import type { QUANTITIES } from "@shared/api";
 import { formatNumber } from "@shared/lib/numbers";
 import { Subscripted } from "@shared/lib/subscripts";
@@ -8,6 +8,7 @@ import { Alert, AlertDescription, AlertTitle } from "@shared/ui/alert";
 import { STRINGS } from "@strings";
 
 import { sessionMismatches, type TemperatureRange } from "./temperature-ranges";
+import { loadedAs } from "./types";
 
 const { data: text } = STRINGS;
 

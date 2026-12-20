@@ -8,12 +8,7 @@ import { type RefObject, useEffect, useRef, useState } from "react";
 
 import { useModels } from "@api/use-models";
 import { fitModeOf } from "@model/selection";
-import {
-  hasOpenUnitDoubt,
-  loadedAs,
-  readsFiles,
-  useSessionStore,
-} from "@session/store";
+import { readsFiles, useSessionStore } from "@session/store";
 import { QUANTITIES } from "@shared/api";
 import { Subscripted } from "@shared/lib/subscripts";
 import { cn } from "@shared/lib/utils";
@@ -27,6 +22,7 @@ import { slotCheck } from "./first-row-check";
 import { sampleName } from "./sample-name";
 import { SessionOpen } from "./session-open";
 import { sessionMismatches } from "./temperature-ranges";
+import { hasOpenUnitDoubt, loadedAs } from "./types";
 
 const { data: text } = STRINGS;
 

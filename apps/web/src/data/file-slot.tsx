@@ -6,13 +6,8 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { isLegacyDpb } from "@model/guess-run";
-import {
-  hasOpenUnitDoubt,
-  loadedAs,
-  type SessionData,
-  useSessionStore,
-} from "@session/store";
+import { isLegacyDpb } from "@model/is-legacy-dpb";
+import { useSessionStore } from "@session/store";
 import type { LoadedQuantity, Quantity } from "@shared/api";
 import { withDecimalComma } from "@shared/lib/numbers";
 import { plainSubscripts, Subscripted } from "@shared/lib/subscripts";
@@ -26,6 +21,7 @@ import type { Role } from "./column-choice";
 import { DropArea, useFileDrop } from "./drop-area";
 import { slotCheck } from "./first-row-check";
 import { SlotColumns } from "./slot-columns";
+import { hasOpenUnitDoubt, loadedAs, type SessionData } from "./types";
 import { UnitSelect } from "./unit-select";
 import { unitDoubtMessage, unitIsDefault, unitOf } from "./units";
 import { type UploadState, useFileUpload } from "./use-file-upload";
