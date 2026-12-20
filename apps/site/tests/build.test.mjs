@@ -382,7 +382,7 @@ test("a public build lists its pages and keeps the app and the API out of search
     "/results",
     "/results/",
     "/api/fit",
-    "/licenses/Geist-OFL.txt",
+    "/licenses/geist-ofl.txt",
   ]) {
     assert.ok(disallows(robots, path), path);
   }

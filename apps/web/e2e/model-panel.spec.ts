@@ -1,7 +1,7 @@
 import { bands, bandRow } from "./support/bands";
 import { expect, test, type Page, type Route } from "@playwright/test";
 
-import { fitBadges } from "./support/fitScreen";
+import { fitBadges } from "./support/fit-screen";
 import { serveModels, THREE_BAND_MODELS } from "./support/models";
 
 async function open(page: Page) {

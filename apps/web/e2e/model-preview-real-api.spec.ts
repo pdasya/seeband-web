@@ -2,7 +2,7 @@ import { bands } from "./support/bands";
 import { expect, test, type Page } from "@playwright/test";
 import type { PlotlyHTMLElement } from "plotly.js";
 
-import { chart, show } from "./support/fitScreen";
+import { chart, show } from "./support/fit-screen";
 
 // Like examples.spec.ts, this exercises the real parser and calculation server.
 test.skip(

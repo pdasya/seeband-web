@@ -2,7 +2,7 @@ import { bands } from "./support/bands";
 import { expect, test, type Page } from "@playwright/test";
 import type { ModelDescription } from "@model/selection";
 
-import { fakeFit, clickRun } from "./support/fakeFit";
+import { fakeFit, clickRun } from "./support/fake-fit";
 import {
   CALC,
   MODELS,

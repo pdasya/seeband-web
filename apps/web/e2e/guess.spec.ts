@@ -1,6 +1,6 @@
 import { bands } from "./support/bands";
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { clickRun } from "./support/fakeFit";
+import { clickRun } from "./support/fake-fit";
 
 import { CALC, keptStart, serveModels } from "./support/models";
 

@@ -8,7 +8,7 @@ import {
   issueMessage,
   noDataMessages,
 } from "@data/messages";
-import { FileReadError } from "@data/readFile";
+import { FileReadError } from "@data/read-file";
 import { STRINGS } from "@strings";
 
 const { data } = STRINGS;

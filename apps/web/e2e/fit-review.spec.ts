@@ -1,7 +1,7 @@
 import { bands } from "./support/bands";
 import { expect, test, type Page } from "@playwright/test";
 
-import { fakeFit } from "./support/fakeFit";
+import { fakeFit } from "./support/fake-fit";
 import { CALC, serveModels } from "./support/models";
 
 /** #260: a fit runs only on bounds and valley multiplicities the researcher accepted. */

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { fitBadges } from "./support/fitScreen";
+import { fitBadges } from "./support/fit-screen";
 import { serveModels } from "./support/models";
 
 const TABLE =

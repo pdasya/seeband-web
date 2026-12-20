@@ -8,10 +8,10 @@ import {
 import { afterEach, expect, test, vi } from "vitest";
 
 import { createQueryClient } from "@api/queries";
-import { AppShell } from "@shell/AppShell";
+import { AppShell } from "@shell/app-shell";
 import { PageErrorView, ShellErrorView } from "@pages/messages";
 import { ROUTES } from "@routes";
-import { StatusBadge, type FitStatus } from "@shell/StatusBadge";
+import { StatusBadge, type FitStatus } from "@shell/status-badge";
 import { STRINGS } from "@strings";
 
 afterEach(cleanup);

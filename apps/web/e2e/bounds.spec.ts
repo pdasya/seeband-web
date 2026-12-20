@@ -1,8 +1,8 @@
 import { bands } from "./support/bands";
 import { expect, test, type Page } from "@playwright/test";
 
-import { fitBadges } from "./support/fitScreen";
-import { fakeFit, clickRun } from "./support/fakeFit";
+import { fitBadges } from "./support/fit-screen";
+import { fakeFit, clickRun } from "./support/fake-fit";
 import { MODELS, serveModels } from "./support/models";
 
 interface ModelsForTest {

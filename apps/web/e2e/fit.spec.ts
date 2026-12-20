@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openData, fitBadges } from "./support/fitScreen";
+import { openData, fitBadges } from "./support/fit-screen";
 
-import { fakeFit, clickRun } from "./support/fakeFit";
+import { fakeFit, clickRun } from "./support/fake-fit";
 import { CALC, serveModels } from "./support/models";
 
 const PARSED = (quantity: string) => ({

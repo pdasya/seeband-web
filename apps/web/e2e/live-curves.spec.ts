@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { chart } from "./support/fitScreen";
+import { chart } from "./support/fit-screen";
 
 import { CALC, serveModels } from "./support/models";
 

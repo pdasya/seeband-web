@@ -191,6 +191,9 @@ test("the chart follows the width of its container", async ({ page }) => {
     .toBe(true);
 });
 
+// The library, as built or as Vite prebundles it (plotly__js-…), not the app's load-plotly module.
+const PLOTLY_LIBRARY = /plotly(\.|__)js-basic-dist-min/;
+
 test("an empty state downloads no Plotly", async ({ page }) => {
   const requests: string[] = [];
   page.on("request", (request) => requests.push(request.url()));
@@ -199,11 +202,11 @@ test("an empty state downloads no Plotly", async ({ page }) => {
 
   await expect(page.getByText("No data yet")).toBeVisible();
   await expect(page.locator(".main-svg")).toHaveCount(0);
-  expect(requests.filter((url) => url.includes("plotly"))).toEqual([]);
+  expect(requests.filter((url) => PLOTLY_LIBRARY.test(url))).toEqual([]);
 });
 
 test("a failed download says so, and draws nothing", async ({ page }) => {
-  await page.route(/plotly/, (route) => route.abort());
+  await page.route(PLOTLY_LIBRARY, (route) => route.abort());
 
   await page.goto(FIXTURE);
 
@@ -222,7 +225,7 @@ test("ticks with decimals show a comma", async ({ page }) => {
   await openChart(page);
 
   await page.evaluate(async () => {
-    const path = "/src/charts/loadPlotly.ts";
+    const path = "/src/charts/load-plotly.ts";
     const { loadPlotly } = (await import(/* @vite-ignore */ path)) as {
       loadPlotly: () => Promise<{
         relayout: (element: Element, update: object) => Promise<unknown>;

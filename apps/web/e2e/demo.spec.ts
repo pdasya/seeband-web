@@ -1,6 +1,6 @@
 import { bandRow, bands } from "./support/bands";
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { chart } from "./support/fitScreen";
+import { chart } from "./support/fit-screen";
 
 import { DEMO, keptStart, MODELS, serveModels } from "./support/models";
 

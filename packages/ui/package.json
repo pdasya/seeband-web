@@ -8,8 +8,8 @@
     "./theme.css": "./src/theme.css",
     "./fonts.css": "./src/fonts.css",
     "./header.css": "./src/header/header.css",
-    "./SiteHeader": "./src/header/SiteHeader.tsx",
-    "./SiteHeader.astro": "./src/header/SiteHeader.astro",
+    "./site-header": "./src/header/site-header.tsx",
+    "./site-header.astro": "./src/header/site-header.astro",
     "./language": "./src/header/language.ts",
     "./header-model": "./src/header/model.ts"
   },

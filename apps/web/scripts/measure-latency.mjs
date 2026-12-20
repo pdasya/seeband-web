@@ -15,7 +15,7 @@ import {
   loadExample,
   MODE_LABEL,
   VIEWPORT,
-} from "./lib/fitScreen.mjs";
+} from "./lib/fit-screen.mjs";
 import { ascending, percentile, percentileInterval } from "./lib/stats.mjs";
 
 const FILES_OF_MODE = {

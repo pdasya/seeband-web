@@ -1,11 +1,11 @@
 import type { components } from "@seeband/api-client";
 import { create } from "zustand";
 
-import type { FitEvent } from "@api/fitStream";
+import type { FitEvent } from "@api/fit-stream";
 import type { UnitDoubtIssue } from "@data/units";
 import type { FitModeDescription } from "@model/selection";
 import { type CompositionBand } from "@model/composition";
-import { bestSoFar } from "@session/bestSoFar";
+import { bestSoFar } from "@session/best-so-far";
 import { carriedNames, carryParameters } from "@session/carry";
 
 type Schemas = components["schemas"];

@@ -5,7 +5,7 @@ import { strFromU8, unzipSync } from "fflate";
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { fakeFit, clickRun } from "./support/fakeFit";
+import { fakeFit, clickRun } from "./support/fake-fit";
 import {
   CALC,
   DEMO,

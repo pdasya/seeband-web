@@ -1,7 +1,7 @@
 import { bands } from "./support/bands";
 import { expect, test, type Page, type Route } from "@playwright/test";
 
-import { fitBadges } from "./support/fitScreen";
+import { fitBadges } from "./support/fit-screen";
 import { DEMO, keptStart, serveModels } from "./support/models";
 
 interface ParseBody {

@@ -1,7 +1,7 @@
 import { bands } from "./support/bands";
 import { expect, test, type Page, type Route } from "@playwright/test";
 
-import { fakeFit, clickRun } from "./support/fakeFit";
+import { fakeFit, clickRun } from "./support/fake-fit";
 import { serveModels } from "./support/models";
 
 interface ColumnRole {

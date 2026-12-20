@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { appState } from "@feedback/appState";
+import { appState } from "@feedback/app-state";
 import {
   allowedName,
   feedbackRequest,

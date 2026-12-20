@@ -14,7 +14,7 @@ import {
   MODE_LABEL,
   screenshotDownTo,
   VIEWPORT,
-} from "./lib/fitScreen.mjs";
+} from "./lib/fit-screen.mjs";
 
 const OUT_DIR = fileURLToPath(
   new URL("../../site/public/guide/", import.meta.url),
