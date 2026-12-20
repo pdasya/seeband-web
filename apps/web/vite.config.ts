@@ -145,7 +145,11 @@ export default defineConfig({
     // packages.
     alias: [
       {
-        find: /^@(api|charts|components|data|feedback|hooks|lib|model|pages|session|shell|strings|routes|index\.css)(?=\/|$)/,
+        find: /^@(app|pages|widgets|features|entities|shared)(?=\/|$)/,
+        replacement: fileURLToPath(new URL("./src/$1", import.meta.url)),
+      },
+      {
+        find: /^@(api|charts|components|data|feedback|hooks|lib|model|session|shell|strings|routes|index\.css)(?=\/|$)/,
         replacement: fileURLToPath(new URL("./src/$1", import.meta.url)),
       },
       {

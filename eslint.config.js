@@ -6,7 +6,7 @@ import tseslint from "typescript-eslint";
 
 // The web app's folder aliases, which would otherwise sort among npm scopes.
 const OWN_ALIASES =
-  "@(api|charts|components|data|e2e|feedback|hooks|lib|model|pages|routes|session|shell|strings|index\\.css)(/|$)";
+  "@(app|pages|widgets|features|entities|shared|api|charts|components|data|e2e|feedback|hooks|lib|model|routes|session|shell|strings|index\\.css)(/|$)";
 
 export default tseslint.config(
   {
