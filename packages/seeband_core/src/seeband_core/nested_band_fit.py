@@ -1,40 +1,16 @@
 """Nested explicit DPB fit: one band first, then a grid over the second band (experimental).
 
-The two-step fit (`two_step_fit`) lets a multistart find band 2's offset, mass ratio and E_F from
-S alone. On published samples (fit-physics benchmark, 2026-12-15) that search often ends at a mass
-ratio bound, or with the bands of a semiconductor overlapping, while reporting the band layout as
-determined. This fit replaces that search, and nothing else:
+On published samples the two-step multistart often ends at a mass ratio bound, or with the bands
+of a semiconductor overlapping, while reporting the band layout as determined. This replaces that
+search only: band 2 is first put `FAR_EV` away (the single-band model inside DPB), then its offset
+and mass ratio are set on a grid with the two-step fit at each point and the best valleys refined.
+A far fit at a bound of E_F or m1 says nothing about either, so the points then also start from
+the request's own E_F depth and mass, and the whole grid is visited.
 
-1. Band 2 is put far away (`FAR_EV` from band 1), which is the single-band model inside DPB, and
-   the two-step fit finds E_F, m1 and the scattering for it.
-2. Band 2's offset and mass ratio are set on a grid (`GAPS_EV` for a valence and a conduction band,
-   which may not overlap; `SHIFTS_EV` for two bands of one type, which may cross; `RATIOS`), and at
-   each point the two-step fit finds the rest with those two held, from the far fit's majority
-   band mass and Fermi level, with no further starts. A far fit that ends on a bound of E_F or
-   m1 (one band cannot follow S, e.g. where it bends with bipolar carriers) says nothing about
-   either, so each point then also starts from the request's own Fermi level depth (on the side
-   of the majority carriers) and mass, keeps the lower χ² of S (+ R_H), and every grid point is
-   visited, as no point yet says where band 2 lies. Otherwise every other grid value (both ends
-   included) is tried first; then every neighbour of a point within `EXPLORE_WIDTHS` widths of
-   the χ² window of step 5, until none is left. Each point solves its
-   own μ(T), so its result does not depend on the points before it.
-3. The best `REFINED_VALLEYS` grid valleys (points no worse than any evaluated neighbour, within
-   that explored range) are refined: the two-step fit runs again with `REFINE_STARTS` starts and
-   the offset and the ratio free between the valley's grid neighbours. A refined minimum on an
-   inner side of that cell moves the cell on to the grid value it reached (at most
-   `REFINE_MOVES` moves in one fit), since a valley can be narrower than a grid step; the grid
-   corners around a refined choice that the search never visited are then visited too.
-4. The lowest χ² of S (and R_H), grid point or refined, is chosen: S (and R_H) set the band layout,
-   ρ only the scattering (project owner, 2026-12-11 and 2026-12-15). Band 2 is kept only if it
-   lowers that χ² below the far fit's by more than 3 ln N (BIC for the offset, the ratio and B),
-   times max(1, χ²/ν) of the choice, the same scale as the window of step 5.
-   Otherwise the answer is the far fit, with band 2 reported not determined.
-5. The offset and the ratio are `estimated` when every grid value within the χ² window of the
-   choice lies inside the grid, and both are `not_determined` when that window reaches an edge of
-   the grid in either of them: the minimum is then not bracketed, and the other value is only
-   conditional.
-
-Grid values outside the request's bounds are skipped; a parameter the user holds keeps its value.
+S (and R_H) choose the band layout, ρ only the scattering. Band 2 is kept only if it lowers that χ²
+below the far fit's by more than 3 ln N (BIC for the offset, the ratio and B) times
+max(1, χ²/ν), the scale of the χ² window. The offset and ratio are `not_determined` when that
+window reaches an edge of the grid: the minimum is then not bracketed.
 """
 
 import dataclasses
@@ -68,7 +44,7 @@ SHIFTS_EV = (-0.2, -0.1, -0.05, 0.0, 0.05, 0.1, 0.15, 0.2, 0.3, 0.45, 0.7)
 RATIOS = (0.1, 0.25, 0.5, 1.0, 2.0, 4.0, 10.0)
 # Starts and budget of the fit at each grid point (its start comes from the far fit).
 POINT_STARTS = 0
-# Starts of the refinement of each grid valley (step 5), and how many valleys are refined.
+# Starts of the refinement of each grid valley (step 3), and how many valleys are refined.
 REFINE_STARTS = 2
 REFINED_VALLEYS = 3
 # How many times, in one fit, a refinement whose minimum sits on an inner side of its grid cell
@@ -85,7 +61,6 @@ NESTED_REFUSAL = (
 
 
 def _chosen_by(quantities: tuple[Quantity, ...]) -> str:
-    """The quantities whose χ² chooses band 2: S, and R_H when it was measured."""
     return "S and R_H" if "hall" in quantities else "S"
 
 
@@ -141,7 +116,6 @@ def _window(best: float, dof: int, widths: float = 1.0) -> float:
 
 
 def _coarse(n_offsets: int, n_ratios: int) -> list[tuple[int, int]]:
-    """Every other offset and every other ratio, both ends of each included."""
 
     def every_other(n: int) -> list[int]:
         return sorted(set(range(0, n, 2)) | {n - 1})
@@ -150,7 +124,6 @@ def _coarse(n_offsets: int, n_ratios: int) -> list[tuple[int, int]]:
 
 
 def _bracket(grid: list[float], value: float) -> list[int]:
-    """Indices of the grid values next to `value` on each side, and its own if it is one."""
     tolerance = 1e-6 * max(abs(value), 1.0)
     below = [k for k, g in enumerate(grid) if g < value - tolerance]
     above = [k for k, g in enumerate(grid) if g > value + tolerance]
@@ -172,10 +145,8 @@ def adaptive_grid(
 ) -> dict[tuple[int, int], float]:
     """The χ² of S (+ R_H) at the grid points an adaptive search visits, inf where a point failed.
 
-    A coarse pass (`_coarse`), then every neighbour of a point within `EXPLORE_WIDTHS` window
-    widths of the best, until none is left. Where the window is one connected region, that finds
-    the same choice and window as the full grid at about half its cost. `full` visits every
-    point instead."""
+    Where the window is one connected region, this finds the same choice and window as the full grid
+    at about half its cost."""
     by_point: dict[tuple[int, int], float] = {}
     if full:
         for i in range(n_offsets):
@@ -185,7 +156,7 @@ def adaptive_grid(
         return by_point
 
     def visit(i: int, j: int) -> None:
-        # A score that is not finite is a failed point, as before the search was shared.
+        # A score that is not finite is a failed point.
         score = evaluate(i, j)
         by_point[(i, j)] = score if math.isfinite(score) else math.inf
 
@@ -245,10 +216,8 @@ def grid_window(
 ) -> tuple[tuple[float, float], tuple[bool, bool], bool]:
     """The range, open ends and bracketing of one grid parameter's χ² window.
 
-    `values` are the parameter's values (grid points and the choice) within the window. The χ²
-    window can reach up to one grid step past them: the range goes out to the grid neighbours
-    that bracket them, and is open at an end of the searched grid. Bracketed when the window
-    lies strictly inside the grid."""
+    The window can reach one grid step past the values inside it, so the range goes out to their
+    grid neighbours and is open at an end of the searched grid."""
     values = sorted(set(values))
     edges = (min(grid), max(grid))
     # A refined value that stops at a grid end, within rounding, has reached it: the refinement's
@@ -277,9 +246,6 @@ def fit_nested(
     two_step: TwoStepFit,
     on_iteration: IterationCallback | None = None,
 ) -> FitResult:
-    """Fit an explicit DPB S + ρ (+ R_H) request as described in the module docstring.
-
-    `two_step` runs one two-step fit (`band_parameters_from` "seebeck") of a request."""
     bands = request.explicit_bands
     if (
         mode_id not in NESTED_MODES
@@ -475,11 +441,6 @@ def fit_nested(
     mass_dos = far_fit.parameters.get("m1", 1.0) * (
         (n2 ** (2 / 3)) * far_ratio if band2_major else n1 ** (2 / 3)
     )
-    # Each grid point starts from the far fit's E_F depth and majority mass. A far fit that ends
-    # on a bound of E_F or m1 (one band cannot follow S, e.g. bipolar S) may say nothing about
-    # either, so the points then also start from the request's own E_F depth and majority mass,
-    # and each point keeps the lower χ² of S (+ R_H). The far fit still competes as "band 2 not
-    # needed".
     seeds: list[tuple[Mapping[str, float], float, float]] = [(far_fit.parameters, depth, mass_dos)]
     far_on_bound = bool({"fermi_energy", "m1"} & set(far_fit.at_bounds))
     if far_on_bound:
@@ -499,10 +460,7 @@ def fit_nested(
             )
         )
 
-    # 2. The grid: a coarse pass, then every neighbour of a point inside the χ² window, until
-    # no point inside it has a neighbour left to try. Where the window is one connected region,
-    # that finds the same choice and window as the full grid at about half its cost. With the
-    # far fit on a bound, the whole grid (below).
+    # 2. The grid, adaptively; with the far fit on a bound, the whole grid (below).
     quantities: tuple[Quantity, ...] = tuple(
         q for q in ("seebeck", "hall") if q in request.measurements
     )
@@ -544,9 +502,8 @@ def fit_nested(
     # of thumb, fixed before the data are seen).
     by_point = adaptive_grid(len(offsets), len(ratios), evaluate, dof, full=far_on_bound)
 
-    # 3. Refine the best grid valleys (local minima among their evaluated neighbours, within the
-    # explored window) between their grid neighbours, with the offset and the ratio free and more
-    # starts; the lowest χ² of S (+ R_H), grid point or refined, is the choice.
+    # 3. Refine the best grid valleys; the lowest χ² of S (+ R_H), grid point or refined, is the
+    # choice.
     best = min(rows, key=lambda r: r[2]) if rows else None
     refined_best: FitResult | None = None
     refined_count = 0

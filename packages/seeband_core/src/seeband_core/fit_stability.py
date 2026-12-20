@@ -1,43 +1,24 @@
-"""Profiles and fit-range stability of a converged verified fit (P23, #180).
+"""Profiles and fit-range stability of a converged verified fit; fitted values never change here.
 
-The Jacobian assessment of `seeband_core.identifiability` looks only at the local shape of the data
-around the result. This module looks further, on request, within a time budget:
+The fit is first repeated from its own values, so every later number is measured from a point the
+verified estimator certifies; if that refit does not converge, nothing else is assessed.
 
-- **Centre.** The fit is first repeated from the values it returned, so that every later number is
-  measured from a point the verified estimator itself certifies, with its assessment. If that refit
-  does not converge, nothing else is assessed.
-- **Fit-range stability.** The verified fit is repeated on a lower and an upper sub-range of the
-  temperatures, each holding the lowest or highest `SUB_RANGE_FRACTION` of the distinct measured
-  temperatures, from the centre's values, with the request's own bounds, held parameters and
-  settings. For each fitted parameter not at a bound, the change from the centre is compared with
-  the sub-range fit's own local standard error. For nested data and an efficient estimator,
-  Var(theta_sub - theta) = Var(theta_sub) - Var(theta) <= Var(theta_sub), so a change above
-  `RANGE_DEPENDENT_RATIO` such errors is unlikely under the stated noise model, and the parameter
-  is `range_dependent`. The staged estimator is not the joint maximum-likelihood one, so this is
-  approximate. Model error that changes with temperature shows up here even when every fit
-  converges. When a sub-range fit ends with a parameter at a bound that the centre has inside its
-  bounds, that parameter is `at_bound` there, and the others are `conditional`: their errors hold
-  it at the bound, so they can be far too small, and no `range_dependent` is drawn from them.
-- **Profiles.** For each parameter the assessment found weakly identified or not determined, the
-  parameter is held at values stepped away from the centre on each side, and the joint chi^2 of
-  every fitted quantity, each divided by the centre's noise level (the assessment's stated noise
-  model, sigma_q fixed), is minimised over every other free parameter within its bounds. This is the
-  likelihood profile under that noise model, so it uses a joint least-squares solve, not the staged
-  estimator, and it never changes a fitted value. The increase is measured from the profile's own
-  value at the centre. A side ends where the increase passes `PROFILE_THRESHOLD`, 3.84, the 95 %
-  point of chi^2 with one degree of freedom; at a bound ("bounded by the range"); when a solve does
-  not converge; after `MAX_PROFILE_STEPS`; or when the time budget runs out. The crossing is
-  interpolated linearly in sqrt(delta chi^2), which is exact for a quadratic profile, after up to
-  `MAX_REFINEMENTS` extra solves while the bracket is coarse. With an estimated noise level and a
-  staged centre, the range shows how far the data hold the parameter; it is not a confidence
-  interval with tested coverage (#182 owns those). `lowest_delta_chi_square` below 0 means the
-  joint objective falls away from the centre, and `centre_excess` is how far the staged centre lies
-  above the joint profile at its own value. When the profile finds a point better than the centre
-  by more than the threshold, `better_start` holds every parameter there. It is a start for the
-  user to fit again from, through the same estimator and settings, not a result: in the review's
-  s13b case, where the fit stays with E_F in the gap, the E_F profile finds the way out.
+Fit-range stability refits the lowest and highest `SUB_RANGE_FRACTION` of the temperatures. For
+nested data and an efficient estimator, Var(theta_sub - theta) <= Var(theta_sub), so a change above
+`RANGE_DEPENDENT_RATIO` sub-range standard errors is unlikely under the stated noise model and marks
+the parameter `range_dependent`. The staged estimator is not the joint maximum-likelihood one, so
+this is approximate. A sub-range fit that pins a parameter at a bound makes the others
+`conditional`: their errors can be far too small, so no `range_dependent` is drawn from them.
 
-Fitted values of the fit itself never change here.
+Profiles hold each weakly identified or undetermined parameter at steps from the centre and
+minimise the joint chi^2 (each quantity over the centre's fixed noise level) over every other free
+parameter: the likelihood profile under that noise model, a joint solve, not the staged estimator.
+A side ends past `PROFILE_THRESHOLD` = 3.84 (95 % of chi^2 with one degree of freedom), at a
+bound, on a failed solve, after `MAX_PROFILE_STEPS` or at the time budget; the crossing is
+interpolated in sqrt(delta chi^2), exact for a quadratic profile. With an estimated noise level
+and a staged centre, the range is not a confidence interval with tested coverage (#182).
+`lowest_delta_chi_square` below 0 means the joint objective falls away from the centre;
+`better_start` is a start for the user to fit again from, not a result.
 """
 
 import dataclasses
@@ -179,8 +160,6 @@ class FitStability:
 
 @dataclass(frozen=True)
 class StabilityProgress:
-    """Sent before each refit or profile solve, with how many have ended so far."""
-
     step: StabilityStep
     parameter: str | None
     done: int
@@ -228,13 +207,8 @@ def assess_stability(
 ) -> FitStability:
     """Profiles and sub-range refits around `values`, which the verified fit `request` returned.
 
-    `fit` runs one fit with an iteration callback, as a model's `fit` does. `predict` gives, for a
-    request, the model's value of each fitted quantity at its measured temperatures, in order, and
-    raises an error in `domain_errors` outside the model's domain. `effective_bounds` gives the
-    bounds each fitted parameter of a request can take, after any carrier-branch limit. `values`
-    holds every parameter of the mode; neither it nor `request` is changed. Energies named in
-    `scale_floor_names` are scaled by at least the highest measured temperature, as in
-    `seeband_core.identifiability`.
+    `predict` raises an error in `domain_errors` outside the model's domain; neither `values` nor
+    `request` is changed.
     """
     if request.algorithm != "verified-sequential-v2":
         raise ValueError("Stability diagnostics need the verified fitting algorithm")

@@ -1,26 +1,14 @@
-"""One Kane band and one parabolic band (KPB, P38, #284) behind the model interface.
+"""One Kane band and one parabolic band (KPB, #284) behind the model interface.
 
-The forward model is `band_composition` with two bands, one of them a Kane band (`kane_band`,
-Lin and Liu 2022: E(1 + E/E_K) = ħ²k²/2m, the acoustic rate with K = Ξ_v/Ξ_c = 1). The request's
-`BandStructure` gives each band's type, valley count and shape, with exactly one "kane"; a fit never
-changes them. Band 1 is the reference: its edge is 0 K and its mass ratio and weight are 1.
-
-The weight is the constant relative channel factor b₂ of explicit DPB and TPB (the project owner's
-choice, 2026-12-11, #284): σᵢ = A·(Nᵢ/N₁)(bᵢ/Mᵢ)·Tᵢ with T = 3J₀ for the Kane band and F₀ for the
-parabolic one. With Ξ_v = Ξ_c, Ravich's acoustic Kane rate keeps the parabolic prefactor
-σ_E0 ∝ N·C_l/(m·Ξ²), so b₂ = (Ξ₁/Ξ₂)², as in the multiband models of Chasapis et al. (PbSe, PRB 91,
-085207 (2015)), with m the inertial mass, equal to the mass here only for isotropic valleys
-(the L valleys of PbSe and PbTe are not). Chasapis et al. did not keep the ratio constant: they
-refitted the light-to-heavy conductivity ratio at every temperature, which a constant b₂ with
-fixed m and E_K cannot follow. No physicist has confirmed it for this
-code. On p-PbSe no constant weight reproduced
-the high-temperature Hall downturn (#284), so a poor fit there is a valid result. Scattering is
-acoustic phonons only, as the Kane rate is derived for them alone. E_K is held at the researcher's
-value by default, as in SKB.
-
-The fit is `fit-engine-v1`, as for TPB: one joint bounded least-squares problem over every
-quantity of the mode, from the researcher's start and a fixed-seed multistart. The two bands are
-not interchangeable (one is Kane), so there is no relabelling and no twin.
+The forward model is `band_composition` with one Kane band (Lin and Liu 2022, K = Ξ_v/Ξ_c = 1).
+The weight is the constant channel factor b₂ of explicit DPB and TPB, σᵢ = A·(Nᵢ/N₁)(bᵢ/Mᵢ)·Tᵢ
+with T = 3J₀ for the Kane band and F₀ for the parabolic one. With Ξ_v = Ξ_c the parabolic
+prefactor σ_E0 ∝ N·C_l/(m·Ξ²) holds, so b₂ = (Ξ₁/Ξ₂)², as in Chasapis et al. (PbSe, PRB 91,
+085207 (2015)), with m the inertial mass, equal to the mass here only for isotropic valleys (the
+L valleys of PbSe and PbTe are not). Chasapis et al. refitted the conductivity ratio at every
+temperature, which a constant b₂ cannot follow. No physicist has confirmed this for this code. On
+p-PbSe no constant weight reproduced the high-temperature Hall downturn (#284), so a poor fit
+there is a valid result. Acoustic phonons only, as the Kane rate is derived for them alone.
 """
 
 import dataclasses
@@ -110,7 +98,7 @@ _POTENTIALS_KEPT = 8
 _ENERGIES = ("fermi_energy", "b2.edge_offset_k")
 UNCONFIRMED_WEIGHT = "kane_parabolic_weight_unconfirmed"
 # E_K below 6 k_B·T_max with a parabolic band of the other type: the carriers across the gap are
-# in the model, but in a parabolic band (review of 2026-12-14).
+# in the model, but in a parabolic band.
 PARABOLIC_PARTNER = "kane_parabolic_partner_band"
 _ALL_KINDS: tuple[CurveKind, ...] = (
     "measured",
@@ -349,7 +337,6 @@ def describe_kane_parabolic() -> ModelDescription:
 def composition_from(
     structure: BandStructure | None, parameters: Mapping[str, float]
 ) -> BandComposition:
-    """The forward model's composition for a request's structure and core-unit parameters."""
     if structure is None or len(structure.types) != BANDS:
         raise ValueError("Kane and parabolic bands need a band structure with two bands")
     if sorted(structure.shapes) != ["kane", "parabolic"]:
@@ -473,7 +460,6 @@ class KaneParabolicModel:
         band_structure: BandStructure | None,
         quantities: tuple[Quantity, ...],
     ) -> dict[Quantity, np.ndarray]:
-        """The measured quantities at the given temperatures, from one forward calculation."""
         fit_mode, scattering = self._mode(fit_mode_id, scattering)
         unknown = [q for q in quantities if q not in fit_mode.quantities]
         if unknown:
@@ -525,10 +511,6 @@ class KaneParabolicModel:
         )
 
     def fit(self, request: FitRequest, on_iteration: IterationCallback | None = None) -> FitResult:
-        """One fit on fit-engine-v1; `on_iteration` hears of iterations as `EngineFit.run` says.
-        `band_parameters_from` "seebeck" fits S + ρ (+ R_H) in two steps
-        (`two_step_fit.fit_in_two_steps`), and "nested" places the band of the minority type, or
-        the second band of the majority type, on a grid (`nested_three_band_fit`)."""
         if request.band_parameters_from == "nested":
             from seeband_core.nested_three_band_fit import fit_nested_kane_parabolic
 
@@ -563,7 +545,6 @@ class KaneParabolicModel:
         on_iteration: IterationCallback | None = None,
         step: StepOptions = WHOLE_FIT,
     ) -> FitResult:
-        """One fit, or one step of a two-step fit as `step` says (`two_step_fit.StepOptions`)."""
         if request.algorithm != ENGINE_ALGORITHM:
             raise ValueError("Kane and parabolic bands fit with fit-engine-v1 only")
         fit_mode, scattering = self._mode(request.fit_mode, request.scattering)
@@ -617,8 +598,6 @@ class KaneParabolicModel:
 
 
 class _EngineFit(EngineFit):
-    """The Kane and parabolic bands as a `fit_engine.FitProblem`."""
-
     energies = _ENERGIES
     # The Kane quadrature and the Newton μ(T) agree with the exact curves to about 1e-10.
     fine_tolerance = 1e-9
@@ -729,12 +708,9 @@ class _EngineFit(EngineFit):
         return [(names, {n: float(values[n]) + shift for n in _ENERGIES})]
 
     def subsets(self) -> list[EngineFit]:
-        # Each band alone, so that the fit has a start where it can do without the other band, as
-        # SKB or SPB would fit it (`lone_band_starts`). Band 1 alone: band 2 held out of reach with
-        # its mass, weight and, if it is the Kane band, E_K. Band 2 alone: band 1, the energy zero,
-        # out of reach by moving E_F and band 2's edge together; E_F, band 1's mass, A and band 1's
-        # E_K held, since then only band 2's mass m₁·m₂/m₁, its prefactor A·b₂ and E_F − offset
-        # reach the curves.
+        # Each band alone, so that the fit has a start where it can do without the other band
+        # (`lone_band_starts`); band 1, the energy zero, goes out of reach by moving E_F and band
+        # 2's edge together.
         assert self.structure is not None
         offset = "b2.edge_offset_k"
         if offset not in self.free:

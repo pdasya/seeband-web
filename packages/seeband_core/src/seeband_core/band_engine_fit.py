@@ -1,33 +1,11 @@
-"""SPB and DPB on `fit-engine-v1` (fit redesign, phase 2).
+"""SPB and DPB on `fit-engine-v1`, with the physics of `verified_fit._evaluate_quantity` unchanged.
 
-The engine (`seeband_core.fit_engine`) fits every quantity of the mode at once under the stated
-error model, from the researcher's start and a fixed-seed multistart, within one time budget;
-`seeband_core.engine_fit` turns its outcome into a result as it does for TPB. This module gives the
-engine the physics only, unchanged: each quantity comes from `verified_fit._evaluate_quantity`, the
-same kernels and μ(T) solves as `verified-sequential-v2` and `POST /api/calc`, at each quantity's
-measured temperatures in ascending order. No formula, bound or default changes.
-
-What the verified fit does, the engine keeps:
-- The bounds are those the request accepted, limited to the start's carrier branch as in
-  `verified_fit.fitted_bounds`: a signed SPB band mass, and the legacy DPB m_eff, keep the sign of
-  their start. The same start checks refuse the same requests, such as an SPB start mass whose
-  carrier type contradicts the sign of R_H.
-- Where the model has no result (no finite μ(T), a Fermi energy outside the bands, values that are
-  not finite), a trial is outside the domain, which the engine skips or steps back from.
-
-Two bands of the same type (explicit `vb_vb` or `cb_cb`) give the same curves when they swap:
-band 1 takes band 2's edge, N^(2/3)·m and conductivity prefactor A·(N/N₁)·b·m₁/m, and the energies
-shift with the new band 1. With equal valley counts the swap is a relabelling, and a solution is
-mapped to the canonical order, band 1 the edge nearest the gap (the higher valence edge, the lower
-conduction edge), so that a twin is one solution; it keeps its labels where its image lies outside
-the bounds, where it is held by a bound, or where a held parameter rules the swap out. With
-different valley counts the swap is an exact twin the data cannot tell apart, reported as an
-alternative, and every parameter it moves is not determined: which band has the extra valleys is
-open. A swap is used only where the curves agree to `_TWIN_RTOL` with every parameter the
-fit holds unchanged.
-
-The legacy DPB parameterization (m_eff, band_gap) stays on `verified-sequential-v2`: its two-band
-relabelling is not derived here, so the engine refuses it rather than report a twin as determined.
+The bounds are limited to the start's carrier branch as in `verified_fit.fitted_bounds`. Two bands
+of the same type give the same curves when they swap: band 1 takes band 2's edge, N^(2/3)·m and
+conductivity prefactor A·(N/N₁)·b·m₁/m. With equal valley counts that is a relabelling, mapped to
+the canonical order (band 1 the edge nearest the gap); with different counts it is an exact twin,
+and every parameter it moves is not determined. The legacy DPB parameterization (m_eff, band_gap)
+stays on `verified-sequential-v2`: its relabelling is not derived, so the engine refuses it.
 """
 
 import time
@@ -122,9 +100,7 @@ def fit_on_engine(
     *,
     step: "StepOptions | None" = None,
 ) -> FitResult:
-    """Fit `request` with `fit-engine-v1`. `fit_mode` holds this scattering's parameters, as
-    `fit_verified` takes it, and `_BandModel._check_fit` has passed. `step` makes it one step of
-    a two-step fit (`two_step_fit.StepOptions`), such as the S step on S alone."""
+    """Fit `request` with `fit-engine-v1`; `step` makes it one step of a two-step fit."""
     from seeband_core.two_step_fit import WHOLE_FIT
 
     step = WHOLE_FIT if step is None else step
@@ -187,7 +163,6 @@ def fit_on_engine(
 
 
 def _failed(request: FitRequest, error: ValueError) -> FitResult:
-    """A failed fit with the verified fit's fixed text for `error`, and the start values."""
     from seeband_core.band_models import _failure_message, _log_failure
 
     _log_failure(error)
@@ -209,15 +184,13 @@ def carrier_type_from_seebeck(
     temperature_k: "Sequence[float] | np.ndarray", seebeck: "Sequence[float] | np.ndarray"
 ) -> CarrierType | None:
     """The carrier type the sign of S gives in its coolest lobe, a run of points of one sign.
-    At low temperature the extrinsic carriers dominate S in a gapped semiconductor; where S
-    changes sign at higher temperature, carriers across the gap have taken over. The coolest
-    lobe sets the type when its largest |S| stands above three times the noise. A single point
-    below that is passed over as noise at a sign change; a longer lobe below it, or fewer than
-    four points, gives None, never the type of a hotter lobe.
 
-    The noise is robust and allows uneven spacing: each inner point's distance from the line
-    through its neighbours, over its own standard deviation in units of σ (√(1 + w₁² + w₂²)),
-    with σ their median absolute value over 0.6745."""
+    At low temperature the extrinsic carriers dominate S in a gapped semiconductor; a sign change
+    higher up means carriers across the gap took over. The lobe counts when its largest |S| stands
+    above three times the noise; a single point below that is passed over as noise, while a longer
+    lobe below it, or fewer than four points, gives None, never the type of a hotter lobe. The noise
+    is each inner point's distance from the line through its neighbours over √(1 + w₁² + w₂²), as a
+    median absolute value over 0.6745, robust to uneven spacing."""
     t = np.asarray(temperature_k, dtype=float)
     s = np.asarray(seebeck, dtype=float)
     keep = np.isfinite(t) & np.isfinite(s)
@@ -247,8 +220,6 @@ _CONFIGURATION_SIGNS = {"vb_vb": (-1.0, -1.0), "vb_cb": (-1.0, 1.0), "cb_cb": (1
 
 
 class _BandEngineFit(EngineFit):
-    """SPB or DPB as a `fit_engine.FitProblem`; `EngineFit` makes the result."""
-
     energies = ENERGIES
 
     def __init__(
@@ -714,12 +685,9 @@ class _BandEngineFit(EngineFit):
     def bound_partner_moves(
         self, values: Mapping[str, float], active: Sequence[str]
     ) -> list[tuple[tuple[str, ...], dict[str, float]]]:
-        # acPhDis: f = T/(T + 300 K·C). Where 300 K·C ≫ T_max, f ≈ T/(300 K·C), so σ₁ fixes
-        # only A/C, and σ₂ = σ₁·B·(T+Θ₁)/(T+Θ₂) goes with A·B/D once D is there too. The scale
-        # k^e of each parameter in the trade-off: (A, C) × k with B / k when B is free, or with D
-        # × k when B is held and D is at its upper bound; for D alone, (B, D) × k. Held B with D
-        # inside pins A through band 2. The engine moves inward along it and flags the partners
-        # only if the curves do not see the move.
+        # acPhDis: f = T/(T + 300 K·C). Where 300 K·C ≫ T_max, f ≈ T/(300 K·C), so σ₁ fixes only
+        # A/C, and band 2 goes with A·B/D. The engine moves inward along that trade-off and flags
+        # the partners only if the curves do not see the move.
         if self.scattering != "acPhDis":
             # acPhDisGB: the boundary term breaks the A/C trade-off, as its T law differs.
             return []
@@ -780,7 +748,6 @@ class _BandEngineFit(EngineFit):
         return values if mapped is None else mapped
 
     def exact_twins(self, values: Mapping[str, float]) -> list[dict[str, float]]:
-        """Different valley counts: the swap, which may lie outside the bounds."""
         if not self._swappable or self.canonical_labelling():
             return []
         twin = self._swap(values)
@@ -885,12 +852,10 @@ class _BandEngineFit(EngineFit):
 
     def subsets(self) -> list[EngineFit]:
         # Explicit DPB with a Fermi energy: each band alone, so that the fit has a start where it
-        # can do without the other band, as SPB would fit it (`lone_band_starts`). Band 1 alone:
-        # band 2 held out of reach with its mass ratio, weight and crossover. Band 2 alone: band 1,
-        # the energy zero, out of reach by moving E_F and the offset together; E_F, m₁ and band 1's
-        # amplitude and crossover held, since then only band 2's mass m₁·m₂/m₁, its prefactor A·B
-        # and E_F − offset reach the curves. Two bands of one type: band 2 alone is band 1 alone
-        # relabelled (`_swap`), so band 1 alone only.
+        # can do without the other band (`lone_band_starts`). Band 1, the energy zero, goes out of
+        # reach by moving E_F and the offset together, with E_F, m₁ and band 1's amplitude and
+        # crossover held, as then only m₂, A·B and E_F − offset reach the curves. With two bands of
+        # one type, band 2 alone is band 1 alone relabelled.
         offset = "band_offset_k"
         if (
             self.explicit is None

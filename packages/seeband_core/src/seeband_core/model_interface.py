@@ -30,9 +30,9 @@ CurveKind = Literal[
     "weighted_mobility",
 ]
 FitAlgorithm = Literal["verified-sequential-v2", "joint-least-squares-v1", "fit-engine-v1"]
-# `not_determined`: the solver converged, but the identifiability assessment at the result (#180)
+# `not_determined`: the solver converged, but the identifiability assessment at the result
 # found a parameter the data do not determine ("Parameters not uniquely determined"). Only
-# `fit-engine-v1` returns it: TPB (#282), and SPB and explicit DPB when a request asks for it.
+# `fit-engine-v1` returns it.
 # `budget_reached` (`fit-engine-v1`): the shared time budget ran out; the result is the best point
 # reached so far, not a converged one.
 FitStatus = Literal[
@@ -94,24 +94,11 @@ class ValueRange:
 class ParameterSpec:
     """One parameter of a fit mode.
 
-    `value_range` is in control units. `display_scale` converts these to the value a user sees,
-    and `fit_scale` to core units. `calc_scale` records what the desktop's slider passes to a curve;
-    use it only to reproduce that path, because results of a fit go to curves unchanged.
-
-    `unit` is the unit of the scaled value. `display_unit` is the one a user sees, with
-    `display_factor` from the one to the other, and `display_step` the step of a control in it: an
-    energy in K is shown in eV. `fit_bounds` is in core units, before any factor or transform inside
-    a fit, and is None for a parameter that a fit does not change.
-
-    `exploration_bounds` is the wide exploration preset (P31, #261), in core units: a numerical
-    allowance a user may choose for a first look, not a range for any sample. With
-    `exploration_by_branch`, it bounds the magnitude, on the branch of the start value's sign, as a
-    fit keeps a signed mass on that branch. For a fixed parameter it is the range a typed value may
-    take beyond the control's.
-
-    `held_by_default` asks a client to start a fitted parameter held at its value, which the
-    researcher may free, such as SKB's Kane gap: a known input of the material more often than a
-    quantity transport determines.
+    `value_range` is in control units; `display_scale` converts them to what a user sees and
+    `fit_scale` to core units. `calc_scale` is what the desktop's slider passes to a curve, only to
+    reproduce that path. `fit_bounds` is in core units, None for a parameter a fit does not change.
+    `exploration_bounds` is a numerical allowance for a first look, not a range for any sample; with
+    `exploration_by_branch` it bounds the magnitude on the branch of the start's sign.
     """
 
     name: str
@@ -134,7 +121,6 @@ class ParameterSpec:
 
     @property
     def shown_unit(self) -> str:
-        """The unit a user sees."""
         return self.unit if self.display_unit is None else self.display_unit
 
 
@@ -148,11 +134,8 @@ class Degeneracy:
 class KnownIssue:
     """A known error of the calculations, and where it applies.
 
-    `scattering` is empty for every type. `condition` limits it to some inputs; `fit_result` marks
-    one only a fit sets, from its residuals and data (`fit_warnings`). `columns` names the
-    curves of a kind that it changes, and is empty for all of them. `fixed_by` is the issue that
-    removes it. `affects_band_diagram` applies it only to the band diagram.
-    `explanation` is for developers, and a user sees `message_key` through i18n.
+    `fit_result` marks one only a fit sets, from its residuals and data (`fit_warnings`).
+    `explanation` is for developers; a user sees `message_key` through i18n.
     """
 
     id: str
@@ -174,20 +157,13 @@ class KnownIssue:
 
 @dataclass(frozen=True)
 class UnavailableCurve:
-    """A kind of curve a mode does not offer, and a code that says why."""
-
     kind: CurveKind
     reason: str
 
 
 @dataclass(frozen=True)
 class FitStage:
-    """One solver run of a fit: the quantity it fits, and the parameters it finds.
-
-    `repeats` marks a stage of the loop of an iterative mode, which runs once in each iteration.
-    `parameters` names every parameter the stage can find; the scattering decides which of them
-    a fit has.
-    """
+    """One solver run of a fit. `repeats` marks a stage of the loop of an iterative mode."""
 
     quantity: Quantity
     parameters: tuple[str, ...]
@@ -198,18 +174,9 @@ class FitStage:
 class FitMode:
     """One way of fitting a model: which data it needs, its parameters, and the curves it offers.
 
-    `scattering` is empty when the mode has no choice of scattering. `iterative` tells a client
-    whether an iteration count means anything for this mode.
-
-    `unavailable_curves` says why a kind is missing from `curve_kinds`, and a kind in neither has
-    the reason `not_provided`. `relative_curve_kinds` names curves whose size rests on an assumed
-    value rather than on data, such as carrier concentrations with no Hall data to set m1.
-
-    `stages` are the solver runs of a fit, in their order, as `fit_module` runs them.
-
-    `band_2_edge` names the parameter whose value in core units is the edge of band 2, in K,
-    measured from that of band 1, so that a client can draw it without knowing a model's names.
-    A mode with one band has none.
+    `relative_curve_kinds` names curves whose size rests on an assumed value rather than on data,
+    such as carrier concentrations with no Hall data to set m1. `band_2_edge` names the parameter
+    that is band 2's edge in K from band 1's.
     """
 
     id: str
@@ -229,7 +196,6 @@ class FitMode:
     parameter_overrides: tuple[tuple[str, tuple[ParameterSpec, ...]], ...] = ()
 
     def unavailable_reason(self, kind: CurveKind) -> str | None:
-        """Return why this mode does not offer a kind of curve, or None if it does."""
         if kind in self.curve_kinds:
             return None
         for unavailable in self.unavailable_curves:
@@ -341,10 +307,9 @@ class ExplicitBands:
 
 @dataclass(frozen=True)
 class BandStructure:
-    """The fixed structure of an explicit multiband model: one type and valley count per band.
+    """The fixed structure of an explicit multiband model; a fit changes none of it.
 
-    Band i of the model's parameters is entry i here. Types are "vb" or "cb"; valley counts are
-    positive integers excluding spin; shapes are "parabolic" or "kane". A fit changes none.
+    Valley counts are positive integers excluding spin.
     """
 
     types: tuple[str, ...]
@@ -369,8 +334,7 @@ class BandStructure:
 class CurveRequest:
     """Ask for curves. `parameters` holds every parameter of the mode, in core units.
 
-    That includes fixed parameters and those of other scattering types, which the calculations
-    read and return unchanged. `extrapolated` says that the data behind it were partly made up.
+    `extrapolated` says that the data behind it were partly made up.
     """
 
     fit_mode: str
@@ -389,8 +353,6 @@ class CurveRequest:
 
 @dataclass(frozen=True)
 class BandDiagramRequest:
-    """Describe the model parameters in core units for the band diagram."""
-
     fit_mode: str
     parameters: Mapping[str, float]
     band_1_degeneracy: float = 1.0
@@ -424,34 +386,16 @@ class CurveResult:
 class FitRequest:
     """Ask for a fit. `start` holds every parameter of the mode, in core units.
 
-    That includes fixed parameters and those of other scattering types. `bounds` overrides
-    the bounds of the description for the fitted parameters it names, and naming any other is an
-    error. `extrapolated` says that interpolation made up some of the data, so that the result says
-    so too.
-
-    `held` names fitted parameters that keep their start values: each solver run fits only the
-    others, and a run with none left is skipped. Naming a parameter the mode does not fit, or every
-    one it fits, is an error. The algorithm verifies conditional stage optima.
-
-    `error_scales` is the absolute error of one point, in the SI unit of each quantity (V/K, Ω·m,
-    m³/C), that a residual is divided by before squaring: for `joint-least-squares-v1` a quantity
-    left out takes that fit's default; for `fit-engine-v1` it chooses the absolute error model
-    and must name every quantity of the mode.
-
-    `relative_errors`, `budget_s`, `starts` and `seed` are for `fit-engine-v1` only: the relative
-    error ε of each quantity (a quantity left out takes its default, see `fit_engine`), the time
-    budget shared by all starts in seconds, the number of Latin-hypercube starts and their seed.
-    None takes the engine's defaults. `band_parameters_from` "seebeck" fits S + ρ or
-    S + ρ + R_H on the engine in two steps, in desktop SeeBand's order: S alone sets the band
-    parameters (`two_step_fit.band_parameters`: E_F, band offsets, mass ratios, the Kane gap) with
-    every band scattering alike, then all quantities set the rest with those held
-    (`two_step_fit.fit_in_two_steps`); "joint" fits every quantity at once. "nested" (explicit
-    DPB S + ρ (+ R_H) only, experimental) fits band 2 far away first, then sets its offset and
-    mass ratio on a grid of two-step fits and keeps it only where S (and R_H) need it
-    (`nested_band_fit`). Other fits (S-only, legacy DPB, other algorithms) take "joint" only.
-    `measured_points` gives, for interpolated data, how many
-    measured points each quantity has in the fit range: the fit then counts that quantity as that
-    many points, not as the interpolated ones, which are not independent measurements.
+    `bounds` overrides the description's bounds of the fitted parameters it names; naming any other
+    is an error. `relative_errors`, `budget_s`, `starts` and `seed` are for `fit-engine-v1` only,
+    and None takes the engine's defaults. `held` names fitted parameters that keep their start
+    values; holding one the mode does not fit, or every one it fits, is an error. `error_scales` is
+    the absolute error of one point in the SI unit of each quantity (V/K, Ω·m, m³/C); for
+    `fit-engine-v1` it selects the absolute error model and must name every quantity.
+    `band_parameters_from` "seebeck" fits S first, then the rest with the band parameters held
+    (`two_step_fit`); "nested" is experimental (`nested_band_fit`); other fits take "joint" only.
+    With interpolated data, `measured_points` makes each quantity count as its measured points, as
+    interpolated ones are not independent measurements.
     """
 
     fit_mode: str
@@ -795,7 +739,6 @@ class NestedGrid:
     elapsed_s: float
     # A nested TPB fit's kept bands, by band number (empty for DPB, which says `band_2_kept`).
     bands_kept: tuple[int, ...] = ()
-    # The model's number of bands: 2 for DPB, 3 for TPB.
     bands: int = 2
     # A nested TPB fit's two bands placed on the grids, by band number: 2 and 3 unless the band of
     # the majority carrier type is not band 1 (empty for DPB).
@@ -809,32 +752,13 @@ class NestedGrid:
 class FitResult:
     """The outcome of a fit, in core units.
 
-    A fit that fails returns `failed` with a `message`, and its start values, because partial values
-    should not look usable. A request that is invalid raises instead. `stopped` holds the values of
-    the last iteration, with m1 still at its start, and `iteration_limit` holds what the fit ended
-    with, which is not a converged result.
-
-    For verified-sequential-v2, `converged` requires conditional stage optimality at the same
-    returned vector. `stalled` retains a usable endpoint without that certificate. Neither status is
-    evidence of physical adequacy or identifiability; consult typed diagnostics.
-
-    `iterations` counts completed iterations, and is None for a single-pass mode. A fitted value can
-    lie outside the range of its control. `message` holds fixed text with no measured values.
-
-    `parameter_errors` is empty for verified-sequential-v2 (#182). For fit-engine-v1 it holds local
-    standard errors under the stated error model, conditional on the parameters at bounds or held,
-    for the parameters assessed at a converged best solution.
-
-    `at_bounds` names fitted parameters that ended at a bound, so the bound may be what set them. A
-    parameter a fit never reached, such as m1 in a stopped fit, is not named.
-
-    `held` names the parameters the request held at their start values, which are in `parameters`
-    exactly as sent, and in neither `parameter_errors` nor `at_bounds`.
-
-    `parameter_status` says, for each parameter in `parameters`, how the fit found it, from the
-    signals the fit has. See `seeband_core.parameter_status`. `estimated` means only that no signal
-    said otherwise, not that the data determine the value or that it is right. The uncertainty of
-    the values is not assessed yet (#182).
+    A failed fit returns its start values, because partial values should not look usable; an invalid
+    request raises. `converged` (verified-sequential-v2) requires conditional stage optimality at
+    the returned vector, and no status is evidence of physical adequacy or identifiability.
+    `message` holds fixed text with no measured values. `parameter_errors` is empty for
+    verified-sequential-v2 (#182); for fit-engine-v1 it holds local standard errors, conditional on
+    parameters at bounds or held. `estimated` in `parameter_status` means only that no signal said
+    otherwise.
     """
 
     parameters: Mapping[str, float]
@@ -852,20 +776,13 @@ class FitResult:
 
 @dataclass(frozen=True)
 class IterationUpdate:
-    """Progress of an iterative fit, in core units, with the parameters a result would have.
-
-    Raise `FitStopped` from a callback to stop a verified fit; on fit-engine-v1 it ends the fit and
-    reaches the caller like any other error. A parameter fitted after the loop, such as m1, keeps
-    its start value here.
-    """
+    """Progress of an iterative fit, in core units. A parameter fitted after the loop, such as m1,
+    keeps its start value here."""
 
     iteration: int
     parameters: Mapping[str, float]
-    # From fit-engine-v1 only: the χ² under the stage's error model, the stage ("quick" on a
-    # subset of the points, "all" on every point, "final" on every point with the errors taken
-    # from the best curves, "result" the fit's result where it differs from the last update), the
-    # time since the fit began, and the start the iteration refines. The last update of a stage
-    # is its best so far, not the result: only the "result" update and the fit's result are that.
+    # From fit-engine-v1 only. The last update of a stage is its best so far, not the result: only
+    # the "result" update and the fit's result are that.
     chi2: float | None = None
     stage: str | None = None
     elapsed_s: float | None = None
@@ -888,11 +805,5 @@ class Model(Protocol):
     def band_diagram(self, request: BandDiagramRequest) -> BandDiagramResult: ...
 
     def fit(self, request: FitRequest, on_iteration: IterationCallback | None = None) -> FitResult:
-        """Run a fit. The callback is apart from the request, which stays picklable for a worker.
-
-        The callback runs once per iteration of an iterative mode (on fit-engine-v1, once per
-        iteration that lowers its stage's χ², and for others at most about 20 times a second), and
-        never for a single-pass mode. An error it raises
-        other than `FitStopped` reaches the caller; on fit-engine-v1 that one does too.
-        """
+        """Run a fit. The callback is apart from the request, which stays picklable for a worker."""
         ...

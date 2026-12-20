@@ -34,9 +34,8 @@ class Rmse:
 def rmse(quantity: Quantity, model_values: np.ndarray, measured_values: np.ndarray) -> Rmse:
     """Return the root mean square difference as a percent of the data, for S, rho and R_H alike.
 
-    One unit for every quantity, the project owner's choice. A percent has no meaning at a measured
-    value of 0, which is an error. Near a sign change of S or R_H, points with tiny values dominate
-    it.
+    A percent has no meaning at a measured value of 0, which is an error. Near a sign change of S or
+    R_H, points with tiny values dominate it.
     """
     if len(model_values) == 0 or len(model_values) != len(measured_values):
         raise ValueError("RMSE needs the same number of model and measured values")
@@ -66,10 +65,8 @@ def curve_rmse(
 ) -> dict[Quantity, Rmse]:
     """Return the RMSE of a model against each measured quantity, for any parameters.
 
-    Built-in SPB/DPB kernels, three bands, with `band_structure`, and the single Kane band evaluate
-    at each quantity's measured temperatures.
-    Other registered models retain interpolation from a curve grid; `points`
-    controls that fallback only. Pass only the data inside the intended fit range.
+    Models without per-quantity kernels interpolate a curve grid of `points`; pass only the data
+    inside the intended fit range.
     """
     if not measurements:
         raise ValueError("RMSE needs at least one measurement")

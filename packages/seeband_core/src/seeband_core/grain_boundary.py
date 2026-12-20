@@ -57,7 +57,6 @@ def has_grain_boundary(scattering: str | None) -> bool:
 
 
 def base_scattering(scattering: str | None) -> str | None:
-    """The bulk law under a grain-boundary law, and any other law as it is."""
     if scattering is None:
         return None
     return GB_BASE.get(scattering, scattering)
@@ -159,7 +158,6 @@ def scale_positive(values: np.ndarray, log_factor: np.ndarray) -> np.ndarray:
 
 
 def require(parameters: Mapping[str, float], scattering: str | None) -> None:
-    """Refuse a grain-boundary law without its G and E_b, which have no default."""
     if has_grain_boundary(scattering):
         missing = [name for name in (GB_RATIO, GB_BARRIER) if name not in parameters]
         if missing:
@@ -167,7 +165,6 @@ def require(parameters: Mapping[str, float], scattering: str | None) -> None:
 
 
 def parameters_of(parameters: Mapping[str, float]) -> tuple[float, float]:
-    """(G, E_b) from the parameters of a grain-boundary law, which must hold both."""
     missing = [name for name in (GB_RATIO, GB_BARRIER) if name not in parameters]
     if missing:
         raise ValueError(f"Missing parameters: {missing}")
@@ -187,7 +184,6 @@ BARRIER_BOUNDS_K = (0.0, 3500.0)
 
 
 def parameter_specs(scattering: tuple[str, ...] = GB_SCATTERING) -> tuple[ParameterSpec, ...]:
-    """The two boundary parameters of the modes with ρ, shown for the grain-boundary laws."""
     return (
         ParameterSpec(
             name=GB_RATIO,

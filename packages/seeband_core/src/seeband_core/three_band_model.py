@@ -1,32 +1,14 @@
-"""Triple parabolic band (TPB): three parabolic bands behind the model interface (P36, #282).
+"""Triple parabolic band (TPB) behind the model interface; the forward model is `band_composition`.
 
-The forward model is `band_composition`; this module gives it a description, curves, a band
-diagram and a fit. The band structure (VB or CB and the valley count of each band) comes with each
-request as `BandStructure`, and a fit never changes it. Band 1 is the reference: its edge is 0 K and
-its mass ratio and weight are 1.
-
-The fit is `fit-engine-v1` (`seeband_core.fit_engine`): one joint bounded least-squares problem
-over every quantity the mode fits, under a stated error model (relative by default: 5 % S, 5 % ρ,
-10 % R_H, of each value with a floor), from the researcher's start and a fixed-seed multistart,
-within a shared time budget. There is no initial guess. S-only weighs the bands by the same
+Band 1 is the reference: edge 0 K, mass ratio and weight 1. S-only weighs the bands by the same
 conductivity fractions as the modes with ρ, with bᵢ and rᵢ held, so one set of parameters gives
-one S(T) in every mode.
+one S(T) in every mode. Bands of the same type and valley count are exact twins under relabelling
+and are mapped to the canonical order (nearest the gap first) before solutions are compared.
 
-Bands of the same type and valley count are exact twins under relabelling; each solution is
-mapped to the canonical order (the band nearest the gap first within a class) before solutions
-are compared, so a twin is one solution. Other minima within the stated Δχ² are reported as
-alternatives, and parameters that differ between them are not determined.
-
-At a converged result, the local identifiability assessment (#180) uses the same whitened
-residuals, with errors at least the stated ones, scaled up by χ²/n of each quantity. A converged
-fit in which a parameter is not determined (rank-deficient, a relative error above 100 %, a
-different value at another minimum, or E_F in the gap of mixed bands) reports `not_determined`.
-Ionized impurities use the same weight (Nᵢ/N₁)bᵢ/Mᵢ as DPB (#247): bᵢ is an empirical relative
-channel factor, and equal impurities in isotropic valleys correspond to bᵢ = Mᵢ². With ρ its
-default fit bounds are 0.1–10 (log), as for the other scattering laws (the project owner's
-window, 2026-12-09); they hold that benchmark only for mass ratios of about 0.32–3.2, and a
-researcher can widen them. S-only holds it at the researcher's value, default 1. An independent
-three-channel Boltzmann check (TDD §11) is in `tests/test_three_band_ionized.py`.
+Ionized impurities use the weight (Nᵢ/N₁)bᵢ/Mᵢ as DPB (#247): bᵢ is an empirical relative channel
+factor, and equal impurities in isotropic valleys correspond to bᵢ = Mᵢ². Its default bounds
+0.1–10 hold that benchmark only for mass ratios of about 0.32–3.2. An independent three-channel
+Boltzmann check (TDD §11) is in `tests/test_three_band_ionized.py`.
 """
 
 import dataclasses
@@ -211,7 +193,7 @@ def _parameters(mode_id: str) -> tuple[ParameterSpec, ...]:
             "b1.mass_me",
             "Single-valley mass m₁ of band 1",
             "m_e",
-            # 0.01–100 mₑ, the project owner's mass window (2026-12-09), like mᵢ/m₁.
+            # 0.01–100 mₑ, like mᵢ/m₁.
             ValueRange(0.01, 100, 0.01, 1),
             Bounds(0.01, 100) if hall else None,
         ),
@@ -380,7 +362,6 @@ def describe_three_bands() -> ModelDescription:
 def composition_from(
     structure: BandStructure | None, parameters: Mapping[str, float]
 ) -> BandComposition:
-    """The forward model's composition for a request's structure and core-unit parameters."""
     if structure is None or len(structure.types) != BANDS:
         raise ValueError("Three parabolic bands need a band structure with three bands")
     if "kane" in structure.shapes:
@@ -483,7 +464,6 @@ class ThreeBandModel:
         band_structure: BandStructure | None,
         quantities: tuple[Quantity, ...],
     ) -> dict[Quantity, np.ndarray]:
-        """The measured quantities at the given temperatures, from one forward calculation."""
         fit_mode, scattering = self._mode(fit_mode_id, scattering)
         unknown = [q for q in quantities if q not in fit_mode.quantities]
         if unknown:
@@ -526,10 +506,6 @@ class ThreeBandModel:
         )
 
     def fit(self, request: FitRequest, on_iteration: IterationCallback | None = None) -> FitResult:
-        """One fit on fit-engine-v1; `on_iteration` hears of iterations as `EngineFit.run` says.
-        `band_parameters_from` "seebeck" fits S + ρ (+ R_H) in two steps
-        (`two_step_fit.fit_in_two_steps`), and "nested" places bands 2 and 3 on grids
-        (`nested_three_band_fit`)."""
         if request.band_parameters_from == "nested":
             from seeband_core.nested_three_band_fit import fit_nested_three_bands
 
@@ -564,7 +540,6 @@ class ThreeBandModel:
         on_iteration: IterationCallback | None = None,
         step: StepOptions = WHOLE_FIT,
     ) -> FitResult:
-        """One fit, or one step of a two-step fit as `step` says (`two_step_fit.StepOptions`)."""
         fit_mode, scattering = self._mode(request.fit_mode, request.scattering)
         active = {spec.name: spec for spec in fit_mode.parameters_for(scattering)}
         start = dict(request.start)
@@ -656,8 +631,8 @@ def _select(
             for i, band in enumerate(ids)
         }
     if kind == "thermal_conductivity":
-        # κ_e = LσT; L leaves out the bipolar part Σwᵢ(Sᵢ − S)², reported as κ_bip = L_bip σT
-        # (#312), so κ_e + κ_bip is the open-circuit electronic thermal conductivity.
+        # κ_e = LσT; L leaves out the bipolar part Σwᵢ(Sᵢ − S)², reported as κ_bip = L_bip σT,
+        # so κ_e + κ_bip is the open-circuit electronic thermal conductivity.
         sigma_t = curves["electrical_conductivity_s_per_m"] * t
         return {
             "thermal_conductivity_w_per_m_k": sigma_t * curves["lorenz_number_w_ohm_per_k2"],
@@ -678,8 +653,6 @@ def _select(
 
 
 class _EngineFit(EngineFit):
-    """The three-band model as a `fit_engine.FitProblem`; `EngineFit` makes the result."""
-
     energies = _ENERGIES
     # The fit's fast forward model (tabulated Fermi integrals, Newton μ(T) to the charge tolerance)
     # agrees with the exact one to about 1e-10, so a tighter stop would only chase its rounding.
@@ -755,13 +728,9 @@ class _EngineFit(EngineFit):
         return True
 
     def canonical(self, values: Mapping[str, float]) -> Mapping[str, float]:
-        """The same curves with the bands of each (type, valleys) class ordered by edge.
-
-        Within a class, the band whose edge lies nearest the gap comes first: the highest valence
-        edge, the lowest conduction edge. Reordering is an exact reparametrisation (`_relabel`). It
-        is used only where the curves agree to `_TWIN_RTOL` with every parameter the fit holds
-        unchanged.
-        """
+        """The same curves with the bands of each (type, valleys) class ordered by edge, nearest the
+        gap first; used only where the curves agree to `_TWIN_RTOL` with every held parameter
+        unchanged."""
         assert self.structure is not None
         types, valleys = self.structure.types, self.structure.valleys
         edges = [0.0, float(values["b2.edge_offset_k"]), float(values["b3.edge_offset_k"])]
@@ -781,12 +750,9 @@ class _EngineFit(EngineFit):
         return self.valley_twins(values)
 
     def valley_twins(self, values: Mapping[str, float]) -> list[dict[str, float]]:
-        """Exact twins that swap two bands of one type and different valley counts.
-
-        A band enters the curves only through N^(2/3)·m and its conductivity prefactor, so the data
-        cannot tell which of two such bands has the extra valleys. Each twin has the same curves
-        to `_TWIN_RTOL`; it may lie outside the bounds, which say nothing about which is right.
-        """
+        """Exact twins that swap two bands of one type and different valley counts: a band enters
+        the curves only through N^(2/3)·m and its prefactor, so the data cannot tell which has the
+        extra valleys."""
         assert self.structure is not None
         types, valleys = self.structure.types, self.structure.valleys
         twins: list[dict[str, float]] = []
@@ -809,13 +775,8 @@ class _EngineFit(EngineFit):
         return twins
 
     def _relabel(self, values: Mapping[str, float], order: list[int]) -> dict[str, float] | None:
-        """Position p takes band order[p]'s edge, N^(2/3)·m and conductivity prefactor.
-
-        The Fermi energy and edges shift with the new band 1, the masses keep N^(2/3)·m of the band
-        they take, and the amplitude and weights keep each band's prefactor A·(N/N₁)·b·m₁/m.
-        None when the curves differ by more than `_TWIN_RTOL`, as when the fit holds a parameter
-        the map would change, or when there are no curves there.
-        """
+        """Position p takes band order[p]'s edge, N^(2/3)·m and prefactor A·(N/N₁)·b·m₁/m; None when
+        the curves differ by more than `_TWIN_RTOL`."""
         assert self.structure is not None
         n = [float(v) for v in self.structure.valleys]
         edges = [0.0, float(values["b2.edge_offset_k"]), float(values["b3.edge_offset_k"])]
@@ -888,11 +849,9 @@ class _EngineFit(EngineFit):
     def distant_shifts(
         self, values: Mapping[str, float]
     ) -> list[tuple[tuple[str, ...], dict[str, float]]]:
-        # Band 1's edge is the zero of E_F and both offsets, so moving it further out moves all
-        # three by the same amount and leaves bands 2 and 3 where they are. If the curves do not
-        # see that move, band 1 is not seen, and every parameter measured from it is not
-        # determined: E_F and the offsets, and m₁, the mass ratios, the weights and the amplitude,
-        # which the data fix only as products with band 1's (m₁·Mᵢ, A·bᵢ/Mᵢ).
+        # Band 1's edge is the zero of E_F and both offsets. If the curves do not see it moved
+        # further out, every parameter measured from it is not determined, including m₁, the ratios,
+        # weights and amplitude, which the data fix only as products with band 1's.
         energies = ("fermi_energy", "b2.edge_offset_k", "b3.edge_offset_k")
         if not all(name in self.free for name in energies):
             return []
@@ -921,12 +880,9 @@ class _EngineFit(EngineFit):
         return [(names, {n: float(values[n]) + shift for n in energies})]
 
     def subsets(self) -> list[EngineFit]:
-        # Each two-band subset, and band 1 alone: each band left out moved SUBSET_REACH·T_max onto
-        # its empty side of the start's E_F, where it holds no carriers at 0 K and, with a band of
-        # each type left, changes the curves by about 1e-10 or less; held there with its mass,
-        # weight and crossover. Each subset's best solution starts the three-band fit in that
-        # basin, so that the fit has a start where the bands it can do without are out of reach.
-        # Bands 2 and 3 alone, without band 1, have no subset: band 1 is the energy zero.
+        # Each two-band subset, and band 1 alone, with the bands left out moved SUBSET_REACH·T_max
+        # onto their empty side and held; each subset's best solution starts the fit in its basin.
+        # Bands 2 and 3 alone have no subset: band 1 is the energy zero.
         assert self.structure is not None
         fermi = float(self.start["fermi_energy"])
         far: dict[int, float] = {}

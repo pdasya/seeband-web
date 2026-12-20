@@ -19,7 +19,6 @@ def all_valley_dos_mass_me(single_valley_mass_me: float, valleys: float) -> floa
 def derived_masses(
     parameters: Mapping[str, float | None], band_1_valleys: float | None
 ) -> dict[str, float]:
-    """`dos_mass_1_me` for a result with a Band 1 single-valley mass and a known N₁, else none."""
     if band_1_valleys is None or not math.isfinite(band_1_valleys) or band_1_valleys <= 0:
         return {}
     for name in SINGLE_VALLEY_MASSES:
