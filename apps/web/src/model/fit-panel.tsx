@@ -14,6 +14,7 @@ export function FitPanel({
   guess: ReturnType<typeof useGuess>;
 }) {
   const titleId = useId();
+
   return (
     <section
       aria-labelledby={titleId}

@@ -1,5 +1,3 @@
-import { isComposition } from "@model/composition";
-import { useSessionStore } from "@session/store";
 import { QueryClient, queryOptions, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
@@ -9,6 +7,8 @@ import {
   type ModelsResponse,
 } from "@api/client";
 import { ApiError, NETWORK_ERROR } from "@api/errors";
+import { isComposition } from "@model/composition";
+import { useSessionStore } from "@session/store";
 
 const MAX_RETRIES = 1;
 
@@ -17,6 +17,7 @@ export function canRetry(failures: number, error: unknown): boolean {
   if (failures >= MAX_RETRIES || !(error instanceof ApiError)) {
     return false;
   }
+
   return error.code === NETWORK_ERROR || error.status === 503;
 }
 
@@ -66,6 +67,7 @@ export function useModels() {
         : undefined,
     [settled, failed, listed.data, composition.data],
   );
+
   return {
     data,
     isPending: listed.isPending || (!failed && !settled),
@@ -85,6 +87,7 @@ export function joinModels(
   if (listed === undefined || more === undefined) return listed;
   const known = new Set(listed.models.map(({ id }) => id));
   const added = more.models.filter(({ id }) => !known.has(id));
+
   return added.length === 0
     ? listed
     : { ...listed, models: [...listed.models, ...added] };

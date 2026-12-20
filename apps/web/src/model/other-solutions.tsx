@@ -16,10 +16,10 @@ import {
   searchFacts,
   solutionTable,
 } from "@model/engine-summary";
+import { offsetSymbol, searchedBand, searchedBands } from "@model/nested-bands";
 import type { FitModeDescription } from "@model/selection";
 import type { FitState } from "@session/store";
 import { Panel } from "@shell/layout";
-import { offsetSymbol, searchedBand, searchedBands } from "@model/nested-bands";
 import { STRINGS } from "@strings";
 
 const text = STRINGS.results.engine;
@@ -55,6 +55,7 @@ export function OtherSolutions({
 }) {
   const report = engineReport(fit);
   const table = solutionTable(fit, mode, scattering);
+
   if (report === null || table === null) {
     return null;
   }
@@ -67,6 +68,7 @@ export function OtherSolutions({
   const others = table.columns.length - 1;
   const varying = table.rows.filter(({ varies }) => varies);
   const statuses = new Set(table.columns.map(({ status }) => status));
+
   return (
     <Panel title={text.title} subtitle={text.subtitle(deltaChi2)}>
       {report.multistart_incomplete === true && (

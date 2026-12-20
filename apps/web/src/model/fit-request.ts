@@ -1,3 +1,4 @@
+import type { FitRequest } from "@api/client";
 import {
   bandInputs,
   hasValidValleys,
@@ -10,23 +11,22 @@ import {
   isExplicitDpb,
   isValidCarrierDensity,
 } from "@model/explicit-dpb";
-import type { FitRequest } from "@api/client";
 import { fitAssumptions } from "@model/fit-assumptions";
 import {
+  type FitBounds,
   parameterValues,
   visibleParameters,
-  type FitBounds,
 } from "@model/parameters";
 import {
-  fitModeOf,
   type FitModeDescription,
-  type ModelDescription,
+  fitModeOf,
   heldOf,
+  type ModelDescription,
 } from "@model/selection";
 import {
   fitData,
-  hasOpenUnitDoubt,
   type FitState,
+  hasOpenUnitDoubt,
   type Quantity,
   type Selection,
   type SessionState,
@@ -75,6 +75,7 @@ export function countsIterations(
 ): boolean {
   const algorithm =
     fit.status === "done" ? fit.result.algorithm : fitAlgorithm(selection);
+
   return algorithm !== "fit-engine-v1";
 }
 
@@ -87,6 +88,7 @@ export function fitRequest(
   const mode = fitModeOf(model, selection.fitMode);
   const minK = selection.minTemperatureK;
   const maxK = selection.maxTemperatureK;
+
   if (
     model === undefined ||
     mode === undefined ||
@@ -99,18 +101,22 @@ export function fitRequest(
 
   if (!isValidCarrierDensity(selection))
     return { blocked: { reason: "invalid_density" } };
+
   if (!hasValidValleys(selection))
     return { blocked: { reason: "invalid_valleys" } };
   const quantities = mode.quantities;
   const missing = quantities.filter((q) => state.data[q] === undefined);
+
   if (missing.length > 0) {
     return { blocked: { reason: "missing_data", quantities: missing } };
   }
   // A wrong unit makes a fit wrong by a factor, so data in doubt wait for a fix or a confirmation.
   const doubted = quantities.filter((q) => hasOpenUnitDoubt(state.data[q]));
+
   if (doubted.length > 0) {
     return { blocked: { reason: "unit_in_doubt", quantities: doubted } };
   }
+
   if (state.interpolation.enabled && state.interpolation.loading) {
     return { blocked: { reason: "interpolating" } };
   }
@@ -124,6 +130,7 @@ export function fitRequest(
   let extrapolated = false;
   for (const quantity of quantities) {
     const data = fitData(state, quantity);
+
     if (data === null) {
       notInterpolated.push(quantity);
     } else if (!data.temperature_k.some((t) => t >= minK && t <= maxK)) {
@@ -137,17 +144,20 @@ export function fitRequest(
       const measured = state.data[quantity]?.measurement.temperature_k.filter(
         (t) => t >= minK && t <= maxK,
       ).length;
+
       if (state.interpolation.enabled && measured !== undefined) {
         // Interpolation can fill a range with no measured point; count it as one.
         measuredPoints[quantity] = Math.max(1, measured);
       }
     }
   }
+
   if (notInterpolated.length > 0) {
     return {
       blocked: { reason: "not_interpolated", quantities: notInterpolated },
     };
   }
+
   if (noPoints.length > 0) {
     return { blocked: { reason: "no_points_in_range", quantities: noPoints } };
   }
@@ -160,6 +170,7 @@ export function fitRequest(
   const held = heldForFit(selection, heldOf(state.held, mode))
     .filter((name) => fitted.includes(name))
     .sort();
+
   if (fitted.length > 0 && held.length === fitted.length) {
     return { blocked: { reason: "all_held" } };
   }
@@ -179,6 +190,7 @@ export function fitRequest(
   );
 
   const algorithm = fitAlgorithm(selection);
+
   return {
     request: {
       algorithm,
@@ -246,9 +258,11 @@ export function startsOutsideBounds(
   custom: Readonly<Record<string, FitBounds>> = {},
 ): string[] {
   const explicit = request.band_configuration != null;
+
   return Object.entries(request.bounds ?? {}).flatMap(
     ([name, { lower, upper }]) => {
       const value = request.start[name];
+
       return (explicit || name in custom) &&
         value !== undefined &&
         (value < lower || value > upper)
@@ -275,6 +289,7 @@ export function withAssumptionsSpelledOut(
   const held = request.held ?? [];
   for (const parameter of visibleParameters(mode, request.scattering ?? null)) {
     const defaults = parameter.fit_bounds;
+
     if (
       parameter.role === "fitted" &&
       defaults != null &&
@@ -285,9 +300,11 @@ export function withAssumptionsSpelledOut(
     }
   }
   const spelled: FitRequest = { ...request, bounds };
+
   if (mode.degeneracy == null) {
     delete spelled.band_1_degeneracy;
     delete spelled.band_2_degeneracy;
   }
+
   return spelled;
 }

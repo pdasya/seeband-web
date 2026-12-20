@@ -1,7 +1,8 @@
 import type { CalcResponse } from "@api/client";
-import { fitAlgorithm } from "@model/fit-request";
+import { type EnergyDisplay, quantityCurve } from "@model/chart-tabs";
 import { heldForFit } from "@model/explicit-dpb";
-import { quantityCurve, type EnergyDisplay } from "@model/chart-tabs";
+import { fitAlgorithm } from "@model/fit-request";
+import { searchedBand, searchedBands } from "@model/nested-bands";
 import {
   coreToDisplay,
   parameterSymbol,
@@ -20,7 +21,6 @@ import {
   type Selection,
   type SessionState,
 } from "@session/store";
-import { searchedBand, searchedBands } from "@model/nested-bands";
 
 // The parameters a nested fit places on its grids (DPB, TPB, KPB).
 const GRID_CHOSEN = new Set([
@@ -31,8 +31,8 @@ const GRID_CHOSEN = new Set([
   "b3.edge_offset_k",
   "b3.mass_ratio",
 ]);
-import { STRINGS } from "@strings";
 import type { LimitedRange } from "@model/interpolated-ranges";
+import { STRINGS } from "@strings";
 
 const { export: text, fit: fitText } = STRINGS;
 
@@ -61,6 +61,7 @@ export function table(columns: readonly ExportColumn[]): string {
         .join("\t"),
     );
   }
+
   return `${lines.join("\n")}\n`;
 }
 
@@ -189,6 +190,7 @@ function fitQualifiers(context: ExportContext): string[] {
 
 export function exportHeader(context: ExportContext): string[] {
   const { selection } = context;
+
   return [
     text.header.app(context.appVersion, context.apiVersion),
     ...coreVersionLines(
@@ -276,6 +278,7 @@ export function exportHeader(context: ExportContext): string[] {
 
 export function exportShortHeader(context: ExportContext): string[] {
   const { selection } = context;
+
   return [
     text.header.app(context.appVersion, context.apiVersion),
     text.header.date(context.date),
@@ -354,6 +357,7 @@ export function dataFile(
     const interpolated = inUse(session.interpolation)
       ? session.interpolation.values[quantity]
       : undefined;
+
     return [
       ...(measured === undefined
         ? []
@@ -387,6 +391,7 @@ export function dataFile(
           )),
     ];
   });
+
   return commented(header) + table([...columns, ...extra]);
 }
 
@@ -405,6 +410,7 @@ export function shortDataFile(
   const columns = mode.quantities.flatMap((quantity) => {
     const name = text.quantities[quantity];
     const measured = session.data[quantity]?.measurement;
+
     return [
       ...(measured === undefined
         ? []
@@ -424,6 +430,7 @@ export function shortDataFile(
           )),
     ];
   });
+
   return headerWithParameters(header, mode, parameters) + table(columns);
 }
 
@@ -438,6 +445,7 @@ export function shortCsvFile(
   const rows = mode.quantities.flatMap((quantity) => {
     const measured = session.data[quantity]?.measurement;
     const curve = result?.curves[quantityCurve(quantity)];
+
     return [
       ...(measured === undefined
         ? []
@@ -463,6 +471,7 @@ export function shortCsvFile(
           )),
     ];
   });
+
   return (
     headerWithParameters(header, mode, parameters) +
     [text.csvColumns, ...rows].join("\n") +
@@ -479,6 +488,7 @@ function namedColumn(
   const energyLabels: Record<string, ((unit: string) => string) | undefined> =
     text.energyCurves;
   const energyLabel = energyLabels[name];
+
   return energyLabel === undefined
     ? { legend: labels[name] ?? name, values }
     : {
@@ -552,6 +562,7 @@ export function derivedRows(
         unitOfName(name),
       ].join(","),
     );
+
   return [
     ...graphs.flatMap(({ result }) =>
       Object.entries(result.curves).flatMap(([name, values]) =>
@@ -591,9 +602,11 @@ function parameterRecords(
           held,
         );
   const units: Record<string, string | undefined> = text.units;
+
   return visibleParameters(mode, scattering).map((parameter) => {
     const found = foundStatus(fit, parameter.name);
     const value = values[parameter.name] ?? parameter.core_range.default;
+
     return {
       name: parameter.name,
       symbol: parameterSymbol(parameter.name),
@@ -636,6 +649,7 @@ type DegeneracySelection = Pick<
 function explicitIdentityRows(selection: DegeneracySelection): string[][] {
   if (selection.model !== "dpb" || selection.parameterization === undefined)
     return [];
+
   return [
     [
       "parameterization",
@@ -713,6 +727,7 @@ function parameterTable(
         ].join("\t"),
       ]
     : [];
+
   return [
     text.parameterColumns,
     ...explicitIdentityRows(selection).map((row) =>
@@ -821,6 +836,7 @@ export function parametersCsv(
       .map(csvField)
       .join(","),
   );
+
   return (
     commented([...header, ...uncertaintyNotes(fit)]) +
     [
@@ -876,6 +892,7 @@ function series(
       temperatureK === undefined || values === undefined
         ? []
         : [{ quantity, curve, temperatureK, values }];
+
     return [
       ...of("experimental", measured?.temperature_k, measured?.values),
       ...of("interpolated", interpolated?.temperature_k, interpolated?.values),
@@ -906,6 +923,7 @@ export function csvFile(
         ].join(","),
       ),
   );
+
   return (
     commented(header) + [text.csvColumns, ...rows, ...extra].join("\n") + "\n"
   );
@@ -977,6 +995,7 @@ export function zipEntries(
           result.temperature_k,
           mode.quantities.flatMap((quantity) => {
             const values = result.curves[quantityCurve(quantity)];
+
             return values === undefined ? [] : [{ quantity, values }];
           }),
         );
@@ -996,6 +1015,7 @@ export function zipEntries(
   for (const [tab, contents] of Object.entries(drawn.files)) {
     entries[text.zip.drawn(tab)] = contents;
   }
+
   return entries;
 }
 
@@ -1031,6 +1051,7 @@ function legacyProvenance(source: string): string {
               Object.entries(request).filter(([key]) => key !== "measurements"),
             ),
           };
+
     return JSON.stringify({
       format: saved.format,
       version: saved.version,

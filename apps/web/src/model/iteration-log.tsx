@@ -1,6 +1,5 @@
 import { useState } from "react";
 
-import type { FitModeDescription } from "@model/selection";
 import {
   Table,
   TableBody,
@@ -11,6 +10,7 @@ import {
 } from "@components/ui/table";
 import { Subscripted } from "@lib/subscripts";
 import { logRows, seconds, shortNumber } from "@model/iteration-trace";
+import type { FitModeDescription } from "@model/selection";
 import type { IterationPoint } from "@session/store";
 import { STRINGS } from "@strings";
 
@@ -30,10 +30,12 @@ export function IterationLog({
   mode: FitModeDescription | undefined;
 }) {
   const [open, setOpen] = useState(false);
+
   if (trace.length === 0) {
     return null;
   }
   const rows = open ? logRows(trace, mode) : [];
+
   return (
     <details
       className="mt-3 text-xs"

@@ -1,9 +1,8 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
-import { MODELS } from "@e2e/support/models";
-
 import type { CalcResponse, DopingSweepResponse } from "@api/client";
+import { MODELS } from "@e2e/support/models";
 import { chartCsv } from "@model/chart-data";
 import { chartTabView, SWEEP_TABS } from "@model/chart-tabs";
 import type { FitModeDescription, ModelDescription } from "@model/selection";
@@ -15,7 +14,9 @@ const modes = (MODELS.models as ModelDescription[]).flatMap(
 
 function mode(id: string): FitModeDescription {
   const found = modes.find((candidate) => candidate.id === id);
+
   if (found === undefined) throw new Error(id);
+
   return found;
 }
 

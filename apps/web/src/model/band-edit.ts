@@ -57,12 +57,15 @@ function bandNames(
 ): string[] {
   if (model === "dpb")
     return ["mass_ratio", "band_offset_k", dpbWeight(scattering), "D"];
+
   if (model === "tpb" || model === "kpb") {
     const prefix = `b${String(index + 1)}.`;
+
     return ["edge_offset_k", "mass_ratio", "weight", "crossover_ratio"].map(
       (name) => prefix + name,
     );
   }
+
   return [];
 }
 
@@ -99,9 +102,11 @@ function readBands(
   scattering: string | null,
 ): Reading {
   const get = (name: string) => finite(values[name]);
+
   if (model === "spb" || model === "skb") {
     const band = bands[0];
     const mass = get("band_mass");
+
     return {
       bands:
         band === undefined
@@ -121,6 +126,7 @@ function readBands(
       kaneGapEv: get("kane_gap_ev"),
     };
   }
+
   if (model === "dpb") {
     return {
       bands: bands.map((band, at) =>
@@ -138,9 +144,11 @@ function readBands(
       massMe: get("m1"),
     };
   }
+
   return {
     bands: bands.map((band, at) => {
       const prefix = `b${String(at + 1)}.`;
+
       return at === 0
         ? {
             ...band,
@@ -166,8 +174,11 @@ function readBands(
 /** The model a set of bands makes: one Kane band at most, and three bands parabolic only. */
 export function modelOfBands(bands: readonly Band[]): string {
   const kane = bands.some(({ shape }) => shape === "kane");
+
   if (bands.length >= 3) return "tpb";
+
   if (bands.length === 2) return kane ? "kpb" : "dpb";
+
   return kane ? "skb" : "spb";
 }
 
@@ -181,7 +192,9 @@ const times = (a: number | undefined, b: number | undefined) =>
 /** The reading with its band `reference` as band 1: every value relative to that band instead. */
 function rebased(reading: Reading, reference: number): Reading {
   const base = reading.bands[reference];
+
   if (base === undefined) return reading;
+
   return {
     ...reading,
     bands: reading.bands.map((band) => ({
@@ -216,6 +229,7 @@ function write(
   const [first, second] = reading.bands;
   set("fermi_energy", reading.fermiK);
   set(amplitudeName(scattering), reading.amplitude);
+
   if (model === "spb" || model === "skb") {
     // The sign of the one band's mass is its type. Its N valleys go into its density-of-states
     // mass, N^(2/3) times one valley's as one band has no valley count.
@@ -228,9 +242,12 @@ function write(
         : sign * valleys ** (2 / 3) * reading.massMe,
     );
     set("C", first?.crossover);
+
     if (model === "skb") set("kane_gap_ev", reading.kaneGapEv);
+
     return values;
   }
+
   if (model === "dpb") {
     set("m1", reading.massMe);
     set("mass_ratio", second?.massRatio);
@@ -238,18 +255,22 @@ function write(
     set(dpbWeight(scattering), second?.weight);
     set("C", first?.crossover);
     set("D", second?.crossover);
+
     return values;
   }
   set("b1.mass_me", reading.massMe);
   reading.bands.forEach((band, at) => {
     const prefix = `b${String(at + 1)}.`;
     set(`${prefix}crossover_ratio`, band.crossover);
+
     if (at === 0) return;
     set(`${prefix}edge_offset_k`, band.edgeK);
     set(`${prefix}mass_ratio`, band.massRatio);
     set(`${prefix}weight`, band.weight);
   });
+
   if (model === "kpb") set("kane_gap_ev", reading.kaneGapEv);
+
   return values;
 }
 
@@ -260,8 +281,10 @@ function ordered(
 ): (bands: BandValues[]) => number[] {
   return (bands) => {
     const order = Array.from({ length: count }, (_, at) => at);
+
     if (model !== "dpb") return order;
     const [first, second] = bands;
+
     return first?.type === "cb" && second?.type === "vb" ? [1, 0] : order;
   };
 }
@@ -281,6 +304,7 @@ function finish(
     .map((at) => moved.bands[at])
     .filter((band) => band !== undefined);
   const newReading = { ...moved, bands };
+
   return {
     model,
     bands: bands.map(({ type, shape, valleys }) => ({ type, shape, valleys })),
@@ -303,6 +327,7 @@ export function removeBand(
   const formerNumbers = bands
     .map((_, at) => at + 1)
     .filter((number) => number !== index + 1);
+
   // Without the Kane band there is no Kane gap to keep.
   return finish({ ...reading, bands: kept }, formerNumbers, scattering);
 }
@@ -341,6 +366,7 @@ export function addBand(
     bands.map((_, at) => at + 1),
     scattering,
   );
+
   return {
     ...edit,
     fresh: bandNames(edit.model, edit.bands.length - 1, scattering),

@@ -1,9 +1,5 @@
-import { ClearResults } from "@model/clear-results";
-import { rmseIssueText } from "@model/calc-issues";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
-import { countsIterations } from "@model/fit-request";
-import { limitedRanges } from "@model/interpolated-ranges";
 
 import { useModels } from "@api/queries";
 import { Badge } from "@components/ui/badge";
@@ -17,28 +13,32 @@ import {
   TableRow,
 } from "@components/ui/table";
 import { formatNumber } from "@lib/numbers";
+import { Subscripted } from "@lib/subscripts";
+import { rmseIssueText } from "@model/calc-issues";
+import { ClearResults } from "@model/clear-results";
+import { ExportButtons } from "@model/export-buttons";
+import { countsIterations } from "@model/fit-request";
+import { limitedRanges } from "@model/interpolated-ranges";
+import { IterationLog } from "@model/iteration-log";
+import { traceOf } from "@model/iteration-trace";
 import { rmseGaps } from "@model/live-curves";
+import { isWarning, ParameterStatusBadge } from "@model/parameter-status-badge";
 import {
   fitEndNote,
   fitIterations,
   parameterRows,
   quantityMark,
+  type ResultIssue,
   resultIssues,
   rmseSymbol,
   rmseText,
-  type ResultIssue,
 } from "@model/result-summary";
-import { isWarning, ParameterStatusBadge } from "@model/parameter-status-badge";
 import { fitModeOf, heldOf, modelLabel } from "@model/selection";
 import { useExport } from "@model/use-export";
-import { ExportButtons } from "@model/export-buttons";
-import { IterationLog } from "@model/iteration-log";
-import { traceOf } from "@model/iteration-trace";
 import type { LiveCurves } from "@model/use-live-curves";
-import { QUANTITIES, useSessionStore, type Quantity } from "@session/store";
+import { QUANTITIES, type Quantity, useSessionStore } from "@session/store";
 import { Panel } from "@shell/layout";
 import { STRINGS } from "@strings";
-import { Subscripted } from "@lib/subscripts";
 
 const { fit, data: dataText } = STRINGS;
 
@@ -91,6 +91,7 @@ function Issues({ issues }: { issues: readonly ResultIssue[] }) {
 
 function scatteringName(id: string): string {
   const known: Record<string, string> = STRINGS.model.scatteringNames;
+
   return known[id] ?? id;
 }
 
@@ -115,6 +116,7 @@ export function ResultPanel({ live }: { live: LiveCurves }) {
   const rows = QUANTITIES.flatMap((quantity) => {
     // The hook keeps only the RMSE of the measurements the current request sends.
     const rmse = result?.rmse?.[quantity];
+
     return rmse === undefined ? [] : [{ quantity, rmse }];
   });
   const issues = resultIssues(mode, {
@@ -177,6 +179,7 @@ export function ResultPanel({ live }: { live: LiveCurves }) {
         <dl className="mt-3 mb-0 grid grid-cols-[repeat(auto-fit,minmax(110px,1fr))] gap-2">
           {rows.map(({ quantity, rmse }) => {
             const mark = quantityMark(issues, quantity);
+
             return (
               <Metric
                 key={quantity}
@@ -206,6 +209,7 @@ export function ResultPanel({ live }: { live: LiveCurves }) {
       )}
       {QUANTITIES.map((quantity) => {
         const issue = rmseIssueText(result, quantity);
+
         return issue === null ? null : (
           <Note key={`rmse:${quantity}`}>{issue}</Note>
         );

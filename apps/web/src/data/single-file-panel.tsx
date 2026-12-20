@@ -26,6 +26,7 @@ import {
   TableRow,
 } from "@components/ui/table";
 import { DropArea, useFileDrop } from "@data/drop-area";
+import { valueInUnit } from "@data/first-value";
 import {
   errorsAreAboutTheMapping,
   explainingWarnings,
@@ -39,28 +40,27 @@ import {
   loadSingleFile,
   removeSingleFile,
 } from "@data/single-file";
-import { valueInUnit } from "@data/first-value";
 import { UnitSelect } from "@data/unit-select";
 import {
-  UNITS_OF,
   isUnitDoubt,
   unitDoubtMessage,
   unitIsDefault,
+  UNITS_OF,
 } from "@data/units";
+import { plainSubscripts, Subscripted } from "@lib/subscripts";
 import { cn } from "@lib/utils";
 import {
+  type ColumnRead,
+  type ColumnRole,
   hasOpenUnitDoubt,
   LOADED_QUANTITIES,
   loadedAs,
+  type ParsedTable,
   QUANTITIES,
   useSessionStore,
-  type ColumnRead,
-  type ColumnRole,
-  type ParsedTable,
   writtenRow,
 } from "@session/store";
 import { STRINGS } from "@strings";
-import { plainSubscripts, Subscripted } from "@lib/subscripts";
 
 const IGNORE = "ignore";
 const PREVIEW_ROWS = 3;
@@ -96,9 +96,11 @@ function firstValue(
   column: number,
 ): string {
   const written = writtenRow(table, 0)?.[column];
+
   if (item === undefined) {
     return written ?? "";
   }
+
   return valueInUnit(
     written,
     table.preview_si[0]?.[column],
@@ -116,6 +118,7 @@ function ColumnMapping({
 }) {
   const itemOf = (column: number) =>
     mapping.find((item) => item.column === column);
+
   return (
     <>
       <div className="flex flex-col gap-0.5 pt-1">
@@ -128,6 +131,7 @@ function ColumnMapping({
         const name = columnName(table, column);
         const item = itemOf(column);
         const role = item?.role;
+
         return (
           <div
             key={column}
@@ -191,9 +195,11 @@ function unitWarningMessage(
   mapping: readonly ColumnRead[],
 ): string {
   const item = mapping.find(({ column }) => column === warning.column);
+
   if (item === undefined || !isUnitDoubt(warning.code)) {
     return issueMessage(warning);
   }
+
   return unitDoubtMessage(
     { code: warning.code, direction: warning.direction },
     item.role,
@@ -204,6 +210,7 @@ function unitWarningMessage(
 /** From the session, not the last answer, as this is what a fit would use. */
 function ParsedChips() {
   const data = useSessionStore((state) => state.data);
+
   return (
     <div className="flex flex-wrap gap-1.5">
       {QUANTITIES.map((quantity) => {
@@ -212,6 +219,7 @@ function ParsedChips() {
         const { symbol } = text.quantities[loaded];
         // A fit takes ρ = 1/σ from a σ column, which the chip says.
         const read = loaded === quantity ? "" : ` · ${text.readAsInverse}`;
+
         return (
           <Badge
             key={quantity}
@@ -241,6 +249,7 @@ function Preview({
   const roleOf = (column: number) =>
     mapping.find((item) => item.column === column)?.role;
   const columns = Array.from({ length: table.column_count }, (_, c) => c);
+
   return (
     <div className="overflow-x-auto rounded-lg border">
       <Table className="font-mono text-xs">
@@ -252,6 +261,7 @@ function Preview({
             {columns.map((column) => {
               const role = roleOf(column);
               const name = columnName(table, column);
+
               return (
                 <TableHead
                   key={column}
@@ -271,6 +281,7 @@ function Preview({
             <TableRow key={index}>
               {columns.map((column) => {
                 const role = roleOf(column);
+
                 return (
                   <TableCell
                     key={column}
@@ -294,6 +305,7 @@ function Preview({
 
 function Problems({ table, usable }: { table: ParsedTable; usable: boolean }) {
   const hasErrors = table.errors.length > 0;
+
   if (!hasErrors && usable) {
     return null;
   }
@@ -303,6 +315,7 @@ function Problems({ table, usable }: { table: ParsedTable; usable: boolean }) {
         text.single.noQuantity,
         ...explainingWarnings(table.warnings).map(issueMessage),
       ];
+
   return (
     <Alert variant="destructive">
       <AlertCircleIcon aria-hidden="true" />
@@ -346,6 +359,7 @@ export function SingleFilePanel() {
     .map((q) => text.quantities[loadedAs(q, data[q])].title)
     .join(", ");
   let announcement = "";
+
   if (file?.loading === true) {
     announcement = `${file.name}: ${text.reading}`;
   } else if (file !== null && loaded !== "") {
@@ -421,6 +435,7 @@ export function SingleFilePanel() {
   // Doubts about a unit show as an alert, as a fit from such values is wrong by a factor.
   const unitWarnings = table.warnings.filter(({ code }) => isUnitDoubt(code));
   const otherWarnings = table.warnings.filter(({ code }) => !isUnitDoubt(code));
+
   return (
     <div className="flex flex-col gap-2.5">
       {status}

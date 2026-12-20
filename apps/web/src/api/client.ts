@@ -84,6 +84,7 @@ export class ApiClient {
     for (const [key, value] of Object.entries(query)) {
       if (value !== undefined && value !== null) params.set(key, String(value));
     }
+
     return this.request<ParameterDomain>(
       "GET",
       `/api/dpb/parameter-domain?${params.toString()}`,
@@ -160,6 +161,7 @@ export class ApiClient {
           }),
       ...(signal === undefined ? {} : { signal }),
     });
+
     if (!response.ok) {
       throw await toApiError(response);
     }

@@ -68,6 +68,7 @@ const outPath = (name) => OUT_DIR + name;
 async function newFitScreen(browser) {
   const page = await browser.newPage({ viewport: VIEWPORT });
   await page.goto(`${APP_URL}/fit`);
+
   return page;
 }
 
@@ -93,6 +94,7 @@ async function runFit(page) {
     .filter({ hasText: FINAL_STATUS })
     .first();
   await accept.or(ended).first().waitFor({ timeout: FIT_TIMEOUT_MS });
+
   if (await accept.isVisible()) await accept.click();
   await ended.waitFor({ timeout: FIT_TIMEOUT_MS });
   await page
@@ -136,6 +138,7 @@ async function captureDpb(browser) {
   await loadExample(page, EXAMPLE.fe2val, ["see", "rho", "hall"]);
   await setFitRange(page, DPB_RANGE_K);
   const hold = page.getByRole("button", { name: UI.holdM1 });
+
   if ((await hold.getAttribute("aria-pressed")) === "true") await hold.click();
   await page.waitForTimeout(CARDS_SETTLE_MS);
   await card(page, UI.dataCard).screenshot({ path: outPath(SCREENSHOT.data) });

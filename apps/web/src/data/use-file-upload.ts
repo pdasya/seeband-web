@@ -2,6 +2,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { apiClient } from "@api/client";
 import {
+  chosenQuantity,
+  initialRoles,
+  mappingOf,
+  type Role,
+} from "@data/column-choice";
+import {
   errorsAChoiceCanMend,
   failureMessage,
   fileWarnings,
@@ -14,22 +20,16 @@ import {
   columnOf,
   isUnitDoubt,
   requestMapping,
+  type Unit,
   unitDoubts,
   withUnit,
-  type Unit,
 } from "@data/units";
-import {
-  chosenQuantity,
-  initialRoles,
-  mappingOf,
-  type Role,
-} from "@data/column-choice";
 import {
   firstRowOf,
   loadedAs,
-  useSessionStore,
   type LoadedQuantity,
   type Quantity,
+  useSessionStore,
   writtenRow,
 } from "@session/store";
 import { STRINGS } from "@strings";
@@ -116,6 +116,7 @@ export function useFileUpload(
     current.current?.abort();
     const controller = new AbortController();
     current.current = controller;
+
     return controller.signal;
   };
 
@@ -129,13 +130,16 @@ export function useFileUpload(
 
       try {
         const text = await readFileText(file);
+
         if (signal.aborted) {
           return;
         }
         const parsed = await apiClient.postParse({ text, expected }, signal);
+
         if (signal.aborted) {
           return;
         }
+
         // The API leaves `headers` out where no header matches, as its contract says.
         if (parsed.headers == null && errorsAChoiceCanMend(parsed.errors)) {
           const named = quantityFromName(file.name);
@@ -165,15 +169,18 @@ export function useFileUpload(
             problems: [],
             applying: false,
           });
+
           return;
         }
         const measurement = parsed.measurements[quantity];
+
         if (parsed.errors.length > 0 || measurement === undefined) {
           setState({
             status: "failed",
             name: file.name,
             errors: noDataMessages(parsed.errors, parsed.warnings),
           });
+
           return;
         }
         setData(quantity, {
@@ -213,6 +220,7 @@ export function useFileUpload(
   const applyChoice = useCallback(
     async (choice: ChoiceState) => {
       const target = chosenQuantity(choice.roles);
+
       if (target === null) {
         return;
       }
@@ -228,8 +236,10 @@ export function useFileUpload(
             : session.data[target] !== undefined
               ? text.slotTaken(title)
               : null;
+
       if (problem !== null) {
         setState({ ...choice, problems: [problem] });
+
         return;
       }
       const signal = newRequest();
@@ -240,16 +250,19 @@ export function useFileUpload(
           { text: choice.text, mapping },
           signal,
         );
+
         if (signal.aborted) {
           return;
         }
         const measurement = parsed.measurements[target];
+
         if (parsed.errors.length > 0 || measurement === undefined) {
           setState({
             ...choice,
             applying: false,
             problems: noDataMessages(parsed.errors, parsed.warnings),
           });
+
           return;
         }
         setData(target, {
@@ -299,10 +312,12 @@ export function useFileUpload(
       }
       const next = { ...change(state), problems: [] };
       setState(next);
+
       if (chosenQuantity(next.roles) === null) {
         return false;
       }
       void applyChoice(next);
+
       return true;
     },
     [applyChoice, state],
@@ -339,6 +354,7 @@ export function useFileUpload(
   const changeUnit = useCallback(
     async (role: Role, unit: Unit) => {
       const entry = useSessionStore.getState().data[quantity];
+
       if (entry?.readAs === undefined || reading.current) {
         return;
       }
@@ -370,12 +386,15 @@ export function useFileUpload(
           { text: entry.text, mapping },
           signal,
         );
+
         if (signal.aborted) {
           return;
         }
         const measurement = parsed.measurements[quantity];
+
         if (parsed.errors.length > 0 || measurement === undefined) {
           failed(noDataMessages(parsed.errors, parsed.warnings));
+
           return;
         }
         setData(quantity, {

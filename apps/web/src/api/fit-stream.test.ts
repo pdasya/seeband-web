@@ -3,12 +3,13 @@ import { describe, expect, test } from "vitest";
 
 import { ApiClient, type FitRequest } from "@api/client";
 import { ApiError } from "@api/errors";
-import { readEventData, streamFit, type FitEvent } from "@api/fit-stream";
+import { type FitEvent, readEventData, streamFit } from "@api/fit-stream";
 
 const REQUEST = { model: "dpb" } as FitRequest;
 
 function streamOf(chunks: (string | Uint8Array)[]): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder();
+
   return new ReadableStream({
     start(controller) {
       for (const chunk of chunks) {
@@ -26,6 +27,7 @@ async function collect<T>(items: AsyncIterable<T>): Promise<T[]> {
   for await (const item of items) {
     found.push(item);
   }
+
   return found;
 }
 

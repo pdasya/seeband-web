@@ -2,7 +2,6 @@
 import { expect, test } from "vitest";
 
 import { MODELS } from "@e2e/support/models";
-
 import { exportHeader } from "@model/export-files";
 import { runLines, unitSummary } from "@model/run-record";
 import type { FitModeDescription, ModelDescription } from "@model/selection";
@@ -80,6 +79,7 @@ function session(): SessionState {
     customBounds: { dpb_s_rho: { band_gap: { lower: 500, upper: 1500 } } },
     held: { dpb_s_rho: ["B"] },
   });
+
   return store.getState();
 }
 
@@ -275,10 +275,12 @@ test("restored request bounds take precedence over the current UI bounds", () =>
   Reflect.deleteProperty(old, "held");
   state.fit = { status: "done", result: old };
   state.restored.result = old;
+
   if (state.restored.request) state.restored.request.held = ["m_eff"];
   expect(runLines(state, MODE, null, true).join("\n")).toContain(
     "Held at their values: m₂/m₁",
   );
+
   if (state.restored.request !== null) delete state.restored.request.bounds;
   expect(
     runLines(state, MODE, null, true).find((line) =>

@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useModels } from "@api/queries";
+import { assumptionsKey, fitAssumptions } from "@model/fit-assumptions";
 import {
+  type FitBlocker,
   fitInputsKey,
   fitRequest,
   startsOutsideBounds,
-  type FitBlocker,
 } from "@model/fit-request";
 import { runFit, stopFit } from "@model/fit-run";
-import { assumptionsKey, fitAssumptions } from "@model/fit-assumptions";
 import { dropGuess } from "@model/guess-run";
 import { fitModeOf } from "@model/selection";
 import { isFitActive, useSessionStore } from "@session/store";
@@ -72,6 +72,7 @@ export function useFitControl() {
   useEffect(() => {
     if (lastInputs.current !== inputs) {
       lastInputs.current = inputs;
+
       if (isFitActive(useSessionStore.getState().fit)) {
         stopFit();
       }
@@ -94,8 +95,10 @@ export function useFitControl() {
       if (request === null) {
         return;
       }
+
       if (unreviewed) {
         setReviewing(true);
+
         return;
       }
       dropGuess();
@@ -109,6 +112,7 @@ export function useFitControl() {
         models?.models.find(({ id }) => id === now.selection.model),
         now.selection.fitMode,
       );
+
       if (nowMode === undefined) {
         return;
       }
@@ -121,6 +125,7 @@ export function useFitControl() {
         ),
       );
       const built = fitRequest(now, models?.models);
+
       // Bounds narrowed in the review can leave a start outside them, which Run then names.
       if (
         "request" in built &&
@@ -139,6 +144,7 @@ export function useFitControl() {
       if (active) {
         stopFit();
       }
+
       if (mode !== undefined) {
         resetParameters(mode.id);
       }

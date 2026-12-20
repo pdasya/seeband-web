@@ -1,5 +1,6 @@
+import { expect, type Page, test } from "@playwright/test";
+
 import { bands } from "./support/bands";
-import { expect, test, type Page } from "@playwright/test";
 
 test.skip(
   !process.env.SEEBAND_API_TARGET,
@@ -22,6 +23,7 @@ const store = async (page: Page) =>
     };
     const state = useSessionStore.getState();
     const mode = state.selection.fitMode ?? "";
+
     return { mode, values: state.parameters[mode] ?? {} };
   });
 

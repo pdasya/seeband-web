@@ -1,12 +1,12 @@
 // @vitest-environment node
 import { type ChildProcess, spawn } from "node:child_process";
 import { createServer } from "node:net";
-import { packageFile } from "@e2e/support/paths";
 
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 import { ApiClient, type CalcRequest, type FitRequest } from "@api/client";
-import { streamFit, type FitEvent } from "@api/fit-stream";
+import { type FitEvent, streamFit } from "@api/fit-stream";
+import { packageFile } from "@e2e/support/paths";
 
 // The mock of A2, serving the contract, so that the client and the contract cannot drift apart.
 const MOCK = packageFile("@seeband/api-client/mock");
@@ -59,6 +59,7 @@ beforeAll(async () => {
   while (Date.now() < deadline) {
     try {
       const response = await fetch(`${baseUrl}/api/health`);
+
       if (response.ok) {
         return;
       }
@@ -95,6 +96,7 @@ async function events(prefer?: string): Promise<FitEvent[]> {
   for await (const event of streamFit(client(prefer), FIT)) {
     found.push(event);
   }
+
   return found;
 }
 

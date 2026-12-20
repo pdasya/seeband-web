@@ -2,7 +2,6 @@
 import { describe, expect, test } from "vitest";
 
 import { MODELS, SYNTHETIC_SEEBECK_ISSUE } from "@e2e/support/models";
-
 import {
   fitEndNote,
   fitIterations,

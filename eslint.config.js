@@ -1,6 +1,12 @@
 import js from "@eslint/js";
+import stylistic from "@stylistic/eslint-plugin";
 import reactHooks from "eslint-plugin-react-hooks";
+import simpleImportSort from "eslint-plugin-simple-import-sort";
 import tseslint from "typescript-eslint";
+
+// The web app's folder aliases, which would otherwise sort among npm scopes.
+const OWN_ALIASES =
+  "@(api|charts|components|data|e2e|feedback|hooks|lib|model|pages|routes|session|shell|strings|index\\.css)(/|$)";
 
 export default tseslint.config(
   {
@@ -31,6 +37,7 @@ export default tseslint.config(
   },
   js.configs.recommended,
   ...tseslint.configs.strict,
+  ...tseslint.configs.stylistic,
   {
     files: ["apps/web/**/*.{ts,tsx}"],
     plugins: { "react-hooks": reactHooks },
@@ -41,8 +48,40 @@ export default tseslint.config(
     },
   },
   {
+    plugins: {
+      "@stylistic": stylistic,
+      "simple-import-sort": simpleImportSort,
+    },
     rules: {
       "@typescript-eslint/no-explicit-any": "error",
+      "@typescript-eslint/consistent-type-imports": [
+        "error",
+        { fixStyle: "inline-type-imports" },
+      ],
+      "dot-notation": "error",
+      "simple-import-sort/imports": [
+        "error",
+        {
+          groups: [
+            ["^node:"],
+            [`^(?!${OWN_ALIASES})@?\\w`],
+            [`^${OWN_ALIASES}`],
+            ["^\\."],
+            // CSS last, in its written order, as the cascade depends on it.
+            ["^\\u0000"],
+          ],
+        },
+      ],
+      "simple-import-sort/exports": "error",
+      "@stylistic/padding-line-between-statements": [
+        "error",
+        { blankLine: "always", prev: "*", next: ["return", "if"] },
+      ],
     },
+  },
+  // Stubs and ignored promises in tests and scripts are empty on purpose.
+  {
+    files: ["**/*.test.{ts,tsx}", "**/e2e/**", "**/scripts/**"],
+    rules: { "@typescript-eslint/no-empty-function": "off" },
   },
 );

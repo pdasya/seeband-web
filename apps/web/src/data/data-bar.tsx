@@ -4,7 +4,7 @@ import {
   TriangleAlertIcon,
   UploadIcon,
 } from "lucide-react";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 
 import { useModels } from "@api/queries";
 import { Button } from "@components/ui/button";
@@ -14,11 +14,12 @@ import {
   TooltipTrigger,
 } from "@components/ui/tooltip";
 import { DataPanel } from "@data/data-panel";
-import { SessionOpen } from "@data/session-open";
 import { DemoTry } from "@data/demo-notice";
 import { slotCheck } from "@data/first-row-check";
 import { sampleName } from "@data/sample-name";
+import { SessionOpen } from "@data/session-open";
 import { sessionMismatches } from "@data/temperature-ranges";
+import { Subscripted } from "@lib/subscripts";
 import { cn } from "@lib/utils";
 import { fitModeOf } from "@model/selection";
 import {
@@ -29,7 +30,6 @@ import {
   useSessionStore,
 } from "@session/store";
 import { STRINGS } from "@strings";
-import { Subscripted } from "@lib/subscripts";
 
 const { data: text } = STRINGS;
 
@@ -40,6 +40,7 @@ const OPEN_KEY = "seeband:data-open";
 function storedOpen(): boolean | null {
   try {
     const value = localStorage.getItem(OPEN_KEY);
+
     return value === null ? null : value === "true";
   } catch {
     // Storage can be blocked, as in a private window: the block then opens as it would.
@@ -82,8 +83,10 @@ export function DataBar() {
   // Data a user has just entered stay in view, so the panel folds only on Hide. It opens again as
   // the data stop being complete, as a user then needs them.
   const [wasComplete, setWasComplete] = useState(complete);
+
   if (wasComplete !== complete) {
     setWasComplete(complete);
+
     if (!complete) {
       setOpen(true);
     }
@@ -125,6 +128,7 @@ export function DataBar() {
   const temperatureHint = sessionMismatches(data).length > 0;
   const anyLoaded = QUANTITIES.some((quantity) => data[quantity] !== undefined);
   const sample = sampleName(data);
+
   return (
     <SessionOpen>
       {(openSession, sessionDetails) => (
@@ -189,6 +193,7 @@ export function DataBar() {
                       text.quantities[loadedAs(quantity, data[quantity])]
                         .symbol;
                     const doubt = points !== undefined && doubted(quantity);
+
                     return (
                       <li
                         key={quantity}

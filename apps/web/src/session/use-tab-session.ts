@@ -8,7 +8,7 @@ import {
   restoredSession,
   uncheckedSessionFile,
 } from "@session/session-file";
-import { holdsFiles, useSessionStore, type Restored } from "@session/store";
+import { holdsFiles, type Restored, useSessionStore } from "@session/store";
 
 /**
  * In the tab's own storage, so it survives a reload and the site's pages; gone when the tab closes,
@@ -33,8 +33,10 @@ const orNullString = (value: unknown) => value === null || isString(value);
 function read(): Kept | null {
   try {
     const text = sessionStorage.getItem(TAB_SESSION_KEY);
+
     if (text === null) return null;
     const value: unknown = JSON.parse(text);
+
     if (typeof value !== "object" || value === null) return null;
     const { file, restored, restoredFitStands } = value as Record<
       string,
@@ -50,6 +52,7 @@ function read(): Kept | null {
         orNullString(origin.serverCoreVersion) &&
         typeof origin.stale === "boolean" &&
         (origin.request === null || typeof origin.request === "object"));
+
     return isString(file) && originOk && typeof restoredFitStands === "boolean"
       ? (value as Kept)
       : null;
@@ -62,6 +65,7 @@ function read(): Kept | null {
 function write(text: string): boolean {
   try {
     sessionStorage.setItem(TAB_SESSION_KEY, text);
+
     return true;
   } catch {
     // Storage blocked or full: the last copy stays, and the leave warning says the rest may go.
@@ -88,6 +92,7 @@ export function useTabSession(): boolean {
   const [saved] = useState(() => {
     const stored = read();
     const demo = new URLSearchParams(window.location.search).has("demo");
+
     return stored === null || demo || holdsFiles(useSessionStore.getState())
       ? null
       : stored;
@@ -104,10 +109,13 @@ export function useTabSession(): boolean {
         const opened = await readSessionFile(saved.file, {
           verifyChecksum: false,
         });
+
         if (!("session" in opened)) {
           forget();
+
           return;
         }
+
         // A file loaded in the moment the copy was read wins over it.
         if (holdsFiles(useSessionStore.getState())) return;
         const { session } = opened;
@@ -159,6 +167,7 @@ export function useTabSession(): boolean {
       },
       (inputs) => {
         const built = fitRequest(inputs, list);
+
         return "request" in built ? built.request : null;
       },
     );
@@ -181,6 +190,7 @@ export function useTabSession(): boolean {
         fit.status === "done" &&
         fit.result === restored.result,
     };
+
     return write(JSON.stringify(copy));
   };
   const saveRef = useRef(save);
@@ -210,9 +220,11 @@ export function useTabSession(): boolean {
       if (timer !== null) now();
     };
     window.addEventListener("pagehide", leaving);
+
     return () => {
       unsubscribe();
       window.removeEventListener("pagehide", leaving);
+
       if (timer !== null) clearTimeout(timer);
     };
   }, [canSave]);

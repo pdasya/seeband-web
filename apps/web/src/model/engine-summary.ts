@@ -28,6 +28,7 @@ export function engineReport(fit: FitState): EngineReport | null {
   if (fit.status !== "done" || fit.result.status === "failed") {
     return null;
   }
+
   return fit.result.diagnostics?.engine ?? null;
 }
 
@@ -38,6 +39,7 @@ function shown(value: number): string {
 function withUnit(value: string, unit: string): string {
   const units: Record<string, string> = STRINGS.fit.valueUnits;
   const shownUnit = units[unit];
+
   return shownUnit === undefined ? value : `${value} ${shownUnit}`;
 }
 
@@ -49,9 +51,11 @@ export function statedErrorChi2(fit: FitState): StatedErrorChi2 | null {
     return null;
   }
   const diagnostics = fit.result.diagnostics;
+
   if (!diagnostics || diagnostics.engine) {
     return null;
   }
+
   return diagnostics.stated_errors ?? null;
 }
 
@@ -67,6 +71,7 @@ function errorsText(report: StatedErrorChi2): string {
     )
     .join(", ");
   const left = report.left_out ?? [];
+
   return left.length === 0
     ? errors
     : `${errors}; ${text.leftOut(left.map(symbol).join(", "))}`;
@@ -85,6 +90,7 @@ export function reducedChi2(
 } {
   const chi2 = shown(report.chi2);
   const errors = stated ? errorsText(report as StatedErrorChi2) : "";
+
   if (report.reduced_chi2 === null || report.reduced_chi2 === undefined) {
     return {
       value: STRINGS.results.noValue,
@@ -100,6 +106,7 @@ export function reducedChi2(
           ? text.chi2AboveVerified
           : text.chi2Above
         : text.chi2Near;
+
   return {
     value: formatNumber(Number(reduced.toPrecision(2))),
     detail: stated
@@ -116,6 +123,7 @@ export function uncertainties(
 ): Map<string, { text: string; varies: boolean }> {
   const found = new Map<string, { text: string; varies: boolean }>();
   const report = engineReport(fit);
+
   if (report === null || fit.status !== "done") {
     return found;
   }
@@ -128,6 +136,7 @@ export function uncertainties(
     const window = grid[parameter.name]?.map((v) =>
       coreToDisplay(parameter, v),
     );
+
     if (window?.length === 2 && window[0] !== window[1]) {
       const [low, high] = window as [number, number];
       // A window that reaches an end of the searched grid is open there.
@@ -149,6 +158,7 @@ export function uncertainties(
     const range = profileText(profiles[parameter.name], (v) =>
       coreToDisplay(parameter, v),
     );
+
     if (range !== null) {
       found.set(parameter.name, {
         text: withUnit(range, parameter.display_unit),
@@ -159,6 +169,7 @@ export function uncertainties(
     const span = spans[parameter.name];
     const error = errors[parameter.name];
     const ends = span?.map((v) => coreToDisplay(parameter, v));
+
     if (ends?.length === 2 && ends.every(Number.isFinite)) {
       const [low, high] = ends as [number, number];
       found.set(parameter.name, {
@@ -178,6 +189,7 @@ export function uncertainties(
       });
     }
   }
+
   return found;
 }
 
@@ -196,6 +208,7 @@ function profileText(
     { value: toDisplay(profile.lower), open: profile.lower_limit !== "chi2" },
     { value: toDisplay(profile.upper), open: profile.upper_limit !== "chi2" },
   ];
+
   if (!ends.every(({ value }) => Number.isFinite(value))) {
     return null;
   }
@@ -206,6 +219,7 @@ function profileText(
   ];
   const [low, high] =
     first.value <= second.value ? [first, second] : [second, first];
+
   return text.span(
     low.open ? text.atMost(shown(low.value)) : shown(low.value),
     high.open ? text.atLeast(shown(high.value)) : shown(high.value),
@@ -262,6 +276,7 @@ export function startText(start: string, starts: number): string {
     return text.fromYourStart;
   }
   const lhs = /^lhs\[(\d+)\]$/.exec(start);
+
   return lhs === null
     ? start
     : text.fromLhs(Number(lhs[1]) + 1, Math.max(starts - 1, 0));
@@ -273,6 +288,7 @@ export function solutionTable(
   scattering: string | null,
 ): { columns: SolutionColumn[]; rows: SolutionRow[] } | null {
   const report = engineReport(fit);
+
   if (report === null || fit.status !== "done") {
     return null;
   }
@@ -314,6 +330,7 @@ export function solutionTable(
     values: [best, ...report.alternatives.map((a) => a.parameters)].map(
       (values) => {
         const value = values[parameter.name];
+
         return value === undefined || value === null
           ? STRINGS.results.noValue
           : shown(coreToDisplay(parameter, value));
@@ -321,6 +338,7 @@ export function solutionTable(
     ),
     varies: varies.has(parameter.name),
   }));
+
   return { columns, rows };
 }
 
@@ -343,6 +361,7 @@ export function searchFacts(
       : text.absoluteErrors(quantities.map(symbol));
   const adequacy = Object.entries(report.adequacy);
   const grid = report.nested;
+
   return [
     {
       label: text.search,
@@ -401,10 +420,12 @@ export function fitChi2(
     return null;
   }
   const engine = engineReport(fit);
+
   if (engine !== null) {
     return reducedChi2(engine);
   }
   const stated = statedErrorChi2(fit);
+
   return stated === null ? null : reducedChi2(stated, true);
 }
 
@@ -418,6 +439,7 @@ export function fitInterpolated(
     return switchedOn;
   }
   const run = runs.find(({ result }) => result === fit.result);
+
   return run === undefined ? switchedOn : run.interpolation.enabled;
 }
 
@@ -451,6 +473,7 @@ export function twoStepNote(
   )
     return null;
   const fromS = new Set(engine.conditional_on ?? []);
+
   // A nested fit chose the band offsets and the mass ratios on its grids, not from S alone.
   if (engine.band_parameters_from === "nested") {
     for (const name of [
@@ -473,6 +496,7 @@ export function twoStepNote(
       : held.some((name) => WEIGHTS.has(name))
         ? "held"
         : "alike";
+
   return STRINGS.results.engineTwoStepNote(
     symbols.length === 0
       ? STRINGS.results.engineTwoStepBands

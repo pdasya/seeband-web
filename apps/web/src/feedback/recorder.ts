@@ -39,6 +39,7 @@ function describe(value: unknown): string {
     if (value instanceof Error) {
       return value.stack ?? `${value.name}: ${value.message}`;
     }
+
     if (typeof value === "string") {
       return value;
     }
@@ -60,6 +61,7 @@ const TEXT_TYPE = /json|text|xml|csv/i;
 /** Reads no further than `limit`, so a large answer is not held whole a second time. */
 async function readLimited(response: Response, limit: number): Promise<string> {
   const reader = response.body?.getReader();
+
   if (reader === undefined) {
     return "";
   }
@@ -67,13 +69,16 @@ async function readLimited(response: Response, limit: number): Promise<string> {
   let text = "";
   for (;;) {
     const { done, value } = await reader.read();
+
     if (done) {
       return text + decoder.decode();
     }
     text += decoder.decode(value, { stream: true });
+
     if (text.length > limit) {
       // Not awaited: a copy's cancel settles only once the app's own reader is done too.
       reader.cancel().catch(() => undefined);
+
       return text;
     }
   }
@@ -87,6 +92,7 @@ export class FeedbackRecorder {
 
   private push<T>(list: T[], entry: T, limit: number): void {
     list.push(entry);
+
     if (list.length > limit) {
       list.splice(0, list.length - limit);
     }
@@ -117,6 +123,7 @@ export class FeedbackRecorder {
       const href =
         typeof input === "string" ? input : isRequest ? input.url : input.href;
       const url = new URL(href, origin);
+
       if (
         url.origin !== origin ||
         !url.pathname.startsWith("/api/") ||
@@ -150,6 +157,7 @@ export class FeedbackRecorder {
         // A fit's stream lasts as long as the fit, and its reader owns it. Large or binary answers
         // are left out.
         const length = Number(response.headers.get("content-length") ?? "0");
+
         if (
           !entry.responseType?.includes("text/event-stream") &&
           TEXT_TYPE.test(entry.responseType ?? "") &&
@@ -165,6 +173,7 @@ export class FeedbackRecorder {
             })
             .catch(() => undefined);
         }
+
         return response;
       } catch (error) {
         entry.durationMs = Math.round(performance.now() - started);
@@ -176,6 +185,7 @@ export class FeedbackRecorder {
 
   install(target: Window & typeof globalThis): void {
     const marked = target as unknown as Record<symbol, boolean | undefined>;
+
     if (marked[INSTALLED] === true) {
       return;
     }

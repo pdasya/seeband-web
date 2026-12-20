@@ -1,6 +1,6 @@
 import { formatNumber } from "@lib/numbers";
-import { compositionBands, isComposition } from "@model/composition";
 import { quantityCurve } from "@model/chart-tabs";
+import { compositionBands, isComposition } from "@model/composition";
 import {
   coreToDisplay,
   type FitBounds,
@@ -12,10 +12,10 @@ import {
 } from "@model/parameters";
 import type { FitModeDescription, ModelDescription } from "@model/selection";
 import {
-  loadedAs,
-  QUANTITIES,
   type FitResult,
   type FitState,
+  loadedAs,
+  QUANTITIES,
   type Quantity,
   type Selection,
   type SessionState,
@@ -46,6 +46,7 @@ export function fitEndNote(
   if (fit.status === "failed") {
     return text.endNotes.failed;
   }
+
   if (fit.status === "stopped") {
     // An engine fit keeps its best iteration so far (`bestSoFar`), another its last values.
     return fit.lastParameters === null
@@ -54,6 +55,7 @@ export function fitEndNote(
         ? text.endNotes.stopped
         : text.endNotes.stoppedBest;
   }
+
   if (fit.status !== "done") {
     return null;
   }
@@ -91,6 +93,7 @@ export function rmseText(rmse: { value: number | null; unit: string }): string {
   }
   const units: Record<string, string> = text.rmseUnits;
   const value = formatNumber(Number(rmse.value.toPrecision(4)));
+
   return `${value} ${units[rmse.unit] ?? rmse.unit}`;
 }
 
@@ -106,6 +109,7 @@ export interface ParameterRow {
 function withUnit(value: number, unit: string): string {
   const units: Record<string, string> = text.valueUnits;
   const shown = units[unit];
+
   return shown === undefined
     ? formatNumber(value)
     : `${formatNumber(value)} ${shown}`;
@@ -130,11 +134,13 @@ function dosMassValleys(
 ): number | null {
   if (selection === undefined) return null;
   const { model = null, bands } = selection;
+
   if (isComposition({ model })) {
     return (
       compositionBands({ model, ...(bands && { bands }) })[0]?.valleys ?? 1
     );
   }
+
   return selection.band1Degeneracy ?? null;
 }
 
@@ -164,6 +170,7 @@ export function parameterRows(
         usedBounds?.[name] ?? custom?.[name] ?? parameter.fit_bounds;
       const value = values[name] ?? parameter.core_range.default;
       const inDisplay = (core: number) => coreToDisplay(parameter, core);
+
       return {
         name,
         symbol: parameterSymbol(name),
@@ -204,6 +211,7 @@ export function parameterRows(
     mass?.status.kind === "found" &&
     !NOT_FOUND.includes(mass.status.status) &&
     !mass.atBound;
+
   if (dosMass !== undefined && valleys !== 1 && massFound) {
     rows.push({
       name: DOS_MASS,
@@ -214,6 +222,7 @@ export function parameterRows(
       status: { kind: "derived" },
     });
   }
+
   return rows;
 }
 
@@ -244,12 +253,14 @@ export function foundStatus(
     const failed =
       fit.status === "failed" ||
       (fit.status === "done" && fit.result.status === "failed");
+
     return { kind: "free", afterFailure: failed };
   }
   // An older server, or a stub, may send none: then nothing is assessed, not all estimated.
   const statuses: Readonly<Record<string, FoundStatus>> | undefined =
     fit.status === "done" ? fit.result.parameter_status : undefined;
   const status = statuses?.[name];
+
   return { kind: "found", status: status ?? "not_assessed" };
 }
 
@@ -298,6 +309,7 @@ export function resultRows(
   ).map((row, at) => {
     const parameter = inUse[at];
     const kept = row.status.kind === "fixed" || row.status.kind === "held";
+
     return {
       ...row,
       meaning:
@@ -309,6 +321,7 @@ export function resultRows(
       bounds: kept ? "" : row.bounds,
     };
   });
+
   if (mode.degeneracy !== null && mode.degeneracy !== undefined) {
     rows.push({
       name: "degeneracy",
@@ -342,6 +355,7 @@ export function resultRows(
         : visibleParameters(other, scattering);
     for (const parameter of found) {
       const known = needed.get(parameter.name);
+
       if (
         more.length > 0 &&
         !inUse.some(({ name }) => name === parameter.name) &&
@@ -365,6 +379,7 @@ export function resultRows(
       status: { kind: "needs", quantities },
     });
   }
+
   return rows;
 }
 
@@ -378,6 +393,7 @@ export interface ResultIssue {
 
 function issueText(id: string, description?: IssueDescription): string {
   const known: Record<string, string> = text.knownIssueTexts;
+
   return (
     known[description?.message_key ?? `known_issue.${id}`] ??
     text.knownIssueOther
@@ -389,6 +405,7 @@ function quantitiesOf(description: IssueDescription | undefined): Quantity[] {
     return [];
   }
   const { columns } = description;
+
   return QUANTITIES.filter(
     (quantity) =>
       columns.length === 0 || columns.includes(quantityCurve(quantity)),
@@ -405,10 +422,12 @@ export function resultIssues(
   },
 ): ResultIssue[] {
   const ids = [...new Set([...flags.fit, ...flags.measured, ...flags.derived])];
+
   return ids.map((id) => {
     const description = mode?.known_issues.find((issue) => issue.id === id);
     const onMeasured = flags.fit.includes(id) || flags.measured.includes(id);
     const quantities = onMeasured ? quantitiesOf(description) : [];
+
     return {
       id,
       text: issueText(id, description),
@@ -425,9 +444,11 @@ export function quantityMark(
   quantity: Quantity,
 ): IssueSeverity | null {
   const on = issues.filter(({ quantities }) => quantities.includes(quantity));
+
   if (on.length === 0) {
     return null;
   }
+
   return on.some(({ severity }) => severity === "caution") &&
     on.every(({ severity }) => severity === "caution")
     ? "caution"

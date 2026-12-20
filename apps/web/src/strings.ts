@@ -1761,6 +1761,7 @@ export const STRINGS = {
               started: ", with the bands' channel factors as started",
               held: ", with the held weights kept and the others alike",
             }[weights];
+
       return count === 1
         ? `${symbols} comes from S alone${how}; the other values and their ± take it as fixed.`
         : `${symbols} come from S alone${how}; the other values and their ± take them as fixed.`;

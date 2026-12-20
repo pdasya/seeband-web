@@ -1,5 +1,5 @@
 import type { Role } from "@data/column-choice";
-import { UNITS_OF, type Unit } from "@data/units";
+import { type Unit, UNITS_OF } from "@data/units";
 import { formatNumber, withDecimalComma } from "@lib/numbers";
 import { STRINGS } from "@strings";
 
@@ -12,6 +12,7 @@ function formatValue(
   if (value === undefined || value === null) {
     return "";
   }
+
   return isTemperature
     ? formatNumber(value)
     : withDecimalComma(value.toExponential(3));
@@ -26,12 +27,14 @@ export function valueInUnit(
 ): string {
   const isTemperature = role === "temperature";
   const shown = written ?? "";
+
   if (shown === "") {
     return "";
   }
   const siUnit = UNITS_OF[role][0];
   const inUnit = `${shown} ${text.units[unit]}`;
   const converted = formatValue(si, isTemperature);
+
   return unit === siUnit || converted === ""
     ? inUnit
     : text.inSi(inUnit, `${converted} ${text.units[siUnit]}`);

@@ -1,6 +1,3 @@
-import { PLAUSIBLE } from "@data/first-row-check";
-import { bandColor, bandOfCurve, FERMI_COLOR } from "@model/band-colors";
-import { issueReason, issueTemperatures } from "@model/calc-issues";
 import type {
   BandDiagramResponse,
   CalcResponse,
@@ -9,14 +6,17 @@ import type {
 } from "@api/client";
 import type {
   ChartCurve,
-  YLimit,
   ChartMeasurements,
   CurveColor,
   ReferenceLine,
+  YLimit,
 } from "@charts/figure";
+import { PLAUSIBLE } from "@data/first-row-check";
+import { bandColor, bandOfCurve, FERMI_COLOR } from "@model/band-colors";
+import { issueReason, issueTemperatures } from "@model/calc-issues";
+import type { CompositionBand } from "@model/composition";
 import { coreToDisplay, parameterValues, shownValue } from "@model/parameters";
 import type { FitModeDescription } from "@model/selection";
-import type { CompositionBand } from "@model/composition";
 import type { ChartTab, Quantity, SessionState } from "@session/store";
 import { STRINGS } from "@strings";
 
@@ -116,16 +116,20 @@ const BOLTZMANN_EV_PER_K = 8.617333262145179e-5;
 
 function energyLimit(energy: EnergyDisplay): YLimit {
   const span = (ENERGY_LIMIT_EV / BOLTZMANN_EV_PER_K) * energy.per_kelvin;
+
   return { min: -span, max: span };
 }
 
 function beyondSpan(view: ChartTabView): boolean {
   const limit = view.yLimit;
+
   if (limit == null) return false;
+
   return view.curves.some((curve) => {
     const values = curve.values.filter(
       (value): value is number => value !== null && Number.isFinite(value),
     );
+
     return (
       values.length > 0 &&
       (values.every((value) => value > limit.max) ||
@@ -214,6 +218,7 @@ export function derivedKind(
   mode: FitModeDescription | undefined,
 ): DerivedKind | null {
   const kind = DERIVED_KINDS[tab];
+
   return kind !== undefined &&
     mode !== undefined &&
     availabilityOf(mode, kind)?.available === true
@@ -229,6 +234,7 @@ export function drawsMeasuredCurves(
   if (tab === "bands") {
     return derivedKind(tab, mode) !== null;
   }
+
   if (tab === "conductivity" || PAIRED_POINT_TABS.includes(tab)) {
     return (
       derivedKind(tab, mode) !== null &&
@@ -236,6 +242,7 @@ export function drawsMeasuredCurves(
       mode?.quantities.includes("resistivity") === true
     );
   }
+
   return isQuantityTab(tab) && mode?.quantities.includes(tab) === true;
 }
 
@@ -246,6 +253,7 @@ export function isQuantityTab(tab: ChartTab): tab is Quantity {
 /** From `band_2_edge` in the description, so no model's parameter name is written here. */
 function band2EdgeParameter(mode: FitModeDescription | undefined) {
   const name = mode?.band_2_edge;
+
   return name == null
     ? undefined
     : mode?.parameters.find((parameter) => parameter.name === name);
@@ -256,6 +264,7 @@ function band2EdgeK(
   parameters: SessionState["parameters"],
 ): number | undefined {
   const edge = band2EdgeParameter(mode);
+
   return mode === undefined || edge === undefined
     ? undefined
     : parameterValues(mode, parameters[mode.id])[edge.name];
@@ -267,6 +276,7 @@ export function band2EdgeShown(
 ): number | undefined {
   const edge = band2EdgeParameter(mode);
   const value = band2EdgeK(mode, parameters);
+
   return edge === undefined || value === undefined
     ? undefined
     : shownValue(edge, coreToDisplay(edge, value));
@@ -282,7 +292,9 @@ export function compositionEdgesForTab(
   const values = parameterValues(mode, parameters[mode.id]);
   const second = values["b2.edge_offset_k"];
   const third = values["b3.edge_offset_k"];
+
   if (second === undefined) return undefined;
+
   return third === undefined ? [0, second] : [0, second, third];
 }
 
@@ -373,6 +385,7 @@ function curveOf(
   style: Pick<ChartCurve, "color" | "dashed" | "dotted"> = {},
 ): ChartCurve[] {
   const values = result?.curves[name];
+
   return result === null || values === undefined
     ? []
     : [
@@ -402,10 +415,12 @@ function quantityView(
   const data = state.data[quantity];
   const entry = data?.measurement;
   const inMode = mode?.quantities.includes(quantity) === true;
+
   if (entry === undefined && mode === undefined) {
     // The descriptions are still loading, or failed: no reason to say the mode lacks it.
     return { ...NO_CHART, ...base, empty: text.modelLoading };
   }
+
   if (
     entry === undefined &&
     inMode &&
@@ -413,6 +428,7 @@ function quantityView(
   ) {
     return { ...NO_CHART, ...base, empty: text.noModelCurve };
   }
+
   if (entry === undefined && !inMode) {
     return {
       ...NO_CHART,
@@ -423,6 +439,7 @@ function quantityView(
   const interpolated = state.interpolation.values[quantity];
   // ρ from a σ file is 1/σ, which the chart names, as its points are not what was loaded.
   const fromSigma = entry?.loaded_as === "conductivity";
+
   return {
     ...NO_CHART,
     ...base,
@@ -464,6 +481,7 @@ function unavailable(
 ): EmptyState {
   const reason = mode === undefined ? null : availabilityOf(mode, kind)?.reason;
   const known: Record<string, EmptyState | undefined> = text.unavailable;
+
   return (reason != null ? known[reason] : undefined) ?? text.notInThisMode;
 }
 
@@ -477,6 +495,7 @@ function chemicalPotentialView(
     description: text.chemicalPotentialDescription,
     yLimit: energyLimit(state.energy),
   };
+
   if (derivedKind("chemical_potential", mode) === null) {
     return {
       ...NO_CHART,
@@ -486,6 +505,7 @@ function chemicalPotentialView(
   }
   // Band 2 lies at E_g in a mode with one, and an edge of a band lies at 0.
   const { bandGapK } = state;
+
   return {
     ...NO_CHART,
     ...base,
@@ -532,6 +552,7 @@ function conductivityView(
     description: text.conductivityDescription,
     yLimit: Y_LIMITS.conductivity,
   };
+
   if (derivedKind("conductivity", mode) === null) {
     return {
       ...NO_CHART,
@@ -548,6 +569,7 @@ function conductivityView(
   // From σ data, the points are 1/ρ of ρ = 1/σ: σ as loaded, to the last digit or so.
   const fromSigma =
     state.data.resistivity?.measurement.loaded_as === "conductivity";
+
   return {
     ...NO_CHART,
     ...base,
@@ -583,11 +605,13 @@ function pointsSource(
     grid !== undefined &&
     temperatureK.length > 0 &&
     temperatureK.every((temperature) => grid.includes(temperature));
+
   if (state.interpolation.enabled) {
     return within(state.interpolation.values.resistivity?.temperature_k)
       ? "interpolated"
       : null;
   }
+
   return within(state.data.resistivity?.measurement.temperature_k)
     ? "measured"
     : null;
@@ -614,6 +638,7 @@ function derivedView(
     ...(shown.yLimit === undefined ? {} : { yLimit: shown.yLimit }),
   };
   const kind = DERIVED_KINDS[tab];
+
   if (kind === undefined || derivedKind(tab, mode) === null) {
     return {
       ...NO_CHART,
@@ -621,6 +646,7 @@ function derivedView(
       empty: unavailable(mode, kind ?? "measured"),
     };
   }
+
   return {
     ...NO_CHART,
     ...base,
@@ -645,6 +671,7 @@ function referenceOf(
   );
   const first = finite[0];
   const last = finite.at(-1);
+
   if (
     result === null ||
     values === undefined ||
@@ -657,6 +684,7 @@ function referenceOf(
   const constant = finite.every(
     (entry) => Math.abs(entry - first) <= 1e-12 * Math.abs(first),
   );
+
   return constant
     ? [{ value: first * factor, label, ...below }]
     : [
@@ -704,6 +732,7 @@ function bipolarThermalConductivityView(
     curves: (result) => {
       const bipolar = result?.curves[THERMAL_BIPOLAR];
       const electronic = result?.curves[THERMAL_CONDUCTIVITY];
+
       if (result === null || bipolar === undefined) return [];
       const total =
         electronic === undefined
@@ -715,6 +744,7 @@ function bipolarThermalConductivityView(
                 temperatureK: result.temperature_k,
                 values: bipolar.map((value, point) => {
                   const other = electronic[point];
+
                   return value === null || other === null || other === undefined
                     ? null
                     : value + other;
@@ -723,6 +753,7 @@ function bipolarThermalConductivityView(
                 dashed: true,
               },
             ];
+
       return [
         ...curveOf(
           result,
@@ -741,6 +772,7 @@ function bipolarThermalConductivityView(
     description: text.thermalConductivityBipolarDescription,
     note: text.thermalConductivityBipolarNote,
   });
+
   // One band has no bipolar part: its answer comes without the curve.
   return view.empty === null &&
     derived !== null &&
@@ -756,6 +788,7 @@ function bandName(
   name: (band: number, kind: string) => string = text.compositionBand,
 ): string {
   const band = bands?.[index - 1];
+
   return band === undefined
     ? otherwise
     : name(index, STRINGS.composition.types[band.type]);
@@ -771,6 +804,7 @@ function lorenzView(
   // and Kane + parabolic keeps the parabolic line, named so.
   const kane = mode?.id.startsWith("skb_") === true;
   const kaneParabolic = mode?.id.startsWith("kpb_") === true;
+
   return derivedView("lorenz_number", mode, derived, {
     curves: (result) => [
       ...curveOf(result, LORENZ, 1e8, text.lorenz, {
@@ -826,6 +860,7 @@ function carrierMagnitude(
   color: CurveColor,
 ): ChartCurve[] {
   const values = result?.curves[name];
+
   if (result === null || values === undefined) return [];
   const signed = values.find(
     (value): value is number =>
@@ -835,6 +870,7 @@ function carrierMagnitude(
     signed === undefined
       ? band
       : text.carriersOfBand(band, signed < 0 ? "holes" : "electrons");
+
   return [
     {
       id: name,
@@ -858,6 +894,7 @@ function carrierConcentrationView(
   const relative =
     mode !== undefined &&
     availabilityOf(mode, "carrier_concentration_by_band")?.relative === true;
+
   return derivedView("carrier_concentration", mode, derived, {
     curves: (result) =>
       (
@@ -892,6 +929,7 @@ function bandsView(
     description: text.bandsDescription,
     yLimit: Y_LIMITS.seebeck,
   };
+
   if (derivedKind("bands", mode) === null) {
     return {
       ...NO_CHART,
@@ -900,6 +938,7 @@ function bandsView(
     };
   }
   const { factor } = QUANTITY_TABS.seebeck;
+
   return {
     ...NO_CHART,
     ...base,
@@ -964,6 +1003,7 @@ function compositionBandLabel(
 ): string {
   const index = /^band_(\d+)_energy_k$/.exec(name)?.[1];
   const band = index === undefined ? undefined : bands[Number(index) - 1];
+
   return band === undefined || index === undefined
     ? (labels[name] ?? name)
     : STRINGS.explicitDpb.bandLabel(
@@ -974,7 +1014,9 @@ function compositionBandLabel(
 
 function curveColorOf(name: string): Pick<ChartCurve, "color"> {
   const band = bandOfCurve(name);
+
   if (band !== null) return { color: bandColor(band) };
+
   return name.startsWith("fermi_energy") ? { color: FERMI_COLOR } : {};
 }
 
@@ -997,14 +1039,17 @@ function bandDiagramView(
     const issue = mode?.known_issues.find((item) => item.id === id);
     const severity = fit.issueSeverity[issue?.severity ?? "unreliable"];
     const said = issueTexts[`known_issue.${id}`] ?? fit.knownIssueOther;
+
     return `${severity}: ${said}`;
   });
+
   if (diagram?.reference_mass_assumed === true) {
     notes.unshift(text.diagramReferenceMass);
   }
   // The server's window keeps the bands and E_F in view (diagram_window.py); curves past it are cut.
   const [low, high] =
     diagram === null ? [] : energies(diagram.energy_window_k, energy);
+
   return {
     ...NO_CHART,
     yAxisTitle: text.axes.energy(energy.unit),
@@ -1059,8 +1104,11 @@ function pairedPoints(
   state: ViewState,
 ): ChartMeasurements | null {
   const answer = measured?.measured_points?.[name];
+
   if (answer === undefined) return null;
+
   if (pointsSource(answer.temperature_k, state) === null) return null;
+
   return {
     label,
     temperatureK: answer.temperature_k,
@@ -1076,6 +1124,7 @@ function pairedNote(
   state: ViewState,
 ): string | null {
   const answer = measured?.measured_points?.[name];
+
   // Interpolated data share one grid, so nothing more is interpolated to pair them.
   if (
     answer === undefined ||
@@ -1085,7 +1134,9 @@ function pairedNote(
     return null;
   }
   const grid = state.data[quantity]?.measurement.temperature_k;
+
   if (grid === undefined) return null;
+
   return answer.temperature_k.every((temperature) => grid.includes(temperature))
     ? null
     : text.pairedInterpolated[quantity];
@@ -1099,6 +1150,7 @@ function bandCurves(
   style: Pick<ChartCurve, "dashed" | "dotted">,
 ): ChartCurve[] {
   const defaults = [text.band1, text.band2, text.band3];
+
   return BAND_CURVE_COLORS.flatMap((color, index) =>
     curveOf(
       result,
@@ -1133,6 +1185,7 @@ function powerFactorView(
     description: text.powerFactorDescription,
     note: null,
   });
+
   return view.empty !== null
     ? view
     : {
@@ -1188,9 +1241,11 @@ function hallMobilityView(
     note: null,
   });
   const scattering = mobilityScatteringEmpty(state);
+
   if (view.empty === null && scattering !== null) {
     return { ...view, curves: [], note: null, empty: scattering };
   }
+
   return view.empty !== null
     ? view
     : {
@@ -1230,6 +1285,7 @@ function weightedMobilityView(
     note: null,
   });
   const scattering = mobilityScatteringEmpty(state);
+
   if (view.empty === null && scattering !== null) {
     return {
       ...view,
@@ -1239,6 +1295,7 @@ function weightedMobilityView(
       empty: scattering,
     };
   }
+
   if (view.empty !== null) return view;
   const measurements = pairedPoints(
     measured,
@@ -1247,6 +1304,7 @@ function weightedMobilityView(
     text.weightedMobilityPoints,
     state,
   );
+
   return {
     ...view,
     measurements,
@@ -1268,6 +1326,7 @@ function clippedBelow(
   const shown = others
     .flatMap(({ values }) => values)
     .filter((value): value is number => value !== null && value > 0);
+
   if (line.curve === undefined || shown.length === 0) return line;
   // Within the padding the log axis keeps below its lowest value, so that the label shows.
   const floor = Math.min(...shown) / 1.5;
@@ -1275,6 +1334,7 @@ function clippedBelow(
     value !== null && value >= floor ? value : null,
   );
   const last = values.findLast((value) => value !== null);
+
   return last == null
     ? line
     : { ...line, value: last, curve: { ...line.curve, values } };
@@ -1289,6 +1349,7 @@ function pairs(
   const ys: (number | null)[] = [];
   (x ?? []).forEach((value, index) => {
     const other = y?.[index];
+
     if (
       value !== null &&
       Number.isFinite(value) &&
@@ -1301,6 +1362,7 @@ function pairs(
       ys.push(other * yFactor);
     }
   });
+
   return { x: xs, y: ys };
 }
 
@@ -1326,11 +1388,14 @@ function sweepView(
     yLimit: Y_LIMITS.seebeck,
   };
   const needed = pisarenko ? "hall" : "resistivity";
+
   if (mode === undefined) {
     return { ...NO_CHART, ...base, empty: text.modelLoading };
   }
+
   if (!mode.quantities.includes(needed)) {
     const known: Record<string, EmptyState | undefined> = text.unavailable;
+
     return {
       ...NO_CHART,
       ...base,
@@ -1385,6 +1450,7 @@ function sweepView(
     ...(noPoint && sweep !== null ? [text.sweepNoPoint(shownT)] : []),
   ];
   const note = notes.length === 0 ? null : notes.join(" ");
+
   return {
     ...NO_CHART,
     ...base,
@@ -1505,12 +1571,14 @@ export function chartTabView(
     diagram,
     sweep,
   );
+
   if (view.empty !== null) return view;
   const notes = [
     ...(beyondSpan(view) ? [text.beyondSpan] : []),
     ...[measured, derived].flatMap((result) =>
       (result?.issues ?? []).flatMap((issue) => {
         const curve = view.curves.find(({ id }) => id === issue.quantity);
+
         // A gap wholly outside the fit range, such as the 1 K end, needs no
         // note: the fit and RMSE do not use those temperatures.
         return issue.scope !== "curve" ||
@@ -1529,6 +1597,7 @@ export function chartTabView(
       }),
     ),
   ];
+
   return notes.length === 0
     ? view
     : {

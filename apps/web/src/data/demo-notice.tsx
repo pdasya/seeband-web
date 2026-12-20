@@ -3,19 +3,20 @@ import { Link } from "react-router";
 
 import { Button } from "@components/ui/button";
 import { useDemoData } from "@data/use-demo-data";
+import { Subscripted } from "@lib/subscripts";
 import {
-  QUANTITIES,
   holdsFiles,
+  QUANTITIES,
   readsFiles,
   useSessionStore,
 } from "@session/store";
 import { STRINGS } from "@strings";
-import { Subscripted } from "@lib/subscripts";
 
 const { data: text } = STRINGS;
 
 export function noticeText(messageKey: string): string {
   const known: Record<string, string> = text.demoNotices;
+
   return known[messageKey] ?? text.demoNoticeOther;
 }
 
@@ -31,7 +32,9 @@ export function DemoTry() {
   const { wanted } = useDemoData();
   const hasFiles = useSessionStore(holdsFiles);
   const reading = useSessionStore(readsFiles);
+
   if (wanted || hasFiles || reading) return null;
+
   return (
     <Button
       variant="ghost"

@@ -5,13 +5,15 @@ import { createBrowserRouter, RouterProvider } from "react-router";
 
 import { createQueryClient } from "@api/queries";
 import { feedbackRecorder } from "@feedback/recorder";
-import "@index.css";
 import { ROUTES } from "@routes";
+
+import "@index.css";
 
 // First, so that a feedback report can hold the earliest calls and errors.
 feedbackRecorder.install(window);
 
 const root = document.getElementById("root");
+
 if (root === null) {
   throw new Error("The page has no root element");
 }

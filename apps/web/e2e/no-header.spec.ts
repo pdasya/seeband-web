@@ -1,6 +1,6 @@
-import { bands } from "./support/bands";
-import { expect, test, type Page, type Route } from "@playwright/test";
+import { expect, type Page, type Route, test } from "@playwright/test";
 
+import { bands } from "./support/bands";
 import { fitBadges } from "./support/fit-screen";
 import { DEMO, keptStart, serveModels } from "./support/models";
 
@@ -73,11 +73,13 @@ async function open(
       start: Record<string, number>;
     };
     guesses.push(body);
+
     return route.fulfill({ json: keptStart(body) });
   });
   await page.route("**/api/parse", async (route) => {
     const body = route.request().postDataJSON() as ParseBody;
     bodies.push(body);
+
     if (body.text.startsWith("T ")) {
       return route.fulfill({
         json: answer({
@@ -86,6 +88,7 @@ async function open(
         }),
       });
     }
+
     if (body.mapping === undefined) {
       return route.fulfill({
         json: answer({
@@ -95,10 +98,12 @@ async function open(
         }),
       });
     }
+
     if (apply !== undefined && !(await apply(route))) {
       return undefined;
     }
     const role = body.mapping.find(({ role: r }) => r !== "temperature")?.role;
+
     return route.fulfill({
       json: answer({
         column_count: columns,
@@ -113,6 +118,7 @@ async function open(
   });
   await page.goto("/fit");
   await expect(page.getByRole("slider", { name: "EF" })).toBeVisible();
+
   return { bodies, guesses };
 }
 
@@ -121,6 +127,7 @@ function hold() {
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
+
   return { held, release: () => release() };
 }
 
@@ -159,6 +166,7 @@ const fileReads = (page: Page) =>
     const { useSessionStore } = (await import(/* @vite-ignore */ path)) as {
       useSessionStore: { getState: () => { slotsReading: string[] } };
     };
+
     return useSessionStore.getState().slotsReading.length;
   });
 
@@ -288,6 +296,7 @@ test("a unit chosen after a problem reads the choice again", async ({
   const { bodies } = await open(page, {
     apply: async (route) => {
       reads += 1;
+
       if (reads > 1) {
         return true;
       }
@@ -296,6 +305,7 @@ test("a unit chosen after a problem reads the choice again", async ({
           errors: [{ code: "non_positive_temperature", line: 1, column: 0 }],
         }),
       });
+
       return false;
     },
   });
@@ -576,6 +586,7 @@ test("the choice cannot change while it is read, and a removal then ends it", as
   await open(page, {
     apply: async () => {
       await gate.held;
+
       return true;
     },
   });
@@ -602,6 +613,7 @@ test("a lost connection while the choice is read says so, and the file waits", a
   await open(page, {
     apply: async (route) => {
       await route.abort();
+
       return false;
     },
   });

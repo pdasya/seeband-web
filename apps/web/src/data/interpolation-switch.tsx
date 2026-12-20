@@ -1,18 +1,18 @@
 import { AlertCircleIcon } from "lucide-react";
-import { useId, type ReactNode } from "react";
+import { type ReactNode, useId } from "react";
 
 import { Alert, AlertDescription } from "@components/ui/alert";
 import { Switch } from "@components/ui/switch";
 import { useFitRange } from "@data/use-interpolation";
-import {
-  QUANTITIES,
-  useSessionStore,
-  type InterpolationState,
-  type Quantity,
-} from "@session/store";
 import { formatNumber } from "@lib/numbers";
-import { STRINGS } from "@strings";
 import { Subscripted } from "@lib/subscripts";
+import {
+  type InterpolationState,
+  QUANTITIES,
+  type Quantity,
+  useSessionStore,
+} from "@session/store";
+import { STRINGS } from "@strings";
 
 const { data: text } = STRINGS;
 
@@ -25,21 +25,26 @@ export function flagsOf(
 ): string[] {
   const { symbol } = text.quantities[quantity];
   const flags = text.interpolation.flags;
+
   if (interpolation.failed.includes(quantity)) {
     const reason = interpolation.failureReasons?.[quantity];
+
     return [
       `${symbol}: ${reason === undefined ? flags.failed : flags.failedBecause[reason]}`,
     ];
   }
   const interpolated = interpolation.values;
   const result = interpolated[quantity];
+
   if (result === undefined) {
     return [];
   }
   const messages: string[] = [];
+
   if (result.values.some((value) => value === null)) {
     messages.push(flags.notFinite);
   }
+
   if (result.range_limited && result.temperature_k.length > 0) {
     messages.push(
       flags.rangeLimited(
@@ -48,6 +53,7 @@ export function flagsOf(
       ),
     );
   }
+
   // With no measured point in the window, the polynomial alone sets every value, whether the window
   // lies between measurements or beyond them.
   if (result.measured_points_in_range === 0) {
@@ -55,9 +61,11 @@ export function flagsOf(
   } else if (result.extrapolated) {
     messages.push(flags.extrapolated);
   }
+
   if (result.underdetermined) {
     messages.push(flags.underdetermined);
   }
+
   return messages.map((message) => `${symbol}: ${message}`);
 }
 
@@ -70,6 +78,7 @@ export function InterpolationSwitch({ trail }: { trail?: ReactNode } = {}) {
   const flags = interpolation.enabled
     ? QUANTITIES.flatMap((quantity) => flagsOf(quantity, interpolation))
     : [];
+
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">

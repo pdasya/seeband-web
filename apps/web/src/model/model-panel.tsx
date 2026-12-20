@@ -1,33 +1,8 @@
-import { typedIn } from "@model/guess-run";
-import { ExplicitDpbControls } from "@model/explicit-dpb-controls";
-import {
-  compositionBands,
-  KANE_PARABOLIC_MODEL,
-  MAX_VALLEYS,
-  THREE_BAND_MODEL,
-  type BandType,
-  type CompositionBand,
-} from "@model/composition";
-import {
-  bandCount,
-  configurationOf,
-  configurationTypes,
-  flippedForType,
-  mirroredBounds,
-  modelForBands,
-  shapeOf,
-  singleBandType,
-  type BandShape,
-} from "@model/band-rows";
-import { parameterValues } from "@model/parameters";
-import {
-  addBand,
-  MAX_BANDS,
-  removeBand,
-  type Band,
-  type BandEdit,
-} from "@model/band-edit";
-import { bandColor, colorVar } from "@model/band-colors";
+import { AlertCircleIcon, MinusIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { useEffect, useId, useState } from "react";
+
+import { useModels } from "@api/queries";
+import { Alert, AlertDescription } from "@components/ui/alert";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -38,16 +13,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@components/ui/alert-dialog";
-import { AlertCircleIcon, MinusIcon, PlusIcon, Trash2Icon } from "lucide-react";
-import { useEffect, useId, useState } from "react";
-
-import { useModels } from "@api/queries";
-import { Alert, AlertDescription } from "@components/ui/alert";
 import { Badge } from "@components/ui/badge";
 import { Button } from "@components/ui/button";
 import { Input } from "@components/ui/input";
-import { Switch } from "@components/ui/switch";
-import { formatNumber, parseNumber } from "@lib/numbers";
 import {
   Select,
   SelectContent,
@@ -55,12 +23,43 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@components/ui/select";
+import { Switch } from "@components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@components/ui/toggle-group";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@components/ui/tooltip";
+import { formatNumber, parseNumber } from "@lib/numbers";
+import { plainSubscripts, Subscripted } from "@lib/subscripts";
+import { bandColor, colorVar } from "@model/band-colors";
+import {
+  addBand,
+  type Band,
+  type BandEdit,
+  MAX_BANDS,
+  removeBand,
+} from "@model/band-edit";
+import {
+  bandCount,
+  type BandShape,
+  configurationOf,
+  configurationTypes,
+  flippedForType,
+  mirroredBounds,
+  modelForBands,
+  shapeOf,
+  singleBandType,
+} from "@model/band-rows";
+import {
+  type BandType,
+  type CompositionBand,
+  compositionBands,
+  KANE_PARABOLIC_MODEL,
+  MAX_VALLEYS,
+  THREE_BAND_MODEL,
+} from "@model/composition";
+import { ExplicitDpbControls } from "@model/explicit-dpb-controls";
 import {
   bulkLaw,
   bulkLaws,
@@ -68,20 +67,21 @@ import {
   hasGrainBoundaries,
   withGrainBoundaries,
 } from "@model/grain-boundary";
+import { typedIn } from "@model/guess-run";
+import { parameterValues } from "@model/parameters";
 import {
   firstModel,
+  type FitModeDescription,
+  fitModeOf,
+  type ModelDescription,
   modelLabel,
   modelName,
   offersExplicitDpb,
-  fitModeOf,
   settingsFor,
-  type FitModeDescription,
-  type ModelDescription,
 } from "@model/selection";
-import { useSessionStore, type Quantity, type Selection } from "@session/store";
+import { type Quantity, type Selection, useSessionStore } from "@session/store";
 import { Panel } from "@shell/layout";
 import { STRINGS } from "@strings";
-import { plainSubscripts, Subscripted } from "@lib/subscripts";
 
 const { model: text, data: dataText, composition: compositionText } = STRINGS;
 
@@ -102,11 +102,13 @@ function disabledReason(mode: FitModeDescription): string {
     mode.disabled_by.includes(id),
   );
   const known: Record<string, string> = text.disabledReasons;
+
   return (issue && known[issue.message_key]) ?? text.disabledReason;
 }
 
 function scatteringLabel(id: string): string {
   const known: Record<string, string> = text.scatteringNames;
+
   return known[id] ?? id;
 }
 
@@ -123,6 +125,7 @@ function GrainBoundarySwitch({
   const id = useId();
   const base = scattering === null ? null : bulkLaw(scattering, offered);
   const available = base !== null && grainBoundariesOffered(base, offered);
+
   return (
     <div className="mt-2 flex items-center gap-2">
       <Switch
@@ -145,6 +148,7 @@ function GrainBoundarySwitch({
 
 function positiveOrNull(text: string): number | null {
   const number = parseNumber(text);
+
   return number !== null && number > 0 ? number : null;
 }
 
@@ -193,6 +197,7 @@ function ChoiceGroup({
   }[];
 }) {
   const hintId = useId();
+
   return (
     <Group label={label} hideLabel={hideLabel}>
       <ToggleGroup
@@ -233,6 +238,7 @@ function ChoiceGroup({
               <Subscripted text={option.label} />
             </ToggleGroupItem>
           );
+
           return option.hint === undefined ? (
             item
           ) : (
@@ -281,13 +287,16 @@ function DegeneracyField({
     const parsed = positiveOrNull(draft);
     const number = parsed !== null && Number.isInteger(parsed) ? parsed : null;
     onInvalidChange(number === null);
+
     if (number !== null) {
       setDraft(formatNumber(number));
+
       if (number !== value) {
         onCommit(number);
       }
     }
   };
+
   return (
     <div
       className={compact ? "flex items-center gap-1" : "flex flex-col gap-1.5"}
@@ -337,6 +346,7 @@ export function DegeneracyFields({
   const errorId = useId();
   const [band1Invalid, setBand1Invalid] = useState(false);
   const [band2Invalid, setBand2Invalid] = useState(false);
+
   return (
     <div className="flex flex-col gap-1.5">
       <div className="grid grid-cols-2 gap-3">
@@ -391,6 +401,7 @@ function FitRangeFields({
     const high = positiveOrNull(maxDraft);
     const valid = low !== null && high !== null && low < high;
     setInvalid(!valid);
+
     if (valid && (low !== minK || high !== maxK)) {
       onCommit(low, high);
     }
@@ -400,6 +411,7 @@ function FitRangeFields({
       commit();
     }
   };
+
   return (
     <Group label={text.range}>
       <div className="grid grid-cols-2 gap-3">
@@ -452,6 +464,7 @@ function Explained({
   children: React.ReactElement;
 }) {
   if (reason === null) return children;
+
   return (
     <Tooltip>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
@@ -478,6 +491,7 @@ function ValleyStepper({
   const card = text.bandCard;
   const [draft, setDraft] = useState(formatNumber(value));
   const [shown, setShown] = useState(value);
+
   if (shown !== value) {
     setShown(value);
     setDraft(formatNumber(value));
@@ -485,6 +499,7 @@ function ValleyStepper({
   const step = (by: number) => {
     const next = Math.min(MAX_VALLEYS, Math.max(1, value + by));
     onInvalidChange(false);
+
     if (next !== value) onCommit(next);
   };
   const commit = () => {
@@ -494,13 +509,16 @@ function ValleyStepper({
         ? parsed
         : null;
     onInvalidChange(number === null);
+
     if (number !== null) {
       setDraft(formatNumber(number));
+
       if (number !== value) onCommit(number);
     }
   };
   const button =
     "inline-flex size-7 shrink-0 items-center justify-center border border-input bg-background text-foreground outline-none hover:bg-accent focus-visible:z-10 focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50 [&_svg]:size-3.5";
+
   return (
     <div className="flex shrink-0 items-center">
       <button
@@ -548,6 +566,7 @@ function ValleyStepper({
 
 function selectionOf(edit: BandEdit): Partial<Selection> {
   const [first, second] = edit.bands;
+
   if (edit.model === "dpb")
     return {
       parameterization: "explicit_fermi_v1",
@@ -556,6 +575,7 @@ function selectionOf(edit: BandEdit): Partial<Selection> {
       band1Degeneracy: first?.valleys ?? 1,
       band2Degeneracy: second?.valleys ?? 1,
     };
+
   if (edit.model === THREE_BAND_MODEL || edit.model === KANE_PARABOLIC_MODEL)
     return {
       bands: edit.bands.map(({ type, valleys, shape }) => ({
@@ -564,6 +584,7 @@ function selectionOf(edit: BandEdit): Partial<Selection> {
         shape,
       })),
     };
+
   return {};
 }
 
@@ -587,6 +608,7 @@ function BandCards({
   // A flag belongs to the band it was typed for, so other bands start without one.
   const bandsKey = `${selection.model ?? ""}:${String(selection.bands?.length ?? 0)}`;
   const [flagsFor, setFlagsFor] = useState(bandsKey);
+
   if (flagsFor !== bandsKey) {
     setFlagsFor(bandsKey);
     setInvalid([false, false, false]);
@@ -667,6 +689,7 @@ function BandCards({
     switchTo(edit.model, selectionOf(edit));
     const state = useSessionStore.getState();
     const fitMode = state.selection.fitMode;
+
     if (fitMode === null) return;
     // An added band's own values go, so that it starts from the model's defaults.
     const kept = Object.fromEntries(
@@ -698,6 +721,7 @@ function BandCards({
     const state = useSessionStore.getState();
     const current = models.find(({ id }) => id === state.selection.model);
     const currentMode = fitModeOf(current, state.selection.fitMode);
+
     if (type === null || currentMode === undefined) return;
     const currentValues = parameterValues(
       currentMode,
@@ -709,6 +733,7 @@ function BandCards({
     )) {
       state.setParameter(currentMode.id, name, value);
       const bounds = state.customBounds[currentMode.id]?.[name];
+
       if (bounds !== undefined)
         state.setCustomBounds(currentMode.id, name, mirroredBounds(bounds));
     }
@@ -724,6 +749,7 @@ function BandCards({
         index === 0
           ? configurationOf(type, second)
           : configurationOf(first, type);
+
       if (configuration !== null)
         setSelection({ bandConfiguration: configuration });
     } else {
@@ -731,6 +757,7 @@ function BandCards({
         at === index ? { ...band, type } : band,
       );
       setSelection({ bands: next });
+
       if (kane) fillOneType(next);
     }
   };
@@ -738,6 +765,7 @@ function BandCards({
   /** With bands of one type, E_F and its bounds move inside band 1, or there are no carriers. */
   const fillOneType = (next: readonly CompositionBand[]) => {
     const [first, second] = next;
+
     if (
       first === undefined ||
       second === undefined ||
@@ -747,6 +775,7 @@ function BandCards({
     const state = useSessionStore.getState();
     const current = models.find(({ id }) => id === state.selection.model);
     const currentMode = fitModeOf(current, state.selection.fitMode);
+
     if (currentMode === undefined) return;
     const values = parameterValues(
       currentMode,
@@ -754,6 +783,7 @@ function BandCards({
       state.selection,
     );
     const fermi = values.fermi_energy;
+
     if (fermi === undefined || fermi === 0) return;
     const offset = values["b2.edge_offset_k"] ?? 0;
     // E_F fills a CB above its lower edge, and a VB below its upper one.
@@ -761,9 +791,11 @@ function BandCards({
       first.type === "cb"
         ? fermi > Math.min(0, offset)
         : fermi < Math.max(0, offset);
+
     if (fills) return;
     state.setParameter(currentMode.id, "fermi_energy", -fermi);
     const bounds = state.customBounds[currentMode.id]?.fermi_energy;
+
     if (bounds !== undefined)
       state.setCustomBounds(
         currentMode.id,
@@ -787,6 +819,7 @@ function BandCards({
 
   const addKeptBand = () => {
     const [first, second] = types;
+
     if (count === 1) {
       switchTo(
         "dpb",
@@ -814,6 +847,7 @@ function BandCards({
         ? null
         : addBand(modelId, editable, values, selection.scattering),
     );
+
     if (edit === null) addKeptBand();
     else apply(edit);
   };
@@ -857,6 +891,7 @@ function BandCards({
         ? null
         : removeBand(modelId, editable, values, selection.scattering, index),
     );
+
     if (edit === null) removeKeptBand();
     else if (edit.newReference === null) apply(edit);
     else setPending({ band: index + 1, edit });
@@ -876,6 +911,7 @@ function BandCards({
         const shape = shapes[index] ?? "parabolic";
         const shown = count === 1 ? null : (valleys[index] ?? 1);
         const removeReason = count <= 1 ? card.lastBand : null;
+
         return (
           <section
             key={index}
@@ -1047,6 +1083,7 @@ function ModelControls({ models }: { models: readonly ModelDescription[] }) {
 
   const model = models.find(({ id }) => id === selection.model);
   const mode = fitModeOf(model, selection.fitMode);
+
   if (
     model === undefined ||
     selection.minTemperatureK === null ||
@@ -1058,6 +1095,7 @@ function ModelControls({ models }: { models: readonly ModelDescription[] }) {
 
   function switchTo(id: string, then: Partial<Selection> = {}) {
     const next = models.find((candidate) => candidate.id === id);
+
     if (next === undefined || selection.model === id) return;
     const settings = settingsFor(next, saved[id]);
     const to = fitModeOf(next, settings.fitMode);
@@ -1072,6 +1110,7 @@ function ModelControls({ models }: { models: readonly ModelDescription[] }) {
         ? undefined
         : { from: mode, to },
     );
+
     // Compositions are the model alone, so the DPB settings stay for a way back.
     if (next.id === THREE_BAND_MODEL || next.id === KANE_PARABOLIC_MODEL)
       setSelection({
@@ -1082,6 +1121,7 @@ function ModelControls({ models }: { models: readonly ModelDescription[] }) {
         parameterization: selection.parameterization ?? "explicit_fermi_v1",
         bandConfiguration: selection.bandConfiguration ?? "vb_cb",
       });
+
     if (Object.keys(then).length > 0) setSelection(then);
   }
 
@@ -1103,6 +1143,7 @@ function ModelControls({ models }: { models: readonly ModelDescription[] }) {
               band2Degeneracy: selection.band2Degeneracy,
             });
             const to = fitModeOf(model, next.fitMode);
+
             if (mode === undefined || to === undefined) {
               setSelection(next);
             } else {
@@ -1190,7 +1231,9 @@ function ModelBadge({ label, name }: { label: string; name: string | null }) {
       {label}
     </Badge>
   );
+
   if (name === null) return badge;
+
   return (
     <Tooltip>
       <TooltipTrigger asChild>{badge}</TooltipTrigger>
@@ -1209,6 +1252,7 @@ export function ModelPanel() {
 
   useEffect(() => {
     const model = models === undefined ? undefined : firstModel(models);
+
     if (selected === null && model !== undefined) {
       setSelection({
         model: model.id,

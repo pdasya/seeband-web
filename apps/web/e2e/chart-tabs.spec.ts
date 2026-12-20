@@ -1,6 +1,6 @@
-import { bands } from "./support/bands";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
+import { bands } from "./support/bands";
 import { chart, show } from "./support/fit-screen";
 import { serveModels } from "./support/models";
 
@@ -55,6 +55,7 @@ async function open(page: Page) {
   await page.route("**/api/calc", (route) => {
     const body = route.request().postDataJSON() as CalcBody;
     bodies.push(body);
+
     return route.fulfill({
       json: {
         temperature_k: [100, 300, 500],
@@ -68,10 +69,12 @@ async function open(page: Page) {
     const { expected } = route.request().postDataJSON() as {
       expected: string;
     };
+
     return route.fulfill({ json: parsedFor(expected) });
   });
   await page.goto("/fit");
   await expect(page.getByRole("slider", { name: "EF" })).toBeVisible();
+
   return bodies;
 }
 
@@ -352,6 +355,7 @@ test("a failed curve of a tab says so there, and not on the others", async ({
   await load(page, 0);
   await page.route("**/api/calc", (route) => {
     const body = route.request().postDataJSON() as CalcBody;
+
     return body.kind === "chemical_potential"
       ? route.fulfill({
           status: 422,
@@ -380,6 +384,7 @@ test("a failure of S does not show on μ, and the RMSE says it is old", async ({
   await open(page);
   await page.route("**/api/calc", (route) => {
     const body = route.request().postDataJSON() as CalcBody;
+
     return route.fulfill({
       json: {
         temperature_k: [100, 300, 500],
@@ -395,6 +400,7 @@ test("a failure of S does not show on μ, and the RMSE says it is old", async ({
   await expect(lines(page)).toHaveCount(1);
   await page.route("**/api/calc", (route) => {
     const body = route.request().postDataJSON() as CalcBody;
+
     return body.kind === undefined
       ? route.fulfill({
           status: 422,
@@ -424,6 +430,7 @@ test("known errors of a tab's curves are named while it is open", async ({
   await open(page);
   await page.route("**/api/calc", (route) => {
     const body = route.request().postDataJSON() as CalcBody;
+
     return route.fulfill({
       json: {
         temperature_k: [100, 300, 500],
@@ -450,6 +457,7 @@ function hold() {
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
+
   return { held, release: () => release() };
 }
 
@@ -466,6 +474,7 @@ test("known errors of a tab go with it at once, also if the next curve fails", a
   await open(page);
   await page.route("**/api/calc", (route) => {
     const body = route.request().postDataJSON() as CalcBody;
+
     return route.fulfill({
       json: answerFor(
         body,
@@ -594,6 +603,7 @@ test("failed contributions beside the total do not call it the last curve", asyn
   await open(page);
   await page.route("**/api/calc", (route) => {
     const body = route.request().postDataJSON() as CalcBody;
+
     return body.kind === "seebeck_by_band"
       ? route.fulfill({
           status: 422,
@@ -714,6 +724,7 @@ test("on μ, an answer about S does not redraw the chart", async ({ page }) => {
   const gate = hold();
   await page.route("**/api/calc", async (route) => {
     const body = route.request().postDataJSON() as CalcBody;
+
     if (body.kind !== undefined) {
       await gate.held;
     }
@@ -741,6 +752,7 @@ test("the panel does not ask for data that are loaded", async ({ page }) => {
   await expect(page.getByText("appears here once")).toBeVisible();
   await page.route("**/api/calc", (route) => {
     const body = route.request().postDataJSON() as CalcBody;
+
     return route.fulfill({
       json: {
         ...answerFor(body),
@@ -810,6 +822,7 @@ test("σ draws 1/ρ of the data as points, from the server, beside the model", a
     const body = route.request().postDataJSON() as CalcBody;
     bodies.push(body);
     const kind = body.kind ?? "measured";
+
     return route.fulfill({
       json: {
         temperature_k: [100, 300, 500],
@@ -855,6 +868,7 @@ test("σ says each failure of the requests it draws from, as one hides no other"
   await page.unroute("**/api/calc");
   await page.route("**/api/calc", (route) => {
     const { kind } = route.request().postDataJSON() as CalcBody;
+
     return kind === undefined
       ? route.fulfill({
           status: 422,
@@ -884,6 +898,7 @@ test("with σ the only chart of the measured curves, its points still come", asy
     const body = route.request().postDataJSON() as CalcBody;
     bodies.push(body);
     const kind = body.kind ?? "measured";
+
     return route.fulfill({
       json: {
         temperature_k: [100, 300, 500],

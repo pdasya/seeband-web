@@ -10,6 +10,7 @@ function pathOf(file: string): string {
     .replace(/^\.\//, "")
     .replace(/\.(astro|md|mdx)$/, "")
     .replace(/(^|\/)index$/, "");
+
   return path === "" ? "/" : `/${path}/`;
 }
 
@@ -25,6 +26,7 @@ export const GET: APIRoute = ({ site }) => {
     ...urls,
     "</urlset>",
   ].join("\n");
+
   return new Response(`${xml}\n`, {
     headers: { "Content-Type": "application/xml; charset=utf-8" },
   });

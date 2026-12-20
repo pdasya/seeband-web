@@ -27,9 +27,11 @@ function lowerOf(a: TemperatureRange, b: TemperatureRange): "a" | "b" | null {
   const shiftedBy = (low: TemperatureRange, high: TemperatureRange) =>
     isOffset(high.min_temperature_k - low.min_temperature_k) &&
     isOffset(high.max_temperature_k - low.max_temperature_k);
+
   if (shiftedBy(a, b)) {
     return "a";
   }
+
   return shiftedBy(b, a) ? "b" : null;
 }
 
@@ -40,14 +42,17 @@ export function temperatureMismatches(
   const loaded = QUANTITIES.filter(
     (quantity) => ranges[quantity] !== undefined,
   );
+
   return loaded.flatMap((first, index) =>
     loaded.slice(index + 1).flatMap((second) => {
       const a = ranges[first];
       const b = ranges[second];
       const lower = a && b ? lowerOf(a, b) : null;
+
       if (lower === null) {
         return [];
       }
+
       return [
         lower === "a"
           ? { lower: first, higher: second }
@@ -64,6 +69,7 @@ export function sessionMismatches(
     Object.fromEntries(
       QUANTITIES.flatMap((quantity) => {
         const measurement = data[quantity]?.measurement;
+
         return measurement === undefined ? [] : [[quantity, measurement]];
       }),
     ),

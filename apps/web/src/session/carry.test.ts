@@ -23,6 +23,7 @@ function mode(
         editable = true,
         maximum = 1e6,
       } = typeof spec === "number" ? { value: spec } : spec;
+
       return {
         name,
         role,

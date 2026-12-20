@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 const FIXTURE = "/e2e/chart-fixture.html";
 const POINTS = 9;
@@ -17,6 +17,7 @@ async function openChart(page: Page) {
   });
   await page.goto(FIXTURE);
   await expect(page.locator(".main-svg").first()).toBeVisible();
+
   return problems;
 }
 
@@ -43,6 +44,7 @@ test("draws curves, hollow markers, shading, a reference line and axes", async (
   const look = await points.evaluateAll((elements) =>
     elements.map((element) => {
       const style = getComputedStyle(element);
+
       return { fill: style.fill, stroke: style.stroke };
     }),
   );
@@ -92,6 +94,7 @@ test("beyond the fit range a curve is thinner and faded, in its own colour", asy
   const look = (index: number) =>
     curveTrace(page, index).evaluate((element) => {
       const line = element.querySelector("path.js-line");
+
       return {
         opacity: getComputedStyle(element).opacity,
         width: line === null ? null : getComputedStyle(line).strokeWidth,
@@ -119,6 +122,7 @@ test("the second curve is dashed, with its own colour", async ({ page }) => {
     .first()
     .evaluate((element) => {
       const style = getComputedStyle(element);
+
       return { dash: style.strokeDasharray, stroke: style.stroke };
     });
 
@@ -233,6 +237,7 @@ test("ticks with decimals show a comma", async ({ page }) => {
     };
     const plotly = await loadPlotly();
     const element = document.querySelector(".js-plotly-plot");
+
     if (element !== null) {
       await plotly.relayout(element, {
         "yaxis.range": [0, 0.5],

@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { afterEach, expect, test, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+
 import {
   apiClient,
   type HealthResponse,
@@ -10,6 +11,7 @@ import {
 import { createQueryClient, modelsQuery } from "@api/queries";
 import { sessionFile } from "@session/session-file";
 import { createSessionStore, useSessionStore } from "@session/store";
+
 import { SessionOpen } from "./session-open";
 
 const original = useSessionStore.getState();
@@ -157,8 +159,10 @@ test.each(["legacy", "plain-spb", "values", "bounds-only", "settings-only"])(
         band2Degeneracy: 3,
       },
     };
+
     if (variant === "bounds-only" || variant === "settings-only")
       state.parameters = { spb_s: { fermi_energy: 30 } };
+
     if (variant === "settings-only") {
       state.held = {};
       state.customBounds = {};
@@ -173,12 +177,14 @@ test.each(["legacy", "plain-spb", "values", "bounds-only", "settings-only"])(
       held: [],
       parameter_status: {},
     };
+
     if (variant === "plain-spb") {
       state.parameters = {};
       state.held = {};
       state.customBounds = {};
       state.savedModelSettings = {};
     }
+
     if (spb) state.fit = { status: "done", result };
     let saved = await sessionFile(
       state,
@@ -233,6 +239,7 @@ test.each(["legacy", "plain-spb", "values", "bounds-only", "settings-only"])(
     ).toBeUndefined();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(migrate).not.toHaveBeenCalled();
+
     if (dormant) {
       expect(useSessionStore.getState().parameters.dpb_s_rho).toBeUndefined();
       expect(useSessionStore.getState().customBounds.dpb_s_rho).toBeUndefined();
@@ -252,8 +259,10 @@ test.each(["legacy", "plain-spb", "values", "bounds-only", "settings-only"])(
         screen.getByText(/Historical DPB settings are archived/),
       ).toBeTruthy();
     }
+
     if (spb) {
       const archive = useSessionStore.getState().selection.legacySource;
+
       if (!dormant) expect(archive).toBeUndefined();
       for (let n = 0; n < 3; n++) {
         const version = String(n);

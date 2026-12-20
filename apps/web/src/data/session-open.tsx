@@ -1,18 +1,10 @@
-import type { ReactNode } from "react";
-import { fitModeOf, offersExplicitDpb } from "@model/selection";
-import {
-  convertedSession,
-  historicalSource,
-  type HallMassConvention,
-  legacyVector,
-  withoutLegacyDpb,
-} from "@session/legacy-dpb";
 import { FolderOpenIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 
 import { apiClient, type FitRequest } from "@api/client";
 import { useModels } from "@api/queries";
-import { Input } from "@components/ui/input";
+import { Button } from "@components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -20,10 +12,18 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@components/ui/dialog";
+import { Input } from "@components/ui/input";
 import { formatNumber, parseNumber } from "@lib/numbers";
-import type { SessionFile } from "@session/session-file";
-import { Button } from "@components/ui/button";
 import { fitRequest, withAssumptionsSpelledOut } from "@model/fit-request";
+import { fitModeOf, offersExplicitDpb } from "@model/selection";
+import {
+  convertedSession,
+  type HallMassConvention,
+  historicalSource,
+  legacyVector,
+  withoutLegacyDpb,
+} from "@session/legacy-dpb";
+import type { SessionFile } from "@session/session-file";
 import {
   canonical,
   MAX_SESSION_BYTES,
@@ -54,14 +54,18 @@ function useSessionOpen() {
     try {
       if (file.size > MAX_SESSION_BYTES) {
         setProblem("too_large");
+
         return;
       }
       const read = await readSessionFile(await file.text());
+
       if ("problem" in read) {
         setProblem(read.problem);
+
         return;
       }
       const { session } = read;
+
       if (
         session.content.selection.model === "dpb" &&
         session.content.selection.parameterization === undefined
@@ -69,8 +73,10 @@ function useSessionOpen() {
         const models =
           catalog ??
           (await apiClient.getModels(undefined, "explicit_fermi_v1"));
+
         if (models.models.some(offersExplicitDpb)) {
           setPending(session);
+
           return;
         }
       }
@@ -140,9 +146,11 @@ function useSessionOpen() {
       const description = legacyModels.models
         .find((model) => model.id === "dpb")
         ?.fit_modes.find((mode) => mode.id === content.selection.fitMode);
+
       if (!description) throw new Error("Legacy mode unavailable");
       const vector = legacyVector(content, description);
       const fermiEnergyK = vector.fermi_energy;
+
       if (fermiEnergyK === undefined) throw new Error("Legacy EF unavailable");
       const converted = await apiClient.migrateDpb({
         parameters: vector,
@@ -174,6 +182,7 @@ function useSessionOpen() {
       setBusy(false);
     }
   };
+
   return {
     open,
     busy,
@@ -192,6 +201,7 @@ function useSessionOpen() {
 function inputsOf(request: FitRequest): string {
   const inputs: Partial<FitRequest> = { ...request };
   delete inputs.start;
+
   // With sorted keys, as a file read back need not keep the order its keys were written in.
   return canonical(inputs);
 }
@@ -214,6 +224,7 @@ function useStaleRestoredFit() {
 
   useEffect(() => {
     const kept = restored?.request ?? null;
+
     if (
       models === undefined ||
       restored === null ||
@@ -236,17 +247,20 @@ function useStaleRestoredFit() {
       },
       models.models,
     );
+
     if ("blocked" in built) {
       // Values on their way say nothing yet; a mode or data the fit had and this server lacks do.
       if (built.blocked.reason !== "interpolating") {
         stale();
       }
+
       return;
     }
     const mode = fitModeOf(
       models.models.find(({ id }) => id === selection.model),
       selection.fitMode,
     );
+
     if (
       mode === undefined ||
       inputsOf(withAssumptionsSpelledOut(built.request, mode)) !==
@@ -275,6 +289,7 @@ function chooseFile(onChosen: (file: File) => void) {
   input.accept = ".json,application/json";
   input.addEventListener("change", () => {
     const file = input.files?.[0];
+
     if (file !== undefined) {
       onChosen(file);
     }
@@ -364,7 +379,9 @@ export function SessionOpen({
       )}
     </div>
   );
+
   if (children !== undefined) return <>{children(button, details)}</>;
+
   return (
     <div className="mt-3 flex flex-col gap-1.5">
       <div>{button}</div>
@@ -436,6 +453,7 @@ function LegacyMigration({
     band2Value !== null &&
     band2Value > 0 &&
     Number.isInteger(band2Value);
+
   return (
     <Dialog
       open

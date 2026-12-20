@@ -1,21 +1,21 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
-import { packageFile } from "@e2e/support/paths";
 
 import { describe, expect, test } from "vitest";
 
 import { mappingOf } from "@data/column-choice";
 import {
-  UNITS_OF,
   columnOf,
   requestMapping,
+  type Unit,
   unitDoubtMessage,
   unitDoubts,
   unitIsDefault,
   unitOf,
+  UNITS_OF,
   withUnit,
-  type Unit,
 } from "@data/units";
+import { packageFile } from "@e2e/support/paths";
 import { STRINGS } from "@strings";
 
 /** The units the contract lets a column have, from `ColumnRole.unit`. */
@@ -31,6 +31,7 @@ function contractUnits(): string[] {
       };
     };
   };
+
   return contract.components.schemas.ColumnRole.properties.unit.anyOf.flatMap(
     (option) => option.enum ?? [],
   );

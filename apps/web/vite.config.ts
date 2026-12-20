@@ -57,6 +57,7 @@ const SHORT = 12;
  */
 function commit(): string | null {
   const chosen = process.env.SEEBAND_COMMIT?.trim();
+
   if (chosen) {
     // A full hash in git's short form, as a commit found in git reads.
     return /^[0-9a-f]{13,40}$/.test(chosen) ? chosen.slice(0, SHORT) : chosen;
@@ -75,6 +76,7 @@ function commit(): string | null {
     }
     const head = git("rev-parse", `--short=${String(SHORT)}`, "HEAD");
     const changes = git("status", "--porcelain", "--untracked-files=no");
+
     return head === "" ? null : changes === "" ? head : `${head}-dirty`;
   } catch {
     return null;
@@ -97,6 +99,7 @@ function feedbackWidget(): Plugin {
       server.middlewares.use((request, response, next) => {
         if (request.url?.split("?")[0] !== WIDGET_PATH) {
           next();
+
           return;
         }
         response.setHeader("Content-Type", "text/javascript");

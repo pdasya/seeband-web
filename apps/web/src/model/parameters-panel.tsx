@@ -1,4 +1,3 @@
-import { heldForFit } from "@model/explicit-dpb";
 import { InfoIcon, LockIcon, LockOpenIcon } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 
@@ -13,15 +12,21 @@ import {
   TooltipTrigger,
 } from "@components/ui/tooltip";
 import { formatNumber } from "@lib/numbers";
+import { plainSubscripts, Subscripted } from "@lib/subscripts";
 import { cn } from "@lib/utils";
+import { BoundsEditor } from "@model/bounds-editor";
+import { heldForFit } from "@model/explicit-dpb";
+import { fitAssumptions } from "@model/fit-assumptions";
+import { parameterHint } from "@model/parameter-hints";
 import {
+  bandType,
   coreToDisplay,
   displayToCore,
-  bandType,
   entryRange,
+  isShownValue,
+  type ParameterDescription,
   parameterSymbol,
   parameterValues,
-  isShownValue,
   shownValue,
   sliderStep,
   steppedDisplayValue,
@@ -29,17 +34,12 @@ import {
   typedDisplayValue,
   visibleParameters,
   withCustomRange,
-  type ParameterDescription,
 } from "@model/parameters";
-import { BoundsEditor } from "@model/bounds-editor";
-import { fitAssumptions } from "@model/fit-assumptions";
-import { parameterHint } from "@model/parameter-hints";
+import { defaultHeld, fitModeOf, heldOf } from "@model/selection";
 import { useFitMotion, useGlidingValues } from "@model/use-glide";
-import { fitModeOf, defaultHeld, heldOf } from "@model/selection";
 import { isFitActive, useSessionStore } from "@session/store";
 import { Panel } from "@shell/layout";
 import { STRINGS } from "@strings";
-import { plainSubscripts, Subscripted } from "@lib/subscripts";
 
 const { parameters: text } = STRINGS;
 
@@ -89,6 +89,7 @@ function ParameterControl({
   const band = bandType(parameter, value);
   // A value moved from elsewhere, such as by a fit, ends what was being typed.
   const [typedOver, setTypedOver] = useState(displayed);
+
   if (typedOver !== displayed) {
     setTypedOver(displayed);
     setDraft(null);
@@ -101,8 +102,10 @@ function ParameterControl({
     }
     const typed = typedDisplayValue(parameter, draft);
     setInvalid(typed === null);
+
     if (typed !== null) {
       setDraft(null);
+
       // An unchanged number keeps the value as it is, to the last bit, and any result.
       if (!isShownValue(parameter, displayed, typed)) {
         onChange(displayToCore(parameter, typed));
@@ -256,6 +259,7 @@ function ParameterControl({
         }}
         onKeyDown={(event) => {
           const steps = KEY_STEPS[event.key];
+
           if (steps !== undefined) {
             event.preventDefault();
             const multiplier = event.shiftKey && Math.abs(steps) === 1 ? 10 : 1;
@@ -264,6 +268,7 @@ function ParameterControl({
               displayed,
               steps * multiplier,
             );
+
             if (next !== displayed) {
               setDisplayed(next);
             }

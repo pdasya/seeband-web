@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { ParameterDescription } from "@model/parameters";
+
 import { parameterHint } from "@model/parameter-hints";
+import type { ParameterDescription } from "@model/parameters";
 
 const LAWS = [
   "acPh",

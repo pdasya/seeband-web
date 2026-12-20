@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
-import { afterEach, expect, test } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
-import { ExplicitDpbControls } from "./explicit-dpb-controls";
+import { afterEach, expect, test } from "vitest";
+
 import { useSessionStore } from "@session/store";
+
+import { ExplicitDpbControls } from "./explicit-dpb-controls";
 
 const original = useSessionStore.getState();
 afterEach(() => {

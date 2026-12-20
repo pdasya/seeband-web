@@ -1,4 +1,5 @@
-import { expect, test, type Request } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, type Request, test } from "@playwright/test";
 
 import { serveModels } from "./support/models";
 
@@ -11,13 +12,14 @@ interface SentReport {
   attachments: { name: string; content_base64: string }[];
 }
 
-async function openPanel(page: import("@playwright/test").Page) {
+async function openPanel(page: Page) {
   await serveModels(page);
   await page.goto("/fit");
   await expect(page.getByRole("link", { name: "Guide" })).toBeVisible();
   await page.getByRole("button", { name: "Feedback" }).click();
   const panel = page.getByRole("dialog", { name: "Send feedback" });
   await expect(panel).toBeVisible();
+
   return panel;
 }
 

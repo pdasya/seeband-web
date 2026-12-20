@@ -28,6 +28,7 @@ function motionQuery(): MediaQueryList | null {
 function subscribeMotion(onChange: () => void): () => void {
   const query = motionQuery();
   query?.addEventListener("change", onChange);
+
   return () => query?.removeEventListener("change", onChange);
 }
 
@@ -48,6 +49,7 @@ export function useFitMotion({ tail: withTail }: { tail: boolean }): boolean {
   const running = useSessionStore((state) => state.fit.status === "running");
   const [wasRunning, setWasRunning] = useState(running);
   const [tail, setTail] = useState(false);
+
   if (running !== wasRunning) {
     setWasRunning(running);
     setTail(!running);
@@ -59,10 +61,12 @@ export function useFitMotion({ tail: withTail }: { tail: boolean }): boolean {
     const timer = setTimeout(() => {
       setTail(false);
     }, FIT_TAIL_MS);
+
     return () => {
       clearTimeout(timer);
     };
   }, [tail]);
+
   return (running || (withTail && tail)) && !reduced;
 }
 
@@ -87,14 +91,17 @@ function useGlide<T>(
       current.current = target;
       lastFrame.current = null;
       setShown(target);
+
       return undefined;
     }
     const began = performance.now();
     let frame = requestAnimationFrame(function step(now: number) {
       const last = lastFrame.current ?? now - FRAME_MS;
+
       // About 30 frames a second: each redraws every chart, which a faster rate would only queue.
       if (now - last < FRAME_MS && now - began < SETTLE_MS) {
         frame = requestAnimationFrame(step);
+
         return;
       }
       lastFrame.current = now;
@@ -102,19 +109,23 @@ function useGlide<T>(
       const done =
         next === null || now - began >= SETTLE_MS || reached(next, target);
       current.current = done ? target : next;
+
       if (done) {
         // A later target, after a rest, starts with a frame of its own length.
         lastFrame.current = null;
       }
       setShown(current.current);
+
       if (!done) {
         frame = requestAnimationFrame(step);
       }
     });
+
     return () => {
       cancelAnimationFrame(frame);
     };
   }, [target, moving, mix, reached]);
+
   return moving ? shown : target;
 }
 
@@ -130,6 +141,7 @@ function useGlidingCalc(live: LiveCalc, moving: boolean): LiveCalc {
     blendCalc,
     calcNear,
   );
+
   return result === live.result ? live : { ...live, result };
 }
 
@@ -152,6 +164,7 @@ export function useGlidingCurves(
   const powerFactor = useGlidingCalc(derived.power_factor, moving);
   const hallMobility = useGlidingCalc(derived.hall_mobility, moving);
   const weightedMobility = useGlidingCalc(derived.weighted_mobility, moving);
+
   return {
     ...live,
     measured,

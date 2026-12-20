@@ -8,8 +8,8 @@ import {
   readLanguage,
 } from "../src/header/language";
 import type { HeaderModel } from "../src/header/model";
-import AstroHeader from "../src/header/site-header.astro";
 import { SiteHeader } from "../src/header/site-header";
+import AstroHeader from "../src/header/site-header.astro";
 
 const MODEL: HeaderModel = {
   name: "SeeBand",
@@ -39,6 +39,7 @@ function normalise(html: string): string {
     .replace(/<script[\s\S]*?<\/script>/g, "")
     .replace(/\sdata-astro-[\w-]*(="[^"]*")?/g, "")
     .replace(/<!--[\s\S]*?-->/g, "");
+
   return withoutAstro
     .replace(/>\s+</g, "><")
     .replace(
@@ -47,6 +48,7 @@ function normalise(html: string): string {
         const sorted = (attrs.match(/[\w:-]+(?:="[^"]*")?/g) ?? [])
           .sort()
           .join(" ");
+
         return `<${tag} ${sorted}${end.trim()}>`;
       },
     )
@@ -56,6 +58,7 @@ function normalise(html: string): string {
 
 async function renderAstro(model: HeaderModel): Promise<string> {
   const container = await AstroContainer.create();
+
   return container.renderToString(AstroHeader as never, {
     props: model as never,
   });
@@ -79,6 +82,7 @@ describe("both wrappers", () => {
 function homeLink(html: string) {
   const match =
     /<a\b([^>]*\bclass="sb-header__home"[^>]*)>([\s\S]*?)<\/a>/.exec(html);
+
   if (match === null) {
     return null;
   }
@@ -88,6 +92,7 @@ function homeLink(html: string) {
       m[2],
     ]),
   );
+
   return { attributes, content: match[2] ?? "" };
 }
 

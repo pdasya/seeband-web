@@ -1,6 +1,21 @@
 import { ChartLineIcon, SaveIcon } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import type { Data, Layout } from "plotly.js";
+import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 
+import {
+  buildFigure,
+  CHART_HEIGHT_PX,
+  type ChartCurve,
+  type ChartFitRange,
+  type ChartMeasurements,
+  curveColor,
+  hasCurveBeyond,
+  PLOT_CONFIG,
+  readChartTheme,
+  type ReferenceLine,
+  type YLimit,
+} from "@charts/figure";
+import { loadPlotly, type PlotlyModule } from "@charts/load-plotly";
 import { Alert, AlertDescription } from "@components/ui/alert";
 import { Button } from "@components/ui/button";
 import {
@@ -8,21 +23,6 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@components/ui/tooltip";
-import {
-  buildFigure,
-  CHART_HEIGHT_PX,
-  curveColor,
-  PLOT_CONFIG,
-  readChartTheme,
-  type ChartCurve,
-  type ChartFitRange,
-  type ChartMeasurements,
-  type ReferenceLine,
-  type YLimit,
-  hasCurveBeyond,
-} from "@charts/figure";
-import { loadPlotly, type PlotlyModule } from "@charts/load-plotly";
-import type { Data, Layout } from "plotly.js";
 import { plainSubscripts, Subscripted } from "@lib/subscripts";
 import { measureSince } from "@model/timing";
 import { STRINGS } from "@strings";
@@ -51,6 +51,7 @@ export function chartFileName(
     .slice(0, SAMPLE_SLUG_LENGTH)
     .replace(/-$/, "");
   const parts = [sampleSlug, slug(name)].filter((part) => part !== "");
+
   return `seeband-${parts.join("-")}.${extension}`;
 }
 
@@ -65,12 +66,14 @@ export function fitToWidth(
   let high = characters.length;
   while (low < high) {
     const middle = Math.ceil((low + high) / 2);
+
     if (measure(`${characters.slice(0, middle).join("")}…`) <= widthPx) {
       low = middle;
     } else {
       high = middle - 1;
     }
   }
+
   return `${characters.slice(0, low).join("")}…`;
 }
 
@@ -83,9 +86,11 @@ export function plotlyPlainText(text: string): string {
 
 function textMeasure(font: string): (text: string) => number {
   const context = document.createElement("canvas").getContext("2d");
+
   // Without a canvas, as in a test, an average width per character stands in.
   if (context === null) return (text) => text.length * 8;
   context.font = font;
+
   return (text) => context.measureText(text).width;
 }
 
@@ -101,6 +106,7 @@ async function saveImage(
 ): Promise<boolean> {
   const drawn = element as
     (HTMLDivElement & { data?: Data[]; layout?: Partial<Layout> }) | null;
+
   if (drawn?.data === undefined || drawn.layout === undefined) return false;
   const plotly = await loadPlotly();
   const width = drawn.clientWidth;
@@ -109,6 +115,7 @@ async function saveImage(
   const margin = drawn.layout.margin ?? {};
   const theme = readChartTheme(drawn);
   const family = theme.fontFamily || "sans-serif";
+
   // The web font must be in before text is measured with it.
   if (sample !== null) await (document.fonts as FontFaceSet | undefined)?.ready;
   const sampleText =
@@ -169,6 +176,7 @@ async function saveImage(
   link.href = url;
   link.download = chartFileName(name, "png", sample);
   link.click();
+
   return true;
 }
 
@@ -182,6 +190,7 @@ export function SaveImageButton({
   sample?: string | null | undefined;
 }) {
   const [failed, setFailed] = useState(false);
+
   return (
     <>
       <Tooltip>
@@ -284,6 +293,7 @@ function Legend({
   ) {
     return null;
   }
+
   return (
     <ul className="m-0 flex list-none flex-wrap gap-4 p-0 text-xs text-muted-foreground">
       {measurementsLabel !== null && (
@@ -400,6 +410,7 @@ function Plot({
         }
       },
     );
+
     return () => {
       current = false;
     };
@@ -441,6 +452,7 @@ function Plot({
   // `react` updates the existing drawing, so that a moving slider stays smooth.
   useEffect(() => {
     const element = container.current;
+
     if (plotly === null || element === null) {
       return;
     }
@@ -449,6 +461,7 @@ function Plot({
     Promise.resolve()
       .then(() => {
         const { data, layout } = buildFigure(input, readChartTheme(element));
+
         return plotly.react(element, data, layout, PLOT_CONFIG);
       })
       .then(() => {
@@ -457,6 +470,7 @@ function Plot({
         }
         measureSince(`${timing}:draw`, startedAtMs);
         const since = changedAt.current;
+
         if (since !== null && since !== painted.current) {
           painted.current = since;
           // The second frame starts after the first one, which shows the drawing, is painted.
@@ -474,9 +488,11 @@ function Plot({
 
   useEffect(() => {
     const element = container.current;
+
     if (plotly === null || element === null) {
       return;
     }
+
     return () => {
       plotly.purge(element);
     };
@@ -489,6 +505,7 @@ function Plot({
       </Alert>
     );
   }
+
   return (
     <div
       ref={container}
@@ -522,9 +539,11 @@ export function TransportChart({
 }: TransportChartProps) {
   const ownRef = useRef<HTMLDivElement>(null);
   const plotRef = givenRef ?? ownRef;
+
   if (empty !== null) {
     return <ChartEmptyState title={empty.title} text={empty.text} />;
   }
+
   return (
     <figure className="m-0 flex flex-col gap-2">
       <Legend

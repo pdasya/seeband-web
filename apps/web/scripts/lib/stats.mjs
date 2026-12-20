@@ -5,6 +5,7 @@ export const ascending = (values) => values.toSorted((a, b) => a - b);
 /** Nearest-rank percentile of ascending values. */
 export function percentile(sorted, percent) {
   const rank = Math.ceil((percent / 100) * sorted.length);
+
   return sorted[Math.min(sorted.length - 1, rank - 1)];
 }
 
@@ -19,5 +20,6 @@ export function percentileInterval(sorted, percent) {
     count - 1,
     Math.ceil(expectedRank + halfWidth) - 1,
   );
+
   return [Math.round(sorted[lowIndex]), Math.round(sorted[highIndex])];
 }

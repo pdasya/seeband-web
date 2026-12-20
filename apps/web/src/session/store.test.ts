@@ -1,13 +1,14 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, test } from "vitest";
 
+import type { ModelDescription } from "@model/selection";
 import {
   createSessionStore,
   currentGuess,
   fitData,
+  type FitResult,
   hasOpenUnitDoubt,
   holdsFiles,
-  type FitResult,
   type ParsedTable,
   type SessionData,
 } from "@session/store";
@@ -957,6 +958,7 @@ describe("earlier runs", () => {
   function fitTo(mode: string, values: Record<string, number>) {
     const run = state().fitRequested(mode, { m_eff: 1 });
     state().fitEvent(run, { type: "started" });
+
     return () => {
       state().fitEvent(run, {
         type: "done",
@@ -1118,13 +1120,14 @@ test("ionized S-only manual B and rho held B survive mode switches independently
   const { MODELS } = await import("@e2e/support/models");
   const { parameterValues, visibleParameters } =
     await import("@model/parameters");
-  const descriptions =
-    MODELS.models as import("@model/selection").ModelDescription[];
+  const descriptions = MODELS.models as ModelDescription[];
   const dpb = descriptions.find((model) => model.id === "dpb");
+
   if (!dpb) throw new Error("Missing DPB fixture");
   const s = dpb.fit_modes.find((mode) => mode.id === "dpb_s");
   const rho = dpb.fit_modes.find((mode) => mode.id === "dpb_s_rho");
   const b = rho?.parameters.find((parameter) => parameter.name === "B");
+
   if (!s || !rho || !b) throw new Error("Missing DPB mode fixture");
   const structural = {
     ...s,
@@ -1167,11 +1170,11 @@ test("ionized S-only manual B and rho held B survive mode switches independently
 test("mixed transport drafts and controls survive S-only and scattering switches", async () => {
   const { MODELS } = await import("@e2e/support/models");
   const { visibleParameters } = await import("@model/parameters");
-  const descriptions =
-    MODELS.models as import("@model/selection").ModelDescription[];
+  const descriptions = MODELS.models as ModelDescription[];
   const dpb = descriptions.find(({ id }) => id === "dpb");
   const s = dpb?.fit_modes.find(({ id }) => id === "dpb_s");
   const rho = dpb?.fit_modes.find(({ id }) => id === "dpb_s_rho");
+
   if (!s || !rho) throw new Error("Missing DPB modes");
   state().setSelection({
     model: "dpb",

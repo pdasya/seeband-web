@@ -1,10 +1,12 @@
-import type { FitModeDescription, ModelDescription } from "@model/selection";
 // @vitest-environment node
 import { expect, test } from "vitest";
-import { convertedSession, legacyVector } from "./legacy-dpb";
-import { sessionFile, readSessionFile, restoredSession } from "./session-file";
-import { createSessionStore } from "./store";
+
 import { MODELS } from "@e2e/support/models";
+import type { FitModeDescription, ModelDescription } from "@model/selection";
+
+import { convertedSession, legacyVector } from "./legacy-dpb";
+import { readSessionFile, restoredSession, sessionFile } from "./session-file";
+import { createSessionStore } from "./store";
 
 test("conversion keeps historical bounds and results as provenance, with fresh explicit fit controls", async () => {
   const store = createSessionStore();
@@ -69,6 +71,7 @@ test("conversion keeps historical bounds and results as provenance, with fresh e
     fermi_energy: 80,
     m1: 1.7,
   });
+
   if (!file.content.fit.request)
     throw new Error("Expected a recorded fit request");
   const sparseTransport = {
@@ -138,6 +141,7 @@ test("conversion keeps historical bounds and results as provenance, with fresh e
   const reopened = await readSessionFile(
     JSON.stringify(await sessionFile(store.getState(), file, () => null)),
   );
+
   if ("problem" in reopened) throw new Error(reopened.problem);
   const archived = JSON.parse(
     reopened.session.content.selection.legacySource ?? "null",
@@ -263,7 +267,9 @@ test.each(["ionized", "acPh"])(
     );
     const description = (id: string | null) => {
       const found = descriptions.find((mode) => mode.id === id);
+
       if (!found) throw new Error(String(id));
+
       return found;
     };
     for (const [mode, b] of [

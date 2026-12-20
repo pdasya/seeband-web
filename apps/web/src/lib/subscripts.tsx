@@ -20,10 +20,12 @@ export function Subscripted({ text }: { text: string | null }): ReactNode {
     parts.push(<sub key={match.index}>{index}</sub>);
     from = match.index + whole.length;
   }
+
   if (parts.length === 0) {
     return text;
   }
   parts.push(text.slice(from));
+
   return <span>{parts}</span>;
 }
 

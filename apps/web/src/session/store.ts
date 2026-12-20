@@ -3,8 +3,8 @@ import { create } from "zustand";
 
 import type { FitEvent } from "@api/fit-stream";
 import type { UnitDoubtIssue } from "@data/units";
-import type { FitModeDescription } from "@model/selection";
 import { type CompositionBand } from "@model/composition";
+import type { FitModeDescription } from "@model/selection";
 import { bestSoFar } from "@session/best-so-far";
 import { carriedNames, carryParameters } from "@session/carry";
 
@@ -82,12 +82,14 @@ export function writtenRow(
   row: number,
 ): readonly string[] | undefined {
   const texts: ParsedTable["preview_text"] | undefined = table.preview_text;
+
   return texts?.[row] ?? table.preview[row]?.map(String);
 }
 
 export function firstRowOf(table: ParsedTable): FirstRow | undefined {
   const written = writtenRow(table, 0);
   const si = table.preview_si[0];
+
   return written === undefined || si === undefined
     ? undefined
     : { written, si };
@@ -237,6 +239,7 @@ function filesToKeep({
   if (singleFile?.loading === true && singleFile.table === null) {
     return null;
   }
+
   return {
     data,
     singleFile:
@@ -270,6 +273,7 @@ function conflictSeen(
       warning === "hall_positive_on_n" || warning === "hall_negative_on_p",
   );
   const hall = state.data.hall?.measurement;
+
   return code === undefined || hall === undefined
     ? null
     : { code, seebeck, hallTemperatures: hall.temperature_k };
@@ -542,6 +546,7 @@ function withFitValues(
       : event.type === "done"
         ? event.result.parameters
         : null;
+
   if (fitMode === null || values === null) {
     return parameters;
   }
@@ -551,6 +556,7 @@ function withFitValues(
       finite[name] = value;
     }
   }
+
   return { ...parameters, [fitMode]: { ...parameters[fitMode], ...finite } };
 }
 
@@ -570,6 +576,7 @@ function withFitGuesses(
       guessed[name] = value;
     }
   }
+
   return { ...state.guessedParameters, [fitMode]: guessed };
 }
 
@@ -603,6 +610,7 @@ function afterEvent(fit: FitState, event: FitEvent): FitState {
                 parameters: event.parameters,
               },
             ];
+
       return {
         status: "running",
         iteration: event.iteration,
@@ -626,11 +634,14 @@ export function currentGuess(
   state: Pick<SessionState, "guess" | "data" | "parameters" | "selection">,
 ): GuessOutcome | null {
   const { guess } = state;
+
   if (guess === null || state.data.seebeck?.measurement !== guess.measurement) {
     return null;
   }
+
   if (guess.outcome.kind === "applied") {
     if (guess.parameters !== state.parameters) return null;
+
     if (
       guess.outcome.fitModes !== undefined &&
       !guess.outcome.fitModes.includes(state.selection.fitMode ?? "")
@@ -638,6 +649,7 @@ export function currentGuess(
       return guess.unchanged;
     }
   }
+
   return guess.outcome;
 }
 
@@ -651,6 +663,7 @@ export function holdsFiles(
   state: Pick<SessionState, "data" | "singleFile" | "otherSource">,
 ): boolean {
   const { data, singleFile, otherSource } = state;
+
   return (
     Object.keys(data).length > 0 ||
     singleFile?.table != null ||
@@ -824,6 +837,7 @@ export const createSessionStore = () =>
               ...values,
             };
           }
+
           return {
             parameters,
             parameterEdits: state.parameterEdits + 1,
@@ -854,9 +868,11 @@ export const createSessionStore = () =>
       chooseModel: (model, settings, modes) => {
         set((state) => {
           const { selection } = state;
+
           if (selection.model === model) {
             return state;
           }
+
           return {
             ...(modes === undefined
               ? {}
@@ -962,6 +978,7 @@ export const createSessionStore = () =>
             request: lastRequest,
           },
         });
+
         return lastRequest;
       },
       finishSingleFile: (table) => {
@@ -998,6 +1015,7 @@ export const createSessionStore = () =>
       flipSign: (quantity) => {
         set((state) => {
           const entry = state.data[quantity];
+
           if (entry === undefined) return state;
           const flipped: SessionData = {
             ...entry,
@@ -1007,6 +1025,7 @@ export const createSessionStore = () =>
             },
             signFlipped: entry.signFlipped !== true,
           };
+
           return {
             data: { ...state.data, [quantity]: flipped },
             interpolation: withoutValues(state.interpolation),
@@ -1017,6 +1036,7 @@ export const createSessionStore = () =>
       confirmUnit: (quantity) => {
         set((state) => {
           const entry = state.data[quantity];
+
           return entry === undefined
             ? state
             : {
@@ -1039,6 +1059,7 @@ export const createSessionStore = () =>
           const data = Object.fromEntries(
             Object.entries(state.data).filter(([name]) => name !== quantity),
           );
+
           return {
             data,
             interpolation: withoutValues(state.interpolation),
@@ -1097,6 +1118,7 @@ export const createSessionStore = () =>
           const kept = Object.entries(state.customBounds[fitMode] ?? {}).filter(
             ([name]) => name !== parameter,
           );
+
           return {
             customBounds: {
               ...state.customBounds,
@@ -1113,6 +1135,7 @@ export const createSessionStore = () =>
           const kept = (state.held[fitMode] ?? defaults).filter(
             (name) => name !== parameter,
           );
+
           return {
             held: {
               ...state.held,
@@ -1167,6 +1190,7 @@ export const createSessionStore = () =>
                   data: state.data,
                   interpolation: state.interpolation,
                 };
+
           return {
             restored: null,
             fit: { status: "waiting" },
@@ -1182,6 +1206,7 @@ export const createSessionStore = () =>
                 : null,
           };
         });
+
         return currentRun;
       },
       // An event after a stop belongs to a fit that no longer counts.
@@ -1214,6 +1239,7 @@ export const createSessionStore = () =>
                   },
                 ].slice(-MAX_RUNS)
               : state.runs;
+
           return {
             fit,
             parameters,
@@ -1231,6 +1257,7 @@ export const createSessionStore = () =>
           if (run !== currentRun) {
             return state;
           }
+
           if (state.fit.status === "waiting") {
             return {
               fit: {
@@ -1241,10 +1268,12 @@ export const createSessionStore = () =>
               },
             };
           }
+
           if (state.fit.status === "running") {
             const trace = state.fit.trace ?? [];
             const kept = bestSoFar(trace);
             const point = kept === null ? undefined : trace[kept];
+
             if (kept === null || point === undefined) {
               return { fit: { ...state.fit, status: "stopped" } };
             }
@@ -1254,6 +1283,7 @@ export const createSessionStore = () =>
               iteration: point.iteration,
               parameters: point.parameters,
             });
+
             return {
               fit: {
                 ...state.fit,
@@ -1268,6 +1298,7 @@ export const createSessionStore = () =>
                   : state.parameterEdits + 1,
             };
           }
+
           return state;
         });
       },
@@ -1287,20 +1318,26 @@ export function fitData(
   quantity: Quantity,
 ): FitData | null {
   const entry = state.data[quantity];
+
   if (entry === undefined) {
     return null;
   }
+
   if (!state.interpolation.enabled) {
     const { temperature_k, values } = entry.measurement;
+
     return { temperature_k, values, extrapolated: entry.extrapolated };
   }
+
   if (state.interpolation.loading) {
     return null;
   }
   const result = state.interpolation.values[quantity];
+
   if (result?.values.some((value) => value === null) !== false) {
     return null;
   }
+
   return {
     temperature_k: result.temperature_k,
     values: result.values as number[],

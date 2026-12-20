@@ -1,5 +1,5 @@
+import { strToU8, zipSync } from "fflate";
 import { useState } from "react";
-import { limitedRanges } from "@model/interpolated-ranges";
 
 import {
   apiClient,
@@ -8,20 +8,18 @@ import {
   type DopingSweepResponse,
 } from "@api/client";
 import { ApiError } from "@api/errors";
-import { APP_VERSION, withCommit } from "@lib/version";
 import { useModels } from "@api/queries";
-import { strToU8, zipSync } from "fflate";
-
+import { APP_VERSION, withCommit } from "@lib/version";
+import { chartCsv, hasNumbers } from "@model/chart-data";
 import {
   CHART_ONLY_KINDS,
   chartTabView,
   DERIVED_KINDS_ASKED,
+  type DerivedKind,
   ENERGY_IN_K,
   kindTakesScattering,
   SWEEP_TABS,
-  type DerivedKind,
 } from "@model/chart-tabs";
-import { chartCsv, hasNumbers } from "@model/chart-data";
 import {
   csvFile,
   dataFile,
@@ -33,33 +31,34 @@ import {
   modeLabel,
   parametersCsv,
   parametersFile,
+  type ParametersOfFile,
   shortCsvFile,
   shortDataFile,
   zipEntries,
-  type ParametersOfFile,
 } from "@model/export-files";
+import { fitRequest } from "@model/fit-request";
+import { limitedRanges } from "@model/interpolated-ranges";
+import { retriesByItself } from "@model/latest-only";
 import {
   calcRequest,
   derivedRequest,
   dopingSweepRequest,
 } from "@model/live-curves";
-import { retriesByItself } from "@model/latest-only";
+import { hasFittedValues, resultIssues } from "@model/result-summary";
 import {
   interpolationLines,
   recordedHolds,
   rmseLines,
   runLines,
 } from "@model/run-record";
-import { fitRequest } from "@model/fit-request";
-import { sessionFile } from "@session/session-file";
-import { hasFittedValues, resultIssues } from "@model/result-summary";
 import { defaultHeld, fitModeOf } from "@model/selection";
+import { sessionFile } from "@session/session-file";
 import {
+  type ChartTab,
   loadedAs,
   QUANTITIES,
-  type ChartTab,
-  useSessionStore,
   type SessionState,
+  useSessionStore,
 } from "@session/store";
 import { STRINGS } from "@strings";
 
@@ -133,6 +132,7 @@ function inUse(interpolation: SessionState["interpolation"]): boolean {
 /** Also while a fit runs or after it failed, as each iteration overwrites the values on screen. */
 function preFitState(state: SessionState, modeId: string): SessionState {
   const start = state.fitStartValues;
+
   return state.fit.status !== "idle" && start !== null
     ? { ...state, parameters: { ...state.parameters, [modeId]: start } }
     : state;
@@ -149,6 +149,7 @@ export function useExport() {
     const state = useSessionStore.getState();
     const model = models?.models.find(({ id }) => id === state.selection.model);
     const mode = fitModeOf(model, state.selection.fitMode);
+
     return model === undefined || mode === undefined
       ? null
       : { state, model, mode };
@@ -207,6 +208,7 @@ export function useExport() {
         hasFittedValues(state.fit),
       ),
     };
+
     return {
       state,
       mode,
@@ -239,19 +241,23 @@ export function useExport() {
       },
       (inputs) => {
         const built = fitRequest(inputs, models?.models);
+
         return "request" in built ? built.request : null;
       },
     );
+
     return `${JSON.stringify(file, null, 1)}\n`;
   };
 
   const calc = async (state: SessionState): Promise<CalcResponse | null> => {
     const request = calcRequest(state, models?.models);
+
     return request === null ? null : exportCalc(request);
   };
 
   const everything = async (scope: "short" | "full" | "zip") => {
     const now = snapshot();
+
     if (now === null) {
       return null;
     }
@@ -286,9 +292,12 @@ export function useExport() {
     const failedKinds: DerivedKind[] = [];
     for (const kind of kinds) {
       const request = derivedRequest(state, models?.models, kind);
+
       if (request === null) continue;
+
       if (CHART_ONLY_KINDS.includes(kind)) {
         const result = await exportCalc(request).catch(() => null);
+
         if (result === null) failedKinds.push(kind);
         else graphs.push({ kind, result });
       } else {
@@ -367,6 +376,7 @@ export function useExport() {
         null,
         sweep === "failed" ? null : sweep,
       );
+
       if (view.empty === null && hasNumbers(view)) {
         drawn[tab] = chartCsv(
           view,
@@ -377,6 +387,7 @@ export function useExport() {
         notDrawn.push({ tab, failed: false });
       }
     }
+
     return {
       ...made,
       preFit,
@@ -399,6 +410,7 @@ export function useExport() {
   ) =>
     run(async () => {
       const now = snapshot();
+
       if (now !== null) {
         const curve = await calc(now.state).catch(() => "failed" as const);
         const { state, mode, header, shortHeader } = await context(now, {
@@ -425,6 +437,7 @@ export function useExport() {
     data: (full: boolean) =>
       run(async () => {
         const made = await everything(full ? "full" : "short");
+
         if (made !== null) {
           const { mode, state } = made;
           download(
@@ -456,6 +469,7 @@ export function useExport() {
     csv: (full: boolean) =>
       run(async () => {
         const made = await everything(full ? "full" : "short");
+
         if (made !== null) {
           const { mode, state } = made;
           download(
@@ -487,6 +501,7 @@ export function useExport() {
     zip: () =>
       run(async () => {
         const made = await everything("zip");
+
         if (made !== null) {
           const { header, mode, state, preFit, fit, graphs, missing } = made;
           const session = await sessionText(state).catch(() => null);
@@ -551,6 +566,7 @@ export function useExport() {
     ) =>
       run(async () => {
         const now = snapshot();
+
         if (now !== null) {
           const { header } = await context(now, {
             derived: issues,
@@ -570,6 +586,7 @@ export function useExport() {
     ) =>
       run(async () => {
         const now = snapshot();
+
         if (now !== null) {
           const { header } = await context(now, {
             derived: issues,

@@ -10,6 +10,7 @@ export async function sha256Hex(
     subtle === undefined
       ? sha256(bytes)
       : new Uint8Array(await subtle.digest("SHA-256", bytes));
+
   return [...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
@@ -91,5 +92,6 @@ export function sha256(bytes: Uint8Array): Uint8Array {
   hash.forEach((word, i) => {
     outView.setUint32(i * 4, word);
   });
+
   return out;
 }

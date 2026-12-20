@@ -38,6 +38,7 @@ function spawnMock({ contract, env = {} } = {}) {
   mock.stderr.on("data", (chunk) => (mock.stderrText += chunk));
   running.add(mock);
   mock.on("exit", () => running.delete(mock));
+
   return mock;
 }
 
@@ -51,6 +52,7 @@ async function startMock({ contract, env = {} } = {}) {
   while (mock.exitCode === null) {
     try {
       await fetch(`${url}/`);
+
       return { url, port, mock };
     } catch {
       await sleep(50);
@@ -62,6 +64,7 @@ async function startMock({ contract, env = {} } = {}) {
 function isRunning(pid) {
   try {
     process.kill(pid, 0);
+
     return true;
   } catch {
     return false;
@@ -80,6 +83,7 @@ async function waitUntilStopped(pid) {
   for (let attempt = 0; attempt < 200 && isRunning(pid); attempt += 1) {
     await sleep(50);
   }
+
   return !isRunning(pid);
 }
 
@@ -234,6 +238,7 @@ describe("the mock of the real contract", async () => {
     });
     assert.equal(response.status, 200);
     assert.match(response.headers.get("content-type"), /^text\/event-stream/);
+
     return (await response.text())
       .split("\n\n")
       .filter(Boolean)
@@ -538,8 +543,10 @@ describe("the mock's processes", () => {
     const external = Object.values(networkInterfaces())
       .flat()
       .find((address) => address.family === "IPv4" && !address.internal);
+
     if (!external) {
       context.skip("this machine has no other interface");
+
       return;
     }
 

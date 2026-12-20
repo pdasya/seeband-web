@@ -1,6 +1,6 @@
 import {
-  parametersForScattering,
   type ParameterDescription,
+  parametersForScattering,
 } from "@model/parameters";
 import type { FitModeDescription } from "@model/selection";
 import type { SessionState } from "@session/store";
@@ -39,6 +39,7 @@ function sameEntries<T>(
   same: (x: T, y: T) => boolean = Object.is,
 ): boolean {
   const left = Object.entries(a ?? {});
+
   return (
     left.length === Object.keys(b).length &&
     left.every(([name, value]) => name in b && same(value, b[name] as T))
@@ -55,6 +56,7 @@ function withEntries<T>(
     ...Object.entries(record ?? {}).filter(([name]) => !names.has(name)),
     ...Object.entries(from).filter(([name]) => names.has(name)),
   ]);
+
   return sameEntries(record, next, same) ? record : next;
 }
 
@@ -102,14 +104,18 @@ function plan(
     // Converted sessions retain each mode's original transport controls.
     if (keepHistorical && archivedDpbControls.has(name)) continue;
     const there = target.get(name);
+
     if (there === undefined) continue;
     const value = saved[name] ?? core_range.default;
+
     // A value the new mode cannot take, such as an SPB A above its 10⁶ S/m, stays behind.
     if (value < there.core_range.minimum || value > there.core_range.maximum)
       continue;
     shared.add(name);
+
     if (saved[name] !== undefined) {
       values[name] = value;
+
       if (guessed[name] !== undefined) replaceable[name] = guessed[name];
     } else if (core_range.default !== there.core_range.default) {
       // The default it showed is no one's choice, so an automatic guess may replace it, as it
@@ -121,12 +127,14 @@ function plan(
   const bounded = new Set(
     [...shared].filter((name) => {
       const parameter = target.get(name);
+
       return parameter !== undefined && takesBounds(parameter);
     }),
   );
   const fitted = new Set(
     [...shared].filter((name) => target.get(name)?.role === "fitted"),
   );
+
   return { shared, values, replaceable, bounded, fitted };
 }
 
@@ -156,6 +164,7 @@ export function carryParameters(
   const sameHeld =
     held.length === heldBefore.length &&
     held.every((name) => heldBefore.includes(name));
+
   return {
     parameters: withMode(
       state.parameters,

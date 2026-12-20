@@ -15,20 +15,20 @@ import { slotCheck } from "@data/first-row-check";
 import { SlotColumns } from "@data/slot-columns";
 import { UnitSelect } from "@data/unit-select";
 import { unitDoubtMessage, unitIsDefault, unitOf } from "@data/units";
-import { useFileUpload, type UploadState } from "@data/use-file-upload";
+import { type UploadState, useFileUpload } from "@data/use-file-upload";
+import { withDecimalComma } from "@lib/numbers";
+import { plainSubscripts, Subscripted } from "@lib/subscripts";
 import { cn } from "@lib/utils";
 import { isLegacyDpb } from "@model/guess-run";
 import {
   hasOpenUnitDoubt,
   loadedAs,
-  useSessionStore,
   type LoadedQuantity,
   type Quantity,
   type SessionData,
+  useSessionStore,
 } from "@session/store";
-import { withDecimalComma } from "@lib/numbers";
 import { STRINGS } from "@strings";
-import { plainSubscripts, Subscripted } from "@lib/subscripts";
 
 const TEMPERATURE_FORMAT = new Intl.NumberFormat("en", {
   maximumFractionDigits: 1,
@@ -61,6 +61,7 @@ function fileSummary(quantity: Quantity, entry: SessionData): string {
   const unit = data.quantities[loaded].unit;
   // A fit takes ρ = 1/σ from a σ file, which the card says beside what was loaded.
   const read = loaded === quantity ? unit : `${unit} · ${data.readAsInverse}`;
+
   return `${String(measurement.points)} ${data.points} · ${low}–${high} K · ${read}`;
 }
 
@@ -73,6 +74,7 @@ function ReadAs({
   onChange: (value: LoadedQuantity) => void;
 }) {
   const { data: text } = STRINGS;
+
   return (
     <ToggleGroup
       type="single"
@@ -123,6 +125,7 @@ export function FileSlot({ quantity }: { quantity: Quantity }) {
   // The last start estimate found R_H against the carrier type of the S still on screen.
   const signConflict = useSessionStore((state) => {
     const seen = state.hallSignConflict;
+
     return quantity === "hall" &&
       seen !== null &&
       !isLegacyDpb(state.selection) &&
@@ -135,6 +138,7 @@ export function FileSlot({ quantity }: { quantity: Quantity }) {
   // A loaded file's header can say otherwise than the switch did, so the next file is read as
   // what the card shows, not as a switch that is hidden while a file is loaded.
   const shown = data === undefined ? null : loadedAs(quantity, data);
+
   if (shown !== null && shown !== readAs) {
     setReadAs(shown);
   }
@@ -176,10 +180,12 @@ export function FileSlot({ quantity }: { quantity: Quantity }) {
     const before = keepFocus.current;
     const changed =
       before !== null && (before.state !== state || before.data !== data);
+
     if (changed && !settling) {
       keepFocus.current = null;
       (input.current ?? firstSelect.current ?? removeButton.current)?.focus();
     }
+
     if (unitFocus.current !== null && !rereading) {
       unitSelects.current[unitFocus.current]?.focus();
       unitFocus.current = null;
@@ -205,6 +211,7 @@ export function FileSlot({ quantity }: { quantity: Quantity }) {
 
   // Always there, as a screen reader may not read out a live region that arrives filled.
   let announcement = "";
+
   if (state.status === "loading") {
     announcement = `${state.name}: ${text.reading}`;
   } else if (state.status === "choose") {
@@ -301,6 +308,7 @@ export function FileSlot({ quantity }: { quantity: Quantity }) {
   if (data !== undefined) {
     const check = slotCheck(quantity, data);
     const { measurement } = data;
+
     return (
       <div className="flex flex-col gap-1.5">
         {status}

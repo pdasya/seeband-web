@@ -1,7 +1,7 @@
-import { expect, test, type Page } from "@playwright/test";
-import { openData, fitBadges } from "./support/fit-screen";
+import { expect, type Page, test } from "@playwright/test";
 
-import { fakeFit, clickRun } from "./support/fake-fit";
+import { clickRun, fakeFit } from "./support/fake-fit";
+import { fitBadges, openData } from "./support/fit-screen";
 import { CALC, serveModels } from "./support/models";
 
 const PARSED = (quantity: string) => ({
@@ -35,6 +35,7 @@ async function open(page: Page) {
     const { expected } = route.request().postDataJSON() as {
       expected: string;
     };
+
     return route.fulfill({ json: PARSED(expected) });
   });
   await page.goto("/fit");
@@ -329,6 +330,7 @@ test("the curves follow the fit, and end on its values", async ({ page }) => {
         parameters: Record<string, number>;
       },
     );
+
     return route.fulfill({ json: CALC });
   });
   await startFit(page);
@@ -403,6 +405,7 @@ test("a long value shows short, and stays exact", async ({ page }) => {
     bodies.push(
       route.request().postDataJSON() as { parameters: Record<string, number> },
     );
+
     return route.fulfill({ json: CALC });
   });
   await startFit(page);

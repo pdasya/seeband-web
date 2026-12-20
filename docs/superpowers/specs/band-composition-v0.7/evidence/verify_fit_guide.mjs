@@ -1,8 +1,8 @@
-import { createRequire } from "node:module";
-import { pathToFileURL } from "node:url";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 const loadPackage = createRequire(
   new URL("../../../../../apps/web/package.json", import.meta.url),
 );
@@ -114,6 +114,7 @@ function verifyModelControls(w) {
           );
       }
       set(one("#sb-scatter"), "ac");
+
       if (n === 3) {
         const before = JSON.stringify(snapshot());
         choice(0, "Kane").onclick();
@@ -125,6 +126,7 @@ function verifyModelControls(w) {
         continue;
       }
       choice(n - 1, "Kane").click();
+
       if (n === 2) {
         equal(
           one("#sb-add").disabled,
@@ -154,6 +156,7 @@ function verifyModelControls(w) {
         );
       choice(n - 1, "Parabolic").click();
     }
+
     if (n > 1) one("#sb-remove").click();
   }
   equal(one("#sb-remove").hidden, true, "one-band lower limit");
@@ -201,6 +204,7 @@ const states = (n, k, mech, m) => {
     add("gap" + i, c.edge_i_for_i_gt_1);
     add("massRatio" + i, c.mass_ratio_i_for_i_gt_1);
   }
+
   if (k >= 0) {
     add("alpha" + k, c.kane_alpha_if_present);
     for (let i = 1; i < n; i++)
@@ -221,6 +225,7 @@ const states = (n, k, mech, m) => {
           { ac: "acPh", dis: "dis", ion: "ionized", mix: "acPhDis" }[mech]
         ],
       );
+
     if (mech === "mix")
       for (let i = 0; i < n; i++)
         add(
@@ -230,6 +235,7 @@ const states = (n, k, mech, m) => {
           ],
         );
   }
+
   return result;
 };
 const restore = (s, p = {}) =>
@@ -449,6 +455,7 @@ function verifyBandTransitions(w) {
     set(pair[0], String(low));
     set(pair[1], String(high));
     set(field(id, "input"), String(value));
+
     if ((field(id, ".lock").getAttribute("aria-pressed") === "true") !== locked)
       field(id, ".lock").click();
   };
@@ -684,6 +691,7 @@ function verifyIdentifiability(w, copy) {
               n >= 2 && selectedMode === 0,
               "Parameters caution visibility " + context,
             );
+
             if (n >= 2 && selectedMode === 0) {
               equal(
                 caution.closest(".params") !== null,
@@ -845,6 +853,7 @@ function verifyIdentifiability(w, copy) {
   );
   const cue = (expected, message) => {
     equal(visible(one("#sb-in-gap-note")), expected, message);
+
     if (expected)
       equal(text(one("#sb-in-gap-note")), cueText, "Conditional in-gap copy");
   };
@@ -879,6 +888,7 @@ function verifyIdentifiability(w, copy) {
   cue(true, "Reversed signed edge alias retains physical gap cue");
   mode(1);
   cue(false, "Other fit modes hide conditional cue");
+
   return count;
 }
 // Item 10: literal N=8 examples distinguish single-valley and total DOS mass.
@@ -1222,6 +1232,7 @@ function verifyParameterNotation(w) {
     for (const n of [1, 2, 3])
       for (const selectedMode of [0, 1, 2]) {
         restore({ n, types: [0, 1, 0], mechanism, selectedMode });
+
         if (selectedMode) {
           equal(
             field("scale", "label").textContent,
@@ -1238,6 +1249,7 @@ function verifyParameterNotation(w) {
             unit,
             "coefficient SI units",
           );
+
           if (n > 1)
             equal(
               field("ratio" + (n - 1), "label").textContent,
@@ -1245,6 +1257,7 @@ function verifyParameterNotation(w) {
               "relative band indices",
             );
         }
+
         if (mechanism === "mix" && (n > 1 || selectedMode))
           equal(
             field("mix" + (n - 1), "label").textContent,
@@ -1453,6 +1466,7 @@ function verifyDecimalInputs(w) {
       "numeric snapshot scalar",
     );
     equal(String(value).includes(","), false, "snapshot has no decimal comma");
+
     if (value !== "")
       equal(
         Number.isFinite(Number(value)),
@@ -1879,6 +1893,7 @@ console.log(
 );
 const pinnedBrowser = process.argv.includes("--browser");
 const screenshot = process.argv.slice(2).find((arg) => arg !== "--browser");
+
 if (pinnedBrowser || screenshot || process.env.FIT_GUIDE_CHROME === "1") {
   (async () => {
     const { chromium } = loadPackage("@playwright/test");
@@ -2068,6 +2083,7 @@ if (pinnedBrowser || screenshot || process.env.FIT_GUIDE_CHROME === "1") {
       assert.ok(
         await page.locator('[data-field="mass"] .help').evaluate((el) => {
           const box = el.getBoundingClientRect();
+
           return box.width >= 24 && box.height >= 24;
         }),
         "help target is at least 24 px",
@@ -2101,6 +2117,7 @@ if (pinnedBrowser || screenshot || process.env.FIT_GUIDE_CHROME === "1") {
           privateContent: {},
         }),
       );
+
       if (screenshot)
         await page
           .locator("#sb-desktop-parameters")
@@ -2140,6 +2157,7 @@ if (pinnedBrowser || screenshot || process.env.FIT_GUIDE_CHROME === "1") {
       await page.locator("#sb-p-gap2").fill("0,04");
       await page.locator("#sb-p-gap2").press("Tab");
       const replaySummary = page.locator("#sb-fit-replay > summary");
+
       if (await page.locator("#sb-fit-replay").evaluate((el) => el.open))
         await replaySummary.press("Enter");
       await replaySummary.focus();

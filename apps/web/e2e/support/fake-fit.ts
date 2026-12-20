@@ -33,6 +33,7 @@ export async function clickRun(scope: Page | Locator) {
   const accept = page
     .getByRole("dialog", { name: "Accept the fit assumptions" })
     .getByRole("button", { name: "Accept and run fit" });
+
   if (await accept.isVisible()) {
     await accept.click();
   }
@@ -61,10 +62,12 @@ export async function fakeFit(page: Page) {
     const realFetch = window.fetch.bind(window);
     window.fetch = (input, init) => {
       const url = typeof input === "string" ? input : (input as Request).url;
+
       if (!url.endsWith("/api/fit")) {
         return realFetch(input, init);
       }
       state.bodies.push(JSON.parse(String(init?.body)) as FitBody);
+
       if (state.refuse !== null) {
         return Promise.resolve(
           new Response(JSON.stringify(state.refuse.body), {
@@ -84,6 +87,7 @@ export async function fakeFit(page: Page) {
           });
         },
       });
+
       return Promise.resolve(
         new Response(body, {
           headers: { "Content-Type": "text/event-stream" },

@@ -2,11 +2,11 @@ import { Fragment, type ReactNode } from "react";
 
 import {
   hasLanguageChoice,
+  type HeaderLink,
+  type HeaderModel,
   HOME_HREF,
   linkClass,
   LOGO_PATHS,
-  type HeaderLink,
-  type HeaderModel,
 } from "./model";
 
 export interface SiteHeaderProps extends HeaderModel {

@@ -15,8 +15,10 @@ export function bulkLaw(
 ): string {
   if (scattering.endsWith(SUFFIX)) {
     const base = scattering.slice(0, -SUFFIX.length);
+
     if (offered.includes(base)) return base;
   }
+
   return scattering;
 }
 

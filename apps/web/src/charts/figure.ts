@@ -87,6 +87,7 @@ export const CHART_HEIGHT_PX = 340;
 export function readChartTheme(root: Element): ChartTheme {
   const styles = getComputedStyle(root);
   const token = (name: string) => styles.getPropertyValue(name).trim();
+
   return {
     background: token("--background"),
     grid: token("--color-zinc-200"),
@@ -126,6 +127,7 @@ function axisMaxK(input: FigureInput): number {
   include(input.measurements?.temperatureK ?? []);
   include(input.interpolated?.temperatureK ?? []);
   include(input.fitRange === null ? [] : [input.fitRange.maxK]);
+
   return maxK > 0 ? Math.ceil(maxK / AXIS_STEP_K) * AXIS_STEP_K : DEFAULT_MAX_K;
 }
 
@@ -135,6 +137,7 @@ function niceStep(span: number): number {
   const rough = span / Y_INTERVALS;
   const magnitude = 10 ** Math.floor(Math.log10(rough));
   const multiple = [1, 2, 5].find((value) => value * magnitude >= rough) ?? 10;
+
   return multiple * magnitude;
 }
 
@@ -160,6 +163,7 @@ function yAxisTicks(
   }
   // Within the quantity's plausible span: a model far off is cut, not given the whole axis.
   const limit = input.yLimit;
+
   if (limit != null && low <= high) {
     low = Math.min(Math.max(low, limit.min), limit.max);
     high = Math.max(Math.min(high, limit.max), limit.min);
@@ -167,12 +171,14 @@ function yAxisTicks(
   // Measurements always show in full, however far they lie from the usual span.
   include(input.measurements?.values ?? []);
   include(input.interpolated?.values ?? []);
+
   if (low > high) {
     return null;
   }
   // One value has no span to measure, so its size sets the step.
   const span = high - low || Math.abs(high) || 1;
   const step = niceStep(span);
+
   return {
     range: [
       Math.floor(low / step) * step,
@@ -198,6 +204,7 @@ function logAxisRange(input: FigureInput): { range?: [number, number] } {
       (value): value is number =>
         value !== null && Number.isFinite(value) && value > 0,
     );
+
   if (positive.length === 0) return {};
   const limit = input.yLimit;
   const top = limit != null && limit.max > 0 ? Math.log10(limit.max) : Infinity;
@@ -217,6 +224,7 @@ function logAxisRange(input: FigureInput): { range?: [number, number] } {
   );
   // Plotly takes a log axis range in decades; a little room above and below the curves.
   const pad = Math.max((high - low) * 0.05, 0.1);
+
   return { range: [low - pad, high + pad] };
 }
 
@@ -229,6 +237,7 @@ function outsideRangeShapes(
     [0, Math.min(fitRange.minK, maxK)],
     [Math.min(fitRange.maxK, maxK), maxK],
   ];
+
   return spans
     .filter(([from, to]) => to > from)
     .map(([from, to]) => ({
@@ -253,6 +262,7 @@ const OUTSIDE_LINE_OPACITY = 0.4;
 function loneMarkerSizes(values: readonly (number | null)[]): number[] {
   const finite = (value: number | null | undefined) =>
     value !== null && value !== undefined && Number.isFinite(value);
+
   return values.map((value, point) =>
     finite(value) && !finite(values[point - 1]) && !finite(values[point + 1])
       ? 6
@@ -275,9 +285,11 @@ function splitAtFitRange(
   const inside = curve.temperatureK.map((temperatureK) =>
     isInside(temperatureK, fitRange),
   );
+
   if (inside.every(Boolean)) {
     return null;
   }
+
   return {
     insideRange: inside,
     inside: curve.values.map((value, point) =>
@@ -321,16 +333,19 @@ function firstTemperature(curve: NonNullable<ReferenceLine["curve"]>): number {
   const point = curve.values.findIndex(
     (value) => value !== null && Number.isFinite(value),
   );
+
   return curve.temperatureK[Math.max(point, 0)] ?? 0;
 }
 
 function lastTemperature(curve: NonNullable<ReferenceLine["curve"]>): number {
   for (let point = curve.values.length - 1; point >= 0; point -= 1) {
     const value = curve.values[point];
+
     if (value !== null && value !== undefined && Number.isFinite(value)) {
       return curve.temperatureK[point] ?? 0;
     }
   }
+
   return curve.temperatureK.at(-1) ?? 0;
 }
 
@@ -357,6 +372,7 @@ export function buildFigure(
       const markerSizes = loneMarkerSizes(values).map((size, point) =>
         joins[point] === true ? 0 : size,
       );
+
       return {
         type: "scatter",
         mode: markerSizes.some((size) => size > 0) ? "lines+markers" : "lines",
@@ -372,9 +388,11 @@ export function buildFigure(
       };
     };
     const parts = splitAtFitRange(curve, fitRange);
+
     if (parts === null) {
       return [trace(curve.values, 2, 1)];
     }
+
     return [
       trace(
         parts.outside,
@@ -554,6 +572,7 @@ export function buildFigure(
   // A reference named in the legend goes over the points too, so that points on it do not
   // hide it.
   const named = (trace: Data) => "showlegend" in trace && trace.showlegend;
+
   return {
     data: [
       ...references.filter((trace) => !named(trace)),

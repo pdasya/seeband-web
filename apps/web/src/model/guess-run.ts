@@ -4,11 +4,11 @@ import { fitRequest } from "@model/fit-request";
 import { visibleParameters } from "@model/parameters";
 import type { ModelDescription } from "@model/selection";
 import {
-  useSessionStore,
   type GuessOutcome,
   type HallSignConflict,
   type Measurement,
   type SessionState,
+  useSessionStore,
 } from "@session/store";
 
 let controller: AbortController | null = null;
@@ -28,6 +28,7 @@ export function guessModel(
   selection?: SessionState["selection"],
 ): ModelDescription | undefined {
   if (selection !== undefined && isLegacyDpb(selection)) return undefined;
+
   return models?.find(({ id }) => id === selected);
 }
 
@@ -50,6 +51,7 @@ function sameRows(a: Measurement, b: Measurement): boolean {
 export function typedIn(state: SessionState, mode: string): Set<string> {
   const values = state.parameters[mode] ?? {};
   const guessed = state.guessedParameters[mode] ?? {};
+
   return new Set(
     Object.entries(values)
       .filter(([name, value]) => guessed[name] !== value)
@@ -67,6 +69,7 @@ export function startRequest(
   intent: "automatic" | "requested",
 ): FitRequest | null {
   const model = models.find(({ id }) => id === state.selection.model);
+
   if (model === undefined) return null;
   const order = [
     ...model.fit_modes.filter(({ id }) => id === state.selection.fitMode),
@@ -91,6 +94,7 @@ export function startRequest(
         .filter((name) => mode.id !== selectedMode && names.has(name))
         .flatMap((name) => {
           const value = state.parameters[selectedMode ?? ""]?.[name];
+
           return value === undefined ? [] : [[name, value]];
         }),
     );
@@ -105,12 +109,14 @@ export function startRequest(
       },
       models,
     );
+
     if (
       !("request" in built) ||
       built.request.measurements.seebeck === undefined
     )
       continue;
     const request = built.request;
+
     if (intent === "requested") return request;
     const edited = new Set([
       ...typedIn(state, mode.id),
@@ -125,18 +131,21 @@ export function startRequest(
         ...fitted.filter((name) => edited.has(name)),
       ]),
     ].sort();
+
     if (fitted.every((name) => held.includes(name))) return null;
     const bounds = Object.fromEntries(
       Object.entries(request.bounds ?? {}).filter(
         ([name]) => !held.includes(name),
       ),
     );
+
     return {
       ...request,
       bounds,
       ...(held.length === 0 ? {} : { held }),
     };
   }
+
   return null;
 }
 
@@ -152,6 +161,7 @@ export async function runGuess(
 ): Promise<void> {
   if (isLegacyDpb(store().selection)) return;
   const request = startRequest(store(), models, intent);
+
   if (request === null) return;
   controller?.abort();
   const own = new AbortController();
@@ -161,6 +171,7 @@ export async function runGuess(
   const current = (): Measurement | null => {
     const now = store().data.seebeck?.measurement;
     const chosen = store().selection;
+
     return chosen.scattering === selection.scattering &&
       chosen.model === selection.model &&
       chosen.bandConfiguration === selection.bandConfiguration &&
@@ -191,21 +202,26 @@ export async function runGuess(
         : request,
       own.signal,
     );
+
     if (own.signal.aborted) {
       return;
     }
     const now = current();
+
     if (now === null) {
       store().guessDropped();
+
       return;
     }
     const modes = model.fit_modes.map(({ id, parameters: specs }) => {
       const edited = typedIn(store(), id);
+
       return {
         fitMode: id,
         values: Object.fromEntries(
           specs.flatMap(({ name, role }) => {
             const value = answer.values[name];
+
             if (
               value === undefined ||
               // A fixed value stays, but for a one-band mass, whose sign is the carrier type.
@@ -214,10 +230,12 @@ export async function runGuess(
               (intent === "automatic" && edited.has(name))
             )
               return [];
+
             if (role === "fixed") {
               const previous = store().parameters[id]?.[name];
               const magnitude =
                 previous === undefined ? undefined : Math.abs(previous);
+
               return [
                 [
                   name,
@@ -227,6 +245,7 @@ export async function runGuess(
                 ],
               ];
             }
+
             return [[name, value]];
           }),
         ),
@@ -246,12 +265,14 @@ export async function runGuess(
         ? "hall_positive_on_n"
         : "hall_negative_on_p";
     const warnings = conflict === null ? [] : [conflict];
+
     if (changed.length === 0) {
       store().guessFinished(
         { kind: "unchanged", warnings: [...warnings] },
         model.id,
         now,
       );
+
       return;
     }
     store().guessApplied(
@@ -267,6 +288,7 @@ export async function runGuess(
   } catch (error) {
     if (!own.signal.aborted) {
       const now = current();
+
       if (now === null) {
         store().guessDropped();
       } else {
@@ -276,6 +298,7 @@ export async function runGuess(
   } finally {
     // An estimate that never came leaves its loads new, so the next look at them tries again.
     if (own.signal.aborted) forgetLoads(model.id);
+
     if (controller === own) {
       controller = null;
     }
@@ -310,12 +333,15 @@ export function isNewLoad(
   const seen = seenByModel.get(model) ?? new WeakSet<Measurement>();
   seenByModel.set(model, seen);
   const last = lastByModel.get(model);
+
   if (measurement === undefined) {
     lastByModel.delete(model);
+
     return false;
   }
   const known = seen.has(measurement) || (last && sameRows(last, measurement));
   seen.add(measurement);
   lastByModel.set(model, measurement);
+
   return known !== true;
 }

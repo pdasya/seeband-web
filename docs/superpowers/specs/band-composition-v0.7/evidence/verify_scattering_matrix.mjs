@@ -70,6 +70,7 @@ try {
                   limits: rejected ? {} : { ef: ["-0.12", "0.24"] },
                 },
               });
+
               if (rejected) {
                 check(
                   problem?.code ===
@@ -99,6 +100,7 @@ try {
                   state() === before && saved() === draft,
                   "invalid restore changed the editor or saved draft",
                 );
+
                 if (!unsupported) {
                   check(
                     scatter.disabled && scatter.value === "ac",
@@ -157,6 +159,7 @@ try {
                     selected.join(" ") === bands[i],
                     "rendered band mismatch",
                   );
+
                   if (mechanism !== "ac")
                     check(
                       band.querySelector('[data-choice="Kane"]').disabled,
@@ -173,6 +176,7 @@ try {
         }
       }
     }
+
     return rows;
   });
   const keys = rows.map((r) => JSON.stringify([r.bands, r.mode, r.scattering]));
@@ -214,6 +218,7 @@ try {
         modelContent.n === 2
           ? [document.querySelector("#sb-add")]
           : [...document.querySelectorAll('[data-choice="Kane"]')];
+
       if (controls.length !== (modelContent.n === 2 ? 1 : 3))
         throw new Error("missing UI guards");
       for (const control of controls) {
@@ -222,6 +227,7 @@ try {
         control.dispatchEvent(
           new globalThis.MouseEvent("click", { bubbles: true }),
         );
+
         if (
           JSON.stringify(fitGuide.snapshot()) !== before ||
           localStorage.getItem(fitGuide.storageKey) !== draft
@@ -283,6 +289,7 @@ try {
       2,
     );
   }
+
   if (process.argv.includes("--cases")) {
     for (const row of rows) console.log(JSON.stringify(row));
   } else {

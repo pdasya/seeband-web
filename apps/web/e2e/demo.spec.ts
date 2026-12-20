@@ -1,7 +1,7 @@
-import { bandRow, bands } from "./support/bands";
-import { expect, test, type Page, type Route } from "@playwright/test";
-import { chart } from "./support/fit-screen";
+import { expect, type Page, type Route, test } from "@playwright/test";
 
+import { bandRow, bands } from "./support/bands";
+import { chart } from "./support/fit-screen";
 import { DEMO, keptStart, MODELS, serveModels } from "./support/models";
 
 const POINTS = String(DEMO.measurements.seebeck?.points);
@@ -35,6 +35,7 @@ function hold() {
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
+
   return { held, release: () => release() };
 }
 
@@ -48,9 +49,11 @@ async function open(
   const demos: string[] = [];
   await page.route("**/api/demo", (route) => {
     demos.push(route.request().url());
+
     return answer(route);
   });
   await page.goto(address);
+
   return demos;
 }
 
@@ -174,6 +177,7 @@ test("the link from the Single file tab goes to the slots, where interpolating w
   await open(page, "/fit");
   await page.route("**/api/parse", (route) => {
     parses.push(route.request().postDataJSON());
+
     return route.fulfill({ json: PARSED });
   });
   await page.getByRole("tab", { name: "One table" }).click();
@@ -559,12 +563,14 @@ test("its data take the same paths as a file: guess, curve and interpolation", a
       start: Record<string, number>;
     };
     guesses.push(body);
+
     return route.fulfill({ json: keptStart(body) });
   });
   await page.route("**/api/parse", (route) => {
     parses.push(
       route.request().postDataJSON() as { text: string; expected: string },
     );
+
     return route.fulfill({ json: PARSED });
   });
 

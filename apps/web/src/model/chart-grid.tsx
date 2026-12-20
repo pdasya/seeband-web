@@ -2,12 +2,10 @@ import { AlertCircleIcon, LoaderCircleIcon } from "lucide-react";
 import { useId, useMemo, useRef, useState } from "react";
 
 import type { ApiError } from "@api/errors";
-import { carrierValidationMessage } from "@model/explicit-dpb";
-import { compositionBands, isComposition } from "@model/composition";
 import { NETWORK_ERROR } from "@api/errors";
 import { useModels } from "@api/queries";
-import { SaveImageButton, TransportChart } from "@charts/transport-chart";
 import type { ChartFitRange } from "@charts/figure";
+import { SaveImageButton, TransportChart } from "@charts/transport-chart";
 import { Alert, AlertDescription } from "@components/ui/alert";
 import { Input } from "@components/ui/input";
 import {
@@ -17,13 +15,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@components/ui/select";
+import { sampleName } from "@data/sample-name";
 import { formatNumber, parseNumber } from "@lib/numbers";
+import { Subscripted } from "@lib/subscripts";
 import { cn } from "@lib/utils";
 import {
   bandGapForTab,
-  compositionEdgesForTab,
   CHART_TABS,
   chartTabView,
+  compositionEdgesForTab,
   derivedKind,
   drawsMeasuredCurves,
   ENERGY_IN_K,
@@ -31,13 +31,13 @@ import {
   PAIRED_POINT_TABS,
   SWEEP_TABS,
 } from "@model/chart-tabs";
+import { compositionBands, isComposition } from "@model/composition";
+import { carrierValidationMessage } from "@model/explicit-dpb";
 import { retriesByItself } from "@model/latest-only";
 import { fitModeOf } from "@model/selection";
 import type { LiveCalc, LiveCurves } from "@model/use-live-curves";
-import { useSessionStore, type ChartTab } from "@session/store";
-import { sampleName } from "@data/sample-name";
+import { type ChartTab, useSessionStore } from "@session/store";
 import { STRINGS } from "@strings";
-import { Subscripted } from "@lib/subscripts";
 
 const { chart: text } = STRINGS;
 
@@ -66,6 +66,7 @@ export function failureText(error: ApiError): string {
       const detail = error.details.find(({ code }) =>
         Object.hasOwn(messages, code),
       );
+
       return messages[detail?.code ?? ""] ?? text.noResult;
     }
     case "rate_limited":
@@ -97,13 +98,17 @@ export function SweepTemperatureField({
   const errorId = useId();
   const commit = () => {
     const value = parseNumber(draft);
+
     if (value === null || value <= 0 || value > SWEEP_MAX_K) {
       setInvalid(true);
+
       return;
     }
     setInvalid(false);
+
     if (value !== temperatureK) setTemperature(value);
   };
+
   return (
     <label className="flex flex-none items-center gap-1 text-xs text-muted-foreground">
       <span aria-hidden="true">{text.sweepTemperature}</span>
@@ -123,6 +128,7 @@ export function SweepTemperatureField({
         onBlur={commit}
         onKeyDown={(event) => {
           if (event.key === "Enter") commit();
+
           if (event.key === "Escape") {
             setDraft(formatNumber(temperatureK));
             setInvalid(false);
@@ -412,6 +418,7 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
 
 export function ChartGrid({ live }: { live: LiveCurves }) {
   const panels = useSessionStore((state) => state.chartPanels);
+
   return (
     <div id="charts" className="grid grid-cols-1 gap-3 lg:grid-cols-2">
       {panels.map((_, index) => (

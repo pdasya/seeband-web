@@ -1,7 +1,7 @@
-import { bands } from "./support/bands";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import type { PlotlyHTMLElement } from "plotly.js";
 
+import { bands } from "./support/bands";
 import { chart, show } from "./support/fit-screen";
 
 // Like examples.spec.ts, this exercises the real parser and calculation server.
@@ -18,6 +18,7 @@ async function traces(page: Page, index: number, mode: "lines" | "markers") {
     .locator(".js-plotly-plot")
     .evaluate((element, wanted) => {
       const graph = element as PlotlyHTMLElement;
+
       return graph.data
         .filter((trace) => "mode" in trace && trace.mode === wanted)
         .map((trace) => ({
@@ -158,6 +159,7 @@ for (const branch of [
     await expect
       .poll(async () => {
         const [hall] = await traces(page, 3, "lines");
+
         return hall?.y.every(
           (value) => value !== null && Math.sign(value) === branch.sign,
         );

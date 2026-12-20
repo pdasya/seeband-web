@@ -18,15 +18,19 @@ function nestedDetail(
 ): string | null {
   const start = fit.lastStart ?? "";
   const point = /^grid (\d+) /.exec(start);
+
   if (point !== null) {
     return text.gridPoint(point[1] ?? "");
   }
+
   if (start.startsWith("refined ")) {
     return text.gridRefining;
   }
+
   if (start.startsWith("far ")) {
     return text.gridOneBand;
   }
+
   return null;
 }
 
@@ -43,15 +47,18 @@ export function fitBadge(fit: FitState, iterative: boolean): FitBadge | null {
     case "running": {
       const iteration = atIteration(iterative, fit.iteration);
       const nested = nestedDetail(fit);
+
       if (nested !== null) {
         return { status: "running", detail: nested };
       }
+
       return iteration === null
         ? { status: "running" }
         : { status: "running", detail: text.atIteration(iteration) };
     }
     case "stopped": {
       const iteration = atIteration(iterative, fit.iteration);
+
       return iteration === null
         ? { status: "stopped" }
         : { status: "stopped", detail: text.stoppedAt(iteration) };
@@ -60,24 +67,31 @@ export function fitBadge(fit: FitState, iterative: boolean): FitBadge | null {
       return { status: "failed" };
     case "done": {
       const { status } = fit.result;
+
       if (status === "stalled") {
         return { status: "stalled" };
       }
+
       if (status === "iteration_limit") {
         return { status: "iterationLimit" };
       }
+
       if (status === "not_determined") {
         return { status: "notDetermined" };
       }
+
       if (status === "budget_reached") {
         return { status: "budgetReached" };
       }
+
       if (status === "failed") {
         return { status: "failed" };
       }
+
       if (status === "stopped") {
         return { status: "stopped" };
       }
+
       return boundLimited(fit) === null
         ? { status: "settled" }
         : { status: "settledAtBound" };
@@ -93,12 +107,15 @@ function boundLimited(fit: FitState): string | null {
     return null;
   }
   const names = fit.result.diagnostics?.bound_limited ?? [];
+
   return names.length === 0 ? null : names.map(parameterSymbol).join(", ");
 }
 
 export function boundLimitedText(fit: FitState): string | null {
   const names = boundLimited(fit);
+
   if (names === null) return null;
+
   // The engine tests a bound on the joint χ², the verified method on one stage.
   return fit.status === "done" && fit.result.algorithm === "fit-engine-v1"
     ? text.diagnostics.engineBoundLimited(names)
@@ -112,14 +129,18 @@ export function fitFailureText(fit: FitState): string | null {
       return null;
     }
     const fixed: Record<string, string> = text.resultFailures;
+
     return fixed[fit.result.message ?? ""] ?? text.resultFailed;
   }
+
   if (fit.status !== "failed") {
     return null;
   }
+
   if (fit.failure.code === "validation_error")
     return carrierValidationMessage(fit.failure.details) ?? text.failureOther;
   const known: Record<string, string> = text.failures;
+
   return known[fit.failure.code] ?? text.failureOther;
 }
 

@@ -1,6 +1,6 @@
-import { bands } from "./support/bands";
-import { expect, test, type Page, type Route } from "@playwright/test";
+import { expect, type Page, type Route, test } from "@playwright/test";
 
+import { bands } from "./support/bands";
 import { chart, show } from "./support/fit-screen";
 import { serveModels } from "./support/models";
 
@@ -52,6 +52,7 @@ function hold() {
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
+
   return { held, release: () => release() };
 }
 
@@ -65,10 +66,12 @@ async function open(
   await page.route("**/api/band-diagram", (route) => {
     const body = route.request().postDataJSON() as DiagramBody;
     bodies.push(body);
+
     return answer(route, body);
   });
   await page.goto("/fit");
   await expect(page.getByRole("slider", { name: "EF" })).toBeVisible();
+
   return bodies;
 }
 
@@ -128,6 +131,7 @@ test("the axis spans k, and a temperature tab goes back to its own", async ({
         const plot = element as unknown as {
           layout: { xaxis: { range: number[] } };
         };
+
         return plot.layout.xaxis.range;
       });
   expect(await range()).toEqual([-2, 2]);
@@ -225,6 +229,7 @@ test("a band with no finite values leaves a gap, and the rest stay", async ({
       const plot = element as unknown as {
         data: { y: (number | null)[] }[];
       };
+
       return plot.data.map(({ y }) => y);
     });
   expect(ys).toEqual(Object.values(curves).map(inEv));
@@ -277,6 +282,7 @@ test("a failure of the curves does not show on it", async ({ page }) => {
   await open(page);
   await page.route("**/api/calc", (route) => {
     asked.push(route.request().postDataJSON());
+
     return route.fulfill({
       status: 422,
       json: { code: "calculation_failed", message: "x", details: [] },

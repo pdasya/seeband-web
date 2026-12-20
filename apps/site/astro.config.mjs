@@ -24,6 +24,7 @@ function siteAddress(value) {
       `SEEBAND_SITE_URL must be an address such as https://seeband.example, not "${value}"`,
     );
   }
+
   if (
     !["http:", "https:"].includes(url.protocol) ||
     url.pathname !== "/" ||
@@ -36,6 +37,7 @@ function siteAddress(value) {
       `SEEBAND_SITE_URL must be an http or https origin with no path, such as https://seeband.example, not "${value}"`,
     );
   }
+
   return url.origin;
 }
 

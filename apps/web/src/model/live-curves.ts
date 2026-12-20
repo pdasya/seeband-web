@@ -1,19 +1,19 @@
-import { isValidCarrierDensity } from "@model/explicit-dpb";
-import {
-  bandInputs,
-  hasValidValleys,
-  twoBandDegeneracy,
-} from "@model/composition";
 import type {
   BandDiagramRequest,
   CalcRequest,
   DopingSweepRequest,
 } from "@api/client";
+import {
+  bandInputs,
+  hasValidValleys,
+  twoBandDegeneracy,
+} from "@model/composition";
+import { isValidCarrierDensity } from "@model/explicit-dpb";
 import { parameterValues } from "@model/parameters";
 import { fitModeOf, type ModelDescription } from "@model/selection";
 import {
-  fitData,
   type FitData,
+  fitData,
   type Quantity,
   type SessionState,
 } from "@session/store";
@@ -25,6 +25,7 @@ function pointsInRange(
 ): { temperature: number; value: number }[] {
   return data.temperature_k.flatMap((temperature, index) => {
     const value = data.values[index];
+
     return temperature >= minK && temperature <= maxK && value !== undefined
       ? [{ temperature, value }]
       : [];
@@ -66,6 +67,7 @@ function lastMeasuredK(
       }
     }
   }
+
   return last;
 }
 
@@ -78,6 +80,7 @@ function curveGrid(
   span: CurveSpan,
 ): Pick<CalcRequest, "min_temperature_k" | "max_temperature_k" | "points"> {
   const lastK = span.wide === true ? lastMeasuredK(state, quantities) : null;
+
   if (lastK === null || minK >= maxK) {
     return { min_temperature_k: minK, max_temperature_k: maxK };
   }
@@ -90,6 +93,7 @@ function curveGrid(
       Math.ceil((defaultPoints * (toK - fromK)) / (maxK - minK)),
     ),
   );
+
   return { min_temperature_k: fromK, max_temperature_k: toK, points };
 }
 
@@ -103,6 +107,7 @@ export function calcRequest(
   const mode = fitModeOf(model, selection.fitMode);
   const minK = selection.minTemperatureK;
   const maxK = selection.maxTemperatureK;
+
   if (
     model === undefined ||
     mode === undefined ||
@@ -120,6 +125,7 @@ export function calcRequest(
   for (const quantity of mode.quantities) {
     const data = fitData(state, quantity);
     const points = data === null ? [] : usablePoints(data, minK, maxK);
+
     if (data !== null && points.length > 0) {
       measurements[quantity] = {
         temperature_k: points.map(({ temperature }) => temperature),
@@ -167,6 +173,7 @@ export function bandDiagramRequest(
   const { selection } = state;
   const model = models?.find(({ id }) => id === selection.model);
   const mode = fitModeOf(model, selection.fitMode);
+
   return model === undefined ||
     mode === undefined ||
     mode.disabled ||
@@ -207,11 +214,13 @@ export function dopingSweepRequest(
   temperatureK: number,
 ): DopingSweepRequest | null {
   const request = calcRequest(state, models);
+
   if (request === null) return null;
   const measurements: NonNullable<DopingSweepRequest["measurements"]> = {};
   for (const quantity of ["seebeck", "resistivity", "hall"] as const) {
     const data = fitData(state, quantity);
     const points = data === null ? [] : usablePoints(data, 0, Infinity);
+
     if (points.length > 0) {
       measurements[quantity] = {
         temperature_k: points.map(({ temperature }) => temperature),
@@ -222,6 +231,7 @@ export function dopingSweepRequest(
   const model = Object.fromEntries(
     Object.entries(request).filter(([key]) => !CALC_ONLY_KEYS.has(key)),
   ) as Omit<typeof request, CalcOnlyKey>;
+
   return { ...model, temperature_k: temperatureK, measurements };
 }
 
@@ -243,6 +253,7 @@ export function derivedRequest(
   span: CurveSpan = {},
 ): CalcRequest | null {
   const request = calcRequest(state, models, span);
+
   return (
     request && {
       ...request,
@@ -275,6 +286,7 @@ export function rmseGaps(
   const mode = fitModeOf(model, selection.fitMode);
   const minK = selection.minTemperatureK;
   const maxK = selection.maxTemperatureK;
+
   if (mode === undefined || minK === null || maxK === null) {
     return gaps;
   }
@@ -284,6 +296,7 @@ export function rmseGaps(
     }
     gaps.hasData = true;
     const data = fitData(state, quantity);
+
     if (data === null) {
       if (!state.interpolation.loading) {
         gaps.notInterpolated.push(quantity);
@@ -291,12 +304,14 @@ export function rmseGaps(
       continue;
     }
     const inRange = pointsInRange(data, minK, maxK);
+
     if (inRange.length === 0) {
       gaps.noPointsInRange.push(quantity);
     } else if (usablePoints(data, minK, maxK).length < inRange.length) {
       gaps.zerosLeftOut.push(quantity);
     }
   }
+
   return gaps;
 }
 
@@ -313,12 +328,15 @@ function explicitDpbInputsFromRequest(
       band_1_degeneracy: request.band_1_degeneracy,
       band_2_degeneracy: request.band_2_degeneracy,
     };
+
   if (request.parameterization === "band_composition_v1")
     return {
       parameterization: request.parameterization,
       bands: JSON.stringify(request.bands ?? []),
     };
+
   if (request.parameterization !== "explicit_density_v1") return {};
+
   return {
     parameterization: request.parameterization,
     band_configuration: request.band_configuration,

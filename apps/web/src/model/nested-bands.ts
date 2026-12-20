@@ -3,6 +3,7 @@ export function searchedBands(grid: {
   bands_searched?: readonly number[];
 }): readonly [number, number] {
   const [first, second] = grid.bands_searched ?? [];
+
   return first !== undefined && second !== undefined ? [first, second] : [2, 3];
 }
 

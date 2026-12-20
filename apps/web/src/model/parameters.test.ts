@@ -2,16 +2,15 @@
 import { describe, expect, test } from "vitest";
 
 import { MODELS, THREE_BAND_MODELS } from "@e2e/support/models";
-
 import {
   bandType,
+  coreToDisplay,
+  displayToCore,
   editableParameters,
   entryRange,
   explorationBounds,
-  withCustomRange,
-  coreToDisplay,
   isShownValue,
-  displayToCore,
+  type ParameterDescription,
   parameterValues,
   shortened,
   sliderStep,
@@ -19,7 +18,7 @@ import {
   tidy,
   typedDisplayValue,
   visibleParameters,
-  type ParameterDescription,
+  withCustomRange,
 } from "@model/parameters";
 import type { FitModeDescription, ModelDescription } from "@model/selection";
 
@@ -29,17 +28,21 @@ function mode(id: string): FitModeDescription {
   const found = models
     .flatMap((model) => model.fit_modes)
     .find((candidate) => candidate.id === id);
+
   if (found === undefined) {
     throw new Error(id);
   }
+
   return found;
 }
 
 function parameter(modeId: string, name: string): ParameterDescription {
   const found = mode(modeId).parameters.find((p) => p.name === name);
+
   if (found === undefined) {
     throw new Error(name);
   }
+
   return found;
 }
 
@@ -164,6 +167,7 @@ describe("displayToCore on whole control units", () => {
               p.fit_scale < 1
                 ? units / Math.round(1 / p.fit_scale)
                 : units * p.fit_scale;
+
             if (displayToCore(p, display) !== expected) {
               wrong.push(`${id} ${p.name} ${String(units)}`);
             }
@@ -331,6 +335,7 @@ describe("withCustomRange", () => {
 // Synthetic metadata keeps generic scale-conversion coverage after C was retired.
 function scaledParameter() {
   const base = parameter("spb_s_rho", "A");
+
   return {
     ...base,
     name: "scaled",

@@ -1,5 +1,5 @@
 import { isQuantityWord } from "@data/quantity-from-name";
-import { QUANTITIES, type DataSource, type SessionData } from "@session/store";
+import { type DataSource, QUANTITIES, type SessionData } from "@session/store";
 import { STRINGS } from "@strings";
 
 export interface SampleName {
@@ -16,6 +16,7 @@ const EXTENSION = /\.[A-Za-z][A-Za-z0-9]{0,4}$/;
 
 export function fileStem(name: string): string {
   const stem = name.trim().replace(EXTENSION, "");
+
   return stem === "" ? name.trim() : stem;
 }
 
@@ -47,6 +48,7 @@ function sharedStart(names: readonly string[]): string {
         .every(isQuantityWord));
   while (length > 0 && !split.every((name) => onlyQuantity(name, length)))
     length -= 1;
+
   return first
     .slice(0, length)
     .join("")
@@ -65,6 +67,7 @@ export function sampleName(
 ): SampleName | null {
   const sources = QUANTITIES.flatMap((quantity) => {
     const source = data[quantity]?.source;
+
     return source === undefined ? [] : [source];
   });
   const labels = [...new Set(sources.map(label))].filter(
@@ -79,6 +82,7 @@ export function sampleName(
       ),
     ),
   ].filter((name) => name !== "");
+
   if (names.length === 0) return null;
   const full = labels.join("\n");
   const fromFiles = sources.every((source) => source.kind === "file");
@@ -89,5 +93,6 @@ export function sampleName(
       : [...shared].length >= MIN_SHARED_LENGTH
         ? shared
         : names.join(NAME_SEPARATOR);
+
   return { name, full };
 }

@@ -10,8 +10,8 @@ import {
 } from "@components/ui/table";
 import { formatNumber, withDecimalComma } from "@lib/numbers";
 import { Subscripted } from "@lib/subscripts";
-import { parameterSymbol } from "@model/parameters";
 import { foundText, ParameterStatusBadge } from "@model/parameter-status-badge";
+import { parameterSymbol } from "@model/parameters";
 import type { FoundStatus } from "@model/result-summary";
 import type { FitState } from "@session/store";
 import { STRINGS } from "@strings";
@@ -28,13 +28,16 @@ function temperatureRanges(fit: FitState): readonly TemperatureRange[] {
 
 export function growthText(growth: number | null): string {
   if (growth === null) return text.lost;
+
   return `×${growth >= 10 ? formatNumber(Math.round(growth)) : withDecimalComma(growth.toPrecision(2))}`;
 }
 
 /** Shading from none below ×1,25 to full at ×10 and more, on a log scale; none left counts as full. */
 export function growthShade(growth: number | null): number {
   if (growth === null) return 1;
+
   if (growth < 1.25) return 0;
+
   return Math.min(1, Math.log10(growth));
 }
 
@@ -44,6 +47,7 @@ function rangeText({
   upper_k: upper,
 }: TemperatureRange): string {
   const edge = (value: number) => formatNumber(Number(value.toPrecision(3)));
+
   return text.range(edge(lower), edge(upper));
 }
 
@@ -56,6 +60,7 @@ const OUT: readonly FoundStatus[] = ["fixed", "held"];
 export function TemperatureInformation({ fit }: { fit: FitState }) {
   const ranges = temperatureRanges(fit);
   const first = ranges[0];
+
   if (first === undefined || fit.status !== "done") {
     return null;
   }
@@ -68,6 +73,7 @@ export function TemperatureInformation({ fit }: { fit: FitState }) {
       ? []
       : [`${parameterSymbol(name)} (${foundText(status)})`],
   );
+
   return (
     <details
       className="mt-3 text-xs print:hidden"
@@ -103,6 +109,7 @@ export function TemperatureInformation({ fit }: { fit: FitState }) {
             {names.map((name) => {
               const status = statuses[name];
               const unset = status !== undefined && UNSET.includes(status);
+
               return (
                 <TableRow key={name}>
                   <TableHead
@@ -121,6 +128,7 @@ export function TemperatureInformation({ fit }: { fit: FitState }) {
                   {ranges.map((range) => {
                     const growth = range.error_growth[name] ?? null;
                     const shade = unset ? 0 : growthShade(growth);
+
                     return (
                       <TableCell
                         key={range.lower_k}

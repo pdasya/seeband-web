@@ -1,4 +1,4 @@
-import { buildFigure, readChartTheme, type FigureInput } from "@charts/figure";
+import { buildFigure, type FigureInput, readChartTheme } from "@charts/figure";
 import { loadPlotly } from "@charts/load-plotly";
 
 /** Half an A4 text width in CSS pixels, so two per row keep text near screen size; drawn at 2×. */
@@ -34,6 +34,7 @@ export async function chartImage(input: FigureInput): Promise<string> {
     input,
     readChartTheme(document.documentElement),
   );
+
   return withinTime(
     plotly.toImage(
       {

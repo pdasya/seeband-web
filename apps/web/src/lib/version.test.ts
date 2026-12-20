@@ -13,6 +13,7 @@ test("a version names its commit, and only a known one", () => {
 
 test("the app's own version carries the commit its build found, if any", () => {
   expect(APP_VERSION).toBe(withCommit(__APP_VERSION__, __APP_COMMIT__));
+
   // Git's short form, or a value CI set, never a placeholder.
   if (__APP_COMMIT__ !== null) {
     expect(__APP_COMMIT__).not.toBe("");

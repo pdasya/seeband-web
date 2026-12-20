@@ -6,7 +6,9 @@ const text = STRINGS.explicitDpb;
 export function ExplicitDpbControls() {
   const selection = useSessionStore((state) => state.selection);
   const archivedDensity = selection.parameterization === "explicit_density_v1";
+
   if (!archivedDensity && !selection.legacySource) return null;
+
   return (
     <div className="flex flex-col gap-2">
       {archivedDensity && (

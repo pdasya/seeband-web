@@ -1,5 +1,5 @@
-import type { ChartTabView } from "@model/chart-tabs";
 import { plainSubscripts } from "@lib/subscripts";
+import type { ChartTabView } from "@model/chart-tabs";
 import { commented, csvField, numberText } from "@model/export-files";
 import { STRINGS } from "@strings";
 
@@ -31,6 +31,7 @@ export function chartCsv(
   const rows = series.flatMap(({ label, x, y }) =>
     x.flatMap((at, index) => {
       const value = y[index] ?? null;
+
       return value === null || !Number.isFinite(value)
         ? []
         : [
@@ -45,6 +46,7 @@ export function chartCsv(
   const header = [text.dataSeries, xAxisTitle, view.yAxisTitle]
     .map((title) => csvField(plainSubscripts(title)))
     .join(",");
+
   return (
     commented([...sessionHeader, plainSubscripts(view.description)]) +
     [header, ...rows].join("\n") +

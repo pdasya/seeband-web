@@ -10,10 +10,10 @@ import {
   SelectValue,
 } from "@components/ui/select";
 import type { Role } from "@data/column-choice";
-import { UNITS_OF, type Unit } from "@data/units";
+import { type Unit, UNITS_OF } from "@data/units";
+import { plainSubscripts } from "@lib/subscripts";
 import { cn } from "@lib/utils";
 import { STRINGS } from "@strings";
-import { plainSubscripts } from "@lib/subscripts";
 
 const { data: text } = STRINGS;
 

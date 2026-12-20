@@ -37,8 +37,10 @@ class EventParser {
   feed(text: string): string[] {
     const finished: string[] = [];
     let start = 0;
+
     if (this.skipLineFeed && text.length > 0) {
       this.skipLineFeed = false;
+
       if (text.startsWith("\n")) {
         start = 1;
       }
@@ -54,20 +56,24 @@ class EventParser {
       start = match.index + match[0].length;
       this.skipLineFeed = match[0] === "\r" && start === text.length;
       const data = this.endLine();
+
       if (data !== null) {
         finished.push(data);
       }
     }
     this.line += text.slice(start);
+
     if (this.line.length + this.dataCharacters > MAX_EVENT_CHARACTERS) {
       throw tooLong();
     }
+
     return finished;
   }
 
   private endLine(): string | null {
     const { line } = this;
     this.line = "";
+
     if (line === "") {
       if (this.data.length === 0) {
         return null;
@@ -75,17 +81,21 @@ class EventParser {
       const data = this.data.join("\n");
       this.data = [];
       this.dataCharacters = 0;
+
       return data;
     }
+
     // Other lines do not matter here, and those from `:` keep the connection open.
     if (line === "data" || line.startsWith("data:")) {
       const value = line.slice("data:".length).replace(/^ /, "");
       this.data.push(value);
       this.dataCharacters += value.length;
+
       if (this.dataCharacters > MAX_EVENT_CHARACTERS) {
         throw tooLong();
       }
     }
+
     return null;
   }
 }
@@ -99,6 +109,7 @@ export async function* readEventData(
   try {
     for (;;) {
       const { done, value } = await reader.read();
+
       if (done) {
         return;
       }
@@ -116,6 +127,7 @@ function parseEvent<E extends { type: string }>(data: string): E {
   } catch {
     throw new ApiError(200, UNEXPECTED_RESPONSE, "An event is not valid JSON");
   }
+
   if (
     typeof event !== "object" ||
     event === null ||
@@ -123,6 +135,7 @@ function parseEvent<E extends { type: string }>(data: string): E {
   ) {
     throw new ApiError(200, UNEXPECTED_RESPONSE, "An event has no type");
   }
+
   return event as E;
 }
 
@@ -175,9 +188,11 @@ async function* streamEvents<E extends { type: string }>(
       ...(signal === undefined ? {} : { signal }),
     },
   );
+
   if (!response.ok) {
     throw await toApiError(response);
   }
+
   if (response.body === null) {
     throw new ApiError(
       response.status,
@@ -189,11 +204,13 @@ async function* streamEvents<E extends { type: string }>(
   try {
     for (;;) {
       const next = await readNext(events, signal);
+
       if (next.done) {
         break;
       }
       const event = parseEvent<E>(next.value);
       yield event;
+
       if (event.type === "done" || event.type === "error") {
         return;
       }

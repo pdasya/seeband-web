@@ -1,7 +1,7 @@
 import type { FeedbackRequest } from "@api/client";
 import {
-  consoleText,
   type ConsoleEntry,
+  consoleText,
   type NetworkEntry,
   toHar,
 } from "@feedback/recorder";
@@ -36,6 +36,7 @@ const ALLOWED_EXTENSIONS = new Set([
 /** One with no extension must be text, which the server checks. */
 export function allowedName(name: string): boolean {
   const dot = name.lastIndexOf(".");
+
   return dot <= 0 || ALLOWED_EXTENSIONS.has(name.slice(dot + 1).toLowerCase());
 }
 
@@ -64,18 +65,22 @@ export function fittedHar(
     const har = toHar(entries, true, origin, version) as {
       log: { comment: string };
     };
+
     if (stripped > 0 || dropped > 0) {
       har.log.comment += ` To fit the report's size, ${String(stripped)} of the oldest calls lost their bodies and ${String(dropped)} were left out.`;
     }
     const bytes = json(har);
+
     if (bytes.length <= budget || entries.length === 0) {
       return bytes;
     }
     const withBody = entries.findIndex(
       (entry) => entry.requestBody !== null || entry.responseBody !== null,
     );
+
     if (withBody >= 0) {
       const entry = entries[withBody];
+
       if (entry !== undefined) {
         entries[withBody] = { ...entry, requestBody: null, responseBody: null };
         stripped += 1;
@@ -108,6 +113,7 @@ export function generatedFiles(
       stateFile.bytes.length -
       consoleFile.bytes.length,
   );
+
   return [
     stateFile,
     {
@@ -130,9 +136,11 @@ export function limitProblem(
     return { kind: "too_many" };
   }
   const large = files.find((file) => file.bytes.length > MAX_FILE_BYTES);
+
   if (large !== undefined) {
     return { kind: "too_large", name: large.name };
   }
+
   return totalBytes(files) > MAX_USER_TOTAL_BYTES
     ? { kind: "too_large_total" }
     : null;
@@ -148,6 +156,7 @@ export function toBase64(bytes: Uint8Array): string {
   for (let start = 0; start < bytes.length; start += chunk) {
     binary += String.fromCharCode(...bytes.subarray(start, start + chunk));
   }
+
   return btoa(binary);
 }
 
@@ -175,8 +184,10 @@ export function formatBytes(bytes: number): string {
   if (bytes < 1000) {
     return `${String(bytes)} B`;
   }
+
   if (bytes < 1_000_000) {
     return `${(bytes / 1000).toFixed(1)} kB`;
   }
+
   return `${(bytes / 1_000_000).toFixed(1)} MB`;
 }

@@ -12,6 +12,7 @@ export async function bands(page: Page, count: number) {
   // A change of model renders in more than one step, so each try reads the rows again.
   await expect(async () => {
     const now = await rows(page).count();
+
     if (now === count) return;
     await page
       .getByRole("button", {
@@ -20,6 +21,7 @@ export async function bands(page: Page, count: number) {
       .click({ timeout: 2000 });
     // A removal that makes another band the reference asks first.
     const confirm = page.getByRole("alertdialog");
+
     if (await confirm.isVisible())
       await confirm.getByRole("button", { name: "Remove band" }).click();
     await expect(rows(page)).toHaveCount(count, { timeout: 1000 });

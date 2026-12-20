@@ -1,6 +1,6 @@
-import { bands } from "./support/bands";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
+import { bands } from "./support/bands";
 import { serveModels } from "./support/models";
 
 async function open(page: Page) {
@@ -35,6 +35,7 @@ function stored(page: Page, fitMode: string) {
         getState: () => { parameters: Record<string, object | undefined> };
       };
     };
+
     return useSessionStore.getState().parameters[id];
   }, fitMode);
 }
@@ -299,6 +300,7 @@ test("dragging moves by whole control units, not by the step", async ({
   await chooseScattering(page, /^Alloy disorder$/);
   await slider(page, "G").scrollIntoViewIfNeeded();
   const box = await slider(page, "G").locator("..").locator("..").boundingBox();
+
   if (box === null) {
     throw new Error("No slider");
   }
@@ -377,6 +379,7 @@ test("leaving a field unchanged keeps a result and the exact value", async ({
       const { useSessionStore } = (await import(/* @vite-ignore */ path)) as {
         useSessionStore: { getState: () => { fit: { status: string } } };
       };
+
       return useSessionStore.getState().fit.status;
     });
   await page.evaluate(async () => {

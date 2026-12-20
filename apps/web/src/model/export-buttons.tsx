@@ -50,6 +50,7 @@ function FormatDialog({
   const id = useId();
   const format = formats.find(({ id: format }) => format === chosen);
   const forced = format?.alwaysFull === true;
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
@@ -140,6 +141,7 @@ export function ExportButtons({
   exporter: ReturnType<typeof useExport>;
 }) {
   const { busy } = exporter;
+
   return (
     <>
       <FormatDialog
