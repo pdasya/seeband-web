@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignore": ["docs/**", "apps/web/.claude/**", "apps/web/src/components/ui/**"],
+  "ignore": [".claude/**", "docs/**", "apps/web/src/components/ui/**"],
   "ignoreBinaries": ["uv"],
   "workspaces": {
     "apps/web": {

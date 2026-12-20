@@ -24,7 +24,7 @@ A framework for building ui, components and design systems. Components are added
 ## Current Project Context
 
 ```json
-!`pnpm dlx shadcn@4.23.0 info --json -c ${CLAUDE_SKILL_DIR}/../../..`
+!`pnpm dlx shadcn@4.23.0 info --json -c ${CLAUDE_SKILL_DIR}/../../../apps/web`
 ```
 
 The JSON above contains the project config and installed components. Use `npx shadcn@4.23.0 docs <component>` to get documentation and example URLs for any component.
