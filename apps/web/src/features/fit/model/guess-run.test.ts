@@ -4,24 +4,29 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { MODELS } from "@e2e/support/models";
 import type { SessionData } from "@entities/measurement";
 import { currentGuess, useSessionStore } from "@entities/session";
-import {
-  apiClient,
-  type Measurement,
-  type ModelDescription,
-} from "@shared/api";
+import { apiClient, type Schema } from "@shared/api";
 
 import { guessModel, isNewLoad, runGuess, startRequest } from "./guess-run";
 
-const models = MODELS.models as ModelDescription[];
+/** An answer of the client, as openapi-fetch gives it. */
+const answered = (data: unknown) =>
+  Promise.resolve({ data, response: new Response() }) as never;
+
+/** The body of the first call of a spy on `apiClient.POST`. */
+const sentBody = (post: { mock: { calls: unknown[][] } }) =>
+  (post.mock.calls[0]?.[1] as { body: Schema<"StartRequest"> } | undefined)
+    ?.body;
+
+const models = MODELS.models as Schema<"ModelResponse">[];
 
 const rows = (...values: number[]) =>
   ({
     temperature_k: values.map((_, index) => 300 + 50 * index),
     values,
     points: values.length,
-  }) as unknown as Measurement;
+  }) as unknown as Schema<"MeasurementResponse">;
 
-const entry = (measurement: Measurement) =>
+const entry = (measurement: Schema<"MeasurementResponse">) =>
   ({ measurement, extrapolated: false }) as unknown as SessionData;
 
 describe("guessModel", () => {
@@ -61,7 +66,7 @@ describe("isNewLoad", () => {
 });
 
 describe("runGuess", () => {
-  const spb = guessModel(models, "spb") as ModelDescription;
+  const spb = guessModel(models, "spb") as Schema<"ModelResponse">;
   const state = () => useSessionStore.getState();
   const S = rows(-1e-4, -1.2e-4, -1.4e-4, -1.5e-4, -1.6e-4);
   const ANSWER = {
@@ -90,13 +95,11 @@ describe("runGuess", () => {
   });
 
   test("sends the fit request of the data in range and applies the answer", async () => {
-    const post = vi
-      .spyOn(apiClient, "postStart")
-      .mockResolvedValue(ANSWER as never);
+    const post = vi.spyOn(apiClient, "POST").mockReturnValue(answered(ANSWER));
 
     await runGuess(spb, models, S);
 
-    const request = post.mock.calls[0]?.[0];
+    const request = sentBody(post);
     expect(request).toMatchObject({
       model: "spb",
       fit_mode: "spb_s",
@@ -109,10 +112,12 @@ describe("runGuess", () => {
   });
 
   test("an answer that keeps the start it was sent changes no mode", async () => {
-    vi.spyOn(apiClient, "postStart").mockResolvedValue({
-      ...ANSWER,
-      source: "given",
-    } as never);
+    vi.spyOn(apiClient, "POST").mockReturnValue(
+      answered({
+        ...ANSWER,
+        source: "given",
+      }),
+    );
 
     await runGuess(spb, models, S);
 
@@ -121,10 +126,12 @@ describe("runGuess", () => {
   });
 
   test("a Hall sign against S says which sign R_H has, by the carrier type", async () => {
-    vi.spyOn(apiClient, "postStart").mockResolvedValue({
-      ...ANSWER,
-      hall_sign_conflict: true,
-    } as never);
+    vi.spyOn(apiClient, "POST").mockReturnValue(
+      answered({
+        ...ANSWER,
+        hall_sign_conflict: true,
+      }),
+    );
 
     await runGuess(spb, models, S);
 
@@ -133,10 +140,12 @@ describe("runGuess", () => {
 
   test("the sign of a fixed one-band mass follows the answer, its size stays", async () => {
     state().setParameter("spb_s", "band_mass", 2.5);
-    vi.spyOn(apiClient, "postStart").mockResolvedValue({
-      ...ANSWER,
-      values: { band_mass: -2.5, fermi_energy: -300 },
-    } as never);
+    vi.spyOn(apiClient, "POST").mockReturnValue(
+      answered({
+        ...ANSWER,
+        values: { band_mass: -2.5, fermi_energy: -300 },
+      }),
+    );
 
     await runGuess(spb, models, S, "requested");
 
@@ -145,9 +154,7 @@ describe("runGuess", () => {
 
   test("an automatic estimate holds what the user set and leaves it", async () => {
     state().setParameter("spb_s", "fermi_energy", 777);
-    const post = vi
-      .spyOn(apiClient, "postStart")
-      .mockResolvedValue(ANSWER as never);
+    const post = vi.spyOn(apiClient, "POST").mockReturnValue(answered(ANSWER));
 
     await runGuess(spb, models, S, "automatic");
 
@@ -166,21 +173,23 @@ describe("runGuess", () => {
     });
     state().setParameter("spb_s_rho_rh", "A", 5);
     state().setHeld("spb_s_rho_rh", "A", true);
-    const post = vi.spyOn(apiClient, "postStart").mockResolvedValue({
-      ...ANSWER,
-      values: { band_mass: 1.4, fermi_energy: 420, A: 9e4 },
-    } as never);
+    const post = vi.spyOn(apiClient, "POST").mockReturnValue(
+      answered({
+        ...ANSWER,
+        values: { band_mass: 1.4, fermi_energy: 420, A: 9e4 },
+      }),
+    );
 
     await runGuess(spb, models, S, "requested");
 
-    expect(post.mock.calls[0]?.[0].held).toEqual(["A"]);
+    expect(sentBody(post)?.held).toEqual(["A"]);
     expect(state().parameters.spb_s_rho_rh?.A).toBe(5);
     expect(state().parameters.spb_s_rho_rh?.band_mass).toBe(1.4);
   });
 
   test("an answer to data the user has since replaced is dropped", async () => {
     let answer: (value: unknown) => void = () => undefined;
-    vi.spyOn(apiClient, "postStart").mockReturnValue(
+    vi.spyOn(apiClient, "POST").mockReturnValue(
       new Promise((resolve) => {
         answer = resolve;
       }) as never,
@@ -190,7 +199,7 @@ describe("runGuess", () => {
     useSessionStore.setState({
       data: { seebeck: entry(rows(1e-4, 2e-4, 3e-4)) } as never,
     });
-    answer(ANSWER);
+    answer({ data: ANSWER, response: new Response() });
     await run;
     expect(state().guessPending).toBe(false);
     expect(state().parameters.spb_s?.fermi_energy).toBeUndefined();

@@ -1,4 +1,4 @@
-import type { FeedbackRequest } from "@shared/api";
+import type { Schema } from "@shared/api";
 
 import {
   type ConsoleEntry,
@@ -160,11 +160,14 @@ export const toBase64 = (bytes: Uint8Array): string => {
 };
 
 export const feedbackRequest = (
-  fields: Pick<FeedbackRequest, "kind" | "title" | "description" | "email">,
+  fields: Pick<
+    Schema<"FeedbackRequest">,
+    "kind" | "title" | "description" | "email"
+  >,
   files: readonly ReportFile[],
   page: string,
   version: string,
-): FeedbackRequest => ({
+): Schema<"FeedbackRequest"> => ({
   kind: fields.kind,
   title: fields.title.trim(),
   description: fields.description.trim(),

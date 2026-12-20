@@ -1,10 +1,6 @@
 import contract from "@seeband/api-client/openapi.json";
 
-import type {
-  FitModeDescription,
-  FitResult,
-  ModelDescription,
-} from "@shared/api";
+import type { Schema } from "@shared/api";
 
 import type { FitState } from "../model/store";
 import type { EngineReport } from "./engine-summary";
@@ -13,11 +9,11 @@ const examples = contract.paths["/api/models"].get.responses["200"].content[
   "application/json"
 ].examples as unknown as Record<
   string,
-  { value: { models: ModelDescription[] } }
+  { value: { models: Schema<"ModelResponse">[] } }
 >;
 export const mode = (examples.band_composition?.value.models ?? [])
   .flatMap(({ fit_modes }) => fit_modes)
-  .find(({ id }) => id === "tpb_s_rho_rh") as FitModeDescription;
+  .find(({ id }) => id === "tpb_s_rho_rh") as Schema<"FitModeResponse">;
 
 const FIXED = {
   F: 100,
@@ -146,5 +142,5 @@ export const RESULT = {
   known_issues: [],
   held: [],
   diagnostics: { engine: ENGINE },
-} as unknown as FitResult;
+} as unknown as Schema<"FitResponse">;
 export const done: FitState = { status: "done", result: RESULT };

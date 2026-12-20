@@ -3,11 +3,7 @@ import { describe, expect, test } from "vitest";
 
 import { MODELS, SYNTHETIC_SEEBECK_ISSUE } from "@e2e/support/models";
 import type { SessionData } from "@entities/measurement/@x/session";
-import type {
-  FitModeDescription,
-  FitResult,
-  ModelDescription,
-} from "@shared/api";
+import type { Schema } from "@shared/api";
 
 import { SESSION_STRINGS } from "../config/strings";
 import type { FitState } from "../model/store";
@@ -22,14 +18,14 @@ import {
   rmseSymbol,
 } from "./result-summary";
 
-const models = MODELS.models as ModelDescription[];
+const models = MODELS.models as Schema<"ModelResponse">[];
 const allModes = models.flatMap(({ fit_modes: modes }) => modes);
 const modelOf = (id: string) =>
-  models.find((model) => model.id === id) as ModelDescription;
+  models.find((model) => model.id === id) as Schema<"ModelResponse">;
 const modeOf = (id: string) =>
-  allModes.find((mode) => mode.id === id) as FitModeDescription;
+  allModes.find((mode) => mode.id === id) as Schema<"FitModeResponse">;
 
-const RESULT: FitResult = {
+const RESULT: Schema<"FitResponse"> = {
   parameters: {},
   status: "converged",
   iterations: 4,
@@ -39,11 +35,11 @@ const RESULT: FitResult = {
   known_issues: [],
   held: [],
 };
-const done = (result: Partial<FitResult>) =>
+const done = (result: Partial<Schema<"FitResponse">>) =>
   ({ status: "done", result: { ...RESULT, ...result } }) as const;
 const NO_FLAGS = { fit: [], measured: [], derived: [] };
 // What the server says of each fitted parameter of the DPB modes here.
-const ESTIMATED: FitResult["parameter_status"] = {
+const ESTIMATED: Schema<"FitResponse">["parameter_status"] = {
   m_eff: "estimated",
   band_gap: "estimated",
   fermi_energy: "estimated",
@@ -53,7 +49,7 @@ const ESTIMATED: FitResult["parameter_status"] = {
   G: "estimated",
 };
 // And of m₁, which only S + ρ + R_H fits.
-const WITH_M1: FitResult["parameter_status"] = {
+const WITH_M1: Schema<"FitResponse">["parameter_status"] = {
   ...ESTIMATED,
   m1: "estimated",
 };
@@ -532,7 +528,7 @@ describe("resultRows", () => {
       done({
         parameter_status: ESTIMATED,
         accepted: { bounds: { band_gap: { lower: 500, upper: 1500 } } },
-      } as Partial<FitResult>),
+      } as Partial<Schema<"FitResponse">>),
     );
     const before = resultRows(
       modelOf("dpb"),

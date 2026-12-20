@@ -13,7 +13,7 @@ import {
   SESSION_STRINGS,
   useSessionStore,
 } from "@entities/session";
-import type { FitModeDescription } from "@shared/api";
+import type { Schema } from "@shared/api";
 import { formatNumber } from "@shared/lib/numbers";
 import { plainSubscripts, Subscripted } from "@shared/lib/subscripts";
 import { Button } from "@shared/ui/button";
@@ -36,7 +36,10 @@ export const FitReview = ({
   onAccept,
   onCancel,
 }: {
-  review: { mode: FitModeDescription; assumptions: FitAssumptions } | null;
+  review: {
+    mode: Schema<"FitModeResponse">;
+    assumptions: FitAssumptions;
+  } | null;
   onAccept: () => void;
   onCancel: () => void;
 }) => {

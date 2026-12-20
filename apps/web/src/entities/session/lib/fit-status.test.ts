@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
-import type { FitResult } from "@shared/api";
+import type { Schema } from "@shared/api";
 
 import type { FitState } from "../model/store";
 import {
@@ -12,7 +12,7 @@ import {
   missingDataText,
 } from "./fit-status";
 
-const done = (result: Partial<FitResult>): FitState => ({
+const done = (result: Partial<Schema<"FitResponse">>): FitState => ({
   status: "done",
   result: {
     parameters: {},
@@ -22,7 +22,7 @@ const done = (result: Partial<FitResult>): FitState => ({
     known_issues: [],
     status: "converged",
     ...result,
-  } as FitResult,
+  } as Schema<"FitResponse">,
 });
 
 const running = (iteration: number | null): FitState => ({

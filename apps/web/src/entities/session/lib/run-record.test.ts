@@ -3,20 +3,18 @@ import { expect, test } from "vitest";
 
 import { MODELS } from "@e2e/support/models";
 import type { SessionData } from "@entities/measurement/@x/session";
-import type {
-  FitModeDescription,
-  FitResult,
-  ModelDescription,
-} from "@shared/api";
+import type { Schema } from "@shared/api";
 
 import { createSessionStore, type SessionState } from "../model/store";
 import { exportHeader } from "./export-files";
 import { runLines, unitSummary } from "./run-record";
 
-const modes = (MODELS.models as ModelDescription[]).flatMap(
+const modes = (MODELS.models as Schema<"ModelResponse">[]).flatMap(
   ({ fit_modes: fitModes }) => fitModes,
 );
-const MODE = modes.find(({ id }) => id === "dpb_s_rho") as FitModeDescription;
+const MODE = modes.find(
+  ({ id }) => id === "dpb_s_rho",
+) as Schema<"FitModeResponse">;
 
 const MEASUREMENT = {
   temperature_k: [100, 200],
@@ -50,7 +48,7 @@ const RESISTIVITY: SessionData = {
   ],
 };
 
-const RESULT: FitResult = {
+const RESULT: Schema<"FitResponse"> = {
   parameters: { m_eff: 0.5, band_gap: 900, fermi_energy: -50, A: 4e4, B: 1 },
   status: "converged",
   iterations: 3,
@@ -193,12 +191,13 @@ test("run records describe virgin Fermi starts consistently with the live reques
   );
 });
 
-const EXPLICIT_MODE: FitModeDescription = {
+const EXPLICIT_MODE: Schema<"FitModeResponse"> = {
   ...MODE,
   parameters: [
     ...MODE.parameters,
     {
-      ...(MODE.parameters[0] as FitModeDescription["parameters"][number]),
+      ...(MODE
+        .parameters[0] as Schema<"FitModeResponse">["parameters"][number]),
       name: "m1",
       role: "fitted",
     },

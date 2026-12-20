@@ -2,7 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { MessageSquareIcon, XIcon } from "lucide-react";
 import { useId, useRef, useState } from "react";
 
-import { apiClient, ApiError } from "@shared/api";
+import { apiClient, ApiError, type Schema, unwrap } from "@shared/api";
 import { Button } from "@shared/ui/button";
 import { Input } from "@shared/ui/input";
 import {
@@ -69,8 +69,8 @@ export const FeedbackPanel = ({
   const [files, setFiles] = useState<ReportFile[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
   const mutation = useMutation({
-    mutationFn: (body: Parameters<typeof apiClient.postFeedback>[0]) =>
-      apiClient.postFeedback(body),
+    mutationFn: (body: Schema<"FeedbackRequest">) =>
+      unwrap(apiClient.POST("/api/feedback", { body })),
   });
 
   const [fileProblem, setFileProblem] = useState<string | null>(null);

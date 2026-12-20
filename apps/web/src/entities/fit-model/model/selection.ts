@@ -1,16 +1,16 @@
-import type { FitModeDescription, ModelDescription } from "@shared/api";
+import type { Schema } from "@shared/api";
 
 import { FIT_MODEL_STRINGS } from "../config/strings";
 import type { ModelSettings } from "./selection-state";
 
-export const defaultHeld = (mode: FitModeDescription): string[] =>
+export const defaultHeld = (mode: Schema<"FitModeResponse">): string[] =>
   mode.parameters
     .filter((parameter) => parameter.held_by_default === true)
     .map(({ name }) => name);
 
 export const heldOf = (
   held: Readonly<Record<string, readonly string[]>>,
-  mode: FitModeDescription,
+  mode: Schema<"FitModeResponse">,
 ): readonly string[] => held[mode.id] ?? defaultHeld(mode);
 
 /** A model's short name; Kane + parabolic names its bands in order, so the Kane one shows. */
@@ -45,27 +45,27 @@ const FIRST_MODEL = "dpb";
 const FIRST_FIT_MODE = "dpb_s_rho";
 
 export const firstModel = (
-  models: readonly ModelDescription[],
-): ModelDescription | undefined =>
+  models: readonly Schema<"ModelResponse">[],
+): Schema<"ModelResponse"> | undefined =>
   models.find((model) => model.id === FIRST_MODEL) ?? models[0];
 
 export const fitModeOf = (
-  model: ModelDescription | undefined,
+  model: Schema<"ModelResponse"> | undefined,
   id: string | null,
-): FitModeDescription | undefined =>
+): Schema<"FitModeResponse"> | undefined =>
   model?.fit_modes.find((mode) => mode.id === id);
 
 const usableMode = (
-  model: ModelDescription,
+  model: Schema<"ModelResponse">,
   id: string | null | undefined,
-): FitModeDescription | undefined => {
+): Schema<"FitModeResponse"> | undefined => {
   const named = model.fit_modes.find((mode) => mode.id === id);
 
   return named !== undefined && !named.disabled ? named : undefined;
 };
 
 export const settingsFor = (
-  model: ModelDescription,
+  model: Schema<"ModelResponse">,
   wanted?: Partial<ModelSettings>,
 ): ModelSettings => {
   const mode =
@@ -99,7 +99,7 @@ export const settingsFor = (
   };
 };
 
-export const offersExplicitDpb = (model: ModelDescription): boolean =>
+export const offersExplicitDpb = (model: Schema<"ModelResponse">): boolean =>
   model.id === "dpb" &&
   model.fit_modes.some((mode) =>
     mode.parameters.some((parameter) => parameter.name === "mass_ratio"),

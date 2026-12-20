@@ -14,13 +14,7 @@ import {
   visibleParameters,
 } from "@entities/fit-model/@x/session";
 import { hasOpenUnitDoubt } from "@entities/measurement/@x/session";
-import type {
-  FitBounds,
-  FitModeDescription,
-  FitRequest,
-  ModelDescription,
-  Quantity,
-} from "@shared/api";
+import type { Quantity, Schema } from "@shared/api";
 
 import { fitData, type FitState, type SessionState } from "../model/store";
 import { fitAssumptions } from "./fit-assumptions";
@@ -73,8 +67,8 @@ export const countsIterations = (
 
 export const fitRequest = (
   state: FitInputs,
-  models: readonly ModelDescription[] | undefined,
-): { request: FitRequest } | { blocked: InputBlocker } => {
+  models: readonly Schema<"ModelResponse">[] | undefined,
+): { request: Schema<"FitApiRequest"> } | { blocked: InputBlocker } => {
   const { selection } = state;
   const model = models?.find(({ id }) => id === selection.model);
   const mode = fitModeOf(model, selection.fitMode);
@@ -113,7 +107,7 @@ export const fitRequest = (
     return { blocked: { reason: "interpolating" } };
   }
 
-  const measurements: FitRequest["measurements"] = {};
+  const measurements: Schema<"FitApiRequest">["measurements"] = {};
   // Interpolated points are not independent measurements: both fit methods count each quantity
   // as its measured points in the range.
   const measuredPoints: Partial<Record<Quantity, number>> = {};
@@ -242,8 +236,8 @@ export const bandsFromSeebeck = (
  * bounds is the API's to report, except with explicit bands.
  */
 export const startsOutsideBounds = (
-  request: FitRequest,
-  custom: Readonly<Record<string, FitBounds>> = {},
+  request: Schema<"FitApiRequest">,
+  custom: Readonly<Record<string, Schema<"BoundsInput">>> = {},
 ): string[] => {
   const explicit = request.band_configuration != null;
 
@@ -261,7 +255,7 @@ export const startsOutsideBounds = (
 };
 
 /** Without start values, which the fit itself moves; any other change makes it another fit. */
-export const fitInputsKey = (request: FitRequest): string =>
+export const fitInputsKey = (request: Schema<"FitApiRequest">): string =>
   JSON.stringify({ ...request, start: undefined });
 
 /**
@@ -269,9 +263,9 @@ export const fitInputsKey = (request: FitRequest): string =>
  * that an older session file compares with a request of now.
  */
 export const withAssumptionsSpelledOut = (
-  request: FitRequest,
-  mode: FitModeDescription,
-): FitRequest => {
+  request: Schema<"FitApiRequest">,
+  mode: Schema<"FitModeResponse">,
+): Schema<"FitApiRequest"> => {
   const bounds = { ...request.bounds };
   const held = request.held ?? [];
   for (const parameter of visibleParameters(mode, request.scattering ?? null)) {
@@ -286,7 +280,7 @@ export const withAssumptionsSpelledOut = (
       bounds[parameter.name] = { lower: defaults.lower, upper: defaults.upper };
     }
   }
-  const spelled: FitRequest = { ...request, bounds };
+  const spelled: Schema<"FitApiRequest"> = { ...request, bounds };
 
   if (mode.degeneracy == null) {
     delete spelled.band_1_degeneracy;

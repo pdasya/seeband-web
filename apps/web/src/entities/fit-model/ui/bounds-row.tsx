@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 
-import type { FitBounds, ParameterDescription } from "@shared/api";
+import type { Schema } from "@shared/api";
 import { formatNumber, parseNumber } from "@shared/lib/numbers";
 import { plainSubscripts, Subscripted } from "@shared/lib/subscripts";
 import { Input } from "@shared/ui/input";
@@ -22,11 +22,11 @@ export const BoundsRow = ({
   onChange,
   onValidity,
 }: {
-  parameter: ParameterDescription;
+  parameter: Schema<"ParameterResponse">;
   /** In core units. */
-  bounds: FitBounds;
+  bounds: Schema<"BoundsInput">;
   disabled: boolean;
-  onChange: (bounds: FitBounds) => void;
+  onChange: (bounds: Schema<"BoundsInput">) => void;
   onValidity: (invalid: boolean) => void;
 }) => {
   const errorId = useId();

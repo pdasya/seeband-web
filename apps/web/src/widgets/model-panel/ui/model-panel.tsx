@@ -42,11 +42,7 @@ import {
 } from "@entities/fit-model";
 import { useModels, useSessionStore } from "@entities/session";
 import { typedIn } from "@features/fit";
-import type {
-  FitModeDescription,
-  ModelDescription,
-  Quantity,
-} from "@shared/api";
+import type { Quantity, Schema } from "@shared/api";
 import { SHARED_STRINGS } from "@shared/config";
 import { formatNumber } from "@shared/lib/numbers";
 import { plainSubscripts, Subscripted } from "@shared/lib/subscripts";
@@ -84,13 +80,13 @@ const { data: dataText } = SHARED_STRINGS;
 const quantitySymbol = (quantity: Quantity): string =>
   dataText.quantities[quantity].symbol;
 
-const modeLabel = (mode: FitModeDescription): string =>
+const modeLabel = (mode: Schema<"FitModeResponse">): string =>
   mode.quantities.map(quantitySymbol).join(" + ");
 
-const compactModeLabel = (mode: FitModeDescription): string =>
+const compactModeLabel = (mode: Schema<"FitModeResponse">): string =>
   mode.quantities.map(quantitySymbol).join("+");
 
-const disabledReason = (mode: FitModeDescription): string => {
+const disabledReason = (mode: Schema<"FitModeResponse">): string => {
   const issue = mode.known_issues.find(({ id }) =>
     mode.disabled_by.includes(id),
   );
@@ -460,7 +456,7 @@ const BandCards = ({
   models,
   switchTo,
 }: {
-  models: readonly ModelDescription[];
+  models: readonly Schema<"ModelResponse">[];
   switchTo: (id: string, then?: Partial<Selection>) => void;
 }) => {
   const selection = useSessionStore((state) => state.selection);
@@ -942,7 +938,11 @@ const BandCards = ({
   );
 };
 
-const ModelControls = ({ models }: { models: readonly ModelDescription[] }) => {
+const ModelControls = ({
+  models,
+}: {
+  models: readonly Schema<"ModelResponse">[];
+}) => {
   const selection = useSessionStore((state) => state.selection);
   const saved = useSessionStore((state) => state.savedModelSettings);
   const setSelection = useSessionStore((state) => state.setSelection);

@@ -1,4 +1,4 @@
-import type { ParameterDescription } from "@shared/api";
+import type { Schema } from "@shared/api";
 
 import { FIT_MODEL_STRINGS } from "../config/strings";
 import { bulkLaw, hasGrainBoundaries } from "../model/grain-boundary";
@@ -13,7 +13,7 @@ const CONDUCTIVITY_SCALES = new Set(["A", "F"]);
  * change.
  */
 export const parameterHint = (
-  parameter: ParameterDescription,
+  parameter: Schema<"ParameterResponse">,
   model: string | undefined,
   law: string | null,
   offered: readonly string[],
@@ -37,7 +37,7 @@ export const parameterHint = (
 const meaningHint = ({
   meaning,
   display_unit: unit,
-}: ParameterDescription): string => {
+}: Schema<"ParameterResponse">): string => {
   const known: Record<string, string> = text.units;
   const shown = known[unit] ?? unit;
 

@@ -1,11 +1,12 @@
 // @vitest-environment node
+import type { Schema } from "@seeband/api-client";
 import { describe, expect, test } from "vitest";
 
-import { ApiClient, type FitRequest } from "./client";
+import { type ApiClient, createApiClient } from "./client";
 import { ApiError } from "./errors";
 import { type FitEvent, readEventData, streamFit } from "./fit-stream";
 
-const REQUEST = { model: "dpb" } as FitRequest;
+const REQUEST = { model: "dpb" } as Schema<"FitApiRequest">;
 
 const streamOf = (
   chunks: (string | Uint8Array)[],
@@ -36,7 +37,7 @@ const collect = async <T>(items: AsyncIterable<T>): Promise<T[]> => {
 const clientAnswering = (
   response: Response | (() => Promise<Response>),
 ): ApiClient =>
-  new ApiClient({
+  createApiClient({
     fetch: () =>
       response instanceof Response ? Promise.resolve(response) : response(),
   });

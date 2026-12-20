@@ -10,9 +10,10 @@ import {
 import { useModels, useSessionStore } from "@entities/session";
 import {
   apiClient,
-  type ParseRequest,
   QUANTITIES,
   type Quantity,
+  type Schema,
+  unwrap,
 } from "@shared/api";
 
 // A field being typed in, or a slider, should not send a request for each step, as the API has a
@@ -35,7 +36,7 @@ export const useFitRange = (): FitRange | null => {
 };
 
 interface InterpolationRequest {
-  body: ParseRequest;
+  body: Schema<"ParseRequest">;
   quantities: readonly Quantity[];
 }
 
@@ -118,7 +119,9 @@ export const useInterpolation = () => {
     start();
     const timer = setTimeout(() => {
       void Promise.allSettled(
-        requests.map(({ body }) => apiClient.postParse(body, signal)),
+        requests.map(({ body }) =>
+          unwrap(apiClient.POST("/api/parse", { body, signal })),
+        ),
       ).then((answers) => {
         if (signal.aborted) {
           return;

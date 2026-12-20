@@ -23,7 +23,12 @@ import {
   writtenRow,
 } from "@entities/measurement";
 import { useSessionStore } from "@entities/session";
-import { apiClient, type LoadedQuantity, type Quantity } from "@shared/api";
+import {
+  apiClient,
+  type LoadedQuantity,
+  type Quantity,
+  unwrap,
+} from "@shared/api";
 import { SHARED_STRINGS } from "@shared/config";
 import { readFileText } from "@shared/lib/read-file";
 
@@ -126,7 +131,9 @@ export const useFileUpload = (
         if (signal.aborted) {
           return;
         }
-        const parsed = await apiClient.postParse({ text, expected }, signal);
+        const parsed = await unwrap(
+          apiClient.POST("/api/parse", { body: { text, expected }, signal }),
+        );
 
         if (signal.aborted) {
           return;
@@ -238,9 +245,11 @@ export const useFileUpload = (
       setState({ ...choice, applying: true, problems: [] });
       const mapping = mappingOf(choice.roles, choice.units);
       try {
-        const parsed = await apiClient.postParse(
-          { text: choice.text, mapping },
-          signal,
+        const parsed = await unwrap(
+          apiClient.POST("/api/parse", {
+            body: { text: choice.text, mapping },
+            signal,
+          }),
         );
 
         if (signal.aborted) {
@@ -374,9 +383,11 @@ export const useFileUpload = (
         );
       };
       try {
-        const parsed = await apiClient.postParse(
-          { text: entry.text, mapping },
-          signal,
+        const parsed = await unwrap(
+          apiClient.POST("/api/parse", {
+            body: { text: entry.text, mapping },
+            signal,
+          }),
         );
 
         if (signal.aborted) {

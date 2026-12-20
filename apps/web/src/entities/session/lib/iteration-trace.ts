@@ -1,5 +1,5 @@
 import { coreToDisplay, parameterSymbol } from "@entities/fit-model/@x/session";
-import type { FitModeDescription } from "@shared/api";
+import type { Schema } from "@shared/api";
 import { formatNumber } from "@shared/lib/numbers";
 
 import type { FitState, IterationPoint } from "../model/store";
@@ -103,7 +103,7 @@ const beginning = (
 
 export const logRows = (
   trace: readonly IterationPoint[],
-  mode: FitModeDescription | undefined,
+  mode: Schema<"FitModeResponse"> | undefined,
 ): LogRow[] => {
   const rows = trace.map((point, i): LogRow => {
     const before = i === 0 ? undefined : trace[i - 1];

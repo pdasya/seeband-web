@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { expect, test } from "vitest";
 
-import type { CalcResponse } from "@shared/api";
+import type { Schema } from "@shared/api";
 
 import { withSentRmse } from "./use-live-curves";
 
@@ -22,7 +22,7 @@ const answer = {
       code: "y",
     },
   ],
-} as unknown as CalcResponse;
+} as unknown as Schema<"CalcResponse">;
 
 test("an answer keeps only the RMSE of the measurements the current request sends", () => {
   const kept = withSentRmse(answer, new Set(["seebeck"]));

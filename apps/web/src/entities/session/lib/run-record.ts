@@ -7,7 +7,7 @@ import {
   visibleParameters,
 } from "@entities/fit-model/@x/session";
 import { type Role, unitDoubtMessage } from "@entities/measurement/@x/session";
-import type { CalcResponse, FitModeDescription } from "@shared/api";
+import type { Schema } from "@shared/api";
 import { SHARED_STRINGS } from "@shared/config";
 
 import { SESSION_STRINGS } from "../config/strings";
@@ -69,7 +69,10 @@ const valueText = (
   return unit === "" ? shown : `${shown} ${unit}`;
 };
 
-const inputLines = (state: RunState, mode: FitModeDescription): string[] =>
+const inputLines = (
+  state: RunState,
+  mode: Schema<"FitModeResponse">,
+): string[] =>
   mode.quantities.flatMap((quantity) => {
     const entry = state.data[quantity];
 
@@ -119,7 +122,7 @@ const inputLines = (state: RunState, mode: FitModeDescription): string[] =>
 
 export const interpolationLines = (
   state: RunState,
-  mode: FitModeDescription,
+  mode: Schema<"FitModeResponse">,
 ): string[] => {
   const { interpolation } = state;
   const failed = interpolation.failed
@@ -134,7 +137,10 @@ export const interpolationLines = (
   ];
 };
 
-const valueLines = (state: RunState, mode: FitModeDescription): string[] => {
+const valueLines = (
+  state: RunState,
+  mode: Schema<"FitModeResponse">,
+): string[] => {
   const values = parameterValues(
     mode,
     state.parameters[mode.id],
@@ -151,7 +157,10 @@ const valueLines = (state: RunState, mode: FitModeDescription): string[] => {
   return [text.values(listed)];
 };
 
-const startLines = (state: RunState, mode: FitModeDescription): string[] => {
+const startLines = (
+  state: RunState,
+  mode: Schema<"FitModeResponse">,
+): string[] => {
   const start = state.fitStartValues;
 
   if (state.fit.status === "idle" || start === null) {
@@ -203,7 +212,10 @@ export const recordedHolds = (
   return heldForFit(state.selection, state.held[modeId] ?? defaults);
 };
 
-const boundLines = (state: RunState, mode: FitModeDescription): string[] => {
+const boundLines = (
+  state: RunState,
+  mode: Schema<"FitModeResponse">,
+): string[] => {
   const result = state.fit.status === "done" ? state.fit.result : null;
   const historical =
     result === null
@@ -260,7 +272,7 @@ const boundLines = (state: RunState, mode: FitModeDescription): string[] => {
 };
 
 export const rmseLines = (
-  rmse: CalcResponse["rmse"] | "failed" | null,
+  rmse: Schema<"CalcResponse">["rmse"] | "failed" | null,
   fitted: boolean,
 ): string[] => {
   if (rmse === null) {
@@ -285,8 +297,8 @@ export const rmseLines = (
 /** `rmse`: of the fitted curve if `fitted`, else of the values in use; "failed" or null if none. */
 export const runLines = (
   state: RunState,
-  mode: FitModeDescription,
-  rmse: CalcResponse["rmse"] | "failed" | null,
+  mode: Schema<"FitModeResponse">,
+  rmse: Schema<"CalcResponse">["rmse"] | "failed" | null,
   fitted: boolean,
 ): string[] => [
   ...inputLines(state, mode),
@@ -300,7 +312,7 @@ export const runLines = (
 /** A fit from µV/K read as V/K must not look clean. */
 export const unitSummary = (
   data: SessionState["data"],
-  mode: FitModeDescription,
+  mode: Schema<"FitModeResponse">,
 ): string[] =>
   mode.quantities.flatMap((quantity) => {
     const entry = data[quantity];

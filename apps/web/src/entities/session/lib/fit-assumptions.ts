@@ -1,16 +1,12 @@
 import { visibleParameters } from "@entities/fit-model/@x/session";
-import type {
-  FitBounds,
-  FitModeDescription,
-  ParameterDescription,
-} from "@shared/api";
+import type { Schema } from "@shared/api";
 
 import type { SessionState } from "../model/store";
 
 interface AssumedBound {
-  parameter: ParameterDescription;
+  parameter: Schema<"ParameterResponse">;
   /** In core units: the user's own, else the description's. */
-  bounds: FitBounds;
+  bounds: Schema<"BoundsInput">;
   custom: boolean;
 }
 
@@ -25,7 +21,7 @@ export interface FitAssumptions {
 
 export const fitAssumptions = (
   state: Pick<SessionState, "selection" | "customBounds">,
-  mode: FitModeDescription,
+  mode: Schema<"FitModeResponse">,
 ): FitAssumptions => {
   const { selection } = state;
   const custom = state.customBounds[mode.id] ?? {};
@@ -66,7 +62,7 @@ export const fitAssumptions = (
  * the accepted bounds.
  */
 export const assumptionsKey = (
-  mode: FitModeDescription,
+  mode: Schema<"FitModeResponse">,
   scattering: string | null,
   assumptions: FitAssumptions,
 ): string =>

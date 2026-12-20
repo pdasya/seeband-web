@@ -1,12 +1,14 @@
 # packages/api-client
 
-TypeScript types generated from the API's OpenAPI contract. Do not edit `openapi.json` or `src/schema.d.ts` by hand.
+TypeScript types generated from the API's OpenAPI contract. Do not edit `openapi.json` or `src/schema.d.ts` by hand. `src/helpers.ts` is written by hand, and `src/index.ts` exports both.
 
 ```ts
-import type { components } from "@seeband/api-client";
+import type { paths, Schema } from "@seeband/api-client";
 
-type ErrorResponse = components["schemas"]["ErrorResponse"];
+type ErrorResponse = Schema<"ErrorResponse">;
 ```
+
+`paths` types the web app's [openapi-fetch](https://openapi-ts.dev/openapi-fetch/) client.
 
 After changing the API, run this from the repository root:
 

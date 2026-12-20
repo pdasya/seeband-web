@@ -9,14 +9,7 @@ import {
   shownValue,
 } from "@entities/fit-model/@x/session";
 import { PLAUSIBLE } from "@entities/measurement/@x/session";
-import type {
-  BandDiagramResponse,
-  CalcResponse,
-  DopingSweepResponse,
-  FitModeDescription,
-  ModelsResponse,
-  Quantity,
-} from "@shared/api";
+import type { Quantity, Schema } from "@shared/api";
 import type {
   ChartCurve,
   ChartMeasurements,
@@ -182,7 +175,7 @@ const BAND_CURVE_COLORS = ["orange", "teal", "purple"] as const;
 // µW/(cm·K²) per W/(m·K²).
 const POWER_FACTOR_FACTOR = 1e4;
 
-type CurveKind = FitModeDescription["curves"][number]["kind"];
+type CurveKind = Schema<"FitModeResponse">["curves"][number]["kind"];
 
 export const DERIVED_KINDS_ASKED = [
   "chemical_potential",
@@ -216,12 +209,12 @@ const DERIVED_KINDS: Partial<Record<ChartTab, DerivedKind>> = {
   weighted_mobility: "weighted_mobility",
 };
 
-const availabilityOf = (mode: FitModeDescription, kind: CurveKind) =>
+const availabilityOf = (mode: Schema<"FitModeResponse">, kind: CurveKind) =>
   mode.curves.find((curve) => curve.kind === kind);
 
 export const derivedKind = (
   tab: ChartTab,
-  mode: FitModeDescription | undefined,
+  mode: Schema<"FitModeResponse"> | undefined,
 ): DerivedKind | null => {
   const kind = DERIVED_KINDS[tab];
 
@@ -234,7 +227,7 @@ export const derivedKind = (
 
 export const drawsMeasuredCurves = (
   tab: ChartTab,
-  mode: FitModeDescription | undefined,
+  mode: Schema<"FitModeResponse"> | undefined,
   data: SessionState["data"],
 ): boolean => {
   if (tab === "bands") {
@@ -256,7 +249,7 @@ export const isQuantityTab = (tab: ChartTab): tab is Quantity =>
   tab in QUANTITY_TABS;
 
 /** From `band_2_edge` in the description, so no model's parameter name is written here. */
-const band2EdgeParameter = (mode: FitModeDescription | undefined) => {
+const band2EdgeParameter = (mode: Schema<"FitModeResponse"> | undefined) => {
   const name = mode?.band_2_edge;
 
   return name == null
@@ -265,7 +258,7 @@ const band2EdgeParameter = (mode: FitModeDescription | undefined) => {
 };
 
 const band2EdgeK = (
-  mode: FitModeDescription | undefined,
+  mode: Schema<"FitModeResponse"> | undefined,
   parameters: SessionState["parameters"],
 ): number | undefined => {
   const edge = band2EdgeParameter(mode);
@@ -276,7 +269,7 @@ const band2EdgeK = (
 };
 
 export const band2EdgeShown = (
-  mode: FitModeDescription | undefined,
+  mode: Schema<"FitModeResponse"> | undefined,
   parameters: SessionState["parameters"],
 ): number | undefined => {
   const edge = band2EdgeParameter(mode);
@@ -290,7 +283,7 @@ export const band2EdgeShown = (
 /** Relative to band 1, in K, for that tab only: band 1 at 0, bands 2 and 3 at their offsets. */
 export const compositionEdgesForTab = (
   tab: ChartTab,
-  mode: FitModeDescription | undefined,
+  mode: Schema<"FitModeResponse"> | undefined,
   parameters: SessionState["parameters"],
 ): number[] | undefined => {
   if (tab !== "chemical_potential" || mode === undefined) return undefined;
@@ -306,7 +299,7 @@ export const compositionEdgesForTab = (
 /** E_g for the line on μ, and for that tab only, so that other tabs do not follow its value. */
 export const bandGapForTab = (
   tab: ChartTab,
-  mode: FitModeDescription | undefined,
+  mode: Schema<"FitModeResponse"> | undefined,
   parameters: SessionState["parameters"],
 ): number | undefined =>
   tab === "chemical_potential" ? band2EdgeK(mode, parameters) : undefined;
@@ -351,7 +344,7 @@ const NO_CHART = {
   note: null,
 };
 
-export type EnergyDisplay = ModelsResponse["energy_display"];
+export type EnergyDisplay = Schema<"ModelsResponse">["energy_display"];
 
 /** In K as the core has them, until the descriptions come. */
 export const ENERGY_IN_K: EnergyDisplay = { unit: "K", per_kelvin: 1 };
@@ -377,7 +370,7 @@ const energies = (
 ): (number | null)[] => scaled(values, energy.per_kelvin);
 
 const curveOf = (
-  result: CalcResponse | null,
+  result: Schema<"CalcResponse"> | null,
   name: string,
   factor: number,
   label: string,
@@ -400,9 +393,9 @@ const curveOf = (
 
 const quantityView = (
   quantity: Quantity,
-  mode: FitModeDescription | undefined,
+  mode: Schema<"FitModeResponse"> | undefined,
   state: ViewState,
-  measured: CalcResponse | null,
+  measured: Schema<"CalcResponse"> | null,
 ): ChartTabView => {
   const { curve, factor, axis } = QUANTITY_TABS[quantity];
   const words = text.quantityTabs[quantity];
@@ -475,7 +468,7 @@ const quantityView = (
 };
 
 const unavailable = (
-  mode: FitModeDescription | undefined,
+  mode: Schema<"FitModeResponse"> | undefined,
   kind: CurveKind,
 ): EmptyState => {
   const reason = mode === undefined ? null : availabilityOf(mode, kind)?.reason;
@@ -485,9 +478,9 @@ const unavailable = (
 };
 
 const chemicalPotentialView = (
-  mode: FitModeDescription | undefined,
+  mode: Schema<"FitModeResponse"> | undefined,
   state: ViewState,
-  derived: CalcResponse | null,
+  derived: Schema<"CalcResponse"> | null,
 ): ChartTabView => {
   const base = {
     yAxisTitle: text.axes.chemicalPotential(state.energy.unit),
@@ -541,10 +534,10 @@ const chemicalPotentialView = (
 
 // σ's points are 1/ρ of the ρ data, which the server calculates with the measured curves.
 const conductivityView = (
-  mode: FitModeDescription | undefined,
+  mode: Schema<"FitModeResponse"> | undefined,
   state: ViewState,
-  measured: CalcResponse | null,
-  derived: CalcResponse | null,
+  measured: Schema<"CalcResponse"> | null,
+  derived: Schema<"CalcResponse"> | null,
 ): ChartTabView => {
   const base = {
     yAxisTitle: text.axes.conductivity,
@@ -618,14 +611,14 @@ const pointsSource = (
 
 const derivedView = (
   tab: ChartTab,
-  mode: FitModeDescription | undefined,
-  derived: CalcResponse | null,
+  mode: Schema<"FitModeResponse"> | undefined,
+  derived: Schema<"CalcResponse"> | null,
   shown: {
-    curves: (result: CalcResponse | null) => ChartCurve[];
+    curves: (result: Schema<"CalcResponse"> | null) => ChartCurve[];
     yAxisTitle: string;
     description: string;
     note: string | null;
-    referenceLines?: (result: CalcResponse | null) => ReferenceLine[];
+    referenceLines?: (result: Schema<"CalcResponse"> | null) => ReferenceLine[];
     yAxisLog?: boolean;
     yLimit?: YLimit;
   },
@@ -658,7 +651,7 @@ const derivedView = (
 
 /** A limit from the server, such as L: a line when constant, else a curve (a Kane band's L(T)). */
 const referenceOf = (
-  result: CalcResponse | null,
+  result: Schema<"CalcResponse"> | null,
   name: string,
   factor: number,
   label: string,
@@ -700,8 +693,8 @@ const referenceOf = (
 };
 
 const thermalConductivityView = (
-  mode: FitModeDescription | undefined,
-  derived: CalcResponse | null,
+  mode: Schema<"FitModeResponse"> | undefined,
+  derived: Schema<"CalcResponse"> | null,
 ): ChartTabView =>
   derivedView("thermal_conductivity", mode, derived, {
     curves: (result) => [
@@ -723,8 +716,8 @@ const thermalConductivityView = (
   });
 
 const bipolarThermalConductivityView = (
-  mode: FitModeDescription | undefined,
-  derived: CalcResponse | null,
+  mode: Schema<"FitModeResponse"> | undefined,
+  derived: Schema<"CalcResponse"> | null,
 ): ChartTabView => {
   const view = derivedView("bipolar_thermal_conductivity", mode, derived, {
     curves: (result) => {
@@ -793,8 +786,8 @@ const bandName = (
 };
 
 const lorenzView = (
-  mode: FitModeDescription | undefined,
-  derived: CalcResponse | null,
+  mode: Schema<"FitModeResponse"> | undefined,
+  derived: Schema<"CalcResponse"> | null,
   bandsOf?: readonly CompositionBand[],
 ): ChartTabView => {
   const bands = derived?.curves[LORENZ_BAND_1] !== undefined;
@@ -852,7 +845,7 @@ const lorenzView = (
 
 /** Magnitude for a log axis: the core gives electron densities positive, holes negative. */
 const carrierMagnitude = (
-  result: CalcResponse | null,
+  result: Schema<"CalcResponse"> | null,
   name: string,
   band: string,
   color: CurveColor,
@@ -885,8 +878,8 @@ const carrierMagnitude = (
 
 // Without R_H data, the core sizes n with m₁ = 1, and the description marks the curve relative.
 const carrierConcentrationView = (
-  mode: FitModeDescription | undefined,
-  derived: CalcResponse | null,
+  mode: Schema<"FitModeResponse"> | undefined,
+  derived: Schema<"CalcResponse"> | null,
   bandsOf?: readonly CompositionBand[],
 ): ChartTabView => {
   const relative =
@@ -917,9 +910,9 @@ const carrierConcentrationView = (
 };
 
 const bandsView = (
-  mode: FitModeDescription | undefined,
-  measured: CalcResponse | null,
-  derived: CalcResponse | null,
+  mode: Schema<"FitModeResponse"> | undefined,
+  measured: Schema<"CalcResponse"> | null,
+  derived: Schema<"CalcResponse"> | null,
   bandsOf?: readonly CompositionBand[],
 ): ChartTabView => {
   const base = {
@@ -1020,8 +1013,8 @@ const curveColorOf = (name: string): Pick<ChartCurve, "color"> => {
 
 /** What a tab shows, from the answers and session. It calculates nothing but units. */
 const bandDiagramView = (
-  mode: FitModeDescription | undefined,
-  diagram: BandDiagramResponse | null,
+  mode: Schema<"FitModeResponse"> | undefined,
+  diagram: Schema<"BandDiagramResponse"> | null,
   energy: EnergyDisplay,
   configuration?: SessionState["selection"]["bandConfiguration"],
   parameterization?: ViewState["parameterization"],
@@ -1095,7 +1088,7 @@ const bandDiagramView = (
 };
 
 const pairedPoints = (
-  measured: CalcResponse | null,
+  measured: Schema<"CalcResponse"> | null,
   name: string,
   factor: number,
   label: string,
@@ -1116,7 +1109,7 @@ const pairedPoints = (
 
 /** The note of paired points whose S or R_H the core interpolated onto the ρ temperatures. */
 const pairedNote = (
-  measured: CalcResponse | null,
+  measured: Schema<"CalcResponse"> | null,
   name: string,
   quantity: "seebeck" | "hall",
   state: ViewState,
@@ -1141,7 +1134,7 @@ const pairedNote = (
 };
 
 const bandCurves = (
-  result: CalcResponse | null,
+  result: Schema<"CalcResponse"> | null,
   nameOf: (band: number) => string,
   labelOf: (band: string) => string,
   bandsOf: readonly CompositionBand[] | undefined,
@@ -1166,10 +1159,10 @@ const mobilityScatteringEmpty = (state: ViewState): EmptyState | null =>
     : null;
 
 const powerFactorView = (
-  mode: FitModeDescription | undefined,
+  mode: Schema<"FitModeResponse"> | undefined,
   state: ViewState,
-  measured: CalcResponse | null,
-  derived: CalcResponse | null,
+  measured: Schema<"CalcResponse"> | null,
+  derived: Schema<"CalcResponse"> | null,
 ): ChartTabView => {
   const view = derivedView("power_factor", mode, derived, {
     curves: (result) =>
@@ -1198,10 +1191,10 @@ const powerFactorView = (
 };
 
 const hallMobilityView = (
-  mode: FitModeDescription | undefined,
+  mode: Schema<"FitModeResponse"> | undefined,
   state: ViewState,
-  measured: CalcResponse | null,
-  derived: CalcResponse | null,
+  measured: Schema<"CalcResponse"> | null,
+  derived: Schema<"CalcResponse"> | null,
 ): ChartTabView => {
   const view = derivedView("hall_mobility", mode, derived, {
     curves: (result) => [
@@ -1258,10 +1251,10 @@ const hallMobilityView = (
 };
 
 const weightedMobilityView = (
-  mode: FitModeDescription | undefined,
+  mode: Schema<"FitModeResponse"> | undefined,
   state: ViewState,
-  measured: CalcResponse | null,
-  derived: CalcResponse | null,
+  measured: Schema<"CalcResponse"> | null,
+  derived: Schema<"CalcResponse"> | null,
 ): ChartTabView => {
   const view = derivedView("weighted_mobility", mode, derived, {
     curves: (result) =>
@@ -1365,9 +1358,9 @@ const pairs = (
 /** Pisarenko (x = n_H) or Jonker (x = σ): S against the doping at one temperature. */
 const sweepView = (
   tab: "pisarenko" | "jonker",
-  mode: FitModeDescription | undefined,
+  mode: Schema<"FitModeResponse"> | undefined,
   state: ViewState,
-  sweep: DopingSweepResponse | null,
+  sweep: Schema<"DopingSweepResponse"> | null,
 ): ChartTabView => {
   const pisarenko = tab === "pisarenko";
   // The answer's own temperature, so that a label never disagrees with the curve it names.
@@ -1487,12 +1480,12 @@ const sweepView = (
 
 const baseChartTabView = (
   tab: ChartTab,
-  mode: FitModeDescription | undefined,
+  mode: Schema<"FitModeResponse"> | undefined,
   state: ViewState,
-  measured: CalcResponse | null,
-  derived: CalcResponse | null,
-  diagram: BandDiagramResponse | null = null,
-  sweep: DopingSweepResponse | null = null,
+  measured: Schema<"CalcResponse"> | null,
+  derived: Schema<"CalcResponse"> | null,
+  diagram: Schema<"BandDiagramResponse"> | null = null,
+  sweep: Schema<"DopingSweepResponse"> | null = null,
 ): ChartTabView => {
   switch (tab) {
     case "power_factor":

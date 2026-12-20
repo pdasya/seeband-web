@@ -1,3 +1,4 @@
+import type { Schema } from "@seeband/api-client";
 import type { StateCreator } from "zustand";
 
 import type {
@@ -8,7 +9,7 @@ import type {
   SessionData,
   SingleFile,
 } from "@entities/measurement/@x/session";
-import type { ParsedTable, Quantity } from "@shared/api";
+import type { Quantity } from "@shared/api";
 
 import { filesToKeep, withoutOldResult, withoutValues } from "./helpers";
 import type { SessionTracker } from "./tracker";
@@ -41,7 +42,7 @@ export interface DataSlice {
   startSingleFile: (
     file: Pick<SingleFile, "name" | "text" | "mapping" | "table">,
   ) => number;
-  finishSingleFile: (table: ParsedTable) => void;
+  finishSingleFile: (table: Schema<"ParseResponse">) => void;
   failSingleFile: (failure: string) => void;
   clearSingleFile: () => void;
   setData: (quantity: Quantity, data: SessionData) => void;

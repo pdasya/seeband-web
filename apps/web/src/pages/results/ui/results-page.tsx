@@ -60,11 +60,7 @@ import {
 import { ClearResults } from "@features/clear-results";
 import { ExportButtons, useExport } from "@features/export";
 import { noticeText } from "@features/load-demo";
-import {
-  type DopingSweepResponse,
-  type FitModeDescription,
-  QUANTITIES,
-} from "@shared/api";
+import { QUANTITIES, type Schema } from "@shared/api";
 import { SHARED_STRINGS } from "@shared/config";
 import { formatNumber } from "@shared/lib/numbers";
 import { plainSubscripts, Subscripted } from "@shared/lib/subscripts";
@@ -177,7 +173,7 @@ const FitLog = ({ steps }: { steps: readonly LogStep[] }) => (
   </ol>
 );
 
-const measuredOnly = (mode: FitModeDescription, id: string): boolean => {
+const measuredOnly = (mode: Schema<"FitModeResponse">, id: string): boolean => {
   const issue = mode.known_issues.find((known) => known.id === id);
 
   return issue?.condition === "fit_result" && issue.columns.length > 0;
@@ -212,10 +208,10 @@ const MoreGraph = ({
   onExportDrawn,
 }: {
   tab: ChartTab;
-  mode: FitModeDescription;
+  mode: Schema<"FitModeResponse">;
   measured: LiveCalc;
   derived: LiveCalc;
-  sweep: LiveCalc<DopingSweepResponse>;
+  sweep: LiveCalc<Schema<"DopingSweepResponse">>;
   onExport: Exporter["graph"];
   onExportDrawn: Exporter["drawn"];
 }) => {

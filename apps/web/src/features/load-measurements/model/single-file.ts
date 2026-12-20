@@ -11,11 +11,10 @@ import {
 import { useSessionStore } from "@entities/session";
 import {
   apiClient,
-  type ColumnRole,
-  type ParsedTable,
-  type ParseRequest,
   QUANTITIES,
   type Quantity,
+  type Schema,
+  unwrap,
 } from "@shared/api";
 import { readFileText } from "@shared/lib/read-file";
 
@@ -68,7 +67,7 @@ const stillConfirmed = (
 const applyTable = (
   name: string,
   text: string,
-  table: ParsedTable,
+  table: Schema<"ParseResponse">,
   before: Partial<Record<Quantity, SessionData>> = {},
 ) => {
   for (const quantity of QUANTITIES) {
@@ -103,8 +102,8 @@ const applyTable = (
 const read = async (
   name: string,
   text: string,
-  mapping: ColumnRole[] | null,
-  table: ParsedTable | null,
+  mapping: Schema<"ColumnRole">[] | null,
+  table: Schema<"ParseResponse"> | null,
 ) => {
   const request = store().startSingleFile({
     name,
@@ -116,9 +115,10 @@ const read = async (
   const before = mapping === null ? {} : { ...store().data };
   clearData();
   const signal = stopCurrentRequest();
-  const body: ParseRequest = mapping === null ? { text } : { text, mapping };
+  const body: Schema<"ParseRequest"> =
+    mapping === null ? { text } : { text, mapping };
   try {
-    const parsed = await apiClient.postParse(body, signal);
+    const parsed = await unwrap(apiClient.POST("/api/parse", { body, signal }));
 
     if (store().singleFile?.request === request) {
       store().finishSingleFile(parsed);
@@ -166,7 +166,7 @@ export const failSingleFile = (message: string) => {
 /** A new role starts in the header's unit, or SI, as a unit belongs to its quantity. */
 export const assignColumn = async (
   column: number,
-  role: ColumnRole["role"] | null,
+  role: Schema<"ColumnRole">["role"] | null,
 ) => {
   const current = store().singleFile;
 

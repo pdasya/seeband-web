@@ -9,7 +9,7 @@ import {
   parameterValues,
 } from "@entities/fit-model";
 import { isFitActive, useSessionStore } from "@entities/session";
-import type { FitModeDescription } from "@shared/api";
+import type { Schema } from "@shared/api";
 import { Subscripted } from "@shared/lib/subscripts";
 import { Button } from "@shared/ui/button";
 import {
@@ -29,7 +29,7 @@ export const BoundsEditor = ({
   mode,
   scattering,
 }: {
-  mode: FitModeDescription;
+  mode: Schema<"FitModeResponse">;
   scattering: string | null;
 }) => {
   const [open, setOpen] = useState(false);

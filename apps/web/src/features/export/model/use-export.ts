@@ -47,10 +47,9 @@ import {
 import {
   apiClient,
   ApiError,
-  type CalcRequest,
-  type CalcResponse,
-  type DopingSweepResponse,
   QUANTITIES,
+  type Schema,
+  unwrap,
 } from "@shared/api";
 import { retriesByItself } from "@shared/lib/latest-only";
 import { APP_VERSION, withCommit } from "@shared/lib/version";
@@ -68,8 +67,10 @@ const DRAWN_TABS: readonly ChartTab[] = [
 const RELEASE_AFTER_MS = 60_000;
 
 /** Temporary admission failures can outlive a live curve; an export must still finish or fail. */
-const exportCalc = (request: CalcRequest): Promise<CalcResponse> =>
-  retried(() => apiClient.postCalc(request));
+const exportCalc = (
+  request: Schema<"CalcRequest">,
+): Promise<Schema<"CalcResponse">> =>
+  retried(() => unwrap(apiClient.POST("/api/calc", { body: request })));
 
 const retried = async <T>(ask: () => Promise<T>): Promise<T> => {
   for (let attempt = 0; ; attempt += 1) {
@@ -111,7 +112,7 @@ export const download = (
 
 const serverVersions = async () => {
   try {
-    return await apiClient.getHealth();
+    return await unwrap(apiClient.GET("/api/health"));
   } catch {
     return null;
   }
@@ -154,7 +155,7 @@ export const useExport = () => {
       measured?: readonly string[];
       derived?: readonly string[];
       coreVersions?: readonly (string | undefined)[];
-      curve?: CalcResponse | "failed" | null;
+      curve?: Schema<"CalcResponse"> | "failed" | null;
     } = {},
   ) => {
     const issues = resultIssues(mode, {
@@ -240,7 +241,9 @@ export const useExport = () => {
     return `${JSON.stringify(file, null, 1)}\n`;
   };
 
-  const calc = async (state: SessionState): Promise<CalcResponse | null> => {
+  const calc = async (
+    state: SessionState,
+  ): Promise<Schema<"CalcResponse"> | null> => {
     const request = calcRequest(state, models?.models);
 
     return request === null ? null : exportCalc(request);
@@ -274,12 +277,12 @@ export const useExport = () => {
     const fit = fitted ? await calc(state) : null;
     // After a failed fit the values in use are its last iteration's, which neither curve is of,
     // so they get their own.
-    const inUse: CalcResponse | "failed" | null = fitted
+    const inUse: Schema<"CalcResponse"> | "failed" | null = fitted
       ? fit
       : state.fit.status === "idle"
         ? preFit
         : await calc(state).catch(() => "failed" as const);
-    const graphs: { kind: DerivedKind; result: CalcResponse }[] = [];
+    const graphs: { kind: DerivedKind; result: Schema<"CalcResponse"> }[] = [];
     const failedKinds: DerivedKind[] = [];
     for (const kind of kinds) {
       const request = derivedRequest(state, models?.models, kind);
@@ -299,12 +302,12 @@ export const useExport = () => {
       scope === "zip"
         ? dopingSweepRequest(state, models?.models, state.sweepTemperatureK)
         : null;
-    const sweep: DopingSweepResponse | "failed" | null =
+    const sweep: Schema<"DopingSweepResponse"> | "failed" | null =
       sweepRequest === null
         ? null
-        : await retried(() => apiClient.postDopingSweep(sweepRequest)).catch(
-            () => "failed" as const,
-          );
+        : await retried(() =>
+            unwrap(apiClient.POST("/api/doping-sweep", { body: sweepRequest })),
+          ).catch(() => "failed" as const);
     const missing = kinds.filter(
       (kind) =>
         !CHART_ONLY_KINDS.includes(kind) &&
@@ -320,7 +323,9 @@ export const useExport = () => {
         sweep === "failed" ? null : sweep,
       ]
         .filter(
-          (result): result is CalcResponse | DopingSweepResponse =>
+          (
+            result,
+          ): result is Schema<"CalcResponse"> | Schema<"DopingSweepResponse"> =>
             result !== null,
         )
         .map((result) => result.core_version),

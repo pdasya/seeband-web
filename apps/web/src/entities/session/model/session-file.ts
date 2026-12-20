@@ -11,13 +11,7 @@ import type {
   SessionData,
   SingleFile,
 } from "@entities/measurement/@x/session";
-import {
-  type FitRequest,
-  type FitResult,
-  type NetRange,
-  QUANTITIES,
-  type Quantity,
-} from "@shared/api";
+import { QUANTITIES, type Quantity, type Schema } from "@shared/api";
 import { sha256Hex } from "@shared/lib/sha256";
 
 import {
@@ -66,10 +60,13 @@ export interface SessionContent {
   savedModelSettings: Record<string, ModelSettings>;
   fitStart: {
     values: Record<string, number> | null;
-    net: NetRange | null;
+    net: Schema<"NetRange"> | null;
     numerical: boolean;
   };
-  fit: { request: FitRequest | null; result: FitResult } | null;
+  fit: {
+    request: Schema<"FitApiRequest"> | null;
+    result: Schema<"FitResponse">;
+  } | null;
   runs?: readonly FitRun[];
 }
 
@@ -126,7 +123,7 @@ const savedSingleFile = (file: SingleFile | null): SavedSingleFile | null =>
 export const sessionFile = async (
   state: SessionState,
   versions: { appVersion: string; apiVersion: string | null; saved: string },
-  fitRequestOf: (state: SessionState) => FitRequest | null,
+  fitRequestOf: (state: SessionState) => Schema<"FitApiRequest"> | null,
 ): Promise<SessionFile> => {
   const file = uncheckedSessionFile(state, versions, fitRequestOf);
 
@@ -137,7 +134,7 @@ export const sessionFile = async (
 export const uncheckedSessionFile = (
   state: SessionState,
   versions: { appVersion: string; apiVersion: string | null; saved: string },
-  fitRequestOf: (state: SessionState) => FitRequest | null,
+  fitRequestOf: (state: SessionState) => Schema<"FitApiRequest"> | null,
 ): SessionFile => {
   const done = state.fit.status === "done" ? state.fit.result : null;
   const kept =

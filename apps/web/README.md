@@ -55,21 +55,24 @@ Exports and the report name the app's version with the commit it was built from:
 
 The app always calls `/api` on its own origin, so there is no base URL to set, and `SEEBAND_API_TARGET` chooses where the dev server sends it. Neither the API nor the mock send CORS headers, so a browser would hide their errors from a client on another origin.
 
-| File                | Holds                                                                   |
-| ------------------- | ----------------------------------------------------------------------- |
-| `api/client.ts`     | a typed call for each route, with types only from `@seeband/api-client` |
-| `api/fit-stream.ts` | `streamFit`, the events of `POST /api/fit`, over `fetch`                |
-| `api/errors.ts`     | `ApiError`: every failure, in the form of the server's errors           |
-| `api/queries.ts`    | the TanStack Query client and its retry rule                            |
-| `session/store.ts`  | the session in Zustand: data, selection, parameters, fit                |
+| File                         | Holds                                                                                                                                 |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `shared/api/client.ts`       | `apiClient`, an [openapi-fetch](https://openapi-ts.dev/openapi-fetch/) client typed by `paths` of `@seeband/api-client`, and `unwrap` |
+| `shared/api/schema.ts`       | `Schema<"Name">`, a schema of the contract by its name, and the quantities                                                            |
+| `shared/api/fit-stream.ts`   | `streamFit`, the events of `POST /api/fit`, over `fetch`                                                                              |
+| `shared/api/errors.ts`       | `ApiError`: every failure, in the form of the server's errors                                                                         |
+| `shared/api/query-client.ts` | the TanStack Query client and its retry rule                                                                                          |
+| `session/store.ts`           | the session in Zustand: data, selection, parameters, fit                                                                              |
 
+- **Call a route by its path,** as in `await unwrap(apiClient.POST("/api/calc", { body, signal }))`. The path, body, query and answer all have their types from the contract, so there is no hand-written type of the API. A middleware turns a failure to reach the server and every answer that is not a success into an `ApiError`, and `unwrap` gives the data, or `unexpected_response` for a success whose body is empty or not JSON. An abort stays an abort.
+- **Name a schema with `Schema<"CalcResponse">`,** from `@shared/api`, rather than an alias of it.
 - **Show `ApiError.code` through i18n.** `message` is English text for developers. The client adds `network_error`, `unexpected_response` and `stream_ended`, a stream with no last event.
 - **Retries** are one, and only for a network failure or a 503. A 429 gives `retryAfterS`, for the screen to act on. A mutation never repeats by itself.
 - **Each fit is a run.** `fitRequested` returns its id, which goes with each call after it, so that late events of an old fit cannot reach a new one.
 - **Stop a fit by aborting** the signal of `streamFit`, then call `fitStopped`, which keeps the last values received. An abort throws an `AbortError`, so do not report it as a failure.
 - **The tab keeps its session.** The session, as a session file has it, is kept in the tab's `sessionStorage` half a second after each change, and read back, with the checks of a session file, when the app opens in that tab: so a move to the site's pages and back, or a reload, loses nothing (the project owner's decision of 2026-12-13). The browser drops it when the tab closes; no other tab or site reads it, and nothing goes to the server. A link with `?demo=1` opens the demo instead. Where the tab cannot keep it, as with storage blocked or full, measurements stay in memory only, and the browser asks first before a reload while any file is loaded. The two ways of loading keep their own files, and only the open one counts. The store holds codes and numbers, and no text in any language.
 - **The store does not call the API.** A change after a result clears it, but a change during a fit leaves it running, so FS8 decides whether to stop it.
-- **`tests` run the client against the real mock,** in `api/mock.integration.test.ts`.
+- **`tests/contract.test.ts` runs the client against the real mock:** the fit stream, errors in the API's form with their hints, and a request that breaks the contract. The types cover each route and its answer.
 
 ## Data
 

@@ -7,6 +7,7 @@ import {
   compositionModelsQuery,
   joinModels,
   modelsQuery,
+  unwrap,
 } from "@shared/api";
 
 import { useSessionStore } from "../model/store";
@@ -23,7 +24,13 @@ export const useModels = () => {
   const listed = useQuery({
     ...modelsQuery,
     queryKey: ["models", parameterization],
-    queryFn: ({ signal }) => apiClient.getModels(signal, parameterization),
+    queryFn: ({ signal }) =>
+      unwrap(
+        apiClient.GET("/api/models", {
+          params: { query: { parameterization } },
+          signal,
+        }),
+      ),
   });
   const composition = useQuery(compositionModelsQuery);
   const settled = !threeBand || !composition.isPending;

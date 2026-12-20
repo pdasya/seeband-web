@@ -3,13 +3,7 @@ import { describe, expect, test } from "vitest";
 
 import { MODELS, THREE_BAND_MODELS } from "@e2e/support/models";
 import type { SessionData } from "@entities/measurement/@x/session";
-import type {
-  BandDiagramResponse,
-  CalcResponse,
-  FitModeDescription,
-  ModelDescription,
-  Quantity,
-} from "@shared/api";
+import type { Quantity, Schema } from "@shared/api";
 
 import {
   band2EdgeShown,
@@ -22,11 +16,11 @@ import {
 } from "./chart-tabs";
 
 const modes = [
-  ...(MODELS.models as ModelDescription[]),
-  ...(THREE_BAND_MODELS.models as ModelDescription[]),
+  ...(MODELS.models as Schema<"ModelResponse">[]),
+  ...(THREE_BAND_MODELS.models as Schema<"ModelResponse">[]),
 ].flatMap(({ fit_modes }) => fit_modes);
 
-const mode = (id: string): FitModeDescription => {
+const mode = (id: string): Schema<"FitModeResponse"> => {
   const found = modes.find((candidate) => candidate.id === id);
 
   if (found === undefined) {
@@ -67,7 +61,9 @@ const loaded = (...quantities: Quantity[]) => {
   return { data, interpolation: NO_INTERPOLATION, energy: KELVIN };
 };
 
-const answer = (curves: Record<string, (number | null)[]>): CalcResponse => ({
+const answer = (
+  curves: Record<string, (number | null)[]>,
+): Schema<"CalcResponse"> => ({
   temperature_k: [100],
   curves,
   known_issues: [],
@@ -138,7 +134,7 @@ test("every chart has a span it is drawn within, each its own", () => {
 test("a model curve wholly beyond its chart's span says so", () => {
   const far = answer({ seebeck_v_per_k: [1] });
   const near = answer({ seebeck_v_per_k: [1e-4] });
-  const noteOf = (measured: CalcResponse) =>
+  const noteOf = (measured: Schema<"CalcResponse">) =>
     chartTabView("seebeck", mode("dpb_s_rho_rh"), loaded(), measured, null)
       .note ?? "";
   // 1 V/K is 10⁶ µV/K, past the span of ±3000 µV/K.
@@ -312,7 +308,7 @@ describe("the chemical potential", () => {
 
   test("a made-up two-band model draws band 2 from the parameter its description names", () => {
     const dpb = mode("dpb_s");
-    const renamed: FitModeDescription = {
+    const renamed: Schema<"FitModeResponse"> = {
       ...dpb,
       parameters: dpb.parameters.map((parameter) =>
         parameter.name === "band_gap"
@@ -341,7 +337,10 @@ describe("the chemical potential", () => {
   });
 
   test("a parameter called band_gap places nothing unless the description names it", () => {
-    const unnamed: FitModeDescription = { ...mode("dpb_s"), band_2_edge: null };
+    const unnamed: Schema<"FitModeResponse"> = {
+      ...mode("dpb_s"),
+      band_2_edge: null,
+    };
     expect(
       bandGapForTab("chemical_potential", unnamed, {
         dpb_s: { band_gap: 750 },
@@ -351,7 +350,7 @@ describe("the chemical potential", () => {
 
   test("the band diagram shows E_g of the parameter the description names, in eV", () => {
     const dpb = mode("dpb_s");
-    const renamed: FitModeDescription = {
+    const renamed: Schema<"FitModeResponse"> = {
       ...dpb,
       parameters: dpb.parameters.map((parameter) =>
         parameter.name === "band_gap"
@@ -443,7 +442,7 @@ describe("band contributions", () => {
 });
 
 describe("the band diagram", () => {
-  const DIAGRAM: BandDiagramResponse = {
+  const DIAGRAM: Schema<"BandDiagramResponse"> = {
     wavevector_nm_inv: [-2, 0, 2],
     curves: {
       band_1_energy_k: [-1, 0, -1],
@@ -454,7 +453,7 @@ describe("the band diagram", () => {
     reference_mass_assumed: true,
     energy_window_k: [-10, 20],
   };
-  const view = (diagram: BandDiagramResponse | null) =>
+  const view = (diagram: Schema<"BandDiagramResponse"> | null) =>
     chartTabView(
       "band_diagram",
       mode("dpb_s"),
@@ -625,7 +624,7 @@ describe("the additional graphs", () => {
     ],
   };
   // One answer of a kind holds only its own columns, as the API's does.
-  const answerOf = (columns: readonly string[]): CalcResponse => ({
+  const answerOf = (columns: readonly string[]): Schema<"CalcResponse"> => ({
     temperature_k: [100],
     curves: Object.fromEntries(columns.map((column) => [column, [1]])),
     known_issues: [],
@@ -836,7 +835,7 @@ describe("the additional graphs", () => {
       },
       known_issues: [],
       rmse: {},
-    } satisfies CalcResponse;
+    } satisfies Schema<"CalcResponse">;
     const view = (id: string) =>
       chartTabView(
         "carrier_concentration",
@@ -860,7 +859,9 @@ describe("the additional graphs", () => {
   });
 
   test("κ_bip draws itself and κ_e + κ_bip, and a single band has none", () => {
-    const answer = (curves: CalcResponse["curves"]): CalcResponse => ({
+    const answer = (
+      curves: Schema<"CalcResponse">["curves"],
+    ): Schema<"CalcResponse"> => ({
       temperature_k: [300, 600],
       curves,
       known_issues: [],
@@ -914,7 +915,7 @@ describe("the points of σ", () => {
     known_issues: [],
     rmse: {},
   };
-  const answerAt = (temperatureK: number[]): CalcResponse => ({
+  const answerAt = (temperatureK: number[]): Schema<"CalcResponse"> => ({
     temperature_k: [100, 200],
     curves: {},
     known_issues: [],
@@ -942,7 +943,7 @@ describe("the points of σ", () => {
     },
   };
   const view = (
-    answer: CalcResponse | null,
+    answer: Schema<"CalcResponse"> | null,
     interpolation = NO_INTERPOLATION,
   ) =>
     chartTabView(
@@ -1143,7 +1144,9 @@ describe("three bands", () => {
     parameterization: "band_composition_v1" as const,
     bands,
   };
-  const result = (curves: Record<string, number[]>): CalcResponse => ({
+  const result = (
+    curves: Record<string, number[]>,
+  ): Schema<"CalcResponse"> => ({
     temperature_k: [100, 200],
     curves,
     known_issues: [],

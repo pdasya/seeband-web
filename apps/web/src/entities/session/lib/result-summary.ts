@@ -14,14 +14,7 @@ import {
   loadedAs,
   MEASUREMENT_STRINGS,
 } from "@entities/measurement/@x/session";
-import {
-  type FitBounds,
-  type FitModeDescription,
-  type FitResult,
-  type ModelDescription,
-  QUANTITIES,
-  type Quantity,
-} from "@shared/api";
+import { QUANTITIES, type Quantity, type Schema } from "@shared/api";
 import { SHARED_STRINGS } from "@shared/config";
 import { formatNumber } from "@shared/lib/numbers";
 
@@ -32,7 +25,7 @@ import { quantityCurve } from "./chart-tabs";
 const { fit: text } = SESSION_STRINGS;
 const { parameters: parameterText } = FIT_MODEL_STRINGS;
 
-type IssueDescription = FitModeDescription["known_issues"][number];
+type IssueDescription = Schema<"FitModeResponse">["known_issues"][number];
 export type IssueSeverity = IssueDescription["severity"];
 
 export const fitIterations = (fit: FitState): number | null => {
@@ -155,11 +148,11 @@ const dosMassValleys = (
 };
 
 export const parameterRows = (
-  mode: FitModeDescription,
+  mode: Schema<"FitModeResponse">,
   scattering: string | null,
   saved: Readonly<Record<string, number>> | undefined,
   fit: FitState,
-  custom?: Readonly<Record<string, FitBounds>>,
+  custom?: Readonly<Record<string, Schema<"BoundsInput">>>,
   held: readonly string[] = [],
   selection?: ParameterSelection &
     Partial<Pick<Selection, "model" | "band1Degeneracy" | "bands">>,
@@ -247,7 +240,7 @@ export const hasFittedValues = (fit: FitState): boolean => {
   }
 };
 
-export type FoundStatus = FitResult["parameter_status"][string];
+export type FoundStatus = Schema<"FitResponse">["parameter_status"][string];
 
 /**
  * `not_assessed` for a fit stopped here; `free` before any fit or after a failed one, as the values
@@ -293,8 +286,8 @@ export interface ResultRow {
 }
 
 export const resultRows = (
-  model: ModelDescription,
-  mode: FitModeDescription,
+  model: Schema<"ModelResponse">,
+  mode: Schema<"FitModeResponse">,
   selection: Pick<
     Selection,
     "scattering" | "band1Degeneracy" | "band2Degeneracy" | "model" | "bands"
@@ -302,7 +295,7 @@ export const resultRows = (
     ParameterSelection,
   saved: Readonly<Record<string, number>> | undefined,
   fit: FitState,
-  custom?: Readonly<Record<string, FitBounds>>,
+  custom?: Readonly<Record<string, Schema<"BoundsInput">>>,
   held: readonly string[] = [],
 ): ResultRow[] => {
   const { scattering } = selection;
@@ -426,7 +419,7 @@ const quantitiesOf = (
 
 /** Curves from a fit carry that fit's errors too, so this takes the flags of both, each once. */
 export const resultIssues = (
-  mode: FitModeDescription | undefined,
+  mode: Schema<"FitModeResponse"> | undefined,
   flags: {
     fit: readonly string[];
     measured: readonly string[];

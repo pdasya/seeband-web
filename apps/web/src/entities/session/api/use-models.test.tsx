@@ -3,7 +3,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { createQueryClient } from "@shared/api";
+import { apiClient, createQueryClient } from "@shared/api";
 
 import { useSessionStore } from "../model/store";
 import { useModels } from "./use-models";
@@ -12,8 +12,27 @@ const original = useSessionStore.getState();
 afterEach(() => {
   cleanup();
   useSessionStore.setState(original, true);
-  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
+
+interface GetOptions {
+  params?: { query?: { parameterization?: string } };
+}
+
+/** Answers each `apiClient.GET` by the URL it asks for. */
+const answerGets = (answer: (url: string) => Promise<unknown>) =>
+  vi.spyOn(apiClient, "GET").mockImplementation((async (
+    path: string,
+    options?: GetOptions,
+  ) => {
+    const parameterization = options?.params?.query?.parameterization;
+    const url =
+      parameterization === undefined
+        ? path
+        : `${path}?parameterization=${parameterization}`;
+
+    return { data: await answer(url), response: new Response() };
+  }) as never);
 
 const Catalog = () => {
   const { data } = useModels();
@@ -23,27 +42,16 @@ const Catalog = () => {
 
 test("new sessions request Fermi metadata and restored density sessions request historical metadata", async () => {
   const requests: string[] = [];
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (url: string) => {
-      requests.push(url);
-      const density = url.includes("explicit_density_v1");
+  answerGets(async (url) => {
+    requests.push(url);
+    const density = url.includes("explicit_density_v1");
 
-      return new Response(
-        JSON.stringify({
-          models: [
-            {
-              id: "dpb",
-              name: density ? "Historical density" : "Fermi energy",
-            },
-          ],
-        }),
-        {
-          headers: { "content-type": "application/json" },
-        },
-      );
-    }),
-  );
+    return {
+      models: [
+        { id: "dpb", name: density ? "Historical density" : "Fermi energy" },
+      ],
+    };
+  });
   const client = createQueryClient();
   render(
     <QueryClientProvider client={client}>
@@ -81,23 +89,15 @@ test("a selection of three bands waits for their list, so it never meets one wit
   const composition = new Promise<void>((resolve) => {
     answer = resolve;
   });
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (url: string) => {
-      const three = url.includes("band_composition_v1");
+  answerGets(async (url) => {
+    const three = url.includes("band_composition_v1");
 
-      if (three) await composition;
+    if (three) await composition;
 
-      return new Response(
-        JSON.stringify({
-          models: [
-            { id: three ? "tpb" : "dpb", name: three ? "Three" : "Two" },
-          ],
-        }),
-        { headers: { "content-type": "application/json" } },
-      );
-    }),
-  );
+    return {
+      models: [{ id: three ? "tpb" : "dpb", name: three ? "Three" : "Two" }],
+    };
+  });
   act(() => useSessionStore.getState().setSelection({ model: "tpb" }));
   const Names = () => {
     const { data, isPending } = useModels();

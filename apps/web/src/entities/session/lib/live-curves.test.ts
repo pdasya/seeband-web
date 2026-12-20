@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 
 import { MODELS } from "@e2e/support/models";
 import type { SessionData } from "@entities/measurement/@x/session";
-import type { CalcRequest, ModelDescription } from "@shared/api";
+import type { Schema } from "@shared/api";
 
 import {
   bandDiagramRequest,
@@ -13,9 +13,9 @@ import {
   rmseGaps,
 } from "./live-curves";
 
-const models = MODELS.models as ModelDescription[];
+const models = MODELS.models as Schema<"ModelResponse">[];
 
-const REQUEST: CalcRequest = {
+const REQUEST: Schema<"CalcRequest"> = {
   model: "dpb",
   fit_mode: "dpb_s_rho",
   scattering: "acPh",

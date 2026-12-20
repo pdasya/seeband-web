@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import type { FitModeDescription } from "@shared/api";
+import type { Schema } from "@shared/api";
 import { Subscripted } from "@shared/lib/subscripts";
 import {
   Table,
@@ -27,7 +27,7 @@ export const IterationLog = ({
   mode,
 }: {
   trace: readonly IterationPoint[];
-  mode: FitModeDescription | undefined;
+  mode: Schema<"FitModeResponse"> | undefined;
 }) => {
   const [open, setOpen] = useState(false);
 

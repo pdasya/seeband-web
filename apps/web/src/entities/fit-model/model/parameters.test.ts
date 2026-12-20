@@ -2,11 +2,7 @@
 import { describe, expect, test } from "vitest";
 
 import { MODELS, THREE_BAND_MODELS } from "@e2e/support/models";
-import type {
-  FitModeDescription,
-  ModelDescription,
-  ParameterDescription,
-} from "@shared/api";
+import type { Schema } from "@shared/api";
 
 import {
   bandType,
@@ -26,9 +22,9 @@ import {
   withCustomRange,
 } from "./parameters";
 
-const models = MODELS.models as ModelDescription[];
+const models = MODELS.models as Schema<"ModelResponse">[];
 
-const mode = (id: string): FitModeDescription => {
+const mode = (id: string): Schema<"FitModeResponse"> => {
   const found = models
     .flatMap((model) => model.fit_modes)
     .find((candidate) => candidate.id === id);
@@ -40,7 +36,10 @@ const mode = (id: string): FitModeDescription => {
   return found;
 };
 
-const parameter = (modeId: string, name: string): ParameterDescription => {
+const parameter = (
+  modeId: string,
+  name: string,
+): Schema<"ParameterResponse"> => {
   const found = mode(modeId).parameters.find((p) => p.name === name);
 
   if (found === undefined) {
@@ -285,7 +284,7 @@ describe("editableParameters", () => {
   const modeOf = (id: string) =>
     models
       .flatMap(({ fit_modes: modes }) => modes)
-      .find((mode) => mode.id === id) as FitModeDescription;
+      .find((mode) => mode.id === id) as Schema<"FitModeResponse">;
   const names = (id: string, scattering: string | null) =>
     editableParameters(modeOf(id), scattering).map(
       ({ parameter }) => parameter.name,
@@ -317,7 +316,7 @@ describe("withCustomRange", () => {
   const parameter = models
     .flatMap(({ fit_modes: modes }) => modes)
     .flatMap(({ parameters }) => parameters)
-    .find(({ name }) => name === "band_gap") as ParameterDescription;
+    .find(({ name }) => name === "band_gap") as Schema<"ParameterResponse">;
 
   test("leaves a parameter with no bounds of the user's as it is", () => {
     expect(withCustomRange(parameter, undefined)).toBe(parameter);
@@ -528,8 +527,8 @@ describe("bandType", () => {
 
 describe("sliderStep", () => {
   const all = [
-    ...(MODELS.models as ModelDescription[]),
-    ...(THREE_BAND_MODELS.models as ModelDescription[]),
+    ...(MODELS.models as Schema<"ModelResponse">[]),
+    ...(THREE_BAND_MODELS.models as Schema<"ModelResponse">[]),
   ].flatMap((model) =>
     model.fit_modes.flatMap((mode) => [
       ...mode.parameters,

@@ -1,5 +1,5 @@
 import { parametersForScattering } from "@entities/fit-model/@x/session";
-import type { FitModeDescription, ParameterDescription } from "@shared/api";
+import type { Schema } from "@shared/api";
 
 import type { SessionState } from "./store";
 
@@ -20,8 +20,8 @@ type CarryState = Carried & Partial<Pick<SessionState, "selection">>;
 
 const keepsHistoricalControls = (
   state: CarryState,
-  from: FitModeDescription,
-  to: FitModeDescription,
+  from: Schema<"FitModeResponse">,
+  to: Schema<"FitModeResponse">,
 ): boolean =>
   Boolean(state.selection?.legacySource) &&
   state.selection?.parameterization !== undefined &&
@@ -67,13 +67,13 @@ const sameBounds = (
   b: { lower: number; upper: number },
 ) => a.lower === b.lower && a.upper === b.upper;
 
-const takesBounds = (parameter: ParameterDescription) =>
+const takesBounds = (parameter: Schema<"ParameterResponse">) =>
   parameter.role === "fitted" && parameter.bounds_editable === true;
 
 const plan = (
   state: CarryState,
-  from: FitModeDescription,
-  to: FitModeDescription,
+  from: Schema<"FitModeResponse">,
+  to: Schema<"FitModeResponse">,
 ) => {
   // As each mode shows them for the chosen scattering, with its overrides, such as the wide B
   // of explicit DPB with ionized impurities, and the B that only that override gives dpb_s.
@@ -137,8 +137,8 @@ const plan = (
  */
 export const carryParameters = (
   state: CarryState,
-  from: FitModeDescription,
-  to: FitModeDescription,
+  from: Schema<"FitModeResponse">,
+  to: Schema<"FitModeResponse">,
 ): Carried => {
   if (from.id === to.id) {
     return state;
@@ -184,6 +184,6 @@ export const carryParameters = (
 
 export const carriedNames = (
   state: CarryState,
-  from: FitModeDescription,
-  to: FitModeDescription,
+  from: Schema<"FitModeResponse">,
+  to: Schema<"FitModeResponse">,
 ): string[] => (from.id === to.id ? [] : [...plan(state, from, to).shared]);

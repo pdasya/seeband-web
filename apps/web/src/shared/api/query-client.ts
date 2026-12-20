@@ -1,6 +1,7 @@
+import type { Schema } from "@seeband/api-client";
 import { QueryClient, queryOptions } from "@tanstack/react-query";
 
-import { apiClient, type ModelsResponse } from "./client";
+import { apiClient, unwrap } from "./client";
 import { ApiError, NETWORK_ERROR } from "./errors";
 
 const MAX_RETRIES = 1;
@@ -25,25 +26,37 @@ export const createQueryClient = (): QueryClient =>
 
 export const modelsQuery = queryOptions({
   queryKey: ["models", "explicit_fermi_v1"],
-  queryFn: ({ signal }) => apiClient.getModels(signal, "explicit_fermi_v1"),
+  queryFn: ({ signal }) =>
+    unwrap(
+      apiClient.GET("/api/models", {
+        params: { query: { parameterization: "explicit_fermi_v1" } },
+        signal,
+      }),
+    ),
 });
 
 export const demoQuery = queryOptions({
   queryKey: ["demo"],
-  queryFn: ({ signal }) => apiClient.getDemo(signal),
+  queryFn: ({ signal }) => unwrap(apiClient.GET("/api/demo", { signal })),
   // It changes only with a new release.
   staleTime: Infinity,
 });
 
 export const compositionModelsQuery = queryOptions({
   queryKey: ["models", "band_composition_v1"],
-  queryFn: ({ signal }) => apiClient.getModels(signal, "band_composition_v1"),
+  queryFn: ({ signal }) =>
+    unwrap(
+      apiClient.GET("/api/models", {
+        params: { query: { parameterization: "band_composition_v1" } },
+        signal,
+      }),
+    ),
 });
 
 export const joinModels = (
-  listed: ModelsResponse | undefined,
-  more: ModelsResponse | undefined,
-): ModelsResponse | undefined => {
+  listed: Schema<"ModelsResponse"> | undefined,
+  more: Schema<"ModelsResponse"> | undefined,
+): Schema<"ModelsResponse"> | undefined => {
   if (listed === undefined || more === undefined) return listed;
   const known = new Set(listed.models.map(({ id }) => id));
   const added = more.models.filter(({ id }) => !known.has(id));

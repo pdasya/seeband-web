@@ -2,7 +2,7 @@
 import { expect, test } from "vitest";
 
 import type { SessionData } from "@entities/measurement/@x/session";
-import type { FitRequest, FitResult } from "@shared/api";
+import type { Schema } from "@shared/api";
 import { sha256, sha256Hex } from "@shared/lib/sha256";
 
 import {
@@ -39,7 +39,7 @@ const SEEBECK: SessionData = {
   unitConfirmed: true,
 };
 
-const RESULT: FitResult = {
+const RESULT: Schema<"FitResponse"> = {
   parameters: { m_eff: 0.5, band_gap: 900, fermi_energy: -50 },
   status: "converged",
   core_version: "0.3.0",
@@ -51,7 +51,7 @@ const RESULT: FitResult = {
   held: [],
 };
 
-const REQUEST: FitRequest = {
+const REQUEST: Schema<"FitApiRequest"> = {
   model: "dpb",
   fit_mode: "dpb_s",
   start: { m_eff: 1 },
@@ -689,7 +689,7 @@ test("three bands save as version 3, with their bands, and reopen", async () => 
             { type: "cb", valleys: 1 },
             { type: "vb", valleys: 6 },
           ],
-        } as unknown as FitRequest,
+        } as unknown as Schema<"FitApiRequest">,
         result: { algorithm: "joint-least-squares-v1" } as never,
       };
     },
@@ -927,7 +927,7 @@ test.each([
         model: "tpb",
         parameterization: "band_composition_v1",
         bands: [...bands],
-      } as unknown as FitRequest,
+      } as unknown as Schema<"FitApiRequest">,
       result: { ...RESULT, algorithm, status },
     };
     copy.checksum = await checksum(copy.content);

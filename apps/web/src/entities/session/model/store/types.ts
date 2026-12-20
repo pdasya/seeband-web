@@ -1,3 +1,4 @@
+import type { Schema } from "@seeband/api-client";
 import type { components } from "@seeband/api-client";
 
 import type { ModelSettings, Selection } from "@entities/fit-model/@x/session";
@@ -7,7 +8,7 @@ import type {
   SessionData,
   SingleFile,
 } from "@entities/measurement/@x/session";
-import type { FitResult, Measurement, NetRange, Quantity } from "@shared/api";
+import type { Quantity } from "@shared/api";
 
 import type { DataSlice } from "./data-slice";
 import type { FitSlice } from "./fit-slice";
@@ -85,7 +86,11 @@ export type FitState =
       trace?: readonly IterationPoint[];
       kept?: number;
     }
-  | { status: "done"; result: FitResult; trace?: readonly IterationPoint[] }
+  | {
+      status: "done";
+      result: Schema<"FitResponse">;
+      trace?: readonly IterationPoint[];
+    }
   | { status: "failed"; failure: FitFailure };
 
 export const INITIAL_SELECTION: Selection = {
@@ -115,7 +120,7 @@ export interface DataSourceFiles {
 export type HallSignConflict = "hall_positive_on_n" | "hall_negative_on_p";
 export interface SignConflictSeen {
   code: HallSignConflict;
-  seebeck: Measurement;
+  seebeck: Schema<"MeasurementResponse">;
   hallTemperatures: readonly number[];
 }
 
@@ -135,7 +140,7 @@ export type GuessOutcome =
     }
   | {
       kind: "applied";
-      netRange?: NetRange;
+      netRange?: Schema<"NetRange">;
       warnings: GuessWarnings;
       fitModes?: readonly string[];
     }
@@ -144,7 +149,7 @@ export type GuessOutcome =
       kind: "no_net";
       firstK: number;
       lastK: number;
-      available: NetRange[];
+      available: Schema<"NetRange">[];
       warnings: GuessWarnings;
     }
   | { kind: "not_finite"; warnings: GuessWarnings }
@@ -155,7 +160,7 @@ export interface GuessRecord {
   outcome: GuessOutcome;
   unchanged: Extract<GuessOutcome, { kind: "unchanged" }>;
   model: string;
-  measurement: Measurement;
+  measurement: Schema<"MeasurementResponse">;
   parameters: SessionState["parameters"];
 }
 
@@ -192,10 +197,10 @@ export interface RestoredSession {
   interpolationEnabled: boolean;
   fitStart: {
     values: Record<string, number> | null;
-    net: NetRange | null;
+    net: Schema<"NetRange"> | null;
     numerical: boolean;
   };
-  result: FitResult | null;
+  result: Schema<"FitResponse"> | null;
   request: Schemas["FitApiRequest"] | null;
   runs?: readonly FitRun[];
 }
@@ -220,12 +225,12 @@ export interface FitRun {
   held: readonly string[];
   data: Partial<Record<Quantity, SessionData>>;
   interpolation: InterpolationState;
-  result: FitResult;
+  result: Schema<"FitResponse">;
 }
 
 export interface Restored extends RestoredFrom {
   /** The restored fit, the same object as `fit.result` while it stands. */
-  result: FitResult | null;
+  result: Schema<"FitResponse"> | null;
   request: Schemas["FitApiRequest"] | null;
   stale: boolean;
 }

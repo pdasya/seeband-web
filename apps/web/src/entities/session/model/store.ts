@@ -17,7 +17,6 @@ export {
   readsFiles,
 } from "./store/helpers";
 export {
-  type CarryNotice,
   type ChartTab,
   type FitData,
   type FitRun,
@@ -29,7 +28,6 @@ export {
   type Restored,
   type RestoredSession,
   type SessionState,
-  type SignConflictSeen,
 } from "./store/types";
 
 /**

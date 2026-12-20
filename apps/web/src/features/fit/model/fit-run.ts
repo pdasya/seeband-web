@@ -2,8 +2,8 @@ import { useSessionStore } from "@entities/session";
 import {
   apiClient,
   ApiError,
-  type FitRequest,
   NETWORK_ERROR,
+  type Schema,
   streamFit,
 } from "@shared/api";
 
@@ -19,7 +19,9 @@ export const stopFit = (): void => {
   store().fitStopped(currentRun);
 };
 
-export const runFit = async (request: FitRequest): Promise<void> => {
+export const runFit = async (
+  request: Schema<"FitApiRequest">,
+): Promise<void> => {
   controller?.abort();
   const own = new AbortController();
   controller = own;
