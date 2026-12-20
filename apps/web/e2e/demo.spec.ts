@@ -228,7 +228,7 @@ test("clearing moves focus to the first slot, for the keyboard", async ({
   const field = page.getByLabel("T min, K");
   await field.focus();
   await page.evaluate(async () => {
-    const path = "/src/session/store.ts";
+    const path = "/src/entities/session/model/store.ts";
     const { useSessionStore } = (await import(/* @vite-ignore */ path)) as {
       useSessionStore: {
         getState: () => { removeData: (quantity: string) => void };

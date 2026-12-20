@@ -5,21 +5,13 @@
     "jsx": "react-jsx",
     "types": ["vite/client"],
     "paths": {
-      "@api/*": ["./src/api/*"],
-      "@e2e/*": ["./e2e/*"],
-      "@charts/*": ["./src/charts/*"],
-      "@components/*": ["./src/components/*"],
-      "@data/*": ["./src/data/*"],
-      "@feedback/*": ["./src/feedback/*"],
-      "@hooks/*": ["./src/hooks/*"],
-      "@lib/*": ["./src/lib/*"],
-      "@model/*": ["./src/model/*"],
+      "@app/*": ["./src/app/*"],
       "@pages/*": ["./src/pages/*"],
-      "@session/*": ["./src/session/*"],
-      "@shell/*": ["./src/shell/*"],
-      "@strings": ["./src/strings"],
-      "@routes": ["./src/routes"],
-      "@index.css": ["./src/index.css"]
+      "@widgets/*": ["./src/widgets/*"],
+      "@features/*": ["./src/features/*"],
+      "@entities/*": ["./src/entities/*"],
+      "@shared/*": ["./src/shared/*"],
+      "@e2e/*": ["./e2e/*"]
     }
   },
   "include": ["src", "e2e", "vite.config.ts", "playwright.config.ts"]

@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 
-import type { ModelDescription } from "@model/selection";
+import type { ModelDescription } from "@shared/api";
 
 import { bands } from "./support/bands";
 import { clickRun, fakeFit } from "./support/fake-fit";

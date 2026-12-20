@@ -229,7 +229,7 @@ test("ticks with decimals show a comma", async ({ page }) => {
   await openChart(page);
 
   await page.evaluate(async () => {
-    const path = "/src/charts/load-plotly.ts";
+    const path = "/src/shared/ui/transport-chart/load-plotly.ts";
     const { loadPlotly } = (await import(/* @vite-ignore */ path)) as {
       loadPlotly: () => Promise<{
         relayout: (element: Element, update: object) => Promise<unknown>;

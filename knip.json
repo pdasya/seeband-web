@@ -1,10 +1,10 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignore": [".claude/**", "docs/**", "apps/web/src/components/ui/**"],
+  "ignore": [".claude/**", "docs/**", "apps/web/src/shared/ui/**"],
   "ignoreBinaries": ["uv"],
   "workspaces": {
     "apps/web": {
-      "entry": ["scripts/*.mjs", "e2e/chart-fixture.tsx"]
+      "entry": ["scripts/*.mjs", "e2e/chart-fixture.tsx", "steiger.config.ts"]
     },
     "apps/site": {
       "entry": ["src/layouts/*.astro", "tests/fixtures/**"]

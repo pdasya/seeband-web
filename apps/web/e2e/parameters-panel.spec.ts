@@ -29,7 +29,7 @@ async function moveAway(page: Page) {
 /** What the session holds for a mode, in core units. */
 function stored(page: Page, fitMode: string) {
   return page.evaluate(async (id) => {
-    const path = "/src/session/store.ts";
+    const path = "/src/entities/session/model/store.ts";
     const { useSessionStore } = (await import(/* @vite-ignore */ path)) as {
       useSessionStore: {
         getState: () => { parameters: Record<string, object | undefined> };
@@ -375,7 +375,7 @@ test("leaving a field unchanged keeps a result and the exact value", async ({
   await open(page);
   const fitStatus = () =>
     page.evaluate(async () => {
-      const path = "/src/session/store.ts";
+      const path = "/src/entities/session/model/store.ts";
       const { useSessionStore } = (await import(/* @vite-ignore */ path)) as {
         useSessionStore: { getState: () => { fit: { status: string } } };
       };
@@ -383,7 +383,7 @@ test("leaving a field unchanged keeps a result and the exact value", async ({
       return useSessionStore.getState().fit.status;
     });
   await page.evaluate(async () => {
-    const path = "/src/session/store.ts";
+    const path = "/src/entities/session/model/store.ts";
     const { useSessionStore } = (await import(/* @vite-ignore */ path)) as {
       useSessionStore: {
         getState: () => {

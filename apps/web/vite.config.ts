@@ -90,7 +90,7 @@ function commit(): string | null {
  * source.
  */
 const WIDGET_PATH = "/feedback/widget.js";
-const WIDGET_ENTRY = "src/feedback/widget.tsx";
+const WIDGET_ENTRY = "src/app/entrypoint/feedback-widget.tsx";
 
 function feedbackWidget(): Plugin {
   return {
@@ -141,11 +141,10 @@ export default defineConfig({
     },
   },
   resolve: {
-    // Each folder and top-level module of src by name, so that npm scopes such as @tanstack stay
-    // packages.
+    // Each layer of src by name, so that npm scopes such as @tanstack stay packages.
     alias: [
       {
-        find: /^@(api|charts|components|data|feedback|hooks|lib|model|pages|session|shell|strings|routes|index\.css)(?=\/|$)/,
+        find: /^@(app|pages|widgets|features|entities|shared)(?=\/|$)/,
         replacement: fileURLToPath(new URL("./src/$1", import.meta.url)),
       },
       {

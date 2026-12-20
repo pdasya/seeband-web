@@ -8,6 +8,10 @@ pnpm --filter @seeband/web build    # into apps/web/dist, every asset under /ass
 pnpm --filter @seeband/web preview  # the production build
 ```
 
+## Structure
+
+`src` follows [Feature-Sliced Design](https://fsd.how/): `app` (entry points, routes, styles), `pages`, `widgets`, `features`, `entities` (`measurement`, `fit-model`, `session`) and `shared`. A module imports only from layers below its own, and another slice only through its `index.ts`, by the layer's alias such as `@entities/session`; inside a slice, and inside `shared`, imports are relative. `session` reads the other two entities through their `@x/session.ts`, and they never import it. `pnpm lint` checks this with Steiger (`steiger.config.ts`).
+
 ## Shell
 
 | Path          | Shows                                                    |
@@ -17,16 +21,16 @@ pnpm --filter @seeband/web preview  # the production build
 | `/`           | the public site. With no site, as in development, `/fit` |
 | anything else | a not-found view, where the server sends it to the app   |
 
-`src/routes.tsx` holds the routes, and `src/shell` what screens share: the header, the page heading with its slots for a status badge and actions, and panels.
+`src/app/routes/routes.tsx` holds the routes, and `src/widgets/app-shell` what screens share: the header and the skip link. The page heading with its slots for a status badge and actions, and panels, are in `src/shared/ui/layout.tsx`.
 
 - **Overview and Conventions** are plain links to the public site, which does not exist before S1, so they lead nowhere in development.
 - **The app has no path prefix, so a server must list its paths.** `deploy/Caddyfile` ([I1](https://github.com/pdasya/seeband-web/issues/53)) answers `/fit` and `/results` with `index.html`, as a reload there otherwise gets a 404, and serves `/assets/` and `/licenses/` from this build. `vite preview` answers any path with `index.html`. A new screen needs its path there, and in `APP_SCREENS` in `apps/site/src/strings.ts`, which writes `robots.txt` ([S6](https://github.com/pdasya/seeband-web/issues/68)); the site must not use these paths.
 - **The error views show no details,** as an error's message could quote a user's data. An error in a page appears inside the shell, and one in the shell appears without it.
 - **A move inside the app takes focus to `main`,** so that a screen reader follows it, without scrolling. A move by link starts the new screen at its top, and back and forward keep the scroll the browser gives them.
 - **Headings on the fit screen follow its layout:** the data and charts on the left come before the `h1` of the fit panel on the right. V2 should check this with a screen reader.
-- **All text is in `src/strings.ts`** until [U3](https://github.com/pdasya/seeband-web/issues/36) brings i18n. Add new text there.
-- **A symbol's index is written with `_` in the strings, such as `E_g` or `R_H`, and drawn lowered.** `Subscripted` in `src/lib/subscripts.tsx` draws it in the page, `plotlySubscripts` in a chart, and `plainSubscripts` gives an `aria-label` or `alt` the same text a screen reader reads from the page, `Eg`. A new place that shows such text needs one of them. Exported files keep the `_`, and a column name from a user's file is shown as written.
-- **The header comes from `packages/ui`,** shared with the site. `shell/app-header.tsx` only gives it the app's links. The language switch stays hidden until [U3](https://github.com/pdasya/seeband-web/issues/36). The four-chart design of the fit screen has no Export button in the header, so exports are on the Result panel and the results page instead.
+- **All text is in the `config/strings.ts` of the slice that shows it** until [U3](https://github.com/pdasya/seeband-web/issues/36) brings i18n, and text that every layer shows in `src/shared/config/strings.ts`. Add new text there.
+- **A symbol's index is written with `_` in the strings, such as `E_g` or `R_H`, and drawn lowered.** `Subscripted` in `src/shared/lib/subscripts.tsx` draws it in the page, `plotlySubscripts` in a chart, and `plainSubscripts` gives an `aria-label` or `alt` the same text a screen reader reads from the page, `Eg`. A new place that shows such text needs one of them. Exported files keep the `_`, and a column name from a user's file is shown as written.
+- **The header comes from `packages/ui`,** shared with the site. `widgets/app-shell/ui/app-header.tsx` only gives it the app's links. The language switch stays hidden until [U3](https://github.com/pdasya/seeband-web/issues/36). The four-chart design of the fit screen has no Export button in the header, so exports are on the Result panel and the results page instead.
 
 ## Talking to the API
 
@@ -231,13 +235,13 @@ The app shows numbers with a decimal comma, in fields, labels, messages and char
 
 ## Base components
 
-`src/components/ui` holds Button, Input, Select, Switch, Slider, Tabs, Table, Badge and Alert. They are shadcn/ui as the CLI gives them, which build on Radix. **Style them through the tokens in `packages/ui`, not by changing their classes**, so that they stay easy to update.
+`src/shared/ui` holds Button, Input, Select, Switch, Slider, Tabs, Table, Badge and Alert. They are shadcn/ui as the CLI gives them, which build on Radix. **Style them through the tokens in `packages/ui`, not by changing their classes**, so that they stay easy to update.
 
 They differ from upstream only here:
 
 - **Badge** has the design's status variants, and **Alert** a `warning` variant.
 - **Slider** puts `aria-label` and `aria-labelledby` on its thumb, which is what has the role of slider, and with no value it has one thumb, as Radix treats it. Upstream leaves the name on the root, where a screen reader does not find it, and draws a second thumb with no value.
-- They import `cn` from `@lib/utils`.
+- They import `cn` from `../lib/utils`.
 
 So a few sizes differ a little from the design: for example, Switch is 32 × 18 px rather than 44 × 24, a button's padding is 16 px rather than 14, and tabs use 14 px text rather than 13.
 
@@ -250,7 +254,7 @@ cd apps/web
 pnpm dlx shadcn@4.23.0 add <name> --dry-run
 ```
 
-With version 4.23.0, the registry's components import `cn` from the npm package `cn`, which shadcn publishes as a replacement for `clsx` and `tailwind-merge`, and the CLI installs it. This project keeps those two in `src/lib/utils.ts`, as `cn` is at 0.5 and its last release was days old when this was written. So after adding, change the import to `@lib/utils`, and run `pnpm --filter @seeband/web remove cn`. To move to `cn` later, change that import in `src/components/ui`, and remove `src/lib/utils.ts`.
+With version 4.23.0, the registry's components import `cn` from the npm package `cn`, which shadcn publishes as a replacement for `clsx` and `tailwind-merge`, and the CLI installs it. This project keeps those two in `src/shared/lib/utils.ts`, as `cn` is at 0.5 and its last release was days old when this was written. So after adding, change the import to `../lib/utils`, as an import inside `shared` must be relative, and run `pnpm --filter @seeband/web remove cn`. To move to `cn` later, change that import in `src/shared/ui`, and remove `src/shared/lib/utils.ts`.
 
 ## Exports
 

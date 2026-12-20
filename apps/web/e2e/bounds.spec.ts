@@ -347,7 +347,7 @@ test("leaving a row with bounds that make no range says so at once", async ({
 
 const setStoredBounds = (page: Page, bounds: object) =>
   page.evaluate(async (value) => {
-    const path = "/src/session/store.ts";
+    const path = "/src/entities/session/model/store.ts";
     const { useSessionStore } = (await import(/* @vite-ignore */ path)) as {
       useSessionStore: {
         getState: () => {
@@ -376,7 +376,7 @@ test("an end left as it is keeps its exact value, and the check uses that", asyn
   // E_g starts at 1000, just below the exact bound, so a fit is held back by it. Both ends of
   // this range show as 0,09 eV, so the value inside it is set directly.
   await page.evaluate(async () => {
-    const path = "/src/session/store.ts";
+    const path = "/src/entities/session/model/store.ts";
     const { useSessionStore } = (await import(/* @vite-ignore */ path)) as {
       useSessionStore: {
         getState: () => {
@@ -806,7 +806,7 @@ test("bounds convert to core units, where the scales of a parameter differ", asy
   await expect(row(page, "B")).toContainText("0,5 … 2");
   await expect(slider(page, "B")).toHaveAttribute("aria-valuemax", "2");
   const stored = await page.evaluate(async () => {
-    const path = "/src/session/store.ts";
+    const path = "/src/entities/session/model/store.ts";
     const { useSessionStore } = (await import(/* @vite-ignore */ path)) as {
       useSessionStore: {
         getState: () => { customBounds: Record<string, object> };

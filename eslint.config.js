@@ -5,8 +5,7 @@ import simpleImportSort from "eslint-plugin-simple-import-sort";
 import tseslint from "typescript-eslint";
 
 // The web app's folder aliases, which would otherwise sort among npm scopes.
-const OWN_ALIASES =
-  "@(api|charts|components|data|e2e|feedback|hooks|lib|model|pages|routes|session|shell|strings|index\\.css)(/|$)";
+const OWN_ALIASES = "@(app|pages|widgets|features|entities|shared|e2e)(/|$)";
 
 export default tseslint.config(
   {
@@ -76,6 +75,31 @@ export default tseslint.config(
       "@stylistic/padding-line-between-statements": [
         "error",
         { blankLine: "always", prev: "*", next: ["return", "if"] },
+      ],
+    },
+  },
+  // Steiger checks src, not the browser tests, which must also use a slice's index.ts.
+  {
+    files: ["apps/web/e2e/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: [
+                "@pages/*/*",
+                "@widgets/*/*",
+                "@features/*/*",
+                "@entities/*/*",
+                "@shared/api/*",
+                "@shared/config/*",
+                "@shared/ui/transport-chart/*",
+              ],
+              message: "Import a slice through its index.ts.",
+            },
+          ],
+        },
       ],
     },
   },
