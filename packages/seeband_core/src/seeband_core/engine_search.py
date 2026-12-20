@@ -375,37 +375,146 @@ def run(
     points = sum(counts.values())
     every = {q: np.arange(len(problem.data[q])) for q in quantities}
     coarse = _coarse_subset(problem, len(problem.free))
-
-    def whitened_on(
-        subset: Mapping[Quantity, np.ndarray],
-    ) -> Callable[[Mapping[str, float]], np.ndarray]:
-        partial = subset is not every
-
-        def whitened(values: Mapping[str, float]) -> np.ndarray:
-            predicted = problem.predict(values, subset if partial else None)
-            parts = []
-            for q in quantities:
-                index = subset[q]
-                r = (
-                    (np.asarray(predicted[q], dtype=float) - problem.data[q][index])
-                    / sigma[q][index]
-                    * point_weight[q]
-                )
-                # A residual near the float limit would overflow the finite-difference Jacobian
-                # into inf, which the solver cannot take: there the model is outside its domain.
-                if not (np.isfinite(r).all() and np.max(np.abs(r), initial=0.0) < _RESIDUAL_LIMIT):
-                    raise OutsideDomain
-                parts.append(r)
-            return np.concatenate(parts)
-
-        return whitened
-
-    fine_whitened = whitened_on(every)
-    coarse_whitened = whitened_on(coarse) if coarse is not None else fine_whitened
+    fine_whitened = _whitened_on(problem, quantities, sigma, point_weight, every, partial=False)
+    coarse_whitened = (
+        _whitened_on(problem, quantities, sigma, point_weight, coarse, partial=True)
+        if coarse is not None
+        else fine_whitened
+    )
 
     def full(x: np.ndarray) -> dict[str, float]:
         return dict(problem.start) | coordinates.from_unit(x)
 
+    requested, screened, queue, outside = _screened_starts(
+        problem, options, coordinates, coarse_whitened, full
+    )
+    found = _Found()
+    if coarse is None:
+        # Too few points to thin: every start is refined on every point.
+        candidates = [(label, x0) for label, x0, _ in queue]
+        found.refined = len(candidates)
+    else:
+        candidates = _coarse_pass(
+            queue,
+            problem,
+            coordinates,
+            coarse_whitened,
+            fine_whitened,
+            full,
+            coarse_deadline,
+            reporter,
+            found,
+        )
+    _fine_pass(candidates, problem, coordinates, fine_whitened, full, deadline, reporter, found)
+    if not found.solutions and screened and found.budget_reached:
+        _best_screened(screened, problem, coordinates, fine_whitened, full, found)
+    if found.solutions and options.error_model.kind == "relative":
+        found.solutions, found.witnesses, cut = _reweight(
+            found.solutions,
+            found.witnesses,
+            problem,
+            options.error_model,
+            sigma,
+            fine_whitened,
+            full,
+            coordinates,
+            deadline,
+            on_step=lambda label: reporter.stepper("final", label, full),
+        )
+        found.budget_reached = found.budget_reached or cut
+    if coarse is None:
+        found.refined = len(candidates) - found.cut_refinements
+        found.not_reached, found.cut_refinements = found.cut_refinements, 0
+    distinct = _distinct(sorted(found.solutions, key=lambda s: s.chi2), coordinates)
+    best = distinct[0] if distinct else None
+    alternatives: tuple[Solution, ...] = ()
+    if best is not None:
+        alternatives = _alternatives(
+            best, distinct, found.witnesses, points - len(problem.free), coordinates
+        )
+    bound_limited: tuple[str, ...] = ()
+    if best is not None and best.status == "converged" and best.active:
+        bound_limited = _bound_limited(best, fine_whitened, full, coordinates)
+    return EngineOutcome(
+        best=best,
+        alternatives=alternatives,
+        solutions=tuple(found.solutions),
+        starts=StartCount(
+            requested,
+            outside,
+            found.refined,
+            found.not_reached,
+            found.cut_refinements,
+            found.outside_fine,
+        ),
+        budget_reached=found.budget_reached,
+        elapsed_s=time.monotonic() - began,
+        points=points,
+        free=len(problem.free),
+        sigma=sigma,
+        bound_limited=bound_limited,
+        point_weight=point_weight,
+    )
+
+
+Whitened = Callable[[Mapping[str, float]], np.ndarray]
+FullValues = Callable[[np.ndarray], dict[str, float]]
+Screened = tuple[str, np.ndarray, float]
+
+
+@dataclass
+class _Found:
+    """What the passes of one `run` refined and counted, in the order they ran."""
+
+    solutions: list[Solution] = field(default_factory=list)
+    witnesses: list[Solution] = field(default_factory=list)
+    budget_reached: bool = False
+    refined: int = 0
+    not_reached: int = 0
+    cut_refinements: int = 0
+    outside_fine: int = 0
+
+
+def _whitened_on(
+    problem: FitProblem,
+    quantities: tuple[Quantity, ...],
+    sigma: Mapping[Quantity, np.ndarray],
+    point_weight: Mapping[Quantity, float],
+    subset: Mapping[Quantity, np.ndarray],
+    *,
+    partial: bool,
+) -> Whitened:
+    """The residuals over σ on the points of `subset` (all of them unless `partial`)."""
+
+    def whitened(values: Mapping[str, float]) -> np.ndarray:
+        predicted = problem.predict(values, subset if partial else None)
+        parts = []
+        for q in quantities:
+            index = subset[q]
+            r = (
+                (np.asarray(predicted[q], dtype=float) - problem.data[q][index])
+                / sigma[q][index]
+                * point_weight[q]
+            )
+            # A residual near the float limit would overflow the finite-difference Jacobian
+            # into inf, which the solver cannot take: there the model is outside its domain.
+            if not (np.isfinite(r).all() and np.max(np.abs(r), initial=0.0) < _RESIDUAL_LIMIT):
+                raise OutsideDomain
+            parts.append(r)
+        return np.concatenate(parts)
+
+    return whitened
+
+
+def _screened_starts(
+    problem: FitProblem,
+    options: EngineOptions,
+    coordinates: _Coordinates,
+    coarse_whitened: Whitened,
+    full: FullValues,
+) -> tuple[int, list[Screened], list[Screened], int]:
+    """The starts asked for, those inside the domain with their coarse cost, the refinement queue
+    (the researcher's and hints first, then the sampled ones by cost) and how many were outside."""
     named: list[tuple[str, np.ndarray]] = [("start", coordinates.to_unit(problem.start))]
     for i, hint in enumerate(problem.hints):
         named.append((f"hint[{i}]", coordinates.to_unit(dict(problem.start) | dict(hint))))
@@ -413,7 +522,7 @@ def run(
     if options.starts > 0 and problem.free:
         sampler = qmc.LatinHypercube(d=len(problem.free), seed=options.seed)
         sampled = [(f"lhs[{i}]", x) for i, x in enumerate(sampler.random(options.starts))]
-    screened: list[tuple[str, np.ndarray, float]] = []
+    screened: list[Screened] = []
     outside = 0
     for label, x in named + sampled:
         try:
@@ -424,76 +533,93 @@ def run(
         screened.append((label, x, float(r @ r)))
     fixed = [s for s in screened if not s[0].startswith("lhs")]
     ranked = sorted((s for s in screened if s[0].startswith("lhs")), key=lambda s: s[2])
-    queue = fixed + ranked
+    return len(named) + len(sampled), screened, fixed + ranked, outside
 
-    budget_reached = False
-    not_reached = 0
-    cut_refinements = 0
-    outside_fine = 0
-    witnesses: list[Solution] = []
-    if coarse is None:
-        # Too few points to thin: every start is refined on every point.
-        candidates = [(label, x0) for label, x0, _ in queue]
-        refined = len(candidates)
-    else:
-        first_pass: list[Solution] = []
-        for index, (label, x0, cost0) in enumerate(queue):
-            if time.monotonic() >= coarse_deadline:
-                not_reached = len(queue) - index
-                break
-            first_pass.append(
-                _refine(
-                    label,
-                    x0,
-                    cost0,
-                    coarse_whitened,
-                    full,
-                    coordinates,
-                    coarse_deadline,
-                    screening=True,
-                    on_step=reporter.stepper("quick", label, full),
-                )
+
+def _coarse_pass(
+    queue: list[Screened],
+    problem: FitProblem,
+    coordinates: _Coordinates,
+    coarse_whitened: Whitened,
+    fine_whitened: Whitened,
+    full: FullValues,
+    coarse_deadline: float,
+    reporter: _Reporter,
+    found: _Found,
+) -> list[tuple[str, np.ndarray]]:
+    """Every start refined on the coarse points; the best `FINE_REFINEMENTS` distinct basins on
+    every point are the fine pass's starts, the other minima are witnesses in `found`."""
+    first_pass: list[Solution] = []
+    for index, (label, x0, cost0) in enumerate(queue):
+        if time.monotonic() >= coarse_deadline:
+            found.not_reached = len(queue) - index
+            break
+        first_pass.append(
+            _refine(
+                label,
+                x0,
+                cost0,
+                coarse_whitened,
+                full,
+                coordinates,
+                coarse_deadline,
+                screening=True,
+                on_step=reporter.stepper("quick", label, full),
             )
-        if any(s.status == "budget_reached" for s in first_pass):
-            budget_reached = True
-        first_pass = [_canonical(s, problem, coordinates, coarse_whitened) for s in first_pass]
-        distinct = _distinct(sorted(first_pass, key=lambda s: s.chi2), coordinates)
-        # Each distinct coarse minimum once on every point, so the fine slots go by full χ².
-        on_all: list[Solution] = []
-        for s in distinct:
-            try:
-                r = fine_whitened(s.values)
-            except OutsideDomain:
-                outside_fine += 1
-                continue
-            on_all.append(replace(s, chi2=float(r @ r)))
-        on_all.sort(key=lambda s: s.chi2)
-        chosen: list[Solution] = []
-        for s in on_all:
-            if len(chosen) == FINE_REFINEMENTS:
-                # Refining only lowers χ², so an unrefined minimum is still a witness.
-                witnesses.append(replace(s, status="not_refined"))
-                continue
-            if any(_same_basin(s, c, fine_whitened, coordinates) for c in chosen):
-                # One basin needs one refinement, but a far point of a flat valley within Δχ² still
-                # shows what the data leave open.
-                witnesses.append(replace(s, status="not_refined"))
-                continue
-            chosen.append(s)
-        candidates = [(s.start, coordinates.to_unit(s.values)) for s in chosen]
-        refined = len(first_pass)
-        if not_reached:
-            budget_reached = True
-    solutions: list[Solution] = []
+        )
+    if any(s.status == "budget_reached" for s in first_pass):
+        found.budget_reached = True
+    first_pass = [_canonical(s, problem, coordinates, coarse_whitened) for s in first_pass]
+    distinct = _distinct(sorted(first_pass, key=lambda s: s.chi2), coordinates)
+    # Each distinct coarse minimum once on every point, so the fine slots go by full χ².
+    on_all: list[Solution] = []
+    for s in distinct:
+        try:
+            r = fine_whitened(s.values)
+        except OutsideDomain:
+            found.outside_fine += 1
+            continue
+        on_all.append(replace(s, chi2=float(r @ r)))
+    on_all.sort(key=lambda s: s.chi2)
+    chosen: list[Solution] = []
+    for s in on_all:
+        if len(chosen) == FINE_REFINEMENTS:
+            # Refining only lowers χ², so an unrefined minimum is still a witness.
+            found.witnesses.append(replace(s, status="not_refined"))
+            continue
+        if any(_same_basin(s, c, fine_whitened, coordinates) for c in chosen):
+            # One basin needs one refinement, but a far point of a flat valley within Δχ² still
+            # shows what the data leave open.
+            found.witnesses.append(replace(s, status="not_refined"))
+            continue
+        chosen.append(s)
+    candidates = [(s.start, coordinates.to_unit(s.values)) for s in chosen]
+    found.refined = len(first_pass)
+    if found.not_reached:
+        found.budget_reached = True
+    return candidates
+
+
+def _fine_pass(
+    candidates: list[tuple[str, np.ndarray]],
+    problem: FitProblem,
+    coordinates: _Coordinates,
+    fine_whitened: Whitened,
+    full: FullValues,
+    deadline: float,
+    reporter: _Reporter,
+    found: _Found,
+) -> None:
+    """Each candidate refined on every point, into `found.solutions`, until the budget ends."""
     for index, (label, x0) in enumerate(candidates):
         if time.monotonic() >= deadline:
-            budget_reached = True
-            cut_refinements += len(candidates) - index
+            found.budget_reached = True
+            found.cut_refinements += len(candidates) - index
             break
         try:
             r0 = fine_whitened(full(x0))
         except OutsideDomain:
-            outside_fine += 1
+            found.outside_fine += 1
             continue
         solution = _refine(
             label,
@@ -506,84 +632,63 @@ def run(
             tolerance=problem.fine_tolerance,
             on_step=reporter.stepper("all", label, full),
         )
-        solutions.append(_canonical(solution, problem, coordinates, fine_whitened))
+        found.solutions.append(_canonical(solution, problem, coordinates, fine_whitened))
         if solution.status == "budget_reached":
-            budget_reached = True
-            cut_refinements += len(candidates) - index - 1
+            found.budget_reached = True
+            found.cut_refinements += len(candidates) - index - 1
             break
 
-    if not solutions and screened and budget_reached:
-        # The budget ran out before any refinement ended: the best screened start, on every point,
-        # is the best point reached.
-        for label, x0, _ in sorted(screened, key=lambda item: item[2]):
-            try:
-                r0 = fine_whitened(full(x0))
-            except OutsideDomain:
-                continue
-            screened_best = Solution(
-                full(x0),
-                float(r0 @ r0),
-                "budget_reached",
-                None,
-                _near_bounds(x0, coordinates),
-                0,
-                label,
-            )
-            solutions.append(_canonical(screened_best, problem, coordinates, fine_whitened))
-            budget_reached = True
-            break
-    if solutions and options.error_model.kind == "relative":
-        solutions, witnesses, cut = _reweight(
-            solutions,
-            witnesses,
-            problem,
-            options.error_model,
-            sigma,
-            fine_whitened,
-            full,
-            coordinates,
-            deadline,
-            on_step=lambda label: reporter.stepper("final", label, full),
+
+def _best_screened(
+    screened: list[Screened],
+    problem: FitProblem,
+    coordinates: _Coordinates,
+    fine_whitened: Whitened,
+    full: FullValues,
+    found: _Found,
+) -> None:
+    """The budget ran out before any refinement ended: the best screened start, on every point,
+    is the best point reached."""
+    for label, x0, _ in sorted(screened, key=lambda item: item[2]):
+        try:
+            r0 = fine_whitened(full(x0))
+        except OutsideDomain:
+            continue
+        screened_best = Solution(
+            full(x0),
+            float(r0 @ r0),
+            "budget_reached",
+            None,
+            _near_bounds(x0, coordinates),
+            0,
+            label,
         )
-        budget_reached = budget_reached or cut
-    if coarse is None:
-        refined = len(candidates) - cut_refinements
-        not_reached, cut_refinements = cut_refinements, 0
-    distinct = _distinct(sorted(solutions, key=lambda s: s.chi2), coordinates)
-    best = distinct[0] if distinct else None
-    alternatives: tuple[Solution, ...] = ()
-    if best is not None:
-        dof = max(points - len(problem.free), 1)
-        window = ALTERNATIVE_DELTA_CHI2 * max(1.0, best.chi2 / dof)
-        alternatives = tuple(s for s in distinct[1:] if s.chi2 - best.chi2 <= window)
-        alternatives += tuple(
-            w
-            for w in _distinct(sorted(witnesses, key=lambda s: s.chi2), coordinates)
-            if w.chi2 - best.chi2 <= window
-            and all(
-                np.max(np.abs(coordinates.to_unit(w.values) - coordinates.to_unit(s.values)))
-                >= _SAME_MINIMUM_UNIT
-                for s in distinct
-            )
+        found.solutions.append(_canonical(screened_best, problem, coordinates, fine_whitened))
+        found.budget_reached = True
+        break
+
+
+def _alternatives(
+    best: Solution,
+    distinct: list[Solution],
+    witnesses: list[Solution],
+    dof: int,
+    coordinates: _Coordinates,
+) -> tuple[Solution, ...]:
+    """The other distinct solutions and witnesses within the Δχ² window of the best."""
+    window = ALTERNATIVE_DELTA_CHI2 * max(1.0, best.chi2 / max(dof, 1))
+    alternatives = tuple(s for s in distinct[1:] if s.chi2 - best.chi2 <= window)
+    alternatives += tuple(
+        w
+        for w in _distinct(sorted(witnesses, key=lambda s: s.chi2), coordinates)
+        if w.chi2 - best.chi2 <= window
+        and all(
+            np.max(np.abs(coordinates.to_unit(w.values) - coordinates.to_unit(s.values)))
+            >= _SAME_MINIMUM_UNIT
+            for s in distinct
         )
-    bound_limited: tuple[str, ...] = ()
-    if best is not None and best.status == "converged" and best.active:
-        bound_limited = _bound_limited(best, fine_whitened, full, coordinates)
-    return EngineOutcome(
-        best=best,
-        alternatives=alternatives,
-        solutions=tuple(solutions),
-        starts=StartCount(
-            len(named) + len(sampled), outside, refined, not_reached, cut_refinements, outside_fine
-        ),
-        budget_reached=budget_reached,
-        elapsed_s=time.monotonic() - began,
-        points=points,
-        free=len(problem.free),
-        sigma=sigma,
-        bound_limited=bound_limited,
-        point_weight=point_weight,
     )
+    return alternatives
 
 
 def _coarse_subset(problem: FitProblem, free: int) -> dict[Quantity, np.ndarray] | None:
