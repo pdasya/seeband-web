@@ -2,11 +2,11 @@ import { useEffect, useRef } from "react";
 import { Outlet, useLocation, useNavigationType } from "react-router";
 
 import { useInterpolation } from "@features/interpolate";
-import { useTabSession } from "@session/use-tab-session";
 import { STRINGS } from "@strings";
 
+import { useLeaveWarning } from "../model/use-leave-warning";
+import { useTabSession } from "../model/use-tab-session";
 import { AppHeader } from "./app-header";
-import { useLeaveWarning } from "./use-leave-warning";
 
 const MAIN_ID = "main";
 

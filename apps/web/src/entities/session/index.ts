@@ -24,7 +24,6 @@ export {
   quantityChart,
   SWEEP_TABS,
 } from "./lib/chart-tabs";
-export { done, ENGINE, mode, RESULT } from "./lib/engine-e7.fixture";
 export {
   engineReport,
   fitChi2,

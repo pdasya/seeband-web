@@ -4,10 +4,11 @@ import { createRoot } from "react-dom/client";
 import { createBrowserRouter, RouterProvider } from "react-router";
 
 import { feedbackRecorder } from "@features/send-feedback";
-import { ROUTES } from "@routes";
 import { createQueryClient } from "@shared/api";
 
-import "@index.css";
+import { ROUTES } from "../routes/routes";
+
+import "../styles/index.css";
 
 // First, so that a feedback report can hold the earliest calls and errors.
 feedbackRecorder.install(window);

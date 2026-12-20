@@ -20,7 +20,6 @@ import {
   useModels,
   useSessionStore,
 } from "@entities/session";
-import { beyondFitRange } from "@model/chart-grid";
 import {
   apiClient,
   type CalcResponse,
@@ -31,6 +30,7 @@ import { plainSubscripts, Subscripted } from "@shared/lib/subscripts";
 import { APP_VERSION, withCommit } from "@shared/lib/version";
 import { chartImage, hasCurveBeyond } from "@shared/ui/transport-chart";
 import { STRINGS } from "@strings";
+import { beyondFitRange } from "@widgets/chart-grid";
 
 const { report: text, chart: chartText, data: dataText } = STRINGS;
 

@@ -55,13 +55,6 @@ import { ClearResults } from "@features/clear-results";
 import { ExportButtons, useExport } from "@features/export";
 import { noticeText } from "@features/load-demo";
 import {
-  beyondFitRange,
-  failureText,
-  SweepTemperatureField,
-} from "@model/chart-grid";
-import { OtherSolutions } from "@model/other-solutions";
-import { TemperatureInformation } from "@model/temperature-information";
-import {
   type DopingSweepResponse,
   type FitModeDescription,
   QUANTITIES,
@@ -87,9 +80,16 @@ import {
   TransportChart,
 } from "@shared/ui/transport-chart";
 import { STRINGS } from "@strings";
+import {
+  beyondFitRange,
+  failureText,
+  SweepTemperatureField,
+} from "@widgets/chart-grid";
 
+import { OtherSolutions } from "./other-solutions";
 import { ReportCharts, ReportHeader, useReport } from "./report";
 import { RunComparison } from "./run-comparison";
+import { TemperatureInformation } from "./temperature-information";
 
 const {
   results: text,

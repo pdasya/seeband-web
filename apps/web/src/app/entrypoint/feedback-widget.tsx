@@ -8,7 +8,7 @@ import { createRoot } from "react-dom/client";
 
 import { FeedbackPanel, feedbackRecorder } from "@features/send-feedback";
 
-import styles from "./widget.css?inline";
+import styles from "./feedback-widget.css?inline";
 
 export const MOUNT_ID = "sb-feedback";
 
