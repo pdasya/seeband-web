@@ -357,7 +357,6 @@ function ChartPanel({ index, live }: { index: number; live: LiveCurves }) {
               {busy ? text.updating : ""}
             </span>
           )}
-          {/* At the right end, as on Results, with nothing else left on the right. */}
           {sweepTab && (
             <SweepTemperatureField
               key={sweepTemperatureK}

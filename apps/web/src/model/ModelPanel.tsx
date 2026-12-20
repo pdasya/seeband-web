@@ -1094,7 +1094,6 @@ function ModelControls({ models }: { models: readonly ModelDescription[] }) {
       <BandCards models={models} switchTo={switchTo} />
       {offersExplicitDpb(model) && <ExplicitDpbControls />}
 
-      {/* The fit settings, each under its name. */}
       <div className="flex flex-col gap-3 border-t pt-3">
         <ChoiceGroup
           label={text.fitMode}

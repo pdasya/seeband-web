@@ -133,7 +133,6 @@ function ColumnMapping({
             key={column}
             className="grid grid-cols-2 items-center gap-2 sm:grid-cols-[minmax(0,1fr)_96px_96px]"
           >
-            {/* On a narrow screen the name takes a line, and the two choices the next. */}
             <div className="col-span-2 min-w-0 sm:col-span-1">
               <div className="truncate font-mono text-[13px] font-medium">
                 {name}

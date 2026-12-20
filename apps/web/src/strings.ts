@@ -1289,7 +1289,7 @@ export const STRINGS = {
     },
     rmse: "RMSE",
     degeneracySymbol: "N₁, N₂",
-    // The DOS mass of all N₁ valleys of band 1, which the server derives from m₁ (TDD §15.5).
+    // The DOS mass of all N₁ valleys of band 1, which the server derives from m₁.
     dosMassSymbol: "m_DOS",
     dosMassMeaning: (valleys: string | null) =>
       `DOS mass of all ${valleys ?? "N₁"} equivalent valleys of band 1, N₁^(2/3)|m₁|, derived from m₁`,

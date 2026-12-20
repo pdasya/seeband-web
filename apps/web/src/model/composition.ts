@@ -53,7 +53,7 @@ export function compositionBands(
   return bands.map((band) => ({ ...band }));
 }
 
-/** A bad count is never rounded or replaced: calculation waits for the user (TDD §15, Q2). */
+/** A bad count is never rounded or replaced: calculation waits for the user. */
 export function hasValidValleys(
   selection: Pick<Selection, "bands" | "model">,
 ): boolean {

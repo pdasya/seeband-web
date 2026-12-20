@@ -339,7 +339,6 @@ function MoreGraph({
             </Badge>
           ))}
         </h3>
-        {/* Saving the picture and the data, side by side at the end. */}
         <div className="flex flex-none items-center gap-0.5">
           {/* The graphs from Model fit say when they update, as they do there. */}
           {asDrawn && (

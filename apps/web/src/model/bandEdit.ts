@@ -218,7 +218,7 @@ function write(
   set(amplitudeName(scattering), reading.amplitude);
   if (model === "spb" || model === "skb") {
     // The sign of the one band's mass is its type. Its N valleys go into its density-of-states
-    // mass, N^(2/3) times one valley's (TDD §15.5), as one band has no valley count.
+    // mass, N^(2/3) times one valley's as one band has no valley count.
     const valleys = first?.valleys ?? 1;
     const sign = first?.type === "vb" ? -1 : 1;
     set(

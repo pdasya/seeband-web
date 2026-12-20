@@ -72,7 +72,6 @@ export function InterpolationSwitch({ trail }: { trail?: ReactNode } = {}) {
     : [];
   return (
     <div className="flex flex-col gap-1.5">
-      {/* One line: the switch on the left, what `trail` holds on the right. */}
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
         <div className="flex items-center gap-2">
           <Switch
