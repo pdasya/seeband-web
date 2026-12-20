@@ -14,12 +14,13 @@ band overlap with a heavy valence band and the one-band solution about equally.
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING
 
 from seeband_core import grain_boundary
-from seeband_core.fit_engine import DEFAULT_BUDGET_S
+from seeband_core.engine_result import PROFILE_BUDGET_S, EngineFit
+from seeband_core.engine_search import DEFAULT_BUDGET_S
 from seeband_core.model_interface import (
     Bounds,
+    EngineReport,
     FitRequest,
     FitResult,
     IterationCallback,
@@ -28,9 +29,6 @@ from seeband_core.model_interface import (
     ProfileRange,
     Quantity,
 )
-
-if TYPE_CHECKING:
-    from seeband_core.engine_fit import EngineFit
 
 # The fit modes of each model that a two-step fit applies to: S with ρ, and S with ρ and R_H.
 TWO_STEP_MODES = (
@@ -130,7 +128,7 @@ class StepOptions:
     # Where the step puts its result's χ² with σ from the data (`EngineFit.score_sink`).
     score_sink: list[float] | None = None
 
-    def apply(self, fit: "EngineFit") -> None:
+    def apply(self, fit: EngineFit) -> None:
         fit.profile_offsets = self.profiles
         fit.use_subsets = self.subsets
         fit.hints = self.hints
@@ -174,7 +172,6 @@ def fit_in_two_steps(
     fits the rest to every quantity with the band parameters held. Where it moves the weights away
     from equal, its S curve differs from the S step's, which the S residuals show. The second step's
     values are conditional on the band parameters; the status is the worse of the two steps'."""
-    from seeband_core.engine_fit import PROFILE_BUDGET_S
 
     names = band_parameters(mode_id)
     band = [n for n in names if n in fitted and n not in request.held]
@@ -184,15 +181,72 @@ def fit_in_two_steps(
         # that ρ (and R_H) are never left out of it. It reports itself as joint.
         return joint_fit()
     budget = DEFAULT_BUDGET_S if request.budget_s is None else float(request.budget_s)
-    began = time.monotonic()
-    counted = [0]  # iterations of the steps before this one
+    clock = _Clock(budget, time.monotonic())
+    relay = _Relay(on_iteration)
+    values = dict(request.start)
+    equal = _equal_weights_start(request, mode_id, values)
+    offsets = [n for n in band if "offset" in n]
+    # The profiles take up to `PROFILE_BUDGET_S` after the second step; keep that time for them.
+    reserve = min(PROFILE_BUDGET_S, 0.5 * budget) if offsets else 0.0
+    s_request = _seebeck_request(request, values, equal, band, rest, budget)
+    # The band offsets' χ² profiles (`EngineFit._profile`) report no iterations, so the S step
+    # leaves them to the end: the live feed keeps moving through the second step, and only the
+    # wait after its result remains, as in a joint fit.
+    s_result = step_fit(
+        s_request, relay("S:", (0, 0.0)), StepOptions(quantities=("seebeck",), profiles=False)
+    )
+    if s_result.status in ("failed", "stopped"):
+        return _two_step_result(request, s_result, None, band)
 
-    def relay(
-        label: str | None, offset: tuple[int, float], quick: bool = True
+    s_engine = None if s_result.diagnostics is None else s_result.diagnostics.engine
+    candidates = _band_candidates(request, s_result, s_engine, band)
+    # The refit of S at a minimum other than the best gets its own slice, set aside first.
+    refit_s = min(TIE_REFIT_S, 0.1 * budget) if len(candidates) > 1 else 0.0
+    other, chosen = _second_steps(
+        request, values, band, candidates, step_fit, relay, clock, reserve + refit_s
+    )
+    notes: list[str] = []
+    if chosen > 0 and other.status not in ("failed", "stopped"):
+        s_result, s_engine, note = _seebeck_at_choice(
+            s_request, s_result, s_engine, candidates[chosen], band, step_fit, relay, clock, reserve
+        )
+        notes.append(note)
+    values |= {n: float(s_result.parameters[n]) for n in band}
+    profiles = None
+    if other.status not in ("failed", "stopped") and offsets and s_engine is not None:
+        profiles = _offset_profiles(
+            s_request, s_result, s_engine, chosen, band, step_fit, clock, notes
+        )
+    return _two_step_result(request, s_result, other, band, profiles, notes)
+
+
+@dataclass(frozen=True)
+class _Clock:
+    """A two-step fit's budget, in seconds, and the monotonic time it began."""
+
+    budget: float
+    began: float
+
+    def left(self, keep: float = 0.0) -> float:
+        return max(self.budget - keep - (time.monotonic() - self.began), 1e-3)
+
+    def elapsed(self) -> float:
+        return time.monotonic() - self.began
+
+
+class _Relay:
+    """Forwards each step's iterations as one feed, numbered on from the steps before it."""
+
+    def __init__(self, on_iteration: IterationCallback | None) -> None:
+        self.on_iteration = on_iteration
+        self.counted = 0  # iterations of the steps before this one
+
+    def __call__(
+        self, label: str | None, offset: tuple[int, float], quick: bool = True
     ) -> IterationCallback | None:
-        if on_iteration is None:
+        if self.on_iteration is None:
             return None
-        callback = on_iteration
+        callback = self.on_iteration
 
         def forward(update: IterationUpdate) -> None:
             moved = replace(
@@ -200,7 +254,7 @@ def fit_in_two_steps(
                 iteration=offset[0] + update.iteration,
                 elapsed_s=None if update.elapsed_s is None else offset[1] + update.elapsed_s,
             )
-            counted[0] = max(counted[0], moved.iteration)
+            self.counted = max(self.counted, moved.iteration)
             if label is not None:
                 moved = replace(moved, start=f"{label}{update.start}")
                 if quick:
@@ -209,8 +263,12 @@ def fit_in_two_steps(
 
         return forward
 
-    values = dict(request.start)
-    # Weights the user holds keep their value in both steps; a held crossover sets its group's.
+
+def _equal_weights_start(
+    request: FitRequest, mode_id: str, values: Mapping[str, float]
+) -> dict[str, float]:
+    """The S step's equal weights. Weights the user holds keep their value in both steps; a held
+    crossover sets its group's."""
     equal = {
         n: v
         for n, v in equal_weights(mode_id, request.scattering).items()
@@ -221,12 +279,21 @@ def fit_in_two_steps(
         for n in group:
             if held and n in equal:
                 equal[n] = float(values[held[0]])
-    offsets = [n for n in band if "offset" in n]
-    # The profiles take up to `PROFILE_BUDGET_S` after the second step; keep that time for them.
-    reserve = min(PROFILE_BUDGET_S, 0.5 * budget) if offsets else 0.0
-    s_request = replace(
+    return equal
+
+
+def _seebeck_request(
+    request: FitRequest,
+    values: Mapping[str, float],
+    equal: Mapping[str, float],
+    band: Sequence[str],
+    rest: Sequence[str],
+    budget: float,
+) -> FitRequest:
+    """The S step: the band parameters on S alone, every other one held at equal scattering."""
+    return replace(
         request,
-        start=values | equal,
+        start=dict(values) | dict(equal),
         held=frozenset(request.held | set(rest)),
         bounds={n: b for n, b in request.bounds.items() if n in band}
         # G = 0 switches grain boundaries off; it lies below G's search bounds, held here.
@@ -241,23 +308,20 @@ def fit_in_two_steps(
         budget_s=max(SEEBECK_STEP_SHARE * budget, 1e-3),
         band_parameters_from="joint",
     )
-    # The band offsets' χ² profiles (`EngineFit._profile`) report no iterations, so the S step
-    # leaves them to the end: the live feed keeps moving through the second step, and only the
-    # wait after its result remains, as in a joint fit.
-    s_result = step_fit(
-        s_request, relay("S:", (0, 0.0)), StepOptions(quantities=("seebeck",), profiles=False)
-    )
-    if s_result.status in ("failed", "stopped"):
-        return _two_step_result(request, s_result, None, band)
 
-    def left(keep: float = 0.0) -> float:
-        return max(budget - keep - (time.monotonic() - began), 1e-3)
 
-    s_engine = None if s_result.diagnostics is None else s_result.diagnostics.engine
-    # S sets the bands; where S cannot tell band solutions apart (the S step's refined
-    # alternatives, within its Δχ² window), the second step runs from each of the best few and ρ
-    # (and R_H) choose by the χ² of every quantity, with σ from the data for all of them
-    # (`EngineFit.chi2_on_data_sigma`), not from each fit's own curves.
+def _band_candidates(
+    request: FitRequest,
+    s_result: FitResult,
+    s_engine: EngineReport | None,
+    band: Sequence[str],
+) -> list[Mapping[str, float]]:
+    """The band solutions the second step starts from.
+
+    S sets the bands; where S cannot tell band solutions apart (the S step's refined alternatives,
+    within its Δχ² window), the second step runs from each of the best few and ρ (and R_H) choose
+    by the χ² of every quantity, with σ from the data for all of them
+    (`EngineFit.chi2_on_data_sigma`), not from each fit's own curves."""
     candidates: list[Mapping[str, float]] = [s_result.parameters]
     if s_engine is not None:
         t_max = max(float(max(m.temperature_k)) for m in request.measurements.values())
@@ -275,13 +339,26 @@ def fit_in_two_steps(
                 _another_band_solution(a, c, band, t_max) for c in candidates
             ):
                 candidates.append(a)
-    # The refit of S at a minimum other than the best gets its own slice, set aside first.
-    refit_s = min(TIE_REFIT_S, 0.1 * budget) if len(candidates) > 1 else 0.0
+    return candidates
+
+
+def _second_steps(
+    request: FitRequest,
+    values: Mapping[str, float],
+    band: Sequence[str],
+    candidates: Sequence[Mapping[str, float]],
+    step_fit: StepFit,
+    relay: _Relay,
+    clock: _Clock,
+    kept_s: float,
+) -> tuple[FitResult, int]:
+    """The second step from each candidate, with `kept_s` of the budget left over; the chosen
+    one, by the χ² of every quantity, and its index."""
     other: FitResult | None = None
     best_score = float("inf")
     chosen = 0
     for i, candidate in enumerate(candidates):
-        tried = values | {n: float(candidate[n]) for n in band}
+        tried = dict(values) | {n: float(candidate[n]) for n in band}
         scores: list[float] = []
         attempt = step_fit(
             replace(
@@ -289,12 +366,12 @@ def fit_in_two_steps(
                 start=tried,
                 held=frozenset(request.held | set(band)),
                 bounds={n: b for n, b in request.bounds.items() if n not in band},
-                budget_s=max(left(reserve + refit_s) / (len(candidates) - i), 1e-3),
+                budget_s=max(clock.left(kept_s) / (len(candidates) - i), 1e-3),
                 band_parameters_from="joint",
             ),
             relay(
                 None if i == 0 else f"S tie {i + 1}:",
-                (counted[0], time.monotonic() - began),
+                (relay.counted, clock.elapsed()),
                 quick=False,
             ),
             StepOptions(score_sink=scores) if len(candidates) > 1 else WHOLE_FIT,
@@ -309,89 +386,109 @@ def fit_in_two_steps(
             other, chosen = attempt, i
             break
     assert other is not None
-    notes: list[str] = []
-    if chosen > 0 and other.status not in ("failed", "stopped"):
-        best_s_chi2 = None if s_engine is None else s_engine.chi2
-        # The S step's own result at the chosen minimum, for its status and errors: a refit from
-        # it with no other starts, which ends there within the engine's tolerance.
-        refit = step_fit(
-            replace(
-                s_request,
-                start=dict(s_request.start) | {n: float(candidates[chosen][n]) for n in band},
-                starts=0,
-                budget_s=max(min(left(reserve), TIE_REFIT_S), 1e-3),
-            ),
-            relay("S refit:", (counted[0], time.monotonic() - began)),
-            StepOptions(quantities=("seebeck",), subsets=False, profiles=False),
+    return other, chosen
+
+
+def _seebeck_at_choice(
+    s_request: FitRequest,
+    s_result: FitResult,
+    s_engine: EngineReport | None,
+    candidate: Mapping[str, float],
+    band: Sequence[str],
+    step_fit: StepFit,
+    relay: _Relay,
+    clock: _Clock,
+    reserve: float,
+) -> tuple[FitResult, EngineReport | None, str]:
+    """The S step's result at the minimum ρ chose over the best of S, its engine report and the
+    note that says so."""
+    best_s_chi2 = None if s_engine is None else s_engine.chi2
+    # The S step's own result at the chosen minimum, for its status and errors: a refit from
+    # it with no other starts, which ends there within the engine's tolerance.
+    refit = step_fit(
+        replace(
+            s_request,
+            start=dict(s_request.start) | {n: float(candidate[n]) for n in band},
+            starts=0,
+            budget_s=max(min(clock.left(reserve), TIE_REFIT_S), 1e-3),
+        ),
+        relay("S refit:", (relay.counted, clock.elapsed())),
+        StepOptions(quantities=("seebeck",), subsets=False, profiles=False),
+    )
+    if refit.status in ("failed", "stopped"):
+        # No S result at the chosen minimum: its band values are the result, and nothing
+        # says how well S determines them.
+        unknown: dict[str, ParameterStatus] = {n: "not_determined" for n in band}
+        refit = replace(
+            s_result,
+            parameter_status=unknown
+            | {n: v for n, v in s_result.parameter_status.items() if n not in band},
+            parameter_errors={n: e for n, e in s_result.parameter_errors.items() if n not in band},
         )
-        if refit.status in ("failed", "stopped"):
-            # No S result at the chosen minimum: its band values are the result, and nothing
-            # says how well S determines them.
-            unknown: dict[str, ParameterStatus] = {n: "not_determined" for n in band}
-            refit = replace(
-                s_result,
-                parameter_status=unknown
-                | {n: v for n, v in s_result.parameter_status.items() if n not in band},
-                parameter_errors={
-                    n: e for n, e in s_result.parameter_errors.items() if n not in band
-                },
-            )
-        # The second step was fitted at the chosen minimum itself, so its band values are the
-        # result. A band parameter the refit moved off it lies along a flat direction of S: its
-        # error does not describe the value reported, so it is not determined.
-        parameter_status = dict(refit.parameter_status)
-        for n in band:
-            value, moved = float(candidates[chosen][n]), float(refit.parameters[n])
-            if abs(moved - value) > _TIE_DRIFT * max(abs(value), 1.0):
-                parameter_status[n] = "not_determined"
-        s_result = replace(
-            refit,
-            parameters=dict(refit.parameters) | {n: float(candidates[chosen][n]) for n in band},
-            parameter_status=parameter_status,
-        )
-        s_engine = None if s_result.diagnostics is None else s_result.diagnostics.engine
-        given_up = (
-            ""
-            if best_s_chi2 is None or s_engine is None
-            else f" (S χ² {s_engine.chi2:.3g} against {best_s_chi2:.3g})"
-        )
-        notes.append(_TIE_CHOSEN + given_up)
-    values |= {n: float(s_result.parameters[n]) for n in band}
+    # The second step was fitted at the chosen minimum itself, so its band values are the
+    # result. A band parameter the refit moved off it lies along a flat direction of S: its
+    # error does not describe the value reported, so it is not determined.
+    parameter_status = dict(refit.parameter_status)
+    for n in band:
+        value, moved = float(candidate[n]), float(refit.parameters[n])
+        if abs(moved - value) > _TIE_DRIFT * max(abs(value), 1.0):
+            parameter_status[n] = "not_determined"
+    s_result = replace(
+        refit,
+        parameters=dict(refit.parameters) | {n: float(candidate[n]) for n in band},
+        parameter_status=parameter_status,
+    )
+    s_engine = None if s_result.diagnostics is None else s_result.diagnostics.engine
+    given_up = (
+        ""
+        if best_s_chi2 is None or s_engine is None
+        else f" (S χ² {s_engine.chi2:.3g} against {best_s_chi2:.3g})"
+    )
+    return s_result, s_engine, _TIE_CHOSEN + given_up
+
+
+def _offset_profiles(
+    s_request: FitRequest,
+    s_result: FitResult,
+    s_engine: EngineReport,
+    chosen: int,
+    band: Sequence[str],
+    step_fit: StepFit,
+    clock: _Clock,
+    notes: list[str],
+) -> Mapping[str, ProfileRange] | None:
+    """The band offsets' χ² profiles, adding to `notes` where they are missing or found a lower χ².
+
+    They come from a silent refit of S at the S step's solution with its other minima as starts,
+    so that they enter the ranges. Where ρ chose another S minimum, those passed over are not
+    starts: the refit would return to the best of S."""
     profiles = None
-    if other.status not in ("failed", "stopped") and offsets and s_engine is not None:
-        # The profiles, from a silent refit of S at the S step's solution with its other minima as
-        # starts, so that they enter the ranges. Where ρ chose another S minimum, those passed over
-        # are not starts: the refit would return to the best of S.
-        alternatives = (
-            tuple(dict(a.parameters) for a in s_engine.alternatives) if chosen == 0 else ()
-        )
-        profiled = step_fit(
-            replace(
-                s_request,
-                start=dict(s_request.start) | {n: float(s_result.parameters[n]) for n in band},
-                starts=0,
-                budget_s=left(),
-            ),
-            None,
-            StepOptions(quantities=("seebeck",), subsets=False, hints=alternatives),
-        )
-        found = None if profiled.diagnostics is None else profiled.diagnostics.engine
-        if found is None or profiled.status == "budget_reached":
-            # Said, so that no range shown does not read as offsets the data pin down.
-            notes.append(_PROFILES_MISSING)
-        if found is not None:
-            profiles = found.profiles
-        if found is not None and chosen == 0:
-            # A scan or refit that found a lower χ² says so, as in a one-step fit. Where ρ chose
-            # another S minimum, the lower S χ² is the one it passed over, which the tie note gives.
-            notes += [
-                m for m in (profiled.message or "").split(". ") if m.startswith(_MISSED_MINIMUM)
-            ]
-            if not any(n.startswith(_MISSED_MINIMUM) for n in notes) and found.chi2 < (
-                s_engine.chi2 - 1e-6 * (1.0 + s_engine.chi2)
-            ):
-                notes.append(_MISSED_MINIMUM + " than the fit: a better minimum exists")
-    return _two_step_result(request, s_result, other, band, profiles, notes)
+    alternatives = tuple(dict(a.parameters) for a in s_engine.alternatives) if chosen == 0 else ()
+    profiled = step_fit(
+        replace(
+            s_request,
+            start=dict(s_request.start) | {n: float(s_result.parameters[n]) for n in band},
+            starts=0,
+            budget_s=clock.left(),
+        ),
+        None,
+        StepOptions(quantities=("seebeck",), subsets=False, hints=alternatives),
+    )
+    found = None if profiled.diagnostics is None else profiled.diagnostics.engine
+    if found is None or profiled.status == "budget_reached":
+        # Said, so that no range shown does not read as offsets the data pin down.
+        notes.append(_PROFILES_MISSING)
+    if found is not None:
+        profiles = found.profiles
+    if found is not None and chosen == 0:
+        # A scan or refit that found a lower χ² says so, as in a one-step fit. Where ρ chose
+        # another S minimum, the lower S χ² is the one it passed over, which the tie note gives.
+        notes += [m for m in (profiled.message or "").split(". ") if m.startswith(_MISSED_MINIMUM)]
+        if not any(n.startswith(_MISSED_MINIMUM) for n in notes) and found.chi2 < (
+            s_engine.chi2 - 1e-6 * (1.0 + s_engine.chi2)
+        ):
+            notes.append(_MISSED_MINIMUM + " than the fit: a better minimum exists")
+    return profiles
 
 
 def _another_band_solution(

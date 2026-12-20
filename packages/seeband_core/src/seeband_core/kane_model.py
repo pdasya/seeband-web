@@ -28,9 +28,9 @@ from seeband_core.band_models import (
     lorenz_limit_curves,
 )
 from seeband_core.derived_curves import DERIVED_KINDS
-from seeband_core.engine_fit import ALGORITHM as ENGINE_ALGORITHM
-from seeband_core.engine_fit import CallbackFailed, EngineFit, check_engine_options
-from seeband_core.fit_engine import OutsideDomain
+from seeband_core.engine_result import ALGORITHM as ENGINE_ALGORITHM
+from seeband_core.engine_result import CallbackFailed, EngineFit, check_engine_options
+from seeband_core.engine_search import OutsideDomain
 from seeband_core.fit_module import branch_bounds
 from seeband_core.model_descriptions import load_desktop_descriptions
 from seeband_core.model_interface import (
@@ -53,8 +53,8 @@ from seeband_core.model_interface import (
     UnavailableCurve,
     ValueRange,
 )
+from seeband_core.spb_dpb_evaluation import SPB_FERMI_ENERGY_FLOOR_K, SPB_MASS_FLOOR_ME
 from seeband_core.two_step_fit import WHOLE_FIT, StepOptions
-from seeband_core.verified_fit import SPB_FERMI_ENERGY_FLOOR_K, SPB_MASS_FLOOR_ME
 
 MODEL_ID = "skb"
 ALGORITHM: FitAlgorithm = ENGINE_ALGORITHM

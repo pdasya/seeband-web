@@ -4,10 +4,8 @@ import dataclasses
 import functools
 import logging
 import math
-import traceback
 from collections.abc import Callable, Iterable, Mapping
 from numbers import Real
-from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -19,7 +17,7 @@ from seeband_core.known_issues import (
     active_issue_ids,
     band_diagram_issue_ids,
 )
-from seeband_core.math_module import ChemicalPotentialError, reuse_chemical_potential
+from seeband_core.math_module import reuse_chemical_potential
 from seeband_core.model_descriptions import (
     DPB_BANDS as _DPB_BANDS,
 )
@@ -56,7 +54,7 @@ from seeband_core.two_step_fit import TWO_STEP_REFUSAL
 _CORE: Any = fit_module.PB_fit()
 logger = logging.getLogger(__name__)
 _MEASURED_CURVES = ("seebeck_v_per_k", "resistivity_ohm_m", "hall_m3_per_c")
-_CURVE_NAMES: dict[CurveKind, tuple[str, ...]] = {
+CURVE_KIND_NAMES: dict[CurveKind, tuple[str, ...]] = {
     "seebeck": ("seebeck_v_per_k",),
     "seebeck_by_band": ("seebeck_band_1_v_per_k", "seebeck_band_2_v_per_k"),
     "chemical_potential": ("chemical_potential_k",),
@@ -242,52 +240,7 @@ def _with_parameter_status[**P](method: Callable[P, FitResult]) -> Callable[P, F
     return with_status
 
 
-_NO_ROOT_FAILURE = "The fit encountered band parameters with no finite chemical potential."
-# Optimizer trials in a no-root domain are rejected, so one reaching here is a stage start,
-# normally the supplied start values. Each text names the analytic domain it violates.
-_NO_ROOT_FAILURES = {
-    "chemical_potential_zero_mass": (
-        "The fit started from a zero band mass, which has no finite chemical potential."
-    ),
-    "chemical_potential_spb_fermi_energy": (
-        "The fit started from a Fermi energy outside the band selected by the mass sign, "
-        "which has no finite chemical potential."
-    ),
-    "chemical_potential_dpb_fermi_energy": (
-        "The fit started from a Fermi energy at or above the higher edge of two valence bands, "
-        "which has no finite chemical potential."
-    ),
-}
-
-
-def _failure_message(error: Exception) -> str:
-    """Return fixed text for a failed fit, because solver messages are not written for users."""
-    if isinstance(error, _CORE_MATH.NoFiniteChemicalPotentialError):
-        return _NO_ROOT_FAILURES.get(error.code or "", _NO_ROOT_FAILURE)
-    if isinstance(error, ChemicalPotentialError):
-        return "The chemical-potential balance could not be verified during the fit."
-    text = str(error)
-    if isinstance(error, ValueError) and "finite lower gap bound" in text:
-        return "A gap fit with the Fermi energy held needs a finite lower bound of the gap."
-    if isinstance(error, ValueError) and "bounds" in text:
-        return "The start values do not fit the bounds."
-    if isinstance(error, ValueError) and "contradicts the sign of R_H" in text:
-        return "The sign of the start band mass does not match the sign of R_H."
-    if isinstance(error, ValueError) and "not finite" in text:
-        return "The model gave values that are not finite during the fit."
-    if isinstance(error, RuntimeError) and "Optimal parameters not found" in text:
-        return "The fit reached its limit of function evaluations."
-    return "The fit failed with an internal error."
-
-
-def _log_failure(error: Exception) -> None:
-    """Log where a fit failed, without the error's text, which could hold measured values."""
-    frames = traceback.extract_tb(error.__traceback__)
-    place = f"{Path(frames[-1].filename).name}:{frames[-1].lineno}" if frames else "unknown"
-    logger.warning("A fit failed with %s at %s", type(error).__name__, place)
-
-
-def _fitted_names(fit_mode: FitMode, scattering: str | None) -> frozenset[str]:
+def fitted_parameter_names(fit_mode: FitMode, scattering: str | None) -> frozenset[str]:
     return frozenset(
         spec.name for spec in fit_mode.parameters_for(scattering) if spec.role == "fitted"
     )
@@ -307,7 +260,7 @@ class _BandModel:
             return explicit_dpb_description(explicit.uses_fermi_energy).fit_mode(mode_id)
         return self._description.fit_mode(mode_id)
 
-    def _mode_and_scattering(
+    def mode_and_scattering(
         self, fit_mode_id: str, scattering: str | None, explicit: ExplicitBands | None = None
     ) -> tuple[FitMode, str | None]:
         fit_mode = self._request_mode(fit_mode_id, explicit)
@@ -357,7 +310,7 @@ class _BandModel:
                     raise ValueError(f"Mixed scattering needs its crossover ratio {name}")
                 if name in specs and request.start[name] < 0:
                     raise ValueError(f"Mixed scattering ratio {name} must be nonnegative")
-        fitted = _fitted_names(fit_mode, request.scattering)
+        fitted = fitted_parameter_names(fit_mode, request.scattering)
         if request.explicit_bands is not None:
             missing = fitted - request.held - request.bounds.keys()
             if missing:
@@ -396,7 +349,7 @@ class _BandModel:
         """
         result = self._calculate(request)
         if request.kind == "lorenz_number":
-            _, scattering = self._mode_and_scattering(
+            _, scattering = self.mode_and_scattering(
                 request.fit_mode, request.scattering, request.explicit_bands
             )
             limits = lorenz_limit_curves(result.temperature_k, scattering)
@@ -411,7 +364,7 @@ class _BandModel:
             extra: dict[str, np.ndarray] = {}
             # For two bands, κ_bip = L_bip σT beside κ_e = LσT, as L leaves the bipolar part
             # out. L_bip does not depend on the amplitude, so a zero σ gives κ_bip = 0.
-            _, scattering = self._mode_and_scattering(
+            _, scattering = self.mode_and_scattering(
                 request.fit_mode, request.scattering, request.explicit_bands
             )
             unit = dict(request.parameters) | {_amplitude_name(scattering): 1.0}
@@ -428,7 +381,7 @@ class _BandModel:
         return result
 
     def _calculate(self, request: CurveRequest) -> CurveResult:
-        fit_mode, scattering = self._mode_and_scattering(
+        fit_mode, scattering = self.mode_and_scattering(
             request.fit_mode, request.scattering, request.explicit_bands
         )
         if grain_boundary.base_scattering(scattering) == "acPhDis" and not fit_mode.id.endswith(
@@ -499,7 +452,7 @@ class _BandModel:
                 keys = fit_mode.quantities
                 names = _MEASURED_CURVES[: len(keys)]
             else:
-                names = _CURVE_NAMES[request.kind]
+                names = CURVE_KIND_NAMES[request.kind]
                 keys = tuple(
                     name.removesuffix("_s_per_m")
                     .removesuffix("_v_per_k")
@@ -519,7 +472,7 @@ class _BandModel:
                     request.extrapolated,
                 ),
             )
-        function, arguments = self._curve_call(request, fit_mode, scattering)
+        function, arguments = self.curve_call(request, fit_mode, scattering)
         result = function(
             request.min_temperature_k, request.max_temperature_k, request.points, *arguments
         )
@@ -527,7 +480,7 @@ class _BandModel:
         names = (
             _MEASURED_CURVES[: len(curves)]
             if request.kind == "measured"
-            else _CURVE_NAMES[request.kind]
+            else CURVE_KIND_NAMES[request.kind]
         )
         ratio = _mode_degeneracy_ratio(request, fit_mode)
         return CurveResult(
@@ -720,7 +673,7 @@ class _BandModel:
         """Each curve name, signed single-valley mass in m_e, and edge energy in K."""
         raise NotImplementedError
 
-    def _curve_call(
+    def curve_call(
         self, request: CurveRequest, fit_mode: FitMode, scattering: str | None
     ) -> tuple[Callable[..., Any], list[Any]]:
         raise NotImplementedError
@@ -740,7 +693,7 @@ class SpbModel(_BandModel):
             mass = float(np.sign(mass))
         return [("band_1_energy_k", mass, 0.0)]
 
-    def _curve_call(
+    def curve_call(
         self, request: CurveRequest, fit_mode: FitMode, scattering: str | None
     ) -> tuple[Callable[..., Any], list[Any]]:
         parameters = request.parameters
@@ -762,7 +715,7 @@ class SpbModel(_BandModel):
     @_with_parameter_status
     @_reusing_chemical_potential
     def fit(self, request: FitRequest, on_iteration: IterationCallback | None = None) -> FitResult:
-        fit_mode, scattering = self._mode_and_scattering(
+        fit_mode, scattering = self.mode_and_scattering(
             request.fit_mode, request.scattering, request.explicit_bands
         )
         self._check_fit(request, fit_mode)
@@ -772,7 +725,7 @@ class SpbModel(_BandModel):
             raise ValueError(NESTED_REFUSAL)
         if request.band_parameters_from == "seebeck":
             from seeband_core import two_step_fit
-            from seeband_core.band_engine_fit import fit_on_engine
+            from seeband_core.spb_dpb_engine import fit_on_engine
 
             if request.algorithm != "fit-engine-v1" or not two_step_fit.two_step_mode(fit_mode.id):
                 raise ValueError(TWO_STEP_REFUSAL)
@@ -787,7 +740,7 @@ class SpbModel(_BandModel):
             return two_step_fit.fit_in_two_steps(
                 request,
                 fit_mode.id,
-                sorted(_fitted_names(fit_mode, request.scattering)),
+                sorted(fitted_parameter_names(fit_mode, request.scattering)),
                 step_fit,
                 lambda: fit_on_engine(
                     dataclasses.replace(request, band_parameters_from="joint"),
@@ -797,7 +750,7 @@ class SpbModel(_BandModel):
                 on_iteration,
             )
         if request.algorithm == "fit-engine-v1":
-            from seeband_core.band_engine_fit import fit_on_engine
+            from seeband_core.spb_dpb_engine import fit_on_engine
 
             return fit_on_engine(request, fit_mode, on_iteration)
         from seeband_core.verified_fit import fit_verified
@@ -821,7 +774,7 @@ class DpbModel(_BandModel):
             ("band_2_energy_k", mass_2, _value(request.parameters, "band_gap")),
         ]
 
-    def _curve_call(
+    def curve_call(
         self, request: CurveRequest, fit_mode: FitMode, scattering: str | None
     ) -> tuple[Callable[..., Any], list[Any]]:
         parameters = request.parameters
@@ -866,7 +819,7 @@ class DpbModel(_BandModel):
     @_with_parameter_status
     @_reusing_chemical_potential
     def fit(self, request: FitRequest, on_iteration: IterationCallback | None = None) -> FitResult:
-        fit_mode, scattering = self._mode_and_scattering(
+        fit_mode, scattering = self.mode_and_scattering(
             request.fit_mode, request.scattering, request.explicit_bands
         )
         if request.explicit_bands is not None and scattering is not None and fit_mode.id == "dpb_s":
@@ -889,7 +842,7 @@ class DpbModel(_BandModel):
                 on_iteration,
             )
         if request.band_parameters_from == "seebeck":
-            from seeband_core.band_engine_fit import fit_in_two_steps
+            from seeband_core.spb_dpb_engine import fit_dpb_in_two_steps
             from seeband_core.two_step_fit import two_step_mode
 
             if (
@@ -898,10 +851,10 @@ class DpbModel(_BandModel):
                 or not two_step_mode(fit_mode.id)
             ):
                 raise ValueError(TWO_STEP_REFUSAL)
-            return fit_in_two_steps(self, request, on_iteration)
+            return fit_dpb_in_two_steps(self, request, on_iteration)
         if request.algorithm == "fit-engine-v1":
-            from seeband_core.band_engine_fit import fit_on_engine
             from seeband_core.explicit_transport import reuse_explicit_potentials
+            from seeband_core.spb_dpb_engine import fit_on_engine
 
             with reuse_explicit_potentials():
                 return fit_on_engine(request, fit_mode, on_iteration)

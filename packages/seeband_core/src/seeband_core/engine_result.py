@@ -9,12 +9,12 @@ of each quantity.
 
 import time
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, field, replace
 from math import isfinite
 
 import numpy as np
 
-from seeband_core.fit_engine import (
+from seeband_core.engine_search import (
     ALTERNATIVE_DELTA_CHI2,
     BOUND_LIMITED_DELTA_CHI2,
     DEFAULT_BUDGET_S,
@@ -22,6 +22,7 @@ from seeband_core.fit_engine import (
     DEFAULT_STARTS,
     RELATIVE_FLOOR_FRACTION,
     EngineOptions,
+    EngineOutcome,
     FitProblem,
     OutsideDomain,
     Progress,
@@ -32,7 +33,7 @@ from seeband_core.fit_engine import (
     runs_test,
     to_unit_coordinate,
 )
-from seeband_core.fit_engine import run as run_engine
+from seeband_core.engine_search import run as run_engine
 from seeband_core.fit_warnings import quality_issues
 from seeband_core.identifiability import assess, scaled_rise
 from seeband_core.model_interface import (
@@ -124,8 +125,88 @@ _PARTNER_FAR = 0.5
 _PARTNER_NEAR = 0.9
 
 
+class _Feed:
+    """A fit's iteration feed: the callback's errors wrapped, the last update kept, and the runs
+    one after another numbered as one."""
+
+    def __init__(self, on_iteration: IterationCallback | None) -> None:
+        self.on_iteration = on_iteration
+        self.last: list[IterationUpdate] = []
+        self.reported = [0, 0]  # iterations of the runs before this one, the last of this run
+
+    def tell(self, update: IterationUpdate) -> None:
+        assert self.on_iteration is not None
+        self.last[:] = [update]
+        try:
+            self.on_iteration(update)
+        except Exception as error:
+            # Wrapped also so that the solver cannot take a StopIteration for its own halt.
+            raise CallbackFailed(error) from error
+
+    def progress(self, step: Progress) -> None:
+        self.tell(
+            IterationUpdate(
+                step.iteration,
+                dict(step.values),
+                chi2=step.chi2,
+                stage=step.stage,
+                elapsed_s=step.elapsed_s,
+                start=step.start,
+            )
+        )
+
+    def relay(self, offset: float, label: str | None) -> Callable[[Progress], None]:
+        reported = self.reported
+
+        def forward(step: Progress) -> None:
+            reported[1] = max(reported[1], step.iteration)
+            if label is None:
+                stage, start = step.stage, step.start
+            elif step.stage == "quick":
+                stage, start = "quick", f"{label}:{step.start}"
+            else:
+                stage, start = "quick", f"{label}:{step.stage}:{step.start}"
+            self.progress(
+                replace(
+                    step,
+                    iteration=reported[0] + step.iteration,
+                    elapsed_s=offset + step.elapsed_s,
+                    stage=stage,
+                    start=start,
+                )
+            )
+
+        return forward
+
+
+@dataclass
+class _Assessment:
+    """What a fit's result says of each parameter, as `EngineFit.run` builds it up."""
+
+    identifiability: Identifiability | None = None
+    undetermined: tuple[str, ...] = ()
+    weak: tuple[str, ...] = ()
+    errors: dict[str, float] = field(default_factory=dict)
+    unprobed: tuple[str, ...] = ()
+
+
+def _message(status: FitStatus, missed_minimum: list[str], cut: bool) -> str | None:
+    messages: dict[str, str] = {
+        "not_determined": "Parameters not uniquely determined",
+        "budget_reached": "The time budget ran out; this is the best point reached",
+    }
+    message = messages.get(status)
+    if missed_minimum:
+        missed = "The scan of a band offset found a lower χ² than the fit: a better minimum exists"
+        message = f"{message}. {missed}" if message else missed
+    if cut and status != "budget_reached":
+        cut_text = "Some starts were not refined within the time budget; a better minimum may exist"
+        message = f"{message}. {cut_text}" if message else cut_text
+    return message
+
+
 class EngineFit:
-    """A model's fit as a `fit_engine.FitProblem`, and the engine's outcome as a result.
+    """A model's fit as a `engine_search.FitProblem`, and the engine's outcome as a result.
 
     `data` holds each fitted quantity's temperatures and values. `energies` names the parameters in
     kelvin, whose scale is at least the highest fitted temperature where a value is near 0.
@@ -155,6 +236,7 @@ class EngineFit:
             DEFAULT_BUDGET_S if request.budget_s is None else float(request.budget_s),
             DEFAULT_STARTS if request.starts is None else int(request.starts),
             DEFAULT_SEED if request.seed is None else int(request.seed),
+            request.wall_clock_limits,
         )
         self.energy_floor = float(max(np.max(t) for t, _ in data.values()))
 
@@ -297,106 +379,9 @@ class EngineFit:
     def run(self, on_iteration: IterationCallback | None = None) -> FitResult:
         """Fit. An error the callback raises, `FitStopped` included, reaches the caller as
         `CallbackFailed`, so that it is told apart from the model's own errors."""
-        last: list[IterationUpdate] = []
         began = time.monotonic()
-
-        def tell(update: IterationUpdate) -> None:
-            assert on_iteration is not None
-            last[:] = [update]
-            try:
-                on_iteration(update)
-            except Exception as error:
-                # Wrapped also so that the solver cannot take a StopIteration for its own halt.
-                raise CallbackFailed(error) from error
-
-        def progress(step: Progress) -> None:
-            tell(
-                IterationUpdate(
-                    step.iteration,
-                    dict(step.values),
-                    chi2=step.chi2,
-                    stage=step.stage,
-                    elapsed_s=step.elapsed_s,
-                    start=step.start,
-                )
-            )
-
-        # Subset fits first; their best solutions become this fit's hints. Their iterations are
-        # reported under their own start labels, so that the feed never joins two problems in one
-        # line.
-        hints: list[Mapping[str, float]] = list(self.hints)
-        subsets = self.subsets() if self.use_subsets else []
-        subsets_cut = False
-        reported = [0, 0]  # iterations of the runs before this one, the last of this run
-
-        def relay(offset: float, label: str | None) -> Callable[[Progress], None]:
-            def forward(step: Progress) -> None:
-                reported[1] = max(reported[1], step.iteration)
-                if label is None:
-                    stage, start = step.stage, step.start
-                elif step.stage == "quick":
-                    stage, start = "quick", f"{label}:{step.start}"
-                else:
-                    stage, start = "quick", f"{label}:{step.stage}:{step.start}"
-                progress(
-                    replace(
-                        step,
-                        iteration=reported[0] + step.iteration,
-                        elapsed_s=offset + step.elapsed_s,
-                        stage=stage,
-                        start=start,
-                    )
-                )
-
-            return forward
-
-        for i, subset in enumerate(subsets):
-            subset.options = replace(
-                subset.options, budget_s=SUBSET_BUDGET_SHARE * self.options.budget_s / len(subsets)
-            )
-            forward = relay(time.monotonic() - began, subset.label or f"subset[{i}]")
-            found = run_engine(
-                subset.problem(), subset.options, None if on_iteration is None else forward
-            )
-            reported[:] = [reported[0] + reported[1], 0]
-            # A cut subset gives a partial start: the multistart is then incomplete too.
-            subsets_cut = subsets_cut or bool(
-                found.budget_reached
-                or (found.best is not None and found.best.status == "budget_reached")
-            )
-            if found.best is not None:
-                hints.append(dict(found.best.values))
-        options = replace(
-            self.options, budget_s=max(0.0, self.options.budget_s - (time.monotonic() - began))
-        )
-        outcome = run_engine(
-            self.problem(tuple(hints)),
-            options,
-            None if on_iteration is None else relay(time.monotonic() - began, None),
-        )
-        outcome = replace(outcome, elapsed_s=time.monotonic() - began)
-        best = outcome.best
-        if self.score_sink is not None:
-            self.score_sink.append(
-                float("inf") if best is None else self.chi2_on_data_sigma(best.values)
-            )
-        if on_iteration is not None and best is not None:
-            # The result can differ from the last iteration reported: errors taken from the best
-            # curves rescore it, a canonical labelling swaps bands, a budget cut keeps a point that
-            # was never an accepted step. The client is told of the result it will get.
-            values = dict(best.values)
-            before = last[0] if last else None
-            if before is None or before.chi2 != best.chi2 or dict(before.parameters) != values:
-                tell(
-                    IterationUpdate(
-                        before.iteration if before is not None else 0,
-                        values,
-                        chi2=best.chi2,
-                        stage="result",
-                        elapsed_s=time.monotonic() - began,
-                        start=best.start,
-                    )
-                )
+        feed = _Feed(on_iteration)
+        outcome, subsets_cut = self._search(feed, began)
         best = outcome.best
         if best is None:
             return self._failed()
@@ -420,10 +405,172 @@ class EngineFit:
                 for q in self.data
             }
 
-        identifiability: Identifiability | None = None
-        undetermined: tuple[str, ...] = ()
-        weak: tuple[str, ...] = ()
-        errors: dict[str, float] = {}
+        found = self._local_assessment(best, values, active, whitened, sigma, weight)
+        alternatives, varies, span = self._between_minima(best, outcome, values, found)
+        incomplete = bool(
+            outcome.starts.not_reached or outcome.starts.refinements_not_reached or subsets_cut
+        )
+        if incomplete:
+            # Starts the budget left out may hold another minimum: no parameter is fully identified.
+            found.weak = tuple(
+                dict.fromkeys(
+                    (
+                        *found.weak,
+                        *(
+                            n
+                            for n in found.errors
+                            if n not in found.undetermined and n not in active
+                        ),
+                    )
+                )
+            )
+        in_gap = self.fermi_energy_in_gap(values)
+        if "fermi_energy" in self.free and in_gap:
+            # A free E_F in the gap of mixed bands sits on an exact plateau of every curve, which a
+            # local assessment at the plateau's noise floor need not see.
+            found.undetermined = tuple(dict.fromkeys((*found.undetermined, "fermi_energy")))
+        self._unseen_and_bound_partners(best, outcome, values, active, whitened, found)
+        if status == "converged" and found.undetermined:
+            status = "not_determined"
+        delta_chi2, profiles, missed_minimum = self._offset_profiles(
+            best, outcome, values, found, began
+        )
+        final = self.residuals(values)
+        residuals = self._residual_diagnostics(final)
+        points = {q: len(v) for q, (_, v) in self.data.items()}
+        statuses = parameter_statuses(
+            self.mode,
+            self.scattering,
+            self.start,
+            values,
+            status="converged" if status == "not_determined" else status,
+            held=self.request.held,
+            at_bounds=active,
+            undetermined=found.undetermined,
+            reached=None,
+            points=points,
+            weak=found.weak,
+            unassessed=found.unprobed,
+            fermi_energy_in_gap_of_bands=in_gap,
+        )
+        chi2_by_quantity, adequacy, interpolated, ordered = self._adequacy(final, sigma, weight)
+        report = self._engine_report(
+            best,
+            outcome,
+            adequacy,
+            delta_chi2,
+            alternatives,
+            varies,
+            span,
+            incomplete,
+            profiles,
+        )
+        issues = self.issues(values) + quality_issues(
+            self.data,
+            ordered,
+            {q: self.errors.sigma(q, y, y) for q, (_, y) in self.data.items()},
+            chi2_by_quantity,
+            {q: a.runs_z for q, a in adequacy.items()},
+            {q: a.points for q, a in adequacy.items()},
+            interpolated,
+            self.single_band,
+            at_minimum=status in ("converged", "not_determined"),
+        )
+        return FitResult(
+            parameters=values,
+            status=status,
+            message=_message(status, missed_minimum, outcome.budget_reached or subsets_cut),
+            parameter_errors=found.errors,
+            at_bounds=active,
+            known_issues=issues,
+            held=tuple(sorted(self.request.held)),
+            algorithm=ALGORITHM,
+            diagnostics=FitDiagnostics(
+                termination=f"{best.status} from {best.start}",
+                stage_consistent=status not in ("iteration_limit", "budget_reached", "stalled"),
+                objectives={"joint": best.chi2} | chi2_by_quantity,
+                optimality={} if best.stationarity is None else {"joint": best.stationarity},
+                evaluations=sum(s.evaluations for s in outcome.solutions),
+                recoveries=outcome.starts.outside_domain,
+                residuals=residuals,
+                unidentified=found.undetermined,
+                identifiability=found.identifiability,
+                bound_limited=tuple(n for n in active if n in outcome.bound_limited),
+                engine=report,
+            ),
+            parameter_status=statuses,
+        )
+
+    def _search(self, feed: "_Feed", began: float) -> tuple[EngineOutcome, bool]:
+        """The subset fits, then the engine on this fit with their best solutions as hints; the
+        outcome and whether the budget cut a subset fit."""
+        # Subset fits first; their best solutions become this fit's hints. Their iterations are
+        # reported under their own start labels, so that the feed never joins two problems in one
+        # line.
+        hints: list[Mapping[str, float]] = list(self.hints)
+        subsets = self.subsets() if self.use_subsets else []
+        subsets_cut = False
+        for i, subset in enumerate(subsets):
+            subset.options = replace(
+                subset.options, budget_s=SUBSET_BUDGET_SHARE * self.options.budget_s / len(subsets)
+            )
+            forward = feed.relay(time.monotonic() - began, subset.label or f"subset[{i}]")
+            found = run_engine(
+                subset.problem(), subset.options, None if feed.on_iteration is None else forward
+            )
+            feed.reported[:] = [feed.reported[0] + feed.reported[1], 0]
+            # A cut subset gives a partial start: the multistart is then incomplete too.
+            subsets_cut = subsets_cut or bool(
+                found.budget_reached
+                or (found.best is not None and found.best.status == "budget_reached")
+            )
+            if found.best is not None:
+                hints.append(dict(found.best.values))
+        options = replace(
+            self.options, budget_s=max(0.0, self.options.budget_s - (time.monotonic() - began))
+        )
+        outcome = run_engine(
+            self.problem(tuple(hints)),
+            options,
+            None if feed.on_iteration is None else feed.relay(time.monotonic() - began, None),
+        )
+        outcome = replace(outcome, elapsed_s=time.monotonic() - began)
+        best = outcome.best
+        if self.score_sink is not None:
+            self.score_sink.append(
+                float("inf") if best is None else self.chi2_on_data_sigma(best.values)
+            )
+        if feed.on_iteration is not None and best is not None:
+            # The result can differ from the last iteration reported: errors taken from the best
+            # curves rescore it, a canonical labelling swaps bands, a budget cut keeps a point that
+            # was never an accepted step. The client is told of the result it will get.
+            values = dict(best.values)
+            before = feed.last[0] if feed.last else None
+            if before is None or before.chi2 != best.chi2 or dict(before.parameters) != values:
+                feed.tell(
+                    IterationUpdate(
+                        before.iteration if before is not None else 0,
+                        values,
+                        chi2=best.chi2,
+                        stage="result",
+                        elapsed_s=time.monotonic() - began,
+                        start=best.start,
+                    )
+                )
+        return outcome, subsets_cut
+
+    def _local_assessment(
+        self,
+        best: Solution,
+        values: Mapping[str, float],
+        active: tuple[str, ...],
+        whitened: Callable[[Mapping[str, float]], dict[Quantity, np.ndarray]],
+        sigma: Mapping[Quantity, np.ndarray],
+        weight: Mapping[Quantity, float],
+    ) -> "_Assessment":
+        """The local identifiability at a converged best solution, of the parameters not at a
+        bound, with the model's own reading of it (`reported_identifiability`)."""
+        found = _Assessment()
         assessed = [n for n in self.free if n not in active]
         if best.status == "converged" and assessed:
             identifiability = assess(
@@ -443,13 +590,25 @@ class EngineFit:
                 else {q: t for q, (t, _) in self.data.items()},
             )
             identifiability = self.reported_identifiability(identifiability, values)
-            undetermined = identifiability.not_determined
-            weak = identifiability.weakly_identified
-            errors = {
+            found.identifiability = identifiability
+            found.undetermined = identifiability.not_determined
+            found.weak = identifiability.weakly_identified
+            found.errors = {
                 n: p.standard_error
                 for n, p in identifiability.by_parameter.items()
                 if p.standard_error is not None
             }
+        return found
+
+    def _between_minima(
+        self,
+        best: Solution,
+        outcome: EngineOutcome,
+        values: Mapping[str, float],
+        found: "_Assessment",
+    ) -> tuple[tuple[Solution, ...], tuple[str, ...], dict[str, tuple[float, float]]]:
+        """The alternatives with the exact twins, the parameters that vary between them (not
+        determined, `found` updated) and the span each covers."""
         # Exact twins have the same curves, so they are alternatives the search need not find.
         twins = tuple(
             Solution(t, best.chi2, "exact_twin", None, (), 0, best.start)
@@ -461,7 +620,7 @@ class EngineFit:
         alternatives_reported = tuple(
             replace(a, values=self.reported(a.values)) for a in alternatives
         )
-        varies = self._varies(reported_values, alternatives_reported, errors)
+        varies = self._varies(reported_values, alternatives_reported, found.errors)
         # An exact twin has the same curves, so any parameter it moves is not determined, however
         # small the move next to the bounds: the data cannot choose between the two.
         varies = tuple(
@@ -480,7 +639,7 @@ class EngineFit:
                 )
             )
         )
-        undetermined = tuple(dict.fromkeys((*undetermined, *varies)))
+        found.undetermined = tuple(dict.fromkeys((*found.undetermined, *varies)))
         # Where minima disagree, a local standard error understates what the data leave open: the
         # span between minima is reported instead.
         span = {
@@ -494,29 +653,27 @@ class EngineFit:
             )
             for n in varies
         }
-        errors = {n: e for n, e in errors.items() if n not in varies}
-        incomplete = bool(
-            outcome.starts.not_reached or outcome.starts.refinements_not_reached or subsets_cut
-        )
-        if incomplete:
-            # Starts the budget left out may hold another minimum: no parameter is fully identified.
-            weak = tuple(
-                dict.fromkeys(
-                    (*weak, *(n for n in errors if n not in undetermined and n not in active))
-                )
-            )
-        in_gap = self.fermi_energy_in_gap(values)
-        if "fermi_energy" in self.free and in_gap:
-            # A free E_F in the gap of mixed bands sits on an exact plateau of every curve, which a
-            # local assessment at the plateau's noise floor need not see.
-            undetermined = tuple(dict.fromkeys((*undetermined, "fermi_energy")))
-        # A band the curves do not see leaves its edge undetermined, even where the local
-        # assessment, flat in that direction to rounding, gives a small error. A far band is one
-        # only if moving it much further out raises χ² by less than 1; one whose probe fails is not
-        # assessed.
+        found.errors = {n: e for n, e in found.errors.items() if n not in varies}
+        return alternatives, varies, span
+
+    def _unseen_and_bound_partners(
+        self,
+        best: Solution,
+        outcome: EngineOutcome,
+        values: Mapping[str, float],
+        active: tuple[str, ...],
+        whitened: Callable[[Mapping[str, float]], dict[Quantity, np.ndarray]],
+        found: "_Assessment",
+    ) -> None:
+        """Bands the curves do not see, and partners of a parameter at a bound, in `found`.
+
+        A band the curves do not see leaves its edge undetermined, even where the local
+        assessment, flat in that direction to rounding, gives a small error. A far band is one
+        only if moving it much further out raises χ² by less than 1; one whose probe fails is not
+        assessed."""
         noise: Mapping[Quantity, float] = (
-            identifiability.noise
-            if identifiability is not None
+            found.identifiability.noise
+            if found.identifiability is not None
             else dict.fromkeys(self.data, float(np.sqrt(max(1.0, best.chi2 / max(outcome.dof, 1)))))
         )
         probed: dict[str, bool | None] = {
@@ -548,40 +705,71 @@ class EngineFit:
                 partners = tuple(dict.fromkeys((*partners, *names)))
             elif self._unseen_move(whitened, values, scaled(_PARTNER_NEAR), noise) is not False:
                 loose = tuple(dict.fromkeys((*loose, *names)))
-        loose = tuple(n for n in loose if n not in partners and n not in undetermined)
-        undetermined = tuple(dict.fromkeys((*undetermined, *partners)))
-        weak = tuple(dict.fromkeys((*weak, *loose)))
-        errors = {n: e for n, e in errors.items() if n not in partners and n not in loose}
+        loose = tuple(n for n in loose if n not in partners and n not in found.undetermined)
+        found.undetermined = tuple(dict.fromkeys((*found.undetermined, *partners)))
+        found.weak = tuple(dict.fromkeys((*found.weak, *loose)))
+        found.errors = {
+            n: e for n, e in found.errors.items() if n not in partners and n not in loose
+        }
         distant = tuple(n for n, unseen in probed.items() if unseen)
-        unprobed = tuple(n for n, unseen in probed.items() if unseen is None)
-        undetermined = tuple(dict.fromkeys((*undetermined, *distant)))
-        errors = {n: e for n, e in errors.items() if n not in distant and n not in unprobed}
-        if identifiability is not None and (distant or unprobed or partners or loose):
-            identifiability = _with_far_offsets(identifiability, distant, unprobed, partners, loose)
-        if status == "converged" and undetermined:
-            status = "not_determined"
-        # A band offset the data do not pin down gets the range of values they allow, from its χ²
-        # profile under the best solution's errors, within the same Δχ² as the alternatives.
+        found.unprobed = tuple(n for n, unseen in probed.items() if unseen is None)
+        found.undetermined = tuple(dict.fromkeys((*found.undetermined, *distant)))
+        found.errors = {
+            n: e for n, e in found.errors.items() if n not in distant and n not in found.unprobed
+        }
+        if found.identifiability is not None and (distant or found.unprobed or partners or loose):
+            found.identifiability = _with_far_offsets(
+                found.identifiability, distant, found.unprobed, partners, loose
+            )
+
+    def _offset_profiles(
+        self,
+        best: Solution,
+        outcome: EngineOutcome,
+        values: Mapping[str, float],
+        found: "_Assessment",
+        began: float,
+    ) -> tuple[float, dict[str, ProfileRange], list[str]]:
+        """Δχ² of the alternatives, the χ² profiles of the band offsets the data do not pin down
+        (the range of values they allow under the best solution's errors, within that Δχ²), and
+        the offsets whose profile found a lower χ² than the fit."""
         delta_chi2 = ALTERNATIVE_DELTA_CHI2 * max(1.0, best.chi2 / max(outcome.dof, 1))
         profiled = [
             n
             for n in self.profiled()
-            if self.profile_offsets and n in self.free and (n in undetermined or n in weak)
+            if self.profile_offsets
+            and n in self.free
+            and (n in found.undetermined or n in found.weak)
         ]
         # Each profile has its share of the time, so a first one cannot use all of it.
-        profile_end = min(began + self.options.budget_s, time.monotonic() + PROFILE_BUDGET_S)
+        profile_end = min(
+            self.options.deadline(began),
+            time.monotonic() + PROFILE_BUDGET_S if self.options.wall_clock_limits else float("inf"),
+        )
         seeds = tuple((dict(a.values), a.chi2) for a in outcome.alternatives)
         profiles: dict[str, ProfileRange] = {}
         for i, n in enumerate(profiled):
             share = (profile_end - time.monotonic()) / (len(profiled) - i)
             profiles[n] = self._profile(
-                n, values, best.chi2, delta_chi2, sigma, weight, seeds, time.monotonic() + share
+                n,
+                values,
+                best.chi2,
+                delta_chi2,
+                outcome.sigma,
+                outcome.point_weight,
+                seeds,
+                time.monotonic() + share,
             )
         missed_minimum = [
             n for n, p in profiles.items() if p.lower_chi2 < best.chi2 - 1e-6 * (1.0 + best.chi2)
         ]
-        final = self.residuals(values)
-        residuals = {
+        return delta_chi2, profiles, missed_minimum
+
+    def _residual_diagnostics(
+        self, final: dict[Quantity, np.ndarray]
+    ) -> dict[Quantity, ResidualDiagnostics]:
+        """RMSE and relative L2 of each quantity's residuals, in its SI unit."""
+        return {
             q: ResidualDiagnostics(
                 float(np.linalg.norm(d) / np.sqrt(len(d))),
                 float(np.linalg.norm(d) / np.linalg.norm(self.data[q][1]))
@@ -591,22 +779,20 @@ class EngineFit:
             )
             for q, d in final.items()
         }
-        points = {q: len(v) for q, (_, v) in self.data.items()}
-        statuses = parameter_statuses(
-            self.mode,
-            self.scattering,
-            self.start,
-            values,
-            status="converged" if status == "not_determined" else status,
-            held=self.request.held,
-            at_bounds=active,
-            undetermined=undetermined,
-            reached=None,
-            points=points,
-            weak=weak,
-            unassessed=unprobed,
-            fermi_energy_in_gap_of_bands=in_gap,
-        )
+
+    def _adequacy(
+        self,
+        final: dict[Quantity, np.ndarray],
+        sigma: Mapping[Quantity, np.ndarray],
+        weight: Mapping[Quantity, float],
+    ) -> tuple[
+        dict[Quantity, float],
+        dict[Quantity, QuantityAdequacy],
+        dict[Quantity, bool],
+        dict[Quantity, np.ndarray],
+    ]:
+        """χ² of each quantity, its runs test, whether it was interpolated, and its residuals in
+        temperature order."""
         chi2_by_quantity = {
             q: float(np.sum((d / sigma[q] * weight.get(q, 1.0)) ** 2)) for q, d in final.items()
         }
@@ -624,8 +810,22 @@ class EngineFit:
                 z = None  # the signs of round-off carry no information
             counted = min(len(d), (self.request.measured_points or {}).get(q, len(d)))
             adequacy[q] = QuantityAdequacy(chi2_by_quantity[q], counted, runs, expected, z)
+        return chi2_by_quantity, adequacy, interpolated, ordered
+
+    def _engine_report(
+        self,
+        best: Solution,
+        outcome: EngineOutcome,
+        adequacy: dict[Quantity, QuantityAdequacy],
+        delta_chi2: float,
+        alternatives: tuple[Solution, ...],
+        varies: tuple[str, ...],
+        span: dict[str, tuple[float, float]],
+        incomplete: bool,
+        profiles: dict[str, ProfileRange],
+    ) -> EngineReport:
         dof = outcome.dof
-        report = EngineReport(
+        return EngineReport(
             error_model=self.errors.kind,
             errors=dict(self.errors.values),
             relative_floor_fraction=RELATIVE_FLOOR_FRACTION
@@ -656,54 +856,6 @@ class EngineFit:
             multistart_incomplete=incomplete,
             refinements_outside_domain=outcome.starts.refinements_outside_domain,
             profiles=profiles,
-        )
-        issues = self.issues(values) + quality_issues(
-            self.data,
-            ordered,
-            {q: self.errors.sigma(q, y, y) for q, (_, y) in self.data.items()},
-            chi2_by_quantity,
-            {q: a.runs_z for q, a in adequacy.items()},
-            {q: a.points for q, a in adequacy.items()},
-            interpolated,
-            self.single_band,
-            at_minimum=status in ("converged", "not_determined"),
-        )
-        messages: dict[str, str] = {
-            "not_determined": "Parameters not uniquely determined",
-            "budget_reached": "The time budget ran out; this is the best point reached",
-        }
-        message = messages.get(status)
-        if missed_minimum:
-            missed = (
-                "The scan of a band offset found a lower χ² than the fit: a better minimum exists"
-            )
-            message = f"{message}. {missed}" if message else missed
-        if (outcome.budget_reached or subsets_cut) and status != "budget_reached":
-            cut = "Some starts were not refined within the time budget; a better minimum may exist"
-            message = f"{message}. {cut}" if message else cut
-        return FitResult(
-            parameters=values,
-            status=status,
-            message=message,
-            parameter_errors=errors,
-            at_bounds=active,
-            known_issues=issues,
-            held=tuple(sorted(self.request.held)),
-            algorithm=ALGORITHM,
-            diagnostics=FitDiagnostics(
-                termination=f"{best.status} from {best.start}",
-                stage_consistent=status not in ("iteration_limit", "budget_reached", "stalled"),
-                objectives={"joint": best.chi2} | chi2_by_quantity,
-                optimality={} if best.stationarity is None else {"joint": best.stationarity},
-                evaluations=sum(s.evaluations for s in outcome.solutions),
-                recoveries=outcome.starts.outside_domain,
-                residuals=residuals,
-                unidentified=undetermined,
-                identifiability=identifiability,
-                bound_limited=tuple(n for n in active if n in outcome.bound_limited),
-                engine=report,
-            ),
-            parameter_status=statuses,
         )
 
     @staticmethod

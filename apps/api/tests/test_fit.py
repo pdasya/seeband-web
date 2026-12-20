@@ -791,9 +791,9 @@ def test_algorithm_defaults_to_verified_and_rejects_unknown() -> None:
 
 
 def test_algorithm_reaches_core_request() -> None:
-    from seeband_api.fit import _to_core_request
+    from seeband_api.fit import to_core_request
 
-    _, request = _to_core_request(
+    _, request = to_core_request(
         FitApiRequest.model_validate(_body("spb", "spb_s", algorithm="verified-sequential-v2")),
         10000,
     )

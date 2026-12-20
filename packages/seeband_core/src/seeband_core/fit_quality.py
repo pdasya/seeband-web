@@ -75,8 +75,8 @@ def curve_rmse(
     from seeband_core.band_models import DpbModel, SpbModel
     from seeband_core.kane_model import SkbModel
     from seeband_core.kane_parabolic_model import KaneParabolicModel
+    from seeband_core.spb_dpb_evaluation import evaluate
     from seeband_core.three_band_model import ThreeBandModel
-    from seeband_core.verified_fit import evaluate
 
     results: dict[Quantity, Rmse] = {}
     if isinstance(model, ThreeBandModel | SkbModel | KaneParabolicModel):

@@ -63,9 +63,9 @@ def test_zero_observation_only_invalidates_its_rmse():
 
 @pytest.mark.parametrize("failure", ["nonfinite", "throw"])
 def test_rmse_failure_is_separate_from_curves(monkeypatch, failure):
-    from seeband_core import verified_fit
+    from seeband_core import spb_dpb_evaluation
 
-    original = verified_fit.evaluate
+    original = spb_dpb_evaluation.evaluate
 
     def fail_only_measured_hall(*args, **kwargs):
         if kwargs.get("quantities") == ("hall",):
@@ -75,7 +75,7 @@ def test_rmse_failure_is_separate_from_curves(monkeypatch, failure):
         return original(*args, **kwargs)
 
     healthy = _to_response(calculate("dpb", request(), {}, 50))
-    monkeypatch.setattr(verified_fit, "evaluate", fail_only_measured_hall)
+    monkeypatch.setattr(spb_dpb_evaluation, "evaluate", fail_only_measured_hall)
     measurements = {
         "hall": Measurement(np.array([150.0, 250.0]), np.array([1e-9, 1e-9])),
         "seebeck": Measurement(np.array([200.0]), np.array([1e-4])),
@@ -182,10 +182,10 @@ def test_healthy_path_calculates_curves_once(monkeypatch):
 
 
 def test_chemical_potential_failure_only_at_comparison_temperature(monkeypatch):
-    from seeband_core import verified_fit
+    from seeband_core import spb_dpb_evaluation
     from seeband_core.math_module import NoFiniteChemicalPotentialError
 
-    original = verified_fit.evaluate
+    original = spb_dpb_evaluation.evaluate
 
     def no_root_at_250(*args, **kwargs):
         if kwargs.get("quantities") == ("hall",) and 250 in args[3]:
@@ -196,7 +196,7 @@ def test_chemical_potential_failure_only_at_comparison_temperature(monkeypatch):
             )
         return original(*args, **kwargs)
 
-    monkeypatch.setattr(verified_fit, "evaluate", no_root_at_250)
+    monkeypatch.setattr(spb_dpb_evaluation, "evaluate", no_root_at_250)
     measurements = {"hall": Measurement(np.array([150.0, 250.0]), np.array([1e-9, 1e-9]))}
     answer = _to_response(calculate("dpb", request(), measurements, 50))
     assert all(v is not None for v in answer.curves["hall_m3_per_c"])

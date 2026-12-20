@@ -17,7 +17,7 @@ from scipy.special import logsumexp
 from seeband_core import diagram_window
 from seeband_core import grain_boundary as gb
 from seeband_core import math_module as mm
-from seeband_core.band_composition import _less, _log_fhalf_array, _logsumexp_rows
+from seeband_core.band_composition import less_than, log_fhalf_array, logsumexp_rows
 from seeband_core.fermi_integrals import scaled_fermi_integral
 from seeband_core.lane_roots import brentq_lanes
 from seeband_core.model_interface import BandDiagramResult, CurveKind, ExplicitBands
@@ -305,7 +305,7 @@ class _LaneBalance:
     def log_populations(self, offsets: np.ndarray, lanes: np.ndarray) -> np.ndarray:
         eta = self.signs * offsets / self.t[lanes, None]
         return np.asarray(
-            (self.prefactors + self.log_temperature[lanes, None]) + _log_fhalf_array(eta),
+            (self.prefactors + self.log_temperature[lanes, None]) + log_fhalf_array(eta),
             dtype=float,
         )
 
@@ -313,7 +313,7 @@ class _LaneBalance:
         logs = self.log_populations(offsets, lanes)
         if self.intrinsic:
             return np.asarray(np.tanh((logs[:, 1] - logs[:, 0]) / 2), dtype=float)
-        total = _logsumexp_rows(logs)
+        total = logsumexp_rows(logs)
         # Python's max(total, target): the first unless the second is greater.
         scale = np.where(self.target_log > total, self.target_log, total)
         target = np.array([exp(self.target_log - value) for value in scale])
@@ -381,7 +381,7 @@ class _LaneBalance:
         ]
         best_key = keys[0]
         for key in keys[1:]:
-            better = _less(key, best_key)
+            better = less_than(key, best_key)
             best_key = tuple(
                 np.where(better, new, old) for new, old in zip(key, best_key, strict=True)
             )
@@ -410,7 +410,7 @@ class _LaneBalance:
                         unrepresentable[position] = near[3]
         logs = self.log_populations(offsets, lanes)
         underflow = (
-            np.zeros(count, dtype=bool) if self.intrinsic else _logsumexp_rows(logs) < _LOG_TINY
+            np.zeros(count, dtype=bool) if self.intrinsic else logsumexp_rows(logs) < _LOG_TINY
         )
         populations = np.exp(logs)
         bad = (residual > 1e-12) | ~np.isfinite(root) | underflow
@@ -754,7 +754,7 @@ def _fast_potentials_uncached(
     temperatures: np.ndarray,
     guess_k: np.ndarray | None,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    from seeband_core.band_composition import _ChargeBalance
+    from seeband_core.band_composition import ChargeBalance
 
     signs = np.asarray(_SIGNS[settings.band_configuration])
     doping = settings.net_electron_density_per_m3
@@ -766,7 +766,7 @@ def _fast_potentials_uncached(
     ):
         return _potentials(settings, masses, valleys, edges, temperatures)
     intrinsic = settings.band_configuration == "vb_cb" and doping == 0
-    balance = _ChargeBalance(
+    balance = ChargeBalance(
         _SignsAndEdges(signs, edges),  # type: ignore[arg-type]
         temperatures,
         _log_prefactors(masses, valleys),
@@ -783,7 +783,7 @@ def _fast_potentials_uncached(
 
 
 class _SignsAndEdges:
-    """What `band_composition._ChargeBalance` reads: band signs and edges, and no Kane gap."""
+    """What `band_composition.ChargeBalance` reads: band signs and edges, and no Kane gap."""
 
     def __init__(self, signs: np.ndarray, edges: np.ndarray) -> None:
         self.signs, self.edges_k = signs, edges

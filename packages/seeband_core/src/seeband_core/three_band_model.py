@@ -11,16 +11,12 @@ factor, and equal impurities in isotropic valleys correspond to bᵢ = Mᵢ². I
 Boltzmann check (TDD §11) is in `tests/test_three_band_ionized.py`.
 """
 
-import dataclasses
-from collections import OrderedDict
 from collections.abc import Mapping
 from itertools import permutations
-from math import isfinite
 
 import numpy as np
 
 from seeband_core import (
-    derived_curves,
     diagram_window,
     fit_warnings,
     grain_boundary,
@@ -30,26 +26,16 @@ from seeband_core import math_module as mm
 from seeband_core.band_composition import (
     DISTANT_BAND_PUSH,
     BandComposition,
-    ChemicalPotentials,
     ParabolicBand,
-    chemical_potentials,
-    composition_curves,
     distant_bands,
     fermi_energy_in_gap,
     near_coincident_edges,
-    potential_key,
     subset_edge,
 )
-from seeband_core.band_models import (
-    LORENZ_BIPOLAR_CURVE,
-    LORENZ_CURVE,
-    THERMAL_BIPOLAR_CURVE,
-    lorenz_limit_curves,
-)
-from seeband_core.derived_curves import DERIVED_KINDS
-from seeband_core.engine_fit import ALGORITHM as ENGINE_ALGORITHM
-from seeband_core.engine_fit import CallbackFailed, EngineFit, check_engine_options
-from seeband_core.fit_engine import OutsideDomain
+from seeband_core.composition_model import CompositionEngineFit, CompositionModel
+from seeband_core.engine_result import ALGORITHM as ENGINE_ALGORITHM
+from seeband_core.engine_result import EngineFit
+from seeband_core.engine_search import OutsideDomain
 from seeband_core.model_descriptions import EXPLICIT_FERMI_ENERGY_LIMIT_K, EXPLICIT_OFFSET_LIMIT_K
 from seeband_core.model_interface import (
     BandDiagramRequest,
@@ -58,7 +44,6 @@ from seeband_core.model_interface import (
     Bounds,
     CurveKind,
     CurveRequest,
-    CurveResult,
     FitAlgorithm,
     FitMode,
     FitRequest,
@@ -76,21 +61,14 @@ from seeband_core.model_scales import (
     BOLTZMANN_EV_PER_K,
     ENERGY_DISPLAY_UNIT,
 )
-from seeband_core.two_step_fit import WHOLE_FIT, StepOptions
 
 MODEL_ID = "tpb"
 ALGORITHM: FitAlgorithm = ENGINE_ALGORITHM
 BANDS = 3
 SCATTERING = ("acPh", "dis", "acPhDis", "ionized", *grain_boundary.GB_SCATTERING)
 _MODE_KEYS = {"tpb_s": "s", "tpb_s_rho": "s_rho", "tpb_s_rho_rh": "s_rho_hall"}
-_QUANTITY_KEYS: dict[Quantity, str] = {
-    "seebeck": "seebeck_v_per_k",
-    "resistivity": "resistivity_ohm_m",
-    "hall": "hall_m3_per_c",
-}
 # A relabelled solution must give the same curves to this relative tolerance.
 _TWIN_RTOL = 1e-9
-_POTENTIALS_KEPT = 8
 _ENERGIES = ("fermi_energy", "b2.edge_offset_k", "b3.edge_offset_k")
 _AMPLITUDE = {
     "acPh": "A",
@@ -416,70 +394,32 @@ def _amplitude(scattering: str, parameters: Mapping[str, float]) -> float:
     return float(parameters.get(_AMPLITUDE[scattering], 1.0))
 
 
-class ThreeBandModel:
+class ThreeBandModel(CompositionModel):
+    mode_keys = _MODE_KEYS
+
     def __init__(self) -> None:
         self._description = describe_three_bands()
+        self.engine_fit = _EngineFit
 
-    def describe(self) -> ModelDescription:
-        return self._description
+    def composition(
+        self, structure: BandStructure | None, parameters: Mapping[str, float]
+    ) -> BandComposition:
+        return composition_from(structure, parameters)
 
-    def _mode(self, mode_id: str, scattering: str | None) -> tuple[FitMode, str]:
-        fit_mode = self._description.fit_mode(mode_id)
-        if scattering is None:
-            scattering = fit_mode.default_scattering
-        if scattering not in fit_mode.scattering:
-            raise ValueError(f"Fit mode {mode_id} has no scattering type {scattering}")
-        assert scattering is not None
-        return fit_mode, scattering
+    def amplitude(self, scattering: str, parameters: Mapping[str, float]) -> float:
+        return _amplitude(scattering, parameters)
 
-    def calculate(self, request: CurveRequest) -> CurveResult:
-        if request.kind in DERIVED_KINDS:
-            return derived_curves.calculate(self, request)
-        fit_mode, scattering = self._mode(request.fit_mode, request.scattering)
-        if request.kind not in fit_mode.curve_kinds:
-            raise ValueError(f"Fit mode {fit_mode.id} has no curve {request.kind}")
-        grain_boundary.require(request.parameters, scattering)
-        composition = composition_from(request.band_structure, request.parameters)
-        t = np.linspace(request.min_temperature_k, request.max_temperature_k, request.points)
-        curves = composition_curves(
-            composition,
-            t,
-            scattering,
-            _MODE_KEYS[fit_mode.id],
-            _amplitude(scattering, request.parameters),
-            structural_s_only=False,
-        )
-        return CurveResult(
-            t,
-            _select(request.kind, fit_mode, curves, composition, t, scattering),
-            _issues(composition, t, request.extrapolated),
-        )
+    def curve_issues(
+        self, composition: BandComposition, t: np.ndarray, request: CurveRequest
+    ) -> tuple[str, ...]:
+        return _issues(composition, t, request.extrapolated)
 
-    def measured_values(
-        self,
-        fit_mode_id: str,
-        parameters: Mapping[str, float],
-        temperatures_k: np.ndarray,
-        scattering: str | None,
-        band_structure: BandStructure | None,
-        quantities: tuple[Quantity, ...],
-    ) -> dict[Quantity, np.ndarray]:
-        fit_mode, scattering = self._mode(fit_mode_id, scattering)
-        unknown = [q for q in quantities if q not in fit_mode.quantities]
-        if unknown:
-            raise ValueError(f"Fit mode {fit_mode.id} has no curve for {unknown}")
-        composition = composition_from(band_structure, parameters)
-        grid = np.unique(np.asarray(temperatures_k, dtype=float))
-        curves = composition_curves(
-            composition,
-            grid,
-            scattering,
-            _MODE_KEYS[fit_mode.id],
-            _amplitude(scattering, parameters),
-            structural_s_only=False,
-        )
-        index = np.searchsorted(grid, temperatures_k)
-        return {q: curves[_QUANTITY_KEYS[q]][index] for q in quantities}
+    def fit_nested(
+        self, request: FitRequest, mode_id: str, on_iteration: IterationCallback | None
+    ) -> FitResult:
+        from seeband_core.nested_three_band_fit import fit_nested_three_bands
+
+        return fit_nested_three_bands(request, mode_id, lambda step: self.fit(step), on_iteration)
 
     def band_diagram(self, request: BandDiagramRequest) -> BandDiagramResult:
         fit_mode = self._description.fit_mode(request.fit_mode)
@@ -505,224 +445,19 @@ class ThreeBandModel:
             energy_window_k=diagram_window.energy_window_k(levels),
         )
 
-    def fit(self, request: FitRequest, on_iteration: IterationCallback | None = None) -> FitResult:
-        if request.band_parameters_from == "nested":
-            from seeband_core.nested_three_band_fit import fit_nested_three_bands
 
-            fit_mode, _ = self._mode(request.fit_mode, request.scattering)
-            return fit_nested_three_bands(
-                request, fit_mode.id, lambda step: self.fit(step), on_iteration
-            )
-        if request.band_parameters_from == "seebeck":
-            from seeband_core import two_step_fit
-
-            fit_mode, scattering = self._mode(request.fit_mode, request.scattering)
-            if request.algorithm != ENGINE_ALGORITHM or not two_step_fit.two_step_mode(fit_mode.id):
-                raise ValueError(two_step_fit.TWO_STEP_REFUSAL)
-            joint = dataclasses.replace(request, band_parameters_from="joint")
-            return two_step_fit.fit_in_two_steps(
-                request,
-                fit_mode.id,
-                [
-                    spec.name
-                    for spec in fit_mode.parameters_for(scattering)
-                    if spec.role == "fitted"
-                ],
-                self._fit_once,
-                lambda: self._fit_once(joint, on_iteration),
-                on_iteration,
-            )
-        return self._fit_once(request, on_iteration)
-
-    def _fit_once(
-        self,
-        request: FitRequest,
-        on_iteration: IterationCallback | None = None,
-        step: StepOptions = WHOLE_FIT,
-    ) -> FitResult:
-        fit_mode, scattering = self._mode(request.fit_mode, request.scattering)
-        active = {spec.name: spec for spec in fit_mode.parameters_for(scattering)}
-        start = dict(request.start)
-        missing = [name for name in active if name not in start]
-        if missing:
-            raise ValueError(f"Start values are missing for {missing}")
-        unknown = [name for name in start if name not in {s.name for s in fit_mode.parameters}]
-        if unknown:
-            raise ValueError(f"Fit mode {fit_mode.id} has no parameters {unknown}")
-        fitted = [name for name, spec in active.items() if spec.role == "fitted"]
-        not_fitted = sorted(set(request.held) - set(fitted))
-        if not_fitted:
-            raise ValueError(f"Fit mode {fit_mode.id} does not fit parameters {not_fitted}")
-        free = [name for name in fitted if name not in request.held]
-        if not free:
-            raise ValueError("Every fitted parameter is held")
-        lacking = sorted(name for name in free if name not in request.bounds)
-        if lacking:
-            raise ValueError(f"Choose fit bounds for {lacking}")
-        for name in request.bounds:
-            if name not in fitted:
-                raise ValueError(f"Fit mode {fit_mode.id} does not fit a parameter {name}")
-        bounds = {name: request.bounds[name] for name in free}
-        for name, limits in bounds.items():
-            if not (isfinite(limits.lower) and isfinite(limits.upper)):
-                raise ValueError(f"The bounds of {name} must be finite")
-            if not limits.lower < limits.upper:
-                raise ValueError(f"The lower bound of {name} must be below its upper bound")
-            if not limits.lower <= start[name] <= limits.upper:
-                raise ValueError(f"The start value of {name} must lie within its bounds")
-        for quantity in fit_mode.quantities:
-            if quantity not in request.measurements:
-                raise ValueError(f"Fit mode {fit_mode.id} needs {quantity} measurements")
-        check_engine_options(request, fit_mode.quantities)
-        data = {
-            q: (
-                np.asarray(request.measurements[q].temperature_k, dtype=float),
-                np.asarray(request.measurements[q].values, dtype=float),
-            )
-            for q in (fit_mode.quantities if step.quantities is None else step.quantities)
-        }
-        composition_from(request.band_structure, start)  # Check the structure before solving.
-        try:
-            fit = _EngineFit(request, fit_mode, scattering, start, free, bounds, data)
-            step.apply(fit)
-            return fit.run(on_iteration)
-        except CallbackFailed as failed:
-            raise failed.error from None
-
-
-def _select(
-    kind: CurveKind,
-    fit_mode: FitMode,
-    curves: Mapping[str, np.ndarray],
-    composition: BandComposition,
-    t: np.ndarray,
-    scattering: str,
-) -> dict[str, np.ndarray]:
-    ids = [band.id for band in composition.bands]
-    if kind == "measured":
-        return {_QUANTITY_KEYS[q]: curves[_QUANTITY_KEYS[q]] for q in fit_mode.quantities}
-    if kind == "seebeck":
-        return {"seebeck_v_per_k": curves["seebeck_v_per_k"]}
-    if kind == "seebeck_by_band":
-        weight = (
-            "seebeck_weight" if f"{ids[0]}.seebeck_weight" in curves else "conductivity_fraction"
-        )
-        return {
-            f"seebeck_band_{i + 1}_v_per_k": curves[f"{band}.{weight}"]
-            * curves[f"{band}.seebeck_v_per_k"]
-            for i, band in enumerate(ids)
-        }
-    if kind == "chemical_potential":
-        return {"chemical_potential_k": curves["chemical_potential_k"]}
-    if kind == "carrier_concentration_by_band":
-        return {
-            f"carrier_concentration_band_{i + 1}_per_cm3": composition.signs[i]
-            * curves[f"{band}.carrier_concentration_per_m3"]
-            * 1e-6
-            for i, band in enumerate(ids)
-        }
-    if kind == "electrical_conductivity":
-        return {"electrical_conductivity_s_per_m": curves["electrical_conductivity_s_per_m"]}
-    if kind == "electrical_conductivity_by_band":
-        return {
-            f"electrical_conductivity_band_{i + 1}_s_per_m": curves[
-                f"{band}.electrical_conductivity_s_per_m"
-            ]
-            for i, band in enumerate(ids)
-        }
-    if kind == "thermal_conductivity":
-        # κ_e = LσT; L leaves out the bipolar part Σwᵢ(Sᵢ − S)², reported as κ_bip = L_bip σT,
-        # so κ_e + κ_bip is the open-circuit electronic thermal conductivity.
-        sigma_t = curves["electrical_conductivity_s_per_m"] * t
-        return {
-            "thermal_conductivity_w_per_m_k": sigma_t * curves["lorenz_number_w_ohm_per_k2"],
-            THERMAL_BIPOLAR_CURVE: sigma_t * curves[LORENZ_BIPOLAR_CURVE],
-        }
-    if kind == "lorenz_number":
-        return (
-            {LORENZ_CURVE: curves["lorenz_number_w_ohm_per_k2"]}
-            | {
-                f"lorenz_number_band_{i + 1}_w_ohm_per_k2": curves[
-                    f"{band}.lorenz_number_w_ohm_per_k2"
-                ]
-                for i, band in enumerate(ids)
-            }
-            | lorenz_limit_curves(t, scattering)
-        )
-    raise ValueError(f"Unknown curve kind {kind}")
-
-
-class _EngineFit(EngineFit):
+class _EngineFit(CompositionEngineFit):
     energies = _ENERGIES
+    mode_keys = _MODE_KEYS
     # The fit's fast forward model (tabulated Fermi integrals, Newton μ(T) to the charge tolerance)
     # agrees with the exact one to about 1e-10, so a tighter stop would only chase its rounding.
     fine_tolerance = 1e-9
 
-    def __init__(
-        self,
-        request: FitRequest,
-        fit_mode: FitMode,
-        scattering: str,
-        start: dict[str, float],
-        free: list[str],
-        bounds: Mapping[str, Bounds],
-        data: Mapping[Quantity, tuple[np.ndarray, np.ndarray]],
-    ) -> None:
-        super().__init__(request, fit_mode, scattering, start, free, bounds, data)
-        self.scattering: str = scattering
-        self.structure = request.band_structure
-        self.grid = np.unique(np.concatenate([t for t, _ in data.values()]))
-        self.index = {q: np.searchsorted(self.grid, t) for q, (t, _) in data.items()}
-        # Recent μ(T) solves by `potential_key` and grid: a finite-difference step in a weight, a
-        # crossover or A leaves μ(T) unchanged, so it reuses the solve, to the bit.
-        self._potentials: OrderedDict[tuple[object, ...], ChemicalPotentials] = OrderedDict()
-        self._last_mu: dict[bytes, np.ndarray] = {}
+    def composition(self, values: Mapping[str, float]) -> BandComposition:
+        return composition_from(self.structure, values)
 
-    def predict(
-        self,
-        values: Mapping[str, float],
-        subset: Mapping[Quantity, np.ndarray] | None = None,
-    ) -> dict[Quantity, np.ndarray]:
-        if subset is None:
-            grid, index = self.grid, self.index
-        else:
-            chosen = {q: self.data[q][0][subset[q]] for q in self.data}
-            grid = np.unique(np.concatenate(list(chosen.values())))
-            index = {q: np.searchsorted(grid, t) for q, t in chosen.items()}
-        try:
-            # The checks of the start and bounds have passed, so a ValueError here is the model's
-            # domain at these values, such as a density overflow.
-            composition = composition_from(self.structure, values)
-            key = (potential_key(composition), grid.tobytes())
-            potentials = self._potentials.get(key)
-            if potentials is None:
-                previous = self._last_mu.get(grid.tobytes())
-                potentials = chemical_potentials(composition, grid, fast=True, guess_k=previous)
-                self._last_mu[grid.tobytes()] = potentials.mu_k
-                self._potentials[key] = potentials
-                if len(self._potentials) > _POTENTIALS_KEPT:
-                    self._potentials.popitem(last=False)
-            else:
-                self._potentials.move_to_end(key)
-            curves = composition_curves(
-                composition,
-                grid,
-                self.scattering,
-                _MODE_KEYS[self.mode.id],
-                _amplitude(self.scattering, values),
-                structural_s_only=False,
-                potentials=potentials,
-                fast=True,
-            )
-        except (mm.ChemicalPotentialError, ValueError) as error:
-            raise OutsideDomain from error
-        out: dict[Quantity, np.ndarray] = {}
-        for q in self.data:
-            prediction = np.asarray(curves[_QUANTITY_KEYS[q]], dtype=float)[index[q]]
-            if not np.isfinite(prediction).all():
-                raise OutsideDomain
-            out[q] = prediction
-        return out
+    def amplitude(self, values: Mapping[str, float]) -> float:
+        return _amplitude(self.scattering, values)
 
     def canonical_labelling(self) -> bool:
         return True
@@ -827,9 +562,6 @@ class _EngineFit(EngineFit):
             if not float(np.max(np.abs(after[q] - before[q]))) <= _TWIN_RTOL * scale:
                 return None
         return mapped
-
-    def fermi_energy_in_gap(self, values: Mapping[str, float]) -> bool:
-        return fermi_energy_in_gap(composition_from(self.structure, values))
 
     def distant_offsets(self, values: Mapping[str, float]) -> dict[str, float]:
         composition = composition_from(self.structure, values)

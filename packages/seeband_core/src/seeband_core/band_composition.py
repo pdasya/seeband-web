@@ -271,7 +271,7 @@ def chemical_potentials(
         center = float((edges[signs < 0].max() + edges[signs > 0].min()) / 2)
     else:
         center = composition.fermi_energy_k
-    solver = _ChargeBalance(composition, t, prefactors, excess, target_log, intrinsic, center)
+    solver = ChargeBalance(composition, t, prefactors, excess, target_log, intrinsic, center)
     if fast:
         solved = solver.solve_newton(guess_k)
         if solved is not None:
@@ -284,7 +284,7 @@ def _min_zero(values: np.ndarray) -> np.ndarray:
     return np.where(0.0 < values, 0.0, values)
 
 
-def _log_fhalf_array(eta: np.ndarray) -> np.ndarray:
+def log_fhalf_array(eta: np.ndarray) -> np.ndarray:
     """log F_1/2(η) at each η: min(η, 0) + log of the scaled integral, or η + lgamma(1.5).
 
     Below −36 the omitted Fermi-Dirac correction is under exp(−36)/2^1.5 < 1e-16, relative.
@@ -300,7 +300,7 @@ def _log_fhalf_array(eta: np.ndarray) -> np.ndarray:
     return result.reshape(eta.shape)
 
 
-def _logsumexp_rows(a: np.ndarray) -> np.ndarray:
+def logsumexp_rows(a: np.ndarray) -> np.ndarray:
     """`scipy.special.logsumexp(a, axis=1)` to the last bit, without its per-call overhead.
 
     The same operations as SciPy's real, unweighted path: the largest term is taken out of the
@@ -321,7 +321,7 @@ def _logsumexp_rows(a: np.ndarray) -> np.ndarray:
     return np.asarray(np.where(np.isfinite(out), out, direct)[:, 0], dtype=float)
 
 
-def _less(first: tuple[np.ndarray, ...], second: tuple[np.ndarray, ...]) -> np.ndarray:
+def less_than(first: tuple[np.ndarray, ...], second: tuple[np.ndarray, ...]) -> np.ndarray:
     result = np.zeros(first[0].shape, dtype=bool)
     equal = np.ones(first[0].shape, dtype=bool)
     for a, b in zip(first, second, strict=True):
@@ -343,7 +343,7 @@ class _Solved:
 _POLISH_STEPS = 2
 
 
-class _ChargeBalance:
+class ChargeBalance:
     """The charge balance at many temperatures, solved for μ at each at once.
 
     Each temperature keeps its own brackets and Brent iterations, as a solve of that temperature
@@ -376,7 +376,7 @@ class _ChargeBalance:
 
     def log_populations(self, offsets: np.ndarray, lanes: np.ndarray) -> np.ndarray:
         eta = self.signs * offsets / self.temperatures[lanes, None]
-        logs = (self.prefactors + self.log_temperature[lanes, None]) + _log_fhalf_array(eta)
+        logs = (self.prefactors + self.log_temperature[lanes, None]) + log_fhalf_array(eta)
         for i in self.kane:
             # (2/3)V(η, ε) in place of F_1/2(η).
             log_v, _ = kane_band.density_terms(eta[:, i], self.temperatures[lanes] / self.gaps[i])
@@ -388,10 +388,10 @@ class _ChargeBalance:
         signs = self.signs
         if self.intrinsic:
             # (n − p)/(n + p) = tanh(log(n/p)/2), defined even where n and p underflow.
-            log_n = _logsumexp_rows(logs[:, signs > 0])
-            log_p = _logsumexp_rows(logs[:, signs < 0])
+            log_n = logsumexp_rows(logs[:, signs > 0])
+            log_p = logsumexp_rows(logs[:, signs < 0])
             return np.asarray(np.tanh((log_n - log_p) / 2), dtype=float)
-        total = _logsumexp_rows(logs)
+        total = logsumexp_rows(logs)
         scale = np.where(self.target_log > total, self.target_log, total)
         target = np.array([exp(self.target_log - value) for value in scale])
         return np.asarray(
@@ -469,7 +469,7 @@ class _ChargeBalance:
         ]
         best_key = keys[0]
         for key in keys[1:]:
-            better = _less(key, best_key)
+            better = less_than(key, best_key)
             best_key = tuple(
                 np.where(better, new, old) for new, old in zip(key, best_key, strict=True)
             )
@@ -519,8 +519,8 @@ class _ChargeBalance:
                 logs[:, i] = self.prefactors[i] + self.log_temperature + log(2 / 3) + log_v
                 slope[:, i] = dlog_v / t
             if self.intrinsic:
-                log_n = _logsumexp_rows(logs[:, positive])
-                log_p = _logsumexp_rows(logs[:, negative])
+                log_n = logsumexp_rows(logs[:, positive])
+                log_p = logsumexp_rows(logs[:, negative])
                 h = log_n - log_p
                 value = np.tanh(h / 2)
                 wn = np.exp(logs[:, positive] - log_n[:, None])
@@ -530,7 +530,7 @@ class _ChargeBalance:
                 )
                 step = -h / dh
             else:
-                total = _logsumexp_rows(logs)
+                total = logsumexp_rows(logs)
                 scale = np.where(self.target_log > total, self.target_log, total)
                 weights = np.exp(logs - scale[:, None])
                 target = np.exp(self.target_log - scale)
@@ -566,7 +566,7 @@ class _ChargeBalance:
         logs = self.log_populations(offsets, lanes)
         with np.errstate(over="ignore", under="ignore"):
             populations = np.exp(logs)
-        if not self.intrinsic and (_logsumexp_rows(logs) < _LOG_TINY).any():
+        if not self.intrinsic and (logsumexp_rows(logs) < _LOG_TINY).any():
             return None
         if not np.isfinite(populations).all():
             return None
@@ -627,7 +627,7 @@ class _ChargeBalance:
         underflow = (
             np.zeros(len(solved), dtype=bool)
             if self.intrinsic
-            else _logsumexp_rows(logs) < _LOG_TINY
+            else logsumexp_rows(logs) < _LOG_TINY
         )
         for k, lane in enumerate(solved):
             temperature = float(t[lane])
@@ -834,7 +834,7 @@ def fermi_energy_in_gap(composition: BandComposition) -> bool:
 # Fermi energy before it is a candidate for having no effect. Distance from the 0 K E_F alone does
 # not settle it: in a lightly filled or intrinsic case μ(T) moves several k_B·T into the gap, and a
 # heavy or strongly weighted band's tail still shows. A fit confirms each candidate by moving the
-# band `DISTANT_BAND_PUSH`·T_max further out and comparing χ² (`engine_fit`).
+# band `DISTANT_BAND_PUSH`·T_max further out and comparing χ² (`engine_result`).
 DISTANT_BAND_REACH = 15.0
 DISTANT_BAND_PUSH = 100.0
 # How far onto its empty side a subset fit (`EngineFit.subsets`) moves a band, in units of T_max.

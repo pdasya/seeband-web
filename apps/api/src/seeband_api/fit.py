@@ -16,7 +16,7 @@ from fastapi.sse import EventSourceResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from seeband_core import __version__ as CORE_VERSION
 from seeband_core.dos_mass import derived_masses
-from seeband_core.fit_engine import DEFAULT_BUDGET_S, DEFAULT_SEED, DEFAULT_STARTS, error_model
+from seeband_core.engine_search import DEFAULT_BUDGET_S, DEFAULT_SEED, DEFAULT_STARTS, error_model
 from seeband_core.grain_boundary import has_grain_boundary
 from seeband_core.interpolation import in_fit_range
 from seeband_core.model_interface import (
@@ -419,7 +419,7 @@ _STREAM_EXAMPLES: dict[str, dict[str, Any]] = {
 }
 
 
-def _refuse(details: list[ErrorDetail]) -> ApiError:
+def refuse(details: list[ErrorDetail]) -> ApiError:
     return ApiError(HTTPStatus.UNPROCESSABLE_CONTENT, "invalid_fit", "Invalid fit", details)
 
 
@@ -627,7 +627,7 @@ def _to_response(
     )
 
 
-def _to_core_request(body: FitApiRequest, max_points: int) -> tuple[str, FitRequest]:
+def to_core_request(body: FitApiRequest, max_points: int) -> tuple[str, FitRequest]:
     description, fit_mode = find_mode(
         body.model, body.fit_mode, "invalid_fit", "Invalid fit", body.explicit_settings()
     )
@@ -753,13 +753,13 @@ def _to_core_request(body: FitApiRequest, max_points: int) -> tuple[str, FitRequ
         details += _check_bounds(body, fit_mode)
         details += _check_held(body, fit_mode)
     if details:
-        raise _refuse(details)
+        raise refuse(details)
 
     measurements = {}
     for quantity, measurement in to_measurements(body.measurements).items():
         inside = in_fit_range(measurement, body.min_temperature_k, body.max_temperature_k)
         if inside.temperature_k.size == 0:
-            raise _refuse(
+            raise refuse(
                 [
                     invalid(
                         "no_points_in_range",
@@ -822,7 +822,7 @@ async def _accept_fit(
     before its first step. So the fit always ends here, however the request ends. If this is itself
     cancelled, at a stop of the server, the task still ends its process.
     """
-    model_id, core_request = _to_core_request(body, max_points)
+    model_id, core_request = to_core_request(body, max_points)
     _, fit_mode = find_mode(
         body.model, body.fit_mode, "invalid_fit", "Invalid fit", body.explicit_settings()
     )

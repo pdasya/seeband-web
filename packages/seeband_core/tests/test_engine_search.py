@@ -4,8 +4,8 @@ from dataclasses import replace
 
 import numpy as np
 import pytest
-from seeband_core import fit_engine
-from seeband_core.fit_engine import (
+from seeband_core import engine_search
+from seeband_core.engine_search import (
     FLOOR_FRACTIONS,
     RELATIVE_FLOOR_FRACTION,
     EngineOptions,
@@ -197,7 +197,7 @@ def test_a_model_without_results_on_every_point_fails_instead_of_claiming_the_bu
 
 
 def test_a_solution_held_by_a_bound_is_not_relabelled():
-    from seeband_core.fit_engine import Solution, _canonical, _Coordinates
+    from seeband_core.engine_search import Solution, _canonical, _Coordinates
 
     bounds = {"a": Bounds(0.0, 1.0), "b": Bounds(0.0, 2.0)}
     problem = FitProblem(
@@ -230,7 +230,7 @@ def test_interpolated_points_count_as_the_measured_ones():
 
 
 def test_a_best_the_budget_leaves_unrefined_after_reweighting_is_not_converged(monkeypatch):
-    import seeband_core.fit_engine as engine
+    import seeband_core.engine_search as engine
 
     def predict(v):
         return (v["a"] + v["b"] * T / 800.0) * 1e-4
@@ -269,7 +269,7 @@ def test_residuals_that_would_overflow_the_jacobian_are_outside_the_domain():
 def test_progress_reports_each_iteration_that_lowers_its_stages_chi2(monkeypatch):
     """S = a·exp(b·T/1000): the quick pass, then all points, then the reweighted best. With no
     other iteration due, only those that lower χ² are sent."""
-    monkeypatch.setattr(fit_engine, "REPORT_INTERVAL_S", np.inf)
+    monkeypatch.setattr(engine_search, "REPORT_INTERVAL_S", np.inf)
 
     def predict(v):
         return v["a"] * np.exp(v["b"] * T / 1000.0) * 1e-6
@@ -303,7 +303,7 @@ def test_progress_reports_each_iteration_that_lowers_its_stages_chi2(monkeypatch
 def test_progress_sends_the_other_iterations_too(monkeypatch):
     """Two minima, a = ±2: the starts refined into the worse one are sent as they move, so a fit
     never sits still while it refines a start that does not lower χ²."""
-    monkeypatch.setattr(fit_engine, "REPORT_INTERVAL_S", 0.0)
+    monkeypatch.setattr(engine_search, "REPORT_INTERVAL_S", 0.0)
 
     def predict(v):
         return (v["a"] ** 2 - 4.0) ** 2 * 1e-6 + 1e-6 * T / 100.0 + 1e-7 * v["a"]
@@ -331,9 +331,9 @@ def test_reporter_sends_others_at_most_every_interval(monkeypatch):
     """Each iteration that lowers its stage's best χ² is sent; any other only once
     `REPORT_INTERVAL_S` has passed since the last one sent."""
     clock = [0.0]
-    monkeypatch.setattr(fit_engine.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(engine_search.time, "monotonic", lambda: clock[0])
     sent: list[Progress] = []
-    reporter = fit_engine._Reporter(sent.append, 0.0)
+    reporter = engine_search._Reporter(sent.append, 0.0)
     step = reporter.stepper("all", "lhs[0]", lambda x: {"a": float(x[0])})
     x = np.array([0.5])
     for t, chi2 in [(0.0, 5.0), (0.01, 6.0), (0.02, 4.0), (0.03, 7.0), (0.08, 7.0), (0.09, 3.0)]:

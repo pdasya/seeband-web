@@ -1,4 +1,4 @@
-"""SPB and DPB on `fit-engine-v1`, with the physics of `verified_fit._evaluate_quantity` unchanged.
+"""SPB and DPB on `fit-engine-v1`, with the physics of `spb_dpb_evaluation` unchanged.
 
 The bounds are limited to the start's carrier branch as in `verified_fit.fitted_bounds`. Two bands
 of the same type give the same curves when they swap: band 1 takes band 2's edge, N^(2/3)·m and
@@ -11,38 +11,40 @@ stays on `verified-sequential-v2`: its relabelling is not derived, so the engine
 import time
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
-from typing import TYPE_CHECKING
 
 import numpy as np
 
-from seeband_core import grain_boundary
+from seeband_core import grain_boundary, two_step_fit
 from seeband_core import math_module as mm
 from seeband_core.band_composition import (
     DISTANT_BAND_PUSH,
     distant_bands,
     lone_band_starts,
 )
-from seeband_core.engine_fit import (
+from seeband_core.band_models import DpbModel, fitted_parameter_names
+from seeband_core.carrier_type import carrier_type_from_seebeck
+from seeband_core.engine_result import (
     ALGORITHM,
     CallbackFailed,
     EngineFit,
     check_engine_options,
     unit_coordinate,
 )
+from seeband_core.engine_search import OutsideDomain
 from seeband_core.explicit_transport import (
     density_at_potential,
     fast_explicit_curves,
     fermi_energy_at_density,
     potential_at_density,
+    reuse_explicit_potentials,
     zero_temperature_density,
 )
-from seeband_core.fit_engine import OutsideDomain
+from seeband_core.fit_failure import failure_message, log_failure
 from seeband_core.fit_quality import CURVE_NAMES
 from seeband_core.identifiability import WEAK_CORRELATION, with_standard_error
 from seeband_core.known_issues import active_issue_ids, fermi_energy_in_gap
 from seeband_core.model_interface import (
     Bounds,
-    CarrierType,
     ExplicitBands,
     FitMode,
     FitRequest,
@@ -54,16 +56,13 @@ from seeband_core.model_interface import (
     ParameterIdentifiability,
     Quantity,
 )
-
-if TYPE_CHECKING:
-    from seeband_core.band_models import DpbModel
-    from seeband_core.two_step_fit import StepOptions
-from seeband_core.verified_fit import (
+from seeband_core.spb_dpb_evaluation import (
+    CheckedRootProvider,
     NonFiniteModelError,
-    _CheckedRootProvider,
-    _evaluate_quantity,
-    fitted_bounds,
+    evaluate_quantity,
 )
+from seeband_core.two_step_fit import WHOLE_FIT, StepOptions
+from seeband_core.verified_fit import fitted_bounds
 
 # Where the model has no result: no finite μ(T) (a zero mass, a Fermi energy outside the bands),
 # carriers too few to represent, or values that are not finite. A base `ChemicalPotentialError`
@@ -98,10 +97,9 @@ def fit_on_engine(
     fit_mode: FitMode,
     on_iteration: IterationCallback | None = None,
     *,
-    step: "StepOptions | None" = None,
+    step: StepOptions | None = None,
 ) -> FitResult:
     """Fit `request` with `fit-engine-v1`; `step` makes it one step of a two-step fit."""
-    from seeband_core.two_step_fit import WHOLE_FIT
 
     step = WHOLE_FIT if step is None else step
     dpb = fit_mode.id.startswith("dpb")
@@ -163,13 +161,12 @@ def fit_on_engine(
 
 
 def _failed(request: FitRequest, error: ValueError) -> FitResult:
-    from seeband_core.band_models import _failure_message, _log_failure
 
-    _log_failure(error)
+    log_failure(error)
     return FitResult(
         dict(request.start),
         "failed",
-        message=_failure_message(error),
+        message=failure_message(error),
         held=tuple(sorted(request.held)),
         algorithm=ALGORITHM,
     )
@@ -178,41 +175,6 @@ def _failed(request: FitRequest, error: ValueError) -> FitResult:
 def _in_mode_order(fit_mode: FitMode, names: list[str]) -> list[str]:
     order = [spec.name for spec in fit_mode.parameters]
     return sorted(names, key=lambda n: order.index(n) if n in order else len(order))
-
-
-def carrier_type_from_seebeck(
-    temperature_k: "Sequence[float] | np.ndarray", seebeck: "Sequence[float] | np.ndarray"
-) -> CarrierType | None:
-    """The carrier type the sign of S gives in its coolest lobe, a run of points of one sign.
-
-    At low temperature the extrinsic carriers dominate S in a gapped semiconductor; a sign change
-    higher up means carriers across the gap took over. The lobe counts when its largest |S| stands
-    above three times the noise; a single point below that is passed over as noise, while a longer
-    lobe below it, or fewer than four points, gives None, never the type of a hotter lobe. The noise
-    is each inner point's distance from the line through its neighbours over √(1 + w₁² + w₂²), as a
-    median absolute value over 0.6745, robust to uneven spacing."""
-    t = np.asarray(temperature_k, dtype=float)
-    s = np.asarray(seebeck, dtype=float)
-    keep = np.isfinite(t) & np.isfinite(s)
-    order = np.argsort(t[keep], kind="stable")
-    t, s = t[keep][order], s[keep][order]
-    if s.size < 4 or np.any(np.diff(t) <= 0):
-        return None
-    left, right = t[2:] - t[1:-1], t[1:-1] - t[:-2]
-    w_before, w_after = left / (left + right), right / (left + right)
-    residual = s[1:-1] - (w_before * s[:-2] + w_after * s[2:])
-    noise = float(np.median(np.abs(residual) / np.sqrt(1.0 + w_before**2 + w_after**2)) / 0.6745)
-    signs = np.sign(s)
-    start = 0
-    for end in range(1, s.size + 1):
-        if end == s.size or signs[end] != signs[start]:
-            if signs[start] != 0:
-                if float(np.max(np.abs(s[start:end]))) > 3.0 * noise:
-                    return "p" if signs[start] > 0 else "n"
-                if end - start > 1:
-                    return None
-            start = end
-    return None
 
 
 # Band signs (VB −1, CB +1) of bands 1 and 2 in each explicit configuration.
@@ -242,7 +204,7 @@ class _BandEngineFit(EngineFit):
         self._disorder = grain_boundary.base_scattering(scattering) == "dis"
         # Exact reuse of successful SPB and legacy μ(T) roots, keyed by every input, as in the
         # verified fit; explicit DPB reuses its roots through `reuse_explicit_potentials`.
-        self._roots = _CheckedRootProvider()
+        self._roots = CheckedRootProvider()
         # Explicit DPB fits run on the fast model (`_predict_explicit`), accurate to about 1e-10,
         # so their refinements stop above that rounding; SPB keeps the exact model and 1e-12.
         self._last_mu: dict[tuple[str, bytes], np.ndarray] = {}
@@ -601,7 +563,7 @@ class _BandEngineFit(EngineFit):
             temperatures = t if subset is None else t[subset[q]]
             try:
                 with np.errstate(all="ignore"):
-                    prediction = _evaluate_quantity(
+                    prediction = evaluate_quantity(
                         q,
                         temperatures,
                         values,
@@ -637,7 +599,7 @@ class _BandEngineFit(EngineFit):
         subset: Mapping[Quantity, np.ndarray] | None,
     ) -> dict[Quantity, np.ndarray]:
         """Explicit DPB from the fit's fast model (`fast_explicit_curves`), each quantity at its own
-        temperatures and of the same kind as `_evaluate_quantity` asks for: S alone for S, so that
+        temperatures and of the same kind as `evaluate_quantity` asks for: S alone for S, so that
         σ and ρ cannot fail a trial point at temperatures only S was measured at. μ(T) is
         warm-started from the last solve on that quantity's grid."""
         assert self.explicit is not None
@@ -917,8 +879,8 @@ class _BandEngineFit(EngineFit):
         )
 
 
-def fit_in_two_steps(
-    model: "DpbModel",
+def fit_dpb_in_two_steps(
+    model: DpbModel,
     request: FitRequest,
     on_iteration: IterationCallback | None = None,
 ) -> FitResult:
@@ -926,16 +888,13 @@ def fit_in_two_steps(
     (`two_step_fit.fit_in_two_steps`). S cannot tell band 2's distance from its weight (m₂/m₁ and B
     trade off), so the S step fixes the weights as the S-only mode does; desktop SeeBand does much
     the same with B bound to 0.9–1.1."""
-    from seeband_core import two_step_fit
-    from seeband_core.band_models import _fitted_names
-    from seeband_core.explicit_transport import reuse_explicit_potentials
 
-    fit_mode, _ = model._mode_and_scattering(
+    fit_mode, _ = model.mode_and_scattering(
         request.fit_mode, request.scattering, request.explicit_bands
     )
 
     def step_fit(
-        step: FitRequest, callback: IterationCallback | None, options: "StepOptions"
+        step: FitRequest, callback: IterationCallback | None, options: StepOptions
     ) -> FitResult:
         with reuse_explicit_potentials():
             return fit_on_engine(step, fit_mode, callback, step=options)
@@ -943,11 +902,11 @@ def fit_in_two_steps(
     return two_step_fit.fit_in_two_steps(
         request,
         fit_mode.id,
-        sorted(_fitted_names(fit_mode, request.scattering)),
+        sorted(fitted_parameter_names(fit_mode, request.scattering)),
         step_fit,
         lambda: model.fit(replace(request, band_parameters_from="joint"), on_iteration),
         on_iteration,
     )
 
 
-__all__ = ["ENERGIES", "fit_in_two_steps", "fit_on_engine"]
+__all__ = ["ENERGIES", "fit_dpb_in_two_steps", "fit_on_engine"]

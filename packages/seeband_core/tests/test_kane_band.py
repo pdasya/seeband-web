@@ -18,7 +18,7 @@ from seeband_core import kane_band as kb
 from seeband_core import math_module as mm
 from seeband_core.kane_model import GAP_BELOW_BIPOLAR_LIMIT, GAP_BOUNDS, SkbModel
 from seeband_core.model_interface import CurveRequest, FitRequest, Measurement
-from seeband_core.verified_fit import _evaluate_quantity
+from seeband_core.spb_dpb_evaluation import evaluate_quantity
 
 T = np.linspace(50.0, 800.0, 40)
 
@@ -34,7 +34,7 @@ def test_an_infinite_gap_is_spb(mass: float, fermi: float) -> None:
         ("resistivity", "resistivity_ohm_m"),
         ("hall", "hall_m3_per_c"),
     ):
-        spb = _evaluate_quantity(quantity, T, p, "spb_s_rho_rh", "acPh", 1.0)
+        spb = evaluate_quantity(quantity, T, p, "spb_s_rho_rh", "acPh", 1.0)
         np.testing.assert_allclose(curves[key], spb, rtol=1e-8, err_msg=quantity)
     np.testing.assert_allclose(
         curves["lorenz_w_ohm_per_k2"], mm.spb_lorNum_vs_temp(T, fermi, mass), rtol=1e-8
