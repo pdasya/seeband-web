@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { expect, test } from "vitest";
 
-import { MODELS } from "../../e2e/support/models";
+import { MODELS } from "@e2e/support/models";
 
 import { exportHeader } from "@model/exportFiles";
 import { runLines, unitSummary } from "@model/runRecord";

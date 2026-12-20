@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
-import { MODELS, THREE_BAND_MODELS } from "../../e2e/support/models";
+import { MODELS, THREE_BAND_MODELS } from "@e2e/support/models";
 
 import { joinModels } from "@api/queries";
 import type { ModelsResponse } from "@api/client";

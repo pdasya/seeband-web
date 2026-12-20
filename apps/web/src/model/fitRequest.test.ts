@@ -8,7 +8,7 @@ import {
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
-import { MODELS } from "../../e2e/support/models";
+import { MODELS } from "@e2e/support/models";
 
 import {
   fitInputsKey,

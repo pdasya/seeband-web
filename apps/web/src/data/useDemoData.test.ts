@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
-import { DEMO as EXAMPLE } from "../../e2e/support/models";
+import { DEMO as EXAMPLE } from "@e2e/support/models";
 
 import type { DemoResponse } from "@api/client";
 import { demoEntries, demoText } from "@data/useDemoData";
@@ -60,7 +60,7 @@ describe("explicit synthetic demo initialization", () => {
     const { applyDemo } = await import("./useDemoData");
     const { apiClient } = await import("@api/client");
     const { useSessionStore } = await import("@session/store");
-    const { MODELS } = await import("../../e2e/support/models");
+    const { MODELS } = await import("@e2e/support/models");
     const { vi } = await import("vitest");
     const original = useSessionStore.getState();
     const legacy =

@@ -145,6 +145,10 @@ export default defineConfig({
         find: /^@(api|charts|components|data|feedback|hooks|lib|model|pages|session|shell|strings|routes|index\.css)(?=\/|$)/,
         replacement: fileURLToPath(new URL("./src/$1", import.meta.url)),
       },
+      {
+        find: /^@e2e(?=\/)/,
+        replacement: fileURLToPath(new URL("./e2e", import.meta.url)),
+      },
     ],
   },
   test: { environment: "jsdom", include: ["src/**/*.test.{ts,tsx}"] },

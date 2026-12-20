@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import contract from "../../../../packages/api-client/openapi.json";
+import contract from "@seeband/api-client/openapi.json";
 import { ParametersPanel } from "@model/ParametersPanel";
 import type { ModelDescription } from "@model/selection";
 import { useSessionStore } from "@session/store";

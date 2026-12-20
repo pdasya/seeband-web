@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import { convertedSession, legacyVector } from "./legacyDpb";
 import { sessionFile, readSessionFile, restoredSession } from "./sessionFile";
 import { createSessionStore } from "./store";
-import { MODELS } from "../../e2e/support/models";
+import { MODELS } from "@e2e/support/models";
 
 test("conversion keeps historical bounds and results as provenance, with fresh explicit fit controls", async () => {
   const store = createSessionStore();

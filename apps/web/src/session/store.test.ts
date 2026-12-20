@@ -1115,7 +1115,7 @@ describe("earlier runs", () => {
 });
 
 test("ionized S-only manual B and rho held B survive mode switches independently", async () => {
-  const { MODELS } = await import("../../e2e/support/models");
+  const { MODELS } = await import("@e2e/support/models");
   const { parameterValues, visibleParameters } =
     await import("@model/parameters");
   const descriptions =
@@ -1165,7 +1165,7 @@ test("ionized S-only manual B and rho held B survive mode switches independently
 });
 
 test("mixed transport drafts and controls survive S-only and scattering switches", async () => {
-  const { MODELS } = await import("../../e2e/support/models");
+  const { MODELS } = await import("@e2e/support/models");
   const { visibleParameters } = await import("@model/parameters");
   const descriptions =
     MODELS.models as import("@model/selection").ModelDescription[];
