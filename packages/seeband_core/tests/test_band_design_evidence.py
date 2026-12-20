@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
-EVIDENCE = "docs/superpowers/specs/band-composition-v0.7/evidence"
+EVIDENCE = "docs/band-design-evidence"
 
 
 @pytest.mark.parametrize(

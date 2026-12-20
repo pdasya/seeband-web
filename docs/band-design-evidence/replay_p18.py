@@ -2,7 +2,7 @@
 """Replay P18 evidence without preparing or modifying a caller-owned checkout.
 
 From the review root:
-    uv run --frozen python docs/superpowers/specs/band-composition-v0.7/evidence/replay_p18.py
+    uv run --frozen python docs/band-design-evidence/replay_p18.py
 Add --only <row ID> to run one row (regression ID: DPB-HALL-REGRESSION).
 Requires Git and, when the pinned objects are absent locally, public GitHub access.
 Uses this review's frozen Python environment and reference scripts with the pinned
@@ -58,8 +58,8 @@ def main():
     parser.add_argument("--only", choices=ROWS, help="Replay only this row; default: all five")
     args = parser.parse_args()
     evidence = Path(__file__).resolve().parent
-    review = evidence.parents[4]
-    manifest = json.loads((evidence.parent / "evidence.json").read_text())
+    review = evidence.parents[1]
+    manifest = json.loads((evidence / "evidence.json").read_text())
     before, after = (manifest[key] for key in ("archived_p18_revision", "corrected_p18_revision"))
     for revision in (before, after):
         if not re.fullmatch(r"[0-9a-f]{40}", revision):

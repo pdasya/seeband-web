@@ -2,10 +2,7 @@ import runpy
 import unittest
 from pathlib import Path
 
-DRIVER = (
-    Path(__file__).resolve().parents[3]
-    / "docs/superpowers/specs/band-composition-v0.7/evidence/replay_p18.py"
-)
+DRIVER = Path(__file__).resolve().parents[3] / "docs/band-design-evidence/replay_p18.py"
 
 
 class ExpectedFailureContract(unittest.TestCase):

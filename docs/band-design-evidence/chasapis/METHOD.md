@@ -28,7 +28,7 @@ uv run --frozen pytest -q packages/seeband_core/tests/test_band_design_evidence.
 To regenerate the underlying outputs, run the following commands from the repository root. The first checks normalization and limits. The second regenerates the numerical transcript and the pointwise curves locally. Rendering the figure is optional. The saved PNG used Matplotlib 3.10.0 and the Agg backend. The last command installs that plotting version in an isolated environment.
 
 ```sh
-cd docs/superpowers/specs/band-composition-v0.7/evidence/chasapis
+cd docs/band-design-evidence/chasapis
 uv run --frozen python forward_model.py
 uv run --frozen python compare.py --curves curves.csv
 MPLBACKEND=Agg uv run --isolated --no-project --python 3.12 --with matplotlib==3.10.0 python plot_curves.py

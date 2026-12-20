@@ -1331,7 +1331,7 @@ deploy/compose.yaml up --build`. The API image installs exactly `uv.lock`
   Model has no carrier polarity or density fields. Converting a signed-mass
   session carries its saved Fermi energy into Parameters. Already-saved
   fixed-density sessions replay with their archived carrier balance. Historical
-  signed-mass requests retain their versioned behavior. See [P18](docs/superpowers/specs/2026-11-20-p18-explicit-dpb-bands-design.md).
+  signed-mass requests retain their versioned behavior. See [P18](https://github.com/pdasya/seeband-web/blob/d61e5a7c1448ebf82c8a8dab9a879e250ff7d30e/docs/superpowers/specs/2026-11-20-p18-explicit-dpb-bands-design.md).
 
 - P18: correct the band-edge quadrature for the acoustic and alloy-disorder
   Hall moments in explicit DPB curves. The previous rule biased the magnitude
