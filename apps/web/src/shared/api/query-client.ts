@@ -1,10 +1,6 @@
-import { QueryClient, queryOptions, useQuery } from "@tanstack/react-query";
+import { QueryClient, queryOptions } from "@tanstack/react-query";
 
-import {
-  apiClient,
-  type DpbParameterDomainQuery,
-  type ModelsResponse,
-} from "./client";
+import { apiClient, type ModelsResponse } from "./client";
 import { ApiError, NETWORK_ERROR } from "./errors";
 
 const MAX_RETRIES = 1;
@@ -56,21 +52,4 @@ export function joinModels(
   return added.length === 0
     ? listed
     : { ...listed, models: [...listed.models, ...added] };
-}
-
-export function useDpbParameterDomain(query: DpbParameterDomainQuery | null) {
-  return useQuery({
-    queryKey: ["dpb-parameter-domain", query],
-    queryFn: ({ signal }) =>
-      apiClient.getDpbParameterDomain(query as DpbParameterDomainQuery, signal),
-    enabled: query !== null,
-    // The last interval of the same bands stays while the next is on its way, so the note
-    // does not flicker. Another configuration starts with no note.
-    placeholderData: (previous, previousQuery) =>
-      (previousQuery?.queryKey[1] as DpbParameterDomainQuery | null | undefined)
-        ?.band_configuration === query?.band_configuration
-        ? previous
-        : undefined,
-    staleTime: Infinity,
-  });
 }
