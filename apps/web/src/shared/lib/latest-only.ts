@@ -1,5 +1,4 @@
-import { ApiError, NETWORK_ERROR } from "@shared/api";
-
+import { ApiError, NETWORK_ERROR } from "../api/errors";
 import { measureSince } from "./timing";
 
 // Until the values rest, or at the latest at the longer delay, so that a curve follows a long drag.

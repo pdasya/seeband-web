@@ -4,7 +4,7 @@
   "ignoreBinaries": ["uv"],
   "workspaces": {
     "apps/web": {
-      "entry": ["scripts/*.mjs", "e2e/chart-fixture.tsx"]
+      "entry": ["scripts/*.mjs", "e2e/chart-fixture.tsx", "steiger.config.ts"]
     },
     "apps/site": {
       "entry": ["src/layouts/*.astro", "tests/fixtures/**"]

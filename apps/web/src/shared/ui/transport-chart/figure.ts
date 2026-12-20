@@ -1,6 +1,6 @@
 import type { Config, Data, Layout, Shape } from "plotly.js";
 
-import { plotlySubscripts } from "@shared/lib/subscripts";
+import { plotlySubscripts } from "../../lib/subscripts";
 
 export type CurveColor = "blue" | "orange" | "teal" | "purple";
 

@@ -1,5 +1,4 @@
-import { SHARED_STRINGS } from "@shared/config";
-
+import { SHARED_STRINGS } from "../config/strings";
 import { Badge } from "./badge";
 
 export type FitStatus = keyof typeof SHARED_STRINGS.status;

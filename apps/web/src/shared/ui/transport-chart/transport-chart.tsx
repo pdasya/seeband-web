@@ -2,12 +2,11 @@ import { ChartLineIcon, SaveIcon } from "lucide-react";
 import type { Data, Layout } from "plotly.js";
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 
-import { plainSubscripts, Subscripted } from "@shared/lib/subscripts";
-import { measureSince } from "@shared/lib/timing";
-import { Alert, AlertDescription } from "@shared/ui/alert";
-import { Button } from "@shared/ui/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@shared/ui/tooltip";
-
+import { plainSubscripts, Subscripted } from "../../lib/subscripts";
+import { measureSince } from "../../lib/timing";
+import { Alert, AlertDescription } from "../alert";
+import { Button } from "../button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../tooltip";
 import {
   buildFigure,
   CHART_HEIGHT_PX,

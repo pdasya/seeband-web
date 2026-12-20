@@ -9,8 +9,7 @@ import {
   vi,
 } from "vitest";
 
-import { ApiError } from "@shared/api";
-
+import { ApiError } from "../api/errors";
 import {
   DEBOUNCE_MS,
   LatestOnly,

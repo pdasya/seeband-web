@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { Subscripted } from "@shared/lib/subscripts";
+import { Subscripted } from "../lib/subscripts";
 
 export function PageHeading({
   title,

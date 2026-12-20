@@ -1,8 +1,7 @@
 import { AlertDialog as AlertDialogPrimitive } from "radix-ui";
 import * as React from "react";
 
-import { cn } from "@shared/lib/utils";
-
+import { cn } from "../lib/utils";
 import { buttonVariants } from "./button";
 
 // shadcn/ui's alert dialog, on the radix-ui package the app already uses: a question that needs an

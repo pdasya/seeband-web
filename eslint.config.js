@@ -78,6 +78,31 @@ export default tseslint.config(
       ],
     },
   },
+  // Steiger checks src, not the browser tests, which must also use a slice's index.ts.
+  {
+    files: ["apps/web/e2e/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: [
+                "@pages/*/*",
+                "@widgets/*/*",
+                "@features/*/*",
+                "@entities/*/*",
+                "@shared/api/*",
+                "@shared/config/*",
+                "@shared/ui/transport-chart/*",
+              ],
+              message: "Import a slice through its index.ts.",
+            },
+          ],
+        },
+      ],
+    },
+  },
   // Stubs and ignored promises in tests and scripts are empty on purpose.
   {
     files: ["**/*.test.{ts,tsx}", "**/e2e/**", "**/scripts/**"],

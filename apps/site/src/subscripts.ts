@@ -1,4 +1,4 @@
-/** The app's `src/lib/subscripts.tsx` reads them the same way. */
+/** The app's `src/shared/lib/subscripts.tsx` reads them the same way. */
 // With what comes before it, and no lookbehind, which Safari before 16.4 cannot read.
 const SUBSCRIPT =
   /(^|[^\p{L}\p{N}_])(\p{L})_(\p{L}+|\p{N}+)(?![\p{L}\p{N}_])/gu;
