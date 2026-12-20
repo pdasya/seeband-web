@@ -155,6 +155,7 @@ class EngineFit:
             DEFAULT_BUDGET_S if request.budget_s is None else float(request.budget_s),
             DEFAULT_STARTS if request.starts is None else int(request.starts),
             DEFAULT_SEED if request.seed is None else int(request.seed),
+            request.wall_clock_limits,
         )
         self.energy_floor = float(max(np.max(t) for t, _ in data.values()))
 
@@ -569,7 +570,10 @@ class EngineFit:
             if self.profile_offsets and n in self.free and (n in undetermined or n in weak)
         ]
         # Each profile has its share of the time, so a first one cannot use all of it.
-        profile_end = min(began + self.options.budget_s, time.monotonic() + PROFILE_BUDGET_S)
+        profile_end = min(
+            self.options.deadline(began),
+            time.monotonic() + PROFILE_BUDGET_S if self.options.wall_clock_limits else float("inf"),
+        )
         seeds = tuple((dict(a.values), a.chi2) for a in outcome.alternatives)
         profiles: dict[str, ProfileRange] = {}
         for i, n in enumerate(profiled):

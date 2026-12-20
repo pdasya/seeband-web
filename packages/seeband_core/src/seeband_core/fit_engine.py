@@ -234,10 +234,20 @@ class _Reporter:
 
 @dataclass(frozen=True)
 class EngineOptions:
+    """`wall_clock_limits` False never stops on time, so the outcome does not depend on the
+    machine's speed (`budget_s` is then not enforced); for tests and reproducibility checks."""
+
     error_model: ErrorModel
     budget_s: float = DEFAULT_BUDGET_S
     starts: int = DEFAULT_STARTS
     seed: int = DEFAULT_SEED
+    wall_clock_limits: bool = True
+
+    def deadline(self, began: float, share: float = 1.0) -> float:
+        """The monotonic time `share` of the budget after `began`, or inf without limits."""
+        if not self.wall_clock_limits:
+            return float("inf")
+        return began + share * self.budget_s
 
 
 @dataclass(frozen=True)
@@ -350,8 +360,8 @@ def run(
     """
     began = time.monotonic()
     reporter = _Reporter(progress, began)
-    deadline = began + options.budget_s
-    coarse_deadline = began + COARSE_BUDGET_SHARE * options.budget_s
+    deadline = options.deadline(began)
+    coarse_deadline = options.deadline(began, COARSE_BUDGET_SHARE)
     coordinates = _Coordinates(problem.free, problem.bounds)
     quantities = tuple(problem.data)
     sigma = {q: options.error_model.sigma(q, np.asarray(problem.data[q])) for q in quantities}

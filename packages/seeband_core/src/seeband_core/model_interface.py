@@ -395,7 +395,10 @@ class FitRequest:
     `band_parameters_from` "seebeck" fits S first, then the rest with the band parameters held
     (`two_step_fit`); "nested" is experimental (`nested_band_fit`); other fits take "joint" only.
     With interpolated data, `measured_points` makes each quantity count as its measured points, as
-    interpolated ones are not independent measurements.
+    interpolated ones are not independent measurements. `wall_clock_limits` False runs
+    `fit-engine-v1` with no wall-clock cut-off (`budget_s` is then not enforced), so that a result
+    does not depend on the machine's speed; it is for tests and reproducibility checks, and the
+    API never sets it.
     """
 
     fit_mode: str
@@ -417,6 +420,7 @@ class FitRequest:
     seed: int | None = None
     measured_points: Mapping[Quantity, int] | None = None
     band_parameters_from: BandParametersFrom = "joint"
+    wall_clock_limits: bool = True
 
 
 @dataclass(frozen=True)
