@@ -14,12 +14,8 @@ import numpy as np
 
 @dataclass(frozen=True)
 class LaneRoots:
-    """Each bracket's root, and why a bracket has none.
-
-    `failure` is "" where a root was found, "nan" where the function gave NaN, as for a lane it
-    failed itself, "sign" where the ends' values have one sign, and "maxiter" where the iterations
-    ran out: where `brentq` raises a ValueError, or for "maxiter" a RuntimeError.
-    """
+    """Each bracket's root, and why a bracket has none: "nan", "sign" or "maxiter", where `brentq`
+    raises a ValueError, or for "maxiter" a RuntimeError."""
 
     root: np.ndarray
     failure: np.ndarray
@@ -28,7 +24,6 @@ class LaneRoots:
     maxiter: int
 
     def error(self, index: int) -> ValueError | RuntimeError | None:
-        """The exception `brentq` raises for this bracket, with its message, or None."""
         failure = self.failure[index]
         if failure == "nan":
             x = float(self.nan_at[index])
@@ -54,9 +49,7 @@ def brentq_lanes(
 ) -> LaneRoots:
     """Find a root in each bracket [a, b] whose ends have values fa and fb of opposite sign.
 
-    f(x, numbers) gives the values at x for the brackets whose `lanes` entries are `numbers`; it
-    returns NaN for a lane it has failed, and that lane stops. The ends' values are passed in, as
-    the caller has them from bracketing; `brentq` would compute the same values again.
+    f(x, numbers) returns NaN for a lane it has failed, and that lane stops.
     """
     # The names are those of scipy's brentq.c: the current and previous iterates, the far end of
     # the bracket ("block"), and the previous and current steps.

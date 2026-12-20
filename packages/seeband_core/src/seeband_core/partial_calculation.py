@@ -31,7 +31,6 @@ class CalculationIssue:
 def _attempt(
     model: Model, request: CurveRequest
 ) -> tuple[CurveResult | None, ArithmeticError | ValueError | None]:
-    """The curve, or the numerical error it raised."""
     try:
         result = model.calculate(request)
     except NoFiniteChemicalPotentialError:

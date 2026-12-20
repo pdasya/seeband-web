@@ -2,7 +2,6 @@
 
 Curvature signs, positive single-valley masses and carrier charges are separate.
 The constants are those of `constants.py` (CODATA 2022).
-Only the explicit parameterization uses this module; legacy predictions stay intact.
 """
 
 import contextvars
@@ -194,7 +193,7 @@ def _solve_potentials_one(
         if not intrinsic and abs(root - float(edges[1])) < abs(root):
             # Near band 2's edge, solve in its own coordinate μ − E₂. A few kelvin from a distant
             # edge one float of absolute μ can move the density by more than the tolerance,
-            # while μ − E₂ there resolves the root (P34, #264).
+            # while μ − E₂ there resolves the root (#264).
             # The first root brackets the second within a few floats of it. If this coordinate
             # cannot bracket it, the first root and its own certificate stand.
             try:
@@ -283,8 +282,6 @@ class _Fallback(Exception):
 
 
 class _LaneBalance:
-    """The fixed-D balance at every temperature, in the operations of `_solve_potentials_one`."""
-
     def __init__(
         self,
         settings: ExplicitBands,
@@ -403,7 +400,7 @@ class _LaneBalance:
         if not self.intrinsic:
             closer = np.flatnonzero(np.abs(root - edge) < np.abs(root))
             if closer.size:
-                # Near band 2's edge, solve in μ − E₂ (P34, #264), as `_solve_potentials_one`
+                # Near band 2's edge, solve in μ − E₂, as `_solve_potentials_one`
                 # does; a lane that cannot bracket or solve there keeps its first root.
                 for position, near in self._near(closer, root, edge):
                     if near[0] <= residual[position]:
@@ -425,7 +422,6 @@ class _LaneBalance:
     def _near(
         self, closer: np.ndarray, root: np.ndarray, edge: float
     ) -> list[tuple[int, tuple[float, np.ndarray, float, bool]]]:
-        """The near-edge solve of each lane in `closer` that brackets and solves there."""
         origin = np.full(len(self.t), edge)
         width = np.full(len(self.t), np.nan)
         guess = np.full(len(self.t), np.nan)
@@ -437,7 +433,6 @@ class _LaneBalance:
                 np.arange(len(closer)), origin[closer], width[closer], guess[closer]
             )
         except _Fallback:
-            # Some lane cannot solve there: take each lane alone, as the scalar solve does.
             results = []
             for position in closer:
                 try:
@@ -466,8 +461,6 @@ class _LaneBalance:
 
 
 class _LaneSubset(_LaneBalance):
-    """The same balance on a subset of the temperatures, indexed from 0."""
-
     def __init__(self, parent: _LaneBalance, lanes: np.ndarray) -> None:
         self.__dict__.update(parent.__dict__)
         self.t = parent.t[lanes]
@@ -543,17 +536,12 @@ def density_at_potential(
     *,
     resolve_compensation: bool = False,
 ) -> float:
-    """Signed n - p in m^-3 of both bands at chemical potential `mu_k` (K, from band 1's edge) and
-    `temperature_k`, with the DOS prefactors of the finite-T solver.
+    """Signed n - p in m^-3 of both bands at chemical potential `mu_k` (K, from band 1's edge).
 
-    With `resolve_compensation` (VB + CB), an n - p within `_compensation_resolution` is exactly 0:
-    the inverse of `potential_at_density` at the excess 0. The intrinsic root is the float μ
-    nearest log(n/p) = 0, so n and p there still differ by a few roundings (observed up to
-    ~3e-15 of the larger population, absolute up to ~1e9 m^-3 at 300 K). Read as doping, that
-    residue moved E_F(0) from midgap onto a band edge and flipped S at low T. The bound is about
-    4-10x the observed residue, so an excess up to ~3e-14 of the carriers reads as 0: μ(300 K)
-    cannot tell it from compensation. A larger excess keeps the solver's absolute error of about
-    3e-15 of the carriers.
+    With `resolve_compensation` (VB + CB), an n - p within `_compensation_resolution` is exactly 0.
+    The float intrinsic root leaves n and p a few roundings apart (up to ~3e-15 of the larger
+    population); read as doping, that residue moved E_F(0) from midgap onto a band edge and flipped
+    S at low T. The bound is about 4-10x the observed residue.
     """
     signs, masses, valleys, edges = _bands(configuration, parameters, n1, n2)
     if not (isfinite(mu_k) and isfinite(temperature_k) and temperature_k > 0):
@@ -693,7 +681,6 @@ def explicit_curves(
     n2: float,
     kind: CurveKind = "measured",
 ) -> dict[str, np.ndarray]:
-    """Existing public curve keys, evaluated once from a shared fixed-D root grid."""
     return _explicit_curves(settings, fit_mode, parameters, temperatures, scattering, n1, n2, kind)[
         0
     ]
@@ -713,12 +700,9 @@ def fast_explicit_curves(
 ) -> tuple[dict[str, np.ndarray], np.ndarray]:
     """`explicit_curves` of `kind` for fits only, and μ(T) in K to warm-start the next call.
 
-    μ(T) comes from safeguarded Newton steps to the charge tolerance, started at `guess_k`
-    (`band_composition`'s solver, with Brent's solve as fallback), and the transport moments from
-    tabulated Fermi integrals (`transport.fast_band_transport`). Both agree with
-    `explicit_curves` to about 1e-10; reported curves keep `explicit_curves`. `cache` keeps
-    recent roots by every input of μ(T), so a step that leaves those inputs unchanged (E_F inside
-    a gap, an amplitude) gets the same μ to the bit and the fit sees an exactly flat direction.
+    Newton μ(T) and tabulated Fermi integrals agree with `explicit_curves` to about 1e-10; reported
+    curves keep `explicit_curves`. `cache` keys roots by every input of μ(T), so a step that leaves
+    them unchanged gets the same μ to the bit and the fit sees an exactly flat direction.
     """
     return _explicit_curves(
         settings,
@@ -744,7 +728,6 @@ def _fast_potentials(
     guess_k: np.ndarray | None,
     cache: dict[tuple[object, ...], tuple[np.ndarray, np.ndarray, np.ndarray]] | None = None,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """μ(T) by `band_composition`'s warm-started Newton solve, or `_potentials` where it fails."""
     key = (
         settings.band_configuration,
         settings.net_electron_density_per_m3,
