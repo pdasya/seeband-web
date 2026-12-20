@@ -111,7 +111,8 @@ class GitHubFeedbackSink:
         if remaining <= 0:
             _fail(step, "the report took too long")
         data = None if body is None else json.dumps(body).encode()
-        request = Request(  # noqa: S310 - the URL is always GitHub's API over HTTPS.
+        # The URL is always GitHub's API over HTTPS.
+        request = Request(
             f"{_API}/repos/{self._repository}{path}",
             data=data,
             method=method,

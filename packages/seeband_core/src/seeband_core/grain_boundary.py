@@ -49,7 +49,6 @@ GB_SCATTERING = tuple(GB_BASE)
 # The parameters of the boundary term, in core units: G is dimensionless, E_b is in K.
 GB_RATIO = "gb_ratio"
 GB_BARRIER = "gb_barrier_k"
-GB_PARAMETERS = (GB_RATIO, GB_BARRIER)
 REFERENCE_K = 300.0
 
 
@@ -132,19 +131,6 @@ def log_factors(
     return log_g
 
 
-def spb_factor(
-    temperatures_k: np.ndarray,
-    crossover: float,
-    ratio: float,
-    barrier_k: float,
-    power: float = 1.0,
-) -> np.ndarray:
-    """g(T)/f(T): the grain-boundary factor relative to the bulk law alone, for one band, to
-    multiply a conductivity that already holds the acPh + dis factor f = 1/(1 + 300 K·c/T)."""
-    factor: np.ndarray = np.exp(spb_log_factor(temperatures_k, crossover, ratio, barrier_k, power))
-    return factor
-
-
 def spb_log_factor(
     temperatures_k: np.ndarray,
     crossover: float,
@@ -152,7 +138,8 @@ def spb_log_factor(
     barrier_k: float,
     power: float = 1.0,
 ) -> np.ndarray:
-    """log(g/f) of `spb_factor`, finite where the factor itself would underflow at a few kelvin."""
+    """log(g/f): the grain-boundary factor relative to the bulk law alone, for one band, kept in log
+    space, where g/f itself would underflow at a few kelvin."""
     t = np.asarray(temperatures_k, dtype=float)
     with_gb = log_factors(t, np.array([crossover]), np.ones(1), ratio, barrier_k, power)[:, 0]
     bulk = log_factors(t, np.array([crossover]), np.ones(1), 0.0, 0.0)[:, 0]

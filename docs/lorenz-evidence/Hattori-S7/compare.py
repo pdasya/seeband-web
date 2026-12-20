@@ -58,7 +58,7 @@ for ax, name, label in zip(
     axes.flat,
     ["sigma", "S", "kappa", "L"],
     ["σ / σ₁₀", "|S| / |S₁₀|", "κₑₗ / κₑₗ,₁₀", "L / L₁₀"],
-    strict=False,  # noqa: E501
+    strict=False,
 ):
     sub = df[df.quantity == name]
     ax.plot(model.gap_kbt, model[name + "_ratio"], color="#176f83", lw=2, label="SeeBand")

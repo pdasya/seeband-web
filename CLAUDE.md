@@ -44,7 +44,7 @@ Project skills live in `.claude/skills/`. Load the one whose trigger matches, an
 - `condensed-matter-theory`: transport theory, derivations and physical consistency.
 - `scientific-computing`: symbolic checks, numerical reliability and fit identifiability, with the core's numerical anchors. Read it when working on solvers, tolerances or fit methods.
 - `materials-physical-chemist`: phases, composition, microstructure and characterization, for reasoning about why a sample is outside the models.
-- `fastapi`, `vercel-composition-patterns`: framework guidance. Project rules win over them.
+- `fastapi`, `vercel-composition-patterns`, `shadcn`: framework guidance. Project rules win over them.
 - Third-party and adapted skills are recorded in `.claude/skills/THIRD_PARTY.md`.
 
 `.agents/skills/` holds links to the shared skills, so Codex sees the same files. Edit them in `.claude/skills/`.

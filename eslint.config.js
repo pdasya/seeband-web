@@ -10,7 +10,7 @@ export default tseslint.config(
       "**/node_modules/**",
       ".venv/**",
       ".claude/worktrees/**",
-      "apps/web/.claude/**",
+      ".claude/skills/shadcn/**",
     ],
   },
   { ignores: ["packages/api-client/src/schema.d.ts"] },

@@ -118,7 +118,7 @@ function withUnit(value: number, unit: string): string {
 }
 
 /** The row of the derived DOS mass of all N₁ valleys of band 1. */
-export const DOS_MASS = "dos_mass_1";
+const DOS_MASS = "dos_mass_1";
 // The single-valley masses of band 1 the server derives it from, as `dos_mass.py` names them.
 const SINGLE_VALLEY_MASSES = ["m1", "b1.mass_me"];
 // How a fit may report a mass that it did not find.

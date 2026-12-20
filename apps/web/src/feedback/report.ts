@@ -7,16 +7,16 @@ import {
 } from "@/feedback/recorder";
 
 /** The server's limits, checked here first so that a user hears before sending. */
-export const MAX_FILES = 8;
+const MAX_FILES = 8;
 export const MAX_FILE_BYTES = 4_000_000;
-export const MAX_TOTAL_BYTES = 6_000_000;
+const MAX_TOTAL_BYTES = 6_000_000;
 /** The files every report adds, and the room kept for them, so that the user's files never crowd them out. */
 const GENERATED_FILES = 3;
 const GENERATED_RESERVE_BYTES = 500_000;
 export const MAX_USER_FILES = MAX_FILES - GENERATED_FILES;
-export const MAX_USER_TOTAL_BYTES = MAX_TOTAL_BYTES - GENERATED_RESERVE_BYTES;
+const MAX_USER_TOTAL_BYTES = MAX_TOTAL_BYTES - GENERATED_RESERVE_BYTES;
 /** What the server takes, as it publishes each file: data, logs and pictures. */
-export const ALLOWED_EXTENSIONS = new Set([
+const ALLOWED_EXTENSIONS = new Set([
   "txt",
   "csv",
   "tsv",

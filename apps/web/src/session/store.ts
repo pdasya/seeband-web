@@ -48,9 +48,9 @@ export type ModelSettings = Pick<
   "fitMode" | "scattering" | "band1Degeneracy" | "band2Degeneracy"
 >;
 export type Measurement = Schemas["MeasurementResponse"];
-export type FitBounds = Schemas["BoundsInput"];
+type FitBounds = Schemas["BoundsInput"];
 export type FitResult = Schemas["FitResponse"];
-export type FitFailure = Schemas["ErrorResponse"];
+type FitFailure = Schemas["ErrorResponse"];
 
 /** Where data came from. Demo data keep their label, as it must show wherever they appear. */
 export type DataSource =
@@ -163,10 +163,10 @@ export type ChartTab =
   | "band_diagram";
 
 /** The temperature of the Pisarenko and Jonker charts at first, in K. */
-export const INITIAL_SWEEP_TEMPERATURE_K = 300;
+const INITIAL_SWEEP_TEMPERATURE_K = 300;
 
 /** What the four charts show at first: the measured quantities, and the bands. */
-export const INITIAL_CHART_PANELS: readonly ChartTab[] = [
+const INITIAL_CHART_PANELS: readonly ChartTab[] = [
   "seebeck",
   "resistivity",
   "hall",
@@ -209,7 +209,7 @@ export interface Selection {
   maxTemperatureK: number | null;
 }
 
-export type IterationParameters = Record<string, number | null>;
+type IterationParameters = Record<string, number | null>;
 
 /**
  * One iteration of an engine fit: each that lowered its stage's χ², and others at most about 20 a
@@ -580,7 +580,7 @@ export interface RestoredSession {
 }
 
 /** Where a restored session came from, which the fit screen names. */
-export interface RestoredFrom {
+interface RestoredFrom {
   saved: string;
   appVersion: string;
   /** The core the restored fit ran on, or null with no fit. */
