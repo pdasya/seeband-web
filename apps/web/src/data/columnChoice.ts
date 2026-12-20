@@ -1,5 +1,5 @@
-import type { Unit } from "@/data/units";
-import { quantityOf, type ColumnRole, type Quantity } from "@/session/store";
+import type { Unit } from "@data/units";
+import { quantityOf, type ColumnRole, type Quantity } from "@session/store";
 
 export type Role = ColumnRole["role"];
 

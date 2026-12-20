@@ -1,11 +1,11 @@
-import type { FitRequest } from "@/api/client";
-import { sha256Hex } from "@/session/sha256";
+import type { FitRequest } from "@api/client";
+import { sha256Hex } from "@session/sha256";
 import {
   hasValidValleys,
   isComposition,
   isKaneParabolic,
-} from "@/model/composition";
-import { isExplicitDpb } from "@/model/explicitDpb";
+} from "@model/composition";
+import { isExplicitDpb } from "@model/explicitDpb";
 import {
   MAX_RUNS,
   QUANTITIES,
@@ -21,7 +21,7 @@ import {
   type SessionData,
   type SessionState,
   type SingleFile,
-} from "@/session/store";
+} from "@session/store";
 
 /**
  * A session as a file, which the user keeps and loads back: nothing is stored on the server.

@@ -138,7 +138,14 @@ export default defineConfig({
     },
   },
   resolve: {
-    alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
+    // Each folder and top-level module of src by name, so that npm scopes such as @tanstack stay
+    // packages.
+    alias: [
+      {
+        find: /^@(api|charts|components|data|feedback|hooks|lib|model|pages|session|shell|strings|routes|index\.css)(?=\/|$)/,
+        replacement: fileURLToPath(new URL("./src/$1", import.meta.url)),
+      },
+    ],
   },
   test: { environment: "jsdom", include: ["src/**/*.test.{ts,tsx}"] },
 });

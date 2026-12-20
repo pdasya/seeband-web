@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { expect, test } from "vitest";
 
-import { APP_VERSION, withCommit } from "@/lib/version";
+import { APP_VERSION, withCommit } from "@lib/version";
 
 test("a version names its commit, and only a known one", () => {
   expect(withCommit("1.2.0", "abc123def456")).toBe(

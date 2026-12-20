@@ -6,16 +6,16 @@ import {
   XIcon,
 } from "lucide-react";
 
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Alert, AlertDescription, AlertTitle } from "@components/ui/alert";
+import { Badge } from "@components/ui/badge";
+import { Button } from "@components/ui/button";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
+} from "@components/ui/select";
 import {
   Table,
   TableBody,
@@ -24,30 +24,30 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
-import { DropArea, useFileDrop } from "@/data/DropArea";
+} from "@components/ui/table";
+import { DropArea, useFileDrop } from "@data/DropArea";
 import {
   errorsAreAboutTheMapping,
   explainingWarnings,
   issueMessage,
   noDataMessages,
-} from "@/data/messages";
+} from "@data/messages";
 import {
   assignColumn,
   chooseUnit,
   failSingleFile,
   loadSingleFile,
   removeSingleFile,
-} from "@/data/singleFile";
-import { valueInUnit } from "@/data/firstValue";
-import { UnitSelect } from "@/data/UnitSelect";
+} from "@data/singleFile";
+import { valueInUnit } from "@data/firstValue";
+import { UnitSelect } from "@data/UnitSelect";
 import {
   UNITS_OF,
   isUnitDoubt,
   unitDoubtMessage,
   unitIsDefault,
-} from "@/data/units";
-import { cn } from "@/lib/utils";
+} from "@data/units";
+import { cn } from "@lib/utils";
 import {
   hasOpenUnitDoubt,
   LOADED_QUANTITIES,
@@ -58,9 +58,9 @@ import {
   type ColumnRole,
   type ParsedTable,
   writtenRow,
-} from "@/session/store";
-import { STRINGS } from "@/strings";
-import { plainSubscripts, Subscripted } from "@/lib/subscripts";
+} from "@session/store";
+import { STRINGS } from "@strings";
+import { plainSubscripts, Subscripted } from "@lib/subscripts";
 
 const IGNORE = "ignore";
 const PREVIEW_ROWS = 3;

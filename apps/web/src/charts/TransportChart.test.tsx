@@ -1,16 +1,16 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
-import { loadPlotly } from "@/charts/loadPlotly";
+import { loadPlotly } from "@charts/loadPlotly";
 import {
   chartFileName,
   fitToWidth,
   plotlyPlainText,
   TransportChart,
   type TransportChartProps,
-} from "@/charts/TransportChart";
+} from "@charts/TransportChart";
 
-vi.mock("@/charts/loadPlotly", () => ({ loadPlotly: vi.fn() }));
+vi.mock("@charts/loadPlotly", () => ({ loadPlotly: vi.fn() }));
 
 const react = vi.fn(() => Promise.resolve());
 const purge = vi.fn();

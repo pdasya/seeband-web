@@ -9,15 +9,15 @@ import {
   type MockInstance,
 } from "vitest";
 
-import { ApiError } from "@/api/errors";
+import { ApiError } from "@api/errors";
 import {
   DEBOUNCE_MS,
   LatestOnly,
   MAX_WAIT_MS,
   STUCK_AFTER_MS,
   retriesByItself,
-} from "@/model/latestOnly";
-import { setTimingEnabled } from "@/model/timing";
+} from "@model/latestOnly";
+import { setTimingEnabled } from "@model/timing";
 
 interface Call {
   body: string;

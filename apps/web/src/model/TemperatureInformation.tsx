@@ -7,14 +7,14 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
-import { formatNumber, withDecimalComma } from "@/lib/numbers";
-import { Subscripted } from "@/lib/subscripts";
-import { parameterSymbol } from "@/model/parameters";
-import { foundText, ParameterStatusBadge } from "@/model/ParameterStatusBadge";
-import type { FoundStatus } from "@/model/resultSummary";
-import type { FitState } from "@/session/store";
-import { STRINGS } from "@/strings";
+} from "@components/ui/table";
+import { formatNumber, withDecimalComma } from "@lib/numbers";
+import { Subscripted } from "@lib/subscripts";
+import { parameterSymbol } from "@model/parameters";
+import { foundText, ParameterStatusBadge } from "@model/ParameterStatusBadge";
+import type { FoundStatus } from "@model/resultSummary";
+import type { FitState } from "@session/store";
+import { STRINGS } from "@strings";
 
 type TemperatureRange = components["schemas"]["TemperatureRange"];
 

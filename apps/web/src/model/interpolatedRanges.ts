@@ -1,4 +1,4 @@
-import type { InterpolationState, Quantity } from "@/session/store";
+import type { InterpolationState, Quantity } from "@session/store";
 
 /** A quantity whose measured range narrowed its interpolation, and the range a fit uses. */
 export interface LimitedRange {

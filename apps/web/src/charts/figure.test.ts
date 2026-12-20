@@ -7,7 +7,7 @@ import {
   hasCurveBeyond,
   type ChartTheme,
   type FigureInput,
-} from "@/charts/figure";
+} from "@charts/figure";
 
 const THEME: ChartTheme = {
   background: "bg",

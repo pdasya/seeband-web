@@ -11,7 +11,7 @@ import {
   modelName,
   settingsFor,
   type ModelDescription,
-} from "@/model/selection";
+} from "@model/selection";
 
 // The real descriptions, as the contract's example holds them.
 const contract = JSON.parse(

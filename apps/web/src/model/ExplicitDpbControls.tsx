@@ -1,5 +1,5 @@
-import { useSessionStore } from "@/session/store";
-import { STRINGS } from "@/strings";
+import { useSessionStore } from "@session/store";
+import { STRINGS } from "@strings";
 
 const text = STRINGS.explicitDpb;
 

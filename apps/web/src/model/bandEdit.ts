@@ -1,5 +1,5 @@
-import type { BandShape, BandType } from "@/model/composition";
-import { isDisorder } from "@/model/grainBoundary";
+import type { BandShape, BandType } from "@model/composition";
+import { isDisorder } from "@model/grainBoundary";
 
 /**
  * Removing or adding a band of the Model's cards, with each remaining band's values kept on that

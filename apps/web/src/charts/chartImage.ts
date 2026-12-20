@@ -1,5 +1,5 @@
-import { buildFigure, readChartTheme, type FigureInput } from "@/charts/figure";
-import { loadPlotly } from "@/charts/loadPlotly";
+import { buildFigure, readChartTheme, type FigureInput } from "@charts/figure";
+import { loadPlotly } from "@charts/loadPlotly";
 
 /**
  * The size a chart prints at, in CSS pixels: half the width of an A4 page within its margins, so

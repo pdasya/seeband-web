@@ -13,10 +13,10 @@ import {
   twoStepNote,
   uncertainties,
   type EngineReport,
-} from "@/model/engineSummary";
-import { STRINGS } from "@/strings";
-import { done, ENGINE, mode, RESULT } from "@/model/engineE7.fixture";
-import type { FitResult, FitRun, FitState } from "@/session/store";
+} from "@model/engineSummary";
+import { STRINGS } from "@strings";
+import { done, ENGINE, mode, RESULT } from "@model/engineE7.fixture";
+import type { FitResult, FitRun, FitState } from "@session/store";
 
 describe("engineReport", () => {
   test("is the engine's report of a finished fit, and nothing for any other", () => {

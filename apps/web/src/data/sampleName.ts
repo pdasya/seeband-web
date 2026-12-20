@@ -1,6 +1,6 @@
-import { isQuantityWord } from "@/data/quantityFromName";
-import { QUANTITIES, type DataSource, type SessionData } from "@/session/store";
-import { STRINGS } from "@/strings";
+import { isQuantityWord } from "@data/quantityFromName";
+import { QUANTITIES, type DataSource, type SessionData } from "@session/store";
+import { STRINGS } from "@strings";
 
 /** What the loaded data are called: a short name to show, and every file name in full. */
 export interface SampleName {

@@ -1,5 +1,5 @@
-import type { Selection } from "@/session/store";
-import { explicitDpbInputs } from "@/model/explicitDpb";
+import type { Selection } from "@session/store";
+import { explicitDpbInputs } from "@model/explicitDpb";
 
 /** The model of three parabolic bands (#282), which takes `band_composition_v1`. */
 export const THREE_BAND_MODEL = "tpb";

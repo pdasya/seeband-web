@@ -1,4 +1,4 @@
-import type { LoadedQuantity } from "@/session/store";
+import type { LoadedQuantity } from "@session/store";
 
 // Words in file names, as the desktop's examples use `_see`, `_rho` and `_hall`. A lone `s` is left
 // out, as it often means something else, such as a sample.

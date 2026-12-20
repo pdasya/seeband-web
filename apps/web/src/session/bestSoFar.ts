@@ -1,4 +1,4 @@
-import type { IterationPoint } from "@/session/store";
+import type { IterationPoint } from "@session/store";
 
 /**
  * The run an iteration belongs to: the fit itself, or one of its subset runs (TPB's two-band runs,

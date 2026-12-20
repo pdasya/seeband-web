@@ -1,13 +1,13 @@
 import { ChartLineIcon, SaveIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Alert, AlertDescription } from "@components/ui/alert";
+import { Button } from "@components/ui/button";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@/components/ui/tooltip";
+} from "@components/ui/tooltip";
 import {
   buildFigure,
   CHART_HEIGHT_PX,
@@ -20,12 +20,12 @@ import {
   type ReferenceLine,
   type YLimit,
   hasCurveBeyond,
-} from "@/charts/figure";
-import { loadPlotly, type PlotlyModule } from "@/charts/loadPlotly";
+} from "@charts/figure";
+import { loadPlotly, type PlotlyModule } from "@charts/loadPlotly";
 import type { Data, Layout } from "plotly.js";
-import { plainSubscripts, Subscripted } from "@/lib/subscripts";
-import { measureSince } from "@/model/timing";
-import { STRINGS } from "@/strings";
+import { plainSubscripts, Subscripted } from "@lib/subscripts";
+import { measureSince } from "@model/timing";
+import { STRINGS } from "@strings";
 
 const NO_REFERENCE_LINES: readonly ReferenceLine[] = [];
 

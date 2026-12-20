@@ -1,11 +1,11 @@
-import { columnOf, unitOf } from "@/data/units";
+import { columnOf, unitOf } from "@data/units";
 import {
   loadedAs,
   type LoadedQuantity,
   type Quantity,
   type SessionData,
-} from "@/session/store";
-import { STRINGS } from "@/strings";
+} from "@session/store";
+import { STRINGS } from "@strings";
 
 /**
  * A file's first row in familiar units, as a check of the units chosen for it. The server converts

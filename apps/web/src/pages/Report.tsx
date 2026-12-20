@@ -1,14 +1,14 @@
-import { rmseIssueText } from "@/model/calcIssues";
+import { rmseIssueText } from "@model/calcIssues";
 import { useEffect, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 
-import { apiClient, type CalcResponse } from "@/api/client";
-import { APP_VERSION, withCommit } from "@/lib/version";
-import { coreVersionLines } from "@/model/exportFiles";
-import { useModels } from "@/api/queries";
-import { chartImage } from "@/charts/chartImage";
-import { hasCurveBeyond } from "@/charts/figure";
-import { beyondFitRange } from "@/model/ChartGrid";
+import { apiClient, type CalcResponse } from "@api/client";
+import { APP_VERSION, withCommit } from "@lib/version";
+import { coreVersionLines } from "@model/exportFiles";
+import { useModels } from "@api/queries";
+import { chartImage } from "@charts/chartImage";
+import { hasCurveBeyond } from "@charts/figure";
+import { beyondFitRange } from "@model/ChartGrid";
 import {
   bandGapForTab,
   CHART_ONLY_KINDS,
@@ -18,19 +18,19 @@ import {
   ENERGY_IN_K,
   isQuantityTab,
   type DerivedKind,
-} from "@/model/chartTabs";
-import { hasFittedValues } from "@/model/resultSummary";
-import { runLines } from "@/model/runRecord";
-import type { FitModeDescription } from "@/model/selection";
-import type { LiveCalc } from "@/model/useLiveCurves";
+} from "@model/chartTabs";
+import { hasFittedValues } from "@model/resultSummary";
+import { runLines } from "@model/runRecord";
+import type { FitModeDescription } from "@model/selection";
+import type { LiveCalc } from "@model/useLiveCurves";
 import {
   loadedAs,
   QUANTITIES,
   useSessionStore,
   type ChartTab,
-} from "@/session/store";
-import { STRINGS } from "@/strings";
-import { plainSubscripts, Subscripted } from "@/lib/subscripts";
+} from "@session/store";
+import { STRINGS } from "@strings";
+import { plainSubscripts, Subscripted } from "@lib/subscripts";
 
 const { report: text, chart: chartText, data: dataText } = STRINGS;
 

@@ -8,12 +8,12 @@ import {
   SelectLabel,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
-import type { Role } from "@/data/columnChoice";
-import { UNITS_OF, type Unit } from "@/data/units";
-import { cn } from "@/lib/utils";
-import { STRINGS } from "@/strings";
-import { plainSubscripts } from "@/lib/subscripts";
+} from "@components/ui/select";
+import type { Role } from "@data/columnChoice";
+import { UNITS_OF, type Unit } from "@data/units";
+import { cn } from "@lib/utils";
+import { STRINGS } from "@strings";
+import { plainSubscripts } from "@lib/subscripts";
 
 const { data: text } = STRINGS;
 

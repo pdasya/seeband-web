@@ -1,4 +1,4 @@
-import { QUANTITIES, type Quantity, type SessionData } from "@/session/store";
+import { QUANTITIES, type Quantity, type SessionData } from "@session/store";
 
 /** The measured T range of one file, in K as the server read it. */
 export interface TemperatureRange {

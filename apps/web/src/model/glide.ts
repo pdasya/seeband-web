@@ -1,4 +1,4 @@
-import type { CalcResponse } from "@/api/client";
+import type { CalcResponse } from "@api/client";
 
 /**
  * The charts glide to each new answer, of a fit's iteration or of a slider's move, and the parameter

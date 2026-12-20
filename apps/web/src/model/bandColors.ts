@@ -1,4 +1,4 @@
-import type { CurveColor } from "@/charts/figure";
+import type { CurveColor } from "@charts/figure";
 
 /**
  * Each band's colour, as its line in the E(k) chart and its dot on its Model card show it, so that

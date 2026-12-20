@@ -1,6 +1,6 @@
 import type { components } from "@seeband/api-client";
 
-import type { ApiClient, FitRequest } from "@/api/client";
+import type { ApiClient, FitRequest } from "@api/client";
 import {
   ApiError,
   fetchOrThrow,
@@ -8,7 +8,7 @@ import {
   STREAM_ENDED,
   toApiError,
   UNEXPECTED_RESPONSE,
-} from "@/api/errors";
+} from "@api/errors";
 
 type Schemas = components["schemas"];
 

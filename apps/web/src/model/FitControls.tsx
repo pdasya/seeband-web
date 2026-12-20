@@ -7,25 +7,25 @@ import {
   SquareIcon,
 } from "lucide-react";
 
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Alert, AlertDescription } from "@components/ui/alert";
+import { Badge } from "@components/ui/badge";
+import { Button } from "@components/ui/button";
 import {
   boundLimitedText,
   fitBadge,
   fitBlockerText,
   fitFailureText,
   missingDataText,
-} from "@/model/fitStatus";
-import { FitReview } from "@/model/FitReview";
-import { guessBadge, guessMessages } from "@/model/guessStatus";
-import type { useFitControl } from "@/model/useFitControl";
-import type { useGuess } from "@/model/useGuess";
-import { StatusBadge } from "@/shell/StatusBadge";
-import { STRINGS } from "@/strings";
-import { Subscripted } from "@/lib/subscripts";
-import { IterationTrend } from "@/model/IterationTrend";
-import { traceOf } from "@/model/iterationTrace";
+} from "@model/fitStatus";
+import { FitReview } from "@model/FitReview";
+import { guessBadge, guessMessages } from "@model/guessStatus";
+import type { useFitControl } from "@model/useFitControl";
+import type { useGuess } from "@model/useGuess";
+import { StatusBadge } from "@shell/StatusBadge";
+import { STRINGS } from "@strings";
+import { Subscripted } from "@lib/subscripts";
+import { IterationTrend } from "@model/IterationTrend";
+import { traceOf } from "@model/iterationTrace";
 
 const { fit: text } = STRINGS;
 

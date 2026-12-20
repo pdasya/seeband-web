@@ -6,30 +6,30 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState, type RefObject } from "react";
 
-import { useModels } from "@/api/queries";
-import { Button } from "@/components/ui/button";
+import { useModels } from "@api/queries";
+import { Button } from "@components/ui/button";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@/components/ui/tooltip";
-import { DataPanel } from "@/data/DataPanel";
-import { SessionOpen } from "@/data/SessionOpen";
-import { DemoTry } from "@/data/DemoNotice";
-import { slotCheck } from "@/data/firstRowCheck";
-import { sampleName } from "@/data/sampleName";
-import { sessionMismatches } from "@/data/temperatureRanges";
-import { cn } from "@/lib/utils";
-import { fitModeOf } from "@/model/selection";
+} from "@components/ui/tooltip";
+import { DataPanel } from "@data/DataPanel";
+import { SessionOpen } from "@data/SessionOpen";
+import { DemoTry } from "@data/DemoNotice";
+import { slotCheck } from "@data/firstRowCheck";
+import { sampleName } from "@data/sampleName";
+import { sessionMismatches } from "@data/temperatureRanges";
+import { cn } from "@lib/utils";
+import { fitModeOf } from "@model/selection";
 import {
   hasOpenUnitDoubt,
   loadedAs,
   QUANTITIES,
   readsFiles,
   useSessionStore,
-} from "@/session/store";
-import { STRINGS } from "@/strings";
-import { Subscripted } from "@/lib/subscripts";
+} from "@session/store";
+import { STRINGS } from "@strings";
+import { Subscripted } from "@lib/subscripts";
 
 const { data: text } = STRINGS;
 

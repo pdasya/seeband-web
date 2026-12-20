@@ -3,16 +3,16 @@ import { describe, expect, test } from "vitest";
 
 import { MODELS } from "../../e2e/support/models";
 
-import type { CalcRequest } from "@/api/client";
+import type { CalcRequest } from "@api/client";
 import {
   bandDiagramRequest,
   bandDiagramScope,
   calcRequest,
   requestScope,
   rmseGaps,
-} from "@/model/liveCurves";
-import type { ModelDescription } from "@/model/selection";
-import type { SessionData } from "@/session/store";
+} from "@model/liveCurves";
+import type { ModelDescription } from "@model/selection";
+import type { SessionData } from "@session/store";
 
 const models = MODELS.models as ModelDescription[];
 

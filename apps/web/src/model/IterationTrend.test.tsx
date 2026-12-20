@@ -1,10 +1,10 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
-import { IterationLog } from "@/model/IterationLog";
-import { IterationTrend } from "@/model/IterationTrend";
-import type { FitModeDescription } from "@/model/selection";
-import type { IterationPoint } from "@/session/store";
+import { IterationLog } from "@model/IterationLog";
+import { IterationTrend } from "@model/IterationTrend";
+import type { FitModeDescription } from "@model/selection";
+import type { IterationPoint } from "@session/store";
 
 afterEach(cleanup);
 

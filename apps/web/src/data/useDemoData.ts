@@ -2,14 +2,14 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 
-import { apiClient, type DemoResponse } from "@/api/client";
-import { parameterValues } from "@/model/parameters";
-import { demoQuery, useModels } from "@/api/queries";
+import { apiClient, type DemoResponse } from "@api/client";
+import { parameterValues } from "@model/parameters";
+import { demoQuery, useModels } from "@api/queries";
 import {
   offersExplicitDpb,
   settingsFor,
   type ModelDescription,
-} from "@/model/selection";
+} from "@model/selection";
 import {
   holdsFiles,
   QUANTITIES,
@@ -18,7 +18,7 @@ import {
   type Measurement,
   type Quantity,
   type SessionData,
-} from "@/session/store";
+} from "@session/store";
 
 /** The rows as a file would hold them, since interpolating sends a file's text to the API again. */
 export function demoText({ temperature_k: rows, values }: Measurement): string {

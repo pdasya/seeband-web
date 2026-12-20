@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { visibleParameters } from "@/model/parameters";
+import { visibleParameters } from "@model/parameters";
 import {
   calcRequest,
   bandDiagramRequest,
   requestScope,
-} from "@/model/liveCurves";
+} from "@model/liveCurves";
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
@@ -18,9 +18,9 @@ import {
   bandsFromSeebeck,
   bandParametersFrom,
   startsOutsideBounds,
-} from "@/model/fitRequest";
-import type { ModelDescription } from "@/model/selection";
-import type { SessionData } from "@/session/store";
+} from "@model/fitRequest";
+import type { ModelDescription } from "@model/selection";
+import type { SessionData } from "@session/store";
 
 const models = MODELS.models as ModelDescription[];
 

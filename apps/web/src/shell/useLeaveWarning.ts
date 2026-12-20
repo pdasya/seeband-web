@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 
-import { holdsFiles, useSessionStore } from "@/session/store";
+import { holdsFiles, useSessionStore } from "@session/store";
 
 /**
  * The tab keeps its session (`useTabSession`), so a reload or a move to the site's pages loses

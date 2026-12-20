@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import type { FitModeDescription } from "@/model/selection";
+import type { FitModeDescription } from "@model/selection";
 import {
   Table,
   TableBody,
@@ -8,11 +8,11 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
-import { Subscripted } from "@/lib/subscripts";
-import { logRows, seconds, shortNumber } from "@/model/iterationTrace";
-import type { IterationPoint } from "@/session/store";
-import { STRINGS } from "@/strings";
+} from "@components/ui/table";
+import { Subscripted } from "@lib/subscripts";
+import { logRows, seconds, shortNumber } from "@model/iterationTrace";
+import type { IterationPoint } from "@session/store";
+import { STRINGS } from "@strings";
 
 const { iterationLog: text } = STRINGS.fit;
 const units: Record<string, string> = STRINGS.fit.valueUnits;

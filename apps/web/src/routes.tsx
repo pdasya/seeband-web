@@ -1,9 +1,9 @@
 import { Navigate, type RouteObject } from "react-router";
 
-import { FitPage } from "@/pages/FitPage";
-import { NotFoundPage, PageErrorView, ShellErrorView } from "@/pages/messages";
-import { ResultsPage } from "@/pages/ResultsPage";
-import { AppShell } from "@/shell/AppShell";
+import { FitPage } from "@pages/FitPage";
+import { NotFoundPage, PageErrorView, ShellErrorView } from "@pages/messages";
+import { ResultsPage } from "@pages/ResultsPage";
+import { AppShell } from "@shell/AppShell";
 
 export const ROUTES: RouteObject[] = [
   {

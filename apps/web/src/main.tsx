@@ -3,10 +3,10 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, RouterProvider } from "react-router";
 
-import { createQueryClient } from "@/api/queries";
-import { feedbackRecorder } from "@/feedback/recorder";
-import "@/index.css";
-import { ROUTES } from "@/routes";
+import { createQueryClient } from "@api/queries";
+import { feedbackRecorder } from "@feedback/recorder";
+import "@index.css";
+import { ROUTES } from "@routes";
 
 // First, so that a feedback report can hold the earliest calls and errors.
 feedbackRecorder.install(window);

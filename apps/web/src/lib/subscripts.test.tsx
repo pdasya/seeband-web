@@ -1,7 +1,7 @@
 import { render } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 
-import { plotlySubscripts, Subscripted } from "@/lib/subscripts";
+import { plotlySubscripts, Subscripted } from "@lib/subscripts";
 
 const html = (text: string | null) =>
   render(<p>{<Subscripted text={text} />}</p>).container.innerHTML;

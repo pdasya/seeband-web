@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
-import { fileStem, sampleName } from "@/data/sampleName";
-import { STRINGS } from "@/strings";
+import { fileStem, sampleName } from "@data/sampleName";
+import { STRINGS } from "@strings";
 
 const file = (name: string) => ({ source: { kind: "file" as const, name } });
 

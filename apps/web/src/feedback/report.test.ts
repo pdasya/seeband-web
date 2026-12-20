@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { appState } from "@/feedback/appState";
+import { appState } from "@feedback/appState";
 import {
   allowedName,
   feedbackRequest,
@@ -9,8 +9,8 @@ import {
   limitProblem,
   MAX_FILE_BYTES,
   toBase64,
-} from "@/feedback/report";
-import { createSessionStore } from "@/session/store";
+} from "@feedback/report";
+import { createSessionStore } from "@session/store";
 
 const decoder = new TextDecoder();
 

@@ -1,24 +1,24 @@
 import { AlertCircleIcon, LoaderCircleIcon } from "lucide-react";
 import { useId, useMemo, useRef, useState } from "react";
 
-import type { ApiError } from "@/api/errors";
-import { carrierValidationMessage } from "@/model/explicitDpb";
-import { compositionBands, isComposition } from "@/model/composition";
-import { NETWORK_ERROR } from "@/api/errors";
-import { useModels } from "@/api/queries";
-import { SaveImageButton, TransportChart } from "@/charts/TransportChart";
-import type { ChartFitRange } from "@/charts/figure";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Input } from "@/components/ui/input";
+import type { ApiError } from "@api/errors";
+import { carrierValidationMessage } from "@model/explicitDpb";
+import { compositionBands, isComposition } from "@model/composition";
+import { NETWORK_ERROR } from "@api/errors";
+import { useModels } from "@api/queries";
+import { SaveImageButton, TransportChart } from "@charts/TransportChart";
+import type { ChartFitRange } from "@charts/figure";
+import { Alert, AlertDescription } from "@components/ui/alert";
+import { Input } from "@components/ui/input";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
-import { formatNumber, parseNumber } from "@/lib/numbers";
-import { cn } from "@/lib/utils";
+} from "@components/ui/select";
+import { formatNumber, parseNumber } from "@lib/numbers";
+import { cn } from "@lib/utils";
 import {
   bandGapForTab,
   compositionEdgesForTab,
@@ -30,14 +30,14 @@ import {
   isQuantityTab,
   PAIRED_POINT_TABS,
   SWEEP_TABS,
-} from "@/model/chartTabs";
-import { retriesByItself } from "@/model/latestOnly";
-import { fitModeOf } from "@/model/selection";
-import type { LiveCalc, LiveCurves } from "@/model/useLiveCurves";
-import { useSessionStore, type ChartTab } from "@/session/store";
-import { sampleName } from "@/data/sampleName";
-import { STRINGS } from "@/strings";
-import { Subscripted } from "@/lib/subscripts";
+} from "@model/chartTabs";
+import { retriesByItself } from "@model/latestOnly";
+import { fitModeOf } from "@model/selection";
+import type { LiveCalc, LiveCurves } from "@model/useLiveCurves";
+import { useSessionStore, type ChartTab } from "@session/store";
+import { sampleName } from "@data/sampleName";
+import { STRINGS } from "@strings";
+import { Subscripted } from "@lib/subscripts";
 
 const { chart: text } = STRINGS;
 

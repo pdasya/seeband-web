@@ -1,13 +1,13 @@
-import { ClearResults } from "@/model/ClearResults";
-import { rmseIssueText } from "@/model/calcIssues";
+import { ClearResults } from "@model/ClearResults";
+import { rmseIssueText } from "@model/calcIssues";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
-import { countsIterations } from "@/model/fitRequest";
-import { limitedRanges } from "@/model/interpolatedRanges";
+import { countsIterations } from "@model/fitRequest";
+import { limitedRanges } from "@model/interpolatedRanges";
 
-import { useModels } from "@/api/queries";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { useModels } from "@api/queries";
+import { Badge } from "@components/ui/badge";
+import { Button } from "@components/ui/button";
 import {
   Table,
   TableBody,
@@ -15,9 +15,9 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
-import { formatNumber } from "@/lib/numbers";
-import { rmseGaps } from "@/model/liveCurves";
+} from "@components/ui/table";
+import { formatNumber } from "@lib/numbers";
+import { rmseGaps } from "@model/liveCurves";
 import {
   fitEndNote,
   fitIterations,
@@ -27,18 +27,18 @@ import {
   rmseSymbol,
   rmseText,
   type ResultIssue,
-} from "@/model/resultSummary";
-import { isWarning, ParameterStatusBadge } from "@/model/ParameterStatusBadge";
-import { fitModeOf, heldOf, modelLabel } from "@/model/selection";
-import { useExport } from "@/model/useExport";
-import { ExportButtons } from "@/model/ExportButtons";
-import { IterationLog } from "@/model/IterationLog";
-import { traceOf } from "@/model/iterationTrace";
-import type { LiveCurves } from "@/model/useLiveCurves";
-import { QUANTITIES, useSessionStore, type Quantity } from "@/session/store";
-import { Panel } from "@/shell/layout";
-import { STRINGS } from "@/strings";
-import { Subscripted } from "@/lib/subscripts";
+} from "@model/resultSummary";
+import { isWarning, ParameterStatusBadge } from "@model/ParameterStatusBadge";
+import { fitModeOf, heldOf, modelLabel } from "@model/selection";
+import { useExport } from "@model/useExport";
+import { ExportButtons } from "@model/ExportButtons";
+import { IterationLog } from "@model/IterationLog";
+import { traceOf } from "@model/iterationTrace";
+import type { LiveCurves } from "@model/useLiveCurves";
+import { QUANTITIES, useSessionStore, type Quantity } from "@session/store";
+import { Panel } from "@shell/layout";
+import { STRINGS } from "@strings";
+import { Subscripted } from "@lib/subscripts";
 
 const { fit, data: dataText } = STRINGS;
 

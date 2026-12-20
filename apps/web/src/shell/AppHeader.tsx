@@ -2,10 +2,10 @@ import { SiteHeader } from "@seeband/ui/SiteHeader";
 import { linkClass } from "@seeband/ui/header-model";
 import { NavLink, useLocation } from "react-router";
 
-import { FeedbackPanel } from "@/feedback/FeedbackPanel";
-import { appState } from "@/feedback/appState";
-import { useSessionStore } from "@/session/store";
-import { STRINGS } from "@/strings";
+import { FeedbackPanel } from "@feedback/FeedbackPanel";
+import { appState } from "@feedback/appState";
+import { useSessionStore } from "@session/store";
+import { STRINGS } from "@strings";
 
 // Overview, Conventions and the guide belong to the public site, so they leave the app's router.
 const SITE_LINKS = new Set(["overview", "conventions", "guide"]);

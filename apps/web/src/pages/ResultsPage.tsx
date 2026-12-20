@@ -1,5 +1,5 @@
-import { ClearResults } from "@/model/ClearResults";
-import { rmseIssueText } from "@/model/calcIssues";
+import { ClearResults } from "@model/ClearResults";
+import { rmseIssueText } from "@model/calcIssues";
 import {
   DownloadIcon,
   InfoIcon,
@@ -8,24 +8,24 @@ import {
 } from "lucide-react";
 import { useId, useMemo, useRef, type ReactNode } from "react";
 import { Link } from "react-router";
-import { countsIterations } from "@/model/fitRequest";
-import { limitedRanges } from "@/model/interpolatedRanges";
+import { countsIterations } from "@model/fitRequest";
+import { limitedRanges } from "@model/interpolatedRanges";
 
-import { useModels } from "@/api/queries";
+import { useModels } from "@api/queries";
 import {
   chartFileName,
   SaveImageButton,
   TransportChart,
-} from "@/charts/TransportChart";
-import type { DopingSweepResponse } from "@/api/client";
-import { chartCsv, hasNumbers } from "@/model/chartData";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+} from "@charts/TransportChart";
+import type { DopingSweepResponse } from "@api/client";
+import { chartCsv, hasNumbers } from "@model/chartData";
+import { Badge } from "@components/ui/badge";
+import { Button } from "@components/ui/button";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@/components/ui/tooltip";
+} from "@components/ui/tooltip";
 import {
   Table,
   TableBody,
@@ -33,14 +33,14 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
-import { noticeText } from "@/data/DemoNotice";
-import { formatNumber } from "@/lib/numbers";
+} from "@components/ui/table";
+import { noticeText } from "@data/DemoNotice";
+import { formatNumber } from "@lib/numbers";
 import {
   beyondFitRange,
   failureText,
   SweepTemperatureField,
-} from "@/model/ChartGrid";
+} from "@model/ChartGrid";
 import {
   bandGapForTab,
   chartTabView,
@@ -49,10 +49,10 @@ import {
   ENERGY_IN_K,
   PAIRED_POINT_TABS,
   SWEEP_TABS,
-} from "@/model/chartTabs";
-import { heldForFit } from "@/model/explicitDpb";
-import { fitLog, type LogStep } from "@/model/fitLog";
-import { fitBadge } from "@/model/fitStatus";
+} from "@model/chartTabs";
+import { heldForFit } from "@model/explicitDpb";
+import { fitLog, type LogStep } from "@model/fitLog";
+import { fitBadge } from "@model/fitStatus";
 import {
   fitEndNote,
   fitIterations,
@@ -61,36 +61,36 @@ import {
   resultRows,
   rmseSymbol,
   rmseText,
-} from "@/model/resultSummary";
-import { ParameterStatusBadge } from "@/model/ParameterStatusBadge";
-import { OtherSolutions } from "@/model/OtherSolutions";
+} from "@model/resultSummary";
+import { ParameterStatusBadge } from "@model/ParameterStatusBadge";
+import { OtherSolutions } from "@model/OtherSolutions";
 import {
   engineReport,
   fitChi2,
   fitInterpolated,
   twoStepNote,
   uncertainties,
-} from "@/model/engineSummary";
-import { compositionBands, isComposition } from "@/model/composition";
-import type { Selection } from "@/session/store";
-import { unitSummary } from "@/model/runRecord";
+} from "@model/engineSummary";
+import { compositionBands, isComposition } from "@model/composition";
+import type { Selection } from "@session/store";
+import { unitSummary } from "@model/runRecord";
 import {
   fitModeOf,
   modelLabel,
   type FitModeDescription,
-} from "@/model/selection";
-import { ExportButtons } from "@/model/ExportButtons";
-import { useExport } from "@/model/useExport";
-import { ReportCharts, ReportHeader, useReport } from "@/pages/Report";
-import { RunComparison } from "@/pages/RunComparison";
-import { useResultCurves, type LiveCalc } from "@/model/useLiveCurves";
-import { QUANTITIES, useSessionStore, type ChartTab } from "@/session/store";
-import { PageHeading, Panel } from "@/shell/layout";
-import { StatusBadge } from "@/shell/StatusBadge";
-import { TemperatureInformation } from "@/model/TemperatureInformation";
-import { sampleName } from "@/data/sampleName";
-import { STRINGS } from "@/strings";
-import { plainSubscripts, Subscripted } from "@/lib/subscripts";
+} from "@model/selection";
+import { ExportButtons } from "@model/ExportButtons";
+import { useExport } from "@model/useExport";
+import { ReportCharts, ReportHeader, useReport } from "@pages/Report";
+import { RunComparison } from "@pages/RunComparison";
+import { useResultCurves, type LiveCalc } from "@model/useLiveCurves";
+import { QUANTITIES, useSessionStore, type ChartTab } from "@session/store";
+import { PageHeading, Panel } from "@shell/layout";
+import { StatusBadge } from "@shell/StatusBadge";
+import { TemperatureInformation } from "@model/TemperatureInformation";
+import { sampleName } from "@data/sampleName";
+import { STRINGS } from "@strings";
+import { plainSubscripts, Subscripted } from "@lib/subscripts";
 
 const {
   results: text,

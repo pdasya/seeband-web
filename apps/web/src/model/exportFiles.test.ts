@@ -4,7 +4,7 @@ import { describe, expect, test } from "vitest";
 
 import { MODELS } from "../../e2e/support/models";
 
-import type { CalcResponse } from "@/api/client";
+import type { CalcResponse } from "@api/client";
 import {
   commented,
   csvField,
@@ -23,14 +23,14 @@ import {
   table,
   zipEntries,
   type ExportContext,
-} from "@/model/exportFiles";
-import type { FitModeDescription, ModelDescription } from "@/model/selection";
+} from "@model/exportFiles";
+import type { FitModeDescription, ModelDescription } from "@model/selection";
 import {
   createSessionStore,
   type FitResult,
   type FitState,
   type SessionState,
-} from "@/session/store";
+} from "@session/store";
 
 const modes = (MODELS.models as ModelDescription[]).flatMap(
   ({ fit_modes: fitModes }) => fitModes,

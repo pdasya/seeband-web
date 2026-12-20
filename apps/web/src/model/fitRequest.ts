@@ -4,25 +4,25 @@ import {
   isComposition,
   KANE_PARABOLIC_MODEL,
   THREE_BAND_MODEL,
-} from "@/model/composition";
+} from "@model/composition";
 import {
   heldForFit,
   isExplicitDpb,
   isValidCarrierDensity,
-} from "@/model/explicitDpb";
-import type { FitRequest } from "@/api/client";
-import { fitAssumptions } from "@/model/fitAssumptions";
+} from "@model/explicitDpb";
+import type { FitRequest } from "@api/client";
+import { fitAssumptions } from "@model/fitAssumptions";
 import {
   parameterValues,
   visibleParameters,
   type FitBounds,
-} from "@/model/parameters";
+} from "@model/parameters";
 import {
   fitModeOf,
   type FitModeDescription,
   type ModelDescription,
   heldOf,
-} from "@/model/selection";
+} from "@model/selection";
 import {
   fitData,
   hasOpenUnitDoubt,
@@ -30,7 +30,7 @@ import {
   type Quantity,
   type Selection,
   type SessionState,
-} from "@/session/store";
+} from "@session/store";
 
 type FitInputs = Pick<
   SessionState,

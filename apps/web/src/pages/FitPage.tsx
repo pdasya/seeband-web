@@ -1,14 +1,14 @@
-import { DataBar } from "@/data/DataBar";
-import { ChartGrid } from "@/model/ChartGrid";
-import { FitPanel } from "@/model/FitPanel";
-import { ModelPanel } from "@/model/ModelPanel";
-import { ParametersPanel } from "@/model/ParametersPanel";
-import { ResultPanel } from "@/model/ResultPanel";
-import { useFitControl } from "@/model/useFitControl";
-import { useChartMotion, useGlidingCurves } from "@/model/useGlide";
-import { useGuess } from "@/model/useGuess";
-import { useLiveCurves } from "@/model/useLiveCurves";
-import { STRINGS } from "@/strings";
+import { DataBar } from "@data/DataBar";
+import { ChartGrid } from "@model/ChartGrid";
+import { FitPanel } from "@model/FitPanel";
+import { ModelPanel } from "@model/ModelPanel";
+import { ParametersPanel } from "@model/ParametersPanel";
+import { ResultPanel } from "@model/ResultPanel";
+import { useFitControl } from "@model/useFitControl";
+import { useChartMotion, useGlidingCurves } from "@model/useGlide";
+import { useGuess } from "@model/useGuess";
+import { useLiveCurves } from "@model/useLiveCurves";
+import { STRINGS } from "@strings";
 
 /**
  * The fit screen, as the design's four-chart layout: the data and the charts, then the result,

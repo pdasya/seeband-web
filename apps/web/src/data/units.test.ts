@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, test } from "vitest";
 
-import { mappingOf } from "@/data/columnChoice";
+import { mappingOf } from "@data/columnChoice";
 import {
   UNITS_OF,
   columnOf,
@@ -15,8 +15,8 @@ import {
   unitOf,
   withUnit,
   type Unit,
-} from "@/data/units";
-import { STRINGS } from "@/strings";
+} from "@data/units";
+import { STRINGS } from "@strings";
 
 /** The units the contract lets a column have, from `ColumnRole.unit`. */
 function contractUnits(): string[] {

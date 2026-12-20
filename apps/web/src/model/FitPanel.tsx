@@ -1,10 +1,10 @@
 import { ActivityIcon } from "lucide-react";
 import { useId } from "react";
 
-import { FitActions, FitMessages, FitStatusBadge } from "@/model/FitControls";
-import type { useFitControl } from "@/model/useFitControl";
-import type { useGuess } from "@/model/useGuess";
-import { STRINGS } from "@/strings";
+import { FitActions, FitMessages, FitStatusBadge } from "@model/FitControls";
+import type { useFitControl } from "@model/useFitControl";
+import type { useGuess } from "@model/useGuess";
+import { STRINGS } from "@strings";
 
 /** The head of the right column, in one line as the folded data are: the fit's state and its buttons. */
 export function FitPanel({

@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 
-import { useModels } from "@/api/queries";
-import { APP_VERSION } from "@/lib/version";
-import { fitRequest } from "@/model/fitRequest";
+import { useModels } from "@api/queries";
+import { APP_VERSION } from "@lib/version";
+import { fitRequest } from "@model/fitRequest";
 import {
   readSessionFile,
   restoredSession,
   uncheckedSessionFile,
-} from "@/session/sessionFile";
-import { holdsFiles, useSessionStore, type Restored } from "@/session/store";
+} from "@session/sessionFile";
+import { holdsFiles, useSessionStore, type Restored } from "@session/store";
 
 /**
  * The session of this tab, kept in the tab's own storage, so that it survives a move to the site's

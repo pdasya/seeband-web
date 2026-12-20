@@ -5,8 +5,8 @@ import { fileURLToPath } from "node:url";
 
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
-import { ApiClient, type CalcRequest, type FitRequest } from "@/api/client";
-import { streamFit, type FitEvent } from "@/api/fitStream";
+import { ApiClient, type CalcRequest, type FitRequest } from "@api/client";
+import { streamFit, type FitEvent } from "@api/fitStream";
 
 // The mock of A2, serving the contract, so that the client and the contract cannot drift apart.
 const MOCK = fileURLToPath(

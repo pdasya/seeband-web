@@ -1,4 +1,4 @@
-import type { FitModeDescription, ModelDescription } from "@/model/selection";
+import type { FitModeDescription, ModelDescription } from "@model/selection";
 // @vitest-environment node
 import { expect, test } from "vitest";
 import { convertedSession, legacyVector } from "./legacyDpb";

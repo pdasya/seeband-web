@@ -1,15 +1,15 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
-import { ApiError } from "@/api/errors";
+import { ApiError } from "@api/errors";
 import {
   errorsAreAboutTheMapping,
   failureMessage,
   issueMessage,
   noDataMessages,
-} from "@/data/messages";
-import { FileReadError } from "@/data/readFile";
-import { STRINGS } from "@/strings";
+} from "@data/messages";
+import { FileReadError } from "@data/readFile";
+import { STRINGS } from "@strings";
 
 const { data } = STRINGS;
 

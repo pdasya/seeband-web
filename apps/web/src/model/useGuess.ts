@@ -1,14 +1,14 @@
 import { useEffect } from "react";
 
-import { useModels } from "@/api/queries";
-import { guessModel, isNewLoad, runGuess } from "@/model/guessRun";
+import { useModels } from "@api/queries";
+import { guessModel, isNewLoad, runGuess } from "@model/guessRun";
 import {
   currentGuess,
   hasOpenUnitDoubt,
   isFitActive,
   useSessionStore,
-} from "@/session/store";
-import { STRINGS } from "@/strings";
+} from "@session/store";
+import { STRINGS } from "@strings";
 
 const { fit: text } = STRINGS;
 

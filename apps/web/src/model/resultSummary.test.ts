@@ -12,10 +12,10 @@ import {
   resultIssues,
   resultRows,
   rmseSymbol,
-} from "@/model/resultSummary";
-import type { FitModeDescription, ModelDescription } from "@/model/selection";
-import type { FitResult, FitState, SessionData } from "@/session/store";
-import { STRINGS } from "@/strings";
+} from "@model/resultSummary";
+import type { FitModeDescription, ModelDescription } from "@model/selection";
+import type { FitResult, FitState, SessionData } from "@session/store";
+import { STRINGS } from "@strings";
 
 const models = MODELS.models as ModelDescription[];
 const allModes = models.flatMap(({ fit_modes: modes }) => modes);

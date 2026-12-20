@@ -1,11 +1,11 @@
-import { formatNumber } from "@/lib/numbers";
-import { boundLimitedText } from "@/model/fitStatus";
-import { parameterSymbol, visibleParameters } from "@/model/parameters";
-import type { FitModeDescription } from "@/model/selection";
-import type { FitState, NetRange } from "@/session/store";
-import { engineReport } from "@/model/engineSummary";
-import { offsetSymbol, searchedBand, searchedBands } from "@/model/nestedBands";
-import { STRINGS } from "@/strings";
+import { formatNumber } from "@lib/numbers";
+import { boundLimitedText } from "@model/fitStatus";
+import { parameterSymbol, visibleParameters } from "@model/parameters";
+import type { FitModeDescription } from "@model/selection";
+import type { FitState, NetRange } from "@session/store";
+import { engineReport } from "@model/engineSummary";
+import { offsetSymbol, searchedBand, searchedBands } from "@model/nestedBands";
+import { STRINGS } from "@strings";
 
 const { results: text, data: dataText } = STRINGS;
 const { log } = text;

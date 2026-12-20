@@ -1,4 +1,4 @@
-import { QUANTITIES, type SessionState } from "@/session/store";
+import { QUANTITIES, type SessionState } from "@session/store";
 
 /** What the app's state says about a problem, without any measured or fitted value. */
 export function appState(

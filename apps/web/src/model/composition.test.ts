@@ -3,8 +3,8 @@ import { describe, expect, test } from "vitest";
 
 import { MODELS, THREE_BAND_MODELS } from "../../e2e/support/models";
 
-import { joinModels } from "@/api/queries";
-import type { ModelsResponse } from "@/api/client";
+import { joinModels } from "@api/queries";
+import type { ModelsResponse } from "@api/client";
 import {
   bandInputs,
   compositionBands,
@@ -12,16 +12,16 @@ import {
   DEFAULT_BANDS,
   DEFAULT_KANE_BANDS,
   hasValidValleys,
-} from "@/model/composition";
-import { fitRequest } from "@/model/fitRequest";
+} from "@model/composition";
+import { fitRequest } from "@model/fitRequest";
 import {
   bandDiagramRequest,
   bandDiagramScope,
   calcRequest,
   requestScope,
-} from "@/model/liveCurves";
-import type { ModelDescription } from "@/model/selection";
-import type { Selection, SessionData } from "@/session/store";
+} from "@model/liveCurves";
+import type { ModelDescription } from "@model/selection";
+import type { Selection, SessionData } from "@session/store";
 
 const models = joinModels(
   MODELS as ModelsResponse,

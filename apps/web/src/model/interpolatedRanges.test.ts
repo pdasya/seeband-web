@@ -1,9 +1,9 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
-import { flagsOf } from "@/data/InterpolationSwitch";
-import { limitedRanges } from "@/model/interpolatedRanges";
-import type { InterpolatedQuantities } from "@/session/store";
+import { flagsOf } from "@data/InterpolationSwitch";
+import { limitedRanges } from "@model/interpolatedRanges";
+import type { InterpolatedQuantities } from "@session/store";
 
 const result = (
   extra: Partial<NonNullable<InterpolatedQuantities["seebeck"]>> = {},

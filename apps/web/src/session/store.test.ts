@@ -10,7 +10,7 @@ import {
   type FitResult,
   type ParsedTable,
   type SessionData,
-} from "@/session/store";
+} from "@session/store";
 
 const RESULT: FitResult = {
   parameters: { m_eff: 1 },
@@ -1117,9 +1117,9 @@ describe("earlier runs", () => {
 test("ionized S-only manual B and rho held B survive mode switches independently", async () => {
   const { MODELS } = await import("../../e2e/support/models");
   const { parameterValues, visibleParameters } =
-    await import("@/model/parameters");
+    await import("@model/parameters");
   const descriptions =
-    MODELS.models as import("@/model/selection").ModelDescription[];
+    MODELS.models as import("@model/selection").ModelDescription[];
   const dpb = descriptions.find((model) => model.id === "dpb");
   if (!dpb) throw new Error("Missing DPB fixture");
   const s = dpb.fit_modes.find((mode) => mode.id === "dpb_s");
@@ -1166,9 +1166,9 @@ test("ionized S-only manual B and rho held B survive mode switches independently
 
 test("mixed transport drafts and controls survive S-only and scattering switches", async () => {
   const { MODELS } = await import("../../e2e/support/models");
-  const { visibleParameters } = await import("@/model/parameters");
+  const { visibleParameters } = await import("@model/parameters");
   const descriptions =
-    MODELS.models as import("@/model/selection").ModelDescription[];
+    MODELS.models as import("@model/selection").ModelDescription[];
   const dpb = descriptions.find(({ id }) => id === "dpb");
   const s = dpb?.fit_modes.find(({ id }) => id === "dpb_s");
   const rho = dpb?.fit_modes.find(({ id }) => id === "dpb_s_rho");

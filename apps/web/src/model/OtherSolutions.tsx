@@ -1,6 +1,6 @@
 import { AlertTriangleIcon } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@components/ui/badge";
 import {
   Table,
   TableBody,
@@ -8,19 +8,15 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
-import { formatNumber } from "@/lib/numbers";
-import { Subscripted } from "@/lib/subscripts";
-import {
-  engineReport,
-  searchFacts,
-  solutionTable,
-} from "@/model/engineSummary";
-import type { FitModeDescription } from "@/model/selection";
-import type { FitState } from "@/session/store";
-import { Panel } from "@/shell/layout";
-import { offsetSymbol, searchedBand, searchedBands } from "@/model/nestedBands";
-import { STRINGS } from "@/strings";
+} from "@components/ui/table";
+import { formatNumber } from "@lib/numbers";
+import { Subscripted } from "@lib/subscripts";
+import { engineReport, searchFacts, solutionTable } from "@model/engineSummary";
+import type { FitModeDescription } from "@model/selection";
+import type { FitState } from "@session/store";
+import { Panel } from "@shell/layout";
+import { offsetSymbol, searchedBand, searchedBands } from "@model/nestedBands";
+import { STRINGS } from "@strings";
 
 const text = STRINGS.results.engine;
 

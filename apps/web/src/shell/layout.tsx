@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Subscripted } from "@/lib/subscripts";
+import { Subscripted } from "@lib/subscripts";
 
 /** The title of a screen. `status` is the slot for its status badge, and `actions` for buttons. */
 export function PageHeading({

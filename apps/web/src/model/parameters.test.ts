@@ -20,8 +20,8 @@ import {
   typedDisplayValue,
   visibleParameters,
   type ParameterDescription,
-} from "@/model/parameters";
-import type { FitModeDescription, ModelDescription } from "@/model/selection";
+} from "@model/parameters";
+import type { FitModeDescription, ModelDescription } from "@model/selection";
 
 const models = MODELS.models as ModelDescription[];
 

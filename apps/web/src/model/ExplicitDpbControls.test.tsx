@@ -2,7 +2,7 @@
 import { afterEach, expect, test } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { ExplicitDpbControls } from "./ExplicitDpbControls";
-import { useSessionStore } from "@/session/store";
+import { useSessionStore } from "@session/store";
 
 const original = useSessionStore.getState();
 afterEach(() => {

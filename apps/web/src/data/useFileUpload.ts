@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { apiClient } from "@/api/client";
+import { apiClient } from "@api/client";
 import {
   errorsAChoiceCanMend,
   failureMessage,
   fileWarnings,
   issueMessage,
   noDataMessages,
-} from "@/data/messages";
-import { quantityFromName } from "@/data/quantityFromName";
-import { readFileText } from "@/data/readFile";
+} from "@data/messages";
+import { quantityFromName } from "@data/quantityFromName";
+import { readFileText } from "@data/readFile";
 import {
   columnOf,
   isUnitDoubt,
@@ -17,13 +17,13 @@ import {
   unitDoubts,
   withUnit,
   type Unit,
-} from "@/data/units";
+} from "@data/units";
 import {
   chosenQuantity,
   initialRoles,
   mappingOf,
   type Role,
-} from "@/data/columnChoice";
+} from "@data/columnChoice";
 import {
   firstRowOf,
   loadedAs,
@@ -31,8 +31,8 @@ import {
   type LoadedQuantity,
   type Quantity,
   writtenRow,
-} from "@/session/store";
-import { STRINGS } from "@/strings";
+} from "@session/store";
+import { STRINGS } from "@strings";
 
 /** A file with no header, which waits for the user to say what its columns hold. */
 export interface ColumnChoice {

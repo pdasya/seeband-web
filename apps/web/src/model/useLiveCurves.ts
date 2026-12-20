@@ -8,17 +8,17 @@ import {
   type CalcResponse,
   type DopingSweepRequest,
   type DopingSweepResponse,
-} from "@/api/client";
-import type { ApiError } from "@/api/errors";
-import { useModels } from "@/api/queries";
+} from "@api/client";
+import type { ApiError } from "@api/errors";
+import { useModels } from "@api/queries";
 import {
   derivedKind,
   kindTakesScattering,
   drawsMeasuredCurves,
   SWEEP_TABS,
   type DerivedKind,
-} from "@/model/chartTabs";
-import { LatestOnly } from "@/model/latestOnly";
+} from "@model/chartTabs";
+import { LatestOnly } from "@model/latestOnly";
 import {
   bandDiagramRequest,
   bandDiagramScope,
@@ -28,9 +28,9 @@ import {
   dopingSweepRequest,
   dopingSweepScope,
   requestScope,
-} from "@/model/liveCurves";
-import { fitModeOf } from "@/model/selection";
-import { useSessionStore } from "@/session/store";
+} from "@model/liveCurves";
+import { fitModeOf } from "@model/selection";
+import { useSessionStore } from "@session/store";
 
 // Charts show the model beyond the fit range, from 1 K to the last measured temperature.
 const WIDE: CurveSpan = { wide: true };

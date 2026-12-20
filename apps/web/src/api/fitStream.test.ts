@@ -1,9 +1,9 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
-import { ApiClient, type FitRequest } from "@/api/client";
-import { ApiError } from "@/api/errors";
-import { readEventData, streamFit, type FitEvent } from "@/api/fitStream";
+import { ApiClient, type FitRequest } from "@api/client";
+import { ApiError } from "@api/errors";
+import { readEventData, streamFit, type FitEvent } from "@api/fitStream";
 
 const REQUEST = { model: "dpb" } as FitRequest;
 

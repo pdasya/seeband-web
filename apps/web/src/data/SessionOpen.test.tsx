@@ -6,10 +6,10 @@ import {
   apiClient,
   type HealthResponse,
   type ModelsResponse,
-} from "@/api/client";
-import { createQueryClient, modelsQuery } from "@/api/queries";
-import { sessionFile } from "@/session/sessionFile";
-import { createSessionStore, useSessionStore } from "@/session/store";
+} from "@api/client";
+import { createQueryClient, modelsQuery } from "@api/queries";
+import { sessionFile } from "@session/sessionFile";
+import { createSessionStore, useSessionStore } from "@session/store";
 import { SessionOpen } from "./SessionOpen";
 
 const original = useSessionStore.getState();

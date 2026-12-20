@@ -5,7 +5,7 @@ import {
   fetchOrThrow,
   toApiError,
   UNEXPECTED_RESPONSE,
-} from "@/api/errors";
+} from "@api/errors";
 
 type Schemas = components["schemas"];
 

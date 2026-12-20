@@ -1,5 +1,5 @@
-import type { BandShape, BandType } from "@/model/composition";
-import type { Selection } from "@/session/store";
+import type { BandShape, BandType } from "@model/composition";
+import type { Selection } from "@session/store";
 
 export type { BandShape };
 

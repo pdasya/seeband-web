@@ -1,6 +1,6 @@
-import { formatNumber } from "@/lib/numbers";
-import { compositionBands, isComposition } from "@/model/composition";
-import { quantityCurve } from "@/model/chartTabs";
+import { formatNumber } from "@lib/numbers";
+import { compositionBands, isComposition } from "@model/composition";
+import { quantityCurve } from "@model/chartTabs";
 import {
   coreToDisplay,
   type FitBounds,
@@ -9,8 +9,8 @@ import {
   parameterValues,
   shownValue,
   visibleParameters,
-} from "@/model/parameters";
-import type { FitModeDescription, ModelDescription } from "@/model/selection";
+} from "@model/parameters";
+import type { FitModeDescription, ModelDescription } from "@model/selection";
 import {
   loadedAs,
   QUANTITIES,
@@ -19,8 +19,8 @@ import {
   type Quantity,
   type Selection,
   type SessionState,
-} from "@/session/store";
-import { STRINGS } from "@/strings";
+} from "@session/store";
+import { STRINGS } from "@strings";
 
 const { fit: text, parameters: parameterText } = STRINGS;
 
