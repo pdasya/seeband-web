@@ -11,7 +11,7 @@ import { STRINGS } from "@/strings";
 
 export type CheckedRole = "temperature" | LoadedQuantity;
 
-export const DISPLAY_UNITS: Readonly<
+const DISPLAY_UNITS: Readonly<
   Record<CheckedRole, { unit: string; factor: number }>
 > = {
   temperature: { unit: "K", factor: 1 },

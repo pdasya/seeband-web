@@ -6,7 +6,7 @@ import {
 import type { FitModeDescription } from "@/model/selection";
 import type { SessionState } from "@/session/store";
 
-export interface AssumedBound {
+interface AssumedBound {
   parameter: ParameterDescription;
   /** In core units: the user's own, else the description's. */
   bounds: FitBounds;

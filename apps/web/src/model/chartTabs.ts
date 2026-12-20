@@ -244,14 +244,14 @@ export function isQuantityTab(tab: ChartTab): tab is Quantity {
 }
 
 /** From `band_2_edge` in the description, so no model's parameter name is written here. */
-export function band2EdgeParameter(mode: FitModeDescription | undefined) {
+function band2EdgeParameter(mode: FitModeDescription | undefined) {
   const name = mode?.band_2_edge;
   return name == null
     ? undefined
     : mode?.parameters.find((parameter) => parameter.name === name);
 }
 
-export function band2EdgeK(
+function band2EdgeK(
   mode: FitModeDescription | undefined,
   parameters: SessionState["parameters"],
 ): number | undefined {

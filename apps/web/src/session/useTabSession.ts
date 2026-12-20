@@ -14,7 +14,7 @@ import { holdsFiles, useSessionStore, type Restored } from "@/session/store";
  * In the tab's own storage, so it survives a reload and the site's pages; gone when the tab closes,
  * read by no other tab or site, never sent to the server.
  */
-export const TAB_SESSION_KEY = "seeband:tab-session";
+const TAB_SESSION_KEY = "seeband:tab-session";
 // After the last change, so that a drag writes once when it rests. A page that goes writes at once.
 const SAVE_AFTER_MS = 500;
 

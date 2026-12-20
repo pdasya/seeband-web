@@ -71,7 +71,7 @@ export function useChartMotion(): boolean {
   return !useReducedMotion();
 }
 
-export function useGlide<T>(
+function useGlide<T>(
   target: T,
   moving: boolean,
   mix: (from: T, to: T, fraction: number) => T | null,

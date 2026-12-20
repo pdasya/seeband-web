@@ -43,9 +43,9 @@ export type ModelSettings = Pick<
   "fitMode" | "scattering" | "band1Degeneracy" | "band2Degeneracy"
 >;
 export type Measurement = Schemas["MeasurementResponse"];
-export type FitBounds = Schemas["BoundsInput"];
+type FitBounds = Schemas["BoundsInput"];
 export type FitResult = Schemas["FitResponse"];
-export type FitFailure = Schemas["ErrorResponse"];
+type FitFailure = Schemas["ErrorResponse"];
 
 /** Demo data keep their label, as it must show wherever they appear. */
 export type DataSource =
@@ -133,9 +133,9 @@ export type ChartTab =
   | "jonker"
   | "band_diagram";
 
-export const INITIAL_SWEEP_TEMPERATURE_K = 300;
+const INITIAL_SWEEP_TEMPERATURE_K = 300;
 
-export const INITIAL_CHART_PANELS: readonly ChartTab[] = [
+const INITIAL_CHART_PANELS: readonly ChartTab[] = [
   "seebeck",
   "resistivity",
   "hall",
@@ -171,7 +171,7 @@ export interface Selection {
   maxTemperatureK: number | null;
 }
 
-export type IterationParameters = Record<string, number | null>;
+type IterationParameters = Record<string, number | null>;
 
 /**
  * χ² compares only within a stage: "quick" uses a subset of the points, "final" the best curves'
@@ -460,7 +460,7 @@ export interface RestoredSession {
   runs?: readonly FitRun[];
 }
 
-export interface RestoredFrom {
+interface RestoredFrom {
   saved: string;
   appVersion: string;
   fitCoreVersion: string | null;

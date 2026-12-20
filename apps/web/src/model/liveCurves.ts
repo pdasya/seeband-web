@@ -41,9 +41,9 @@ type RequestState = Pick<
   "selection" | "parameters" | "data" | "interpolation"
 >;
 
-export const WIDE_CURVE_MIN_K = 1;
+const WIDE_CURVE_MIN_K = 1;
 /** SPB, explicit DPB and TPB take 0.02–0.2 s at 400 points, fast enough to follow a slider. */
-export const WIDE_CURVE_MAX_POINTS = 400;
+const WIDE_CURVE_MAX_POINTS = 400;
 
 export interface CurveSpan {
   /** The RMSE still compares only the points in the fit range. */

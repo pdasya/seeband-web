@@ -2,7 +2,7 @@ import { buildFigure, readChartTheme, type FigureInput } from "@/charts/figure";
 import { loadPlotly } from "@/charts/loadPlotly";
 
 /** Half an A4 text width in CSS pixels, so two per row keep text near screen size; drawn at 2×. */
-export const PRINT_WIDTH_PX = 360;
+const PRINT_WIDTH_PX = 360;
 const PRINT_HEIGHT_PX = 260;
 const PRINT_SCALE = 2;
 // Plotly leaves its promise open when the browser cannot make the picture, so a report would wait

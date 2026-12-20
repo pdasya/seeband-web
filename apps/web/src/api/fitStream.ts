@@ -156,7 +156,7 @@ export function streamFit(
   return streamEvents<FitEvent>(client, "/api/fit", request, signal);
 }
 
-export async function* streamEvents<E extends { type: string }>(
+async function* streamEvents<E extends { type: string }>(
   client: ApiClient,
   path: string,
   body: unknown,

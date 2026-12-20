@@ -88,7 +88,7 @@ export function fitBadge(fit: FitState, iterative: boolean): FitBadge | null {
 }
 
 /** Parameters whose bound holds a converged verified fit that would improve past it. */
-export function boundLimited(fit: FitState): string | null {
+function boundLimited(fit: FitState): string | null {
   if (fit.status !== "done" || fit.result.status !== "converged") {
     return null;
   }

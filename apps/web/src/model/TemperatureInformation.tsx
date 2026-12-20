@@ -20,7 +20,7 @@ type TemperatureRange = components["schemas"]["TemperatureRange"];
 
 const text = STRINGS.results.temperatureInformation;
 
-export function temperatureRanges(fit: FitState): readonly TemperatureRange[] {
+function temperatureRanges(fit: FitState): readonly TemperatureRange[] {
   return fit.status === "done"
     ? (fit.result.diagnostics?.identifiability?.by_temperature ?? [])
     : [];

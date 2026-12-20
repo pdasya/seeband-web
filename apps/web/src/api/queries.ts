@@ -73,7 +73,7 @@ export function useModels() {
   };
 }
 
-export const compositionModelsQuery = queryOptions({
+const compositionModelsQuery = queryOptions({
   queryKey: ["models", "band_composition_v1"],
   queryFn: ({ signal }) => apiClient.getModels(signal, "band_composition_v1"),
 });

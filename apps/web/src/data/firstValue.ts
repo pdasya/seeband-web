@@ -5,7 +5,7 @@ import { STRINGS } from "@/strings";
 
 const { data: text } = STRINGS;
 
-export function formatValue(
+function formatValue(
   value: number | null | undefined,
   isTemperature: boolean,
 ): string {

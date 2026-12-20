@@ -5,7 +5,7 @@
 
 const SUFFIX = "GB";
 
-export function grainLaw(base: string): string {
+function grainLaw(base: string): string {
   return `${base}${SUFFIX}`;
 }
 

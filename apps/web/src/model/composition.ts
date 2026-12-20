@@ -30,7 +30,7 @@ export const DEFAULT_KANE_BANDS: readonly CompositionBand[] = [
   { type: "vb", valleys: 1, shape: "parabolic" },
 ];
 
-export function isThreeBand(selection: Pick<Selection, "model">): boolean {
+function isThreeBand(selection: Pick<Selection, "model">): boolean {
   return selection.model === THREE_BAND_MODEL;
 }
 

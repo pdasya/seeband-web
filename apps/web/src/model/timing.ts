@@ -1,7 +1,7 @@
 // Only with `?timing`, or they would pile up; scripts/measure-latency.mjs reads them. Durations
 // only, never values or data, and they stay in this tab.
 
-export const TIMING_PREFIX = "seeband:";
+const TIMING_PREFIX = "seeband:";
 
 let enabled =
   typeof location !== "undefined" &&
@@ -11,7 +11,7 @@ export function setTimingEnabled(on: boolean): void {
   enabled = on;
 }
 
-export function timingEnabled(): boolean {
+function timingEnabled(): boolean {
   return enabled && typeof performance !== "undefined";
 }
 

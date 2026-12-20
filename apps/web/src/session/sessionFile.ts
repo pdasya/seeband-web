@@ -29,7 +29,7 @@ import {
  * remain readable. Version 4 marks explicit DPB sessions with user B inputs, so older clients
  * reject them rather than reinterpret their physical inputs.
  */
-export const SESSION_FORMAT = "seeband-session";
+const SESSION_FORMAT = "seeband-session";
 // Version 3 is reserved for composition sessions.
 export const SESSION_VERSION = 4;
 /** Room for three 2 MB data files, their tables and a fit, in bytes and characters alike. */

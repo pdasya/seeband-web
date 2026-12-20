@@ -1,7 +1,7 @@
 import type { CurveColor } from "@/charts/figure";
 
 /** Shared by the E(k) chart and the Model cards, so the two cannot drift apart. */
-export const BAND_COLORS: readonly CurveColor[] = ["blue", "orange", "teal"];
+const BAND_COLORS: readonly CurveColor[] = ["blue", "orange", "teal"];
 export const FERMI_COLOR: CurveColor = "purple";
 
 export function bandColor(index: number): CurveColor {

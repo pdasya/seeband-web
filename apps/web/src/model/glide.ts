@@ -37,7 +37,7 @@ export function blend(
     : from + (to - from) * fraction;
 }
 
-export function near(a: number, b: number): boolean {
+function near(a: number, b: number): boolean {
   return (
     a === b || Math.abs(a - b) <= NEAR * Math.max(Math.abs(a), Math.abs(b))
   );

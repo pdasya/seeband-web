@@ -11,7 +11,7 @@ from seeband_core.model_interface import ExplicitBands
 def _outcome(solve, *args):
     try:
         return "ok", tuple(np.asarray(a) for a in solve(*args))
-    except Exception as error:  # noqa: BLE001 - the comparison is of whatever is raised
+    except Exception as error:
         return "error", (type(error), str(error), error.args)
 
 

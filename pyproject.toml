@@ -33,7 +33,7 @@ target-version = "py313"
 extend-exclude = [".claude/worktrees"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "T20"]
+select = ["E", "F", "I", "UP", "B", "T20", "RUF100"]
 
 [tool.mypy]
 python_version = "3.13"

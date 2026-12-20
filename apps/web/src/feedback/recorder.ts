@@ -21,7 +21,7 @@ export interface ConsoleEntry {
 }
 
 export const MAX_NETWORK_ENTRIES = 30;
-export const MAX_CONSOLE_ENTRIES = 100;
+const MAX_CONSOLE_ENTRIES = 100;
 /** Per body, so that a report with bodies stays under the server's 4 MB per file. */
 export const MAX_BODY_CHARACTERS = 50_000;
 const MAX_MESSAGE_CHARACTERS = 4_000;
