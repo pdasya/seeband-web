@@ -39,7 +39,7 @@ MODE_CHANNELS = {
 }
 # Parameters that shape each metric's curves: S depends on the band offset, mass ratio and E_F
 # (not on A or m1); R_H adds m1; every fitted parameter shapes `all`.
-METRIC_PARAMETERS = {"s": 3, "s_hall": 4}
+METRIC_PARAMETERS = {"s": 3, "s_hall": 4}  # plus the shape parameters, see dof()
 
 
 def sigma(window_measurements: dict[str, tuple[list[float], list[float]]]) -> dict[str, np.ndarray]:
@@ -94,12 +94,20 @@ def metrics(channels: dict[str, float]) -> dict[str, float]:
 
 
 def dof(w, fitted: int) -> dict[str, int]:
+    """ν per metric: points of the metric's channels minus the parameters that shape them. S is
+    shaped by offset, ratio, E_F and, where the mode has a law, the shape (B or G) and for
+    acPhDis C and D; R_H adds m1 (review v3.1: B was not counted). `<name>_raw` keeps n − k
+    unclipped, so a window with ν ≤ 0 is visible; the clipped value stays ≥ 1."""
     points = {q: len(t) for q, (t, _) in w.measurements.items() if q in MODE_CHANNELS[w.mode]}
+    shape = 0
+    if w.mode != "dpb_s":
+        shape = 3 if w.scattering == "acPhDis" else 1
     out = {}
     for name, qs in METRICS.items():
         n = sum(points.get(q, 0) for q in qs)
-        k = METRIC_PARAMETERS.get(name, fitted)
+        k = METRIC_PARAMETERS[name] + shape if name in METRIC_PARAMETERS else fitted
         out[name] = max(1, n - k)
+        out[f"{name}_raw"] = n - k
     return out
 
 

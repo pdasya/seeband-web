@@ -235,9 +235,19 @@ def physical_values(
     return _clip(w, values)
 
 
+# Shape parameters that change S at a given structure: two starts that differ only in one of
+# them (B = 0.3 vs 3) can lie in different basins, so they are not duplicates (review v3.1).
+SHAPE_PARAMETERS = ("B", "G", "C", "D")
+
+
 def _distinct(a: dict[str, float], b: dict[str, float]) -> bool:
+    shape = any(
+        k in a and k in b and a[k] > 0 and b[k] > 0 and abs(math.log10(a[k] / b[k])) > 0.1
+        for k in SHAPE_PARAMETERS
+    )
     return (
-        abs(a["band_offset_k"] - b["band_offset_k"]) > 0.02 * K_PER_EV
+        shape
+        or abs(a["band_offset_k"] - b["band_offset_k"]) > 0.02 * K_PER_EV
         or abs(math.log10(a["mass_ratio"] / b["mass_ratio"])) > 0.05
         or abs(a["fermi_energy"] - b["fermi_energy"]) > 0.01 * K_PER_EV
     )
@@ -295,6 +305,8 @@ def net_method(w: Window, name: str, app_starts: list[dict[str, float]]) -> dict
         "candidates": len(labelled),
         "screen_seconds": screen_s,
         "chosen": [{"label": lab, "screen": chi2} for lab, _, chi2 in chosen],
+        # Every candidate in screen order, so the fate of rank 4 and below is on record.
+        "screened": [{"label": lab, "screen": chi2} for chi2, lab, _ in scored],
     }
     if not chosen:
         out["attempts"] = []
@@ -380,7 +392,10 @@ def run_window(w: Window) -> dict[str, object]:
     out["app"]["seconds"] = float(out["app"]["seconds"]) + float(out["smart_start_seconds"])
     app_starts = [placed] + ([smart] if smart else [])
     for name in w.candidates:
-        out[f"net:{name}"] = net_method(w, name, app_starts)
+        # flow_c's pool stays free of ρ: Smart start pre-fits the whole request, ρ included,
+        # so only the placed defaults join it (review v3.1, P0.1).
+        starts = [placed] if name.startswith("flow_c") else app_starts
+        out[f"net:{name}"] = net_method(w, name, starts)
 
     # Independent scores of every vector, the unrefined truth included.
     sig = evaluation.sigma(w.measurements)

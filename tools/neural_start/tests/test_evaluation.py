@@ -51,3 +51,21 @@ def test_sigma_does_not_depend_on_the_candidate() -> None:
             "seebeck"
         ]
         assert np.isclose(s["channels"]["seebeck"], float(np.sum(r * r)), rtol=1e-12)
+
+
+def test_dof_counts_shape_and_keeps_raw() -> None:
+    w = _window()  # 5 points per channel, S+ρ+R_H, acPh
+    nu = evaluation.dof(w, 6)
+    assert nu["s"] == 5 - 4 and nu["s_hall"] == 10 - 5
+    few = Window(0, 0, "vb_cb", 1, 1, "acPhDis", "dpb_s_rho_rh", w.measurements, {})
+    nu = evaluation.dof(few, 8)
+    assert nu["s_raw"] == 5 - 6 and nu["s"] == 1
+
+
+def test_starts_differing_only_in_shape_are_distinct() -> None:
+    from neural_start.fitcheck import _distinct
+
+    a = dict(TRUTH)
+    assert not _distinct(a, dict(a))
+    assert _distinct(a, a | {"B": 3.0})
+    assert not _distinct(a, a | {"B": 1.1})
