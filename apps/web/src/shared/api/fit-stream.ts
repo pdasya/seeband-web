@@ -224,23 +224,3 @@ async function* streamEvents<E extends { type: string }>(
     "The stream ended with no last event",
   );
 }
-
-/** The generated type of the stability stream is `unknown`, so this names its four events. */
-export type FitStabilityEvent =
-  | Schemas["FitStarted"]
-  | Schemas["FitStabilityProgress"]
-  | Schemas["FitStabilityDone"]
-  | Schemas["FitStabilityError"];
-
-export function streamFitStability(
-  client: ApiClient,
-  request: Schemas["FitStabilityRequest"],
-  signal?: AbortSignal,
-): AsyncGenerator<FitStabilityEvent, void, undefined> {
-  return streamEvents<FitStabilityEvent>(
-    client,
-    "/api/fit/stability",
-    request,
-    signal,
-  );
-}

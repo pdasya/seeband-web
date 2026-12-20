@@ -155,8 +155,7 @@ class FitApiRequest(BandInputs):
     (the band of the majority type), with E_K as requested (`nested_three_band_fit`). It streams
     one event per grid point, with no stage. `joint`, the default, fits every quantity at once,
     and is the only choice for other fits (S-only, legacy DPB, other algorithms). Other
-    algorithms take none of these but `measured_points`. A fit on the engine has no stability
-    diagnostics."""
+    algorithms take none of these but `measured_points`."""
 
     model_config = ConfigDict(
         json_schema_extra={

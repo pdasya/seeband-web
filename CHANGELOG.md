@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- API: `POST /api/fit/stability` (profiles and fit-range refits around a
+  converged fit) and `GET /api/dpb/parameter-domain` (the interval of one
+  manual DPB control) are removed, with the core code only they used
+  (`seeband_core.fit_stability`, `seeband_core.carrier_domain`). No client
+  called either (#419). Fits, calculations and their results are unchanged.
+
 - Exports are short by default. "Data to file" (Text, CSV) holds the
   parameters as `#` lines and, for each quantity, the measured points and the
   fitted curve only, under a short header (model, mode, scattering, range, how

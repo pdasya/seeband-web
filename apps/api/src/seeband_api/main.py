@@ -13,7 +13,6 @@ from seeband_api.calc import router as calc_router
 from seeband_api.calc_pool import CalcPool
 from seeband_api.demo import router as demo_router
 from seeband_api.doping_sweep import router as doping_sweep_router
-from seeband_api.dpb_domains import router as domains_router
 from seeband_api.dpb_migration import router as migration_router
 from seeband_api.errors import add_error_handlers
 from seeband_api.feedback import MAX_FEEDBACK_BODY_BYTES, FeedbackGate
@@ -21,7 +20,6 @@ from seeband_api.feedback import router as feedback_router
 from seeband_api.feedback_github import GitHubFeedbackSink
 from seeband_api.fit import router as fit_router
 from seeband_api.fit_runner import FitRunner
-from seeband_api.fit_stability import router as fit_stability_router
 from seeband_api.guess import router as guess_router
 from seeband_api.health import router as health_router
 from seeband_api.models import router as models_router
@@ -113,7 +111,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         "/api/guess": settings.guess_per_minute,
         "/api/fit": settings.fit_per_minute,
         "/api/start": settings.fit_per_minute,
-        "/api/fit/stability": settings.fit_per_minute,
         "/api/feedback": settings.feedback_per_minute,
     }
     app.add_middleware(
@@ -127,7 +124,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "/api/doping-sweep",
                 "/api/fit",
                 "/api/start",
-                "/api/fit/stability",
                 "/api/guess",
                 "/api/band-diagram",
                 "/api/dpb/migrate",
@@ -149,7 +145,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health_router)
     app.include_router(models_router)
     app.include_router(migration_router)
-    app.include_router(domains_router)
     app.include_router(calc_router)
     app.include_router(doping_sweep_router)
     app.include_router(band_diagram_router)
@@ -157,7 +152,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(guess_router)
     app.include_router(start_router)
     app.include_router(fit_router)
-    app.include_router(fit_stability_router)
     app.include_router(demo_router)
     app.include_router(feedback_router)
     return app
