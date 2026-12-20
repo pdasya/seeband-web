@@ -1604,33 +1604,6 @@ def fitted_bounds(request: FitRequest, mode: FitMode) -> dict[str, Bounds]:
     return {name: engine.bound(name) for name in sorted(engine.fitted)}
 
 
-def fitted_predictor(
-    request: FitRequest, mode: FitMode
-) -> Callable[[Mapping[str, float]], dict[Quantity, np.ndarray]]:
-    ratio = request.band_2_degeneracy / request.band_1_degeneracy
-    temperatures = {
-        q: np.asarray(request.measurements[q].temperature_k, dtype=float) for q in mode.quantities
-    }
-
-    def predict(parameters: Mapping[str, float]) -> dict[Quantity, np.ndarray]:
-        return {
-            q: _evaluate_quantity(
-                q,
-                t,
-                parameters,
-                mode.id,
-                request.scattering,
-                ratio,
-                band_1_degeneracy=request.band_1_degeneracy,
-                band_2_degeneracy=request.band_2_degeneracy,
-                explicit_bands=request.explicit_bands,
-            )
-            for q, t in temperatures.items()
-        }
-
-    return predict
-
-
 def evaluate(
     model_id: str,
     fit_mode: str,
