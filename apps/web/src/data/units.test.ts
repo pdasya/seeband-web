@@ -3,7 +3,10 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, test } from "vitest";
 
-import { mappingOf } from "@data/column-choice";
+import { packageFile } from "@e2e/support/paths";
+import { STRINGS } from "@strings";
+
+import { mappingOf } from "./column-choice";
 import {
   columnOf,
   requestMapping,
@@ -14,9 +17,7 @@ import {
   unitOf,
   UNITS_OF,
   withUnit,
-} from "@data/units";
-import { packageFile } from "@e2e/support/paths";
-import { STRINGS } from "@strings";
+} from "./units";
 
 /** The units the contract lets a column have, from `ColumnRole.unit`. */
 function contractUnits(): string[] {

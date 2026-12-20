@@ -1,5 +1,6 @@
-import { explicitDpbInputs } from "@model/explicit-dpb";
 import type { Selection } from "@session/store";
+
+import { explicitDpbInputs } from "./explicit-dpb";
 
 export const THREE_BAND_MODEL = "tpb";
 

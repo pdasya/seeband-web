@@ -2,18 +2,7 @@ import { FolderOpenIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 
-import { apiClient, type FitRequest } from "@api/client";
-import { useModels } from "@api/queries";
-import { Button } from "@components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@components/ui/dialog";
-import { Input } from "@components/ui/input";
-import { formatNumber, parseNumber } from "@lib/numbers";
+import { useModels } from "@api/use-models";
 import { fitRequest, withAssumptionsSpelledOut } from "@model/fit-request";
 import { fitModeOf, offersExplicitDpb } from "@model/selection";
 import {
@@ -23,15 +12,26 @@ import {
   legacyVector,
   withoutLegacyDpb,
 } from "@session/legacy-dpb";
-import type { SessionFile } from "@session/session-file";
 import {
   canonical,
   MAX_SESSION_BYTES,
   readSessionFile,
   restoredSession,
+  type SessionFile,
   type SessionFileProblem,
 } from "@session/session-file";
 import { isFitActive, readsFiles, useSessionStore } from "@session/store";
+import { apiClient, type FitRequest } from "@shared/api";
+import { formatNumber, parseNumber } from "@shared/lib/numbers";
+import { Button } from "@shared/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@shared/ui/dialog";
+import { Input } from "@shared/ui/input";
 import { STRINGS } from "@strings";
 
 const text = STRINGS.session;

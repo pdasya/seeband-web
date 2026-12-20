@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
-import { chosenQuantity, initialRoles, mappingOf } from "@data/column-choice";
+import { chosenQuantity, initialRoles, mappingOf } from "./column-choice";
 
 describe("initialRoles", () => {
   test("takes the first column as T and leaves the quantity to the user", () => {

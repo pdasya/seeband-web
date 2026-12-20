@@ -1,24 +1,26 @@
 import { useEffect, useMemo, useState } from "react";
 
+import { useModels } from "@api/use-models";
+import { useSessionStore } from "@session/store";
 import {
   apiClient,
+  type ApiError,
   type BandDiagramRequest,
   type BandDiagramResponse,
   type CalcRequest,
   type CalcResponse,
   type DopingSweepRequest,
   type DopingSweepResponse,
-} from "@api/client";
-import type { ApiError } from "@api/errors";
-import { useModels } from "@api/queries";
+} from "@shared/api";
+import { LatestOnly } from "@shared/lib/latest-only";
+
 import {
   type DerivedKind,
   derivedKind,
   drawsMeasuredCurves,
   kindTakesScattering,
   SWEEP_TABS,
-} from "@model/chart-tabs";
-import { LatestOnly } from "@model/latest-only";
+} from "./chart-tabs";
 import {
   bandDiagramRequest,
   bandDiagramScope,
@@ -28,9 +30,8 @@ import {
   dopingSweepRequest,
   dopingSweepScope,
   requestScope,
-} from "@model/live-curves";
-import { fitModeOf } from "@model/selection";
-import { useSessionStore } from "@session/store";
+} from "./live-curves";
+import { fitModeOf } from "./selection";
 
 const WIDE: CurveSpan = { wide: true };
 

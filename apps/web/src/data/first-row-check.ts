@@ -1,11 +1,8 @@
-import { columnOf, unitOf } from "@data/units";
-import {
-  loadedAs,
-  type LoadedQuantity,
-  type Quantity,
-  type SessionData,
-} from "@session/store";
+import { loadedAs, type SessionData } from "@session/store";
+import type { LoadedQuantity, Quantity } from "@shared/api";
 import { STRINGS } from "@strings";
+
+import { columnOf, unitOf } from "./units";
 
 /** The server converts each value to SI; here SI is only scaled for display, as the charts do. */
 

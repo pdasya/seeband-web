@@ -1,8 +1,9 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
-import { guessBadge, guessMessages } from "@model/guess-status";
 import type { GuessOutcome } from "@session/store";
+
+import { guessBadge, guessMessages } from "./guess-status";
 
 const RANGE = { min_temperature_k: 25.5, max_temperature_k: 750 };
 const APPLIED: GuessOutcome = {

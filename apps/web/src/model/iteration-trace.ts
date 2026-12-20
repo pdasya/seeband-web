@@ -1,7 +1,8 @@
-import { formatNumber } from "@lib/numbers";
-import { coreToDisplay, parameterSymbol } from "@model/parameters";
-import type { FitModeDescription } from "@model/selection";
 import type { FitState, IterationPoint } from "@session/store";
+import type { FitModeDescription } from "@shared/api";
+import { formatNumber } from "@shared/lib/numbers";
+
+import { coreToDisplay, parameterSymbol } from "./parameters";
 
 export function traceOf(fit: FitState): readonly IterationPoint[] {
   return fit.status === "running" ||

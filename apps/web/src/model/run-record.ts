@@ -1,17 +1,18 @@
-import type { CalcResponse } from "@api/client";
 import type { Role } from "@data/column-choice";
 import { unitDoubtMessage } from "@data/units";
-import { heldForFit } from "@model/explicit-dpb";
-import { numberText } from "@model/export-files";
+import type { SessionState } from "@session/store";
+import type { CalcResponse, FitModeDescription } from "@shared/api";
+import { STRINGS } from "@strings";
+
+import { heldForFit } from "./explicit-dpb";
+import { numberText } from "./export-files";
 import {
   coreToDisplay,
   parameterSymbol,
   parameterValues,
   visibleParameters,
-} from "@model/parameters";
-import { defaultHeld, type FitModeDescription } from "@model/selection";
-import type { SessionState } from "@session/store";
-import { STRINGS } from "@strings";
+} from "./parameters";
+import { defaultHeld } from "./selection";
 
 const { export: exportText, data: dataText } = STRINGS;
 

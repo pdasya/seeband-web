@@ -1,16 +1,13 @@
 import { flushSync } from "react-dom";
 import { Link } from "react-router";
 
-import { Button } from "@components/ui/button";
-import { useDemoData } from "@data/use-demo-data";
-import { Subscripted } from "@lib/subscripts";
-import {
-  holdsFiles,
-  QUANTITIES,
-  readsFiles,
-  useSessionStore,
-} from "@session/store";
+import { holdsFiles, readsFiles, useSessionStore } from "@session/store";
+import { QUANTITIES } from "@shared/api";
+import { Subscripted } from "@shared/lib/subscripts";
+import { Button } from "@shared/ui/button";
 import { STRINGS } from "@strings";
+
+import { useDemoData } from "./use-demo-data";
 
 const { data: text } = STRINGS;
 

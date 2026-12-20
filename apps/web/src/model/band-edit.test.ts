@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { addBand, type Band, modelOfBands, removeBand } from "@model/band-edit";
+import { addBand, type Band, modelOfBands, removeBand } from "./band-edit";
 
 const band = (
   type: Band["type"],

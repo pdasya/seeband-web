@@ -1,6 +1,7 @@
 import { EraserIcon } from "lucide-react";
 import { useState } from "react";
 
+import { isFitActive, useSessionStore } from "@session/store";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -10,9 +11,8 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@components/ui/alert-dialog";
-import { Button } from "@components/ui/button";
-import { isFitActive, useSessionStore } from "@session/store";
+} from "@shared/ui/alert-dialog";
+import { Button } from "@shared/ui/button";
 import { STRINGS } from "@strings";
 
 const { clearResults: text } = STRINGS;

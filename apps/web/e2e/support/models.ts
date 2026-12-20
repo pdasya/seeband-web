@@ -2,8 +2,9 @@ import { readFileSync } from "node:fs";
 
 import type { Page } from "@playwright/test";
 
-import { packageFile } from "@e2e/support/paths";
-import type { ModelDescription } from "@model/selection";
+import type { ModelDescription } from "@shared/api";
+
+import { packageFile } from "./paths";
 
 const contract = JSON.parse(
   readFileSync(packageFile("@seeband/api-client/openapi.json"), "utf8"),

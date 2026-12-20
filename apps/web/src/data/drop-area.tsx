@@ -7,8 +7,8 @@ import {
   useState,
 } from "react";
 
-import { ACCEPTED_EXTENSIONS } from "@data/read-file";
-import { cn } from "@lib/utils";
+import { ACCEPTED_EXTENSIONS } from "@shared/lib/read-file";
+import { cn } from "@shared/lib/utils";
 import { STRINGS } from "@strings";
 
 export interface FileDropHandlers {

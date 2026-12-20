@@ -1,5 +1,5 @@
-import type { CalcResponse } from "@api/client";
-import { formatNumber } from "@lib/numbers";
+import type { CalcResponse } from "@shared/api";
+import { formatNumber } from "@shared/lib/numbers";
 import { STRINGS } from "@strings";
 
 export function issueReason(code: string): string {

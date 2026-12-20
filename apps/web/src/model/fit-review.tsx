@@ -1,6 +1,10 @@
 import { useState } from "react";
 
-import { Button } from "@components/ui/button";
+import { useSessionStore } from "@session/store";
+import type { FitModeDescription } from "@shared/api";
+import { formatNumber } from "@shared/lib/numbers";
+import { plainSubscripts, Subscripted } from "@shared/lib/subscripts";
+import { Button } from "@shared/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -8,16 +12,13 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@components/ui/dialog";
-import { formatNumber } from "@lib/numbers";
-import { plainSubscripts, Subscripted } from "@lib/subscripts";
-import { BoundsRow } from "@model/bounds-editor";
-import type { FitAssumptions } from "@model/fit-assumptions";
-import { DegeneracyFields } from "@model/model-panel";
-import { coreToDisplay, parameterSymbol, shownValue } from "@model/parameters";
-import type { FitModeDescription } from "@model/selection";
-import { useSessionStore } from "@session/store";
+} from "@shared/ui/dialog";
 import { STRINGS } from "@strings";
+
+import { BoundsRow } from "./bounds-editor";
+import type { FitAssumptions } from "./fit-assumptions";
+import { DegeneracyFields } from "./model-panel";
+import { coreToDisplay, parameterSymbol, shownValue } from "./parameters";
 
 const { fit: fitText, parameters: parameterText } = STRINGS;
 const text = fitText.review;

@@ -1,18 +1,15 @@
 import { AlertCircleIcon } from "lucide-react";
 import { type ReactNode, useId } from "react";
 
-import { Alert, AlertDescription } from "@components/ui/alert";
-import { Switch } from "@components/ui/switch";
-import { useFitRange } from "@data/use-interpolation";
-import { formatNumber } from "@lib/numbers";
-import { Subscripted } from "@lib/subscripts";
-import {
-  type InterpolationState,
-  QUANTITIES,
-  type Quantity,
-  useSessionStore,
-} from "@session/store";
+import { type InterpolationState, useSessionStore } from "@session/store";
+import { QUANTITIES, type Quantity } from "@shared/api";
+import { formatNumber } from "@shared/lib/numbers";
+import { Subscripted } from "@shared/lib/subscripts";
+import { Alert, AlertDescription } from "@shared/ui/alert";
+import { Switch } from "@shared/ui/switch";
 import { STRINGS } from "@strings";
+
+import { useFitRange } from "./use-interpolation";
 
 const { data: text } = STRINGS;
 

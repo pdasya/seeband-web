@@ -1,15 +1,20 @@
-import { apiClient, type FitRequest } from "@api/client";
-import { ApiError, NETWORK_ERROR } from "@api/errors";
-import { fitRequest } from "@model/fit-request";
-import { visibleParameters } from "@model/parameters";
-import type { ModelDescription } from "@model/selection";
 import {
   type GuessOutcome,
   type HallSignConflict,
-  type Measurement,
   type SessionState,
   useSessionStore,
 } from "@session/store";
+import {
+  apiClient,
+  ApiError,
+  type FitRequest,
+  type Measurement,
+  type ModelDescription,
+  NETWORK_ERROR,
+} from "@shared/api";
+
+import { fitRequest } from "./fit-request";
+import { visibleParameters } from "./parameters";
 
 let controller: AbortController | null = null;
 

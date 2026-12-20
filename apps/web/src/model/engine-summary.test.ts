@@ -1,7 +1,11 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
-import { done, ENGINE, mode, RESULT } from "@model/engine-e7.fixture";
+import type { FitRun, FitState } from "@session/store";
+import type { FitResult } from "@shared/api";
+import { STRINGS } from "@strings";
+
+import { done, ENGINE, mode, RESULT } from "./engine-e7.fixture";
 import {
   type EngineReport,
   engineReport,
@@ -14,9 +18,7 @@ import {
   statedErrorChi2,
   twoStepNote,
   uncertainties,
-} from "@model/engine-summary";
-import type { FitResult, FitRun, FitState } from "@session/store";
-import { STRINGS } from "@strings";
+} from "./engine-summary";
 
 describe("engineReport", () => {
   test("is the engine's report of a finished fit, and nothing for any other", () => {

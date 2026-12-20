@@ -1,26 +1,30 @@
-import { formatNumber } from "@lib/numbers";
-import { quantityCurve } from "@model/chart-tabs";
-import { compositionBands, isComposition } from "@model/composition";
+import {
+  type FitState,
+  loadedAs,
+  type Selection,
+  type SessionState,
+} from "@session/store";
+import {
+  type FitBounds,
+  type FitModeDescription,
+  type FitResult,
+  type ModelDescription,
+  QUANTITIES,
+  type Quantity,
+} from "@shared/api";
+import { formatNumber } from "@shared/lib/numbers";
+import { STRINGS } from "@strings";
+
+import { quantityCurve } from "./chart-tabs";
+import { compositionBands, isComposition } from "./composition";
 import {
   coreToDisplay,
-  type FitBounds,
   type ParameterSelection,
   parameterSymbol,
   parameterValues,
   shownValue,
   visibleParameters,
-} from "@model/parameters";
-import type { FitModeDescription, ModelDescription } from "@model/selection";
-import {
-  type FitResult,
-  type FitState,
-  loadedAs,
-  QUANTITIES,
-  type Quantity,
-  type Selection,
-  type SessionState,
-} from "@session/store";
-import { STRINGS } from "@strings";
+} from "./parameters";
 
 const { fit: text, parameters: parameterText } = STRINGS;
 

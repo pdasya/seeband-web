@@ -1,11 +1,10 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
-import type { DemoResponse } from "@api/client";
-import { demoEntries, demoText } from "@data/use-demo-data";
 import { DEMO as EXAMPLE } from "@e2e/support/models";
-import type { ModelDescription } from "@model/selection";
-import type { Measurement } from "@session/store";
+import type { DemoResponse, Measurement, ModelDescription } from "@shared/api";
+
+import { demoEntries, demoText } from "./use-demo-data";
 
 const DEMO = EXAMPLE as unknown as DemoResponse;
 
@@ -58,7 +57,7 @@ describe("demoEntries", () => {
 describe("explicit synthetic demo initialization", () => {
   test("opens a Fermi-energy session with the synthetic reference filling and mass", async () => {
     const { applyDemo } = await import("./use-demo-data");
-    const { apiClient } = await import("@api/client");
+    const { apiClient } = await import("@shared/api");
     const { useSessionStore } = await import("@session/store");
     const { MODELS } = await import("@e2e/support/models");
     const { vi } = await import("vitest");

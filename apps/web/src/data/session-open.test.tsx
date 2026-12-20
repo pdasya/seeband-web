@@ -3,14 +3,15 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import {
-  apiClient,
-  type HealthResponse,
-  type ModelsResponse,
-} from "@api/client";
-import { createQueryClient, modelsQuery } from "@api/queries";
 import { sessionFile } from "@session/session-file";
 import { createSessionStore, useSessionStore } from "@session/store";
+import {
+  apiClient,
+  createQueryClient,
+  type HealthResponse,
+  modelsQuery,
+  type ModelsResponse,
+} from "@shared/api";
 
 import { SessionOpen } from "./session-open";
 

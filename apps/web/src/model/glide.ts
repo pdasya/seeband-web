@@ -1,4 +1,4 @@
-import type { CalcResponse } from "@api/client";
+import type { CalcResponse } from "@shared/api";
 
 /**
  * What is drawn between two answers blends two computed states: not a model result, and every glide

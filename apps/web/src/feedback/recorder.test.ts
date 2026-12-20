@@ -6,7 +6,7 @@ import {
   MAX_BODY_CHARACTERS,
   MAX_NETWORK_ENTRIES,
   toHar,
-} from "@feedback/recorder";
+} from "./recorder";
 
 const ORIGIN = "https://seeband.test";
 

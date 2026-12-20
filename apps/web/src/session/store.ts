@@ -1,33 +1,25 @@
 import type { components } from "@seeband/api-client";
 import { create } from "zustand";
 
-import type { FitEvent } from "@api/fit-stream";
 import type { UnitDoubtIssue } from "@data/units";
 import { type CompositionBand } from "@model/composition";
-import type { FitModeDescription } from "@model/selection";
-import { bestSoFar } from "@session/best-so-far";
-import { carriedNames, carryParameters } from "@session/carry";
+import type {
+  ColumnRead,
+  ColumnRole,
+  FitEvent,
+  FitModeDescription,
+  FitResult,
+  LoadedQuantity,
+  Measurement,
+  NetRange,
+  ParsedTable,
+  Quantity,
+} from "@shared/api";
+
+import { bestSoFar } from "./best-so-far";
+import { carriedNames, carryParameters } from "./carry";
 
 type Schemas = components["schemas"];
-
-/** A conductivity loads as the resistivity ρ = 1/σ, so it is not a fit quantity. */
-export type Quantity = Schemas["FitStageResponse"]["quantity"];
-export type LoadedQuantity = NonNullable<Schemas["ParseRequest"]["expected"]>;
-export const QUANTITIES: readonly Quantity[] = [
-  "seebeck",
-  "resistivity",
-  "hall",
-];
-export const LOADED_QUANTITIES: readonly LoadedQuantity[] = [
-  "seebeck",
-  "resistivity",
-  "conductivity",
-  "hall",
-];
-
-export function quantityOf(loaded: LoadedQuantity): Quantity {
-  return loaded === "conductivity" ? "resistivity" : loaded;
-}
 
 export function loadedAs(
   quantity: Quantity,
@@ -35,16 +27,11 @@ export function loadedAs(
 ): LoadedQuantity {
   return data?.measurement.loaded_as ?? quantity;
 }
-export type ParsedTable = Schemas["ParseResponse"];
-export type ColumnRole = Schemas["ColumnRole"];
-export type ColumnRead = Schemas["ColumnRead"];
 export type ModelSettings = Pick<
   Selection,
   "fitMode" | "scattering" | "band1Degeneracy" | "band2Degeneracy"
 >;
-export type Measurement = Schemas["MeasurementResponse"];
 type FitBounds = Schemas["BoundsInput"];
-export type FitResult = Schemas["FitResponse"];
 type FitFailure = Schemas["ErrorResponse"];
 
 /** Demo data keep their label, as it must show wherever they appear. */
@@ -281,7 +268,6 @@ function conflictSeen(
 type GuessWarnings = (
   Schemas["GuessFound"]["warnings"][number] | HallSignConflict
 )[];
-export type NetRange = Schemas["NetRange"];
 
 export type GuessOutcome =
   | {

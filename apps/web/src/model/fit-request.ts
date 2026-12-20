@@ -1,36 +1,33 @@
-import type { FitRequest } from "@api/client";
+import {
+  fitData,
+  type FitState,
+  hasOpenUnitDoubt,
+  type Selection,
+  type SessionState,
+} from "@session/store";
+import type {
+  FitBounds,
+  FitModeDescription,
+  FitRequest,
+  ModelDescription,
+  Quantity,
+} from "@shared/api";
+
 import {
   bandInputs,
   hasValidValleys,
   isComposition,
   KANE_PARABOLIC_MODEL,
   THREE_BAND_MODEL,
-} from "@model/composition";
+} from "./composition";
 import {
   heldForFit,
   isExplicitDpb,
   isValidCarrierDensity,
-} from "@model/explicit-dpb";
-import { fitAssumptions } from "@model/fit-assumptions";
-import {
-  type FitBounds,
-  parameterValues,
-  visibleParameters,
-} from "@model/parameters";
-import {
-  type FitModeDescription,
-  fitModeOf,
-  heldOf,
-  type ModelDescription,
-} from "@model/selection";
-import {
-  fitData,
-  type FitState,
-  hasOpenUnitDoubt,
-  type Quantity,
-  type Selection,
-  type SessionState,
-} from "@session/store";
+} from "./explicit-dpb";
+import { fitAssumptions } from "./fit-assumptions";
+import { parameterValues, visibleParameters } from "./parameters";
+import { fitModeOf, heldOf } from "./selection";
 
 type FitInputs = Pick<
   SessionState,

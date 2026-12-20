@@ -1,7 +1,15 @@
 import { SettingsIcon } from "lucide-react";
 import { useId, useRef, useState } from "react";
 
-import { Button } from "@components/ui/button";
+import { isFitActive, useSessionStore } from "@session/store";
+import type {
+  FitBounds,
+  FitModeDescription,
+  ParameterDescription,
+} from "@shared/api";
+import { formatNumber, parseNumber } from "@shared/lib/numbers";
+import { plainSubscripts, Subscripted } from "@shared/lib/subscripts";
+import { Button } from "@shared/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -10,29 +18,20 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@components/ui/dialog";
-import { Input } from "@components/ui/input";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@components/ui/tooltip";
-import { formatNumber, parseNumber } from "@lib/numbers";
-import { plainSubscripts, Subscripted } from "@lib/subscripts";
+} from "@shared/ui/dialog";
+import { Input } from "@shared/ui/input";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@shared/ui/tooltip";
+import { STRINGS } from "@strings";
+
 import {
   coreToDisplay,
   displayToCore,
   editableParameters,
   explorationBounds,
-  type FitBounds,
-  type ParameterDescription,
   parameterSymbol,
   parameterValues,
   shownValue,
-} from "@model/parameters";
-import type { FitModeDescription } from "@model/selection";
-import { isFitActive, useSessionStore } from "@session/store";
-import { STRINGS } from "@strings";
+} from "./parameters";
 
 const { parameters: text } = STRINGS;
 

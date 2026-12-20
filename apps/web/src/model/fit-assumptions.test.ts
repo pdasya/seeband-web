@@ -2,9 +2,11 @@
 import { describe, expect, test } from "vitest";
 
 import { MODELS } from "@e2e/support/models";
-import { assumptionsKey, fitAssumptions } from "@model/fit-assumptions";
-import { fitModeOf, type ModelDescription } from "@model/selection";
 import type { Selection } from "@session/store";
+import type { ModelDescription } from "@shared/api";
+
+import { assumptionsKey, fitAssumptions } from "./fit-assumptions";
+import { fitModeOf } from "./selection";
 
 const models = MODELS.models as ModelDescription[];
 

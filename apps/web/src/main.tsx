@@ -3,9 +3,9 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, RouterProvider } from "react-router";
 
-import { createQueryClient } from "@api/queries";
 import { feedbackRecorder } from "@feedback/recorder";
 import { ROUTES } from "@routes";
+import { createQueryClient } from "@shared/api";
 
 import "@index.css";
 

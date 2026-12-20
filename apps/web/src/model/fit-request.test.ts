@@ -4,6 +4,9 @@ import assert from "node:assert/strict";
 import { describe, expect, test } from "vitest";
 
 import { MODELS } from "@e2e/support/models";
+import type { SessionData } from "@session/store";
+import type { ModelDescription } from "@shared/api";
+
 import {
   bandParametersFrom,
   bandsFromSeebeck,
@@ -12,15 +15,9 @@ import {
   fitInputsKey,
   fitRequest,
   startsOutsideBounds,
-} from "@model/fit-request";
-import {
-  bandDiagramRequest,
-  calcRequest,
-  requestScope,
-} from "@model/live-curves";
-import { visibleParameters } from "@model/parameters";
-import type { ModelDescription } from "@model/selection";
-import type { SessionData } from "@session/store";
+} from "./fit-request";
+import { bandDiagramRequest, calcRequest, requestScope } from "./live-curves";
+import { visibleParameters } from "./parameters";
 
 const models = MODELS.models as ModelDescription[];
 

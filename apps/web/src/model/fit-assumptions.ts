@@ -1,10 +1,11 @@
-import {
-  type FitBounds,
-  type ParameterDescription,
-  visibleParameters,
-} from "@model/parameters";
-import type { FitModeDescription } from "@model/selection";
 import type { SessionState } from "@session/store";
+import type {
+  FitBounds,
+  FitModeDescription,
+  ParameterDescription,
+} from "@shared/api";
+
+import { visibleParameters } from "./parameters";
 
 interface AssumedBound {
   parameter: ParameterDescription;

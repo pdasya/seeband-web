@@ -1,8 +1,16 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
-import type { BandDiagramResponse, CalcResponse } from "@api/client";
 import { MODELS, THREE_BAND_MODELS } from "@e2e/support/models";
+import type { SessionData } from "@session/store";
+import type {
+  BandDiagramResponse,
+  CalcResponse,
+  FitModeDescription,
+  ModelDescription,
+  Quantity,
+} from "@shared/api";
+
 import {
   band2EdgeShown,
   bandGapForTab,
@@ -11,9 +19,7 @@ import {
   compositionEdgesForTab,
   derivedKind,
   drawsMeasuredCurves,
-} from "@model/chart-tabs";
-import type { FitModeDescription, ModelDescription } from "@model/selection";
-import type { Quantity, SessionData } from "@session/store";
+} from "./chart-tabs";
 
 const modes = [
   ...(MODELS.models as ModelDescription[]),

@@ -1,16 +1,27 @@
 import { strToU8, zipSync } from "fflate";
 import { useState } from "react";
 
+import { useModels } from "@api/use-models";
+import { sessionFile } from "@session/session-file";
+import {
+  type ChartTab,
+  loadedAs,
+  type SessionState,
+  useSessionStore,
+} from "@session/store";
 import {
   apiClient,
+  ApiError,
   type CalcRequest,
   type CalcResponse,
   type DopingSweepResponse,
-} from "@api/client";
-import { ApiError } from "@api/errors";
-import { useModels } from "@api/queries";
-import { APP_VERSION, withCommit } from "@lib/version";
-import { chartCsv, hasNumbers } from "@model/chart-data";
+  QUANTITIES,
+} from "@shared/api";
+import { retriesByItself } from "@shared/lib/latest-only";
+import { APP_VERSION, withCommit } from "@shared/lib/version";
+import { STRINGS } from "@strings";
+
+import { chartCsv, hasNumbers } from "./chart-data";
 import {
   CHART_ONLY_KINDS,
   chartTabView,
@@ -19,7 +30,7 @@ import {
   ENERGY_IN_K,
   kindTakesScattering,
   SWEEP_TABS,
-} from "@model/chart-tabs";
+} from "./chart-tabs";
 import {
   csvFile,
   dataFile,
@@ -35,32 +46,18 @@ import {
   shortCsvFile,
   shortDataFile,
   zipEntries,
-} from "@model/export-files";
-import { fitRequest } from "@model/fit-request";
-import { limitedRanges } from "@model/interpolated-ranges";
-import { retriesByItself } from "@model/latest-only";
-import {
-  calcRequest,
-  derivedRequest,
-  dopingSweepRequest,
-} from "@model/live-curves";
-import { hasFittedValues, resultIssues } from "@model/result-summary";
+} from "./export-files";
+import { fitRequest } from "./fit-request";
+import { limitedRanges } from "./interpolated-ranges";
+import { calcRequest, derivedRequest, dopingSweepRequest } from "./live-curves";
+import { hasFittedValues, resultIssues } from "./result-summary";
 import {
   interpolationLines,
   recordedHolds,
   rmseLines,
   runLines,
-} from "@model/run-record";
-import { defaultHeld, fitModeOf } from "@model/selection";
-import { sessionFile } from "@session/session-file";
-import {
-  type ChartTab,
-  loadedAs,
-  QUANTITIES,
-  type SessionState,
-  useSessionStore,
-} from "@session/store";
-import { STRINGS } from "@strings";
+} from "./run-record";
+import { defaultHeld, fitModeOf } from "./selection";
 
 const { export: text, chart: chartText } = STRINGS;
 

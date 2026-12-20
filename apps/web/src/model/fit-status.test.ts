@@ -1,14 +1,16 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
+import type { FitState } from "@session/store";
+import type { FitResult } from "@shared/api";
+
 import {
   boundLimitedText,
   fitBadge,
   fitBlockerText,
   fitFailureText,
   missingDataText,
-} from "@model/fit-status";
-import type { FitResult, FitState } from "@session/store";
+} from "./fit-status";
 
 const done = (result: Partial<FitResult>): FitState => ({
   status: "done",

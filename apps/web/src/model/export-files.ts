@@ -1,26 +1,21 @@
-import type { CalcResponse } from "@api/client";
-import { type EnergyDisplay, quantityCurve } from "@model/chart-tabs";
-import { heldForFit } from "@model/explicit-dpb";
-import { fitAlgorithm } from "@model/fit-request";
-import { searchedBand, searchedBands } from "@model/nested-bands";
+import type { FitState, Selection, SessionState } from "@session/store";
+import type { CalcResponse, FitModeDescription, Quantity } from "@shared/api";
+
+import { type EnergyDisplay, quantityCurve } from "./chart-tabs";
+import { heldForFit } from "./explicit-dpb";
+import { fitAlgorithm } from "./fit-request";
+import { searchedBand, searchedBands } from "./nested-bands";
 import {
   coreToDisplay,
   parameterSymbol,
   parameterValues,
   visibleParameters,
-} from "@model/parameters";
+} from "./parameters";
 import {
   foundStatus,
   hasFittedValues,
   type ResultIssue,
-} from "@model/result-summary";
-import type { FitModeDescription } from "@model/selection";
-import {
-  type FitState,
-  type Quantity,
-  type Selection,
-  type SessionState,
-} from "@session/store";
+} from "./result-summary";
 
 // The parameters a nested fit places on its grids (DPB, TPB, KPB).
 const GRID_CHOSEN = new Set([
@@ -31,8 +26,9 @@ const GRID_CHOSEN = new Set([
   "b3.edge_offset_k",
   "b3.mass_ratio",
 ]);
-import type { LimitedRange } from "@model/interpolated-ranges";
 import { STRINGS } from "@strings";
+
+import type { LimitedRange } from "./interpolated-ranges";
 
 const { export: text, fit: fitText } = STRINGS;
 

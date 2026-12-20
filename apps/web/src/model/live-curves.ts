@@ -1,22 +1,16 @@
+import { type FitData, fitData, type SessionState } from "@session/store";
 import type {
   BandDiagramRequest,
   CalcRequest,
   DopingSweepRequest,
-} from "@api/client";
-import {
-  bandInputs,
-  hasValidValleys,
-  twoBandDegeneracy,
-} from "@model/composition";
-import { isValidCarrierDensity } from "@model/explicit-dpb";
-import { parameterValues } from "@model/parameters";
-import { fitModeOf, type ModelDescription } from "@model/selection";
-import {
-  type FitData,
-  fitData,
-  type Quantity,
-  type SessionState,
-} from "@session/store";
+  ModelDescription,
+  Quantity,
+} from "@shared/api";
+
+import { bandInputs, hasValidValleys, twoBandDegeneracy } from "./composition";
+import { isValidCarrierDensity } from "./explicit-dpb";
+import { parameterValues } from "./parameters";
+import { fitModeOf } from "./selection";
 
 function pointsInRange(
   data: FitData,

@@ -6,16 +6,31 @@ import {
   XIcon,
 } from "lucide-react";
 
-import { Alert, AlertDescription, AlertTitle } from "@components/ui/alert";
-import { Badge } from "@components/ui/badge";
-import { Button } from "@components/ui/button";
+import {
+  hasOpenUnitDoubt,
+  loadedAs,
+  useSessionStore,
+  writtenRow,
+} from "@session/store";
+import {
+  type ColumnRead,
+  type ColumnRole,
+  LOADED_QUANTITIES,
+  type ParsedTable,
+  QUANTITIES,
+} from "@shared/api";
+import { plainSubscripts, Subscripted } from "@shared/lib/subscripts";
+import { cn } from "@shared/lib/utils";
+import { Alert, AlertDescription, AlertTitle } from "@shared/ui/alert";
+import { Badge } from "@shared/ui/badge";
+import { Button } from "@shared/ui/button";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@components/ui/select";
+} from "@shared/ui/select";
 import {
   Table,
   TableBody,
@@ -24,43 +39,31 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@components/ui/table";
-import { DropArea, useFileDrop } from "@data/drop-area";
-import { valueInUnit } from "@data/first-value";
+} from "@shared/ui/table";
+import { STRINGS } from "@strings";
+
+import { DropArea, useFileDrop } from "./drop-area";
+import { valueInUnit } from "./first-value";
 import {
   errorsAreAboutTheMapping,
   explainingWarnings,
   issueMessage,
   noDataMessages,
-} from "@data/messages";
+} from "./messages";
 import {
   assignColumn,
   chooseUnit,
   failSingleFile,
   loadSingleFile,
   removeSingleFile,
-} from "@data/single-file";
-import { UnitSelect } from "@data/unit-select";
+} from "./single-file";
+import { UnitSelect } from "./unit-select";
 import {
   isUnitDoubt,
   unitDoubtMessage,
   unitIsDefault,
   UNITS_OF,
-} from "@data/units";
-import { plainSubscripts, Subscripted } from "@lib/subscripts";
-import { cn } from "@lib/utils";
-import {
-  type ColumnRead,
-  type ColumnRole,
-  hasOpenUnitDoubt,
-  LOADED_QUANTITIES,
-  loadedAs,
-  type ParsedTable,
-  QUANTITIES,
-  useSessionStore,
-  writtenRow,
-} from "@session/store";
-import { STRINGS } from "@strings";
+} from "./units";
 
 const IGNORE = "ignore";
 const PREVIEW_ROWS = 3;

@@ -6,30 +6,27 @@ import {
 } from "lucide-react";
 import { type RefObject, useEffect, useRef, useState } from "react";
 
-import { useModels } from "@api/queries";
-import { Button } from "@components/ui/button";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@components/ui/tooltip";
-import { DataPanel } from "@data/data-panel";
-import { DemoTry } from "@data/demo-notice";
-import { slotCheck } from "@data/first-row-check";
-import { sampleName } from "@data/sample-name";
-import { SessionOpen } from "@data/session-open";
-import { sessionMismatches } from "@data/temperature-ranges";
-import { Subscripted } from "@lib/subscripts";
-import { cn } from "@lib/utils";
+import { useModels } from "@api/use-models";
 import { fitModeOf } from "@model/selection";
 import {
   hasOpenUnitDoubt,
   loadedAs,
-  QUANTITIES,
   readsFiles,
   useSessionStore,
 } from "@session/store";
+import { QUANTITIES } from "@shared/api";
+import { Subscripted } from "@shared/lib/subscripts";
+import { cn } from "@shared/lib/utils";
+import { Button } from "@shared/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@shared/ui/tooltip";
 import { STRINGS } from "@strings";
+
+import { DataPanel } from "./data-panel";
+import { DemoTry } from "./demo-notice";
+import { slotCheck } from "./first-row-check";
+import { sampleName } from "./sample-name";
+import { SessionOpen } from "./session-open";
+import { sessionMismatches } from "./temperature-ranges";
 
 const { data: text } = STRINGS;
 

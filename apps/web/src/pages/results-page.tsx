@@ -7,32 +7,9 @@ import {
 import { type ReactNode, useId, useMemo, useRef } from "react";
 import { Link } from "react-router";
 
-import type { DopingSweepResponse } from "@api/client";
-import { useModels } from "@api/queries";
-import {
-  chartFileName,
-  SaveImageButton,
-  TransportChart,
-} from "@charts/transport-chart";
-import { Badge } from "@components/ui/badge";
-import { Button } from "@components/ui/button";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@components/ui/table";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@components/ui/tooltip";
+import { useModels } from "@api/use-models";
 import { noticeText } from "@data/demo-notice";
 import { sampleName } from "@data/sample-name";
-import { formatNumber } from "@lib/numbers";
-import { plainSubscripts, Subscripted } from "@lib/subscripts";
 import { rmseIssueText } from "@model/calc-issues";
 import { chartCsv, hasNumbers } from "@model/chart-data";
 import {
@@ -76,21 +53,40 @@ import {
   rmseText,
 } from "@model/result-summary";
 import { unitSummary } from "@model/run-record";
-import {
-  type FitModeDescription,
-  fitModeOf,
-  modelLabel,
-} from "@model/selection";
+import { fitModeOf, modelLabel } from "@model/selection";
 import { TemperatureInformation } from "@model/temperature-information";
 import { useExport } from "@model/use-export";
 import { type LiveCalc, useResultCurves } from "@model/use-live-curves";
-import { ReportCharts, ReportHeader, useReport } from "@pages/report";
-import { RunComparison } from "@pages/run-comparison";
-import type { Selection } from "@session/store";
-import { type ChartTab, QUANTITIES, useSessionStore } from "@session/store";
-import { PageHeading, Panel } from "@shell/layout";
-import { StatusBadge } from "@shell/status-badge";
+import { type ChartTab, type Selection, useSessionStore } from "@session/store";
+import {
+  type DopingSweepResponse,
+  type FitModeDescription,
+  QUANTITIES,
+} from "@shared/api";
+import { formatNumber } from "@shared/lib/numbers";
+import { plainSubscripts, Subscripted } from "@shared/lib/subscripts";
+import { Badge } from "@shared/ui/badge";
+import { Button } from "@shared/ui/button";
+import { PageHeading, Panel } from "@shared/ui/layout";
+import { StatusBadge } from "@shared/ui/status-badge";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@shared/ui/table";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@shared/ui/tooltip";
+import {
+  chartFileName,
+  SaveImageButton,
+  TransportChart,
+} from "@shared/ui/transport-chart";
 import { STRINGS } from "@strings";
+
+import { ReportCharts, ReportHeader, useReport } from "./report";
+import { RunComparison } from "./run-comparison";
 
 const {
   results: text,

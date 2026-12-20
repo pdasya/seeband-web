@@ -1,21 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { apiClient } from "@api/client";
+import {
+  firstRowOf,
+  loadedAs,
+  useSessionStore,
+  writtenRow,
+} from "@session/store";
+import { apiClient, type LoadedQuantity, type Quantity } from "@shared/api";
+import { readFileText } from "@shared/lib/read-file";
+import { STRINGS } from "@strings";
+
 import {
   chosenQuantity,
   initialRoles,
   mappingOf,
   type Role,
-} from "@data/column-choice";
+} from "./column-choice";
 import {
   errorsAChoiceCanMend,
   failureMessage,
   fileWarnings,
   issueMessage,
   noDataMessages,
-} from "@data/messages";
-import { quantityFromName } from "@data/quantity-from-name";
-import { readFileText } from "@data/read-file";
+} from "./messages";
+import { quantityFromName } from "./quantity-from-name";
 import {
   columnOf,
   isUnitDoubt,
@@ -23,16 +31,7 @@ import {
   type Unit,
   unitDoubts,
   withUnit,
-} from "@data/units";
-import {
-  firstRowOf,
-  loadedAs,
-  type LoadedQuantity,
-  type Quantity,
-  useSessionStore,
-  writtenRow,
-} from "@session/store";
-import { STRINGS } from "@strings";
+} from "./units";
 
 export interface ColumnChoice {
   name: string;

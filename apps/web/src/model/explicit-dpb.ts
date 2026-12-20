@@ -1,5 +1,5 @@
-import type { ApiErrorDetail } from "@api/errors";
 import type { Selection } from "@session/store";
+import type { ApiErrorDetail } from "@shared/api";
 import { STRINGS } from "@strings";
 
 export function isExplicitDpb(

@@ -1,17 +1,16 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, test } from "vitest";
 
-import type { ModelDescription } from "@model/selection";
+import type { FitResult, ModelDescription, ParsedTable } from "@shared/api";
+
 import {
   createSessionStore,
   currentGuess,
   fitData,
-  type FitResult,
   hasOpenUnitDoubt,
   holdsFiles,
-  type ParsedTable,
   type SessionData,
-} from "@session/store";
+} from "./store";
 
 const RESULT: FitResult = {
   parameters: { m_eff: 1 },

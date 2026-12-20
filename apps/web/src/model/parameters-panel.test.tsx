@@ -6,9 +6,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { ParametersPanel } from "@model/parameters-panel";
-import type { ModelDescription } from "@model/selection";
 import { useSessionStore } from "@session/store";
+import type { ModelDescription } from "@shared/api";
+
+import { ParametersPanel } from "./parameters-panel";
 
 vi.stubGlobal(
   "ResizeObserver",

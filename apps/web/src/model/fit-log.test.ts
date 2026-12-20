@@ -2,10 +2,15 @@
 import { describe, expect, test } from "vitest";
 
 import { MODELS } from "@e2e/support/models";
-import { ENGINE } from "@model/engine-e7.fixture";
-import { fitLog } from "@model/fit-log";
-import type { FitModeDescription, ModelDescription } from "@model/selection";
-import type { FitResult, FitState } from "@session/store";
+import type { FitState } from "@session/store";
+import type {
+  FitModeDescription,
+  FitResult,
+  ModelDescription,
+} from "@shared/api";
+
+import { ENGINE } from "./engine-e7.fixture";
+import { fitLog } from "./fit-log";
 
 const modes = (MODELS.models as ModelDescription[]).flatMap(
   ({ fit_modes: fitModes }) => fitModes,

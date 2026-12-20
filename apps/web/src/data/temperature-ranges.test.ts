@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
-import { temperatureMismatches } from "@data/temperature-ranges";
+import { temperatureMismatches } from "./temperature-ranges";
 
 function range(min: number, max: number) {
   return { min_temperature_k: min, max_temperature_k: max };

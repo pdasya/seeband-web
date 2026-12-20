@@ -1,9 +1,14 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
-import type { ModelsResponse } from "@api/client";
-import { joinModels } from "@api/queries";
 import { MODELS, THREE_BAND_MODELS } from "@e2e/support/models";
+import type { Selection, SessionData } from "@session/store";
+import {
+  joinModels,
+  type ModelDescription,
+  type ModelsResponse,
+} from "@shared/api";
+
 import {
   bandInputs,
   compositionBands,
@@ -11,16 +16,14 @@ import {
   DEFAULT_BANDS,
   DEFAULT_KANE_BANDS,
   hasValidValleys,
-} from "@model/composition";
-import { fitRequest } from "@model/fit-request";
+} from "./composition";
+import { fitRequest } from "./fit-request";
 import {
   bandDiagramRequest,
   bandDiagramScope,
   calcRequest,
   requestScope,
-} from "@model/live-curves";
-import type { ModelDescription } from "@model/selection";
-import type { Selection, SessionData } from "@session/store";
+} from "./live-curves";
 
 const models = joinModels(
   MODELS as ModelsResponse,

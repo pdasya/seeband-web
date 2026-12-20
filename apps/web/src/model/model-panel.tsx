@@ -1,8 +1,16 @@
 import { AlertCircleIcon, MinusIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 
-import { useModels } from "@api/queries";
-import { Alert, AlertDescription } from "@components/ui/alert";
+import { useModels } from "@api/use-models";
+import { type Selection, useSessionStore } from "@session/store";
+import type {
+  FitModeDescription,
+  ModelDescription,
+  Quantity,
+} from "@shared/api";
+import { formatNumber, parseNumber } from "@shared/lib/numbers";
+import { plainSubscripts, Subscripted } from "@shared/lib/subscripts";
+import { Alert, AlertDescription } from "@shared/ui/alert";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -12,34 +20,31 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@components/ui/alert-dialog";
-import { Badge } from "@components/ui/badge";
-import { Button } from "@components/ui/button";
-import { Input } from "@components/ui/input";
+} from "@shared/ui/alert-dialog";
+import { Badge } from "@shared/ui/badge";
+import { Button } from "@shared/ui/button";
+import { Input } from "@shared/ui/input";
+import { Panel } from "@shared/ui/layout";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@components/ui/select";
-import { Switch } from "@components/ui/switch";
-import { ToggleGroup, ToggleGroupItem } from "@components/ui/toggle-group";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@components/ui/tooltip";
-import { formatNumber, parseNumber } from "@lib/numbers";
-import { plainSubscripts, Subscripted } from "@lib/subscripts";
-import { bandColor, colorVar } from "@model/band-colors";
+} from "@shared/ui/select";
+import { Switch } from "@shared/ui/switch";
+import { ToggleGroup, ToggleGroupItem } from "@shared/ui/toggle-group";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@shared/ui/tooltip";
+import { STRINGS } from "@strings";
+
+import { bandColor, colorVar } from "./band-colors";
 import {
   addBand,
   type Band,
   type BandEdit,
   MAX_BANDS,
   removeBand,
-} from "@model/band-edit";
+} from "./band-edit";
 import {
   bandCount,
   type BandShape,
@@ -50,7 +55,7 @@ import {
   modelForBands,
   shapeOf,
   singleBandType,
-} from "@model/band-rows";
+} from "./band-rows";
 import {
   type BandType,
   type CompositionBand,
@@ -58,30 +63,25 @@ import {
   KANE_PARABOLIC_MODEL,
   MAX_VALLEYS,
   THREE_BAND_MODEL,
-} from "@model/composition";
-import { ExplicitDpbControls } from "@model/explicit-dpb-controls";
+} from "./composition";
+import { ExplicitDpbControls } from "./explicit-dpb-controls";
 import {
   bulkLaw,
   bulkLaws,
   grainBoundariesOffered,
   hasGrainBoundaries,
   withGrainBoundaries,
-} from "@model/grain-boundary";
-import { typedIn } from "@model/guess-run";
-import { parameterValues } from "@model/parameters";
+} from "./grain-boundary";
+import { typedIn } from "./guess-run";
+import { parameterValues } from "./parameters";
 import {
   firstModel,
-  type FitModeDescription,
   fitModeOf,
-  type ModelDescription,
   modelLabel,
   modelName,
   offersExplicitDpb,
   settingsFor,
-} from "@model/selection";
-import { type Quantity, type Selection, useSessionStore } from "@session/store";
-import { Panel } from "@shell/layout";
-import { STRINGS } from "@strings";
+} from "./selection";
 
 const { model: text, data: dataText, composition: compositionText } = STRINGS;
 

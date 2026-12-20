@@ -1,5 +1,7 @@
 import type { Ref } from "react";
 
+import { plainSubscripts } from "@shared/lib/subscripts";
+import { cn } from "@shared/lib/utils";
 import {
   Select,
   SelectContent,
@@ -8,12 +10,11 @@ import {
   SelectLabel,
   SelectTrigger,
   SelectValue,
-} from "@components/ui/select";
-import type { Role } from "@data/column-choice";
-import { type Unit, UNITS_OF } from "@data/units";
-import { plainSubscripts } from "@lib/subscripts";
-import { cn } from "@lib/utils";
+} from "@shared/ui/select";
 import { STRINGS } from "@strings";
+
+import type { Role } from "./column-choice";
+import { type Unit, UNITS_OF } from "./units";
 
 const { data: text } = STRINGS;
 

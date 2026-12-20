@@ -2,6 +2,12 @@
 import { describe, expect, test } from "vitest";
 
 import { MODELS, THREE_BAND_MODELS } from "@e2e/support/models";
+import type {
+  FitModeDescription,
+  ModelDescription,
+  ParameterDescription,
+} from "@shared/api";
+
 import {
   bandType,
   coreToDisplay,
@@ -10,7 +16,6 @@ import {
   entryRange,
   explorationBounds,
   isShownValue,
-  type ParameterDescription,
   parameterValues,
   shortened,
   sliderStep,
@@ -19,8 +24,7 @@ import {
   typedDisplayValue,
   visibleParameters,
   withCustomRange,
-} from "@model/parameters";
-import type { FitModeDescription, ModelDescription } from "@model/selection";
+} from "./parameters";
 
 const models = MODELS.models as ModelDescription[];
 

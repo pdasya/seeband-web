@@ -1,7 +1,11 @@
-import { apiClient, type FitRequest } from "@api/client";
-import { ApiError, NETWORK_ERROR } from "@api/errors";
-import { streamFit } from "@api/fit-stream";
 import { useSessionStore } from "@session/store";
+import {
+  apiClient,
+  ApiError,
+  type FitRequest,
+  NETWORK_ERROR,
+  streamFit,
+} from "@shared/api";
 
 // Here rather than in a component, so that a fit goes on while another screen is open.
 let controller: AbortController | null = null;

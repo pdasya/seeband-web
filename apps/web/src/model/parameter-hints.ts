@@ -1,6 +1,7 @@
-import { bulkLaw, hasGrainBoundaries } from "@model/grain-boundary";
-import type { ParameterDescription } from "@model/parameters";
+import type { ParameterDescription } from "@shared/api";
 import { STRINGS } from "@strings";
+
+import { bulkLaw, hasGrainBoundaries } from "./grain-boundary";
 
 const { parameters: text } = STRINGS;
 

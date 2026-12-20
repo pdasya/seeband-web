@@ -1,14 +1,13 @@
 import { TriangleAlertIcon } from "lucide-react";
 
-import { Alert, AlertDescription, AlertTitle } from "@components/ui/alert";
-import {
-  sessionMismatches,
-  type TemperatureRange,
-} from "@data/temperature-ranges";
-import { formatNumber } from "@lib/numbers";
-import { Subscripted } from "@lib/subscripts";
-import { loadedAs, type QUANTITIES, useSessionStore } from "@session/store";
+import { loadedAs, useSessionStore } from "@session/store";
+import type { QUANTITIES } from "@shared/api";
+import { formatNumber } from "@shared/lib/numbers";
+import { Subscripted } from "@shared/lib/subscripts";
+import { Alert, AlertDescription, AlertTitle } from "@shared/ui/alert";
 import { STRINGS } from "@strings";
+
+import { sessionMismatches, type TemperatureRange } from "./temperature-ranges";
 
 const { data: text } = STRINGS;
 

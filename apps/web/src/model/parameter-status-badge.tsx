@@ -1,7 +1,8 @@
-import { Badge } from "@components/ui/badge";
-import { Subscripted } from "@lib/subscripts";
-import type { FoundStatus, ParameterStatus } from "@model/result-summary";
+import { Subscripted } from "@shared/lib/subscripts";
+import { Badge } from "@shared/ui/badge";
 import { STRINGS } from "@strings";
+
+import type { FoundStatus, ParameterStatus } from "./result-summary";
 
 const text = STRINGS.results.status;
 

@@ -2,10 +2,9 @@ import { useMutation } from "@tanstack/react-query";
 import { MessageSquareIcon, XIcon } from "lucide-react";
 import { useId, useRef, useState } from "react";
 
-import { apiClient } from "@api/client";
-import { ApiError } from "@api/errors";
-import { Button } from "@components/ui/button";
-import { Input } from "@components/ui/input";
+import { apiClient, ApiError } from "@shared/api";
+import { Button } from "@shared/ui/button";
+import { Input } from "@shared/ui/input";
 import {
   Sheet,
   SheetContent,
@@ -14,10 +13,12 @@ import {
   SheetHeader,
   SheetTitle,
   SheetTrigger,
-} from "@components/ui/sheet";
-import { Textarea } from "@components/ui/textarea";
-import { ToggleGroup, ToggleGroupItem } from "@components/ui/toggle-group";
-import { feedbackRecorder } from "@feedback/recorder";
+} from "@shared/ui/sheet";
+import { Textarea } from "@shared/ui/textarea";
+import { ToggleGroup, ToggleGroupItem } from "@shared/ui/toggle-group";
+import { STRINGS } from "@strings";
+
+import { feedbackRecorder } from "./recorder";
 import {
   allowedName,
   feedbackRequest,
@@ -28,8 +29,7 @@ import {
   MAX_USER_FILES,
   type ReportFile,
   totalBytes,
-} from "@feedback/report";
-import { STRINGS } from "@strings";
+} from "./report";
 
 type Kind = "bug" | "idea" | "question";
 const KINDS: readonly Kind[] = ["bug", "idea", "question"];

@@ -1,26 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { apiClient, type CalcRequest, type CalcResponse } from "@api/client";
-import { useModels } from "@api/queries";
-import { TransportChart } from "@charts/transport-chart";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@components/ui/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@components/ui/table";
-import { formatNumber } from "@lib/numbers";
-import { Subscripted } from "@lib/subscripts";
+import { useModels } from "@api/use-models";
 import { quantityChart } from "@model/chart-tabs";
 import { modeLabel } from "@model/export-files";
 import { fitBadge } from "@model/fit-status";
@@ -32,18 +13,36 @@ import {
   rmseSymbol,
   rmseText,
 } from "@model/result-summary";
+import { fitModeOf } from "@model/selection";
+import { type FitRun, useSessionStore } from "@session/store";
 import {
+  apiClient,
+  type CalcRequest,
+  type CalcResponse,
   type FitModeDescription,
-  fitModeOf,
-  type ModelDescription,
-} from "@model/selection";
-import {
   type FitResult,
-  type FitRun,
+  type ModelDescription,
   type Quantity,
-  useSessionStore,
-} from "@session/store";
-import { Panel } from "@shell/layout";
+} from "@shared/api";
+import { formatNumber } from "@shared/lib/numbers";
+import { Subscripted } from "@shared/lib/subscripts";
+import { Panel } from "@shared/ui/layout";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@shared/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@shared/ui/table";
+import { TransportChart } from "@shared/ui/transport-chart";
 import { STRINGS } from "@strings";
 
 const text = STRINGS.runs;

@@ -3,8 +3,19 @@ import assert from "node:assert/strict";
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
-import type { CalcResponse } from "@api/client";
 import { MODELS } from "@e2e/support/models";
+import {
+  createSessionStore,
+  type FitState,
+  type SessionState,
+} from "@session/store";
+import type {
+  CalcResponse,
+  FitModeDescription,
+  FitResult,
+  ModelDescription,
+} from "@shared/api";
+
 import {
   commented,
   csvField,
@@ -23,14 +34,7 @@ import {
   shortDataFile,
   table,
   zipEntries,
-} from "@model/export-files";
-import type { FitModeDescription, ModelDescription } from "@model/selection";
-import {
-  createSessionStore,
-  type FitResult,
-  type FitState,
-  type SessionState,
-} from "@session/store";
+} from "./export-files";
 
 const modes = (MODELS.models as ModelDescription[]).flatMap(
   ({ fit_modes: fitModes }) => fitModes,

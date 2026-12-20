@@ -1,0 +1,37 @@
+import { STRINGS } from "@strings";
+
+import { Badge } from "./badge";
+
+export type FitStatus = keyof typeof STRINGS.status;
+
+const VARIANTS = {
+  running: "info",
+  settled: "neutral",
+  settledAtBound: "warning",
+  stalled: "warning",
+  notDetermined: "warning",
+  iterationLimit: "warning",
+  budgetReached: "warning",
+  stopped: "neutral",
+  failed: "destructive",
+  suggested: "suggestion",
+} as const satisfies Record<FitStatus, string>;
+
+/** Not a live region: with an iteration in `detail`, a screen reader would read out each one. */
+export function StatusBadge({
+  status,
+  detail,
+  className,
+}: {
+  status: FitStatus;
+  detail?: string;
+  className?: string;
+}) {
+  const text = STRINGS.status[status];
+
+  return (
+    <Badge variant={VARIANTS[status]} className={className}>
+      {detail === undefined ? text : `${text} ${detail}`}
+    </Badge>
+  );
+}

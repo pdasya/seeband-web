@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 
-import { TransportChart } from "@charts/transport-chart";
+import { TransportChart } from "@shared/ui/transport-chart";
 
 import "@index.css";
 

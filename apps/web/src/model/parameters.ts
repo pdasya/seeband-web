@@ -1,12 +1,11 @@
-import type { components } from "@seeband/api-client";
-
-import { parseNumber } from "@lib/numbers";
-import type { FitModeDescription } from "@model/selection";
 import type { Selection } from "@session/store";
+import type {
+  FitBounds,
+  FitModeDescription,
+  ParameterDescription,
+} from "@shared/api";
+import { parseNumber } from "@shared/lib/numbers";
 import { STRINGS } from "@strings";
-
-export type ParameterDescription = components["schemas"]["ParameterResponse"];
-export type FitBounds = components["schemas"]["BoundsInput"];
 
 export function parameterSymbol(name: string): string {
   const known: Record<string, string> = STRINGS.parameters.symbols;

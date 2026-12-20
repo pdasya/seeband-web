@@ -1,24 +1,26 @@
+import { PLAUSIBLE } from "@data/first-row-check";
+import type { ChartTab, SessionState } from "@session/store";
 import type {
   BandDiagramResponse,
   CalcResponse,
   DopingSweepResponse,
+  FitModeDescription,
   ModelsResponse,
-} from "@api/client";
+  Quantity,
+} from "@shared/api";
 import type {
   ChartCurve,
   ChartMeasurements,
   CurveColor,
   ReferenceLine,
   YLimit,
-} from "@charts/figure";
-import { PLAUSIBLE } from "@data/first-row-check";
-import { bandColor, bandOfCurve, FERMI_COLOR } from "@model/band-colors";
-import { issueReason, issueTemperatures } from "@model/calc-issues";
-import type { CompositionBand } from "@model/composition";
-import { coreToDisplay, parameterValues, shownValue } from "@model/parameters";
-import type { FitModeDescription } from "@model/selection";
-import type { ChartTab, Quantity, SessionState } from "@session/store";
+} from "@shared/ui/transport-chart";
 import { STRINGS } from "@strings";
+
+import { bandColor, bandOfCurve, FERMI_COLOR } from "./band-colors";
+import { issueReason, issueTemperatures } from "./calc-issues";
+import type { CompositionBand } from "./composition";
+import { coreToDisplay, parameterValues, shownValue } from "./parameters";
 
 const { chart: text } = STRINGS;
 

@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
 
-import { ApiError } from "@api/errors";
-import { failureText } from "@model/chart-grid";
+import { ApiError } from "@shared/api";
+
+import { failureText } from "./chart-grid";
 
 test.each([
   ["chemical_potential_zero_mass", "nonzero mass ratio m₂/m₁"],

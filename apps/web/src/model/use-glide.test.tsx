@@ -1,9 +1,10 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { FIT_TAIL_MS, SETTLE_MS } from "@model/glide";
-import { useFitMotion, useGlidingValues } from "@model/use-glide";
 import { useSessionStore } from "@session/store";
+
+import { FIT_TAIL_MS, SETTLE_MS } from "./glide";
+import { useFitMotion, useGlidingValues } from "./use-glide";
 
 describe("useGlidingValues", () => {
   beforeEach(() => {

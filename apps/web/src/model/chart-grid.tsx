@@ -1,24 +1,30 @@
 import { AlertCircleIcon, LoaderCircleIcon } from "lucide-react";
 import { useId, useMemo, useRef, useState } from "react";
 
-import type { ApiError } from "@api/errors";
-import { NETWORK_ERROR } from "@api/errors";
-import { useModels } from "@api/queries";
-import type { ChartFitRange } from "@charts/figure";
-import { SaveImageButton, TransportChart } from "@charts/transport-chart";
-import { Alert, AlertDescription } from "@components/ui/alert";
-import { Input } from "@components/ui/input";
+import { useModels } from "@api/use-models";
+import { sampleName } from "@data/sample-name";
+import { type ChartTab, useSessionStore } from "@session/store";
+import { type ApiError, NETWORK_ERROR } from "@shared/api";
+import { retriesByItself } from "@shared/lib/latest-only";
+import { formatNumber, parseNumber } from "@shared/lib/numbers";
+import { Subscripted } from "@shared/lib/subscripts";
+import { cn } from "@shared/lib/utils";
+import { Alert, AlertDescription } from "@shared/ui/alert";
+import { Input } from "@shared/ui/input";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@components/ui/select";
-import { sampleName } from "@data/sample-name";
-import { formatNumber, parseNumber } from "@lib/numbers";
-import { Subscripted } from "@lib/subscripts";
-import { cn } from "@lib/utils";
+} from "@shared/ui/select";
+import {
+  type ChartFitRange,
+  SaveImageButton,
+  TransportChart,
+} from "@shared/ui/transport-chart";
+import { STRINGS } from "@strings";
+
 import {
   bandGapForTab,
   CHART_TABS,
@@ -30,14 +36,11 @@ import {
   isQuantityTab,
   PAIRED_POINT_TABS,
   SWEEP_TABS,
-} from "@model/chart-tabs";
-import { compositionBands, isComposition } from "@model/composition";
-import { carrierValidationMessage } from "@model/explicit-dpb";
-import { retriesByItself } from "@model/latest-only";
-import { fitModeOf } from "@model/selection";
-import type { LiveCalc, LiveCurves } from "@model/use-live-curves";
-import { type ChartTab, useSessionStore } from "@session/store";
-import { STRINGS } from "@strings";
+} from "./chart-tabs";
+import { compositionBands, isComposition } from "./composition";
+import { carrierValidationMessage } from "./explicit-dpb";
+import { fitModeOf } from "./selection";
+import type { LiveCalc, LiveCurves } from "./use-live-curves";
 
 const { chart: text } = STRINGS;
 

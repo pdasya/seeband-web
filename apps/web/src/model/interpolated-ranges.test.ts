@@ -2,8 +2,9 @@
 import { describe, expect, test } from "vitest";
 
 import { flagsOf } from "@data/interpolation-switch";
-import { limitedRanges } from "@model/interpolated-ranges";
 import type { InterpolatedQuantities } from "@session/store";
+
+import { limitedRanges } from "./interpolated-ranges";
 
 const result = (
   extra: Partial<NonNullable<InterpolatedQuantities["seebeck"]>> = {},

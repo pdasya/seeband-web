@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
 
-import type { FitModeDescription } from "@model/selection";
-import { carriedNames, carryParameters } from "@session/carry";
+import type { FitModeDescription } from "@shared/api";
+
+import { carriedNames, carryParameters } from "./carry";
 
 interface Spec {
   value: number;

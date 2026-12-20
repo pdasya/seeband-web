@@ -1,4 +1,5 @@
-import { QUANTITIES, type Quantity, type SessionData } from "@session/store";
+import type { SessionData } from "@session/store";
+import { QUANTITIES, type Quantity } from "@shared/api";
 
 /** In K as the server read it. */
 export interface TemperatureRange {

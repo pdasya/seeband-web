@@ -1,10 +1,11 @@
-import type { FeedbackRequest } from "@api/client";
+import type { FeedbackRequest } from "@shared/api";
+
 import {
   type ConsoleEntry,
   consoleText,
   type NetworkEntry,
   toHar,
-} from "@feedback/recorder";
+} from "./recorder";
 
 /** The server's limits, checked here first so that a user hears before sending. */
 const MAX_FILES = 8;

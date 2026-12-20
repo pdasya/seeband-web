@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
-import { quantityFromName } from "@data/quantity-from-name";
+import { quantityFromName } from "./quantity-from-name";
 
 describe("quantityFromName", () => {
   test.each([

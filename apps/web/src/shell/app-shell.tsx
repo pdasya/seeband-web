@@ -3,9 +3,10 @@ import { Outlet, useLocation, useNavigationType } from "react-router";
 
 import { useInterpolation } from "@data/use-interpolation";
 import { useTabSession } from "@session/use-tab-session";
-import { AppHeader } from "@shell/app-header";
-import { useLeaveWarning } from "@shell/use-leave-warning";
 import { STRINGS } from "@strings";
+
+import { AppHeader } from "./app-header";
+import { useLeaveWarning } from "./use-leave-warning";
 
 const MAIN_ID = "main";
 

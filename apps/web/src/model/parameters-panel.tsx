@@ -1,30 +1,30 @@
 import { InfoIcon, LockIcon, LockOpenIcon } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 
-import { useModels } from "@api/queries";
-import { Badge } from "@components/ui/badge";
-import { Input } from "@components/ui/input";
-import { Slider } from "@components/ui/slider";
-import { Toggle } from "@components/ui/toggle";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@components/ui/tooltip";
-import { formatNumber } from "@lib/numbers";
-import { plainSubscripts, Subscripted } from "@lib/subscripts";
-import { cn } from "@lib/utils";
-import { BoundsEditor } from "@model/bounds-editor";
-import { heldForFit } from "@model/explicit-dpb";
-import { fitAssumptions } from "@model/fit-assumptions";
-import { parameterHint } from "@model/parameter-hints";
+import { useModels } from "@api/use-models";
+import { isFitActive, useSessionStore } from "@session/store";
+import type { ParameterDescription } from "@shared/api";
+import { formatNumber } from "@shared/lib/numbers";
+import { plainSubscripts, Subscripted } from "@shared/lib/subscripts";
+import { cn } from "@shared/lib/utils";
+import { Badge } from "@shared/ui/badge";
+import { Input } from "@shared/ui/input";
+import { Panel } from "@shared/ui/layout";
+import { Slider } from "@shared/ui/slider";
+import { Toggle } from "@shared/ui/toggle";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@shared/ui/tooltip";
+import { STRINGS } from "@strings";
+
+import { BoundsEditor } from "./bounds-editor";
+import { heldForFit } from "./explicit-dpb";
+import { fitAssumptions } from "./fit-assumptions";
+import { parameterHint } from "./parameter-hints";
 import {
   bandType,
   coreToDisplay,
   displayToCore,
   entryRange,
   isShownValue,
-  type ParameterDescription,
   parameterSymbol,
   parameterValues,
   shownValue,
@@ -34,12 +34,9 @@ import {
   typedDisplayValue,
   visibleParameters,
   withCustomRange,
-} from "@model/parameters";
-import { defaultHeld, fitModeOf, heldOf } from "@model/selection";
-import { useFitMotion, useGlidingValues } from "@model/use-glide";
-import { isFitActive, useSessionStore } from "@session/store";
-import { Panel } from "@shell/layout";
-import { STRINGS } from "@strings";
+} from "./parameters";
+import { defaultHeld, fitModeOf, heldOf } from "./selection";
+import { useFitMotion, useGlidingValues } from "./use-glide";
 
 const { parameters: text } = STRINGS;
 

@@ -1,7 +1,8 @@
-import { formatNumber, withDecimalComma } from "@lib/numbers";
-import type { FitBadge } from "@model/fit-status";
 import type { FitState, GuessOutcome } from "@session/store";
+import { formatNumber, withDecimalComma } from "@shared/lib/numbers";
 import { STRINGS } from "@strings";
+
+import type { FitBadge } from "./fit-status";
 
 const { fit: text } = STRINGS;
 

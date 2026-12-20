@@ -1,8 +1,13 @@
 import contract from "@seeband/api-client/openapi.json";
 
-import type { EngineReport } from "@model/engine-summary";
-import type { FitModeDescription, ModelDescription } from "@model/selection";
-import type { FitResult, FitState } from "@session/store";
+import type { FitState } from "@session/store";
+import type {
+  FitModeDescription,
+  FitResult,
+  ModelDescription,
+} from "@shared/api";
+
+import type { EngineReport } from "./engine-summary";
 
 const examples = contract.paths["/api/models"].get.responses["200"].content[
   "application/json"

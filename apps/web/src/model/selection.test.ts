@@ -4,14 +4,15 @@ import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 
 import { packageFile } from "@e2e/support/paths";
+import type { ModelDescription } from "@shared/api";
+
 import {
   defaultHeld,
   firstModel,
   heldOf,
-  type ModelDescription,
   modelName,
   settingsFor,
-} from "@model/selection";
+} from "./selection";
 
 // The real descriptions, as the contract's example holds them.
 const contract = JSON.parse(

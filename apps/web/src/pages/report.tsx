@@ -1,12 +1,7 @@
 import { useEffect, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 
-import { apiClient, type CalcResponse } from "@api/client";
-import { useModels } from "@api/queries";
-import { chartImage } from "@charts/chart-image";
-import { hasCurveBeyond } from "@charts/figure";
-import { plainSubscripts, Subscripted } from "@lib/subscripts";
-import { APP_VERSION, withCommit } from "@lib/version";
+import { useModels } from "@api/use-models";
 import { rmseIssueText } from "@model/calc-issues";
 import { beyondFitRange } from "@model/chart-grid";
 import {
@@ -22,14 +17,17 @@ import {
 import { coreVersionLines } from "@model/export-files";
 import { hasFittedValues } from "@model/result-summary";
 import { runLines } from "@model/run-record";
-import type { FitModeDescription } from "@model/selection";
 import type { LiveCalc } from "@model/use-live-curves";
+import { type ChartTab, loadedAs, useSessionStore } from "@session/store";
 import {
-  type ChartTab,
-  loadedAs,
+  apiClient,
+  type CalcResponse,
+  type FitModeDescription,
   QUANTITIES,
-  useSessionStore,
-} from "@session/store";
+} from "@shared/api";
+import { plainSubscripts, Subscripted } from "@shared/lib/subscripts";
+import { APP_VERSION, withCommit } from "@shared/lib/version";
+import { chartImage, hasCurveBeyond } from "@shared/ui/transport-chart";
 import { STRINGS } from "@strings";
 
 const { report: text, chart: chartText, data: dataText } = STRINGS;

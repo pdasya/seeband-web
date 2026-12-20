@@ -4,7 +4,7 @@ import { expect, type Page, test } from "@playwright/test";
 import type { components } from "@seeband/api-client";
 import { strFromU8, unzipSync } from "fflate";
 
-import type { FitEvent } from "@api/fit-stream";
+import type { FitEvent } from "@shared/api";
 
 import { bandRow, bands, expectConfiguration } from "./support/bands";
 import { clickRun } from "./support/fake-fit";

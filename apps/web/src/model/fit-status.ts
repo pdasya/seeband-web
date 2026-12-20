@@ -1,9 +1,11 @@
-import { carrierValidationMessage } from "@model/explicit-dpb";
-import type { FitBlocker } from "@model/fit-request";
-import { parameterSymbol } from "@model/parameters";
-import type { FitState, Quantity } from "@session/store";
-import type { FitStatus } from "@shell/status-badge";
+import type { FitState } from "@session/store";
+import type { Quantity } from "@shared/api";
+import type { FitStatus } from "@shared/ui/status-badge";
 import { STRINGS } from "@strings";
+
+import { carrierValidationMessage } from "./explicit-dpb";
+import type { FitBlocker } from "./fit-request";
+import { parameterSymbol } from "./parameters";
 
 const { fit: text, data: dataText } = STRINGS;
 

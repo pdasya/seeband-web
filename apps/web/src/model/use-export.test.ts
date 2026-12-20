@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-import { download } from "@model/use-export";
+import { download } from "./use-export";
 
 afterEach(() => {
   vi.useRealTimers();

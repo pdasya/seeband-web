@@ -2,6 +2,14 @@
 import { describe, expect, test } from "vitest";
 
 import { MODELS, SYNTHETIC_SEEBECK_ISSUE } from "@e2e/support/models";
+import type { FitState, SessionData } from "@session/store";
+import type {
+  FitModeDescription,
+  FitResult,
+  ModelDescription,
+} from "@shared/api";
+import { STRINGS } from "@strings";
+
 import {
   fitEndNote,
   fitIterations,
@@ -11,10 +19,7 @@ import {
   resultIssues,
   resultRows,
   rmseSymbol,
-} from "@model/result-summary";
-import type { FitModeDescription, ModelDescription } from "@model/selection";
-import type { FitResult, FitState, SessionData } from "@session/store";
-import { STRINGS } from "@strings";
+} from "./result-summary";
 
 const models = MODELS.models as ModelDescription[];
 const allModes = models.flatMap(({ fit_modes: modes }) => modes);

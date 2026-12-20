@@ -1,7 +1,7 @@
 import { DownloadIcon, SaveIcon } from "lucide-react";
 import { useId, useState } from "react";
 
-import { Button } from "@components/ui/button";
+import { Button } from "@shared/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -10,16 +10,13 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@components/ui/dialog";
-import { RadioGroup, RadioGroupItem } from "@components/ui/radio-group";
-import { Switch } from "@components/ui/switch";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@components/ui/tooltip";
-import type { useExport } from "@model/use-export";
+} from "@shared/ui/dialog";
+import { RadioGroup, RadioGroupItem } from "@shared/ui/radio-group";
+import { Switch } from "@shared/ui/switch";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@shared/ui/tooltip";
 import { STRINGS } from "@strings";
+
+import type { useExport } from "./use-export";
 
 const { export: text } = STRINGS;
 

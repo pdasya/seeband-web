@@ -1,7 +1,6 @@
 import { useEffect } from "react";
 
-import { useModels } from "@api/queries";
-import { guessModel, isNewLoad, runGuess } from "@model/guess-run";
+import { useModels } from "@api/use-models";
 import {
   currentGuess,
   hasOpenUnitDoubt,
@@ -9,6 +8,8 @@ import {
   useSessionStore,
 } from "@session/store";
 import { STRINGS } from "@strings";
+
+import { guessModel, isNewLoad, runGuess } from "./guess-run";
 
 const { fit: text } = STRINGS;
 

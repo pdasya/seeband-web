@@ -1,5 +1,8 @@
 import type { components } from "@seeband/api-client";
 
+import type { FitState } from "@session/store";
+import { formatNumber, withDecimalComma } from "@shared/lib/numbers";
+import { Subscripted } from "@shared/lib/subscripts";
 import {
   Table,
   TableBody,
@@ -7,14 +10,12 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@components/ui/table";
-import { formatNumber, withDecimalComma } from "@lib/numbers";
-import { Subscripted } from "@lib/subscripts";
-import { foundText, ParameterStatusBadge } from "@model/parameter-status-badge";
-import { parameterSymbol } from "@model/parameters";
-import type { FoundStatus } from "@model/result-summary";
-import type { FitState } from "@session/store";
+} from "@shared/ui/table";
 import { STRINGS } from "@strings";
+
+import { foundText, ParameterStatusBadge } from "./parameter-status-badge";
+import { parameterSymbol } from "./parameters";
+import type { FoundStatus } from "./result-summary";
 
 type TemperatureRange = components["schemas"]["TemperatureRange"];
 

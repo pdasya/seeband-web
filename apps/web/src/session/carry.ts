@@ -1,9 +1,7 @@
-import {
-  type ParameterDescription,
-  parametersForScattering,
-} from "@model/parameters";
-import type { FitModeDescription } from "@model/selection";
-import type { SessionState } from "@session/store";
+import { parametersForScattering } from "@model/parameters";
+import type { FitModeDescription, ParameterDescription } from "@shared/api";
+
+import type { SessionState } from "./store";
 
 // Each converted DPB mode owns its archived values, bounds and holds for these controls.
 export const archivedDpbControls: ReadonlySet<string> = new Set([

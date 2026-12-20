@@ -7,25 +7,26 @@ import {
 } from "lucide-react";
 import type { KeyboardEvent } from "react";
 
-import { Alert, AlertDescription } from "@components/ui/alert";
-import { Badge } from "@components/ui/badge";
-import { Button } from "@components/ui/button";
-import { Subscripted } from "@lib/subscripts";
-import { FitReview } from "@model/fit-review";
+import { Subscripted } from "@shared/lib/subscripts";
+import { Alert, AlertDescription } from "@shared/ui/alert";
+import { Badge } from "@shared/ui/badge";
+import { Button } from "@shared/ui/button";
+import { StatusBadge } from "@shared/ui/status-badge";
+import { STRINGS } from "@strings";
+
+import { FitReview } from "./fit-review";
 import {
   boundLimitedText,
   fitBadge,
   fitBlockerText,
   fitFailureText,
   missingDataText,
-} from "@model/fit-status";
-import { guessBadge, guessMessages } from "@model/guess-status";
-import { traceOf } from "@model/iteration-trace";
-import { IterationTrend } from "@model/iteration-trend";
-import type { useFitControl } from "@model/use-fit-control";
-import type { useGuess } from "@model/use-guess";
-import { StatusBadge } from "@shell/status-badge";
-import { STRINGS } from "@strings";
+} from "./fit-status";
+import { guessBadge, guessMessages } from "./guess-status";
+import { traceOf } from "./iteration-trace";
+import { IterationTrend } from "./iteration-trend";
+import type { useFitControl } from "./use-fit-control";
+import type { useGuess } from "./use-guess";
 
 const { fit: text } = STRINGS;
 

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
-import type { CalcResponse } from "@api/client";
+import { useSessionStore } from "@session/store";
+import type { CalcResponse } from "@shared/api";
+
 import {
   blendCalc,
   blendValues,
@@ -10,9 +12,8 @@ import {
   SETTLE_MS,
   type Values,
   valuesNear,
-} from "@model/glide";
-import type { LiveCalc, LiveCurves } from "@model/use-live-curves";
-import { useSessionStore } from "@session/store";
+} from "./glide";
+import type { LiveCalc, LiveCurves } from "./use-live-curves";
 
 const FRAME_MS = 33;
 

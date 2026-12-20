@@ -1,21 +1,19 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
-import { apiClient } from "@api/client";
 import { MODELS } from "@e2e/support/models";
 import {
-  guessModel,
-  isNewLoad,
-  runGuess,
-  startRequest,
-} from "@model/guess-run";
-import type { ModelDescription } from "@model/selection";
-import {
   currentGuess,
-  type Measurement,
   type SessionData,
   useSessionStore,
 } from "@session/store";
+import {
+  apiClient,
+  type Measurement,
+  type ModelDescription,
+} from "@shared/api";
+
+import { guessModel, isNewLoad, runGuess, startRequest } from "./guess-run";
 
 const models = MODELS.models as ModelDescription[];
 

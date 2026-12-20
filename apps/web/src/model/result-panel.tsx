@@ -1,9 +1,14 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 
-import { useModels } from "@api/queries";
-import { Badge } from "@components/ui/badge";
-import { Button } from "@components/ui/button";
+import { useModels } from "@api/use-models";
+import { useSessionStore } from "@session/store";
+import { QUANTITIES, type Quantity } from "@shared/api";
+import { formatNumber } from "@shared/lib/numbers";
+import { Subscripted } from "@shared/lib/subscripts";
+import { Badge } from "@shared/ui/badge";
+import { Button } from "@shared/ui/button";
+import { Panel } from "@shared/ui/layout";
 import {
   Table,
   TableBody,
@@ -11,18 +16,18 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@components/ui/table";
-import { formatNumber } from "@lib/numbers";
-import { Subscripted } from "@lib/subscripts";
-import { rmseIssueText } from "@model/calc-issues";
-import { ClearResults } from "@model/clear-results";
-import { ExportButtons } from "@model/export-buttons";
-import { countsIterations } from "@model/fit-request";
-import { limitedRanges } from "@model/interpolated-ranges";
-import { IterationLog } from "@model/iteration-log";
-import { traceOf } from "@model/iteration-trace";
-import { rmseGaps } from "@model/live-curves";
-import { isWarning, ParameterStatusBadge } from "@model/parameter-status-badge";
+} from "@shared/ui/table";
+import { STRINGS } from "@strings";
+
+import { rmseIssueText } from "./calc-issues";
+import { ClearResults } from "./clear-results";
+import { ExportButtons } from "./export-buttons";
+import { countsIterations } from "./fit-request";
+import { limitedRanges } from "./interpolated-ranges";
+import { IterationLog } from "./iteration-log";
+import { traceOf } from "./iteration-trace";
+import { rmseGaps } from "./live-curves";
+import { isWarning, ParameterStatusBadge } from "./parameter-status-badge";
 import {
   fitEndNote,
   fitIterations,
@@ -32,13 +37,10 @@ import {
   resultIssues,
   rmseSymbol,
   rmseText,
-} from "@model/result-summary";
-import { fitModeOf, heldOf, modelLabel } from "@model/selection";
-import { useExport } from "@model/use-export";
-import type { LiveCurves } from "@model/use-live-curves";
-import { QUANTITIES, type Quantity, useSessionStore } from "@session/store";
-import { Panel } from "@shell/layout";
-import { STRINGS } from "@strings";
+} from "./result-summary";
+import { fitModeOf, heldOf, modelLabel } from "./selection";
+import { useExport } from "./use-export";
+import type { LiveCurves } from "./use-live-curves";
 
 const { fit, data: dataText } = STRINGS;
 

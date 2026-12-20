@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { issueTemperatures } from "@model/calc-issues";
+import { issueTemperatures } from "./calc-issues";
 
 test("affected temperatures are rounded, separated by semicolons and carry their unit", () => {
   expect(issueTemperatures([166.66666666666669, 133.33333333333334])).toBe(

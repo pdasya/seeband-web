@@ -1,27 +1,30 @@
-import type { FitRequest } from "@api/client";
 import {
   hasValidValleys,
   isComposition,
   isKaneParabolic,
 } from "@model/composition";
 import { isExplicitDpb } from "@model/explicit-dpb";
-import { sha256Hex } from "@session/sha256";
 import {
-  type ChartTab,
-  type DataMode,
+  type FitRequest,
   type FitResult,
-  type FitRun,
-  MAX_RUNS,
-  type ModelSettings,
   type NetRange,
   QUANTITIES,
   type Quantity,
+} from "@shared/api";
+import { sha256Hex } from "@shared/lib/sha256";
+
+import {
+  type ChartTab,
+  type DataMode,
+  type FitRun,
+  MAX_RUNS,
+  type ModelSettings,
   type RestoredSession,
   type Selection,
   type SessionData,
   type SessionState,
   type SingleFile,
-} from "@session/store";
+} from "./store";
 
 /**
  * Nothing is stored on the server: the user keeps this file. Loading it gives the same session

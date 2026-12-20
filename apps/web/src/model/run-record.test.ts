@@ -2,15 +2,19 @@
 import { expect, test } from "vitest";
 
 import { MODELS } from "@e2e/support/models";
-import { exportHeader } from "@model/export-files";
-import { runLines, unitSummary } from "@model/run-record";
-import type { FitModeDescription, ModelDescription } from "@model/selection";
 import {
   createSessionStore,
-  type FitResult,
   type SessionData,
   type SessionState,
 } from "@session/store";
+import type {
+  FitModeDescription,
+  FitResult,
+  ModelDescription,
+} from "@shared/api";
+
+import { exportHeader } from "./export-files";
+import { runLines, unitSummary } from "./run-record";
 
 const modes = (MODELS.models as ModelDescription[]).flatMap(
   ({ fit_modes: fitModes }) => fitModes,

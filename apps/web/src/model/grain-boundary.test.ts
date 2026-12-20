@@ -6,7 +6,7 @@ import {
   grainBoundariesOffered,
   hasGrainBoundaries,
   withGrainBoundaries,
-} from "@model/grain-boundary";
+} from "./grain-boundary";
 
 const OFFERED = [
   "acPh",

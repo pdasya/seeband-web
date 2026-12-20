@@ -6,29 +6,29 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { Alert, AlertDescription, AlertTitle } from "@components/ui/alert";
-import { Button } from "@components/ui/button";
-import { ToggleGroup, ToggleGroupItem } from "@components/ui/toggle-group";
-import type { Role } from "@data/column-choice";
-import { DropArea, useFileDrop } from "@data/drop-area";
-import { slotCheck } from "@data/first-row-check";
-import { SlotColumns } from "@data/slot-columns";
-import { UnitSelect } from "@data/unit-select";
-import { unitDoubtMessage, unitIsDefault, unitOf } from "@data/units";
-import { type UploadState, useFileUpload } from "@data/use-file-upload";
-import { withDecimalComma } from "@lib/numbers";
-import { plainSubscripts, Subscripted } from "@lib/subscripts";
-import { cn } from "@lib/utils";
 import { isLegacyDpb } from "@model/guess-run";
 import {
   hasOpenUnitDoubt,
   loadedAs,
-  type LoadedQuantity,
-  type Quantity,
   type SessionData,
   useSessionStore,
 } from "@session/store";
+import type { LoadedQuantity, Quantity } from "@shared/api";
+import { withDecimalComma } from "@shared/lib/numbers";
+import { plainSubscripts, Subscripted } from "@shared/lib/subscripts";
+import { cn } from "@shared/lib/utils";
+import { Alert, AlertDescription, AlertTitle } from "@shared/ui/alert";
+import { Button } from "@shared/ui/button";
+import { ToggleGroup, ToggleGroupItem } from "@shared/ui/toggle-group";
 import { STRINGS } from "@strings";
+
+import type { Role } from "./column-choice";
+import { DropArea, useFileDrop } from "./drop-area";
+import { slotCheck } from "./first-row-check";
+import { SlotColumns } from "./slot-columns";
+import { UnitSelect } from "./unit-select";
+import { unitDoubtMessage, unitIsDefault, unitOf } from "./units";
+import { type UploadState, useFileUpload } from "./use-file-upload";
 
 const TEMPERATURE_FORMAT = new Intl.NumberFormat("en", {
   maximumFractionDigits: 1,

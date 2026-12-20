@@ -1,17 +1,17 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
-import type { CalcRequest } from "@api/client";
 import { MODELS } from "@e2e/support/models";
+import type { SessionData } from "@session/store";
+import type { CalcRequest, ModelDescription } from "@shared/api";
+
 import {
   bandDiagramRequest,
   bandDiagramScope,
   calcRequest,
   requestScope,
   rmseGaps,
-} from "@model/live-curves";
-import type { ModelDescription } from "@model/selection";
-import type { SessionData } from "@session/store";
+} from "./live-curves";
 
 const models = MODELS.models as ModelDescription[];
 

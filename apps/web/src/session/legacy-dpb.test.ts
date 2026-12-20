@@ -2,7 +2,7 @@
 import { expect, test } from "vitest";
 
 import { MODELS } from "@e2e/support/models";
-import type { FitModeDescription, ModelDescription } from "@model/selection";
+import type { FitModeDescription, ModelDescription } from "@shared/api";
 
 import { convertedSession, legacyVector } from "./legacy-dpb";
 import { readSessionFile, restoredSession, sessionFile } from "./session-file";
