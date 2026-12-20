@@ -25,11 +25,14 @@ from seeband_core.carrier_type import carrier_type_from_seebeck
 from seeband_core.explicit_transport import independent_explicit_potentials
 from seeband_core.model_interface import (
     Bounds,
+    ExplicitBands,
+    FitDiagnostics,
     FitRequest,
     FitResult,
     IterationCallback,
     IterationUpdate,
     NestedGrid,
+    ParameterStatus,
     Quantity,
 )
 from seeband_core.nested_grid import (
@@ -117,9 +120,94 @@ def fit_nested(
         or not bands.uses_fermi_energy
     ):
         raise ValueError(NESTED_REFUSAL)
+    nested = _NestedDpbRun(request, bands, two_step, on_iteration)
+
+    # 1. Band 2 far away: the one-band model inside DPB.
+    far_fit, far_score, far_on_bound = nested.far_fit()
+
+    # 2. The grid, adaptively; with the far fit on a bound, the whole grid (below).
+    quantities: tuple[Quantity, ...] = tuple(
+        q for q in ("seebeck", "hall") if q in request.measurements
+    )
+    dof = max(points_of(request, quantities) - 4, 1)
+    # With the far fit on a bound, one band is far from S, and no grid point's χ² says yet where
+    # a narrow band 2 valley between the coarse points lies: the whole grid is visited (a rule
+    # of thumb, fixed before the data are seen).
+    by_point = adaptive_grid(
+        len(nested.offsets), len(nested.ratios), nested.evaluate, dof, full=far_on_bound
+    )
+
+    # 3. Refine the best grid valleys; the lowest χ² of S (+ R_H), grid point or refined, is the
+    # choice.
+    best, refined_best, refined_count = nested.refine_valleys(by_point, dof)
+    # 4. Keep band 2 only if it pays for itself.
+    best_score = best[2] if best is not None else math.inf
+    if refined_best is not None and grid_score(refined_best) <= best_score:
+        best_fit, best_score = refined_best, grid_score(refined_best)
+    else:
+        best_fit = best[3] if best is not None else far_fit
+    # BIC's 3 ln N, on the same χ² scale as the window: when χ²/ν > 1 the misfit inflates every
+    # Δχ², so the threshold grows with it (quasi-likelihood), as the window of step 5 does. With
+    # N ≥ 4 points the threshold is then wider than the window, so a far fit as good as the
+    # choice can never be called worse.
+    scale = max(1.0, best_score / dof) if math.isfinite(best_score) else 1.0
+    threshold = 3 * math.log(max(points_of(request, quantities), 2)) * scale
+    keep = best is not None and best_score < far_score - threshold
+    chosen = best_fit if keep else far_fit
+    chosen_score = best_score if keep else far_score
+    held_out = {n for n in ("band_offset_k", "mass_ratio") if n not in request.held}
+    # 5. The χ² window of the choice over the grid, and the statuses it gives.
+    statuses, message, window_ranges, window_open = nested.window_statuses(
+        chosen, chosen_score, keep and best is not None, held_out, dof, quantities
+    )
+    determined = keep and all(statuses.get(n) == "estimated" for n in held_out)
+    status = chosen.status
+    if status == "converged" and not determined:
+        status = "not_determined"
+    diagnostics = chosen.diagnostics
+    if diagnostics is not None:
+        diagnostics = _nested_diagnostics(
+            diagnostics,
+            NestedGrid(
+                points=len(nested.rows),
+                refined=refined_count,
+                band_2_kept=keep,
+                chi2_far=far_score,
+                chi2_chosen=chosen_score,
+                chi2_threshold=threshold,
+                searched={
+                    name: (float(min(values)), float(max(values)))
+                    for name, values in (
+                        ("band_offset_k", nested.offsets),
+                        ("mass_ratio", nested.ratios),
+                    )
+                    if name in held_out
+                },
+                window=window_ranges,
+                window_open=window_open,
+                elapsed_s=time.perf_counter() - nested.began,
+            ),
+            held_out,
+            quantities,
+            keep,
+            far_on_bound,
+        )
+    return dataclasses.replace(
+        chosen,
+        status=status,
+        message=message,
+        held=tuple(h for h in chosen.held if h not in held_out),
+        at_bounds=tuple(a for a in chosen.at_bounds if a not in held_out),
+        parameter_status=statuses,
+        diagnostics=diagnostics,
+    )
+
+
+def _majority_n_type(request: FitRequest, bands: ExplicitBands) -> bool:
+    """Whether the majority carriers are electrons, as the engine pins the type: the user's, else
+    the coolest lobe of S (`carrier_type_from_seebeck`, not for interpolated S), else the median
+    sign of S. Two bands of one type hold carriers of that type only, whatever the sign of S."""
     configuration = bands.band_configuration
-    # The majority carrier type as the engine pins it: the user's, else the coolest lobe of S
-    # (`carrier_type_from_seebeck`, not for interpolated S), else the median sign of S.
     measured = request.measurements["seebeck"]
     carrier = bands.carrier_type
     counted = (request.measured_points or {}).get("seebeck")
@@ -133,42 +221,73 @@ def fit_nested(
     # the other side would leave both bands empty, which the model refuses.
     if configuration in ("cb_cb", "vb_vb"):
         n_type = configuration == "cb_cb"
-    n1, n2 = request.band_1_degeneracy, request.band_2_degeneracy
-    held_offset = "band_offset_k" in request.held
-    held_ratio = "mass_ratio" in request.held
-    offsets, far = _points(configuration)
-    if held_offset:
-        offsets = [request.start["band_offset_k"]]
-    ratios = [request.start["mass_ratio"]] if held_ratio else list(RATIOS)
-    offsets = [o for o in offsets if _inside(request, "band_offset_k", o)]
-    ratios = [r for r in ratios if _inside(request, "mass_ratio", r)]
-    fitted_m1 = "m1" in request.start and "m1" not in request.held and "m1" in request.bounds
-    point_held = request.held | {"band_offset_k", "mass_ratio"}
-    point_budget = min(request.budget_s or POINT_BUDGET_S, POINT_BUDGET_S)
+    return n_type
 
-    def run(start: Mapping[str, float], starts: int | None) -> FitResult:
+
+Row = tuple[float, float, float, FitResult]
+
+
+class _NestedDpbRun:
+    """One nested explicit-DPB fit: its grid, the fits at its points and the refinements, with the
+    counters and the feed they share."""
+
+    def __init__(
+        self,
+        request: FitRequest,
+        bands: ExplicitBands,
+        two_step: TwoStepFit,
+        on_iteration: IterationCallback | None,
+    ) -> None:
+        self.request, self.two_step, self.on_iteration = request, two_step, on_iteration
+        self.configuration = bands.band_configuration
+        self.n_type = _majority_n_type(request, bands)
+        self.n1, self.n2 = request.band_1_degeneracy, request.band_2_degeneracy
+        self.held_offset = "band_offset_k" in request.held
+        self.held_ratio = "mass_ratio" in request.held
+        offsets, self.far = _points(self.configuration)
+        if self.held_offset:
+            offsets = [request.start["band_offset_k"]]
+        ratios = [request.start["mass_ratio"]] if self.held_ratio else list(RATIOS)
+        self.offsets = [o for o in offsets if _inside(request, "band_offset_k", o)]
+        self.ratios = [r for r in ratios if _inside(request, "mass_ratio", r)]
+        self.fitted_m1 = (
+            "m1" in request.start and "m1" not in request.held and "m1" in request.bounds
+        )
+        self.point_held = request.held | {"band_offset_k", "mass_ratio"}
+        self.point_budget = min(request.budget_s or POINT_BUDGET_S, POINT_BUDGET_S)
+        self.moves_left = REFINE_MOVES
+        self.pinned: set[int] = set()
+        self.iteration = 0
+        self.began = time.perf_counter()
+        self.grid_points = 0
+        self.seeds: list[tuple[Mapping[str, float], float, float]] = []
+        self.rows: list[Row] = []
+
+    def run(self, start: Mapping[str, float], starts: int | None) -> FitResult:
+        request = self.request
         step = dataclasses.replace(
             request,
             start=dict(start),
-            held=frozenset(point_held),
-            bounds={k: v for k, v in request.bounds.items() if k not in point_held},
+            held=frozenset(self.point_held),
+            bounds={k: v for k, v in request.bounds.items() if k not in self.point_held},
             band_parameters_from="seebeck",
             starts=starts,
-            budget_s=point_budget,
+            budget_s=self.point_budget,
         )
         # Each point solves its own μ(T) roots, so no point depends on the ones before it.
         with mm.independent_chemical_potential(), independent_explicit_potentials():
-            return two_step(step)
+            return self.two_step(step)
 
     def refine_once(
-        point: FitResult, offset: float, ratio: float
+        self, point: FitResult, offset: float, ratio: float
     ) -> tuple[FitResult, dict[str, Bounds]] | None:
         """The two-step fit from `point`, its offset and ratio free between the grid neighbours
         of the grid values `offset` and `ratio`, with the bounds it had."""
+        request = self.request
         free = {n for n in ("band_offset_k", "mass_ratio") if n not in request.held}
         bounds = dict(request.bounds)
         boxes: dict[str, Bounds] = {}
-        axes = (("band_offset_k", offsets, offset), ("mass_ratio", ratios, ratio))
+        axes = (("band_offset_k", self.offsets, offset), ("mass_ratio", self.ratios, ratio))
         for name, grid, value in axes:
             if name not in free:
                 continue
@@ -192,32 +311,28 @@ def fit_nested(
             bounds={k: v for k, v in bounds.items() if k not in held},
             band_parameters_from="seebeck",
             starts=REFINE_STARTS,
-            budget_s=point_budget,
+            budget_s=self.point_budget,
         )
         try:
             with mm.independent_chemical_potential(), independent_explicit_potentials():
-                return two_step(step), boxes
+                return self.two_step(step), boxes
         except ValueError:
             return None
 
-    moves_left = REFINE_MOVES
-    pinned: set[int] = set()
-
-    def refine(point: FitResult, offset: float, ratio: float) -> FitResult | None:
+    def refine(self, point: FitResult, offset: float, ratio: float) -> FitResult | None:
         """`refine_once` from a grid valley, followed while its minimum sits on an inner side of
         its box: the box is a grid cell, not a bound of the model, so a minimum there only says
         that the valley goes on into the next cell. The box then moves to the grid value it
         reached (the other parameter keeps its box), at most `REFINE_MOVES` times in one fit,
         and the lowest χ² of S (+ R_H) is kept."""
-        nonlocal moves_left
         centre = (offset, ratio)
         seen = {centre}
-        found = refine_once(point, offset, ratio)
+        found = self.refine_once(point, offset, ratio)
         best = found if found is not None and math.isfinite(grid_score(found[0])) else None
-        while moves_left > 0 and found is not None and math.isfinite(grid_score(found[0])):
+        while self.moves_left > 0 and found is not None and math.isfinite(grid_score(found[0])):
             result, boxes = found
             moved = {"band_offset_k": centre[0], "mass_ratio": centre[1]}
-            for name, grid in (("band_offset_k", offsets), ("mass_ratio", ratios)):
+            for name, grid in (("band_offset_k", self.offsets), ("mass_ratio", self.ratios)):
                 box = boxes.get(name)
                 if box is None:
                     continue
@@ -233,8 +348,8 @@ def fit_nested(
                 break
             seen.add(key)
             centre = key
-            moves_left -= 1
-            found = refine_once(result, *key)
+            self.moves_left -= 1
+            found = self.refine_once(result, *key)
             if found is not None and math.isfinite(grid_score(found[0])):
                 if best is None or grid_score(found[0]) < grid_score(best[0]):
                     best = found
@@ -242,12 +357,12 @@ def fit_nested(
             return None
         # Out of moves (or the next cell failed) with the minimum still on an inner side of its
         # cell: that minimum is not found, so the offset and the ratio are not determined.
-        if on_inner_wall(*best):
-            pinned.add(id(best[0]))
+        if self.on_inner_wall(*best):
+            self.pinned.add(id(best[0]))
         return best[0]
 
-    def on_inner_wall(result: FitResult, boxes: Mapping[str, Bounds]) -> bool:
-        for name, grid in (("band_offset_k", offsets), ("mass_ratio", ratios)):
+    def on_inner_wall(self, result: FitResult, boxes: Mapping[str, Bounds]) -> bool:
+        for name, grid in (("band_offset_k", self.offsets), ("mass_ratio", self.ratios)):
             box = boxes.get(name)
             if box is None:
                 continue
@@ -260,18 +375,12 @@ def fit_nested(
                 return True
         return False
 
-    iteration = 0
-    began = time.perf_counter()
-
-    grid_points = 0
-
-    def report(result: FitResult, score: float, kind: str = "grid") -> None:
-        nonlocal iteration, grid_points
-        iteration += 1
+    def report(self, result: FitResult, score: float, kind: str = "grid") -> None:
+        self.iteration += 1
         if kind == "grid":
-            grid_points += 1
-            kind = f"grid {grid_points}"
-        if on_iteration is not None:
+            self.grid_points += 1
+            kind = f"grid {self.grid_points}"
+        if self.on_iteration is not None:
             # One event per fit (band 2 far away, each grid point, each refined minimum), with
             # the S (+ R_H) score that chooses band 2. It has no solver stage, and `start` names
             # the fit ("far", "grid <n>" or "refined"), so each event is a jump, not a step.
@@ -279,65 +388,66 @@ def fit_nested(
                 f"{kind} {result.parameters['band_offset_k'] / K_PER_EV:.3f} eV"
                 f" x {result.parameters['mass_ratio']:.3g}"
             )
-            on_iteration(
+            self.on_iteration(
                 IterationUpdate(
-                    iteration,
+                    self.iteration,
                     dict(result.parameters),
                     score,
                     None,
-                    time.perf_counter() - began,
+                    time.perf_counter() - self.began,
                     point,
                 )
             )
 
-    # 1. Band 2 far away: the one-band model inside DPB.
-    far_offset = request.start["band_offset_k"] if held_offset else far
-    far_ratio = request.start["mass_ratio"] if held_ratio else 1.0
-    band2_major, edge = _majority(configuration, n_type, far_offset)
-    start = dict(request.start) | {"band_offset_k": far_offset, "mass_ratio": far_ratio}
-    step_e = abs(request.start.get("fermi_energy", 100.0)) or 100.0
-    start["fermi_energy"] = edge + (step_e if n_type else -step_e)
-    far_fit = run(start, None)
-    far_score = grid_score(far_fit)
-    report(far_fit, far_score, "far")
-    depth = far_fit.parameters["fermi_energy"] - edge
-    mass_dos = far_fit.parameters.get("m1", 1.0) * (
-        (n2 ** (2 / 3)) * far_ratio if band2_major else n1 ** (2 / 3)
-    )
-    seeds: list[tuple[Mapping[str, float], float, float]] = [(far_fit.parameters, depth, mass_dos)]
-    far_on_bound = bool({"fermi_energy", "m1"} & set(far_fit.at_bounds))
-    if far_on_bound:
-        own_offset = request.start.get("band_offset_k", far_offset)
-        own_ratio = request.start.get("mass_ratio", far_ratio)
-        own_major, own_edge = _majority(configuration, n_type, own_offset)
-        # The start's own depth past the majority edge; a start on the other side (which would
-        # leave the majority band empty at every grid point) takes the far fit's start depth.
-        side = 1.0 if n_type else -1.0
-        own_depth = side * (request.start.get("fermi_energy", own_edge + side * step_e) - own_edge)
-        seeds.append(
-            (
-                dict(far_fit.parameters) | dict(request.start),
-                side * (own_depth if own_depth > 0 else step_e),
-                request.start.get("m1", 1.0)
-                * ((n2 ** (2 / 3)) * own_ratio if own_major else n1 ** (2 / 3)),
-            )
+    def far_fit(self) -> tuple[FitResult, float, bool]:
+        """Step 1: band 2 far away, the one-band model inside DPB. Its result, its score and
+        whether it ended on a bound of E_F or m1; sets the grid points' seeds."""
+        request, n_type, n1, n2 = self.request, self.n_type, self.n1, self.n2
+        far_offset = request.start["band_offset_k"] if self.held_offset else self.far
+        far_ratio = request.start["mass_ratio"] if self.held_ratio else 1.0
+        band2_major, edge = _majority(self.configuration, n_type, far_offset)
+        start = dict(request.start) | {"band_offset_k": far_offset, "mass_ratio": far_ratio}
+        step_e = abs(request.start.get("fermi_energy", 100.0)) or 100.0
+        start["fermi_energy"] = edge + (step_e if n_type else -step_e)
+        far_fit = self.run(start, None)
+        far_score = grid_score(far_fit)
+        self.report(far_fit, far_score, "far")
+        depth = far_fit.parameters["fermi_energy"] - edge
+        mass_dos = far_fit.parameters.get("m1", 1.0) * (
+            (n2 ** (2 / 3)) * far_ratio if band2_major else n1 ** (2 / 3)
         )
+        self.seeds = [(far_fit.parameters, depth, mass_dos)]
+        far_on_bound = bool({"fermi_energy", "m1"} & set(far_fit.at_bounds))
+        if far_on_bound:
+            own_offset = request.start.get("band_offset_k", far_offset)
+            own_ratio = request.start.get("mass_ratio", far_ratio)
+            own_major, own_edge = _majority(self.configuration, n_type, own_offset)
+            # The start's own depth past the majority edge; a start on the other side (which would
+            # leave the majority band empty at every grid point) takes the far fit's start depth.
+            side = 1.0 if n_type else -1.0
+            own_depth = side * (
+                request.start.get("fermi_energy", own_edge + side * step_e) - own_edge
+            )
+            self.seeds.append(
+                (
+                    dict(far_fit.parameters) | dict(request.start),
+                    side * (own_depth if own_depth > 0 else step_e),
+                    request.start.get("m1", 1.0)
+                    * ((n2 ** (2 / 3)) * own_ratio if own_major else n1 ** (2 / 3)),
+                )
+            )
+        return far_fit, far_score, far_on_bound
 
-    # 2. The grid, adaptively; with the far fit on a bound, the whole grid (below).
-    quantities: tuple[Quantity, ...] = tuple(
-        q for q in ("seebeck", "hall") if q in request.measurements
-    )
-    dof = max(points_of(request, quantities) - 4, 1)
-    rows: list[tuple[float, float, float, FitResult]] = []
-
-    def evaluate(i: int, j: int) -> float:
-        offset, ratio = offsets[i], ratios[j]
-        band2_major, edge = _majority(configuration, n_type, offset)
+    def evaluate(self, i: int, j: int) -> float:
+        """Step 2: the grid point (i, j) from each seed, the best kept in `rows`; its score."""
+        request, n1, n2 = self.request, self.n1, self.n2
+        offset, ratio = self.offsets[i], self.ratios[j]
+        band2_major, edge = _majority(self.configuration, self.n_type, offset)
         found: FitResult | None = None
-        for base, seed_depth, seed_mass in seeds:
+        for base, seed_depth, seed_mass in self.seeds:
             start = dict(base) | {"band_offset_k": offset, "mass_ratio": ratio}
             start["fermi_energy"] = edge + seed_depth
-            if fitted_m1:
+            if self.fitted_m1:
                 m1 = seed_mass / (n2 ** (2 / 3) * ratio if band2_major else n1 ** (2 / 3))
                 lo, hi = request.bounds["m1"].lower, request.bounds["m1"].upper
                 start["m1"] = float(np.clip(m1, lo * 1.01, hi * 0.99))
@@ -347,7 +457,7 @@ def fit_nested(
                     np.clip(start["fermi_energy"], fb.lower + 1.0, fb.upper - 1.0)
                 )
             try:
-                result = run(start, POINT_STARTS)
+                result = self.run(start, POINT_STARTS)
             except ValueError:  # a start the model refuses, e.g. same-type bands left empty
                 continue
             if found is None or grid_score(result) < grid_score(found):
@@ -356,148 +466,131 @@ def fit_nested(
             return math.inf
         score = grid_score(found)
         if math.isfinite(score):
-            report(found, score)
-            rows.append((offset, ratio, score, found))
+            self.report(found, score)
+            self.rows.append((offset, ratio, score, found))
         return score
 
-    # With the far fit on a bound, one band is far from S, and no grid point's χ² says yet where
-    # a narrow band 2 valley between the coarse points lies: the whole grid is visited (a rule
-    # of thumb, fixed before the data are seen).
-    by_point = adaptive_grid(len(offsets), len(ratios), evaluate, dof, full=far_on_bound)
+    def refine_valleys(
+        self, by_point: dict[tuple[int, int], float], dof: int
+    ) -> tuple[Row | None, FitResult | None, int]:
+        """Step 3: each of the best grid valleys refined; the best grid row, the best refined
+        minimum and how many refinements gave one."""
+        rows, offsets, ratios = self.rows, self.offsets, self.ratios
+        best = min(rows, key=lambda r: r[2]) if rows else None
+        refined_best: FitResult | None = None
+        refined_count = 0
+        if best is not None:
+            index = {(offsets.index(r[0]), ratios.index(r[1])): r for r in rows}
+            valleys = [index[point] for point in grid_valleys(by_point, dof)]
+            for valley in valleys:
+                refined = self.refine(valley[3], valley[0], valley[1])
+                if refined is None or not math.isfinite(grid_score(refined)):
+                    continue
+                refined_count += 1
+                self.report(refined, grid_score(refined), "refined")
+                if refined_best is None or grid_score(refined) < grid_score(refined_best):
+                    refined_best = refined
+            # A refined minimum below every grid point may lie in a cell whose grid corners the
+            # search never visited (after a move): visit them, so that the χ² window of step 5 is
+            # bracketed by evaluated points, not assumed.
+            if refined_best is not None and grid_score(refined_best) <= best[2]:
+                corners = [
+                    (i, j)
+                    for i in _bracket(offsets, refined_best.parameters["band_offset_k"])
+                    for j in _bracket(ratios, refined_best.parameters["mass_ratio"])
+                    if (i, j) not in by_point
+                ]
+                for i, j in corners:
+                    score = self.evaluate(i, j)
+                    by_point[(i, j)] = score if math.isfinite(score) else math.inf
+                best = min(rows, key=lambda r: r[2])
+        return best, refined_best, refined_count
 
-    # 3. Refine the best grid valleys; the lowest χ² of S (+ R_H), grid point or refined, is the
-    # choice.
-    best = min(rows, key=lambda r: r[2]) if rows else None
-    refined_best: FitResult | None = None
-    refined_count = 0
-    if best is not None:
-        index = {(offsets.index(r[0]), ratios.index(r[1])): r for r in rows}
-        valleys = [index[point] for point in grid_valleys(by_point, dof)]
-        for valley in valleys:
-            refined = refine(valley[3], valley[0], valley[1])
-            if refined is None or not math.isfinite(grid_score(refined)):
-                continue
-            refined_count += 1
-            report(refined, grid_score(refined), "refined")
-            if refined_best is None or grid_score(refined) < grid_score(refined_best):
-                refined_best = refined
-        # A refined minimum below every grid point may lie in a cell whose grid corners the
-        # search never visited (after a move): visit them, so that the χ² window of step 5 is
-        # bracketed by evaluated points, not assumed.
-        if refined_best is not None and grid_score(refined_best) <= best[2]:
-            corners = [
-                (i, j)
-                for i in _bracket(offsets, refined_best.parameters["band_offset_k"])
-                for j in _bracket(ratios, refined_best.parameters["mass_ratio"])
-                if (i, j) not in by_point
-            ]
-            for i, j in corners:
-                score = evaluate(i, j)
-                by_point[(i, j)] = score if math.isfinite(score) else math.inf
-            best = min(rows, key=lambda r: r[2])
-    # 4. Keep band 2 only if it pays for itself.
-    best_score = best[2] if best is not None else math.inf
-    if refined_best is not None and grid_score(refined_best) <= best_score:
-        best_fit, best_score = refined_best, grid_score(refined_best)
-    else:
-        best_fit = best[3] if best is not None else far_fit
-    # BIC's 3 ln N, on the same χ² scale as the window: when χ²/ν > 1 the misfit inflates every
-    # Δχ², so the threshold grows with it (quasi-likelihood), as the window of step 5 does. With
-    # N ≥ 4 points the threshold is then wider than the window, so a far fit as good as the
-    # choice can never be called worse.
-    scale = max(1.0, best_score / dof) if math.isfinite(best_score) else 1.0
-    threshold = 3 * math.log(max(points_of(request, quantities), 2)) * scale
-    keep = best is not None and best_score < far_score - threshold
-    chosen = best_fit if keep else far_fit
-    chosen_score = best_score if keep else far_score
-    held_out = {n for n in ("band_offset_k", "mass_ratio") if n not in request.held}
-    window_ranges: dict[str, tuple[float, float]] = {}
-    window_open: dict[str, tuple[bool, bool]] = {}
-    if keep and best is not None:
-        window = score_window(chosen_score, dof)
-        near = [r for r in rows if r[2] <= window]
-        # The choice itself counts too: a refined point can lie below every grid point's window.
-        found = {
-            "band_offset_k": [r[0] for r in near] + [chosen.parameters["band_offset_k"]],
-            "mass_ratio": [r[1] for r in near] + [chosen.parameters["mass_ratio"]],
-        }
-        bracketed = True
-        for name, grid in (("band_offset_k", offsets), ("mass_ratio", ratios)):
-            if name not in held_out:
-                continue
-            window_ranges[name], window_open[name], inside = grid_window(grid, found[name])
-            bracketed &= inside
-        statuses = dict(chosen.parameter_status)
-        # A window that reaches an edge of the grid in either parameter leaves the minimum
-        # unbracketed, and the other parameter's value is then only conditional on the edge.
-        bracketed &= id(chosen) not in pinned
-        for name in held_out:
-            statuses[name] = "estimated" if bracketed else "not_determined"
-        message = chosen.message
-    else:
-        statuses = dict(chosen.parameter_status)
-        # The grid held the offset and the ratio, not the user: neither is known.
-        for name in held_out:
-            statuses[name] = "not_determined"
-        for name in ("B", "G"):
-            if name in statuses and statuses[name] not in ("fixed", "held"):
+    def window_statuses(
+        self,
+        chosen: FitResult,
+        chosen_score: float,
+        kept: bool,
+        held_out: set[str],
+        dof: int,
+        quantities: tuple[Quantity, ...],
+    ) -> tuple[
+        dict[str, ParameterStatus],
+        str | None,
+        dict[str, tuple[float, float]],
+        dict[str, tuple[bool, bool]],
+    ]:
+        """Step 5: the statuses and message of the choice, with the range and open ends of each
+        grid parameter's χ² window where band 2 is kept."""
+        window_ranges: dict[str, tuple[float, float]] = {}
+        window_open: dict[str, tuple[bool, bool]] = {}
+        if kept:
+            window = score_window(chosen_score, dof)
+            near = [r for r in self.rows if r[2] <= window]
+            # The choice itself counts too: a refined point can lie below every grid point's
+            # window.
+            found = {
+                "band_offset_k": [r[0] for r in near] + [chosen.parameters["band_offset_k"]],
+                "mass_ratio": [r[1] for r in near] + [chosen.parameters["mass_ratio"]],
+            }
+            bracketed = True
+            for name, grid in (("band_offset_k", self.offsets), ("mass_ratio", self.ratios)):
+                if name not in held_out:
+                    continue
+                window_ranges[name], window_open[name], inside = grid_window(grid, found[name])
+                bracketed &= inside
+            statuses = dict(chosen.parameter_status)
+            # A window that reaches an edge of the grid in either parameter leaves the minimum
+            # unbracketed, and the other parameter's value is then only conditional on the edge.
+            bracketed &= id(chosen) not in self.pinned
+            for name in held_out:
+                statuses[name] = "estimated" if bracketed else "not_determined"
+            message = chosen.message
+        else:
+            statuses = dict(chosen.parameter_status)
+            # The grid held the offset and the ratio, not the user: neither is known.
+            for name in held_out:
                 statuses[name] = "not_determined"
-        message = _band_2_not_needed(quantities)
-    determined = keep and all(statuses.get(n) == "estimated" for n in held_out)
-    status = chosen.status
-    if status == "converged" and not determined:
-        status = "not_determined"
-    diagnostics = chosen.diagnostics
-    if diagnostics is not None:
-        nested_grid = NestedGrid(
-            points=len(rows),
-            refined=refined_count,
-            band_2_kept=keep,
-            chi2_far=far_score,
-            chi2_chosen=chosen_score,
-            chi2_threshold=threshold,
-            searched={
-                name: (float(min(values)), float(max(values)))
-                for name, values in (("band_offset_k", offsets), ("mass_ratio", ratios))
-                if name in held_out
-            },
-            window=window_ranges,
-            window_open=window_open,
-            elapsed_s=time.perf_counter() - began,
-        )
-        engine = diagnostics.engine
-        if engine is not None:
-            engine = dataclasses.replace(
-                engine,
-                band_parameters_from="nested",
-                conditional_on=tuple(dict.fromkeys((*sorted(held_out), *engine.conditional_on))),
-                nested=nested_grid,
-            )
-        diagnostics = dataclasses.replace(
-            diagnostics,
-            engine=engine,
-            termination=(
-                f"nested grid of {len(rows)} band 2 layouts, chosen by the χ² of"
-                f" {_chosen_by(quantities)}"
-                f" ({'band 2 kept' if keep else 'band 2 not needed'})"
-                + (
-                    "; grid points also started from the start values, as the far fit ended"
-                    " on a bound of E_F or m1"
-                    if far_on_bound
-                    else ""
-                )
-                + "; at the choice: "
-                + diagnostics.termination
-            ),
+            for name in ("B", "G"):
+                if name in statuses and statuses[name] not in ("fixed", "held"):
+                    statuses[name] = "not_determined"
+            message = _band_2_not_needed(quantities)
+        return statuses, message, window_ranges, window_open
+
+
+def _nested_diagnostics(
+    diagnostics: FitDiagnostics,
+    nested_grid: NestedGrid,
+    held_out: set[str],
+    quantities: tuple[Quantity, ...],
+    keep: bool,
+    far_on_bound: bool,
+) -> FitDiagnostics:
+    """The choice's diagnostics, with the grid in its engine report and termination."""
+    engine = diagnostics.engine
+    if engine is not None:
+        engine = dataclasses.replace(
+            engine,
+            band_parameters_from="nested",
+            conditional_on=tuple(dict.fromkeys((*sorted(held_out), *engine.conditional_on))),
+            nested=nested_grid,
         )
     return dataclasses.replace(
-        chosen,
-        status=status,
-        message=message,
-        held=tuple(h for h in chosen.held if h not in held_out),
-        at_bounds=tuple(a for a in chosen.at_bounds if a not in held_out),
-        parameter_status=statuses,
-        diagnostics=diagnostics,
+        diagnostics,
+        engine=engine,
+        termination=(
+            f"nested grid of {nested_grid.points} band 2 layouts, chosen by the"
+            f" χ² of {_chosen_by(quantities)}"
+            f" ({'band 2 kept' if keep else 'band 2 not needed'})"
+            + (
+                "; grid points also started from the start values, as the far fit ended"
+                " on a bound of E_F or m1"
+                if far_on_bound
+                else ""
+            )
+            + "; at the choice: "
+            + diagnostics.termination
+        ),
     )
 
 
