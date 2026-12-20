@@ -85,7 +85,12 @@ class ProfilePoint:
 
 @dataclass(frozen=True)
 class ParameterProfile:
-    """The profile of one parameter. `lower` and `upper` are None unless that side `crossed`."""
+    """The profile of one parameter. `points` are sorted by value and include the centre.
+
+    `lower` and `upper` are where the increase passes the threshold, None unless that side ended
+    `crossed`. See the module docstring for `lowest_delta_chi_square`, `centre_excess` and
+    `better_start`; the first two are None when the solve at the centre did not converge.
+    """
 
     parameter: str
     points: tuple[ProfilePoint, ...]
@@ -100,7 +105,11 @@ class ParameterProfile:
 
 @dataclass(frozen=True)
 class RangeComparison:
-    """How one parameter changed on a sub-range; `ratio` is |change| over its standard error."""
+    """How one parameter changed on a sub-range, in its core unit.
+
+    `ratio` is |change| over the sub-range fit's local standard error, None where that is not
+    assessed.
+    """
 
     finding: RangeFinding
     value: float | None = None
@@ -111,7 +120,10 @@ class RangeComparison:
 
 @dataclass(frozen=True)
 class SubRangeFit:
-    """A refit on `min_temperature_k` to `max_temperature_k`. `skipped` says why it has no fit."""
+    """A refit on `min_temperature_k` to `max_temperature_k`. `skipped` says why it has no fit.
+
+    `points` is the number of points of each quantity in the sub-range.
+    """
 
     name: SubRangeName
     min_temperature_k: float
@@ -126,9 +138,12 @@ class SubRangeFit:
 class FitStability:
     """Profiles and fit-range stability around a converged fit; see the module docstring.
 
-    Nothing is assessed unless `centre_status` is `converged`. `noise` is each quantity's standard
-    deviation in its core unit, or under stated errors the factor on them; None when the centre fits
-    exactly, and then no profile is drawn.
+    `centre_status` is that of the refit from the given values, and `centre` its values; nothing
+    else is assessed unless it is `converged`. `noise` is each quantity's standard deviation, in
+    its core unit, under `noise_model`, or under the stated errors the factor on them (each
+    point's σ is that factor times its documented error); None when the centre fits exactly or
+    did not converge, and then no profile is drawn. `complete` is False when the time budget ended
+    the work early.
     """
 
     centre_status: FitStatus
