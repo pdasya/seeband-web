@@ -13,13 +13,13 @@ import {
   DEFAULT_KANE_BANDS,
   hasValidValleys,
 } from "@model/composition";
-import { fitRequest } from "@model/fitRequest";
+import { fitRequest } from "@model/fit-request";
 import {
   bandDiagramRequest,
   bandDiagramScope,
   calcRequest,
   requestScope,
-} from "@model/liveCurves";
+} from "@model/live-curves";
 import type { ModelDescription } from "@model/selection";
 import type { Selection, SessionData } from "@session/store";
 

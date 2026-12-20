@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
-import { FeedbackPanel } from "@feedback/FeedbackPanel";
+import { FeedbackPanel } from "@feedback/feedback-panel";
 import { feedbackRecorder } from "@feedback/recorder";
 
 import styles from "./widget.css?inline";

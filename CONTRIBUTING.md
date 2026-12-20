@@ -28,3 +28,7 @@ Write commit messages in English.
 ## Project rules
 
 `CLAUDE.md` lists rules that linters cannot check. The `architecture` and `documentation` skills in `.claude/skills/` cover code boundaries, when calculated numbers may change, and which documents to update with a change.
+
+## File names
+
+Files in `apps/web`, `apps/site` and `packages/ui` are named in kebab-case, as `model-panel.tsx`; `pnpm lint` checks it. Python modules keep snake_case, as a module name cannot hold a hyphen.

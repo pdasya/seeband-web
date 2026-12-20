@@ -7,7 +7,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 
 import { wholeNumberOption, withoutTrailingSlash } from "./lib/cli.mjs";
-import { EXAMPLE, exampleFile } from "./lib/fitScreen.mjs";
+import { EXAMPLE, exampleFile } from "./lib/fit-screen.mjs";
 import { ascending, percentile, percentileInterval } from "./lib/stats.mjs";
 
 const SCREEN_DEBOUNCE_MS = 250;

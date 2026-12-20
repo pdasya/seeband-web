@@ -1,8 +1,8 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 
 import { serveModels } from "./support/models";
-import { fakeFit, clickRun } from "./support/fakeFit";
-import { openData } from "./support/fitScreen";
+import { fakeFit, clickRun } from "./support/fake-fit";
+import { openData } from "./support/fit-screen";
 
 interface ParseBody {
   text: string;

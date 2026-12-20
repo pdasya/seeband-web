@@ -1,14 +1,14 @@
 import { bands, bandRow, expectConfiguration } from "./support/bands";
 import { readFileSync } from "node:fs";
-import { clickRun } from "./support/fakeFit";
+import { clickRun } from "./support/fake-fit";
 
 import type { components } from "@seeband/api-client";
 import { strFromU8, unzipSync } from "fflate";
 
 import { expect, test, type Page } from "@playwright/test";
 
-import type { FitEvent } from "@api/fitStream";
-import { chart, show, fitBadges } from "./support/fitScreen";
+import type { FitEvent } from "@api/fit-stream";
+import { chart, show, fitBadges } from "./support/fit-screen";
 import { EXAMPLES_DIR as EXAMPLES } from "./support/paths";
 
 // Against a real API, as the mock's answers do not depend on the file. See the README.

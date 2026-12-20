@@ -6,7 +6,7 @@ import { packageFile } from "@e2e/support/paths";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 import { ApiClient, type CalcRequest, type FitRequest } from "@api/client";
-import { streamFit, type FitEvent } from "@api/fitStream";
+import { streamFit, type FitEvent } from "@api/fit-stream";
 
 // The mock of A2, serving the contract, so that the client and the contract cannot drift apart.
 const MOCK = packageFile("@seeband/api-client/mock");

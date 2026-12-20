@@ -4,7 +4,7 @@ import { packageFile } from "@e2e/support/paths";
 
 import { describe, expect, test } from "vitest";
 
-import { mappingOf } from "@data/columnChoice";
+import { mappingOf } from "@data/column-choice";
 import {
   UNITS_OF,
   columnOf,

@@ -17,7 +17,7 @@ import {
   modeOf,
   screenshotDownTo,
   VIEWPORT,
-} from "./lib/fitScreen.mjs";
+} from "./lib/fit-screen.mjs";
 
 const OUT_DIR = fileURLToPath(
   new URL("../../site/public/examples/", import.meta.url),

@@ -8,8 +8,8 @@ import {
   readLanguage,
 } from "../src/header/language";
 import type { HeaderModel } from "../src/header/model";
-import AstroHeader from "../src/header/SiteHeader.astro";
-import { SiteHeader } from "../src/header/SiteHeader";
+import AstroHeader from "../src/header/site-header.astro";
+import { SiteHeader } from "../src/header/site-header";
 
 const MODEL: HeaderModel = {
   name: "SeeBand",

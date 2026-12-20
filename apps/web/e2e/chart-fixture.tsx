@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 
-import { TransportChart } from "@charts/TransportChart";
+import { TransportChart } from "@charts/transport-chart";
 import "@index.css";
 
 // Fixed data, with a gap in the first curve, for the browser tests. It is not in a production build.

@@ -1,7 +1,7 @@
 import { bands } from "./support/bands";
 import { expect, test, type Page } from "@playwright/test";
 
-import { chart, show } from "./support/fitScreen";
+import { chart, show } from "./support/fit-screen";
 import { serveModels } from "./support/models";
 
 interface CalcBody {

@@ -1,7 +1,7 @@
 import { bands } from "./support/bands";
 import { expect, test, type Page, type Route } from "@playwright/test";
 
-import { chart, show } from "./support/fitScreen";
+import { chart, show } from "./support/fit-screen";
 import { serveModels } from "./support/models";
 
 // Energies come in K and show in eV.

@@ -1,6 +1,6 @@
 import type { components } from "@seeband/api-client";
 import { expect, test } from "@playwright/test";
-import { chart, show } from "./support/fitScreen";
+import { chart, show } from "./support/fit-screen";
 
 test.skip(!process.env.SEEBAND_API_TARGET, "Requires the real calculation API");
 
