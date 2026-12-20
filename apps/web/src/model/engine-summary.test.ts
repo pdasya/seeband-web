@@ -1,22 +1,22 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
+import { done, ENGINE, mode, RESULT } from "@model/engine-e7.fixture";
 import {
+  type EngineReport,
   engineReport,
   fitChi2,
   fitInterpolated,
   reducedChi2,
   searchFacts,
-  statedErrorChi2,
   solutionTable,
   startText,
+  statedErrorChi2,
   twoStepNote,
   uncertainties,
-  type EngineReport,
 } from "@model/engine-summary";
-import { STRINGS } from "@strings";
-import { done, ENGINE, mode, RESULT } from "@model/engine-e7.fixture";
 import type { FitResult, FitRun, FitState } from "@session/store";
+import { STRINGS } from "@strings";
 
 describe("engineReport", () => {
   test("is the engine's report of a finished fit, and nothing for any other", () => {
@@ -159,6 +159,7 @@ describe("uncertainties", () => {
     });
     const engine =
       grid.status === "done" ? grid.result.diagnostics?.engine : null;
+
     if (engine?.nested == null) throw new Error("no grid");
     // A window that reaches an end of the searched grid is open there.
     const edge = {

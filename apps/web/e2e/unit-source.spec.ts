@@ -1,7 +1,7 @@
-import { bands } from "./support/bands";
-import { expect, test, type Page, type Route } from "@playwright/test";
+import { expect, type Page, type Route, test } from "@playwright/test";
 
-import { fakeFit, clickRun } from "./support/fake-fit";
+import { bands } from "./support/bands";
+import { clickRun, fakeFit } from "./support/fake-fit";
 import { serveModels } from "./support/models";
 
 interface ColumnRole {
@@ -83,8 +83,10 @@ async function serveParse(page: Page, ...answers: object[]) {
   await page.route("**/api/parse", (route: Route) => {
     bodies.push(route.request().postDataJSON() as ParseBody);
     const answer = answers[Math.min(bodies.length, answers.length) - 1];
+
     return route.fulfill({ status: 200, json: answer });
   });
+
   return bodies;
 }
 
@@ -225,6 +227,7 @@ test("separate files whose T is about 273 K apart are flagged, as °C read as K 
 }) => {
   await page.route("**/api/parse", (route: Route) => {
     const { expected } = route.request().postDataJSON() as ParseBody;
+
     return route.fulfill({
       json:
         expected === "resistivity"
@@ -331,6 +334,7 @@ test("a fit and a guess wait while a unit is in doubt, and run once the values a
   const guesses: unknown[] = [];
   await page.route("**/api/start", (route) => {
     guesses.push(route.request().postDataJSON());
+
     return route.fulfill({ status: 503, json: {} });
   });
   await page.goto("/fit");
@@ -441,6 +445,7 @@ test("two quantities in doubt are confirmed each by its own named button", async
 }) => {
   await page.route("**/api/parse", (route: Route) => {
     const { expected } = route.request().postDataJSON() as ParseBody;
+
     return route.fulfill({
       json:
         expected === "resistivity"

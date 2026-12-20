@@ -19,6 +19,7 @@ const NAMED: Readonly<Record<string, LoadedQuantity>> = {
 /** So that "rho" in "BCSO858_rho" is not part of the sample's name. */
 export function isQuantityWord(word: string): boolean {
   const lower = word.toLowerCase();
+
   return lower === "s" || NAMED[lower] !== undefined;
 }
 
@@ -27,8 +28,10 @@ export function quantityFromName(name: string): LoadedQuantity | null {
   const named = new Set(
     stem.split(/[^a-z]+/).flatMap((word) => {
       const quantity = NAMED[word];
+
       return quantity === undefined ? [] : [quantity];
     }),
   );
+
   return named.size === 1 ? ([...named][0] ?? null) : null;
 }

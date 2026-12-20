@@ -6,6 +6,7 @@ import remarkMath from "remark-math";
 
 const hasClass = (node, name) => {
   const classes = node.properties?.className;
+
   return Array.isArray(classes) && classes.includes(name);
 };
 
@@ -23,6 +24,7 @@ function rehypeScrollBoxes() {
       if (child.type !== "element") {
         return child;
       }
+
       if (child.tagName === "table") {
         return {
           type: "element",
@@ -31,14 +33,18 @@ function rehypeScrollBoxes() {
           children: [child],
         };
       }
+
       if (hasClass(child, "katex-display")) {
         child.properties = { ...child.properties, tabIndex: 0 };
+
         return child;
       }
       walk(child);
+
       return child;
     });
   };
+
   return walk;
 }
 

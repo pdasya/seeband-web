@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 import { fitBadges } from "./support/fit-screen";
 import { serveModels } from "./support/models";
@@ -125,6 +125,7 @@ test("the first read sends no mapping, so that the server suggests one", async (
   const bodies: unknown[] = [];
   await page.route("**/api/parse", (route) => {
     bodies.push(route.request().postDataJSON());
+
     return route.fulfill({ json: parsed() });
   });
   await openSingleFile(page);
@@ -145,6 +146,7 @@ test("a change sends the text again with the new mapping, and ignoring drops a c
       mapping?: { column: number; role: string }[];
     };
     bodies.push(body);
+
     return route.fulfill({
       json: parsed({
         mapping: body.mapping ?? ALL_MAPPING,
@@ -179,6 +181,7 @@ test("a mapping with no temperature shows its error, and keeps the choice", asyn
 }) => {
   await page.route("**/api/parse", (route) => {
     const body = route.request().postDataJSON() as { mapping?: object[] };
+
     return route.fulfill({
       json:
         body.mapping === undefined
@@ -209,6 +212,7 @@ test("a mapping with no temperature shows its error, and keeps the choice", asyn
 test("a quantity used twice shows its error", async ({ page }) => {
   await page.route("**/api/parse", (route) => {
     const body = route.request().postDataJSON() as { mapping?: object[] };
+
     return route.fulfill({
       json:
         body.mapping === undefined
@@ -309,6 +313,7 @@ test("a server that is down says so, and a wrong type sends nothing", async ({
   let requests = 0;
   await page.route("**/api/parse", (route) => {
     requests += 1;
+
     return route.fulfill({ status: 502, contentType: "text/plain", body: "" });
   });
   await openSingleFile(page);
@@ -326,6 +331,7 @@ test("a server that is down says so, and a wrong type sends nothing", async ({
 test("a failed change of mapping shows no data as loaded", async ({ page }) => {
   await page.route("**/api/parse", (route) => {
     const body = route.request().postDataJSON() as { mapping?: object[] };
+
     return body.mapping === undefined
       ? route.fulfill({ json: parsed() })
       : route.fulfill({ status: 502, contentType: "text/plain", body: "" });
@@ -417,6 +423,7 @@ test("a file still being read does not come back after a change of source", asyn
   let requests = 0;
   await page.route("**/api/parse", (route) => {
     requests += 1;
+
     return route.fulfill({ json: parsed() });
   });
   await openSingleFile(page);
@@ -425,6 +432,7 @@ test("a file still being read does not come back after a change of source", asyn
     const real = Blob.prototype.arrayBuffer;
     Blob.prototype.arrayBuffer = async function slow(this: Blob) {
       await new Promise((resolve) => setTimeout(resolve, 400));
+
       return real.call(this);
     };
   });
@@ -446,6 +454,7 @@ test("of two files, the last chosen counts, even if the first takes longer", asy
   const texts: string[] = [];
   await page.route("**/api/parse", (route) => {
     texts.push((route.request().postDataJSON() as { text: string }).text);
+
     return route.fulfill({ json: parsed() });
   });
   await openSingleFile(page);
@@ -455,6 +464,7 @@ test("of two files, the last chosen counts, even if the first takes longer", asy
       if (this instanceof File && this.name === "slow.csv") {
         await new Promise((resolve) => setTimeout(resolve, 500));
       }
+
       return real.call(this);
     };
     const drop = (name: string) => {
@@ -508,6 +518,7 @@ test("an older mapping's request is stopped by a newer one", async ({
 }) => {
   await page.route("**/api/parse", (route) => {
     const body = route.request().postDataJSON() as { mapping?: object[] };
+
     return body.mapping === undefined
       ? route.fulfill({ json: parsed() })
       : undefined;
@@ -534,6 +545,7 @@ test("a late answer to an older mapping does not overwrite a newer one", async (
     const body = route.request().postDataJSON() as {
       mapping?: { column: number; role: string }[];
     };
+
     if (body.mapping === undefined) {
       return route.fulfill({ json: parsed() });
     }
@@ -549,6 +561,7 @@ test("a late answer to an older mapping does not overwrite a newer one", async (
           }),
         }),
     });
+
     return undefined;
   });
   await openSingleFile(page);
@@ -599,6 +612,7 @@ test("each way keeps its own files, and only the open one counts", async ({
 }) => {
   await page.route("**/api/parse", (route) => {
     const body = route.request().postDataJSON() as { expected?: string };
+
     return route.fulfill({
       json:
         body.expected === "seebeck"
@@ -647,6 +661,7 @@ test("the chosen mapping stays when coming back", async ({ page }) => {
   await page.route("**/api/parse", (route) => {
     const body = route.request().postDataJSON() as { mapping?: string[] };
     bodies.push(body);
+
     return route.fulfill({
       json: parsed(body.mapping === undefined ? {} : { mapping: body.mapping }),
     });

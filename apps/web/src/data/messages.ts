@@ -69,9 +69,11 @@ export function explainingWarnings(warnings: readonly Issue[]): Issue[] {
 export function issueMessage(issue: Issue): string {
   const { data } = STRINGS;
   const text = data.issues[issue.code];
+
   if (issue.line !== undefined && issue.line !== null) {
     return `${data.line} ${String(issue.line)}: ${text}`;
   }
+
   if (
     ABOUT_A_COLUMN.has(issue.code) &&
     issue.column !== undefined &&
@@ -79,6 +81,7 @@ export function issueMessage(issue: Issue): string {
   ) {
     return `${data.column} ${String(issue.column + 1)}: ${text}`;
   }
+
   return text;
 }
 
@@ -90,21 +93,26 @@ export function noDataMessages(
   warnings: readonly Issue[],
 ): string[] {
   const { data } = STRINGS;
+
   if (errors.length > 0) {
     const shown = errors.slice(0, MAX_SHOWN_ERRORS).map(issueMessage);
     const more = errors.length - shown.length;
+
     return more > 0 ? [...shown, `${data.andMore} ${String(more)}`] : shown;
   }
   const reasons = explainingWarnings(warnings);
+
   return [data.quantityNotFound, ...reasons.map(issueMessage)];
 }
 
 /** It never shows an error's own text. */
 export function failureMessage(error: unknown): string {
   const { data } = STRINGS;
+
   if (error instanceof FileReadError) {
     return data.fileProblems[error.problem];
   }
+
   if (!(error instanceof ApiError)) {
     return data.parseFailed;
   }

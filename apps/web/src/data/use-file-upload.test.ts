@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { apiClient, type ParseResponse } from "@api/client";
 import { useFileUpload } from "@data/use-file-upload";
-import { useSessionStore, type SessionData } from "@session/store";
+import { type SessionData, useSessionStore } from "@session/store";
 
 const state = () => useSessionStore.getState();
 

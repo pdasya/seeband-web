@@ -35,6 +35,7 @@ export function modelLabel(
   bands?: readonly { shape?: "parabolic" | "kane" }[],
 ): string {
   const known: Record<string, string> = STRINGS.model.modelLabels;
+
   return known[modelKey(id, bands)] ?? id.toUpperCase();
 }
 
@@ -43,6 +44,7 @@ export function modelName(
   bands?: readonly { shape?: "parabolic" | "kane" }[],
 ): string | null {
   const known: Record<string, string> = STRINGS.model.modelNames;
+
   return known[modelKey(id, bands)] ?? null;
 }
 
@@ -68,6 +70,7 @@ function usableMode(
   id: string | null | undefined,
 ): FitModeDescription | undefined {
   const named = model.fit_modes.find((mode) => mode.id === id);
+
   return named !== undefined && !named.disabled ? named : undefined;
 }
 
@@ -91,6 +94,7 @@ export function settingsFor(
     wanted?.scattering != null && mode?.scattering.includes(wanted.scattering)
       ? wanted.scattering
       : (mode?.default_scattering ?? null);
+
   return {
     fitMode: mode?.id ?? null,
     scattering,

@@ -1,10 +1,10 @@
 import { UploadIcon } from "lucide-react";
 import {
-  useState,
   type ChangeEvent,
   type DragEvent,
   type ReactNode,
   type Ref,
+  useState,
 } from "react";
 
 import { ACCEPTED_EXTENSIONS } from "@data/read-file";
@@ -18,6 +18,7 @@ export interface FileDropHandlers {
 
 export function useFileDrop({ onFile, onSeveralFiles }: FileDropHandlers) {
   const [dragging, setDragging] = useState(false);
+
   return {
     dragging,
     dropTarget: {
@@ -35,6 +36,7 @@ export function useFileDrop({ onFile, onSeveralFiles }: FileDropHandlers) {
         setDragging(false);
         const { files } = event.dataTransfer;
         const [file] = files;
+
         if (files.length > 1) {
           onSeveralFiles();
         } else if (file !== undefined) {
@@ -69,6 +71,7 @@ export function DropArea({
     const file = event.target.files?.[0];
     // So that choosing the same file again, perhaps after editing it, reads it again.
     event.target.value = "";
+
     if (file !== undefined) {
       handlers.onFile(file);
     }
@@ -86,6 +89,7 @@ export function DropArea({
     "rounded-lg border border-dashed border-[var(--color-zinc-300)] bg-[var(--color-zinc-50)] has-[input[type=file]:focus-visible]:outline-2 has-[input[type=file]:focus-visible]:outline-offset-2 has-[input[type=file]:focus-visible]:outline-ring",
     dragging && "border-ring bg-muted",
   );
+
   if (tall) {
     return (
       <div
@@ -116,6 +120,7 @@ export function DropArea({
       </div>
     );
   }
+
   return (
     <div data-file-slot={slotId} className={frame} {...dropTarget}>
       <label className="relative flex cursor-pointer items-center gap-3 px-3 py-2.5">

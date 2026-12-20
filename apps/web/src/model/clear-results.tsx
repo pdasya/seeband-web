@@ -30,6 +30,7 @@ export function ClearResults() {
   );
   const active = useSessionStore((state) => isFitActive(state.fit));
   const [asking, setAsking] = useState(false);
+
   return (
     <>
       <Button

@@ -1,5 +1,5 @@
-import type { Selection } from "@session/store";
 import { explicitDpbInputs } from "@model/explicit-dpb";
+import type { Selection } from "@session/store";
 
 export const THREE_BAND_MODEL = "tpb";
 
@@ -50,6 +50,7 @@ export function compositionBands(
     : DEFAULT_BANDS;
   const bands =
     selection.bands?.length === defaults.length ? selection.bands : defaults;
+
   return bands.map((band) => ({ ...band }));
 }
 

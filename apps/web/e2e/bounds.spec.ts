@@ -1,8 +1,8 @@
-import { bands } from "./support/bands";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
+import { bands } from "./support/bands";
+import { clickRun, fakeFit } from "./support/fake-fit";
 import { fitBadges } from "./support/fit-screen";
-import { fakeFit, clickRun } from "./support/fake-fit";
 import { MODELS, serveModels } from "./support/models";
 
 interface ModelsForTest {
@@ -61,6 +61,7 @@ async function open(page: Page) {
     const { expected } = route.request().postDataJSON() as {
       expected: string;
     };
+
     return route.fulfill({ json: PARSED(expected) });
   });
   await page.goto("/fit");
@@ -460,6 +461,7 @@ test("a guess outside the bounds shows, and stops Run as any value would", async
     const body = route.request().postDataJSON() as {
       start: Record<string, number>;
     };
+
     return route.fulfill({
       json: {
         values: { ...body.start, band_mass: -1, fermi_energy: -700 },
@@ -789,6 +791,7 @@ test("bounds convert to core units, where the scales of a parameter differ", asy
     const { expected } = route.request().postDataJSON() as {
       expected: string;
     };
+
     return route.fulfill({ json: PARSED(expected) });
   });
   await page.goto("/fit");
@@ -809,6 +812,7 @@ test("bounds convert to core units, where the scales of a parameter differ", asy
         getState: () => { customBounds: Record<string, object> };
       };
     };
+
     return useSessionStore.getState().customBounds;
   });
   expect(stored.dpb_s_rho).toEqual({ B: { lower: 50, upper: 200 } });

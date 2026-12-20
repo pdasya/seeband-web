@@ -1,11 +1,10 @@
-import { bands } from "./support/bands";
 import { readFileSync } from "node:fs";
 
+import { expect, type Page, test } from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
 
-import { expect, test, type Page } from "@playwright/test";
-
-import { fakeFit, clickRun } from "./support/fake-fit";
+import { bands } from "./support/bands";
+import { clickRun, fakeFit } from "./support/fake-fit";
 import {
   CALC,
   DEMO,
@@ -70,6 +69,7 @@ async function stub(page: Page) {
     const { expected } = route.request().postDataJSON() as {
       expected: string;
     };
+
     return route.fulfill({ json: PARSED(expected) });
   });
 }
@@ -317,6 +317,7 @@ test("an engine fit shows χ²/dof, an error or span per value, and the other so
   await expect(
     page.getByText("9 of 9 starts refined", { exact: false }),
   ).toBeVisible();
+
   if (process.env.ENGINE_SCREENSHOT !== undefined) {
     await page.screenshot({
       path: process.env.ENGINE_SCREENSHOT,
@@ -694,6 +695,7 @@ test("a start estimated from the data says so", async ({ page }) => {
       const body = route.request().postDataJSON() as {
         start: Record<string, number>;
       };
+
       return route.fulfill({
         json: {
           values: { ...body.start, fermi_energy: -700 },
@@ -765,6 +767,7 @@ async function serveCurves(page: Page) {
     };
     const kind = body.kind ?? "measured";
     kinds.push(kind);
+
     return route.fulfill({
       json: {
         ...CALC,
@@ -782,6 +785,7 @@ async function serveCurves(page: Page) {
       },
     });
   });
+
   return kinds;
 }
 
@@ -904,6 +908,7 @@ async function downloaded(page: Page, button: string): Promise<string> {
     page.getByRole("button", { name: button }).click(),
   ]);
   const path = await file.path();
+
   return readFileSync(path, "utf8");
 }
 
@@ -917,9 +922,11 @@ test("Data to file has the data, and the curves before and after the fit", async
         kind?: string;
         parameters: Record<string, number>;
       };
+
       if (body.kind === undefined) {
         bodies.push(body);
       }
+
       return route.fulfill({
         json: {
           ...CALC,
@@ -1155,6 +1162,7 @@ async function inFormat(
 ): Promise<Buffer> {
   await page.getByRole("button", { name: button }).click();
   await page.getByRole("radio", { name: new RegExp(`^${format}`) }).click();
+
   if (full) {
     await page.getByRole("switch", { name: "Full summary" }).click();
   }
@@ -1165,6 +1173,7 @@ async function inFormat(
       .getByRole("button", { name: "Download", exact: true })
       .click(),
   ]);
+
   return readFileSync(await file.path());
 }
 
@@ -1373,6 +1382,7 @@ test("ZIP export respects occupied calculation slots and retries temporary admis
         headers: { "Retry-After": "1" },
         json: { code: "client_calc_limit", message: "Busy", details: [] },
       });
+
       return;
     }
     active += 1;
@@ -1435,9 +1445,11 @@ for (const status of [429, 503]) {
       const { parameters } = route.request().postDataJSON() as {
         parameters: { band_gap: number };
       };
+
       // Only the export asks for the pre-fit values; live Results uses the fitted gap, 900 K.
       if (parameters.band_gap !== 1000) {
         await route.fallback();
+
         return;
       }
       attempts += 1;
@@ -1475,8 +1487,10 @@ test("ZIP export downloads nothing when an additional calculation fails", async 
   await toResults(page);
   await page.route("**/api/calc", async (route) => {
     const { kind } = route.request().postDataJSON() as { kind?: string };
+
     if (kind !== "thermal_conductivity") {
       await route.fallback();
+
       return;
     }
     await route.fulfill({
@@ -1533,6 +1547,7 @@ test("during a fit, the curve before it still comes from its start, and the file
         parameters: Record<string, number>;
       };
       const gap = body.parameters.band_gap ?? 0;
+
       return route.fulfill({
         json: {
           ...CALC,
@@ -1745,6 +1760,7 @@ test("Results distinguish unavailable RMSE from partial and wholly unavailable c
     const { kind = "measured" } = route.request().postDataJSON() as {
       kind?: string;
     };
+
     return route.fulfill({
       json: {
         ...CALC,

@@ -3,21 +3,21 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 
 import { apiClient, type DemoResponse } from "@api/client";
-import { parameterValues } from "@model/parameters";
 import { demoQuery, useModels } from "@api/queries";
+import { parameterValues } from "@model/parameters";
 import {
+  type ModelDescription,
   offersExplicitDpb,
   settingsFor,
-  type ModelDescription,
 } from "@model/selection";
 import {
   holdsFiles,
-  QUANTITIES,
-  readsFiles,
-  useSessionStore,
   type Measurement,
+  QUANTITIES,
   type Quantity,
+  readsFiles,
   type SessionData,
+  useSessionStore,
 } from "@session/store";
 
 /** As a file would hold them, since interpolating sends a file's text to the API again. */
@@ -28,6 +28,7 @@ export function demoText({ temperature_k: rows, values }: Measurement): string {
 export function demoEntries(demo: DemoResponse): [Quantity, SessionData][] {
   return QUANTITIES.flatMap((quantity) => {
     const measurement = demo.measurements[quantity];
+
     return measurement === undefined
       ? []
       : [
@@ -51,6 +52,7 @@ export async function applyDemo(
   signal?: AbortSignal,
 ) {
   const state = useSessionStore.getState();
+
   if (holdsFiles(state) || readsFiles(state)) {
     return;
   }
@@ -64,21 +66,25 @@ export async function applyDemo(
   } | null = null;
   let band1 = 1;
   let band2 = 1;
+
   if (model && offersExplicitDpb(model)) {
     // This project-owned synthetic source supplies its absolute scale; measurements never do.
     const legacy = await apiClient.getModels(signal);
     const mode = legacy.models
       .find(({ id }) => id === demo.model)
       ?.fit_modes.find(({ id }) => id === demo.fit_mode);
+
     if (!mode) throw new Error("Synthetic source mode unavailable");
     const values = {
       ...parameterValues(mode, undefined),
       ...demo.true_parameters,
     };
     const mass = values.m1;
+
     if (mass === undefined || mass <= 0)
       throw new Error("Synthetic source mass unavailable");
     const fermiEnergy = values.fermi_energy;
+
     if (fermiEnergy === undefined)
       throw new Error("Synthetic source Fermi energy unavailable");
     band1 = mode.degeneracy?.band_1_default ?? 1;
@@ -92,6 +98,7 @@ export async function applyDemo(
       },
       signal,
     );
+
     if (point.parameters.m1 === undefined)
       throw new Error("Converted synthetic source mass unavailable");
     converted = {
@@ -101,6 +108,7 @@ export async function applyDemo(
     };
   }
   const current = useSessionStore.getState();
+
   if (
     signal?.aborted ||
     holdsFiles(current) ||
@@ -115,6 +123,7 @@ export async function applyDemo(
     return;
   // Interpolating a table needs its text, so the demo's slots must be the ones on screen.
   state.setDataMode("separate");
+
   if (model !== undefined) {
     state.setSelection({
       model: model.id,
@@ -135,6 +144,7 @@ export async function applyDemo(
           }
         : {}),
     });
+
     if (converted) {
       const { mass, fermiEnergy } = converted;
       for (const mode of model.fit_modes)
@@ -186,6 +196,7 @@ export function useDemoData() {
             (current) => {
               const next = new URLSearchParams(current);
               next.delete("demo");
+
               return next;
             },
             { replace: true },
@@ -194,11 +205,14 @@ export function useDemoData() {
         .catch(() => {
           if (!controller.signal.aborted) setInitializationFailed(true);
         });
+
       return () => controller.abort();
     }
+
     return undefined;
   }, [wanted, selected, demo, descriptions, setParams]);
 
   const failed = wanted && (demoFailed || modelsFailed || initializationFailed);
+
   return { wanted, loading: wanted && !failed, failed };
 }

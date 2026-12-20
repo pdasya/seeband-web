@@ -19,6 +19,7 @@ export const MOUNT_ID = "sb-feedback";
  */
 function registerProperties(css: string) {
   const rules = css.match(/@property\s+[\w-]+\s*\{[^}]*\}/g) ?? [];
+
   if (rules.length > 0) {
     const style = document.createElement("style");
     style.dataset.feedbackProperties = "";
@@ -52,6 +53,7 @@ function mount(host: HTMLElement) {
 
 feedbackRecorder.install(window);
 const host = document.getElementById(MOUNT_ID);
+
 if (host !== null && host.shadowRoot === null) {
   mount(host);
 }

@@ -1,20 +1,19 @@
 import { CheckIcon, InfoIcon } from "lucide-react";
-import { useEffect, useId, type ReactNode } from "react";
+import { type ReactNode, useEffect, useId } from "react";
 
 import { Button } from "@components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@components/ui/tabs";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@components/ui/tooltip";
-
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@components/ui/tabs";
 import { DemoNotice, DemoTry } from "@data/demo-notice";
 import { FileSlot } from "@data/file-slot";
 import { InterpolationSwitch } from "@data/interpolation-switch";
 import { SingleFilePanel } from "@data/single-file-panel";
 import { TemperatureRangeWarning } from "@data/temperature-range-warning";
-import { QUANTITIES, useSessionStore, type DataMode } from "@session/store";
+import { type DataMode, QUANTITIES, useSessionStore } from "@session/store";
 import { STRINGS } from "@strings";
 
 /** A file dropped just beside a slot would otherwise open in the tab, and lose the session.
@@ -28,6 +27,7 @@ function useNoDropOutsideSlots() {
     };
     window.addEventListener("dragover", prevent);
     window.addEventListener("drop", prevent);
+
     return () => {
       window.removeEventListener("dragover", prevent);
       window.removeEventListener("drop", prevent);
@@ -52,6 +52,7 @@ export function DataPanel({
     QUANTITIES.some((quantity) => state.data[quantity] !== undefined),
   );
   const hintId = useId();
+
   return (
     <section
       aria-labelledby="data-title"

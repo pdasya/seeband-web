@@ -17,10 +17,12 @@ const files = execFileSync("git", ["ls-files", ...ROOTS], { encoding: "utf8" })
   .filter(Boolean);
 const wrong = files.filter((path) => {
   const name = path.slice(path.lastIndexOf("/") + 1);
+
   return (
     !FIXED_NAMES.has(name) && !name.startsWith(".") && !KEBAB_NAME.test(name)
   );
 });
+
 if (wrong.length > 0) {
   console.error(`Name these files in kebab-case:\n${wrong.join("\n")}`);
   process.exit(1);

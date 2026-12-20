@@ -24,6 +24,7 @@ export function IterationTrend({
   const lines = trendLines(trace, WIDTH, HEIGHT);
   const upTo = shown === undefined ? trace : trace.slice(0, shown + 1);
   const last = upTo.at(-1);
+
   if (lines === null || last === undefined) {
     return null;
   }
@@ -36,6 +37,7 @@ export function IterationTrend({
     .filter((part) => part !== null)
     .join(" · ");
   const quick = last.stage === "quick";
+
   return (
     <span
       className="inline-flex items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground"

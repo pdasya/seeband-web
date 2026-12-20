@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 import { serveModels } from "./support/models";
 
@@ -32,6 +32,7 @@ async function open(page: Page) {
     const { expected } = route.request().postDataJSON() as {
       expected: string;
     };
+
     return route.fulfill({
       json: parsedFor(expected, expected === "seebeck" ? 31 : 12),
     });

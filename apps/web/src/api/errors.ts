@@ -26,6 +26,7 @@ function isErrorBody(body: unknown): body is ErrorBody {
     return false;
   }
   const { code, message, details } = body as Partial<ErrorBody>;
+
   return (
     typeof code === "string" &&
     typeof message === "string" &&
@@ -36,6 +37,7 @@ function isErrorBody(body: unknown): body is ErrorBody {
 function retryAfterS(response: Response): number | null {
   // The other form is a date, which the API does not send.
   const header = response.headers.get("retry-after");
+
   return header !== null && /^\d+$/.test(header) ? Number(header) : null;
 }
 
@@ -50,6 +52,7 @@ export async function toApiError(response: Response): Promise<ApiError> {
     }
     body = undefined;
   }
+
   if (isErrorBody(body)) {
     return new ApiError(
       response.status,
@@ -59,6 +62,7 @@ export async function toApiError(response: Response): Promise<ApiError> {
       retryAfterS(response),
     );
   }
+
   return new ApiError(
     response.status,
     UNEXPECTED_RESPONSE,

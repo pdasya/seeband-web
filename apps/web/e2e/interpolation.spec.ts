@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route } from "@playwright/test";
+import { expect, type Page, type Route, test } from "@playwright/test";
 
 import { serveModels } from "./support/models";
 
@@ -59,9 +59,11 @@ async function setUp(
   await page.route("**/api/parse", (route) => {
     const body = route.request().postDataJSON() as Body;
     bodies.push(body);
+
     return answer(body, route);
   });
   await page.goto("/fit");
+
   return bodies;
 }
 
@@ -310,6 +312,7 @@ test("a range it cannot use, and a server that is down, have their messages", as
     if (body.interpolate === undefined) {
       return route.fulfill({ json: parsed() });
     }
+
     return down
       ? route.fulfill({ status: 502, contentType: "text/plain", body: "" })
       : route.fulfill({
@@ -399,6 +402,7 @@ test("removing a file during the wait does not leave the panel waiting", async (
       return route.fulfill({ json: parsed() });
     }
     await new Promise((resolve) => setTimeout(resolve, 1000));
+
     return route.fulfill({
       json: parsed({ interpolated: { seebeck: INTERPOLATED } }),
     });
@@ -422,6 +426,7 @@ test("one file failing names it, and leaves the other's flags", async ({
     if (body.interpolate === undefined) {
       return route.fulfill({ json: parsed() });
     }
+
     return body.expected === "hall"
       ? route.fulfill({
           status: 429,
@@ -439,6 +444,7 @@ test("one file failing names it, and leaves the other's flags", async ({
   await loadSeebeck(page);
   await page.route("**/api/parse", (route) => {
     const body = route.request().postDataJSON() as Body;
+
     return body.interpolate === undefined
       ? route.fulfill({
           json: parsed({ measurements: { hall: MEASUREMENT } }),

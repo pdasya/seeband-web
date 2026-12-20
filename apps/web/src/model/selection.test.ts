@@ -1,16 +1,16 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
-import { packageFile } from "@e2e/support/paths";
 
 import { describe, expect, test } from "vitest";
 
+import { packageFile } from "@e2e/support/paths";
 import {
   defaultHeld,
   firstModel,
   heldOf,
+  type ModelDescription,
   modelName,
   settingsFor,
-  type ModelDescription,
 } from "@model/selection";
 
 // The real descriptions, as the contract's example holds them.

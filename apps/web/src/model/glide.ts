@@ -16,6 +16,7 @@ const MAX_FRAME_MS = 100;
 
 export function glideFraction(frameMs: number): number {
   const ms = Math.min(Math.max(frameMs, 0), MAX_FRAME_MS);
+
   return 1 - Math.exp(-ms / GLIDE_TIME_MS);
 }
 
@@ -29,9 +30,11 @@ export function blend(
   if (from === to || !Number.isFinite(from) || !Number.isFinite(to)) {
     return to;
   }
+
   if (fraction >= 1) {
     return to;
   }
+
   return logScale
     ? from * (to / from) ** fraction
     : from + (to - from) * fraction;
@@ -55,6 +58,7 @@ export function blendValues(
     const start = from[name];
     out[name] = start === undefined ? value : blend(start, value, fraction);
   }
+
   return out;
 }
 
@@ -85,6 +89,7 @@ export function blendCalc(
   const curves: Record<string, Curve> = {};
   for (const [name, target] of Object.entries(to.curves)) {
     const start = from.curves[name];
+
     if (start?.length !== target.length) {
       curves[name] = target;
       continue;
@@ -96,11 +101,13 @@ export function blendCalc(
     const logScale = positive(start) && positive(target);
     curves[name] = target.map((value, i) => {
       const before = start[i];
+
       return value === null || before === null || before === undefined
         ? value
         : blend(before, value, fraction, logScale);
     });
   }
+
   return { ...to, curves: curves as CalcResponse["curves"] };
 }
 
@@ -111,12 +118,15 @@ export function calcNear(
   if (a === null || b === null) {
     return a === b;
   }
+
   return Object.entries(b.curves).every(([name, target]) => {
     const shown = a.curves[name];
+
     return (
       shown?.length === target.length &&
       target.every((value, i) => {
         const before = shown[i];
+
         return value === null || before === null || before === undefined
           ? value === before
           : near(before, value);

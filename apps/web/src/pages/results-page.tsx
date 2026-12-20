@@ -1,31 +1,21 @@
-import { ClearResults } from "@model/clear-results";
-import { rmseIssueText } from "@model/calc-issues";
 import {
   DownloadIcon,
   InfoIcon,
   LoaderCircleIcon,
   PrinterIcon,
 } from "lucide-react";
-import { useId, useMemo, useRef, type ReactNode } from "react";
+import { type ReactNode, useId, useMemo, useRef } from "react";
 import { Link } from "react-router";
-import { countsIterations } from "@model/fit-request";
-import { limitedRanges } from "@model/interpolated-ranges";
 
+import type { DopingSweepResponse } from "@api/client";
 import { useModels } from "@api/queries";
 import {
   chartFileName,
   SaveImageButton,
   TransportChart,
 } from "@charts/transport-chart";
-import type { DopingSweepResponse } from "@api/client";
-import { chartCsv, hasNumbers } from "@model/chart-data";
 import { Badge } from "@components/ui/badge";
 import { Button } from "@components/ui/button";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@components/ui/tooltip";
 import {
   Table,
   TableBody,
@@ -34,8 +24,17 @@ import {
   TableHeader,
   TableRow,
 } from "@components/ui/table";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@components/ui/tooltip";
 import { noticeText } from "@data/demo-notice";
+import { sampleName } from "@data/sample-name";
 import { formatNumber } from "@lib/numbers";
+import { plainSubscripts, Subscripted } from "@lib/subscripts";
+import { rmseIssueText } from "@model/calc-issues";
+import { chartCsv, hasNumbers } from "@model/chart-data";
 import {
   beyondFitRange,
   failureText,
@@ -50,9 +49,23 @@ import {
   PAIRED_POINT_TABS,
   SWEEP_TABS,
 } from "@model/chart-tabs";
+import { ClearResults } from "@model/clear-results";
+import { compositionBands, isComposition } from "@model/composition";
+import {
+  engineReport,
+  fitChi2,
+  fitInterpolated,
+  twoStepNote,
+  uncertainties,
+} from "@model/engine-summary";
 import { heldForFit } from "@model/explicit-dpb";
+import { ExportButtons } from "@model/export-buttons";
 import { fitLog, type LogStep } from "@model/fit-log";
+import { countsIterations } from "@model/fit-request";
 import { fitBadge } from "@model/fit-status";
+import { limitedRanges } from "@model/interpolated-ranges";
+import { OtherSolutions } from "@model/other-solutions";
+import { ParameterStatusBadge } from "@model/parameter-status-badge";
 import {
   fitEndNote,
   fitIterations,
@@ -62,35 +75,22 @@ import {
   rmseSymbol,
   rmseText,
 } from "@model/result-summary";
-import { ParameterStatusBadge } from "@model/parameter-status-badge";
-import { OtherSolutions } from "@model/other-solutions";
-import {
-  engineReport,
-  fitChi2,
-  fitInterpolated,
-  twoStepNote,
-  uncertainties,
-} from "@model/engine-summary";
-import { compositionBands, isComposition } from "@model/composition";
-import type { Selection } from "@session/store";
 import { unitSummary } from "@model/run-record";
 import {
+  type FitModeDescription,
   fitModeOf,
   modelLabel,
-  type FitModeDescription,
 } from "@model/selection";
-import { ExportButtons } from "@model/export-buttons";
+import { TemperatureInformation } from "@model/temperature-information";
 import { useExport } from "@model/use-export";
+import { type LiveCalc, useResultCurves } from "@model/use-live-curves";
 import { ReportCharts, ReportHeader, useReport } from "@pages/report";
 import { RunComparison } from "@pages/run-comparison";
-import { useResultCurves, type LiveCalc } from "@model/use-live-curves";
-import { QUANTITIES, useSessionStore, type ChartTab } from "@session/store";
+import type { Selection } from "@session/store";
+import { type ChartTab, QUANTITIES, useSessionStore } from "@session/store";
 import { PageHeading, Panel } from "@shell/layout";
 import { StatusBadge } from "@shell/status-badge";
-import { TemperatureInformation } from "@model/temperature-information";
-import { sampleName } from "@data/sample-name";
 import { STRINGS } from "@strings";
-import { plainSubscripts, Subscripted } from "@lib/subscripts";
 
 const {
   results: text,
@@ -106,6 +106,7 @@ type Exporter = ReturnType<typeof useExport>;
 
 function scatteringName(id: string): string {
   const known: Record<string, string> = modelText.scatteringNames;
+
   return known[id] ?? id;
 }
 
@@ -143,6 +144,7 @@ function FitLog({ steps }: { steps: readonly LogStep[] }) {
     >
       {steps.map((step, at) => {
         const last = at === steps.length - 1;
+
         return (
           <li key={step.title} className="flex gap-3">
             <div className="flex flex-none flex-col items-center">
@@ -175,6 +177,7 @@ function FitLog({ steps }: { steps: readonly LogStep[] }) {
 
 function measuredOnly(mode: FitModeDescription, id: string): boolean {
   const issue = mode.known_issues.find((known) => known.id === id);
+
   return issue?.condition === "fit_result" && issue.columns.length > 0;
 }
 
@@ -322,6 +325,7 @@ function MoreGraph({
             values,
           })),
         ];
+
   return (
     <section
       aria-labelledby={titleId}
@@ -501,6 +505,7 @@ export function ResultsPage() {
           : fit.status === "waiting" || fit.status === "running"
             ? text.running
             : text.noValues;
+
     return (
       <div className="flex flex-col gap-4">
         {title}
@@ -517,6 +522,7 @@ export function ResultsPage() {
 
   const demo = QUANTITIES.flatMap((quantity) => {
     const source = data[quantity]?.source;
+
     return source?.kind === "demo" ? [source.messageKey] : [];
   });
   const {
@@ -661,6 +667,7 @@ export function ResultsPage() {
                     : measured.error !== null
                       ? text.rmseFailed
                       : text.rmseCalculating));
+
           return (
             <Kpi
               key={quantity}
@@ -844,6 +851,7 @@ export function ResultsPage() {
         <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {MORE_GRAPHS.map((tab) => {
             const kind = derivedKind(tab, mode);
+
             return (
               <MoreGraph
                 key={tab}
@@ -880,5 +888,6 @@ export function ResultsPage() {
 
 function bandCount(selection: Selection): number {
   if (selection.model === "spb" || selection.model === "skb") return 1;
+
   return isComposition(selection) ? compositionBands(selection).length : 2;
 }

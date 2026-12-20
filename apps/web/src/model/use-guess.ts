@@ -46,6 +46,7 @@ export function useGuess() {
     const fresh = loads.map(([quantity, measurement]) =>
       isNewLoad(measurement, `${model.id}:${quantity}`),
     );
+
     if (fresh.some(Boolean)) {
       void runGuess(model, models.models, seebeck, "automatic");
     }

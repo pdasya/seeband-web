@@ -21,11 +21,14 @@ export function readLanguage<T extends string>(
   const prefix = `${LANGUAGE_COOKIE}=`;
   for (const part of cookies.split(";")) {
     const cookie = part.trim();
+
     if (cookie.startsWith(prefix)) {
       const value = decoded(cookie.slice(prefix.length));
+
       return languages.find((language) => language === value) ?? fallback;
     }
   }
+
   return fallback;
 }
 

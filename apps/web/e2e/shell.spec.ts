@@ -10,11 +10,14 @@ test("the shared header has its styles, in the design's sizes", async ({
   const look = await page.locator("header.sb-header").evaluate((header) => {
     const style = (selector: string) => {
       const element = header.querySelector(selector);
+
       if (element === null) {
         throw new Error(`No ${selector}`);
       }
+
       return getComputedStyle(element);
     };
+
     return {
       border: getComputedStyle(header).borderBottomColor,
       innerDisplay: style(".sb-header__inner").display,

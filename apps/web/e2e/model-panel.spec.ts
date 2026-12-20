@@ -1,6 +1,6 @@
-import { bands, bandRow } from "./support/bands";
-import { expect, test, type Page, type Route } from "@playwright/test";
+import { expect, type Page, type Route, test } from "@playwright/test";
 
+import { bandRow, bands } from "./support/bands";
 import { fitBadges } from "./support/fit-screen";
 import { serveModels, THREE_BAND_MODELS } from "./support/models";
 
@@ -13,6 +13,7 @@ async function open(page: Page) {
 async function serveParse(page: Page, bodies: object[]) {
   await page.route("**/api/parse", (route: Route) => {
     bodies.push(route.request().postDataJSON() as object);
+
     return route.fulfill({
       json: {
         headers: ["T", "x"],
@@ -405,6 +406,7 @@ test("leaving a field unchanged keeps a result, and changing one clears it", asy
       const { useSessionStore } = (await import(/* @vite-ignore */ path)) as {
         useSessionStore: { getState: () => { fit: { status: string } } };
       };
+
       return useSessionStore.getState().fit.status;
     });
   await page.evaluate(async () => {

@@ -1,10 +1,10 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
-import { DEMO as EXAMPLE } from "@e2e/support/models";
-
 import type { DemoResponse } from "@api/client";
 import { demoEntries, demoText } from "@data/use-demo-data";
+import { DEMO as EXAMPLE } from "@e2e/support/models";
+import type { ModelDescription } from "@model/selection";
 import type { Measurement } from "@session/store";
 
 const DEMO = EXAMPLE as unknown as DemoResponse;
@@ -63,8 +63,7 @@ describe("explicit synthetic demo initialization", () => {
     const { MODELS } = await import("@e2e/support/models");
     const { vi } = await import("vitest");
     const original = useSessionStore.getState();
-    const legacy =
-      MODELS.models as import("@model/selection").ModelDescription[];
+    const legacy = MODELS.models as ModelDescription[];
     const models = legacy.map((model) =>
       model.id !== "dpb"
         ? model

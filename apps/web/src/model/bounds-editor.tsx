@@ -18,21 +18,21 @@ import {
   TooltipTrigger,
 } from "@components/ui/tooltip";
 import { formatNumber, parseNumber } from "@lib/numbers";
+import { plainSubscripts, Subscripted } from "@lib/subscripts";
 import {
   coreToDisplay,
   displayToCore,
   editableParameters,
   explorationBounds,
+  type FitBounds,
+  type ParameterDescription,
   parameterSymbol,
   parameterValues,
   shownValue,
-  type FitBounds,
-  type ParameterDescription,
 } from "@model/parameters";
 import type { FitModeDescription } from "@model/selection";
 import { isFitActive, useSessionStore } from "@session/store";
 import { STRINGS } from "@strings";
-import { plainSubscripts, Subscripted } from "@lib/subscripts";
 
 const { parameters: text } = STRINGS;
 
@@ -69,8 +69,10 @@ export function BoundsRow({
     const upperText = upperDraft ?? shown(bounds.upper);
     const lowerTyped = parseNumber(lowerText);
     const upperTyped = parseNumber(upperText);
+
     if (lowerTyped === null || upperTyped === null) {
       markInvalid(true);
+
       return;
     }
     // An unchanged text keeps the exact value, which it shows shortened.
@@ -83,6 +85,7 @@ export function BoundsRow({
       end: "lower" | "upper",
     ) => {
       const fallback = parameter.fit_bounds?.[end];
+
       return fallback !== undefined && text === shown(fallback)
         ? fallback
         : displayToCore(parameter, typed);
@@ -95,13 +98,16 @@ export function BoundsRow({
         ? bounds.upper
         : typedBound(upperText, upperTyped, "upper"),
     };
+
     if (next.lower >= next.upper) {
       markInvalid(true);
+
       return;
     }
     markInvalid(false);
     setLowerDraft(null);
     setUpperDraft(null);
+
     if (!lowerSame || !upperSame) {
       onChange(next);
     }
@@ -195,6 +201,7 @@ export function BoundsEditor({
       parameter,
       starts[parameter.name] ?? parameter.core_range.default,
     );
+
     return preset === null ? [] : [{ parameter, preset, defaults }];
   });
   const isExploring =
@@ -202,12 +209,14 @@ export function BoundsEditor({
     presets.every(({ parameter, preset, defaults }) => {
       // A preset equal to the defaults is stored as no custom bounds.
       const bounds = custom?.[parameter.name] ?? defaults;
+
       return bounds.lower === preset.lower && bounds.upper === preset.upper;
     });
 
   if (editable.length === 0) {
     return null;
   }
+
   return (
     <Dialog
       open={open}
@@ -281,11 +290,13 @@ export function BoundsEditor({
               onValidity={(invalid) => {
                 setInvalidRows((rows) => {
                   const next = new Set(rows);
+
                   if (invalid) {
                     next.add(parameter.name);
                   } else {
                     next.delete(parameter.name);
                   }
+
                   return next;
                 });
               }}

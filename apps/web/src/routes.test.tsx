@@ -2,16 +2,16 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import {
   createMemoryRouter,
-  RouterProvider,
   type RouteObject,
+  RouterProvider,
 } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { createQueryClient } from "@api/queries";
-import { AppShell } from "@shell/app-shell";
 import { PageErrorView, ShellErrorView } from "@pages/messages";
 import { ROUTES } from "@routes";
-import { StatusBadge, type FitStatus } from "@shell/status-badge";
+import { AppShell } from "@shell/app-shell";
+import { type FitStatus, StatusBadge } from "@shell/status-badge";
 import { STRINGS } from "@strings";
 
 afterEach(cleanup);
@@ -23,6 +23,7 @@ function renderAt(path: string, routes: RouteObject[] = ROUTES) {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+
   return router;
 }
 
@@ -30,6 +31,7 @@ function currentLink() {
   const nav = screen.getByRole("navigation", {
     name: STRINGS.navigation.label,
   });
+
   return within(nav)
     .getAllByRole("link")
     .filter((link) => link.getAttribute("aria-current") === "page")

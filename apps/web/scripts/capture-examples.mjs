@@ -70,6 +70,7 @@ async function newFitScreen(browser) {
     acceptDownloads: true,
   });
   await page.goto(`${APP_URL}/fit`);
+
   return page;
 }
 
@@ -83,8 +84,10 @@ async function chooseScattering(page, name, guess) {
   await page.getByRole("combobox", { name: UI.scattering }).click();
   await page.getByRole("option", { name: new RegExp(`^${name}`) }).click();
   await page.waitForTimeout(SCATTERING_SETTLE_MS);
+
   if (!guess) return;
   const button = page.getByRole("button", { name: UI.initialGuess });
+
   if (!(await button.isEnabled())) {
     throw new Error(`No neural-net start for ${name}`);
   }
@@ -94,6 +97,7 @@ async function chooseScattering(page, name, guess) {
 
 async function startValues(page) {
   const snapshot = await card(page, UI.parametersCard).ariaSnapshot();
+
   return snapshot
     .split("\n")
     .filter((line) => line.includes("textbox"))
@@ -213,6 +217,7 @@ async function captureSiPWide(browser, kinds) {
   await load(page, EXAMPLE.siP, kinds);
   await widenSiPBounds(page, SIP_FERMI_IN_BAND_EV);
   await runFit(page, `Si:P ${modeOf(kinds)}, gap up to 1.5 eV`);
+
   if (kinds.includes("hall"))
     await screenshotDownToChart(page, 3, "sip-hall.png");
   // After the screenshot, as the export dialog scrolls the page.

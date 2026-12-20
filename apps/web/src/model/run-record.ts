@@ -37,6 +37,7 @@ function rolesOf(
   entry: SessionState["data"][keyof SessionState["data"]],
 ): readonly Role[] {
   const loaded = entry?.measurement.loaded_as ?? quantity;
+
   return ["temperature", loaded as Role];
 }
 
@@ -44,9 +45,11 @@ function roleLabel(role: Role): string {
   if (role === "temperature") {
     return text.temperature;
   }
+
   if (role === "conductivity") {
     return text.conductivity;
   }
+
   return dataText.quantities[role].symbol;
 }
 
@@ -60,12 +63,14 @@ function valueText(
   const shown = numberText(
     Number(coreToDisplay(parameter, core).toPrecision(12)),
   );
+
   return unit === "" ? shown : `${shown} ${unit}`;
 }
 
 function inputLines(state: RunState, mode: FitModeDescription): string[] {
   return mode.quantities.flatMap((quantity) => {
     const entry = state.data[quantity];
+
     if (entry === undefined) {
       return [];
     }
@@ -88,6 +93,7 @@ function inputLines(state: RunState, mode: FitModeDescription): string[] {
           role !== "temperature" && rolesOf(quantity, entry).includes(role),
       );
       const role: Role = item?.role ?? (quantity as Role);
+
       return text.doubt(
         symbol,
         unitDoubtMessage(doubt, role, item),
@@ -100,6 +106,7 @@ function inputLines(state: RunState, mode: FitModeDescription): string[] {
       low === null || high === null
         ? null
         : temperatures.filter((t) => t >= low && t <= high).length;
+
     return [
       text.input(symbol, source, columns.join("; ")),
       text.points(symbol, temperatures.length, inRange),
@@ -117,6 +124,7 @@ export function interpolationLines(
   const failed = interpolation.failed
     .filter((quantity) => mode.quantities.includes(quantity))
     .map((quantity) => dataText.quantities[quantity].symbol);
+
   return [
     interpolation.enabled ? text.interpolationOn : text.interpolationOff,
     ...(interpolation.enabled && failed.length > 0
@@ -134,14 +142,17 @@ function valueLines(state: RunState, mode: FitModeDescription): string[] {
   const listed = visibleParameters(mode, state.selection.scattering)
     .map((parameter) => {
       const value = values[parameter.name] ?? parameter.core_range.default;
+
       return `${parameterSymbol(parameter.name)} = ${valueText(parameter, value)}`;
     })
     .join(", ");
+
   return [text.values(listed)];
 }
 
 function startLines(state: RunState, mode: FitModeDescription): string[] {
   const start = state.fitStartValues;
+
   if (state.fit.status === "idle" || start === null) {
     return [];
   }
@@ -158,9 +169,11 @@ function startLines(state: RunState, mode: FitModeDescription): string[] {
   const listed = visibleParameters(mode, state.selection.scattering)
     .map((parameter) => {
       const value = values[parameter.name] ?? parameter.core_range.default;
+
       return `${parameterSymbol(parameter.name)} = ${valueText(parameter, value)}`;
     })
     .join(", ");
+
   return [text.start(source, listed)];
 }
 
@@ -172,7 +185,9 @@ export function recordedHolds(
 ): readonly string[] {
   if (state.fit.status === "done") {
     const result = state.fit.result;
+
     if (result.held !== undefined) return result.held;
+
     if (
       state.restored?.result === result &&
       state.restored.request?.held !== undefined
@@ -180,8 +195,10 @@ export function recordedHolds(
       return state.restored.request.held;
     }
     const run = state.runs?.find((item) => item.result === result);
+
     if (run) return heldForFit(run.selection, run.held);
   }
+
   return heldForFit(state.selection, state.held[modeId] ?? defaults);
 }
 
@@ -210,9 +227,11 @@ function boundLines(state: RunState, mode: FitModeDescription): string[] {
     .flatMap((parameter) => {
       const chosen = custom[parameter.name];
       const range = chosen ?? parameter.fit_bounds;
+
       if (range === undefined || range === null) {
         return [];
       }
+
       return [
         text.bound(
           parameterSymbol(parameter.name),
@@ -227,6 +246,7 @@ function boundLines(state: RunState, mode: FitModeDescription): string[] {
     });
   // The API echoes what the request accepted; an older server's result has none.
   const accepted = result?.accepted;
+
   return [
     ...(bounds.length > 0 ? [text.bounds(bounds.join("; "))] : []),
     ...(accepted == null
@@ -245,10 +265,12 @@ export function rmseLines(
   if (rmse === null) {
     return [];
   }
+
   if (rmse === "failed") {
     return [text.rmseFailed];
   }
   const units: Record<string, string> = STRINGS.fit.rmseUnits;
+
   return Object.entries(rmse).map(([quantity, { value, unit }]) =>
     text.rmse(
       dataText.quantities[quantity as keyof typeof dataText.quantities].symbol,
@@ -283,6 +305,7 @@ export function unitSummary(
 ): string[] {
   return mode.quantities.flatMap((quantity) => {
     const entry = data[quantity];
+
     if (entry === undefined || entry.source.kind === "demo") {
       return [];
     }
@@ -292,6 +315,7 @@ export function unitSummary(
         role !== "temperature" && rolesOf(quantity, entry).includes(role),
     );
     const temperature = read.find(({ role }) => role === "temperature");
+
     if (own?.unit == null) {
       return [];
     }
@@ -299,6 +323,7 @@ export function unitSummary(
     const unit = dataText.units[own.unit];
     const inCelsius = temperature?.unit === "C";
     const doubt = (entry.unitDoubts ?? []).length > 0;
+
     return [
       text.summary(
         symbol,

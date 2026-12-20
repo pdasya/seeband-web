@@ -77,6 +77,7 @@ function entriesOnceAllPainted({ seen, charts, prefix, paint }) {
       .map(({ name }) => new RegExp(paint).exec(name)?.[1])
       .filter(Boolean),
   );
+
   return charts.every((chart) => painted.has(chart))
     ? entries.map(({ name, duration }) => ({ name, duration }))
     : null;
@@ -87,6 +88,7 @@ async function openFitScreen(browser, mode) {
   await page.goto(`${APP_URL}/fit?timing`);
   await page.getByRole("radio", { name: mode, exact: true }).click();
   await loadExample(page, EXAMPLE.fe2val, FILES_OF_MODE[mode]);
+
   return page;
 }
 
@@ -106,9 +108,11 @@ async function chartsOnScreen(page, slider) {
       .map(({ name }) => PAINT_ENTRY.exec(name)?.[1])
       .filter(Boolean),
   );
+
   if (charts.size === 0) {
     throw new Error("No chart was timed: is this app built with timing?");
   }
+
   return [...charts];
 }
 
@@ -140,6 +144,7 @@ async function measure(page, slider, mode, charts) {
     settleMs.push(Math.max(...paints.map(({ duration }) => duration)));
     await page.waitForTimeout(THINK_MS);
   }
+
   return { settleMs: ascending(settleMs), failedRequests };
 }
 

@@ -2,7 +2,6 @@
 import { describe, expect, test } from "vitest";
 
 import { MODELS } from "@e2e/support/models";
-
 import { ENGINE } from "@model/engine-e7.fixture";
 import { fitLog } from "@model/fit-log";
 import type { FitModeDescription, ModelDescription } from "@model/selection";
@@ -219,6 +218,7 @@ test("an engine fit logs its starts and one joint fit, not the stages", () => {
 test("an engine log leaves out the m₁ that explicit DPB holds for itself", () => {
   const base = modeOf("dpb_s_rho");
   const mass = base.parameters.find(({ name }) => name === "m_eff");
+
   if (mass === undefined) throw new Error("no mass");
   const mode = {
     ...base,

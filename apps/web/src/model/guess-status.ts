@@ -1,4 +1,4 @@
-import { withDecimalComma, formatNumber } from "@lib/numbers";
+import { formatNumber, withDecimalComma } from "@lib/numbers";
 import type { FitBadge } from "@model/fit-status";
 import type { FitState, GuessOutcome } from "@session/store";
 import { STRINGS } from "@strings";
@@ -33,6 +33,7 @@ export function guessMessages(outcome: GuessOutcome | null): string[] {
   const warnings = outcome.warnings.flatMap((warning) => {
     const known: Record<string, string> = text.guessWarnings;
     const message = known[warning];
+
     return message === undefined ? [] : [message];
   });
   switch (outcome.kind) {

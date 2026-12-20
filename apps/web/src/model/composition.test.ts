@@ -1,10 +1,9 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
-import { MODELS, THREE_BAND_MODELS } from "@e2e/support/models";
-
-import { joinModels } from "@api/queries";
 import type { ModelsResponse } from "@api/client";
+import { joinModels } from "@api/queries";
+import { MODELS, THREE_BAND_MODELS } from "@e2e/support/models";
 import {
   bandInputs,
   compositionBands,
@@ -77,6 +76,7 @@ describe("composition", () => {
     const bands = compositionBands({ model: "tpb" });
     expect(bands).toEqual(DEFAULT_BANDS);
     const [first] = bands;
+
     if (first === undefined) throw new Error("no band");
     first.valleys = 5;
     expect(DEFAULT_BANDS[0]?.valleys).toBe(1);
@@ -177,9 +177,11 @@ describe("three-band requests", () => {
       },
       models,
     );
+
     if (request === null || other === null) throw new Error("no request");
     expect(requestScope(request)).not.toBe(requestScope(other));
     const diagram = bandDiagramRequest(STATE, models);
+
     if (diagram === null) throw new Error("no diagram");
     expect(diagram).toMatchObject({ bands: SELECTION.bands });
     expect(bandDiagramScope(diagram)).toContain("band_composition_v1");
@@ -206,6 +208,7 @@ describe("three-band requests", () => {
 
   test("a fit uses the joint method, with the bands", () => {
     const answer = fitRequest({ ...STATE, selection: SELECTION }, models);
+
     if (!("request" in answer)) throw new Error("blocked");
     expect(answer.request).toMatchObject({
       algorithm: "fit-engine-v1",
@@ -237,6 +240,7 @@ describe("three-band requests", () => {
       } as never,
       models,
     );
+
     if (!("request" in answer)) throw new Error("blocked");
     expect(answer.request.measurements.seebeck?.values).toHaveLength(5);
     expect(answer.request.measured_points).toEqual({

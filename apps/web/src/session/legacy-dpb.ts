@@ -1,4 +1,5 @@
 import type { components } from "@seeband/api-client";
+
 import { parameterValues } from "@model/parameters";
 import type { FitModeDescription } from "@model/selection";
 import { archivedDpbControls } from "@session/carry";
@@ -22,7 +23,9 @@ export function legacyVector(
     ...content.guessedParameters?.[mode],
     ...content.parameters[mode],
   };
+
   if (content.fit === null) return { ...defaults, ...drafts };
+
   return Object.fromEntries(
     Object.entries({
       ...defaults,
@@ -54,6 +57,7 @@ export function convertedSession(
   const selection = currentSelection(content.selection);
   delete selection.netElectronDensityPerM3;
   delete selection.carrierType;
+
   return {
     ionizedBInputs: true,
     ...content,
@@ -124,6 +128,7 @@ function legacyControls<T>(
   return Object.fromEntries(
     Object.entries(modes).flatMap(([mode, values]) => {
       const kept = archivedControlsOf(values);
+
       return mode.startsWith("dpb_") && Object.keys(kept).length > 0
         ? [[mode, kept]]
         : [];
@@ -153,6 +158,7 @@ export function historicalSource(
   const { data, singleFile, otherSource, ...settings } = session.content;
   void singleFile;
   void otherSource;
+
   return JSON.stringify({
     format: session.format,
     version: session.version,

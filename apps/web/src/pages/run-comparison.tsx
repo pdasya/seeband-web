@@ -20,31 +20,31 @@ import {
   TableRow,
 } from "@components/ui/table";
 import { formatNumber } from "@lib/numbers";
+import { Subscripted } from "@lib/subscripts";
 import { quantityChart } from "@model/chart-tabs";
 import { modeLabel } from "@model/export-files";
 import { fitBadge } from "@model/fit-status";
 import { calcRequest } from "@model/live-curves";
 import { ParameterStatusBadge } from "@model/parameter-status-badge";
 import {
+  type ParameterRow,
   parameterRows,
   rmseSymbol,
   rmseText,
-  type ParameterRow,
 } from "@model/result-summary";
 import {
-  fitModeOf,
   type FitModeDescription,
+  fitModeOf,
   type ModelDescription,
 } from "@model/selection";
 import {
-  useSessionStore,
   type FitResult,
   type FitRun,
   type Quantity,
+  useSessionStore,
 } from "@session/store";
 import { Panel } from "@shell/layout";
 import { STRINGS } from "@strings";
-import { Subscripted } from "@lib/subscripts";
 
 const text = STRINGS.runs;
 const { data: dataText, model: modelText } = STRINGS;
@@ -54,6 +54,7 @@ function scatteringName(id: string | null): string {
     return text.noScattering;
   }
   const known: Record<string, string> = modelText.scatteringNames;
+
   return known[id] ?? id;
 }
 
@@ -94,6 +95,7 @@ function requestOf(
   models: readonly ModelDescription[] | undefined,
 ): CalcRequest | null {
   const mode = run === undefined ? undefined : modeOf(run, models);
+
   return run === undefined || mode === undefined
     ? null
     : calcRequest(
@@ -124,15 +126,18 @@ function statusText(run: FitRun, mode: FitModeDescription | undefined) {
     { status: "done", result: run.result },
     mode?.iterative === true,
   );
+
   if (badge === null) {
     return text.none;
   }
   const words = STRINGS.status[badge.status];
+
   return badge.detail === undefined ? words : `${words} ${badge.detail}`;
 }
 
 function rangeText(run: FitRun): string {
   const { minTemperatureK: low, maxTemperatureK: high } = run.selection;
+
   return low === null || high === null
     ? text.none
     : text.rangeValue(formatNumber(low), formatNumber(high));
@@ -199,6 +204,7 @@ function Cell({ row }: { row: ParameterRow | undefined }) {
   if (row === undefined) {
     return <TableCell className="text-muted-foreground">{text.none}</TableCell>;
   }
+
   return (
     <TableCell>
       <span className="inline-flex flex-wrap items-center gap-1.5">
@@ -231,6 +237,7 @@ function QuantityChart({
     values.map((value) => (value === null ? null : value * factor));
   const pointsOf = (request: CalcRequest | null, name: string) => {
     const points = request?.measurements?.[quantity];
+
     return points === undefined
       ? null
       : {
@@ -245,6 +252,7 @@ function QuantityChart({
     dashed: boolean,
   ) => {
     const values = answer?.curves[curve];
+
     return answer == null || values === undefined
       ? []
       : [
@@ -259,6 +267,7 @@ function QuantityChart({
         ];
   };
   const own = samePoints(requestA, requestB);
+
   return (
     <figure className="m-0 min-w-0 flex-[1_1_320px]">
       <figcaption className="text-sm font-medium">
@@ -309,6 +318,7 @@ export function RunComparison() {
     ]),
   );
   const subtitle = runs.length < 2 ? text.oneRun : text.subtitle(runs.length);
+
   if (a === undefined || b === undefined || runs.length < 2) {
     return (
       <div className="print:hidden">
@@ -338,6 +348,7 @@ export function RunComparison() {
     quantity: Quantity,
   ) => {
     const rmse = answer?.rmse[quantity];
+
     return rmse === undefined ? text.none : rmseText(rmse);
   };
   const facts: { label: string; a: string; b: string }[] = [

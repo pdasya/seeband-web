@@ -1,16 +1,16 @@
 import { apiClient, type ParseRequest } from "@api/client";
 import { failureMessage } from "@data/messages";
 import { readFileText } from "@data/read-file";
-import { columnOf, requestMapping, unitDoubts, type Unit } from "@data/units";
+import { columnOf, requestMapping, type Unit, unitDoubts } from "@data/units";
 import {
+  type ColumnRole,
   firstRowOf,
   loadedAs,
-  QUANTITIES,
-  useSessionStore,
-  type ColumnRole,
   type ParsedTable,
+  QUANTITIES,
   type Quantity,
   type SessionData,
+  useSessionStore,
 } from "@session/store";
 
 // Stops the request itself, so that a cancelled or replaced read uses nothing more on the server.
@@ -19,6 +19,7 @@ let current: AbortController | null = null;
 function stopCurrentRequest(): AbortSignal {
   current?.abort();
   current = new AbortController();
+
   return current.signal;
 }
 
@@ -34,6 +35,7 @@ function clearData() {
 
 function readFrom(entry: SessionData, quantity: Quantity) {
   const role = loadedAs(quantity, entry);
+
   return entry.readAs?.find((item) => item.role === role);
 }
 
@@ -49,6 +51,7 @@ function stillConfirmed(
   const [was, is] = [readFrom(before, quantity), readFrom(after, quantity)];
   const same = (a: readonly number[], b: readonly number[]) =>
     a.length === b.length && a.every((value, index) => value === b[index]);
+
   return (
     was?.column === is?.column &&
     was?.unit === is?.unit &&
@@ -66,6 +69,7 @@ function applyTable(
 ) {
   for (const quantity of QUANTITIES) {
     const measurement = table.measurements[quantity];
+
     if (measurement === undefined) {
       store().removeData(quantity);
     } else {
@@ -111,6 +115,7 @@ async function read(
   const body: ParseRequest = mapping === null ? { text } : { text, mapping };
   try {
     const parsed = await apiClient.postParse(body, signal);
+
     if (store().singleFile?.request === request) {
       store().finishSingleFile(parsed);
       applyTable(name, text, parsed, before);
@@ -139,8 +144,10 @@ export async function loadSingleFile(file: File) {
     if (store().singleFile?.request === request) {
       store().failSingleFile(failureMessage(error));
     }
+
     return;
   }
+
   if (store().singleFile?.request === request) {
     await read(file.name, text, null, null);
   }
@@ -158,6 +165,7 @@ export async function assignColumn(
   role: ColumnRole["role"] | null,
 ) {
   const current = store().singleFile;
+
   if (current === null) {
     return;
   }
@@ -170,6 +178,7 @@ export async function assignColumn(
 
 export async function chooseUnit(column: number, unit: Unit) {
   const current = store().singleFile;
+
   if (current === null) {
     return;
   }

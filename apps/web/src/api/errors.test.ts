@@ -119,6 +119,7 @@ describe("errors of a call", () => {
     const client = new ApiClient({
       fetch: (_, init) => {
         seen = init;
+
         return Promise.resolve(Response.json({}));
       },
     });

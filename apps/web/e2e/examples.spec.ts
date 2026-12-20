@@ -1,14 +1,14 @@
-import { bands, bandRow, expectConfiguration } from "./support/bands";
 import { readFileSync } from "node:fs";
-import { clickRun } from "./support/fake-fit";
 
+import { expect, type Page, test } from "@playwright/test";
 import type { components } from "@seeband/api-client";
 import { strFromU8, unzipSync } from "fflate";
 
-import { expect, test, type Page } from "@playwright/test";
-
 import type { FitEvent } from "@api/fit-stream";
-import { chart, show, fitBadges } from "./support/fit-screen";
+
+import { bandRow, bands, expectConfiguration } from "./support/bands";
+import { clickRun } from "./support/fake-fit";
+import { chart, fitBadges, show } from "./support/fit-screen";
 import { EXAMPLES_DIR as EXAMPLES } from "./support/paths";
 
 // Against a real API, as the mock's answers do not depend on the file. See the README.
@@ -21,6 +21,7 @@ function twoDecimals(written: string | undefined): string {
         .replace(/^(-?[\d.]+?)\.?0*e/, "$1e")
         .replace("e+", "e")
     : String(Number(value.toFixed(2)));
+
   return text.replace(".", ",").replaceAll("-", "−");
 }
 
@@ -52,6 +53,7 @@ const SYMBOL_OF_SUFFIX = { see: "S", rho: "ρ", hall: "RH" } as const;
 async function loadExample(page: Page, name: string) {
   const suffix = /_(see|rho|hall)\.txt$/.exec(name)?.[1] as
     keyof typeof SYMBOL_OF_SUFFIX | undefined;
+
   if (suffix === undefined) {
     throw new Error(`No quantity in the name ${name}`);
   }
@@ -243,6 +245,7 @@ test("interpolation of an example through the real API has its flags", async ({
   expect(response.ok()).toBe(true);
   const result = (await response.json()) as Schemas["ParseResponse"];
   const grid = result.interpolated.seebeck;
+
   if (!grid) throw new Error("Missing interpolated Seebeck data");
   expect(grid).toMatchObject({ range_limited: true, extrapolated: false });
   expect(Math.min(...grid.temperature_k)).toBe(50);
@@ -489,13 +492,16 @@ async function runEngineFit(page: Page, atBound = false) {
       window.fetch = (input, init) => {
         const response = originalFetch.call(window, input, init);
         const url = input instanceof Request ? input.url : String(input);
+
         if (new URL(url, location.href).pathname === "/api/fit") {
           window.fetch = originalFetch;
           void response.then((res) => res.clone().text()).then(resolve, reject);
         }
+
         return response;
       };
     });
+
     return { body };
   });
   await clickRun(page);
@@ -506,6 +512,7 @@ async function runEngineFit(page: Page, atBound = false) {
     .filter((line) => line.startsWith("data:"))
     .at(-1);
   const event = JSON.parse(last?.slice(5) ?? "null") as FitEvent | null;
+
   if (event?.type !== "done")
     throw new Error(`Expected a completed fit, received ${last}`);
   const { result } = event;
@@ -517,6 +524,7 @@ async function runEngineFit(page: Page, atBound = false) {
     not_determined: "Parameters not uniquely determined",
     budget_reached: "Time budget reached",
   };
+
   if (result.status === "failed" || result.status === "stopped") {
     throw new Error(`Fit ended with ${result.status}: ${result.message ?? ""}`);
   }
@@ -526,6 +534,7 @@ async function runEngineFit(page: Page, atBound = false) {
       ? "Settled at a bound"
       : labels[result.status],
   );
+
   return result;
 }
 

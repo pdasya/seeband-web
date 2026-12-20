@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route } from "@playwright/test";
+import { expect, type Page, type Route, test } from "@playwright/test";
 
 import { serveModels } from "./support/models";
 
@@ -69,8 +69,10 @@ async function serveParse(page: Page, ...answers: object[]) {
   await page.route("**/api/parse", (route: Route) => {
     bodies.push(route.request().postDataJSON() as ParseBody);
     const answer = answers[Math.min(bodies.length, answers.length) - 1];
+
     return route.fulfill({ status: 200, json: answer });
   });
+
   return bodies;
 }
 
@@ -298,6 +300,7 @@ test("the units wait while the file is read again, and focus comes back", async 
   let reads = 0;
   await page.route("**/api/parse", async (route: Route) => {
     reads += 1;
+
     if (reads > 1) {
       await held;
     }

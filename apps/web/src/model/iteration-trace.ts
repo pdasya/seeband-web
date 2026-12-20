@@ -1,6 +1,6 @@
-import type { FitModeDescription } from "@model/selection";
 import { formatNumber } from "@lib/numbers";
 import { coreToDisplay, parameterSymbol } from "@model/parameters";
+import type { FitModeDescription } from "@model/selection";
 import type { FitState, IterationPoint } from "@session/store";
 
 export function traceOf(fit: FitState): readonly IterationPoint[] {
@@ -33,6 +33,7 @@ function continues(
 export function lastDrop(trace: readonly IterationPoint[]): number | null {
   const last = trace.at(-1);
   const before = trace.at(-2);
+
   return last === undefined || !continues(before, last)
     ? null
     : before.chi2 - last.chi2;
@@ -67,6 +68,7 @@ export function trendLines(
   const segments: TrendLines["segments"] = [];
   trace.forEach((point, i) => {
     const current = segments.at(-1);
+
     if (current !== undefined && continues(trace[i - 1], point)) {
       current.points += ` ${at(i)}`;
     } else {
@@ -74,6 +76,7 @@ export function trendLines(
     }
   });
   const end = trace.length - 1;
+
   return {
     // A single point draws nothing; the dot marks the last.
     segments: segments.filter(({ points }) => points.includes(" ")),
@@ -97,9 +100,11 @@ function beginning(
   same: boolean,
 ): LogRow["begins"] {
   if (before === undefined || same) return null;
+
   if (before.stage !== point.stage && point.stage !== "quick") {
     return point.stage;
   }
+
   return "start";
 }
 
@@ -112,14 +117,17 @@ export function logRows(
     const same = continues(before, point);
     let moved: LogRow["moved"] = null;
     let largest = 0;
+
     // A new stage refines the same start further; a new start is another minimum.
     if (before !== undefined && before.start === point.start) {
       for (const parameter of mode?.parameters ?? []) {
         const now = point.parameters[parameter.name];
         const then = before.parameters[parameter.name];
+
         if (now == null || then == null || now === then) continue;
         const relative =
           Math.abs(now - then) / Math.max(Math.abs(then), Number.MIN_VALUE);
+
         if (relative > largest) {
           largest = relative;
           moved = {
@@ -131,6 +139,7 @@ export function logRows(
         }
       }
     }
+
     return {
       iteration: point.iteration,
       chi2: point.chi2,
@@ -140,5 +149,6 @@ export function logRows(
       begins: beginning(before, point, same),
     };
   });
+
   return rows.reverse();
 }

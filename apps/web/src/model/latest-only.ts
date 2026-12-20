@@ -60,11 +60,13 @@ export class LatestOnly<Result> {
     if (body === this.latest && waiting === this.waiting) {
       return;
     }
+
     if (body !== this.latest) {
       this.lastChangeAtMs = performance.now();
     }
     this.latest = body;
     this.waiting = waiting;
+
     if (body === null) {
       this.stop();
     } else if (waiting) {
@@ -93,6 +95,7 @@ export class LatestOnly<Result> {
 
   private clearTimer(name: "retryTimer" | "stuckTimer" | "debounceTimer") {
     const timer = this[name];
+
     if (timer !== null) {
       clearTimeout(timer);
       this[name] = null;
@@ -123,6 +126,7 @@ export class LatestOnly<Result> {
 
   private sendLatest(): void {
     const body = this.latest;
+
     if (
       body === null ||
       body === this.sent ||
@@ -174,10 +178,12 @@ export class LatestOnly<Result> {
 
   private timeAnswer(sentAtMs: number, changedAtMs: number | null): void {
     const { timing } = this.handlers;
+
     if (timing === undefined) {
       return;
     }
     measureSince(`${timing}:request`, sentAtMs);
+
     if (changedAtMs !== null) {
       measureSince(`${timing}:change-to-answer`, changedAtMs);
     }
@@ -196,6 +202,7 @@ export class LatestOnly<Result> {
 
   private failed(error: ApiError, body: string): void {
     this.finish();
+
     if (retriesByItself(error)) {
       const delayMs = (error.retryAfterS ?? 0) * 1000;
       this.sent = null;

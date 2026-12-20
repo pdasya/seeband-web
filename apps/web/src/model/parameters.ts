@@ -10,6 +10,7 @@ export type FitBounds = components["schemas"]["BoundsInput"];
 
 export function parameterSymbol(name: string): string {
   const known: Record<string, string> = STRINGS.parameters.symbols;
+
   return known[name] ?? name;
 }
 
@@ -25,6 +26,7 @@ export function bandType(
   ) {
     return null;
   }
+
   return value > 0
     ? {
         short: STRINGS.parameters.bandType.conduction,
@@ -44,6 +46,7 @@ export function visibleParameters(
   scattering: string | null,
 ): ParameterDescription[] {
   const chosen = scattering ?? mode.default_scattering;
+
   return parametersForScattering(mode, chosen).filter(
     (parameter) =>
       mode.scattering.length === 0 ||
@@ -57,6 +60,7 @@ export function parametersForScattering(
   scattering: string | null | undefined,
 ): ParameterDescription[] {
   const overrides = mode.parameter_overrides?.[scattering ?? ""] ?? [];
+
   return [
     ...new Map(
       [...mode.parameters, ...overrides].map((p) => [p.name, p]),
@@ -70,6 +74,7 @@ export function editableParameters(
 ): { parameter: ParameterDescription; bounds: FitBounds }[] {
   return visibleParameters(mode, scattering).flatMap((parameter) => {
     const { fit_bounds: bounds, role, bounds_editable: editable } = parameter;
+
     return role === "fitted" && editable && bounds != null
       ? [{ parameter, bounds }]
       : [];
@@ -85,9 +90,11 @@ export function explorationBounds(
   start: number,
 ): FitBounds | null {
   const preset = parameter.exploration_bounds;
+
   if (preset == null) {
     return null;
   }
+
   return parameter.exploration_by_branch === true && start < 0
     ? { lower: -preset.upper, upper: -preset.lower }
     : { lower: preset.lower, upper: preset.upper };
@@ -103,11 +110,13 @@ export function entryRange(parameter: ParameterDescription): {
 } {
   const preset = parameter.exploration_bounds;
   const { minimum, maximum } = parameter.display_range;
+
   if (parameter.role !== "fixed" || preset == null) {
     return { minimum, maximum };
   }
   const lower =
     parameter.exploration_by_branch === true ? -preset.upper : preset.lower;
+
   return {
     minimum: Math.min(minimum, coreToDisplay(parameter, lower)),
     maximum: Math.max(maximum, coreToDisplay(parameter, preset.upper)),
@@ -151,6 +160,7 @@ export function parameterValues(
       saved?.[parameter.name] ?? parameter.core_range.default,
     ]),
   );
+
   if (
     selection?.parameterization === "explicit_fermi_v1" &&
     saved?.fermi_energy === undefined
@@ -158,6 +168,7 @@ export function parameterValues(
     const energy = mode.parameters.find(({ name }) => name === "fermi_energy");
     const offset =
       mode.band_2_edge == null ? undefined : values[mode.band_2_edge];
+
     if (energy !== undefined && offset !== undefined) {
       // Initial suggestions only: the server validates carrier populations and all fitted states.
       const scale =
@@ -172,6 +183,7 @@ export function parameterValues(
             : low - scale;
     }
   }
+
   return values;
 }
 
@@ -188,6 +200,7 @@ export function coreToDisplay(
     parameter.display_scale === parameter.fit_scale
       ? value
       : scaled(value, parameter.display_scale / parameter.fit_scale);
+
   return parameter.display_factor === 1
     ? inControl
     : inControl * parameter.display_factor;
@@ -203,6 +216,7 @@ export function displayToCore(
     parameter.display_factor === 1
       ? value
       : tidy(value / parameter.display_factor);
+
   return parameter.display_scale === parameter.fit_scale
     ? inControl
     : tidy(scaled(inControl, parameter.fit_scale / parameter.display_scale));
@@ -224,6 +238,7 @@ export function shownValue(
     0,
     -Math.floor(Math.log10(parameter.display_range.step)),
   );
+
   // Adding 0 turns -0 into 0, so that no "-0" shows.
   return Number(value.toFixed(decimals)) + 0;
 }
@@ -248,6 +263,7 @@ export function typedDisplayValue(
 ): number | null {
   const value = parseNumber(text);
   const { minimum, maximum } = entryRange(parameter);
+
   // Bounds as the screen shows them, so that a bound typed as shown counts, as that bound.
   return value !== null &&
     value >= Math.min(minimum, shownValue(parameter, minimum)) &&
@@ -262,6 +278,7 @@ export function typedDisplayValue(
  */
 export function sliderStep(parameter: ParameterDescription): number {
   const { step } = parameter.display_range;
+
   return parameter.display_factor === 1
     ? Math.min(parameter.display_scale, step)
     : step;
@@ -276,5 +293,6 @@ export function steppedDisplayValue(
   const { step } = parameter.display_range;
   // Within what a value may be typed, so that a key never drops a fixed SPB mass typed past the slider.
   const { minimum, maximum } = entryRange(parameter);
+
   return Math.min(maximum, Math.max(minimum, tidy(value + steps * step)));
 }

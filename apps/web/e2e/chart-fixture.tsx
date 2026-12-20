@@ -2,6 +2,7 @@ import { useState } from "react";
 import { createRoot } from "react-dom/client";
 
 import { TransportChart } from "@charts/transport-chart";
+
 import "@index.css";
 
 // Fixed data, with a gap in the first curve, for the browser tests. It is not in a production build.
@@ -12,6 +13,7 @@ const MEASURED = [12, 38, 92, 118, 121, 109, 96, 78, 71];
 function Fixture() {
   const [shift, setShift] = useState(0);
   const empty = new URLSearchParams(window.location.search).has("empty");
+
   return (
     <main style={{ width: 1000, padding: 24 }}>
       <button type="button" onClick={() => setShift((value) => value + 50)}>
@@ -53,6 +55,7 @@ function Fixture() {
 }
 
 const root = document.getElementById("root");
+
 if (root !== null) {
   createRoot(root).render(<Fixture />);
 }

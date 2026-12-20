@@ -14,5 +14,6 @@ export function loadPlotly(): Promise<PlotlyModule> {
       throw error;
     },
   );
+
   return loading;
 }

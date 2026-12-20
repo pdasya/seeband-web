@@ -2,9 +2,9 @@ import { useEffect, useRef } from "react";
 import { Outlet, useLocation, useNavigationType } from "react-router";
 
 import { useInterpolation } from "@data/use-interpolation";
+import { useTabSession } from "@session/use-tab-session";
 import { AppHeader } from "@shell/app-header";
 import { useLeaveWarning } from "@shell/use-leave-warning";
-import { useTabSession } from "@session/use-tab-session";
 import { STRINGS } from "@strings";
 
 const MAIN_ID = "main";
@@ -23,6 +23,7 @@ export function AppShell() {
     if (shownPath.current !== pathname) {
       shownPath.current = pathname;
       main.current?.focus({ preventScroll: true });
+
       if (navigation !== "POP" && hash === "") {
         window.scrollTo(0, 0);
       }

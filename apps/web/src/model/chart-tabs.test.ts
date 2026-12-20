@@ -1,9 +1,8 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
-import { MODELS, THREE_BAND_MODELS } from "@e2e/support/models";
-
 import type { BandDiagramResponse, CalcResponse } from "@api/client";
+import { MODELS, THREE_BAND_MODELS } from "@e2e/support/models";
 import {
   band2EdgeShown,
   bandGapForTab,
@@ -23,9 +22,11 @@ const modes = [
 
 function mode(id: string): FitModeDescription {
   const found = modes.find((candidate) => candidate.id === id);
+
   if (found === undefined) {
     throw new Error(id);
   }
+
   return found;
 }
 
@@ -56,6 +57,7 @@ function loaded(...quantities: Quantity[]) {
       text: "",
     } as unknown as SessionData;
   }
+
   return { data, interpolation: NO_INTERPOLATION, energy: KELVIN };
 }
 
@@ -637,6 +639,7 @@ describe("the additional graphs", () => {
           answerOf(["seebeck_v_per_k"]),
           answerOf(columns.filter((column) => column !== "seebeck_v_per_k")),
         );
+
         if (offered?.available === true) {
           expect(view.empty).toBeNull();
           expect(view.curves.map(({ id }) => id)).toEqual(columns);
@@ -1004,10 +1007,12 @@ describe("ρ from a σ file", () => {
   const fromSigma = () => {
     const state = loaded("resistivity");
     const entry = state.data.resistivity;
+
     if (entry === undefined) {
       throw new Error("no data");
     }
     entry.measurement.loaded_as = "conductivity";
+
     return state;
   };
 

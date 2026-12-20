@@ -14,11 +14,14 @@ export function limitedRanges(
   if (!interpolation.enabled || interpolation.loading) {
     return [];
   }
+
   return quantities.flatMap((quantity) => {
     const result = interpolation.values[quantity];
+
     if (result?.range_limited !== true || result.temperature_k.length === 0) {
       return [];
     }
+
     return [
       {
         quantity,

@@ -27,6 +27,7 @@ export function StatusBadge({
   className?: string;
 }) {
   const text = STRINGS.status[status];
+
   return (
     <Badge variant={VARIANTS[status]} className={className}>
       {detail === undefined ? text : `${text} ${detail}`}

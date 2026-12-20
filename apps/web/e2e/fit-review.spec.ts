@@ -1,6 +1,6 @@
-import { bands } from "./support/bands";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
+import { bands } from "./support/bands";
 import { fakeFit } from "./support/fake-fit";
 import { CALC, serveModels } from "./support/models";
 
@@ -38,6 +38,7 @@ async function open(page: Page) {
     const { expected } = route.request().postDataJSON() as {
       expected: string;
     };
+
     return route.fulfill({ json: PARSED(expected) });
   });
   await page.goto("/fit");

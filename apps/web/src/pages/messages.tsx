@@ -6,6 +6,7 @@ import { STRINGS } from "@strings";
 
 export function NotFoundPage() {
   const { notFound } = STRINGS;
+
   return (
     <>
       <title>{`${notFound.pageTitle} · ${STRINGS.appName}`}</title>
@@ -24,6 +25,7 @@ export function NotFoundPage() {
 
 function ErrorMessage() {
   const { error } = STRINGS;
+
   return (
     <>
       <title>{`${error.pageTitle} · ${STRINGS.appName}`}</title>

@@ -1,5 +1,5 @@
 import type { Unit } from "@data/units";
-import { quantityOf, type ColumnRole, type Quantity } from "@session/store";
+import { type ColumnRole, type Quantity, quantityOf } from "@session/store";
 
 export type Role = ColumnRole["role"];
 
@@ -17,6 +17,7 @@ export function chosenQuantity(
   const chosen = roles.filter((role) => role !== null);
   const quantities = chosen.filter((role) => role !== "temperature");
   const [only] = quantities;
+
   return chosen.length === 2 && quantities.length === 1 && only !== undefined
     ? quantityOf(only)
     : null;
@@ -32,6 +33,7 @@ export function mappingOf(
       return [];
     }
     const unit = units[column] ?? null;
+
     return unit === null ? [{ column, role }] : [{ column, role, unit }];
   });
 }

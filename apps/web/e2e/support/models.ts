@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
-import { packageFile } from "@e2e/support/paths";
 
 import type { Page } from "@playwright/test";
 
+import { packageFile } from "@e2e/support/paths";
 import type { ModelDescription } from "@model/selection";
 
 const contract = JSON.parse(

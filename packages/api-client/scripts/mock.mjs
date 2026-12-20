@@ -39,6 +39,7 @@ function fail(message) {
 function integerSetting(name, fallback, minimum, maximum) {
   const text = process.env[name] ?? String(fallback);
   const value = Number(text);
+
   if (
     text.trim() === "" ||
     !Number.isInteger(value) ||
@@ -49,6 +50,7 @@ function integerSetting(name, fallback, minimum, maximum) {
       `${name} must be a whole number from ${minimum} to ${maximum}, not "${text}"`,
     );
   }
+
   return value;
 }
 
@@ -88,6 +90,7 @@ function toErrorLocation(location) {
     (part) => part !== "request",
   );
   const typed = parts.map((part) => (/^\d+$/.test(part) ? Number(part) : part));
+
   return typed.length > 0 ? typed : ["body"];
 }
 
@@ -105,6 +108,7 @@ function toValidationError(violations) {
 
 function toPrismError(problem) {
   const name = problem.type.slice(PRISM_ERROR_PREFIX.length);
+
   return error(
     PRISM_ERROR_CODES.get(name) ?? "mock_error",
     problem.detail || problem.title || "The mock could not answer this request",
@@ -128,6 +132,7 @@ function forwardedHeaders(headers) {
 
 async function callPrism(prismPort, incoming, body, clientGone) {
   const prefer = incoming.headers.prefer ?? defaultPrefer;
+
   return fetch(`http://${HOST}:${prismPort}${incoming.url}`, {
     method: incoming.method,
     headers: {
@@ -162,6 +167,7 @@ async function answer(prismPort, incoming, response, clientGone) {
       422,
       error("validation_error", "Invalid request", [detail]),
     );
+
     return;
   }
 
@@ -169,19 +175,24 @@ async function answer(prismPort, incoming, response, clientGone) {
   const upstreamBody = Buffer.from(await upstream.arrayBuffer());
 
   const violations = parseJson(upstream.headers.get("sl-violations") ?? "");
+
   if (
     upstream.status >= 400 &&
     Array.isArray(violations) &&
     violations.length > 0
   ) {
     sendJson(response, 422, toValidationError(violations));
+
     return;
   }
   const problem = parseJson(upstreamBody.toString("utf8"));
+
   if (isPrismProblem(problem)) {
     sendJson(response, upstream.status, toPrismError(problem));
+
     return;
   }
+
   if (
     upstream.headers.get("content-type")?.includes("application/problem+json")
   ) {
@@ -192,6 +203,7 @@ async function answer(prismPort, incoming, response, clientGone) {
       upstream.status,
       error(code, "The mock could not answer this request"),
     );
+
     return;
   }
   response.writeHead(
@@ -237,6 +249,7 @@ function startPrism(prismPort) {
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
     process.on(signal, () => process.exit(0));
   }
+
   return prism;
 }
 
@@ -246,6 +259,7 @@ async function waitForPrism(prismPort) {
       await fetch(`http://${HOST}:${prismPort}/`, {
         signal: AbortSignal.timeout(1000),
       });
+
       return;
     } catch {
       await sleep(50);
@@ -266,8 +280,10 @@ const server = createServer(async (incoming, response) => {
     if (controller.signal.aborted) {
       return;
     }
+
     if (response.headersSent) {
       response.destroy();
+
       return;
     }
     const status = cause.name === "TimeoutError" ? 504 : 502;

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
+
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
-import { MODELS } from "@e2e/support/models";
-
 import type { CalcResponse } from "@api/client";
+import { MODELS } from "@e2e/support/models";
 import {
   commented,
   csvField,
@@ -12,6 +12,7 @@ import {
   dataFile,
   derivedColumns,
   derivedRows,
+  type ExportContext,
   exportHeader,
   exportShortHeader,
   graphFile,
@@ -22,7 +23,6 @@ import {
   shortDataFile,
   table,
   zipEntries,
-  type ExportContext,
 } from "@model/export-files";
 import type { FitModeDescription, ModelDescription } from "@model/selection";
 import {

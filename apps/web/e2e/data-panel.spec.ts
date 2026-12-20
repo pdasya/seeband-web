@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route } from "@playwright/test";
+import { expect, type Page, type Route, test } from "@playwright/test";
 
 import { serveModels } from "./support/models";
 
@@ -122,6 +122,7 @@ test("the request says which quantity the slot wants, and holds the text", async
   const bodies: unknown[] = [];
   await page.route("**/api/parse", (route) => {
     bodies.push(route.request().postDataJSON());
+
     return route.fulfill({ json: parsed() });
   });
 
@@ -167,6 +168,7 @@ test("several files dropped at once are refused, with no request", async ({
   let requests = 0;
   await page.route("**/api/parse", (route) => {
     requests += 1;
+
     return route.fulfill({ json: parsed() });
   });
 
@@ -202,8 +204,10 @@ test("a file dropped beside the slots does not leave the page, and text can go i
         dataTransfer,
       });
       document.body.dispatchEvent(event);
+
       return event.defaultPrevented;
     };
+
     return {
       file: drop((transfer) => {
         transfer.items.add(new File(["x"], "a.txt"));
@@ -227,6 +231,7 @@ test("dragged text does not light up a slot", async ({ page }) => {
       dataTransfer,
     });
     document.querySelector("label")?.dispatchEvent(event);
+
     return event.defaultPrevented;
   });
 
@@ -470,6 +475,7 @@ test("a wrong kind of file is refused with no request", async ({ page }) => {
   let requests = 0;
   await page.route("**/api/parse", (route) => {
     requests += 1;
+
     return route.fulfill({ json: parsed() });
   });
 
@@ -539,6 +545,7 @@ test("choosing the same file again reads it again", async ({ page }) => {
   let requests = 0;
   await page.route("**/api/parse", (route) => {
     requests += 1;
+
     return route.fulfill({ json: parsed() });
   });
 
@@ -557,6 +564,7 @@ test("after a failure, the same file can be chosen again", async ({ page }) => {
   let requests = 0;
   await page.route("**/api/parse", (route) => {
     requests += 1;
+
     return requests === 1 ? route.abort() : route.fulfill({ json: parsed() });
   });
 

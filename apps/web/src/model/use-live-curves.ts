@@ -12,11 +12,11 @@ import {
 import type { ApiError } from "@api/errors";
 import { useModels } from "@api/queries";
 import {
-  derivedKind,
-  kindTakesScattering,
-  drawsMeasuredCurves,
-  SWEEP_TABS,
   type DerivedKind,
+  derivedKind,
+  drawsMeasuredCurves,
+  kindTakesScattering,
+  SWEEP_TABS,
 } from "@model/chart-tabs";
 import { LatestOnly } from "@model/latest-only";
 import {
@@ -103,6 +103,7 @@ function useLatest<Result>(
   timing: string,
 ): LiveCalc<Result> {
   const [answers, setAnswers] = useState<Answers<Result>>(NOTHING);
+
   // With nothing to ask, the old curve goes at once, and does not return with new data.
   if (body === null && answers !== NOTHING) {
     setAnswers(NOTHING);
@@ -142,6 +143,7 @@ function useLatest<Result>(
   // While interpolated values are on their way, the request has no measurements, so it differs too.
   const pending = body !== null && answers.settled !== body;
   const [longPending, setLongPending] = useState(false);
+
   if (!pending && longPending) {
     setLongPending(false);
   }
@@ -152,6 +154,7 @@ function useLatest<Result>(
     const timer = setTimeout(() => {
       setLongPending(true);
     }, BUSY_AFTER_MS);
+
     return () => {
       clearTimeout(timer);
     };
@@ -191,6 +194,7 @@ function useDerivedCurves(
     hall_mobility: hallMobility,
     weighted_mobility: weightedMobility,
   } = requests;
+
   return {
     chemical_potential: useLatest(
       CALC,
@@ -272,6 +276,7 @@ export function withSentRmse(
   const issues = (result.issues ?? []).filter(
     (issue) => issue.scope !== "rmse" || sent.has(issue.quantity),
   );
+
   return Object.keys(rmse).length === Object.keys(result.rmse ?? {}).length &&
     issues.length === (result.issues ?? []).length
     ? result
@@ -294,6 +299,7 @@ function useSentRmse(live: LiveCalc, body: string | null): LiveCalc {
     () => withSentRmse(live.result, sent),
     [live.result, sent],
   );
+
   return result === live.result ? live : { ...live, result };
 }
 
@@ -328,6 +334,7 @@ export function useLiveCurves(): LiveCurves {
       const request = asked.has(kind)
         ? derivedRequest(state, models?.models, kind, WIDE)
         : null;
+
       return {
         body: request && JSON.stringify(request),
         scope: request && requestScope(request),
@@ -339,6 +346,7 @@ export function useLiveCurves(): LiveCurves {
     const sweepRequest = panels.some((tab) => SWEEP_TABS.includes(tab))
       ? dopingSweepRequest(state, models?.models, sweepTemperatureK)
       : null;
+
     return {
       measured: {
         body: measuredRequest && JSON.stringify(measuredRequest),
@@ -434,6 +442,7 @@ export function useResultCurves(enabled: boolean): {
       mode?.quantities.some((q) => q === "resistivity" || q === "hall") === true
         ? dopingSweepRequest(state, models?.models, sweepTemperatureK)
         : null;
+
     return {
       measured: of(enabled ? calcRequest(state, models?.models, WIDE) : null),
       chemical_potential: derivedOf("chemical_potential"),
@@ -460,6 +469,7 @@ export function useResultCurves(enabled: boolean): {
     sweepTemperatureK,
   ]);
   const waiting = interpolation.enabled && interpolation.loading;
+
   return {
     measured: useLatest(
       CALC,

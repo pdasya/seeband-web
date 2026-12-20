@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
-import { afterEach, expect, test, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+
 import { apiClient, type FitRequest, type ModelsResponse } from "@api/client";
 import { createQueryClient, modelsQuery } from "@api/queries";
 import { checksum, sessionFile } from "@session/session-file";
 import { createSessionStore, useSessionStore } from "@session/store";
+
 import { SessionOpen } from "./session-open";
 
 const original = useSessionStore.getState();
@@ -65,6 +67,7 @@ test.each([
       },
       () => null,
     );
+
     // Preserve a completed historical request with its actual multiplicity.
     if (saved.content.fit === null) throw new Error("Missing saved Hall fit");
     saved.content.fit.request = request;
@@ -114,8 +117,10 @@ test.each([
     const confirm = screen.getByRole("button", {
       name: "Confirm scale and convert",
     });
+
     if (savedN > 1) {
       expect(confirm.hasAttribute("disabled")).toBe(true);
+
       if (choice === null) throw new Error("Missing Hall convention choice");
       fireEvent.change(choice, { target: { value: convention } });
     } else {

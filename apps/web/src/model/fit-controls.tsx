@@ -1,4 +1,3 @@
-import type { KeyboardEvent } from "react";
 import {
   AlertCircleIcon,
   PlayIcon,
@@ -6,10 +5,13 @@ import {
   SparklesIcon,
   SquareIcon,
 } from "lucide-react";
+import type { KeyboardEvent } from "react";
 
 import { Alert, AlertDescription } from "@components/ui/alert";
 import { Badge } from "@components/ui/badge";
 import { Button } from "@components/ui/button";
+import { Subscripted } from "@lib/subscripts";
+import { FitReview } from "@model/fit-review";
 import {
   boundLimitedText,
   fitBadge,
@@ -17,15 +19,13 @@ import {
   fitFailureText,
   missingDataText,
 } from "@model/fit-status";
-import { FitReview } from "@model/fit-review";
 import { guessBadge, guessMessages } from "@model/guess-status";
+import { traceOf } from "@model/iteration-trace";
+import { IterationTrend } from "@model/iteration-trend";
 import type { useFitControl } from "@model/use-fit-control";
 import type { useGuess } from "@model/use-guess";
 import { StatusBadge } from "@shell/status-badge";
 import { STRINGS } from "@strings";
-import { Subscripted } from "@lib/subscripts";
-import { IterationTrend } from "@model/iteration-trend";
-import { traceOf } from "@model/iteration-trace";
 
 const { fit: text } = STRINGS;
 
@@ -42,6 +42,7 @@ export function FitStatusBadge({
     guessBadge(guess.outcome, control.fit) ??
     fitBadge(control.fit, control.iterative);
   const missing = badge === null ? missingDataText(control.blocker) : null;
+
   return (
     <>
       {/* A long status takes a second line rather than being cut off, as the row is narrow. */}
@@ -86,9 +87,11 @@ function blockerMessage(control: Control): string | null {
   if (control.active) {
     return null;
   }
+
   if (control.blocker === null) {
     return control.changedSinceAccepted ? text.review.again : null;
   }
+
   return control.blocker.reason !== "missing_data"
     ? fitBlockerText(control.blocker)
     : null;
@@ -169,6 +172,7 @@ export function FitMessages({
 }) {
   const failure = fitFailureText(control.fit);
   const limited = boundLimitedText(control.fit);
+
   return (
     <>
       {guessMessages(guess.outcome).map((message) => (

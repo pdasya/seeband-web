@@ -12,11 +12,11 @@ import {
 } from "@components/ui/select";
 import { chosenQuantity, type Role } from "@data/column-choice";
 import { UnitSelect } from "@data/unit-select";
-import { UNITS_OF, type Unit } from "@data/units";
+import { type Unit, UNITS_OF } from "@data/units";
 import type { ColumnChoice } from "@data/use-file-upload";
+import { Subscripted } from "@lib/subscripts";
 import { LOADED_QUANTITIES, type LoadedQuantity } from "@session/store";
 import { STRINGS } from "@strings";
-import { Subscripted } from "@lib/subscripts";
 
 const { data: text } = STRINGS;
 const IGNORE = "ignore";
@@ -47,6 +47,7 @@ export function SlotColumns({
   const focusColumn = choice.roles.findIndex(
     (role, column) => column > 0 && (role === null || column === 1),
   );
+
   return (
     <div className="flex flex-col gap-2">
       <p className="m-0 text-xs">
@@ -67,6 +68,7 @@ export function SlotColumns({
       {Array.from({ length: choice.columns }, (_, column) => {
         const role = choice.roles[column] ?? null;
         const name = `${text.single.column} ${String(column + 1)}`;
+
         return (
           <div key={column} className="flex flex-col gap-1">
             <div className="flex min-w-0 items-baseline gap-2">

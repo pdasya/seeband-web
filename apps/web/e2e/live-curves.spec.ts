@@ -1,6 +1,6 @@
-import { expect, test, type Page, type Route } from "@playwright/test";
-import { chart } from "./support/fit-screen";
+import { expect, type Page, type Route, test } from "@playwright/test";
 
+import { chart } from "./support/fit-screen";
 import { CALC, serveModels } from "./support/models";
 
 interface CalcBody {
@@ -49,11 +49,13 @@ async function open(
 ) {
   await serveModels(page);
   await page.route("**/api/parse", (route) => route.fulfill({ json: PARSED }));
+
   if (calc !== undefined) {
     await page.route("**/api/calc", calc);
   }
   await page.goto("/fit");
   await expect(page.getByRole("slider", { name: "EF" })).toBeVisible();
+
   // The model previews before data load. Its answer is in once the line is drawn, so a request
   // that collect() sees later is never that preview, whatever the runner's speed.
   if (calc === undefined) {
@@ -82,6 +84,7 @@ async function collect(
   const bodies: CalcBody[] = [];
   await page.route("**/api/calc", (route) => {
     const body = route.request().postDataJSON() as CalcBody;
+
     // The model previews before data load. A test of what data ask for starts at their request.
     if (
       fromData &&
@@ -91,8 +94,10 @@ async function collect(
       return route.fulfill({ json: CALC });
     }
     bodies.push(body);
+
     return answer(route, bodies.length - 1);
   });
+
   return bodies;
 }
 
@@ -191,6 +196,7 @@ test("rapid moves do not queue up: one request at a time, then the latest", asyn
   const bodies = await collect(page, async (route, index) => {
     running += 1;
     mostRunning = Math.max(mostRunning, running);
+
     if (index === 0) {
       await held;
     }
@@ -714,6 +720,7 @@ test("the range holds the request back while interpolated values are on their wa
   });
   await page.route("**/api/parse", async (route) => {
     const body = route.request().postDataJSON() as { interpolate?: object };
+
     if (hold) {
       await held;
     }
@@ -760,6 +767,7 @@ test("with interpolation, measured and interpolated points are apart", async ({
   await collect(page);
   await page.route("**/api/parse", (route) => {
     const body = route.request().postDataJSON() as { interpolate?: object };
+
     return route.fulfill({
       json:
         body.interpolate === undefined

@@ -15,6 +15,7 @@ export class FileReadError extends Error {
 
 function hasAcceptedExtension(name: string): boolean {
   const lower = name.toLowerCase();
+
   return ACCEPTED_EXTENSIONS.some((extension) => lower.endsWith(extension));
 }
 
@@ -22,9 +23,11 @@ function encodingOf(bytes: Uint8Array): "utf-16le" | "utf-16be" | "utf-8" {
   if (bytes[0] === 0xff && bytes[1] === 0xfe) {
     return "utf-16le";
   }
+
   if (bytes[0] === 0xfe && bytes[1] === 0xff) {
     return "utf-16be";
   }
+
   return "utf-8";
 }
 
@@ -36,6 +39,7 @@ export async function readFileText(file: File): Promise<string> {
   if (!hasAcceptedExtension(file.name)) {
     throw new FileReadError("wrong_file_type");
   }
+
   if (file.size > MAX_FILE_BYTES) {
     throw new FileReadError("file_too_large");
   }
@@ -47,8 +51,10 @@ export async function readFileText(file: File): Promise<string> {
     throw new FileReadError("read_failed");
   }
   const text = new TextDecoder(encodingOf(bytes)).decode(bytes);
+
   if (text.length > MAX_TEXT_CHARACTERS) {
     throw new FileReadError("file_too_large");
   }
+
   return text;
 }

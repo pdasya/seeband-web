@@ -4,9 +4,9 @@ import {
   beforeEach,
   describe,
   expect,
+  type MockInstance,
   test,
   vi,
-  type MockInstance,
 } from "vitest";
 
 import { ApiError } from "@api/errors";
@@ -14,8 +14,8 @@ import {
   DEBOUNCE_MS,
   LatestOnly,
   MAX_WAIT_MS,
-  STUCK_AFTER_MS,
   retriesByItself,
+  STUCK_AFTER_MS,
 } from "@model/latest-only";
 import { setTimingEnabled } from "@model/timing";
 
@@ -42,6 +42,7 @@ function setUp() {
       sentBodies.push(sent);
     },
   });
+
   return { calls, results, failures, sentBodies, sender };
 }
 
@@ -407,6 +408,7 @@ describe("timing", () => {
       onFailure: () => undefined,
       timing: "curves",
     });
+
     return { calls, answers, sender };
   }
 

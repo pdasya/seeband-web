@@ -1,8 +1,10 @@
-import { bandRow, configure } from "./support/bands";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { expect, test, type Page } from "@playwright/test";
+
+import { expect, type Page, test } from "@playwright/test";
 import type { components } from "@seeband/api-client";
+
+import { bandRow, configure } from "./support/bands";
 
 test.skip(
   !process.env.SEEBAND_API_TARGET,
@@ -11,11 +13,13 @@ test.skip(
 
 function canonical(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+
   if (typeof value === "object" && value !== null)
     return `{${Object.entries(value)
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([key, item]) => `${JSON.stringify(key)}:${canonical(item)}`)
       .join(",")}}`;
+
   return JSON.stringify(value);
 }
 
@@ -59,6 +63,7 @@ test("explicit CB+CB curves and confirmed historical conversion round-trip", asy
     const body = response
       .request()
       .postDataJSON() as components["schemas"]["CalcRequest"];
+
     return (
       body.band_configuration === "cb_cb" &&
       (body.parameters.fermi_energy ?? 0) > 0
@@ -402,6 +407,7 @@ test("mixed transport drafts and locks survive S-only and session export", async
   const prediction = page.waitForResponse((response) => {
     if (!response.url().endsWith("/api/calc")) return false;
     const body = response.request().postDataJSON();
+
     return (
       body.scattering === "acPhDis" &&
       body.parameters.C === 1.2 &&

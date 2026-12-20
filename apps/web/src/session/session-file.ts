@@ -1,22 +1,22 @@
 import type { FitRequest } from "@api/client";
-import { sha256Hex } from "@session/sha256";
 import {
   hasValidValleys,
   isComposition,
   isKaneParabolic,
 } from "@model/composition";
 import { isExplicitDpb } from "@model/explicit-dpb";
+import { sha256Hex } from "@session/sha256";
 import {
-  MAX_RUNS,
-  QUANTITIES,
   type ChartTab,
   type DataMode,
   type FitResult,
   type FitRun,
+  MAX_RUNS,
   type ModelSettings,
   type NetRange,
-  type RestoredSession,
+  QUANTITIES,
   type Quantity,
+  type RestoredSession,
   type Selection,
   type SessionData,
   type SessionState,
@@ -92,13 +92,16 @@ export function canonical(value: unknown): string {
   if (Array.isArray(value)) {
     return `[${value.map(canonical).join(",")}]`;
   }
+
   if (typeof value === "object" && value !== null) {
     const entries = Object.entries(value)
       .filter(([, item]) => item !== undefined)
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
       .map(([key, item]) => `${JSON.stringify(key)}:${canonical(item)}`);
+
     return `{${entries.join(",")}}`;
   }
+
   return JSON.stringify(value);
 }
 
@@ -123,6 +126,7 @@ export async function sessionFile(
   fitRequestOf: (state: SessionState) => FitRequest | null,
 ): Promise<SessionFile> {
   const file = uncheckedSessionFile(state, versions, fitRequestOf);
+
   return { ...file, checksum: await checksum(file.content) };
 }
 
@@ -191,6 +195,7 @@ export function uncheckedSessionFile(
           })),
         }),
   };
+
   return {
     format: SESSION_FORMAT,
     version: isComposition(state.selection)
@@ -493,30 +498,38 @@ export async function readSessionFile(
   } catch {
     return { problem: "not_json" };
   }
+
   if (!isObject(parsed) || parsed.format !== SESSION_FORMAT) {
     return { problem: "not_a_session" };
   }
   const file = parsed;
+
   if (!isInteger(file.version)) {
     return { problem: "invalid" };
   }
+
   if ((file.version as number) > SESSION_VERSION) {
     return { problem: "newer_version" };
   }
+
   if (![1, 2, 3, 4].includes(file.version as number))
     return { problem: "invalid" };
+
   if (!isSessionFile(file)) {
     return { problem: "invalid" };
   }
   const session = file as unknown as SessionFile;
+
   if (
     (session.version === 3 || session.version === 4) !==
     (session.content.ionizedBInputs === true)
   )
     return { problem: "invalid" };
   const selected = session.content.selection;
+
   if (!threeBandsAgree(session)) return { problem: "invalid" };
   const explicit = selected.parameterization !== undefined;
+
   if (
     (session.version === 1 && explicit) ||
     ((session.version === 2 || session.version === 4) &&
@@ -524,6 +537,7 @@ export async function readSessionFile(
       !explicit)
   )
     return { problem: "invalid" };
+
   if (
     explicit &&
     (selected.bandConfiguration === undefined ||
@@ -535,12 +549,14 @@ export async function readSessionFile(
       !Number.isInteger(selected.band2Degeneracy))
   )
     return { problem: "invalid" };
+
   if (
     verifyChecksum &&
     (await checksum(session.content)) !== session.checksum
   ) {
     return { problem: "checksum" };
   }
+
   return { session };
 }
 
@@ -550,7 +566,9 @@ function threeBandsAgree(session: SessionFile): boolean {
   // Older files name the method with the selection.
   const { algorithm } = selection as { algorithm?: string };
   const composition = isComposition(selection);
+
   if ((session.version === 3) !== composition) return false;
+
   if (!composition) {
     // SPB, SKB and explicit DPB may also be fit by the shared engine; the joint method was TPB's
     // only.
@@ -561,6 +579,7 @@ function threeBandsAgree(session: SessionFile): boolean {
     const allowed = (method: string | null | undefined) =>
       method !== "joint-least-squares-v1" &&
       (engine || method !== "fit-engine-v1");
+
     return allowed(algorithm) && allowed(fit?.result.algorithm);
   }
   const request = fit?.request;
@@ -568,6 +587,7 @@ function threeBandsAgree(session: SessionFile): boolean {
   const shapes = (selection.bands ?? []).map(
     (band) => band.shape ?? "parabolic",
   );
+
   return (
     selection.bands?.length === (kane ? 2 : 3) &&
     (kane
@@ -602,6 +622,7 @@ export function restoredSession(content: SessionContent): RestoredSession {
     algorithm === "verified-sequential-v2" || isThreeBandAlgorithm(algorithm)
       ? content.fit
       : null;
+
   return {
     dataMode: content.dataMode,
     data: content.data,
@@ -629,6 +650,7 @@ export function restoredSession(content: SessionContent): RestoredSession {
 export function currentSelection(selection: Selection): Selection {
   const current: Selection & { algorithm?: string } = { ...selection };
   delete current.algorithm;
+
   return current;
 }
 
@@ -637,6 +659,7 @@ export function historicalIonizedControls(
   explicitDpb = content.selection.parameterization !== undefined,
 ) {
   const controls = historicalBandWeights(content, explicitDpb);
+
   return {
     ...controls,
     parameters: historicalSOnlyWeights(content, controls.parameters),
@@ -650,6 +673,7 @@ function historicalSOnlyWeights(
   parameters: SessionContent["parameters"],
 ): SessionContent["parameters"] {
   const saved = parameters.dpb_s;
+
   if (content.sOnlyWeightInputs === true || saved === undefined)
     return parameters;
   const scattering =
@@ -657,10 +681,12 @@ function historicalSOnlyWeights(
       ? content.selection.scattering
       : content.savedModelSettings.dpb?.scattering;
   const before: Record<string, number> = { G: 1, C: 0, D: 0 };
+
   if (scattering !== "ionized") before.B = 1;
   const reset = Object.fromEntries(
     Object.entries(before).filter(([name]) => saved[name] !== undefined),
   );
+
   return Object.keys(reset).length === 0
     ? parameters
     : { ...parameters, dpb_s: { ...saved, ...reset } };
@@ -671,6 +697,7 @@ function historicalBandWeights(content: SessionContent, explicitDpb: boolean) {
     content.selection.model === "dpb"
       ? content.selection.scattering
       : content.savedModelSettings.dpb?.scattering;
+
   if (content.ionizedBInputs === true)
     return {
       parameters: content.parameters,
@@ -682,6 +709,7 @@ function historicalBandWeights(content: SessionContent, explicitDpb: boolean) {
     (scattering !== "acPhDis" && content.parameters.dpb_s?.B !== undefined)
       ? { ...content.parameters, dpb_s: { ...content.parameters.dpb_s, B: 1 } }
       : content.parameters;
+
   // Signed-mass sessions keep their original request until explicitly converted.
   if (!ionized && !explicitDpb)
     return { parameters, customBounds: content.customBounds };
@@ -698,5 +726,6 @@ function historicalBandWeights(content: SessionContent, explicitDpb: boolean) {
           : undefined) ?? { lower: 0.9, upper: 1.1 },
     };
   }
+
   return { parameters, customBounds };
 }

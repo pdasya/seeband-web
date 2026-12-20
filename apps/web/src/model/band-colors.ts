@@ -14,5 +14,6 @@ export function colorVar(color: CurveColor): string {
 
 export function bandOfCurve(name: string): number | null {
   const match = /^band_(\d+)_energy_k$/.exec(name);
+
   return match?.[1] === undefined ? null : Number(match[1]) - 1;
 }

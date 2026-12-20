@@ -4,9 +4,9 @@ import { describe, expect, test } from "vitest";
 
 import {
   buildFigure,
-  hasCurveBeyond,
   type ChartTheme,
   type FigureInput,
+  hasCurveBeyond,
 } from "@charts/figure";
 
 const THEME: ChartTheme = {

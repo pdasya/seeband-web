@@ -4,9 +4,9 @@ import {
   checkedText,
   checkValue,
   formatDisplay,
-  writtenNumber,
   isUnusual,
   PLAUSIBLE,
+  writtenNumber,
 } from "@data/first-row-check";
 
 describe("formatDisplay", () => {
@@ -45,6 +45,7 @@ describe("the first-row check", () => {
       const checked = role as keyof typeof PLAUSIBLE;
       expect(isUnusual(checked, max)).toBe(false);
       expect(isUnusual(checked, max * 1.01)).toBe(true);
+
       if (min > 0) {
         expect(isUnusual(checked, min)).toBe(false);
         expect(isUnusual(checked, min * 0.99)).toBe(true);

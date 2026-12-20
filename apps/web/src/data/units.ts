@@ -82,6 +82,7 @@ export function unitDoubts(
   if (column === undefined) {
     return [];
   }
+
   return warnings.flatMap(({ code, column: at, direction }) =>
     at === column && isUnitDoubt(code) ? [{ code, direction }] : [],
   );
@@ -98,6 +99,7 @@ export function unitDoubtMessage(
 ): string {
   const { data: text } = STRINGS;
   const { direction } = doubt;
+
   if (
     doubt.code === "unit_assumed" ||
     role === "temperature" ||
@@ -108,13 +110,16 @@ export function unitDoubtMessage(
   const size = text.implausible.size[direction];
   const unit = item?.unit ?? UNITS_OF[role][0];
   const label = text.units[unit];
+
   if (item?.unit_source === "header") {
     return text.implausible.inHeaderUnit(size, label);
   }
+
   if (item?.unit_source === "chosen" || unit !== UNITS_OF[role][0]) {
     return text.implausible.inChosenUnit(size, label);
   }
   const hint =
     text.implausible.hints[role]?.[direction] ?? text.implausible.checkColumn;
+
   return `${text.implausible.inSi(size, text.implausible.names[role], label)} ${hint}`;
 }

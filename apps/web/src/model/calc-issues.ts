@@ -7,6 +7,7 @@ export function issueReason(code: string): string {
     ...STRINGS.calculation.reasons,
     ...STRINGS.chart.calculationDetails,
   };
+
   return reasons[code] ?? STRINGS.calculation.reasons.calculation_failed;
 }
 
@@ -14,6 +15,7 @@ export function issueReason(code: string): string {
 export function issueTemperatures(temperatures: readonly number[]): string {
   const unique = [...new Set(temperatures)].sort((a, b) => a - b);
   const shown = (value: number) => formatNumber(Math.round(value * 10) / 10);
+
   return unique.length <= 8
     ? STRINGS.calculation.affectedList(unique.map(shown))
     : STRINGS.calculation.affectedRange(
@@ -30,6 +32,7 @@ export function rmseIssueText(
   const issues = (result?.issues ?? []).filter(
     (issue) => issue.scope === "rmse" && issue.quantity === quantity,
   );
+
   return issues.length === 0
     ? null
     : issues

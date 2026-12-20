@@ -1,10 +1,10 @@
 import { formatNumber } from "@lib/numbers";
+import { engineReport } from "@model/engine-summary";
 import { boundLimitedText } from "@model/fit-status";
+import { offsetSymbol, searchedBand, searchedBands } from "@model/nested-bands";
 import { parameterSymbol, visibleParameters } from "@model/parameters";
 import type { FitModeDescription } from "@model/selection";
 import type { FitState, NetRange } from "@session/store";
-import { engineReport } from "@model/engine-summary";
-import { offsetSymbol, searchedBand, searchedBands } from "@model/nested-bands";
 import { STRINGS } from "@strings";
 
 const { results: text, data: dataText } = STRINGS;
@@ -19,6 +19,7 @@ function iterationsOf(fit: FitState): number | null {
   if (fit.status === "done") {
     return fit.result.iterations ?? null;
   }
+
   return fit.status === "stopped" || fit.status === "running"
     ? fit.iteration
     : null;
@@ -33,43 +34,51 @@ function endOf(
     title: log.stopped,
     text: iterations === null ? log.stoppedText : log.stoppedAt(iterations),
   };
+
   if (fit.status === "stopped") {
     return stopped;
   }
   const status = fit.status === "done" ? fit.result.status : null;
+
   if (status === "stopped") {
     return stopped;
   }
+
   if (status === "iteration_limit") {
     return {
       title: log.limit,
       text: log.limitText(mode.max_iterations ?? iterations ?? 0),
     };
   }
+
   if (status === "stalled") {
     return {
       title: STRINGS.status.stalled,
       text: STRINGS.fit.diagnostics.stalled,
     };
   }
+
   if (status === "not_determined") {
     return {
       title: STRINGS.status.notDetermined,
       text: STRINGS.fit.endNotes.notDetermined,
     };
   }
+
   if (status === "budget_reached") {
     return {
       title: STRINGS.status.budgetReached,
       text: STRINGS.fit.endNotes.budgetReached,
     };
   }
+
   if (status !== "converged") {
     return mode.iterative
       ? { title: log.converged, text: log.convergedText }
       : { title: log.done, text: log.singlePass };
   }
   const limited = boundLimitedText(fit);
+
   return limited === null
     ? { title: STRINGS.status.settled, text: STRINGS.fit.diagnostics.settled }
     : { title: STRINGS.status.settledAtBound, text: limited };
@@ -109,6 +118,7 @@ export function fitLog(
   };
   // The shared engine fits every quantity at once from several starts; it has no stages.
   const engine = engineReport(fit);
+
   if (engine !== null) {
     const symbols = [...fitted].map(parameterSymbol).join(", ");
     const quantities = Object.keys(engine.errors)
@@ -119,6 +129,7 @@ export function fitLog(
       )
       .join(", ");
     const grid = engine.nested;
+
     if (grid !== null && grid !== undefined) {
       const chosenBy = ["seebeck", "hall"]
         .filter((quantity) => quantity in engine.errors)
@@ -131,6 +142,7 @@ export function fitLog(
       // TPB places bands 2 and 3 one at a time on the same grids.
       const three = (grid.bands ?? 2) === 3;
       const searched = searchedBands(grid);
+
       return [
         start,
         {
@@ -168,6 +180,7 @@ export function fitLog(
         endOf(mode, fit, iterations),
       ];
     }
+
     return [
       {
         ...start,
@@ -179,10 +192,12 @@ export function fitLog(
   }
   const stages = mode.stages.flatMap((stage): LogStep[] => {
     const found = stage.parameters.filter((name) => fitted.has(name));
+
     if (found.length === 0 || (!ended && !stage.repeats)) {
       return [];
     }
     const symbols = found.map(parameterSymbol).join(", ");
+
     return [
       {
         title: log.stage(dataText.quantities[stage.quantity].symbol),
@@ -193,5 +208,6 @@ export function fitLog(
       },
     ];
   });
+
   return [start, ...stages, endOf(mode, fit, iterations)];
 }

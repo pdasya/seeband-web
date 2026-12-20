@@ -1,7 +1,7 @@
 import {
-  visibleParameters,
   type FitBounds,
   type ParameterDescription,
+  visibleParameters,
 } from "@model/parameters";
 import type { FitModeDescription } from "@model/selection";
 import type { SessionState } from "@session/store";
@@ -28,16 +28,19 @@ export function fitAssumptions(
 ): FitAssumptions {
   const { selection } = state;
   const custom = state.customBounds[mode.id] ?? {};
+
   return {
     bounds: visibleParameters(mode, selection.scattering).flatMap(
       (parameter) => {
         const defaults = parameter.fit_bounds;
+
         if (parameter.role !== "fitted" || defaults == null) {
           return [];
         }
         const chosen = parameter.bounds_editable
           ? custom[parameter.name]
           : undefined;
+
         return [
           {
             parameter,

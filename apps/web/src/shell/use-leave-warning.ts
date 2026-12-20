@@ -17,6 +17,7 @@ export function useLeaveWarning(kept: boolean) {
       event.preventDefault();
     };
     window.addEventListener("beforeunload", ask);
+
     return () => {
       window.removeEventListener("beforeunload", ask);
     };

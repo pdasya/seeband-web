@@ -1,6 +1,6 @@
 import type { ApiErrorDetail } from "@api/errors";
-import { STRINGS } from "@strings";
 import type { Selection } from "@session/store";
+import { STRINGS } from "@strings";
 
 export function isExplicitDpb(
   selection: Pick<Selection, "model" | "parameterization">,
@@ -24,6 +24,7 @@ export function explicitDpbInputs(selection: Selection) {
         ? {}
         : { carrier_type: selection.carrierType }),
     };
+
   return isExplicitDpb(selection)
     ? {
         parameterization: "explicit_density_v1" as const,
@@ -42,9 +43,13 @@ export function isValidCarrierDensity(selection: Selection): boolean {
     return true;
   const { band_configuration, net_electron_density_per_m3: density } =
     explicitDpbInputs(selection);
+
   if (density == null || !Number.isFinite(density)) return false;
+
   if (band_configuration === "cb_cb") return density > 0;
+
   if (band_configuration === "vb_vb") return density < 0;
+
   return true;
 }
 
@@ -75,8 +80,10 @@ export function carrierValidationMessage(details: readonly ApiErrorDetail[]) {
   for (const { code } of details) {
     if (code === "fermi_energy_unoccupied_bands")
       return STRINGS.explicitDpb.unoccupiedBands;
+
     if (code === "fermi_energy_carrier_mismatch")
       return STRINGS.explicitDpb.carrierMismatch;
   }
+
   return null;
 }

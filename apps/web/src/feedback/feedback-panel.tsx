@@ -41,8 +41,10 @@ const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 function errorText(error: unknown): string {
   if (error instanceof ApiError) {
     const known = text.errors as Record<string, string>;
+
     return known[error.code] ?? text.errors.fallback;
   }
+
   return text.errors.fallback;
 }
 
@@ -81,6 +83,7 @@ export function FeedbackPanel({ page, state, container }: FeedbackPanelProps) {
 
   async function addFiles(list: FileList | null) {
     const chosen = Array.from(list ?? []);
+
     if (fileInput.current !== null) {
       fileInput.current.value = "";
     }
@@ -88,12 +91,14 @@ export function FeedbackPanel({ page, state, container }: FeedbackPanelProps) {
     const refused =
       chosen.find((file) => !allowedName(file.name)) ??
       chosen.find((file) => file.size > MAX_FILE_BYTES);
+
     if (refused !== undefined) {
       setFileProblem(
         allowedName(refused.name)
           ? text.tooLarge(refused.name)
           : text.wrongType(refused.name),
       );
+
       return;
     }
     try {
@@ -122,6 +127,7 @@ export function FeedbackPanel({ page, state, container }: FeedbackPanelProps) {
   function submit(event: React.FormEvent) {
     event.preventDefault();
     setAttempted(true);
+
     if (missing.length > 0 || problem !== null || mutation.isPending) {
       return;
     }

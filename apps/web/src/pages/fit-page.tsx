@@ -18,6 +18,7 @@ export function FitPage() {
   const drawn = useGlidingCurves(live, useChartMotion());
   const control = useFitControl();
   const guess = useGuess();
+
   return (
     <>
       <title>{`${fit.pageTitle} · ${STRINGS.appName}`}</title>

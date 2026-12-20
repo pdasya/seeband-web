@@ -2,10 +2,10 @@
 // These are synthetic design illustrations, not calculated or fitted results.
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
-import { parseArgs } from "node:util";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { parseArgs } from "node:util";
 
 const require = createRequire(
   new URL("../../../../apps/web/package.json", import.meta.url),
@@ -42,10 +42,13 @@ try {
           const kappa = -0.085 + (0.17 * i) / 200;
           const physicalK = kappa * kRefPerAngstrom;
           const energy = edge + sign * (3809.98212 / mass) * physicalK ** 2;
+
           return `${cx + (kappa / 0.085) * 283},${y(energy)}`;
         });
+
         return `<polyline points="${points.join(" ")}" fill="none" stroke="${color}" stroke-width="5.5"/>`;
       };
+
       return `<text x="${left}" y="78" font-size="30" font-weight="700">${panel ? "(b) 20 meV gap" : "(a) Touching band edges"}</text>
       <path d="M${left},90 V450 H${left + 624}" fill="none" stroke="#a8b2c2" stroke-width="1.7"/>
       ${[100, 0, -100].map((e) => `<path d="M${left - 8},${y(e)}h8" stroke="black" stroke-width="1.5"/>${panel ? "" : `<text x="${left - 15}" y="${y(e) + 8}" text-anchor="end">${e < 0 ? "−" + -e : e}</text>`}`).join("")}
@@ -85,6 +88,7 @@ try {
     path: path.join(outputDir, "three-band-edges.png"),
     scale: "css",
   });
+
   if (!values["edges-only"]) {
     await page.setViewportSize({ width: 960, height: 900 });
     await page.goto(

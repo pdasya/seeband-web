@@ -17,6 +17,7 @@ export async function show(page: Page, label: string, index = 1) {
 /** Opens the data, which a user may have folded with Hide. */
 export async function openData(page: Page) {
   const details = page.getByRole("button", { name: "Show" });
+
   if (await details.isVisible()) {
     await details.click();
   }

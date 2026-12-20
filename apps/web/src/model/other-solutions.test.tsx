@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { afterEach, expect, test } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
+import { afterEach, expect, test } from "vitest";
 
 import { done, ENGINE, mode, RESULT } from "@model/engine-e7.fixture";
 import { OtherSolutions } from "@model/other-solutions";

@@ -7,6 +7,7 @@ export function appState(
   version: string,
 ): object {
   const { selection, fit, data } = session;
+
   return {
     page,
     app_version: version,
@@ -29,6 +30,7 @@ export function appState(
     loaded: Object.fromEntries(
       QUANTITIES.flatMap((quantity) => {
         const loaded = data[quantity];
+
         return loaded === undefined
           ? []
           : [

@@ -36,6 +36,7 @@ function migrateHolds(content, eligible) {
       conflicts[identity] = Object.fromEntries(byMode);
     }
   }
+
   return { holds, conflicts };
 }
 for (const version of [1, 2]) {
@@ -48,6 +49,7 @@ for (const version of [1, 2]) {
     },
     fit: { request: null, result: { held: ["fermi_energy"] } },
   };
+
   if (version === 2) content.selection.parameterization = "explicit_fermi_v1";
   const original = JSON.stringify(content);
   const migrated = migrateHolds(content, eligibility);

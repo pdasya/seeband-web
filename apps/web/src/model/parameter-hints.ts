@@ -23,9 +23,11 @@ export function parameterHint(
     (model === undefined ? undefined : text.hints.byModel[model]?.[name]) ??
     (bulk === null ? undefined : text.hints.byLaw[name]?.[bulk]) ??
     text.hints.byName[name];
+
   if (short === undefined) {
     return meaningHint(parameter);
   }
+
   return CONDUCTIVITY_SCALES.has(name) && hasGrainBoundaries(law, offered)
     ? `${short}${text.hints.bulk}`
     : short;
@@ -37,5 +39,6 @@ function meaningHint({
 }: ParameterDescription): string {
   const known: Record<string, string> = text.units;
   const shown = known[unit] ?? unit;
+
   return shown === "" ? meaning : `${meaning}, ${shown}`;
 }

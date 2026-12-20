@@ -4,13 +4,13 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
   mkdtempSync,
-  readFileSync,
   readdirSync,
+  readFileSync,
   rmSync,
   statSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -35,6 +35,7 @@ const SITE_URL = "https://seeband.example";
 function build(root, out, siteUrl) {
   const env = { ...process.env, ASTRO_TELEMETRY_DISABLED: "1" };
   delete env.SEEBAND_SITE_URL;
+
   if (siteUrl !== undefined) env.SEEBAND_SITE_URL = siteUrl;
   const built = spawnSync(
     process.execPath,
@@ -346,6 +347,7 @@ const pagesOf = (dir) =>
     .map((path) => {
       const file = relative(dir, path);
       const address = `/${file.replace(/(^|\/)index\.html$/, "$1").replace(/\.html$/, "")}`;
+
       return { file, address };
     });
 
@@ -369,6 +371,7 @@ function disallows(robots, path) {
     const pattern = rule
       .replace(/[.+?^{}()|[\]\\]/g, "\\$&")
       .replace(/\*/g, ".*");
+
     return new RegExp(`^${pattern}`).test(path);
   });
 }
@@ -408,6 +411,7 @@ test("a public build lists its pages and keeps the app and the API out of search
       /<meta property="og:description" content="[^"]+">/,
       file,
     );
+
     if (file === "404.html") {
       assert.match(html, /<meta name="robots" content="noindex">/);
       assert.ok(!listed.some((url) => url.includes("404")));

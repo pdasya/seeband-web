@@ -2,7 +2,6 @@
 import { describe, expect, test } from "vitest";
 
 import { MODELS } from "@e2e/support/models";
-
 import { assumptionsKey, fitAssumptions } from "@model/fit-assumptions";
 import { fitModeOf, type ModelDescription } from "@model/selection";
 import type { Selection } from "@session/store";
@@ -14,9 +13,11 @@ const modeOf = (model: string, fitMode: string) => {
     models.find(({ id }) => id === model),
     fitMode,
   );
+
   if (mode === undefined) {
     throw new Error(`no ${fitMode}`);
   }
+
   return mode;
 };
 
@@ -37,6 +38,7 @@ const keyOf = (
 ) => {
   const chosen = { ...SELECTION, ...selection };
   const mode = modeOf(chosen.model ?? "dpb", chosen.fitMode ?? "dpb_s_rho");
+
   return assumptionsKey(
     mode,
     chosen.scattering,

@@ -48,6 +48,7 @@ function roundedNumber(value: number, exponential: boolean): string {
   if (value === 0) return "0";
   const size = Math.abs(value);
   let text: string;
+
   if (exponential) {
     const [mantissa = "", exponent = "0"] = size.toExponential(2).split("e");
     const power = Number(exponent);
@@ -55,12 +56,14 @@ function roundedNumber(value: number, exponential: boolean): string {
   } else {
     text = String(Number(size.toFixed(2)));
   }
+
   return `${value < 0 ? MINUS : ""}${text.replace(".", ",")}`;
 }
 
 export function isUnusual(role: CheckedRole, display: number): boolean {
   const { min, max } = PLAUSIBLE[role];
   const size = role === "temperature" ? display : Math.abs(display);
+
   return size < min || size > max;
 }
 
@@ -73,16 +76,19 @@ export interface CheckedValue {
 
 export function checkValue(role: CheckedRole, si: number): CheckedValue {
   const value = si * DISPLAY_UNITS[role].factor;
+
   return { role, value, unusual: isUnusual(role, value) };
 }
 
 export function writtenNumber(written: string): string {
   const text = written.trim();
   const value = Number(text.replace(",", "."));
+
   if (text === "" || !Number.isFinite(value)) {
     return text.replace(".", ",").replaceAll("-", MINUS);
   }
   const size = Math.abs(value);
+
   return roundedNumber(
     value,
     /e/i.test(text) || (size !== 0 && (size < 0.01 || size >= 1e5)),
@@ -96,6 +102,7 @@ export function checkedText(
   checked: CheckedValue,
 ): string {
   const familiar = `${formatDisplay(checked.value)} ${DISPLAY_UNITS[checked.role].unit}`;
+
   return unit === DISPLAY_UNITS[checked.role].unit
     ? `${symbol} ${writtenNumber(written)} ${unit}`
     : `${symbol} ${writtenNumber(written)} ${unit} = ${familiar}`;
@@ -106,6 +113,7 @@ export function slotCheck(
   entry: SessionData | undefined,
 ): { line: string; unusual: boolean } | null {
   const { firstRow, readAs } = entry ?? {};
+
   if (entry === undefined || firstRow === undefined || readAs === undefined)
     return null;
   const loaded = loadedAs(quantity, entry);
@@ -113,10 +121,12 @@ export function slotCheck(
     const column = columnOf(readAs, role);
     const si = column === undefined ? null : firstRow.si[column];
     const written = column === undefined ? undefined : firstRow.written[column];
+
     if (si === null || si === undefined || written === undefined) return [];
     const checked = checkValue(role, si);
     const symbol =
       role === "temperature" ? "T" : STRINGS.data.quantities[role].symbol;
+
     return [
       {
         checked,
@@ -129,8 +139,10 @@ export function slotCheck(
       },
     ];
   });
+
   if (values.length === 0) return null;
   const unusual = values.some(({ checked }) => checked.unusual);
+
   return {
     line:
       STRINGS.data.firstRowCheck(values.map(({ text }) => text).join(" · ")) +

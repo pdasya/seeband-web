@@ -67,6 +67,7 @@ function measurement(quantity) {
         temperatureK <= MAX_TEMPERATURE_K &&
         value !== 0,
     );
+
   return {
     temperature_k: rows.map(([temperatureK]) => temperatureK),
     values: rows.map(([, value]) => value),
@@ -83,6 +84,7 @@ async function timed(path, body) {
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     const answer = new Uint8Array(await response.arrayBuffer());
+
     return {
       ms: performance.now() - started,
       status: response.status,
@@ -101,6 +103,7 @@ const isSuccess = (status) => status >= 200 && status < 300;
 function fermiOffsetK(step) {
   const position = step % STEPS_EACH_WAY;
   const goingUp = step % (2 * STEPS_EACH_WAY) < STEPS_EACH_WAY;
+
   return goingUp ? position : STEPS_EACH_WAY - position;
 }
 
@@ -108,9 +111,11 @@ async function loadModels() {
   const response = await fetch(`${BASE_URL}${MODELS_PATH}`, {
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
+
   if (!response.ok) {
     throw new Error(`GET ${MODELS_PATH} answered ${response.status}`);
   }
+
   return response.json();
 }
 
@@ -118,9 +123,11 @@ function fitModeOf(models, fitMode) {
   const mode = models.models
     .find(({ id }) => id === MODEL)
     ?.fit_modes.find(({ id }) => id === fitMode);
+
   if (mode === undefined) {
     throw new Error(`The API has no fit mode ${MODEL}/${fitMode}`);
   }
+
   return mode;
 }
 
@@ -161,11 +168,13 @@ async function replay(mode) {
       timed(CALC_PATH, JSON.stringify(calcBody)),
       timed(BAND_DIAGRAM_PATH, JSON.stringify(shared)),
     ]);
+
     if (step >= WARMUP_STEPS) {
       const failed = [calc, diagram].filter(({ status }) => !isSuccess(status));
       for (const { status } of failed) {
         failures[status] = (failures[status] ?? 0) + 1;
       }
+
       if (failed.length === 0) {
         stepMs.push(Math.max(calc.ms, diagram.ms));
         calcAnswer = calc;
@@ -173,6 +182,7 @@ async function replay(mode) {
     }
     await sleep(PAUSE_MS);
   }
+
   return { stepMs: ascending(stepMs), failures, calcAnswer };
 }
 

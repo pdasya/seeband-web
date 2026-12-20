@@ -97,11 +97,13 @@ export function FitReview({
                   onValidity={(invalid) => {
                     setInvalidRows((rows) => {
                       const next = new Set(rows);
+
                       if (invalid) {
                         next.add(parameter.name);
                       } else {
                         next.delete(parameter.name);
                       }
+
                       return next;
                     });
                   }}
@@ -170,6 +172,7 @@ function FixedBoundsRow({
   const symbol = parameterSymbol(parameter.name);
   const shown = (core: number) =>
     formatNumber(shownValue(parameter, coreToDisplay(parameter, core)));
+
   return (
     <div
       className="grid grid-cols-[3.5rem_1fr_1fr] items-center gap-2 text-[13px]"

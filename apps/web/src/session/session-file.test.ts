@@ -6,9 +6,9 @@ import {
   checksum,
   readSessionFile,
   restoredSession,
-  sessionFile,
   SESSION_VERSION,
   type SessionFile,
+  sessionFile,
 } from "@session/session-file";
 import { sha256, sha256Hex } from "@session/sha256";
 import {
@@ -96,6 +96,7 @@ function session(): SessionState {
     fitStartValues: { m_eff: 1, band_gap: 1000, fermi_energy: -50 },
     fitStartNet: { min_temperature_k: 300, max_temperature_k: 800 },
   });
+
   return store.getState();
 }
 
@@ -111,9 +112,11 @@ async function saved(state = session()): Promise<string> {
 
 async function opened(text: string): Promise<SessionFile> {
   const read = await readSessionFile(text);
+
   if (!("session" in read)) {
     throw new Error(read.problem);
   }
+
   return read.session;
 }
 
@@ -125,6 +128,7 @@ function restoredInto(file: SessionFile) {
     fitCoreVersion: "0.3.0",
     serverCoreVersion: "0.4.0",
   });
+
   return store;
 }
 
@@ -207,6 +211,7 @@ test("a damaged run is refused, as any other field", async () => {
   });
   const broken = JSON.parse(text) as SessionFile;
   const [first] = broken.content.runs as unknown as { number: string }[];
+
   if (first === undefined) throw new Error("no run saved");
   first.number = "one";
   broken.checksum = await checksum(broken.content);
@@ -240,6 +245,7 @@ test("the request of a new fit is that of its start values", async () => {
   const seen: SessionState[] = [];
   await sessionFile(session(), VERSIONS, (state) => {
     seen.push(state);
+
     return REQUEST;
   });
   expect(seen[0]?.parameters.dpb_s).toEqual({
@@ -289,6 +295,7 @@ async function edited(
   };
   change(file.content);
   file.checksum = await checksum(file.content as never);
+
   return JSON.stringify(file);
 }
 
@@ -376,6 +383,7 @@ test("explicit density session preserves representation and historical provenanc
   );
   const read = await readSessionFile(JSON.stringify(file));
   expect("session" in read).toBe(true);
+
   if ("session" in read)
     expect(restoredSession(read.session.content).selection).toEqual(
       state.selection,
@@ -424,6 +432,7 @@ test("explicit DPB identity survives saving while SPB is selected", async () => 
   );
   expect(file.version).toBe(4);
   const read = await readSessionFile(JSON.stringify(file));
+
   if (!("session" in read))
     throw new Error("Explicit inactive DPB session was rejected");
   expect(read.session.content.parameters.dpb_s_rho).toEqual({
@@ -456,6 +465,7 @@ test.each([undefined, "p" as const])(
     );
     expect(file.version).toBe(4);
     const read = await readSessionFile(JSON.stringify(file));
+
     if (!("session" in read)) throw new Error("Fermi session rejected");
     const restored = restoredSession(read.session.content);
     expect(restored.selection).toEqual(state.selection);
@@ -465,6 +475,7 @@ test.each([undefined, "p" as const])(
     );
     expect(restored.held.dpb_s_rho).toEqual(["fermi_energy"]);
     expect(restored.selection).not.toHaveProperty("netElectronDensityPerM3");
+
     if (carrierType === undefined)
       expect(restored.selection).not.toHaveProperty("carrierType");
     else expect(restored.selection.carrierType).toBe(carrierType);
@@ -528,6 +539,7 @@ test("new explicit sessions retain user S-only B and wide rho defaults on reopen
   );
   expect(file.version).toBe(4);
   const loaded = await readSessionFile(JSON.stringify(file));
+
   if (!("session" in loaded)) throw new Error(loaded.problem);
   const restored = restoredSession(loaded.session.content);
   expect(restored.parameters.dpb_s?.B).toBe(9);
@@ -557,6 +569,7 @@ test("S-only band weights are inputs in new files and 1, 1, 0, 0 in older ones",
   );
   expect(file.content.sOnlyWeightInputs).toBe(true);
   const loaded = await readSessionFile(JSON.stringify(file));
+
   if (!("session" in loaded)) throw new Error(loaded.problem);
   expect(restoredSession(loaded.session.content).parameters.dpb_s).toEqual({
     B: 3,
@@ -630,6 +643,7 @@ test("three bands save as version 3, with their bands, and reopen", async () => 
   expect(file.version).toBe(3);
   expect(file.content.ionizedBInputs).toBe(true);
   const loaded = await readSessionFile(JSON.stringify(file));
+
   if (!("session" in loaded)) throw new Error(loaded.problem);
   const restored = restoredSession(loaded.session.content);
   expect(restored.selection.bands).toEqual(state.selection.bands);
@@ -641,6 +655,7 @@ test("three bands save as version 3, with their bands, and reopen", async () => 
     const copy = structuredClone(file);
     edit(copy);
     copy.checksum = await checksum(copy.content);
+
     return readSessionFile(JSON.stringify(copy));
   };
   // Another version, three bands not three, a band with no valid count, or a fit of other bands.
@@ -711,6 +726,7 @@ test("Kane + parabolic saves as version 3, with one Kane band, and reopens", asy
   );
   expect(file.version).toBe(3);
   const loaded = await readSessionFile(JSON.stringify(file));
+
   if (!("session" in loaded)) throw new Error(loaded.problem);
   expect(restoredSession(loaded.session.content).selection.bands).toEqual(
     state.selection.bands,
@@ -807,6 +823,7 @@ test.each([
     };
     file.checksum = await checksum(file.content);
     const loaded = await readSessionFile(JSON.stringify(file));
+
     if (!("session" in loaded)) throw new Error(loaded.problem);
     const restored = restoredSession(loaded.session.content);
     expect(restored.parameters.dpb_s?.B).toBe(scattering === "acPhDis" ? 7 : 1);
@@ -854,6 +871,7 @@ test.each([undefined, "explicit_fermi_v1"] as const)(
     expect(restored.selection.scattering).toBe("acPhDis");
     expect(restored.parameters).toEqual(state.parameters);
     expect(restored.customBounds.dpb_s_rho?.C).toEqual({ lower: 2, upper: 5 });
+
     if (parameterization !== undefined)
       expect(restored.customBounds.dpb_s_rho?.B).toEqual({
         lower: 0.9,
@@ -919,6 +937,7 @@ test.each([
     };
     copy.checksum = await checksum(copy.content);
     const loaded = await readSessionFile(JSON.stringify(copy));
+
     if (!("session" in loaded)) throw new Error(loaded.problem);
     expect(restoredSession(loaded.session.content).result?.status).toBe(status);
   },
@@ -941,6 +960,7 @@ test.each([
     copy.checksum = await checksum(copy.content);
     const loaded = await readSessionFile(JSON.stringify(copy));
     expect("session" in loaded).toBe(opens);
+
     if ("session" in loaded) {
       expect(restoredSession(loaded.session.content).result?.algorithm).toBe(
         algorithm,
@@ -967,6 +987,7 @@ test("an explicit DPB file whose fit used the engine opens", async () => {
   };
   copy.checksum = await checksum(copy.content);
   const loaded = await readSessionFile(JSON.stringify(copy));
+
   if (!("session" in loaded)) throw new Error(loaded.problem);
   expect(restoredSession(loaded.session.content).result?.algorithm).toBe(
     "fit-engine-v1",

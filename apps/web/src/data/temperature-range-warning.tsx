@@ -6,9 +6,9 @@ import {
   type TemperatureRange,
 } from "@data/temperature-ranges";
 import { formatNumber } from "@lib/numbers";
-import { loadedAs, QUANTITIES, useSessionStore } from "@session/store";
-import { STRINGS } from "@strings";
 import { Subscripted } from "@lib/subscripts";
+import { loadedAs, type QUANTITIES, useSessionStore } from "@session/store";
+import { STRINGS } from "@strings";
 
 const { data: text } = STRINGS;
 
@@ -22,16 +22,19 @@ function rangeText({
 export function TemperatureRangeWarning({ className }: { className?: string }) {
   const data = useSessionStore((state) => state.data);
   const mismatches = sessionMismatches(data);
+
   if (mismatches.length === 0) {
     return null;
   }
   const named = (quantity: (typeof QUANTITIES)[number]) => {
     const entry = data[quantity];
     const symbol = text.quantities[loadedAs(quantity, entry)].symbol;
+
     return entry === undefined
       ? symbol
       : `${symbol} (${rangeText(entry.measurement)})`;
   };
+
   return (
     <Alert className={className}>
       <TriangleAlertIcon aria-hidden="true" />

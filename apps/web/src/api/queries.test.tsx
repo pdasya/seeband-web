@@ -2,8 +2,10 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { createQueryClient, useModels } from "./queries";
+
 import { useSessionStore } from "@session/store";
+
+import { createQueryClient, useModels } from "./queries";
 
 const original = useSessionStore.getState();
 afterEach(() => {
@@ -14,6 +16,7 @@ afterEach(() => {
 
 function Catalog() {
   const { data } = useModels();
+
   return <output>{data?.models[0]?.name}</output>;
 }
 
@@ -24,6 +27,7 @@ test("new sessions request Fermi metadata and restored density sessions request 
     vi.fn(async (url: string) => {
       requests.push(url);
       const density = url.includes("explicit_density_v1");
+
       return new Response(
         JSON.stringify({
           models: [
@@ -80,7 +84,9 @@ test("a selection of three bands waits for their list, so it never meets one wit
     "fetch",
     vi.fn(async (url: string) => {
       const three = url.includes("band_composition_v1");
+
       if (three) await composition;
+
       return new Response(
         JSON.stringify({
           models: [
@@ -94,6 +100,7 @@ test("a selection of three bands waits for their list, so it never meets one wit
   act(() => useSessionStore.getState().setSelection({ model: "tpb" }));
   function Names() {
     const { data, isPending } = useModels();
+
     return (
       <output>
         {isPending ? "pending" : data?.models.map(({ id }) => id).join(",")}

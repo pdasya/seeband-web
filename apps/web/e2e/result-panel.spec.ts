@@ -1,8 +1,9 @@
-import { bands } from "./support/bands";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
+
 import type { ModelDescription } from "@model/selection";
 
-import { fakeFit, clickRun } from "./support/fake-fit";
+import { bands } from "./support/bands";
+import { clickRun, fakeFit } from "./support/fake-fit";
 import {
   CALC,
   MODELS,
@@ -64,6 +65,7 @@ async function open(
     const { expected } = route.request().postDataJSON() as {
       expected: string;
     };
+
     return route.fulfill({ json: PARSED(expected) });
   });
   await page.goto("/fit");
@@ -405,6 +407,7 @@ test("an error of one quantity marks that RMSE, with its text beside it", async 
       const note = await text.boundingBox();
       const cards = await metric(page, "RMSE, S").boundingBox();
       const parameters = await table(page).boundingBox();
+
       return (
         note !== null &&
         cards !== null &&

@@ -5,12 +5,12 @@ import { useModels } from "@api/queries";
 import { failureMessage } from "@data/messages";
 import { requestMapping } from "@data/units";
 import {
-  QUANTITIES,
-  loadedAs,
-  useSessionStore,
   type InterpolatedQuantities,
   type InterpolationFailureReason,
+  loadedAs,
+  QUANTITIES,
   type Quantity,
+  useSessionStore,
 } from "@session/store";
 
 // A field being typed in, or a slider, should not send a request for each step, as the API has a
@@ -28,6 +28,7 @@ export function useFitRange(): FitRange | null {
   const model = data?.models[0];
   const minK = selected.minTemperatureK ?? model?.default_min_temperature_k;
   const maxK = selected.maxTemperatureK ?? model?.default_max_temperature_k;
+
   return minK === undefined || maxK === undefined ? null : { minK, maxK };
 }
 
@@ -42,6 +43,7 @@ function requestsFor(range: FitRange): InterpolationRequest[] {
     min_temperature_k: range.minK,
     max_temperature_k: range.maxK,
   };
+
   if (dataMode === "single") {
     return singleFile === null || Object.keys(data).length === 0
       ? []
@@ -56,8 +58,10 @@ function requestsFor(range: FitRange): InterpolationRequest[] {
           },
         ];
   }
+
   return QUANTITIES.flatMap((quantity) => {
     const entry = data[quantity];
+
     return entry === undefined
       ? []
       : [
@@ -100,9 +104,11 @@ export function useInterpolation() {
       enabled && minK !== undefined && maxK !== undefined
         ? requestsFor({ minK, maxK })
         : [];
+
     if (requests.length === 0) {
       // A request stopped by this change must not leave the panel waiting for it.
       stop();
+
       return;
     }
     const controller = new AbortController();
@@ -122,20 +128,25 @@ export function useInterpolation() {
         let failure: string | null = null;
         answers.forEach((answer, index) => {
           const quantities = requests[index]?.quantities ?? [];
+
           if (answer.status === "rejected") {
             failed.push(...quantities);
             failure ??= failureMessage(answer.reason);
+
             return;
           }
           for (const quantity of quantities) {
             const result = answer.value.interpolated[quantity];
+
             if (result !== undefined) {
               values[quantity] = result;
             }
+
             if (answer.value.interpolation_failed.includes(quantity)) {
               failed.push(quantity);
               const reason =
                 answer.value.interpolation_failure_reasons[quantity];
+
               if (reason !== undefined) {
                 reasons[quantity] = reason;
               }
@@ -145,6 +156,7 @@ export function useInterpolation() {
         finish(values, failed, failure, reasons);
       });
     }, DEBOUNCE_MS);
+
     return () => {
       clearTimeout(timer);
       controller.abort();

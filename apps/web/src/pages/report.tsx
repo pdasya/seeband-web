@@ -1,36 +1,36 @@
-import { rmseIssueText } from "@model/calc-issues";
 import { useEffect, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 
 import { apiClient, type CalcResponse } from "@api/client";
-import { APP_VERSION, withCommit } from "@lib/version";
-import { coreVersionLines } from "@model/export-files";
 import { useModels } from "@api/queries";
 import { chartImage } from "@charts/chart-image";
 import { hasCurveBeyond } from "@charts/figure";
+import { plainSubscripts, Subscripted } from "@lib/subscripts";
+import { APP_VERSION, withCommit } from "@lib/version";
+import { rmseIssueText } from "@model/calc-issues";
 import { beyondFitRange } from "@model/chart-grid";
 import {
   bandGapForTab,
   CHART_ONLY_KINDS,
   chartTabView,
   DERIVED_KINDS_ASKED,
+  type DerivedKind,
   derivedKind,
   ENERGY_IN_K,
   isQuantityTab,
-  type DerivedKind,
 } from "@model/chart-tabs";
+import { coreVersionLines } from "@model/export-files";
 import { hasFittedValues } from "@model/result-summary";
 import { runLines } from "@model/run-record";
 import type { FitModeDescription } from "@model/selection";
 import type { LiveCalc } from "@model/use-live-curves";
 import {
+  type ChartTab,
   loadedAs,
   QUANTITIES,
   useSessionStore,
-  type ChartTab,
 } from "@session/store";
 import { STRINGS } from "@strings";
-import { plainSubscripts, Subscripted } from "@lib/subscripts";
 
 const { report: text, chart: chartText, data: dataText } = STRINGS;
 
@@ -59,6 +59,7 @@ async function decoded(src: string): Promise<string> {
   const picture = new Image();
   picture.src = src;
   await picture.decode();
+
   return src;
 }
 
@@ -98,6 +99,7 @@ export function useReport({
       setCharts(null);
     };
     window.addEventListener("afterprint", done);
+
     return () => {
       window.removeEventListener("afterprint", done);
     };
@@ -133,6 +135,7 @@ export function useReport({
             kind === null ? null : derived[kind].result,
           );
           const title = chartText.tabs[tab];
+
           if (view.empty !== null) {
             return {
               tab,
@@ -174,6 +177,7 @@ export function useReport({
             ]),
             ...(beyond === undefined ? [] : [beyond.description]),
           ].join(" ");
+
           return { tab, title, src, legend, note: view.note, missing: null };
         }),
       );
@@ -258,9 +262,11 @@ export function ReportHeader({
           ...runLines(session, mode, curve?.rmse ?? null, hasFittedValues(fit)),
           ...mode.quantities.flatMap((quantity) => {
             const issue = rmseIssueText(curve, quantity);
+
             return issue === null ? [] : [issue];
           }),
         ];
+
   return (
     <div className="hidden print:block">
       {/* Not a heading, as the page's own h1 follows. */}
@@ -279,10 +285,12 @@ export function ReportHeader({
       <ul className="m-0 mt-1 list-none p-0 text-xs">
         {QUANTITIES.flatMap((quantity) => {
           const entry = data[quantity];
+
           if (entry === undefined) {
             return [];
           }
           const { measurement, source } = entry;
+
           return [
             <li key={quantity}>
               <Subscripted
@@ -322,6 +330,7 @@ export function ReportCharts({
   if (charts === null) {
     return null;
   }
+
   return (
     <section
       aria-label={text.charts}
