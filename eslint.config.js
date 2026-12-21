@@ -61,6 +61,20 @@ export default tseslint.config(
       ],
       "dot-notation": "error",
       curly: ["error", "all"],
+      // Stateful helpers are factories; only errors are classes, as `instanceof` needs them.
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "ClassDeclaration:not([superClass.name=/Error$/])",
+          message:
+            "Write a factory function that keeps its state in a plain object.",
+        },
+        {
+          selector: "ClassExpression:not([superClass.name=/Error$/])",
+          message:
+            "Write a factory function that keeps its state in a plain object.",
+        },
+      ],
       "simple-import-sort/imports": [
         "error",
         {
@@ -128,9 +142,13 @@ export default tseslint.config(
       "max-params": ["warn", 4],
     },
   },
-  // Stubs and ignored promises in tests and scripts are empty on purpose.
+  // Stubs and ignored promises in tests and scripts are empty on purpose, and a stub of a browser
+  // class such as ResizeObserver must be a class, as the code under test calls it with `new`.
   {
     files: ["**/*.test.{ts,tsx}", "**/e2e/**", "**/scripts/**"],
-    rules: { "@typescript-eslint/no-empty-function": "off" },
+    rules: {
+      "@typescript-eslint/no-empty-function": "off",
+      "no-restricted-syntax": "off",
+    },
   },
 );

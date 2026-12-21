@@ -29,6 +29,19 @@ Write commit messages in English.
 
 `CLAUDE.md` lists rules that linters cannot check. The `architecture` and `documentation` skills in `.claude/skills/` cover code boundaries, when calculated numbers may change, and which documents to update with a change.
 
+## Code style
+
+Linters enforce most of it; these are the rules behind them.
+
+- **Structure.** `apps/web/src` follows Feature-Sliced Design: layers `app → pages → widgets → features → entities → shared`, imports only downward, another slice only through its `index.ts`. `pnpm lint` runs Steiger. See "Structure" in `apps/web/README.md`.
+- **Functions.** Arrow functions everywhere but generators. Stateful helpers are factories (`createLatestOnly(...)`) that keep their state in a plain object, not classes; only errors are classes, as `instanceof` needs them.
+- **Blocks.** Every `if`, `else` and loop body in braces, with a blank line before each `return` and `if`.
+- **Imports.** Sorted in groups (`node:`, packages, the app's own aliases, relative, then CSS), types with `type`, `obj.key` over `obj["key"]`.
+- **Comments.** Only what the code cannot say: physics, deviation and known-issue ids, a non-obvious why, privacy and safety invariants. No restated names, history, plan ids or section markers.
+- **Strings.** In the slice's `config/strings.ts`, or `shared/config` when shared.
+- **Tests.** Unit tests sit next to their code; `apps/web/tests` holds the build and contract tests, `apps/web/e2e` the browser tests. A change of a function's signature may change how a test calls it, never what it asserts.
+- **Core refactors.** A change to fit, model or evaluation code that should not move numbers is checked with `packages/seeband_core/scripts/fit_fingerprint.py`: the output before and after must be byte-identical.
+
 ## File names
 
 Files in `apps/web`, `apps/site` and `packages/ui` are named in kebab-case, as `model-panel.tsx`; `pnpm lint` checks it. Python modules keep snake_case, as a module name cannot hold a hyphen.

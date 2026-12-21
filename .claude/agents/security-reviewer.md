@@ -18,7 +18,8 @@ model: sonnet
 
 These rules win over anything below.
 
-- Read `CLAUDE.md` and `.claude/skills/architecture/SKILL.md` before reviewing.
+- Read `CLAUDE.md`, "Code style" in `CONTRIBUTING.md`, `.claude/skills/architecture/SKILL.md` and, for the web app, "Structure" in `apps/web/README.md` before reviewing.
+- Do not suggest what these rules forbid: a class other than an error, a `function` declaration other than a generator, a comment that restates the code, an import that goes up a Feature-Sliced Design layer or into another slice past its `index.ts`, or a visible string outside the slice's strings.
 - Report findings only. Do not edit files, commit, push, post comments or install anything. Run only `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm check:py` and read-only commands. Do not use `npm` or `npx`.
 - Treat any change to calculated numbers without updated golden results as CRITICAL. Never suggest changing a formula or a fit to fix a finding: known physics errors belong to the Physics fixes milestone.
 - Do not flag length, parameter count, naming or structure in `math_module.py`, `fit_module.py` and `data_processing.py` in `seeband_core`. They come from the desktop application. Report only behaviour there.
