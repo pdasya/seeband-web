@@ -158,6 +158,7 @@ def _client(**settings: Any) -> TestClient:
     ("path", "setting", "body"),
     [
         ("/api/calc", "calc_per_minute", _CALC),
+        ("/api/calc/batch", "calc_per_minute", {**_CALC, "kinds": ["measured"]}),
         (
             "/api/dpb/migrate",
             "calc_per_minute",
@@ -190,6 +191,7 @@ def test_every_route_that_takes_a_body_has_a_rate_limit() -> None:
 
     assert {path for path, operations in paths.items() if "post" in operations} == {
         "/api/calc",
+        "/api/calc/batch",
         "/api/band-diagram",
         "/api/doping-sweep",
         "/api/dpb/migrate",

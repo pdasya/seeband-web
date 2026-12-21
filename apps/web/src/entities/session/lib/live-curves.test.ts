@@ -9,6 +9,9 @@ import {
   bandDiagramRequest,
   bandDiagramScope,
   calcRequest,
+  derivedBatchRequest,
+  derivedRequest,
+  kindRequest,
   requestScope,
   rmseGaps,
 } from "./live-curves";
@@ -249,6 +252,33 @@ describe("bandDiagramRequest", () => {
         })),
       ),
     ).toBeNull();
+  });
+});
+
+describe("derivedBatchRequest", () => {
+  test("asks for each kind what its own request would", () => {
+    const state = { ...STATE, data: { seebeck } };
+    const batch = derivedBatchRequest(
+      state,
+      models,
+      ["thermal_conductivity", "lorenz_number"],
+      { wide: true },
+    );
+
+    expect(batch?.kinds).toEqual(["thermal_conductivity", "lorenz_number"]);
+
+    if (batch === null) {
+      return;
+    }
+    for (const kind of ["thermal_conductivity", "lorenz_number"] as const) {
+      expect(kindRequest(batch, kind)).toEqual(
+        derivedRequest(state, models, kind, { wide: true }),
+      );
+    }
+  });
+
+  test("asks nothing for no kind", () => {
+    expect(derivedBatchRequest(STATE, models, [])).toBeNull();
   });
 });
 

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import type { components } from "@seeband/api-client";
 import { strFromU8, unzipSync } from "fflate";
 
@@ -10,6 +10,7 @@ import { bandRow, bands, expectConfiguration } from "./support/bands";
 import { clickRun } from "./support/fake-fit";
 import { chart, fitBadges, show } from "./support/fit-screen";
 import { EXAMPLES_DIR as EXAMPLES } from "./support/paths";
+import { expect, test } from "./support/test";
 
 // Against a real API, as the mock's answers do not depend on the file. See the README.
 /** A number of an example file as Row 1 shows it: two decimals, in exponent form if written so. */

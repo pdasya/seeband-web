@@ -1,6 +1,7 @@
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { bands } from "./support/bands";
+import { expect, test } from "./support/test";
 
 test.skip(
   !process.env.SEEBAND_API_TARGET,

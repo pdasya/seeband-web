@@ -129,6 +129,33 @@ describe("the mock of the real contract", async () => {
     assert.match(response.headers.get("etag"), /^"[0-9a-f]{32}"$/);
   });
 
+  test("serves curves of several kinds, each with its own answer", async () => {
+    const response = await fetch(`${url}/api/calc/batch`, {
+      method: "POST",
+      headers: JSON_HEADERS,
+      body: JSON.stringify({
+        model: "dpb",
+        fit_mode: "dpb_s",
+        parameters: { m_eff: 1.01 },
+        min_temperature_k: 100,
+        max_temperature_k: 500,
+        kinds: ["measured", "power_factor"],
+      }),
+    });
+
+    assert.equal(response.status, 200);
+    const { results } = await response.json();
+    assert.deepEqual(
+      results.map(({ kind, status }) => [kind, status]),
+      [
+        ["measured", 200],
+        ["power_factor", 422],
+      ],
+    );
+    assert.equal(results[0].result.curves.seebeck_v_per_k.length, 5);
+    assert.equal(results[1].error.code, "invalid_calculation");
+  });
+
   test("serves a curve for a request that fits the contract", async () => {
     const response = await fetch(`${url}/api/calc`, {
       method: "POST",

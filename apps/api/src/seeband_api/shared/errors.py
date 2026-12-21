@@ -16,6 +16,8 @@ from pydantic import BaseModel
 from starlette.exceptions import HTTPException
 
 INTERNAL_ERROR_CODE = "internal_error"
+INTERNAL_ERROR_MESSAGE = "Internal server error"
+CALCULATION_TIMEOUT_MESSAGE = "The calculation took too long"
 
 _HTTP_ERROR_CODES: dict[int, str] = {
     HTTPStatus.NOT_FOUND: "not_found",
@@ -274,7 +276,7 @@ def error_response(
 def internal_error_response() -> Response:
     return error_response(
         HTTPStatus.INTERNAL_SERVER_ERROR,
-        ErrorResponse(code=INTERNAL_ERROR_CODE, message="Internal server error", details=[]),
+        ErrorResponse(code=INTERNAL_ERROR_CODE, message=INTERNAL_ERROR_MESSAGE, details=[]),
     )
 
 

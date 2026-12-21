@@ -163,6 +163,38 @@ def test_reused_potentials_never_mix_slopes(fast):
             assert np.array_equal(solve(slope, True), fresh[slope])
 
 
+def test_shared_potentials_keep_every_filling_slope_and_kind_apart():
+    # 10⁸ m⁻³ and none have the same μ(300 K) to a rounding, and S of the other sign at 30 K.
+    t = np.array([30.0, 300.0])
+    p = parameters(0.19, m1=1.0, mass_ratio=1.1)
+    level = et.potential_at_density("vb_cb", p, 0.0, 300.0, 1.0, 1.0)
+    fillings = [
+        ExplicitBands("vb_cb", density, band_offset_slope_ev_per_k=slope)
+        for slope in (0.0, -2e-4)
+        for density in (0.0, 1e8, -1e8)
+    ]
+    fillings.append(ExplicitBands("vb_cb", uses_chemical_potential=True))
+    kinds = ("seebeck", "measured", "chemical_potential", "lorenz_number")
+    cases = [(bands, kind) for bands in fillings for kind in kinds]
+
+    def solve(bands, kind):
+        filled = p | {"mu_300_k": level} if bands.uses_chemical_potential else p
+        return et.explicit_curves(bands, "dpb_s_rho_rh", filled, t, "acPh", 1.0, 1.0, kind)
+
+    fresh = []
+    for bands, kind in cases:
+        with et.independent_explicit_potentials():
+            fresh.append(solve(bands, kind))
+    with et.reuse_explicit_potentials():
+        for i in [*range(len(cases)), *reversed(range(len(cases)))]:
+            for name, value in solve(*cases[i]).items():
+                assert np.array_equal(value, fresh[i][name]), (cases[i], name)
+    seebeck = [fresh[4 * i]["seebeck_v_per_k"] for i in range(3)]
+    assert seebeck[1][0] < 0 < seebeck[2][0]
+    assert abs(seebeck[1][0] - seebeck[0][0]) > 1e-3
+    assert seebeck[1][1] == pytest.approx(seebeck[0][1], abs=1e-12)
+
+
 @pytest.mark.parametrize("configuration, sign", [("vb_vb", -1.0), ("cb_cb", 1.0)])
 def test_exchanging_two_bands_of_one_type_turns_the_offset_and_the_slope(configuration, sign):
     t = GRIDS["fifteen"]

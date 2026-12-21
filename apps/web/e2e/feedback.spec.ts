@@ -1,7 +1,8 @@
 import type { Page } from "@playwright/test";
-import { expect, type Request, test } from "@playwright/test";
+import type { Request } from "@playwright/test";
 
 import { serveModels } from "./support/models";
+import { expect, test } from "./support/test";
 
 interface SentReport {
   kind: string;

@@ -1,8 +1,9 @@
-import { expect, type Page, type Route, test } from "@playwright/test";
+import type { Page, Route } from "@playwright/test";
 
 import { bandRow, bands } from "./support/bands";
 import { fitBadges } from "./support/fit-screen";
 import { serveModels, THREE_BAND_MODELS } from "./support/models";
+import { expect, test } from "./support/test";
 
 const open = async (page: Page) => {
   await serveModels(page);
