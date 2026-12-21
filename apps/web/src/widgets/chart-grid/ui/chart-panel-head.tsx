@@ -1,5 +1,5 @@
 import { LoaderCircleIcon } from "lucide-react";
-import { type RefObject } from "react";
+import { memo, type RefObject } from "react";
 
 import {
   CHART_TABS,
@@ -22,7 +22,7 @@ import { SweepTemperatureField } from "./sweep-temperature-field";
 
 const { chart: text } = SESSION_STRINGS;
 
-const TabSelect = ({ index, tab }: { index: number; tab: ChartTab }) => {
+const TabSelectView = ({ index, tab }: { index: number; tab: ChartTab }) => {
   const setPanel = useSessionStore((state) => state.setChartPanel);
 
   return (
@@ -49,6 +49,9 @@ const TabSelect = ({ index, tab }: { index: number; tab: ChartTab }) => {
     </Select>
   );
 };
+
+// Its closed list still renders an item per tab, so a chart's new curves must not render it.
+const TabSelect = memo(TabSelectView);
 
 /**
  * In the head, so a chart keeps its height while it waits. It keeps the room of its word while

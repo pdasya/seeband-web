@@ -1,5 +1,5 @@
 import { ChevronDownIcon } from "lucide-react";
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { memo, type RefObject, useEffect, useRef, useState } from "react";
 
 import { fitModeOf } from "@entities/fit-model";
 import { hasOpenUnitDoubt, MEASUREMENT_STRINGS } from "@entities/measurement";
@@ -138,7 +138,7 @@ const OpenToggle = ({
   </Button>
 );
 
-export const DataBar = () => {
+const DataBarView = () => {
   const { data, complete } = useComplete();
   const { open, press, panelToggle, barToggle } = useOpen(complete);
   const toggle = (ref: RefObject<HTMLButtonElement | null>) => (
@@ -178,3 +178,5 @@ export const DataBar = () => {
     </SessionOpen>
   );
 };
+
+export const DataBar = memo(DataBarView);
