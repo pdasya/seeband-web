@@ -42,6 +42,24 @@ const readFrom = (entry: SessionData, quantity: Quantity) => {
   return entry.readAs?.find((item) => item.role === role);
 };
 
+const sameNumbers = (a: readonly number[], b: readonly number[]) =>
+  a.length === b.length && a.every((value, index) => value === b[index]);
+
+/** Read from the same column, in the same unit, as the same quantity. */
+const readAlike = (
+  before: SessionData,
+  after: SessionData,
+  quantity: Quantity,
+): boolean => {
+  const [was, is] = [readFrom(before, quantity), readFrom(after, quantity)];
+
+  return (
+    was?.column === is?.column &&
+    was?.unit === is?.unit &&
+    loadedAs(quantity, before) === loadedAs(quantity, after)
+  );
+};
+
 /** New values, or the same read from another column or unit, need a new confirmation. */
 const stillConfirmed = (
   before: SessionData | undefined,
@@ -51,16 +69,14 @@ const stillConfirmed = (
   if (before?.unitConfirmed !== true || before.text !== after.text) {
     return false;
   }
-  const [was, is] = [readFrom(before, quantity), readFrom(after, quantity)];
-  const same = (a: readonly number[], b: readonly number[]) =>
-    a.length === b.length && a.every((value, index) => value === b[index]);
 
   return (
-    was?.column === is?.column &&
-    was?.unit === is?.unit &&
-    loadedAs(quantity, before) === loadedAs(quantity, after) &&
-    same(before.measurement.values, after.measurement.values) &&
-    same(before.measurement.temperature_k, after.measurement.temperature_k)
+    readAlike(before, after, quantity) &&
+    sameNumbers(before.measurement.values, after.measurement.values) &&
+    sameNumbers(
+      before.measurement.temperature_k,
+      after.measurement.temperature_k,
+    )
   );
 };
 
