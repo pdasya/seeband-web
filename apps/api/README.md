@@ -55,6 +55,16 @@ uv run python -m seeband_api
 
 `commit` in `GET /api/health` is the commit the API runs from: `SEEBAND_COMMIT`, which an image should set as it is built, or git's in a checkout, with `-dirty` for uncommitted changes, or null when neither knows. The app's own build reads its commit the same way, and exports and the report name both.
 
+## Structure
+
+`src/seeband_api` is laid out by domain (package-by-domain, or vertical slices, as in the common FastAPI layout `src/<domain>/router.py`), not by Feature-Sliced Design as `apps/web` is:
+
+- `app`: the application factory (`main.py`), which includes every router and adds the middleware, the settings, and the OpenAPI export (`python -m seeband_api.app.export_openapi <file>`).
+- `domains/<domain>`: one package for each group of endpoints: `health`, `models`, `migration` (`/api/dpb/migrate`), `calc`, `band_diagram`, `doping_sweep`, `parse` (with `/api/demo`, which goes through the parser), `guess`, `fit` (with `/api/start`, which takes a fit's body and runs in a fit's process) and `feedback`. Each holds `router.py` (the routes, with their paths, responses and tags), `schemas.py` (the request and response models, and the contract's examples), `service.py` (checks, conversion to and from the core, and the call to the pool or the fit's process) and, where a job runs in another process, `worker.py`. `fit/runner.py` runs a fit's process, and `feedback/github.py` is the GitHub client.
+- `shared`: what every domain uses: errors, routing helpers, request checks and limits, request logging, the fork server (`processes.py`), the calculation pool, the worker processes' setup, JSON values, shared response models and the version.
+
+A module imports only downward, `app → domains → shared`, and a domain never imports another; what two domains need goes to `shared`, or to `seeband_core` if it is not about HTTP. A `worker.py` runs in a process forked from the fork server, so it imports neither FastAPI nor a router. `lint-imports` checks all three, by the contracts under `[tool.importlinter]` in the root `pyproject.toml`, and `pnpm check:py` and CI run it.
+
 ## Limits
 
 **Calculations go through a queue** (A14). Calc, parse and guess run in a pool of worker processes, and a queue in the API admits their jobs.
@@ -164,7 +174,7 @@ An SPB S fit of the demo dataset from the default start, posted 7 times in a row
 
 The calc pool's workers fork from the same server, and a new pool, at startup or after a worker died, gives out no job until its warm-up jobs have answered. So a job's time limit starts on a pool that serves. The workers share one queue, so this shows that each was started, not that each has answered. A warm-up that has not answered after 10 s gets new workers and logs `calc_warm_up_stuck`, and a worker that dies in its warm-up gets new workers at once. A replacement starts the fork server again in a thread, if it has died, so the event loop goes on meanwhile.
 
-Each process keeps numpy's linear algebra to one thread, as `seeband_api.processes` sets `OMP_NUM_THREADS` and its kin to 1 unless they are set, also when the server is started other than by `python -m seeband_api`.
+Each process keeps numpy's linear algebra to one thread, as `seeband_api.shared.processes` sets `OMP_NUM_THREADS` and its kin to 1 unless they are set, also when the server is started other than by `python -m seeband_api`.
 
 Historical legacy timing before P19 for each fit of the 3 desktop examples, in all 11 working combinations of mode and scattering, from the default start values, 50 to 800 K, through a test client on an Apple Silicon Mac with 10 cores: median 1.0 s, at most 1.6 s, all `converged`. Set the limit after trying these on the VM, as a small VM will be slower.
 

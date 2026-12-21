@@ -7,11 +7,11 @@ import seeband_core
 from fastapi import APIRouter, FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from pydantic import BaseModel, ValidationError
-from seeband_api import version as version_module
-from seeband_api.errors import ApiError, ErrorDetail
-from seeband_api.main import create_app
-from seeband_api.settings import Settings
-from seeband_api.version import API_COMMIT, API_VERSION
+from seeband_api.app.main import create_app
+from seeband_api.app.settings import Settings
+from seeband_api.shared import version as version_module
+from seeband_api.shared.errors import ApiError, ErrorDetail
+from seeband_api.shared.version import API_COMMIT, API_VERSION
 
 
 class Body(BaseModel):

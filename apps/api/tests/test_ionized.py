@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from accepted_fit import accepted
 from fastapi.testclient import TestClient
-from seeband_api.main import create_app
+from seeband_api.app.main import create_app
 from seeband_core.model_catalog import registry
 from seeband_core.model_interface import CurveRequest
 from seeband_core.model_scales import default_start

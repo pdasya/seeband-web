@@ -16,10 +16,10 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from running_server import free_port, running_server, server_pid
-from seeband_api.errors import MAX_ERROR_DETAILS
-from seeband_api.main import create_app
-from seeband_api.request_checks import MAX_LISTED_POINTS, MAX_PARAMETERS
-from seeband_api.settings import Settings
+from seeband_api.app.main import create_app
+from seeband_api.app.settings import Settings
+from seeband_api.shared.errors import MAX_ERROR_DETAILS
+from seeband_api.shared.request_checks import MAX_LISTED_POINTS, MAX_PARAMETERS
 
 # Measures wall-clock latency, so it runs alone, not beside other test workers.
 pytestmark = pytest.mark.timing

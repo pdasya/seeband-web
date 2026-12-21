@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from running_server import read_events
-from seeband_api.main import create_app
+from seeband_api.app.main import create_app
 
 
 @pytest.fixture(scope="module")

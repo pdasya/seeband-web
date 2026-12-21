@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from seeband_api.main import create_app
+from seeband_api.app.main import create_app
 from seeband_core.constants import BOLTZMANN_EV_PER_K
 
 TRUE = {

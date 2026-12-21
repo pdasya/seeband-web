@@ -7,7 +7,7 @@ import pytest
 from accepted_fit import accepted
 from fastapi.testclient import TestClient
 from running_server import read_events
-from seeband_api.main import create_app
+from seeband_api.app.main import create_app
 from seeband_core.constants import BOLTZMANN_EV_PER_K
 from seeband_core.demo_dataset import load_demo_dataset
 from seeband_core.model_catalog import registry

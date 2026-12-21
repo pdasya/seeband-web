@@ -6,9 +6,9 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from running_server import read_events
-from seeband_api.errors import MAX_ERROR_DETAILS
-from seeband_api.main import create_app
-from seeband_api.request_checks import MAX_PARAMETERS
+from seeband_api.app.main import create_app
+from seeband_api.shared.errors import MAX_ERROR_DETAILS
+from seeband_api.shared.request_checks import MAX_PARAMETERS
 from seeband_core.model_catalog import registry
 from seeband_core.model_interface import CurveRequest
 

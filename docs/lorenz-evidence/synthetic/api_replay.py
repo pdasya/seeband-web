@@ -3,7 +3,7 @@ from pathlib import Path
 
 import numpy as np
 from fastapi.testclient import TestClient
-from seeband_api.main import create_app
+from seeband_api.app.main import create_app
 
 f = Path(__file__).with_name("export.txt")
 rows = np.loadtxt([line for line in f.read_text().splitlines() if line and line[0].isdigit()])

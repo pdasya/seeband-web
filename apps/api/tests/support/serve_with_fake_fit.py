@@ -7,10 +7,10 @@ what happens to a fit that is still running.
 import os
 
 import fit_functions
-import seeband_api.fit
+import seeband_api.domains.fit.service
 from seeband_api.__main__ import main
 
-seeband_api.fit.run_fit = getattr(fit_functions, f"fake_{os.environ['FAKE_FIT']}")
+seeband_api.domains.fit.service.run_fit = getattr(fit_functions, f"fake_{os.environ['FAKE_FIT']}")
 
 if __name__ == "__main__":
     main()
