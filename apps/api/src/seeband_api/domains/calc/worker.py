@@ -1,5 +1,6 @@
 """What runs in a worker process. It imports the models once, and holds no state between calls."""
 
+import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
@@ -45,24 +46,58 @@ def calculate(
     return CalcOutcome(curve, rmse, (*curve_issues, *rmse_issues))
 
 
+class KindCrashed(Exception):
+    """A kind raised what a calculation never should: a bug, which `/api/calc` would answer 500.
+
+    Carries the exception's type only, as its message can quote the input.
+    """
+
+
+class KindOutOfTime(Exception):
+    """The batch's time ran out before this kind started."""
+
+
+KindAnswer = CalcOutcome | CalculationFailed | KindCrashed | KindOutOfTime
+
+
+def _answer(
+    model_id: str,
+    request: CurveRequest,
+    measurements: Mapping[Quantity, Measurement],
+    rmse_points: int,
+) -> KindAnswer:
+    try:
+        return calculate(model_id, request, measurements, rmse_points)
+    except CalculationFailed as failure:
+        return failure
+    # Any other kind still has its answer, where one request each would have had it.
+    except Exception as error:
+        return KindCrashed(type(error).__name__)
+
+
 def calculate_each(
     model_id: str,
     requests: Sequence[CurveRequest],
     measurements: Mapping[Quantity, Measurement],
     rmse_points: int,
-) -> tuple[CalcOutcome | CalculationFailed, ...]:
+    budget_s: float,
+) -> tuple[KindAnswer, ...]:
     """`calculate` for each request, which differ only in their kind, as one job.
 
     One μ(T) scope holds them all, so the kinds solve it once between them. Each scope keys its
     roots on everything a solve reads and gives those of a fresh solve to the last bit, so every
     curve is that of its own `calculate`. A kind that fails returns its failure, and leaves the
     others standing.
+
+    The first kind always starts. A kind not started within `budget_s` of the job's start is not
+    started at all, so the job ends at most one kind's time past it, with the finished kinds kept.
     """
-    outcomes: list[CalcOutcome | CalculationFailed] = []
+    deadline = time.monotonic() + budget_s
+    answers: list[KindAnswer] = []
     with reusing_potentials():
         for request in requests:
-            try:
-                outcomes.append(calculate(model_id, request, measurements, rmse_points))
-            except CalculationFailed as failure:
-                outcomes.append(failure)
-    return tuple(outcomes)
+            if answers and time.monotonic() >= deadline:
+                answers.append(KindOutOfTime())
+            else:
+                answers.append(_answer(model_id, request, measurements, rmse_points))
+    return tuple(answers)

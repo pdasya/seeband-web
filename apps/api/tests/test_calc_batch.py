@@ -1,22 +1,29 @@
 """`POST /api/calc/batch` answers each kind exactly as `POST /api/calc` does, from one job."""
 
 import json
+import logging
+import time
 from collections.abc import Iterator
 from typing import Any
 
 import numpy as np
+import pool_functions
 import pytest
 from fastapi.testclient import TestClient
 from seeband_api.app.main import create_app
 from seeband_api.app.settings import Settings
+from seeband_api.domains.calc import service, worker
 from seeband_api.domains.calc.schemas import (
     MAX_BATCH_KINDS,
+    MAX_POINTS,
     CalcBatchRequest,
     CalcBatchResponse,
 )
+from seeband_api.domains.calc.worker import CalcOutcome, KindOutOfTime, calculate_each
 from seeband_api.shared.calc_pool import CalcPool
 from seeband_api.shared.request_limits import RequestLimitsMiddleware
-from seeband_core.model_interface import ALL_CURVE_KINDS
+from seeband_core.model_catalog import registry
+from seeband_core.model_interface import ALL_CURVE_KINDS, CurveRequest
 
 # Every band setup the API takes, with the bands the web app sends for it.
 _COMPOSITION = {"parameterization": "band_composition_v1"}
@@ -134,10 +141,10 @@ def _same_as_single(
         single = client.post("/api/calc", json=inputs | {"kind": item["kind"]})
         assert item["status"] == single.status_code
         if single.status_code == 200:
-            assert item["error"] is None
+            assert "error" not in item
             assert _exact(item["result"]) == _exact(single.json())
         else:
-            assert item["result"] is None
+            assert "result" not in item
             # The detail names the kind where it is in each request, and an error with all its
             # details has no count of those left out, given as null in an item.
             expected = single.json()
@@ -246,13 +253,13 @@ def test_a_batch_is_one_job_of_its_client(
     client: TestClient, models: dict[str, dict[str, Any]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     jobs: list[str] = []
-    run_for = CalcPool.run_for
+    run_for_within = CalcPool.run_for_within
 
     async def counted(self: CalcPool, client_key: str, *args: Any, **kwargs: Any) -> Any:
         jobs.append(client_key)
-        return await run_for(self, client_key, *args, **kwargs)
+        return await run_for_within(self, client_key, *args, **kwargs)
 
-    monkeypatch.setattr(CalcPool, "run_for", counted)
+    monkeypatch.setattr(CalcPool, "run_for_within", counted)
     inputs = _inputs(models, "dpb", "dpb_s_rho_rh", "acPh")
 
     response = client.post("/api/calc/batch", json=inputs | {"kinds": list(ALL_CURVE_KINDS)})
@@ -265,13 +272,13 @@ def test_kinds_all_refused_need_no_job(
     client: TestClient, models: dict[str, dict[str, Any]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     jobs: list[str] = []
-    run_for = CalcPool.run_for
+    run_for_within = CalcPool.run_for_within
 
     async def counted(self: CalcPool, client_key: str, *args: Any, **kwargs: Any) -> Any:
         jobs.append(client_key)
-        return await run_for(self, client_key, *args, **kwargs)
+        return await run_for_within(self, client_key, *args, **kwargs)
 
-    monkeypatch.setattr(CalcPool, "run_for", counted)
+    monkeypatch.setattr(CalcPool, "run_for_within", counted)
     inputs = _inputs(models, "spb", "spb_s", None)
 
     response = client.post("/api/calc/batch", json=inputs | {"kinds": ["hall_mobility"]})
@@ -307,3 +314,222 @@ def test_a_batch_is_limited_as_one_calculation() -> None:
 
     assert "/api/calc/batch" in limits.kwargs["per_client_paths"]
     assert limits.kwargs["max_body_bytes_by_path"]["/api/calc/batch"] == settings.json_body_bytes
+
+
+def test_a_repeated_kind_is_named_where_it_repeats(
+    client: TestClient, models: dict[str, dict[str, Any]]
+) -> None:
+    inputs = _inputs(models, "spb", "spb_s", None)
+
+    response = client.post(
+        "/api/calc/batch", json=inputs | {"kinds": ["measured", "power_factor", "measured"]}
+    )
+
+    assert response.status_code == 422
+    assert response.json()["details"] == [
+        {
+            "location": ["body", "kinds", 2],
+            "code": "duplicate_kind",
+            "message": "Kind measured is asked for more than once",
+        }
+    ]
+
+
+async def _in_process(
+    _: CalcPool, __: str, ___: Any, timeout_s: float, function: Any, *args: Any, **kwargs: Any
+) -> Any:
+    """Runs a job in the test's process, where a patch of the worker's module holds."""
+    return function(*args, **kwargs)
+
+
+def test_a_kind_that_crashes_answers_as_its_own_request_and_leaves_the_others(
+    client: TestClient,
+    models: dict[str, dict[str, Any]],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    calculate = worker.calculate
+
+    def crash_on_power_factor(model_id: str, request: CurveRequest, *args: Any) -> CalcOutcome:
+        if request.kind == "power_factor":
+            raise RuntimeError("private 1.2345e-4")
+        return calculate(model_id, request, *args)
+
+    monkeypatch.setattr(CalcPool, "run_for_within", _in_process)
+    monkeypatch.setattr(worker, "calculate", crash_on_power_factor)
+    monkeypatch.setattr(service, "calculate", crash_on_power_factor)
+    inputs = _inputs(models, "dpb", "dpb_s_rho_rh", "acPh")
+    kinds = ["measured", "power_factor", "thermal_conductivity"]
+
+    with caplog.at_level(logging.INFO, logger="seeband_api"):
+        batch = client.post("/api/calc/batch", json=inputs | {"kinds": kinds})
+    single = client.post("/api/calc", json=inputs | {"kind": "power_factor"})
+
+    items = batch.json()["results"]
+    assert batch.status_code == 200
+    assert [item["status"] for item in items] == [200, single.status_code, 200]
+    assert single.status_code == 500
+    error = {name: value for name, value in items[1]["error"].items() if value is not None}
+    assert (
+        error
+        == single.json()
+        == {
+            "code": "internal_error",
+            "message": "Internal server error",
+            "details": [],
+        }
+    )
+    failures = [r for r in caplog.records if r.getMessage() == "calc_batch_kinds_failed"]
+    assert [r.__dict__["fields"] for r in failures] == [
+        {"calculation_failed": [], "internal_error": ["RuntimeError"], "calculation_timeout": 0}
+    ]
+    assert "1.2345e-4" not in caplog.text
+
+
+def test_failed_kinds_of_a_batch_are_logged_in_one_line(
+    client: TestClient, models: dict[str, dict[str, Any]], caplog: pytest.LogCaptureFixture
+) -> None:
+    inputs = _inputs(models, "spb", "spb_s_rho_rh", "ionized")
+
+    with caplog.at_level(logging.INFO, logger="seeband_api"):
+        response = client.post("/api/calc/batch", json=inputs | {"kinds": list(ALL_CURVE_KINDS)})
+
+    failed = [
+        item
+        for item in response.json()["results"]
+        if item.get("error", {}).get("code") == "calculation_failed"
+    ]
+    assert len(failed) >= 2
+    events = [record.getMessage() for record in caplog.records]
+    assert "calculation_failed" not in events
+    (line,) = [r for r in caplog.records if r.getMessage() == "calc_batch_kinds_failed"]
+    assert len(line.__dict__["fields"]["calculation_failed"]) == len(failed)
+
+
+def test_kinds_not_started_in_time_answer_504_and_the_finished_ones_stay(
+    models: dict[str, dict[str, Any]],
+) -> None:
+    inputs = _inputs(models, "dpb", "dpb_s_rho_rh", "acPh")
+    body = CalcBatchRequest.model_validate(inputs | {"kinds": ["measured", "power_factor"]})
+    model = registry.get("dpb")
+    requests = [
+        CurveRequest(
+            fit_mode=body.fit_mode,
+            parameters=body.parameters,
+            min_temperature_k=body.min_temperature_k,
+            max_temperature_k=body.max_temperature_k,
+            points=body.points or model.describe().default_curve_points,
+            scattering=body.scattering,
+            kind=kind,
+        )
+        for kind in body.kinds
+    ]
+
+    answers = calculate_each("dpb", requests, {}, body.rmse_points, budget_s=0.0)
+
+    assert isinstance(answers[0], CalcOutcome)
+    assert isinstance(answers[1], KindOutOfTime)
+
+
+def test_a_kind_out_of_time_answers_as_a_timed_out_request(
+    client: TestClient, models: dict[str, dict[str, Any]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(CalcPool, "run_for_within", _in_process)
+    monkeypatch.setattr(CalcPool, "timeout_s", property(lambda _: 0.0))
+    inputs = _inputs(models, "dpb", "dpb_s_rho_rh", "acPh")
+
+    response = client.post(
+        "/api/calc/batch", json=inputs | {"kinds": ["measured", "power_factor", "hall_mobility"]}
+    )
+
+    items = response.json()["results"]
+    assert response.status_code == 200
+    assert [item["status"] for item in items] == [200, 504, 504]
+    assert {name: value for name, value in items[2]["error"].items() if value is not None} == {
+        "code": "calculation_timeout",
+        "message": "The calculation took too long",
+        "details": [],
+    }
+
+
+@pytest.mark.parametrize(("kinds", "run_times"), [(["measured"], 1), (list(ALL_CURVE_KINDS), 2)])
+def test_a_batch_runs_at_most_twice_as_long_as_one_request(
+    client: TestClient,
+    models: dict[str, dict[str, Any]],
+    monkeypatch: pytest.MonkeyPatch,
+    kinds: list[str],
+    run_times: int,
+) -> None:
+    times: list[float] = []
+    run_for_within = CalcPool.run_for_within
+
+    async def timed(
+        self: CalcPool, client_key: str, gone: Any, timeout_s: float, *args: Any
+    ) -> Any:
+        times.append(timeout_s)
+        return await run_for_within(self, client_key, gone, timeout_s, *args)
+
+    monkeypatch.setattr(CalcPool, "run_for_within", timed)
+    inputs = _inputs(models, "dpb", "dpb_s_rho_rh", "acPh")
+
+    response = client.post("/api/calc/batch", json=inputs | {"kinds": kinds})
+
+    assert response.status_code == 200
+    assert times == [Settings().calc_timeout_s * run_times]
+
+
+def test_every_kind_at_the_most_points_is_that_of_its_own_request(
+    client: TestClient, models: dict[str, dict[str, Any]]
+) -> None:
+    inputs = _inputs(models, "dpb_explicit_fermi", "dpb_s_rho_rh", "acPh") | {"points": MAX_POINTS}
+
+    items = _same_as_single(client, inputs, list(ALL_CURVE_KINDS))
+
+    assert len(items) == MAX_BATCH_KINDS
+    assert all(
+        len(item["result"]["temperature_k"]) == MAX_POINTS
+        for item in items
+        if item["status"] == 200
+    )
+
+
+def _hold_pool(test_client: TestClient, pool: CalcPool, client_key: str, seconds: float) -> Any:
+    held = test_client.portal.start_task_soon(  # type: ignore[union-attr]
+        lambda: pool.run_for(client_key, None, pool_functions.sleep_seconds, seconds)
+    )
+    deadline = time.monotonic() + 10
+    while pool._per_client.get(client_key, 0) == 0 and time.monotonic() < deadline:
+        time.sleep(0.01)
+    return held
+
+
+def test_a_batch_over_its_clients_count_answers_429(models: dict[str, dict[str, Any]]) -> None:
+    settings = Settings(calc_workers=1, calc_max_per_client=1)
+    inputs = _inputs(models, "dpb", "dpb_s_rho_rh", "acPh")
+    with TestClient(create_app(settings)) as test_client:
+        pool: CalcPool = test_client.app.state.calc_pool  # type: ignore[attr-defined]
+        held = _hold_pool(test_client, pool, "testclient", 1.0)
+
+        response = test_client.post("/api/calc/batch", json=inputs | {"kinds": ["measured"]})
+
+        held.result()
+    assert response.status_code == 429
+    assert response.json()["code"] == "client_calc_limit"
+    assert int(response.headers["Retry-After"]) >= 1
+
+
+def test_a_batch_finding_the_pool_full_answers_503(models: dict[str, dict[str, Any]]) -> None:
+    settings = Settings(calc_workers=1, calc_max_waiting=1)
+    inputs = _inputs(models, "dpb", "dpb_s_rho_rh", "acPh")
+    with TestClient(create_app(settings)) as test_client:
+        pool: CalcPool = test_client.app.state.calc_pool  # type: ignore[attr-defined]
+        running = _hold_pool(test_client, pool, "a", 1.0)
+        waiting = _hold_pool(test_client, pool, "b", 0.1)
+
+        response = test_client.post("/api/calc/batch", json=inputs | {"kinds": ["measured"]})
+
+        running.result()
+        waiting.result()
+    assert response.status_code == 503
+    assert response.json()["code"] == "calculation_busy"
+    assert int(response.headers["Retry-After"]) >= 1

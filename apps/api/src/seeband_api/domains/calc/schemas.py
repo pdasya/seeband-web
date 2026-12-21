@@ -2,8 +2,16 @@
 
 from typing import Annotated, Literal, Self, get_args
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 from pydantic.config import JsonDict
+from pydantic_core import InitErrorDetails, PydanticCustomError
 from seeband_core import __version__ as CORE_VERSION
 from seeband_core.model_interface import CurveKind, Quantity
 
@@ -185,21 +193,48 @@ class CalcBatchRequest(CalcInputs):
 
     kinds: Annotated[list[CurveKind], Field(min_length=1, max_length=MAX_BATCH_KINDS)]
 
-    @model_validator(mode="after")
-    def _kinds_are_distinct(self) -> Self:
-        if len(set(self.kinds)) != len(self.kinds):
-            raise ValueError("kinds must not repeat")
-        return self
+    @field_validator("kinds")
+    @classmethod
+    def _kinds_are_distinct(cls, kinds: list[CurveKind]) -> list[CurveKind]:
+        repeats = [
+            InitErrorDetails(
+                type=PydanticCustomError(
+                    "duplicate_kind", "Kind {kind} is asked for more than once", {"kind": kind}
+                ),
+                loc=(index,),
+                input=kind,
+            )
+            for index, kind in enumerate(kinds)
+            if kind in kinds[:index]
+        ]
+        if repeats:
+            raise ValidationError.from_exception_data("kinds", repeats)
+        return kinds
 
 
-class CalcBatchItem(BaseModel):
-    """One kind's answer: what `POST /api/calc` answers for it. `result` holds its body for status
-    200, and `error` its body otherwise, so a kind that fails leaves the others standing."""
+class CalcBatchResultItem(BaseModel):
+    """A kind with curves: what `POST /api/calc` answers for it with 200, in `result`."""
 
     kind: CurveKind
-    status: int
-    result: CalcResponse | None = None
-    error: ErrorResponse | None = None
+    status: Literal[200]
+    result: CalcResponse
+
+
+class CalcBatchErrorItem(BaseModel):
+    """A kind with no curves: the status and body that `POST /api/calc` would answer for it.
+
+    422 for a kind refused or whose calculation has no result, 500 `internal_error` for a bug, and
+    504 `calculation_timeout` for a kind that the batch had no time left to start.
+    """
+
+    kind: CurveKind
+    status: Literal[422, 500, 504]
+    error: ErrorResponse
+
+
+# One kind's answer. A client tells them apart by `status`, so a kind that fails leaves the others
+# standing.
+CalcBatchItem = Annotated[CalcBatchResultItem | CalcBatchErrorItem, Field(discriminator="status")]
 
 
 class CalcBatchResponse(BaseModel):

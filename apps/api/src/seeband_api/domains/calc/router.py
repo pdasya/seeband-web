@@ -46,8 +46,9 @@ async def post_calc(body: CalcRequest, pool: CalcPoolDep, max_points: MaxPointsD
 @router.post(
     "/calc/batch",
     responses=_responses(
-        "Invalid request for every kind. A kind that is refused or has no result answers in its "
-        "own item, and the batch with 200."
+        "Invalid request as a whole, such as an unknown parameter or a repeated kind. A kind that "
+        "is refused, fails, crashes or runs out of time answers in its own item, and the batch "
+        "with 200 even when every item is an error, so a client reads each item's status."
     ),
 )
 async def post_calc_batch(

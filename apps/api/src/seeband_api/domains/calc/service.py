@@ -7,9 +7,11 @@ from seeband_core.measured_points import CONDUCTIVITY_COLUMN, conductivity_point
 from seeband_core.model_interface import CurveKind, CurveRequest, FitMode, ModelDescription
 
 from seeband_api.domains.calc.schemas import (
+    CalcBatchErrorItem,
     CalcBatchItem,
     CalcBatchRequest,
     CalcBatchResponse,
+    CalcBatchResultItem,
     CalcInputs,
     CalcRequest,
     CalcResponse,
@@ -17,10 +19,20 @@ from seeband_api.domains.calc.schemas import (
     MeasuredPointsResponse,
     RmseResponse,
 )
-from seeband_api.domains.calc.worker import CalcOutcome, calculate, calculate_each
+from seeband_api.domains.calc.worker import (
+    CalcOutcome,
+    KindAnswer,
+    KindCrashed,
+    KindOutOfTime,
+    calculate,
+    calculate_each,
+)
 from seeband_api.shared.calc_pool import ClientPool
 from seeband_api.shared.errors import (
+    CALCULATION_TIMEOUT_MESSAGE,
     CHEMICAL_POTENTIAL_ERROR_MESSAGES,
+    INTERNAL_ERROR_CODE,
+    INTERNAL_ERROR_MESSAGE,
     ApiError,
     ErrorDetail,
     capped,
@@ -35,7 +47,7 @@ from seeband_api.shared.request_checks import (
     invalid,
     to_measurements,
 )
-from seeband_api.shared.request_logging import log_calculation_failure
+from seeband_api.shared.request_logging import log_batch_failures, log_calculation_failure
 from seeband_api.shared.worker_process import CalculationFailed
 
 
@@ -167,7 +179,6 @@ def _curve_request(
 
 
 def _failed(error: CalculationFailed) -> ApiError:
-    log_calculation_failure(str(error))
     failure_details = []
     code = error.detail_code
     if code is not None and code in CHEMICAL_POTENTIAL_ERROR_MESSAGES:
@@ -193,36 +204,62 @@ async def calculate_curves(body: CalcRequest, pool: ClientPool, max_points: int)
             calculate, description.id, request, to_measurements(body.measurements), body.rmse_points
         )
     except CalculationFailed as error:
+        log_calculation_failure(str(error))
         raise _failed(error) from None
     # A long list takes a moment to convert, so this leaves the event loop free too.
     return await run_in_threadpool(_to_response, outcome, _measured_points(body))
 
 
-def _error_item(kind: CurveKind, error: ApiError) -> CalcBatchItem:
-    return CalcBatchItem(
+# Kinds after the first start only within one request's time, and the job may run one kind past
+# it, so a batch holds its worker at most about twice as long as one request.
+_BATCH_RUN_TIMES = 2
+
+
+def _error_item(kind: CurveKind, error: ApiError) -> CalcBatchErrorItem:
+    return CalcBatchErrorItem(
         kind=kind,
-        status=error.status_code,
+        # Pydantic checks that it is one of the statuses an item can have.
+        status=error.status_code,  # type: ignore[arg-type]
         error=capped(error.code, error.message, error.details or []),
+    )
+
+
+def _answer_error(answer: CalculationFailed | KindCrashed | KindOutOfTime) -> ApiError:
+    """What `calculate_curves` would answer for a kind with no result."""
+    if isinstance(answer, CalculationFailed):
+        return _failed(answer)
+    if isinstance(answer, KindCrashed):
+        return ApiError(
+            HTTPStatus.INTERNAL_SERVER_ERROR, INTERNAL_ERROR_CODE, INTERNAL_ERROR_MESSAGE
+        )
+    return ApiError(HTTPStatus.GATEWAY_TIMEOUT, "calculation_timeout", CALCULATION_TIMEOUT_MESSAGE)
+
+
+def _log_failures(answers: list[KindAnswer]) -> None:
+    log_batch_failures(
+        [str(answer) for answer in answers if isinstance(answer, CalculationFailed)],
+        [str(answer) for answer in answers if isinstance(answer, KindCrashed)],
+        sum(isinstance(answer, KindOutOfTime) for answer in answers),
     )
 
 
 def _batch_response(
     body: CalcBatchRequest,
     refused: dict[CurveKind, ApiError],
-    outcomes: dict[CurveKind, CalcOutcome | CalculationFailed],
+    answers: dict[CurveKind, KindAnswer],
 ) -> CalcBatchResponse:
     points = _measured_points(body)
-    items = []
+    items: list[CalcBatchItem] = []
     for kind in body.kinds:
-        outcome = outcomes.get(kind)
-        if outcome is None:
+        answer = answers.get(kind)
+        if answer is None:
             items.append(_error_item(kind, refused[kind]))
-        elif isinstance(outcome, CalculationFailed):
-            items.append(_error_item(kind, _failed(outcome)))
-        else:
+        elif isinstance(answer, CalcOutcome):
             items.append(
-                CalcBatchItem(kind=kind, status=HTTPStatus.OK, result=_to_response(outcome, points))
+                CalcBatchResultItem(kind=kind, status=200, result=_to_response(answer, points))
             )
+        else:
+            items.append(_error_item(kind, _answer_error(answer)))
     return CalcBatchResponse(results=items)
 
 
@@ -232,7 +269,8 @@ async def calculate_batch(
     """Each kind as `calculate_curves` would answer it, from one job in the pool.
 
     A check that holds for every kind refuses the whole batch, as it would each request. One that
-    concerns a kind, and a calculation that fails, answer for that kind alone.
+    concerns a kind, and a calculation that fails, crashes or does not start in time, answer for
+    that kind alone.
     """
     description, fit_mode = _checked_mode(body, max_points)
     refused: dict[CurveKind, ApiError] = {}
@@ -241,14 +279,18 @@ async def calculate_batch(
         if error is not None:
             refused[kind] = error
     runnable = [kind for kind in body.kinds if kind not in refused]
-    outcomes: dict[CurveKind, CalcOutcome | CalculationFailed] = {}
+    answers: dict[CurveKind, KindAnswer] = {}
     if runnable:
-        found = await pool.run(
+        timeout_s = pool.pool.timeout_s
+        found = await pool.run_within(
+            timeout_s * min(len(runnable), _BATCH_RUN_TIMES),
             calculate_each,
             description.id,
             [_curve_request(body, kind, description, fit_mode) for kind in runnable],
             to_measurements(body.measurements),
             body.rmse_points,
+            timeout_s,
         )
-        outcomes = dict(zip(runnable, found, strict=True))
-    return await run_in_threadpool(_batch_response, body, refused, outcomes)
+        answers = dict(zip(runnable, found, strict=True))
+        _log_failures(list(found))
+    return await run_in_threadpool(_batch_response, body, refused, answers)

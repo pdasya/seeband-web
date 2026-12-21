@@ -5,8 +5,10 @@
 - API: `POST /api/calc/batch` answers several curve kinds of the same inputs
   in one request: the body of `POST /api/calc` with `kinds` instead of `kind`,
   and an item per kind with what `POST /api/calc` answers for it, so one kind
-  that fails leaves the others. It counts as one calculation of the client and
-  runs as one job, whose kinds solve μ(T) once between them. Every number is
+  that fails, crashes or has no time left to start leaves the others; an item
+  is told apart by its `status`. It counts as one calculation of the client and
+  runs as one job, whose kinds solve μ(T) once between them, and holds its
+  worker at most about twice as long as one request. Every number is
   that of a separate `POST /api/calc`, to the bit; `POST /api/calc` is
   unchanged. The fit screen asks for all its derived charts in one batch, so a
   slider step with several derived tabs no longer meets the limit of 4
