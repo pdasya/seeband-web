@@ -81,19 +81,8 @@ def assess(
     counts = {
         q: min(len(at_values[q]), (counts or {}).get(q, len(at_values[q]))) for q in quantities
     }
-    total = sum(counts.values())
     names = list(names)
-    dof = total - len(names)
-    noise: dict[Quantity, float] = {}
-    for q in quantities:
-        rss = float(np.dot(at_values[q], at_values[q]))
-        noise[q] = float(np.sqrt(rss / counts[q] * total / dof)) if dof > 0 else 0.0
-    errors_assessed = dof > 0 and all(noise[q] > 0 for q in quantities)
-    noise_model: NoiseModel = "residual_rms_per_quantity"
-    if noise_floor is not None:
-        noise = {q: max(noise[q], noise_floor) for q in quantities}
-        errors_assessed = dof > 0
-        noise_model = "stated_errors_scaled_by_residuals"
+    noise, errors_assessed, noise_model = _noise(at_values, counts, len(names), noise_floor)
     weights = {
         q: noise[q]
         if errors_assessed
@@ -126,15 +115,7 @@ def assess(
     singular = np.linalg.svd(jacobian, compute_uv=False)
     rank_deficient = bool(singular[-1] <= RANK_RATIO * singular[0]) if singular[0] > 0 else True
 
-    assessed = list(kept)
-    while assessed:
-        matrix = jacobian[:, [kept.index(name) for name in assessed]]
-        _, s, vt = np.linalg.svd(matrix, full_matrices=False)
-        if s[0] > 0 and s[-1] > RANK_RATIO * s[0]:
-            break
-        weakest = assessed[int(np.argmax(np.abs(vt[-1])))]
-        by_parameter[weakest] = ParameterIdentifiability("not_determined", ("rank_deficient",))
-        assessed.remove(weakest)
+    assessed = _without_rank_deficient(jacobian, kept, by_parameter)
 
     correlations: tuple[tuple[float, ...], ...] = ()
     by_temperature: tuple[TemperatureRange, ...] = ()
@@ -145,28 +126,14 @@ def assess(
             assessed,
         )
     if assessed:
-        matrix = jacobian[:, [kept.index(name) for name in assessed]]
-        _, s, vt = np.linalg.svd(matrix, full_matrices=False)
-        covariance = (vt.T / s**2) @ vt
-        spread = np.sqrt(np.diag(covariance))
-        correlation = covariance / np.outer(spread, spread)
-        if len(assessed) > 1:
-            correlations = tuple(tuple(float(v) for v in row) for row in correlation)
-        for i, name in enumerate(assessed):
-            others = np.delete(np.abs(correlation[i]), i)
-            correlated = bool(others.size and float(np.max(others)) > WEAK_CORRELATION)
-            if errors_assessed:
-                by_parameter[name] = with_standard_error(
-                    float(spread[i] * scales[name]),
-                    scales[name],
-                    bounds[name].upper - bounds[name].lower,
-                    correlated=correlated,
-                )
-            else:
-                by_parameter[name] = ParameterIdentifiability(
-                    "weakly_identified" if correlated else "identified",
-                    ("correlation_above_0_99",) if correlated else (),
-                )
+        correlations = _assess_errors(
+            jacobian[:, [kept.index(name) for name in assessed]],
+            assessed,
+            scales,
+            bounds,
+            errors_assessed,
+            by_parameter,
+        )
     order = {name: i for i, name in enumerate(names)}
     return Identifiability(
         tuple(kept),
@@ -180,6 +147,80 @@ def assess(
         dict(sorted(by_parameter.items(), key=lambda item: order[item[0]])),
         by_temperature,
     )
+
+
+def _noise(
+    at_values: Mapping[Quantity, np.ndarray],
+    counts: Mapping[Quantity, int],
+    parameter_count: int,
+    noise_floor: float | None,
+) -> tuple[dict[Quantity, float], bool, NoiseModel]:
+    """Return each quantity's noise level, whether errors can be assessed, and the noise model."""
+    quantities = tuple(at_values)
+    total = sum(counts.values())
+    dof = total - parameter_count
+    noise: dict[Quantity, float] = {}
+    for q in quantities:
+        rss = float(np.dot(at_values[q], at_values[q]))
+        noise[q] = float(np.sqrt(rss / counts[q] * total / dof)) if dof > 0 else 0.0
+    errors_assessed = dof > 0 and all(noise[q] > 0 for q in quantities)
+    noise_model: NoiseModel = "residual_rms_per_quantity"
+    if noise_floor is not None:
+        noise = {q: max(noise[q], noise_floor) for q in quantities}
+        errors_assessed = dof > 0
+        noise_model = "stated_errors_scaled_by_residuals"
+    return noise, errors_assessed, noise_model
+
+
+def _without_rank_deficient(
+    jacobian: np.ndarray, kept: list[str], by_parameter: dict[str, ParameterIdentifiability]
+) -> list[str]:
+    """Drop the weakest parameter, marked in `by_parameter`, until the rank is full."""
+    assessed = list(kept)
+    while assessed:
+        matrix = jacobian[:, [kept.index(name) for name in assessed]]
+        _, s, vt = np.linalg.svd(matrix, full_matrices=False)
+        if s[0] > 0 and s[-1] > RANK_RATIO * s[0]:
+            break
+        weakest = assessed[int(np.argmax(np.abs(vt[-1])))]
+        by_parameter[weakest] = ParameterIdentifiability("not_determined", ("rank_deficient",))
+        assessed.remove(weakest)
+    return assessed
+
+
+def _assess_errors(
+    matrix: np.ndarray,
+    assessed: list[str],
+    scales: Mapping[str, float],
+    bounds: Mapping[str, Bounds],
+    errors_assessed: bool,
+    by_parameter: dict[str, ParameterIdentifiability],
+) -> tuple[tuple[float, ...], ...]:
+    """Mark each assessed parameter in `by_parameter` and return the correlations, if more than
+    one."""
+    correlations: tuple[tuple[float, ...], ...] = ()
+    _, s, vt = np.linalg.svd(matrix, full_matrices=False)
+    covariance = (vt.T / s**2) @ vt
+    spread = np.sqrt(np.diag(covariance))
+    correlation = covariance / np.outer(spread, spread)
+    if len(assessed) > 1:
+        correlations = tuple(tuple(float(v) for v in row) for row in correlation)
+    for i, name in enumerate(assessed):
+        others = np.delete(np.abs(correlation[i]), i)
+        correlated = bool(others.size and float(np.max(others)) > WEAK_CORRELATION)
+        if errors_assessed:
+            by_parameter[name] = with_standard_error(
+                float(spread[i] * scales[name]),
+                scales[name],
+                bounds[name].upper - bounds[name].lower,
+                correlated=correlated,
+            )
+        else:
+            by_parameter[name] = ParameterIdentifiability(
+                "weakly_identified" if correlated else "identified",
+                ("correlation_above_0_99",) if correlated else (),
+            )
+    return correlations
 
 
 def with_standard_error(

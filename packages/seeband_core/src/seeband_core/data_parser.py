@@ -373,6 +373,66 @@ def _units_for(
     return units, sources, warnings
 
 
+def _mapping_errors(mapping: Mapping[int, Role]) -> list[ParseIssue]:
+    if not any(role == "temperature" for role in mapping.values()):
+        return [ParseIssue("missing_temperature")]
+    roles = list(mapping.values())
+    repeated = [index for index, role in mapping.items() if roles.count(role) > 1]
+    if repeated:
+        return [ParseIssue("repeated_role", column=index) for index in repeated]
+    if "resistivity" in roles and "conductivity" in roles:
+        # A fit takes one resistivity, and two would disagree wherever 1/sigma is not rho.
+        both = [index for index, role in mapping.items() if role == "conductivity"]
+        return [ParseIssue("resistivity_and_conductivity", column=both[0])]
+    return []
+
+
+def _temperature_warnings(
+    temperature_k: np.ndarray, lines: tuple[int, ...], temperature_column: int
+) -> tuple[list[ParseIssue], np.ndarray, np.ndarray]:
+    """Return warnings about the temperatures, the order that sorts them and the sorted values."""
+    warnings: list[ParseIssue] = []
+    if len(np.unique(temperature_k)) < FEW_DISTINCT_TEMPERATURES:
+        warnings.append(ParseIssue("few_rows"))
+    order = np.argsort(temperature_k, kind="stable")
+    if np.any(np.diff(temperature_k) < 0):
+        warnings.append(ParseIssue("unsorted_temperature", column=temperature_column))
+    sorted_k = temperature_k[order]
+    for position in np.flatnonzero(np.diff(sorted_k) == 0)[:MAX_ERRORS]:
+        warnings.append(
+            ParseIssue("duplicate_temperature", lines[order[position + 1]], temperature_column)
+        )
+    return warnings, order, sorted_k
+
+
+def _sorted_measurements(
+    mapping: Mapping[int, Role],
+    loaded: Mapping[int, np.ndarray],
+    order: np.ndarray,
+    sorted_k: np.ndarray,
+    warnings: list[ParseIssue],
+) -> tuple[dict[Quantity, Measurement], dict[Quantity, LoadedQuantity]]:
+    """Return the measurements sorted by temperature, adding magnitude warnings to `warnings`."""
+    measurements: dict[Quantity, Measurement] = {}
+    loaded_as: dict[Quantity, LoadedQuantity] = {}
+    for index, role in mapping.items():
+        if role != "temperature":
+            values = loaded[index][order]
+            low, high = PLAUSIBLE_MAGNITUDE[role]
+            largest = float(np.max(np.abs(values)))
+            if not low <= largest <= high:
+                direction: Direction = "above" if largest > high else "below"
+                warnings.append(
+                    ParseIssue("implausible_magnitude", column=index, direction=direction)
+                )
+            quantity = QUANTITY_OF[role]
+            if role == "conductivity":
+                values = resistivity_from_conductivity(values)
+            measurements[quantity] = Measurement(sorted_k.copy(), values)
+            loaded_as[quantity] = role
+    return measurements, loaded_as
+
+
 def _measure(
     columns: tuple[np.ndarray, ...],
     texts: tuple[tuple[str, ...], ...],
@@ -386,18 +446,10 @@ def _measure(
 
     A conductivity column becomes the resistivity 1/sigma here, and nowhere else.
     """
-    temperature_columns = [index for index, role in mapping.items() if role == "temperature"]
-    if not temperature_columns:
-        return {}, {}, [ParseIssue("missing_temperature")], []
-    roles = list(mapping.values())
-    repeated = [index for index, role in mapping.items() if roles.count(role) > 1]
-    if repeated:
-        return {}, {}, [ParseIssue("repeated_role", column=index) for index in repeated], []
-    if "resistivity" in roles and "conductivity" in roles:
-        # A fit takes one resistivity, and two would disagree wherever 1/sigma is not rho.
-        both = [index for index, role in mapping.items() if role == "conductivity"]
-        return {}, {}, [ParseIssue("resistivity_and_conductivity", column=both[0])], []
-    temperature_column = temperature_columns[0]
+    mapping_errors = _mapping_errors(mapping)
+    if mapping_errors:
+        return {}, {}, mapping_errors, []
+    temperature_column = next(index for index, role in mapping.items() if role == "temperature")
     # In K, so that 0 °C is not below zero and rows sort the same in any unit.
     temperature_k = to_si(
         "temperature",
@@ -411,17 +463,7 @@ def _measure(
     ]
     if errors:
         return {}, {}, errors, []
-    warnings: list[ParseIssue] = []
-    if len(np.unique(temperature_k)) < FEW_DISTINCT_TEMPERATURES:
-        warnings.append(ParseIssue("few_rows"))
-    order = np.argsort(temperature_k, kind="stable")
-    if np.any(np.diff(temperature_k) < 0):
-        warnings.append(ParseIssue("unsorted_temperature", column=temperature_column))
-    sorted_k = temperature_k[order]
-    for position in np.flatnonzero(np.diff(sorted_k) == 0)[:MAX_ERRORS]:
-        warnings.append(
-            ParseIssue("duplicate_temperature", lines[order[position + 1]], temperature_column)
-        )
+    warnings, order, sorted_k = _temperature_warnings(temperature_k, lines, temperature_column)
     # A measured resistivity cannot be below 0, and a sign from another convention would fit
     # wrongly without a word.
     negative = [
@@ -450,23 +492,7 @@ def _measure(
         ]
     if no_resistivity:
         return {}, {}, no_resistivity, warnings
-    measurements: dict[Quantity, Measurement] = {}
-    loaded_as: dict[Quantity, LoadedQuantity] = {}
-    for index, role in mapping.items():
-        if role != "temperature":
-            values = loaded[index][order]
-            low, high = PLAUSIBLE_MAGNITUDE[role]
-            largest = float(np.max(np.abs(values)))
-            if not low <= largest <= high:
-                direction: Direction = "above" if largest > high else "below"
-                warnings.append(
-                    ParseIssue("implausible_magnitude", column=index, direction=direction)
-                )
-            quantity = QUANTITY_OF[role]
-            if role == "conductivity":
-                values = resistivity_from_conductivity(values)
-            measurements[quantity] = Measurement(sorted_k.copy(), values)
-            loaded_as[quantity] = role
+    measurements, loaded_as = _sorted_measurements(mapping, loaded, order, sorted_k, warnings)
     if not measurements:
         warnings.append(ParseIssue("no_quantity"))
     return measurements, loaded_as, [], warnings
@@ -543,6 +569,35 @@ def with_mapping(
     )
 
 
+def _row_fields(line: str, column_count: int | None) -> tuple[list[str], IssueCode | None]:
+    """Return the fields of a data line, or what is wrong with the line."""
+    if len(line) > MAX_LINE_LENGTH:
+        return [], "line_too_long"
+    if _DECIMAL_COMMA.search(line) and _SPACE_BETWEEN_NUMBERS.search(line.replace(", ", ",")):
+        return [], "decimal_comma"
+    fields = _split(line)
+    if len(fields) < 2:
+        return fields, "too_few_columns"
+    if column_count is not None and len(fields) != column_count:
+        return fields, "wrong_column_count"
+    return fields, None
+
+
+def _row_numbers(number: int, fields: list[str], errors: list[ParseIssue]) -> list[float]:
+    """Return the fields that read as finite numbers, adding an error for each other field."""
+    row: list[float] = []
+    for column, field in enumerate(fields):
+        if not field:
+            errors.append(ParseIssue("missing_value", number, column))
+        elif _NUMBER.fullmatch(field) is None:
+            errors.append(ParseIssue("not_numeric", number, column))
+        elif not np.isfinite(float(field)):
+            errors.append(ParseIssue("not_finite", number, column))
+        else:
+            row.append(float(field))
+    return row
+
+
 def _read_rows(
     lines: list[tuple[int, str]],
 ) -> tuple[list[list[float]], list[list[str]], list[int], int | None, list[ParseIssue]]:
@@ -555,36 +610,57 @@ def _read_rows(
         if len(errors) >= MAX_ERRORS:
             errors.append(ParseIssue("too_many_problems"))
             break
-        if len(line) > MAX_LINE_LENGTH:
-            errors.append(ParseIssue("line_too_long", number))
-            continue
-        if _DECIMAL_COMMA.search(line) and _SPACE_BETWEEN_NUMBERS.search(line.replace(", ", ",")):
-            errors.append(ParseIssue("decimal_comma", number))
-            continue
-        fields = _split(line)
-        if len(fields) < 2:
-            errors.append(ParseIssue("too_few_columns", number))
+        fields, problem = _row_fields(line, column_count)
+        if problem is not None:
+            errors.append(ParseIssue(problem, number))
             continue
         if column_count is None:
             column_count = len(fields)
-        if len(fields) != column_count:
-            errors.append(ParseIssue("wrong_column_count", number))
-            continue
-        row: list[float] = []
-        for column, field in enumerate(fields):
-            if not field:
-                errors.append(ParseIssue("missing_value", number, column))
-            elif _NUMBER.fullmatch(field) is None:
-                errors.append(ParseIssue("not_numeric", number, column))
-            elif not np.isfinite(float(field)):
-                errors.append(ParseIssue("not_finite", number, column))
-            else:
-                row.append(float(field))
+        row = _row_numbers(number, fields, errors)
         if len(row) == len(fields):
             rows.append(row)
             texts.append(fields)
             row_lines.append(number)
     return rows, texts, row_lines, column_count, errors
+
+
+def _leading_name_lines(lines: list[tuple[int, str]]) -> int:
+    """Return how many lines before the data hold names, not numbers."""
+    leading = 0
+    while (
+        leading < len(lines)
+        and len(lines[leading][1]) <= MAX_LINE_LENGTH
+        and _is_name_line(lines[leading][1])
+    ):
+        leading += 1
+    return leading
+
+
+def _suggested_mapping(
+    header_fields: list[str] | None,
+    column_count: int | None,
+    expected: LoadedQuantity | None,
+    warnings: list[ParseIssue],
+) -> tuple[dict[int, Role], dict[int, str], list[str] | None]:
+    """Return the suggested roles, the units written in the header and the header kept, adding
+    warnings to `warnings`."""
+    suggestion: dict[int, Role] = {}
+    header_units: dict[int, str] = {}
+    headers = header_fields
+    if header_fields is not None and column_count is not None:
+        if len(header_fields) == column_count:
+            suggestion, header_units, header_warnings = _mapping_from_headers(header_fields)
+            warnings += header_warnings
+        else:
+            warnings.append(ParseIssue("header_mismatch"))
+            headers = None
+    elif column_count is not None:
+        suggestion[0] = "temperature"
+        if column_count == 2 and expected is not None:
+            suggestion[1] = expected
+        elif column_count > 2:
+            warnings.append(ParseIssue("columns_need_assigning"))
+    return suggestion, header_units, headers
 
 
 def parse_table(
@@ -602,13 +678,7 @@ def parse_table(
     if expected is not None and expected not in _LOADED_QUANTITIES:
         raise ValueError(f"Unknown quantity: {expected}")
     lines = _content_lines(text)
-    leading = 0
-    while (
-        leading < len(lines)
-        and len(lines[leading][1]) <= MAX_LINE_LENGTH
-        and _is_name_line(lines[leading][1])
-    ):
-        leading += 1
+    leading = _leading_name_lines(lines)
     warnings = [
         ParseIssue("preamble_skipped", number) for number, _ in lines[: max(leading - 1, 0)]
     ]
@@ -630,22 +700,9 @@ def parse_table(
     if not errors and len(rows) < MIN_ROWS:
         errors.append(ParseIssue("too_few_rows"))
 
-    suggestion: dict[int, Role] = {}
-    header_units: dict[int, str] = {}
-    headers = header_fields
-    if header_fields is not None and column_count is not None:
-        if len(header_fields) == column_count:
-            suggestion, header_units, header_warnings = _mapping_from_headers(header_fields)
-            warnings += header_warnings
-        else:
-            warnings.append(ParseIssue("header_mismatch"))
-            headers = None
-    elif column_count is not None:
-        suggestion[0] = "temperature"
-        if column_count == 2 and expected is not None:
-            suggestion[1] = expected
-        elif column_count > 2:
-            warnings.append(ParseIssue("columns_need_assigning"))
+    suggestion, header_units, headers = _suggested_mapping(
+        header_fields, column_count, expected, warnings
+    )
     if (
         expected is not None
         and column_count is not None

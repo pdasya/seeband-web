@@ -1,6 +1,6 @@
 """Recover independent forward values after a numerical exception, without changing formulas."""
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Literal
 
@@ -410,48 +410,66 @@ def partial_rmse(
         results = {}
     issues = []
     for quantity, measurement in measurements.items():
-        unit = "%"
-        zeros = measurement.values == 0
-        if np.any(zeros):
-            results[quantity] = Rmse(None, unit)
-            issues.append(
-                CalculationIssue(
-                    "rmse",
-                    quantity,
-                    tuple(map(float, measurement.temperature_k[zeros])),
-                    "zero_measured_value",
-                )
-            )
-            continue
-        code = "non_finite_result"
-        if quantity not in results:
-            try:
-                results[quantity] = compare({quantity: measurement})[quantity]
-            except (ArithmeticError, ValueError) as error:
-                results[quantity] = Rmse(None, unit)
-                code = getattr(error, "code", None) or "calculation_failed"
-        result = results[quantity]
-        if result.value is not None and np.isfinite(result.value):
-            continue
-        results[quantity] = Rmse(None, unit)
-        # A scalar RMSE has no value if any comparison is missing. Probe only its diagnostic
-        # locations; never compute an RMSE from a reduced subset of observations.
-        failed: dict[str, list[float]] = {}
-        for temperature, value in zip(measurement.temperature_k, measurement.values, strict=True):
-            point = Measurement(np.array([temperature]), np.array([value]))
-            try:
-                check = compare({quantity: point})[quantity]
-                point_code = "non_finite_result"
-                bad = check.value is None or not np.isfinite(check.value)
-            except (ArithmeticError, ValueError) as error:
-                bad = True
-                point_code = getattr(error, "code", None) or "calculation_failed"
-            if bad:
-                failed.setdefault(point_code, []).append(float(temperature))
-        if not failed:
-            failed[code] = list(map(float, measurement.temperature_k))
-        issues.extend(
-            CalculationIssue("rmse", quantity, tuple(temperatures), issue_code)
-            for issue_code, temperatures in failed.items()
-        )
+        issues.extend(_rmse_issues(compare, quantity, measurement, results))
     return results, tuple(issues)
+
+
+def _rmse_issues(
+    compare: Callable[[Mapping[Quantity, Measurement]], dict[Quantity, Rmse]],
+    quantity: Quantity,
+    measurement: Measurement,
+    results: dict[Quantity, Rmse],
+) -> list[CalculationIssue]:
+    """Set the RMSE of one quantity in `results` and return why it has no value, if it has none."""
+    unit = "%"
+    zeros = measurement.values == 0
+    if np.any(zeros):
+        results[quantity] = Rmse(None, unit)
+        return [
+            CalculationIssue(
+                "rmse",
+                quantity,
+                tuple(map(float, measurement.temperature_k[zeros])),
+                "zero_measured_value",
+            )
+        ]
+    code = "non_finite_result"
+    if quantity not in results:
+        try:
+            results[quantity] = compare({quantity: measurement})[quantity]
+        except (ArithmeticError, ValueError) as error:
+            results[quantity] = Rmse(None, unit)
+            code = getattr(error, "code", None) or "calculation_failed"
+    result = results[quantity]
+    if result.value is not None and np.isfinite(result.value):
+        return []
+    results[quantity] = Rmse(None, unit)
+    failed = _failed_points(compare, quantity, measurement)
+    if not failed:
+        failed[code] = list(map(float, measurement.temperature_k))
+    return [
+        CalculationIssue("rmse", quantity, tuple(temperatures), issue_code)
+        for issue_code, temperatures in failed.items()
+    ]
+
+
+def _failed_points(
+    compare: Callable[[Mapping[Quantity, Measurement]], dict[Quantity, Rmse]],
+    quantity: Quantity,
+    measurement: Measurement,
+) -> dict[str, list[float]]:
+    # A scalar RMSE has no value if any comparison is missing. Probe only its diagnostic
+    # locations; never compute an RMSE from a reduced subset of observations.
+    failed: dict[str, list[float]] = {}
+    for temperature, value in zip(measurement.temperature_k, measurement.values, strict=True):
+        point = Measurement(np.array([temperature]), np.array([value]))
+        try:
+            check = compare({quantity: point})[quantity]
+            point_code = "non_finite_result"
+            bad = check.value is None or not np.isfinite(check.value)
+        except (ArithmeticError, ValueError) as error:
+            bad = True
+            point_code = getattr(error, "code", None) or "calculation_failed"
+        if bad:
+            failed.setdefault(point_code, []).append(float(temperature))
+    return failed

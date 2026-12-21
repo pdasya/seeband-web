@@ -35,7 +35,7 @@ class LaneRoots:
         return None
 
 
-def brentq_lanes(
+def brentq_lanes(  # noqa: PLR0915 - one vectorised Brent loop; splitting it would reorder floating-point steps
     f: Callable[[np.ndarray, np.ndarray], np.ndarray],
     a: np.ndarray,
     b: np.ndarray,
