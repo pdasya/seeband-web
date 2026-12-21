@@ -34,6 +34,7 @@ Write commit messages in English.
 Linters enforce most of it; these are the rules behind them.
 
 - **Structure.** `apps/web/src` follows Feature-Sliced Design: layers `app → pages → widgets → features → entities → shared`, imports only downward, another slice only through its `index.ts`. `pnpm lint` runs Steiger. See "Structure" in `apps/web/README.md`.
+- **API structure.** `apps/api/src/seeband_api` is laid out by domain, not by Feature-Sliced Design: `app → domains → shared`, imports only downward, a domain never imports another, and a domain's `worker.py` imports no FastAPI. `lint-imports` checks it. See "Structure" in `apps/api/README.md`.
 - **Functions.** Arrow functions everywhere but generators. Stateful helpers are factories (`createLatestOnly(...)`) that keep their state in a plain object, not classes; only errors are classes, as `instanceof` needs them.
 - **Blocks.** Every `if`, `else` and loop body in braces, with a blank line before each `return` and `if`.
 - **Imports.** Sorted in groups (`node:`, packages, the app's own aliases, relative, then CSS), types with `type`, `obj.key` over `obj["key"]`.
