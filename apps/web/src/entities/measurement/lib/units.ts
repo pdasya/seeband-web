@@ -101,6 +101,16 @@ export const unitDoubtMessage = (
   ) {
     return text.issues[doubt.code];
   }
+
+  return implausibleMessage(direction, role, item);
+};
+
+const implausibleMessage = (
+  direction: NonNullable<UnitDoubtIssue["direction"]>,
+  role: Exclude<Role, "temperature">,
+  item: Pick<ColumnRead, "unit" | "unit_source"> | undefined,
+): string => {
+  const { data: text } = MEASUREMENT_STRINGS;
   const size = text.implausible.size[direction];
   const unit = item?.unit ?? UNITS_OF[role][0];
   const label = SHARED_STRINGS.data.units[unit];
