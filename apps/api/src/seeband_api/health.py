@@ -6,10 +6,10 @@ from fastapi import Request
 from pydantic import BaseModel, ConfigDict, Field
 from seeband_core import __version__ as CORE_VERSION
 
-from seeband_api.calc_pool import CalcPool
-from seeband_api.errors import ApiError
-from seeband_api.routing import api_router
-from seeband_api.version import API_COMMIT, API_VERSION
+from seeband_api.shared.calc_pool import CalcPool
+from seeband_api.shared.errors import ApiError
+from seeband_api.shared.routing import api_router
+from seeband_api.shared.version import API_COMMIT, API_VERSION
 
 router = api_router("health")
 

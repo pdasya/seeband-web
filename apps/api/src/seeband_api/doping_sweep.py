@@ -11,10 +11,10 @@ from seeband_core import __version__ as CORE_VERSION
 from seeband_core.measured_points import values_at
 from seeband_core.model_interface import CurveRequest
 
-from seeband_api.calc_pool import CalcPoolDep
-from seeband_api.errors import ApiError, ErrorDetail, ErrorResponse
-from seeband_api.json_values import finite_or_none
-from seeband_api.request_checks import (
+from seeband_api.shared.calc_pool import CalcPoolDep
+from seeband_api.shared.errors import ApiError, ErrorDetail, ErrorResponse
+from seeband_api.shared.json_values import finite_or_none
+from seeband_api.shared.request_checks import (
     BandInputs,
     MaxPointsDep,
     Measurements,
@@ -27,7 +27,7 @@ from seeband_api.request_checks import (
     find_mode,
     invalid,
 )
-from seeband_api.routing import api_router, service_busy, too_many_requests
+from seeband_api.shared.routing import api_router, service_busy, too_many_requests
 from seeband_api.sweep_worker import SweepFailed, SweepOutcome, sweep
 
 router = api_router("doping-sweep")

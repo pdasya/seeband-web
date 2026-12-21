@@ -23,8 +23,8 @@ from seeband_core.model_interface import (
     Quantity,
 )
 
-from seeband_api.errors import ApiError, ErrorDetail
 from seeband_api.settings import MAX_LISTED_POINTS
+from seeband_api.shared.errors import ApiError, ErrorDetail
 
 # Strict, so that `true` or "1.5" are refused here as the contract and the mock refuse them.
 FiniteFloat = Annotated[float, Field(allow_inf_nan=False, strict=True)]

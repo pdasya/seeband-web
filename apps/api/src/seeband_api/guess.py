@@ -13,19 +13,19 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from seeband_core.model_catalog import registry
 from seeband_core.neural_nets import NET_RANGES_K, NoNeuralNet
 
-from seeband_api.calc_pool import CalcPoolDep
 from seeband_api.calc_worker import CalculationFailed
-from seeband_api.errors import ApiError, ErrorDetail
 from seeband_api.guess_worker import GuessOutcome, guess, numerical_guess
-from seeband_api.request_checks import (
+from seeband_api.shared.calc_pool import CalcPoolDep
+from seeband_api.shared.errors import ApiError, ErrorDetail
+from seeband_api.shared.request_checks import (
     BandInputs,
     MaxPointsDep,
     PointList,
     ValueList,
     too_many_points,
 )
-from seeband_api.request_logging import log_calculation_failure
-from seeband_api.routing import api_router, service_busy, too_many_requests
+from seeband_api.shared.request_logging import log_calculation_failure
+from seeband_api.shared.routing import api_router, service_busy, too_many_requests
 
 router = api_router("guess")
 

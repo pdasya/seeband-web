@@ -15,13 +15,13 @@ from seeband_core.model_interface import CarrierType
 from seeband_api.fit import FitApiRequest, refuse, to_core_request
 from seeband_api.fit_runner import FitRunnerDep
 from seeband_api.fit_worker import run_start
-from seeband_api.request_checks import (
+from seeband_api.shared.request_checks import (
     MaxPointsDep,
     MeasurementInput,
     to_measurements,
     too_many_points,
 )
-from seeband_api.routing import api_router, too_many_requests
+from seeband_api.shared.routing import api_router, too_many_requests
 
 router = api_router("start")
 

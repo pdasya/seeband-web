@@ -4,9 +4,9 @@ from pydantic import BaseModel, ConfigDict
 from seeband_core.model_catalog import registry
 from seeband_core.model_interface import BandDiagramRequest as CoreRequest
 
-from seeband_api.errors import ApiError
-from seeband_api.json_values import finite_or_none
-from seeband_api.request_checks import (
+from seeband_api.shared.errors import ApiError
+from seeband_api.shared.json_values import finite_or_none
+from seeband_api.shared.request_checks import (
     BandInputs,
     ParameterValues,
     PositiveFloat,
@@ -14,7 +14,7 @@ from seeband_api.request_checks import (
     check_parameter_names,
     find_mode,
 )
-from seeband_api.routing import api_router, too_many_requests
+from seeband_api.shared.routing import api_router, too_many_requests
 
 router = api_router("band-diagram")
 

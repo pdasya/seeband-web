@@ -8,8 +8,8 @@ from pathlib import Path
 
 API_VERSION = version("seeband-api")
 
-# The checkout this file sits in when it runs from source: apps/api/src/seeband_api/version.py.
-_CHECKOUT = Path(__file__).resolve().parents[4]
+# The checkout this file sits in when run from source: apps/api/src/seeband_api/shared/version.py.
+_CHECKOUT = Path(__file__).resolve().parents[5]
 # Git's own short form, so that a commit reads the same however it was found.
 _SHORT = 12
 _GIT_TIMEOUT_S = 2

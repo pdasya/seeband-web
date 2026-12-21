@@ -13,7 +13,7 @@ from seeband_core.demo_dataset import demo_table_text, load_demo_dataset
 
 from seeband_api.parse import ParseResponse, to_parse_response
 from seeband_api.parse_worker import ParseOutcome
-from seeband_api.routing import api_router
+from seeband_api.shared.routing import api_router
 
 router = api_router("demo")
 

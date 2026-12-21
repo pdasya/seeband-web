@@ -21,15 +21,15 @@ from typing import Annotated, Literal
 from fastapi import Request
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
-from seeband_api.errors import ApiError, ErrorDetail
 from seeband_api.feedback_github import (
     FeedbackDeliveryError,
     FeedbackFile,
     FeedbackSink,
     StoredFile,
 )
-from seeband_api.routing import api_router, service_busy, too_many_requests
-from seeband_api.version import API_VERSION
+from seeband_api.shared.errors import ApiError, ErrorDetail
+from seeband_api.shared.routing import api_router, service_busy, too_many_requests
+from seeband_api.shared.version import API_VERSION
 
 router = api_router("feedback")
 

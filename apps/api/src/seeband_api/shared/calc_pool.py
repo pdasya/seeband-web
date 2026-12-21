@@ -35,10 +35,10 @@ from typing import Annotated
 from fastapi import Depends, Request
 
 from seeband_api.calc_worker import initialise_worker, warm_up
-from seeband_api.errors import ApiError
-from seeband_api.processes import context as process_context
-from seeband_api.processes import start_fork_server
-from seeband_api.request_limits import client_key
+from seeband_api.shared.errors import ApiError
+from seeband_api.shared.processes import context as process_context
+from seeband_api.shared.processes import start_fork_server
+from seeband_api.shared.request_limits import client_key
 
 _logger = logging.getLogger("seeband_api")
 

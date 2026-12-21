@@ -15,8 +15,8 @@ import pytest
 from fastapi.testclient import TestClient
 from running_server import free_port, running_server
 from seeband_api.main import create_app
-from seeband_api.request_limits import RateLimiter, RequestLimitsMiddleware, client_key
 from seeband_api.settings import Settings
+from seeband_api.shared.request_limits import RateLimiter, RequestLimitsMiddleware, client_key
 from seeband_core.model_catalog import registry
 from seeband_core.model_scales import default_start
 from starlette.responses import Response

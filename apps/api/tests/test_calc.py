@@ -15,14 +15,14 @@ import pool_functions
 import pytest
 import seeband_core
 from fastapi.testclient import TestClient
-from seeband_api import calc_pool
 from seeband_api.calc import CalcRequest, CalcResponse, _to_response
-from seeband_api.calc_pool import CalcPool
 from seeband_api.calc_worker import CalcOutcome
-from seeband_api.errors import ApiError
 from seeband_api.main import create_app
-from seeband_api.processes import PRELOADED
 from seeband_api.settings import Settings
+from seeband_api.shared import calc_pool
+from seeband_api.shared.calc_pool import CalcPool
+from seeband_api.shared.errors import ApiError
+from seeband_api.shared.processes import PRELOADED
 from seeband_core.fit_quality import curve_rmse
 from seeband_core.model_catalog import registry
 from seeband_core.model_interface import CurveRequest, CurveResult, Measurement

@@ -5,9 +5,9 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 from seeband_core.model_interface import BandConfiguration, ExplicitBands
 
-from seeband_api.errors import ApiError
-from seeband_api.request_checks import ParameterValues, PositiveFloat
-from seeband_api.routing import api_router, too_many_requests
+from seeband_api.shared.errors import ApiError
+from seeband_api.shared.request_checks import ParameterValues, PositiveFloat
+from seeband_api.shared.routing import api_router, too_many_requests
 
 router = api_router("dpb")
 

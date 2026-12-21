@@ -4,10 +4,10 @@ from typing import Any
 
 import pytest
 from jsonschema import Draft202012Validator
-from seeband_api.errors import ERROR_EXAMPLES
 from seeband_api.export_openapi import main as export_main
 from seeband_api.export_openapi import render_openapi
 from seeband_api.main import create_app
+from seeband_api.shared.errors import ERROR_EXAMPLES
 
 CONTRACT = Path(__file__).parents[3] / "packages" / "api-client" / "openapi.json"
 

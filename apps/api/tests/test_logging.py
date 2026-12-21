@@ -32,8 +32,8 @@ from running_server import (
 )
 from seeband_api.__main__ import main as entry_point
 from seeband_api.main import create_app
-from seeband_api.request_logging import RequestLoggingMiddleware
 from seeband_api.settings import Settings
+from seeband_api.shared.request_logging import RequestLoggingMiddleware
 from starlette.types import Message
 
 SECRET = "SECRET-MEASUREMENT-7fd3"

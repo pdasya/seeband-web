@@ -12,8 +12,8 @@ from typing import Any
 
 import pool_functions
 import pytest
-from seeband_api.calc_pool import CalcPool
-from seeband_api.errors import ApiError
+from seeband_api.shared.calc_pool import CalcPool
+from seeband_api.shared.errors import ApiError
 
 # Measures wall-clock latency, so it runs alone, not beside other test workers.
 pytestmark = pytest.mark.timing

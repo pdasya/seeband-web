@@ -22,10 +22,10 @@ from typing import Annotated, Any
 
 from fastapi import Depends, Request
 
-from seeband_api.errors import ApiError
 from seeband_api.fit_worker import run_in_child
-from seeband_api.processes import context as _context
-from seeband_api.request_logging import log_calculation_failure
+from seeband_api.shared.errors import ApiError
+from seeband_api.shared.processes import context as _context
+from seeband_api.shared.request_logging import log_calculation_failure
 
 RETRY_AFTER_S = 5
 TERMINATE_GRACE_S = 1.0

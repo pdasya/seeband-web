@@ -19,10 +19,11 @@ from typing import Any
 
 import fit_functions
 import pytest
-from seeband_api import fit_runner, processes
-from seeband_api.errors import ApiError
+from seeband_api import fit_runner
 from seeband_api.fit_runner import FitRunner
-from seeband_api.processes import ONE_THREAD, PRELOADED, start_fork_server
+from seeband_api.shared import processes
+from seeband_api.shared.errors import ApiError
+from seeband_api.shared.processes import ONE_THREAD, PRELOADED, start_fork_server
 
 
 @pytest.fixture(autouse=True)

@@ -15,7 +15,7 @@ from time import monotonic
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from seeband_api.errors import ErrorResponse, error_response
+from seeband_api.shared.errors import ErrorResponse, error_response
 
 _SECONDS_PER_MINUTE = 60.0
 # A probe of health or readiness must get through however busy the server is.

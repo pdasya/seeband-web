@@ -3,7 +3,7 @@
 import uvicorn
 
 # First, as importing it keeps numpy's linear algebra to one thread, before anything loads numpy.
-import seeband_api.processes  # noqa: F401
+import seeband_api.shared.processes  # noqa: F401
 from seeband_api.settings import Settings
 
 GRACEFUL_SHUTDOWN_S = 5

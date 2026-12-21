@@ -5,7 +5,7 @@ from typing import Any
 
 from fastapi import APIRouter
 
-from seeband_api.errors import ERROR_EXAMPLES, ErrorResponse
+from seeband_api.shared.errors import ERROR_EXAMPLES, ErrorResponse
 
 _ERROR_CONTENT = {
     "application/json": {

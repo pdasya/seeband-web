@@ -650,8 +650,8 @@ def test_invalid_spb_signal_is_a_controlled_error(client):
 def test_unavailable_model_is_checked_before_calculation(monkeypatch):
     from dataclasses import replace
 
-    from seeband_api.errors import ApiError
     from seeband_api.guess import _check_model
+    from seeband_api.shared.errors import ApiError
 
     description = replace(registry.get("spb").describe(), has_initial_guess=False)
     monkeypatch.setattr(registry, "descriptions", lambda: [description])

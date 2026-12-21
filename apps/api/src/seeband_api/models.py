@@ -35,8 +35,8 @@ from seeband_core.model_scales import (
     display_range,
 )
 
-from seeband_api.request_checks import COMPOSITION_BANDS, Parameterization
-from seeband_api.routing import api_router
+from seeband_api.shared.request_checks import COMPOSITION_BANDS, Parameterization
+from seeband_api.shared.routing import api_router
 
 # Clients revalidate, as a client holding old descriptions could offer a mode that is now disabled.
 CACHE_CONTROL = "no-cache"

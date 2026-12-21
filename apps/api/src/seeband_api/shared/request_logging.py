@@ -21,7 +21,7 @@ from typing import Any, override
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from seeband_api.errors import internal_error_response
+from seeband_api.shared.errors import internal_error_response
 
 UNMATCHED_ROUTE = "<unmatched>"
 OTHER_METHOD = "OTHER"
