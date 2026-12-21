@@ -21,6 +21,7 @@ from collections.abc import Callable, Mapping
 import numpy as np
 
 from seeband_core import math_module as mm
+from seeband_core.band_composition import DISTANT_BAND_REACH
 from seeband_core.carrier_type import carrier_type_from_seebeck
 from seeband_core.explicit_transport import independent_explicit_potentials
 from seeband_core.model_interface import (
@@ -55,7 +56,8 @@ from seeband_core.nested_grid import (
 
 NESTED_MODES = ("dpb_s_rho", "dpb_s_rho_rh")
 NESTED_REFUSAL = (
-    "A nested band fit needs an explicit DPB S + ρ or S + ρ + R_H fit with the Fermi energy on"
+    "A nested band fit needs an explicit DPB S + ρ or S + ρ + R_H fit with the Fermi energy or the"
+    " chemical potential at 300 K on"
     " fit-engine-v1"
 )
 
@@ -77,6 +79,17 @@ def _points(configuration: str) -> tuple[list[float], float]:
         return [g * K_PER_EV for g in GAPS_EV], FAR_EV * K_PER_EV
     deeper = -1.0 if configuration == "vb_vb" else 1.0
     return [deeper * d * K_PER_EV for d in SHIFTS_EV], deeper * FAR_EV * K_PER_EV
+
+
+def _far_at_every_temperature(request: FitRequest, bands: ExplicitBands, far: float) -> float:
+    """The far offset at 300 K, K, moved further out where a band offset slope would otherwise
+    bring band 2 within `DISTANT_BAND_REACH`·T of band 1's edge at a measured temperature."""
+    if bands.band_offset_slope_ev_per_k == 0:
+        return far
+    side = math.copysign(1.0, far)
+    t = np.concatenate([np.asarray(m.temperature_k, float) for m in request.measurements.values()])
+    needed = float(np.max(DISTANT_BAND_REACH * t - side * bands.band_offset_shift_k(t)))
+    return side * max(abs(far), needed)
 
 
 def _majority(configuration: str, n_type: bool, offset: float) -> tuple[bool, float]:
@@ -117,7 +130,7 @@ def fit_nested(
         mode_id not in NESTED_MODES
         or request.algorithm != "fit-engine-v1"
         or bands is None
-        or not bands.uses_fermi_energy
+        or bands.filling_parameter is None
     ):
         raise ValueError(NESTED_REFUSAL)
     nested = _NestedDpbRun(request, bands, two_step, on_iteration)
@@ -240,11 +253,14 @@ class _NestedDpbRun:
     ) -> None:
         self.request, self.two_step, self.on_iteration = request, two_step, on_iteration
         self.configuration = bands.band_configuration
+        assert bands.filling_parameter is not None
+        self.level = bands.filling_parameter
         self.n_type = _majority_n_type(request, bands)
         self.n1, self.n2 = request.band_1_degeneracy, request.band_2_degeneracy
         self.held_offset = "band_offset_k" in request.held
         self.held_ratio = "mass_ratio" in request.held
         offsets, self.far = _points(self.configuration)
+        self.far = _far_at_every_temperature(request, bands, self.far)
         if self.held_offset:
             offsets = [request.start["band_offset_k"]]
         ratios = [request.start["mass_ratio"]] if self.held_ratio else list(RATIOS)
@@ -413,17 +429,17 @@ class _NestedDpbRun:
         far_ratio = request.start["mass_ratio"] if self.held_ratio else 1.0
         band2_major, edge = _majority(self.configuration, n_type, far_offset)
         start = dict(request.start) | {"band_offset_k": far_offset, "mass_ratio": far_ratio}
-        step_e = abs(request.start.get("fermi_energy", 100.0)) or 100.0
-        start["fermi_energy"] = edge + (step_e if n_type else -step_e)
+        step_e = abs(request.start.get(self.level, 100.0)) or 100.0
+        start[self.level] = edge + (step_e if n_type else -step_e)
         far_fit = self.run(start, None)
         far_score = grid_score(far_fit)
         self.report(far_fit, far_score, "far")
-        depth = far_fit.parameters["fermi_energy"] - edge
+        depth = far_fit.parameters[self.level] - edge
         mass_dos = far_fit.parameters.get("m1", 1.0) * (
             (n2 ** (2 / 3)) * far_ratio if band2_major else n1 ** (2 / 3)
         )
         self.seeds = [(far_fit.parameters, depth, mass_dos)]
-        far_on_bound = bool({"fermi_energy", "m1"} & set(far_fit.at_bounds))
+        far_on_bound = bool({self.level, "m1"} & set(far_fit.at_bounds))
         if far_on_bound:
             own_offset = request.start.get("band_offset_k", far_offset)
             own_ratio = request.start.get("mass_ratio", far_ratio)
@@ -431,9 +447,7 @@ class _NestedDpbRun:
             # The start's own depth past the majority edge; a start on the other side (which would
             # leave the majority band empty at every grid point) takes the far fit's start depth.
             side = 1.0 if n_type else -1.0
-            own_depth = side * (
-                request.start.get("fermi_energy", own_edge + side * step_e) - own_edge
-            )
+            own_depth = side * (request.start.get(self.level, own_edge + side * step_e) - own_edge)
             self.seeds.append(
                 (
                     dict(far_fit.parameters) | dict(request.start),
@@ -452,15 +466,15 @@ class _NestedDpbRun:
         found: FitResult | None = None
         for base, seed_depth, seed_mass in self.seeds:
             start = dict(base) | {"band_offset_k": offset, "mass_ratio": ratio}
-            start["fermi_energy"] = edge + seed_depth
+            start[self.level] = edge + seed_depth
             if self.fitted_m1:
                 m1 = seed_mass / (n2 ** (2 / 3) * ratio if band2_major else n1 ** (2 / 3))
                 lo, hi = request.bounds["m1"].lower, request.bounds["m1"].upper
                 start["m1"] = float(np.clip(m1, lo * 1.01, hi * 0.99))
-            fb = request.bounds.get("fermi_energy")
+            fb = request.bounds.get(self.level)
             if fb is not None:
-                start["fermi_energy"] = float(
-                    np.clip(start["fermi_energy"], fb.lower + 1.0, fb.upper - 1.0)
+                start[self.level] = float(
+                    np.clip(start[self.level], fb.lower + 1.0, fb.upper - 1.0)
                 )
             try:
                 result = self.run(start, POINT_STARTS)

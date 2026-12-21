@@ -47,7 +47,7 @@ TWO_STEP_MODES = (
 # parameters as `explicit_transport` does.
 _BAND_PARAMETERS = {
     "spb": ("fermi_energy",),
-    "dpb": ("mass_ratio", "band_offset_k", "fermi_energy"),
+    "dpb": ("mass_ratio", "band_offset_k", "fermi_energy", "mu_300_k"),
     "tpb": (
         "fermi_energy",
         "b2.edge_offset_k",
@@ -500,7 +500,7 @@ def _another_band_solution(
     leaves to the second step is the same band solution."""
     for n in band:
         a, b = float(values[n]), float(best[n])
-        energy = "energy" in n or "offset" in n
+        energy = "energy" in n or "offset" in n or n == "mu_300_k"
         if abs(a - b) > 0.1 * max(abs(b), t_max if energy else 0.0):
             return True
     return False

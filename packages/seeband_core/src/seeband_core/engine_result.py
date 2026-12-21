@@ -125,7 +125,7 @@ _PARTNER_FAR = 0.5
 _PARTNER_NEAR = 0.9
 
 
-class _Feed:
+class Feed:
     """A fit's iteration feed: the callback's errors wrapped, the last update kept, and the runs
     one after another numbered as one."""
 
@@ -380,7 +380,7 @@ class EngineFit:
         """Fit. An error the callback raises, `FitStopped` included, reaches the caller as
         `CallbackFailed`, so that it is told apart from the model's own errors."""
         began = time.monotonic()
-        feed = _Feed(on_iteration)
+        feed = Feed(on_iteration)
         outcome, subsets_cut = self._search(feed, began)
         best = outcome.best
         if best is None:
@@ -501,7 +501,7 @@ class EngineFit:
             parameter_status=statuses,
         )
 
-    def _search(self, feed: "_Feed", began: float) -> tuple[EngineOutcome, bool]:
+    def _search(self, feed: "Feed", began: float) -> tuple[EngineOutcome, bool]:
         """The subset fits, then the engine on this fit with their best solutions as hints; the
         outcome and whether the budget cut a subset fit."""
         # Subset fits first; their best solutions become this fit's hints. Their iterations are
@@ -901,8 +901,8 @@ class EngineFit:
 
     def profiled(self) -> tuple[str, ...]:
         """The parameters whose χ² profile a fit reports where they are not fully identified: the
-        band offsets, the energies other than E_F."""
-        return tuple(n for n in self.energies if n != "fermi_energy")
+        band offsets, the energies other than E_F or μ."""
+        return tuple(n for n in self.energies if n not in ("fermi_energy", "mu_300_k"))
 
     def _profile(  # noqa: C901, PLR0915 - one profile-likelihood loop; splitting it would reorder floating-point steps
         self,

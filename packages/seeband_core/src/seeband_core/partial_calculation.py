@@ -172,9 +172,9 @@ def _checked_mode(model: Model, request: CurveRequest) -> FitMode:
     if explicit is not None:
         if model.describe().id != "dpb":
             raise ValueError("Explicit band types require DPB")
-        from seeband_core.model_descriptions import explicit_dpb_description
+        from seeband_core.model_descriptions import explicit_mode_description
 
-        mode = explicit_dpb_description(explicit.uses_fermi_energy).fit_mode(request.fit_mode)
+        mode = explicit_mode_description(explicit).fit_mode(request.fit_mode)
     else:
         mode = model.describe().fit_mode(request.fit_mode)
     # Invalid controls, unavailable curves and missing parameters are never partial results.

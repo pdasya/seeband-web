@@ -23,6 +23,9 @@ _NO_ROOT_FAILURES = {
         "The fit started from a Fermi energy at or above the higher edge of two valence bands, "
         "which has no finite chemical potential."
     ),
+    "chemical_potential_carrier_mismatch": (
+        "The chemical potential at 300 K gives carriers of the other type than the one chosen."
+    ),
 }
 
 

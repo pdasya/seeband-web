@@ -150,7 +150,9 @@ def placed_start(request: FitRequest, carrier: CarrierType | None) -> dict[str, 
     if "band_mass" in start:
         return _one_band_placed(start, request.held, sign)
     bands = _band_signs_and_edges(request, start)
-    if bands is None or "fermi_energy" not in start or "fermi_energy" in request.held:
+    # E_F(0), or explicit DPB's μ at 300 K, which starts on the same side of the same edges.
+    level = "mu_300_k" if "mu_300_k" in start else "fermi_energy"
+    if bands is None or level not in start or level in request.held:
         return start
     signs, edges = bands
     own = [edge for s, edge in zip(signs, edges, strict=True) if s == sign]
@@ -161,12 +163,12 @@ def placed_start(request: FitRequest, carrier: CarrierType | None) -> dict[str, 
     # where bands overlap; p: below the highest VB edge and every CB edge.
     if carrier == "n":
         limit = max([min(own), *other])
-        if start["fermi_energy"] <= limit:
-            start["fermi_energy"] = limit + PLACEMENT_K
+        if start[level] <= limit:
+            start[level] = limit + PLACEMENT_K
     else:
         limit = min([max(own), *other])
-        if start["fermi_energy"] >= limit:
-            start["fermi_energy"] = limit - PLACEMENT_K
+        if start[level] >= limit:
+            start[level] = limit - PLACEMENT_K
     return start
 
 

@@ -5,11 +5,13 @@ Values in requests and results are in core units: the values the calculations ta
 """
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import KW_ONLY, dataclass, field, replace
 from math import isfinite
 from typing import Literal, Protocol, get_args, runtime_checkable
 
 import numpy as np
+
+from seeband_core.constants import BOLTZMANN_EV_PER_K
 
 Quantity = Literal["seebeck", "resistivity", "hall"]
 # Where an S + ρ (+ R_H) fit on the engine takes its band parameters from (`FitRequest`).
@@ -265,19 +267,86 @@ class Measurement:
 BandConfiguration = Literal["vb_vb", "vb_cb", "cb_cb"]
 DpbParameterization = Literal["legacy_fermi", "explicit_density_v1", "explicit_fermi_v1"]
 CarrierType = Literal["p", "n"]
+# Whether a band offset's temperature slope is an assumption, a deliberate 0 or a published value.
+SlopeStatus = Literal["unknown", "zero", "from_source"]
+# The temperature in K at which `band_offset_k` and `mu_300_k` are given.
+REFERENCE_TEMPERATURE_K = 300.0
+# Catches a slope typed in meV/K. It says nothing about where a linear law holds.
+MAX_OFFSET_SLOPE_EV_PER_K = 2e-3
 
 
 @dataclass(frozen=True)
 class ExplicitBands:
+    """The band types of explicit DPB, how its filling is given, and the slope of its band offset.
+
+    The filling is exactly one of: E_F(0), the parameter `fermi_energy`, by default;
+    `net_electron_density_per_m3`, n − p; or with `uses_chemical_potential`, μ at 300 K from band
+    1's edge, the parameter `mu_300_k`.
+
+    `band_offset_slope_ev_per_k` is α of Δ(T) = Δ₃₀₀ + α·(T − 300 K), with Δ = E₂ − E₁ the electron
+    energy and Δ₃₀₀ the parameter `band_offset_k` (experimental). A fit never changes α. E_F(0) is
+    measured from the edges at 0 K, where a linear law does not hold, so a slope needs one of the
+    other two fillings. α > 0 raises band 2: a valence–conduction gap that closes on heating has
+    α < 0, and a lower valence band 2 that rises towards band 1 has α > 0.
+    """
+
     band_configuration: BandConfiguration
     net_electron_density_per_m3: float | None = None
     carrier_type: CarrierType | None = None
+    _: KW_ONLY
+    uses_chemical_potential: bool = False
+    band_offset_slope_ev_per_k: float = 0.0
+    band_offset_slope_status: SlopeStatus = "unknown"
+    band_offset_slope_source: str | None = None
 
     @property
     def uses_fermi_energy(self) -> bool:
-        return self.net_electron_density_per_m3 is None
+        return self.net_electron_density_per_m3 is None and not self.uses_chemical_potential
+
+    @property
+    def filling_parameter(self) -> str | None:
+        """The parameter that sets the filling, or None where n − p is fixed."""
+        if self.uses_chemical_potential:
+            return "mu_300_k"
+        return "fermi_energy" if self.uses_fermi_energy else None
+
+    def band_offset_shift_k(self, temperature_k: np.ndarray) -> np.ndarray:
+        """(α/k_B)·(T − 300 K), what the slope adds to `band_offset_k` at each temperature."""
+        slope = self.band_offset_slope_ev_per_k / BOLTZMANN_EV_PER_K
+        return np.asarray(slope * (np.asarray(temperature_k) - REFERENCE_TEMPERATURE_K))
+
+    def with_density(self, net_electron_density_per_m3: float) -> "ExplicitBands":
+        """The same bands and slope at a fixed n − p."""
+        return replace(
+            self,
+            net_electron_density_per_m3=net_electron_density_per_m3,
+            carrier_type=None,
+            uses_chemical_potential=False,
+        )
+
+    def _check_filling_and_slope(self) -> None:
+        if self.uses_chemical_potential and self.net_electron_density_per_m3 is not None:
+            raise ValueError("Give either the chemical potential at 300 K or n − p, not both")
+        slope, status = self.band_offset_slope_ev_per_k, self.band_offset_slope_status
+        if not isfinite(slope) or abs(slope) > MAX_OFFSET_SLOPE_EV_PER_K:
+            raise ValueError(
+                "The band offset slope must be finite and within "
+                f"±{MAX_OFFSET_SLOPE_EV_PER_K:g} eV/K"
+            )
+        if status not in get_args(SlopeStatus):
+            raise ValueError("The band offset slope status is unknown, zero or from_source")
+        if status == "zero" and slope != 0:
+            raise ValueError("A band offset slope with the status zero must be 0")
+        has_source = bool((self.band_offset_slope_source or "").strip())
+        if has_source != (status == "from_source"):
+            raise ValueError("A band offset slope has a source exactly with the status from_source")
+        if slope != 0 and self.uses_fermi_energy:
+            raise ValueError(
+                "A band offset slope needs the chemical potential at 300 K or n − p, not E_F(0)"
+            )
 
     def __post_init__(self) -> None:
+        self._check_filling_and_slope()
         d = self.net_electron_density_per_m3
         if self.carrier_type is not None:
             if (
@@ -291,7 +360,7 @@ class ExplicitBands:
             ):
                 raise ValueError("Carrier type is incompatible with the band configuration")
             return
-        if self.uses_fermi_energy and self.band_configuration in get_args(BandConfiguration):
+        if d is None and self.band_configuration in get_args(BandConfiguration):
             return
         if (
             self.band_configuration not in get_args(BandConfiguration)
@@ -753,6 +822,17 @@ class NestedGrid:
 
 
 @dataclass(frozen=True)
+class BandOffsetSlope:
+    """The held slope α of Δ(T) = Δ₃₀₀ + α·(T − T_ref) an explicit DPB fit used, and its origin.
+    Every value and error of the fit is conditional on it."""
+
+    slope_ev_per_k: float
+    reference_temperature_k: float
+    status: SlopeStatus
+    source: str | None = None
+
+
+@dataclass(frozen=True)
 class FitResult:
     """The outcome of a fit, in core units.
 
@@ -763,6 +843,10 @@ class FitResult:
     verified-sequential-v2 (#182); for fit-engine-v1 it holds local standard errors, conditional on
     parameters at bounds or held. `estimated` in `parameter_status` means only that no signal said
     otherwise.
+
+    `net_electron_density_per_m3` is the n − p of a fit in `mu_300_k`. Keep it with the result: at
+    exact compensation it is 0, and a rounded μ stands for a small doping that can turn the sign of
+    S at low temperature. `band_offset_slope` is set for explicit DPB.
     """
 
     parameters: Mapping[str, float]
@@ -776,6 +860,8 @@ class FitResult:
     algorithm: FitAlgorithm = "verified-sequential-v2"
     diagnostics: FitDiagnostics | None = None
     parameter_status: Mapping[str, ParameterStatus] = field(default_factory=dict)
+    net_electron_density_per_m3: float | None = None
+    band_offset_slope: BandOffsetSlope | None = None
 
 
 @dataclass(frozen=True)
