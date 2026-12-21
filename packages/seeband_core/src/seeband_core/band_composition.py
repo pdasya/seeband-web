@@ -28,7 +28,9 @@ Ionized impurities use the #247 weight for every band, checked for three bands a
 independent three-channel Boltzmann calculation (TDD §11, `tests/test_three_band_ionized.py`).
 """
 
-from collections.abc import Sequence
+import contextlib
+import contextvars
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from math import exp, isfinite, lgamma, log, pi
 from typing import Literal
@@ -281,6 +283,81 @@ def chemical_potentials(
         if solved is not None:
             return solved
     return solver.solve()
+
+
+# μ(T) solved within the current `reuse_composition_potentials` scope, or None outside one.
+_REUSED_POTENTIALS: contextvars.ContextVar[dict[tuple[object, ...], ChemicalPotentials] | None] = (
+    contextvars.ContextVar("reused_composition_potentials", default=None)
+)
+_REUSED_POTENTIALS_LIMIT = 32
+
+
+@contextlib.contextmanager
+def reuse_composition_potentials() -> Iterator[None]:
+    """Solve μ(T) once for each temperature array and `potential_key` within this scope.
+
+    The parts of one curve, such as σ and S of a power factor, need the same μ(T). The scope drops
+    the roots as it ends, so nothing outlives one calculation. A nested scope uses the outer one's.
+    """
+    if _REUSED_POTENTIALS.get() is not None:
+        yield
+        return
+    token = _REUSED_POTENTIALS.set({})
+    try:
+        yield
+    finally:
+        _REUSED_POTENTIALS.reset(token)
+
+
+def _exact(value: object) -> tuple[str, bytes]:
+    # Type and bits, not the float: -0.0 and 0.0, or a float32 and its float64, stay apart.
+    return type(value).__qualname__, np.float64(value).tobytes()  # type: ignore[arg-type]
+
+
+def _exact_potential_key(composition: BandComposition, t: np.ndarray) -> tuple[object, ...]:
+    """`potential_key` with each number as its type and bits, and the temperatures' bytes."""
+    bands = tuple(
+        (
+            b.type,
+            _exact(b.valleys),
+            _exact(b.edge_offset_k),
+            _exact(b.mass_ratio),
+            _exact(b.kane_gap_ev),
+        )
+        for b in composition.bands
+    )
+    return (
+        bands,
+        _exact(composition.fermi_energy_k),
+        _exact(composition.reference_mass_me),
+        t.shape,
+        t.tobytes(),
+    )
+
+
+def _scoped_chemical_potentials(composition: BandComposition, t: np.ndarray) -> ChemicalPotentials:
+    """`chemical_potentials(composition, t)`, solved once per key within a reuse scope.
+
+    The solve is deterministic in these inputs, so a kept result is the fresh one to the bit. Only
+    a solve that succeeds is kept, so one that fails raises again each time, as before.
+    """
+    kept = _REUSED_POTENTIALS.get()
+    if kept is None:
+        return chemical_potentials(composition, t)
+    key = _exact_potential_key(composition, t)
+    found = kept.get(key)
+    if found is None:
+        found = chemical_potentials(composition, t)
+        if len(kept) >= _REUSED_POTENTIALS_LIMIT:
+            del kept[next(iter(kept))]
+        kept[key] = found
+    # Copies, so that a caller changing its array cannot change another's.
+    return ChemicalPotentials(
+        found.mu_k.copy(),
+        found.offsets_k.copy(),
+        found.populations_per_m3.copy(),
+        found.excess_per_m3,
+    )
 
 
 def _min_zero(values: np.ndarray) -> np.ndarray:
@@ -835,7 +912,7 @@ def composition_curves(
         raise ValueError("The conductivity amplitude must be finite and positive")
     t = np.asarray(temperatures_k, dtype=float)
     if potentials is None:
-        potentials = chemical_potentials(composition, t)
+        potentials = _scoped_chemical_potentials(composition, t)
     bands = composition.bands
     signs, masses, valleys = composition.signs, composition.masses_me, composition.valleys
     lam = SCATTERING_LAWS[_bulk_law(scattering)].energy_lambda

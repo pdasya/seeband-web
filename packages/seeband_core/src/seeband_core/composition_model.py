@@ -21,6 +21,7 @@ from seeband_core.band_composition import (
     composition_curves,
     fermi_energy_in_gap,
     potential_key,
+    reuse_composition_potentials,
 )
 from seeband_core.band_models import (
     LORENZ_BIPOLAR_CURVE,
@@ -293,6 +294,11 @@ class CompositionModel:
         return fit_mode, scattering
 
     def calculate(self, request: CurveRequest) -> CurveResult:
+        # A derived curve's parts share one μ(T), solved once.
+        with reuse_composition_potentials():
+            return self._calculate(request)
+
+    def _calculate(self, request: CurveRequest) -> CurveResult:
         if request.kind in DERIVED_KINDS:
             return derived_curves.calculate(self, request)
         fit_mode, scattering = self._mode(request.fit_mode, request.scattering)
