@@ -502,14 +502,19 @@ const WEIGHTS = new Set([
  * With several bands, says how the S step weighted them: alike, as started for ionized impurities,
  * or as the user held them.
  */
-/* eslint-disable max-params -- public signature, called positionally by the results page and tests */
-export const twoStepNote = (
-  engine: EngineReport,
-  rows: readonly { name: string; symbol: string }[],
-  bands: number,
-  scattering: string | null,
-  held: readonly string[],
-): string | null => {
+export const twoStepNote = ({
+  engine,
+  rows,
+  bands,
+  scattering,
+  held,
+}: {
+  engine: EngineReport;
+  rows: readonly { name: string; symbol: string }[];
+  bands: number;
+  scattering: string | null;
+  held: readonly string[];
+}): string | null => {
   if (
     engine.band_parameters_from !== "seebeck" &&
     engine.band_parameters_from !== "nested"
@@ -549,4 +554,3 @@ export const twoStepNote = (
     weights,
   );
 };
-/* eslint-enable max-params */

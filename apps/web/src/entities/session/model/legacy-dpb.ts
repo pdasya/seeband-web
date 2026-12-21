@@ -79,15 +79,21 @@ const convertedHeld = (
   ),
 });
 
-/* eslint-disable max-params -- public signature, called positionally by the session opener and tests */
-export const convertedSession = (
-  session: SessionFile,
-  point: ConvertedPoint,
-  band1: number,
-  band2: number,
-  fermiEnergyK: number,
-  hallMassConvention?: HallMassConvention,
-): SessionContent => {
+export const convertedSession = ({
+  session,
+  point,
+  band1,
+  band2,
+  fermiEnergyK,
+  hallMassConvention,
+}: {
+  session: SessionFile;
+  point: ConvertedPoint;
+  band1: number;
+  band2: number;
+  fermiEnergyK: number;
+  hallMassConvention?: HallMassConvention | undefined;
+}): SessionContent => {
   const content = session.content;
   const mode = content.selection.fitMode ?? "dpb_s_rho";
   const restoreStructuralB = restoresStructuralB(content, mode);
@@ -133,7 +139,6 @@ export const convertedSession = (
     fitStart: { values: null, net: null, numerical: false },
   };
 };
-/* eslint-enable max-params */
 
 const archivedControlsOf = <T>(values: Record<string, T>): Record<string, T> =>
   Object.fromEntries(

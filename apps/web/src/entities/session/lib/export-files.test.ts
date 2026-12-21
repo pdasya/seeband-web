@@ -252,13 +252,13 @@ describe("the data file", () => {
   };
 
   test("has each quantity's data and curves, before and after the fit, in SI", () => {
-    const file = dataFile(
-      ["head"],
-      modeOf("dpb_s_rho"),
+    const file = dataFile({
+      header: ["head"],
+      mode: modeOf("dpb_s_rho"),
       session,
-      curves({ seebeck_v_per_k: [1, 2], resistivity_ohm_m: [3, 4] }),
-      curves({ seebeck_v_per_k: [5, 6], resistivity_ohm_m: [7, 8] }),
-    );
+      preFit: curves({ seebeck_v_per_k: [1, 2], resistivity_ohm_m: [3, 4] }),
+      fitted: curves({ seebeck_v_per_k: [5, 6], resistivity_ohm_m: [7, 8] }),
+    });
     const [comment, legends, ...rows] = file.split("\n").slice(0, -1);
     expect(comment).toBe("# head");
     expect(legends?.split("\t")).toEqual([
@@ -281,22 +281,22 @@ describe("the data file", () => {
   });
 
   test("with no fit, the curve of the values on the screen is the one before a fit", () => {
-    const legends = dataFile(
-      [],
-      modeOf("dpb_s"),
+    const legends = dataFile({
+      header: [],
+      mode: modeOf("dpb_s"),
       session,
-      curves({ seebeck_v_per_k: [1, 2] }),
-      null,
-    ).split("\n")[0];
+      preFit: curves({ seebeck_v_per_k: [1, 2] }),
+      fitted: null,
+    }).split("\n")[0];
     expect(legends).not.toMatch(/Fit Seebeck/);
     expect(legends).toMatch(/Pre-fit Seebeck/);
   });
 
   test("interpolated values on their way for another range stay out", () => {
-    const legends = dataFile(
-      [],
-      modeOf("dpb_s"),
-      {
+    const legends = dataFile({
+      header: [],
+      mode: modeOf("dpb_s"),
+      session: {
         ...session,
         interpolation: {
           ...session.interpolation,
@@ -314,17 +314,17 @@ describe("the data file", () => {
           },
         },
       },
-      null,
-      null,
-    ).split("\n")[0];
+      preFit: null,
+      fitted: null,
+    }).split("\n")[0];
     expect(legends).not.toMatch(/Interpolated/);
   });
 
   test("interpolated values a fit used come after the measured ones", () => {
-    const legends = dataFile(
-      [],
-      modeOf("dpb_s"),
-      {
+    const legends = dataFile({
+      header: [],
+      mode: modeOf("dpb_s"),
+      session: {
         ...session,
         interpolation: {
           ...session.interpolation,
@@ -341,9 +341,9 @@ describe("the data file", () => {
           },
         },
       },
-      null,
-      null,
-    ).split("\n")[0];
+      preFit: null,
+      fitted: null,
+    }).split("\n")[0];
     expect(legends?.split("\t")).toEqual([
       "Temperature [K]",
       "Experimental Seebeck coefficient [V/K]",
@@ -355,13 +355,13 @@ describe("the data file", () => {
 
 describe("the parameters file", () => {
   test("has each value as the screen shows it, with its unit and status", () => {
-    const file = parametersFile(
-      [],
-      modeOf("dpb_s_rho"),
-      SELECTION,
-      { band_gap: 900, fermi_energy: -50 },
-      { status: "done", result: AT_BOUND },
-    );
+    const file = parametersFile({
+      header: [],
+      mode: modeOf("dpb_s_rho"),
+      selection: SELECTION,
+      saved: { band_gap: 900, fermi_energy: -50 },
+      fit: { status: "done", result: AT_BOUND },
+    });
     const lines = file.split("\n").slice(0, -1);
     // What no status says, above the values it qualifies.
     expect(lines[0]).toMatch(
@@ -378,13 +378,13 @@ describe("the parameters file", () => {
   });
 
   test("with no fit, a value the mode fits is not called fitted", () => {
-    const lines = parametersFile(
-      [],
-      modeOf("dpb_s_rho"),
-      SELECTION,
-      { band_gap: 900 },
-      { status: "idle" },
-    ).split("\n");
+    const lines = parametersFile({
+      header: [],
+      mode: modeOf("dpb_s_rho"),
+      selection: SELECTION,
+      saved: { band_gap: 900 },
+      fit: { status: "idle" },
+    }).split("\n");
     expect(lines).toContain(
       "E_g (position of band 2) [eV]\t0.07755599935930661\tnot fitted yet",
     );
@@ -392,13 +392,13 @@ describe("the parameters file", () => {
   });
 
   test("after a failed fit, a value it fits says the fit failed, with no note", () => {
-    const lines = parametersFile(
-      [],
-      modeOf("dpb_s_rho"),
-      SELECTION,
-      { band_gap: 900 },
-      { status: "done", result: { ...RESULT, status: "failed" } },
-    ).split("\n");
+    const lines = parametersFile({
+      header: [],
+      mode: modeOf("dpb_s_rho"),
+      selection: SELECTION,
+      saved: { band_gap: 900 },
+      fit: { status: "done", result: { ...RESULT, status: "failed" } },
+    }).split("\n");
     expect(lines).toContain(
       "E_g (position of band 2) [eV]\t0.07755599935930661\tnot fitted: the fit failed",
     );
@@ -406,13 +406,13 @@ describe("the parameters file", () => {
   });
 
   test("a value the mode holds is fixed, and SPB has no degeneracies", () => {
-    const lines = parametersFile(
-      [],
-      modeOf("spb_s_rho"),
-      { ...SELECTION, scattering: "acPh" },
-      undefined,
-      DONE,
-    ).split("\n");
+    const lines = parametersFile({
+      header: [],
+      mode: modeOf("spb_s_rho"),
+      selection: { ...SELECTION, scattering: "acPh" },
+      saved: undefined,
+      fit: DONE,
+    }).split("\n");
     expect(lines.find((line) => line.startsWith("m"))).toMatch(/\tfixed$/);
     expect(lines.some((line) => line.startsWith("N1"))).toBe(false);
   });
@@ -422,26 +422,26 @@ describe("the parameters file", () => {
       status: "done",
       result: { ...RESULT, held: ["band_gap"] },
     };
-    const lines = parametersFile(
-      [],
-      modeOf("dpb_s_rho"),
-      SELECTION,
-      { band_gap: 900 },
+    const lines = parametersFile({
+      header: [],
+      mode: modeOf("dpb_s_rho"),
+      selection: SELECTION,
+      saved: { band_gap: 900 },
       fit,
-      ["band_gap"],
-    ).split("\n");
+      held: ["band_gap"],
+    }).split("\n");
     expect(lines).toContain(
       "E_g (position of band 2) [eV]\t0.07755599935930661\theld at its value",
     );
     expect(
-      parametersCsv(
-        [],
-        modeOf("dpb_s_rho"),
-        SELECTION,
-        { band_gap: 900 },
+      parametersCsv({
+        header: [],
+        mode: modeOf("dpb_s_rho"),
+        selection: SELECTION,
+        saved: { band_gap: 900 },
         fit,
-        ["band_gap"],
-      ),
+        held: ["band_gap"],
+      }),
     ).toMatch(/band_gap,.*,held at its value/);
   });
 });
@@ -529,13 +529,13 @@ describe("the other formats", () => {
   const fitted = curves({ seebeck_v_per_k: [5, 6], resistivity_ohm_m: [7, 8] });
 
   test("CSV has a row for each point, with its quantity, curve and unit", () => {
-    const lines = csvFile(
-      ["head"],
-      modeOf("dpb_s_rho"),
+    const lines = csvFile({
+      header: ["head"],
+      mode: modeOf("dpb_s_rho"),
       session,
       preFit,
       fitted,
-    )
+    })
       .split("\n")
       .slice(0, -1);
     expect(lines.slice(0, 4)).toEqual([
@@ -550,17 +550,17 @@ describe("the other formats", () => {
   });
 
   test("a graph the ZIP lacks is named in its metadata", () => {
-    const entries = zipEntries(
-      ["head"],
-      modeOf("dpb_s"),
+    const entries = zipEntries({
+      header: ["head"],
+      mode: modeOf("dpb_s"),
       session,
-      null,
-      null,
-      "parameters",
-      [],
-      { unit: "K", per_kelvin: 1 },
-      ["seebeck_by_band"],
-    );
+      preFit: null,
+      fitted: null,
+      parameters: "parameters",
+      graphs: [],
+      energy: { unit: "K", per_kelvin: 1 },
+      missing: ["seebeck_by_band"],
+    });
     expect(entries["metadata.txt"]).toBe(
       "head\nNot in this ZIP: graphs/seebeck_by_band.txt, as its curve could not be asked for\n",
     );
@@ -568,21 +568,21 @@ describe("the other formats", () => {
   });
 
   test("ZIP has a plain table for each part, with names the parser reads", () => {
-    const entries = zipEntries(
-      ["head"],
-      modeOf("dpb_s_rho"),
+    const entries = zipEntries({
+      header: ["head"],
+      mode: modeOf("dpb_s_rho"),
       session,
       preFit,
       fitted,
-      "parameters",
-      [
+      parameters: "parameters",
+      graphs: [
         {
           kind: "chemical_potential",
           result: curves({ chemical_potential_k: [1, 2] }),
         },
       ],
-      { unit: "eV", per_kelvin: 0.5 },
-    );
+      energy: { unit: "eV", per_kelvin: 0.5 },
+    });
     expect(Object.keys(entries).sort()).toEqual(
       [
         "metadata.txt",
@@ -614,13 +614,13 @@ describe("the parameters as CSV", () => {
   });
 
   test("has a row for each parameter, and N1 and N2 apart", () => {
-    const lines = parametersCsv(
-      ["head"],
-      modeOf("dpb_s_rho"),
-      SELECTION,
-      { band_gap: 900 },
-      { status: "done", result: AT_BOUND },
-    )
+    const lines = parametersCsv({
+      header: ["head"],
+      mode: modeOf("dpb_s_rho"),
+      selection: SELECTION,
+      saved: { band_gap: 900 },
+      fit: { status: "done", result: AT_BOUND },
+    })
       .split("\n")
       .slice(0, -1);
     expect(lines[0]).toBe("# head");
@@ -705,13 +705,13 @@ test("explicit parameter CSV carries typed density identity, and SPB exports omi
     netElectronDensityPerM3: 3e24,
     legacySource: "historic DPB snapshot",
   };
-  const csv = parametersCsv(
-    [],
-    explicitMode,
+  const csv = parametersCsv({
+    header: [],
+    mode: explicitMode,
     selection,
-    { mass_ratio: 2 },
-    { status: "idle" },
-  );
+    saved: { mass_ratio: 2 },
+    fit: { status: "idle" },
+  });
   expect(csv).toContain(
     "parameterization,parameterization,Representation,,explicit_density_v1,fixed",
   );
@@ -737,13 +737,13 @@ test("Fermi exports keep E_F without a carrier-sign constraint", () => {
     parameterization: "explicit_fermi_v1" as const,
     bandConfiguration: "vb_cb" as const,
   };
-  const csv = parametersCsv(
-    [],
-    modeOf("dpb_s_rho"),
+  const csv = parametersCsv({
+    header: [],
+    mode: modeOf("dpb_s_rho"),
     selection,
-    { fermi_energy: -140 },
-    { status: "idle" },
-  );
+    saved: { fermi_energy: -140 },
+    fit: { status: "idle" },
+  });
   expect(csv).toContain(
     "parameterization,parameterization,Representation,,explicit_fermi_v1,fixed",
   );
@@ -761,8 +761,14 @@ test("Fermi parameter exports use the same virgin start as live curves", () => {
     parameterization: "explicit_fermi_v1" as const,
     bandConfiguration: "vb_cb" as const,
   };
-  const csv = parametersCsv([], modeOf("dpb_s_rho"), selection, undefined, {
-    status: "idle",
+  const csv = parametersCsv({
+    header: [],
+    mode: modeOf("dpb_s_rho"),
+    selection,
+    saved: undefined,
+    fit: {
+      status: "idle",
+    },
   });
   expect(csv).toMatch(/fermi_energy,E_F,[^\n]*,-0\.008617333262145178,/);
 });
@@ -775,8 +781,14 @@ test("Fermi exports retain an explicitly stored legacy carrier sign", () => {
     carrierType: "n" as const,
   };
   expect(
-    parametersCsv([], modeOf("dpb_s_rho"), selection, undefined, {
-      status: "idle",
+    parametersCsv({
+      header: [],
+      mode: modeOf("dpb_s_rho"),
+      selection,
+      saved: undefined,
+      fit: {
+        status: "idle",
+      },
     }),
   ).toContain("carrier_type,carrier_type,Carrier type,,n,fixed");
   expect(exportHeader({ ...CONTEXT, selection }).join("\n")).toContain(
@@ -802,22 +814,22 @@ test("explicit parameter files record the effective prefit absolute-mass hold", 
     parameterization: "explicit_fermi_v1" as const,
   };
   expect(
-    parametersCsv(
-      [],
-      ABSOLUTE_MASS_MODE,
+    parametersCsv({
+      header: [],
+      mode: ABSOLUTE_MASS_MODE,
       selection,
-      { m1: 2 },
-      { status: "idle" },
-    ),
+      saved: { m1: 2 },
+      fit: { status: "idle" },
+    }),
   ).toMatch(/m1,m₁,[^\n]*,held at its value/);
   expect(
-    parametersFile(
-      [],
-      ABSOLUTE_MASS_MODE,
+    parametersFile({
+      header: [],
+      mode: ABSOLUTE_MASS_MODE,
       selection,
-      { m1: 2 },
-      { status: "idle" },
-    ),
+      saved: { m1: 2 },
+      fit: { status: "idle" },
+    }),
   ).toMatch(/m₁[^\n]*\theld at its value/);
 });
 
@@ -827,16 +839,23 @@ test("completed parameter exports use result holds and preserve a free absolute 
     parameterization: "explicit_fermi_v1" as const,
   };
   expect(
-    parametersCsv([], ABSOLUTE_MASS_MODE, selection, { m1: 2 }, DONE, ["m1"]),
+    parametersCsv({
+      header: [],
+      mode: ABSOLUTE_MASS_MODE,
+      selection,
+      saved: { m1: 2 },
+      fit: DONE,
+      held: ["m1"],
+    }),
   ).not.toMatch(/m1,m₁,[^\n]*,held at its value/);
   expect(
-    parametersCsv(
-      [],
-      ABSOLUTE_MASS_MODE,
+    parametersCsv({
+      header: [],
+      mode: ABSOLUTE_MASS_MODE,
       selection,
-      { m1: 2 },
-      { status: "done", result: { ...RESULT, held: ["m1"] } },
-    ),
+      saved: { m1: 2 },
+      fit: { status: "done", result: { ...RESULT, held: ["m1"] } },
+    }),
   ).toMatch(/m1,m₁,[^\n]*,held at its value/);
 });
 
@@ -871,14 +890,14 @@ test("curve headers keep migration provenance without historical request measure
 test("a historical result without a held list can export the recorded holds", () => {
   const legacy = { ...RESULT };
   Reflect.deleteProperty(legacy, "held");
-  const csv = parametersCsv(
-    [],
-    ABSOLUTE_MASS_MODE,
-    SELECTION,
-    { m1: 2 },
-    { status: "done", result: legacy },
-    ["m1"],
-  );
+  const csv = parametersCsv({
+    header: [],
+    mode: ABSOLUTE_MASS_MODE,
+    selection: SELECTION,
+    saved: { m1: 2 },
+    fit: { status: "done", result: legacy },
+    held: ["m1"],
+  });
   expect(csv).toMatch(/m1,m₁,[^\n]*,held at its value/);
 });
 
@@ -900,13 +919,13 @@ test("ionized structural B is exported as fixed with its user value", () => {
       ],
     },
   };
-  const csv = parametersCsv(
-    [],
-    described,
-    { ...SELECTION, scattering: "ionized" },
-    { B: 9 },
-    { status: "idle" },
-  );
+  const csv = parametersCsv({
+    header: [],
+    mode: described,
+    selection: { ...SELECTION, scattering: "ionized" },
+    saved: { B: 9 },
+    fit: { status: "idle" },
+  });
   expect(csv.split("\n").find((line) => line.startsWith("B,B,"))).toMatch(
     /,9,fixed\r?$/,
   );
@@ -915,25 +934,25 @@ test("ionized structural B is exported as fixed with its user value", () => {
 test("mixed parameter exports use the same active controls as the screen", () => {
   const selection = { ...SELECTION, scattering: "acPhDis" };
   const saved = { A: 2000, B: 2, C: 3, D: 4 };
-  const rho = parametersCsv(
-    [],
-    modeOf("dpb_s_rho"),
+  const rho = parametersCsv({
+    header: [],
+    mode: modeOf("dpb_s_rho"),
     selection,
     saved,
-    { status: "idle" },
-    ["C"],
-  );
+    fit: { status: "idle" },
+    held: ["C"],
+  });
   expect(rho).toContain("C,C,");
   expect(rho).toContain("D,D,");
   expect(rho).toContain(",3,held");
-  const s = parametersCsv(
-    [],
-    modeOf("dpb_s"),
+  const s = parametersCsv({
+    header: [],
+    mode: modeOf("dpb_s"),
     selection,
     saved,
-    { status: "idle" },
-    ["C"],
-  );
+    fit: { status: "idle" },
+    held: ["C"],
+  });
   for (const name of ["A", "B", "C", "D"])
     expect(s.split("\n").some((line) => line.startsWith(`${name},`))).toBe(
       false,
@@ -1022,16 +1041,16 @@ describe("the short files, by default", () => {
   });
 
   test("text: the parameters as comments, then measured and fitted columns only", () => {
-    const file = shortDataFile(
-      ["head"],
-      modeOf("dpb_s_rho"),
+    const file = shortDataFile({
+      header: ["head"],
+      mode: modeOf("dpb_s_rho"),
       session,
-      {
+      curve: {
         result: curves({ seebeck_v_per_k: [5, 6], resistivity_ohm_m: [7, 8] }),
         fitted: true,
       },
       parameters,
-    );
+    });
     const lines = file.split("\n").slice(0, -1);
     const comments = lines.filter((line) => line.startsWith("#"));
     const rest = lines.filter((line) => !line.startsWith("#"));
@@ -1054,13 +1073,13 @@ describe("the short files, by default", () => {
   });
 
   test("with no fit, the curve is the model's of the values in use", () => {
-    const file = shortDataFile(
-      [],
-      modeOf("dpb_s"),
+    const file = shortDataFile({
+      header: [],
+      mode: modeOf("dpb_s"),
       session,
-      { result: curves({ seebeck_v_per_k: [5, 6] }), fitted: false },
-      { ...parameters, fit: { status: "idle" } as FitState },
-    );
+      curve: { result: curves({ seebeck_v_per_k: [5, 6] }), fitted: false },
+      parameters: { ...parameters, fit: { status: "idle" } as FitState },
+    });
     expect(file).toContain(
       "Model Seebeck coefficient [V/K], current values, not fitted",
     );
@@ -1068,13 +1087,13 @@ describe("the short files, by default", () => {
   });
 
   test("CSV: experimental and fit rows only, below the parameters", () => {
-    const lines = shortCsvFile(
-      ["head"],
-      modeOf("dpb_s"),
+    const lines = shortCsvFile({
+      header: ["head"],
+      mode: modeOf("dpb_s"),
       session,
-      { result: curves({ seebeck_v_per_k: [5, 6] }), fitted: true },
+      curve: { result: curves({ seebeck_v_per_k: [5, 6] }), fitted: true },
       parameters,
-    )
+    })
       .split("\n")
       .slice(0, -1)
       .filter((line) => !line.startsWith("#"));
@@ -1130,10 +1149,10 @@ describe("the full summary's other curves", () => {
   });
 
   test("a ZIP holds the charts saved as drawn, and names those with nothing to draw", () => {
-    const entries = zipEntries(
-      ["head"],
-      modeOf("dpb_s"),
-      {
+    const entries = zipEntries({
+      header: ["head"],
+      mode: modeOf("dpb_s"),
+      session: {
         data: {},
         interpolation: {
           enabled: false,
@@ -1143,17 +1162,17 @@ describe("the full summary's other curves", () => {
           failure: null,
         },
       },
-      null,
-      null,
-      "parameters",
-      [],
-      { unit: "K", per_kelvin: 1 },
-      [],
-      {
+      preFit: null,
+      fitted: null,
+      parameters: "parameters",
+      graphs: [],
+      energy: { unit: "K", per_kelvin: 1 },
+      missing: [],
+      drawn: {
         files: { pisarenko: "x,y\n" },
         absent: [{ tab: "jonker", failed: false }],
       },
-    );
+    });
     expect(entries["graphs/pisarenko.csv"]).toBe("x,y\n");
     expect(entries["metadata.txt"]).toContain(
       "Not in this ZIP: graphs/jonker.csv",

@@ -414,14 +414,14 @@ export const useExport = () => {
         });
         download(
           name,
-          build(
-            full ? header : shortHeader,
+          build({
+            header: full ? header : shortHeader,
             mode,
-            state.selection,
-            state.parameters[mode.id],
-            state.fit,
-            recordedHolds(state, mode.id, defaultHeld(mode)),
-          ),
+            selection: state.selection,
+            saved: state.parameters[mode.id],
+            fit: state.fit,
+            held: recordedHolds(state, mode.id, defaultHeld(mode)),
+          }),
           type,
         );
       }
@@ -439,26 +439,26 @@ export const useExport = () => {
           download(
             text.dataFile,
             full
-              ? dataFile(
-                  made.header,
+              ? dataFile({
+                  header: made.header,
                   mode,
-                  state,
-                  made.preFit,
-                  made.fit,
-                  derivedColumns(
+                  session: state,
+                  preFit: made.preFit,
+                  fitted: made.fit,
+                  extra: derivedColumns(
                     made.allGraphs,
                     (made.preFit ?? made.current.result)?.measured_points,
                     energy,
                     inUse(state.interpolation),
                   ),
-                )
-              : shortDataFile(
-                  made.shortHeader,
+                })
+              : shortDataFile({
+                  header: made.shortHeader,
                   mode,
-                  state,
-                  made.current,
-                  made.parameters,
-                ),
+                  session: state,
+                  curve: made.current,
+                  parameters: made.parameters,
+                }),
           );
         }
       }),
@@ -471,25 +471,25 @@ export const useExport = () => {
           download(
             text.csvFile,
             full
-              ? csvFile(
-                  made.header,
+              ? csvFile({
+                  header: made.header,
                   mode,
-                  state,
-                  made.preFit,
-                  made.fit,
-                  derivedRows(
+                  session: state,
+                  preFit: made.preFit,
+                  fitted: made.fit,
+                  extra: derivedRows(
                     made.allGraphs,
                     (made.preFit ?? made.current.result)?.measured_points,
                     made.current.fitted,
                   ),
-                )
-              : shortCsvFile(
-                  made.shortHeader,
+                })
+              : shortCsvFile({
+                  header: made.shortHeader,
                   mode,
-                  state,
-                  made.current,
-                  made.parameters,
-                ),
+                  session: state,
+                  curve: made.current,
+                  parameters: made.parameters,
+                }),
             "text/csv;charset=utf-8",
           );
         }
@@ -501,25 +501,25 @@ export const useExport = () => {
         if (made !== null) {
           const { header, mode, state, preFit, fit, graphs, missing } = made;
           const session = await sessionText(state).catch(() => null);
-          const entries = zipEntries(
+          const entries = zipEntries({
             header,
             mode,
-            state,
+            session: state,
             preFit,
-            fit,
-            parametersFile(
+            fitted: fit,
+            parameters: parametersFile({
               header,
               mode,
-              state.selection,
-              state.parameters[mode.id],
-              state.fit,
-              recordedHolds(state, mode.id, defaultHeld(mode)),
-            ),
+              selection: state.selection,
+              saved: state.parameters[mode.id],
+              fit: state.fit,
+              held: recordedHolds(state, mode.id, defaultHeld(mode)),
+            }),
             graphs,
             energy,
             missing,
-            { files: made.drawn, absent: made.notDrawn },
-          );
+            drawn: { files: made.drawn, absent: made.notDrawn },
+          });
           download(
             text.zipFile,
             zipSync(

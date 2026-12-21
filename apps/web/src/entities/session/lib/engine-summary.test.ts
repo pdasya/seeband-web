@@ -375,7 +375,9 @@ describe("twoStepNote", () => {
       band_parameters_from: "seebeck",
       conditional_on: ["mass_ratio", "band_offset_k", "fermi_energy"],
     };
-    expect(twoStepNote(engine, rows, 2, "acPh", [])).toBe(
+    expect(
+      twoStepNote({ engine, rows, bands: 2, scattering: "acPh", held: [] }),
+    ).toBe(
       "E_F, Δ and m_2/m_1 come from S alone, assuming every band scatters alike; the other values and their ± take them as fixed.",
     );
   });
@@ -385,7 +387,9 @@ describe("twoStepNote", () => {
       band_parameters_from: "seebeck",
       conditional_on: ["fermi_energy"],
     };
-    expect(twoStepNote(engine, rows, 1, "acPh", [])).toBe(
+    expect(
+      twoStepNote({ engine, rows, bands: 1, scattering: "acPh", held: [] }),
+    ).toBe(
       "E_F comes from S alone; the other values and their ± take it as fixed.",
     );
   });
@@ -395,7 +399,9 @@ describe("twoStepNote", () => {
       band_parameters_from: "seebeck",
       conditional_on: ["fermi_energy"],
     };
-    expect(twoStepNote(engine, rows, 3, "ionized", [])).toBe(
+    expect(
+      twoStepNote({ engine, rows, bands: 3, scattering: "ionized", held: [] }),
+    ).toBe(
       "E_F comes from S alone, with the bands' channel factors as started; the other values and their ± take it as fixed.",
     );
   });
@@ -405,17 +411,29 @@ describe("twoStepNote", () => {
       band_parameters_from: "seebeck",
       conditional_on: ["fermi_energy", "band_offset_k"],
     };
-    expect(twoStepNote(engine, rows, 2, "acPh", ["B"])).toBe(
+    expect(
+      twoStepNote({ engine, rows, bands: 2, scattering: "acPh", held: ["B"] }),
+    ).toBe(
       "E_F and Δ come from S alone, with the held weights kept and the others alike; the other values and their ± take them as fixed.",
     );
   });
   test("a generic note without the parameters", () => {
     const engine: EngineReport = { ...ENGINE, band_parameters_from: "seebeck" };
-    expect(twoStepNote(engine, rows, 1, "acPh", [])).toBe(
+    expect(
+      twoStepNote({ engine, rows, bands: 1, scattering: "acPh", held: [] }),
+    ).toBe(
       "The band parameters come from S alone; the other values and their ± take them as fixed.",
     );
   });
   test("nothing for a joint fit", () => {
-    expect(twoStepNote(ENGINE, rows, 2, "acPh", [])).toBeNull();
+    expect(
+      twoStepNote({
+        engine: ENGINE,
+        rows,
+        bands: 2,
+        scattering: "acPh",
+        held: [],
+      }),
+    ).toBeNull();
   });
 });

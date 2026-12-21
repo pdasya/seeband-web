@@ -230,15 +230,21 @@ const stageSteps = (
 };
 
 /** Steps come from the description's solver runs; a stopped fit ran only its loop. */
-/* eslint-disable max-params -- public signature, called positionally by the results page and tests */
-export const fitLog = (
-  mode: Schema<"FitModeResponse">,
-  scattering: string | null,
-  fit: FitState,
-  startNet: Schema<"NetRange"> | null,
+export const fitLog = ({
+  mode,
+  scattering,
+  fit,
+  startNet,
   numerical = false,
-  held: readonly string[] = [],
-): LogStep[] => {
+  held = [],
+}: {
+  mode: Schema<"FitModeResponse">;
+  scattering: string | null;
+  fit: FitState;
+  startNet: Schema<"NetRange"> | null;
+  numerical?: boolean | undefined;
+  held?: readonly string[] | undefined;
+}): LogStep[] => {
   const iterations = iterationsOf(fit);
   // A held parameter keeps its value, so no step finds it.
   const fitted = new Set(
@@ -256,4 +262,3 @@ export const fitLog = (
 
   return [...steps, endOf(mode, fit, iterations)];
 };
-/* eslint-enable max-params */

@@ -33,7 +33,14 @@ const NET = { min_temperature_k: 300, max_temperature_k: 800 };
 
 describe("fitLog", () => {
   test("an iterative fit: start, each stage of its loop, the stage after, and convergence", () => {
-    expect(fitLog(modeOf("dpb_s_rho_rh"), "acPh", done(), NET)).toEqual([
+    expect(
+      fitLog({
+        mode: modeOf("dpb_s_rho_rh"),
+        scattering: "acPh",
+        fit: done(),
+        startNet: NET,
+      }),
+    ).toEqual([
       {
         title: "Start values",
         text: "The neural net's guess, from its net for 300–800 K",
@@ -52,7 +59,12 @@ describe("fitLog", () => {
   });
 
   test("the scattering decides what the ρ fit finds", () => {
-    const steps = fitLog(modeOf("dpb_s_rho"), "dis", done(), null);
+    const steps = fitLog({
+      mode: modeOf("dpb_s_rho"),
+      scattering: "dis",
+      fit: done(),
+      startNet: null,
+    });
     expect(steps[0]?.text).toBe("The values on the fit screen");
     expect(steps[2]).toEqual({
       title: "Fit to ρ",
@@ -61,10 +73,14 @@ describe("fitLog", () => {
   });
 
   test("a held parameter is found by no stage, and a stage with all held is left out", () => {
-    const steps = fitLog(modeOf("dpb_s_rho_rh"), "acPh", done(), null, false, [
-      "band_gap",
-      "m1",
-    ]);
+    const steps = fitLog({
+      mode: modeOf("dpb_s_rho_rh"),
+      scattering: "acPh",
+      fit: done(),
+      startNet: null,
+      numerical: false,
+      held: ["band_gap", "m1"],
+    });
     expect(steps.map(({ text }) => text)).toContain(
       "Finds m₂/m₁, E_F, in each of 3 iterations",
     );
@@ -73,12 +89,12 @@ describe("fitLog", () => {
 
   test("a single pass runs each stage once", () => {
     expect(
-      fitLog(
-        modeOf("spb_s_rho"),
-        "ionized",
-        done({ iterations: null }),
-        null,
-      ).slice(1),
+      fitLog({
+        mode: modeOf("spb_s_rho"),
+        scattering: "ionized",
+        fit: done({ iterations: null }),
+        startNet: null,
+      }).slice(1),
     ).toEqual([
       { title: "Fit to S", text: "Finds E_F" },
       { title: "Fit to ρ", text: "Finds A" },
@@ -90,12 +106,12 @@ describe("fitLog", () => {
   });
 
   test("a mass the mode does not fit is left out", () => {
-    const steps = fitLog(
-      modeOf("spb_s"),
-      null,
-      done({ iterations: null }),
-      null,
-    );
+    const steps = fitLog({
+      mode: modeOf("spb_s"),
+      scattering: null,
+      fit: done({ iterations: null }),
+      startNet: null,
+    });
     expect(steps.map(({ title }) => title)).toEqual([
       "Start values",
       "Fit to S",
@@ -105,12 +121,12 @@ describe("fitLog", () => {
   });
 
   test("the iteration limit says so, with the limit", () => {
-    const steps = fitLog(
-      modeOf("dpb_s_rho"),
-      "acPh",
-      done({ status: "iteration_limit", iterations: 1000 }),
-      null,
-    );
+    const steps = fitLog({
+      mode: modeOf("dpb_s_rho"),
+      scattering: "acPh",
+      fit: done({ status: "iteration_limit", iterations: 1000 }),
+      startNet: null,
+    });
     expect(steps.at(-1)).toEqual({
       title: "Iteration limit",
       text: "The fit reached its limit of 1000 iterations before every parameter settled.",
@@ -124,7 +140,12 @@ describe("fitLog", () => {
       lastParameters: { band_gap: 900 },
     };
     expect(
-      fitLog(modeOf("dpb_s_rho_rh"), "acPh", stopped, null)
+      fitLog({
+        mode: modeOf("dpb_s_rho_rh"),
+        scattering: "acPh",
+        fit: stopped,
+        startNet: null,
+      })
         .slice(1)
         .map(({ title, text }) => `${title}: ${text}`),
     ).toEqual([
@@ -136,8 +157,12 @@ describe("fitLog", () => {
 
   test("one iteration is not plural", () => {
     expect(
-      fitLog(modeOf("dpb_s_rho"), "acPh", done({ iterations: 1 }), null)[1]
-        ?.text,
+      fitLog({
+        mode: modeOf("dpb_s_rho"),
+        scattering: "acPh",
+        fit: done({ iterations: 1 }),
+        startNet: null,
+      })[1]?.text,
     ).toBe("Finds m₂/m₁, E_g, E_F, in each of 1 iteration");
   });
 });
@@ -145,23 +170,23 @@ describe("fitLog", () => {
 test("verified log distinguishes numerical settlement and stalled endpoints", () => {
   const mode = modeOf("dpb_s_rho");
   expect(
-    fitLog(
+    fitLog({
       mode,
-      "acPh",
-      done({ algorithm: "verified-sequential-v2" }),
-      null,
-    ).at(-1),
+      scattering: "acPh",
+      fit: done({ algorithm: "verified-sequential-v2" }),
+      startNet: null,
+    }).at(-1),
   ).toEqual({
     title: "Numerically settled",
     text: "The numerical stop criteria were met; physical adequacy and uncertainty have not been assessed.",
   });
   expect(
-    fitLog(
+    fitLog({
       mode,
-      "acPh",
-      done({ algorithm: "verified-sequential-v2", status: "stalled" }),
-      null,
-    ).at(-1)?.title,
+      scattering: "acPh",
+      fit: done({ algorithm: "verified-sequential-v2", status: "stalled" }),
+      startNet: null,
+    }).at(-1)?.title,
   ).toBe("Numerical fit stalled");
 });
 
@@ -178,12 +203,12 @@ test("the verified log names the bounds that limit a converged fit (#325)", () =
     bound_limited: ["B", "D"],
   };
   expect(
-    fitLog(
-      modeOf("dpb_s_rho"),
-      "acPhDis",
-      done({ algorithm: "verified-sequential-v2", diagnostics }),
-      null,
-    ).at(-1),
+    fitLog({
+      mode: modeOf("dpb_s_rho"),
+      scattering: "acPhDis",
+      fit: done({ algorithm: "verified-sequential-v2", diagnostics }),
+      startNet: null,
+    }).at(-1),
   ).toEqual({
     title: "Settled at a bound",
     text: expect.stringMatching(
@@ -193,18 +218,18 @@ test("the verified log names the bounds that limit a converged fit (#325)", () =
 });
 
 test("an engine fit logs its starts and one joint fit, not the stages", () => {
-  const steps = fitLog(
-    modeOf("spb_s_rho"),
-    "acPh",
-    done({
+  const steps = fitLog({
+    mode: modeOf("spb_s_rho"),
+    scattering: "acPh",
+    fit: done({
       algorithm: "fit-engine-v1",
       iterations: null,
       diagnostics: {
         engine: { ...ENGINE, errors: { seebeck: 0.05, resistivity: 0.05 } },
       } as unknown as NonNullable<Schema<"FitResponse">["diagnostics"]>,
     }),
-    null,
-  );
+    startNet: null,
+  });
   expect(steps.some(({ title }) => title === "Fit to S")).toBe(false);
   expect(steps[0]?.text).toBe(
     "The values on the fit screen. From these values and 8 spread starts, the shared engine refines each and keeps the lowest χ²",
@@ -233,7 +258,14 @@ test("an engine log leaves out the m₁ that explicit DPB holds for itself", () 
     } as unknown as NonNullable<Schema<"FitResponse">["diagnostics"]>,
   });
   const finds = (held: string[]) =>
-    fitLog(mode, "acPh", result, null, false, held)[1]
+    fitLog({
+      mode,
+      scattering: "acPh",
+      fit: result,
+      startNet: null,
+      numerical: false,
+      held,
+    })[1]
       ?.text.replace("Finds ", "")
       .split(", ");
   expect(finds([])).toContain("m₁");
@@ -264,7 +296,12 @@ test("a nested DPB fit logs the far band, the grid, the refined minima and the c
         },
       } as unknown as NonNullable<Schema<"FitResponse">["diagnostics"]>,
     });
-  const kept = fitLog(modeOf("dpb_s_rho_rh"), "acPh", nested(true), null);
+  const kept = fitLog({
+    mode: modeOf("dpb_s_rho_rh"),
+    scattering: "acPh",
+    fit: nested(true),
+    startNet: null,
+  });
   expect(kept.map(({ title }) => title)).toEqual([
     "Start values",
     "Band 2 far away",
@@ -274,7 +311,12 @@ test("a nested DPB fit logs the far band, the grid, the refined minima and the c
     expect.any(String) as unknown as string,
   ]);
   expect(kept[4]?.text).toBe("Band 2 lowers χ² enough to be kept");
-  const dropped = fitLog(modeOf("dpb_s_rho_rh"), "acPh", nested(false), null);
+  const dropped = fitLog({
+    mode: modeOf("dpb_s_rho_rh"),
+    scattering: "acPh",
+    fit: nested(false),
+    startNet: null,
+  });
   expect(dropped).toHaveLength(5);
   expect(dropped[3]?.title).toBe("Chosen by χ² of S, R_H");
   expect(dropped[3]?.text).toBe(
@@ -311,7 +353,12 @@ test("a nested KPB fit names band 1 when band 1 was the band searched", () => {
       },
     } as unknown as NonNullable<Schema<"FitResponse">["diagnostics"]>,
   });
-  const log = fitLog(modeOf("dpb_s_rho"), "acPh", result, null);
+  const log = fitLog({
+    mode: modeOf("dpb_s_rho"),
+    scattering: "acPh",
+    fit: result,
+    startNet: null,
+  });
   expect(log.map(({ title }) => title).slice(1, 3)).toEqual([
     "Band 1 far away",
     "Grid of 30 band 1 layouts",
@@ -349,32 +396,47 @@ test("a nested TPB fit logs both far bands, the grids and which bands it kept", 
       } as unknown as NonNullable<Schema<"FitResponse">["diagnostics"]>,
     });
   // The log keys on the grid summary, not on the mode's parameters.
-  const one = fitLog(modeOf("dpb_s_rho_rh"), "acPh", nested([3]), null);
+  const one = fitLog({
+    mode: modeOf("dpb_s_rho_rh"),
+    scattering: "acPh",
+    fit: nested([3]),
+    startNet: null,
+  });
   expect(one.slice(1, 3).map(({ title }) => title)).toEqual([
     "Bands 2 and 3 far away",
     "Grids of 180 band layouts",
   ]);
   expect(one[4]?.text).toBe("Band 3 kept; band 2 not needed");
-  const both = fitLog(modeOf("dpb_s_rho_rh"), "acPh", nested([2, 3]), null);
+  const both = fitLog({
+    mode: modeOf("dpb_s_rho_rh"),
+    scattering: "acPh",
+    fit: nested([2, 3]),
+    startNet: null,
+  });
   expect(both[4]?.text).toBe("Bands 2 and 3 lower χ² enough to be kept");
-  const moved = fitLog(
-    modeOf("dpb_s_rho_rh"),
-    "acPh",
-    nested([2, 3], false),
-    null,
-  );
+  const moved = fitLog({
+    mode: modeOf("dpb_s_rho_rh"),
+    scattering: "acPh",
+    fit: nested([2, 3], false),
+    startNet: null,
+  });
   expect(moved[4]?.text).toBe(
     "Bands 2 and 3 kept, but they moved each other between grids: their places are not settled",
   );
-  const none = fitLog(modeOf("dpb_s_rho_rh"), "acPh", nested([]), null);
+  const none = fitLog({
+    mode: modeOf("dpb_s_rho_rh"),
+    scattering: "acPh",
+    fit: nested([]),
+    startNet: null,
+  });
   expect(none[4]?.text).toBe("Bands 2 and 3 not needed: one band is enough");
   // When the majority-type band is band 2, bands 1 and 3 are the ones placed on the grids.
-  const anchored = fitLog(
-    modeOf("dpb_s_rho_rh"),
-    "acPh",
-    nested([3], true, [1, 3]),
-    null,
-  );
+  const anchored = fitLog({
+    mode: modeOf("dpb_s_rho_rh"),
+    scattering: "acPh",
+    fit: nested([3], true, [1, 3]),
+    startNet: null,
+  });
   expect(anchored[1]?.title).toBe("Bands 1 and 3 far away");
   expect(anchored[4]?.text).toBe("Band 3 kept; band 1 not needed");
 });

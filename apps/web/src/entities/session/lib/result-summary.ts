@@ -251,16 +251,23 @@ const dosMassRow = (
     : null;
 };
 
-/* eslint-disable max-params -- public signature, called positionally by the result panel, results page and tests */
-export const parameterRows = (
-  mode: Schema<"FitModeResponse">,
-  scattering: string | null,
-  saved: Readonly<Record<string, number>> | undefined,
-  fit: FitState,
-  custom?: Readonly<Record<string, Schema<"BoundsInput">>>,
-  held: readonly string[] = [],
-  selection?: RowSelection,
-): ParameterRow[] => {
+export const parameterRows = ({
+  mode,
+  scattering,
+  saved,
+  fit,
+  custom,
+  held = [],
+  selection,
+}: {
+  mode: Schema<"FitModeResponse">;
+  scattering: string | null;
+  saved: Readonly<Record<string, number>> | undefined;
+  fit: FitState;
+  custom?: Readonly<Record<string, Schema<"BoundsInput">>> | undefined;
+  held?: readonly string[] | undefined;
+  selection?: RowSelection | undefined;
+}): ParameterRow[] => {
   const context: RowContext = {
     values: parameterValues(mode, saved, { ...selection, scattering }),
     fit,
@@ -280,7 +287,6 @@ export const parameterRows = (
 
   return dosMass === null ? rows : [...rows, dosMass];
 };
-/* eslint-enable max-params */
 
 export const hasFittedValues = (fit: FitState): boolean => {
   switch (fit.status) {
@@ -406,24 +412,31 @@ const degeneracyRows = (
       ]
     : [];
 
-/* eslint-disable max-params -- public signature, called positionally by the result panel, results page and tests */
-export const resultRows = (
-  model: Schema<"ModelResponse">,
-  mode: Schema<"FitModeResponse">,
+export const resultRows = ({
+  model,
+  mode,
+  selection,
+  saved,
+  fit,
+  custom,
+  held = [],
+}: {
+  model: Schema<"ModelResponse">;
+  mode: Schema<"FitModeResponse">;
   selection: Pick<
     Selection,
     "scattering" | "band1Degeneracy" | "band2Degeneracy" | "model" | "bands"
   > &
-    ParameterSelection,
-  saved: Readonly<Record<string, number>> | undefined,
-  fit: FitState,
-  custom?: Readonly<Record<string, Schema<"BoundsInput">>>,
-  held: readonly string[] = [],
-): ResultRow[] => {
+    ParameterSelection;
+  saved: Readonly<Record<string, number>> | undefined;
+  fit: FitState;
+  custom?: Readonly<Record<string, Schema<"BoundsInput">>> | undefined;
+  held?: readonly string[] | undefined;
+}): ResultRow[] => {
   const { scattering } = selection;
   const inUse = visibleParameters(mode, scattering);
   const valleysOf = dosMassValleys(selection);
-  const rows: ResultRow[] = parameterRows(
+  const rows: ResultRow[] = parameterRows({
     mode,
     scattering,
     saved,
@@ -431,7 +444,7 @@ export const resultRows = (
     custom,
     held,
     selection,
-  ).map((row, at) => {
+  }).map((row, at) => {
     const parameter = inUse[at];
     const kept = row.status.kind === "fixed" || row.status.kind === "held";
 
@@ -460,7 +473,6 @@ export const resultRows = (
 
   return [...rows, ...degeneracyRows(mode, selection), ...needed];
 };
-/* eslint-enable max-params */
 
 export interface ResultIssue {
   id: string;

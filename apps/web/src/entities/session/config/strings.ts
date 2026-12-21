@@ -279,14 +279,19 @@ export const SESSION_STRINGS = {
         band: number,
       ) =>
         `Band ${String(band)} chosen on a grid of ${String(points)} offsets and mass ratios by the χ² of ${symbols}; ${kept ? "kept" : "not needed"}`,
-      // eslint-disable-next-line max-params -- called positionally by the export header and tests
-      bandsFromGrids: (
-        points: number,
-        searched: readonly [number, number],
-        kept: readonly number[],
-        settled: boolean,
-        symbols: string,
-      ) =>
+      bandsFromGrids: ({
+        points,
+        searched,
+        kept,
+        settled,
+        symbols,
+      }: {
+        points: number;
+        searched: readonly [number, number];
+        kept: readonly number[];
+        settled: boolean;
+        symbols: string;
+      }) =>
         `Bands ${String(searched[0])} and ${String(searched[1])} placed one at a time on grids of ${String(points)} offsets and mass ratios by the χ² of ${symbols}; kept: ${kept.length === 0 ? "none" : kept.join(", ")}${settled ? "" : "; places not settled"}`,
       bandsFromSeebeck: (names: string) =>
         `Two steps: ${names === "" ? "band parameters" : names} from S alone, assuming every band scatters alike (ionized impurities and held weights: as started or held), then the other parameters with those held`,

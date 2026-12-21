@@ -31,7 +31,13 @@ const THREE_VALUES = {
 
 describe("removeBand", () => {
   test("band 2 of three: band 3 becomes band 2 with its own values, and band 1 stays the reference", () => {
-    const edit = removeBand("tpb", THREE, THREE_VALUES, "acPhDis", 1);
+    const edit = removeBand({
+      model: "tpb",
+      bands: THREE,
+      values: THREE_VALUES,
+      scattering: "acPhDis",
+      index: 1,
+    });
     expect(edit).toEqual({
       model: "dpb",
       bands: [band("vb", 2), band("vb", 4)],
@@ -52,7 +58,13 @@ describe("removeBand", () => {
   });
 
   test("band 3 of three keeps bands 1 and 2 as they are", () => {
-    const edit = removeBand("tpb", THREE, THREE_VALUES, "dis", 2);
+    const edit = removeBand({
+      model: "tpb",
+      bands: THREE,
+      values: THREE_VALUES,
+      scattering: "dis",
+      index: 2,
+    });
     expect(edit?.values).toMatchObject({
       band_offset_k: 1000,
       mass_ratio: 2,
@@ -62,7 +74,13 @@ describe("removeBand", () => {
   });
 
   test("alloy disorder with grain boundaries keeps the disorder weight G", () => {
-    const edit = removeBand("tpb", THREE, THREE_VALUES, "disGB", 2);
+    const edit = removeBand({
+      model: "tpb",
+      bands: THREE,
+      values: THREE_VALUES,
+      scattering: "disGB",
+      index: 2,
+    });
     expect(edit?.values).toMatchObject({ G: 3 });
     expect(edit?.values).not.toHaveProperty("B");
   });
@@ -70,7 +88,13 @@ describe("removeBand", () => {
   test("band 1 of three: band 2 is the reference, and every band keeps its absolute edge, mass and weight", () => {
     // The CB and VB left would be out of explicit DPB's order, so take a composition that stays.
     const bands = [band("vb", 2), band("vb", 1), band("cb", 3)];
-    const edit = removeBand("tpb", bands, THREE_VALUES, "acPh", 0);
+    const edit = removeBand({
+      model: "tpb",
+      bands,
+      values: THREE_VALUES,
+      scattering: "acPh",
+      index: 0,
+    });
     expect(edit?.newReference).toBe(2);
     expect(edit?.bands).toEqual([band("vb", 1), band("cb", 3)]);
     expect(edit?.values).toEqual({
@@ -90,7 +114,13 @@ describe("removeBand", () => {
 
   test("explicit DPB puts the valence band first, and measures from it", () => {
     // Without VB₁, CB₂ and VB₃ are left: VB₃ becomes band 1.
-    const edit = removeBand("tpb", THREE, THREE_VALUES, "acPh", 0);
+    const edit = removeBand({
+      model: "tpb",
+      bands: THREE,
+      values: THREE_VALUES,
+      scattering: "acPh",
+      index: 0,
+    });
     expect(edit?.newReference).toBe(3);
     expect(edit?.bands).toEqual([band("vb", 4), band("cb", 1)]);
     expect(edit?.values).toMatchObject({
@@ -105,49 +135,67 @@ describe("removeBand", () => {
   });
 
   test("two bands to one: the band left keeps its type in its mass's sign, and its valleys in its mass", () => {
-    const edit = removeBand(
-      "dpb",
-      [band("vb", 1), band("cb", 8)],
-      { fermi_energy: -50, m1: 0.5, mass_ratio: 2, band_offset_k: 900, B: 1 },
-      "acPh",
-      0,
-    );
+    const edit = removeBand({
+      model: "dpb",
+      bands: [band("vb", 1), band("cb", 8)],
+      values: {
+        fermi_energy: -50,
+        m1: 0.5,
+        mass_ratio: 2,
+        band_offset_k: 900,
+        B: 1,
+      },
+      scattering: "acPh",
+      index: 0,
+    });
     expect(edit?.model).toBe("spb");
     expect(edit?.newReference).toBe(2);
     expect(edit?.values.fermi_energy).toBe(-950);
     // m₂ = 1 mₑ, with N₂ = 8 valleys: 8^(2/3) = 4.
     expect(edit?.values.band_mass).toBeCloseTo(4, 12);
-    const valence = removeBand(
-      "dpb",
-      [band("vb", 1), band("cb", 1)],
-      { fermi_energy: -50, m1: 0.5, mass_ratio: 2, band_offset_k: 900, B: 1 },
-      "acPh",
-      1,
-    );
+    const valence = removeBand({
+      model: "dpb",
+      bands: [band("vb", 1), band("cb", 1)],
+      values: {
+        fermi_energy: -50,
+        m1: 0.5,
+        mass_ratio: 2,
+        band_offset_k: 900,
+        B: 1,
+      },
+      scattering: "acPh",
+      index: 1,
+    });
     expect(valence?.values).toEqual({ fermi_energy: -50, band_mass: -0.5 });
   });
 
   test("without the Kane band, Kane + parabolic becomes one parabolic band", () => {
-    const edit = removeBand(
-      "kpb",
-      [band("vb", 1, "kane"), band("vb", 1)],
-      {
+    const edit = removeBand({
+      model: "kpb",
+      bands: [band("vb", 1, "kane"), band("vb", 1)],
+      values: {
         fermi_energy: -100,
         "b1.mass_me": 0.3,
         "b2.mass_ratio": 2,
         "b2.edge_offset_k": -200,
         kane_gap_ev: 0.4,
       },
-      "acPh",
-      0,
-    );
+      scattering: "acPh",
+      index: 0,
+    });
     expect(edit?.model).toBe("spb");
     expect(edit?.values).toEqual({ fermi_energy: 100, band_mass: -0.6 });
   });
 
   test("the last band cannot go", () => {
     expect(
-      removeBand("spb", [band("cb")], { band_mass: 1 }, "acPh", 0),
+      removeBand({
+        model: "spb",
+        bands: [band("cb")],
+        values: { band_mass: 1 },
+        scattering: "acPh",
+        index: 0,
+      }),
     ).toBeNull();
   });
 });

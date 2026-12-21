@@ -552,15 +552,15 @@ export const ResultsPage = () => {
     ].filter((part) => part !== null),
   );
 
-  const rows = resultRows(
+  const rows = resultRows({
     model,
     mode,
     selection,
-    parameters[mode.id],
+    saved: parameters[mode.id],
     fit,
-    customBounds[mode.id],
-    held[mode.id],
-  );
+    custom: customBounds[mode.id],
+    held: held[mode.id],
+  });
   const issues = resultIssues(mode, {
     fit: fit.status === "done" ? fit.result.known_issues : [],
     measured: measured.result?.known_issues ?? [],
@@ -732,15 +732,16 @@ export const ResultsPage = () => {
                               <Subscripted
                                 text={[
                                   text.engineUncertaintyNote,
-                                  twoStepNote(
+                                  twoStepNote({
                                     engine,
                                     rows,
-                                    bandCount(selection),
+                                    bands: bandCount(selection),
                                     scattering,
-                                    fit.status === "done"
-                                      ? (fit.result.held ?? [])
-                                      : [],
-                                  ),
+                                    held:
+                                      fit.status === "done"
+                                        ? (fit.result.held ?? [])
+                                        : [],
+                                  }),
                                 ]
                                   .filter((note) => note !== null)
                                   .join(" ")}
@@ -812,15 +813,15 @@ export const ResultsPage = () => {
         <div className="min-w-0 flex-[1_1_320px] print:hidden">
           <Panel title={text.log.title} subtitle={text.log.subtitle}>
             <FitLog
-              steps={fitLog(
+              steps={fitLog({
                 mode,
                 scattering,
                 fit,
                 startNet,
-                numericalStart,
+                numerical: numericalStart,
                 // Explicit DPB holds m₁ for itself in a fit without R_H, so no step finds it.
-                heldForFit(selection, held[mode.id] ?? []),
-              )}
+                held: heldForFit(selection, held[mode.id] ?? []),
+              })}
             />
           </Panel>
         </div>

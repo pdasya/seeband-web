@@ -135,15 +135,15 @@ export const ResultPanel = ({ live }: { live: LiveCurves }) => {
   const table =
     mode === undefined
       ? []
-      : parameterRows(
+      : parameterRows({
           mode,
-          selection.scattering,
-          parameters[mode.id],
-          fitState,
-          customBounds[mode.id],
-          heldOf(held, mode),
+          scattering: selection.scattering,
+          saved: parameters[mode.id],
+          fit: fitState,
+          custom: customBounds[mode.id],
+          held: heldOf(held, mode),
           selection,
-        );
+        });
   const { minTemperatureK: minK, maxTemperatureK: maxK } = selection;
   const subtitle = [
     model === undefined ? undefined : modelLabel(model.id, selection.bands),

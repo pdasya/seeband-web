@@ -138,13 +138,13 @@ const nestedQualifier = (fit: FitState): string[] => {
 
   return [
     (nested.bands ?? 2) === 3
-      ? fitText.algorithm.bandsFromGrids(
-          nested.points,
-          searchedBands(nested),
-          nested.bands_kept ?? [],
-          nested.settled !== false,
+      ? fitText.algorithm.bandsFromGrids({
+          points: nested.points,
+          searched: searchedBands(nested),
+          kept: nested.bands_kept ?? [],
+          settled: nested.settled !== false,
           symbols,
-        )
+        })
       : fitText.algorithm.bandsFromGrid(
           nested.points,
           nested.band_2_kept,
@@ -330,15 +330,21 @@ const pair = (
 const inUse = (interpolation: SessionState["interpolation"]): boolean =>
   interpolation.enabled && !interpolation.loading;
 
-/* eslint-disable max-params -- public signature, called positionally by the export feature and tests */
-export const dataFile = (
-  header: readonly string[],
-  mode: Schema<"FitModeResponse">,
-  session: Pick<SessionState, "data" | "interpolation">,
-  preFit: Schema<"CalcResponse"> | null,
-  fitted: Schema<"CalcResponse"> | null,
-  extra: readonly ExportColumn[] = [],
-): string => {
+export const dataFile = ({
+  header,
+  mode,
+  session,
+  preFit,
+  fitted,
+  extra = [],
+}: {
+  header: readonly string[];
+  mode: Schema<"FitModeResponse">;
+  session: Pick<SessionState, "data" | "interpolation">;
+  preFit: Schema<"CalcResponse"> | null;
+  fitted: Schema<"CalcResponse"> | null;
+  extra?: readonly ExportColumn[] | undefined;
+}): string => {
   const columns = mode.quantities.flatMap((quantity) => {
     const name = text.quantities[quantity];
     const curve = quantityCurve(quantity);
@@ -383,21 +389,26 @@ export const dataFile = (
 
   return commented(header) + table([...columns, ...extra]);
 };
-/* eslint-enable max-params */
 
 export interface CurveInUse {
   result: Schema<"CalcResponse"> | null;
   fitted: boolean;
 }
 
-/* eslint-disable max-params -- public signature, called positionally by the export feature and tests */
-export const shortDataFile = (
-  header: readonly string[],
-  mode: Schema<"FitModeResponse">,
-  session: Pick<SessionState, "data">,
-  { result, fitted }: CurveInUse,
-  parameters: ParametersOfFile,
-): string => {
+export const shortDataFile = ({
+  header,
+  mode,
+  session,
+  curve,
+  parameters,
+}: {
+  header: readonly string[];
+  mode: Schema<"FitModeResponse">;
+  session: Pick<SessionState, "data">;
+  curve: CurveInUse;
+  parameters: ParametersOfFile;
+}): string => {
+  const { result, fitted } = curve;
   const columns = mode.quantities.flatMap((quantity) => {
     const name = text.quantities[quantity];
     const measured = session.data[quantity]?.measurement;
@@ -424,16 +435,21 @@ export const shortDataFile = (
 
   return headerWithParameters(header, mode, parameters) + table(columns);
 };
-/* eslint-enable max-params */
 
-/* eslint-disable max-params -- public signature, called positionally by the export feature and tests */
-export const shortCsvFile = (
-  header: readonly string[],
-  mode: Schema<"FitModeResponse">,
-  session: Pick<SessionState, "data">,
-  { result, fitted }: CurveInUse,
-  parameters: ParametersOfFile,
-): string => {
+export const shortCsvFile = ({
+  header,
+  mode,
+  session,
+  curve,
+  parameters,
+}: {
+  header: readonly string[];
+  mode: Schema<"FitModeResponse">;
+  session: Pick<SessionState, "data">;
+  curve: CurveInUse;
+  parameters: ParametersOfFile;
+}): string => {
+  const { result, fitted } = curve;
   const units: Record<Quantity, string> = text.quantityUnits;
   const rows = mode.quantities.flatMap((quantity) => {
     const measured = session.data[quantity]?.measurement;
@@ -471,7 +487,6 @@ export const shortCsvFile = (
     "\n"
   );
 };
-/* eslint-enable max-params */
 
 const namedColumn = (
   name: string,
@@ -730,19 +745,24 @@ const parameterTable = (
   ];
 };
 
-/* eslint-disable max-params -- public signature, called positionally by the export feature and tests */
-export const parametersFile = (
-  header: readonly string[],
-  mode: Schema<"FitModeResponse">,
-  selection: DegeneracySelection,
-  saved: Readonly<Record<string, number>> | undefined,
-  fit: FitState,
-  held: readonly string[] = [],
-): string =>
+export const parametersFile = ({
+  header,
+  mode,
+  selection,
+  saved,
+  fit,
+  held = [],
+}: {
+  header: readonly string[];
+  mode: Schema<"FitModeResponse">;
+  selection: DegeneracySelection;
+  saved: Readonly<Record<string, number>> | undefined;
+  fit: FitState;
+  held?: readonly string[] | undefined;
+}): string =>
   commented([...header, ...uncertaintyNotes(fit)]) +
   parameterTable(mode, { selection, saved, fit, held }).join("\n") +
   "\n";
-/* eslint-enable max-params */
 
 export interface ParametersOfFile {
   selection: DegeneracySelection;
@@ -770,15 +790,21 @@ const uncertaintyNotes = (fit: FitState): string[] =>
 export const csvField = (value: string): string =>
   /[",\n\r]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
 
-/* eslint-disable max-params -- public signature, called positionally by the export feature and tests */
-export const parametersCsv = (
-  header: readonly string[],
-  mode: Schema<"FitModeResponse">,
-  selection: DegeneracySelection,
-  saved: Readonly<Record<string, number>> | undefined,
-  fit: FitState,
-  held: readonly string[] = [],
-): string => {
+export const parametersCsv = ({
+  header,
+  mode,
+  selection,
+  saved,
+  fit,
+  held = [],
+}: {
+  header: readonly string[];
+  mode: Schema<"FitModeResponse">;
+  selection: DegeneracySelection;
+  saved: Readonly<Record<string, number>> | undefined;
+  fit: FitState;
+  held?: readonly string[] | undefined;
+}): string => {
   const records = [
     ...parameterRecords(mode, { selection, saved, fit, held }),
     ...(hasDegeneracy(mode)
@@ -827,7 +853,6 @@ export const parametersCsv = (
     "\n"
   );
 };
-/* eslint-enable max-params */
 
 export const graphFile = (
   header: readonly string[],
@@ -903,15 +928,21 @@ const series = (
   });
 };
 
-/* eslint-disable max-params -- public signature, called positionally by the export feature and tests */
-export const csvFile = (
-  header: readonly string[],
-  mode: Schema<"FitModeResponse">,
-  session: Pick<SessionState, "data" | "interpolation">,
-  preFit: Schema<"CalcResponse"> | null,
-  fitted: Schema<"CalcResponse"> | null,
-  extra: readonly string[] = [],
-): string => {
+export const csvFile = ({
+  header,
+  mode,
+  session,
+  preFit,
+  fitted,
+  extra = [],
+}: {
+  header: readonly string[];
+  mode: Schema<"FitModeResponse">;
+  session: Pick<SessionState, "data" | "interpolation">;
+  preFit: Schema<"CalcResponse"> | null;
+  fitted: Schema<"CalcResponse"> | null;
+  extra?: readonly string[] | undefined;
+}): string => {
   const units: Record<Quantity, string> = text.quantityUnits;
   const rows = series(mode, session, preFit, fitted).flatMap(
     ({ quantity, curve, temperatureK, values }) =>
@@ -930,7 +961,6 @@ export const csvFile = (
     commented(header) + [text.csvColumns, ...rows, ...extra].join("\n") + "\n"
   );
 };
-/* eslint-enable max-params */
 
 const readableTable = (
   temperatureK: readonly number[],
@@ -947,35 +977,54 @@ const readableTable = (
     })),
   ]);
 
-/* eslint-disable max-params -- public signature, called positionally by the export feature and tests */
-export const zipEntries = (
+const zipMetadata = (
   header: readonly string[],
-  mode: Schema<"FitModeResponse">,
-  session: Pick<SessionState, "data" | "interpolation">,
-  preFit: Schema<"CalcResponse"> | null,
-  fitted: Schema<"CalcResponse"> | null,
-  parameters: string,
-  graphs: readonly { kind: string; result: Schema<"CalcResponse"> }[],
-  energy: EnergyDisplay,
-  missing: readonly string[] = [],
-  drawn: {
-    files: Readonly<Record<string, string>>;
-    absent: readonly { tab: string; failed: boolean }[];
-  } = { files: {}, absent: [] },
-): Record<string, string> => {
+  missing: readonly string[],
+  absent: readonly { tab: string; failed: boolean }[],
+): string =>
+  [
+    ...header,
+    ...missing.map((kind) => text.zip.missing(text.zip.graph(kind))),
+    ...absent.map(({ tab, failed }) =>
+      failed
+        ? text.zip.missing(text.zip.drawn(tab))
+        : text.zip.notDrawn(text.zip.drawn(tab)),
+    ),
+  ]
+    .map((line) => `${line}\n`)
+    .join("");
+
+export const zipEntries = ({
+  header,
+  mode,
+  session,
+  preFit,
+  fitted,
+  parameters,
+  graphs,
+  energy,
+  missing = [],
+  drawn = { files: {}, absent: [] },
+}: {
+  header: readonly string[];
+  mode: Schema<"FitModeResponse">;
+  session: Pick<SessionState, "data" | "interpolation">;
+  preFit: Schema<"CalcResponse"> | null;
+  fitted: Schema<"CalcResponse"> | null;
+  parameters: string;
+  graphs: readonly { kind: string; result: Schema<"CalcResponse"> }[];
+  energy: EnergyDisplay;
+  missing?: readonly string[] | undefined;
+  drawn?:
+    | {
+        files: Readonly<Record<string, string>>;
+        absent: readonly { tab: string; failed: boolean }[];
+      }
+    | undefined;
+}): Record<string, string> => {
   const head = commented(header);
   const entries: Record<string, string> = {
-    [text.zip.metadata]: [
-      ...header,
-      ...missing.map((kind) => text.zip.missing(text.zip.graph(kind))),
-      ...drawn.absent.map(({ tab, failed }) =>
-        failed
-          ? text.zip.missing(text.zip.drawn(tab))
-          : text.zip.notDrawn(text.zip.drawn(tab)),
-      ),
-    ]
-      .map((line) => `${line}\n`)
-      .join(""),
+    [text.zip.metadata]: zipMetadata(header, missing, drawn.absent),
     [text.zip.parameters]: parameters,
   };
   for (const { quantity, curve, temperatureK, values } of series(
@@ -1021,7 +1070,6 @@ export const zipEntries = (
 
   return entries;
 };
-/* eslint-enable max-params */
 
 const legacyProvenance = (source: string): string => {
   try {
