@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
 
 import { bands } from "./support/bands";
@@ -12,6 +12,7 @@ import {
   serveModels,
   SYNTHETIC_SEEBECK_ISSUE,
 } from "./support/models";
+import { expect, test } from "./support/test";
 
 const PARSED = (quantity: string) => ({
   headers: ["T", "x"],

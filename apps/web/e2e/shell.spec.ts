@@ -1,6 +1,5 @@
-import { expect, test } from "@playwright/test";
-
 import { serveModels } from "./support/models";
+import { expect, test } from "./support/test";
 
 test("the shared header has its styles, in the design's sizes", async ({
   page,

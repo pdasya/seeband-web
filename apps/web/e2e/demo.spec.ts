@@ -1,8 +1,9 @@
-import { expect, type Page, type Route, test } from "@playwright/test";
+import type { Page, Route } from "@playwright/test";
 
 import { bandRow, bands } from "./support/bands";
 import { chart } from "./support/fit-screen";
 import { DEMO, keptStart, MODELS, serveModels } from "./support/models";
+import { expect, test } from "./support/test";
 
 const POINTS = String(DEMO.measurements.seebeck?.points);
 

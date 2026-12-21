@@ -1,8 +1,9 @@
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import type { PlotlyHTMLElement } from "plotly.js";
 
 import { bands } from "./support/bands";
 import { chart, show } from "./support/fit-screen";
+import { expect, test } from "./support/test";
 
 // Like examples.spec.ts, this exercises the real parser and calculation server.
 test.skip(

@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import type { Schema } from "@shared/api";
 
@@ -11,6 +11,7 @@ import {
   serveModels,
   SYNTHETIC_SEEBECK_ISSUE,
 } from "./support/models";
+import { expect, test } from "./support/test";
 
 const PARSED = (quantity: string) => ({
   headers: ["T", "x"],

@@ -1,10 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { fitModeOf } from "@entities/fit-model/@x/session";
-import { apiClient, type ApiError, type Schema, unwrap } from "@shared/api";
+import {
+  apiClient,
+  ApiError,
+  type Schema,
+  UNEXPECTED_RESPONSE,
+  unwrap,
+} from "@shared/api";
 import { createLatestOnly } from "@shared/lib/latest-only";
 
 import {
+  DERIVED_KINDS_ASKED,
   type DerivedKind,
   derivedKind,
   drawsMeasuredCurves,
@@ -16,9 +23,10 @@ import {
   bandDiagramScope,
   calcRequest,
   type CurveSpan,
-  derivedRequest,
+  derivedBatchRequest,
   dopingSweepRequest,
   dopingSweepScope,
+  kindRequest,
   requestScope,
 } from "../lib/live-curves";
 import { type SessionState, useSessionStore } from "../model/store";
@@ -79,6 +87,17 @@ const CALC: Route<Schema<"CalcResponse">> = {
     ),
   scopeOf: (body) => requestScope(JSON.parse(body) as Schema<"CalcRequest">),
 };
+
+const sendBatch = (
+  body: string,
+  signal: AbortSignal,
+): Promise<Schema<"CalcBatchResponse">> =>
+  unwrap(
+    apiClient.POST("/api/calc/batch", {
+      body: JSON.parse(body) as Schema<"CalcBatchRequest">,
+      signal,
+    }),
+  );
 
 const BAND_DIAGRAM: Route<Schema<"BandDiagramResponse">> = {
   // openapi-fetch reads the pair `energy_window_k` as an array of any length; the contract says two.
@@ -201,11 +220,10 @@ interface Timed {
   timing: string;
 }
 
-const useLatest = <Result>(
-  route: Route<Result>,
-  { body, scope, waiting, timing }: Asked & Timed,
+const useCurve = <Result>(
+  answers: Answers<Result>,
+  { body, scope }: Asked,
 ): LiveCalc<Result> => {
-  const answers = useAnswers(route, { body, waiting, timing });
   // While interpolated values are on their way, the request has no measurements, so it differs too.
   const pending = body !== null && answers.settled !== body;
   const busy = useLongPending(pending) && pending;
@@ -214,51 +232,217 @@ const useLatest = <Result>(
   return useMemo(() => liveCalc(answers, scope, busy), [answers, scope, busy]);
 };
 
-type DerivedRequests = Record<DerivedKind, Asked>;
+const useLatest = <Result>(
+  route: Route<Result>,
+  { body, scope, waiting, timing }: Asked & Timed,
+): LiveCalc<Result> =>
+  useCurve(useAnswers(route, { body, waiting, timing }), { body, scope });
 
-const useDerivedCurve = (asked: Asked, timing: string): LiveCalc =>
-  useLatest(CALC, { ...asked, waiting: false, timing });
+type DerivedRequests = Record<DerivedKind, Asked>;
+type DerivedAnswers = Record<DerivedKind, Answers<Schema<"CalcResponse">>>;
+
+/** The derived kinds of one set of values, asked for in one batch, and each kind's own request. */
+interface DerivedAsked {
+  batch: string | null;
+  kinds: DerivedRequests;
+}
+
+const isDerived = (kind: string): kind is DerivedKind =>
+  (DERIVED_KINDS_ASKED as readonly string[]).includes(kind);
+
+/** Each kind's request as a body of its own, which its answer is matched to. */
+const askedKinds = (batch: Schema<"CalcBatchRequest"> | null) =>
+  Object.fromEntries(
+    DERIVED_KINDS_ASKED.map((kind) => [
+      kind,
+      asked(
+        batch?.kinds.includes(kind) === true ? kindRequest(batch, kind) : null,
+        requestScope,
+      ),
+    ]),
+  ) as DerivedRequests;
+
+export const derivedAsked = (
+  batch: Schema<"CalcBatchRequest"> | null,
+): DerivedAsked => ({
+  batch: batch && JSON.stringify(batch),
+  kinds: askedKinds(batch),
+});
+
+const kindsSent = (batch: string): [DerivedKind, Asked][] =>
+  Object.entries(
+    askedKinds(JSON.parse(batch) as Schema<"CalcBatchRequest">),
+  ).filter((entry): entry is [DerivedKind, Asked] => entry[1].body !== null);
+
+// A kind already answered for these values keeps that answer: a request of its own would not
+// have been sent again, and its chart need not draw it again.
+const answered = (
+  answers: Answers<Schema<"CalcResponse">>,
+  body: string | null,
+): boolean => answers.settled === body && answers.error === null;
+
+const itemError = (item: Omit<Schema<"CalcBatchItem">, "result">): ApiError =>
+  item.error
+    ? new ApiError(
+        item.status,
+        item.error.code,
+        item.error.message,
+        item.error.details,
+      )
+    : new ApiError(item.status, UNEXPECTED_RESPONSE, "No result or error");
+
+export const withBatchAnswer = (
+  previous: DerivedAnswers,
+  response: Schema<"CalcBatchResponse">,
+  settled: string,
+  changedAtMs: number | null,
+): DerivedAnswers => {
+  const sent = new Map(kindsSent(settled));
+  const next = { ...previous };
+  let changed = false;
+  for (const { kind, result, ...item } of response.results) {
+    const own = isDerived(kind) ? sent.get(kind) : undefined;
+
+    if (
+      !isDerived(kind) ||
+      own === undefined ||
+      answered(previous[kind], own.body)
+    ) {
+      continue;
+    }
+    changed = true;
+    next[kind] = result
+      ? {
+          result,
+          resultScope: own.scope,
+          error: null,
+          errorScope: null,
+          settled: own.body,
+          changedAtMs,
+        }
+      : {
+          ...previous[kind],
+          error: itemError({ kind, ...item }),
+          errorScope: own.scope,
+          settled: own.body,
+        };
+  }
+
+  return changed ? next : previous;
+};
+
+export const withBatchFailure = (
+  previous: DerivedAnswers,
+  error: ApiError,
+  settled: string | null,
+  sent: string,
+): DerivedAnswers => {
+  const next = { ...previous };
+  for (const [kind, own] of kindsSent(sent)) {
+    if (!answered(previous[kind], own.body)) {
+      next[kind] = {
+        ...previous[kind],
+        error,
+        errorScope: own.scope,
+        settled: settled === null ? null : own.body,
+      };
+    }
+  }
+
+  return next;
+};
+
+const NO_ANSWER: Answers<Schema<"CalcResponse">> = NOTHING;
+export const NO_DERIVED = Object.fromEntries(
+  DERIVED_KINDS_ASKED.map((kind) => [kind, NO_ANSWER]),
+) as DerivedAnswers;
+
+/** With nothing to ask for a kind, its old curve goes at once, and does not return with new data. */
+const withoutUnasked = (
+  answers: DerivedAnswers,
+  kinds: DerivedRequests,
+): DerivedAnswers => {
+  const unasked = DERIVED_KINDS_ASKED.filter(
+    (kind) => kinds[kind].body === null && answers[kind] !== NOTHING,
+  );
+
+  return unasked.length === 0
+    ? answers
+    : {
+        ...answers,
+        ...Object.fromEntries(unasked.map((kind) => [kind, NOTHING])),
+      };
+};
+
+/**
+ * One request at a time for all the derived kinds of the latest values, so that a slider step
+ * takes one of the client's calculations, however many tabs show derived curves.
+ */
+const useDerivedAnswers = (
+  { batch, kinds }: DerivedAsked,
+  timing: string,
+): DerivedAnswers => {
+  const [answers, setAnswers] = useState<DerivedAnswers>(NO_DERIVED);
+  const kept = withoutUnasked(answers, kinds);
+
+  if (kept !== answers) {
+    setAnswers(kept);
+  }
+
+  const [sender] = useState(() =>
+    createLatestOnly<Schema<"CalcBatchResponse">>({
+      send: sendBatch,
+      timing,
+      onResult: (response, settled, changedAtMs) => {
+        setAnswers((previous) =>
+          withBatchAnswer(previous, response, settled, changedAtMs),
+        );
+      },
+      onFailure: (error, settled, sent) => {
+        setAnswers((previous) =>
+          withBatchFailure(previous, error, settled, sent),
+        );
+      },
+    }),
+  );
+  useEffect(() => {
+    sender.change(batch, false);
+  }, [sender, batch]);
+  useEffect(() => () => sender.dispose(), [sender]);
+
+  return kept;
+};
 
 /** Fixed order, as hooks must be; `prefix` keeps one screen's timing entries apart. */
 const useDerivedCurves = (
-  requests: DerivedRequests,
+  requests: DerivedAsked,
   prefix = "",
 ): Record<DerivedKind, LiveCalc> => {
-  const chemical = useDerivedCurve(
-    requests.chemical_potential,
-    `${prefix}chemical_potential`,
+  const answers = useDerivedAnswers(requests, `${prefix}derived`);
+  const { kinds } = requests;
+  const chemical = useCurve(
+    answers.chemical_potential,
+    kinds.chemical_potential,
   );
-  const bands = useDerivedCurve(
-    requests.seebeck_by_band,
-    `${prefix}seebeck_by_band`,
+  const bands = useCurve(answers.seebeck_by_band, kinds.seebeck_by_band);
+  const electrical = useCurve(
+    answers.electrical_conductivity,
+    kinds.electrical_conductivity,
   );
-  const electrical = useDerivedCurve(
-    requests.electrical_conductivity,
-    `${prefix}electrical_conductivity`,
+  const thermal = useCurve(
+    answers.thermal_conductivity,
+    kinds.thermal_conductivity,
   );
-  const thermal = useDerivedCurve(
-    requests.thermal_conductivity,
-    `${prefix}thermal_conductivity`,
+  const lorenz = useCurve(answers.lorenz_number, kinds.lorenz_number);
+  const carriers = useCurve(
+    answers.carrier_concentration_by_band,
+    kinds.carrier_concentration_by_band,
   );
-  const lorenz = useDerivedCurve(
-    requests.lorenz_number,
-    `${prefix}lorenz_number`,
-  );
-  const carriers = useDerivedCurve(
-    requests.carrier_concentration_by_band,
-    `${prefix}carrier_concentration_by_band`,
-  );
-  const powerFactor = useDerivedCurve(
-    requests.power_factor,
-    `${prefix}power_factor`,
-  );
-  const hallMobility = useDerivedCurve(
-    requests.hall_mobility,
-    `${prefix}hall_mobility`,
-  );
-  const weightedMobility = useDerivedCurve(
-    requests.weighted_mobility,
-    `${prefix}weighted_mobility`,
+  const powerFactor = useCurve(answers.power_factor, kinds.power_factor);
+  const hallMobility = useCurve(answers.hall_mobility, kinds.hall_mobility);
+  const weightedMobility = useCurve(
+    answers.weighted_mobility,
+    kinds.weighted_mobility,
   );
 
   return useMemo(
@@ -342,23 +526,11 @@ type RequestState = Parameters<typeof calcRequest>[0];
 type Models = Parameters<typeof calcRequest>[1];
 type Panels = SessionState["chartPanels"];
 
-const DERIVED_KINDS: readonly DerivedKind[] = [
-  "chemical_potential",
-  "seebeck_by_band",
-  "electrical_conductivity",
-  "thermal_conductivity",
-  "carrier_concentration_by_band",
-  "lorenz_number",
-  "power_factor",
-  "hall_mobility",
-  "weighted_mobility",
-];
-
 const derivedRequests = (
   state: RequestState,
   models: Models,
   panels: Panels,
-): DerivedRequests => {
+): DerivedAsked => {
   const { selection } = state;
   const model = models?.find(({ id }) => id === selection.model);
   const mode = fitModeOf(model, selection.fitMode);
@@ -368,15 +540,15 @@ const derivedRequests = (
       .filter((kind) => kindTakesScattering(kind, selection.scattering)),
   );
 
-  return Object.fromEntries(
-    DERIVED_KINDS.map((kind) => [
-      kind,
-      asked(
-        wanted.has(kind) ? derivedRequest(state, models, kind, WIDE) : null,
-        requestScope,
-      ),
-    ]),
-  ) as DerivedRequests;
+  // In a fixed order, so that the same tabs in another order ask the same.
+  return derivedAsked(
+    derivedBatchRequest(
+      state,
+      models,
+      DERIVED_KINDS_ASKED.filter((kind) => wanted.has(kind)),
+      WIDE,
+    ),
+  );
 };
 
 // The S, ρ and R_H curves preview without data, but are asked for only while a chart draws
@@ -475,6 +647,18 @@ export const useLiveCurves = (): LiveCurves => {
   );
 };
 
+/** The derived kinds a mode offers for this scattering, which Results shows all of. */
+const offeredKinds = (
+  mode: ReturnType<typeof fitModeOf>,
+  scattering: SessionState["selection"]["scattering"],
+): DerivedKind[] =>
+  DERIVED_KINDS_ASKED.filter(
+    (kind) =>
+      kindTakesScattering(kind, scattering) &&
+      mode?.curves.some((curve) => curve.kind === kind && curve.available) ===
+        true,
+  );
+
 export const useResultCurves = (
   enabled: boolean,
 ): {
@@ -492,18 +676,6 @@ export const useResultCurves = (
     const state = { selection, parameters, data, interpolation };
     const model = models?.models.find(({ id }) => id === selection.model);
     const mode = fitModeOf(model, selection.fitMode);
-    const of = (request: Schema<"CalcRequest"> | null) => ({
-      body: request && JSON.stringify(request),
-      scope: request && requestScope(request),
-    });
-    const derivedOf = (kind: DerivedKind) =>
-      of(
-        enabled &&
-          kindTakesScattering(kind, selection.scattering) &&
-          mode?.curves.some((curve) => curve.kind === kind && curve.available)
-          ? derivedRequest(state, models?.models, kind, WIDE)
-          : null,
-      );
     // One sweep for the Pisarenko and the Jonker chart, which differ only in what they draw.
     // Pisarenko needs R_H and Jonker ρ: in a mode with neither, both say so without asking.
     const sweepRequest =
@@ -513,20 +685,20 @@ export const useResultCurves = (
         : null;
 
     return {
-      measured: of(enabled ? calcRequest(state, models?.models, WIDE) : null),
-      chemical_potential: derivedOf("chemical_potential"),
-      seebeck_by_band: derivedOf("seebeck_by_band"),
-      electrical_conductivity: derivedOf("electrical_conductivity"),
-      thermal_conductivity: derivedOf("thermal_conductivity"),
-      carrier_concentration_by_band: derivedOf("carrier_concentration_by_band"),
-      lorenz_number: derivedOf("lorenz_number"),
-      power_factor: derivedOf("power_factor"),
-      hall_mobility: derivedOf("hall_mobility"),
-      weighted_mobility: derivedOf("weighted_mobility"),
-      sweep: {
-        body: sweepRequest && JSON.stringify(sweepRequest),
-        scope: sweepRequest && dopingSweepScope(sweepRequest),
-      },
+      measured: asked(
+        enabled ? calcRequest(state, models?.models, WIDE) : null,
+        requestScope,
+      ),
+      // Every derived curve in one request, which the API counts as one calculation.
+      derived: derivedAsked(
+        derivedBatchRequest(
+          state,
+          models?.models,
+          enabled ? offeredKinds(mode, selection.scattering) : [],
+          WIDE,
+        ),
+      ),
+      sweep: asked(sweepRequest, dopingSweepScope),
     };
   }, [
     enabled,
@@ -545,7 +717,7 @@ export const useResultCurves = (
       waiting,
       timing: "result_measured",
     }),
-    derived: useDerivedCurves(requests, "result_"),
+    derived: useDerivedCurves(requests.derived, "result_"),
     sweep: useLatest(DOPING_SWEEP, {
       ...requests.sweep,
       waiting: false,
