@@ -66,14 +66,18 @@ const splitBatch = async (route: Route): Promise<void> => {
         kind: kinds[index],
         status,
         ...(status === 200
-          ? { result: JSON.parse(text) as unknown, error: null }
-          : { result: null, error: JSON.parse(text) as unknown }),
+          ? { result: JSON.parse(text) as unknown }
+          : { error: JSON.parse(text) as unknown }),
       })),
     },
   });
 };
 
-/** Playwright's `test`, with the calc batch answered from each kind's own request. */
+/**
+ * Playwright's `test`, with the calc batch answered from each kind's own request. Specs against
+ * the real API, and `calc-batch.spec.ts`, use Playwright's own, so that the batch reaches its
+ * route.
+ */
 export const test = base.extend({
   context: async ({ context }, provide) => {
     await context.route("**/api/calc/batch", splitBatch);
