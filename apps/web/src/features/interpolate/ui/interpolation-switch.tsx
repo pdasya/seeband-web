@@ -1,15 +1,15 @@
-import { AlertCircleIcon } from "lucide-react";
 import { type ReactNode, useId } from "react";
 
 import { flagsOf, MEASUREMENT_STRINGS } from "@entities/measurement";
 import { useSessionStore } from "@entities/session";
 import { QUANTITIES } from "@shared/api";
-import { formatNumber } from "@shared/lib/numbers";
-import { Subscripted } from "@shared/lib/subscripts";
-import { Alert, AlertDescription } from "@shared/ui/alert";
 import { Switch } from "@shared/ui/switch";
 
 import { useFitRange } from "../model/use-interpolation";
+import {
+  InterpolationAlerts,
+  InterpolationStatus,
+} from "./interpolation-notes";
 
 const { data: text } = MEASUREMENT_STRINGS;
 
@@ -39,39 +39,8 @@ export const InterpolationSwitch = ({ trail }: { trail?: ReactNode } = {}) => {
         </div>
         {trail}
       </div>
-      <div role="status" className="text-xs text-muted-foreground">
-        {interpolation.enabled && interpolation.loading
-          ? text.interpolation.working
-          : ""}
-        {interpolation.enabled && !interpolation.loading && range !== null
-          ? `${text.interpolation.range} ${formatNumber(range.minK)}–${formatNumber(range.maxK)} K`
-          : ""}
-        {interpolation.enabled && range === null
-          ? text.interpolation.noRange
-          : ""}
-      </div>
-      {interpolation.failure !== null && interpolation.enabled && (
-        <Alert variant="destructive">
-          <AlertCircleIcon aria-hidden="true" />
-          <AlertDescription>
-            <Subscripted text={interpolation.failure} />
-          </AlertDescription>
-        </Alert>
-      )}
-      {flags.length > 0 && !interpolation.loading && (
-        <Alert variant="warning">
-          <AlertCircleIcon aria-hidden="true" />
-          <AlertDescription>
-            <ul className="m-0 list-none p-0">
-              {flags.map((flag, index) => (
-                <li key={index}>
-                  <Subscripted text={flag} />
-                </li>
-              ))}
-            </ul>
-          </AlertDescription>
-        </Alert>
-      )}
+      <InterpolationStatus interpolation={interpolation} range={range} />
+      <InterpolationAlerts interpolation={interpolation} flags={flags} />
     </div>
   );
 };

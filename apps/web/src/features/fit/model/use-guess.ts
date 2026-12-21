@@ -13,6 +13,22 @@ import { guessModel, isNewLoad, runGuess } from "./guess-run";
 
 const { fit: text } = SESSION_STRINGS;
 
+const guessTitle = ({
+  offered,
+  loaded,
+  doubted,
+}: {
+  offered: boolean;
+  loaded: boolean;
+  doubted: boolean;
+}): string => {
+  if (!offered) return text.guessUnavailable;
+
+  if (!loaded) return text.guessNeedsData;
+
+  return doubted ? text.guessUnitInDoubt : text.guessHint;
+};
+
 export const useGuess = () => {
   const { data: models } = useModels();
   const selection = useSessionStore((state) => state.selection);
@@ -54,13 +70,7 @@ export const useGuess = () => {
   }, [model, models, seebeck, resistivity, hall, doubted]);
 
   const offered = model !== undefined;
-  const title = !offered
-    ? text.guessUnavailable
-    : seebeck === undefined
-      ? text.guessNeedsData
-      : doubted
-        ? text.guessUnitInDoubt
-        : text.guessHint;
+  const title = guessTitle({ offered, loaded: seebeck !== undefined, doubted });
 
   return {
     title,

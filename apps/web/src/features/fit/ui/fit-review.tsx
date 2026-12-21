@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type Dispatch, type SetStateAction, useState } from "react";
 
 import {
   BoundsRow,
@@ -47,8 +47,6 @@ export const FitReview = ({
   const [invalidRows, setInvalidRows] = useState<ReadonlySet<string>>(
     new Set(),
   );
-  const setBounds = useSessionStore((state) => state.setCustomBounds);
-  const setSelection = useSessionStore((state) => state.setSelection);
 
   return (
     <Dialog
@@ -76,74 +74,16 @@ export const FitReview = ({
                 : text.hint}
             </DialogDescription>
           </DialogHeader>
-          <div className="flex flex-col gap-2">
-            <div className="grid grid-cols-[3.5rem_1fr_1fr] gap-2 text-xs text-muted-foreground">
-              <span />
-              <span className="text-right">
-                {parameterText.boundLowerTitle}
-              </span>
-              <span className="text-right">
-                {parameterText.boundUpperTitle}
-              </span>
-            </div>
-            {review.assumptions.bounds.map(({ parameter, bounds }) =>
-              parameter.bounds_editable ? (
-                <BoundsRow
-                  key={`${review.mode.id}:${parameter.name}`}
-                  parameter={parameter}
-                  bounds={bounds}
-                  disabled={false}
-                  onChange={(next) => {
-                    const defaults = parameter.fit_bounds;
-                    const same =
-                      defaults != null &&
-                      next.lower === defaults.lower &&
-                      next.upper === defaults.upper;
-                    setBounds(
-                      review.mode.id,
-                      parameter.name,
-                      same ? null : next,
-                    );
-                  }}
-                  onValidity={(invalid) => {
-                    setInvalidRows((rows) => {
-                      const next = new Set(rows);
-
-                      if (invalid) {
-                        next.add(parameter.name);
-                      } else {
-                        next.delete(parameter.name);
-                      }
-
-                      return next;
-                    });
-                  }}
-                />
-              ) : (
-                <FixedBoundsRow
-                  key={`${review.mode.id}:${parameter.name}`}
-                  parameter={parameter}
-                  lower={bounds.lower}
-                  upper={bounds.upper}
-                />
-              ),
-            )}
-          </div>
+          <ReviewBoundsTable
+            modeId={review.mode.id}
+            bounds={review.assumptions.bounds}
+            onValidity={setInvalidRows}
+          />
           {review.assumptions.degeneracy !== null && (
-            <div className="flex flex-col gap-1.5">
-              <span className="text-[13px] font-medium">{text.valleys}</span>
-              <DegeneracyFields
-                key={review.mode.id}
-                band1={review.assumptions.degeneracy.band1}
-                band2={review.assumptions.degeneracy.band2}
-                onBand1Commit={(band1Degeneracy) => {
-                  setSelection({ band1Degeneracy });
-                }}
-                onBand2Commit={(band2Degeneracy) => {
-                  setSelection({ band2Degeneracy });
-                }}
-              />
-            </div>
+            <ReviewValleys
+              modeId={review.mode.id}
+              degeneracy={review.assumptions.degeneracy}
+            />
           )}
           <DialogFooter>
             <Button
@@ -202,3 +142,111 @@ const FixedBoundsRow = ({
     </div>
   );
 };
+
+type ReviewBounds = FitAssumptions["bounds"][number];
+
+const EditableBoundsRow = ({
+  modeId,
+  parameter,
+  bounds,
+  onValidity,
+}: {
+  modeId: string;
+  parameter: ReviewBounds["parameter"];
+  bounds: ReviewBounds["bounds"];
+  onValidity: Dispatch<SetStateAction<ReadonlySet<string>>>;
+}) => {
+  const setBounds = useSessionStore((state) => state.setCustomBounds);
+
+  return (
+    <BoundsRow
+      parameter={parameter}
+      bounds={bounds}
+      disabled={false}
+      onChange={(next) => {
+        const defaults = parameter.fit_bounds;
+        const same =
+          defaults != null &&
+          next.lower === defaults.lower &&
+          next.upper === defaults.upper;
+        setBounds(modeId, parameter.name, same ? null : next);
+      }}
+      onValidity={(invalid) => {
+        onValidity((rows) => {
+          const next = new Set(rows);
+
+          if (invalid) {
+            next.add(parameter.name);
+          } else {
+            next.delete(parameter.name);
+          }
+
+          return next;
+        });
+      }}
+    />
+  );
+};
+
+const ReviewValleys = ({
+  modeId,
+  degeneracy,
+}: {
+  modeId: string;
+  degeneracy: NonNullable<FitAssumptions["degeneracy"]>;
+}) => {
+  const setSelection = useSessionStore((state) => state.setSelection);
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-[13px] font-medium">{text.valleys}</span>
+      <DegeneracyFields
+        key={modeId}
+        band1={degeneracy.band1}
+        band2={degeneracy.band2}
+        onBand1Commit={(band1Degeneracy) => {
+          setSelection({ band1Degeneracy });
+        }}
+        onBand2Commit={(band2Degeneracy) => {
+          setSelection({ band2Degeneracy });
+        }}
+      />
+    </div>
+  );
+};
+
+const ReviewBoundsTable = ({
+  modeId,
+  bounds,
+  onValidity,
+}: {
+  modeId: string;
+  bounds: FitAssumptions["bounds"];
+  onValidity: Dispatch<SetStateAction<ReadonlySet<string>>>;
+}) => (
+  <div className="flex flex-col gap-2">
+    <div className="grid grid-cols-[3.5rem_1fr_1fr] gap-2 text-xs text-muted-foreground">
+      <span />
+      <span className="text-right">{parameterText.boundLowerTitle}</span>
+      <span className="text-right">{parameterText.boundUpperTitle}</span>
+    </div>
+    {bounds.map(({ parameter, bounds: rowBounds }) =>
+      parameter.bounds_editable ? (
+        <EditableBoundsRow
+          key={`${modeId}:${parameter.name}`}
+          modeId={modeId}
+          parameter={parameter}
+          bounds={rowBounds}
+          onValidity={onValidity}
+        />
+      ) : (
+        <FixedBoundsRow
+          key={`${modeId}:${parameter.name}`}
+          parameter={parameter}
+          lower={rowBounds.lower}
+          upper={rowBounds.upper}
+        />
+      ),
+    )}
+  </div>
+);

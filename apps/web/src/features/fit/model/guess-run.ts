@@ -1,8 +1,7 @@
-import { isLegacyDpb, visibleParameters } from "@entities/fit-model";
+import { isLegacyDpb } from "@entities/fit-model";
 import {
   fitRequest,
   type GuessOutcome,
-  type HallSignConflict,
   type SessionState,
   useSessionStore,
 } from "@entities/session";
@@ -13,6 +12,16 @@ import {
   type Schema,
   unwrap,
 } from "@shared/api";
+
+import {
+  carriedValues,
+  modeOrder,
+  sameSelection,
+  signConflict,
+  signedLike,
+  startBody,
+  withEditsHeld,
+} from "./guess-steps";
 
 let controller: AbortController | null = null;
 
@@ -65,33 +74,12 @@ export const startRequest = (
   const model = models.find(({ id }) => id === state.selection.model);
 
   if (model === undefined) return null;
-  const order = [
-    ...model.fit_modes.filter(({ id }) => id === state.selection.fitMode),
-    ...model.fit_modes
-      .filter(
-        ({ id, disabled, quantities }) =>
-          id !== state.selection.fitMode &&
-          !disabled &&
-          quantities.includes("seebeck") &&
-          quantities.every((q) => state.data[q] !== undefined),
-      )
-      .sort((a, b) => b.quantities.length - a.quantities.length),
-  ];
   // What the user typed in the mode on screen counts in a mode the estimate falls back to.
   const selectedMode = state.selection.fitMode;
   const typed =
     selectedMode === null ? new Set<string>() : typedIn(state, selectedMode);
-  for (const mode of order) {
-    const names = new Set(mode.parameters.map(({ name }) => name));
-    const carried = Object.fromEntries(
-      [...typed]
-        .filter((name) => mode.id !== selectedMode && names.has(name))
-        .flatMap((name) => {
-          const value = state.parameters[selectedMode ?? ""]?.[name];
-
-          return value === undefined ? [] : [[name, value]];
-        }),
-    );
+  for (const mode of modeOrder(state, model)) {
+    const carried = carriedValues({ state, typed, mode, selectedMode });
     const built = fitRequest(
       {
         ...state,
@@ -109,38 +97,136 @@ export const startRequest = (
       built.request.measurements.seebeck === undefined
     )
       continue;
-    const request = built.request;
 
-    if (intent === "requested") return request;
-    const edited = new Set([
-      ...typedIn(state, mode.id),
-      ...Object.keys(carried),
-    ]);
-    const fitted = visibleParameters(mode, state.selection.scattering)
-      .filter(({ role }) => role === "fitted")
-      .map(({ name }) => name);
-    const held = [
-      ...new Set([
-        ...(request.held ?? []),
-        ...fitted.filter((name) => edited.has(name)),
-      ]),
-    ].sort();
+    if (intent === "requested") return built.request;
 
-    if (fitted.every((name) => held.includes(name))) return null;
-    const bounds = Object.fromEntries(
-      Object.entries(request.bounds ?? {}).filter(
-        ([name]) => !held.includes(name),
-      ),
-    );
-
-    return {
-      ...request,
-      bounds,
-      ...(held.length === 0 ? {} : { held }),
-    };
+    return withEditsHeld({
+      request: built.request,
+      mode,
+      scattering: state.selection.scattering,
+      edited: new Set([...typedIn(state, mode.id), ...Object.keys(carried)]),
+    });
   }
 
   return null;
+};
+
+type FitMode = Schema<"ModelResponse">["fit_modes"][number];
+
+/** The estimate's values for one mode, less those held, fixed or (automatically) typed in. */
+const guessedValues = (
+  mode: FitMode,
+  answer: Schema<"StartResponse">,
+  intent: "automatic" | "requested",
+): Record<string, number> => {
+  const { id, parameters: specs } = mode;
+  const edited = typedIn(store(), id);
+
+  return Object.fromEntries(
+    specs.flatMap(({ name, role }) => {
+      const value = answer.values[name];
+
+      if (
+        value === undefined ||
+        // A fixed value stays, but for a one-band mass, whose sign is the carrier type.
+        (role === "fixed" && name !== "band_mass") ||
+        store().held[id]?.includes(name) ||
+        (intent === "automatic" && edited.has(name))
+      )
+        return [];
+
+      if (role === "fixed") {
+        return [[name, signedLike(value, store().parameters[id]?.[name])]];
+      }
+
+      return [[name, value]];
+    }),
+  );
+};
+
+const applyAnswer = ({
+  answer,
+  model,
+  intent,
+  now,
+}: {
+  answer: Schema<"StartResponse">;
+  model: Schema<"ModelResponse">;
+  intent: "automatic" | "requested";
+  now: Schema<"MeasurementResponse">;
+}): void => {
+  const modes = model.fit_modes.map((mode) => ({
+    fitMode: mode.id,
+    values: guessedValues(mode, answer, intent),
+  }));
+  // The start it was sent fits best: nothing new to put in any mode.
+  const changed = modes.filter(
+    ({ fitMode, values }) =>
+      answer.source !== "given" &&
+      Object.entries(values).some(
+        ([name, value]) => store().parameters[fitMode]?.[name] !== value,
+      ),
+  );
+  const conflict = signConflict(answer);
+  const warnings = conflict === null ? [] : [conflict];
+
+  if (changed.length === 0) {
+    store().guessFinished(
+      { kind: "unchanged", warnings: [...warnings] },
+      model.id,
+      now,
+    );
+
+    return;
+  }
+  store().guessApplied(
+    modes,
+    {
+      kind: "applied",
+      fitModes: changed.map(({ fitMode }) => fitMode),
+      warnings: [...warnings],
+    },
+    model.id,
+    now,
+  );
+};
+
+/** The rows the estimate was asked for, while nothing it depends on has changed since. */
+const stillCurrent = (
+  selection: SessionState["selection"],
+  parameterEdits: SessionState["parameterEdits"],
+  measurement: Schema<"MeasurementResponse">,
+): Schema<"MeasurementResponse"> | null => {
+  const now = store().data.seebeck?.measurement;
+
+  return sameSelection(store().selection, selection) &&
+    // A change of mode is no edit: the answer still fills what is not the user's.
+    store().parameterEdits === parameterEdits &&
+    now !== undefined &&
+    sameRows(now, measurement)
+    ? now
+    : null;
+};
+
+const finishFailed = (
+  now: Schema<"MeasurementResponse"> | null,
+  model: string,
+  error: unknown,
+): void => {
+  if (now === null) {
+    store().guessDropped();
+  } else {
+    store().guessFinished(failure(error), model, now);
+  }
+};
+
+const release = (own: AbortController, model: string): void => {
+  // An estimate that never came leaves its loads new, so the next look at them tries again.
+  if (own.signal.aborted) forgetLoads(model);
+
+  if (controller === own) {
+    controller = null;
+  }
 };
 
 /**
@@ -162,40 +248,11 @@ export const runGuess = async (
   controller = own;
   const { parameterEdits, selection } = store();
   store().guessStarted();
-  const current = (): Schema<"MeasurementResponse"> | null => {
-    const now = store().data.seebeck?.measurement;
-    const chosen = store().selection;
-
-    return chosen.scattering === selection.scattering &&
-      chosen.model === selection.model &&
-      chosen.bandConfiguration === selection.bandConfiguration &&
-      chosen.bands === selection.bands &&
-      chosen.parameterization === selection.parameterization &&
-      chosen.carrierType === selection.carrierType &&
-      chosen.minTemperatureK === selection.minTemperatureK &&
-      chosen.maxTemperatureK === selection.maxTemperatureK &&
-      // A change of mode is no edit: the answer still fills what is not the user's.
-      store().parameterEdits === parameterEdits &&
-      now !== undefined &&
-      sameRows(now, measurement)
-      ? now
-      : null;
-  };
+  const current = () => stillCurrent(selection, parameterEdits, measurement);
   try {
-    // R_H that the mode does not fit still goes along, for the check of its sign against S.
-    const hall = store().data.hall?.measurement;
     const answer = await unwrap(
       apiClient.POST("/api/start", {
-        body:
-          request.measurements.hall === undefined && hall !== undefined
-            ? {
-                ...request,
-                hall_check: {
-                  temperature_k: [...hall.temperature_k],
-                  values: [...hall.values],
-                },
-              }
-            : request,
+        body: startBody(request, store().data.hall?.measurement),
         signal: own.signal,
       }),
     );
@@ -210,95 +267,13 @@ export const runGuess = async (
 
       return;
     }
-    const modes = model.fit_modes.map(({ id, parameters: specs }) => {
-      const edited = typedIn(store(), id);
-
-      return {
-        fitMode: id,
-        values: Object.fromEntries(
-          specs.flatMap(({ name, role }) => {
-            const value = answer.values[name];
-
-            if (
-              value === undefined ||
-              // A fixed value stays, but for a one-band mass, whose sign is the carrier type.
-              (role === "fixed" && name !== "band_mass") ||
-              store().held[id]?.includes(name) ||
-              (intent === "automatic" && edited.has(name))
-            )
-              return [];
-
-            if (role === "fixed") {
-              const previous = store().parameters[id]?.[name];
-              const magnitude =
-                previous === undefined ? undefined : Math.abs(previous);
-
-              return [
-                [
-                  name,
-                  magnitude === undefined
-                    ? value
-                    : Math.sign(value) * magnitude,
-                ],
-              ];
-            }
-
-            return [[name, value]];
-          }),
-        ),
-      };
-    });
-    // The start it was sent fits best: nothing new to put in any mode.
-    const changed = modes.filter(
-      ({ fitMode, values }) =>
-        answer.source !== "given" &&
-        Object.entries(values).some(
-          ([name, value]) => store().parameters[fitMode]?.[name] !== value,
-        ),
-    );
-    const conflict: HallSignConflict | null = !answer.hall_sign_conflict
-      ? null
-      : answer.carrier_type === "n"
-        ? "hall_positive_on_n"
-        : "hall_negative_on_p";
-    const warnings = conflict === null ? [] : [conflict];
-
-    if (changed.length === 0) {
-      store().guessFinished(
-        { kind: "unchanged", warnings: [...warnings] },
-        model.id,
-        now,
-      );
-
-      return;
-    }
-    store().guessApplied(
-      modes,
-      {
-        kind: "applied",
-        fitModes: changed.map(({ fitMode }) => fitMode),
-        warnings: [...warnings],
-      },
-      model.id,
-      now,
-    );
+    applyAnswer({ answer, model, intent, now });
   } catch (error) {
     if (!own.signal.aborted) {
-      const now = current();
-
-      if (now === null) {
-        store().guessDropped();
-      } else {
-        store().guessFinished(failure(error), model.id, now);
-      }
+      finishFailed(current(), model.id, error);
     }
   } finally {
-    // An estimate that never came leaves its loads new, so the next look at them tries again.
-    if (own.signal.aborted) forgetLoads(model.id);
-
-    if (controller === own) {
-      controller = null;
-    }
+    release(own, model.id);
   }
 };
 
