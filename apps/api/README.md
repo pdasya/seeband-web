@@ -30,7 +30,7 @@ uv run python -m seeband_api
 | `SEEBAND_API_MAX_BODY_BYTES`              | `10000000`                       | size of a request to `/api/parse` and any route not below                                                            |
 | `SEEBAND_API_MAX_JSON_BODY_BYTES`         | 1 MB, or what `max_points` needs | size of a request to calc, fit, guess and band-diagram; set below what `max_points` needs, the server warns at start |
 | `SEEBAND_API_MAX_POINTS`                  | `2000`                           | points of a quantity, or rows of a text                                                                              |
-| `SEEBAND_API_CALC_PER_MINUTE`             | `600`                            | `POST /api/calc` for one client                                                                                      |
+| `SEEBAND_API_CALC_PER_MINUTE`             | `600`                            | `POST /api/calc`, and `POST /api/calc/batch` apart, for one client                                                   |
 | `SEEBAND_API_BAND_DIAGRAM_PER_MINUTE`     | `600`                            | `POST /api/band-diagram` for one client                                                                              |
 | `SEEBAND_API_PARSE_PER_MINUTE`            | `60`                             | `POST /api/parse` for one client                                                                                     |
 | `SEEBAND_API_GUESS_PER_MINUTE`            | `60`                             | `POST /api/guess` for one client                                                                                     |
@@ -43,6 +43,7 @@ uv run python -m seeband_api
 | `GET /api/ready`         | whether calculations can run |
 | `GET /api/models`        | model descriptions           |
 | `POST /api/calc`         | curves and RMSE              |
+| `POST /api/calc/batch`   | several kinds of curve       |
 | `POST /api/band-diagram` | local parabolic bands E(k)   |
 | `POST /api/parse`        | reading measured data        |
 | `POST /api/guess`        | initial parameter estimates  |
@@ -73,6 +74,7 @@ A module imports only downward, `app → domains → shared`, and a domain never
 - **Clients take turns.** A free slot goes to the waiting client served longest ago, one job each, and one client runs at most `calc_max_running_per_client` jobs at once, by default one fewer than the workers. So a client sending heavy jobs without pause always leaves a worker for others.
 - **A bounded wait.** Past the slots, at most `calc_max_waiting` jobs wait, each for at most `calc_wait_timeout_s`. A waiting job whose client has gone leaves within 100 ms, before it reaches a worker, and a new job finding the queue full waits that long for such jobs before it is refused.
 - **Before the body.** One client can have `calc_max_per_client` requests to these routes at once, counted before their body is read, so a client over it is refused before its 3 MB text is decoded.
+- **A batch is one calculation.** `POST /api/calc/batch` takes one of these requests, one job in the pool and one token of its own rate, however many kinds it holds, at most one of each of the 12. Its job runs as long as its kinds together, less what they share.
 - **Refusals are fast, with `Retry-After`:** 429 `client_calc_limit`, or 503 `calculation_busy` with a wait estimated from the jobs ahead and their usual run time, between 1 and 30 s. The web app tries again after it, as for a 429.
 - **A worker that dies** breaks the pool, which is replaced at once, also when no request is waiting for that worker any more, as after its 504.
 - **Logs.** Each job logs `calc_job` with its `job`, `queue_wait_ms`, `run_ms`, `abandoned` and `timed_out`, never its arguments. A request dropped for its client leaving answers 499 `calculation_abandoned`, which nobody reads, so it stays apart from overload.
@@ -84,13 +86,13 @@ Measured through a real server on one Mac, with default settings and raised rate
 
 Each limit answers in the usual error format. All the values are starting guesses, and should be checked on the VM and with real use.
 
-| Limit                                  | Answer                                           | Applies to                                                               |
-| -------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------ |
-| Request rate of one client             | 429 `rate_limited`, with `Retry-After`           | the `POST` routes, counted separately; 3 a minute for feedback           |
-| Size of a request                      | 413 `request_too_large`                          | every route: 1 MB for calc, fit, guess and band-diagram, 10 MB otherwise |
-| Points of a quantity                   | 422 `too_many_points` in `details`, at the field | `/api/calc`, `/api/fit`, `/api/guess`                                    |
-| Rows of a text                         | 422 `too_many_rows` in `details`                 | `/api/parse`                                                             |
-| Fits running or waiting for one client | 429 `client_fit_limit`, with `Retry-After`       | `/api/fit`                                                               |
+| Limit                                  | Answer                                           | Applies to                                                                           |
+| -------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| Request rate of one client             | 429 `rate_limited`, with `Retry-After`           | the `POST` routes, counted separately; 3 a minute for feedback                       |
+| Size of a request                      | 413 `request_too_large`                          | every route: 1 MB for calc (and batch), fit, guess and band-diagram, 10 MB otherwise |
+| Points of a quantity                   | 422 `too_many_points` in `details`, at the field | `/api/calc`, `/api/calc/batch`, `/api/fit`, `/api/guess`                             |
+| Rows of a text                         | 422 `too_many_rows` in `details`                 | `/api/parse`                                                                         |
+| Fits running or waiting for one client | 429 `client_fit_limit`, with `Retry-After`       | `/api/fit`                                                                           |
 
 These are fixed by the contract instead of a setting: 2000000 characters of `text`, 1000 for `points` and `rmse_points`, and in the core 10000 points of an interpolation grid. A wide fit range can give a grid over `max_points`, which `POST /api/fit` then refuses. Every list and dict of a request has a `maxItems` or `maxProperties` too: 100000 values in a list of points, which `max_points` cannot exceed, 64 parameters, one entry per quantity and 1000 columns in a mapping.
 
@@ -287,6 +289,14 @@ follows the current masses, which the data set only once a fit has run.
 `energy_window_k` is the energy span in K to draw the curves in, which run past
 it: the band edges and E_F with their spread, at least 0.1 eV, on each side
 (`seeband_core/diagram_window.py`).
+
+## Several kinds at once
+
+`POST /api/calc/batch` answers several kinds of curve for the same inputs. Its body is that of `POST /api/calc` with `kinds`, a list of 1 to 12 distinct kinds, in place of `kind`, and its answer has a `results` item for each kind, in the order asked for. An item is what `POST /api/calc` answers for that kind: `status` 200 with the body in `result`, or the error's status with its body in `error`.
+
+- **Each kind's numbers are those of its own request, to the bit.** The kinds run one after another in one job, inside one μ(T) scope, so they solve μ(T) once between them, as the parts of one curve already do (#443). The scope keys each root on everything its solve reads and gives the roots of a fresh solve, and drops them when the job ends. `tests/test_calc_batch.py` compares the JSON text of every item with a separate `POST /api/calc`, for every kind on SPB, SKB, DPB (legacy, explicit E_F and explicit density), TPB and KPB.
+- **A kind fails alone.** A kind the mode does not offer (`curve_unavailable`), any kind but `measured` with `measurements` (`measurements_need_measured_kind`), and a kind whose calculation fails (`calculation_failed`) answer 422 in their own item, with `details` at `["body", "kinds", <index>]`, and the batch is still 200. A problem of the shared inputs, such as an unknown parameter, refuses the whole batch with the 422 that each request would get. Limits, timeouts and a busy pool answer for the whole batch, as for one request.
+- **Why:** the fit screen asked for each derived tab's curve in its own request, so a slider step with four derived tabs held more than `calc_max_per_client` requests and one waited a second for its `Retry-After`; Results asked for about 12 at once. With the batch, a step is one request for the derived curves, and Results opens with three. In one process on an Apple Silicon Mac, at 54 points, the fit screen's κ, μ_H, PF and L took 26 ms one by one and 12 ms as a batch for legacy DPB, and 45 and 18 ms for explicit DPB; all 9 kinds Results shows took 94 and 21 ms for explicit DPB.
 
 ## Derived curves
 

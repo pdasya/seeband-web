@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- API: `POST /api/calc/batch` answers several curve kinds of the same inputs
+  in one request: the body of `POST /api/calc` with `kinds` instead of `kind`,
+  and an item per kind with what `POST /api/calc` answers for it, so one kind
+  that fails leaves the others. It counts as one calculation of the client and
+  runs as one job, whose kinds solve μ(T) once between them. Every number is
+  that of a separate `POST /api/calc`, to the bit; `POST /api/calc` is
+  unchanged. The fit screen asks for all its derived charts in one batch, so a
+  slider step with several derived tabs no longer meets the limit of 4
+  calculations per client and its second's wait, and Results opens with three
+  requests instead of about 12. No calculated number changes.
+
 - API: `POST /api/fit/stability` (profiles and fit-range refits around a
   converged fit) and `GET /api/dpb/parameter-domain` (the interval of one
   manual DPB control) are removed, with the core code only they used
