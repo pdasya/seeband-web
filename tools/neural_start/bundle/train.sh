@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
-# Neural start, phase 1 pilot 2: 1.2M structures, nets on the GPU, ladder, evaluation, offline.
+# Neural start, pilot 3: generator with the band offset slope α, flow_c on 300k / 1.2M / 3M
+# structures on the GPU, the pilot 2 flow_c as the equal-size control without α, fits, offline.
 # Usage:  bash train.sh        (continues where a stopped run ended)
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WORK="${NEURAL_START_HOME:-$HOME/seeband-neural-start}"
-# Each pilot run writes to its own folder. The test set of the first pilot (same generator,
-# seed 2) is reused; training data are 1.2M structures (the first 300k equal the old ones).
-RUN="pilot2"
+# Each pilot run writes to its own folder. Generator 0.2.0 makes new training and test sets;
+# the flow_c of pilot 2 (trained on 1.2M structures without α) is copied in as nets/flow_c_old.
+RUN="pilot3"
 OUT="$WORK/$RUN"
-PREVIOUS="$WORK/pilot"
+CONTROL="$WORK/pilot2/nets/flow_c_1200k"
 
 echo "== SeeBand neural start, phase 1 pilot =="
 echo "Bundle: $HERE"
@@ -47,13 +48,13 @@ export PYTHONPATH="$WORK/code/seeband_core:$WORK/code/neural_start"
 export NEURAL_START_COMMIT="$(cat "$WORK/COMMIT")"
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
 export PYTHONDONTWRITEBYTECODE=1
-mkdir -p "$OUT"
-for item in data_test examples_test_a.npz examples_test_b.npz; do
-  if [ -e "$PREVIOUS/$item" ] && [ ! -e "$OUT/$item" ]; then
-    ln -s "$PREVIOUS/$item" "$OUT/$item"
-    echo "Reusing $item from $PREVIOUS"
-  fi
-done
+mkdir -p "$OUT/nets"
+if [ -f "$CONTROL/net.pt" ] && [ ! -e "$OUT/nets/flow_c_old" ]; then
+  cp -r "$CONTROL" "$OUT/nets/flow_c_old"
+  echo "Control net: $CONTROL -> $OUT/nets/flow_c_old"
+elif [ ! -e "$OUT/nets/flow_c_old" ]; then
+  echo "No pilot 2 flow_c found at $CONTROL: the run goes on without the control net"
+fi
 LOG="$OUT/log_$(date +%Y%m%d_%H%M%S).txt"
 
 {
@@ -66,9 +67,9 @@ set +e
 "$PY" -m neural_start check --out "$OUT/checks" 2>&1 | tee -a "$LOG"
 CHECK=${PIPESTATUS[0]}
 if [ "$CHECK" -eq 0 ]; then
-  "$PY" -m neural_start pilot --out "$OUT" --train-count 1200000 \
-    --sizes 10000,30000,100000,300000,1200000 --budgets 3,5,8,15 --big-budget 30 \
-    --variant-size 300000 2>&1 | tee -a "$LOG"
+  "$PY" -m neural_start pilot --out "$OUT" --train-count 3000000 --test-count 3000 \
+    --sizes 300000,1200000,3000000 --budgets 15,30 --big-budget 60 \
+    --fit-windows 480 --ladder c 2>&1 | tee -a "$LOG"
   STATUS=${PIPESTATUS[0]}
 else
   STATUS=$CHECK
