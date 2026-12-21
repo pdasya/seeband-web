@@ -1,13 +1,18 @@
 """What runs in a worker process. It imports the models once, and holds no state between calls."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from seeband_core.fit_quality import Rmse
 from seeband_core.math_module import NoFiniteChemicalPotentialError
 from seeband_core.model_catalog import registry
 from seeband_core.model_interface import CurveRequest, CurveResult, Measurement, Quantity
-from seeband_core.partial_calculation import CalculationIssue, partial_curve, partial_rmse
+from seeband_core.partial_calculation import (
+    CalculationIssue,
+    partial_curve,
+    partial_rmse,
+    reusing_potentials,
+)
 
 from seeband_api.shared.worker_process import CalculationFailed
 
@@ -38,3 +43,26 @@ def calculate(
     except (ArithmeticError, ValueError) as error:
         raise CalculationFailed(type(error).__name__) from error
     return CalcOutcome(curve, rmse, (*curve_issues, *rmse_issues))
+
+
+def calculate_each(
+    model_id: str,
+    requests: Sequence[CurveRequest],
+    measurements: Mapping[Quantity, Measurement],
+    rmse_points: int,
+) -> tuple[CalcOutcome | CalculationFailed, ...]:
+    """`calculate` for each request, which differ only in their kind, as one job.
+
+    One μ(T) scope holds them all, so the kinds solve it once between them. Each scope keys its
+    roots on everything a solve reads and gives those of a fresh solve to the last bit, so every
+    curve is that of its own `calculate`. A kind that fails returns its failure, and leaves the
+    others standing.
+    """
+    outcomes: list[CalcOutcome | CalculationFailed] = []
+    with reusing_potentials():
+        for request in requests:
+            try:
+                outcomes.append(calculate(model_id, request, measurements, rmse_points))
+            except CalculationFailed as failure:
+                outcomes.append(failure)
+    return tuple(outcomes)

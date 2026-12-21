@@ -1,11 +1,13 @@
-"""Request and response models of `POST /api/calc`."""
+"""Request and response models of `POST /api/calc` and `POST /api/calc/batch`."""
 
-from typing import Annotated, Literal, Self
+from typing import Annotated, Literal, Self, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic.config import JsonDict
 from seeband_core import __version__ as CORE_VERSION
 from seeband_core.model_interface import CurveKind, Quantity
 
+from seeband_api.shared.errors import ErrorResponse
 from seeband_api.shared.request_checks import (
     BandInputs,
     Measurements,
@@ -20,9 +22,80 @@ MAX_POINTS = 1000
 DEFAULT_RMSE_POINTS = 50
 
 GridPoints = Annotated[int, Field(ge=2, le=MAX_POINTS, strict=True)]
+# A batch asks for each kind once, so it holds at most every kind there is.
+MAX_BATCH_KINDS = len(get_args(CurveKind))
 
 
-class CalcRequest(BandInputs):
+_REQUEST_EXAMPLE: JsonDict = {
+    "model": "dpb",
+    "fit_mode": "dpb_s_rho",
+    "scattering": "acPh",
+    "parameters": {
+        "m_eff": 1.01,
+        "band_gap": 1000.0,
+        "fermi_energy": -100.0,
+        "A": 40000.0,
+        "B": 1.0,
+        "F": 1000.0,
+        "G": 1.0,
+    },
+    "min_temperature_k": 100.0,
+    "max_temperature_k": 500.0,
+    "points": 5,
+    "measurements": {
+        "seebeck": {
+            "temperature_k": [100.0, 300.0, 500.0],
+            "values": [2.0e-4, 9.0e-5, 2.0e-5],
+        }
+    },
+}
+_RESPONSE_EXAMPLE: JsonDict = {
+    "temperature_k": [100.0, 200.0, 300.0, 400.0, 500.0],
+    "core_version": CORE_VERSION,
+    "curves": {
+        "seebeck_v_per_k": [2.0573e-4, 2.2818e-4, 8.8928e-5, 3.7589e-5, 2.0745e-5],
+        "resistivity_ohm_m": [
+            3.6627e-5,
+            8.4229e-5,
+            6.7638e-5,
+            4.9129e-5,
+            3.9895e-5,
+        ],
+    },
+    "known_issues": [],
+    "rmse": {"seebeck": {"value": 2.799, "unit": "%"}},
+    "measured_points": {
+        "electrical_conductivity_s_per_m": {
+            "temperature_k": [150.0, 300.0],
+            "values": [1.0e5, 2.5e4],
+        }
+    },
+}
+
+
+class CalcInputs(BandInputs):
+    """What every curve of a calculation shares: all of `CalcRequest` but its `kind`."""
+
+    fit_mode: str
+    scattering: str | None = None
+    parameters: ParameterValues
+    min_temperature_k: PositiveFloat
+    max_temperature_k: PositiveFloat
+    points: GridPoints | None = None
+    band_1_degeneracy: PositiveFloat = 1.0
+    band_2_degeneracy: PositiveFloat = 1.0
+    extrapolated: Annotated[bool, Field(strict=True)] = False
+    measurements: Measurements = Field(default_factory=dict)
+    rmse_points: GridPoints = DEFAULT_RMSE_POINTS
+
+    @model_validator(mode="after")
+    def _range_is_ordered(self) -> Self:
+        if self.min_temperature_k >= self.max_temperature_k:
+            raise ValueError("min_temperature_k must be below max_temperature_k")
+        return self
+
+
+class CalcRequest(CalcInputs):
     """What to calculate.
 
     `parameters` holds every parameter of the mode in core units, including those of other
@@ -36,54 +109,9 @@ class CalcRequest(BandInputs):
     of other curves would not carry its own.
     """
 
-    model_config = ConfigDict(
-        json_schema_extra={
-            "examples": [
-                {
-                    "model": "dpb",
-                    "fit_mode": "dpb_s_rho",
-                    "scattering": "acPh",
-                    "parameters": {
-                        "m_eff": 1.01,
-                        "band_gap": 1000.0,
-                        "fermi_energy": -100.0,
-                        "A": 40000.0,
-                        "B": 1.0,
-                        "F": 1000.0,
-                        "G": 1.0,
-                    },
-                    "min_temperature_k": 100.0,
-                    "max_temperature_k": 500.0,
-                    "points": 5,
-                    "measurements": {
-                        "seebeck": {
-                            "temperature_k": [100.0, 300.0, 500.0],
-                            "values": [2.0e-4, 9.0e-5, 2.0e-5],
-                        }
-                    },
-                }
-            ]
-        }
-    )
+    model_config = ConfigDict(json_schema_extra={"examples": [_REQUEST_EXAMPLE]})
 
-    fit_mode: str
-    scattering: str | None = None
-    parameters: ParameterValues
-    min_temperature_k: PositiveFloat
-    max_temperature_k: PositiveFloat
     kind: CurveKind = "measured"
-    points: GridPoints | None = None
-    band_1_degeneracy: PositiveFloat = 1.0
-    band_2_degeneracy: PositiveFloat = 1.0
-    extrapolated: Annotated[bool, Field(strict=True)] = False
-    measurements: Measurements = Field(default_factory=dict)
-    rmse_points: GridPoints = DEFAULT_RMSE_POINTS
-
-    @model_validator(mode="after")
-    def _range_is_ordered(self) -> Self:
-        if self.min_temperature_k >= self.max_temperature_k:
-            raise ValueError("min_temperature_k must be below max_temperature_k")
-        return self
 
 
 class RmseResponse(BaseModel):
@@ -122,34 +150,7 @@ class CalcResponse(BaseModel):
     the data the request sent, interpolated or not.
     """
 
-    model_config = ConfigDict(
-        json_schema_extra={
-            "examples": [
-                {
-                    "temperature_k": [100.0, 200.0, 300.0, 400.0, 500.0],
-                    "core_version": CORE_VERSION,
-                    "curves": {
-                        "seebeck_v_per_k": [2.0573e-4, 2.2818e-4, 8.8928e-5, 3.7589e-5, 2.0745e-5],
-                        "resistivity_ohm_m": [
-                            3.6627e-5,
-                            8.4229e-5,
-                            6.7638e-5,
-                            4.9129e-5,
-                            3.9895e-5,
-                        ],
-                    },
-                    "known_issues": [],
-                    "rmse": {"seebeck": {"value": 2.799, "unit": "%"}},
-                    "measured_points": {
-                        "electrical_conductivity_s_per_m": {
-                            "temperature_k": [150.0, 300.0],
-                            "values": [1.0e5, 2.5e4],
-                        }
-                    },
-                }
-            ]
-        }
-    )
+    model_config = ConfigDict(json_schema_extra={"examples": [_RESPONSE_EXAMPLE]})
 
     temperature_k: list[float]
     core_version: str = Field(
@@ -160,3 +161,79 @@ class CalcResponse(BaseModel):
     issues: list[CalculationIssueResponse] = Field(default_factory=list)
     rmse: dict[Quantity, RmseResponse]
     measured_points: dict[str, MeasuredPointsResponse] = Field(default_factory=dict)
+
+
+class CalcBatchRequest(CalcInputs):
+    """Several kinds of curve for the same inputs, in one calculation: as many `POST /api/calc`
+    requests that differ only in `kind`.
+
+    Each kind is asked for once. The batch takes one of the client's calculations, and its kinds
+    share the solve of the chemical potential, as the parts of one curve do. `measurements` give an
+    RMSE to the `measured` kind, and any other kind is refused with them, as `POST /api/calc` would.
+    """
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    **_REQUEST_EXAMPLE,
+                    "kinds": ["measured", "power_factor"],
+                }
+            ]
+        }
+    )
+
+    kinds: Annotated[list[CurveKind], Field(min_length=1, max_length=MAX_BATCH_KINDS)]
+
+    @model_validator(mode="after")
+    def _kinds_are_distinct(self) -> Self:
+        if len(set(self.kinds)) != len(self.kinds):
+            raise ValueError("kinds must not repeat")
+        return self
+
+
+class CalcBatchItem(BaseModel):
+    """One kind's answer: what `POST /api/calc` answers for it. `result` holds its body for status
+    200, and `error` its body otherwise, so a kind that fails leaves the others standing."""
+
+    kind: CurveKind
+    status: int
+    result: CalcResponse | None = None
+    error: ErrorResponse | None = None
+
+
+class CalcBatchResponse(BaseModel):
+    """An answer for each kind, in the order asked for."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "results": [
+                        {
+                            "kind": "measured",
+                            "status": 200,
+                            "result": _RESPONSE_EXAMPLE,
+                        },
+                        {
+                            "kind": "power_factor",
+                            "status": 422,
+                            "error": {
+                                "code": "invalid_calculation",
+                                "message": "Invalid calculation",
+                                "details": [
+                                    {
+                                        "location": ["body", "kinds", 1],
+                                        "code": "measurements_need_measured_kind",
+                                        "message": "RMSE compares the measured curves",
+                                    }
+                                ],
+                            },
+                        },
+                    ]
+                }
+            ]
+        }
+    )
+
+    results: list[CalcBatchItem]
