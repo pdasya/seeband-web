@@ -97,7 +97,7 @@ export const FileName = ({ children }: { children: string }) => (
 export const dataName = ({ source }: SessionData): string =>
   source.kind === "file" ? source.name : text.demoSource;
 
-export const MessageList = ({ messages }: { messages: readonly string[] }) => (
+const MessageList = ({ messages }: { messages: readonly string[] }) => (
   <ul className="m-0 list-none p-0">
     {messages.map((message, index) => (
       <li key={index}>

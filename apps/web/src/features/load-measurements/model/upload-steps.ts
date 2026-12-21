@@ -40,7 +40,7 @@ type Mapping = Schema<"ColumnRole">[];
 
 type Issue = Parameters<typeof issueMessage>[0];
 
-export const listedWarnings = (warnings: readonly Issue[]): string[] =>
+const listedWarnings = (warnings: readonly Issue[]): string[] =>
   warnings.filter(({ code }) => !isUnitDoubt(code)).map(issueMessage);
 
 export const nextSignal = (

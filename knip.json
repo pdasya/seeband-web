@@ -1,6 +1,10 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignore": [".claude/**", "docs/**", "apps/web/src/shared/ui/**"],
+  "ignore": [
+    ".claude/**",
+    "docs/**",
+    "apps/web/src/shared/ui/{alert-dialog,alert,badge,button,dialog,input,radio-group,select,sheet,slider,switch,table,tabs,textarea,toggle-group,toggle,tooltip}.tsx"
+  ],
   "ignoreBinaries": ["uv"],
   "workspaces": {
     "apps/web": {
@@ -13,7 +17,6 @@
       "entry": ["tests/**/*.test.{ts,tsx}"]
     },
     "packages/api-client": {
-      "ignoreBinaries": ["prism"],
       "ignoreDependencies": ["@stoplight/prism-cli", "prism"]
     }
   }
