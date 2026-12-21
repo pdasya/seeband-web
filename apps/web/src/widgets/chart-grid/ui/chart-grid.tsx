@@ -1,5 +1,5 @@
 import { AlertCircleIcon } from "lucide-react";
-import { useId, useMemo, useRef } from "react";
+import { memo, useId, useMemo, useRef } from "react";
 
 import { fitModeOf } from "@entities/fit-model";
 import { sampleName } from "@entities/measurement";
@@ -11,8 +11,10 @@ import {
   SESSION_STRINGS,
   SWEEP_TABS,
   useModels,
+  useProvidedLiveCurves,
   useSessionStore,
 } from "@entities/session";
+import { useChartMotion, useGlidingCurves } from "@features/glide";
 import { formatNumber } from "@shared/lib/numbers";
 import { Subscripted } from "@shared/lib/subscripts";
 import { Alert, AlertDescription } from "@shared/ui/alert";
@@ -79,7 +81,31 @@ const ChartNote = ({ note }: { note: string | null }) =>
     </p>
   );
 
-const ChartPanel = ({ index, live }: { index: number; live: LiveCurves }) => {
+const useFitRange = ({
+  minTemperatureK: minK,
+  maxTemperatureK: maxK,
+}: {
+  minTemperatureK: number | null;
+  maxTemperatureK: number | null;
+}) => {
+  const fitRange = useMemo(
+    (): ChartFitRange | null =>
+      minK === null || maxK === null ? null : { minK, maxK },
+    [minK, maxK],
+  );
+
+  return {
+    fitRange,
+    beyond: useMemo(() => beyondFitRange(fitRange), [fitRange]),
+  };
+};
+
+interface ChartPanelProps {
+  index: number;
+  live: LiveCurves;
+}
+
+const ChartPanelView = ({ index, live }: ChartPanelProps) => {
   const labelId = useId();
   const { data: models } = useModels();
   const energy = models?.energy_display ?? ENERGY_IN_K;
@@ -92,7 +118,6 @@ const ChartPanel = ({ index, live }: { index: number; live: LiveCurves }) => {
   const selection = useSessionStore((state) => state.selection);
   const sweepTemperatureK = useSessionStore((state) => state.sweepTemperatureK);
   const sweepTab = SWEEP_TABS.includes(tab);
-  const { minTemperatureK: minK, maxTemperatureK: maxK } = selection;
 
   const mode = fitModeOf(
     models?.models.find(({ id }) => id === selection.model),
@@ -109,9 +134,7 @@ const ChartPanel = ({ index, live }: { index: number; live: LiveCurves }) => {
     derived,
     sweepTab,
   });
-  const fitRange = useMemo((): ChartFitRange | null => {
-    return minK === null || maxK === null ? null : { minK, maxK };
-  }, [minK, maxK]);
+  const { fitRange, beyond } = useFitRange(selection);
   const { failures, busy, changedAtMs } = panelStatus({
     tab,
     mode,
@@ -152,7 +175,7 @@ const ChartPanel = ({ index, live }: { index: number; live: LiveCurves }) => {
         yAxisLog={view.yAxisLog}
         description={view.description}
         failedText={text.failed}
-        beyondFitRange={beyondFitRange(fitRange)}
+        beyondFitRange={beyond}
         timing={`chart:${tab}`}
         changedAtMs={changedAtMs}
       />
@@ -161,8 +184,16 @@ const ChartPanel = ({ index, live }: { index: number; live: LiveCurves }) => {
   );
 };
 
-export const ChartGrid = ({ live }: { live: LiveCurves }) => {
+const ChartPanel = memo(ChartPanelView);
+
+/**
+ * The charts glide to each answer, of a fit's iteration or of a slider's move, so that they move
+ * smoothly between answers; the Result panel shows the computed answers. The glide is here, so
+ * that its frames render the charts and nothing else on the page.
+ */
+const ChartGridView = () => {
   const panels = useSessionStore((state) => state.chartPanels);
+  const live = useGlidingCurves(useProvidedLiveCurves(), useChartMotion());
 
   return (
     <div id="charts" className="grid grid-cols-1 gap-3 lg:grid-cols-2">
@@ -172,3 +203,5 @@ export const ChartGrid = ({ live }: { live: LiveCurves }) => {
     </div>
   );
 };
+
+export const ChartGrid = memo(ChartGridView);

@@ -1,4 +1,4 @@
-import { act, renderHook } from "@testing-library/react";
+import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useSessionStore } from "@entities/session";
@@ -13,6 +13,8 @@ describe("useGlidingValues", () => {
     });
   });
   afterEach(() => {
+    // Before the real timers, so that a glide still running ends on the fake clock it began on.
+    cleanup();
     vi.useRealTimers();
   });
 

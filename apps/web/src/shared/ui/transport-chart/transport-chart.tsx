@@ -1,6 +1,13 @@
 import { ChartLineIcon, SaveIcon } from "lucide-react";
 import type { Data, Layout } from "plotly.js";
-import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
+import {
+  memo,
+  type RefObject,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { plainSubscripts, Subscripted } from "../../lib/subscripts";
 import { measureSince } from "../../lib/timing";
@@ -13,14 +20,15 @@ import {
   type ChartCurve,
   type ChartFitRange,
   type ChartMeasurements,
+  chartThemeOf,
   curveColor,
   type FigureInput,
   hasCurveBeyond,
   PLOT_CONFIG,
-  readChartTheme,
   type ReferenceLine,
   type YLimit,
 } from "./figure";
+import { createFrameDraw } from "./frame-draw";
 import { loadPlotly, type PlotlyModule } from "./load-plotly";
 import { CHART_STRINGS } from "./strings";
 
@@ -176,7 +184,7 @@ const saveImage = async (
   const width = drawn.clientWidth;
   const sampleHeight = sample === null ? 0 : SAMPLE_HEIGHT_PX;
   const height = drawn.clientHeight + LEGEND_HEIGHT_PX + sampleHeight;
-  const theme = readChartTheme(drawn);
+  const theme = chartThemeOf(drawn);
   const family = theme.fontFamily || "sans-serif";
 
   // The web font must be in before text is measured with it.
@@ -484,6 +492,40 @@ const measurePaint = (
   }
 };
 
+const drawFigure = ({
+  element,
+  plotly,
+  input,
+  timing,
+  change,
+  setFailed,
+}: {
+  element: HTMLDivElement;
+  plotly: PlotlyModule;
+  input: FigureProps;
+  timing: string | undefined;
+  change: ReturnType<typeof useChangeTime>;
+  setFailed: (failed: boolean) => void;
+}) => {
+  const startedAtMs = performance.now();
+  // An error thrown here would otherwise take the whole page with it.
+  try {
+    const { data, layout } = buildFigure(input, chartThemeOf(element));
+    plotly
+      .react(element, data, layout, PLOT_CONFIG)
+      .then(() => {
+        if (timing !== undefined) {
+          measurePaint(timing, startedAtMs, change);
+        }
+      })
+      .catch(() => {
+        setFailed(true);
+      });
+  } catch {
+    setFailed(true);
+  }
+};
+
 // `react` updates the existing drawing, so that a moving slider stays smooth.
 const useDrawing = ({
   container,
@@ -500,31 +542,35 @@ const useDrawing = ({
   timing: string | undefined;
   setFailed: (failed: boolean) => void;
 }) => {
+  const [frameDraw] = useState(createFrameDraw);
+
   useEffect(() => {
     const element = container.current;
 
     if (plotly === null || element === null) {
       return;
     }
-    // An error thrown here would otherwise take the whole page with it.
-    const startedAtMs = performance.now();
-    Promise.resolve()
-      .then(() => {
-        const { data, layout } = buildFigure(input, readChartTheme(element));
-
-        return plotly.react(element, data, layout, PLOT_CONFIG);
-      })
-      .then(() => {
-        if (timing === undefined) {
-          return;
-        }
-        measurePaint(timing, startedAtMs, { changedAt, painted });
-      })
-      .catch(() => {
-        setFailed(true);
+    frameDraw.request(() => {
+      drawFigure({
+        element,
+        plotly,
+        input,
+        timing,
+        change: { changedAt, painted },
+        setFailed,
       });
+    });
     // The refs and the state setter never change, so they draw nothing again.
-  }, [plotly, input, timing, container, changedAt, painted, setFailed]);
+  }, [
+    frameDraw,
+    plotly,
+    input,
+    timing,
+    container,
+    changedAt,
+    painted,
+    setFailed,
+  ]);
 
   useEffect(() => {
     const element = container.current;
@@ -534,9 +580,10 @@ const useDrawing = ({
     }
 
     return () => {
+      frameDraw.cancel();
       plotly.purge(element);
     };
-  }, [plotly, container]);
+  }, [frameDraw, plotly, container]);
 };
 
 const Plot = ({
@@ -643,7 +690,7 @@ const ChartFigure = (
   );
 };
 
-export const TransportChart = ({
+const TransportChartView = ({
   empty = null,
   plotRef: givenRef,
   ...props
@@ -657,3 +704,6 @@ export const TransportChart = ({
 
   return <ChartFigure {...props} plotRef={plotRef} />;
 };
+
+/** Renders again only for new props, as a glide's frame or a step gives some charts nothing new. */
+export const TransportChart = memo(TransportChartView);

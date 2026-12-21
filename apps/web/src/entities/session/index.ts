@@ -1,7 +1,6 @@
 export {
   type LiveCalc,
   type LiveCurves,
-  useLiveCurves,
   useResultCurves,
 } from "./api/use-live-curves";
 export { useModels } from "./api/use-models";
@@ -136,6 +135,10 @@ export {
 } from "./model/store";
 export { IterationLog } from "./ui/iteration-log";
 export { IterationTrend } from "./ui/iteration-trend";
+export {
+  LiveCurvesProvider,
+  useProvidedLiveCurves,
+} from "./ui/live-curves-provider";
 export {
   foundText,
   isWarning,

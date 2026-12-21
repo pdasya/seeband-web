@@ -208,9 +208,10 @@ const useLatest = <Result>(
   const answers = useAnswers(route, { body, waiting, timing });
   // While interpolated values are on their way, the request has no measurements, so it differs too.
   const pending = body !== null && answers.settled !== body;
-  const longPending = useLongPending(pending);
+  const busy = useLongPending(pending) && pending;
 
-  return liveCalc(answers, scope, pending && longPending);
+  // The same object while nothing changes, so that what draws it can skip a render.
+  return useMemo(() => liveCalc(answers, scope, busy), [answers, scope, busy]);
 };
 
 type DerivedRequests = Record<DerivedKind, Asked>;
@@ -222,41 +223,69 @@ const useDerivedCurve = (asked: Asked, timing: string): LiveCalc =>
 const useDerivedCurves = (
   requests: DerivedRequests,
   prefix = "",
-): Record<DerivedKind, LiveCalc> => ({
-  chemical_potential: useDerivedCurve(
+): Record<DerivedKind, LiveCalc> => {
+  const chemical = useDerivedCurve(
     requests.chemical_potential,
     `${prefix}chemical_potential`,
-  ),
-  seebeck_by_band: useDerivedCurve(
+  );
+  const bands = useDerivedCurve(
     requests.seebeck_by_band,
     `${prefix}seebeck_by_band`,
-  ),
-  electrical_conductivity: useDerivedCurve(
+  );
+  const electrical = useDerivedCurve(
     requests.electrical_conductivity,
     `${prefix}electrical_conductivity`,
-  ),
-  thermal_conductivity: useDerivedCurve(
+  );
+  const thermal = useDerivedCurve(
     requests.thermal_conductivity,
     `${prefix}thermal_conductivity`,
-  ),
-  lorenz_number: useDerivedCurve(
+  );
+  const lorenz = useDerivedCurve(
     requests.lorenz_number,
     `${prefix}lorenz_number`,
-  ),
-  carrier_concentration_by_band: useDerivedCurve(
+  );
+  const carriers = useDerivedCurve(
     requests.carrier_concentration_by_band,
     `${prefix}carrier_concentration_by_band`,
-  ),
-  power_factor: useDerivedCurve(requests.power_factor, `${prefix}power_factor`),
-  hall_mobility: useDerivedCurve(
+  );
+  const powerFactor = useDerivedCurve(
+    requests.power_factor,
+    `${prefix}power_factor`,
+  );
+  const hallMobility = useDerivedCurve(
     requests.hall_mobility,
     `${prefix}hall_mobility`,
-  ),
-  weighted_mobility: useDerivedCurve(
+  );
+  const weightedMobility = useDerivedCurve(
     requests.weighted_mobility,
     `${prefix}weighted_mobility`,
-  ),
-});
+  );
+
+  return useMemo(
+    () => ({
+      chemical_potential: chemical,
+      seebeck_by_band: bands,
+      electrical_conductivity: electrical,
+      thermal_conductivity: thermal,
+      lorenz_number: lorenz,
+      carrier_concentration_by_band: carriers,
+      power_factor: powerFactor,
+      hall_mobility: hallMobility,
+      weighted_mobility: weightedMobility,
+    }),
+    [
+      chemical,
+      bands,
+      electrical,
+      thermal,
+      lorenz,
+      carriers,
+      powerFactor,
+      hallMobility,
+      weightedMobility,
+    ],
+  );
+};
 
 /** An answer may still be for data since removed: its curves can stay, its RMSE cannot. */
 export const withSentRmse = (
@@ -293,12 +322,12 @@ const useSentRmse = (live: LiveCalc, body: string | null): LiveCalc => {
       ),
     [body],
   );
-  const result = useMemo(
-    () => withSentRmse(live.result, sent),
-    [live.result, sent],
-  );
 
-  return result === live.result ? live : { ...live, result };
+  return useMemo(() => {
+    const result = withSentRmse(live.result, sent);
+
+    return result === live.result ? live : { ...live, result };
+  }, [live, sent]);
 };
 
 const asked = <Request extends object>(
@@ -419,24 +448,31 @@ export const useLiveCurves = (): LiveCurves => {
     ],
   );
   const waiting = interpolation.enabled && interpolation.loading;
+  const measuredCurves = useSentRmse(
+    useLatest(CALC, { ...measured, waiting, timing: "measured" }),
+    measured.body,
+  );
+  const derivedCurves = useDerivedCurves(derived);
+  const diagramCurves = useLatest(BAND_DIAGRAM, {
+    ...diagram,
+    waiting: false,
+    timing: "band_diagram",
+  });
+  const sweepCurves = useLatest(DOPING_SWEEP, {
+    ...sweep,
+    waiting: false,
+    timing: "doping_sweep",
+  });
 
-  return {
-    measured: useSentRmse(
-      useLatest(CALC, { ...measured, waiting, timing: "measured" }),
-      measured.body,
-    ),
-    derived: useDerivedCurves(derived),
-    diagram: useLatest(BAND_DIAGRAM, {
-      ...diagram,
-      waiting: false,
-      timing: "band_diagram",
+  return useMemo(
+    () => ({
+      measured: measuredCurves,
+      derived: derivedCurves,
+      diagram: diagramCurves,
+      sweep: sweepCurves,
     }),
-    sweep: useLatest(DOPING_SWEEP, {
-      ...sweep,
-      waiting: false,
-      timing: "doping_sweep",
-    }),
-  };
+    [measuredCurves, derivedCurves, diagramCurves, sweepCurves],
+  );
 };
 
 export const useResultCurves = (
