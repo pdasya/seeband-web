@@ -39,7 +39,9 @@ export const committedBounds = (
   const lowerTyped = parseNumber(lowerText);
   const upperTyped = parseNumber(upperText);
 
-  if (lowerTyped === null || upperTyped === null) return null;
+  if (lowerTyped === null || upperTyped === null) {
+    return null;
+  }
   // An unchanged text keeps the exact value, which it shows shortened.
   const lowerSame = lowerText === shownBound(parameter, bounds.lower);
   const upperSame = upperText === shownBound(parameter, bounds.upper);
@@ -52,7 +54,9 @@ export const committedBounds = (
       : typedBound(parameter, upperText, upperTyped, "upper"),
   };
 
-  if (next.lower >= next.upper) return null;
+  if (next.lower >= next.upper) {
+    return null;
+  }
 
   return { bounds: next, changed: !lowerSame || !upperSame };
 };

@@ -182,7 +182,7 @@ def _held_fermi_gap_candidate(
     return best, best_cost
 
 
-def _validated_jacobian(
+def _validated_jacobian(  # noqa: C901 - one finite-difference Jacobian; splitting it would reorder floating-point steps
     evaluate: Callable[[np.ndarray], np.ndarray],
     z: np.ndarray,
     lower: np.ndarray,
@@ -291,6 +291,11 @@ class _Engine:
         # Its temperatures, scattering, branch and degeneracy are fixed by this engine.
         self._cached_prediction = lru_cache(maxsize=32)(self._uncached_prediction)
         self._root_provider: CheckedRootProvider | None = CheckedRootProvider()
+        self._check_start()
+
+    def _check_start(self) -> None:
+        """Refuse a request whose start the fit could not begin from, as the legacy fit does."""
+        request = self.request
         if not 0 < self.n < np.inf:
             raise ValueError("Band degeneracies must be positive")
         for quantity, count in (request.measured_points or {}).items():
@@ -305,7 +310,10 @@ class _Engine:
             b = self.bound(name)
             if not b.lower <= self.values[name] <= b.upper:
                 raise ValueError("Start values outside bounds")
-        if request.explicit_bands is not None:
+        self._check_mass_branch()
+
+    def _check_mass_branch(self) -> None:
+        if self.request.explicit_bands is not None:
             for name in ("m1", "mass_ratio"):
                 if self.values[name] <= 0 or (name in self.fitted and self.bound(name).lower < 0):
                     raise ValueError(f"{name} must remain on the positive mass branch")
@@ -898,7 +906,7 @@ class _Engine:
     ) -> tuple[np.ndarray, float, float]:
         """The stage's search from each seed, keeping the lowest certified cost; the best point,
         its cost and the lowest uncertified cost."""
-        coordinates, names = objective.coordinates, objective.names
+        coordinates = objective.coordinates
         x, lower, upper = coordinates.point, coordinates.lower, coordinates.upper
         tried = {tuple(x)}
         for seed, seed_cost in seeds:
@@ -906,12 +914,8 @@ class _Engine:
             if key in tried:
                 continue
             tried.add(key)
+            seed_cost = _recovery_seed_cost(objective, seed, seed_cost, best_cost)
             if seed_cost is None:
-                try:
-                    seed_cost = objective.cost_at(seed)
-                except (mm.NoFiniteChemicalPotentialError, NonFiniteModelError):
-                    continue
-            elif "band_gap" in names and best_cost - seed_cost <= _AUDIT_RTOL * max(1.0, best_cost):
                 continue
             self.recoveries += 1
             objective.rejected_trial = None
@@ -1330,7 +1334,21 @@ class _SweepAcceleration:
         return start
 
 
-def fit_verified(
+def _recovery_seed_cost(
+    objective: "_StageObjective", seed: np.ndarray, seed_cost: float | None, best_cost: float
+) -> float | None:
+    """A recovery seed's cost, or None where it has none or, beside a band gap, cannot gain."""
+    if seed_cost is None:
+        try:
+            return objective.cost_at(seed)
+        except (mm.NoFiniteChemicalPotentialError, NonFiniteModelError):
+            return None
+    if "band_gap" in objective.names and best_cost - seed_cost <= _AUDIT_RTOL * max(1.0, best_cost):
+        return None
+    return seed_cost
+
+
+def fit_verified(  # noqa: C901, PLR0912, PLR0915 - the verified fit's sweep loop; its stages share one budget and state, in this order
     request: FitRequest, mode: FitMode, on_iteration: IterationCallback | None = None
 ) -> FitResult:
     if grain_boundary.has_grain_boundary(request.scattering):

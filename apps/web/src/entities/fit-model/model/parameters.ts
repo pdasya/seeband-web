@@ -166,7 +166,9 @@ export const parameterValues = (
   ) {
     const start = explicitFermiStart(mode, values, selection.bandConfiguration);
 
-    if (start !== undefined) values.fermi_energy = start;
+    if (start !== undefined) {
+      values.fermi_energy = start;
+    }
   }
 
   return values;
@@ -181,7 +183,9 @@ const explicitFermiStart = (
   const offset =
     mode.band_2_edge == null ? undefined : values[mode.band_2_edge];
 
-  if (energy === undefined || offset === undefined) return undefined;
+  if (energy === undefined || offset === undefined) {
+    return undefined;
+  }
   // Initial suggestions only: the server validates carrier populations and all fitted states.
   const scale = Math.abs(energy.core_range.default) || energy.core_range.step;
   const low = Math.min(0, offset);

@@ -36,7 +36,9 @@ const build = (root, out, siteUrl) => {
   const env = { ...process.env, ASTRO_TELEMETRY_DISABLED: "1" };
   delete env.SEEBAND_SITE_URL;
 
-  if (siteUrl !== undefined) env.SEEBAND_SITE_URL = siteUrl;
+  if (siteUrl !== undefined) {
+    env.SEEBAND_SITE_URL = siteUrl;
+  }
   const built = spawnSync(
     process.execPath,
     [ASTRO, "build", "--root", root, "--outDir", out],

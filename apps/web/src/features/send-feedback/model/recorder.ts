@@ -88,33 +88,46 @@ const readLimited = async (
 
 const INSTALLED = Symbol.for("seeband.feedbackRecorder");
 
-type FetchInput = Parameters<typeof fetch>[0];
-type FetchInit = Parameters<typeof fetch>[1];
+export interface FeedbackRecorder {
+  readonly network: NetworkEntry[];
+  readonly console: ConsoleEntry[];
+  addNetwork: (entry: NetworkEntry) => void;
+  addConsole: (
+    level: ConsoleEntry["level"],
+    values: readonly unknown[],
+  ) => void;
+  wrapFetch: (original: typeof fetch, origin: string) => typeof fetch;
+  install: (target: Window & typeof globalThis) => void;
+}
 
-const isRequest = (input: FetchInput): input is Request =>
-  typeof input === "object" && "method" in input;
+const pushLimited = <T>(list: T[], entry: T, limit: number): void => {
+  list.push(entry);
 
-const requestHref = (input: FetchInput): string => {
-  if (typeof input === "string") return input;
-
-  return isRequest(input) ? input.url : input.href;
+  if (list.length > limit) {
+    list.splice(0, list.length - limit);
+  }
 };
 
-const isRecorded = (url: URL, origin: string): boolean =>
-  url.origin === origin &&
-  url.pathname.startsWith("/api/") &&
-  !IGNORED_PATHS.includes(url.pathname);
+const consoleEntry = (
+  level: ConsoleEntry["level"],
+  values: readonly unknown[],
+): ConsoleEntry => ({
+  time: new Date().toISOString(),
+  level,
+  message: truncated(values.map(describe).join(" "), MAX_MESSAGE_CHARACTERS),
+});
 
-const requestEntry = (
-  input: FetchInput,
-  init: FetchInit,
+const networkEntry = (
+  input: Parameters<typeof fetch>[0],
+  init: Parameters<typeof fetch>[1],
   url: URL,
 ): NetworkEntry => {
+  const isRequest = typeof input === "object" && "method" in input;
   const body = typeof init?.body === "string" ? init.body : null;
 
   return {
     startedAt: new Date().toISOString(),
-    method: init?.method ?? (isRequest(input) ? input.method : "GET"),
+    method: init?.method ?? (isRequest ? input.method : "GET"),
     url: url.pathname + url.search,
     status: null,
     statusText: "",
@@ -127,120 +140,131 @@ const requestEntry = (
   };
 };
 
-/** A fit's stream lasts as long as the fit, and its reader owns it. Large or binary answers are left out. */
-const readsBody = (responseType: string | null, length: number): boolean =>
-  !responseType?.includes("text/event-stream") &&
-  TEXT_TYPE.test(responseType ?? "") &&
-  length <= MAX_READ_BYTES;
+const recordedUrl = (
+  input: Parameters<typeof fetch>[0],
+  origin: string,
+): URL | null => {
+  const isRequest = typeof input === "object" && "method" in input;
+  const href =
+    typeof input === "string" ? input : isRequest ? input.url : input.href;
+  const url = new URL(href, origin);
 
-const recordResponse = (
-  entry: NetworkEntry,
-  response: Response,
-  started: number,
-): void => {
-  entry.durationMs = Math.round(performance.now() - started);
-  entry.status = response.status;
-  entry.statusText = response.statusText;
-  entry.responseType = response.headers.get("content-type");
-  const length = Number(response.headers.get("content-length") ?? "0");
-
-  if (readsBody(entry.responseType, length)) {
-    readLimited(response.clone(), MAX_BODY_CHARACTERS)
-      .then((text) => {
-        // Read no further than the limit, so only the cut is known, not the full length.
-        entry.responseBody =
-          text.length > MAX_BODY_CHARACTERS
-            ? `${text.slice(0, MAX_BODY_CHARACTERS)}… [cut at ${String(MAX_BODY_CHARACTERS)} characters]`
-            : text;
-      })
-      .catch(() => undefined);
-  }
+  return url.origin !== origin ||
+    !url.pathname.startsWith("/api/") ||
+    IGNORED_PATHS.includes(url.pathname)
+    ? null
+    : url;
 };
 
-export class FeedbackRecorder {
-  readonly network: NetworkEntry[] = [];
-  readonly console: ConsoleEntry[] = [];
+// A fit's stream lasts as long as the fit, and its reader owns it. Large or binary answers
+// are left out.
+const keepResponseBody = (entry: NetworkEntry, response: Response): void => {
+  const length = Number(response.headers.get("content-length") ?? "0");
 
-  private push<T>(list: T[], entry: T, limit: number): void {
-    list.push(entry);
+  if (
+    entry.responseType?.includes("text/event-stream") ||
+    !TEXT_TYPE.test(entry.responseType ?? "") ||
+    length > MAX_READ_BYTES
+  ) {
+    return;
+  }
+  readLimited(response.clone(), MAX_BODY_CHARACTERS)
+    .then((text) => {
+      // Read no further than the limit, so only the cut is known, not the full length.
+      entry.responseBody =
+        text.length > MAX_BODY_CHARACTERS
+          ? `${text.slice(0, MAX_BODY_CHARACTERS)}… [cut at ${String(MAX_BODY_CHARACTERS)} characters]`
+          : text;
+    })
+    .catch(() => undefined);
+};
 
-    if (list.length > limit) {
-      list.splice(0, list.length - limit);
+const recordingFetch =
+  (
+    recorder: FeedbackRecorder,
+    original: typeof fetch,
+    origin: string,
+  ): typeof fetch =>
+  async (input, init) => {
+    const url = recordedUrl(input, origin);
+
+    if (url === null) {
+      return original(input, init);
     }
+    const entry = networkEntry(input, init, url);
+    recorder.addNetwork(entry);
+    const started = performance.now();
+    try {
+      const response = await original(input, init);
+      entry.durationMs = Math.round(performance.now() - started);
+      entry.status = response.status;
+      entry.statusText = response.statusText;
+      entry.responseType = response.headers.get("content-type");
+      keepResponseBody(entry, response);
+
+      return response;
+    } catch (error) {
+      entry.durationMs = Math.round(performance.now() - started);
+      entry.error = describe(error);
+      throw error;
+    }
+  };
+
+const install = (
+  recorder: FeedbackRecorder,
+  target: Window & typeof globalThis,
+): void => {
+  const marked = target as unknown as Record<symbol, boolean | undefined>;
+
+  if (marked[INSTALLED] === true) {
+    return;
   }
-
-  addNetwork(entry: NetworkEntry): void {
-    this.push(this.network, entry, MAX_NETWORK_ENTRIES);
-  }
-
-  addConsole(level: ConsoleEntry["level"], values: readonly unknown[]): void {
-    this.push(
-      this.console,
-      {
-        time: new Date().toISOString(),
-        level,
-        message: truncated(
-          values.map(describe).join(" "),
-          MAX_MESSAGE_CHARACTERS,
-        ),
-      },
-      MAX_CONSOLE_ENTRIES,
-    );
-  }
-
-  wrapFetch(original: typeof fetch, origin: string): typeof fetch {
-    return async (input, init) => {
-      const url = new URL(requestHref(input), origin);
-
-      if (!isRecorded(url, origin)) {
-        return original(input, init);
-      }
-      const entry = requestEntry(input, init, url);
-      this.addNetwork(entry);
-      const started = performance.now();
+  marked[INSTALLED] = true;
+  const original = target.fetch.bind(target);
+  target.fetch = recorder.wrapFetch(original, target.location.origin);
+  for (const level of ["error", "warn"] as const) {
+    const write = target.console[level].bind(target.console);
+    target.console[level] = (...values: unknown[]) => {
       try {
-        const response = await original(input, init);
-        recordResponse(entry, response, started);
-
-        return response;
-      } catch (error) {
-        entry.durationMs = Math.round(performance.now() - started);
-        entry.error = describe(error);
-        throw error;
+        recorder.addConsole(level, values);
+      } catch {
+        // Recording must never stop the app's own message.
       }
+      write(...values);
     };
   }
+  target.addEventListener("error", (event) => {
+    recorder.addConsole("uncaught", [event.error ?? event.message]);
+  });
+  target.addEventListener("unhandledrejection", (event) => {
+    recorder.addConsole("rejection", [event.reason]);
+  });
+};
 
-  install(target: Window & typeof globalThis): void {
-    const marked = target as unknown as Record<symbol, boolean | undefined>;
+export const createFeedbackRecorder = (): FeedbackRecorder => {
+  const recorder: FeedbackRecorder = {
+    network: [],
+    console: [],
+    addNetwork: (entry) => {
+      pushLimited(recorder.network, entry, MAX_NETWORK_ENTRIES);
+    },
+    addConsole: (level, values) => {
+      pushLimited(
+        recorder.console,
+        consoleEntry(level, values),
+        MAX_CONSOLE_ENTRIES,
+      );
+    },
+    wrapFetch: (original, origin) => recordingFetch(recorder, original, origin),
+    install: (target) => {
+      install(recorder, target);
+    },
+  };
 
-    if (marked[INSTALLED] === true) {
-      return;
-    }
-    marked[INSTALLED] = true;
-    const original = target.fetch.bind(target);
-    target.fetch = this.wrapFetch(original, target.location.origin);
-    for (const level of ["error", "warn"] as const) {
-      const write = target.console[level].bind(target.console);
-      target.console[level] = (...values: unknown[]) => {
-        try {
-          this.addConsole(level, values);
-        } catch {
-          // Recording must never stop the app's own message.
-        }
-        write(...values);
-      };
-    }
-    target.addEventListener("error", (event) => {
-      this.addConsole("uncaught", [event.error ?? event.message]);
-    });
-    target.addEventListener("unhandledrejection", (event) => {
-      this.addConsole("rejection", [event.reason]);
-    });
-  }
-}
+  return recorder;
+};
 
-export const feedbackRecorder = new FeedbackRecorder();
+export const feedbackRecorder = createFeedbackRecorder();
 
 const harRequest = (entry: NetworkEntry, bodies: boolean, origin: string) => ({
   method: entry.method,

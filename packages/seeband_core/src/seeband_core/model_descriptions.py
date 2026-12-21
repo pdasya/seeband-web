@@ -309,6 +309,59 @@ EXPLICIT_FERMI_ENERGY_LIMIT_K = ENERGY_LIMIT_K
 EXPLICIT_SCATTERING_RATIO_BOUNDS = Bounds(1e-3, 1e3)
 
 
+def _explicit_parameter(p: ParameterSpec, fermi_energy: bool) -> ParameterSpec | None:
+    """Return a desktop DPB parameter as explicit DPB has it, or None where it has none."""
+    if p.name == "m_eff":
+        return replace(
+            p,
+            name="mass_ratio",
+            meaning="Single-valley mass magnitude ratio m₂/|m₁|",
+            value_range=ValueRange(1, 10000, 1, 100),
+            # m₂ divides the band-2 weight, so the fit starts at the slider's minimum.
+            fit_bounds=Bounds(0.01, 100),
+        )
+    if p.name in ("A", "F"):
+        # Explicit curves need a positive amplitude: zero conductivity has no finite
+        # resistivity, so the slider starts at its first positive step. The fit bounds are
+        # the physical amplitude envelope (D33).
+        return replace(
+            p,
+            value_range=replace(
+                p.value_range, minimum=max(p.value_range.minimum, p.value_range.step)
+            ),
+        )
+    if p.name == "band_gap":
+        return replace(
+            p,
+            name="band_offset_k",
+            meaning="Band offset E₂ − E₁",
+            value_range=ValueRange(-EXPLICIT_OFFSET_LIMIT_K, EXPLICIT_OFFSET_LIMIT_K, 10, 1000),
+            fit_bounds=Bounds(-EXPLICIT_OFFSET_LIMIT_K, EXPLICIT_OFFSET_LIMIT_K),
+        )
+    if p.name == "fermi_energy":
+        if not fermi_energy:
+            return None
+        return replace(
+            p,
+            meaning="Zero-temperature Fermi energy relative to band 1",
+            # E_F is measured from band 1, so it must reach band 2 across the offset range (D34,
+            # narrowed to ±3 eV by D36). The legacy ±3000 K kept n-type vb_cb fits with a gap
+            # above 0.26 eV out of their conduction band.
+            value_range=replace(
+                p.value_range,
+                minimum=-EXPLICIT_FERMI_ENERGY_LIMIT_K,
+                maximum=EXPLICIT_FERMI_ENERGY_LIMIT_K,
+            ),
+            fit_bounds=Bounds(-EXPLICIT_FERMI_ENERGY_LIMIT_K, EXPLICIT_FERMI_ENERGY_LIMIT_K),
+        )
+    if p.name in ("C", "D"):
+        # tau_ac/tau_dis per band at 300 K runs from pure acoustic phonons (1e-3: disorder takes
+        # over below 0.3 K) to pure disorder (1e3: above 3e5 K), so a band may keep one mechanism
+        # (D34). 0.5-2 forced both mechanisms into both bands.
+        return replace(p, fit_bounds=EXPLICIT_SCATTERING_RATIO_BOUNDS)
+    return p
+
+
 @cache
 def explicit_dpb_description(fermi_energy: bool = False) -> ModelDescription:
     desktop = load_desktop_descriptions()["dpb"]
@@ -317,68 +370,9 @@ def explicit_dpb_description(fermi_energy: bool = False) -> ModelDescription:
     for mode in desktop.fit_modes:
         parameters = []
         for p in mode.parameters:
-            if p.name == "m_eff":
-                parameters.append(
-                    replace(
-                        p,
-                        name="mass_ratio",
-                        meaning="Single-valley mass magnitude ratio m₂/|m₁|",
-                        value_range=ValueRange(1, 10000, 1, 100),
-                        # m₂ divides the band-2 weight, so the fit starts at the slider's minimum.
-                        fit_bounds=Bounds(0.01, 100),
-                    )
-                )
-            elif p.name in ("A", "F"):
-                # Explicit curves need a positive amplitude: zero conductivity has no finite
-                # resistivity, so the slider starts at its first positive step. The fit bounds are
-                # the physical amplitude envelope (D33).
-                parameters.append(
-                    replace(
-                        p,
-                        value_range=replace(
-                            p.value_range, minimum=max(p.value_range.minimum, p.value_range.step)
-                        ),
-                    )
-                )
-            elif p.name == "band_gap":
-                parameters.append(
-                    replace(
-                        p,
-                        name="band_offset_k",
-                        meaning="Band offset E₂ − E₁",
-                        value_range=ValueRange(
-                            -EXPLICIT_OFFSET_LIMIT_K, EXPLICIT_OFFSET_LIMIT_K, 10, 1000
-                        ),
-                        fit_bounds=Bounds(-EXPLICIT_OFFSET_LIMIT_K, EXPLICIT_OFFSET_LIMIT_K),
-                    )
-                )
-            elif p.name == "fermi_energy":
-                if fermi_energy:
-                    parameters.append(
-                        replace(
-                            p,
-                            meaning="Zero-temperature Fermi energy relative to band 1",
-                            # E_F is measured from band 1, so it must reach band 2 across the
-                            # offset range (D34, narrowed to ±3 eV by D36). The legacy ±3000 K
-                            # kept n-type vb_cb fits with a gap above 0.26 eV out of their
-                            # conduction band.
-                            value_range=replace(
-                                p.value_range,
-                                minimum=-EXPLICIT_FERMI_ENERGY_LIMIT_K,
-                                maximum=EXPLICIT_FERMI_ENERGY_LIMIT_K,
-                            ),
-                            fit_bounds=Bounds(
-                                -EXPLICIT_FERMI_ENERGY_LIMIT_K, EXPLICIT_FERMI_ENERGY_LIMIT_K
-                            ),
-                        )
-                    )
-            elif p.name in ("C", "D"):
-                # tau_ac/tau_dis per band at 300 K runs from pure acoustic phonons (1e-3:
-                # disorder takes over below 0.3 K) to pure disorder (1e3: above 3e5 K), so a band
-                # may keep one mechanism (D34). 0.5-2 forced both mechanisms into both bands.
-                parameters.append(replace(p, fit_bounds=EXPLICIT_SCATTERING_RATIO_BOUNDS))
-            else:
-                parameters.append(p)
+            explicit = _explicit_parameter(p, fermi_energy)
+            if explicit is not None:
+                parameters.append(explicit)
         if "hall" not in mode.quantities:
             parameters.append(
                 replace(hall_mass, role="fixed", fit_bounds=None, bounds_editable=False)

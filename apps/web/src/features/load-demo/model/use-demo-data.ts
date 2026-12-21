@@ -69,12 +69,14 @@ const sourceValues = (
   };
   const mass = values.m1;
 
-  if (mass === undefined || mass <= 0)
+  if (mass === undefined || mass <= 0) {
     throw new Error("Synthetic source mass unavailable");
+  }
   const fermiEnergy = values.fermi_energy;
 
-  if (fermiEnergy === undefined)
+  if (fermiEnergy === undefined) {
     throw new Error("Synthetic source Fermi energy unavailable");
+  }
 
   return { values, mass, fermiEnergy };
 };
@@ -91,7 +93,9 @@ const convertedSource = async (
     .find(({ id }) => id === demo.model)
     ?.fit_modes.find(({ id }) => id === demo.fit_mode);
 
-  if (!mode) throw new Error("Synthetic source mode unavailable");
+  if (!mode) {
+    throw new Error("Synthetic source mode unavailable");
+  }
   const { values, mass, fermiEnergy } = sourceValues(mode, demo);
   const band1 = mode.degeneracy?.band_1_default ?? 1;
   const band2 = mode.degeneracy?.band_2_default ?? 1;
@@ -107,8 +111,9 @@ const convertedSource = async (
     }),
   );
 
-  if (point.parameters.m1 === undefined)
+  if (point.parameters.m1 === undefined) {
     throw new Error("Converted synthetic source mass unavailable");
+  }
 
   return {
     configuration: point.band_configuration,
@@ -154,7 +159,7 @@ const setConvertedParameters = (
   model: Schema<"ModelResponse">,
   { mass, fermiEnergy }: ConvertedSource,
 ): void => {
-  for (const mode of model.fit_modes)
+  for (const mode of model.fit_modes) {
     state.setParameters(mode.id, {
       ...Object.fromEntries(
         Object.entries(state.parameters[mode.id] ?? {}).filter(([name]) =>
@@ -164,6 +169,7 @@ const setConvertedParameters = (
       m1: mass,
       fermi_energy: fermiEnergy,
     });
+  }
 };
 
 const selectDemoModel = ({
@@ -186,7 +192,9 @@ const selectDemoModel = ({
     ...explicitSelection(converted),
   });
 
-  if (converted) setConvertedParameters(state, model, converted);
+  if (converted) {
+    setConvertedParameters(state, model, converted);
+  }
 };
 
 /** Files of the user's are never replaced, or mixed with the demo. */
@@ -206,8 +214,9 @@ export const applyDemo = async (
       ? await convertedSource(demo, signal)
       : null;
 
-  if (signal?.aborted || changedMeanwhile(state, useSessionStore.getState()))
+  if (signal?.aborted || changedMeanwhile(state, useSessionStore.getState())) {
     return;
+  }
   // Interpolating a table needs its text, so the demo's slots must be the ones on screen.
   state.setDataMode("separate");
 
@@ -246,7 +255,9 @@ export const useDemoData = () => {
       const controller = new AbortController();
       void applyDemo(demo, descriptions, controller.signal)
         .then(() => {
-          if (controller.signal.aborted) return;
+          if (controller.signal.aborted) {
+            return;
+          }
           setParams(
             (current) => {
               const next = new URLSearchParams(current);
@@ -258,7 +269,9 @@ export const useDemoData = () => {
           );
         })
         .catch(() => {
-          if (!controller.signal.aborted) setInitializationFailed(true);
+          if (!controller.signal.aborted) {
+            setInitializationFailed(true);
+          }
         });
 
       return () => controller.abort();

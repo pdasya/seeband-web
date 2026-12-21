@@ -82,8 +82,9 @@ const carried = (
   const value = saved[name] ?? core_range.default;
 
   // A value the new mode cannot take, such as an SPB A above its 10⁶ S/m, stays behind.
-  if (value < there.core_range.minimum || value > there.core_range.maximum)
+  if (value < there.core_range.minimum || value > there.core_range.maximum) {
     return null;
+  }
 
   if (saved[name] !== undefined) {
     const guess = guessed[name];
@@ -115,16 +116,23 @@ const carriedValues = (
   for (const source of sources) {
     const there = target.get(source.name);
 
-    if (there === undefined) continue;
+    if (there === undefined) {
+      continue;
+    }
     const carry = carried(source, there, saved, guessed);
 
-    if (carry === null) continue;
+    if (carry === null) {
+      continue;
+    }
     shared.add(source.name);
 
-    if (carry.value !== undefined) values[source.name] = carry.value;
+    if (carry.value !== undefined) {
+      values[source.name] = carry.value;
+    }
 
-    if (carry.replaceable !== undefined)
+    if (carry.replaceable !== undefined) {
       replaceable[source.name] = carry.replaceable;
+    }
   }
 
   return { shared, values, replaceable };

@@ -15,7 +15,9 @@ const runOf = (point: IterationPoint): string => {
 export const bestSoFar = (trace: readonly IterationPoint[]): number | null => {
   const last = trace.at(-1);
 
-  if (last === undefined) return null;
+  if (last === undefined) {
+    return null;
+  }
   const run = runOf(last);
   let best = trace.length - 1;
   trace.forEach((point, i) => {

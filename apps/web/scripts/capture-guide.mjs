@@ -95,7 +95,9 @@ const runFit = async (page) => {
     .first();
   await accept.or(ended).first().waitFor({ timeout: FIT_TIMEOUT_MS });
 
-  if (await accept.isVisible()) await accept.click();
+  if (await accept.isVisible()) {
+    await accept.click();
+  }
   await ended.waitFor({ timeout: FIT_TIMEOUT_MS });
   await page
     .getByRole("heading", { name: UI.resultHeading, exact: true })
@@ -139,7 +141,9 @@ const captureDpb = async (browser) => {
   await setFitRange(page, DPB_RANGE_K);
   const hold = page.getByRole("button", { name: UI.holdM1 });
 
-  if ((await hold.getAttribute("aria-pressed")) === "true") await hold.click();
+  if ((await hold.getAttribute("aria-pressed")) === "true") {
+    await hold.click();
+  }
   await page.waitForTimeout(CARDS_SETTLE_MS);
   await card(page, UI.dataCard).screenshot({ path: outPath(SCREENSHOT.data) });
   await page.getByRole("button", { name: UI.hideData }).click();

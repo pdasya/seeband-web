@@ -115,43 +115,12 @@ class BandInputs(BaseModel):
 
     def explicit_settings(self) -> ExplicitBands | None:
         if self.parameterization == "band_composition_v1" or self.model in COMPOSITION_BANDS:
-            if self.parameterization != "band_composition_v1" or self.model not in (
-                COMPOSITION_BANDS
-            ):
-                raise ValueError(
-                    "Three bands and Kane + parabolic bands, and only they, use band_composition_v1"
-                )
-            count = COMPOSITION_BANDS[self.model]
-            if self.bands is None or len(self.bands) != count:
-                raise ValueError(
-                    f"This model needs a type and valley count for each of {count} bands"
-                )
-            kane = sum(band.shape == "kane" for band in self.bands)
-            if self.model == THREE_BAND_MODEL and kane:
-                raise ValueError("Three bands are parabolic only")
-            if self.model == KANE_PARABOLIC_MODEL and kane != 1:
-                raise ValueError("Kane + parabolic bands need exactly one Kane band")
-            if any(
-                value is not None
-                for value in (
-                    self.band_configuration,
-                    self.net_electron_density_per_m3,
-                    self.carrier_type,
-                )
-            ):
-                raise ValueError("Three bands take bands, not DPB band or carrier inputs")
+            _check_composition_inputs(self)
             return None
         if self.bands is not None:
             raise ValueError("Bands require band_composition_v1")
         if self.parameterization == "legacy_fermi":
-            if any(
-                value is not None
-                for value in (
-                    self.band_configuration,
-                    self.net_electron_density_per_m3,
-                    self.carrier_type,
-                )
-            ):
+            if _has_dpb_inputs(self):
                 raise ValueError("Band configuration and carrier inputs require explicit DPB")
             return None
         if self.model != "dpb" or self.band_configuration is None:
@@ -168,43 +137,77 @@ class BandInputs(BaseModel):
     def _check_band_inputs(self) -> Self:
         settings = self.explicit_settings()
         if settings is not None:
-            for name in ("band_1_degeneracy", "band_2_degeneracy"):
-                if name in type(self).model_fields and (
-                    name not in self.model_fields_set or getattr(self, name) is None
-                ):
-                    raise ValueError(
-                        f"Supply {name} explicitly for the selected band configuration"
-                    )
-            for name in ("band_1_degeneracy", "band_2_degeneracy"):
-                value = getattr(self, name, 1.0)
-                if not float(value).is_integer():
-                    raise ValueError(f"{name} must be a positive integer for explicit bands")
-            values = getattr(self, "parameters", None) or getattr(self, "start", {})
-            if getattr(self, "scattering", None) == "ionized" and values.get("B", 1) < 0:
-                raise ValueError("The ionized relative weight B must be nonnegative")
-            for name in ("m1", "mass_ratio"):
-                if name in values and values[name] <= 0:
-                    raise ValueError(f"{name} must be positive in explicit DPB")
-            if (
-                self.requires_transport_fermi
-                and settings.uses_fermi_energy
-                and {"m1", "mass_ratio", "band_offset_k", "fermi_energy"} <= values.keys()
-            ):
-                from seeband_core.explicit_transport import density_settings
-                from seeband_core.math_module import NoFiniteChemicalPotentialError
-
-                try:
-                    density_settings(
-                        settings,
-                        values,
-                        getattr(self, "band_1_degeneracy", 1.0),
-                        getattr(self, "band_2_degeneracy", 1.0),
-                    )
-                except NoFiniteChemicalPotentialError as exc:
-                    if exc.code is None:
-                        raise
-                    raise PydanticCustomError(exc.code, exc.reason) from exc
+            _check_explicit_degeneracies(self)
+            _check_explicit_values(self, settings)
         return self
+
+
+def _has_dpb_inputs(inputs: BandInputs) -> bool:
+    return any(
+        value is not None
+        for value in (
+            inputs.band_configuration,
+            inputs.net_electron_density_per_m3,
+            inputs.carrier_type,
+        )
+    )
+
+
+def _check_composition_inputs(inputs: BandInputs) -> None:
+    if inputs.parameterization != "band_composition_v1" or inputs.model not in (COMPOSITION_BANDS):
+        raise ValueError(
+            "Three bands and Kane + parabolic bands, and only they, use band_composition_v1"
+        )
+    count = COMPOSITION_BANDS[inputs.model]
+    if inputs.bands is None or len(inputs.bands) != count:
+        raise ValueError(f"This model needs a type and valley count for each of {count} bands")
+    kane = sum(band.shape == "kane" for band in inputs.bands)
+    if inputs.model == THREE_BAND_MODEL and kane:
+        raise ValueError("Three bands are parabolic only")
+    if inputs.model == KANE_PARABOLIC_MODEL and kane != 1:
+        raise ValueError("Kane + parabolic bands need exactly one Kane band")
+    if _has_dpb_inputs(inputs):
+        raise ValueError("Three bands take bands, not DPB band or carrier inputs")
+
+
+def _check_explicit_degeneracies(inputs: BandInputs) -> None:
+    for name in ("band_1_degeneracy", "band_2_degeneracy"):
+        if name in type(inputs).model_fields and (
+            name not in inputs.model_fields_set or getattr(inputs, name) is None
+        ):
+            raise ValueError(f"Supply {name} explicitly for the selected band configuration")
+    for name in ("band_1_degeneracy", "band_2_degeneracy"):
+        value = getattr(inputs, name, 1.0)
+        if not float(value).is_integer():
+            raise ValueError(f"{name} must be a positive integer for explicit bands")
+
+
+def _check_explicit_values(inputs: BandInputs, settings: ExplicitBands) -> None:
+    values = getattr(inputs, "parameters", None) or getattr(inputs, "start", {})
+    if getattr(inputs, "scattering", None) == "ionized" and values.get("B", 1) < 0:
+        raise ValueError("The ionized relative weight B must be nonnegative")
+    for name in ("m1", "mass_ratio"):
+        if name in values and values[name] <= 0:
+            raise ValueError(f"{name} must be positive in explicit DPB")
+    if (
+        inputs.requires_transport_fermi
+        and settings.uses_fermi_energy
+        and {"m1", "mass_ratio", "band_offset_k", "fermi_energy"} <= values.keys()
+    ):
+        from seeband_core.explicit_transport import density_settings
+        from seeband_core.math_module import NoFiniteChemicalPotentialError
+
+        try:
+            density_settings(
+                settings,
+                values,
+                getattr(inputs, "band_1_degeneracy", 1.0),
+                getattr(inputs, "band_2_degeneracy", 1.0),
+            )
+        except NoFiniteChemicalPotentialError as exc:
+            if exc.code is None:
+                raise
+            raise PydanticCustomError(exc.code, exc.reason) from exc
 
 
 class MeasurementInput(BaseModel):

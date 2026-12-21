@@ -85,7 +85,9 @@ const GrainBoundarySwitch = ({
         checked={available && hasGrainBoundaries(scattering, offered)}
         disabled={!available}
         onCheckedChange={(on) => {
-          if (base !== null) onChange(withGrainBoundaries(base, on, offered));
+          if (base !== null) {
+            onChange(withGrainBoundaries(base, on, offered));
+          }
         }}
       />
       <label
@@ -126,14 +128,16 @@ const modelSelection = (
   next: Model,
   selection: Selection,
 ): Partial<Selection> | null => {
-  if (next.id === THREE_BAND_MODEL || next.id === KANE_PARABOLIC_MODEL)
+  if (next.id === THREE_BAND_MODEL || next.id === KANE_PARABOLIC_MODEL) {
     return { bands: compositionBands({ ...selection, model: next.id }) };
+  }
 
-  if (offersExplicitDpb(next))
+  if (offersExplicitDpb(next)) {
     return {
       parameterization: selection.parameterization ?? "explicit_fermi_v1",
       bandConfiguration: selection.bandConfiguration ?? "vb_cb",
     };
+  }
 
   return null;
 };
@@ -147,15 +151,21 @@ const useSwitchTo = (models: readonly Model[], mode: Mode | undefined) => {
   return (id: string, then: Partial<Selection> = {}) => {
     const next = models.find((candidate) => candidate.id === id);
 
-    if (next === undefined || selection.model === id) return;
+    if (next === undefined || selection.model === id) {
+      return;
+    }
     const settings = settingsFor(next, saved[id]);
     const to = fitModeOf(next, settings.fitMode);
     chooseModel(id, settings, carriedValues({ id, selection, from: mode, to }));
     const bands = modelSelection(next, selection);
 
-    if (bands !== null) setSelection(bands);
+    if (bands !== null) {
+      setSelection(bands);
+    }
 
-    if (Object.keys(then).length > 0) setSelection(then);
+    if (Object.keys(then).length > 0) {
+      setSelection(then);
+    }
   };
 };
 

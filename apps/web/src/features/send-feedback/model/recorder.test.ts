@@ -2,7 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 
 import {
   consoleText,
-  FeedbackRecorder,
+  createFeedbackRecorder,
   MAX_BODY_CHARACTERS,
   MAX_NETWORK_ENTRIES,
   toHar,
@@ -15,7 +15,7 @@ const answer = (body: string, type = "application/json", status = 200) =>
 
 describe("the network record", () => {
   test("keeps calls to /api with their bodies, and passes others untouched", async () => {
-    const recorder = new FeedbackRecorder();
+    const recorder = createFeedbackRecorder();
     const original = vi.fn(() => Promise.resolve(answer('{"ok":true}')));
     const wrapped = recorder.wrapFetch(original, ORIGIN);
 
@@ -43,7 +43,7 @@ describe("the network record", () => {
   });
 
   test("does not read a fit's stream", async () => {
-    const recorder = new FeedbackRecorder();
+    const recorder = createFeedbackRecorder();
     const stream = answer("data: 1\n\n", "text/event-stream");
     const wrapped = recorder.wrapFetch(() => Promise.resolve(stream), ORIGIN);
 
@@ -54,7 +54,7 @@ describe("the network record", () => {
   });
 
   test("records a failure and throws it on", async () => {
-    const recorder = new FeedbackRecorder();
+    const recorder = createFeedbackRecorder();
     const wrapped = recorder.wrapFetch(
       () => Promise.reject(new TypeError("Failed to fetch")),
       ORIGIN,
@@ -66,7 +66,7 @@ describe("the network record", () => {
   });
 
   test("keeps only the last calls, and cuts long bodies", async () => {
-    const recorder = new FeedbackRecorder();
+    const recorder = createFeedbackRecorder();
     const wrapped = recorder.wrapFetch(
       () => Promise.resolve(answer("")),
       ORIGIN,
@@ -89,7 +89,7 @@ describe("the network record", () => {
 
 describe("bodies that are large, binary or long", () => {
   test("are left out, or cut where the limit is reached", async () => {
-    const recorder = new FeedbackRecorder();
+    const recorder = createFeedbackRecorder();
     const answers = [
       new Response("x".repeat(10), {
         headers: { "Content-Type": "application/zip" },
@@ -126,7 +126,7 @@ describe("bodies that are large, binary or long", () => {
 
 describe("the console record", () => {
   test("keeps errors, warnings and uncaught errors, and still writes them", () => {
-    const recorder = new FeedbackRecorder();
+    const recorder = createFeedbackRecorder();
     const target = new EventTarget() as unknown as Window & typeof globalThis;
     const error = vi.fn();
     const warn = vi.fn();

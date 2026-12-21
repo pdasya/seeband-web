@@ -44,7 +44,9 @@ try {
                 scattering: label,
               };
               const check = (ok, reason) => {
-                if (!ok) throw new Error(JSON.stringify(row) + ": " + reason);
+                if (!ok) {
+                  throw new Error(JSON.stringify(row) + ": " + reason);
+                }
               };
               const unsupported = n === 3 && kane >= 0;
               const incompatible = kane >= 0 && mechanism !== "ac";
@@ -160,11 +162,12 @@ try {
                     "rendered band mismatch",
                   );
 
-                  if (mechanism !== "ac")
+                  if (mechanism !== "ac") {
                     check(
                       band.querySelector('[data-choice="Kane"]').disabled,
                       "Kane selectable with nonacoustic scattering",
                     );
+                  }
                 }
               }
               rows.push({
@@ -210,8 +213,9 @@ try {
       { n: 2, types: [2, 1, 0], mechanism: "ac", selectedMode: 1 },
       { n: 3, types: [0, 1, 0], mechanism: "ac", selectedMode: 2 },
     ]) {
-      if (fitGuide.restore({ modelContent, privateContent: {} }))
+      if (fitGuide.restore({ modelContent, privateContent: {} })) {
         throw new Error("UI control setup refused");
+      }
       const before = JSON.stringify(fitGuide.snapshot());
       const draft = localStorage.getItem(fitGuide.storageKey);
       const controls =
@@ -219,11 +223,13 @@ try {
           ? [document.querySelector("#sb-add")]
           : [...document.querySelectorAll('[data-choice="Kane"]')];
 
-      if (controls.length !== (modelContent.n === 2 ? 1 : 3))
+      if (controls.length !== (modelContent.n === 2 ? 1 : 3)) {
         throw new Error("missing UI guards");
+      }
       for (const control of controls) {
-        if (!control.disabled)
+        if (!control.disabled) {
           throw new Error("unsupported composition selectable");
+        }
         control.dispatchEvent(
           new globalThis.MouseEvent("click", { bubbles: true }),
         );
@@ -231,8 +237,9 @@ try {
         if (
           JSON.stringify(fitGuide.snapshot()) !== before ||
           localStorage.getItem(fitGuide.storageKey) !== draft
-        )
+        ) {
           throw new Error("forced edit changed editor or saved draft");
+        }
       }
     }
   });
@@ -291,7 +298,9 @@ try {
   }
 
   if (process.argv.includes("--cases")) {
-    for (const row of rows) console.log(JSON.stringify(row));
+    for (const row of rows) {
+      console.log(JSON.stringify(row));
+    }
   } else {
     console.log(
       "Chromium Fit/Guide: 576 distinct ordered requests; 198 accepted, 378 explicitly rejected.",

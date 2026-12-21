@@ -69,7 +69,9 @@ export const ReadAs = ({
     value={value}
     onValueChange={(next) => {
       // Pressing the chosen one would otherwise leave nothing chosen.
-      if (next !== "") onChange(next as LoadedQuantity);
+      if (next !== "") {
+        onChange(next as LoadedQuantity);
+      }
     }}
     className="gap-0.5 rounded-md bg-muted p-0.5"
   >

@@ -81,7 +81,9 @@ test.each([
     );
 
     // Preserve a completed historical request with its actual multiplicity.
-    if (saved.content.fit === null) throw new Error("Missing saved Hall fit");
+    if (saved.content.fit === null) {
+      throw new Error("Missing saved Hall fit");
+    }
     saved.content.fit.request = request;
     const file = new File([], "historical-hall.json", {
       type: "application/json",
@@ -133,7 +135,9 @@ test.each([
     if (savedN > 1) {
       expect(confirm.hasAttribute("disabled")).toBe(true);
 
-      if (choice === null) throw new Error("Missing Hall convention choice");
+      if (choice === null) {
+        throw new Error("Missing Hall convention choice");
+      }
       fireEvent.change(choice, { target: { value: convention } });
     } else {
       expect(choice).toBeNull();

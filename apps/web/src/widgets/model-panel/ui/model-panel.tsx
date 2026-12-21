@@ -36,7 +36,9 @@ const ModelBadge = ({
     </Badge>
   );
 
-  if (name === null) return badge;
+  if (name === null) {
+    return badge;
+  }
 
   return (
     <Tooltip>

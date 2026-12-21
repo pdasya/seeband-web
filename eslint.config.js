@@ -60,6 +60,7 @@ export default tseslint.config(
         { fixStyle: "inline-type-imports" },
       ],
       "dot-notation": "error",
+      curly: ["error", "all"],
       "simple-import-sort/imports": [
         "error",
         {

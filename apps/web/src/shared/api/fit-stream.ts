@@ -26,85 +26,102 @@ const MAX_EVENT_CHARACTERS = 1_000_000;
 const tooLong = (): ApiError =>
   new ApiError(200, UNEXPECTED_RESPONSE, "An event is too long");
 
-class EventParser {
-  private line = "";
-  private data: string[] = [];
-  private dataCharacters = 0;
+interface EventParserState {
+  line: string;
+  data: string[];
+  dataCharacters: number;
   // A CR may be half of a CRLF cut between chunks.
-  private skipLineFeed = false;
+  skipLineFeed: boolean;
+}
 
-  feed(text: string): string[] {
-    const finished: string[] = [];
-    let start = 0;
-
-    if (this.skipLineFeed && text.length > 0) {
-      this.skipLineFeed = false;
-
-      if (text.startsWith("\n")) {
-        start = 1;
-      }
-    }
-    const lineEnd = /\r\n?|\n/g;
-    lineEnd.lastIndex = start;
-    for (
-      let match = lineEnd.exec(text);
-      match !== null;
-      match = lineEnd.exec(text)
-    ) {
-      this.line += text.slice(start, match.index);
-      start = match.index + match[0].length;
-      this.skipLineFeed = match[0] === "\r" && start === text.length;
-      const data = this.endLine();
-
-      if (data !== null) {
-        finished.push(data);
-      }
-    }
-    this.line += text.slice(start);
-
-    if (this.line.length + this.dataCharacters > MAX_EVENT_CHARACTERS) {
-      throw tooLong();
-    }
-
-    return finished;
+// Other lines do not matter here, and those from `:` keep the connection open.
+const keepData = (state: EventParserState, line: string): void => {
+  if (line !== "data" && !line.startsWith("data:")) {
+    return;
   }
+  const value = line.slice("data:".length).replace(/^ /, "");
+  state.data.push(value);
+  state.dataCharacters += value.length;
 
-  private endLine(): string | null {
-    const { line } = this;
-    this.line = "";
+  if (state.dataCharacters > MAX_EVENT_CHARACTERS) {
+    throw tooLong();
+  }
+};
 
-    if (line === "") {
-      if (this.data.length === 0) {
-        return null;
-      }
-      const data = this.data.join("\n");
-      this.data = [];
-      this.dataCharacters = 0;
+const endLine = (state: EventParserState): string | null => {
+  const { line } = state;
+  state.line = "";
 
-      return data;
-    }
-
-    // Other lines do not matter here, and those from `:` keep the connection open.
-    if (line === "data" || line.startsWith("data:")) {
-      const value = line.slice("data:".length).replace(/^ /, "");
-      this.data.push(value);
-      this.dataCharacters += value.length;
-
-      if (this.dataCharacters > MAX_EVENT_CHARACTERS) {
-        throw tooLong();
-      }
-    }
+  if (line !== "") {
+    keepData(state, line);
 
     return null;
   }
-}
+
+  if (state.data.length === 0) {
+    return null;
+  }
+  const data = state.data.join("\n");
+  state.data = [];
+  state.dataCharacters = 0;
+
+  return data;
+};
+
+const feed = (state: EventParserState, text: string): string[] => {
+  const finished: string[] = [];
+  let start = 0;
+
+  if (state.skipLineFeed && text.length > 0) {
+    state.skipLineFeed = false;
+
+    if (text.startsWith("\n")) {
+      start = 1;
+    }
+  }
+  const lineEnd = /\r\n?|\n/g;
+  lineEnd.lastIndex = start;
+  for (
+    let match = lineEnd.exec(text);
+    match !== null;
+    match = lineEnd.exec(text)
+  ) {
+    state.line += text.slice(start, match.index);
+    start = match.index + match[0].length;
+    state.skipLineFeed = match[0] === "\r" && start === text.length;
+    const data = endLine(state);
+
+    if (data !== null) {
+      finished.push(data);
+    }
+  }
+  state.line += text.slice(start);
+
+  if (state.line.length + state.dataCharacters > MAX_EVENT_CHARACTERS) {
+    throw tooLong();
+  }
+
+  return finished;
+};
+
+/** Turns chunks of a text/event-stream into the data of each finished event. */
+const createEventParser = (): { feed: (text: string) => string[] } => {
+  const state: EventParserState = {
+    line: "",
+    data: [],
+    dataCharacters: 0,
+    skipLineFeed: false,
+  };
+
+  return { feed: (text) => feed(state, text) };
+};
 
 export async function* readEventData(
   body: ReadableStream<Uint8Array>,
 ): AsyncGenerator<string, void, undefined> {
   const reader = body.getReader();
   const decoder = new TextDecoder();
-  const parser = new EventParser();
+  const parser = createEventParser();
   try {
     for (;;) {
       const { done, value } = await reader.read();

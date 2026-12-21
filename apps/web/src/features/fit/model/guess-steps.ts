@@ -67,7 +67,9 @@ export const withEditsHeld = ({
     ]),
   ].sort();
 
-  if (fitted.every((name) => held.includes(name))) return null;
+  if (fitted.every((name) => held.includes(name))) {
+    return null;
+  }
   const bounds = Object.fromEntries(
     Object.entries(request.bounds ?? {}).filter(
       ([name]) => !held.includes(name),
@@ -112,7 +114,9 @@ export const startBody = (
 export const signConflict = (
   answer: Schema<"StartResponse">,
 ): HallSignConflict | null => {
-  if (!answer.hall_sign_conflict) return null;
+  if (!answer.hall_sign_conflict) {
+    return null;
+  }
 
   return answer.carrier_type === "n"
     ? "hall_positive_on_n"

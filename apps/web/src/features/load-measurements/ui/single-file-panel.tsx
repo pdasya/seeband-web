@@ -349,7 +349,9 @@ const loadedTitles = (data: Data): string =>
     .join(", ");
 
 const panelAnnouncement = (file: SingleFile | null, loaded: string): string => {
-  if (file?.loading === true) return `${file.name}: ${text.reading}`;
+  if (file?.loading === true) {
+    return `${file.name}: ${text.reading}`;
+  }
 
   return file !== null && loaded !== "" ? `${file.name}: ${loaded}` : "";
 };

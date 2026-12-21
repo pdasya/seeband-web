@@ -429,7 +429,9 @@ describe("fitInputsKey", () => {
 test("legacy DPB asks for the verified method, the rest for the engine", () => {
   const verified = fitRequest(STATE, models);
 
-  if (!("request" in verified)) throw new Error("blocked");
+  if (!("request" in verified)) {
+    throw new Error("blocked");
+  }
   expect(verified.request.algorithm).toBe("verified-sequential-v2");
   expect(fitAlgorithm({ model: "spb" })).toBe("fit-engine-v1");
   expect(fitAlgorithm({ model: "skb" })).toBe("fit-engine-v1");
@@ -464,7 +466,9 @@ test("an SPB fit goes to the engine with the measured points of interpolated dat
   };
   const built = fitRequest(state as typeof STATE, models);
 
-  if (!("request" in built)) throw new Error("blocked");
+  if (!("request" in built)) {
+    throw new Error("blocked");
+  }
   expect(built.request.algorithm).toBe("fit-engine-v1");
   expect(built.request.measured_points).toEqual({ seebeck: 1, resistivity: 1 });
   // Without interpolation every point sent is measured, so none are named.
@@ -473,20 +477,28 @@ test("an SPB fit goes to the engine with the measured points of interpolated dat
     models,
   );
 
-  if (!("request" in plain)) throw new Error("blocked");
+  if (!("request" in plain)) {
+    throw new Error("blocked");
+  }
   expect(plain.request.measured_points).toBeUndefined();
 });
 
 test("explicit fit, calculation and diagram agree on band identity, SI density and absolute mass", () => {
   const legacy = models.find((model) => model.id === "dpb");
 
-  if (!legacy) throw new Error("Missing DPB fixture");
+  if (!legacy) {
+    throw new Error("Missing DPB fixture");
+  }
   const base = legacy.fit_modes.find((mode) => mode.id === "dpb_s_rho");
 
-  if (!base) throw new Error("Missing mode fixture");
+  if (!base) {
+    throw new Error("Missing mode fixture");
+  }
   const mass = base.parameters.find((parameter) => parameter.name === "m_eff");
 
-  if (!mass) throw new Error("Missing mass fixture");
+  if (!mass) {
+    throw new Error("Missing mass fixture");
+  }
   const mode = {
     ...base,
     parameters: [
@@ -518,7 +530,9 @@ test("explicit fit, calculation and diagram agree on band identity, SI density a
   const built = fitRequest(state, explicitModels);
   expect("request" in built).toBe(true);
 
-  if (!("request" in built)) return;
+  if (!("request" in built)) {
+    return;
+  }
   const identity = {
     parameterization: "explicit_density_v1",
     band_configuration: "cb_cb",
@@ -537,12 +551,15 @@ test("explicit fit, calculation and diagram agree on band identity, SI density a
   expect(built.request.start).not.toHaveProperty("fermi_energy");
   for (const parameter of visibleParameters(mode, "acPh").filter(
     (parameter) => parameter.role === "fitted" && parameter.name !== "m1",
-  ))
+  )) {
     expect(built.request.bounds).toHaveProperty(parameter.name);
+  }
   expect(built.request.bounds).not.toHaveProperty("m1");
   const calc = calcRequest(state, explicitModels);
 
-  if (!calc) throw new Error("Missing calculation request");
+  if (!calc) {
+    throw new Error("Missing calculation request");
+  }
   expect(calc).toMatchObject(identity);
   expect(bandDiagramRequest(state, explicitModels)).toMatchObject(identity);
   expect(requestScope({ ...calc, net_electron_density_per_m3: 3e24 })).not.toBe(
@@ -589,7 +606,9 @@ test("Fermi fits and live curves retain E_F and bounds without a carrier-sign co
   };
   const built = fitRequest(state, models);
 
-  if (!("request" in built)) throw new Error("Fermi fit blocked");
+  if (!("request" in built)) {
+    throw new Error("Fermi fit blocked");
+  }
   expect(built.request).toMatchObject({
     parameterization: "explicit_fermi_v1",
     start: { fermi_energy: -140 },
@@ -599,7 +618,9 @@ test("Fermi fits and live curves retain E_F and bounds without a carrier-sign co
   expect(built.request).not.toHaveProperty("carrier_type");
   const calc = calcRequest(state, models);
 
-  if (!calc) throw new Error("Fermi calc blocked");
+  if (!calc) {
+    throw new Error("Fermi calc blocked");
+  }
   expect(calc).toMatchObject({
     parameters: { fermi_energy: -140 },
   });
@@ -624,7 +645,9 @@ test("virgin Fermi starts agree across fits, live curves and mode switches while
   };
   const fit = fitRequest(base, models);
 
-  if (!("request" in fit)) throw new Error("Virgin fit blocked");
+  if (!("request" in fit)) {
+    throw new Error("Virgin fit blocked");
+  }
   expect(fit.request.start.fermi_energy).toBe(-100);
   expect(fit.request.bounds?.fermi_energy).toEqual({
     lower: -500,
@@ -653,7 +676,9 @@ test("virgin Fermi starts agree across fits, live curves and mode switches while
   const manual = { ...base, parameters: { dpb_s_rho: { fermi_energy: -140 } } };
   const request = fitRequest(manual, models);
 
-  if (!("request" in request)) throw new Error("Manual fit blocked");
+  if (!("request" in request)) {
+    throw new Error("Manual fit blocked");
+  }
   expect(request.request.start.fermi_energy).toBe(-140);
   expect(request.request.bounds?.fermi_energy).toEqual({
     lower: -500,
@@ -705,7 +730,9 @@ test("ionized structural B is sent to fits and live curves without optimizer con
   };
   const answer = fitRequest(state, described);
 
-  if (!("request" in answer)) throw new Error(answer.blocked.reason);
+  if (!("request" in answer)) {
+    throw new Error(answer.blocked.reason);
+  }
   expect(answer.request.start.B).toBe(9);
   expect(answer.request.bounds?.B).toBeUndefined();
   expect(answer.request.held ?? []).not.toContain("B");
@@ -745,7 +772,9 @@ test("ionized rho requests use the server B bounds, user bounds, or a hold", () 
   const bounds = (customBounds = {}, held = {}) => {
     const answer = fitRequest({ ...state, customBounds, held }, described);
 
-    if (!("request" in answer)) throw new Error(answer.blocked.reason);
+    if (!("request" in answer)) {
+      throw new Error(answer.blocked.reason);
+    }
 
     return answer.request;
   };
@@ -817,7 +846,9 @@ test("a legacy DPB fit also counts interpolated data as their measured points", 
   };
   const built = fitRequest(state as typeof STATE, models);
 
-  if (!("request" in built)) throw new Error("blocked");
+  if (!("request" in built)) {
+    throw new Error("blocked");
+  }
   expect(built.request.algorithm).toBe("verified-sequential-v2");
   expect(built.request.measured_points).toEqual({ seebeck: 1, resistivity: 1 });
 });

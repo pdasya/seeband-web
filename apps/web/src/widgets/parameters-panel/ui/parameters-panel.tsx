@@ -77,8 +77,9 @@ const heldControl = ({
             selection.parameterization !== undefined &&
             parameter.name === "m1" &&
             mode.id === "dpb_s_rho_rh"
-          )
+          ) {
             setSelection({ fitAbsoluteMass: !next });
+          }
           setHeld(mode.id, parameter.name, next, defaultHeld(mode));
         },
       }

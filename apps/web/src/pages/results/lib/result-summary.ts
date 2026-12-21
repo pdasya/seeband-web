@@ -178,7 +178,9 @@ export const rmseDetail = ({
 };
 
 const bandCount = (selection: Selection): number => {
-  if (selection.model === "spb" || selection.model === "skb") return 1;
+  if (selection.model === "spb" || selection.model === "skb") {
+    return 1;
+  }
 
   return isComposition(selection) ? compositionBands(selection).length : 2;
 };

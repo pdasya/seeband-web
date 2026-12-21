@@ -42,7 +42,9 @@ export const formatDisplay = (value: number): string =>
   );
 
 const roundedNumber = (value: number, exponential: boolean): string => {
-  if (value === 0) return "0";
+  if (value === 0) {
+    return "0";
+  }
   const size = Math.abs(value);
   let text: string;
 
@@ -111,15 +113,18 @@ export const slotCheck = (
 ): { line: string; unusual: boolean } | null => {
   const { firstRow, readAs } = entry ?? {};
 
-  if (entry === undefined || firstRow === undefined || readAs === undefined)
+  if (entry === undefined || firstRow === undefined || readAs === undefined) {
     return null;
+  }
   const loaded = loadedAs(quantity, entry);
   const values = (["temperature", loaded] as const).flatMap((role) => {
     const column = columnOf(readAs, role);
     const si = column === undefined ? null : firstRow.si[column];
     const written = column === undefined ? undefined : firstRow.written[column];
 
-    if (si === null || si === undefined || written === undefined) return [];
+    if (si === null || si === undefined || written === undefined) {
+      return [];
+    }
     const checked = checkValue(role, si);
     const symbol =
       role === "temperature"
@@ -139,7 +144,9 @@ export const slotCheck = (
     ];
   });
 
-  if (values.length === 0) return null;
+  if (values.length === 0) {
+    return null;
+  }
   const unusual = values.some(({ checked }) => checked.unusual);
 
   return {

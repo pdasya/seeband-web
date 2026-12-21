@@ -85,7 +85,9 @@ const chooseScattering = async (page, name, guess) => {
   await page.getByRole("option", { name: new RegExp(`^${name}`) }).click();
   await page.waitForTimeout(SCATTERING_SETTLE_MS);
 
-  if (!guess) return;
+  if (!guess) {
+    return;
+  }
   const button = page.getByRole("button", { name: UI.initialGuess });
 
   if (!(await button.isEnabled())) {
@@ -136,7 +138,9 @@ const runFit = async (page, label) => {
     .allInnerTexts();
   console.log(`status: ${badges.join(", ")} | ${rmse.join(" ")}`);
   console.log(rows.map(oneLine).join(" ; "));
-  for (const note of notes) console.log(`note: ${oneLine(note)}`);
+  for (const note of notes) {
+    console.log(`note: ${oneLine(note)}`);
+  }
 };
 
 const printParameterFile = async (page) => {
@@ -218,8 +222,9 @@ const captureSiPWide = async (browser, kinds) => {
   await widenSiPBounds(page, SIP_FERMI_IN_BAND_EV);
   await runFit(page, `Si:P ${modeOf(kinds)}, gap up to 1.5 eV`);
 
-  if (kinds.includes("hall"))
+  if (kinds.includes("hall")) {
     await screenshotDownToChart(page, 3, "sip-hall.png");
+  }
   // After the screenshot, as the export dialog scrolls the page.
   await printParameterFile(page);
   await page.close();

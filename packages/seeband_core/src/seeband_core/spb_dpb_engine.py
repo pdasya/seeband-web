@@ -113,20 +113,7 @@ def fit_on_engine(
             raise ValueError(f"The bounds of {name} must be finite")
     # The verified fit's own checks of the start and its carrier-branch bounds, which it reports
     # as a failed fit with the same fixed text.
-    checked = request
-    spec = next((p for p in fit_mode.parameters if p.name == "fermi_energy"), None)
-    fermi_limits = request.bounds.get("fermi_energy") or (spec.fit_bounds if spec else None)
-    if (
-        request.explicit_bands is not None
-        and dpb
-        and request.explicit_bands.uses_fermi_energy
-        and fermi_limits is not None
-        and "fermi_energy" in request.start
-    ):
-        # Its bounds bound μ(300 K), so E_F(0) may lie past them: a start from an earlier step,
-        # or one held. The search places its own start within them (`_BandEngineFit`).
-        energy = min(max(request.start["fermi_energy"], fermi_limits.lower), fermi_limits.upper)
-        checked = replace(request, start=dict(request.start) | {"fermi_energy": energy})
+    checked = _with_fermi_start_in_bounds(request, fit_mode, dpb)
     try:
         branch = fitted_bounds(checked, fit_mode)
     except ValueError as error:
@@ -137,14 +124,9 @@ def fit_on_engine(
     for name, limits in bounds.items():
         if not (np.isfinite(limits.lower) and np.isfinite(limits.upper)):
             raise ValueError(f"The bounds of {name} must be finite")
-    data: dict[Quantity, tuple[np.ndarray, np.ndarray]] = {}
-    for q in fit_mode.quantities if step.quantities is None else step.quantities:
-        m = request.measurements[q]
-        order = np.argsort(m.temperature_k, kind="stable")
-        data[q] = (
-            np.asarray(m.temperature_k, dtype=float)[order],
-            np.asarray(m.values, dtype=float)[order],
-        )
+    data = _sorted_data(
+        request, fit_mode.quantities if step.quantities is None else step.quantities
+    )
     fit = _BandEngineFit(
         request, fit_mode, request.scattering, dict(request.start), free, bounds, data
     )
@@ -158,6 +140,48 @@ def fit_on_engine(
         # Outside the model's domain trials are skipped; anything else, such as a μ(T) that cannot
         # be certified, ends the fit as the verified fit ends it.
         return _failed(request, error)
+
+
+def _with_fermi_start_in_bounds(request: FitRequest, fit_mode: FitMode, dpb: bool) -> FitRequest:
+    spec = next((p for p in fit_mode.parameters if p.name == "fermi_energy"), None)
+    fermi_limits = request.bounds.get("fermi_energy") or (spec.fit_bounds if spec else None)
+    if (
+        request.explicit_bands is not None
+        and dpb
+        and request.explicit_bands.uses_fermi_energy
+        and fermi_limits is not None
+        and "fermi_energy" in request.start
+    ):
+        # Its bounds bound μ(300 K), so E_F(0) may lie past them: a start from an earlier step,
+        # or one held. The search places its own start within them (`_BandEngineFit`).
+        energy = min(max(request.start["fermi_energy"], fermi_limits.lower), fermi_limits.upper)
+        return replace(request, start=dict(request.start) | {"fermi_energy": energy})
+    return request
+
+
+def _sorted_data(
+    request: FitRequest, quantities: tuple[Quantity, ...]
+) -> dict[Quantity, tuple[np.ndarray, np.ndarray]]:
+    data: dict[Quantity, tuple[np.ndarray, np.ndarray]] = {}
+    for q in quantities:
+        m = request.measurements[q]
+        order = np.argsort(m.temperature_k, kind="stable")
+        data[q] = (
+            np.asarray(m.temperature_k, dtype=float)[order],
+            np.asarray(m.values, dtype=float)[order],
+        )
+    return data
+
+
+def _same_curves(
+    before: Mapping[Quantity, np.ndarray], after: Mapping[Quantity, np.ndarray]
+) -> bool:
+    """Whether every curve of `after` is within `_TWIN_RTOL` of its largest value in `before`."""
+    for q in before:
+        scale = float(np.max(np.abs(before[q]))) or 1.0
+        if not float(np.max(np.abs(after[q] - before[q]))) <= _TWIN_RTOL * scale:
+            return False
+    return True
 
 
 def _failed(request: FitRequest, error: ValueError) -> FitResult:
@@ -334,6 +358,36 @@ class _BandEngineFit(EngineFit):
     def reported(self, values: Mapping[str, float]) -> dict[str, float]:
         return self.to_external(values)
 
+    def _doping_sign_open(
+        self, values: Mapping[str, float], mu: float, sigma_mu: float
+    ) -> IdentificationReason | None:
+        """Why E_F(0) has no local error where the 300 K excess changes sign within 2σ of μ."""
+        assert self.explicit is not None
+        cfg = self.explicit.band_configuration
+        try:
+            ends = [
+                density_at_potential(
+                    cfg,
+                    values,
+                    m,
+                    REFERENCE_TEMPERATURE_K,
+                    *self._degeneracies(),
+                    resolve_compensation=True,
+                )
+                for m in (mu - 2 * sigma_mu, mu + 2 * sigma_mu)
+            ]
+        except (ValueError, ArithmeticError):
+            return "no_derivative"
+        if ends[0] * ends[1] <= 0:
+            # With the carrier type set by S, the other side is out of the search: what is
+            # left open is how small the excess is, down to none.
+            return (
+                "doping_level_undetermined"
+                if self.carrier_type is not None
+                else "doping_sign_undetermined"
+            )
+        return None
+
     def reported_identifiability(
         self, identifiability: Identifiability, values: Mapping[str, float]
     ) -> Identifiability:
@@ -357,28 +411,9 @@ class _BandEngineFit(EngineFit):
         # E_F(0) jumps across the gap where the 300 K excess changes sign (VB + CB, at the
         # intrinsic μ): within 2σ of it the data do not say n- or p-type, and no local error holds.
         if cfg == "vb_cb":
-            try:
-                ends = [
-                    density_at_potential(
-                        cfg,
-                        values,
-                        m,
-                        REFERENCE_TEMPERATURE_K,
-                        *self._degeneracies(),
-                        resolve_compensation=True,
-                    )
-                    for m in (mu - 2 * sigma_mu, mu + 2 * sigma_mu)
-                ]
-            except (ValueError, ArithmeticError):
-                return undetermined("no_derivative")
-            if ends[0] * ends[1] <= 0:
-                # With the carrier type set by S, the other side is out of the search: what is
-                # left open is how small the excess is, down to none.
-                return undetermined(
-                    "doping_level_undetermined"
-                    if self.carrier_type is not None
-                    else "doping_sign_undetermined"
-                )
+            reason = self._doping_sign_open(values, mu, sigma_mu)
+            if reason is not None:
+                return undetermined(reason)
         # E_F(0) depends on the band parameters as well as on μ: one the data leave open leaves it
         # open, whatever the error of μ.
         if any(
@@ -755,11 +790,7 @@ class _BandEngineFit(EngineFit):
             before, after = self.predict(values), self.predict(mapped)
         except OutsideDomain:
             return None
-        for q in before:
-            scale = float(np.max(np.abs(before[q]))) or 1.0
-            if not float(np.max(np.abs(after[q] - before[q]))) <= _TWIN_RTOL * scale:
-                return None
-        return mapped
+        return mapped if _same_curves(before, after) else None
 
     def fermi_energy_in_gap(self, values: Mapping[str, float]) -> bool:
         if not self.mode.id.startswith("dpb"):

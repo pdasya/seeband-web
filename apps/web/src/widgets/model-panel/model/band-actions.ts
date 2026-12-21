@@ -47,7 +47,9 @@ export const applyEdit = (switchTo: SwitchTo, edit: BandEdit) => {
   const state = useSessionStore.getState();
   const fitMode = state.selection.fitMode;
 
-  if (fitMode === null) return;
+  if (fitMode === null) {
+    return;
+  }
   // An added band's own values go, so that it starts from the model's defaults.
   const kept = Object.fromEntries(
     Object.entries(state.parameters[fitMode] ?? {}).filter(
@@ -56,7 +58,9 @@ export const applyEdit = (switchTo: SwitchTo, edit: BandEdit) => {
   );
   const values = { ...kept, ...edit.values };
   for (const name of typedIn(state, fitMode)) {
-    if (!(name in edit.values)) typed.add(name);
+    if (!(name in edit.values)) {
+      typed.add(name);
+    }
   }
   // Values worked out from the old bands are no one's choice, unless the user typed that one.
   state.setParameters(
@@ -87,17 +91,22 @@ const currentModeValues = (models: Models) => {
 
 /** Mass and E_F flip sign together and their custom bounds mirror, keeping the start inside. */
 const applySingleType = (models: Models, type: BandType | null) => {
-  if (type === null) return;
+  if (type === null) {
+    return;
+  }
   const current = currentModeValues(models);
 
-  if (current === undefined) return;
+  if (current === undefined) {
+    return;
+  }
   const { state, mode, values } = current;
   for (const [name, value] of Object.entries(flippedForType(values, type))) {
     state.setParameter(mode.id, name, value);
     const bounds = state.customBounds[mode.id]?.[name];
 
-    if (bounds !== undefined)
+    if (bounds !== undefined) {
       state.setCustomBounds(mode.id, name, mirroredBounds(bounds));
+    }
   }
 };
 
@@ -108,7 +117,9 @@ const fillsBand = (
 ) => {
   const fermi = values.fermi_energy;
 
-  if (fermi === undefined || fermi === 0) return true;
+  if (fermi === undefined || fermi === 0) {
+    return true;
+  }
   const offset = values["b2.edge_offset_k"] ?? 0;
 
   return type === "cb"
@@ -120,17 +131,25 @@ const fillsBand = (
 const fillOneType = (models: Models, next: readonly CompositionBand[]) => {
   const [first, second] = next;
 
-  if (first === undefined || second === undefined || first.type !== second.type)
+  if (
+    first === undefined ||
+    second === undefined ||
+    first.type !== second.type
+  ) {
     return;
+  }
   const current = currentModeValues(models);
 
-  if (current === undefined || fillsBand(first.type, current.values)) return;
+  if (current === undefined || fillsBand(first.type, current.values)) {
+    return;
+  }
   const { state, mode, values } = current;
   state.setParameter(mode.id, "fermi_energy", -(values.fermi_energy ?? 0));
   const bounds = state.customBounds[mode.id]?.fermi_energy;
 
-  if (bounds !== undefined)
+  if (bounds !== undefined) {
     state.setCustomBounds(mode.id, "fermi_energy", mirroredBounds(bounds));
+  }
 };
 
 export const setBandType = (
@@ -150,15 +169,18 @@ export const setBandType = (
         ? configurationOf(type, second)
         : configurationOf(first, type);
 
-    if (configuration !== null)
+    if (configuration !== null) {
       setSelection({ bandConfiguration: configuration });
+    }
   } else {
     const next = composition.map((band, at) =>
       at === index ? { ...band, type } : band,
     );
     setSelection({ bands: next });
 
-    if (kane) fillOneType(models, next);
+    if (kane) {
+      fillOneType(models, next);
+    }
   }
 };
 
@@ -167,16 +189,17 @@ export const setBandValleys = (
   index: number,
   value: number,
 ) => {
-  if (layout.count === 2 && !layout.kane)
+  if (layout.count === 2 && !layout.kane) {
     setSelection(
       index === 0 ? { band1Degeneracy: value } : { band2Degeneracy: value },
     );
-  else
+  } else {
     setSelection({
       bands: layout.composition.map((band, at) =>
         at === index ? { ...band, valleys: value } : band,
       ),
     });
+  }
 };
 
 const addKeptBand = ({ layout, switchTo }: BandContext) => {
@@ -213,8 +236,11 @@ export const addOneBand = (context: BandContext) => {
       : addBand(layout.modelId, layout.editable, layout.values, scattering),
   );
 
-  if (edit === null) addKeptBand(context);
-  else applyEdit(context.switchTo, edit);
+  if (edit === null) {
+    addKeptBand(context);
+  } else {
+    applyEdit(context.switchTo, edit);
+  }
 };
 
 const twoBands = (layout: BandLayout, kaneAt: number): CompositionBand[] =>

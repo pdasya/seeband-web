@@ -85,7 +85,9 @@ const FullSwitch = ({
           aria-disabled={forced}
           className={forced ? "cursor-not-allowed opacity-50" : undefined}
           onCheckedChange={(on) => {
-            if (!forced) onFull(on);
+            if (!forced) {
+              onFull(on);
+            }
           }}
           aria-describedby={`${id}-full-hint`}
         />

@@ -41,7 +41,9 @@ export const slotAnnouncement = ({
     loaded: (data: SessionData) => string;
   };
 }): string => {
-  if (state.status === "loading") return `${state.name}: ${texts.reading}`;
+  if (state.status === "loading") {
+    return `${state.name}: ${texts.reading}`;
+  }
 
   if (state.status === "choose") {
     return `${state.name}: ${texts.noHeaderQuestion}`;

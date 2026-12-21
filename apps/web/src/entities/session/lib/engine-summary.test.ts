@@ -165,7 +165,9 @@ describe("uncertainties", () => {
     const engine =
       grid.status === "done" ? grid.result.diagnostics?.engine : null;
 
-    if (engine?.nested == null) throw new Error("no grid");
+    if (engine?.nested == null) {
+      throw new Error("no grid");
+    }
     // A window that reaches an end of the searched grid is open there.
     const edge = {
       ...grid,

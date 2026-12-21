@@ -32,7 +32,9 @@ export const guessModel = (
   selected = "dpb",
   selection?: SessionState["selection"],
 ): Schema<"ModelResponse"> | undefined => {
-  if (selection !== undefined && isLegacyDpb(selection)) return undefined;
+  if (selection !== undefined && isLegacyDpb(selection)) {
+    return undefined;
+  }
 
   return models?.find(({ id }) => id === selected);
 };
@@ -73,7 +75,9 @@ export const startRequest = (
 ): Schema<"FitApiRequest"> | null => {
   const model = models.find(({ id }) => id === state.selection.model);
 
-  if (model === undefined) return null;
+  if (model === undefined) {
+    return null;
+  }
   // What the user typed in the mode on screen counts in a mode the estimate falls back to.
   const selectedMode = state.selection.fitMode;
   const typed =
@@ -95,10 +99,13 @@ export const startRequest = (
     if (
       !("request" in built) ||
       built.request.measurements.seebeck === undefined
-    )
+    ) {
       continue;
+    }
 
-    if (intent === "requested") return built.request;
+    if (intent === "requested") {
+      return built.request;
+    }
 
     return withEditsHeld({
       request: built.request,
@@ -132,8 +139,9 @@ const guessedValues = (
         (role === "fixed" && name !== "band_mass") ||
         store().held[id]?.includes(name) ||
         (intent === "automatic" && edited.has(name))
-      )
+      ) {
         return [];
+      }
 
       if (role === "fixed") {
         return [[name, signedLike(value, store().parameters[id]?.[name])]];
@@ -222,7 +230,9 @@ const finishFailed = (
 
 const release = (own: AbortController, model: string): void => {
   // An estimate that never came leaves its loads new, so the next look at them tries again.
-  if (own.signal.aborted) forgetLoads(model);
+  if (own.signal.aborted) {
+    forgetLoads(model);
+  }
 
   if (controller === own) {
     controller = null;
@@ -239,10 +249,14 @@ export const runGuess = async (
   measurement: Schema<"MeasurementResponse">,
   intent: "automatic" | "requested" = "requested",
 ): Promise<void> => {
-  if (isLegacyDpb(store().selection)) return;
+  if (isLegacyDpb(store().selection)) {
+    return;
+  }
   const request = startRequest(store(), models, intent);
 
-  if (request === null) return;
+  if (request === null) {
+    return;
+  }
   controller?.abort();
   const own = new AbortController();
   controller = own;
@@ -292,7 +306,9 @@ const lastByModel = new Map<string, Schema<"MeasurementResponse">>();
 const forgetLoads = (model: string): void => {
   for (const map of [seenByModel, lastByModel]) {
     for (const key of [...map.keys()]) {
-      if (key === model || key.startsWith(`${model}:`)) map.delete(key);
+      if (key === model || key.startsWith(`${model}:`)) {
+        map.delete(key);
+      }
     }
   }
 };

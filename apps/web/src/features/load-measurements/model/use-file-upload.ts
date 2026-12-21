@@ -230,7 +230,9 @@ const useApplyChoice = ({
           setData,
         });
 
-        if (applied) endRead();
+        if (applied) {
+          endRead();
+        }
       } catch (error) {
         if (!signal.aborted) {
           setState({

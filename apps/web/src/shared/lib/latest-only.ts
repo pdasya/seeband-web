@@ -32,194 +32,242 @@ export interface LatestOnlyHandlers<Result> {
   timing?: string;
 }
 
+type Timer = ReturnType<typeof setTimeout>;
+
+interface LatestOnlyState<Result> {
+  handlers: LatestOnlyHandlers<Result>;
+  latest: string | null;
+  waiting: boolean;
+  sent: string | null;
+  running: AbortController | null;
+  run: number;
+  firstChangeAtMs: number | null;
+  lastChangeAtMs: number;
+  notBeforeMs: number;
+  debounceTimer: Timer | null;
+  retryTimer: Timer | null;
+  stuckTimer: Timer | null;
+}
+
+type TimerName = "retryTimer" | "stuckTimer" | "debounceTimer";
+
+const clearTimer = <Result>(
+  state: LatestOnlyState<Result>,
+  name: TimerName,
+) => {
+  const timer = state[name];
+
+  if (timer !== null) {
+    clearTimeout(timer);
+    state[name] = null;
+  }
+};
+
+const clearDebounce = <Result>(state: LatestOnlyState<Result>): void => {
+  clearTimer(state, "debounceTimer");
+  state.firstChangeAtMs = null;
+};
+
+const stop = <Result>(state: LatestOnlyState<Result>): void => {
+  state.run += 1;
+  state.running?.abort();
+  state.running = null;
+  state.sent = null;
+  state.notBeforeMs = 0;
+  clearDebounce(state);
+  clearTimer(state, "retryTimer");
+  clearTimer(state, "stuckTimer");
+};
+
+const timeAnswer = <Result>(
+  state: LatestOnlyState<Result>,
+  sentAtMs: number,
+  changedAtMs: number | null,
+): void => {
+  const { timing } = state.handlers;
+
+  if (timing === undefined) {
+    return;
+  }
+  measureSince(`${timing}:request`, sentAtMs);
+
+  if (changedAtMs !== null) {
+    measureSince(`${timing}:change-to-answer`, changedAtMs);
+  }
+};
+
+const timeFailure = <Result>(
+  state: LatestOnlyState<Result>,
+  sentAtMs: number,
+): void => {
+  if (state.handlers.timing !== undefined) {
+    measureSince(`${state.handlers.timing}:failed`, sentAtMs);
+  }
+};
+
+const finish = <Result>(state: LatestOnlyState<Result>): void => {
+  state.running = null;
+  clearTimer(state, "stuckTimer");
+};
+
+// Values that changed during a request go now, unless a debounce is still waiting for them.
+const next = <Result>(state: LatestOnlyState<Result>): void => {
+  if (state.debounceTimer === null) {
+    sendLatest(state);
+  }
+};
+
+const failed = <Result>(
+  state: LatestOnlyState<Result>,
+  error: ApiError,
+  body: string,
+): void => {
+  finish(state);
+
+  if (retriesByItself(error)) {
+    const delayMs = (error.retryAfterS ?? 0) * 1000;
+    state.sent = null;
+    state.notBeforeMs = Date.now() + delayMs;
+    clearTimer(state, "retryTimer");
+    state.retryTimer = setTimeout(() => {
+      state.retryTimer = null;
+      sendLatest(state);
+    }, delayMs);
+    state.handlers.onFailure(error, null, body);
+  } else {
+    state.handlers.onFailure(error, body, body);
+    next(state);
+  }
+};
+
+const canSend = <Result>(
+  state: LatestOnlyState<Result>,
+  body: string | null,
+): body is string =>
+  body !== null &&
+  body !== state.sent &&
+  state.running === null &&
+  !state.waiting &&
+  Date.now() >= state.notBeforeMs;
+
+const sendLatest = <Result>(state: LatestOnlyState<Result>): void => {
+  const body = state.latest;
+
+  if (!canSend(state, body)) {
+    return;
+  }
+  state.sent = body;
+  state.run += 1;
+  const { run } = state;
+  const controller = new AbortController();
+  state.running = controller;
+  const sentAtMs = performance.now();
+  state.stuckTimer = setTimeout(() => {
+    state.run += 1;
+    controller.abort();
+    timeFailure(state, sentAtMs);
+    failed(
+      state,
+      new ApiError(504, "calculation_timeout", "No answer in time"),
+      body,
+    );
+  }, STUCK_AFTER_MS);
+
+  state.handlers
+    .send(body, controller.signal)
+    .then((result) => {
+      if (run === state.run) {
+        const changedAtMs = body === state.latest ? state.lastChangeAtMs : null;
+        timeAnswer(state, sentAtMs, changedAtMs);
+        finish(state);
+        state.handlers.onResult(result, body, changedAtMs);
+        next(state);
+      }
+    })
+    .catch((error: unknown) => {
+      if (run === state.run) {
+        timeFailure(state, sentAtMs);
+        failed(
+          state,
+          error instanceof ApiError
+            ? error
+            : new ApiError(0, NETWORK_ERROR, "The request failed"),
+          body,
+        );
+      }
+    });
+};
+
+const debounce = <Result>(state: LatestOnlyState<Result>): void => {
+  const now = Date.now();
+  state.firstChangeAtMs ??= now;
+  clearTimer(state, "debounceTimer");
+  state.debounceTimer = setTimeout(
+    () => {
+      state.debounceTimer = null;
+      state.firstChangeAtMs = null;
+      sendLatest(state);
+    },
+    Math.min(
+      DEBOUNCE_MS,
+      Math.max(0, MAX_WAIT_MS - (now - state.firstChangeAtMs)),
+    ),
+  );
+};
+
+export interface LatestOnly {
+  /** `waiting` holds requests back while their data are on their way; null ends what is running. */
+  change: (body: string | null, waiting: boolean) => void;
+  dispose: () => void;
+}
+
 /**
  * One request at a time, always the latest values, so requests cannot pile up on a slower server.
  * The server cannot stop a started calculation, so a change does not abort it, and an old answer
  * never arrives after a newer one.
  */
-export class LatestOnly<Result> {
-  private latest: string | null = null;
-  private waiting = false;
-  private sent: string | null = null;
-  private running: AbortController | null = null;
-  private run = 0;
-  private firstChangeAtMs: number | null = null;
-  private lastChangeAtMs = 0;
-  private notBeforeMs = 0;
-  private debounceTimer: ReturnType<typeof setTimeout> | null = null;
-  private retryTimer: ReturnType<typeof setTimeout> | null = null;
-  private stuckTimer: ReturnType<typeof setTimeout> | null = null;
+export const createLatestOnly = <Result>(
+  handlers: LatestOnlyHandlers<Result>,
+): LatestOnly => {
+  const state: LatestOnlyState<Result> = {
+    handlers,
+    latest: null,
+    waiting: false,
+    sent: null,
+    running: null,
+    run: 0,
+    firstChangeAtMs: null,
+    lastChangeAtMs: 0,
+    notBeforeMs: 0,
+    debounceTimer: null,
+    retryTimer: null,
+    stuckTimer: null,
+  };
 
-  constructor(private readonly handlers: LatestOnlyHandlers<Result>) {}
+  return {
+    change: (body, waiting) => {
+      if (body === state.latest && waiting === state.waiting) {
+        return;
+      }
 
-  /** `waiting` holds requests back while their data are on their way; null ends what is running. */
-  change(body: string | null, waiting: boolean): void {
-    if (body === this.latest && waiting === this.waiting) {
-      return;
-    }
+      if (body !== state.latest) {
+        state.lastChangeAtMs = performance.now();
+      }
+      state.latest = body;
+      state.waiting = waiting;
 
-    if (body !== this.latest) {
-      this.lastChangeAtMs = performance.now();
-    }
-    this.latest = body;
-    this.waiting = waiting;
-
-    if (body === null) {
-      this.stop();
-    } else if (waiting) {
-      this.clearDebounce();
-    } else {
-      this.debounce();
-    }
-  }
-
-  dispose(): void {
-    this.stop();
-    this.latest = null;
-    this.waiting = false;
-  }
-
-  private stop(): void {
-    this.run += 1;
-    this.running?.abort();
-    this.running = null;
-    this.sent = null;
-    this.notBeforeMs = 0;
-    this.clearDebounce();
-    this.clearTimer("retryTimer");
-    this.clearTimer("stuckTimer");
-  }
-
-  private clearTimer(name: "retryTimer" | "stuckTimer" | "debounceTimer") {
-    const timer = this[name];
-
-    if (timer !== null) {
-      clearTimeout(timer);
-      this[name] = null;
-    }
-  }
-
-  private clearDebounce(): void {
-    this.clearTimer("debounceTimer");
-    this.firstChangeAtMs = null;
-  }
-
-  private debounce(): void {
-    const now = Date.now();
-    this.firstChangeAtMs ??= now;
-    this.clearTimer("debounceTimer");
-    this.debounceTimer = setTimeout(
-      () => {
-        this.debounceTimer = null;
-        this.firstChangeAtMs = null;
-        this.sendLatest();
-      },
-      Math.min(
-        DEBOUNCE_MS,
-        Math.max(0, MAX_WAIT_MS - (now - this.firstChangeAtMs)),
-      ),
-    );
-  }
-
-  private sendLatest(): void {
-    const body = this.latest;
-
-    if (
-      body === null ||
-      body === this.sent ||
-      this.running !== null ||
-      this.waiting ||
-      Date.now() < this.notBeforeMs
-    ) {
-      return;
-    }
-    this.sent = body;
-    this.run += 1;
-    const { run } = this;
-    const controller = new AbortController();
-    this.running = controller;
-    const sentAtMs = performance.now();
-    this.stuckTimer = setTimeout(() => {
-      this.run += 1;
-      controller.abort();
-      this.timeFailure(sentAtMs);
-      this.failed(
-        new ApiError(504, "calculation_timeout", "No answer in time"),
-        body,
-      );
-    }, STUCK_AFTER_MS);
-
-    this.handlers
-      .send(body, controller.signal)
-      .then((result) => {
-        if (run === this.run) {
-          const changedAtMs = body === this.latest ? this.lastChangeAtMs : null;
-          this.timeAnswer(sentAtMs, changedAtMs);
-          this.finish();
-          this.handlers.onResult(result, body, changedAtMs);
-          this.next();
-        }
-      })
-      .catch((error: unknown) => {
-        if (run === this.run) {
-          this.timeFailure(sentAtMs);
-          this.failed(
-            error instanceof ApiError
-              ? error
-              : new ApiError(0, NETWORK_ERROR, "The request failed"),
-            body,
-          );
-        }
-      });
-  }
-
-  private timeAnswer(sentAtMs: number, changedAtMs: number | null): void {
-    const { timing } = this.handlers;
-
-    if (timing === undefined) {
-      return;
-    }
-    measureSince(`${timing}:request`, sentAtMs);
-
-    if (changedAtMs !== null) {
-      measureSince(`${timing}:change-to-answer`, changedAtMs);
-    }
-  }
-
-  private timeFailure(sentAtMs: number): void {
-    if (this.handlers.timing !== undefined) {
-      measureSince(`${this.handlers.timing}:failed`, sentAtMs);
-    }
-  }
-
-  private finish(): void {
-    this.running = null;
-    this.clearTimer("stuckTimer");
-  }
-
-  private failed(error: ApiError, body: string): void {
-    this.finish();
-
-    if (retriesByItself(error)) {
-      const delayMs = (error.retryAfterS ?? 0) * 1000;
-      this.sent = null;
-      this.notBeforeMs = Date.now() + delayMs;
-      this.clearTimer("retryTimer");
-      this.retryTimer = setTimeout(() => {
-        this.retryTimer = null;
-        this.sendLatest();
-      }, delayMs);
-      this.handlers.onFailure(error, null, body);
-    } else {
-      this.handlers.onFailure(error, body, body);
-      this.next();
-    }
-  }
-
-  // Values that changed during a request go now, unless a debounce is still waiting for them.
-  private next(): void {
-    if (this.debounceTimer === null) {
-      this.sendLatest();
-    }
-  }
-}
+      if (body === null) {
+        stop(state);
+      } else if (waiting) {
+        clearDebounce(state);
+      } else {
+        debounce(state);
+      }
+    },
+    dispose: () => {
+      stop(state);
+      state.latest = null;
+      state.waiting = false;
+    },
+  };
+};

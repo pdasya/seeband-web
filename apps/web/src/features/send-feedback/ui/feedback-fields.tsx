@@ -33,7 +33,9 @@ export const KindField = ({ id, form }: FieldProps) => (
       variant="outline"
       value={form.kind}
       onValueChange={(value) => {
-        if (value !== "") form.setKind(value as Kind);
+        if (value !== "") {
+          form.setKind(value as Kind);
+        }
       }}
       aria-labelledby={`${id}-kind`}
     >

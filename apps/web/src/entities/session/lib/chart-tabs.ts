@@ -122,7 +122,9 @@ const energyLimit = (energy: EnergyDisplay): YLimit => {
 const beyondSpan = (view: ChartTabView): boolean => {
   const limit = view.yLimit;
 
-  if (limit == null) return false;
+  if (limit == null) {
+    return false;
+  }
 
   return view.curves.some((curve) => {
     const values = curve.values.filter(
@@ -286,12 +288,16 @@ export const compositionEdgesForTab = (
   mode: Schema<"FitModeResponse"> | undefined,
   parameters: SessionState["parameters"],
 ): number[] | undefined => {
-  if (tab !== "chemical_potential" || mode === undefined) return undefined;
+  if (tab !== "chemical_potential" || mode === undefined) {
+    return undefined;
+  }
   const values = parameterValues(mode, parameters[mode.id]);
   const second = values["b2.edge_offset_k"];
   const third = values["b3.edge_offset_k"];
 
-  if (second === undefined) return undefined;
+  if (second === undefined) {
+    return undefined;
+  }
 
   return third === undefined ? [0, second] : [0, second, third];
 };
@@ -402,7 +408,9 @@ const quantityEmpty = (
   mode: Schema<"FitModeResponse"> | undefined,
   state: ViewState,
 ): EmptyState | null => {
-  if (state.data[quantity]?.measurement !== undefined) return null;
+  if (state.data[quantity]?.measurement !== undefined) {
+    return null;
+  }
 
   if (mode === undefined) {
     // The descriptions are still loading, or failed: no reason to say the mode lacks it.
@@ -777,7 +785,9 @@ const bipolarThermalConductivityView = (
       const bipolar = result?.curves[THERMAL_BIPOLAR];
       const electronic = result?.curves[THERMAL_CONDUCTIVITY];
 
-      if (result === null || bipolar === undefined) return [];
+      if (result === null || bipolar === undefined) {
+        return [];
+      }
       const total =
         electronic === undefined
           ? []
@@ -927,7 +937,9 @@ const carrierMagnitude = (
 ): ChartCurve[] => {
   const values = result?.curves[name];
 
-  if (result === null || values === undefined) return [];
+  if (result === null || values === undefined) {
+    return [];
+  }
   const signed = values.find(
     (value): value is number =>
       value !== null && Number.isFinite(value) && value !== 0,
@@ -1083,7 +1095,9 @@ const compositionBandLabel = (
 const curveColorOf = (name: string): Pick<ChartCurve, "color"> => {
   const band = bandOfCurve(name);
 
-  if (band !== null) return { color: bandColor(band) };
+  if (band !== null) {
+    return { color: bandColor(band) };
+  }
 
   return name.startsWith("fermi_energy") ? { color: FERMI_COLOR } : {};
 };
@@ -1133,7 +1147,9 @@ const diagramCurveLabel = (
 ): string => {
   const labels: Record<string, string> = text.diagramCurves;
 
-  if (bands !== undefined) return compositionBandLabel(name, bands, labels);
+  if (bands !== undefined) {
+    return compositionBandLabel(name, bands, labels);
+  }
 
   return configuration &&
     (name === "band_1_energy_k" || name === "band_2_energy_k")
@@ -1205,9 +1221,13 @@ const pairedPoints = (
 ): ChartMeasurements | null => {
   const answer = measured?.measured_points?.[name];
 
-  if (answer === undefined) return null;
+  if (answer === undefined) {
+    return null;
+  }
 
-  if (pointsSource(answer.temperature_k, state) === null) return null;
+  if (pointsSource(answer.temperature_k, state) === null) {
+    return null;
+  }
 
   return {
     label,
@@ -1235,7 +1255,9 @@ const pairedNote = (
   }
   const grid = state.data[quantity]?.measurement.temperature_k;
 
-  if (grid === undefined) return null;
+  if (grid === undefined) {
+    return null;
+  }
 
   return answer.temperature_k.every((temperature) => grid.includes(temperature))
     ? null
@@ -1408,7 +1430,9 @@ const weightedMobilityView = (
     };
   }
 
-  if (view.empty !== null) return view;
+  if (view.empty !== null) {
+    return view;
+  }
   const measurements = pairedPoints(measured, {
     name: SNYDER_MOBILITY,
     factor: 1,
@@ -1438,7 +1462,9 @@ const clippedBelow = (
     .flatMap(({ values }) => values)
     .filter((value): value is number => value !== null && value > 0);
 
-  if (line.curve === undefined || shown.length === 0) return line;
+  if (line.curve === undefined || shown.length === 0) {
+    return line;
+  }
   // Within the padding the log axis keeps below its lowest value, so that the label shows.
   const floor = Math.min(...shown) / 1.5;
   const values = line.curve.values.map((value) =>
@@ -1484,10 +1510,14 @@ const sweepEmpty = (
   tab: SweepTab,
   mode: Schema<"FitModeResponse"> | undefined,
 ): EmptyState | null => {
-  if (mode === undefined) return text.modelLoading;
+  if (mode === undefined) {
+    return text.modelLoading;
+  }
   const pisarenko = tab === "pisarenko";
 
-  if (mode.quantities.includes(pisarenko ? "hall" : "resistivity")) return null;
+  if (mode.quantities.includes(pisarenko ? "hall" : "resistivity")) {
+    return null;
+  }
   const known: Record<string, EmptyState | undefined> = text.unavailable;
 
   return (
@@ -1756,7 +1786,9 @@ export const chartTabView = (
     sweep,
   });
 
-  if (view.empty !== null) return view;
+  if (view.empty !== null) {
+    return view;
+  }
   const notes = [
     ...(beyondSpan(view) ? [text.beyondSpan] : []),
     ...[measured, derived].flatMap((result) =>

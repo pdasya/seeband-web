@@ -142,7 +142,9 @@ const savedFitRequest = (
       ? state.restored.request
       : undefined;
 
-  if (kept !== undefined) return kept;
+  if (kept !== undefined) {
+    return kept;
+  }
 
   return done === null ||
     state.fitStartValues === null ||
@@ -535,8 +537,9 @@ const parsedSessionFile = (
     return { problem: "newer_version" };
   }
 
-  if (![1, 2, 3, 4].includes(file.version as number))
+  if (![1, 2, 3, 4].includes(file.version as number)) {
     return { problem: "invalid" };
+  }
 
   if (!isSessionFile(file)) {
     return { problem: "invalid" };
@@ -574,14 +577,19 @@ const versionAgrees = (session: SessionFile): boolean => {
   if (
     (session.version === 3 || session.version === 4) !==
     (session.content.ionizedBInputs === true)
-  )
+  ) {
     return false;
+  }
   const selected = session.content.selection;
 
-  if (!threeBandsAgree(session)) return false;
+  if (!threeBandsAgree(session)) {
+    return false;
+  }
   const explicit = selected.parameterization !== undefined;
 
-  if (!explicitVersionAgrees(session.version, selected)) return false;
+  if (!explicitVersionAgrees(session.version, selected)) {
+    return false;
+  }
 
   return !explicit || explicitSelectionValid(selected);
 };
@@ -593,10 +601,14 @@ export const readSessionFile = async (
 ): Promise<{ session: SessionFile } | ReadProblem> => {
   const read = parsedSessionFile(text);
 
-  if ("problem" in read) return read;
+  if ("problem" in read) {
+    return read;
+  }
   const { session } = read;
 
-  if (!versionAgrees(session)) return { problem: "invalid" };
+  if (!versionAgrees(session)) {
+    return { problem: "invalid" };
+  }
 
   if (
     verifyChecksum &&
@@ -667,9 +679,13 @@ const threeBandsAgree = (session: SessionFile): boolean => {
   const { algorithm } = selection as { algorithm?: string };
   const composition = isComposition(selection);
 
-  if ((session.version === 3) !== composition) return false;
+  if ((session.version === 3) !== composition) {
+    return false;
+  }
 
-  if (!composition) return twoBandMethodsAllowed(selection, algorithm, fit);
+  if (!composition) {
+    return twoBandMethodsAllowed(selection, algorithm, fit);
+  }
 
   return (
     compositionShapesValid(selection) &&
@@ -744,15 +760,18 @@ const historicalSOnlyWeights = (
 ): SessionContent["parameters"] => {
   const saved = parameters.dpb_s;
 
-  if (content.sOnlyWeightInputs === true || saved === undefined)
+  if (content.sOnlyWeightInputs === true || saved === undefined) {
     return parameters;
+  }
   const scattering =
     content.selection.model === "dpb"
       ? content.selection.scattering
       : content.savedModelSettings.dpb?.scattering;
   const before: Record<string, number> = { G: 1, C: 0, D: 0 };
 
-  if (scattering !== "ionized") before.B = 1;
+  if (scattering !== "ionized") {
+    before.B = 1;
+  }
   const reset = Object.fromEntries(
     Object.entries(before).filter(([name]) => saved[name] !== undefined),
   );
@@ -793,11 +812,12 @@ const historicalBandWeights = (
 ) => {
   const scattering = dpbScattering(content);
 
-  if (content.ionizedBInputs === true)
+  if (content.ionizedBInputs === true) {
     return {
       parameters: content.parameters,
       customBounds: content.customBounds,
     };
+  }
   const ionized = scattering === "ionized";
   const parameters =
     ionized ||
@@ -806,8 +826,9 @@ const historicalBandWeights = (
       : content.parameters;
 
   // Signed-mass sessions keep their original request until explicitly converted.
-  if (!ionized && !explicitDpb)
+  if (!ionized && !explicitDpb) {
     return { parameters, customBounds: content.customBounds };
+  }
 
   return { parameters, customBounds: oldWeightBounds(content) };
 };

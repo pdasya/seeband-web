@@ -96,11 +96,13 @@ const fitSetup = (
     return { blocked: { reason: "no_mode" } };
   }
 
-  if (!isValidCarrierDensity(selection))
+  if (!isValidCarrierDensity(selection)) {
     return { blocked: { reason: "invalid_density" } };
+  }
 
-  if (!hasValidValleys(selection))
+  if (!hasValidValleys(selection)) {
     return { blocked: { reason: "invalid_valleys" } };
+  }
 
   return { model, mode, range: { minK, maxK } };
 };
@@ -269,13 +271,19 @@ export const fitRequest = (
 ): { request: FitRequestBody } | Blocked => {
   const setup = fitSetup(state, models);
 
-  if ("blocked" in setup) return setup;
+  if ("blocked" in setup) {
+    return setup;
+  }
   const blocker = dataBlocker(state, setup.mode.quantities);
 
-  if (blocker !== null) return { blocked: blocker };
+  if (blocker !== null) {
+    return { blocked: blocker };
+  }
   const measured = fitMeasurements(state, setup.mode.quantities, setup.range);
 
-  if ("blocked" in measured) return measured;
+  if ("blocked" in measured) {
+    return measured;
+  }
   const { fitted, held } = fitHeld(state, setup.mode);
 
   if (fitted.length > 0 && held.length === fitted.length) {

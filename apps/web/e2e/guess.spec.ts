@@ -80,7 +80,9 @@ const open = async (
   await page.goto("/fit");
   await expect(page.getByRole("slider", { name: "EF" })).toBeVisible();
 
-  if (spb) await bands(page, 1);
+  if (spb) {
+    await bands(page, 1);
+  }
 
   return bodies;
 };

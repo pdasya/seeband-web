@@ -80,9 +80,13 @@ const bandTypes = ({
 > & {
   selection: Selection;
 }): readonly (BandType | null)[] => {
-  if (count === 1) return [singleBandType(values.band_mass)];
+  if (count === 1) {
+    return [singleBandType(values.band_mass)];
+  }
 
-  if (count === 2 && !kane) return pairTypes(fixedTypes, selection);
+  if (count === 2 && !kane) {
+    return pairTypes(fixedTypes, selection);
+  }
 
   return composition.map(({ type }) => type);
 };
@@ -97,7 +101,9 @@ const bandShapes = ({
   BandLayout,
   "count" | "kane" | "modelId" | "composition" | "types"
 >): readonly BandShape[] => {
-  if (count === 1) return [shapeOf(modelId)];
+  if (count === 1) {
+    return [shapeOf(modelId)];
+  }
 
   return kane
     ? composition.map(({ shape }) => shape ?? "parabolic")
@@ -219,7 +225,9 @@ export const addReason = (
   { count, available }: BandLayout,
   card: typeof text.bandCard,
 ): string | null => {
-  if (count >= MAX_BANDS) return card.bandLimit(MAX_BANDS);
+  if (count >= MAX_BANDS) {
+    return card.bandLimit(MAX_BANDS);
+  }
 
   return available.has(modelForBands(count + 1, "parabolic"))
     ? null
@@ -274,9 +282,11 @@ const dpbSelection = ([
 });
 
 export const selectionOf = (edit: BandEdit): Partial<Selection> => {
-  if (edit.model === "dpb") return dpbSelection(edit.bands);
+  if (edit.model === "dpb") {
+    return dpbSelection(edit.bands);
+  }
 
-  if (edit.model === THREE_BAND_MODEL || edit.model === KANE_PARABOLIC_MODEL)
+  if (edit.model === THREE_BAND_MODEL || edit.model === KANE_PARABOLIC_MODEL) {
     return {
       bands: edit.bands.map(({ type, valleys, shape }) => ({
         type,
@@ -284,6 +294,7 @@ export const selectionOf = (edit: BandEdit): Partial<Selection> => {
         shape,
       })),
     };
+  }
 
   return {};
 };

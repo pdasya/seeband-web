@@ -65,7 +65,9 @@ const failuresOf = (requests: readonly Request[]): string[] => [
 const drawnChangedAtMs = (requests: readonly Request[]): number | null => {
   const drawnFrom = requests.filter(({ result }) => result !== null);
 
-  if (drawnFrom.length === 0) return null;
+  if (drawnFrom.length === 0) {
+    return null;
+  }
 
   return drawnFrom.some(({ changedAtMs }) => changedAtMs == null)
     ? null

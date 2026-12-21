@@ -19,7 +19,7 @@ import dataclasses
 import itertools
 import math
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 
 import numpy as np
 
@@ -512,29 +512,8 @@ class _NestedRun:
         for band in boxes:
             moved |= set(_anchor_names(frame, band))
         moved -= set(request.held)
-        corners = []
-        axes = [(band, side) for band in boxes for side in (0, 1)]
-        for choice in itertools.product((0, 1), repeat=len(axes)):
-            trial = dict(layout)
-            for (band, side), pick in zip(axes, choice, strict=True):
-                edge, ratio = trial[band]
-                span = boxes[band][side]
-                if side == 0:
-                    edge = span[pick]
-                else:
-                    ratio = span[pick]
-                trial[band] = (edge, ratio)
-            corners.append(frame.to_parameters(trial, 0.0))
-        bounds: dict[str, Bounds] = {}
-        for name in moved:
-            lo = min(c[name] for c in corners)
-            hi = max(c[name] for c in corners)
-            outer = request.bounds.get(name)
-            if outer is not None:
-                lo, hi = max(lo, outer.lower), min(hi, outer.upper)
-            if not lo < hi:
-                continue
-            bounds[name] = Bounds(lo, hi)
+        corners = _box_corners(frame, layout, boxes)
+        bounds = _corner_bounds(moved, corners, request.bounds)
         if not bounds:
             return None
         held = (set(extra) - set(bounds)) | (self.structural - set(bounds))
@@ -543,15 +522,8 @@ class _NestedRun:
         except ValueError:
             return None
         found, _ = frame.from_parameters(refined.parameters)
-        if frame.overlap(found, far):
+        if frame.overlap(found, far) or not _inside_boxes(found, boxes):
             return None
-        for band, ((e_lo, e_hi), (r_lo, r_hi)) in boxes.items():
-            edge, ratio = found[band]
-            tolerance = 1e-6 * max(abs(e_lo), abs(e_hi), 1.0)
-            if not (e_lo - tolerance <= edge <= e_hi + tolerance):
-                return None
-            if not (r_lo * (1 - 1e-6) <= ratio <= r_hi * (1 + 1e-6)):
-                return None
         return refined
 
     def follow(
@@ -662,88 +634,27 @@ class _NestedRun:
     def window_statuses(self, first: dict[int, "Search"], placed: _Placed) -> _Windows:
         """Step 5: each kept band's window on its grid; a band not kept is not known."""
         request, frame, anchor, shapes = self.request, self.frame, self.anchor, self.shapes
-        chosen, chosen_score = placed.chosen, placed.chosen_score
+        chosen = placed.chosen
         statuses = dict(chosen.parameter_status)
         window_ranges: dict[str, tuple[float, float]] = {}
         window_open: dict[str, tuple[bool, bool]] = {}
         searched: dict[str, tuple[float, float]] = {}
         chosen_layout, _ = frame.from_parameters(chosen.parameters)
-
-        def convert(
-            band: int, name: str, span: tuple[float, float], opened: tuple[bool, bool]
-        ) -> tuple[tuple[float, float], tuple[bool, bool]]:
-            """A range of a band's edge or ratio from the anchor in TPB's parameter `name`: band
-            1's place from another anchor is that anchor's offset negated and ratio inverted;
-            another band's is measured from band 1 at its chosen place."""
-            lo, hi = span
-            is_offset = name.endswith("edge_offset_k")
-            if band == 0 and anchor != 0:
-                mapped = (-hi, -lo) if is_offset else (1.0 / hi, 1.0 / lo)
-                return mapped, (opened[1], opened[0])
-            e1, m1 = chosen_layout[0]
-            if is_offset:
-                return (lo - e1, hi - e1), opened
-            return (lo / m1, hi / m1), opened
-
-        def not_known(names: tuple[str, ...] | set[str]) -> None:
-            for name in names:
-                if name in statuses and statuses[name] != "fixed" and name not in request.held:
-                    statuses[name] = "not_determined"
-
         reported = self.structural - set(request.held)
         bracketed_bands: set[int] = set()
         unbracketed: list[int] = []
         for band in frame.others:
             names = _anchor_names(frame, band)
             found = placed.windows.get(band, first[band])
-            for name, grid in zip(names, (found.edges, found.ratios), strict=True):
-                if name in reported and len(grid) > 0:
-                    searched[name] = convert(
-                        band, name, (float(min(grid)), float(max(grid))), (False, False)
-                    )[0]
+            searched |= _searched_ranges(anchor, chosen_layout, band, names, found, reported)
             if band not in placed.kept:
-                not_known(_all_names(frame, band))
+                _not_known(statuses, request.held, _all_names(frame, band))
                 if shapes[band] == "kane":
-                    not_known({KANE_GAP})
+                    _not_known(statuses, request.held, {KANE_GAP})
                 continue
-            window = score_window(chosen_score, max(self.n_points - 2 - 2 * found.placed, 1))
-            near = [r for r in found.rows if r[2] <= window]
-            # A window next to a skipped grid point (outside the bounds, or overlapping bands) is
-            # open there: the grid cannot say the χ² rises beyond it.
-            index = {(found.edges.index(r[0]), found.ratios.index(r[1])) for r in near}
-            skipped = [
-                (i, k, di, dk)
-                for i, k in index
-                for di in (-1, 0, 1)
-                for dk in (-1, 0, 1)
-                if (i + di, k + dk) in found.infeasible
-            ]
-            blocked = bool(skipped)
-            # The choice itself counts, as in DPB: a minimum sharper than the grid leaves no grid
-            # point in the window, yet the grid points around it still bracket it.
-            bracketed = placed.settled and not blocked
-            values = (
-                [r[0] for r in near] + [chosen_layout[band][0]],
-                [r[1] for r in near] + [chosen_layout[band][1]],
+            bracketed = self.band_window(
+                band, found, placed, chosen_layout, reported, (window_ranges, window_open)
             )
-            for name, grid, found_values in zip(
-                names, (found.edges, found.ratios), values, strict=True
-            ):
-                if name not in reported:
-                    continue
-                span, opened, inside_grid = grid_window(grid, found_values)
-                # The window is open toward a skipped neighbour along this parameter's axis too.
-                axis = 0 if grid is found.edges else 1
-                for i, k, di, dk in skipped:
-                    step = (di, dk)[axis]
-                    if step == 0:
-                        continue
-                    here = grid[(i, k)[axis]]
-                    beyond = grid[(i, k)[axis] + step]
-                    low = beyond < here
-                    opened = (opened[0] or low, opened[1] or not low)
-                window_ranges[name], window_open[name] = convert(band, name, span, opened)
-                bracketed &= inside_grid
             if bracketed:
                 bracketed_bands.add(band)
             else:
@@ -751,7 +662,7 @@ class _NestedRun:
                 if shapes[band] == "kane":
                     # A freed E_K is conditional on the band's place, which the grid did not
                     # bracket.
-                    not_known({KANE_GAP})
+                    _not_known(statuses, request.held, {KANE_GAP})
             for name in names:
                 if name in reported:
                     statuses[name] = "estimated" if bracketed else "not_determined"
@@ -759,13 +670,61 @@ class _NestedRun:
         # amplitude from band 1: without band 1 kept and placed (bracketed), they rest on its
         # placeholder.
         if anchor != 0 and 0 not in bracketed_bands:
-            not_known(reported | {"fermi_energy", "b1.mass_me", "A", "F"})
+            _not_known(statuses, request.held, reported | {"fermi_energy", "b1.mass_me", "A", "F"})
             if shapes[0] == "kane":
-                not_known({KANE_GAP})
+                _not_known(statuses, request.held, {KANE_GAP})
         # What the search held, not the user, is free in the answer.
         released = set(chosen.held) - set(request.held)
-        not_known({n for n in released if statuses.get(n) == "held"})
+        _not_known(statuses, request.held, {n for n in released if statuses.get(n) == "held"})
         return _Windows(statuses, searched, window_ranges, window_open, unbracketed, reported)
+
+    def band_window(
+        self,
+        band: int,
+        found: "Search",
+        placed: _Placed,
+        chosen_layout: Layout,
+        reported: set[str],
+        windows: tuple[dict[str, tuple[float, float]], dict[str, tuple[bool, bool]]],
+    ) -> bool:
+        """Set a kept band's χ² window of each reported parameter in `windows` (ranges, open
+        sides) and return whether the grid brackets it."""
+        window_ranges, window_open = windows
+        names = _anchor_names(self.frame, band)
+        window = score_window(placed.chosen_score, max(self.n_points - 2 - 2 * found.placed, 1))
+        near = [r for r in found.rows if r[2] <= window]
+        # A window next to a skipped grid point (outside the bounds, or overlapping bands) is
+        # open there: the grid cannot say the χ² rises beyond it.
+        index = {(found.edges.index(r[0]), found.ratios.index(r[1])) for r in near}
+        skipped = [
+            (i, k, di, dk)
+            for i, k in index
+            for di in (-1, 0, 1)
+            for dk in (-1, 0, 1)
+            if (i + di, k + dk) in found.infeasible
+        ]
+        blocked = bool(skipped)
+        # The choice itself counts, as in DPB: a minimum sharper than the grid leaves no grid
+        # point in the window, yet the grid points around it still bracket it.
+        bracketed = placed.settled and not blocked
+        values = (
+            [r[0] for r in near] + [chosen_layout[band][0]],
+            [r[1] for r in near] + [chosen_layout[band][1]],
+        )
+        for name, grid, found_values in zip(
+            names, (found.edges, found.ratios), values, strict=True
+        ):
+            if name not in reported:
+                continue
+            span, opened, inside_grid = grid_window(grid, found_values)
+            # The window is open toward a skipped neighbour along this parameter's axis too.
+            axis = 0 if grid is found.edges else 1
+            opened = _open_toward_skipped(grid, axis, skipped, opened)
+            window_ranges[name], window_open[name] = _from_anchor(
+                self.anchor, chosen_layout, band, name, span, opened
+            )
+            bracketed &= inside_grid
+        return bracketed
 
     def message(self, placed: _Placed, unbracketed: list[int]) -> str | None:
         frame, kept, quantities = self.frame, placed.kept, self.quantities
@@ -910,6 +869,124 @@ def _neighbours(
         return (below[-1] if below else value, above[0] if above else value)
 
     return bracket(edges, edge), bracket(ratios, ratio)
+
+
+def _from_anchor(
+    anchor: int,
+    chosen_layout: Layout,
+    band: int,
+    name: str,
+    span: tuple[float, float],
+    opened: tuple[bool, bool],
+) -> tuple[tuple[float, float], tuple[bool, bool]]:
+    """A range of a band's edge or ratio from the anchor in TPB's parameter `name`: band 1's place
+    from another anchor is that anchor's offset negated and ratio inverted; another band's is
+    measured from band 1 at its chosen place."""
+    lo, hi = span
+    is_offset = name.endswith("edge_offset_k")
+    if band == 0 and anchor != 0:
+        mapped = (-hi, -lo) if is_offset else (1.0 / hi, 1.0 / lo)
+        return mapped, (opened[1], opened[0])
+    e1, m1 = chosen_layout[0]
+    if is_offset:
+        return (lo - e1, hi - e1), opened
+    return (lo / m1, hi / m1), opened
+
+
+def _searched_ranges(
+    anchor: int,
+    chosen_layout: Layout,
+    band: int,
+    names: tuple[str, ...],
+    found: "Search",
+    reported: set[str],
+) -> dict[str, tuple[float, float]]:
+    """The range each reported parameter of a band's grid spans."""
+    searched: dict[str, tuple[float, float]] = {}
+    for name, grid in zip(names, (found.edges, found.ratios), strict=True):
+        if name in reported and len(grid) > 0:
+            searched[name] = _from_anchor(
+                anchor,
+                chosen_layout,
+                band,
+                name,
+                (float(min(grid)), float(max(grid))),
+                (False, False),
+            )[0]
+    return searched
+
+
+def _not_known(
+    statuses: dict[str, ParameterStatus],
+    held: Collection[str],
+    names: tuple[str, ...] | set[str],
+) -> None:
+    for name in names:
+        if name in statuses and statuses[name] != "fixed" and name not in held:
+            statuses[name] = "not_determined"
+
+
+def _open_toward_skipped(
+    grid: list[float],
+    axis: int,
+    skipped: list[tuple[int, int, int, int]],
+    opened: tuple[bool, bool],
+) -> tuple[bool, bool]:
+    for i, k, di, dk in skipped:
+        step = (di, dk)[axis]
+        if step == 0:
+            continue
+        here = grid[(i, k)[axis]]
+        beyond = grid[(i, k)[axis] + step]
+        low = beyond < here
+        opened = (opened[0] or low, opened[1] or not low)
+    return opened
+
+
+def _box_corners(frame: _Frame, layout: Layout, boxes: Mapping[int, Box]) -> list[dict[str, float]]:
+    """The parameters at every corner of the boxes, the other bands as in `layout`."""
+    corners = []
+    axes = [(band, side) for band in boxes for side in (0, 1)]
+    for choice in itertools.product((0, 1), repeat=len(axes)):
+        trial = dict(layout)
+        for (band, side), pick in zip(axes, choice, strict=True):
+            edge, ratio = trial[band]
+            span = boxes[band][side]
+            if side == 0:
+                edge = span[pick]
+            else:
+                ratio = span[pick]
+            trial[band] = (edge, ratio)
+        corners.append(frame.to_parameters(trial, 0.0))
+    return corners
+
+
+def _corner_bounds(
+    moved: set[str], corners: list[dict[str, float]], outer_bounds: Mapping[str, Bounds]
+) -> dict[str, Bounds]:
+    """Bounds of each moved parameter over the corners, within the request's, where not empty."""
+    bounds: dict[str, Bounds] = {}
+    for name in moved:
+        lo = min(c[name] for c in corners)
+        hi = max(c[name] for c in corners)
+        outer = outer_bounds.get(name)
+        if outer is not None:
+            lo, hi = max(lo, outer.lower), min(hi, outer.upper)
+        if not lo < hi:
+            continue
+        bounds[name] = Bounds(lo, hi)
+    return bounds
+
+
+def _inside_boxes(found: Layout, boxes: Mapping[int, Box]) -> bool:
+    for band, ((e_lo, e_hi), (r_lo, r_hi)) in boxes.items():
+        edge, ratio = found[band]
+        tolerance = 1e-6 * max(abs(e_lo), abs(e_hi), 1.0)
+        if not (e_lo - tolerance <= edge <= e_hi + tolerance):
+            return False
+        if not (r_lo * (1 - 1e-6) <= ratio <= r_hi * (1 + 1e-6)):
+            return False
+    return True
 
 
 def _anchor_names(frame: _Frame, band: int) -> tuple[str, ...]:

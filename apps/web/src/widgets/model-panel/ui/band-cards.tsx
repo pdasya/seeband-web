@@ -129,10 +129,14 @@ const BandCardHead = ({
           aria-label={card.remove(number)}
           aria-disabled={removeReason !== null}
           onClick={() => {
-            if (removeReason !== null) return;
+            if (removeReason !== null) {
+              return;
+            }
             const pending = removeBandAt(context, index);
 
-            if (pending !== null) onPending(pending);
+            if (pending !== null) {
+              onPending(pending);
+            }
           }}
         >
           <Trash2Icon aria-hidden="true" />
@@ -191,7 +195,9 @@ const NewReferenceDialog = ({
   <AlertDialog
     open={pending !== null}
     onOpenChange={(open) => {
-      if (!open) onClose();
+      if (!open) {
+        onClose();
+      }
     }}
   >
     <AlertDialogContent>
@@ -207,7 +213,9 @@ const NewReferenceDialog = ({
         <AlertDialogCancel>{card.newReference.cancel}</AlertDialogCancel>
         <AlertDialogAction
           onClick={() => {
-            if (pending !== null) onConfirm(pending);
+            if (pending !== null) {
+              onConfirm(pending);
+            }
             onClose();
           }}
         >
@@ -229,7 +237,9 @@ const AddBandButton = ({ context }: { context: BandContext }) => {
         className="h-8 w-full border-dashed bg-muted/50 text-[13px] font-medium aria-disabled:opacity-50"
         aria-disabled={reason !== null}
         onClick={() => {
-          if (reason === null) addOneBand(context);
+          if (reason === null) {
+            addOneBand(context);
+          }
         }}
       >
         <PlusIcon aria-hidden="true" />

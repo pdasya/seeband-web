@@ -953,10 +953,11 @@ test("mixed parameter exports use the same active controls as the screen", () =>
     fit: { status: "idle" },
     held: ["C"],
   });
-  for (const name of ["A", "B", "C", "D"])
+  for (const name of ["A", "B", "C", "D"]) {
     expect(s.split("\n").some((line) => line.startsWith(`${name},`))).toBe(
       false,
     );
+  }
 });
 
 describe("the short files, by default", () => {

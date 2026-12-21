@@ -35,7 +35,9 @@ const chooseFile = (onChosen: (file: File) => void) => {
 };
 
 const problemText = (problem: Problem | null): string => {
-  if (problem === null) return "";
+  if (problem === null) {
+    return "";
+  }
 
   return problem === "migration_failed"
     ? FIT_MODEL_STRINGS.explicitDpb.migrationFailed
@@ -43,7 +45,9 @@ const problemText = (problem: Problem | null): string => {
 };
 
 const coreText = (restored: Restored): string => {
-  if (restored.serverCoreVersion === null) return text.coreUnknown;
+  if (restored.serverCoreVersion === null) {
+    return text.coreUnknown;
+  }
 
   return restored.serverCoreVersion !== restored.fitCoreVersion
     ? text.otherCore(restored.serverCoreVersion)
@@ -148,7 +152,9 @@ export const SessionOpen = ({
     <SessionDetails session={session} restored={restored} shown={shown} />
   );
 
-  if (children !== undefined) return <>{children(button, details)}</>;
+  if (children !== undefined) {
+    return <>{children(button, details)}</>;
+  }
 
   return (
     <div className="mt-3 flex flex-col gap-1.5">

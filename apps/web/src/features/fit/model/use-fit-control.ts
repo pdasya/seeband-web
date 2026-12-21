@@ -26,7 +26,9 @@ const fitBlocker = (
   prepared: FitRequest,
   outside: string[],
 ): FitBlocker | null => {
-  if ("blocked" in prepared) return prepared.blocked;
+  if ("blocked" in prepared) {
+    return prepared.blocked;
+  }
 
   return outside.length > 0
     ? { reason: "start_outside_bounds", parameters: outside }

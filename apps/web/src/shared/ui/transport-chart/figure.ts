@@ -238,7 +238,9 @@ const logAxisRange = (input: FigureInput): { range?: [number, number] } => {
         value !== null && Number.isFinite(value) && value > 0,
     );
 
-  if (positive.length === 0) return {};
+  if (positive.length === 0) {
+    return {};
+  }
   const limit = input.yLimit;
   const top = limit != null && limit.max > 0 ? Math.log10(limit.max) : Infinity;
   const bottom =
@@ -594,7 +596,9 @@ const figureShapes = (
 ];
 
 const annotationX = (input: FigureInput, line: ReferenceLine) => {
-  if (line.curve === undefined) return { xref: "paper" as const, x: 1 };
+  if (line.curve === undefined) {
+    return { xref: "paper" as const, x: 1 };
+  }
   const at =
     line.labelAtStart === true
       ? firstTemperature(line.curve)

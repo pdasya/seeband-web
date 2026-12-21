@@ -92,7 +92,9 @@ test("a selection of three bands waits for their list, so it never meets one wit
   answerGets(async (url) => {
     const three = url.includes("band_composition_v1");
 
-    if (three) await composition;
+    if (three) {
+      await composition;
+    }
 
     return {
       models: [{ id: three ? "tpb" : "dpb", name: three ? "Three" : "Two" }],

@@ -41,9 +41,13 @@ export const errorText = (error: unknown): string => {
 };
 
 export const problemText = (problem: LimitProblem | null): string | null => {
-  if (problem === null) return null;
+  if (problem === null) {
+    return null;
+  }
 
-  if (problem.kind === "too_many") return text.tooMany(MAX_USER_FILES);
+  if (problem.kind === "too_many") {
+    return text.tooMany(MAX_USER_FILES);
+  }
 
   return problem.kind === "too_large"
     ? text.tooLarge(problem.name)
@@ -70,7 +74,9 @@ const refusalText = (chosen: readonly File[]): string | null => {
     chosen.find((file) => !allowedName(file.name)) ??
     chosen.find((file) => file.size > MAX_FILE_BYTES);
 
-  if (refused === undefined) return null;
+  if (refused === undefined) {
+    return null;
+  }
 
   return allowedName(refused.name)
     ? text.tooLarge(refused.name)

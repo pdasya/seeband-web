@@ -16,9 +16,13 @@ export const migrationMass = ({
   savedN1: number;
   typed: number | null;
 }): number | null => {
-  if (hallMass === undefined) return typed;
+  if (hallMass === undefined) {
+    return typed;
+  }
 
-  if (convention === "") return null;
+  if (convention === "") {
+    return null;
+  }
 
   return convention === "all_valley"
     ? hallMass / Math.cbrt(savedN1) ** 2

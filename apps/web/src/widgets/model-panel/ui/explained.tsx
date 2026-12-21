@@ -10,7 +10,9 @@ export const Explained = ({
   reason: string | null;
   children: ReactElement;
 }) => {
-  if (reason === null) return children;
+  if (reason === null) {
+    return children;
+  }
 
   return (
     <Tooltip>

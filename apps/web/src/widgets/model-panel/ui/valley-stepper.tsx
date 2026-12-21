@@ -44,7 +44,9 @@ const useValleyDraft = ({
     const next = Math.min(MAX_VALLEYS, Math.max(1, value + by));
     onInvalidChange(false);
 
-    if (next !== value) onCommit(next);
+    if (next !== value) {
+      onCommit(next);
+    }
   };
   const commit = () => {
     const number = valleysOrNull(draft);
@@ -53,7 +55,9 @@ const useValleyDraft = ({
     if (number !== null) {
       setDraft(formatNumber(number));
 
-      if (number !== value) onCommit(number);
+      if (number !== value) {
+        onCommit(number);
+      }
     }
   };
 
@@ -132,7 +136,9 @@ export const ValleyStepper = ({
         }}
         onBlur={commit}
         onKeyDown={(event) => {
-          if (event.key === "Enter") commit();
+          if (event.key === "Enter") {
+            commit();
+          }
         }}
       />
       <StepButton

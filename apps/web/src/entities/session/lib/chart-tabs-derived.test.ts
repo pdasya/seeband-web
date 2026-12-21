@@ -15,7 +15,9 @@ const modes = (MODELS.models as Schema<"ModelResponse">[]).flatMap(
 const mode = (id: string): Schema<"FitModeResponse"> => {
   const found = modes.find((candidate) => candidate.id === id);
 
-  if (found === undefined) throw new Error(id);
+  if (found === undefined) {
+    throw new Error(id);
+  }
 
   return found;
 };

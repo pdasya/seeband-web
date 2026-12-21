@@ -7,7 +7,7 @@ placed start and a short pre-fit, so it is never worse than what it was given. N
 changes the full fit.
 """
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, replace
 from math import isfinite
 from typing import Literal
@@ -124,6 +124,20 @@ def _one_type(request: FitRequest, start: Mapping[str, float]) -> bool:
     return bands is not None and len(set(bands[0])) == 1
 
 
+def _one_band_placed(
+    start: dict[str, float], held: Collection[str], sign: float
+) -> dict[str, float]:
+    # One band: E_F has the sign of the mass, as the band's own energy axis turns with it. Both
+    # turn or neither, as a mass and E_F of opposite signs have no μ root.
+    names = [name for name in ("band_mass", "fermi_energy") if name in start]
+    if any(name in held and start[name] * sign < 0 for name in names):
+        return start
+    for name in names:
+        if name not in held:
+            start[name] = sign * abs(start[name])
+    return start
+
+
 def placed_start(request: FitRequest, carrier: CarrierType | None) -> dict[str, float]:
     """The start with its bands set for `carrier`: the sign of a one-band mass and its E_F, or E_F
     where only bands of that type hold carriers at T = 0. A held value stays; so does the whole
@@ -134,15 +148,7 @@ def placed_start(request: FitRequest, carrier: CarrierType | None) -> dict[str, 
         return start
     sign = 1.0 if carrier == "n" else -1.0
     if "band_mass" in start:
-        # One band: E_F has the sign of the mass, as the band's own energy axis turns with it. Both
-        # turn or neither, as a mass and E_F of opposite signs have no μ root.
-        names = [name for name in ("band_mass", "fermi_energy") if name in start]
-        if any(name in request.held and start[name] * sign < 0 for name in names):
-            return start
-        for name in names:
-            if name not in request.held:
-                start[name] = sign * abs(start[name])
-        return start
+        return _one_band_placed(start, request.held, sign)
     bands = _band_signs_and_edges(request, start)
     if bands is None or "fermi_energy" not in start or "fermi_energy" in request.held:
         return start

@@ -28,7 +28,9 @@ export const DemoTry = () => {
   const hasFiles = useSessionStore(holdsFiles);
   const reading = useSessionStore(readsFiles);
 
-  if (wanted || hasFiles || reading) return null;
+  if (wanted || hasFiles || reading) {
+    return null;
+  }
 
   return (
     <Button

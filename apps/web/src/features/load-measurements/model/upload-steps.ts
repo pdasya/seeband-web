@@ -82,7 +82,9 @@ const readEntry = ({
 const belowZeroOf = (parsed: Parsed): ChoiceState["belowZero"] => {
   const codes = new Set(parsed.errors.map(({ code }) => code));
 
-  if (codes.has("negative_resistivity")) return "resistivity";
+  if (codes.has("negative_resistivity")) {
+    return "resistivity";
+  }
 
   return codes.has("non_positive_conductivity") ? "conductivity" : null;
 };
@@ -182,11 +184,15 @@ export const slotProblem = (
   quantity: Quantity,
   session: SessionState,
 ): string | null => {
-  if (target === quantity) return null;
+  if (target === quantity) {
+    return null;
+  }
   const { data: text } = MEASUREMENT_STRINGS;
   const title = SHARED_STRINGS.data.quantities[target].title;
 
-  if (session.slotsReading.includes(target)) return text.slotBusy(title);
+  if (session.slotsReading.includes(target)) {
+    return text.slotBusy(title);
+  }
 
   return session.data[target] !== undefined ? text.slotTaken(title) : null;
 };

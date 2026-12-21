@@ -83,7 +83,9 @@ const massText = (
   massValue: number | null,
   typed: string,
 ): string => {
-  if (hallMass === undefined) return typed;
+  if (hallMass === undefined) {
+    return typed;
+  }
 
   return massValue === null ? "" : formatNumber(massValue);
 };
@@ -115,6 +117,17 @@ const MigrationActions = ({
     </Button>
   </>
 );
+
+const convertArguments = (
+  inputs: { mass: number; band1: number; band2: number },
+  hallMass: number | undefined,
+  convention: HallMassConvention | "",
+): [number, number, number, HallMassConvention | undefined] => [
+  inputs.mass,
+  inputs.band1,
+  inputs.band2,
+  hallMass !== undefined ? convention || undefined : undefined,
+];
 
 interface LegacyMigrationProps {
   session: SessionFile;
@@ -155,7 +168,9 @@ export const LegacyMigration = ({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !busy) onCancel();
+        if (!open && !busy) {
+          onCancel();
+        }
       }}
     >
       <DialogContent closeLabel={text.cancel}>
@@ -195,13 +210,9 @@ export const LegacyMigration = ({
           busy={busy}
           ready={inputs !== null}
           onConfirm={() => {
-            if (inputs !== null)
-              void onConvert(
-                inputs.mass,
-                inputs.band1,
-                inputs.band2,
-                hallMass !== undefined ? convention || undefined : undefined,
-              );
+            if (inputs !== null) {
+              void onConvert(...convertArguments(inputs, hallMass, convention));
+            }
           }}
           onCancel={onCancel}
         />

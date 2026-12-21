@@ -13,7 +13,9 @@ export const bands = async (page: Page, count: number) => {
   await expect(async () => {
     const now = await rows(page).count();
 
-    if (now === count) return;
+    if (now === count) {
+      return;
+    }
     await page
       .getByRole("button", {
         name: now < count ? "Add band" : `Remove band ${String(now)}`,
@@ -22,8 +24,9 @@ export const bands = async (page: Page, count: number) => {
     // A removal that makes another band the reference asks first.
     const confirm = page.getByRole("alertdialog");
 
-    if (await confirm.isVisible())
+    if (await confirm.isVisible()) {
       await confirm.getByRole("button", { name: "Remove band" }).click();
+    }
     await expect(rows(page)).toHaveCount(count, { timeout: 1000 });
   }).toPass({ timeout: 15000 });
 };
@@ -47,21 +50,23 @@ export const configure = async (page: Page, configuration: Configuration) => {
           [2, second],
           [1, first],
         ];
-  for (const [band, type] of order)
+  for (const [band, type] of order) {
     await bandRow(page, band)
       .getByRole("radio", { name: type, exact: true })
       .click();
+  }
 };
 
 export const expectConfiguration = async (
   page: Page,
   configuration: Configuration,
 ) => {
-  for (const band of [1, 2] as const)
+  for (const band of [1, 2] as const) {
     await expect(
       bandRow(page, band).getByRole("radio", {
         name: typeOf(configuration, band),
         exact: true,
       }),
     ).toBeChecked();
+  }
 };

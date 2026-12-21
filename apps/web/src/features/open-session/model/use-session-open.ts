@@ -44,7 +44,9 @@ const serverCoreVersion = async (): Promise<string | null> => {
 const readSession = async (
   file: File,
 ): Promise<SessionFile | SessionFileProblem> => {
-  if (file.size > MAX_SESSION_BYTES) return "too_large";
+  if (file.size > MAX_SESSION_BYTES) {
+    return "too_large";
+  }
   const read = await readSessionFile(await file.text());
 
   return "problem" in read ? read.problem : read.session;
@@ -70,11 +72,15 @@ const migratedSession = async ({
     .find((model) => model.id === "dpb")
     ?.fit_modes.find((mode) => mode.id === content.selection.fitMode);
 
-  if (!description) throw new Error("Legacy mode unavailable");
+  if (!description) {
+    throw new Error("Legacy mode unavailable");
+  }
   const vector = legacyVector(content, description);
   const fermiEnergyK = vector.fermi_energy;
 
-  if (fermiEnergyK === undefined) throw new Error("Legacy EF unavailable");
+  if (fermiEnergyK === undefined) {
+    throw new Error("Legacy EF unavailable");
+  }
   const converted = await unwrap(
     apiClient.POST("/api/dpb/migrate", {
       body: {
@@ -160,7 +166,9 @@ export const useSessionOpen = () => {
     band2: number,
     convention?: HallMassConvention,
   ) => {
-    if (pending === null) return;
+    if (pending === null) {
+      return;
+    }
     setBusy(true);
     try {
       const { restored, serverCore } = await migratedSession({
@@ -171,10 +179,8 @@ export const useSessionOpen = () => {
         convention,
       });
       restore(restored, {
-        saved: pending.saved,
-        appVersion: pending.appVersion,
+        ...fileVersions(pending, serverCore),
         fitCoreVersion: null,
-        serverCoreVersion: serverCore,
       });
       setPending(null);
     } catch {

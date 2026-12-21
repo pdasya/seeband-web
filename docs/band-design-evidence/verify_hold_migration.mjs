@@ -21,7 +21,9 @@ const migrateHolds = (content, eligible) => {
   for (const mode of modes) {
     const names = content.held[mode] ?? [];
     for (const [name, identity] of Object.entries(eligible[mode] ?? {})) {
-      if (!votes.has(identity)) votes.set(identity, new Map());
+      if (!votes.has(identity)) {
+        votes.set(identity, new Map());
+      }
       votes.get(identity).set(mode, names.includes(name));
     }
   }
@@ -50,7 +52,9 @@ for (const version of [1, 2]) {
     fit: { request: null, result: { held: ["fermi_energy"] } },
   };
 
-  if (version === 2) content.selection.parameterization = "explicit_fermi_v1";
+  if (version === 2) {
+    content.selection.parameterization = "explicit_fermi_v1";
+  }
   const original = JSON.stringify(content);
   const migrated = migrateHolds(content, eligibility);
   assert.deepEqual(migrated.holds, { [ef]: true });

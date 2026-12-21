@@ -197,7 +197,9 @@ const graphHeader = async (
 ): Promise<readonly string[] | null> => {
   const now = snapshotOf(models);
 
-  if (now === null) return null;
+  if (now === null) {
+    return null;
+  }
   const { header } = await exportContext(now, {
     derived: issues,
     coreVersions: [coreVersion],

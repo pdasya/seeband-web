@@ -6,17 +6,25 @@ export type { BandShape };
 export type DpbConfiguration = NonNullable<Selection["bandConfiguration"]>;
 
 export const modelForBands = (count: number, shape: BandShape): string => {
-  if (count >= 3) return "tpb";
+  if (count >= 3) {
+    return "tpb";
+  }
 
-  if (count === 2) return shape === "kane" ? "kpb" : "dpb";
+  if (count === 2) {
+    return shape === "kane" ? "kpb" : "dpb";
+  }
 
   return shape === "kane" ? "skb" : "spb";
 };
 
 export const bandCount = (model: string | null): number => {
-  if (model === "tpb") return 3;
+  if (model === "tpb") {
+    return 3;
+  }
 
-  if (model === "dpb" || model === "kpb") return 2;
+  if (model === "dpb" || model === "kpb") {
+    return 2;
+  }
 
   return 1;
 };
@@ -27,9 +35,13 @@ export const shapeOf = (model: string | null): BandShape =>
 export const configurationTypes = (
   configuration: DpbConfiguration,
 ): [BandType, BandType] => {
-  if (configuration === "vb_vb") return ["vb", "vb"];
+  if (configuration === "vb_vb") {
+    return ["vb", "vb"];
+  }
 
-  if (configuration === "cb_cb") return ["cb", "cb"];
+  if (configuration === "cb_cb") {
+    return ["cb", "cb"];
+  }
 
   return ["vb", "cb"];
 };
@@ -39,14 +51,18 @@ export const configurationOf = (
   band1: BandType,
   band2: BandType,
 ): DpbConfiguration | null => {
-  if (band1 === "vb") return band2 === "vb" ? "vb_vb" : "vb_cb";
+  if (band1 === "vb") {
+    return band2 === "vb" ? "vb_vb" : "vb_cb";
+  }
 
   return band2 === "cb" ? "cb_cb" : null;
 };
 
 /** A single band's type is the sign of its mass: CB above 0, VB below. */
 export const singleBandType = (mass: number | undefined): BandType | null => {
-  if (mass === undefined || !Number.isFinite(mass) || mass === 0) return null;
+  if (mass === undefined || !Number.isFinite(mass) || mass === 0) {
+    return null;
+  }
 
   return mass > 0 ? "cb" : "vb";
 };
@@ -58,15 +74,18 @@ export const flippedForType = (
 ): Record<string, number> => {
   const mass = values.band_mass;
 
-  if (mass === undefined || singleBandType(mass) === type) return {};
+  if (mass === undefined || singleBandType(mass) === type) {
+    return {};
+  }
   const sign = type === "cb" ? 1 : -1;
   const flipped: Record<string, number> = {
     band_mass: sign * Math.abs(mass),
   };
   const fermi = values.fermi_energy;
 
-  if (fermi !== undefined && fermi !== 0)
+  if (fermi !== undefined && fermi !== 0) {
     flipped.fermi_energy = sign * Math.abs(fermi);
+  }
 
   return flipped;
 };

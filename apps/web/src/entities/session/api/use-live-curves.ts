@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { fitModeOf } from "@entities/fit-model/@x/session";
 import { apiClient, type ApiError, type Schema, unwrap } from "@shared/api";
-import { LatestOnly } from "@shared/lib/latest-only";
+import { createLatestOnly } from "@shared/lib/latest-only";
 
 import {
   type DerivedKind,
@@ -121,30 +121,29 @@ const useAnswers = <Result>(
     setAnswers(NOTHING);
   }
 
-  const [sender] = useState(
-    () =>
-      new LatestOnly<Result>({
-        send: route.send,
-        timing,
-        onResult: (result, settled, changedAtMs) => {
-          setAnswers({
-            result,
-            resultScope: route.scopeOf(settled),
-            error: null,
-            errorScope: null,
-            settled,
-            changedAtMs,
-          });
-        },
-        onFailure: (error, settled, sent) => {
-          setAnswers((previous) => ({
-            ...previous,
-            error,
-            errorScope: route.scopeOf(sent),
-            settled,
-          }));
-        },
-      }),
+  const [sender] = useState(() =>
+    createLatestOnly<Result>({
+      send: route.send,
+      timing,
+      onResult: (result, settled, changedAtMs) => {
+        setAnswers({
+          result,
+          resultScope: route.scopeOf(settled),
+          error: null,
+          errorScope: null,
+          settled,
+          changedAtMs,
+        });
+      },
+      onFailure: (error, settled, sent) => {
+        setAnswers((previous) => ({
+          ...previous,
+          error,
+          errorScope: route.scopeOf(sent),
+          settled,
+        }));
+      },
+    }),
   );
   useEffect(() => {
     sender.change(body, waiting);
@@ -264,7 +263,9 @@ export const withSentRmse = (
   result: Schema<"CalcResponse"> | null,
   sent: ReadonlySet<string>,
 ): Schema<"CalcResponse"> | null => {
-  if (result === null) return null;
+  if (result === null) {
+    return null;
+  }
   const rmse = Object.fromEntries(
     Object.entries(result.rmse ?? {}).filter(([quantity]) =>
       sent.has(quantity),
