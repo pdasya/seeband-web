@@ -359,37 +359,9 @@ class SkbModel:
         fit_mode = self._mode(request.fit_mode, request.scattering)
         declared = {spec.name: spec for spec in fit_mode.parameters}
         start = dict(request.start)
-        missing = [name for name in declared if name not in start]
-        if missing:
-            raise ValueError(f"Start values are missing for {missing}")
-        unknown = [name for name in start if name not in declared]
-        if unknown:
-            raise ValueError(f"Fit mode {fit_mode.id} has no parameters {unknown}")
-        fitted = [name for name, spec in declared.items() if spec.role == "fitted"]
-        not_fitted = sorted(set(request.held) - set(fitted))
-        if not_fitted:
-            raise ValueError(f"Fit mode {fit_mode.id} does not fit parameters {not_fitted}")
-        free = [name for name in fitted if name not in request.held]
-        if not free:
-            raise ValueError("Every fitted parameter is held")
-        for name in request.bounds:
-            if name not in fitted:
-                raise ValueError(f"Fit mode {fit_mode.id} does not fit a parameter {name}")
+        free = _free_names(request, fit_mode.id, declared, start)
         kane_band.check_parameters(start["band_mass"], start["fermi_energy"], start[GAP])
-        bounds: dict[str, Bounds] = {}
-        for name in free:
-            limits = request.bounds.get(name, declared[name].fit_bounds)
-            if limits is None:
-                raise ValueError(f"Choose fit bounds for {name}")
-            if not (isfinite(limits.lower) and isfinite(limits.upper)):
-                raise ValueError(f"The bounds of {name} must be finite")
-            if not limits.lower < limits.upper:
-                raise ValueError(f"The lower bound of {name} must be below its upper bound")
-            if not limits.lower <= start[name] <= limits.upper:
-                raise ValueError(f"The start value of {name} must lie within its bounds")
-            bounds[name] = _on_branch(name, limits, start)
-        if "A" in bounds and bounds["A"].lower <= 0 or GAP in bounds and bounds[GAP].lower <= 0:
-            raise ValueError("Use positive bounds for A and the Kane gap")
+        bounds = _free_bounds(request, declared, free, start)
         for quantity in fit_mode.quantities:
             if quantity not in request.measurements:
                 raise ValueError(f"Fit mode {fit_mode.id} needs {quantity} measurements")
@@ -408,6 +380,55 @@ class SkbModel:
             return fit.run(on_iteration)
         except CallbackFailed as failed:
             raise failed.error from None
+
+
+def _free_names(
+    request: FitRequest,
+    fit_mode_id: str,
+    declared: Mapping[str, ParameterSpec],
+    start: Mapping[str, float],
+) -> list[str]:
+    """The fitted parameters the request does not hold, after checking its names."""
+    missing = [name for name in declared if name not in start]
+    if missing:
+        raise ValueError(f"Start values are missing for {missing}")
+    unknown = [name for name in start if name not in declared]
+    if unknown:
+        raise ValueError(f"Fit mode {fit_mode_id} has no parameters {unknown}")
+    fitted = [name for name, spec in declared.items() if spec.role == "fitted"]
+    not_fitted = sorted(set(request.held) - set(fitted))
+    if not_fitted:
+        raise ValueError(f"Fit mode {fit_mode_id} does not fit parameters {not_fitted}")
+    free = [name for name in fitted if name not in request.held]
+    if not free:
+        raise ValueError("Every fitted parameter is held")
+    for name in request.bounds:
+        if name not in fitted:
+            raise ValueError(f"Fit mode {fit_mode_id} does not fit a parameter {name}")
+    return free
+
+
+def _free_bounds(
+    request: FitRequest,
+    declared: Mapping[str, ParameterSpec],
+    free: list[str],
+    start: Mapping[str, float],
+) -> dict[str, Bounds]:
+    bounds: dict[str, Bounds] = {}
+    for name in free:
+        limits = request.bounds.get(name, declared[name].fit_bounds)
+        if limits is None:
+            raise ValueError(f"Choose fit bounds for {name}")
+        if not (isfinite(limits.lower) and isfinite(limits.upper)):
+            raise ValueError(f"The bounds of {name} must be finite")
+        if not limits.lower < limits.upper:
+            raise ValueError(f"The lower bound of {name} must be below its upper bound")
+        if not limits.lower <= start[name] <= limits.upper:
+            raise ValueError(f"The start value of {name} must lie within its bounds")
+        bounds[name] = _on_branch(name, limits, start)
+    if "A" in bounds and bounds["A"].lower <= 0 or GAP in bounds and bounds[GAP].lower <= 0:
+        raise ValueError("Use positive bounds for A and the Kane gap")
+    return bounds
 
 
 def _on_branch(name: str, limits: Bounds, start: Mapping[str, float]) -> Bounds:

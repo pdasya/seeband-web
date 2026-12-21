@@ -331,19 +331,7 @@ class _NestedDpbRun:
         best = found if found is not None and math.isfinite(grid_score(found[0])) else None
         while self.moves_left > 0 and found is not None and math.isfinite(grid_score(found[0])):
             result, boxes = found
-            moved = {"band_offset_k": centre[0], "mass_ratio": centre[1]}
-            for name, grid in (("band_offset_k", self.offsets), ("mass_ratio", self.ratios)):
-                box = boxes.get(name)
-                if box is None:
-                    continue
-                value = result.parameters[name]
-                tolerance = 1e-6 * max(abs(box.lower), abs(box.upper), 1.0)
-                inner = [g for g in grid if g not in (min(grid), max(grid))]
-                for side in (box.lower, box.upper):
-                    # An end of the grid (the request's bounds cut it) is a real edge: stay.
-                    if abs(value - side) <= tolerance and side in inner:
-                        moved[name] = side
-            key = (moved["band_offset_k"], moved["mass_ratio"])
+            key = self.next_centre(result, boxes, centre)
             if key in seen:
                 break
             seen.add(key)
@@ -360,6 +348,24 @@ class _NestedDpbRun:
         if self.on_inner_wall(*best):
             self.pinned.add(id(best[0]))
         return best[0]
+
+    def next_centre(
+        self, result: FitResult, boxes: Mapping[str, Bounds], centre: tuple[float, float]
+    ) -> tuple[float, float]:
+        """The grid point a result moves its box to: an inner side it ended on, or `centre`."""
+        moved = {"band_offset_k": centre[0], "mass_ratio": centre[1]}
+        for name, grid in (("band_offset_k", self.offsets), ("mass_ratio", self.ratios)):
+            box = boxes.get(name)
+            if box is None:
+                continue
+            value = result.parameters[name]
+            tolerance = 1e-6 * max(abs(box.lower), abs(box.upper), 1.0)
+            inner = [g for g in grid if g not in (min(grid), max(grid))]
+            for side in (box.lower, box.upper):
+                # An end of the grid (the request's bounds cut it) is a real edge: stay.
+                if abs(value - side) <= tolerance and side in inner:
+                    moved[name] = side
+        return (moved["band_offset_k"], moved["mass_ratio"])
 
     def on_inner_wall(self, result: FitResult, boxes: Mapping[str, Bounds]) -> bool:
         for name, grid in (("band_offset_k", self.offsets), ("mass_ratio", self.ratios)):

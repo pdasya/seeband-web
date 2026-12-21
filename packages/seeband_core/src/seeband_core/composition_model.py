@@ -45,6 +45,7 @@ from seeband_core.model_interface import (
     FitResult,
     IterationCallback,
     ModelDescription,
+    ParameterSpec,
     Quantity,
 )
 from seeband_core.two_step_fit import WHOLE_FIT, StepOptions
@@ -204,6 +205,45 @@ class CompositionEngineFit(EngineFit):
         return fermi_energy_in_gap(self.composition(values))
 
 
+def _free_names(
+    request: FitRequest,
+    fit_mode: FitMode,
+    active: Mapping[str, ParameterSpec],
+    start: Mapping[str, float],
+) -> list[str]:
+    """The fitted parameters the request does not hold, after checking its names and bounds."""
+    missing = [name for name in active if name not in start]
+    if missing:
+        raise ValueError(f"Start values are missing for {missing}")
+    unknown = [name for name in start if name not in {s.name for s in fit_mode.parameters}]
+    if unknown:
+        raise ValueError(f"Fit mode {fit_mode.id} has no parameters {unknown}")
+    fitted = [name for name, spec in active.items() if spec.role == "fitted"]
+    not_fitted = sorted(set(request.held) - set(fitted))
+    if not_fitted:
+        raise ValueError(f"Fit mode {fit_mode.id} does not fit parameters {not_fitted}")
+    free = [name for name in fitted if name not in request.held]
+    if not free:
+        raise ValueError("Every fitted parameter is held")
+    lacking = sorted(name for name in free if name not in request.bounds)
+    if lacking:
+        raise ValueError(f"Choose fit bounds for {lacking}")
+    for name in request.bounds:
+        if name not in fitted:
+            raise ValueError(f"Fit mode {fit_mode.id} does not fit a parameter {name}")
+    return free
+
+
+def _check_bounds(bounds: Mapping[str, Bounds], start: Mapping[str, float]) -> None:
+    for name, limits in bounds.items():
+        if not (isfinite(limits.lower) and isfinite(limits.upper)):
+            raise ValueError(f"The bounds of {name} must be finite")
+        if not limits.lower < limits.upper:
+            raise ValueError(f"The lower bound of {name} must be below its upper bound")
+        if not limits.lower <= start[name] <= limits.upper:
+            raise ValueError(f"The start value of {name} must lie within its bounds")
+
+
 class CompositionModel:
     """A band-composition model behind the model interface; subclasses give the hooks."""
 
@@ -336,33 +376,9 @@ class CompositionModel:
         fit_mode, scattering = self._mode(request.fit_mode, request.scattering)
         active = {spec.name: spec for spec in fit_mode.parameters_for(scattering)}
         start = dict(request.start)
-        missing = [name for name in active if name not in start]
-        if missing:
-            raise ValueError(f"Start values are missing for {missing}")
-        unknown = [name for name in start if name not in {s.name for s in fit_mode.parameters}]
-        if unknown:
-            raise ValueError(f"Fit mode {fit_mode.id} has no parameters {unknown}")
-        fitted = [name for name, spec in active.items() if spec.role == "fitted"]
-        not_fitted = sorted(set(request.held) - set(fitted))
-        if not_fitted:
-            raise ValueError(f"Fit mode {fit_mode.id} does not fit parameters {not_fitted}")
-        free = [name for name in fitted if name not in request.held]
-        if not free:
-            raise ValueError("Every fitted parameter is held")
-        lacking = sorted(name for name in free if name not in request.bounds)
-        if lacking:
-            raise ValueError(f"Choose fit bounds for {lacking}")
-        for name in request.bounds:
-            if name not in fitted:
-                raise ValueError(f"Fit mode {fit_mode.id} does not fit a parameter {name}")
+        free = _free_names(request, fit_mode, active, start)
         bounds = {name: request.bounds[name] for name in free}
-        for name, limits in bounds.items():
-            if not (isfinite(limits.lower) and isfinite(limits.upper)):
-                raise ValueError(f"The bounds of {name} must be finite")
-            if not limits.lower < limits.upper:
-                raise ValueError(f"The lower bound of {name} must be below its upper bound")
-            if not limits.lower <= start[name] <= limits.upper:
-                raise ValueError(f"The start value of {name} must lie within its bounds")
+        _check_bounds(bounds, start)
         for quantity in fit_mode.quantities:
             if quantity not in request.measurements:
                 raise ValueError(f"Fit mode {fit_mode.id} needs {quantity} measurements")

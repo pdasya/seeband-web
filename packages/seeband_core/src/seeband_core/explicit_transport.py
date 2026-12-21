@@ -90,7 +90,7 @@ def _log_fhalf(eta: float) -> float:
     return min(eta, 0.0) + log(scaled_fermi_integral(0.5, eta))
 
 
-def _solve_potentials_one(
+def _solve_potentials_one(  # noqa: C901, PLR0915 - the reference root solve; splitting it would reorder floating-point steps
     settings: ExplicitBands,
     masses: np.ndarray,
     valleys: np.ndarray,
@@ -845,92 +845,56 @@ def _underflow_cause(grain: bool) -> str:
     )
 
 
-def _curves_from_potentials(
+def _band_moments(
+    t: np.ndarray, eta: np.ndarray, hall_mass: float, energy_lambda: float, *, fast: bool
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Return log F, S, L and the log of F²|R_H| of one band."""
+    if fast:
+        f, seebeck, lorenz, hall_weighted = fast_band_transport(t, eta, hall_mass, energy_lambda)
+    else:
+        f, seebeck, lorenz, hall_weighted = band_transport(
+            t, eta, hall_mass, energy_lambda, weighted_hall=True
+        )
+    tail = eta < -36
+    log_integral = np.full_like(t, -np.inf)
+    np.log(f, out=log_integral, where=f > 0)
+    log_integral[tail] = eta[tail] + lgamma(energy_lambda + 1)
+    # band_transport already keeps S/L stable in empty channels. Evaluate the
+    # F_lambda^2*|RH| tail analytically before its Boltzmann factor underflows.
+    log_h = np.full_like(t, -np.inf)
+    np.log(abs(hall_weighted), out=log_h, where=hall_weighted != 0)
+    prefactor = 3 * mm.hbar**3 * pi**2 / (mm.e * (2 * mm.kB * mm.me) ** 1.5)
+    log_h[tail] = (
+        log(prefactor)
+        - 1.5 * np.log(t[tail])
+        - 1.5 * log(abs(hall_mass))
+        + lgamma(2 * energy_lambda + 1.5)
+        - 2 * log(energy_lambda + 1)
+        + eta[tail]
+    )
+    return log_integral, seebeck, lorenz, log_h
+
+
+def _scattering_log_weights(
     settings: ExplicitBands,
-    fit_mode: str,
     parameters: Mapping[str, float],
     t: np.ndarray,
     scattering: str | None,
-    n1: float,
-    n2: float,
-    kind: CurveKind,
     signs: tuple[int, int],
-    masses: np.ndarray,
-    offsets: np.ndarray,
-    populations: np.ndarray,
-    mu: np.ndarray,
+    weights: np.ndarray,
     *,
-    fast: bool,
-) -> dict[str, np.ndarray]:
-    valleys = np.array([n1, n2], dtype=float)
-    if kind == "chemical_potential":
-        return {"chemical_potential_k": mu}
-    if kind == "carrier_concentration_by_band":
-        return {
-            f"carrier_concentration_band_{i + 1}_per_cm3": signs[i] * populations[:, i] * 1e-6
-            for i in range(2)
-        }
-    if scattering not in SCATTERING_LAWS and scattering not in ("acPhDis", *gb.GB_SCATTERING):
-        raise ValueError(
-            "Explicit bands support acPh, dis, acPhDis, ionized and their grain-boundary laws"
-        )
-    grain = gb.has_grain_boundary(scattering)
-    base = gb.base_scattering(scattering)
-    mixed = base == "acPhDis"
-    dis = base == "dis"
-    law = SCATTERING_LAWS["acPh" if mixed else base]
-    only_s = fit_mode == "dpb_s"
-    amplitude = 1.0 if only_s else parameters.get("F" if dis else "A", 1.0)
-    # S-only holds the weight at the researcher's value, default 1, as tpb_s and kpb_s do.
-    relative = parameters.get("G" if dis else "B", 1.0)
-    if not isfinite(amplitude) or amplitude <= 0 or not isfinite(relative) or relative < 0:
-        raise ValueError("Conductivity amplitude must be positive and relative weight nonnegative")
-    mass_ratio = parameters["mass_ratio"]
-    weights = np.array([1.0, n2 / n1 * relative / mass_ratio])
-    # The temperature law of sigma comes from the scattering law, as in transport.py: A for
-    # acoustic, A*(T/300)^3 for ionized. Legacy dis is F*T, not normalized at 300 K.
-    power = law.conductivity_temperature_power
-    factor = t**power if dis else (t / 300.0) ** power
-    log_f, s_bands, l_bands, log_hall = [], [], [], []
-    for i in range(2):
-        eta = signs[i] * offsets[:, i] / t
-        # Remove valley multiplicity from charge sign, include it exactly once in Hall mass.
-        hall_mass = signs[i] * masses[i] * valleys[i] ** (2 / 3)
-        if fast:
-            f, seebeck, lorenz, hall_weighted = fast_band_transport(
-                t, eta, hall_mass, law.energy_lambda
-            )
-        else:
-            f, seebeck, lorenz, hall_weighted = band_transport(
-                t, eta, hall_mass, law.energy_lambda, weighted_hall=True
-            )
-        tail = eta < -36
-        log_integral = np.full_like(t, -np.inf)
-        np.log(f, out=log_integral, where=f > 0)
-        log_integral[tail] = eta[tail] + lgamma(law.energy_lambda + 1)
-        # band_transport already keeps S/L stable in empty channels. Evaluate the
-        # F_lambda^2*|RH| tail analytically before its Boltzmann factor underflows.
-        log_h = np.full_like(t, -np.inf)
-        np.log(abs(hall_weighted), out=log_h, where=hall_weighted != 0)
-        prefactor = 3 * mm.hbar**3 * pi**2 / (mm.e * (2 * mm.kB * mm.me) ** 1.5)
-        log_h[tail] = (
-            log(prefactor)
-            - 1.5 * np.log(t[tail])
-            - 1.5 * log(abs(hall_mass))
-            + lgamma(2 * law.energy_lambda + 1.5)
-            - 2 * log(law.energy_lambda + 1)
-            + eta[tail]
-        )
-        log_f.append(log_integral)
-        log_hall.append(log_h)
-        s_bands.append(seebeck)
-        l_bands.append(lorenz)
-    logs = np.asarray(log_f).T
+    only_s: bool,
+) -> np.ndarray:
+    """Return the log channel weights with the crossovers and grain boundaries of `scattering`."""
+    mixed = gb.base_scattering(scattering) == "acPhDis"
+    dis = gb.base_scattering(scattering) == "dis"
     log_weights = np.full(2, -np.inf)
     np.log(weights, out=log_weights, where=weights > 0)
-    if grain and not only_s:
+    if gb.has_grain_boundary(scattering) and not only_s:
         # Grain boundaries join the band-wise Matthiessen sum with one G and E_b; band 2's ratio
         # is G·B/M² (`grain_boundary`). S-only leaves them out: they act on ρ.
+        relative = parameters.get("G" if dis else "B", 1.0)
+        mass_ratio = parameters["mass_ratio"]
         ratios = np.array([parameters.get("C", 0.0), parameters.get("D", 0.0)]) * mixed
         ratio, barrier = gb.parameters_of(parameters)
         doping = settings.net_electron_density_per_m3
@@ -948,24 +912,26 @@ def _curves_from_potentials(
         if not np.isfinite(ratios).all() or (ratios < 0).any():
             raise ValueError("Mixed scattering ratios must be finite and nonnegative")
         log_weights = log_weights + np.log(t[:, None] / (t[:, None] + 300.0 * ratios))
-    log_channels = logs + log_weights
-    log_total = logsumexp(log_channels, axis=1)
-    channel_fraction = np.exp(log_channels - log_total[:, None])
-    sb, lb = np.asarray(s_bands).T, np.asarray(l_bands).T
-    seebeck_parts = channel_fraction * sb
-    bipolar_l = np.prod(channel_fraction, axis=1) * (sb[:, 0] - sb[:, 1]) ** 2
-    # L and κ_e leave out the bipolar part, which `calculate` reports as κ_bip = L_bip σT.
-    total_l = np.sum(channel_fraction * lb, axis=1)
-    if kind == "seebeck" or (kind == "measured" and only_s):
-        return {"seebeck_v_per_k": np.sum(seebeck_parts, axis=1)}
-    if kind == "seebeck_by_band":
-        return {f"seebeck_band_{i + 1}_v_per_k": seebeck_parts[:, i] for i in range(2)}
-    if kind == "lorenz_number":
-        return {
-            "lorenz_number_w_ohm_per_k2": total_l,
-            **{f"lorenz_number_band_{i + 1}_w_ohm_per_k2": lb[:, i] for i in range(2)},
-            "lorenz_number_bipolar_w_ohm_per_k2": bipolar_l,
-        }
+    return log_weights
+
+
+def _conductivity_curves(
+    fit_mode: str,
+    t: np.ndarray,
+    kind: CurveKind,
+    signs: tuple[int, int],
+    sigma_log: tuple[float, np.ndarray, np.ndarray],
+    log_hall: list[np.ndarray],
+    log_weights: np.ndarray,
+    channel_fraction: np.ndarray,
+    seebeck_parts: np.ndarray,
+    total_l: np.ndarray,
+    *,
+    grain: bool,
+) -> dict[str, np.ndarray]:
+    """The curves that need σ. `sigma_log` is the amplitude, its temperature factor and the log
+    of the channel sum."""
+    amplitude, factor, log_total = sigma_log
     needs_hall = kind == "measured" and fit_mode == "dpb_s_rho_rh"
     with np.errstate(over="ignore", under="ignore"):
         sigma = np.exp(log(amplitude) + np.log(factor) + log_total)
@@ -1007,6 +973,100 @@ def _curves_from_potentials(
             )
         return {"thermal_conductivity_w_per_m_k": kappa}
     raise ValueError(f"Unknown explicit DPB curve: {kind}")
+
+
+def _curves_from_potentials(
+    settings: ExplicitBands,
+    fit_mode: str,
+    parameters: Mapping[str, float],
+    t: np.ndarray,
+    scattering: str | None,
+    n1: float,
+    n2: float,
+    kind: CurveKind,
+    signs: tuple[int, int],
+    masses: np.ndarray,
+    offsets: np.ndarray,
+    populations: np.ndarray,
+    mu: np.ndarray,
+    *,
+    fast: bool,
+) -> dict[str, np.ndarray]:
+    valleys = np.array([n1, n2], dtype=float)
+    if kind == "chemical_potential":
+        return {"chemical_potential_k": mu}
+    if kind == "carrier_concentration_by_band":
+        return {
+            f"carrier_concentration_band_{i + 1}_per_cm3": signs[i] * populations[:, i] * 1e-6
+            for i in range(2)
+        }
+    if scattering not in SCATTERING_LAWS and scattering not in ("acPhDis", *gb.GB_SCATTERING):
+        raise ValueError(
+            "Explicit bands support acPh, dis, acPhDis, ionized and their grain-boundary laws"
+        )
+    base = gb.base_scattering(scattering)
+    mixed = base == "acPhDis"
+    dis = base == "dis"
+    law = SCATTERING_LAWS["acPh" if mixed else base]
+    only_s = fit_mode == "dpb_s"
+    amplitude = 1.0 if only_s else parameters.get("F" if dis else "A", 1.0)
+    # S-only holds the weight at the researcher's value, default 1, as tpb_s and kpb_s do.
+    relative = parameters.get("G" if dis else "B", 1.0)
+    if not isfinite(amplitude) or amplitude <= 0 or not isfinite(relative) or relative < 0:
+        raise ValueError("Conductivity amplitude must be positive and relative weight nonnegative")
+    mass_ratio = parameters["mass_ratio"]
+    weights = np.array([1.0, n2 / n1 * relative / mass_ratio])
+    # The temperature law of sigma comes from the scattering law, as in transport.py: A for
+    # acoustic, A*(T/300)^3 for ionized. Legacy dis is F*T, not normalized at 300 K.
+    power = law.conductivity_temperature_power
+    factor = t**power if dis else (t / 300.0) ** power
+    log_f, s_bands, l_bands, log_hall = [], [], [], []
+    for i in range(2):
+        eta = signs[i] * offsets[:, i] / t
+        # Remove valley multiplicity from charge sign, include it exactly once in Hall mass.
+        hall_mass = signs[i] * masses[i] * valleys[i] ** (2 / 3)
+        log_integral, seebeck, lorenz, log_h = _band_moments(
+            t, eta, hall_mass, law.energy_lambda, fast=fast
+        )
+        log_f.append(log_integral)
+        log_hall.append(log_h)
+        s_bands.append(seebeck)
+        l_bands.append(lorenz)
+    logs = np.asarray(log_f).T
+    log_weights = _scattering_log_weights(
+        settings, parameters, t, scattering, signs, weights, only_s=only_s
+    )
+    log_channels = logs + log_weights
+    log_total = logsumexp(log_channels, axis=1)
+    channel_fraction = np.exp(log_channels - log_total[:, None])
+    sb, lb = np.asarray(s_bands).T, np.asarray(l_bands).T
+    seebeck_parts = channel_fraction * sb
+    bipolar_l = np.prod(channel_fraction, axis=1) * (sb[:, 0] - sb[:, 1]) ** 2
+    # L and κ_e leave out the bipolar part, which `calculate` reports as κ_bip = L_bip σT.
+    total_l = np.sum(channel_fraction * lb, axis=1)
+    if kind == "seebeck" or (kind == "measured" and only_s):
+        return {"seebeck_v_per_k": np.sum(seebeck_parts, axis=1)}
+    if kind == "seebeck_by_band":
+        return {f"seebeck_band_{i + 1}_v_per_k": seebeck_parts[:, i] for i in range(2)}
+    if kind == "lorenz_number":
+        return {
+            "lorenz_number_w_ohm_per_k2": total_l,
+            **{f"lorenz_number_band_{i + 1}_w_ohm_per_k2": lb[:, i] for i in range(2)},
+            "lorenz_number_bipolar_w_ohm_per_k2": bipolar_l,
+        }
+    return _conductivity_curves(
+        fit_mode,
+        t,
+        kind,
+        signs,
+        (amplitude, factor, log_total),
+        log_hall,
+        log_weights,
+        channel_fraction,
+        seebeck_parts,
+        total_l,
+        grain=gb.has_grain_boundary(scattering),
+    )
 
 
 def explicit_diagram(
