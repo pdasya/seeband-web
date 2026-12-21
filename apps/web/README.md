@@ -229,7 +229,7 @@ The app shows numbers with a decimal comma, in fields, labels, messages and char
 
 `charts/transport-chart.tsx` draws a quantity against temperature with Plotly: measurements, model curves, the area outside the fit range (where a model curve is thinner and faded), reference lines, a legend and a switch for the measurements. `charts/figure.ts` turns those into Plotly's terms, and calculates no physics. All text comes in as props, for i18n, and is English for now.
 
-- **Plotly loads on first use,** as it is 400 KB compressed, and an empty state does not load it. This is the `basic` bundle, the smallest published: scatter, bar and pie.
+- **Plotly loads on first use,** as it is 370 KB compressed, and an empty state does not load it. It is built from `plotly.js/lib/core`, which holds the scatter trace, the only one the charts draw, and no bar, pie or world calendars as the `basic` bundle has. A chart with another trace type needs it registered in `load-plotly.ts`. Plotly's sources use Node's `global`, which `vite.config.ts` defines as `globalThis`.
 - **Colours and fonts come from the tokens,** read from CSS when drawing, so a token change reaches the chart.
 - **New data goes through `Plotly.react`,** which updates the drawing. Keep `curves` and the other props stable between renders, for example with `useMemo`, as new arrays draw again.
 - **If Plotly cannot load or draw,** the chart shows a message rather than taking the page with it. It stays until the chart next appears.

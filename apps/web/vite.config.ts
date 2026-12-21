@@ -84,6 +84,20 @@ const commit = (): string | null => {
 };
 
 /**
+ * Plotly's registry asks for maplibre's styles, which only its map traces need. A bundle would
+ * otherwise ship them, 83 KB, with the scatter-only core, which draws no map.
+ */
+const MAP_STYLES = "maplibre-gl/dist/maplibre-gl.css";
+const NO_MAP_STYLES = "\0seeband-no-map-styles";
+
+const noMapStyles = (): Plugin => ({
+  name: "seeband-no-map-styles",
+  enforce: "pre",
+  resolveId: (id) => (id === MAP_STYLES ? NO_MAP_STYLES : null),
+  load: (id) => (id === NO_MAP_STYLES ? "export {};" : null),
+});
+
+/**
  * The feedback panel for the public site's pages, at a fixed address they can load:
  * `/feedback/widget.js`. A build writes it there. The dev server answers that address with a
  * module that sets up React's refresh, which a page Vite did not serve lacks, and then loads the
@@ -120,10 +134,12 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(version),
     __APP_COMMIT__: JSON.stringify(commit()),
+    // Plotly's sources reach a browser's globals through Node's `global`, as in has-hover.
+    global: "globalThis",
   },
   server: { proxy: { ...apiProxy, ...siteProxy } },
   preview: { proxy: apiProxy },
-  plugins: [react(), tailwindcss(), feedbackWidget()],
+  plugins: [react(), tailwindcss(), feedbackWidget(), noMapStyles()],
   build: {
     rollupOptions: {
       input: {
