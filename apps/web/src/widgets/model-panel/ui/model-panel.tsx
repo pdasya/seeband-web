@@ -48,6 +48,9 @@ const ModelBadge = ({
   );
 };
 
+/** The default model's controls, kept free while they load, so that nothing below them moves. */
+const PENDING_HEIGHT_PX = 458;
+
 /** Which fit can run comes from the API's model descriptions alone. */
 const ModelPanelView = () => {
   const { data, isPending, isError } = useModels();
@@ -88,9 +91,12 @@ const ModelPanelView = () => {
       }
     >
       {isPending && (
-        <p role="status" className="mt-3 mb-0 text-xs text-muted-foreground">
-          {text.loading}
-        </p>
+        <>
+          <p role="status" className="mt-3 mb-0 text-xs text-muted-foreground">
+            {text.loading}
+          </p>
+          <div aria-hidden="true" style={{ height: PENDING_HEIGHT_PX }} />
+        </>
       )}
       {isError && (
         <div className="mt-3">

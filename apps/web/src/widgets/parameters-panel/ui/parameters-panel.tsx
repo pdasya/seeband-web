@@ -132,8 +132,14 @@ const ParameterList = ({
   );
 };
 
+/**
+ * The default model's controls, which arrive with the models: the space is kept for them, so that
+ * the panels below do not move when they come.
+ */
+const PENDING_HEIGHT_PX = 427;
+
 const ParametersPanelView = () => {
-  const { data } = useModels();
+  const { data, isPending, isError } = useModels();
   const selection = useSessionStore((state) => state.selection);
   const saved = useSessionStore((state) => state.parameters);
   const customBounds = useSessionStore((state) => state.customBounds);
@@ -160,6 +166,11 @@ const ParametersPanelView = () => {
         )
       }
     >
+      {mode === undefined &&
+        !isError &&
+        (isPending || selection.model === null) && (
+          <div aria-hidden="true" style={{ height: PENDING_HEIGHT_PX }} />
+        )}
       {mode !== undefined && (
         <ParameterList
           mode={mode}
