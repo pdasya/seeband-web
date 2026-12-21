@@ -1,6 +1,6 @@
 import { rethrowLater } from "@shared/lib/rethrow-later";
 
-export type Tick = (now: number) => void;
+type Tick = (now: number) => void;
 
 export interface FrameClock {
   /** Calls `tick` on each of the clock's frames until the returned function is called. */

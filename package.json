@@ -7,7 +7,7 @@
     "node": ">=24.18"
   },
   "scripts": {
-    "lint": "node scripts/check-file-names.mjs && eslint . && prettier --check . && pnpm --filter @seeband/web run lint:fsd",
+    "lint": "node scripts/check-file-names.mjs && eslint . && prettier --check . && knip --no-progress && pnpm --filter @seeband/web run lint:fsd",
     "format": "prettier --write .",
     "mock": "pnpm --filter @seeband/api-client run mock",
     "api:generate": "uv run python -m seeband_api.app.export_openapi packages/api-client/openapi.json && pnpm --filter @seeband/api-client run generate",
@@ -24,6 +24,7 @@
     "eslint-plugin-prefer-arrow-functions": "3.10.2",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-simple-import-sort": "14.0.0",
+    "knip": "6.50.0",
     "prettier": "^3.9.10",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.72.1"

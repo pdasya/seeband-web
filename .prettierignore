@@ -15,3 +15,4 @@ packages/api-client/src/schema.d.ts
 apps/web/public/licenses/
 .claude/skills/shadcn/
 docs/band-design-evidence/mixed_reference.json
+.import_linter_cache/
