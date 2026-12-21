@@ -1172,25 +1172,52 @@ test("mixed transport drafts and controls survive S-only and scattering switches
   const { visibleParameters } = await import("@entities/fit-model/@x/session");
   const descriptions = MODELS.models as Schema<"ModelResponse">[];
   const dpb = descriptions.find(({ id }) => id === "dpb");
-  const s = dpb?.fit_modes.find(({ id }) => id === "dpb_s");
+  const registryS = dpb?.fit_modes.find(({ id }) => id === "dpb_s");
   const rho = dpb?.fit_modes.find(({ id }) => id === "dpb_s_rho");
 
-  if (!s || !rho) {
+  if (!registryS || !rho) {
     throw new Error("Missing DPB modes");
   }
+  // As the explicit description gives S-only: B, C and D of S + ρ, fixed at the entered values.
+  const s = {
+    ...registryS,
+    parameter_overrides: {
+      acPhDis: rho.parameters
+        .filter(({ name }) => ["B", "C", "D"].includes(name))
+        .map((parameter) => ({
+          ...parameter,
+          role: "fixed" as const,
+          core_range: {
+            minimum: 0,
+            maximum: 10000,
+            step: 0.0001,
+            default: parameter.name === "B" ? 1 : 0,
+          },
+          fit_bounds: null,
+          bounds_editable: false,
+        })),
+    },
+  };
   state().setSelection({
     model: "dpb",
     parameterization: "explicit_fermi_v1",
     scattering: "acPhDis",
     fitMode: rho.id,
   });
-  state().setParameters(rho.id, { A: 2000, B: 2, C: 3, D: 4 });
-  state().setCustomBounds(rho.id, "C", { lower: 2, upper: 5 });
+  // Inside the fixture's S + ρ ranges, so the values carry both ways.
+  state().setParameters(rho.id, { A: 2000, B: 1.05, C: 1.2, D: 1.4 });
+  state().setCustomBounds(rho.id, "C", { lower: 1, upper: 2 });
+  state().setHeld(rho.id, "C", true);
   state().setHeld(rho.id, "D", true);
   state().chooseFitMode({ fitMode: s.id }, rho, s);
+  // S-only sets C and D, so they have no hold of their own there.
   expect(
-    visibleParameters(s, state().selection.scattering).map(({ name }) => name),
-  ).not.toContain("C");
+    visibleParameters(s, state().selection.scattering)
+      .filter(({ name }) => name === "C" || name === "D")
+      .map(({ role }) => role),
+  ).toEqual(["fixed", "fixed"]);
+  expect(state().held[s.id] ?? []).toEqual([]);
+  expect(state().parameters[s.id]).toMatchObject({ C: 1.2, D: 1.4 });
   state().setSelection({ scattering: "ionized" });
   expect(visibleParameters(s, "ionized").map(({ name }) => name)).not.toContain(
     "C",
@@ -1199,12 +1226,12 @@ test("mixed transport drafts and controls survive S-only and scattering switches
   state().chooseFitMode({ fitMode: rho.id }, s, rho);
   expect(state().parameters[rho.id]).toMatchObject({
     A: 2000,
-    B: 2,
-    C: 3,
-    D: 4,
+    B: 1.05,
+    C: 1.2,
+    D: 1.4,
   });
-  expect(state().customBounds[rho.id]?.C).toEqual({ lower: 2, upper: 5 });
-  expect(state().held[rho.id]).toContain("D");
+  expect(state().customBounds[rho.id]?.C).toEqual({ lower: 1, upper: 2 });
+  expect([...(state().held[rho.id] ?? [])].sort()).toEqual(["C", "D"]);
 });
 
 describe("setParameters", () => {

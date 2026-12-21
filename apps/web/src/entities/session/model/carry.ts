@@ -163,16 +163,23 @@ const plan = (
     saved: state.parameters[from.id] ?? {},
     guessed: state.guessedParameters[from.id] ?? {},
   });
-  const bounded = new Set(
-    [...shared].filter((name) => {
-      const parameter = target.get(name);
+  // A mode that sets a parameter, or does not let the user bound it, has no hold or bounds of its
+  // own for it to pass on, so the target keeps those the user last gave it there.
+  const inBoth = (
+    test: (parameter: Schema<"ParameterResponse">) => boolean,
+  ): Set<string> =>
+    new Set(
+      sources
+        .filter(({ name }) => shared.has(name))
+        .filter((parameter) => {
+          const there = target.get(parameter.name);
 
-      return parameter !== undefined && takesBounds(parameter);
-    }),
-  );
-  const fitted = new Set(
-    [...shared].filter((name) => target.get(name)?.role === "fitted"),
-  );
+          return there !== undefined && test(parameter) && test(there);
+        })
+        .map(({ name }) => name),
+    );
+  const bounded = inBoth(takesBounds);
+  const fitted = inBoth(({ role }) => role === "fitted");
 
   return { shared, values, replaceable, bounded, fitted };
 };

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Fit screen: a hold or bounds set on a parameter in one mode survive a visit
+  to a mode that sets that parameter instead of fitting it. Explicit DPB S + ρ
+  with "Acoustic phonons + alloy disorder", C and D held, then S, then S + ρ,
+  had lost both holds and C's bounds; S + ρ + R_H of SPB, Kane and three bands
+  likewise lost a held band-1 mass after a visit to S or S + ρ, and TPB S + ρ
+  its held band weights after S. A hold, its release or bounds set in a mode that
+  fits the parameter still carry over as before. No calculated number changes.
+
 - API: `POST /api/calc/batch` answers several curve kinds of the same inputs
   in one request: the body of `POST /api/calc` with `kinds` instead of `kind`,
   and an item per kind with what `POST /api/calc` answers for it, so one kind
