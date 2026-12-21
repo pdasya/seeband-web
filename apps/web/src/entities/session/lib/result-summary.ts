@@ -145,7 +145,9 @@ const dosMassValleys = (
   selection:
     Partial<Pick<Selection, "model" | "band1Degeneracy" | "bands">> | undefined,
 ): number | null => {
-  if (selection === undefined) return null;
+  if (selection === undefined) {
+    return null;
+  }
   const { model = null, bands } = selection;
 
   if (isComposition({ model })) {
@@ -178,9 +180,13 @@ const boundsText = (
   const inDisplay = (core: number) =>
     formatNumber(shownValue(parameter, coreToDisplay(parameter, core)));
 
-  if (parameter.role === "fixed") return parameterText.fixed;
+  if (parameter.role === "fixed") {
+    return parameterText.fixed;
+  }
 
-  if (held.includes(parameter.name)) return parameterText.held;
+  if (held.includes(parameter.name)) {
+    return parameterText.held;
+  }
 
   return bounds === undefined || bounds === null
     ? text.noBounds
@@ -192,7 +198,9 @@ const rowStatus = (
   fit: FitState,
   held: readonly string[],
 ): ParameterStatus => {
-  if (role === "fixed") return { kind: "fixed" };
+  if (role === "fixed") {
+    return { kind: "fixed" };
+  }
 
   return held.includes(name) ? { kind: "held" } : foundStatus(fit, name);
 };

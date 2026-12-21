@@ -81,7 +81,9 @@ export const signFlipped = (
 ): SessionState | Partial<SessionState> => {
   const entry = state.data[quantity];
 
-  if (entry === undefined) return state;
+  if (entry === undefined) {
+    return state;
+  }
   const flipped: SessionData = {
     ...entry,
     measurement: {

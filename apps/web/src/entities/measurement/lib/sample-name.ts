@@ -35,8 +35,9 @@ const sharedStart = (names: readonly string[]): string => {
       index < length &&
       index < name.length &&
       name[index] === first[index]
-    )
+    ) {
       index += 1;
+    }
     length = index;
   }
   const onlyQuantity = (name: readonly string[], index: number) =>
@@ -48,8 +49,9 @@ const sharedStart = (names: readonly string[]): string => {
         .split(/[\s._-]+/)
         .filter((word) => word !== "")
         .every(isQuantityWord));
-  while (length > 0 && !split.every((name) => onlyQuantity(name, length)))
+  while (length > 0 && !split.every((name) => onlyQuantity(name, length))) {
     length -= 1;
+  }
 
   return first
     .slice(0, length)
@@ -84,7 +86,9 @@ export const sampleName = (
     ),
   ].filter((name) => name !== "");
 
-  if (names.length === 0) return null;
+  if (names.length === 0) {
+    return null;
+  }
   const full = labels.join("\n");
   const fromFiles = sources.every((source) => source.kind === "file");
   const shared = fromFiles && names.length > 1 ? sharedStart(names) : "";

@@ -244,7 +244,9 @@ test("interpolation of an example through the real API has its flags", async ({
   const result = (await response.json()) as Schemas["ParseResponse"];
   const grid = result.interpolated.seebeck;
 
-  if (!grid) throw new Error("Missing interpolated Seebeck data");
+  if (!grid) {
+    throw new Error("Missing interpolated Seebeck data");
+  }
   expect(grid).toMatchObject({ range_limited: true, extrapolated: false });
   expect(Math.min(...grid.temperature_k)).toBe(50);
   expect(Math.max(...grid.temperature_k)).toBe(750);
@@ -415,7 +417,9 @@ const netGuess = async (page: Page, example: string) => {
   const { seebeck } = ((await parsed.json()) as Schemas["ParseResponse"])
     .measurements;
 
-  if (!seebeck) throw new Error(`No Seebeck data in ${example}`);
+  if (!seebeck) {
+    throw new Error(`No Seebeck data in ${example}`);
+  }
   const answer = await page.request.post("/api/guess", {
     data: {
       model: "dpb",
@@ -442,8 +446,9 @@ for (const [example, mass, gapK, fermiK] of [
     await page.goto("/fit");
     const guess = await netGuess(page, example);
 
-    if (guess.status !== "guess")
+    if (guess.status !== "guess") {
       throw new Error(`Expected a net guess, received ${guess.status}`);
+    }
     expect(guess.start_values).toEqual({
       m_eff: mass,
       band_gap: gapK,
@@ -560,8 +565,9 @@ const runEngineFit = async (page: Page, atBound = false) => {
     .at(-1);
   const event = JSON.parse(last?.slice(5) ?? "null") as FitEvent | null;
 
-  if (event?.type !== "done")
+  if (event?.type !== "done") {
     throw new Error(`Expected a completed fit, received ${last}`);
+  }
   const { result } = event;
   expect(result.algorithm).toBe("fit-engine-v1");
   const labels = {
@@ -617,7 +623,9 @@ test.describe("real fits", () => {
     await expect(gap).toHaveValue("0,09");
 
     const expectFittedGap = async (gapK: number | null | undefined) => {
-      if (gapK == null) throw new Error("Fit result is missing Δ");
+      if (gapK == null) {
+        throw new Error("Fit result is missing Δ");
+      }
       const displayedEv = Number((await gap.inputValue()).replace(",", "."));
       expect(displayedEv).toBeCloseTo(gapK * 8.617333262e-5, 2);
     };

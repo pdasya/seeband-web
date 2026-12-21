@@ -207,7 +207,9 @@ export const currentGuess = (
   }
 
   if (guess.outcome.kind === "applied") {
-    if (guess.parameters !== state.parameters) return null;
+    if (guess.parameters !== state.parameters) {
+      return null;
+    }
 
     if (
       guess.outcome.fitModes !== undefined &&

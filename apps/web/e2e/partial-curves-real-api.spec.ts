@@ -21,7 +21,9 @@ test("an intrinsic DPB keeps current S, resistivity and Hall points when its low
   await edit("Eg", "0,25");
   const measuredResponse = () =>
     page.waitForResponse((response) => {
-      if (!response.url().endsWith("/api/calc")) return false;
+      if (!response.url().endsWith("/api/calc")) {
+        return false;
+      }
       const request = response
         .request()
         .postDataJSON() as components["schemas"]["CalcRequest"];
@@ -71,7 +73,9 @@ test("an intrinsic DPB keeps current S, resistivity and Hall points when its low
     await show(page, tab);
     const values = next.curves[name];
 
-    if (!values) throw new Error("Missing API curve: " + name);
+    if (!values) {
+      throw new Error("Missing API curve: " + name);
+    }
     const graph = chart(page).locator(".js-plotly-plot");
     await expect
       .poll(() =>

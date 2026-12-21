@@ -57,7 +57,9 @@ export const joinModels = (
   listed: Schema<"ModelsResponse"> | undefined,
   more: Schema<"ModelsResponse"> | undefined,
 ): Schema<"ModelsResponse"> | undefined => {
-  if (listed === undefined || more === undefined) return listed;
+  if (listed === undefined || more === undefined) {
+    return listed;
+  }
   const known = new Set(listed.models.map(({ id }) => id));
   const added = more.models.filter(({ id }) => !known.has(id));
 

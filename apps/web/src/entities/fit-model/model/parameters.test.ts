@@ -551,7 +551,9 @@ describe("sliderStep", () => {
         "b2.mass_ratio",
       ]),
     );
-    for (const mass of masses) expect(sliderStep(mass)).toBe(0.01);
+    for (const mass of masses) {
+      expect(sliderStep(mass)).toBe(0.01);
+    }
   });
 
   test("a step of whole control units stays where it is no coarser", () => {

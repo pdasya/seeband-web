@@ -36,8 +36,9 @@ export const useGuess = () => {
   useEffect(() => {
     // Without the descriptions it cannot run yet, so this load still counts when they come.
     // S in doubt does not count as loaded yet, so the estimate comes once it is fixed or confirmed.
-    if (model === undefined || models === undefined || doubted || !seebeck)
+    if (model === undefined || models === undefined || doubted || !seebeck) {
       return;
+    }
     const loads = [
       ["seebeck", seebeck],
       ["resistivity", resistivity],

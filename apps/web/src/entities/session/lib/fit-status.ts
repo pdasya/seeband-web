@@ -60,7 +60,9 @@ const DONE_BADGES: Partial<
 const doneBadge = (fit: DoneFit): FitBadge => {
   const status = DONE_BADGES[fit.result.status];
 
-  if (status !== undefined) return { status };
+  if (status !== undefined) {
+    return { status };
+  }
 
   return boundLimited(fit) === null
     ? { status: "settled" }
@@ -123,7 +125,9 @@ const boundLimited = (fit: FitState): string | null => {
 export const boundLimitedText = (fit: FitState): string | null => {
   const names = boundLimited(fit);
 
-  if (names === null) return null;
+  if (names === null) {
+    return null;
+  }
 
   // The engine tests a bound on the joint χ², the verified method on one stage.
   return fit.status === "done" && fit.result.algorithm === "fit-engine-v1"
@@ -146,8 +150,9 @@ export const fitFailureText = (fit: FitState): string | null => {
     return null;
   }
 
-  if (fit.failure.code === "validation_error")
+  if (fit.failure.code === "validation_error") {
     return carrierValidationMessage(fit.failure.details) ?? text.failureOther;
+  }
   const known: Record<string, string> = text.failures;
 
   return known[fit.failure.code] ?? text.failureOther;

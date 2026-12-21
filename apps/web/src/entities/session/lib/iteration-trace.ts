@@ -92,7 +92,9 @@ const beginning = (
   point: IterationPoint,
   same: boolean,
 ): LogRow["begins"] => {
-  if (before === undefined || same) return null;
+  if (before === undefined || same) {
+    return null;
+  }
 
   if (before.stage !== point.stage && point.stage !== "quick") {
     return point.stage;
@@ -112,7 +114,9 @@ const largestMove = (
     const now = point.parameters[parameter.name];
     const then = before.parameters[parameter.name];
 
-    if (now == null || then == null || now === then) continue;
+    if (now == null || then == null || now === then) {
+      continue;
+    }
     const relative =
       Math.abs(now - then) / Math.max(Math.abs(then), Number.MIN_VALUE);
 

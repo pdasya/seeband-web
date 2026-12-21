@@ -122,7 +122,9 @@ const GrainBoundarySwitch = ({
         checked={available && hasGrainBoundaries(scattering, offered)}
         disabled={!available}
         onCheckedChange={(on) => {
-          if (base !== null) onChange(withGrainBoundaries(base, on, offered));
+          if (base !== null) {
+            onChange(withGrainBoundaries(base, on, offered));
+          }
         }}
       />
       <label
@@ -327,7 +329,9 @@ const Explained = ({
   reason: string | null;
   children: React.ReactElement;
 }) => {
-  if (reason === null) return children;
+  if (reason === null) {
+    return children;
+  }
 
   return (
     <Tooltip>
@@ -364,7 +368,9 @@ const ValleyStepper = ({
     const next = Math.min(MAX_VALLEYS, Math.max(1, value + by));
     onInvalidChange(false);
 
-    if (next !== value) onCommit(next);
+    if (next !== value) {
+      onCommit(next);
+    }
   };
   const commit = () => {
     const parsed = positiveOrNull(draft);
@@ -377,7 +383,9 @@ const ValleyStepper = ({
     if (number !== null) {
       setDraft(formatNumber(number));
 
-      if (number !== value) onCommit(number);
+      if (number !== value) {
+        onCommit(number);
+      }
     }
   };
   const button =
@@ -410,7 +418,9 @@ const ValleyStepper = ({
         }}
         onBlur={commit}
         onKeyDown={(event) => {
-          if (event.key === "Enter") commit();
+          if (event.key === "Enter") {
+            commit();
+          }
         }}
       />
       <button
@@ -431,7 +441,7 @@ const ValleyStepper = ({
 const selectionOf = (edit: BandEdit): Partial<Selection> => {
   const [first, second] = edit.bands;
 
-  if (edit.model === "dpb")
+  if (edit.model === "dpb") {
     return {
       parameterization: "explicit_fermi_v1",
       bandConfiguration:
@@ -439,8 +449,9 @@ const selectionOf = (edit: BandEdit): Partial<Selection> => {
       band1Degeneracy: first?.valleys ?? 1,
       band2Degeneracy: second?.valleys ?? 1,
     };
+  }
 
-  if (edit.model === THREE_BAND_MODEL || edit.model === KANE_PARABOLIC_MODEL)
+  if (edit.model === THREE_BAND_MODEL || edit.model === KANE_PARABOLIC_MODEL) {
     return {
       bands: edit.bands.map(({ type, valleys, shape }) => ({
         type,
@@ -448,6 +459,7 @@ const selectionOf = (edit: BandEdit): Partial<Selection> => {
         shape,
       })),
     };
+  }
 
   return {};
 };
@@ -554,7 +566,9 @@ const BandCards = ({
     const state = useSessionStore.getState();
     const fitMode = state.selection.fitMode;
 
-    if (fitMode === null) return;
+    if (fitMode === null) {
+      return;
+    }
     // An added band's own values go, so that it starts from the model's defaults.
     const kept = Object.fromEntries(
       Object.entries(state.parameters[fitMode] ?? {}).filter(
@@ -563,7 +577,9 @@ const BandCards = ({
     );
     const values = { ...kept, ...edit.values };
     for (const name of typedIn(state, fitMode)) {
-      if (!(name in edit.values)) typed.add(name);
+      if (!(name in edit.values)) {
+        typed.add(name);
+      }
     }
     // Values worked out from the old bands are no one's choice, unless the user typed that one.
     state.setParameters(
@@ -586,7 +602,9 @@ const BandCards = ({
     const current = models.find(({ id }) => id === state.selection.model);
     const currentMode = fitModeOf(current, state.selection.fitMode);
 
-    if (type === null || currentMode === undefined) return;
+    if (type === null || currentMode === undefined) {
+      return;
+    }
     const currentValues = parameterValues(
       currentMode,
       state.parameters[currentMode.id],
@@ -598,8 +616,9 @@ const BandCards = ({
       state.setParameter(currentMode.id, name, value);
       const bounds = state.customBounds[currentMode.id]?.[name];
 
-      if (bounds !== undefined)
+      if (bounds !== undefined) {
         state.setCustomBounds(currentMode.id, name, mirroredBounds(bounds));
+      }
     }
   };
 
@@ -614,15 +633,18 @@ const BandCards = ({
           ? configurationOf(type, second)
           : configurationOf(first, type);
 
-      if (configuration !== null)
+      if (configuration !== null) {
         setSelection({ bandConfiguration: configuration });
+      }
     } else {
       const next = composition.map((band, at) =>
         at === index ? { ...band, type } : band,
       );
       setSelection({ bands: next });
 
-      if (kane) fillOneType(next);
+      if (kane) {
+        fillOneType(next);
+      }
     }
   };
 
@@ -634,13 +656,16 @@ const BandCards = ({
       first === undefined ||
       second === undefined ||
       first.type !== second.type
-    )
+    ) {
       return;
+    }
     const state = useSessionStore.getState();
     const current = models.find(({ id }) => id === state.selection.model);
     const currentMode = fitModeOf(current, state.selection.fitMode);
 
-    if (currentMode === undefined) return;
+    if (currentMode === undefined) {
+      return;
+    }
     const values = parameterValues(
       currentMode,
       state.parameters[currentMode.id],
@@ -648,7 +673,9 @@ const BandCards = ({
     );
     const fermi = values.fermi_energy;
 
-    if (fermi === undefined || fermi === 0) return;
+    if (fermi === undefined || fermi === 0) {
+      return;
+    }
     const offset = values["b2.edge_offset_k"] ?? 0;
     // E_F fills a CB above its lower edge, and a VB below its upper one.
     const fills =
@@ -656,29 +683,33 @@ const BandCards = ({
         ? fermi > Math.min(0, offset)
         : fermi < Math.max(0, offset);
 
-    if (fills) return;
+    if (fills) {
+      return;
+    }
     state.setParameter(currentMode.id, "fermi_energy", -fermi);
     const bounds = state.customBounds[currentMode.id]?.fermi_energy;
 
-    if (bounds !== undefined)
+    if (bounds !== undefined) {
       state.setCustomBounds(
         currentMode.id,
         "fermi_energy",
         mirroredBounds(bounds),
       );
+    }
   };
 
   const setValleys = (index: number, value: number) => {
-    if (count === 2 && !kane)
+    if (count === 2 && !kane) {
       setSelection(
         index === 0 ? { band1Degeneracy: value } : { band2Degeneracy: value },
       );
-    else
+    } else {
       setSelection({
         bands: composition.map((band, at) =>
           at === index ? { ...band, valleys: value } : band,
         ),
       });
+    }
   };
 
   const addKeptBand = () => {
@@ -712,8 +743,11 @@ const BandCards = ({
         : addBand(modelId, editable, values, selection.scattering),
     );
 
-    if (edit === null) addKeptBand();
-    else apply(edit);
+    if (edit === null) {
+      addKeptBand();
+    } else {
+      apply(edit);
+    }
   };
 
   /** Two bands back to explicit DPB, which orders VB before CB. */
@@ -762,9 +796,13 @@ const BandCards = ({
           }),
     );
 
-    if (edit === null) removeKeptBand();
-    else if (edit.newReference === null) apply(edit);
-    else setPending({ band: index + 1, edit });
+    if (edit === null) {
+      removeKeptBand();
+    } else if (edit.newReference === null) {
+      apply(edit);
+    } else {
+      setPending({ band: index + 1, edit });
+    }
   };
 
   const atLimit = count >= MAX_BANDS;
@@ -832,7 +870,9 @@ const BandCards = ({
                   aria-label={card.remove(number)}
                   aria-disabled={removeReason !== null}
                   onClick={() => {
-                    if (removeReason === null) remove(index);
+                    if (removeReason === null) {
+                      remove(index);
+                    }
                   }}
                 >
                   <Trash2Icon aria-hidden="true" />
@@ -905,7 +945,9 @@ const BandCards = ({
           className="h-8 w-full border-dashed bg-muted/50 text-[13px] font-medium aria-disabled:opacity-50"
           aria-disabled={addReason !== null}
           onClick={() => {
-            if (addReason === null) addOne();
+            if (addReason === null) {
+              addOne();
+            }
           }}
         >
           <PlusIcon aria-hidden="true" />
@@ -915,7 +957,9 @@ const BandCards = ({
       <AlertDialog
         open={pending !== null}
         onOpenChange={(open) => {
-          if (!open) setPending(null);
+          if (!open) {
+            setPending(null);
+          }
         }}
       >
         <AlertDialogContent>
@@ -931,7 +975,9 @@ const BandCards = ({
             <AlertDialogCancel>{card.newReference.cancel}</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
-                if (pending !== null) apply(pending.edit);
+                if (pending !== null) {
+                  apply(pending.edit);
+                }
                 setPending(null);
               }}
             >
@@ -970,7 +1016,9 @@ const ModelControls = ({
   const switchTo = (id: string, then: Partial<Selection> = {}) => {
     const next = models.find((candidate) => candidate.id === id);
 
-    if (next === undefined || selection.model === id) return;
+    if (next === undefined || selection.model === id) {
+      return;
+    }
     const settings = settingsFor(next, saved[id]);
     const to = fitModeOf(next, settings.fitMode);
     // Kane + parabolic counts E_F and band 2 from band 1, whichever is Kane, and DPB and one band
@@ -986,17 +1034,20 @@ const ModelControls = ({
     );
 
     // Compositions are the model alone, so the DPB settings stay for a way back.
-    if (next.id === THREE_BAND_MODEL || next.id === KANE_PARABOLIC_MODEL)
+    if (next.id === THREE_BAND_MODEL || next.id === KANE_PARABOLIC_MODEL) {
       setSelection({
         bands: compositionBands({ ...selection, model: next.id }),
       });
-    else if (offersExplicitDpb(next))
+    } else if (offersExplicitDpb(next)) {
       setSelection({
         parameterization: selection.parameterization ?? "explicit_fermi_v1",
         bandConfiguration: selection.bandConfiguration ?? "vb_cb",
       });
+    }
 
-    if (Object.keys(then).length > 0) setSelection(then);
+    if (Object.keys(then).length > 0) {
+      setSelection(then);
+    }
   };
 
   return (
@@ -1112,7 +1163,9 @@ const ModelBadge = ({
     </Badge>
   );
 
-  if (name === null) return badge;
+  if (name === null) {
+    return badge;
+  }
 
   return (
     <Tooltip>

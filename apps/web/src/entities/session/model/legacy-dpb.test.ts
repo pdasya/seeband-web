@@ -72,8 +72,9 @@ test("conversion keeps historical bounds and results as provenance, with fresh e
     m1: 1.7,
   });
 
-  if (!file.content.fit.request)
+  if (!file.content.fit.request) {
     throw new Error("Expected a recorded fit request");
+  }
   const sparseTransport = {
     ...file.content,
     parameters: { dpb_s_rho_rh: { A: 1000, B: 2, C: 3 } },
@@ -142,7 +143,9 @@ test("conversion keeps historical bounds and results as provenance, with fresh e
     JSON.stringify(await sessionFile(store.getState(), file, () => null)),
   );
 
-  if ("problem" in reopened) throw new Error(reopened.problem);
+  if ("problem" in reopened) {
+    throw new Error(reopened.problem);
+  }
   const archived = JSON.parse(
     reopened.session.content.selection.legacySource ?? "null",
   );
@@ -286,7 +289,9 @@ test.each(["ionized", "acPh"])(
     const description = (id: string | null) => {
       const found = descriptions.find((mode) => mode.id === id);
 
-      if (!found) throw new Error(String(id));
+      if (!found) {
+        throw new Error(String(id));
+      }
 
       return found;
     };

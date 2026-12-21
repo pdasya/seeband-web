@@ -25,7 +25,9 @@ export const legacyVector = (
     ...content.parameters[mode],
   };
 
-  if (content.fit === null) return { ...defaults, ...drafts };
+  if (content.fit === null) {
+    return { ...defaults, ...drafts };
+  }
 
   return Object.fromEntries(
     Object.entries({

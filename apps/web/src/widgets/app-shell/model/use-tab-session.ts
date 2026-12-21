@@ -36,10 +36,14 @@ const read = (): Kept | null => {
   try {
     const text = sessionStorage.getItem(TAB_SESSION_KEY);
 
-    if (text === null) return null;
+    if (text === null) {
+      return null;
+    }
     const value: unknown = JSON.parse(text);
 
-    if (typeof value !== "object" || value === null) return null;
+    if (typeof value !== "object" || value === null) {
+      return null;
+    }
     const { file, restored, restoredFitStands } = value as Record<
       string,
       unknown
@@ -104,7 +108,9 @@ export const useTabSession = (): boolean => {
   const started = useRef(false);
 
   useEffect(() => {
-    if (started.current || saved === null) return;
+    if (started.current || saved === null) {
+      return;
+    }
     started.current = true;
     void (async () => {
       try {
@@ -119,7 +125,9 @@ export const useTabSession = (): boolean => {
         }
 
         // A file loaded in the moment the copy was read wins over it.
-        if (holdsFiles(useSessionStore.getState())) return;
+        if (holdsFiles(useSessionStore.getState())) {
+          return;
+        }
         const { session } = opened;
         useSessionStore
           .getState()
@@ -203,7 +211,9 @@ export const useTabSession = (): boolean => {
   // Not before the descriptions are in, as a fit's request is built from them.
   const canSave = ready && models !== undefined;
   useEffect(() => {
-    if (!canSave) return undefined;
+    if (!canSave) {
+      return undefined;
+    }
     let timer: ReturnType<typeof setTimeout> | null = null;
     const now = () => {
       if (timer !== null) {
@@ -214,12 +224,16 @@ export const useTabSession = (): boolean => {
     };
     now();
     const unsubscribe = useSessionStore.subscribe(() => {
-      if (timer !== null) clearTimeout(timer);
+      if (timer !== null) {
+        clearTimeout(timer);
+      }
       timer = setTimeout(now, SAVE_AFTER_MS);
     });
     // A page that goes, as to the site's pages or on a reload, writes what is pending at once.
     const leaving = () => {
-      if (timer !== null) now();
+      if (timer !== null) {
+        now();
+      }
     };
     window.addEventListener("pagehide", leaving);
 
@@ -227,7 +241,9 @@ export const useTabSession = (): boolean => {
       unsubscribe();
       window.removeEventListener("pagehide", leaving);
 
-      if (timer !== null) clearTimeout(timer);
+      if (timer !== null) {
+        clearTimeout(timer);
+      }
     };
   }, [canSave]);
 

@@ -29,16 +29,22 @@ const temperatureRanges = (fit: FitState): readonly TemperatureRange[] =>
     : [];
 
 export const growthText = (growth: number | null): string => {
-  if (growth === null) return text.lost;
+  if (growth === null) {
+    return text.lost;
+  }
 
   return `×${growth >= 10 ? formatNumber(Math.round(growth)) : withDecimalComma(growth.toPrecision(2))}`;
 };
 
 /** Shading from none below ×1,25 to full at ×10 and more, on a log scale; none left counts as full. */
 export const growthShade = (growth: number | null): number => {
-  if (growth === null) return 1;
+  if (growth === null) {
+    return 1;
+  }
 
-  if (growth < 1.25) return 0;
+  if (growth < 1.25) {
+    return 0;
+  }
 
   return Math.min(1, Math.log10(growth));
 };

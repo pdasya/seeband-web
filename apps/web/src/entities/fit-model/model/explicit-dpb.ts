@@ -14,7 +14,7 @@ export const explicitDpbInputs = (selection: Selection) => {
   if (
     selection.model === "dpb" &&
     selection.parameterization === "explicit_fermi_v1"
-  )
+  ) {
     return {
       parameterization: "explicit_fermi_v1" as const,
       band_configuration: selection.bandConfiguration ?? "vb_cb",
@@ -22,6 +22,7 @@ export const explicitDpbInputs = (selection: Selection) => {
         ? {}
         : { carrier_type: selection.carrierType }),
     };
+  }
 
   return isExplicitDpb(selection)
     ? {
@@ -37,16 +38,23 @@ export const isValidCarrierDensity = (selection: Selection): boolean => {
   if (
     selection.parameterization !== "explicit_density_v1" ||
     !isExplicitDpb(selection)
-  )
+  ) {
     return true;
+  }
   const { band_configuration, net_electron_density_per_m3: density } =
     explicitDpbInputs(selection);
 
-  if (density == null || !Number.isFinite(density)) return false;
+  if (density == null || !Number.isFinite(density)) {
+    return false;
+  }
 
-  if (band_configuration === "cb_cb") return density > 0;
+  if (band_configuration === "cb_cb") {
+    return density > 0;
+  }
 
-  if (band_configuration === "vb_vb") return density < 0;
+  if (band_configuration === "vb_vb") {
+    return density < 0;
+  }
 
   return true;
 };
@@ -77,11 +85,13 @@ export const carrierValidationMessage = (
   details: readonly ApiErrorDetail[],
 ) => {
   for (const { code } of details) {
-    if (code === "fermi_energy_unoccupied_bands")
+    if (code === "fermi_energy_unoccupied_bands") {
       return FIT_MODEL_STRINGS.explicitDpb.unoccupiedBands;
+    }
 
-    if (code === "fermi_energy_carrier_mismatch")
+    if (code === "fermi_energy_carrier_mismatch") {
       return FIT_MODEL_STRINGS.explicitDpb.carrierMismatch;
+    }
   }
 
   return null;

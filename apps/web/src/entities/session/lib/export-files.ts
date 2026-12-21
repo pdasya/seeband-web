@@ -129,11 +129,15 @@ export const coreVersionLines = (
 ];
 
 const nestedQualifier = (fit: FitState): string[] => {
-  if (fit.status !== "done") return [];
+  if (fit.status !== "done") {
+    return [];
+  }
   const engine = fit.result.diagnostics?.engine;
   const nested = engine?.nested;
 
-  if (engine == null || nested == null) return [];
+  if (engine == null || nested == null) {
+    return [];
+  }
   const symbols = "hall" in engine.errors ? "S and R_H" : "S";
 
   return [
@@ -155,11 +159,15 @@ const nestedQualifier = (fit: FitState): string[] => {
 };
 
 const seebeckQualifier = (fit: FitState): string[] => {
-  if (fit.status !== "done") return [];
+  if (fit.status !== "done") {
+    return [];
+  }
   const engine = fit.result.diagnostics?.engine;
   const from = engine?.band_parameters_from;
 
-  if (engine == null || (from !== "seebeck" && from !== "nested")) return [];
+  if (engine == null || (from !== "seebeck" && from !== "nested")) {
+    return [];
+  }
 
   return [
     fitText.algorithm.bandsFromSeebeck(
@@ -599,9 +607,13 @@ const parameterStatus = (
   fit: FitState,
   effectiveHeld: readonly string[],
 ): string => {
-  if (parameter.role === "fixed") return text.status.fixed;
+  if (parameter.role === "fixed") {
+    return text.status.fixed;
+  }
 
-  if (effectiveHeld.includes(parameter.name)) return text.status.held;
+  if (effectiveHeld.includes(parameter.name)) {
+    return text.status.held;
+  }
   const found = foundStatus(fit, parameter.name);
 
   if (found.kind === "free") {
@@ -659,8 +671,9 @@ type DegeneracySelection = Pick<
   >;
 
 const explicitIdentityRows = (selection: DegeneracySelection): string[][] => {
-  if (selection.model !== "dpb" || selection.parameterization === undefined)
+  if (selection.model !== "dpb" || selection.parameterization === undefined) {
     return [];
+  }
 
   return [
     [

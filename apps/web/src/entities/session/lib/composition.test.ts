@@ -77,7 +77,9 @@ describe("composition", () => {
     expect(bands).toEqual(DEFAULT_BANDS);
     const [first] = bands;
 
-    if (first === undefined) throw new Error("no band");
+    if (first === undefined) {
+      throw new Error("no band");
+    }
     first.valleys = 5;
     expect(DEFAULT_BANDS[0]?.valleys).toBe(1);
   });
@@ -181,11 +183,15 @@ describe("three-band requests", () => {
       models,
     );
 
-    if (request === null || other === null) throw new Error("no request");
+    if (request === null || other === null) {
+      throw new Error("no request");
+    }
     expect(requestScope(request)).not.toBe(requestScope(other));
     const diagram = bandDiagramRequest(STATE, models);
 
-    if (diagram === null) throw new Error("no diagram");
+    if (diagram === null) {
+      throw new Error("no diagram");
+    }
     expect(diagram).toMatchObject({ bands: SELECTION.bands });
     expect(bandDiagramScope(diagram)).toContain("band_composition_v1");
   });
@@ -212,7 +218,9 @@ describe("three-band requests", () => {
   test("a fit uses the joint method, with the bands", () => {
     const answer = fitRequest({ ...STATE, selection: SELECTION }, models);
 
-    if (!("request" in answer)) throw new Error("blocked");
+    if (!("request" in answer)) {
+      throw new Error("blocked");
+    }
     expect(answer.request).toMatchObject({
       algorithm: "fit-engine-v1",
       model: "tpb",
@@ -244,7 +252,9 @@ describe("three-band requests", () => {
       models,
     );
 
-    if (!("request" in answer)) throw new Error("blocked");
+    if (!("request" in answer)) {
+      throw new Error("blocked");
+    }
     expect(answer.request.measurements.seebeck?.values).toHaveLength(5);
     expect(answer.request.measured_points).toEqual({
       seebeck: 2,

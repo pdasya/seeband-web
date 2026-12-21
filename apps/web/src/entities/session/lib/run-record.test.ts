@@ -276,12 +276,16 @@ test("restored request bounds take precedence over the current UI bounds", () =>
   state.fit = { status: "done", result: old };
   state.restored.result = old;
 
-  if (state.restored.request) state.restored.request.held = ["m_eff"];
+  if (state.restored.request) {
+    state.restored.request.held = ["m_eff"];
+  }
   expect(runLines(state, MODE, null, true).join("\n")).toContain(
     "Held at their values: m₂/m₁",
   );
 
-  if (state.restored.request !== null) delete state.restored.request.bounds;
+  if (state.restored.request !== null) {
+    delete state.restored.request.bounds;
+  }
   expect(
     runLines(state, MODE, null, true).find((line) =>
       line.startsWith("Bounds: "),
