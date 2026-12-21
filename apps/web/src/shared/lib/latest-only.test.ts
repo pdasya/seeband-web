@@ -11,8 +11,8 @@ import {
 
 import { ApiError } from "../api/errors";
 import {
+  createLatestOnly,
   DEBOUNCE_MS,
-  LatestOnly,
   MAX_WAIT_MS,
   retriesByItself,
   STUCK_AFTER_MS,
@@ -31,7 +31,7 @@ const setUp = () => {
   const results: [string, string][] = [];
   const failures: [string, string | null][] = [];
   const sentBodies: string[] = [];
-  const sender = new LatestOnly<string>({
+  const sender = createLatestOnly<string>({
     send: (body, signal) =>
       new Promise((resolve, reject) => {
         calls.push({ body, signal, resolve, reject });
@@ -399,7 +399,7 @@ describe("timing", () => {
   const timed = () => {
     const calls: Call[] = [];
     const answers: (number | null)[] = [];
-    const sender = new LatestOnly<string>({
+    const sender = createLatestOnly<string>({
       send: (body, signal) =>
         new Promise((resolve, reject) => {
           calls.push({ body, signal, resolve, reject });
