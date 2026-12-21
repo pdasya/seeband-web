@@ -130,19 +130,8 @@ def fit_on_engine(
         request, fit_mode, request.scattering, dict(request.start), free, bounds, data
     )
     step.apply(fit)
-    if fit.reports_potential and fit.level in request.held:
-        assert request.explicit_bands is not None
-        try:
-            # A held μ(300 K) that contradicts the chosen carrier type is refused, not moved.
-            density_settings(
-                request.explicit_bands,
-                request.start,
-                request.band_1_degeneracy,
-                request.band_2_degeneracy,
-            )
-        except ValueError as error:
-            return _failed(request, error)
     try:
+        fit.check_held_potential()
         return fit.run(on_iteration)
     except CallbackFailed as failed:
         # The callback's own error is the caller's, never a failed fit.
@@ -300,6 +289,12 @@ class _BandEngineFit(EngineFit):
                 mu = min(max(self.start[self.level], limits.lower), limits.upper)
                 self.start = dict(self.start) | {self.level: mu}
 
+    def check_held_potential(self) -> None:
+        """Refuse a held μ(300 K) whose carriers contradict the chosen carrier type at the start."""
+        if self.reports_potential and self.level in self.request.held:
+            assert self.explicit is not None
+            density_settings(self.explicit, self.request.start, *self._degeneracies())
+
     def _degeneracies(self) -> tuple[float, float]:
         return float(self.request.band_1_degeneracy), float(self.request.band_2_degeneracy)
 
@@ -440,6 +435,29 @@ class _BandEngineFit(EngineFit):
             )
         return None
 
+    def _potential_identifiability(
+        self,
+        identifiability: Identifiability,
+        values: Mapping[str, float],
+        found: ParameterIdentifiability,
+    ) -> Identifiability:
+        """μ(300 K) is the parameter searched, with its own error, and runs smoothly through the
+        intrinsic level. Only where a carrier type folds the search within 2σ does no local error
+        hold: the curves are then even about the fold."""
+        assert self.explicit is not None and found.standard_error is not None
+        if self.explicit.band_configuration != "vb_cb" or self.carrier_type is None:
+            return identifiability
+        reason = self._doping_sign_open(
+            values, float(values[self.level]), float(found.standard_error)
+        )
+        if reason is None:
+            return identifiability
+        undetermined = ParameterIdentifiability("not_determined", (reason,))
+        return replace(
+            identifiability,
+            by_parameter=dict(identifiability.by_parameter) | {self.level: undetermined},
+        )
+
     def reported_identifiability(
         self, identifiability: Identifiability, values: Mapping[str, float]
     ) -> Identifiability:
@@ -451,11 +469,19 @@ class _BandEngineFit(EngineFit):
             or self.level not in identifiability.assessed
         ):
             return identifiability
-        assert self.explicit is not None
+        if self.reports_potential:
+            return self._potential_identifiability(identifiability, values, found)
+        return self._fermi_energy_identifiability(identifiability, values, found)
+
+    def _fermi_energy_identifiability(
+        self,
+        identifiability: Identifiability,
+        values: Mapping[str, float],
+        found: ParameterIdentifiability,
+    ) -> Identifiability:
+        """E_F(0) and its error, carried over from the μ(300 K) searched."""
+        assert self.explicit is not None and found.standard_error is not None
         cfg = self.explicit.band_configuration
-        if self.reports_potential and self.carrier_type is None:
-            # μ(300 K) is the parameter itself, and runs smoothly through the intrinsic level.
-            return identifiability
         mu, sigma_mu = float(values[self.level]), float(found.standard_error)
         by_parameter = dict(identifiability.by_parameter)
 
@@ -469,9 +495,6 @@ class _BandEngineFit(EngineFit):
             reason = self._doping_sign_open(values, mu, sigma_mu)
             if reason is not None:
                 return undetermined(reason)
-        if self.reports_potential:
-            # Away from the fold the search holds the physical μ itself, with its own error.
-            return identifiability
         # E_F(0) depends on the band parameters as well as on μ: one the data leave open leaves it
         # open, whatever the error of μ.
         if any(
