@@ -14,6 +14,7 @@ import {
   type ChartFitRange,
   type ChartMeasurements,
   curveColor,
+  type FigureInput,
   hasCurveBeyond,
   PLOT_CONFIG,
   readChartTheme,
@@ -90,20 +91,85 @@ const SAMPLE_HEIGHT_PX = 22;
 // Room left at the right edge, as a browser's text can differ a little from the measured width.
 const SAMPLE_SLACK_PX = 16;
 
+type DrawnChart = HTMLDivElement & { data?: Data[]; layout?: Partial<Layout> };
+
+const sampleAnnotations = (
+  sampleText: string | null,
+  family: string,
+  color: string,
+) =>
+  sampleText === null
+    ? []
+    : [
+        {
+          text: plotlyPlainText(sampleText),
+          xref: "paper" as const,
+          yref: "paper" as const,
+          x: 0,
+          y: 1,
+          xanchor: "left" as const,
+          yanchor: "bottom" as const,
+          yshift: LEGEND_HEIGHT_PX + 4,
+          showarrow: false,
+          font: {
+            family,
+            size: SAMPLE_FONT_SIZE_PX,
+            weight: 600,
+            color,
+          },
+        },
+      ];
+
+const imageTraces = (data: Data[]): Data[] =>
+  data.map((trace) => ({
+    ...trace,
+    showlegend:
+      !("showlegend" in trace && trace.showlegend === false) &&
+      (!("opacity" in trace) || trace.opacity === 1),
+  }));
+
+interface ImageSize {
+  width: number;
+  height: number;
+  sampleHeight: number;
+}
+
+const imageLayout = (
+  layout: Partial<Layout>,
+  { width, height, sampleHeight }: ImageSize,
+  sample: ReturnType<typeof sampleAnnotations>,
+): Partial<Layout> => {
+  const margin = layout.margin ?? {};
+
+  return {
+    ...layout,
+    width,
+    height,
+    showlegend: true,
+    legend: { orientation: "h", x: 0, y: 1, yanchor: "bottom" },
+    margin: {
+      ...margin,
+      t: (margin.t ?? 10) + LEGEND_HEIGHT_PX + sampleHeight,
+    },
+    annotations: [...(layout.annotations ?? []), ...sample],
+  };
+};
+
+const sampleWidthPx = (layout: Partial<Layout>, width: number): number =>
+  width - (layout.margin?.l ?? 0) - SAMPLE_SLACK_PX;
+
 const saveImage = async (
   element: HTMLDivElement | null,
   name: string,
   sample: string | null,
 ): Promise<boolean> => {
-  const drawn = element as
-    (HTMLDivElement & { data?: Data[]; layout?: Partial<Layout> }) | null;
+  const drawn = element as DrawnChart | null;
 
   if (drawn?.data === undefined || drawn.layout === undefined) return false;
   const plotly = await loadPlotly();
   const width = drawn.clientWidth;
   const sampleHeight = sample === null ? 0 : SAMPLE_HEIGHT_PX;
   const height = drawn.clientHeight + LEGEND_HEIGHT_PX + sampleHeight;
-  const margin = drawn.layout.margin ?? {};
   const theme = readChartTheme(drawn);
   const family = theme.fontFamily || "sans-serif";
 
@@ -114,52 +180,17 @@ const saveImage = async (
       ? null
       : fitToWidth(
           sample,
-          width - (margin.l ?? 0) - SAMPLE_SLACK_PX,
+          sampleWidthPx(drawn.layout, width),
           textMeasure(`600 ${String(SAMPLE_FONT_SIZE_PX)}px ${family}`),
         );
   const url = await plotly.toImage(
     {
-      data: drawn.data.map((trace) => ({
-        ...trace,
-        showlegend:
-          !("showlegend" in trace && trace.showlegend === false) &&
-          (!("opacity" in trace) || trace.opacity === 1),
-      })),
-      layout: {
-        ...drawn.layout,
-        width,
-        height,
-        showlegend: true,
-        legend: { orientation: "h", x: 0, y: 1, yanchor: "bottom" },
-        margin: {
-          ...margin,
-          t: (margin.t ?? 10) + LEGEND_HEIGHT_PX + sampleHeight,
-        },
-        annotations: [
-          ...(drawn.layout.annotations ?? []),
-          ...(sampleText === null
-            ? []
-            : [
-                {
-                  text: plotlyPlainText(sampleText),
-                  xref: "paper" as const,
-                  yref: "paper" as const,
-                  x: 0,
-                  y: 1,
-                  xanchor: "left" as const,
-                  yanchor: "bottom" as const,
-                  yshift: LEGEND_HEIGHT_PX + 4,
-                  showarrow: false,
-                  font: {
-                    family,
-                    size: SAMPLE_FONT_SIZE_PX,
-                    weight: 600,
-                    color: theme.titleText,
-                  },
-                },
-              ]),
-        ],
-      },
+      data: imageTraces(drawn.data),
+      layout: imageLayout(
+        drawn.layout,
+        { width, height, sampleHeight },
+        sampleAnnotations(sampleText, family, theme.titleText),
+      ),
     },
     { format: "png", width, height, scale: 2 },
   );
@@ -335,53 +366,23 @@ const Legend = ({
   );
 };
 
-const Plot = ({
-  curves,
-  measurements,
-  interpolated,
-  fitRange,
-  referenceLines,
-  xAxisTitle,
-  xAxisScale,
-  xAxisSpan,
-  xAxisLog,
-  yAxisTitle,
-  yLimit,
-  yAxisLog,
-  description,
-  failedText,
-  outsideRangeLabel,
-  timing,
-  changedAtMs,
-  plotRef,
-}: {
-  curves: readonly ChartCurve[];
-  measurements: ChartMeasurements | null;
+type FigureProps = Omit<FigureInput, "interpolated"> & {
   interpolated: ChartMeasurements | null;
-  fitRange: ChartFitRange | null;
-  referenceLines: readonly ReferenceLine[];
-  xAxisTitle: string;
-  xAxisScale?: boolean | undefined;
-  xAxisSpan?: readonly [number, number] | null | undefined;
-  xAxisLog?: boolean | undefined;
-  yAxisTitle: string;
-  yLimit?: YLimit | null | undefined;
-  yAxisLog?: boolean | undefined;
-  description: string;
-  failedText: string;
-  outsideRangeLabel: string | undefined;
-  timing?: string | undefined;
-  changedAtMs?: number | null | undefined;
-  plotRef: RefObject<HTMLDivElement | null>;
-}) => {
-  const container = plotRef;
-  // Read when a drawing ends, so that a new time alone does not draw again.
+};
+
+/** Read when a drawing ends, so that a new time alone does not draw again. */
+const useChangeTime = (changedAtMs: number | null | undefined) => {
   const changedAt = useRef<number | null>(null);
   const painted = useRef<number | null>(null);
   // Before the drawing's effect, which reads it once the drawing ends.
   useEffect(() => {
     changedAt.current = changedAtMs ?? null;
   }, [changedAtMs]);
+
+  return { changedAt, painted };
+};
+
+const useLoadedPlotly = () => {
   const [plotly, setPlotly] = useState<PlotlyModule | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -405,7 +406,25 @@ const Plot = ({
     };
   }, []);
 
-  const input = useMemo(
+  return { plotly, failed, setFailed };
+};
+
+const useFigureInput = ({
+  curves,
+  measurements,
+  interpolated,
+  fitRange,
+  referenceLines,
+  xAxisTitle,
+  xAxisScale,
+  xAxisSpan,
+  xAxisLog,
+  yAxisTitle,
+  yAxisLog,
+  outsideRangeLabel,
+  yLimit,
+}: FigureProps): FigureProps =>
+  useMemo(
     () => ({
       curves,
       measurements,
@@ -438,7 +457,41 @@ const Plot = ({
     ],
   );
 
-  // `react` updates the existing drawing, so that a moving slider stays smooth.
+const measurePaint = (
+  timing: string,
+  startedAtMs: number,
+  { changedAt, painted }: ReturnType<typeof useChangeTime>,
+) => {
+  measureSince(`${timing}:draw`, startedAtMs);
+  const since = changedAt.current;
+
+  if (since !== null && since !== painted.current) {
+    painted.current = since;
+    // The second frame starts after the first one, which shows the drawing, is painted.
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        measureSince(`${timing}:change-to-paint`, since);
+      });
+    });
+  }
+};
+
+// `react` updates the existing drawing, so that a moving slider stays smooth.
+const useDrawing = ({
+  container,
+  plotly,
+  input,
+  timing,
+  changedAt,
+  painted,
+  setFailed,
+}: ReturnType<typeof useChangeTime> & {
+  container: RefObject<HTMLDivElement | null>;
+  plotly: PlotlyModule | null;
+  input: FigureProps;
+  timing: string | undefined;
+  setFailed: (failed: boolean) => void;
+}) => {
   useEffect(() => {
     const element = container.current;
 
@@ -457,23 +510,13 @@ const Plot = ({
         if (timing === undefined) {
           return;
         }
-        measureSince(`${timing}:draw`, startedAtMs);
-        const since = changedAt.current;
-
-        if (since !== null && since !== painted.current) {
-          painted.current = since;
-          // The second frame starts after the first one, which shows the drawing, is painted.
-          requestAnimationFrame(() => {
-            requestAnimationFrame(() => {
-              measureSince(`${timing}:change-to-paint`, since);
-            });
-          });
-        }
+        measurePaint(timing, startedAtMs, { changedAt, painted });
       })
       .catch(() => {
         setFailed(true);
       });
-  }, [plotly, input, timing, container]);
+    // The refs and the state setter never change, so they draw nothing again.
+  }, [plotly, input, timing, container, changedAt, painted, setFailed]);
 
   useEffect(() => {
     const element = container.current;
@@ -486,6 +529,35 @@ const Plot = ({
       plotly.purge(element);
     };
   }, [plotly, container]);
+};
+
+const Plot = ({
+  description,
+  failedText,
+  timing,
+  changedAtMs,
+  plotRef,
+  ...figure
+}: FigureProps & {
+  description: string;
+  failedText: string;
+  timing?: string | undefined;
+  changedAtMs?: number | null | undefined;
+  plotRef: RefObject<HTMLDivElement | null>;
+}) => {
+  const container = plotRef;
+  const { changedAt, painted } = useChangeTime(changedAtMs);
+  const { plotly, failed, setFailed } = useLoadedPlotly();
+  const input = useFigureInput(figure);
+  useDrawing({
+    container,
+    plotly,
+    input,
+    timing,
+    changedAt,
+    painted,
+    setFailed,
+  });
 
   if (failed) {
     return (
@@ -505,41 +577,37 @@ const Plot = ({
   );
 };
 
-export const TransportChart = ({
-  empty = null,
-  curves,
-  measurements = null,
-  interpolated = null,
-  fitRange = null,
-  referenceLines = NO_REFERENCE_LINES,
-  xAxisTitle,
-  xAxisScale,
-  xAxisSpan,
-  xAxisLog,
-  yAxisTitle,
-  yLimit,
-  yAxisLog,
-  description,
-  failedText,
-  beyondFitRange,
-  timing,
-  changedAtMs,
-  plotRef: givenRef,
-}: TransportChartProps) => {
-  const ownRef = useRef<HTMLDivElement>(null);
-  const plotRef = givenRef ?? ownRef;
+const legendReferences = (
+  lines: readonly ReferenceLine[],
+): readonly ReferenceLine[] =>
+  lines.filter((line) => line.curve !== undefined && line.inLegend === true);
 
-  if (empty !== null) {
-    return <ChartEmptyState title={empty.title} text={empty.text} />;
-  }
+const chartDescription = (
+  { description, beyondFitRange, curves }: TransportChartProps,
+  fitRange: ChartFitRange | null,
+): string =>
+  beyondFitRange !== undefined && hasCurveBeyond(curves, fitRange)
+    ? `${description}. ${beyondFitRange.description}`
+    : description;
+
+const ChartFigure = (
+  props: Omit<TransportChartProps, "empty" | "plotRef"> & {
+    plotRef: RefObject<HTMLDivElement | null>;
+  },
+) => {
+  const {
+    curves,
+    measurements = null,
+    interpolated = null,
+    fitRange = null,
+    referenceLines = NO_REFERENCE_LINES,
+  } = props;
 
   return (
     <figure className="m-0 flex flex-col gap-2">
       <Legend
         curves={curves}
-        references={referenceLines.filter(
-          (line) => line.curve !== undefined && line.inLegend === true,
-        )}
+        references={legendReferences(referenceLines)}
         measurementsLabel={measurements?.label ?? null}
         interpolatedLabel={interpolated?.label ?? null}
       />
@@ -549,24 +617,35 @@ export const TransportChart = ({
         interpolated={interpolated}
         fitRange={fitRange}
         referenceLines={referenceLines}
-        xAxisTitle={xAxisTitle}
-        xAxisScale={xAxisScale}
-        xAxisSpan={xAxisSpan}
-        xAxisLog={xAxisLog}
-        yAxisTitle={yAxisTitle}
-        yLimit={yLimit}
-        yAxisLog={yAxisLog}
-        description={
-          beyondFitRange !== undefined && hasCurveBeyond(curves, fitRange)
-            ? `${description}. ${beyondFitRange.description}`
-            : description
-        }
-        failedText={failedText}
-        outsideRangeLabel={beyondFitRange?.label}
-        timing={timing}
-        changedAtMs={changedAtMs}
-        plotRef={plotRef}
+        xAxisTitle={props.xAxisTitle}
+        xAxisScale={props.xAxisScale}
+        xAxisSpan={props.xAxisSpan}
+        xAxisLog={props.xAxisLog}
+        yAxisTitle={props.yAxisTitle}
+        yLimit={props.yLimit}
+        yAxisLog={props.yAxisLog}
+        description={chartDescription(props, fitRange)}
+        failedText={props.failedText}
+        outsideRangeLabel={props.beyondFitRange?.label}
+        timing={props.timing}
+        changedAtMs={props.changedAtMs}
+        plotRef={props.plotRef}
       />
     </figure>
   );
+};
+
+export const TransportChart = ({
+  empty = null,
+  plotRef: givenRef,
+  ...props
+}: TransportChartProps) => {
+  const ownRef = useRef<HTMLDivElement>(null);
+  const plotRef = givenRef ?? ownRef;
+
+  if (empty !== null) {
+    return <ChartEmptyState title={empty.title} text={empty.text} />;
+  }
+
+  return <ChartFigure {...props} plotRef={plotRef} />;
 };

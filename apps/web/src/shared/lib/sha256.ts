@@ -30,62 +30,76 @@ const K = new Uint32Array([
 
 const rotate = (x: number, n: number) => (x >>> n) | (x << (32 - n));
 
-export const sha256 = (bytes: Uint8Array): Uint8Array => {
+// The message, a 1 bit, zeros, and its length in bits as 64 bits, to a multiple of 64 bytes.
+const padded = (bytes: Uint8Array): Uint8Array => {
   const bits = bytes.length * 8;
-  // The message, a 1 bit, zeros, and its length in bits as 64 bits, to a multiple of 64 bytes.
-  const padded = new Uint8Array(Math.ceil((bytes.length + 9) / 64) * 64);
-  padded.set(bytes);
-  padded[bytes.length] = 0x80;
-  const view = new DataView(padded.buffer);
-  view.setUint32(padded.length - 8, Math.floor(bits / 2 ** 32));
-  view.setUint32(padded.length - 4, bits >>> 0);
+  const message = new Uint8Array(Math.ceil((bytes.length + 9) / 64) * 64);
+  message.set(bytes);
+  message[bytes.length] = 0x80;
+  const view = new DataView(message.buffer);
+  view.setUint32(message.length - 8, Math.floor(bits / 2 ** 32));
+  view.setUint32(message.length - 4, bits >>> 0);
 
+  return message;
+};
+
+const schedule = (view: DataView, offset: number, w: Uint32Array): void => {
+  for (let t = 0; t < 16; t += 1) {
+    w[t] = view.getUint32(offset + t * 4);
+  }
+  for (let t = 16; t < 64; t += 1) {
+    const a = w[t - 15] ?? 0;
+    const b = w[t - 2] ?? 0;
+    const s0 = rotate(a, 7) ^ rotate(a, 18) ^ (a >>> 3);
+    const s1 = rotate(b, 17) ^ rotate(b, 19) ^ (b >>> 10);
+    w[t] = ((w[t - 16] ?? 0) + s0 + (w[t - 7] ?? 0) + s1) >>> 0;
+  }
+};
+
+const compress = (hash: Uint32Array, w: Uint32Array): void => {
+  let [a, b, c, d, e, f, g, h] = [...hash] as [
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+  ];
+  for (let t = 0; t < 64; t += 1) {
+    const s1 = rotate(e, 6) ^ rotate(e, 11) ^ rotate(e, 25);
+    const choice = (e & f) ^ (~e & g);
+    const t1 = (h + s1 + choice + (K[t] ?? 0) + (w[t] ?? 0)) >>> 0;
+    const s0 = rotate(a, 2) ^ rotate(a, 13) ^ rotate(a, 22);
+    const majority = (a & b) ^ (a & c) ^ (b & c);
+    const t2 = (s0 + majority) >>> 0;
+    h = g;
+    g = f;
+    f = e;
+    e = (d + t1) >>> 0;
+    d = c;
+    c = b;
+    b = a;
+    a = (t1 + t2) >>> 0;
+  }
+  const next = [a, b, c, d, e, f, g, h];
+  for (let i = 0; i < 8; i += 1) {
+    hash[i] = ((hash[i] ?? 0) + (next[i] ?? 0)) >>> 0;
+  }
+};
+
+export const sha256 = (bytes: Uint8Array): Uint8Array => {
+  const message = padded(bytes);
+  const view = new DataView(message.buffer);
   const hash = new Uint32Array([
     0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c,
     0x1f83d9ab, 0x5be0cd19,
   ]);
   const w = new Uint32Array(64);
-  for (let offset = 0; offset < padded.length; offset += 64) {
-    for (let t = 0; t < 16; t += 1) {
-      w[t] = view.getUint32(offset + t * 4);
-    }
-    for (let t = 16; t < 64; t += 1) {
-      const a = w[t - 15] ?? 0;
-      const b = w[t - 2] ?? 0;
-      const s0 = rotate(a, 7) ^ rotate(a, 18) ^ (a >>> 3);
-      const s1 = rotate(b, 17) ^ rotate(b, 19) ^ (b >>> 10);
-      w[t] = ((w[t - 16] ?? 0) + s0 + (w[t - 7] ?? 0) + s1) >>> 0;
-    }
-    let [a, b, c, d, e, f, g, h] = [...hash] as [
-      number,
-      number,
-      number,
-      number,
-      number,
-      number,
-      number,
-      number,
-    ];
-    for (let t = 0; t < 64; t += 1) {
-      const s1 = rotate(e, 6) ^ rotate(e, 11) ^ rotate(e, 25);
-      const choice = (e & f) ^ (~e & g);
-      const t1 = (h + s1 + choice + (K[t] ?? 0) + (w[t] ?? 0)) >>> 0;
-      const s0 = rotate(a, 2) ^ rotate(a, 13) ^ rotate(a, 22);
-      const majority = (a & b) ^ (a & c) ^ (b & c);
-      const t2 = (s0 + majority) >>> 0;
-      h = g;
-      g = f;
-      f = e;
-      e = (d + t1) >>> 0;
-      d = c;
-      c = b;
-      b = a;
-      a = (t1 + t2) >>> 0;
-    }
-    const next = [a, b, c, d, e, f, g, h];
-    for (let i = 0; i < 8; i += 1) {
-      hash[i] = ((hash[i] ?? 0) + (next[i] ?? 0)) >>> 0;
-    }
+  for (let offset = 0; offset < message.length; offset += 64) {
+    schedule(view, offset, w);
+    compress(hash, w);
   }
   const out = new Uint8Array(32);
   const outView = new DataView(out.buffer);
