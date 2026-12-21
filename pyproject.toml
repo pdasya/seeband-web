@@ -25,6 +25,7 @@ dev = [
     "httpx2>=2.16.0",
     "jsonschema>=4.26.0",
     "pytest-xdist>=3.6",
+    "import-linter==2.9",
 ]
 
 [tool.ruff]
@@ -58,6 +59,34 @@ ignore_missing_imports = true
 [tool.pyright]
 venvPath = "."
 venv = ".venv"
+
+# `lint-imports` checks these: the layers of the API, its independent domains, and that what runs
+# in a worker process loads no web framework (see "Structure" in apps/api/README.md).
+[tool.importlinter]
+root_package = "seeband_api"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "The API imports downward: app, then domains, then shared"
+type = "layers"
+layers = ["seeband_api.app", "seeband_api.domains", "seeband_api.shared"]
+
+[[tool.importlinter.contracts]]
+name = "A domain does not import another"
+type = "independence"
+modules = ["seeband_api.domains.*"]
+
+[[tool.importlinter.contracts]]
+name = "Worker processes load no web framework and no routes"
+type = "forbidden"
+source_modules = ["seeband_api.domains.*.worker", "seeband_api.shared.worker_process"]
+forbidden_modules = [
+    "fastapi",
+    "starlette",
+    "uvicorn",
+    "seeband_api.app",
+    "seeband_api.domains.*.router",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["packages/seeband_core/tests", "apps/api/tests"]
