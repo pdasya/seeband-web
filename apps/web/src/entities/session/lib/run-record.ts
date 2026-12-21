@@ -7,7 +7,7 @@ import {
   visibleParameters,
 } from "@entities/fit-model/@x/session";
 import { type Role, unitDoubtMessage } from "@entities/measurement/@x/session";
-import type { Schema } from "@shared/api";
+import type { Quantity, Schema } from "@shared/api";
 import { SHARED_STRINGS } from "@shared/config";
 
 import { SESSION_STRINGS } from "../config/strings";
@@ -187,36 +187,42 @@ const startLines = (
   return [text.start(source, listed)];
 };
 
+type DoneResult = Extract<RunState["fit"], { status: "done" }>["result"];
+
+const resultHolds = (
+  state: RunState,
+  result: DoneResult,
+): readonly string[] | undefined => {
+  if (result.held !== undefined) return result.held;
+
+  if (
+    state.restored?.result === result &&
+    state.restored.request?.held !== undefined
+  ) {
+    return state.restored.request.held;
+  }
+  const run = state.runs?.find((item) => item.result === result);
+
+  return run ? heldForFit(run.selection, run.held) : undefined;
+};
+
 /** Older results can omit held; prefer the submitted request to later screen settings. */
 export const recordedHolds = (
   state: RunState,
   modeId: string,
   defaults: readonly string[] = [],
-): readonly string[] => {
-  if (state.fit.status === "done") {
-    const result = state.fit.result;
+): readonly string[] =>
+  (state.fit.status === "done"
+    ? resultHolds(state, state.fit.result)
+    : undefined) ?? heldForFit(state.selection, state.held[modeId] ?? defaults);
 
-    if (result.held !== undefined) return result.held;
+type BoundsByName = Readonly<Record<string, Schema<"BoundsInput">>>;
 
-    if (
-      state.restored?.result === result &&
-      state.restored.request?.held !== undefined
-    ) {
-      return state.restored.request.held;
-    }
-    const run = state.runs?.find((item) => item.result === result);
-
-    if (run) return heldForFit(run.selection, run.held);
-  }
-
-  return heldForFit(state.selection, state.held[modeId] ?? defaults);
-};
-
-const boundLines = (
+const recordedBounds = (
   state: RunState,
   mode: Schema<"FitModeResponse">,
-): string[] => {
-  const result = state.fit.status === "done" ? state.fit.result : null;
+  result: DoneResult | null,
+): { custom: BoundsByName; restored: boolean } => {
   const historical =
     result === null
       ? undefined
@@ -229,6 +235,40 @@ const boundLines = (
     historical?.customBounds ??
     (restored === null ? state.customBounds[mode.id] : restored.bounds) ??
     {};
+
+  return { custom, restored: restored !== null };
+};
+
+const boundText = (
+  parameter: Schema<"FitModeResponse">["parameters"][number],
+  chosen: Schema<"BoundsInput"> | undefined,
+  restored: boolean,
+): string[] => {
+  const range = chosen ?? parameter.fit_bounds;
+
+  if (range === undefined || range === null) {
+    return [];
+  }
+
+  return [
+    text.bound(
+      parameterSymbol(parameter.name),
+      valueText(parameter, range.lower),
+      valueText(parameter, range.upper),
+      chosen !== undefined &&
+        (!restored ||
+          chosen.lower !== parameter.fit_bounds?.lower ||
+          chosen.upper !== parameter.fit_bounds?.upper),
+    ),
+  ];
+};
+
+const boundLines = (
+  state: RunState,
+  mode: Schema<"FitModeResponse">,
+): string[] => {
+  const result = state.fit.status === "done" ? state.fit.result : null;
+  const { custom, restored } = recordedBounds(state, mode, result);
   const fitted = visibleParameters(mode, state.selection.scattering).filter(
     ({ role }) => role === "fitted",
   );
@@ -237,26 +277,9 @@ const boundLines = (
   );
   const bounds = fitted
     .filter(({ name }) => !held.includes(name))
-    .flatMap((parameter) => {
-      const chosen = custom[parameter.name];
-      const range = chosen ?? parameter.fit_bounds;
-
-      if (range === undefined || range === null) {
-        return [];
-      }
-
-      return [
-        text.bound(
-          parameterSymbol(parameter.name),
-          valueText(parameter, range.lower),
-          valueText(parameter, range.upper),
-          chosen !== undefined &&
-            (restored === null ||
-              chosen.lower !== parameter.fit_bounds?.lower ||
-              chosen.upper !== parameter.fit_bounds?.upper),
-        ),
-      ];
-    });
+    .flatMap((parameter) =>
+      boundText(parameter, custom[parameter.name], restored),
+    );
   // The API echoes what the request accepted; an older server's result has none.
   const accepted = result?.accepted;
 
@@ -309,6 +332,14 @@ export const runLines = (
   ...rmseLines(rmse, fitted),
 ];
 
+const doubtOf = (
+  entry: NonNullable<SessionState["data"][Quantity]>,
+): "confirmed" | "open" | null => {
+  if ((entry.unitDoubts ?? []).length === 0) return null;
+
+  return entry.unitConfirmed === true ? "confirmed" : "open";
+};
+
 /** A fit from µV/K read as V/K must not look clean. */
 export const unitSummary = (
   data: SessionState["data"],
@@ -330,17 +361,13 @@ export const unitSummary = (
     if (own?.unit == null) {
       return [];
     }
-    const symbol = roleLabel(own.role);
-    const unit = dataText.units[own.unit];
-    const inCelsius = temperature?.unit === "C";
-    const doubt = (entry.unitDoubts ?? []).length > 0;
 
     return [
       text.summary(
-        symbol,
-        unit,
-        inCelsius ? dataText.units.C : null,
-        doubt ? (entry.unitConfirmed === true ? "confirmed" : "open") : null,
+        roleLabel(own.role),
+        dataText.units[own.unit],
+        temperature?.unit === "C" ? dataText.units.C : null,
+        doubtOf(entry),
       ),
     ];
   });

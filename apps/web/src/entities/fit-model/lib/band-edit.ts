@@ -319,13 +319,13 @@ const finish = (
   };
 };
 
+/* eslint-disable max-params -- public signature, called positionally by the model panel and tests */
 export const removeBand = (
   model: string,
   bands: readonly Band[],
   values: Readonly<Record<string, number>>,
   scattering: string | null,
   index: number,
-  // eslint-disable-next-line max-params -- public signature, called positionally by the model panel and tests
 ): BandEdit | null => {
   if (bands.length <= 1 || index < 0 || index >= bands.length) return null;
   const reading = read(model, bands, values, scattering);
@@ -337,6 +337,7 @@ export const removeBand = (
   // Without the Kane band there is no Kane gap to keep.
   return finish({ ...reading, bands: kept }, formerNumbers, scattering);
 };
+/* eslint-enable max-params */
 
 export const addBand = (
   model: string,

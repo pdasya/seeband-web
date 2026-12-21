@@ -128,49 +128,53 @@ export const coreVersionLines = (
   ].map(text.header.curveCore),
 ];
 
+const nestedQualifier = (fit: FitState): string[] => {
+  if (fit.status !== "done") return [];
+  const engine = fit.result.diagnostics?.engine;
+  const nested = engine?.nested;
+
+  if (engine == null || nested == null) return [];
+  const symbols = "hall" in engine.errors ? "S and R_H" : "S";
+
+  return [
+    (nested.bands ?? 2) === 3
+      ? fitText.algorithm.bandsFromGrids(
+          nested.points,
+          searchedBands(nested),
+          nested.bands_kept ?? [],
+          nested.settled !== false,
+          symbols,
+        )
+      : fitText.algorithm.bandsFromGrid(
+          nested.points,
+          nested.band_2_kept,
+          symbols,
+          searchedBand(nested),
+        ),
+  ];
+};
+
+const seebeckQualifier = (fit: FitState): string[] => {
+  if (fit.status !== "done") return [];
+  const engine = fit.result.diagnostics?.engine;
+  const from = engine?.band_parameters_from;
+
+  if (engine == null || (from !== "seebeck" && from !== "nested")) return [];
+
+  return [
+    fitText.algorithm.bandsFromSeebeck(
+      // A nested fit chose the band offsets and mass ratios on its grids, not from S alone.
+      (engine.conditional_on ?? [])
+        .filter((name) => from !== "nested" || !GRID_CHOSEN.has(name))
+        .join(", "),
+    ),
+  ];
+};
+
 /** Every file keeps these, including that physical adequacy is not assessed. */
 const fitQualifiers = (context: ExportContext): string[] => [
-  ...(context.fit.status === "done" &&
-  context.fit.result.diagnostics?.engine?.nested != null
-    ? [
-        (context.fit.result.diagnostics.engine.nested.bands ?? 2) === 3
-          ? fitText.algorithm.bandsFromGrids(
-              context.fit.result.diagnostics.engine.nested.points,
-              searchedBands(context.fit.result.diagnostics.engine.nested),
-              context.fit.result.diagnostics.engine.nested.bands_kept ?? [],
-              context.fit.result.diagnostics.engine.nested.settled !== false,
-              "hall" in context.fit.result.diagnostics.engine.errors
-                ? "S and R_H"
-                : "S",
-            )
-          : fitText.algorithm.bandsFromGrid(
-              context.fit.result.diagnostics.engine.nested.points,
-              context.fit.result.diagnostics.engine.nested.band_2_kept,
-              "hall" in context.fit.result.diagnostics.engine.errors
-                ? "S and R_H"
-                : "S",
-              searchedBand(context.fit.result.diagnostics.engine.nested),
-            ),
-      ]
-    : []),
-  ...(context.fit.status === "done" &&
-  (context.fit.result.diagnostics?.engine?.band_parameters_from === "seebeck" ||
-    context.fit.result.diagnostics?.engine?.band_parameters_from === "nested")
-    ? [
-        fitText.algorithm.bandsFromSeebeck(
-          // A nested fit chose the band offsets and mass ratios on its grids, not from S alone.
-          (context.fit.result.diagnostics.engine.conditional_on ?? [])
-            .filter(
-              (name) =>
-                context.fit.status !== "done" ||
-                context.fit.result.diagnostics?.engine?.band_parameters_from !==
-                  "nested" ||
-                !GRID_CHOSEN.has(name),
-            )
-            .join(", "),
-        ),
-      ]
-    : []),
+  ...nestedQualifier(context.fit),
+  ...seebeckQualifier(context.fit),
   ...(context.fit.status === "done" && context.fit.result.diagnostics != null
     ? [
         fitText.diagnostics.termination(
@@ -181,44 +185,39 @@ const fitQualifiers = (context: ExportContext): string[] => [
     : []),
 ];
 
-export const exportHeader = (context: ExportContext): string[] => {
+const identityLines = ({ selection }: ExportContext): string[] => [
+  ...(selection.model === "dpb" &&
+  selection.parameterization === "explicit_fermi_v1"
+    ? [
+        FIT_MODEL_STRINGS.explicitDpb.fermiIdentity(
+          selection.bandConfiguration ?? "vb_cb",
+          selection.carrierType,
+        ),
+      ]
+    : []),
+  ...(selection.model === "dpb" &&
+  selection.parameterization === "explicit_density_v1" &&
+  selection.netElectronDensityPerM3 !== undefined
+    ? [
+        FIT_MODEL_STRINGS.explicitDpb.identity(
+          selection.bandConfiguration ?? "vb_cb",
+          selection.netElectronDensityPerM3,
+        ),
+      ]
+    : []),
+  ...(selection.model === "dpb" && selection.legacySource
+    ? [
+        FIT_MODEL_STRINGS.explicitDpb.legacyResult,
+        legacyProvenance(selection.legacySource),
+      ]
+    : []),
+];
+
+/** The scattering, temperature ranges and data origin, as both headers state them. */
+const dataLines = (context: ExportContext): string[] => {
   const { selection } = context;
 
   return [
-    text.header.app(context.appVersion, context.apiVersion),
-    ...coreVersionLines(
-      context.serverCoreVersion,
-      context.fit,
-      context.curveCoreVersions,
-    ),
-    text.header.date(context.date),
-    ...(selection.model === "dpb" &&
-    selection.parameterization === "explicit_fermi_v1"
-      ? [
-          FIT_MODEL_STRINGS.explicitDpb.fermiIdentity(
-            selection.bandConfiguration ?? "vb_cb",
-            selection.carrierType,
-          ),
-        ]
-      : []),
-    ...(selection.model === "dpb" &&
-    selection.parameterization === "explicit_density_v1" &&
-    selection.netElectronDensityPerM3 !== undefined
-      ? [
-          FIT_MODEL_STRINGS.explicitDpb.identity(
-            selection.bandConfiguration ?? "vb_cb",
-            selection.netElectronDensityPerM3,
-          ),
-        ]
-      : []),
-    ...(selection.model === "dpb" && selection.legacySource
-      ? [
-          FIT_MODEL_STRINGS.explicitDpb.legacyResult,
-          legacyProvenance(selection.legacySource),
-        ]
-      : []),
-    ...(context.demo ? [text.header.demo] : []),
-    text.header.model(context.modelId.toUpperCase(), context.modeLabel),
     ...(selection.scattering === null
       ? []
       : [text.header.scattering(selection.scattering)]),
@@ -240,76 +239,73 @@ export const exportHeader = (context: ExportContext): string[] => {
     ...(context.fromConductivity === true
       ? [text.header.fromConductivity]
       : []),
-    ...(context.degeneracy
-      ? [
-          text.header.degeneracies(
-            numberText(selection.band1Degeneracy),
-            numberText(selection.band2Degeneracy),
-          ),
-        ]
-      : []),
-    fitLine(context.fit),
-    ...(context.fit.status === "idle"
-      ? []
-      : [
-          fitText.algorithm.provenance(
-            context.fit.status === "done"
-              ? (context.fit.result.algorithm ?? fitText.algorithm.unknown)
-              : fitAlgorithm(selection),
-          ),
-        ]),
-    ...fitQualifiers(context),
-    ...(context.fit.status === "done" && context.fit.result.diagnostics != null
-      ? [JSON.stringify(context.fit.result.diagnostics)]
-      : []),
-    ...(context.run ?? []),
-    ...context.issues.map(({ id, severity, text: issue }) =>
-      text.header.issue(fitText.issueSeverity[severity], issue, id),
-    ),
   ];
 };
 
-export const exportShortHeader = (context: ExportContext): string[] => {
-  const { selection } = context;
+const degeneracyLines = ({ degeneracy, selection }: ExportContext): string[] =>
+  degeneracy
+    ? [
+        text.header.degeneracies(
+          numberText(selection.band1Degeneracy),
+          numberText(selection.band2Degeneracy),
+        ),
+      ]
+    : [];
 
-  return [
-    text.header.app(context.appVersion, context.apiVersion),
-    text.header.date(context.date),
-    ...(selection.model === "dpb" && selection.legacySource
-      ? [FIT_MODEL_STRINGS.explicitDpb.legacyResult]
-      : []),
-    ...(context.demo ? [text.header.demo] : []),
-    text.header.model(context.modelId.toUpperCase(), context.modeLabel),
-    ...(selection.scattering === null
-      ? []
-      : [text.header.scattering(selection.scattering)]),
-    ...(selection.minTemperatureK === null || selection.maxTemperatureK === null
-      ? []
-      : [
-          text.header.range(
-            numberText(selection.minTemperatureK),
-            numberText(selection.maxTemperatureK),
-          ),
-        ]),
-    ...(context.limitedRanges ?? []).map(({ quantity, minK, maxK }) =>
-      text.header.limitedRange(
-        SHARED_STRINGS.data.quantities[quantity].symbol,
-        numberText(minK),
-        numberText(maxK),
-      ),
-    ),
-    ...(context.fromConductivity === true
-      ? [text.header.fromConductivity]
-      : []),
-    ...(context.interpolation ?? []),
-    fitLine(context.fit),
-    ...fitQualifiers(context),
-    ...(context.rmse ?? []),
-    ...context.issues.map(({ id, severity, text: issue }) =>
-      text.header.issue(fitText.issueSeverity[severity], issue, id),
-    ),
-  ];
-};
+const provenanceLines = ({ fit, selection }: ExportContext): string[] =>
+  fit.status === "idle"
+    ? []
+    : [
+        fitText.algorithm.provenance(
+          fit.status === "done"
+            ? (fit.result.algorithm ?? fitText.algorithm.unknown)
+            : fitAlgorithm(selection),
+        ),
+      ];
+
+const issueLines = (context: ExportContext): string[] =>
+  context.issues.map(({ id, severity, text: issue }) =>
+    text.header.issue(fitText.issueSeverity[severity], issue, id),
+  );
+
+export const exportHeader = (context: ExportContext): string[] => [
+  text.header.app(context.appVersion, context.apiVersion),
+  ...coreVersionLines(
+    context.serverCoreVersion,
+    context.fit,
+    context.curveCoreVersions,
+  ),
+  text.header.date(context.date),
+  ...identityLines(context),
+  ...(context.demo ? [text.header.demo] : []),
+  text.header.model(context.modelId.toUpperCase(), context.modeLabel),
+  ...dataLines(context),
+  ...degeneracyLines(context),
+  fitLine(context.fit),
+  ...provenanceLines(context),
+  ...fitQualifiers(context),
+  ...(context.fit.status === "done" && context.fit.result.diagnostics != null
+    ? [JSON.stringify(context.fit.result.diagnostics)]
+    : []),
+  ...(context.run ?? []),
+  ...issueLines(context),
+];
+
+export const exportShortHeader = (context: ExportContext): string[] => [
+  text.header.app(context.appVersion, context.apiVersion),
+  text.header.date(context.date),
+  ...(context.selection.model === "dpb" && context.selection.legacySource
+    ? [FIT_MODEL_STRINGS.explicitDpb.legacyResult]
+    : []),
+  ...(context.demo ? [text.header.demo] : []),
+  text.header.model(context.modelId.toUpperCase(), context.modeLabel),
+  ...dataLines(context),
+  ...(context.interpolation ?? []),
+  fitLine(context.fit),
+  ...fitQualifiers(context),
+  ...(context.rmse ?? []),
+  ...issueLines(context),
+];
 
 export const modeLabel = (mode: Schema<"FitModeResponse">): string =>
   mode.quantities
@@ -334,6 +330,7 @@ const pair = (
 const inUse = (interpolation: SessionState["interpolation"]): boolean =>
   interpolation.enabled && !interpolation.loading;
 
+/* eslint-disable max-params -- public signature, called positionally by the export feature and tests */
 export const dataFile = (
   header: readonly string[],
   mode: Schema<"FitModeResponse">,
@@ -386,12 +383,14 @@ export const dataFile = (
 
   return commented(header) + table([...columns, ...extra]);
 };
+/* eslint-enable max-params */
 
 export interface CurveInUse {
   result: Schema<"CalcResponse"> | null;
   fitted: boolean;
 }
 
+/* eslint-disable max-params -- public signature, called positionally by the export feature and tests */
 export const shortDataFile = (
   header: readonly string[],
   mode: Schema<"FitModeResponse">,
@@ -425,7 +424,9 @@ export const shortDataFile = (
 
   return headerWithParameters(header, mode, parameters) + table(columns);
 };
+/* eslint-enable max-params */
 
+/* eslint-disable max-params -- public signature, called positionally by the export feature and tests */
 export const shortCsvFile = (
   header: readonly string[],
   mode: Schema<"FitModeResponse">,
@@ -470,6 +471,7 @@ export const shortCsvFile = (
     "\n"
   );
 };
+/* eslint-enable max-params */
 
 const namedColumn = (
   name: string,
@@ -574,14 +576,33 @@ interface ParameterRecord {
   status: string;
 }
 
+type ModeParameter = Schema<"FitModeResponse">["parameters"][number];
+
+// With no fit, a value the mode fits is the user's, so a file read alone does not mislead.
+const parameterStatus = (
+  parameter: ModeParameter,
+  fit: FitState,
+  effectiveHeld: readonly string[],
+): string => {
+  if (parameter.role === "fixed") return text.status.fixed;
+
+  if (effectiveHeld.includes(parameter.name)) return text.status.held;
+  const found = foundStatus(fit, parameter.name);
+
+  if (found.kind === "free") {
+    return found.afterFailure ? text.status.freeAfterFailure : text.status.free;
+  }
+
+  return found.status === "fixed" || found.status === "held"
+    ? text.status[found.status]
+    : text.status.found[found.status];
+};
+
 const parameterRecords = (
   mode: Schema<"FitModeResponse">,
-  scattering: string | null,
-  saved: Readonly<Record<string, number>> | undefined,
-  fit: FitState,
-  held: readonly string[],
-  selection: DegeneracySelection,
+  { selection, saved, fit, held }: ParametersOfFile,
 ): ParameterRecord[] => {
+  const { scattering } = selection;
   const values = parameterValues(mode, saved, { ...selection, scattering });
   const effectiveHeld =
     fit.status === "done"
@@ -593,7 +614,6 @@ const parameterRecords = (
   const units: Record<string, string | undefined> = text.units;
 
   return visibleParameters(mode, scattering).map((parameter) => {
-    const found = foundStatus(fit, parameter.name);
     const value = values[parameter.name] ?? parameter.core_range.default;
 
     return {
@@ -602,19 +622,7 @@ const parameterRecords = (
       meaning: parameter.meaning,
       unit: units[parameter.display_unit] ?? parameter.display_unit,
       value: coreToDisplay(parameter, value),
-      // With no fit, a value the mode fits is the user's, so a file read alone does not mislead.
-      status:
-        parameter.role === "fixed"
-          ? text.status.fixed
-          : effectiveHeld.includes(parameter.name)
-            ? text.status.held
-            : found.kind === "free"
-              ? found.afterFailure
-                ? text.status.freeAfterFailure
-                : text.status.free
-              : found.status === "fixed" || found.status === "held"
-                ? text.status[found.status]
-                : text.status.found[found.status],
+      status: parameterStatus(parameter, fit, effectiveHeld),
     };
   });
 };
@@ -689,22 +697,14 @@ const hasDegeneracy = (mode: Schema<"FitModeResponse">): boolean =>
 
 const parameterTable = (
   mode: Schema<"FitModeResponse">,
-  selection: DegeneracySelection,
-  saved: Readonly<Record<string, number>> | undefined,
-  fit: FitState,
-  held: readonly string[],
+  parameters: ParametersOfFile,
 ): string[] => {
-  const lines = parameterRecords(
-    mode,
-    selection.scattering,
-    saved,
-    fit,
-    held,
-    selection,
-  ).map(({ symbol, meaning, unit, value, status }) =>
-    [text.parameter(symbol, meaning, unit), numberText(value), status].join(
-      "\t",
-    ),
+  const { selection } = parameters;
+  const lines = parameterRecords(mode, parameters).map(
+    ({ symbol, meaning, unit, value, status }) =>
+      [text.parameter(symbol, meaning, unit), numberText(value), status].join(
+        "\t",
+      ),
   );
   const degeneracy = hasDegeneracy(mode)
     ? [
@@ -730,6 +730,7 @@ const parameterTable = (
   ];
 };
 
+/* eslint-disable max-params -- public signature, called positionally by the export feature and tests */
 export const parametersFile = (
   header: readonly string[],
   mode: Schema<"FitModeResponse">,
@@ -739,8 +740,9 @@ export const parametersFile = (
   held: readonly string[] = [],
 ): string =>
   commented([...header, ...uncertaintyNotes(fit)]) +
-  parameterTable(mode, selection, saved, fit, held).join("\n") +
+  parameterTable(mode, { selection, saved, fit, held }).join("\n") +
   "\n";
+/* eslint-enable max-params */
 
 export interface ParametersOfFile {
   selection: DegeneracySelection;
@@ -758,7 +760,7 @@ const headerWithParameters = (
     ...header,
     ...uncertaintyNotes(fit),
     "",
-    ...parameterTable(mode, selection, saved, fit, held),
+    ...parameterTable(mode, { selection, saved, fit, held }),
     "",
   ]);
 
@@ -768,6 +770,7 @@ const uncertaintyNotes = (fit: FitState): string[] =>
 export const csvField = (value: string): string =>
   /[",\n\r]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
 
+/* eslint-disable max-params -- public signature, called positionally by the export feature and tests */
 export const parametersCsv = (
   header: readonly string[],
   mode: Schema<"FitModeResponse">,
@@ -777,14 +780,7 @@ export const parametersCsv = (
   held: readonly string[] = [],
 ): string => {
   const records = [
-    ...parameterRecords(
-      mode,
-      selection.scattering,
-      saved,
-      fit,
-      held,
-      selection,
-    ),
+    ...parameterRecords(mode, { selection, saved, fit, held }),
     ...(hasDegeneracy(mode)
       ? [
           {
@@ -831,6 +827,7 @@ export const parametersCsv = (
     "\n"
   );
 };
+/* eslint-enable max-params */
 
 export const graphFile = (
   header: readonly string[],
@@ -846,6 +843,41 @@ export const graphFile = (
 
 type CurveKindOfFile = "experimental" | "interpolated" | "pre_fit" | "fit";
 
+interface SeriesSource {
+  temperature_k: readonly number[];
+  values: readonly (number | null)[] | undefined;
+}
+
+const interpolatedOf = (
+  interpolation: SessionState["interpolation"],
+  quantity: Quantity,
+): SeriesSource | undefined =>
+  inUse(interpolation) ? interpolation.values[quantity] : undefined;
+
+const curveOfResult = (
+  result: Schema<"CalcResponse"> | null,
+  column: string,
+): SeriesSource | undefined =>
+  result === null
+    ? undefined
+    : { temperature_k: result.temperature_k, values: result.curves[column] };
+
+const seriesOf = (
+  quantity: Quantity,
+  curve: CurveKindOfFile,
+  source: SeriesSource | undefined,
+) =>
+  source?.values === undefined
+    ? []
+    : [
+        {
+          quantity,
+          curve,
+          temperatureK: source.temperature_k,
+          values: source.values,
+        },
+      ];
+
 const series = (
   mode: Schema<"FitModeResponse">,
   session: Pick<SessionState, "data" | "interpolation">,
@@ -860,27 +892,18 @@ const series = (
   return mode.quantities.flatMap((quantity) => {
     const column = quantityCurve(quantity);
     const measured = session.data[quantity]?.measurement;
-    const interpolated = inUse(session.interpolation)
-      ? session.interpolation.values[quantity]
-      : undefined;
-    const of = (
-      curve: CurveKindOfFile,
-      temperatureK: readonly number[] | undefined,
-      values: readonly (number | null)[] | undefined,
-    ) =>
-      temperatureK === undefined || values === undefined
-        ? []
-        : [{ quantity, curve, temperatureK, values }];
+    const interpolated = interpolatedOf(session.interpolation, quantity);
 
     return [
-      ...of("experimental", measured?.temperature_k, measured?.values),
-      ...of("interpolated", interpolated?.temperature_k, interpolated?.values),
-      ...of("pre_fit", preFit?.temperature_k, preFit?.curves[column]),
-      ...of("fit", fitted?.temperature_k, fitted?.curves[column]),
+      ...seriesOf(quantity, "experimental", measured),
+      ...seriesOf(quantity, "interpolated", interpolated),
+      ...seriesOf(quantity, "pre_fit", curveOfResult(preFit, column)),
+      ...seriesOf(quantity, "fit", curveOfResult(fitted, column)),
     ];
   });
 };
 
+/* eslint-disable max-params -- public signature, called positionally by the export feature and tests */
 export const csvFile = (
   header: readonly string[],
   mode: Schema<"FitModeResponse">,
@@ -907,6 +930,7 @@ export const csvFile = (
     commented(header) + [text.csvColumns, ...rows, ...extra].join("\n") + "\n"
   );
 };
+/* eslint-enable max-params */
 
 const readableTable = (
   temperatureK: readonly number[],
@@ -923,6 +947,7 @@ const readableTable = (
     })),
   ]);
 
+/* eslint-disable max-params -- public signature, called positionally by the export feature and tests */
 export const zipEntries = (
   header: readonly string[],
   mode: Schema<"FitModeResponse">,
@@ -996,6 +1021,7 @@ export const zipEntries = (
 
   return entries;
 };
+/* eslint-enable max-params */
 
 const legacyProvenance = (source: string): string => {
   try {

@@ -101,6 +101,34 @@ const beginning = (
   return "start";
 };
 
+const largestMove = (
+  before: IterationPoint,
+  point: IterationPoint,
+  mode: Schema<"FitModeResponse"> | undefined,
+): LogRow["moved"] => {
+  let moved: LogRow["moved"] = null;
+  let largest = 0;
+  for (const parameter of mode?.parameters ?? []) {
+    const now = point.parameters[parameter.name];
+    const then = before.parameters[parameter.name];
+
+    if (now == null || then == null || now === then) continue;
+    const relative =
+      Math.abs(now - then) / Math.max(Math.abs(then), Number.MIN_VALUE);
+
+    if (relative > largest) {
+      largest = relative;
+      moved = {
+        symbol: parameterSymbol(parameter.name),
+        change: coreToDisplay(parameter, now) - coreToDisplay(parameter, then),
+        unit: parameter.display_unit,
+      };
+    }
+  }
+
+  return moved;
+};
+
 export const logRows = (
   trace: readonly IterationPoint[],
   mode: Schema<"FitModeResponse"> | undefined,
@@ -108,30 +136,11 @@ export const logRows = (
   const rows = trace.map((point, i): LogRow => {
     const before = i === 0 ? undefined : trace[i - 1];
     const same = continues(before, point);
-    let moved: LogRow["moved"] = null;
-    let largest = 0;
-
     // A new stage refines the same start further; a new start is another minimum.
-    if (before !== undefined && before.start === point.start) {
-      for (const parameter of mode?.parameters ?? []) {
-        const now = point.parameters[parameter.name];
-        const then = before.parameters[parameter.name];
-
-        if (now == null || then == null || now === then) continue;
-        const relative =
-          Math.abs(now - then) / Math.max(Math.abs(then), Number.MIN_VALUE);
-
-        if (relative > largest) {
-          largest = relative;
-          moved = {
-            symbol: parameterSymbol(parameter.name),
-            change:
-              coreToDisplay(parameter, now) - coreToDisplay(parameter, then),
-            unit: parameter.display_unit,
-          };
-        }
-      }
-    }
+    const moved =
+      before !== undefined && before.start === point.start
+        ? largestMove(before, point, mode)
+        : null;
 
     return {
       iteration: point.iteration,

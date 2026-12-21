@@ -44,6 +44,42 @@ const nestedDetail = (
 const atIteration = (iterative: boolean, iteration: number | null) =>
   iterative && iteration !== null ? iteration : null;
 
+type DoneFit = Extract<FitState, { status: "done" }>;
+
+const DONE_BADGES: Partial<
+  Record<DoneFit["result"]["status"], FitBadge["status"]>
+> = {
+  stalled: "stalled",
+  iteration_limit: "iterationLimit",
+  not_determined: "notDetermined",
+  budget_reached: "budgetReached",
+  failed: "failed",
+  stopped: "stopped",
+};
+
+const doneBadge = (fit: DoneFit): FitBadge => {
+  const status = DONE_BADGES[fit.result.status];
+
+  if (status !== undefined) return { status };
+
+  return boundLimited(fit) === null
+    ? { status: "settled" }
+    : { status: "settledAtBound" };
+};
+
+const runningBadge = (
+  iteration: number | null,
+  nested: string | null,
+): FitBadge => {
+  if (nested !== null) {
+    return { status: "running", detail: nested };
+  }
+
+  return iteration === null
+    ? { status: "running" }
+    : { status: "running", detail: text.atIteration(iteration) };
+};
+
 export const fitBadge = (
   fit: FitState,
   iterative: boolean,
@@ -53,18 +89,11 @@ export const fitBadge = (
       return null;
     case "waiting":
       return { status: "running", detail: text.queued };
-    case "running": {
-      const iteration = atIteration(iterative, fit.iteration);
-      const nested = nestedDetail(fit);
-
-      if (nested !== null) {
-        return { status: "running", detail: nested };
-      }
-
-      return iteration === null
-        ? { status: "running" }
-        : { status: "running", detail: text.atIteration(iteration) };
-    }
+    case "running":
+      return runningBadge(
+        atIteration(iterative, fit.iteration),
+        nestedDetail(fit),
+      );
     case "stopped": {
       const iteration = atIteration(iterative, fit.iteration);
 
@@ -74,37 +103,8 @@ export const fitBadge = (
     }
     case "failed":
       return { status: "failed" };
-    case "done": {
-      const { status } = fit.result;
-
-      if (status === "stalled") {
-        return { status: "stalled" };
-      }
-
-      if (status === "iteration_limit") {
-        return { status: "iterationLimit" };
-      }
-
-      if (status === "not_determined") {
-        return { status: "notDetermined" };
-      }
-
-      if (status === "budget_reached") {
-        return { status: "budgetReached" };
-      }
-
-      if (status === "failed") {
-        return { status: "failed" };
-      }
-
-      if (status === "stopped") {
-        return { status: "stopped" };
-      }
-
-      return boundLimited(fit) === null
-        ? { status: "settled" }
-        : { status: "settledAtBound" };
-    }
+    case "done":
+      return doneBadge(fit);
     default:
       return null;
   }
@@ -161,6 +161,7 @@ export const missingDataText = (blocker: FitBlocker | null): string | null =>
     ? text.missingData(symbols(blocker.quantities))
     : null;
 
+/* eslint-disable complexity -- one case per blocker reason */
 export const fitBlockerText = (blocker: FitBlocker): string => {
   switch (blocker.reason) {
     case "no_mode":
@@ -187,3 +188,4 @@ export const fitBlockerText = (blocker: FitBlocker): string => {
       return text.blockers.noMode;
   }
 };
+/* eslint-enable complexity */

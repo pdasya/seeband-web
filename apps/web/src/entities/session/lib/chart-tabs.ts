@@ -369,12 +369,16 @@ const energies = (
   energy: EnergyDisplay,
 ): (number | null)[] => scaled(values, energy.per_kelvin);
 
+interface CurveSpec {
+  name: string;
+  factor: number;
+  label: string;
+  style?: Pick<ChartCurve, "color" | "dashed" | "dotted">;
+}
+
 const curveOf = (
   result: Schema<"CalcResponse"> | null,
-  name: string,
-  factor: number,
-  label: string,
-  style: Pick<ChartCurve, "color" | "dashed" | "dotted"> = {},
+  { name, factor, label, style = {} }: CurveSpec,
 ): ChartCurve[] => {
   const values = result?.curves[name];
 
@@ -391,6 +395,77 @@ const curveOf = (
       ];
 };
 
+type QuantityData = ViewState["data"][Quantity];
+
+const quantityEmpty = (
+  quantity: Quantity,
+  mode: Schema<"FitModeResponse"> | undefined,
+  state: ViewState,
+): EmptyState | null => {
+  if (state.data[quantity]?.measurement !== undefined) return null;
+
+  if (mode === undefined) {
+    // The descriptions are still loading, or failed: no reason to say the mode lacks it.
+    return text.modelLoading;
+  }
+  const inMode = mode.quantities.includes(quantity);
+
+  if (
+    inMode &&
+    (mode.disabled === true || state.temperatureRangeSet === false)
+  ) {
+    return text.noModelCurve;
+  }
+
+  return inMode
+    ? null
+    : {
+        title: text.notInThisMode.title,
+        text: text.quantityTabs[quantity].notInMode,
+      };
+};
+
+// ρ from a σ file is 1/σ, which the chart names, as its points are not what was loaded.
+const isFromSigma = (data: QuantityData): boolean =>
+  data?.measurement.loaded_as === "conductivity";
+
+const quantityPoints = (
+  data: QuantityData,
+  factor: number,
+): ChartMeasurements | null => {
+  const entry = data?.measurement;
+
+  return entry === undefined
+    ? null
+    : {
+        // Demo data say what they are wherever they appear.
+        label:
+          data?.source.kind === "demo"
+            ? text.measurementsDemo
+            : isFromSigma(data)
+              ? text.measurementsFromSigma
+              : text.measurements,
+        temperatureK: entry.temperature_k,
+        values: scaled(entry.values, factor),
+      };
+};
+
+const interpolatedPoints = (
+  state: ViewState,
+  quantity: Quantity,
+  factor: number,
+): ChartMeasurements | null => {
+  const interpolated = state.interpolation.values[quantity];
+
+  return interpolated === undefined
+    ? null
+    : {
+        label: text.interpolated,
+        temperatureK: interpolated.temperature_k,
+        values: scaled(interpolated.values, factor),
+      };
+};
+
 const quantityView = (
   quantity: Quantity,
   mode: Schema<"FitModeResponse"> | undefined,
@@ -404,64 +479,26 @@ const quantityView = (
     description: words.description,
     yLimit: Y_LIMITS[quantity],
   };
+  const empty = quantityEmpty(quantity, mode, state);
+
+  if (empty !== null) {
+    return { ...NO_CHART, ...base, empty };
+  }
   const data = state.data[quantity];
-  const entry = data?.measurement;
   const inMode = mode?.quantities.includes(quantity) === true;
-
-  if (entry === undefined && mode === undefined) {
-    // The descriptions are still loading, or failed: no reason to say the mode lacks it.
-    return { ...NO_CHART, ...base, empty: text.modelLoading };
-  }
-
-  if (
-    entry === undefined &&
-    inMode &&
-    (mode?.disabled === true || state.temperatureRangeSet === false)
-  ) {
-    return { ...NO_CHART, ...base, empty: text.noModelCurve };
-  }
-
-  if (entry === undefined && !inMode) {
-    return {
-      ...NO_CHART,
-      ...base,
-      empty: { title: text.notInThisMode.title, text: words.notInMode },
-    };
-  }
-  const interpolated = state.interpolation.values[quantity];
-  // ρ from a σ file is 1/σ, which the chart names, as its points are not what was loaded.
-  const fromSigma = entry?.loaded_as === "conductivity";
 
   return {
     ...NO_CHART,
     ...base,
     empty: null,
-    curves: inMode ? curveOf(measured, curve, factor, text.model) : [],
-    measurements:
-      entry === undefined
-        ? null
-        : {
-            // Demo data say what they are wherever they appear.
-            label:
-              data?.source.kind === "demo"
-                ? text.measurementsDemo
-                : fromSigma
-                  ? text.measurementsFromSigma
-                  : text.measurements,
-            temperatureK: entry.temperature_k,
-            values: scaled(entry.values, factor),
-          },
-    interpolated:
-      interpolated === undefined
-        ? null
-        : {
-            label: text.interpolated,
-            temperatureK: interpolated.temperature_k,
-            values: scaled(interpolated.values, factor),
-          },
+    curves: inMode
+      ? curveOf(measured, { name: curve, factor, label: text.model })
+      : [],
+    measurements: quantityPoints(data, factor),
+    interpolated: interpolatedPoints(state, quantity, factor),
     note: !inMode
       ? words.notInMode
-      : fromSigma
+      : isFromSigma(data)
         ? text.resistivityFromSigmaNote
         : null,
   };
@@ -502,12 +539,11 @@ const chemicalPotentialView = (
     ...NO_CHART,
     ...base,
     empty: null,
-    curves: curveOf(
-      derived,
-      CHEMICAL_POTENTIAL,
-      state.energy.per_kelvin,
-      text.chemicalPotential,
-    ),
+    curves: curveOf(derived, {
+      name: CHEMICAL_POTENTIAL,
+      factor: state.energy.per_kelvin,
+      label: text.chemicalPotential,
+    }),
     referenceLines:
       state.bands !== undefined && state.bandEdgesK !== undefined
         ? state.bands.map((band, index) => ({
@@ -532,6 +568,40 @@ const chemicalPotentialView = (
   };
 };
 
+// The server's 1/ρ of the ρ data the measured request sent. An answer stays while the next is on
+// its way, so its points are named by the data they are at, and left out if they fit neither.
+const conductivityPoints = (
+  measured: Schema<"CalcResponse"> | null,
+  state: ViewState,
+): Pick<ChartTabView, "measurements" | "note"> => {
+  const answer = measured?.measured_points?.[CONDUCTIVITY];
+  const from =
+    answer === undefined ? null : pointsSource(answer.temperature_k, state);
+
+  if (answer === undefined || from === null) {
+    return { measurements: null, note: text.conductivityNote };
+  }
+  // From σ data, the points are 1/ρ of ρ = 1/σ: σ as loaded, to the last digit or so.
+  const fromSigma = isFromSigma(state.data.resistivity);
+
+  return {
+    measurements: {
+      label:
+        from === "interpolated"
+          ? text.conductivityPointsInterpolated
+          : fromSigma
+            ? text.conductivityPointsFromSigma
+            : text.conductivityPoints,
+      temperatureK: answer.temperature_k,
+      values: answer.values,
+    },
+    note:
+      fromSigma && from === "measured"
+        ? text.conductivityPointsFromSigmaNote
+        : text.conductivityPointsNote,
+  };
+};
+
 // σ's points are 1/ρ of the ρ data, which the server calculates with the measured curves.
 const conductivityView = (
   mode: Schema<"FitModeResponse"> | undefined,
@@ -552,40 +622,17 @@ const conductivityView = (
       empty: unavailable(mode, "electrical_conductivity"),
     };
   }
-  // The server's 1/ρ of the ρ data the measured request sent. An answer stays while the next is on
-  // its way, so its points are named by the data they are at, and left out if they fit neither.
-  const answer = measured?.measured_points?.[CONDUCTIVITY];
-  const from =
-    answer === undefined ? null : pointsSource(answer.temperature_k, state);
-  const points = from === null ? undefined : answer;
-  // From σ data, the points are 1/ρ of ρ = 1/σ: σ as loaded, to the last digit or so.
-  const fromSigma =
-    state.data.resistivity?.measurement.loaded_as === "conductivity";
 
   return {
     ...NO_CHART,
     ...base,
     empty: null,
-    curves: curveOf(derived, CONDUCTIVITY, 1, text.model),
-    measurements:
-      points === undefined
-        ? null
-        : {
-            label:
-              from === "interpolated"
-                ? text.conductivityPointsInterpolated
-                : fromSigma
-                  ? text.conductivityPointsFromSigma
-                  : text.conductivityPoints,
-            temperatureK: points.temperature_k,
-            values: points.values,
-          },
-    note:
-      points === undefined
-        ? text.conductivityNote
-        : fromSigma && from === "measured"
-          ? text.conductivityPointsFromSigmaNote
-          : text.conductivityPointsNote,
+    curves: curveOf(derived, {
+      name: CONDUCTIVITY,
+      factor: 1,
+      label: text.model,
+    }),
+    ...conductivityPoints(measured, state),
   };
 };
 
@@ -652,10 +699,12 @@ const derivedView = (
 /** A limit from the server, such as L: a line when constant, else a curve (a Kane band's L(T)). */
 const referenceOf = (
   result: Schema<"CalcResponse"> | null,
-  name: string,
-  factor: number,
-  label: string,
-  labelBelow = false,
+  {
+    name,
+    factor,
+    label,
+    labelBelow = false,
+  }: Omit<CurveSpec, "style"> & { labelBelow?: boolean },
 ): ReferenceLine[] => {
   const values = result?.curves[name];
   const finite = (values ?? []).filter(
@@ -698,16 +747,20 @@ const thermalConductivityView = (
 ): ChartTabView =>
   derivedView("thermal_conductivity", mode, derived, {
     curves: (result) => [
-      ...curveOf(result, THERMAL_CONDUCTIVITY, 1, text.thermalConductivity, {
-        color: "blue",
+      ...curveOf(result, {
+        name: THERMAL_CONDUCTIVITY,
+        factor: 1,
+        label: text.thermalConductivity,
+        style: {
+          color: "blue",
+        },
       }),
-      ...curveOf(
-        result,
-        THERMAL_SOMMERFELD,
-        1,
-        text.thermalConductivitySommerfeld,
-        { color: "orange", dashed: true },
-      ),
+      ...curveOf(result, {
+        name: THERMAL_SOMMERFELD,
+        factor: 1,
+        label: text.thermalConductivitySommerfeld,
+        style: { color: "orange", dashed: true },
+      }),
     ],
     yAxisTitle: text.axes.thermalConductivity,
     yLimit: DERIVED_LIMITS.thermal,
@@ -746,15 +799,14 @@ const bipolarThermalConductivityView = (
             ];
 
       return [
-        ...curveOf(
-          result,
-          THERMAL_BIPOLAR,
-          1,
-          text.thermalConductivityBipolar,
-          {
+        ...curveOf(result, {
+          name: THERMAL_BIPOLAR,
+          factor: 1,
+          label: text.thermalConductivityBipolar,
+          style: {
             color: "blue",
           },
-        ),
+        }),
         ...total,
       ];
     },
@@ -798,34 +850,57 @@ const lorenzView = (
 
   return derivedView("lorenz_number", mode, derived, {
     curves: (result) => [
-      ...curveOf(result, LORENZ, 1e8, text.lorenz, {
-        color: "blue",
+      ...curveOf(result, {
+        name: LORENZ,
+        factor: 1e8,
+        label: text.lorenz,
+        style: {
+          color: "blue",
+        },
       }),
-      ...curveOf(result, LORENZ_BAND_1, 1e8, bandName(bandsOf, 1, text.band1), {
-        color: "orange",
-        dashed: true,
+      ...curveOf(result, {
+        name: LORENZ_BAND_1,
+        factor: 1e8,
+        label: bandName(bandsOf, 1, text.band1),
+        style: {
+          color: "orange",
+          dashed: true,
+        },
       }),
-      ...curveOf(result, LORENZ_BAND_2, 1e8, bandName(bandsOf, 2, text.band2), {
-        color: "teal",
-        dashed: true,
+      ...curveOf(result, {
+        name: LORENZ_BAND_2,
+        factor: 1e8,
+        label: bandName(bandsOf, 2, text.band2),
+        style: {
+          color: "teal",
+          dashed: true,
+        },
       }),
-      ...curveOf(result, LORENZ_BAND_3, 1e8, bandName(bandsOf, 3, text.band3), {
-        color: "purple",
-        dashed: true,
+      ...curveOf(result, {
+        name: LORENZ_BAND_3,
+        factor: 1e8,
+        label: bandName(bandsOf, 3, text.band3),
+        style: {
+          color: "purple",
+          dashed: true,
+        },
       }),
     ],
     referenceLines: (result) => [
-      ...referenceOf(result, LORENZ_DEGENERATE, 1e8, text.lorenzDegenerate),
-      ...referenceOf(
-        result,
-        LORENZ_NONDEGENERATE,
-        1e8,
-        kaneParabolic
+      ...referenceOf(result, {
+        name: LORENZ_DEGENERATE,
+        factor: 1e8,
+        label: text.lorenzDegenerate,
+      }),
+      ...referenceOf(result, {
+        name: LORENZ_NONDEGENERATE,
+        factor: 1e8,
+        label: kaneParabolic
           ? text.lorenzNondegenerateParabolic
           : text.lorenzNondegenerate,
         // Nondegenerate bands lie on this line, so its label goes under it.
-        true,
-      ),
+        labelBelow: true,
+      }),
     ],
     yAxisTitle: text.axes.lorenz,
     yLimit: DERIVED_LIMITS.lorenz,
@@ -935,54 +1010,56 @@ const bandsView = (
     ...base,
     empty: null,
     curves: [
-      ...curveOf(measured, SEEBECK_TOTAL, factor, text.totalS, {
-        color: "blue",
-      }),
-      ...curveOf(
-        derived,
-        SEEBECK_BAND_1,
+      ...curveOf(measured, {
+        name: SEEBECK_TOTAL,
         factor,
-        bandName(
+        label: text.totalS,
+        style: {
+          color: "blue",
+        },
+      }),
+      ...curveOf(derived, {
+        name: SEEBECK_BAND_1,
+        factor,
+        label: bandName(
           bandsOf,
           1,
           text.band1Contribution,
           text.compositionContribution,
         ),
-        {
+        style: {
           color: "orange",
           dashed: true,
         },
-      ),
-      ...curveOf(
-        derived,
-        SEEBECK_BAND_2,
+      }),
+      ...curveOf(derived, {
+        name: SEEBECK_BAND_2,
         factor,
-        bandName(
+        label: bandName(
           bandsOf,
           2,
           text.band2Contribution,
           text.compositionContribution,
         ),
-        {
+        style: {
           color: "teal",
           dashed: true,
         },
-      ),
-      ...curveOf(
-        derived,
-        SEEBECK_BAND_3,
+      }),
+      ...curveOf(derived, {
+        name: SEEBECK_BAND_3,
         factor,
-        bandName(
+        label: bandName(
           bandsOf,
           3,
           text.band3Contribution,
           text.compositionContribution,
         ),
-        {
+        style: {
           color: "purple",
           dashed: true,
         },
-      ),
+      }),
     ],
   };
 };
@@ -1011,21 +1088,17 @@ const curveColorOf = (name: string): Pick<ChartCurve, "color"> => {
   return name.startsWith("fermi_energy") ? { color: FERMI_COLOR } : {};
 };
 
-/** What a tab shows, from the answers and session. It calculates nothing but units. */
-const bandDiagramView = (
+type DiagramState = Pick<
+  ViewState,
+  "energy" | "bandConfiguration" | "parameterization" | "bands"
+>;
+
+const diagramNotes = (
   mode: Schema<"FitModeResponse"> | undefined,
   diagram: Schema<"BandDiagramResponse"> | null,
-  energy: EnergyDisplay,
-  configuration?: SessionState["selection"]["bandConfiguration"],
-  parameterization?: ViewState["parameterization"],
-  bands?: readonly CompositionBand[],
-): ChartTabView => {
+): string[] => {
   const { fit } = SESSION_STRINGS;
-  const labels: Record<string, string> = text.diagramCurves;
   const issueTexts: Record<string, string> = fit.knownIssueTexts;
-  const wavevector = diagram?.wavevector_nm_inv ?? [];
-  const first = wavevector[0];
-  const last = wavevector.at(-1);
   const notes = (diagram?.known_issues ?? []).map((id) => {
     const issue = mode?.known_issues.find((item) => item.id === id);
     const severity = fit.issueSeverity[issue?.severity ?? "unreliable"];
@@ -1037,17 +1110,77 @@ const bandDiagramView = (
   if (diagram?.reference_mass_assumed === true) {
     notes.unshift(text.diagramReferenceMass);
   }
-  // The server's window keeps the bands and E_F in view (diagram_window.py); curves past it are cut.
+
+  return notes;
+};
+
+// The server's window keeps the bands and E_F in view (diagram_window.py); curves past it are cut.
+const diagramYLimit = (
+  diagram: Schema<"BandDiagramResponse"> | null,
+  energy: EnergyDisplay,
+): YLimit => {
   const [low, high] =
     diagram === null ? [] : energies(diagram.energy_window_k, energy);
 
+  return low == null || high == null
+    ? energyLimit(energy)
+    : { min: Math.min(low, high), max: Math.max(low, high) };
+};
+
+const diagramCurveLabel = (
+  name: string,
+  { bandConfiguration: configuration, bands }: DiagramState,
+): string => {
+  const labels: Record<string, string> = text.diagramCurves;
+
+  if (bands !== undefined) return compositionBandLabel(name, bands, labels);
+
+  return configuration &&
+    (name === "band_1_energy_k" || name === "band_2_energy_k")
+    ? FIT_MODEL_STRINGS.explicitDpb.bandLabel(
+        name === "band_1_energy_k" ? 1 : 2,
+        configuration
+          .split("_")
+          .at(name === "band_1_energy_k" ? 0 : 1)
+          ?.toUpperCase() ?? "",
+      )
+    : (labels[name] ?? name);
+};
+
+const diagramCurves = (
+  diagram: Schema<"BandDiagramResponse"> | null,
+  state: DiagramState,
+): ChartCurve[] =>
+  Object.entries(diagram?.curves ?? {})
+    .filter(
+      ([name]) =>
+        state.parameterization !== "explicit_fermi_v1" ||
+        !name.startsWith("fermi_energy_") ||
+        name === "fermi_energy_k",
+    )
+    .map(([name, values]) => ({
+      id: name,
+      label: diagramCurveLabel(name, state),
+      temperatureK: diagram?.wavevector_nm_inv ?? [],
+      values: energies(values, state.energy),
+      dashed: name.startsWith("fermi_energy"),
+      ...curveColorOf(name),
+    }));
+
+/** What a tab shows, from the answers and session. It calculates nothing but units. */
+const bandDiagramView = (
+  mode: Schema<"FitModeResponse"> | undefined,
+  diagram: Schema<"BandDiagramResponse"> | null,
+  state: DiagramState,
+): ChartTabView => {
+  const wavevector = diagram?.wavevector_nm_inv ?? [];
+  const first = wavevector[0];
+  const last = wavevector.at(-1);
+
   return {
     ...NO_CHART,
-    yAxisTitle: text.axes.energy(energy.unit),
-    yLimit:
-      low == null || high == null
-        ? energyLimit(energy)
-        : { min: Math.min(low, high), max: Math.max(low, high) },
+    yAxisTitle: text.axes.energy(state.energy.unit),
+    yLimit: diagramYLimit(diagram, state.energy),
     description: text.diagramDescription,
     empty: null,
     // A sketch of how the bands sit against each other: k carries no numbers in any model.
@@ -1056,43 +1189,19 @@ const bandDiagramView = (
       scale: false,
       span: first === undefined || last === undefined ? [-2, 2] : [first, last],
     },
-    curves: Object.entries(diagram?.curves ?? {})
-      .filter(
-        ([name]) =>
-          parameterization !== "explicit_fermi_v1" ||
-          !name.startsWith("fermi_energy_") ||
-          name === "fermi_energy_k",
-      )
-      .map(([name, values]) => ({
-        id: name,
-        label:
-          bands !== undefined
-            ? compositionBandLabel(name, bands, labels)
-            : configuration &&
-                (name === "band_1_energy_k" || name === "band_2_energy_k")
-              ? FIT_MODEL_STRINGS.explicitDpb.bandLabel(
-                  name === "band_1_energy_k" ? 1 : 2,
-                  configuration
-                    .split("_")
-                    .at(name === "band_1_energy_k" ? 0 : 1)
-                    ?.toUpperCase() ?? "",
-                )
-              : (labels[name] ?? name),
-        temperatureK: wavevector,
-        values: energies(values, energy),
-        dashed: name.startsWith("fermi_energy"),
-        ...curveColorOf(name),
-      })),
-    note: notes.join(" "),
+    curves: diagramCurves(diagram, state),
+    note: diagramNotes(mode, diagram).join(" "),
   };
 };
 
 const pairedPoints = (
   measured: Schema<"CalcResponse"> | null,
-  name: string,
-  factor: number,
-  label: string,
-  state: ViewState,
+  {
+    name,
+    factor,
+    label,
+    state,
+  }: Omit<CurveSpec, "style"> & { state: ViewState },
 ): ChartMeasurements | null => {
   const answer = measured?.measured_points?.[name];
 
@@ -1135,21 +1244,27 @@ const pairedNote = (
 
 const bandCurves = (
   result: Schema<"CalcResponse"> | null,
-  nameOf: (band: number) => string,
-  labelOf: (band: string) => string,
-  bandsOf: readonly CompositionBand[] | undefined,
-  style: Pick<ChartCurve, "dashed" | "dotted">,
+  {
+    nameOf,
+    labelOf,
+    bandsOf,
+    style,
+  }: {
+    nameOf: (band: number) => string;
+    labelOf: (band: string) => string;
+    bandsOf: readonly CompositionBand[] | undefined;
+    style: Pick<ChartCurve, "dashed" | "dotted">;
+  },
 ): ChartCurve[] => {
   const defaults = [text.band1, text.band2, text.band3];
 
   return BAND_CURVE_COLORS.flatMap((color, index) =>
-    curveOf(
-      result,
-      nameOf(index + 1),
-      1,
-      labelOf(bandName(bandsOf, index + 1, defaults[index] ?? "")),
-      { color, ...style },
-    ),
+    curveOf(result, {
+      name: nameOf(index + 1),
+      factor: 1,
+      label: labelOf(bandName(bandsOf, index + 1, defaults[index] ?? "")),
+      style: { color, ...style },
+    }),
   );
 };
 
@@ -1166,8 +1281,13 @@ const powerFactorView = (
 ): ChartTabView => {
   const view = derivedView("power_factor", mode, derived, {
     curves: (result) =>
-      curveOf(result, POWER_FACTOR, POWER_FACTOR_FACTOR, text.model, {
-        color: "blue",
+      curveOf(result, {
+        name: POWER_FACTOR,
+        factor: POWER_FACTOR_FACTOR,
+        label: text.model,
+        style: {
+          color: "blue",
+        },
       }),
     yAxisTitle: text.axes.powerFactor,
     yLimit: DERIVED_LIMITS.powerFactor,
@@ -1179,13 +1299,12 @@ const powerFactorView = (
     ? view
     : {
         ...view,
-        measurements: pairedPoints(
-          measured,
-          POWER_FACTOR,
-          POWER_FACTOR_FACTOR,
-          text.powerFactorPoints,
+        measurements: pairedPoints(measured, {
+          name: POWER_FACTOR,
+          factor: POWER_FACTOR_FACTOR,
+          label: text.powerFactorPoints,
           state,
-        ),
+        }),
         note: pairedNote(measured, POWER_FACTOR, "seebeck", state),
       };
 };
@@ -1198,30 +1317,32 @@ const hallMobilityView = (
 ): ChartTabView => {
   const view = derivedView("hall_mobility", mode, derived, {
     curves: (result) => [
-      ...curveOf(result, HALL_MOBILITY, 1, text.hallMobilityModel, {
-        color: "blue",
+      ...curveOf(result, {
+        name: HALL_MOBILITY,
+        factor: 1,
+        label: text.hallMobilityModel,
+        style: {
+          color: "blue",
+        },
       }),
-      ...bandCurves(
-        result,
-        (band) => `drift_mobility_band_${String(band)}_cm2_per_v_s`,
-        text.driftMobility,
-        state.bands,
-        { dashed: true },
-      ),
-      ...bandCurves(
-        result,
-        (band) => `phonon_mobility_band_${String(band)}_cm2_per_v_s`,
-        text.phononMobility,
-        state.bands,
-        { dotted: true },
-      ),
-      ...bandCurves(
-        result,
-        (band) => `disorder_mobility_band_${String(band)}_cm2_per_v_s`,
-        text.disorderMobility,
-        state.bands,
-        { dotted: true },
-      ),
+      ...bandCurves(result, {
+        nameOf: (band) => `drift_mobility_band_${String(band)}_cm2_per_v_s`,
+        labelOf: text.driftMobility,
+        bandsOf: state.bands,
+        style: { dashed: true },
+      }),
+      ...bandCurves(result, {
+        nameOf: (band) => `phonon_mobility_band_${String(band)}_cm2_per_v_s`,
+        labelOf: text.phononMobility,
+        bandsOf: state.bands,
+        style: { dotted: true },
+      }),
+      ...bandCurves(result, {
+        nameOf: (band) => `disorder_mobility_band_${String(band)}_cm2_per_v_s`,
+        labelOf: text.disorderMobility,
+        bandsOf: state.bands,
+        style: { dotted: true },
+      }),
     ],
     yAxisLog: true,
     yAxisTitle: text.axes.mobility,
@@ -1239,13 +1360,12 @@ const hallMobilityView = (
     ? view
     : {
         ...view,
-        measurements: pairedPoints(
-          measured,
-          HALL_MOBILITY,
-          1,
-          text.hallMobilityPoints,
+        measurements: pairedPoints(measured, {
+          name: HALL_MOBILITY,
+          factor: 1,
+          label: text.hallMobilityPoints,
           state,
-        ),
+        }),
         note: pairedNote(measured, HALL_MOBILITY, "hall", state),
       };
 };
@@ -1258,15 +1378,18 @@ const weightedMobilityView = (
 ): ChartTabView => {
   const view = derivedView("weighted_mobility", mode, derived, {
     curves: (result) =>
-      bandCurves(
-        result,
-        (band) => `weighted_mobility_band_${String(band)}_cm2_per_v_s`,
-        (band) => band,
-        state.bands,
-        { dashed: true },
-      ),
+      bandCurves(result, {
+        nameOf: (band) => `weighted_mobility_band_${String(band)}_cm2_per_v_s`,
+        labelOf: (band) => band,
+        bandsOf: state.bands,
+        style: { dashed: true },
+      }),
     referenceLines: (result) =>
-      referenceOf(result, SNYDER_MOBILITY, 1, text.weightedMobilitySnyder),
+      referenceOf(result, {
+        name: SNYDER_MOBILITY,
+        factor: 1,
+        label: text.weightedMobilitySnyder,
+      }),
     yAxisLog: true,
     yAxisTitle: text.axes.weightedMobility,
     yLimit: DERIVED_LIMITS.mobility,
@@ -1286,13 +1409,12 @@ const weightedMobilityView = (
   }
 
   if (view.empty !== null) return view;
-  const measurements = pairedPoints(
-    measured,
-    SNYDER_MOBILITY,
-    1,
-    text.weightedMobilityPoints,
+  const measurements = pairedPoints(measured, {
+    name: SNYDER_MOBILITY,
+    factor: 1,
+    label: text.weightedMobilityPoints,
     state,
-  );
+  });
 
   return {
     ...view,
@@ -1355,55 +1477,55 @@ const pairs = (
   return { x: xs, y: ys };
 };
 
-/** Pisarenko (x = n_H) or Jonker (x = σ): S against the doping at one temperature. */
-const sweepView = (
-  tab: "pisarenko" | "jonker",
+type SweepTab = "pisarenko" | "jonker";
+type Pairs = ReturnType<typeof pairs>;
+
+const sweepEmpty = (
+  tab: SweepTab,
   mode: Schema<"FitModeResponse"> | undefined,
-  state: ViewState,
-  sweep: Schema<"DopingSweepResponse"> | null,
-): ChartTabView => {
+): EmptyState | null => {
+  if (mode === undefined) return text.modelLoading;
   const pisarenko = tab === "pisarenko";
-  // The answer's own temperature, so that a label never disagrees with the curve it names.
-  const temperatureK = sweep?.temperature_k ?? state.sweepTemperatureK ?? 300;
-  const shownT = String(temperatureK);
-  const xName = pisarenko
-    ? "hall_concentration_per_cm3"
-    : "electrical_conductivity_s_per_m";
-  const base = {
-    yAxisTitle: text.axes.seebeck,
-    description: pisarenko
-      ? text.pisarenkoDescription(shownT)
-      : text.jonkerDescription(shownT),
-    yLimit: Y_LIMITS.seebeck,
-  };
-  const needed = pisarenko ? "hall" : "resistivity";
 
-  if (mode === undefined) {
-    return { ...NO_CHART, ...base, empty: text.modelLoading };
-  }
+  if (mode.quantities.includes(pisarenko ? "hall" : "resistivity")) return null;
+  const known: Record<string, EmptyState | undefined> = text.unavailable;
 
-  if (!mode.quantities.includes(needed)) {
-    const known: Record<string, EmptyState | undefined> = text.unavailable;
+  return (
+    known[pisarenko ? "needs_hall" : "needs_resistivity"] ?? text.notInThisMode
+  );
+};
 
-    return {
-      ...NO_CHART,
-      ...base,
-      empty:
-        known[pisarenko ? "needs_hall" : "needs_resistivity"] ??
-        text.notInThisMode,
-    };
-  }
-  const { factor } = QUANTITY_TABS.seebeck;
-  const model = pairs(
+const sweepModel = (
+  tab: SweepTab,
+  sweep: Schema<"DopingSweepResponse"> | null,
+): Pairs => {
+  const xName =
+    tab === "pisarenko"
+      ? "hall_concentration_per_cm3"
+      : "electrical_conductivity_s_per_m";
+
+  return pairs(
     sweep?.curves[xName],
     sweep?.curves.seebeck_v_per_k,
-    factor,
+    QUANTITY_TABS.seebeck.factor,
   );
-  const spbX = pisarenko
-    ? sweep?.spb.spb_hall_concentration_per_cm3
-    : sweep?.spb.spb_electrical_conductivity_s_per_m;
-  const spbAll = pairs(spbX, sweep?.spb.spb_seebeck_v_per_k, factor);
-  // The SPB curve over the span of the model's only, so that it does not stretch the axes.
+};
+
+// The SPB curve over the span of the model's only, so that it does not stretch the axes.
+const sweepSpb = (
+  tab: SweepTab,
+  sweep: Schema<"DopingSweepResponse"> | null,
+  model: Pairs,
+): Pairs => {
+  const spbX =
+    tab === "pisarenko"
+      ? sweep?.spb.spb_hall_concentration_per_cm3
+      : sweep?.spb.spb_electrical_conductivity_s_per_m;
+  const spbAll = pairs(
+    spbX,
+    sweep?.spb.spb_seebeck_v_per_k,
+    QUANTITY_TABS.seebeck.factor,
+  );
   const low = Math.min(...model.x);
   const high = Math.max(...model.x);
   const spb = { x: [] as number[], y: [] as (number | null)[] };
@@ -1413,80 +1535,156 @@ const sweepView = (
       spb.y.push(spbAll.y[index] ?? null);
     }
   });
+
+  return spb;
+};
+
+const sweepPoint = (
+  tab: SweepTab,
+  sweep: Schema<"DopingSweepResponse"> | null,
+  shownT: string,
+): ChartMeasurements | null => {
   const point = sweep?.point;
-  const pointX = pisarenko
-    ? point?.hall_concentration_per_cm3
-    : point?.electrical_conductivity_s_per_m;
+  const pointX =
+    tab === "pisarenko"
+      ? point?.hall_concentration_per_cm3
+      : point?.electrical_conductivity_s_per_m;
   const pointS = point?.seebeck_v_per_k;
-  const measurements =
-    pointX != null && pointS != null && pointX > 0
-      ? {
-          label: text.sweepPoint(shownT),
-          temperatureK: [pointX],
-          values: [pointS * factor],
-        }
-      : null;
+
+  return pointX != null && pointS != null && pointX > 0
+    ? {
+        label: text.sweepPoint(shownT),
+        temperatureK: [pointX],
+        values: [pointS * QUANTITY_TABS.seebeck.factor],
+      }
+    : null;
+};
+
+const sweepSpan = (
+  model: Pairs,
+  measurements: ChartMeasurements | null,
+): readonly [number, number] | null => {
   const xs = [...model.x, ...(measurements?.temperatureK ?? [])];
-  const span: readonly [number, number] | null =
-    xs.length === 0 ? null : [Math.min(...xs) / 1.5, Math.max(...xs) * 1.5];
-  const firstSpb = spb.y[0];
+
+  return xs.length === 0
+    ? null
+    : [Math.min(...xs) / 1.5, Math.max(...xs) * 1.5];
+};
+
+const sweepNote = (
+  state: ViewState,
+  temperatureK: number,
+  sweep: Schema<"DopingSweepResponse"> | null,
+  measurements: ChartMeasurements | null,
+): string | null => {
   const outsideFit =
     state.fitRange != null &&
     (temperatureK < state.fitRange.minK || temperatureK > state.fitRange.maxK);
   const noPoint = measurements === null && Object.keys(state.data).length > 0;
   const notes = [
     ...(outsideFit ? [text.sweepOutsideFit] : []),
-    ...(noPoint && sweep !== null ? [text.sweepNoPoint(shownT)] : []),
+    ...(noPoint && sweep !== null
+      ? [text.sweepNoPoint(String(temperatureK))]
+      : []),
   ];
-  const note = notes.length === 0 ? null : notes.join(" ");
+
+  return notes.length === 0 ? null : notes.join(" ");
+};
+
+const sweepCurves = (tab: SweepTab, model: Pairs): ChartCurve[] =>
+  model.x.length === 0
+    ? []
+    : [
+        {
+          id: `${tab}_seebeck_v_per_k`,
+          label: text.sweepModel,
+          temperatureK: model.x,
+          values: model.y,
+          color: "blue",
+        },
+      ];
+
+const sweepReferences = (
+  spb: Pairs,
+  sweep: Schema<"DopingSweepResponse"> | null,
+): ReferenceLine[] => {
+  const firstSpb = spb.y[0];
+
+  return spb.x.length === 0 || firstSpb == null
+    ? []
+    : [
+        {
+          value: firstSpb,
+          inLegend: true,
+          label: text.sweepSpb(sweep?.spb_band ?? 1),
+          curve: { temperatureK: spb.x, values: spb.y },
+        },
+      ];
+};
+
+/** Pisarenko (x = n_H) or Jonker (x = σ): S against the doping at one temperature. */
+const sweepView = (
+  tab: SweepTab,
+  mode: Schema<"FitModeResponse"> | undefined,
+  state: ViewState,
+  sweep: Schema<"DopingSweepResponse"> | null,
+): ChartTabView => {
+  const pisarenko = tab === "pisarenko";
+  // The answer's own temperature, so that a label never disagrees with the curve it names.
+  const temperatureK = sweep?.temperature_k ?? state.sweepTemperatureK ?? 300;
+  const shownT = String(temperatureK);
+  const base = {
+    yAxisTitle: text.axes.seebeck,
+    description: pisarenko
+      ? text.pisarenkoDescription(shownT)
+      : text.jonkerDescription(shownT),
+    yLimit: Y_LIMITS.seebeck,
+  };
+  const empty = sweepEmpty(tab, mode);
+
+  if (empty !== null) {
+    return { ...NO_CHART, ...base, empty };
+  }
+  const model = sweepModel(tab, sweep);
+  const measurements = sweepPoint(tab, sweep, shownT);
 
   return {
     ...NO_CHART,
     ...base,
     empty: null,
-    curves:
-      model.x.length === 0
-        ? []
-        : [
-            {
-              id: `${tab}_seebeck_v_per_k`,
-              label: text.sweepModel,
-              temperatureK: model.x,
-              values: model.y,
-              color: "blue",
-            },
-          ],
-    referenceLines:
-      spb.x.length === 0 || firstSpb == null
-        ? []
-        : [
-            {
-              value: firstSpb,
-              inLegend: true,
-              label: text.sweepSpb(sweep?.spb_band ?? 1),
-              curve: { temperatureK: spb.x, values: spb.y },
-            },
-          ],
+    curves: sweepCurves(tab, model),
+    referenceLines: sweepReferences(sweepSpb(tab, sweep, model), sweep),
     measurements,
     xAxis: {
       title: pisarenko ? text.axes.hallDensity : text.axes.conductivityLog,
       scale: true,
-      span,
+      span: sweepSpan(model, measurements),
       log: true,
     },
-    note,
+    note: sweepNote(state, temperatureK, sweep, measurements),
   };
 };
 
-const baseChartTabView = (
-  tab: ChartTab,
-  mode: Schema<"FitModeResponse"> | undefined,
-  state: ViewState,
-  measured: Schema<"CalcResponse"> | null,
-  derived: Schema<"CalcResponse"> | null,
-  diagram: Schema<"BandDiagramResponse"> | null = null,
-  sweep: Schema<"DopingSweepResponse"> | null = null,
-): ChartTabView => {
+interface ViewSources {
+  tab: ChartTab;
+  mode: Schema<"FitModeResponse"> | undefined;
+  state: ViewState;
+  measured: Schema<"CalcResponse"> | null;
+  derived: Schema<"CalcResponse"> | null;
+  diagram: Schema<"BandDiagramResponse"> | null;
+  sweep: Schema<"DopingSweepResponse"> | null;
+}
+
+/* eslint-disable complexity -- one case per tab, checked as exhaustive by `never` */
+const baseChartTabView = ({
+  tab,
+  mode,
+  state,
+  measured,
+  derived,
+  diagram,
+  sweep,
+}: ViewSources): ChartTabView => {
   switch (tab) {
     case "power_factor":
       return powerFactorView(mode, state, measured, derived);
@@ -1498,14 +1696,7 @@ const baseChartTabView = (
     case "jonker":
       return sweepView(tab, mode, state, sweep);
     case "band_diagram":
-      return bandDiagramView(
-        mode,
-        diagram,
-        state.energy,
-        state.bandConfiguration,
-        state.parameterization,
-        state.bands,
-      );
+      return bandDiagramView(mode, diagram, state);
     case "conductivity":
       return conductivityView(mode, state, measured, derived);
     case "thermal_conductivity":
@@ -1531,6 +1722,7 @@ const baseChartTabView = (
     }
   }
 };
+/* eslint-enable complexity */
 
 const outsideFitRange = (
   temperatures: readonly number[],
@@ -1544,11 +1736,17 @@ const outsideFitRange = (
   );
 
 export const chartTabView = (
-  ...[tab, mode, state, measured, derived, diagram, sweep]: Parameters<
-    typeof baseChartTabView
-  >
+  ...[tab, mode, state, measured, derived, diagram = null, sweep = null]: [
+    tab: ChartTab,
+    mode: Schema<"FitModeResponse"> | undefined,
+    state: ViewState,
+    measured: Schema<"CalcResponse"> | null,
+    derived: Schema<"CalcResponse"> | null,
+    diagram?: Schema<"BandDiagramResponse"> | null,
+    sweep?: Schema<"DopingSweepResponse"> | null,
+  ]
 ): ChartTabView => {
-  const view = baseChartTabView(
+  const view = baseChartTabView({
     tab,
     mode,
     state,
@@ -1556,7 +1754,7 @@ export const chartTabView = (
     derived,
     diagram,
     sweep,
-  );
+  });
 
   if (view.empty !== null) return view;
   const notes = [
