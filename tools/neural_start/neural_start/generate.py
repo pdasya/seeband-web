@@ -27,6 +27,7 @@ from neural_start.priors import (
     MODES,
     SCATTERING,
     Structure,
+    draw_alpha,
     draw_structure,
     mode_bounds,
 )
@@ -60,6 +61,11 @@ def structure_rng(seed: int, index: int) -> np.random.Generator:
     return np.random.default_rng([seed, index])
 
 
+def alpha_rng(seed: int, index: int) -> np.random.Generator:
+    """α's own stream: every other draw of a structure is the same with or without a slope."""
+    return np.random.default_rng([seed, index, 1])
+
+
 def _structure_row(index: int, s: Structure) -> dict[str, float]:
     row: dict[str, float] = {
         "index": index,
@@ -74,15 +80,19 @@ def _structure_row(index: int, s: Structure) -> dict[str, float]:
         "density_per_m3": s.density,
         "scattering": SCATTERING.index(s.scattering),
         "mode": MODES.index(s.mode),
+        "alpha_ev_per_k": s.alpha_ev_per_k,
     }
     for name in PARAMETER_NAMES:
         row[name] = s.parameters.get(name, np.nan)
     return row
 
 
-def generate_one(seed: int, index: int) -> Generated:
+def generate_one(seed: int, index: int, slope: bool = True) -> Generated:
+    """`slope` False: the twin of the same structure with α = 0 (paired control)."""
     start = time.perf_counter()
     s = draw_structure(structure_rng(seed, index))
+    if slope:
+        s.alpha_ev_per_k = draw_alpha(alpha_rng(seed, index))
     out = Generated(_structure_row(index, s))
     row = out.structure
     row.update(
@@ -145,9 +155,9 @@ def generate_one(seed: int, index: int) -> Generated:
     return out
 
 
-def _work(args: tuple[int, int, int]) -> list[Generated]:
-    seed, lo, hi = args
-    return [generate_one(seed, i) for i in range(lo, hi)]
+def _work(args: tuple[int, int, int, bool]) -> list[Generated]:
+    seed, lo, hi, slope = args
+    return [generate_one(seed, i, slope) for i in range(lo, hi)]
 
 
 def write_shard(path: Path, items: list[Generated]) -> dict[str, int]:
@@ -208,11 +218,16 @@ def _git_commit() -> str:
 
 
 def generate(
-    out_dir: Path, count: int, seed: int, processes: int, progress: bool = True
+    out_dir: Path,
+    count: int,
+    seed: int,
+    processes: int,
+    progress: bool = True,
+    slope: bool = True,
 ) -> dict[str, object]:
     out_dir.mkdir(parents=True, exist_ok=True)
     chunk = 25
-    tasks = [(seed, lo, min(lo + chunk, count)) for lo in range(0, count, chunk)]
+    tasks = [(seed, lo, min(lo + chunk, count), slope) for lo in range(0, count, chunk)]
     start = time.perf_counter()
     buffer: list[Generated] = []
     shards: list[dict[str, object]] = []
@@ -252,6 +267,7 @@ def generate(
         "commit": _git_commit(),
         "seed": seed,
         "count": count,
+        "slope": slope,
         "processes": processes,
         "seconds": time.perf_counter() - start,
         "machine": {

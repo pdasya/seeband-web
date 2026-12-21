@@ -51,7 +51,7 @@ class QuantityResult:
 
 
 def _call(structure: Structure, quantity: str, temperatures: np.ndarray) -> np.ndarray:
-    settings = ExplicitBands(structure.configuration, structure.density)
+    settings = slope_bands(structure)
     with np.errstate(all="ignore"):
         curves = explicit_curves(
             settings,
@@ -64,6 +64,17 @@ def _call(structure: Structure, quantity: str, temperatures: np.ndarray) -> np.n
             kind="seebeck" if quantity == "seebeck" else "measured",
         )
     return np.asarray(curves[CURVE_NAMES[quantity]], dtype=float)
+
+
+def slope_bands(structure: Structure) -> ExplicitBands:
+    """The structure's bands at its fixed n − p, with its band offset slope."""
+    alpha = structure.alpha_ev_per_k
+    return ExplicitBands(
+        structure.configuration,
+        structure.density,
+        band_offset_slope_ev_per_k=alpha,
+        band_offset_slope_status="zero" if alpha == 0 else "unknown",
+    )
 
 
 def _single_reason(error: Exception) -> int:

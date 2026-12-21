@@ -17,6 +17,7 @@ that shape them (`METRIC_PARAMETERS`, an approximation stated in the report).
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 
 import numpy as np
 from seeband_core.engine_search import error_model
@@ -52,13 +53,20 @@ def sigma(window_measurements: dict[str, tuple[list[float], list[float]]]) -> di
     return out
 
 
-def channel_chi2(w, values: dict[str, float], sig: dict[str, np.ndarray]) -> dict[str, float]:
-    """χ² of `values` per measured channel, at the measured temperatures, with fixed σ."""
+def channel_chi2(
+    w, values: dict[str, float], sig: dict[str, np.ndarray], alpha_ev_per_k: float = 0.0
+) -> dict[str, float]:
+    """χ² of `values` per measured channel, at the measured temperatures, with fixed σ.
+
+    `values` give the filling as E_F(0) at the edges of `band_offset_k` (Δ₃₀₀); `alpha_ev_per_k`
+    is the band offset slope the vector was fitted with (0: the constant model)."""
     out: dict[str, float] = {}
     try:
         settings = density_settings(
             ExplicitBands(w.configuration, carrier_type=None), values, float(w.n1), float(w.n2)
         )
+        if alpha_ev_per_k:
+            settings = replace(settings, band_offset_slope_ev_per_k=alpha_ev_per_k)
     except Exception:
         return {q: math.inf for q in w.measurements}
     for q, (t, v) in w.measurements.items():
@@ -113,10 +121,12 @@ def dof(w, fitted: int) -> dict[str, int]:
     return out
 
 
-def score(w, values: dict[str, float] | None, sig: dict[str, np.ndarray]) -> dict[str, object]:
-    """Channel χ² and metrics of one parameter vector."""
+def score(
+    w, values: dict[str, float] | None, sig: dict[str, np.ndarray], alpha_ev_per_k: float = 0.0
+) -> dict[str, object]:
+    """Channel χ² and metrics of one parameter vector, under the slope it was fitted with."""
     if not values:
         channels = {q: math.inf for q in w.measurements if q in MODE_CHANNELS[w.mode]}
         return {"channels": channels, "metrics": metrics(channels)}
-    channels = channel_chi2(w, values, sig)
+    channels = channel_chi2(w, values, sig, alpha_ev_per_k)
     return {"channels": channels, "metrics": metrics(channels)}

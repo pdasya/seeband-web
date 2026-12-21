@@ -38,6 +38,7 @@ from seeband_core.model_scales import core_range
 from seeband_core.smart_start import smart_start
 
 from neural_start import evaluation
+from neural_start.features import UNKNOWN_SLOPE
 from neural_start.priors import K_PER_EV, mode_bounds
 
 MODEL = "dpb"
@@ -60,6 +61,11 @@ class Window:
     measurements: dict[str, tuple[list[float], list[float]]]
     truth: dict[str, float]
     candidates: dict[str, list[dict[str, float]]] = field(default_factory=dict)
+    # Band offset slope of the data (eV/K). With `held`, the net and truth arms fit with it held,
+    # filled by μ at 300 K (core PR 445); the app arm fits as the site does now, α = 0 and E_F(0),
+    # and so do nets labelled `*_unknown` (the user gives no slope).
+    alpha: float = 0.0
+    held: bool = False
 
 
 def default_start(mode: str, scattering: str) -> dict[str, float]:
@@ -83,9 +89,20 @@ def _fitted(mode: str, scattering: str) -> list[str]:
     return names
 
 
-def request(w: Window, start: dict[str, float], how: str) -> FitRequest:
+def request(w: Window, start: dict[str, float], how: str, held: bool = False) -> FitRequest:
     bounds = mode_bounds(w.mode, w.scattering)
     fitted = set(_fitted(w.mode, w.scattering))
+    bands = ExplicitBands(w.configuration)
+    if held:
+        # μ(300 K) has the bounds of E_F(0) (model_descriptions._reference_potential).
+        bounds["mu_300_k"] = bounds.pop("fermi_energy")
+        fitted = (fitted - {"fermi_energy"}) | {"mu_300_k"}
+        bands = ExplicitBands(
+            w.configuration,
+            uses_chemical_potential=True,
+            band_offset_slope_ev_per_k=w.alpha,
+            band_offset_slope_status="zero" if w.alpha == 0 else "unknown",
+        )
     return FitRequest(
         fit_mode=w.mode,
         measurements={
@@ -97,7 +114,7 @@ def request(w: Window, start: dict[str, float], how: str) -> FitRequest:
         band_1_degeneracy=float(w.n1),
         band_2_degeneracy=float(w.n2),
         algorithm="fit-engine-v1",
-        explicit_bands=ExplicitBands(w.configuration),
+        explicit_bands=bands,
         band_parameters_from=how,
     )
 
@@ -115,7 +132,44 @@ def _clip(w: Window, values: dict[str, float]) -> dict[str, float]:
 
 
 def _score(w: Window, values: dict[str, float] | None) -> dict[str, object]:
-    return evaluation.score(w, values, evaluation.sigma(w.measurements))
+    """Score of a net-arm vector: under the window's slope where it is held."""
+    alpha = w.alpha if w.held else 0.0
+    return evaluation.score(w, values, evaluation.sigma(w.measurements), alpha)
+
+
+def _band_part(values: dict[str, float]) -> dict[str, float]:
+    """The band parameters that set n − p, m1 included: the core's density is in m⁻³."""
+    return {
+        "m1": values.get("m1", 1.0),
+        "mass_ratio": values["mass_ratio"],
+        "band_offset_k": values["band_offset_k"],
+    }
+
+
+def to_reference_potential(w: Window, values: dict[str, float]) -> dict[str, float]:
+    """E_F(0) at the Δ₃₀₀ edges -> μ at 300 K of the same n − p (the stand keeps E_F(0) as its
+    coordinate of the excess; a fit with a slope takes μ(300 K))."""
+    p = _band_part(values)
+    density = zero_temperature_density(
+        w.configuration, p, values["fermi_energy"], w.n1, w.n2, resolve_compensation=True
+    )
+    mu = potential_at_density(w.configuration, p, density, 300.0, w.n1, w.n2)
+    out = {k: v for k, v in values.items() if k != "fermi_energy"}
+    return out | {"mu_300_k": mu}
+
+
+def to_fermi_energy(
+    w: Window, values: dict[str, float], density: float | None = None
+) -> dict[str, float]:
+    """The inverse of `to_reference_potential`; `density` is the fit's n − p where it has one."""
+    p = _band_part(values)
+    if density is None:
+        density = density_at_potential(
+            w.configuration, p, values["mu_300_k"], 300.0, w.n1, w.n2, resolve_compensation=True
+        )
+    fermi = fermi_energy_at_density(w.configuration, p, density, w.n1, w.n2)
+    out = {k: v for k, v in values.items() if k != "mu_300_k"}
+    return out | {"fermi_energy": fermi}
 
 
 def _screen(w: Window, values: dict[str, float]) -> float:
@@ -165,19 +219,34 @@ def _trace_bounds() -> None:
     engine.__init__ = traced
 
 
-def _fit(w: Window, start: dict[str, float], how: str, starts: int | None) -> dict[str, object]:
+def _fit(
+    w: Window, start: dict[str, float], how: str, starts: int | None, held: bool = False
+) -> dict[str, object]:
     """One fit by the core, logged: start, end values, status, counts, time. A `failed` fit
-    returns its start; `failed` marks it so that the scores never count it as a result."""
+    returns its start; `failed` marks it so that the scores never count it as a result.
+
+    `held`: fit with the window's band offset slope held, in μ(300 K); start and end values are
+    logged in E_F(0) all the same, and `alpha` names the slope the vector belongs to."""
     _trace_bounds()
     _VIOLATIONS.clear()
     t0 = time.perf_counter()
-    record: dict[str, object] = {"start": dict(start), "how": how, "starts": starts}
+    record: dict[str, object] = {
+        "start": dict(start),
+        "how": how,
+        "starts": starts,
+        "alpha": w.alpha if held else 0.0,
+    }
     try:
-        r = replace(request(w, start, how), starts=starts)
+        if held:
+            start = to_reference_potential(w, start)
+        r = replace(request(w, start, how, held), starts=starts)
         if starts == 0:
             r = replace(r, budget_s=REFINE_BUDGET_S)
         result = registry.get(MODEL).fit(r)
-        record["values"] = {k: float(v) for k, v in result.parameters.items()}
+        values = {k: float(v) for k, v in result.parameters.items()}
+        if held:
+            values = to_fermi_energy(w, values, result.net_electron_density_per_m3)
+        record["values"] = values
         record["status"] = str(result.status)
         record["iterations"] = result.iterations
         diagnostics = result.diagnostics
@@ -368,7 +437,7 @@ def net_method(w: Window, name: str, app_starts: list[dict[str, float]]) -> dict
     how = "seebeck" if _two_step(w.mode) else "joint"
     attempts = []
     for lab, c, _ in chosen:
-        a = _fit(w, c, how, 0)
+        a = _fit(w, c, how, 0, w.held and not name.endswith(UNKNOWN_SLOPE))
         a["label"] = lab
         attempts.append(a)
     out["attempts"] = attempts
@@ -419,7 +488,7 @@ def truth_method(w: Window) -> dict[str, object]:
         for k, v in w.truth.items()
         if k in start and not math.isclose(start[k], v, rel_tol=1e-12, abs_tol=0.0)
     ]
-    a = _fit(w, start, how, 0)
+    a = _fit(w, start, how, 0, w.held)
     a["label"] = "truth"
     return {"attempts": [a], "seconds": a["seconds"], "clipped": changed}
 
@@ -452,11 +521,13 @@ def run_window(w: Window) -> dict[str, object]:
 
     # Independent scores of every vector, the unrefined truth included.
     sig = evaluation.sigma(w.measurements)
-    out["truth_start_score"] = evaluation.score(w, truth_start(w), sig)
+    out["truth_start_score"] = evaluation.score(w, truth_start(w), sig, w.alpha)
     for method in list(out.values()):
         if isinstance(method, dict) and "attempts" in method:
             for a in method["attempts"]:
-                a["score"] = evaluation.score(w, a.get("values"), sig)
-                a["start_score"] = evaluation.score(w, a.get("start"), sig)
+                # Each vector under the slope it was fitted with: the app's α = 0 is its own model.
+                alpha = float(a.get("alpha", 0.0))
+                a["score"] = evaluation.score(w, a.get("values"), sig, alpha)
+                a["start_score"] = evaluation.score(w, a.get("start"), sig, alpha)
     out["nu"] = evaluation.dof(w, len(_fitted(w.mode, w.scattering)))
     return out

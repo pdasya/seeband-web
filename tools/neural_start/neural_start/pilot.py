@@ -24,13 +24,20 @@ import numpy as np
 
 from neural_start import GENERATOR_VERSION
 from neural_start.features import (
+    UNKNOWN_SLOPE,
     Examples,
     build_examples,
     held_out,
     structure_examples,
 )
 from neural_start.generate import OFFSET_CLASSES, generate, load
-from neural_start.priors import CONFIGURATIONS, MODES, SCATTERING
+from neural_start.priors import (
+    ALPHA_MAX_EV_PER_K,
+    ALPHA_ZERO_SHARE,
+    CONFIGURATIONS,
+    MODES,
+    SCATTERING,
+)
 
 TEST_SEED = 2
 TRAIN_SEED = 1
@@ -139,8 +146,11 @@ def _a_fit_nets(largest: int, variant_size: int) -> dict[str, str]:
     return fit_nets
 
 
-def _c_runs(sizes: list[int], budgets: dict[int, float], big_budget: float) -> list[dict]:
-    """flow_c over the sizes (the dataset-size run, plan 21.12)."""
+def _c_runs(
+    sizes: list[int], budgets: dict[int, float], big_budget: float, alpha: bool = False
+) -> list[dict]:
+    """flow_c over the sizes (the dataset-size run, plan 21.12); `alpha`: the band offset slope is
+    one of the conditions (sets generated with α)."""
     return [
         {
             "name": f"flow_c_{s // 1000}k",
@@ -148,6 +158,7 @@ def _c_runs(sizes: list[int], budgets: dict[int, float], big_budget: float) -> l
             "filling": "a",
             "size": s,
             "budget": budgets.get(s, big_budget),
+            "alpha": alpha,
         }
         for s in sorted(sizes)
     ]
@@ -167,6 +178,7 @@ def _placed_nets(out: Path) -> list[dict]:
                     "size": 0,
                     "budget": 0.0,
                     "placed": True,
+                    "alpha": bool(cfg.get("alpha_condition", False)),
                 }
             )
     return found
@@ -200,6 +212,7 @@ def _windows_for_fits(
             else:
                 y = np.sinh(v) * ex.hall_scale[e]
             meas[q] = (np.round(t, 6).tolist(), y.tolist())
+        alpha = test.get("structure_alpha_ev_per_k")
         truth = {
             "m1": float(test["structure_m1"][r]),
             "mass_ratio": float(test["structure_mass_ratio"][r]),
@@ -221,6 +234,8 @@ def _windows_for_fits(
                 mode,
                 meas,
                 truth,
+                alpha=0.0 if alpha is None else float(alpha[r]),
+                held=alpha is not None,
             )
         )
     return out
@@ -278,6 +293,8 @@ def run(
             "val_fraction": VAL_FRACTION,
             "val_block": VAL_BLOCK,
             "ladder": ladder,
+            "alpha_zero_share": ALPHA_ZERO_SHARE,
+            "alpha_max_ev_per_k": ALPHA_MAX_EV_PER_K,
         },
     )
     started = time.time()
@@ -305,12 +322,15 @@ def run(
     # flow_c reads its own inputs (no ρ); the points array is shared, not copied.
     ex["c"] = structure_examples(ex["a"], train_data)
     tex["c"] = structure_examples(tex["a"], test_data)
+    sloped = "structure_alpha_ev_per_k" in train_data
+    # The raw training set (~14 GB at 3M structures) is not needed past this point.
+    del train_data
 
     variant_size = min(variant_size or max(sizes), max(sizes))
     runs = (
         _runs(sizes, budgets, big_budget, variant_size)
         if ladder == "a"
-        else _c_runs(sizes, budgets, big_budget) + _placed_nets(out)
+        else _c_runs(sizes, budgets, big_budget, sloped) + _placed_nets(out)
     )
     summaries = {}
     for spec in runs:
@@ -328,6 +348,7 @@ def run(
                     filling=str(spec["filling"]),
                     budget_min=float(spec["budget"]),
                     batch=1024,
+                    alpha_condition=bool(spec.get("alpha", False)),
                 ),
                 net_dir,
             )
@@ -347,6 +368,12 @@ def run(
         samples, probs = evaluate.predict(net, mean, std, te, test_index, noisy)
         recovery[name] = evaluate.metrics(te, test_index, samples, probs)
         predictions[name] = (samples, probs)
+        if spec.get("alpha"):
+            # The same net with the slope not given (both α columns 0), as for a user without one.
+            hidden = _alpha_hidden(te)
+            samples, probs = evaluate.predict(net, mean, std, hidden, test_index, noisy)
+            recovery[name + UNKNOWN_SLOPE] = evaluate.metrics(hidden, test_index, samples, probs)
+            predictions[name + UNKNOWN_SLOPE] = (samples, probs)
         if spec["variant"] == "flow_c":
             rho_check[name] = _rho_invariance(net, te, noisy)
             _say(f"{name}: encoder drops ρ, samples bit for bit the same: {rho_check[name]}")
@@ -362,6 +389,8 @@ def run(
             ("flow_c" if s == largest else f"flow_c_{s // 1000}k"): f"flow_c_{s // 1000}k"
             for s in sorted(sizes)[-2:]
         } | {str(r["name"]): str(r["name"]) for r in runs if r.get("placed")}
+        if runs[0].get("alpha"):
+            fit_nets["flow_c" + UNKNOWN_SLOPE] = f"flow_c_{largest // 1000}k" + UNKNOWN_SLOPE
     else:
         fit_nets = _a_fit_nets(largest, variant_size)
     for w, e in zip(windows, pick, strict=True):
@@ -413,6 +442,14 @@ def run(
         )
     (out / "report.md").write_text(report)
     _say(f"Report: {out / 'report.md'}")
+
+
+def _alpha_hidden(te: Examples) -> Examples:
+    from neural_start.features import ALPHA_GIVEN, ALPHA_SCALED
+
+    cond = te.conditions.copy()
+    cond[:, [ALPHA_GIVEN, ALPHA_SCALED]] = 0.0
+    return Examples(**(te.__dict__ | {"conditions": cond}))
 
 
 def _rho_invariance(net, te: Examples, noisy) -> bool:
@@ -509,7 +546,9 @@ def _report(out, runs, summaries, recovery, te, test_data, fits, started) -> str
         "best8 = normalised error of the best of 8 samples.",
         "",
     ]
-    names = [str(s["name"]) for s in runs]
+    names = [
+        n for s in runs for n in (str(s["name"]), str(s["name"]) + UNKNOWN_SLOPE) if n in recovery
+    ]
     summary_rows = [
         "| net | offset | log ratio | filling | in90 offset | in90 ratio | in90 filling | best8 "
         "| Brier D=0 | Brier Eg=0 |",
@@ -545,6 +584,13 @@ def _report(out, runs, summaries, recovery, te, test_data, fits, started) -> str
         ("mode", mode),
     ):
         lines += ["", f"### {main} by {title}", "", _group_table(keys, values, list(values))]
+    if "structure_alpha_ev_per_k" in test_data:
+        slope = np.where(test_data["structure_alpha_ev_per_k"][rows] == 0.0, "α = 0", "α ≠ 0")
+        lines += ["", "### Recovery by band offset slope (median |error|)", ""]
+        for name in names:
+            e = recovery[name]["error"]
+            cols = {"offset eV": e[:, 0], "log ratio": e[:, 1], "filling": e[:, 2]}
+            lines += [f"{name}:", "", _group_table(list(slope), cols, list(cols)), ""]
 
     from neural_start.fitstats import section
 

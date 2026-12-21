@@ -21,10 +21,10 @@ from seeband_core.explicit_transport import (
 from seeband_core.fit_quality import CURVE_NAMES
 from seeband_core.model_interface import ExplicitBands
 
-from neural_start.generate import generate_one, structure_rng
+from neural_start.generate import alpha_rng, generate_one, structure_rng
 from neural_start.labels import compute_labels
-from neural_start.priors import K_PER_EV, Structure, draw_structure
-from neural_start.simulate import OK, simulate_window
+from neural_start.priors import K_PER_EV, Structure, draw_alpha, draw_structure
+from neural_start.simulate import OK, simulate_window, slope_bands
 
 FAST_TOLERANCE = 1e-7
 ROUTE_TOLERANCE = 1e-8
@@ -42,7 +42,13 @@ class CheckResult:
 
 
 def _structures(count: int, seed: int = CHECK_SEED) -> list[Structure]:
-    return [draw_structure(structure_rng(seed, i)) for i in range(count)]
+    """Structures as the generator draws them, each with its band offset slope."""
+    out = []
+    for i in range(count):
+        s = draw_structure(structure_rng(seed, i))
+        s.alpha_ev_per_k = draw_alpha(alpha_rng(seed, i))
+        out.append(s)
+    return out
 
 
 def _relative(a: np.ndarray, b: np.ndarray) -> np.ndarray:
@@ -67,7 +73,7 @@ def check_fast_model(count: int = 60) -> CheckResult:
                 kind = "seebeck" if q == "seebeck" else "measured"
                 try:
                     fast, _ = fast_explicit_curves(
-                        ExplicitBands(s.configuration, s.density),
+                        slope_bands(s),
                         s.mode,
                         s.core_parameters(),
                         r.temperature_k[ok],
@@ -308,8 +314,51 @@ def check_determinism() -> CheckResult:
     return CheckResult("determinism", bool(same), "identical" if same else "differs")
 
 
+def check_slope_twin(count: int = 40) -> CheckResult:
+    """A structure drawn with a slope and its twin with α = 0 differ only in α and the curves;
+    with α = 0 the curves equal those without the slope argument, bit for bit."""
+    differs, sloped = [], 0
+    for i in range(count):
+        a, b = generate_one(CHECK_SEED, i), generate_one(CHECK_SEED, i, slope=False)
+        sloped += a.structure["alpha_ev_per_k"] != 0
+        keep = ("seconds", "alpha_ev_per_k", "usable_windows", "status")
+        if {k: v for k, v in a.structure.items() if k not in keep} != {
+            k: v for k, v in b.structure.items() if k not in keep
+        } and not (np.isnan(a.structure["mu300_k"]) and np.isnan(b.structure["mu300_k"])):
+            differs.append(i)
+        # repr: NaN values (masked points) compare unequal to themselves.
+        if a.structure["alpha_ev_per_k"] == 0 and repr((a.points, a.windows)) != repr(
+            (b.points, b.windows)
+        ):
+            differs.append(i)
+    s = draw_structure(structure_rng(CHECK_SEED, 0))
+    t = np.linspace(100.0, 800.0, 20)
+    plain = explicit_curves(
+        ExplicitBands(s.configuration, s.density),
+        s.mode,
+        s.core_parameters(),
+        t,
+        s.scattering,
+        float(s.n1),
+        float(s.n2),
+    )
+    zero = explicit_curves(
+        slope_bands(s), s.mode, s.core_parameters(), t, s.scattering, float(s.n1), float(s.n2)
+    )
+    same = all(np.array_equal(plain[k], zero[k], equal_nan=True) for k in plain)
+    passed = not differs and same and 0 < sloped < count
+    return CheckResult(
+        "slope_twin",
+        passed,
+        f"{sloped}/{count} with a slope; twins differ only in α and curves: {not differs}; "
+        f"α = 0 bit for bit: {same}",
+        {"differs": differs},
+    )
+
+
 CHECKS = (
     check_determinism,
+    check_slope_twin,
     check_compensation,
     check_failing_point,
     check_weak_hall,

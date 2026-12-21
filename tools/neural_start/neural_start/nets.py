@@ -24,6 +24,9 @@ import zuko
 from torch import nn
 
 from neural_start.features import (
+    ALPHA_FREE_CONDITIONS,
+    ALPHA_GIVEN,
+    ALPHA_SCALED,
     CONDITION_NAMES,
     GLOBAL_NAMES,
     LOG_SHAPE_GIVEN,
@@ -41,6 +44,9 @@ VARIANTS = ("mlp", "mdn", "flow", "flow_no_rho", "flow_c")
 # Training of flow_c: share of windows whose shape is given, with and without Hall (without Hall
 # the strict route holds B, so the given case is the common one there).
 SHAPE_GIVEN_SHARE = {True: 0.3, False: 0.7}
+# Share of training windows whose band offset slope α is given (status zero or from a source);
+# the others learn the start with α unknown.
+ALPHA_GIVEN_SHARE = 0.7
 
 
 class KernelGrid(nn.Module):
@@ -69,12 +75,16 @@ class KernelGrid(nn.Module):
 
 
 class Encoder(nn.Module):
-    def __init__(self, variant: str, context: int = 192) -> None:
+    def __init__(self, variant: str, context: int = 192, alpha_condition: bool = False) -> None:
         super().__init__()
         self.variant = variant
         self.grid = KernelGrid(learnable=variant != "mlp", width_decades=0.05)
+        # flow_c nets trained before the slope read the condition columns in front of α.
+        self.conditions = (
+            len(STRUCTURE_CONDITION_NAMES) if alpha_condition else ALPHA_FREE_CONDITIONS
+        )
         if variant == "flow_c":
-            side = len(STRUCTURE_GLOBAL_NAMES) + len(STRUCTURE_CONDITION_NAMES)
+            side = len(STRUCTURE_GLOBAL_NAMES) + self.conditions
         else:
             side = len(GLOBAL_NAMES) + len(CONDITION_NAMES)
         if variant == "mlp":
@@ -105,6 +115,7 @@ class Encoder(nn.Module):
             # Values and mask of ρ dropped: the kernel grid then gives exact zeros for it.
             points = points.clone()
             points[:, 1] = 0.0
+            cond = cond[:, : self.conditions]
         elif self.variant == "flow_no_rho":
             points = points.clone()
             points[:, 1] = 0.0
@@ -116,14 +127,14 @@ class Encoder(nn.Module):
 
 
 class StartNet(nn.Module):
-    def __init__(self, variant: str, components: int = 8) -> None:
+    def __init__(self, variant: str, components: int = 8, alpha_condition: bool = False) -> None:
         super().__init__()
         if variant not in VARIANTS:
             raise ValueError(f"unknown variant {variant}")
         self.variant = variant
         self.dim = len(TARGETS)
         context = 192
-        self.encoder = Encoder(variant, context)
+        self.encoder = Encoder(variant, context, alpha_condition)
         self.branch = nn.Linear(context, 2)
         self.components = components
         if variant == "mlp":
@@ -288,3 +299,13 @@ def add_noise(
         pick = torch.multinomial(valid + 1e-9, 1, generator=generator).flatten()
         out[hit, 0, pick, 1] *= 1.0 + u(-0.3, 0.3, hit.numel())
     return out
+
+
+def draw_alpha_given(cond: torch.Tensor, generator: torch.Generator | None = None) -> torch.Tensor:
+    """flow_c training: per window, keep the band offset slope given with probability
+    ALPHA_GIVEN_SHARE, else mark it unknown (both columns 0)."""
+    keep = torch.rand(cond.shape[0], device=cond.device, generator=generator) < ALPHA_GIVEN_SHARE
+    cond = cond.clone()
+    cond[:, ALPHA_GIVEN] = cond[:, ALPHA_GIVEN] * keep
+    cond[:, ALPHA_SCALED] = cond[:, ALPHA_SCALED] * keep
+    return cond

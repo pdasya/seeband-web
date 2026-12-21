@@ -12,7 +12,7 @@ import numpy as np
 import torch
 
 from neural_start.features import Examples
-from neural_start.nets import StartNet, add_noise, draw_shape_given
+from neural_start.nets import StartNet, add_noise, draw_alpha_given, draw_shape_given
 
 
 @dataclass
@@ -25,6 +25,8 @@ class TrainConfig:
     max_epochs: int = 200
     patience: int = 8
     seed: int = 0
+    # flow_c with the band offset slope as a condition (sets generated with α).
+    alpha_condition: bool = False
 
 
 def device() -> torch.device:
@@ -96,7 +98,7 @@ def train(
     mean, std = standardization(examples, train_index)
     train_data = Rows(examples, np.asarray(train_index), mean, std)
     val_data = Rows(examples, np.asarray(val_index), mean, std)
-    net = StartNet(config.variant).to(dev)
+    net = StartNet(config.variant, alpha_condition=config.alpha_condition).to(dev)
     optimizer = torch.optim.AdamW(net.parameters(), lr=config.learning_rate, weight_decay=1e-5)
     # The epoch count is set by the time budget, so the rate drops on a plateau, not on a plan.
     scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(optimizer, factor=0.3, patience=2)
@@ -117,6 +119,8 @@ def train(
         ):
             if shape_given:
                 cond, mask = draw_shape_given(cond, glob, target, mask, mean_t, std_t)
+            if config.alpha_condition:
+                cond = draw_alpha_given(cond)
             loss = net.loss(add_noise(points, glob), glob, cond, target, mask, branches)
             optimizer.zero_grad(set_to_none=True)
             loss.backward()
@@ -133,6 +137,8 @@ def train(
                     cond, mask = draw_shape_given(
                         cond, glob, target, mask, mean_t, std_t, val_noise
                     )
+                if config.alpha_condition:
+                    cond = draw_alpha_given(cond, val_noise)
                 loss = net.loss(
                     add_noise(points, glob, val_noise), glob, cond, target, mask, branches
                 )
@@ -178,7 +184,9 @@ def train(
 
 def load_net(path: Path) -> tuple[StartNet, np.ndarray, np.ndarray, dict[str, object]]:
     saved = torch.load(path / "net.pt", map_location="cpu", weights_only=False)
-    net = StartNet(saved["config"]["variant"])
+    net = StartNet(
+        saved["config"]["variant"], alpha_condition=saved["config"].get("alpha_condition", False)
+    )
     net.load_state_dict(saved["state"])
     net.eval()
     return net, saved["mean"], saved["std"], saved["config"]

@@ -54,7 +54,18 @@ STRUCTURE_CONDITION_NAMES = (
     "log_shape_given",
     "log_n1",
     "log_n2",
+    # The band offset slope α (stage A, 21.12), given or unknown. Last, so a net trained before
+    # it reads the columns in front (`ALPHA_FREE_CONDITIONS`).
+    "alpha_given",
+    "alpha_scaled",
 )
+ALPHA_FREE_CONDITIONS = len(STRUCTURE_CONDITION_NAMES) - 2
+ALPHA_GIVEN = STRUCTURE_CONDITION_NAMES.index("alpha_given")
+ALPHA_SCALED = STRUCTURE_CONDITION_NAMES.index("alpha_scaled")
+ALPHA_INPUT_SCALE_EV_PER_K = 5e-4
+# Name suffix of a net run with the band offset slope not given.
+UNKNOWN_SLOPE = "_unknown"
+LOG_N1 = STRUCTURE_CONDITION_NAMES.index("log_n1")
 SHAPE_GIVEN = STRUCTURE_CONDITION_NAMES.index("shape_given")
 LOG_SHAPE_GIVEN = STRUCTURE_CONDITION_NAMES.index("log_shape_given")
 SHAPE_COLUMN = TARGETS.index("log_shape")
@@ -231,7 +242,12 @@ def structure_examples(examples: Examples, d: dict[str, np.ndarray]) -> Examples
     cond = np.zeros((n, len(STRUCTURE_CONDITION_NAMES)), dtype=np.float32)
     cond[:, : len(CONFIGURATIONS)] = examples.conditions[:, : len(CONFIGURATIONS)]
     cond[np.arange(n), len(CONFIGURATIONS) + scattering] = law_applies
-    cond[:, -2:] = examples.conditions[:, -2:]
+    cond[:, LOG_N1 : LOG_N1 + 2] = examples.conditions[:, -2:]
+    # α is given here; training hides it per batch (`nets.draw_alpha_given`). Sets generated
+    # before the slope have α = 0.
+    alpha = col("alpha_ev_per_k") if "structure_alpha_ev_per_k" in d else np.zeros(n)
+    cond[:, ALPHA_GIVEN] = 1.0
+    cond[:, ALPHA_SCALED] = alpha / ALPHA_INPUT_SCALE_EV_PER_K
 
     targets = examples.targets.copy()
     mask = examples.target_mask.copy()
@@ -310,8 +326,11 @@ def measured_structure_inputs(
     n2: float,
     scattering: str | None,
     log10_shape_given: float | None = None,
+    alpha_ev_per_k: float | None = None,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Variant C inputs of one measured window: (points, globals, conditions), batch of one.
+
+    `alpha_ev_per_k`: the band offset slope where it is known (0 included), None where unknown.
 
     Only `seebeck` and `hall` are read; any `resistivity` entry is ignored, whatever it holds.
     `scattering` None means an S-only fit mode (no law). Points with a non-finite value or T ≤ 0
@@ -357,8 +376,11 @@ def measured_structure_inputs(
     cond[0, CONFIGURATIONS.index(configuration)] = 1.0
     if scattering is not None:
         cond[0, len(CONFIGURATIONS) + SCATTERING.index(scattering)] = 1.0
-    cond[0, -2] = np.log(n1) / np.log(12.0)
-    cond[0, -1] = np.log(n2) / np.log(12.0)
+    cond[0, LOG_N1] = np.log(n1) / np.log(12.0)
+    cond[0, LOG_N1 + 1] = np.log(n2) / np.log(12.0)
+    if alpha_ev_per_k is not None:
+        cond[0, ALPHA_GIVEN] = 1.0
+        cond[0, ALPHA_SCALED] = alpha_ev_per_k / ALPHA_INPUT_SCALE_EV_PER_K
     if log10_shape_given is not None:
         cond = with_shape_given(cond, log10_shape_given)
     return points, glob, cond

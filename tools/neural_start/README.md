@@ -24,6 +24,16 @@ Phase 1 pilot (needs torch and zuko; `python -m neural_start pilot`):
 - `fitcheck.py`: fits by the core on noisy test windows: the app path (Smart start + nested
   grid) vs net candidates -> Refine of the best 3 vs Refine from the truth.
 - `pilot.py`: data -> ladder 10k…300k -> variants -> evaluation -> `report.md`; resumable.
+  `--ladder c`: flow_c only over the sizes; nets copied to `nets/<name>_old` are evaluated and
+  fitted as controls.
+
+Band offset slope (generator 0.2.0, core PR 445): each structure draws α of
+Δ(T) = Δ₃₀₀ + α(T − 300 K) from its own stream (0 with probability 0.5, else uniform within
+±5e-4 eV/K), so the structures, windows and points equal those of generator 0.1 when α is off
+(`generate(..., slope=False)`). flow_c takes α as a condition (given in 70 % of training windows,
+else unknown). In the fit stand the net and truth arms hold the window's α and fill by μ(300 K);
+the app arm fits as the site does (α = 0, E_F(0)); `*_unknown` nets get no α and fit with α = 0.
+Every vector is scored under the α it was fitted with.
 
 Run from the repository root:
 

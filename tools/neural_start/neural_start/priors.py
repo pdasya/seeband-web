@@ -89,6 +89,8 @@ class Structure:
     mode: str
     parameters: dict[str, float] = field(default_factory=dict)
     windows: list[Window] = field(default_factory=list)
+    # α of Δ(T) = Δ₃₀₀ + α·(T − 300 K) in eV/K, Δ = E₂ − E₁ (core PR 445); offset_k is Δ₃₀₀.
+    alpha_ev_per_k: float = 0.0
 
     def core_parameters(self) -> dict[str, float]:
         return {
@@ -280,3 +282,17 @@ def draw_structure(rng: np.random.Generator) -> Structure:
         parameters,
         windows,
     )
+
+
+# Band offset slope (stage A, 21.12): half the structures keep α = 0, the others draw α uniformly
+# within ±ALPHA_MAX_EV_PER_K. Gaps of semiconductors and the L–Σ offset of PbTe move by
+# 1e-4 to 5e-4 eV/K (plan dpb-offset-slope §6; the table waits for a physicist).
+ALPHA_ZERO_SHARE = 0.5
+ALPHA_MAX_EV_PER_K = 5e-4
+
+
+def draw_alpha(rng: np.random.Generator) -> float:
+    """α from its own stream (`alpha_rng`), so the structure drawn with α = 0 is the same."""
+    if rng.random() < ALPHA_ZERO_SHARE:
+        return 0.0
+    return float(rng.uniform(-ALPHA_MAX_EV_PER_K, ALPHA_MAX_EV_PER_K))

@@ -320,3 +320,43 @@ def test_held_out_structures_do_not_depend_on_the_set_size(tmp_path) -> None:
     pilot._manifest(tmp_path, {"train_count": 10})
     with pytest.raises(SystemExit):
         pilot._manifest(tmp_path, {"train_count": 20})
+
+
+def test_alpha_columns_reach_only_a_net_trained_with_them() -> None:
+    torch = pytest.importorskip("torch")
+    pytest.importorskip("zuko")
+    from neural_start.features import ALPHA_GIVEN, ALPHA_SCALED
+    from neural_start.nets import StartNet, draw_alpha_given
+
+    ex, d = _base(np.random.default_rng(3))
+    s = structure_examples(ex, d)
+    args = [torch.from_numpy(x) for x in (s.points, s.globals_, s.conditions)]
+    sloped = args[2].clone()
+    sloped[:, ALPHA_GIVEN] = 1.0
+    sloped[:, ALPHA_SCALED] = 0.6
+    for alpha_condition, same in ((False, True), (True, False)):
+        torch.manual_seed(0)
+        net = StartNet("flow_c", alpha_condition=alpha_condition).eval()
+        with torch.no_grad():
+            a = net.encoder(args[0], args[1], args[2])
+            b = net.encoder(args[0], args[1], sloped)
+        assert torch.equal(a, b) == same
+
+    many = sloped.repeat(400, 1)
+    drawn = draw_alpha_given(many, torch.Generator().manual_seed(1))
+    kept = drawn[:, ALPHA_GIVEN] == 1.0
+    assert 0.6 < kept.float().mean() < 0.8
+    assert torch.equal(drawn[kept, ALPHA_SCALED], many[kept, ALPHA_SCALED])
+    assert not drawn[~kept][:, [ALPHA_GIVEN, ALPHA_SCALED]].any()
+
+
+def test_measured_inputs_mark_a_known_slope() -> None:
+    from neural_start.features import ALPHA_GIVEN, ALPHA_SCALED
+
+    base = {"seebeck": ([300.0, 400.0, 500.0], [1e-4, 1.2e-4, 1.4e-4])}
+    _, _, unknown = measured_structure_inputs(base, "vb_cb", 1, 6, "acPh")
+    _, _, zero = measured_structure_inputs(base, "vb_cb", 1, 6, "acPh", alpha_ev_per_k=0.0)
+    _, _, sloped = measured_structure_inputs(base, "vb_cb", 1, 6, "acPh", alpha_ev_per_k=-2.5e-4)
+    assert unknown[0, ALPHA_GIVEN] == 0 and unknown[0, ALPHA_SCALED] == 0
+    assert zero[0, ALPHA_GIVEN] == 1 and zero[0, ALPHA_SCALED] == 0
+    assert sloped[0, ALPHA_GIVEN] == 1 and np.isclose(sloped[0, ALPHA_SCALED], -0.5)
