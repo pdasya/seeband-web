@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from seeband_api.app.main import create_app
-from seeband_api.parse import ParseResponse
+from seeband_api.domains.parse.schemas import ParseResponse
 from seeband_core.demo_dataset import demo_table_text, load_demo_dataset
 
 DATASET = load_demo_dataset()

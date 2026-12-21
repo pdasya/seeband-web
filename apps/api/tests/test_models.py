@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from seeband_api.app.main import create_app
-from seeband_api.models import _registry_response, build_models_response
+from seeband_api.domains.models.service import build_models_response, registry_response
 from seeband_core.model_catalog import registry
 from seeband_core.model_interface import (
     BandDiagramRequest,
@@ -333,12 +333,12 @@ def test_route_serves_a_model_registered_with_no_change_in_the_api(
 ) -> None:
     local = ModelRegistry()
     local.register(_FakeModel(_made_up_description()))
-    monkeypatch.setattr("seeband_api.models.registry", local)
-    _registry_response.cache_clear()
+    monkeypatch.setattr("seeband_api.domains.models.service.registry", local)
+    registry_response.cache_clear()
     try:
         body = TestClient(create_app()).get("/api/models").json()
     finally:
-        _registry_response.cache_clear()
+        registry_response.cache_clear()
 
     assert [model["id"] for model in body["models"]] == ["test"]
     assert body["models"][0]["fit_modes"][0]["disabled_by"] == ["made_up"]

@@ -6,7 +6,7 @@ import signal
 import sys
 
 import fit_functions
-from seeband_api.fit_runner import FitRunner
+from seeband_api.domains.fit.runner import FitRunner
 
 
 async def main(pid_file: str) -> None:

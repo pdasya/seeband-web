@@ -5,15 +5,15 @@ from typing import Any, get_args
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
-from seeband_api import parse_worker
 from seeband_api.app.main import create_app
-from seeband_api.parse import (
+from seeband_api.domains.parse import worker as parse_worker
+from seeband_api.domains.parse.schemas import (
     MAX_TEXT_CHARACTERS,
     PARSE_EXAMPLE_REQUESTS,
     PARSE_EXAMPLE_RESPONSES,
-    to_parse_response,
 )
-from seeband_api.parse_worker import ParseOutcome
+from seeband_api.domains.parse.service import to_parse_response
+from seeband_api.domains.parse.worker import ParseOutcome
 from seeband_core.data_parser import IssueCode, parse_table
 from seeband_core.interpolation import InterpolatedData, interpolate
 from seeband_core.model_interface import Measurement

@@ -7,7 +7,7 @@ from seeband_core.model_catalog import registry
 from seeband_core.model_interface import FitRequest, FitResult, IterationUpdate, Measurement
 from seeband_core.smart_start import SmartStart, smart_start
 
-from seeband_api.calc_worker import initialise_worker
+from seeband_api.domains.calc.worker import initialise_worker
 
 
 def run_fit(
@@ -19,8 +19,8 @@ def run_fit(
 def run_in_child(job: Connection, events: Connection) -> None:
     """Runs the job from one pipe, and sends what happens through the other.
 
-    It lives here, not in `fit_runner`, as the child imports the module of its target first, and
-    `fit_runner` would bring FastAPI, about 0.1 s that the fork server has not loaded.
+    It lives here, not in `runner`, as the child imports the module of its target first, and
+    `runner` would bring FastAPI, about 0.1 s that the fork server has not loaded.
 
     Only an exception's type crosses, not its text. The job comes through a pipe rather than the
     process's arguments, because passing those holds up `start` until the child reads them, and

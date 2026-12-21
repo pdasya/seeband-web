@@ -34,7 +34,7 @@ from typing import Annotated
 
 from fastapi import Depends, Request
 
-from seeband_api.calc_worker import initialise_worker, warm_up
+from seeband_api.domains.calc.worker import initialise_worker, warm_up
 from seeband_api.shared.errors import ApiError
 from seeband_api.shared.processes import context as process_context
 from seeband_api.shared.processes import start_fork_server

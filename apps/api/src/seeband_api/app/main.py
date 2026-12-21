@@ -9,27 +9,27 @@ from fastapi import FastAPI
 from fastapi.routing import APIRoute
 
 from seeband_api.app.settings import Settings
-from seeband_api.band_diagram import router as band_diagram_router
-from seeband_api.calc import router as calc_router
-from seeband_api.demo import router as demo_router
-from seeband_api.doping_sweep import router as doping_sweep_router
-from seeband_api.dpb_migration import router as migration_router
-from seeband_api.feedback import MAX_FEEDBACK_BODY_BYTES, FeedbackGate
-from seeband_api.feedback import router as feedback_router
-from seeband_api.feedback_github import GitHubFeedbackSink
-from seeband_api.fit import router as fit_router
-from seeband_api.fit_runner import FitRunner
-from seeband_api.guess import router as guess_router
-from seeband_api.health import router as health_router
-from seeband_api.models import router as models_router
-from seeband_api.parse import router as parse_router
+from seeband_api.domains.band_diagram.router import router as band_diagram_router
+from seeband_api.domains.calc.router import router as calc_router
+from seeband_api.domains.doping_sweep.router import router as doping_sweep_router
+from seeband_api.domains.feedback.github import GitHubFeedbackSink
+from seeband_api.domains.feedback.router import router as feedback_router
+from seeband_api.domains.feedback.service import MAX_FEEDBACK_BODY_BYTES, FeedbackGate
+from seeband_api.domains.fit.router import router as fit_router
+from seeband_api.domains.fit.router import start_router
+from seeband_api.domains.fit.runner import FitRunner
+from seeband_api.domains.guess.router import router as guess_router
+from seeband_api.domains.health.router import router as health_router
+from seeband_api.domains.migration.router import router as migration_router
+from seeband_api.domains.models.router import router as models_router
+from seeband_api.domains.parse.router import demo_router
+from seeband_api.domains.parse.router import router as parse_router
 from seeband_api.shared.calc_pool import CalcPool
 from seeband_api.shared.errors import add_error_handlers
 from seeband_api.shared.processes import start_fork_server
 from seeband_api.shared.request_limits import RateLimiter, RequestLimitsMiddleware
 from seeband_api.shared.request_logging import RequestLoggingMiddleware, configure_logging
 from seeband_api.shared.version import API_VERSION
-from seeband_api.start import router as start_router
 
 OPENAPI_PATH = "/api/openapi.json"
 DOCS_PATH = "/api/docs"

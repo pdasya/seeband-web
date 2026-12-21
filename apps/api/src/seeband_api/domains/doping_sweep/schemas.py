@@ -1,36 +1,16 @@
-"""`POST /api/doping-sweep`: Pisarenko and Jonker curves at one temperature. It keeps no state."""
+"""Request and response models of `POST /api/doping-sweep`."""
 
-import math
-from http import HTTPStatus
 from typing import Annotated, Self
 
-import numpy as np
-from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from seeband_core import __version__ as CORE_VERSION
-from seeband_core.measured_points import values_at
-from seeband_core.model_interface import CurveRequest
 
-from seeband_api.shared.calc_pool import CalcPoolDep
-from seeband_api.shared.errors import ApiError, ErrorDetail, ErrorResponse
-from seeband_api.shared.json_values import finite_or_none
 from seeband_api.shared.request_checks import (
     BandInputs,
-    MaxPointsDep,
     Measurements,
     ParameterValues,
     PositiveFloat,
-    check_degeneracy,
-    check_parameter_names,
-    check_point_counts,
-    check_scattering,
-    find_mode,
-    invalid,
 )
-from seeband_api.shared.routing import api_router, service_busy, too_many_requests
-from seeband_api.sweep_worker import SweepFailed, SweepOutcome, sweep
-
-router = api_router("doping-sweep")
 
 SweepPoints = Annotated[int, Field(ge=11, le=401, strict=True)]
 
@@ -149,111 +129,3 @@ class DopingSweepResponse(BaseModel):
     spb: dict[str, list[float | None]]
     spb_band: int | None
     point: SamplePoint | None
-
-
-def _refuse(details: list[ErrorDetail]) -> ApiError:
-    return ApiError(HTTPStatus.UNPROCESSABLE_CONTENT, "invalid_sweep", "Invalid sweep", details)
-
-
-def _point(body: DopingSweepRequest) -> SamplePoint | None:
-    if not body.measurements:
-        return None
-    t = [body.temperature_k]
-
-    def at(quantity: str) -> float | None:
-        measurement = body.measurements.get(quantity)  # type: ignore[call-overload]
-        if measurement is None:
-            return None
-        return values_at(t, measurement.temperature_k, measurement.values)[0]
-
-    s, rho, r_h = at("seebeck"), at("resistivity"), at("hall")
-    sigma = 1.0 / rho if rho is not None and rho > 0 else None
-    n_h = (
-        1e-6 / (1.602176634e-19 * abs(r_h))
-        if r_h is not None and r_h != 0 and math.isfinite(r_h)
-        else None
-    )
-    return SamplePoint(
-        seebeck_v_per_k=s, electrical_conductivity_s_per_m=sigma, hall_concentration_per_cm3=n_h
-    )
-
-
-def _to_response(outcome: SweepOutcome, point: SamplePoint | None, t: float) -> DopingSweepResponse:
-    return DopingSweepResponse(
-        temperature_k=t,
-        curves={k: finite_or_none(np.asarray(v)) for k, v in outcome.curves.items()},
-        spb={k: finite_or_none(np.asarray(v)) for k, v in outcome.spb.items()},
-        spb_band=outcome.spb_band,
-        point=point,
-    )
-
-
-@router.post(
-    "/doping-sweep",
-    responses={
-        422: {
-            "model": ErrorResponse,
-            "description": "Invalid request or no result",
-            "content": {
-                "application/json": {
-                    "examples": {
-                        "calculation_failed": {
-                            "value": {
-                                "code": "calculation_failed",
-                                "message": (
-                                    "The calculation has no result for these parameters and "
-                                    "temperatures"
-                                ),
-                                "details": [
-                                    {
-                                        "location": ["parameters"],
-                                        "code": "no_sweep",
-                                        "message": "No point of the sweep has a result",
-                                    }
-                                ],
-                            }
-                        }
-                    }
-                }
-            },
-        },
-        429: too_many_requests(("rate_limited", "client_calc_limit")),
-        503: service_busy(),
-    },
-)
-async def post_doping_sweep(
-    body: DopingSweepRequest, pool: CalcPoolDep, max_points: MaxPointsDep
-) -> DopingSweepResponse:
-    description, fit_mode = find_mode(
-        body.model, body.fit_mode, "invalid_sweep", "Invalid sweep", body.explicit_settings()
-    )
-    details = [
-        *check_scattering(body.scattering, fit_mode),
-        *check_degeneracy(body.band_1_degeneracy, body.band_2_degeneracy, fit_mode),
-        *check_parameter_names(list(body.parameters), "parameters", fit_mode, body.scattering),
-        *check_point_counts(body.measurements, max_points),
-    ]
-    if details:
-        raise _refuse(details)
-    request = CurveRequest(
-        fit_mode=fit_mode.id,
-        parameters=body.parameters,
-        min_temperature_k=body.temperature_k,
-        max_temperature_k=body.temperature_k,
-        points=1,
-        scattering=body.scattering,
-        explicit_bands=body.explicit_settings(),
-        band_structure=body.band_structure(),
-        band_1_degeneracy=body.band_1_degeneracy,
-        band_2_degeneracy=body.band_2_degeneracy,
-    )
-    try:
-        outcome = await pool.run(sweep, description.id, request, body.temperature_k, body.points)
-    except SweepFailed:
-        raise ApiError(
-            HTTPStatus.UNPROCESSABLE_CONTENT,
-            "calculation_failed",
-            "The calculation has no result for these parameters and temperatures",
-            [invalid("no_sweep", "No point of the sweep has a result", ["parameters"])],
-        ) from None
-    return await run_in_threadpool(_to_response, outcome, _point(body), body.temperature_k)

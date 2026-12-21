@@ -1,12 +1,4 @@
-"""`POST /api/feedback`: file a user's report as a public GitHub issue.
-
-Everything in a report becomes public: its text, the sender's email, and each attached file,
-including the app state, request log and console log the client attaches to every report. The
-server keeps nothing: the report goes to GitHub and the request ends.
-
-The issue comes first, then the files, then the issue's links to them. So a report that GitHub
-takes is never lost for its files: if they fail, the issue says so, and the client is told.
-"""
+"""Checks a report's files, writes the issue's text and delivers it to the feedback sink."""
 
 import asyncio
 import base64
@@ -16,24 +8,21 @@ import re
 import time
 from collections import deque
 from http import HTTPStatus
-from typing import Annotated, Literal
 
-from fastapi import Request
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
-
-from seeband_api.feedback_github import (
+from seeband_api.domains.feedback.github import (
     FeedbackDeliveryError,
     FeedbackFile,
     FeedbackSink,
     StoredFile,
 )
+from seeband_api.domains.feedback.schemas import (
+    FeedbackAttachment,
+    FeedbackRequest,
+    FeedbackResponse,
+)
 from seeband_api.shared.errors import ApiError, ErrorDetail
-from seeband_api.shared.routing import api_router, service_busy, too_many_requests
 from seeband_api.shared.version import API_VERSION
 
-router = api_router("feedback")
-
-MAX_ATTACHMENTS = 8
 MAX_ATTACHMENT_BYTES = 4_000_000
 MAX_TOTAL_ATTACHMENT_BYTES = 6_000_000
 # The body that holds the most attachments in base64, with room for the text, the JSON and a
@@ -71,61 +60,6 @@ _KIND_TITLES = {"bug": "Bug", "idea": "Idea", "question": "Question"}
 _UNSAFE_NAME = re.compile(r"[^A-Za-z0-9._-]+")
 # GitHub reads `@name` as a mention only after a space or punctuation, not inside an email.
 _MENTION = re.compile(r"(?<![A-Za-z0-9_.+-])@(?=[A-Za-z0-9])")
-
-SingleLine = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
-
-
-class FeedbackAttachment(BaseModel):
-    """A file, base64-encoded. The server makes `name` safe for a path in the repository."""
-
-    name: Annotated[str, StringConstraints(min_length=1, max_length=200)]
-    # Bounded by the body limit; the route checks each file's size, to name the file it refuses.
-    content_base64: str
-
-
-class FeedbackRequest(BaseModel):
-    kind: Literal["bug", "idea", "question"]
-    title: SingleLine
-    description: Annotated[
-        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=10_000)
-    ]
-    # So that the project can answer. Checked only for its form.
-    email: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=254)]
-    page: Annotated[str, StringConstraints(max_length=200)] | None = None
-    app_version: Annotated[str, StringConstraints(max_length=40)] | None = None
-    attachments: Annotated[list[FeedbackAttachment], Field(max_length=MAX_ATTACHMENTS)] = []
-
-    @field_validator("title")
-    @classmethod
-    def _one_line(cls, title: str) -> str:
-        return " ".join(title.split())
-
-    @field_validator("email")
-    @classmethod
-    def _email_form(cls, email: str) -> str:
-        if re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email) is None:
-            raise ValueError("Not an email address")
-        return email
-
-
-class FeedbackResponse(BaseModel):
-    """The issue the report became."""
-
-    model_config = ConfigDict(
-        json_schema_extra={
-            "examples": [
-                {
-                    "issue_number": 400,
-                    "issue_url": "https://github.com/pdasya/seeband-web/issues/400",
-                }
-            ]
-        }
-    )
-
-    issue_number: int
-    issue_url: str
-    # False if GitHub took the issue but not its files; the issue then says so.
-    attachments_stored: bool = True
 
 
 def _invalid(location: list[str | int], code: str, message: str) -> ApiError:
@@ -296,30 +230,10 @@ class FeedbackGate:
         self._in_flight -= 1
 
 
-def _sink(request: Request) -> FeedbackSink:
-    sink: FeedbackSink | None = getattr(request.app.state, "feedback_sink", None)
-    if sink is None:
-        raise ApiError(
-            HTTPStatus.SERVICE_UNAVAILABLE,
-            "feedback_unavailable",
-            "This server does not take feedback",
-        )
-    return sink
-
-
-@router.post(
-    "/feedback",
-    status_code=HTTPStatus.CREATED,
-    responses={
-        429: too_many_requests(),
-        502: {"description": "GitHub did not take the report"},
-        503: service_busy(("feedback_unavailable", "server_busy")),
-    },
-)
-async def post_feedback(body: FeedbackRequest, request: Request) -> FeedbackResponse:
-    sink = _sink(request)
+async def send_report(
+    body: FeedbackRequest, sink: FeedbackSink, gate: FeedbackGate
+) -> FeedbackResponse:
     files = decode_attachments(body.attachments)
-    gate: FeedbackGate = request.app.state.feedback_gate
     gate.enter()
     try:
         deadline = time.monotonic() + FEEDBACK_DEADLINE_S

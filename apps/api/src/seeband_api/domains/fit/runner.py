@@ -1,6 +1,6 @@
 """Runs each fit in its own process, which can be killed, as a pool's worker cannot.
 
-The process is forked from a server that has the core loaded, see `processes`.
+The process is forked from a server that has the core loaded, see `shared.processes`.
 
 A pipe carries events from the process. At most `max_running` fits run at once and `max_waiting`
 wait, and a request beyond those is refused at once with a 429. The time limit covers the running
@@ -22,7 +22,7 @@ from typing import Annotated, Any
 
 from fastapi import Depends, Request
 
-from seeband_api.fit_worker import run_in_child
+from seeband_api.domains.fit.worker import run_in_child
 from seeband_api.shared.errors import ApiError
 from seeband_api.shared.processes import context as _context
 from seeband_api.shared.request_logging import log_calculation_failure

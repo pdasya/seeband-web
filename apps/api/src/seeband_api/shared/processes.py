@@ -42,8 +42,8 @@ START_TIMEOUT_S = 60.0
 # `uvicorn` command, is run again in each child as `__mp_main__`, so it needs its guard, as it did
 # under `spawn`.
 PRELOADED = (
-    "seeband_api.calc_worker",
-    "seeband_api.fit_worker",
+    "seeband_api.domains.calc.worker",
+    "seeband_api.domains.fit.worker",
     "seeband_core.verified_fit",
     "scipy.optimize",
 )

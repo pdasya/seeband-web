@@ -17,8 +17,9 @@ import seeband_core
 from fastapi.testclient import TestClient
 from seeband_api.app.main import create_app
 from seeband_api.app.settings import Settings
-from seeband_api.calc import CalcRequest, CalcResponse, _to_response
-from seeband_api.calc_worker import CalcOutcome
+from seeband_api.domains.calc.schemas import CalcRequest, CalcResponse
+from seeband_api.domains.calc.service import _to_response
+from seeband_api.domains.calc.worker import CalcOutcome
 from seeband_api.shared import calc_pool
 from seeband_api.shared.calc_pool import CalcPool
 from seeband_api.shared.errors import ApiError

@@ -1,46 +1,12 @@
-"""Convert a historical DPB point with a researcher-supplied absolute DOS scale."""
+"""Converts a historical DPB point to explicit density, through the core."""
 
-from typing import Literal
-
-from pydantic import BaseModel, ConfigDict
 from seeband_core.model_interface import BandConfiguration, ExplicitBands
 
+from seeband_api.domains.migration.schemas import ConvertedDpbPoint, LegacyDpbPoint
 from seeband_api.shared.errors import ApiError
-from seeband_api.shared.request_checks import ParameterValues, PositiveFloat
-from seeband_api.shared.routing import api_router, too_many_requests
-
-router = api_router("dpb")
 
 
-class LegacyDpbPoint(BaseModel):
-    parameters: ParameterValues
-    m1: PositiveFloat
-    band_1_degeneracy: PositiveFloat
-    band_2_degeneracy: PositiveFloat
-
-
-class ConvertedDpbPoint(BaseModel):
-    model_config = ConfigDict(
-        json_schema_extra={
-            "examples": [
-                {
-                    "parameterization": "explicit_density_v1",
-                    "band_configuration": "vb_cb",
-                    "net_electron_density_per_m3": 0.0,
-                    "parameters": {"mass_ratio": 1.8, "band_offset_k": 600.0, "m1": 1.2},
-                }
-            ]
-        }
-    )
-
-    parameterization: Literal["explicit_density_v1"] = "explicit_density_v1"
-    band_configuration: BandConfiguration
-    net_electron_density_per_m3: float
-    parameters: dict[str, float]
-
-
-@router.post("/dpb/migrate", responses={429: too_many_requests()})
-def migrate_dpb(body: LegacyDpbPoint) -> ConvertedDpbPoint:
+def convert_legacy_point(body: LegacyDpbPoint) -> ConvertedDpbPoint:
     from seeband_core.explicit_transport import zero_temperature_density
 
     p = body.parameters

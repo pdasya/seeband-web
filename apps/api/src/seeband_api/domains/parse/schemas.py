@@ -1,64 +1,19 @@
-"""`POST /api/parse`: read measured data from text, and optionally interpolate it.
+"""Request and response models of `POST /api/parse`, with the contract's examples."""
 
-The body is JSON holding the text, not a file upload. A multipart parser writes a large upload to a
-temporary file, and measurements must not reach the disk. So nothing outlives the request.
-"""
-
-import re
-from http import HTTPStatus
-from typing import Annotated, Any, Self
+from typing import Annotated, Any, Literal, Self
 
 from pydantic import BaseModel, Field, model_validator
-from seeband_core.data_parser import (
-    Direction,
-    IssueCode,
-    LoadedQuantity,
-    ParsedTable,
-    ParseIssue,
-    Role,
-    Unit,
-    UnitSource,
-    si_column,
-)
-from seeband_core.interpolation import (
-    InterpolatedData,
-    InterpolationFailure,
-    interpolation_grid_k,
-)
-from seeband_core.model_interface import Measurement, Quantity
+from seeband_core.data_parser import Direction, IssueCode, LoadedQuantity, Role, Unit, UnitSource
+from seeband_core.interpolation import InterpolationFailure
+from seeband_core.model_interface import Quantity
 
-from seeband_api.parse_worker import FitRange, ParseOutcome, UnknownColumn, parse
-from seeband_api.shared.calc_pool import CalcPoolDep
-from seeband_api.shared.errors import ApiError, ErrorDetail
-from seeband_api.shared.json_values import finite_or_none
-from seeband_api.shared.request_checks import MaxPointsDep, bounded
-from seeband_api.shared.request_logging import log_calculation_failure
-from seeband_api.shared.routing import api_router, service_busy, too_many_requests
-
-router = api_router("parse")
+from seeband_api.shared.request_checks import bounded
 
 # About 50000 rows of 40 characters, which take about 0.2 s, or 500000 very short rows, about 1.4 s.
 # The example files are under 2 KB.
 MAX_TEXT_CHARACTERS = 2_000_000
-PREVIEW_ROWS = 10
-# The core gives a warning per line of text before a table, and limits the other kinds.
-MAX_PREAMBLE_WARNINGS = 100
 
 PositiveFloat = Annotated[float, Field(gt=0, allow_inf_nan=False, strict=True)]
-
-# A line that starts like a number, after spaces or tabs. The parser reads such a line as a row, so
-# counting them is a cheap upper bound on its rows that refuses a long text before the pool reads
-# it. A row after other blanks goes uncounted, and the parser's own count still applies to it.
-# A bare carriage return ends a line too, as for the parser.
-_ROW_START = re.compile(r"(?:^|\r)[ \t]*[+-]?(?:\d|\.\d)", re.MULTILINE)
-
-
-def _more_rows_than(text: str, limit: int) -> bool:
-    """Whether the text certainly holds more rows than `limit`, stopping once it does."""
-    for count, _ in enumerate(_ROW_START.finditer(text), start=1):
-        if count > limit:
-            return True
-    return False
 
 
 class ColumnRole(BaseModel):
@@ -197,95 +152,6 @@ class ParseResponse(BaseModel):
     interpolation_failure_reasons: dict[Quantity, InterpolationFailure]
 
 
-def _refuse(code: str, message: str, location: list[str | int]) -> ApiError:
-    detail = ErrorDetail(location=["body", *location], code=code, message=message)
-    return ApiError(
-        HTTPStatus.UNPROCESSABLE_CONTENT, "invalid_parse_request", "Invalid request", [detail]
-    )
-
-
-def _issue(issue: ParseIssue) -> IssueResponse:
-    return IssueResponse(
-        code=issue.code, line=issue.line, column=issue.column, direction=issue.direction
-    )
-
-
-def _measurement(measurement: Measurement, loaded_as: LoadedQuantity) -> MeasurementResponse:
-    temperature_k = measurement.temperature_k
-    return MeasurementResponse(
-        temperature_k=temperature_k.tolist(),
-        values=measurement.values.tolist(),
-        points=temperature_k.size,
-        min_temperature_k=float(temperature_k.min()),
-        max_temperature_k=float(temperature_k.max()),
-        loaded_as=loaded_as,
-    )
-
-
-def _interpolated(data: InterpolatedData) -> InterpolatedResponse:
-    return InterpolatedResponse(
-        temperature_k=data.measurement.temperature_k.tolist(),
-        values=finite_or_none(data.measurement.values),
-        extrapolated=data.extrapolated,
-        range_limited=data.range_limited,
-        measured_points_in_range=data.measured_points_in_range,
-        underdetermined=data.underdetermined,
-    )
-
-
-def _preview_si(table: ParsedTable, rows: int) -> list[list[float | None]]:
-    """The first rows in SI, through the core, as only it holds the units."""
-    converted: list[list[float] | None] = []
-    for index in range(len(table.columns)):
-        column = si_column(table, index, rows)
-        converted.append(None if column is None else column.tolist())
-    return [
-        [None if values is None else values[row] for values in converted] for row in range(rows)
-    ]
-
-
-def to_parse_response(outcome: ParseOutcome) -> ParseResponse:
-    table = outcome.table
-    columns = table.columns
-    row_count = len(table.lines)
-    preview_rows = min(row_count, PREVIEW_ROWS)
-    preamble = [issue for issue in table.warnings if issue.code == "preamble_skipped"]
-    others = [issue for issue in table.warnings if issue.code != "preamble_skipped"]
-    return ParseResponse(
-        headers=list(table.headers) if table.headers is not None else None,
-        column_count=table.column_count or len(table.headers or ()),
-        row_count=row_count,
-        preview=[[float(column[row]) for column in columns] for row in range(preview_rows)],
-        preview_text=[[texts[row] for texts in table.texts] for row in range(preview_rows)],
-        preview_si=_preview_si(table, preview_rows),
-        mapping=[
-            ColumnRead(
-                column=column,
-                role=role,
-                unit=table.units.get(column),
-                unit_source=table.unit_sources.get(column),
-            )
-            for column, role in table.mapping.items()
-        ],
-        measurements={
-            quantity: _measurement(measurement, table.loaded_as[quantity])
-            for quantity, measurement in table.measurements.items()
-        },
-        errors=[_issue(issue) for issue in table.errors],
-        warnings=[_issue(issue) for issue in (*others, *preamble[:MAX_PREAMBLE_WARNINGS])],
-        warnings_omitted=max(len(preamble) - MAX_PREAMBLE_WARNINGS, 0),
-        interpolated={
-            quantity: _interpolated(data) for quantity, data in outcome.interpolated.items()
-        },
-        interpolation_failed=list(outcome.interpolation_failed),
-        interpolation_failure_reasons=dict(outcome.failure_reasons),
-    )
-
-
-def _example(body: dict[str, Any]) -> dict[str, Any]:
-    return {"value": body}
-
-
 # The request for each example is in `PARSE_EXAMPLE_REQUESTS`, and a test compares them. The first
 # is what the mock serves unless asked for another, with `Prefer: example=<name>`.
 PARSE_EXAMPLE_REQUESTS: dict[str, dict[str, Any]] = {
@@ -388,48 +254,29 @@ PARSE_EXAMPLE_RESPONSES: dict[str, dict[str, Any]] = {
 }
 
 
-@router.post(
-    "/parse",
-    response_model_exclude_none=True,
-    responses={
-        200: {
-            "content": {
-                "application/json": {
-                    "examples": {
-                        name: _example(body) for name, body in PARSE_EXAMPLE_RESPONSES.items()
-                    }
-                }
-            }
-        },
-        429: too_many_requests(("rate_limited", "client_calc_limit")),
-        503: service_busy(),
-    },
-)
-async def post_parse(
-    body: ParseRequest, pool: CalcPoolDep, max_points: MaxPointsDep
-) -> ParseResponse:
-    fit_range = None
-    if body.interpolate is not None:
-        fit_range = FitRange(body.interpolate.min_temperature_k, body.interpolate.max_temperature_k)
-        try:
-            interpolation_grid_k(fit_range.min_temperature_k, fit_range.max_temperature_k)
-        except ValueError as error:
-            # The core's text here is fixed, and quotes no values.
-            raise _refuse("invalid_interpolation_range", str(error), ["interpolate"]) from None
-    if _more_rows_than(body.text, max_points):
-        raise _refuse("too_many_rows", f"At most {max_points} rows", ["text"])
-    mapping = None
-    units = None
-    if body.mapping is not None:
-        mapping = {item.column: item.role for item in body.mapping}
-        units = {item.column: item.unit for item in body.mapping if item.unit is not None}
-    try:
-        outcome = await pool.run(parse, body.text, body.expected, mapping, fit_range, units)
-    except UnknownColumn:
-        raise _refuse("unknown_column", "The text has no such column", ["mapping"]) from None
-    # Only reading the text can say how many rows it holds, and its size limits that work.
-    if len(outcome.table.lines) > max_points:
-        raise _refuse("too_many_rows", f"At most {max_points} rows", ["text"])
-    for failure_type in outcome.failure_types:
-        log_calculation_failure(failure_type)
-    return to_parse_response(outcome)
+class DemoNoise(BaseModel):
+    """The noise added to the model's curves: V/K for S, and a relative size for rho and R_H."""
+
+    seed: int
+    seebeck_v_per_k: float
+    resistivity_relative: float
+    hall_relative: float
+
+
+class DemoResponse(ParseResponse):
+    """A parsed file, as from `POST /api/parse`, that is not a measurement of any material.
+
+    A client must say so, by showing `message_key` through i18n wherever the data appear.
+    `known_issues` names the errors of the model that the data carry. `model`, `fit_mode` and
+    `scattering` say what generated them. `true_parameters` holds values of that model, in core
+    units, and its other parameters were at the defaults of `GET /api/models`.
+    """
+
+    synthetic: Literal[True]
+    message_key: str
+    known_issues: list[str]
+    model: str
+    fit_mode: str
+    scattering: str
+    true_parameters: dict[str, float]
+    noise: DemoNoise
