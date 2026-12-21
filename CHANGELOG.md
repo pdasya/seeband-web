@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Core, experimental: explicit DPB takes a held temperature slope of its band
+  offset, Δ(T) = Δ₃₀₀ + α·(T − 300 K) (`ExplicitBands.band_offset_slope_ev_per_k`,
+  0 by default, never fitted), with a status (unknown, zero or from a source) that
+  the fit result repeats. It needs a new way to give the filling, the chemical
+  potential at 300 K (`uses_chemical_potential`, parameter `mu_300_k`), or a fixed
+  n − p, because E_F(0) needs the edges at 0 K, where a linear law does not hold.
+  A fit in `mu_300_k` reports the physical μ and its n − p. The app and the API do
+  not offer either, and every result without them is unchanged.
+
 - API: `POST /api/fit/stability` (profiles and fit-range refits around a
   converged fit) and `GET /api/dpb/parameter-domain` (the interval of one
   manual DPB control) are removed, with the core code only they used

@@ -56,6 +56,33 @@ new carrier excess only at that particular parameter vector.
 The signed-mass and zero-temperature Fermi-energy formulas below describe
 the legacy DPB parameterization.
 
+### Temperature slope of the band offset
+
+Experimental, and in the core only: neither the app nor the API offers it yet.
+The offset may follow a straight line in temperature,
+
+$$
+\Delta(T) = \Delta_{300} + \alpha\,(T - 300\ \mathrm{K}),
+$$
+
+with $\Delta = E_2 - E_1$ the electron energy of band 2 above band 1 and
+$\Delta_{300}$ the parameter `band_offset_k`. The slope α (eV/K, at most
+2 × 10⁻³ in size) is a value the researcher gives, 0 by default, and a fit never
+changes it: every fitted value and error is conditional on it. The result says
+whether α is unknown, a deliberate zero or taken from a named source. α > 0
+raises band 2. So a valence–conduction gap that closes on heating has α < 0, and
+a valence band 2 that lies lower and rises towards band 1, as Σ does towards L in
+PbTe, has α > 0. The bands keep their names where the edges cross.
+
+The excess n − p stays fixed at every temperature, and μ(T) is solved with the
+edges of each temperature. The masses, the band weight and the scattering do not
+follow the offset. A linear law does not hold down to 0 K, so with a slope the
+filling is not given by $E_F$ but by n − p or by the chemical potential at
+300 K, μ(300 K) from band 1's edge (`mu_300_k`). That μ is the level itself with
+the edges at 300 K, so n − p does not depend on α. A fit reports the n − p of its
+μ with it: at exact compensation that is 0, and a rounded μ stands for a small
+doping that can turn the sign of S at low temperature.
+
 ## Units and signs
 
 - Energies ($E_F$, $E_g$, μ) are in kelvin in the core, that is $E/k_B$. The app
