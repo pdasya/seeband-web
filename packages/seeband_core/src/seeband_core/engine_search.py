@@ -57,7 +57,7 @@ FINE_REFINEMENTS = 3
 # Two solutions closer than this in every unit coordinate are one minimum.
 _SAME_MINIMUM_UNIT = 1e-3
 # A coordinate this close to 0 or 1 is at its bound, where the solver gives no active set.
-AT_BOUND_UNIT = 1e-6
+_AT_BOUND_UNIT = 1e-6
 _BOUND_STEP = 1e-7
 # Solver evaluations of one refinement, besides the finite-difference Jacobian's.
 _LOCAL_EVALUATIONS = 400
@@ -794,7 +794,7 @@ def _refine(
     active = tuple(
         name
         for name, flag, x in zip(coordinates.free, result.active_mask, result.x, strict=True)
-        if flag != 0 or x <= AT_BOUND_UNIT or x >= 1.0 - AT_BOUND_UNIT
+        if flag != 0 or x <= _AT_BOUND_UNIT or x >= 1.0 - _AT_BOUND_UNIT
     )
     return Solution(
         full(result.x),
@@ -935,7 +935,7 @@ def _near_bounds(x: np.ndarray, coordinates: _Coordinates) -> tuple[str, ...]:
     return tuple(
         name
         for name, u in zip(coordinates.free, x, strict=True)
-        if u <= AT_BOUND_UNIT or u >= 1.0 - AT_BOUND_UNIT
+        if u <= _AT_BOUND_UNIT or u >= 1.0 - _AT_BOUND_UNIT
     )
 
 
