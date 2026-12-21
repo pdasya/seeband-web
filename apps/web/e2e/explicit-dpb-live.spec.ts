@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import type { components } from "@seeband/api-client";
 
 import { bandRow, configure } from "./support/bands";
+import { expect, test } from "./support/test";
 
 test.skip(
   !process.env.SEEBAND_API_TARGET,

@@ -34,7 +34,7 @@ from typing import Annotated
 
 from fastapi import Depends, Request
 
-from seeband_api.shared.errors import ApiError
+from seeband_api.shared.errors import CALCULATION_TIMEOUT_MESSAGE, ApiError
 from seeband_api.shared.processes import context as process_context
 from seeband_api.shared.processes import start_fork_server
 from seeband_api.shared.request_limits import client_key
@@ -124,6 +124,11 @@ class CalcPool:
         )
 
     @property
+    def timeout_s(self) -> float:
+        """How long a job may run once a worker has it, unless it is given its own time."""
+        return self._timeout_s
+
+    @property
     def _per_client(self) -> dict[str, int]:
         """Jobs admitted for each client, waiting or running."""
         return {name: client.admitted for name, client in self._clients.items()}
@@ -180,6 +185,20 @@ class CalcPool:
         **kwargs: P.kwargs,
     ) -> T:
         """Runs a job for a client once a slot is its, and refuses it at once if it cannot wait."""
+        return await self.run_for_within(
+            client, is_disconnected, self._timeout_s, function, *args, **kwargs
+        )
+
+    async def run_for_within[**P, T](
+        self,
+        client: str,
+        is_disconnected: Callable[[], Awaitable[bool]] | None,
+        timeout_s: float,
+        function: Callable[P, T],
+        *args: P.args,
+        **kwargs: P.kwargs,
+    ) -> T:
+        """`run_for` with its own time to run, for a job that is several calculations in one."""
         await self._admit(client)
         queued = time.monotonic()
         try:
@@ -204,7 +223,7 @@ class CalcPool:
             self._leave(client)
             _log_job(function, wait_ms, None, abandoned=True)
             raise _abandoned()
-        return await self._run_in_slot(client, function, args, kwargs, wait_ms)
+        return await self._run_in_slot(client, function, args, kwargs, wait_ms, timeout_s)
 
     async def _admit(self, client: str) -> None:
         state = self._clients.get(client)
@@ -321,6 +340,7 @@ class CalcPool:
         args: tuple[object, ...],
         kwargs: dict[str, object],
         wait_ms: float,
+        timeout_s: float,
     ) -> T:
         loop = asyncio.get_running_loop()
         executor = self._executor
@@ -353,7 +373,7 @@ class CalcPool:
 
         try:
             try:
-                return await asyncio.wait_for(asyncio.wrap_future(future), self._timeout_s)
+                return await asyncio.wait_for(asyncio.wrap_future(future), timeout_s)
             finally:
                 # The slot is free only once the worker is. After a timeout or a cancelled request
                 # the worker goes on, so its slot waits for it, and the executor never holds a
@@ -369,22 +389,25 @@ class CalcPool:
         except TimeoutError as error:
             timed_out = True
             loop.call_later(
-                self._timeout_s * (_STUCK_AFTER_RUN_TIMES - 1),
+                timeout_s * (_STUCK_AFTER_RUN_TIMES - 1),
                 self._replace_if_stuck,
                 future,
                 executor,
+                timeout_s,
             )
             raise ApiError(
-                HTTPStatus.GATEWAY_TIMEOUT, "calculation_timeout", "The calculation took too long"
+                HTTPStatus.GATEWAY_TIMEOUT, "calculation_timeout", CALCULATION_TIMEOUT_MESSAGE
             ) from error
 
-    def _replace_if_stuck[T](self, future: Future[T], executor: ProcessPoolExecutor) -> None:
+    def _replace_if_stuck[T](
+        self, future: Future[T], executor: ProcessPoolExecutor, timeout_s: float
+    ) -> None:
         """Ends the workers of a job that runs far past its time, as nothing else would free them.
 
         Other jobs on those workers end too, as a 503, and their slots are freed as they end.
         """
         if not future.done() and self._executor is executor:
-            _logger.warning("calc_job_stuck", extra={"fields": {"timeout_s": self._timeout_s}})
+            _logger.warning("calc_job_stuck", extra={"fields": {"timeout_s": timeout_s}})
             self._replace(executor)
             _terminate(executor)
 
@@ -516,6 +539,13 @@ class ClientPool:
 
     async def run[**P, T](self, function: Callable[P, T], *args: P.args, **kwargs: P.kwargs) -> T:
         return await self.pool.run_for(self.client, self.is_disconnected, function, *args, **kwargs)
+
+    async def run_within[**P, T](
+        self, timeout_s: float, function: Callable[P, T], *args: P.args, **kwargs: P.kwargs
+    ) -> T:
+        return await self.pool.run_for_within(
+            self.client, self.is_disconnected, timeout_s, function, *args, **kwargs
+        )
 
 
 def _get_calc_pool(request: Request) -> ClientPool:

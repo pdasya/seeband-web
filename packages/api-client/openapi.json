@@ -12043,6 +12043,397 @@
         }
       }
     },
+    "/api/calc/batch": {
+      "post": {
+        "tags": [
+          "calc"
+        ],
+        "summary": "Post Calc Batch",
+        "operationId": "post_calc_batch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalcBatchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalcBatchResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "internal_error": {
+                    "value": {
+                      "code": "internal_error",
+                      "message": "Internal server error",
+                      "details": []
+                    }
+                  },
+                  "not_found": {
+                    "value": {
+                      "code": "not_found",
+                      "message": "Not Found",
+                      "details": []
+                    }
+                  },
+                  "calculation_failed": {
+                    "value": {
+                      "code": "calculation_failed",
+                      "message": "The calculation has no result for these parameters and temperatures",
+                      "details": []
+                    }
+                  },
+                  "calculation_timeout": {
+                    "value": {
+                      "code": "calculation_timeout",
+                      "message": "The calculation took too long",
+                      "details": []
+                    }
+                  },
+                  "calculation_unavailable": {
+                    "value": {
+                      "code": "calculation_unavailable",
+                      "message": "The calculation stopped unexpectedly. Try again.",
+                      "details": []
+                    }
+                  },
+                  "fit_mode_disabled": {
+                    "value": {
+                      "code": "fit_mode_disabled",
+                      "message": "This fit mode is disabled until its known issue is fixed",
+                      "details": []
+                    }
+                  },
+                  "invalid_fit": {
+                    "value": {
+                      "code": "invalid_fit",
+                      "message": "Invalid fit",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "bounds",
+                            "m_eff"
+                          ],
+                          "code": "parameter_not_fitted",
+                          "message": "This fit does not fit it"
+                        }
+                      ]
+                    }
+                  },
+                  "fit_queue_full": {
+                    "value": {
+                      "code": "fit_queue_full",
+                      "message": "Too many fits are running. Try again shortly.",
+                      "details": []
+                    }
+                  },
+                  "rate_limited": {
+                    "value": {
+                      "code": "rate_limited",
+                      "message": "Too many requests",
+                      "details": []
+                    }
+                  },
+                  "request_too_large": {
+                    "value": {
+                      "code": "request_too_large",
+                      "message": "A request can hold at most 10000000 bytes",
+                      "details": []
+                    }
+                  },
+                  "calculation_busy": {
+                    "value": {
+                      "code": "calculation_busy",
+                      "message": "Too many calculations are waiting. Try again shortly.",
+                      "details": []
+                    }
+                  },
+                  "client_calc_limit": {
+                    "value": {
+                      "code": "client_calc_limit",
+                      "message": "At most 4 calculations of one client at once",
+                      "details": []
+                    }
+                  },
+                  "server_busy": {
+                    "value": {
+                      "code": "server_busy",
+                      "message": "Too many requests at once. Try again shortly.",
+                      "details": []
+                    }
+                  },
+                  "request_timeout": {
+                    "value": {
+                      "code": "request_timeout",
+                      "message": "A request's body must arrive within 60.0 s, with no pause over 10.0 s",
+                      "details": []
+                    }
+                  },
+                  "client_fit_limit": {
+                    "value": {
+                      "code": "client_fit_limit",
+                      "message": "This client has too many fits running or waiting",
+                      "details": []
+                    }
+                  },
+                  "invalid_parse_request": {
+                    "value": {
+                      "code": "invalid_parse_request",
+                      "message": "Invalid request",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "mapping"
+                          ],
+                          "code": "unknown_column",
+                          "message": "The text has no such column"
+                        }
+                      ]
+                    }
+                  },
+                  "invalid_guess": {
+                    "value": {
+                      "code": "invalid_guess",
+                      "message": "Invalid request",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "model"
+                          ],
+                          "code": "unknown_model",
+                          "message": "This model does not exist"
+                        }
+                      ]
+                    }
+                  },
+                  "guess_unavailable": {
+                    "value": {
+                      "code": "guess_unavailable",
+                      "message": "This model has no neural net guess",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "model"
+                          ],
+                          "code": "no_neural_net",
+                          "message": "See has_initial_guess in GET /api/models"
+                        }
+                      ]
+                    }
+                  },
+                  "invalid_calculation": {
+                    "value": {
+                      "code": "invalid_calculation",
+                      "message": "Invalid calculation",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "parameters",
+                            "m_eff"
+                          ],
+                          "code": "missing_parameter",
+                          "message": "This mode needs it"
+                        }
+                      ]
+                    }
+                  },
+                  "invalid_feedback": {
+                    "value": {
+                      "code": "invalid_feedback",
+                      "message": "Invalid feedback",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "attachments",
+                            0
+                          ],
+                          "code": "attachment_too_large",
+                          "message": "A file can hold at most 4000000 bytes"
+                        }
+                      ]
+                    }
+                  },
+                  "feedback_unavailable": {
+                    "value": {
+                      "code": "feedback_unavailable",
+                      "message": "This server does not take feedback",
+                      "details": []
+                    }
+                  },
+                  "feedback_failed": {
+                    "value": {
+                      "code": "feedback_failed",
+                      "message": "create_issue: GitHub answered 502",
+                      "details": []
+                    }
+                  },
+                  "validation_error": {
+                    "value": {
+                      "code": "validation_error",
+                      "message": "Invalid request",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "seebeck_v_per_k",
+                            3
+                          ],
+                          "code": "float_parsing",
+                          "message": "Input should be a valid number, unable to parse string as a number"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request as a whole, such as an unknown parameter or a repeated kind. A kind that is refused, fails, crashes or runs out of time answers in its own item, and the batch with 200 even when every item is an error, so a client reads each item's status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "invalid_calculation": {
+                    "value": {
+                      "code": "invalid_calculation",
+                      "message": "Invalid calculation",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "parameters",
+                            "m_eff"
+                          ],
+                          "code": "missing_parameter",
+                          "message": "This mode needs it"
+                        }
+                      ]
+                    }
+                  },
+                  "calculation_failed": {
+                    "value": {
+                      "code": "calculation_failed",
+                      "message": "The calculation has no result for these parameters and temperatures",
+                      "details": []
+                    }
+                  },
+                  "calculation_without_chemical_potential": {
+                    "value": {
+                      "code": "calculation_failed",
+                      "message": "The calculation has no result for these parameters and temperatures",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "parameters"
+                          ],
+                          "code": "chemical_potential_zero_mass",
+                          "message": "Band mass must be nonzero."
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this client, or for the server",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "example": 5
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "rate_limited": {
+                    "value": {
+                      "code": "rate_limited",
+                      "message": "Too many requests",
+                      "details": []
+                    }
+                  },
+                  "client_calc_limit": {
+                    "value": {
+                      "code": "client_calc_limit",
+                      "message": "At most 4 calculations of one client at once",
+                      "details": []
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server is busy; try again after Retry-After",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "example": 2
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "calculation_busy": {
+                    "value": {
+                      "code": "calculation_busy",
+                      "message": "Too many calculations are waiting. Try again shortly.",
+                      "details": []
+                    }
+                  },
+                  "server_busy": {
+                    "value": {
+                      "code": "server_busy",
+                      "message": "Too many requests at once. Try again shortly.",
+                      "details": []
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/doping-sweep": {
       "post": {
         "tags": [
@@ -15915,6 +16306,419 @@
         ],
         "title": "BoundsResponse"
       },
+      "CalcBatchErrorItem": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "measured",
+              "seebeck",
+              "seebeck_by_band",
+              "chemical_potential",
+              "electrical_conductivity",
+              "electrical_conductivity_by_band",
+              "thermal_conductivity",
+              "carrier_concentration_by_band",
+              "lorenz_number",
+              "power_factor",
+              "hall_mobility",
+              "weighted_mobility"
+            ],
+            "title": "Kind"
+          },
+          "status": {
+            "type": "integer",
+            "enum": [
+              422,
+              500,
+              504
+            ],
+            "title": "Status"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ErrorResponse"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "status",
+          "error"
+        ],
+        "title": "CalcBatchErrorItem",
+        "description": "A kind with no curves: the status and body that `POST /api/calc` would answer for it.\n\n422 for a kind refused or whose calculation has no result, 500 `internal_error` for a bug, and\n504 `calculation_timeout` for a kind that the batch had no time left to start."
+      },
+      "CalcBatchRequest": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "parameterization": {
+            "type": "string",
+            "enum": [
+              "legacy_fermi",
+              "explicit_density_v1",
+              "explicit_fermi_v1",
+              "band_composition_v1"
+            ],
+            "title": "Parameterization",
+            "default": "legacy_fermi"
+          },
+          "band_configuration": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "vb_vb",
+                  "vb_cb",
+                  "cb_cb"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Band Configuration"
+          },
+          "net_electron_density_per_m3": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net Electron Density Per M3"
+          },
+          "carrier_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "p",
+                  "n"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carrier Type"
+          },
+          "bands": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/BandInput"
+                },
+                "type": "array",
+                "maxItems": 3,
+                "minItems": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bands"
+          },
+          "fit_mode": {
+            "type": "string",
+            "title": "Fit Mode"
+          },
+          "scattering": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scattering"
+          },
+          "parameters": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "maxProperties": 64,
+            "minProperties": 0,
+            "title": "Parameters"
+          },
+          "min_temperature_k": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Min Temperature K"
+          },
+          "max_temperature_k": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Max Temperature K"
+          },
+          "points": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000.0,
+                "minimum": 2.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Points"
+          },
+          "band_1_degeneracy": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Band 1 Degeneracy",
+            "default": 1.0
+          },
+          "band_2_degeneracy": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Band 2 Degeneracy",
+            "default": 1.0
+          },
+          "extrapolated": {
+            "type": "boolean",
+            "title": "Extrapolated",
+            "default": false
+          },
+          "measurements": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MeasurementInput"
+            },
+            "propertyNames": {
+              "enum": [
+                "seebeck",
+                "resistivity",
+                "hall"
+              ]
+            },
+            "type": "object",
+            "maxProperties": 3,
+            "minProperties": 0,
+            "title": "Measurements"
+          },
+          "rmse_points": {
+            "type": "integer",
+            "maximum": 1000.0,
+            "minimum": 2.0,
+            "title": "Rmse Points",
+            "default": 50
+          },
+          "kinds": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "measured",
+                "seebeck",
+                "seebeck_by_band",
+                "chemical_potential",
+                "electrical_conductivity",
+                "electrical_conductivity_by_band",
+                "thermal_conductivity",
+                "carrier_concentration_by_band",
+                "lorenz_number",
+                "power_factor",
+                "hall_mobility",
+                "weighted_mobility"
+              ]
+            },
+            "type": "array",
+            "maxItems": 12,
+            "minItems": 1,
+            "title": "Kinds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model",
+          "fit_mode",
+          "parameters",
+          "min_temperature_k",
+          "max_temperature_k",
+          "kinds"
+        ],
+        "title": "CalcBatchRequest",
+        "description": "Several kinds of curve for the same inputs, in one calculation: as many `POST /api/calc`\nrequests that differ only in `kind`.\n\nEach kind is asked for once. The batch takes one of the client's calculations, and its kinds\nshare the solve of the chemical potential, as the parts of one curve do. `measurements` give an\nRMSE to the `measured` kind, and any other kind is refused with them, as `POST /api/calc` would.",
+        "examples": [
+          {
+            "fit_mode": "dpb_s_rho",
+            "kinds": [
+              "measured",
+              "power_factor"
+            ],
+            "max_temperature_k": 500.0,
+            "measurements": {
+              "seebeck": {
+                "temperature_k": [
+                  100.0,
+                  300.0,
+                  500.0
+                ],
+                "values": [
+                  0.0002,
+                  9e-05,
+                  2e-05
+                ]
+              }
+            },
+            "min_temperature_k": 100.0,
+            "model": "dpb",
+            "parameters": {
+              "A": 40000.0,
+              "B": 1.0,
+              "F": 1000.0,
+              "G": 1.0,
+              "band_gap": 1000.0,
+              "fermi_energy": -100.0,
+              "m_eff": 1.01
+            },
+            "points": 5,
+            "scattering": "acPh"
+          }
+        ]
+      },
+      "CalcBatchResponse": {
+        "properties": {
+          "results": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/CalcBatchResultItem"
+                },
+                {
+                  "$ref": "#/components/schemas/CalcBatchErrorItem"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Results"
+          }
+        },
+        "type": "object",
+        "required": [
+          "results"
+        ],
+        "title": "CalcBatchResponse",
+        "description": "An answer for each kind, in the order asked for.",
+        "examples": [
+          {
+            "results": [
+              {
+                "kind": "measured",
+                "result": {
+                  "core_version": "0.4.2",
+                  "curves": {
+                    "resistivity_ohm_m": [
+                      3.6627e-05,
+                      8.4229e-05,
+                      6.7638e-05,
+                      4.9129e-05,
+                      3.9895e-05
+                    ],
+                    "seebeck_v_per_k": [
+                      0.00020573,
+                      0.00022818,
+                      8.8928e-05,
+                      3.7589e-05,
+                      2.0745e-05
+                    ]
+                  },
+                  "known_issues": [],
+                  "measured_points": {
+                    "electrical_conductivity_s_per_m": {
+                      "temperature_k": [
+                        150.0,
+                        300.0
+                      ],
+                      "values": [
+                        100000.0,
+                        25000.0
+                      ]
+                    }
+                  },
+                  "rmse": {
+                    "seebeck": {
+                      "unit": "%",
+                      "value": 2.799
+                    }
+                  },
+                  "temperature_k": [
+                    100.0,
+                    200.0,
+                    300.0,
+                    400.0,
+                    500.0
+                  ]
+                },
+                "status": 200
+              },
+              {
+                "error": {
+                  "code": "invalid_calculation",
+                  "details": [
+                    {
+                      "code": "measurements_need_measured_kind",
+                      "location": [
+                        "body",
+                        "kinds",
+                        1
+                      ],
+                      "message": "RMSE compares the measured curves"
+                    }
+                  ],
+                  "message": "Invalid calculation"
+                },
+                "kind": "power_factor",
+                "status": 422
+              }
+            ]
+          }
+        ]
+      },
+      "CalcBatchResultItem": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "measured",
+              "seebeck",
+              "seebeck_by_band",
+              "chemical_potential",
+              "electrical_conductivity",
+              "electrical_conductivity_by_band",
+              "thermal_conductivity",
+              "carrier_concentration_by_band",
+              "lorenz_number",
+              "power_factor",
+              "hall_mobility",
+              "weighted_mobility"
+            ],
+            "title": "Kind"
+          },
+          "status": {
+            "type": "integer",
+            "const": 200,
+            "title": "Status"
+          },
+          "result": {
+            "$ref": "#/components/schemas/CalcResponse"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "status",
+          "result"
+        ],
+        "title": "CalcBatchResultItem",
+        "description": "A kind with curves: what `POST /api/calc` answers for it with 200, in `result`."
+      },
       "CalcRequest": {
         "properties": {
           "model": {
@@ -16024,25 +16828,6 @@
             "exclusiveMinimum": 0.0,
             "title": "Max Temperature K"
           },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "measured",
-              "seebeck",
-              "seebeck_by_band",
-              "chemical_potential",
-              "electrical_conductivity",
-              "electrical_conductivity_by_band",
-              "thermal_conductivity",
-              "carrier_concentration_by_band",
-              "lorenz_number",
-              "power_factor",
-              "hall_mobility",
-              "weighted_mobility"
-            ],
-            "title": "Kind",
-            "default": "measured"
-          },
           "points": {
             "anyOf": [
               {
@@ -16095,6 +16880,25 @@
             "minimum": 2.0,
             "title": "Rmse Points",
             "default": 50
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "measured",
+              "seebeck",
+              "seebeck_by_band",
+              "chemical_potential",
+              "electrical_conductivity",
+              "electrical_conductivity_by_band",
+              "thermal_conductivity",
+              "carrier_concentration_by_band",
+              "lorenz_number",
+              "power_factor",
+              "hall_mobility",
+              "weighted_mobility"
+            ],
+            "title": "Kind",
+            "default": "measured"
           }
         },
         "type": "object",

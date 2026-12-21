@@ -73,6 +73,24 @@ def log_calculation_failure(exception_type: str) -> None:
     _logger.warning("calculation_failed", extra={"fields": {"exception_type": exception_type}})
 
 
+def log_batch_failures(failed: list[str], crashed: list[str], out_of_time: int) -> None:
+    """One line for the kinds of a batch that have no result: the exception types of those that
+    failed and of those that crashed, and how many ran out of time."""
+    if not failed and not crashed and not out_of_time:
+        return
+    _logger.log(
+        logging.ERROR if crashed else logging.WARNING,
+        "calc_batch_kinds_failed",
+        extra={
+            "fields": {
+                "calculation_failed": failed,
+                "internal_error": crashed,
+                "calculation_timeout": out_of_time,
+            }
+        },
+    )
+
+
 def log_unhandled_exception(error: Exception) -> None:
     frames = [
         f"{Path(frame.filename).name}:{frame.lineno}:{frame.name}"

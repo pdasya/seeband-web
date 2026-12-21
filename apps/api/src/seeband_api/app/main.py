@@ -104,6 +104,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     add_error_handlers(app)
     per_minute = {
         "/api/calc": settings.calc_per_minute,
+        "/api/calc/batch": settings.calc_per_minute,
         "/api/doping-sweep": settings.calc_per_minute,
         "/api/band-diagram": settings.band_diagram_per_minute,
         "/api/dpb/migrate": settings.calc_per_minute,
@@ -121,6 +122,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         | dict.fromkeys(
             (
                 "/api/calc",
+                "/api/calc/batch",
                 "/api/doping-sweep",
                 "/api/fit",
                 "/api/start",
@@ -134,7 +136,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         body_idle_timeout_s=settings.body_idle_timeout_s,
         max_concurrent_requests=settings.max_concurrent_requests,
         # The routes whose jobs share the calculation pool.
-        per_client_paths=frozenset({"/api/calc", "/api/doping-sweep", "/api/parse", "/api/guess"}),
+        # A batch counts once, however many kinds it holds.
+        per_client_paths=frozenset(
+            {"/api/calc", "/api/calc/batch", "/api/doping-sweep", "/api/parse", "/api/guess"}
+        ),
         max_per_client=settings.calc_max_per_client,
     )
     # Added last, so that it runs first and logs the requests that the limits refuse.

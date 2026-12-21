@@ -109,12 +109,13 @@ def _each_temperature(
 
 
 @contextlib.contextmanager
-def _reusing_potentials() -> Iterator[None]:
+def reusing_potentials() -> Iterator[None]:
     """One μ(T) solve for each temperature array and band inputs within one calculation.
 
     The parts of a derived curve, κ or an RMSE ask for the same roots. Each scope keys them on
     everything its solve reads and gives the roots of a fresh solve to the last bit, and all are
-    dropped as the calculation ends, so nothing passes between requests.
+    dropped as the calculation ends, so nothing passes between requests. A caller that runs several
+    curves of the same inputs can open it around all of them, and each scope inside uses this one.
     """
     with reuse_chemical_potential(), reuse_explicit_potentials(), reuse_composition_potentials():
         yield
@@ -128,7 +129,7 @@ def partial_curve(
     No finite point is dropped from a successful vector result. Retries evaluate the same
     kernels on singleton grids; measured observables can additionally run independently.
     """
-    with _reusing_potentials():
+    with reusing_potentials():
         return _partial_curve(model, request)
 
 
@@ -425,7 +426,7 @@ def partial_rmse(
             band_structure=request.band_structure,
         )
 
-    with _reusing_potentials():
+    with reusing_potentials():
         try:
             results = compare(measurements)
         except (ArithmeticError, ValueError):

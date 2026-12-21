@@ -292,6 +292,44 @@ export const derivedRequest = (
   );
 };
 
+type CurveKind = Schema<"CalcBatchRequest">["kinds"][number];
+
+/** The inputs every kind of a batch shares: a request without its kind or kinds. */
+const withoutKinds = (
+  request: Schema<"CalcRequest"> | Schema<"CalcBatchRequest">,
+): Omit<Schema<"CalcRequest">, "kind"> =>
+  Object.fromEntries(
+    Object.entries(request).filter(
+      ([key]) => key !== "kind" && key !== "kinds",
+    ),
+  ) as Omit<Schema<"CalcRequest">, "kind">;
+
+/**
+ * Several derived curves of the same values in one request, which the API counts as one
+ * calculation and answers kind by kind as it would `derivedRequest` for each.
+ */
+export const derivedBatchRequest = (
+  state: RequestState,
+  models: readonly Schema<"ModelResponse">[] | undefined,
+  kinds: readonly CurveKind[],
+  span: CurveSpan = {},
+): Schema<"CalcBatchRequest"> | null => {
+  const [first] = kinds;
+
+  if (first === undefined) {
+    return null;
+  }
+  const request = derivedRequest(state, models, first, span);
+
+  return request && { ...withoutKinds(request), kinds: [...kinds] };
+};
+
+/** What `POST /api/calc` would be asked for one kind of a batch. */
+export const kindRequest = (
+  batch: Schema<"CalcBatchRequest">,
+  kind: CurveKind,
+): Schema<"CalcRequest"> => ({ ...withoutKinds(batch), kind });
+
 export interface RmseGaps {
   hasData: boolean;
   noPointsInRange: Quantity[];

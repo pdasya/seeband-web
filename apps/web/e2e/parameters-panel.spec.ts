@@ -1,7 +1,8 @@
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { bands } from "./support/bands";
 import { serveModels } from "./support/models";
+import { expect, test } from "./support/test";
 
 const open = async (page: Page) => {
   await serveModels(page);

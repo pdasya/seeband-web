@@ -1,7 +1,8 @@
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { fitBadges } from "./support/fit-screen";
 import { serveModels } from "./support/models";
+import { expect, test } from "./support/test";
 
 const TABLE =
   "T,S,rho,R_H\n100,1e-4,1e-5,1e-7\n200,2e-4,2e-5,2e-7\n300,3e-4,3e-5,3e-7\n";
