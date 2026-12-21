@@ -10,6 +10,21 @@ const HEIGHT = 28;
 const compact = (value: number): string =>
   shortNumber(value, value >= 1e5 ? 2 : 4);
 
+const trendTitle = (
+  upTo: readonly IterationPoint[],
+  last: IterationPoint,
+): string => {
+  const drop = lastDrop(upTo);
+
+  return [
+    text.stages[last.stage],
+    text.atIteration(last.iteration),
+    drop === null || drop <= 0 ? null : text.drop(shortNumber(drop, 2)),
+  ]
+    .filter((part) => part !== null)
+    .join(" · ");
+};
+
 /** The quick pass's χ² is on a few points, so it shows the stage instead. */
 export const IterationTrend = ({
   trace,
@@ -27,14 +42,7 @@ export const IterationTrend = ({
   if (lines === null || last === undefined) {
     return null;
   }
-  const drop = lastDrop(upTo);
-  const title = [
-    text.stages[last.stage],
-    text.atIteration(last.iteration),
-    drop === null || drop <= 0 ? null : text.drop(shortNumber(drop, 2)),
-  ]
-    .filter((part) => part !== null)
-    .join(" · ");
+  const title = trendTitle(upTo, last);
   const quick = last.stage === "quick";
 
   return (

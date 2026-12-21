@@ -65,10 +65,21 @@ export const countsIterations = (
   return algorithm !== "fit-engine-v1";
 };
 
-export const fitRequest = (
+type FitRequestBody = Schema<"FitApiRequest">;
+interface Blocked {
+  blocked: InputBlocker;
+}
+
+interface FitSetup {
+  model: Schema<"ModelResponse">;
+  mode: Schema<"FitModeResponse">;
+  range: { minK: number; maxK: number };
+}
+
+const fitSetup = (
   state: FitInputs,
   models: readonly Schema<"ModelResponse">[] | undefined,
-): { request: Schema<"FitApiRequest"> } | { blocked: InputBlocker } => {
+): FitSetup | Blocked => {
   const { selection } = state;
   const model = models?.find(({ id }) => id === selection.model);
   const mode = fitModeOf(model, selection.fitMode);
@@ -90,24 +101,53 @@ export const fitRequest = (
 
   if (!hasValidValleys(selection))
     return { blocked: { reason: "invalid_valleys" } };
-  const quantities = mode.quantities;
+
+  return { model, mode, range: { minK, maxK } };
+};
+
+const dataBlocker = (
+  state: FitInputs,
+  quantities: readonly Quantity[],
+): InputBlocker | null => {
   const missing = quantities.filter((q) => state.data[q] === undefined);
 
   if (missing.length > 0) {
-    return { blocked: { reason: "missing_data", quantities: missing } };
+    return { reason: "missing_data", quantities: missing };
   }
   // A wrong unit makes a fit wrong by a factor, so data in doubt wait for a fix or a confirmation.
   const doubted = quantities.filter((q) => hasOpenUnitDoubt(state.data[q]));
 
   if (doubted.length > 0) {
-    return { blocked: { reason: "unit_in_doubt", quantities: doubted } };
+    return { reason: "unit_in_doubt", quantities: doubted };
   }
 
-  if (state.interpolation.enabled && state.interpolation.loading) {
-    return { blocked: { reason: "interpolating" } };
-  }
+  return state.interpolation.enabled && state.interpolation.loading
+    ? { reason: "interpolating" }
+    : null;
+};
 
-  const measurements: Schema<"FitApiRequest">["measurements"] = {};
+interface FitMeasurements {
+  measurements: FitRequestBody["measurements"];
+  measuredPoints: Partial<Record<Quantity, number>>;
+  extrapolated: boolean;
+}
+
+const measuredInRange = (
+  state: FitInputs,
+  quantity: Quantity,
+  { minK, maxK }: FitSetup["range"],
+): number | undefined =>
+  state.data[quantity]?.measurement.temperature_k.filter(
+    (t) => t >= minK && t <= maxK,
+  ).length;
+
+const fitMeasurements = (
+  state: FitInputs,
+  quantities: readonly Quantity[],
+  range: FitSetup["range"],
+): FitMeasurements | Blocked => {
+  const { minK, maxK } = range;
+  const measurements: FitRequestBody["measurements"] = {};
   // Interpolated points are not independent measurements: both fit methods count each quantity
   // as its measured points in the range.
   const measuredPoints: Partial<Record<Quantity, number>> = {};
@@ -127,9 +167,7 @@ export const fitRequest = (
         values: [...data.values],
       };
       extrapolated ||= data.extrapolated;
-      const measured = state.data[quantity]?.measurement.temperature_k.filter(
-        (t) => t >= minK && t <= maxK,
-      ).length;
+      const measured = measuredInRange(state, quantity, range);
 
       if (state.interpolation.enabled && measured !== undefined) {
         // Interpolation can fill a range with no measured point; count it as one.
@@ -148,6 +186,14 @@ export const fitRequest = (
     return { blocked: { reason: "no_points_in_range", quantities: noPoints } };
   }
 
+  return { measurements, measuredPoints, extrapolated };
+};
+
+const fitHeld = (
+  state: FitInputs,
+  mode: Schema<"FitModeResponse">,
+): { fitted: string[]; held: string[] } => {
+  const { selection } = state;
   // Held parameters of another scattering type are not fitted, so the request leaves them out.
   const fitted = visibleParameters(mode, selection.scattering)
     .filter(({ role }) => role === "fitted")
@@ -157,55 +203,86 @@ export const fitRequest = (
     .filter((name) => fitted.includes(name))
     .sort();
 
-  if (fitted.length > 0 && held.length === fitted.length) {
-    return { blocked: { reason: "all_held" } };
-  }
+  return { fitted, held };
+};
 
-  // Every bound the fit rests on goes with it, the description's too, so the request and the record
-  // of the fit say what it assumed, and no server default stands in unseen.
-  const assumptions = fitAssumptions(state, mode);
-  const bounds = Object.fromEntries(
+// Every bound the fit rests on goes with it, the description's too, so the request and the record
+// of the fit say what it assumed, and no server default stands in unseen.
+const fitBounds = (
+  state: FitInputs,
+  assumptions: ReturnType<typeof fitAssumptions>,
+  held: readonly string[],
+) =>
+  Object.fromEntries(
     assumptions.bounds
       .filter(
         ({ parameter }) =>
-          !(isExplicitDpb(selection) && held.includes(parameter.name)),
+          !(isExplicitDpb(state.selection) && held.includes(parameter.name)),
       )
       .map(
         ({ parameter, bounds: chosen }) => [parameter.name, chosen] as const,
       ),
   );
 
-  const algorithm = fitAlgorithm(selection);
+const requestBody = (
+  state: FitInputs,
+  { model, mode, range }: FitSetup,
+  { measurements, measuredPoints, extrapolated }: FitMeasurements,
+  held: string[],
+): FitRequestBody => {
+  const { selection } = state;
+  const assumptions = fitAssumptions(state, mode);
+  const bounds = fitBounds(state, assumptions, held);
 
   return {
-    request: {
-      algorithm,
-      model: model.id,
-      ...bandInputs(selection),
-      fit_mode: mode.id,
-      scattering: selection.scattering,
-      start: parameterValues(mode, state.parameters[mode.id], selection),
-      ...(Object.keys(bounds).length === 0 ? {} : { bounds }),
-      ...(held.length === 0 ? {} : { held }),
-      min_temperature_k: minK,
-      max_temperature_k: maxK,
-      ...(assumptions.degeneracy === null
-        ? {}
-        : {
-            band_1_degeneracy: assumptions.degeneracy.band1,
-            band_2_degeneracy: assumptions.degeneracy.band2,
-          }),
-      extrapolated,
-      measurements,
-      ...(Object.keys(measuredPoints).length > 0
-        ? { measured_points: measuredPoints }
-        : {}),
-      // As desktop SeeBand: S alone sets the bands, the other quantities the scattering.
-      ...(bandsFromSeebeck(selection, mode.id)
-        ? { band_parameters_from: bandParametersFrom(selection) }
-        : {}),
-    },
+    algorithm: fitAlgorithm(selection),
+    model: model.id,
+    ...bandInputs(selection),
+    fit_mode: mode.id,
+    scattering: selection.scattering,
+    start: parameterValues(mode, state.parameters[mode.id], selection),
+    ...(Object.keys(bounds).length === 0 ? {} : { bounds }),
+    ...(held.length === 0 ? {} : { held }),
+    min_temperature_k: range.minK,
+    max_temperature_k: range.maxK,
+    ...(assumptions.degeneracy === null
+      ? {}
+      : {
+          band_1_degeneracy: assumptions.degeneracy.band1,
+          band_2_degeneracy: assumptions.degeneracy.band2,
+        }),
+    extrapolated,
+    measurements,
+    ...(Object.keys(measuredPoints).length > 0
+      ? { measured_points: measuredPoints }
+      : {}),
+    // As desktop SeeBand: S alone sets the bands, the other quantities the scattering.
+    ...(bandsFromSeebeck(selection, mode.id)
+      ? { band_parameters_from: bandParametersFrom(selection) }
+      : {}),
   };
+};
+
+export const fitRequest = (
+  state: FitInputs,
+  models: readonly Schema<"ModelResponse">[] | undefined,
+): { request: FitRequestBody } | Blocked => {
+  const setup = fitSetup(state, models);
+
+  if ("blocked" in setup) return setup;
+  const blocker = dataBlocker(state, setup.mode.quantities);
+
+  if (blocker !== null) return { blocked: blocker };
+  const measured = fitMeasurements(state, setup.mode.quantities, setup.range);
+
+  if ("blocked" in measured) return measured;
+  const { fitted, held } = fitHeld(state, setup.mode);
+
+  if (fitted.length > 0 && held.length === fitted.length) {
+    return { blocked: { reason: "all_held" } };
+  }
+
+  return { request: requestBody(state, setup, measured, held) };
 };
 
 /**

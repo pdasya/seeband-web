@@ -180,14 +180,14 @@ const useSessionOpen = () => {
         () => null,
       );
       const restored = restoredSession(
-        convertedSession(
-          pending,
-          converted,
+        convertedSession({
+          session: pending,
+          point: converted,
           band1,
           band2,
           fermiEnergyK,
-          convention,
-        ),
+          hallMassConvention: convention,
+        }),
       );
       restore(restored, {
         saved: pending.saved,

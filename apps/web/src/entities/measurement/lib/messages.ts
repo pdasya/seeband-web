@@ -113,26 +113,27 @@ export const failureMessage = (error: unknown): string => {
   if (!(error instanceof ApiError)) {
     return data.parseFailed;
   }
-  switch (error.details[0]?.code ?? error.code) {
-    case "invalid_interpolation_range":
-      return data.interpolation.invalidRange;
-    case "too_many_rows":
-      return data.tooManyRows;
-    case "request_too_large":
-    case "string_too_long":
-      return data.fileProblems.file_too_large;
-    case "rate_limited":
-      return data.rateLimited;
-    case "calculation_busy":
-    case "server_busy":
-    case "client_calc_limit":
-      return data.serverBusy;
-    case "request_timeout":
-      return data.uploadTooSlow;
-    case NETWORK_ERROR:
-      return data.networkError;
-    default:
-      // This is the server's or a proxy's trouble, such as a 502, and the file may be fine.
-      return error.status >= 500 ? data.serverUnavailable : data.parseFailed;
-  }
+
+  return (
+    apiFailureMessages().get(error.details[0]?.code ?? error.code) ??
+    // This is the server's or a proxy's trouble, such as a 502, and the file may be fine.
+    (error.status >= 500 ? data.serverUnavailable : data.parseFailed)
+  );
+};
+
+const apiFailureMessages = (): ReadonlyMap<string, string> => {
+  const { data } = MEASUREMENT_STRINGS;
+
+  return new Map([
+    ["invalid_interpolation_range", data.interpolation.invalidRange],
+    ["too_many_rows", data.tooManyRows],
+    ["request_too_large", data.fileProblems.file_too_large],
+    ["string_too_long", data.fileProblems.file_too_large],
+    ["rate_limited", data.rateLimited],
+    ["calculation_busy", data.serverBusy],
+    ["server_busy", data.serverBusy],
+    ["client_calc_limit", data.serverBusy],
+    ["request_timeout", data.uploadTooSlow],
+    [NETWORK_ERROR, data.networkError],
+  ]);
 };

@@ -1,19 +1,66 @@
 import { useId, useState } from "react";
 
 import type { Schema } from "@shared/api";
-import { formatNumber, parseNumber } from "@shared/lib/numbers";
 import { plainSubscripts, Subscripted } from "@shared/lib/subscripts";
 import { Input } from "@shared/ui/input";
 
 import { FIT_MODEL_STRINGS } from "../config/strings";
-import {
-  coreToDisplay,
-  displayToCore,
-  parameterSymbol,
-  shownValue,
-} from "../model/parameters";
+import { committedBounds, shownBound } from "../lib/bounds-draft";
+import { parameterSymbol } from "../model/parameters";
 
 const { parameters: text } = FIT_MODEL_STRINGS;
+
+const useBoundsDrafts = ({
+  parameter,
+  bounds,
+  onChange,
+  onValidity,
+}: {
+  parameter: Schema<"ParameterResponse">;
+  bounds: Schema<"BoundsInput">;
+  onChange: (bounds: Schema<"BoundsInput">) => void;
+  onValidity: (invalid: boolean) => void;
+}) => {
+  const [lowerDraft, setLowerDraft] = useState<string | null>(null);
+  const [upperDraft, setUpperDraft] = useState<string | null>(null);
+  const [invalid, setInvalid] = useState(false);
+
+  const markInvalid = (next: boolean) => {
+    setInvalid(next);
+    onValidity(next);
+  };
+
+  // Both ends count together, so they are checked as focus leaves the row, not each field.
+  const commit = () => {
+    const committed = committedBounds(parameter, bounds, {
+      lower: lowerDraft,
+      upper: upperDraft,
+    });
+
+    if (committed === null) {
+      markInvalid(true);
+
+      return;
+    }
+    markInvalid(false);
+    setLowerDraft(null);
+    setUpperDraft(null);
+
+    if (committed.changed) {
+      onChange(committed.bounds);
+    }
+  };
+
+  return {
+    lowerDraft,
+    upperDraft,
+    invalid,
+    setLowerDraft,
+    setUpperDraft,
+    markInvalid,
+    commit,
+  };
+};
 
 export const BoundsRow = ({
   parameter,
@@ -30,67 +77,17 @@ export const BoundsRow = ({
   onValidity: (invalid: boolean) => void;
 }) => {
   const errorId = useId();
-  const [lowerDraft, setLowerDraft] = useState<string | null>(null);
-  const [upperDraft, setUpperDraft] = useState<string | null>(null);
-  const [invalid, setInvalid] = useState(false);
+  const {
+    lowerDraft,
+    upperDraft,
+    invalid,
+    setLowerDraft,
+    setUpperDraft,
+    markInvalid,
+    commit,
+  } = useBoundsDrafts({ parameter, bounds, onChange, onValidity });
   const symbol = parameterSymbol(parameter.name);
-  const shown = (core: number) =>
-    formatNumber(shownValue(parameter, coreToDisplay(parameter, core)));
-
-  const markInvalid = (next: boolean) => {
-    setInvalid(next);
-    onValidity(next);
-  };
-
-  // Both ends count together, so they are checked as focus leaves the row, not each field.
-  const commit = () => {
-    const lowerText = lowerDraft ?? shown(bounds.lower);
-    const upperText = upperDraft ?? shown(bounds.upper);
-    const lowerTyped = parseNumber(lowerText);
-    const upperTyped = parseNumber(upperText);
-
-    if (lowerTyped === null || upperTyped === null) {
-      markInvalid(true);
-
-      return;
-    }
-    // An unchanged text keeps the exact value, which it shows shortened.
-    const lowerSame = lowerText === shown(bounds.lower);
-    const upperSame = upperText === shown(bounds.upper);
-    // A default bound typed as it shows is that bound, as an energy in eV shows rounded.
-    const typedBound = (
-      text: string,
-      typed: number,
-      end: "lower" | "upper",
-    ) => {
-      const fallback = parameter.fit_bounds?.[end];
-
-      return fallback !== undefined && text === shown(fallback)
-        ? fallback
-        : displayToCore(parameter, typed);
-    };
-    const next = {
-      lower: lowerSame
-        ? bounds.lower
-        : typedBound(lowerText, lowerTyped, "lower"),
-      upper: upperSame
-        ? bounds.upper
-        : typedBound(upperText, upperTyped, "upper"),
-    };
-
-    if (next.lower >= next.upper) {
-      markInvalid(true);
-
-      return;
-    }
-    markInvalid(false);
-    setLowerDraft(null);
-    setUpperDraft(null);
-
-    if (!lowerSame || !upperSame) {
-      onChange(next);
-    }
-  };
+  const shown = (core: number) => shownBound(parameter, core);
   const fieldProps = {
     disabled,
     inputMode: "text" as const,

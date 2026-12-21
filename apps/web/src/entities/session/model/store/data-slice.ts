@@ -11,7 +11,15 @@ import type {
 } from "@entities/measurement/@x/session";
 import type { Quantity } from "@shared/api";
 
-import { filesToKeep, withoutOldResult, withoutValues } from "./helpers";
+import {
+  dataModeSet,
+  dataRemoved,
+  interpolationFinished,
+  signFlipped,
+  unitConfirmed,
+  withData,
+} from "./data-updates";
+import { withoutOldResult } from "./helpers";
 import type { SessionTracker } from "./tracker";
 import {
   type DataSourceFiles,
@@ -52,6 +60,102 @@ export interface DataSlice {
   fileReadEnded: (quantity: Quantity) => void;
 }
 
+type SetSession = Parameters<StateCreator<SessionState, [], [], DataSlice>>[0];
+
+const interpolationActions = (
+  set: SetSession,
+): Pick<
+  DataSlice,
+  | "setInterpolationEnabled"
+  | "startInterpolation"
+  | "stopInterpolation"
+  | "finishInterpolation"
+> => ({
+  setInterpolationEnabled: (enabled) => {
+    set((state) => ({
+      interpolation: { ...INITIAL_INTERPOLATION, enabled },
+      fit: withoutOldResult(state.fit),
+    }));
+  },
+  startInterpolation: () => {
+    set((state) => ({
+      interpolation: {
+        ...state.interpolation,
+        loading: true,
+        failure: null,
+      },
+    }));
+  },
+  stopInterpolation: () => {
+    set((state) =>
+      state.interpolation.loading
+        ? { interpolation: { ...state.interpolation, loading: false } }
+        : state,
+    );
+  },
+  finishInterpolation: (
+    values,
+    failed,
+    failure = null,
+    failureReasons = {},
+  ) => {
+    set((state) =>
+      interpolationFinished(state, {
+        values,
+        failed,
+        failure,
+        failureReasons,
+      }),
+    );
+  },
+});
+
+const singleFileActions = (
+  set: SetSession,
+  tracker: SessionTracker,
+): Pick<
+  DataSlice,
+  "startSingleFile" | "finishSingleFile" | "failSingleFile" | "clearSingleFile"
+> => ({
+  startSingleFile: (file) => {
+    tracker.lastRequest += 1;
+    set({
+      singleFile: {
+        ...file,
+        loading: true,
+        failure: null,
+        request: tracker.lastRequest,
+      },
+    });
+
+    return tracker.lastRequest;
+  },
+  finishSingleFile: (table) => {
+    set((state) =>
+      state.singleFile === null
+        ? state
+        : {
+            singleFile: {
+              ...state.singleFile,
+              table,
+              mapping: table.mapping,
+              loading: false,
+            },
+          },
+    );
+  },
+  failSingleFile: (failure) => {
+    set((state) =>
+      state.singleFile === null
+        ? state
+        : { singleFile: { ...state.singleFile, loading: false, failure } },
+    );
+  },
+  clearSingleFile: () => {
+    set({ singleFile: null });
+  },
+});
+
 export const createDataSlice =
   (tracker: SessionTracker): StateCreator<SessionState, [], [], DataSlice> =>
   (set) => ({
@@ -75,163 +179,21 @@ export const createDataSlice =
         slotsReading: state.slotsReading.filter((slot) => slot !== quantity),
       }));
     },
-    setInterpolationEnabled: (enabled) => {
-      set((state) => ({
-        interpolation: { ...INITIAL_INTERPOLATION, enabled },
-        fit: withoutOldResult(state.fit),
-      }));
-    },
-    startInterpolation: () => {
-      set((state) => ({
-        interpolation: {
-          ...state.interpolation,
-          loading: true,
-          failure: null,
-        },
-      }));
-    },
-    stopInterpolation: () => {
-      set((state) =>
-        state.interpolation.loading
-          ? { interpolation: { ...state.interpolation, loading: false } }
-          : state,
-      );
-    },
-    finishInterpolation: (
-      values,
-      failed,
-      failure = null,
-      failureReasons = {},
-    ) => {
-      set((state) => ({
-        interpolation: {
-          ...state.interpolation,
-          loading: false,
-          // The server reads the file as written; a sign the user flipped is flipped here.
-          values: Object.fromEntries(
-            Object.entries(values).map(([quantity, result]) => [
-              quantity,
-              state.data[quantity as Quantity]?.signFlipped === true &&
-              result !== undefined
-                ? {
-                    ...result,
-                    values: result.values.map((value) =>
-                      value === null ? null : -value,
-                    ),
-                  }
-                : result,
-            ]),
-          ),
-          failed,
-          failureReasons,
-          failure,
-        },
-      }));
-    },
+    ...interpolationActions(set),
     setDataMode: (mode) => {
-      set((state) =>
-        state.dataMode === mode
-          ? state
-          : {
-              dataMode: mode,
-              data: state.otherSource?.data ?? {},
-              singleFile: state.otherSource?.singleFile ?? null,
-              otherSource: filesToKeep(state),
-              interpolation: withoutValues(state.interpolation),
-              fit: withoutOldResult(state.fit),
-            },
-      );
+      set((state) => dataModeSet(state, mode));
     },
-    startSingleFile: (file) => {
-      tracker.lastRequest += 1;
-      set({
-        singleFile: {
-          ...file,
-          loading: true,
-          failure: null,
-          request: tracker.lastRequest,
-        },
-      });
-
-      return tracker.lastRequest;
-    },
-    finishSingleFile: (table) => {
-      set((state) =>
-        state.singleFile === null
-          ? state
-          : {
-              singleFile: {
-                ...state.singleFile,
-                table,
-                mapping: table.mapping,
-                loading: false,
-              },
-            },
-      );
-    },
-    failSingleFile: (failure) => {
-      set((state) =>
-        state.singleFile === null
-          ? state
-          : { singleFile: { ...state.singleFile, loading: false, failure } },
-      );
-    },
-    clearSingleFile: () => {
-      set({ singleFile: null });
-    },
+    ...singleFileActions(set, tracker),
     setData: (quantity, data) => {
-      set((state) => ({
-        data: { ...state.data, [quantity]: data },
-        interpolation: withoutValues(state.interpolation),
-        fit: withoutOldResult(state.fit),
-      }));
+      set((state) => withData(state, { ...state.data, [quantity]: data }));
     },
     flipSign: (quantity) => {
-      set((state) => {
-        const entry = state.data[quantity];
-
-        if (entry === undefined) return state;
-        const flipped: SessionData = {
-          ...entry,
-          measurement: {
-            ...entry.measurement,
-            values: entry.measurement.values.map((value) => -value),
-          },
-          signFlipped: entry.signFlipped !== true,
-        };
-
-        return {
-          data: { ...state.data, [quantity]: flipped },
-          interpolation: withoutValues(state.interpolation),
-          fit: withoutOldResult(state.fit),
-        };
-      });
+      set((state) => signFlipped(state, quantity));
     },
     confirmUnit: (quantity) => {
-      set((state) => {
-        const entry = state.data[quantity];
-
-        return entry === undefined
-          ? state
-          : {
-              data: {
-                ...state.data,
-                [quantity]: { ...entry, unitConfirmed: true },
-              },
-            };
-      });
+      set((state) => unitConfirmed(state, quantity));
     },
     removeData: (quantity) => {
-      set((state) => {
-        const data = Object.fromEntries(
-          Object.entries(state.data).filter(([name]) => name !== quantity),
-        );
-
-        return {
-          data,
-          interpolation: withoutValues(state.interpolation),
-          fit: withoutOldResult(state.fit),
-        };
-      });
+      set((state) => dataRemoved(state, quantity));
     },
   });

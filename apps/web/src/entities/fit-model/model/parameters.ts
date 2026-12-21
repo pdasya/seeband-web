@@ -164,26 +164,34 @@ export const parameterValues = (
     selection?.parameterization === "explicit_fermi_v1" &&
     saved?.fermi_energy === undefined
   ) {
-    const energy = mode.parameters.find(({ name }) => name === "fermi_energy");
-    const offset =
-      mode.band_2_edge == null ? undefined : values[mode.band_2_edge];
+    const start = explicitFermiStart(mode, values, selection.bandConfiguration);
 
-    if (energy !== undefined && offset !== undefined) {
-      // Initial suggestions only: the server validates carrier populations and all fitted states.
-      const scale =
-        Math.abs(energy.core_range.default) || energy.core_range.step;
-      const low = Math.min(0, offset);
-      const high = Math.max(0, offset);
-      values.fermi_energy =
-        selection.bandConfiguration === "cb_cb"
-          ? low + scale
-          : selection.bandConfiguration === "vb_vb"
-            ? high - scale
-            : low - scale;
-    }
+    if (start !== undefined) values.fermi_energy = start;
   }
 
   return values;
+};
+
+const explicitFermiStart = (
+  mode: Schema<"FitModeResponse">,
+  values: Readonly<Record<string, number>>,
+  configuration: ParameterSelection["bandConfiguration"],
+): number | undefined => {
+  const energy = mode.parameters.find(({ name }) => name === "fermi_energy");
+  const offset =
+    mode.band_2_edge == null ? undefined : values[mode.band_2_edge];
+
+  if (energy === undefined || offset === undefined) return undefined;
+  // Initial suggestions only: the server validates carrier populations and all fitted states.
+  const scale = Math.abs(energy.core_range.default) || energy.core_range.step;
+  const low = Math.min(0, offset);
+  const high = Math.max(0, offset);
+
+  return configuration === "cb_cb"
+    ? low + scale
+    : configuration === "vb_vb"
+      ? high - scale
+      : low - scale;
 };
 
 // As the core converts: dividing where a scale is a fraction, which keeps the last bit.

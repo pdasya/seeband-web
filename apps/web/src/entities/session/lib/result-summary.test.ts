@@ -144,12 +144,12 @@ describe("fitEndNote", () => {
 
 describe("parameterRows", () => {
   test("shows the scattering's parameters, saved or default", () => {
-    const rows = parameterRows(
-      modeOf("dpb_s_rho"),
-      "dis",
-      { band_gap: 554 },
-      { status: "idle" },
-    );
+    const rows = parameterRows({
+      mode: modeOf("dpb_s_rho"),
+      scattering: "dis",
+      saved: { band_gap: 554 },
+      fit: { status: "idle" },
+    });
     const names = rows.map(({ name }) => name);
     expect(names).toContain("F");
     expect(names).not.toContain("A");
@@ -162,23 +162,23 @@ describe("parameterRows", () => {
   });
 
   test("converts values and bounds to what the user sees", () => {
-    const row = parameterRows(
-      modeOf("spb_s"),
-      "ionized",
-      { fermi_energy: 1000 },
-      { status: "idle" },
-    ).find(({ name }) => name === "fermi_energy");
+    const row = parameterRows({
+      mode: modeOf("spb_s"),
+      scattering: "ionized",
+      saved: { fermi_energy: 1000 },
+      fit: { status: "idle" },
+    }).find(({ name }) => name === "fermi_energy");
     expect(row).toMatchObject({ value: "0,09 eV", bounds: "-0,26 … 0,26" });
   });
 
   test("shows bounds of the user's in place of the description's", () => {
-    const rows = parameterRows(
-      modeOf("dpb_s_rho"),
-      "acPh",
-      undefined,
-      { status: "idle" },
-      { band_gap: { lower: 500, upper: 1500 } },
-    );
+    const rows = parameterRows({
+      mode: modeOf("dpb_s_rho"),
+      scattering: "acPh",
+      saved: undefined,
+      fit: { status: "idle" },
+      custom: { band_gap: { lower: 500, upper: 1500 } },
+    });
     expect(rows.find(({ name }) => name === "band_gap")?.bounds).toBe(
       "0,04 … 0,13",
     );
@@ -188,16 +188,26 @@ describe("parameterRows", () => {
   });
 
   test("a value with no fit bounds says it is not fitted", () => {
-    const row = parameterRows(modeOf("spb_s"), null, undefined, {
-      status: "idle",
+    const row = parameterRows({
+      mode: modeOf("spb_s"),
+      scattering: null,
+      saved: undefined,
+      fit: {
+        status: "idle",
+      },
     }).find(({ name }) => name === "band_mass");
     expect(row?.bounds).toBe("not fitted");
     expect(row?.value).toMatch(/ mₑ$/);
   });
 
   test("marks a bound only on a result that fitted something", () => {
-    const at = (fit: Parameters<typeof parameterRows>[3]) =>
-      parameterRows(modeOf("dpb_s_rho"), "acPh", undefined, fit)
+    const at = (fit: Parameters<typeof parameterRows>[0]["fit"]) =>
+      parameterRows({
+        mode: modeOf("dpb_s_rho"),
+        scattering: "acPh",
+        saved: undefined,
+        fit,
+      })
         .filter(({ atBound }) => atBound)
         .map(({ name }) => name);
     expect(at(done({ at_bounds: ["band_gap"] }))).toEqual(["band_gap"]);
@@ -373,13 +383,13 @@ describe("resultRows", () => {
     band2Degeneracy: 1,
   });
   const rowsOf = (model: string, mode: string, scattering: string | null) =>
-    resultRows(
-      modelOf(model),
-      modeOf(mode),
-      selection(scattering, model),
-      undefined,
-      done({ parameter_status: ESTIMATED }),
-    );
+    resultRows({
+      model: modelOf(model),
+      mode: modeOf(mode),
+      selection: selection(scattering, model),
+      saved: undefined,
+      fit: done({ parameter_status: ESTIMATED }),
+    });
   const statuses = (rows: ReturnType<typeof rowsOf>) =>
     Object.fromEntries(
       rows.map(({ name, status }) => [
@@ -398,13 +408,13 @@ describe("resultRows", () => {
       parameters: { ...RESULT.parameters, m1: 0.5 },
       derived: { dos_mass_1_me: 0.7937005259840998 },
     });
-    const rows = resultRows(
-      modelOf("dpb"),
-      modeOf("dpb_s_rho_rh"),
-      selection("acPh"),
-      undefined,
+    const rows = resultRows({
+      model: modelOf("dpb"),
+      mode: modeOf("dpb_s_rho_rh"),
+      selection: selection("acPh"),
+      saved: undefined,
       fit,
-    );
+    });
     const dos = rows.find(({ name }) => name === "dos_mass_1");
     expect(dos).toMatchObject({
       symbol: "m_DOS",
@@ -417,13 +427,13 @@ describe("resultRows", () => {
     );
     // With one valley it is m₁ itself, and without a derived value there is nothing to show.
     expect(
-      resultRows(
-        modelOf("dpb"),
-        modeOf("dpb_s_rho_rh"),
-        { ...selection("acPh"), band1Degeneracy: 1 },
-        undefined,
+      resultRows({
+        model: modelOf("dpb"),
+        mode: modeOf("dpb_s_rho_rh"),
+        selection: { ...selection("acPh"), band1Degeneracy: 1 },
+        saved: undefined,
         fit,
-      ).some(({ name }) => name === "dos_mass_1"),
+      }).some(({ name }) => name === "dos_mass_1"),
     ).toBe(false);
     expect(
       rowsOf("dpb", "dpb_s_rho_rh", "acPh").some(
@@ -436,15 +446,15 @@ describe("resultRows", () => {
     const derived = { dos_mass_1_me: 0.7937005259840998 };
     const parameters = { ...RESULT.parameters, m1: 0.5 };
     const hasDosMass = (fitMode: string, fit: FitState, held: string[] = []) =>
-      resultRows(
-        modelOf("dpb"),
-        modeOf(fitMode),
-        selection("acPh"),
-        undefined,
+      resultRows({
+        model: modelOf("dpb"),
+        mode: modeOf(fitMode),
+        selection: selection("acPh"),
+        saved: undefined,
         fit,
-        undefined,
+        custom: undefined,
         held,
-      ).some(({ name }) => name === "dos_mass_1");
+      }).some(({ name }) => name === "dos_mass_1");
     // A failed fit leaves its start values.
     expect(
       hasDosMass(
@@ -520,23 +530,23 @@ describe("resultRows", () => {
   });
 
   test("after a fit, the bounds are those it ran within, not the description's", () => {
-    const rows = resultRows(
-      modelOf("dpb"),
-      modeOf("dpb_s_rho"),
-      selection("acPh"),
-      undefined,
-      done({
+    const rows = resultRows({
+      model: modelOf("dpb"),
+      mode: modeOf("dpb_s_rho"),
+      selection: selection("acPh"),
+      saved: undefined,
+      fit: done({
         parameter_status: ESTIMATED,
         accepted: { bounds: { band_gap: { lower: 500, upper: 1500 } } },
       } as Partial<Schema<"FitResponse">>),
-    );
-    const before = resultRows(
-      modelOf("dpb"),
-      modeOf("dpb_s_rho"),
-      selection("acPh"),
-      undefined,
-      { status: "idle" },
-    );
+    });
+    const before = resultRows({
+      model: modelOf("dpb"),
+      mode: modeOf("dpb_s_rho"),
+      selection: selection("acPh"),
+      saved: undefined,
+      fit: { status: "idle" },
+    });
     const gap = (from: typeof rows) =>
       from.find(({ name }) => name === "band_gap")?.bounds;
     expect(gap(rows)).not.toBe(gap(before));
@@ -545,15 +555,15 @@ describe("resultRows", () => {
   });
 
   test("a parameter held at its value says so, with no bounds", () => {
-    const rows = resultRows(
-      modelOf("dpb"),
-      modeOf("dpb_s_rho"),
-      selection("acPh"),
-      undefined,
-      done({ parameter_status: ESTIMATED }),
-      undefined,
-      ["band_gap"],
-    );
+    const rows = resultRows({
+      model: modelOf("dpb"),
+      mode: modeOf("dpb_s_rho"),
+      selection: selection("acPh"),
+      saved: undefined,
+      fit: done({ parameter_status: ESTIMATED }),
+      custom: undefined,
+      held: ["band_gap"],
+    });
     expect(statuses(rows)).toMatchObject({
       band_gap: "held",
       m_eff: "estimated",
@@ -577,12 +587,12 @@ describe("resultRows", () => {
   });
 
   test("each status the server gives is shown as given, and none is green", () => {
-    const rows = resultRows(
-      modelOf("dpb"),
-      modeOf("dpb_s_rho"),
-      selection("acPh"),
-      undefined,
-      done({
+    const rows = resultRows({
+      model: modelOf("dpb"),
+      mode: modeOf("dpb_s_rho"),
+      selection: selection("acPh"),
+      saved: undefined,
+      fit: done({
         parameter_status: {
           m_eff: "at_bound",
           band_gap: "did_not_move",
@@ -590,7 +600,7 @@ describe("resultRows", () => {
           A: "estimated",
         },
       }),
-    );
+    });
     expect(statuses(rows)).toMatchObject({
       m_eff: "at_bound",
       band_gap: "did_not_move",
@@ -604,13 +614,13 @@ describe("resultRows", () => {
   test("a fit stopped here assesses nothing, and with no fit nothing is fitted", () => {
     const of = (fit: FitState) =>
       statuses(
-        resultRows(
-          modelOf("dpb"),
-          modeOf("dpb_s"),
-          selection(null),
-          undefined,
+        resultRows({
+          model: modelOf("dpb"),
+          mode: modeOf("dpb_s"),
+          selection: selection(null),
+          saved: undefined,
           fit,
-        ),
+        }),
       );
     expect(
       of({ status: "stopped", iteration: 2, lastParameters: { m_eff: 1 } })
@@ -629,13 +639,13 @@ describe("resultRows", () => {
     const dpb = modelOf("dpb");
     // Backwards, so that the mode with R_H comes first, and with a scattering, so that A counts.
     const reversed = { ...dpb, fit_modes: [...dpb.fit_modes].reverse() };
-    const rows = resultRows(
-      reversed,
-      modeOf("dpb_s"),
-      selection("acPh"),
-      undefined,
-      done({}),
-    );
+    const rows = resultRows({
+      model: reversed,
+      mode: modeOf("dpb_s"),
+      selection: selection("acPh"),
+      saved: undefined,
+      fit: done({}),
+    });
     expect(statuses(rows)).toMatchObject({
       A: "needs resistivity",
       B: "needs resistivity",
@@ -652,13 +662,13 @@ describe("resultRows", () => {
         mode.id === "dpb_s_rho_rh" ? { ...mode, disabled: true } : mode,
       ),
     };
-    const rows = resultRows(
-      withoutHall,
-      modeOf("dpb_s_rho"),
-      selection("acPh"),
-      undefined,
-      done({}),
-    );
+    const rows = resultRows({
+      model: withoutHall,
+      mode: modeOf("dpb_s_rho"),
+      selection: selection("acPh"),
+      saved: undefined,
+      fit: done({}),
+    });
     expect(statuses(rows)).not.toHaveProperty("m1");
   });
 
@@ -679,18 +689,18 @@ describe("resultRows", () => {
 });
 
 test("virgin Fermi result rows show the default start without rewriting custom bounds", () => {
-  const rows = parameterRows(
-    modeOf("dpb_s_rho"),
-    "acPh",
-    undefined,
-    { status: "idle" },
-    { fermi_energy: { lower: -500, upper: 2000 } },
-    [],
-    {
+  const rows = parameterRows({
+    mode: modeOf("dpb_s_rho"),
+    scattering: "acPh",
+    saved: undefined,
+    fit: { status: "idle" },
+    custom: { fermi_energy: { lower: -500, upper: 2000 } },
+    held: [],
+    selection: {
       parameterization: "explicit_fermi_v1",
       bandConfiguration: "vb_cb",
     },
-  );
+  });
   expect(rows.find(({ name }) => name === "fermi_energy")).toMatchObject({
     value: "-0,01 eV",
     bounds: "-0,04 … 0,17",

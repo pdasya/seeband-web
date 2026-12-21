@@ -108,19 +108,19 @@ test("conversion keeps historical bounds and results as provenance, with fresh e
     band_gap: 900,
     fermi_energy: 80,
   });
-  const converted = convertedSession(
-    file,
-    {
+  const converted = convertedSession({
+    session: file,
+    point: {
       parameterization: "explicit_density_v1",
       band_configuration: "vb_cb",
       net_electron_density_per_m3: -2e24,
       parameters: { mass_ratio: 2, band_offset_k: 600, m1: 1.7 },
     },
-    2,
-    6,
-    80,
-    "single_valley",
-  );
+    band1: 2,
+    band2: 6,
+    fermiEnergyK: 80,
+    hallMassConvention: "single_valley",
+  });
   expect("algorithm" in converted.selection).toBe(false);
   expect(converted.parameters.spb_s).toEqual({ band_mass: 3 });
   expect(converted.customBounds).toEqual({
@@ -190,7 +190,13 @@ test("ionized conversion preserves rho B holds and historical bounds", async () 
     parameters: { mass_ratio: 2, band_offset_k: 600, m1: 1, B: 1.04 },
   };
   file.content.selection.fitAbsoluteMass = false;
-  const converted = convertedSession(file, point, 1, 1, -175);
+  const converted = convertedSession({
+    session: file,
+    point,
+    band1: 1,
+    band2: 1,
+    fermiEnergyK: -175,
+  });
   expect(converted.parameters.dpb_s_rho?.B).toBe(1.04);
   expect(converted.customBounds.dpb_s_rho?.B).toEqual({
     lower: 0.95,
@@ -203,10 +209,22 @@ test("ionized conversion preserves rho B holds and historical bounds", async () 
   file.content.customBounds = {};
   file.content.held = {};
   expect(
-    convertedSession(file, point, 1, 1, -175).customBounds.dpb_s_rho?.B,
+    convertedSession({
+      session: file,
+      point,
+      band1: 1,
+      band2: 1,
+      fermiEnergyK: -175,
+    }).customBounds.dpb_s_rho?.B,
   ).toEqual({ lower: 0.9, upper: 1.1 });
   expect(
-    convertedSession(file, point, 1, 1, -175).held.dpb_s_rho,
+    convertedSession({
+      session: file,
+      point,
+      band1: 1,
+      band2: 1,
+      fermiEnergyK: -175,
+    }).held.dpb_s_rho,
   ).toBeUndefined();
 });
 
@@ -244,18 +262,18 @@ test.each(["ionized", "acPh"])(
     );
     file.version = 1;
     delete file.content.ionizedBInputs;
-    const converted = convertedSession(
-      file,
-      {
+    const converted = convertedSession({
+      session: file,
+      point: {
         parameterization: "explicit_density_v1",
         band_configuration: "vb_cb",
         net_electron_density_per_m3: 1e24,
         parameters: { mass_ratio: 2, band_offset_k: 600, m1: 1, B: 1.02 },
       },
-      1,
-      1,
-      -175,
-    );
+      band1: 1,
+      band2: 1,
+      fermiEnergyK: -175,
+    });
     store.getState().restoreSession(restoredSession(converted), {
       saved: file.saved,
       appVersion: file.appVersion,
@@ -347,18 +365,18 @@ test.each(["acPh", "dis", "ionized", "acPhDis"])(
       { appVersion: "old", apiVersion: "old", saved: "2026-11-20" },
       () => null,
     );
-    const converted = convertedSession(
-      file,
-      {
+    const converted = convertedSession({
+      session: file,
+      point: {
         parameterization: "explicit_density_v1",
         band_configuration: "vb_cb",
         net_electron_density_per_m3: 1e24,
         parameters: { mass_ratio: 2, band_offset_k: 600, m1: 1, B: 7 },
       },
-      1,
-      1,
-      -175,
-    );
+      band1: 1,
+      band2: 1,
+      fermiEnergyK: -175,
+    });
     expect(converted.selection.scattering).toBe(scattering);
     expect(converted.parameters.dpb_s?.B).toBe(
       scattering === "acPhDis" ? 7 : 1,

@@ -215,47 +215,40 @@ const rebased = (reading: Reading, reference: number): Reading => {
   };
 };
 
-const write = (
-  model: string,
+type Setter = (name: string, value: number | undefined) => void;
+
+const writeOneBand = (model: string, reading: Reading, set: Setter): void => {
+  const [first] = reading.bands;
+  // The sign of the one band's mass is its type. Its N valleys go into its density-of-states
+  // mass, N^(2/3) times one valley's as one band has no valley count.
+  const valleys = first?.valleys ?? 1;
+  const sign = first?.type === "vb" ? -1 : 1;
+  set(
+    "band_mass",
+    reading.massMe === undefined
+      ? undefined
+      : sign * valleys ** (2 / 3) * reading.massMe,
+  );
+  set("C", first?.crossover);
+
+  if (model === "skb") set("kane_gap_ev", reading.kaneGapEv);
+};
+
+const writeDpb = (
   reading: Reading,
   scattering: string | null,
-): Record<string, number> => {
-  const values: Record<string, number> = {};
-  const set = (name: string, value: number | undefined) => {
-    if (value !== undefined && Number.isFinite(value)) values[name] = value;
-  };
+  set: Setter,
+): void => {
   const [first, second] = reading.bands;
-  set("fermi_energy", reading.fermiK);
-  set(amplitudeName(scattering), reading.amplitude);
+  set("m1", reading.massMe);
+  set("mass_ratio", second?.massRatio);
+  set("band_offset_k", second?.edgeK);
+  set(dpbWeight(scattering), second?.weight);
+  set("C", first?.crossover);
+  set("D", second?.crossover);
+};
 
-  if (model === "spb" || model === "skb") {
-    // The sign of the one band's mass is its type. Its N valleys go into its density-of-states
-    // mass, N^(2/3) times one valley's as one band has no valley count.
-    const valleys = first?.valleys ?? 1;
-    const sign = first?.type === "vb" ? -1 : 1;
-    set(
-      "band_mass",
-      reading.massMe === undefined
-        ? undefined
-        : sign * valleys ** (2 / 3) * reading.massMe,
-    );
-    set("C", first?.crossover);
-
-    if (model === "skb") set("kane_gap_ev", reading.kaneGapEv);
-
-    return values;
-  }
-
-  if (model === "dpb") {
-    set("m1", reading.massMe);
-    set("mass_ratio", second?.massRatio);
-    set("band_offset_k", second?.edgeK);
-    set(dpbWeight(scattering), second?.weight);
-    set("C", first?.crossover);
-    set("D", second?.crossover);
-
-    return values;
-  }
+const writeManyBands = (model: string, reading: Reading, set: Setter): void => {
   set("b1.mass_me", reading.massMe);
   reading.bands.forEach((band, at) => {
     const prefix = `b${String(at + 1)}.`;
@@ -268,6 +261,23 @@ const write = (
   });
 
   if (model === "kpb") set("kane_gap_ev", reading.kaneGapEv);
+};
+
+const write = (
+  model: string,
+  reading: Reading,
+  scattering: string | null,
+): Record<string, number> => {
+  const values: Record<string, number> = {};
+  const set: Setter = (name, value) => {
+    if (value !== undefined && Number.isFinite(value)) values[name] = value;
+  };
+  set("fermi_energy", reading.fermiK);
+  set(amplitudeName(scattering), reading.amplitude);
+
+  if (model === "spb" || model === "skb") writeOneBand(model, reading, set);
+  else if (model === "dpb") writeDpb(reading, scattering, set);
+  else writeManyBands(model, reading, set);
 
   return values;
 };
@@ -309,13 +319,19 @@ const finish = (
   };
 };
 
-export const removeBand = (
-  model: string,
-  bands: readonly Band[],
-  values: Readonly<Record<string, number>>,
-  scattering: string | null,
-  index: number,
-): BandEdit | null => {
+export const removeBand = ({
+  model,
+  bands,
+  values,
+  scattering,
+  index,
+}: {
+  model: string;
+  bands: readonly Band[];
+  values: Readonly<Record<string, number>>;
+  scattering: string | null;
+  index: number;
+}): BandEdit | null => {
   if (bands.length <= 1 || index < 0 || index >= bands.length) return null;
   const reading = read(model, bands, values, scattering);
   const kept = reading.bands.filter((_, at) => at !== index);

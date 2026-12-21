@@ -40,26 +40,21 @@ export const fitIterations = (fit: FitState): number | null => {
   }
 };
 
-export const fitEndNote = (
-  fit: FitState,
+type StoppedFit = Extract<FitState, { status: "stopped" }>;
+type DoneFit = Extract<FitState, { status: "done" }>;
+
+// An engine fit keeps its best iteration so far (`bestSoFar`), another its last values.
+const stoppedNote = (fit: StoppedFit): string =>
+  fit.lastParameters === null
+    ? text.endNotes.stoppedAtStart
+    : fit.kept === undefined
+      ? text.endNotes.stopped
+      : text.endNotes.stoppedBest;
+
+const doneNote = (
+  fit: DoneFit,
   maxIterations: number | null,
 ): string | null => {
-  if (fit.status === "failed") {
-    return text.endNotes.failed;
-  }
-
-  if (fit.status === "stopped") {
-    // An engine fit keeps its best iteration so far (`bestSoFar`), another its last values.
-    return fit.lastParameters === null
-      ? text.endNotes.stoppedAtStart
-      : fit.kept === undefined
-        ? text.endNotes.stopped
-        : text.endNotes.stoppedBest;
-  }
-
-  if (fit.status !== "done") {
-    return null;
-  }
   switch (fit.result.status) {
     case "stalled":
       return text.diagnostics.stalled;
@@ -76,6 +71,21 @@ export const fitEndNote = (
     default:
       return null;
   }
+};
+
+export const fitEndNote = (
+  fit: FitState,
+  maxIterations: number | null,
+): string | null => {
+  if (fit.status === "failed") {
+    return text.endNotes.failed;
+  }
+
+  if (fit.status === "stopped") {
+    return stoppedNote(fit);
+  }
+
+  return fit.status === "done" ? doneNote(fit, maxIterations) : null;
 };
 
 /** ρ from a σ file is named ρ = 1/σ, as its RMSE compares with 1/σ, not what was loaded (D31). */
@@ -147,65 +157,79 @@ const dosMassValleys = (
   return selection.band1Degeneracy ?? null;
 };
 
-export const parameterRows = (
-  mode: Schema<"FitModeResponse">,
-  scattering: string | null,
-  saved: Readonly<Record<string, number>> | undefined,
-  fit: FitState,
-  custom?: Readonly<Record<string, Schema<"BoundsInput">>>,
-  held: readonly string[] = [],
-  selection?: ParameterSelection &
-    Partial<Pick<Selection, "model" | "band1Degeneracy" | "bands">>,
-): ParameterRow[] => {
-  const values = parameterValues(mode, saved, { ...selection, scattering });
-  // A failed fit has fitted nothing, so it has reached no bound.
-  const atBounds =
-    fit.status === "done" && fit.result.status !== "failed"
-      ? fit.result.at_bounds
-      : [];
-  const usedBounds =
-    fit.status === "done" ? fit.result.accepted?.bounds : undefined;
-  const rows: ParameterRow[] = visibleParameters(mode, scattering).map(
-    (parameter) => {
-      const { name, role, display_unit: unit } = parameter;
-      // After a fit, the bounds it ran within, as its answer says; before, those it would use.
-      const bounds =
-        usedBounds?.[name] ?? custom?.[name] ?? parameter.fit_bounds;
-      const value = values[name] ?? parameter.core_range.default;
-      const inDisplay = (core: number) => coreToDisplay(parameter, core);
+type ModeParameter = Schema<"FitModeResponse">["parameters"][number];
+type RowSelection = ParameterSelection &
+  Partial<Pick<Selection, "model" | "band1Degeneracy" | "bands">>;
 
-      return {
-        name,
-        symbol: parameterSymbol(name),
-        value: withUnit(shownValue(parameter, inDisplay(value)), unit),
-        bounds:
-          role === "fixed"
-            ? parameterText.fixed
-            : held.includes(name)
-              ? parameterText.held
-              : bounds === undefined || bounds === null
-                ? text.noBounds
-                : text.boundsRange(
-                    formatNumber(
-                      shownValue(parameter, inDisplay(bounds.lower)),
-                    ),
-                    formatNumber(
-                      shownValue(parameter, inDisplay(bounds.upper)),
-                    ),
-                  ),
-        atBound: atBounds.includes(name),
-        status:
-          role === "fixed"
-            ? { kind: "fixed" }
-            : held.includes(name)
-              ? { kind: "held" }
-              : foundStatus(fit, name),
-      };
-    },
-  );
-  // The DOS mass of all N₁ valleys, which the server derives from m₁. With one valley it is m₁.
-  // Only a mass the fit found gives a result: one the mode sets, the user holds, or a failed or
-  // undetermined fit leaves is the value entered, and one at its bound the bound's, not a result.
+interface RowContext {
+  values: Readonly<Record<string, number>>;
+  fit: FitState;
+  atBounds: readonly string[];
+  usedBounds: Readonly<Record<string, Schema<"BoundsInput">>> | undefined;
+  custom: Readonly<Record<string, Schema<"BoundsInput">>> | undefined;
+  held: readonly string[];
+}
+
+const boundsText = (
+  parameter: ModeParameter,
+  bounds: Schema<"BoundsInput"> | null | undefined,
+  held: readonly string[],
+): string => {
+  const inDisplay = (core: number) =>
+    formatNumber(shownValue(parameter, coreToDisplay(parameter, core)));
+
+  if (parameter.role === "fixed") return parameterText.fixed;
+
+  if (held.includes(parameter.name)) return parameterText.held;
+
+  return bounds === undefined || bounds === null
+    ? text.noBounds
+    : text.boundsRange(inDisplay(bounds.lower), inDisplay(bounds.upper));
+};
+
+const rowStatus = (
+  { name, role }: ModeParameter,
+  fit: FitState,
+  held: readonly string[],
+): ParameterStatus => {
+  if (role === "fixed") return { kind: "fixed" };
+
+  return held.includes(name) ? { kind: "held" } : foundStatus(fit, name);
+};
+
+const parameterRow = (
+  parameter: ModeParameter,
+  context: RowContext,
+): ParameterRow => {
+  const { name, display_unit: unit } = parameter;
+  // After a fit, the bounds it ran within, as its answer says; before, those it would use.
+  const bounds =
+    context.usedBounds?.[name] ??
+    context.custom?.[name] ??
+    parameter.fit_bounds;
+  const value = context.values[name] ?? parameter.core_range.default;
+
+  return {
+    name,
+    symbol: parameterSymbol(name),
+    value: withUnit(
+      shownValue(parameter, coreToDisplay(parameter, value)),
+      unit,
+    ),
+    bounds: boundsText(parameter, bounds, context.held),
+    atBound: context.atBounds.includes(name),
+    status: rowStatus(parameter, context.fit, context.held),
+  };
+};
+
+// The DOS mass of all N₁ valleys, which the server derives from m₁. With one valley it is m₁.
+// Only a mass the fit found gives a result: one the mode sets, the user holds, or a failed or
+// undetermined fit leaves is the value entered, and one at its bound the bound's, not a result.
+const dosMassRow = (
+  rows: readonly ParameterRow[],
+  fit: FitState,
+  selection: RowSelection | undefined,
+): ParameterRow | null => {
   const dosMass =
     fit.status === "done" ? fit.result.derived?.dos_mass_1_me : undefined;
   const valleys = dosMassValleys(selection);
@@ -215,18 +239,53 @@ export const parameterRows = (
     !NOT_FOUND.includes(mass.status.status) &&
     !mass.atBound;
 
-  if (dosMass !== undefined && valleys !== 1 && massFound) {
-    rows.push({
-      name: DOS_MASS,
-      symbol: text.dosMassSymbol,
-      value: withUnit(dosMass, "m_e"),
-      bounds: "",
-      atBound: false,
-      status: { kind: "derived" },
-    });
-  }
+  return dosMass !== undefined && valleys !== 1 && massFound
+    ? {
+        name: DOS_MASS,
+        symbol: text.dosMassSymbol,
+        value: withUnit(dosMass, "m_e"),
+        bounds: "",
+        atBound: false,
+        status: { kind: "derived" },
+      }
+    : null;
+};
 
-  return rows;
+export const parameterRows = ({
+  mode,
+  scattering,
+  saved,
+  fit,
+  custom,
+  held = [],
+  selection,
+}: {
+  mode: Schema<"FitModeResponse">;
+  scattering: string | null;
+  saved: Readonly<Record<string, number>> | undefined;
+  fit: FitState;
+  custom?: Readonly<Record<string, Schema<"BoundsInput">>> | undefined;
+  held?: readonly string[] | undefined;
+  selection?: RowSelection | undefined;
+}): ParameterRow[] => {
+  const context: RowContext = {
+    values: parameterValues(mode, saved, { ...selection, scattering }),
+    fit,
+    // A failed fit has fitted nothing, so it has reached no bound.
+    atBounds:
+      fit.status === "done" && fit.result.status !== "failed"
+        ? fit.result.at_bounds
+        : [],
+    usedBounds: fit.status === "done" ? fit.result.accepted?.bounds : undefined,
+    custom,
+    held,
+  };
+  const rows = visibleParameters(mode, scattering).map((parameter) =>
+    parameterRow(parameter, context),
+  );
+  const dosMass = dosMassRow(rows, fit, selection);
+
+  return dosMass === null ? rows : [...rows, dosMass];
 };
 
 export const hasFittedValues = (fit: FitState): boolean => {
@@ -285,57 +344,25 @@ export interface ResultRow {
   status: ParameterStatus;
 }
 
-export const resultRows = (
+const foundParameters = (
+  other: Schema<"FitModeResponse">,
+  scattering: string | null,
+): Schema<"FitModeResponse">["parameters"] =>
+  scattering === null
+    ? other.parameters.filter(
+        (parameter) =>
+          parameter.scattering.length === 0 ||
+          other.scattering.every((id) => parameter.scattering.includes(id)),
+      )
+    : visibleParameters(other, scattering);
+
+/** Parameters another mode of the model finds with more data, and the fewest quantities it needs. */
+const neededParameters = (
   model: Schema<"ModelResponse">,
   mode: Schema<"FitModeResponse">,
-  selection: Pick<
-    Selection,
-    "scattering" | "band1Degeneracy" | "band2Degeneracy" | "model" | "bands"
-  > &
-    ParameterSelection,
-  saved: Readonly<Record<string, number>> | undefined,
-  fit: FitState,
-  custom?: Readonly<Record<string, Schema<"BoundsInput">>>,
-  held: readonly string[] = [],
-): ResultRow[] => {
-  const { scattering } = selection;
+  scattering: string | null,
+): Map<string, { meaning: string; quantities: Quantity[] }> => {
   const inUse = visibleParameters(mode, scattering);
-  const valleysOf = dosMassValleys(selection);
-  const rows: ResultRow[] = parameterRows(
-    mode,
-    scattering,
-    saved,
-    fit,
-    custom,
-    held,
-    selection,
-  ).map((row, at) => {
-    const parameter = inUse[at];
-    const kept = row.status.kind === "fixed" || row.status.kind === "held";
-
-    return {
-      ...row,
-      meaning:
-        row.name === DOS_MASS
-          ? text.dosMassMeaning(
-              valleysOf === null ? null : formatNumber(valleysOf),
-            )
-          : (parameter?.meaning ?? ""),
-      bounds: kept ? "" : row.bounds,
-    };
-  });
-
-  if (mode.degeneracy !== null && mode.degeneracy !== undefined) {
-    rows.push({
-      name: "degeneracy",
-      symbol: text.degeneracySymbol,
-      meaning: text.degeneracyMeaning,
-      value: `${formatNumber(selection.band1Degeneracy)}, ${formatNumber(selection.band2Degeneracy)}`,
-      bounds: "",
-      atBound: false,
-      status: { kind: "fixed" },
-    });
-  }
   const needed = new Map<string, { meaning: string; quantities: Quantity[] }>();
   for (const other of model.fit_modes) {
     // A mode that cannot run finds nothing, so it is no reason to load more data.
@@ -348,15 +375,7 @@ export const resultRows = (
     const more = other.quantities.filter(
       (quantity) => !mode.quantities.includes(quantity),
     );
-    const found =
-      scattering === null
-        ? other.parameters.filter(
-            (parameter) =>
-              parameter.scattering.length === 0 ||
-              other.scattering.every((id) => parameter.scattering.includes(id)),
-          )
-        : visibleParameters(other, scattering);
-    for (const parameter of found) {
+    for (const parameter of foundParameters(other, scattering)) {
       const known = needed.get(parameter.name);
 
       if (
@@ -371,8 +390,77 @@ export const resultRows = (
       }
     }
   }
-  for (const [name, { meaning, quantities }] of needed) {
-    rows.push({
+
+  return needed;
+};
+
+const degeneracyRows = (
+  mode: Schema<"FitModeResponse">,
+  selection: Pick<Selection, "band1Degeneracy" | "band2Degeneracy">,
+): ResultRow[] =>
+  mode.degeneracy !== null && mode.degeneracy !== undefined
+    ? [
+        {
+          name: "degeneracy",
+          symbol: text.degeneracySymbol,
+          meaning: text.degeneracyMeaning,
+          value: `${formatNumber(selection.band1Degeneracy)}, ${formatNumber(selection.band2Degeneracy)}`,
+          bounds: "",
+          atBound: false,
+          status: { kind: "fixed" },
+        },
+      ]
+    : [];
+
+export const resultRows = ({
+  model,
+  mode,
+  selection,
+  saved,
+  fit,
+  custom,
+  held = [],
+}: {
+  model: Schema<"ModelResponse">;
+  mode: Schema<"FitModeResponse">;
+  selection: Pick<
+    Selection,
+    "scattering" | "band1Degeneracy" | "band2Degeneracy" | "model" | "bands"
+  > &
+    ParameterSelection;
+  saved: Readonly<Record<string, number>> | undefined;
+  fit: FitState;
+  custom?: Readonly<Record<string, Schema<"BoundsInput">>> | undefined;
+  held?: readonly string[] | undefined;
+}): ResultRow[] => {
+  const { scattering } = selection;
+  const inUse = visibleParameters(mode, scattering);
+  const valleysOf = dosMassValleys(selection);
+  const rows: ResultRow[] = parameterRows({
+    mode,
+    scattering,
+    saved,
+    fit,
+    custom,
+    held,
+    selection,
+  }).map((row, at) => {
+    const parameter = inUse[at];
+    const kept = row.status.kind === "fixed" || row.status.kind === "held";
+
+    return {
+      ...row,
+      meaning:
+        row.name === DOS_MASS
+          ? text.dosMassMeaning(
+              valleysOf === null ? null : formatNumber(valleysOf),
+            )
+          : (parameter?.meaning ?? ""),
+      bounds: kept ? "" : row.bounds,
+    };
+  });
+  const needed = [...neededParameters(model, mode, scattering)].map(
+    ([name, { meaning, quantities }]): ResultRow => ({
       name,
       symbol: parameterSymbol(name),
       meaning,
@@ -380,10 +468,10 @@ export const resultRows = (
       bounds: "",
       atBound: false,
       status: { kind: "needs", quantities },
-    });
-  }
+    }),
+  );
 
-  return rows;
+  return [...rows, ...degeneracyRows(mode, selection), ...needed];
 };
 
 export interface ResultIssue {

@@ -753,7 +753,13 @@ const BandCards = ({
     const edit = usable(
       editable === null
         ? null
-        : removeBand(modelId, editable, values, selection.scattering, index),
+        : removeBand({
+            model: modelId,
+            bands: editable,
+            values,
+            scattering: selection.scattering,
+            index,
+          }),
     );
 
     if (edit === null) removeKeptBand();

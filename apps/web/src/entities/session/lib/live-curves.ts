@@ -63,11 +63,19 @@ const lastMeasuredK = (
 
 const curveGrid = (
   state: RequestState,
-  quantities: readonly Quantity[],
-  defaultPoints: number,
-  minK: number,
-  maxK: number,
-  span: CurveSpan,
+  {
+    quantities,
+    defaultPoints,
+    minK,
+    maxK,
+    span,
+  }: {
+    quantities: readonly Quantity[];
+    defaultPoints: number;
+    minK: number;
+    maxK: number;
+    span: CurveSpan;
+  },
 ): Pick<
   Schema<"CalcRequest">,
   "min_temperature_k" | "max_temperature_k" | "points"
@@ -90,11 +98,10 @@ const curveGrid = (
   return { min_temperature_k: fromK, max_temperature_k: toK, points };
 };
 
-export const calcRequest = (
+const calcSetup = (
   state: RequestState,
   models: readonly Schema<"ModelResponse">[] | undefined,
-  span: CurveSpan = {},
-): Schema<"CalcRequest"> | null => {
+) => {
   const { selection } = state;
   const model = models?.find(({ id }) => id === selection.model);
   const mode = fitModeOf(model, selection.fitMode);
@@ -113,9 +120,18 @@ export const calcRequest = (
     return null;
   }
 
+  return { model, mode, minK, maxK };
+};
+
+const calcMeasurements = (
+  state: RequestState,
+  quantities: readonly Quantity[],
+  minK: number,
+  maxK: number,
+): Pick<Schema<"CalcRequest">, "extrapolated" | "measurements"> => {
   const measurements: NonNullable<Schema<"CalcRequest">["measurements"]> = {};
   let extrapolated = false;
-  for (const quantity of mode.quantities) {
+  for (const quantity of quantities) {
     const data = fitData(state, quantity);
     const points = data === null ? [] : usablePoints(data, minK, maxK);
 
@@ -128,23 +144,37 @@ export const calcRequest = (
     }
   }
 
+  return { extrapolated, measurements };
+};
+
+export const calcRequest = (
+  state: RequestState,
+  models: readonly Schema<"ModelResponse">[] | undefined,
+  span: CurveSpan = {},
+): Schema<"CalcRequest"> | null => {
+  const setup = calcSetup(state, models);
+
+  if (setup === null) {
+    return null;
+  }
+  const { selection } = state;
+  const { model, mode, minK, maxK } = setup;
+
   return {
     model: model.id,
     ...bandInputs(selection),
     fit_mode: mode.id,
     scattering: selection.scattering,
     parameters: parameterValues(mode, state.parameters[mode.id], selection),
-    ...curveGrid(
-      state,
-      mode.quantities,
-      model.default_curve_points,
+    ...curveGrid(state, {
+      quantities: mode.quantities,
+      defaultPoints: model.default_curve_points,
       minK,
       maxK,
       span,
-    ),
+    }),
     ...twoBandDegeneracy(selection),
-    extrapolated,
-    measurements,
+    ...calcMeasurements(state, mode.quantities, minK, maxK),
   };
 };
 
@@ -267,6 +297,26 @@ export interface RmseGaps {
   zerosLeftOut: Quantity[];
 }
 
+const rmseGapOf = (
+  state: RequestState,
+  quantity: Quantity,
+  minK: number,
+  maxK: number,
+): "noPointsInRange" | "notInterpolated" | "zerosLeftOut" | null => {
+  const data = fitData(state, quantity);
+
+  if (data === null) {
+    return state.interpolation.loading ? null : "notInterpolated";
+  }
+  const inRange = pointsInRange(data, minK, maxK);
+
+  if (inRange.length === 0) return "noPointsInRange";
+
+  return usablePoints(data, minK, maxK).length < inRange.length
+    ? "zerosLeftOut"
+    : null;
+};
+
 export const rmseGaps = (
   state: RequestState,
   models: readonly Schema<"ModelResponse">[] | undefined,
@@ -291,20 +341,10 @@ export const rmseGaps = (
       continue;
     }
     gaps.hasData = true;
-    const data = fitData(state, quantity);
+    const gap = rmseGapOf(state, quantity, minK, maxK);
 
-    if (data === null) {
-      if (!state.interpolation.loading) {
-        gaps.notInterpolated.push(quantity);
-      }
-      continue;
-    }
-    const inRange = pointsInRange(data, minK, maxK);
-
-    if (inRange.length === 0) {
-      gaps.noPointsInRange.push(quantity);
-    } else if (usablePoints(data, minK, maxK).length < inRange.length) {
-      gaps.zerosLeftOut.push(quantity);
+    if (gap !== null) {
+      gaps[gap].push(quantity);
     }
   }
 

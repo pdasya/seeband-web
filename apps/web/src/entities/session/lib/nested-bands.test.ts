@@ -43,13 +43,13 @@ test("the other-solutions line claims no range for bands that did not settle", (
 
 test("the export line says when the bands did not settle", () => {
   expect(
-    SESSION_STRINGS.fit.algorithm.bandsFromGrids(
-      180,
-      [2, 3],
-      [2, 3],
-      false,
-      "S",
-    ),
+    SESSION_STRINGS.fit.algorithm.bandsFromGrids({
+      points: 180,
+      searched: [2, 3],
+      kept: [2, 3],
+      settled: false,
+      symbols: "S",
+    }),
   ).toBe(
     "Bands 2 and 3 placed one at a time on grids of 180 offsets and mass ratios by the χ² of S; kept: 2, 3; places not settled",
   );

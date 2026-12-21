@@ -139,6 +139,43 @@ export const withFitGuesses = (
   return { ...state.guessedParameters, [fitMode]: guessed };
 };
 
+type IterationEvent = Extract<FitEvent, { type: "iteration" }>;
+
+/** A point of the χ² trace, when the event carries all that one needs. */
+const tracePoint = (event: IterationEvent) => {
+  const { chi2, stage, elapsed_s: elapsedS } = event;
+
+  return chi2 === null ||
+    chi2 === undefined ||
+    stage === null ||
+    stage === undefined ||
+    elapsedS === null ||
+    elapsedS === undefined
+    ? undefined
+    : {
+        iteration: event.iteration,
+        chi2,
+        stage,
+        start: event.start ?? null,
+        elapsedS,
+        parameters: event.parameters,
+      };
+};
+
+const iterationFit = (fit: FitState, event: IterationEvent): FitState => {
+  const before = fit.status === "running" ? (fit.trace ?? []) : [];
+  const point = tracePoint(event);
+  const trace = point === undefined ? undefined : [...before, point];
+
+  return {
+    status: "running",
+    iteration: event.iteration,
+    lastParameters: event.parameters,
+    ...(event.start == null ? {} : { lastStart: event.start }),
+    ...(trace === undefined ? {} : { trace }),
+  };
+};
+
 export const afterEvent = (fit: FitState, event: FitEvent): FitState => {
   switch (event.type) {
     case "started":
@@ -147,37 +184,8 @@ export const afterEvent = (fit: FitState, event: FitEvent): FitState => {
         iteration: null,
         lastParameters: null,
       };
-    case "iteration": {
-      const before = fit.status === "running" ? (fit.trace ?? []) : [];
-      const { chi2, stage, elapsed_s: elapsedS } = event;
-      const trace =
-        chi2 === null ||
-        chi2 === undefined ||
-        stage === null ||
-        stage === undefined ||
-        elapsedS === null ||
-        elapsedS === undefined
-          ? undefined
-          : [
-              ...before,
-              {
-                iteration: event.iteration,
-                chi2,
-                stage,
-                start: event.start ?? null,
-                elapsedS,
-                parameters: event.parameters,
-              },
-            ];
-
-      return {
-        status: "running",
-        iteration: event.iteration,
-        lastParameters: event.parameters,
-        ...(event.start == null ? {} : { lastStart: event.start }),
-        ...(trace === undefined ? {} : { trace }),
-      };
-    }
+    case "iteration":
+      return iterationFit(fit, event);
     case "done":
       return fit.status === "running" && fit.trace !== undefined
         ? { status: "done", result: event.result, trace: fit.trace }

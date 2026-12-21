@@ -70,6 +70,66 @@ const sameBounds = (
 const takesBounds = (parameter: Schema<"ParameterResponse">) =>
   parameter.role === "fitted" && parameter.bounds_editable === true;
 
+const carried = (
+  {
+    name,
+    core_range,
+  }: Pick<Schema<"ParameterResponse">, "name" | "core_range">,
+  there: Schema<"ParameterResponse">,
+  saved: Readonly<Record<string, number>>,
+  guessed: Readonly<Record<string, number>>,
+): { value?: number; replaceable?: number } | null => {
+  const value = saved[name] ?? core_range.default;
+
+  // A value the new mode cannot take, such as an SPB A above its 10⁶ S/m, stays behind.
+  if (value < there.core_range.minimum || value > there.core_range.maximum)
+    return null;
+
+  if (saved[name] !== undefined) {
+    const guess = guessed[name];
+
+    return guess === undefined ? { value } : { value, replaceable: guess };
+  }
+
+  // The default it showed is no one's choice, so an automatic guess may replace it, as it
+  // would the new mode's own. A default both modes share stays unset, as it was.
+  return core_range.default !== there.core_range.default
+    ? { value, replaceable: value }
+    : {};
+};
+
+const carriedValues = (
+  sources: readonly Schema<"ParameterResponse">[],
+  target: ReadonlyMap<string, Schema<"ParameterResponse">>,
+  {
+    saved,
+    guessed,
+  }: {
+    saved: Readonly<Record<string, number>>;
+    guessed: Readonly<Record<string, number>>;
+  },
+) => {
+  const shared = new Set<string>();
+  const values: Record<string, number> = {};
+  const replaceable: Record<string, number> = {};
+  for (const source of sources) {
+    const there = target.get(source.name);
+
+    if (there === undefined) continue;
+    const carry = carried(source, there, saved, guessed);
+
+    if (carry === null) continue;
+    shared.add(source.name);
+
+    if (carry.value !== undefined) values[source.name] = carry.value;
+
+    if (carry.replaceable !== undefined)
+      replaceable[source.name] = carry.replaceable;
+  }
+
+  return { shared, values, replaceable };
+};
+
 const plan = (
   state: CarryState,
   from: Schema<"FitModeResponse">,
@@ -83,39 +143,18 @@ const plan = (
       (parameter) => [parameter.name, parameter],
     ),
   );
-  const saved = state.parameters[from.id] ?? {};
-  const guessed = state.guessedParameters[from.id] ?? {};
-  const shared = new Set<string>();
-  const values: Record<string, number> = {};
-  const replaceable: Record<string, number> = {};
   const keepHistorical = keepsHistoricalControls(state, from, to);
-  for (const { name, core_range } of parametersForScattering(
+  const sources = parametersForScattering(
     from,
     scattering ?? from.default_scattering,
-  )) {
+  ).filter(
     // Converted sessions retain each mode's original transport controls.
-    if (keepHistorical && archivedDpbControls.has(name)) continue;
-    const there = target.get(name);
-
-    if (there === undefined) continue;
-    const value = saved[name] ?? core_range.default;
-
-    // A value the new mode cannot take, such as an SPB A above its 10⁶ S/m, stays behind.
-    if (value < there.core_range.minimum || value > there.core_range.maximum)
-      continue;
-    shared.add(name);
-
-    if (saved[name] !== undefined) {
-      values[name] = value;
-
-      if (guessed[name] !== undefined) replaceable[name] = guessed[name];
-    } else if (core_range.default !== there.core_range.default) {
-      // The default it showed is no one's choice, so an automatic guess may replace it, as it
-      // would the new mode's own. A default both modes share stays unset, as it was.
-      values[name] = value;
-      replaceable[name] = value;
-    }
-  }
+    ({ name }) => !(keepHistorical && archivedDpbControls.has(name)),
+  );
+  const { shared, values, replaceable } = carriedValues(sources, target, {
+    saved: state.parameters[from.id] ?? {},
+    guessed: state.guessedParameters[from.id] ?? {},
+  });
   const bounded = new Set(
     [...shared].filter((name) => {
       const parameter = target.get(name);

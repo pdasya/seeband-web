@@ -279,13 +279,19 @@ export const SESSION_STRINGS = {
         band: number,
       ) =>
         `Band ${String(band)} chosen on a grid of ${String(points)} offsets and mass ratios by the χ² of ${symbols}; ${kept ? "kept" : "not needed"}`,
-      bandsFromGrids: (
-        points: number,
-        searched: readonly [number, number],
-        kept: readonly number[],
-        settled: boolean,
-        symbols: string,
-      ) =>
+      bandsFromGrids: ({
+        points,
+        searched,
+        kept,
+        settled,
+        symbols,
+      }: {
+        points: number;
+        searched: readonly [number, number];
+        kept: readonly number[];
+        settled: boolean;
+        symbols: string;
+      }) =>
         `Bands ${String(searched[0])} and ${String(searched[1])} placed one at a time on grids of ${String(points)} offsets and mass ratios by the χ² of ${symbols}; kept: ${kept.length === 0 ? "none" : kept.join(", ")}${settled ? "" : "; places not settled"}`,
       bandsFromSeebeck: (names: string) =>
         `Two steps: ${names === "" ? "band parameters" : names} from S alone, assuming every band scatters alike (ionized impurities and held weights: as started or held), then the other parameters with those held`,
@@ -1087,13 +1093,19 @@ export const SESSION_STRINGS = {
             : kept.length === 1
               ? `Other band ${String(kept[0])} layouts with a χ² as good are the ± range of its Δ and mass ratio.`
               : `Bands ${String(searched[0])} and ${String(searched[1])} are not needed, so no layout of them is reported.`,
-      searchText: (
-        refined: number,
-        requested: number,
-        elapsed: string,
-        budget: string,
-        seed: number,
-      ) =>
+      searchText: ({
+        refined,
+        requested,
+        elapsed,
+        budget,
+        seed,
+      }: {
+        refined: number;
+        requested: number;
+        elapsed: string;
+        budget: string;
+        seed: number;
+      }) =>
         `${String(refined)} of ${String(requested)} starts refined, ${elapsed} s of the ${budget} s budget, seed ${String(seed)}`,
       errors: "Errors per point",
       relativeErrors: (parts: readonly string[], fromModel: boolean) =>

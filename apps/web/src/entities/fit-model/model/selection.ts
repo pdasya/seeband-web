@@ -64,38 +64,53 @@ const usableMode = (
   return named !== undefined && !named.disabled ? named : undefined;
 };
 
+const isSeebeckResistivity = (mode: Schema<"FitModeResponse">): boolean =>
+  !mode.disabled &&
+  mode.quantities.length === 2 &&
+  mode.quantities.includes("seebeck") &&
+  mode.quantities.includes("resistivity");
+
+const settingsMode = (
+  model: Schema<"ModelResponse">,
+  wanted: string | null | undefined,
+): Schema<"FitModeResponse"> | undefined =>
+  usableMode(model, wanted) ??
+  usableMode(model, FIRST_FIT_MODE) ??
+  // Every model starts in S + ρ, as DPB does, unless the user chose another mode for it.
+  model.fit_modes.find(isSeebeckResistivity) ??
+  model.fit_modes.find((candidate) => !candidate.disabled);
+
+const settingsScattering = (
+  mode: Schema<"FitModeResponse"> | undefined,
+  wanted: string | null | undefined,
+): string | null =>
+  wanted != null && mode?.scattering.includes(wanted)
+    ? wanted
+    : (mode?.default_scattering ?? null);
+
+const settingsDegeneracy = (
+  mode: Schema<"FitModeResponse"> | undefined,
+  wanted: Partial<ModelSettings> | undefined,
+): Pick<ModelSettings, "band1Degeneracy" | "band2Degeneracy"> =>
+  mode?.degeneracy == null
+    ? { band1Degeneracy: 1, band2Degeneracy: 1 }
+    : {
+        band1Degeneracy:
+          wanted?.band1Degeneracy ?? mode.degeneracy.band_1_default,
+        band2Degeneracy:
+          wanted?.band2Degeneracy ?? mode.degeneracy.band_2_default,
+      };
+
 export const settingsFor = (
   model: Schema<"ModelResponse">,
   wanted?: Partial<ModelSettings>,
 ): ModelSettings => {
-  const mode =
-    usableMode(model, wanted?.fitMode) ??
-    usableMode(model, FIRST_FIT_MODE) ??
-    // Every model starts in S + ρ, as DPB does, unless the user chose another mode for it.
-    model.fit_modes.find(
-      (candidate) =>
-        !candidate.disabled &&
-        candidate.quantities.length === 2 &&
-        candidate.quantities.includes("seebeck") &&
-        candidate.quantities.includes("resistivity"),
-    ) ??
-    model.fit_modes.find((candidate) => !candidate.disabled);
-  const scattering =
-    wanted?.scattering != null && mode?.scattering.includes(wanted.scattering)
-      ? wanted.scattering
-      : (mode?.default_scattering ?? null);
+  const mode = settingsMode(model, wanted?.fitMode);
 
   return {
     fitMode: mode?.id ?? null,
-    scattering,
-    band1Degeneracy:
-      mode?.degeneracy == null
-        ? 1
-        : (wanted?.band1Degeneracy ?? mode.degeneracy.band_1_default),
-    band2Degeneracy:
-      mode?.degeneracy == null
-        ? 1
-        : (wanted?.band2Degeneracy ?? mode.degeneracy.band_2_default),
+    scattering: settingsScattering(mode, wanted?.scattering),
+    ...settingsDegeneracy(mode, wanted),
   };
 };
 

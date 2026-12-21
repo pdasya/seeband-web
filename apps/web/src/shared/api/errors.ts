@@ -9,6 +9,7 @@ export const STREAM_ENDED = "stream_ended";
 
 /** Show `code` through i18n. `message` is English text for developers. */
 export class ApiError extends Error {
+  // eslint-disable-next-line max-params -- the error's fields, passed positionally across the app and its tests
   constructor(
     readonly status: number,
     readonly code: string,

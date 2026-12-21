@@ -115,79 +115,122 @@ export const reducedChi2 = (
   };
 };
 
-/** Display units: the span between disagreeing solutions, else one local standard error. */
-export const uncertainties = (
-  fit: FitState,
-  mode: Schema<"FitModeResponse">,
-  scattering: string | null,
-): Map<string, { text: string; varies: boolean }> => {
-  const found = new Map<string, { text: string; varies: boolean }>();
-  const report = engineReport(fit);
+interface Uncertainty {
+  text: string;
+  varies: boolean;
+}
 
-  if (report === null || fit.status !== "done") {
-    return found;
+type Parameter = Schema<"FitModeResponse">["parameters"][number];
+
+interface UncertaintySources {
+  grid: Record<string, number[] | undefined>;
+  open: Record<string, [boolean, boolean] | undefined>;
+  profiles: NonNullable<EngineReport["profiles"]>;
+  spans: Record<string, number[] | undefined>;
+  errors: Record<string, number | null | undefined>;
+}
+
+// A window that reaches an end of the searched grid is open there.
+const gridUncertainty = (
+  parameter: Parameter,
+  { grid, open }: UncertaintySources,
+): Uncertainty | null => {
+  const window = grid[parameter.name]?.map((v) => coreToDisplay(parameter, v));
+
+  if (window?.length !== 2 || window[0] === window[1]) return null;
+  const [low, high] = window as [number, number];
+  const [lowOpen, highOpen] = open[parameter.name] ?? [false, false];
+
+  return {
+    text: withUnit(
+      text.gridRange(
+        shown(Math.min(low, high)),
+        shown(Math.max(low, high)),
+        low <= high ? lowOpen : highOpen,
+        low <= high ? highOpen : lowOpen,
+      ),
+      parameter.display_unit,
+    ),
+    varies: false,
+  };
+};
+
+const spanOrErrorUncertainty = (
+  parameter: Parameter,
+  { spans, errors }: UncertaintySources,
+): Uncertainty | null => {
+  const error = errors[parameter.name];
+  const ends = spans[parameter.name]?.map((v) => coreToDisplay(parameter, v));
+
+  if (ends?.length === 2 && ends.every(Number.isFinite)) {
+    const [low, high] = ends as [number, number];
+
+    return {
+      text: withUnit(
+        text.span(shown(Math.min(low, high)), shown(Math.max(low, high))),
+        parameter.display_unit,
+      ),
+      varies: true,
+    };
   }
-  const spans = report.span_between_minima ?? {};
-  const profiles = report.profiles ?? {};
-  const errors = fit.result.parameter_errors;
-  const grid = report.nested?.window ?? {};
-  const open = report.nested?.window_open ?? {};
-  for (const parameter of visibleParameters(mode, scattering)) {
-    const window = grid[parameter.name]?.map((v) =>
-      coreToDisplay(parameter, v),
-    );
 
-    if (window?.length === 2 && window[0] !== window[1]) {
-      const [low, high] = window as [number, number];
-      // A window that reaches an end of the searched grid is open there.
-      const [lowOpen, highOpen] = open[parameter.name] ?? [false, false];
-      found.set(parameter.name, {
-        text: withUnit(
-          text.gridRange(
-            shown(Math.min(low, high)),
-            shown(Math.max(low, high)),
-            low <= high ? lowOpen : highOpen,
-            low <= high ? highOpen : lowOpen,
-          ),
-          parameter.display_unit,
-        ),
-        varies: false,
-      });
-      continue;
-    }
-    const range = profileText(profiles[parameter.name], (v) =>
-      coreToDisplay(parameter, v),
-    );
-
-    if (range !== null) {
-      found.set(parameter.name, {
-        text: withUnit(range, parameter.display_unit),
-        varies: false,
-      });
-      continue;
-    }
-    const span = spans[parameter.name];
-    const error = errors[parameter.name];
-    const ends = span?.map((v) => coreToDisplay(parameter, v));
-
-    if (ends?.length === 2 && ends.every(Number.isFinite)) {
-      const [low, high] = ends as [number, number];
-      found.set(parameter.name, {
-        text: withUnit(
-          text.span(shown(Math.min(low, high)), shown(Math.max(low, high))),
-          parameter.display_unit,
-        ),
-        varies: true,
-      });
-    } else if (error !== undefined && error !== null) {
-      found.set(parameter.name, {
+  return error !== undefined && error !== null
+    ? {
         text: withUnit(
           text.plusMinus(shown(Math.abs(coreToDisplay(parameter, error)))),
           parameter.display_unit,
         ),
         varies: false,
-      });
-    }
+      }
+    : null;
+};
+
+const uncertaintyOf = (
+  parameter: Parameter,
+  sources: UncertaintySources,
+): Uncertainty | null => {
+  const fromGrid = gridUncertainty(parameter, sources);
+
+  if (fromGrid !== null) return fromGrid;
+  const range = profileText(sources.profiles[parameter.name], (v) =>
+    coreToDisplay(parameter, v),
+  );
+
+  if (range !== null) {
+    return { text: withUnit(range, parameter.display_unit), varies: false };
+  }
+
+  return spanOrErrorUncertainty(parameter, sources);
+};
+
+const uncertaintySources = (
+  report: EngineReport,
+  errors: UncertaintySources["errors"],
+): UncertaintySources => ({
+  spans: report.span_between_minima ?? {},
+  profiles: report.profiles ?? {},
+  errors,
+  grid: report.nested?.window ?? {},
+  open: report.nested?.window_open ?? {},
+});
+
+/** Display units: the span between disagreeing solutions, else one local standard error. */
+export const uncertainties = (
+  fit: FitState,
+  mode: Schema<"FitModeResponse">,
+  scattering: string | null,
+): Map<string, Uncertainty> => {
+  const found = new Map<string, Uncertainty>();
+  const report = engineReport(fit);
+
+  if (report === null || fit.status !== "done") {
+    return found;
+  }
+  const sources = uncertaintySources(report, fit.result.parameter_errors);
+  for (const parameter of visibleParameters(mode, scattering)) {
+    const entry = uncertaintyOf(parameter, sources);
+
+    if (entry !== null) found.set(parameter.name, entry);
   }
 
   return found;
@@ -374,13 +417,13 @@ export const searchFacts = (
                 shown(grid.elapsed_s),
                 searchedBand(grid),
               )
-          : text.searchText(
-              report.starts_refined,
-              report.starts_requested,
-              shown(report.elapsed_s),
-              formatNumber(report.budget_s),
-              report.seed,
-            ),
+          : text.searchText({
+              refined: report.starts_refined,
+              requested: report.starts_requested,
+              elapsed: shown(report.elapsed_s),
+              budget: formatNumber(report.budget_s),
+              seed: report.seed,
+            }),
     },
     { label: text.errors, value: errors },
     {
@@ -459,13 +502,19 @@ const WEIGHTS = new Set([
  * With several bands, says how the S step weighted them: alike, as started for ionized impurities,
  * or as the user held them.
  */
-export const twoStepNote = (
-  engine: EngineReport,
-  rows: readonly { name: string; symbol: string }[],
-  bands: number,
-  scattering: string | null,
-  held: readonly string[],
-): string | null => {
+export const twoStepNote = ({
+  engine,
+  rows,
+  bands,
+  scattering,
+  held,
+}: {
+  engine: EngineReport;
+  rows: readonly { name: string; symbol: string }[];
+  bands: number;
+  scattering: string | null;
+  held: readonly string[];
+}): string | null => {
   if (
     engine.band_parameters_from !== "seebeck" &&
     engine.band_parameters_from !== "nested"

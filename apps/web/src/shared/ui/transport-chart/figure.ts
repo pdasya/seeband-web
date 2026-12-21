@@ -140,36 +140,70 @@ const niceStep = (span: number): number => {
   return multiple * magnitude;
 };
 
+interface Extent {
+  low: number;
+  high: number;
+}
+
+const EMPTY_EXTENT: Extent = {
+  low: Number.POSITIVE_INFINITY,
+  high: Number.NEGATIVE_INFINITY,
+};
+
+const widened = (
+  extent: Extent,
+  values: readonly (number | null)[],
+): Extent => {
+  let { low, high } = extent;
+  for (const value of values) {
+    if (value !== null && Number.isFinite(value)) {
+      low = Math.min(low, value);
+      high = Math.max(high, value);
+    }
+  }
+
+  return { low, high };
+};
+
+const modelExtent = (input: FigureInput): Extent => {
+  let extent = EMPTY_EXTENT;
+  for (const curve of input.curves) {
+    extent = widened(extent, curve.values);
+  }
+  extent = widened(
+    extent,
+    input.referenceLines.map((line) => line.value),
+  );
+  for (const line of input.referenceLines) {
+    extent = widened(extent, line.curve?.values ?? []);
+  }
+
+  return extent;
+};
+
+// Within the quantity's plausible span: a model far off is cut, not given the whole axis.
+const limited = (
+  { low, high }: Extent,
+  limit: YLimit | null | undefined,
+): Extent =>
+  limit != null && low <= high
+    ? {
+        low: Math.min(Math.max(low, limit.min), limit.max),
+        high: Math.max(Math.min(high, limit.max), limit.min),
+      }
+    : { low, high };
+
 const yAxisTicks = (
   input: FigureInput,
 ): { range: [number, number]; dtick: number; tick0: number } | null => {
-  let low = Number.POSITIVE_INFINITY;
-  let high = Number.NEGATIVE_INFINITY;
-  const include = (values: readonly (number | null)[]) => {
-    for (const value of values) {
-      if (value !== null && Number.isFinite(value)) {
-        low = Math.min(low, value);
-        high = Math.max(high, value);
-      }
-    }
-  };
-  for (const curve of input.curves) {
-    include(curve.values);
-  }
-  include(input.referenceLines.map((line) => line.value));
-  for (const line of input.referenceLines) {
-    include(line.curve?.values ?? []);
-  }
-  // Within the quantity's plausible span: a model far off is cut, not given the whole axis.
-  const limit = input.yLimit;
-
-  if (limit != null && low <= high) {
-    low = Math.min(Math.max(low, limit.min), limit.max);
-    high = Math.max(Math.min(high, limit.max), limit.min);
-  }
   // Measurements always show in full, however far they lie from the usual span.
-  include(input.measurements?.values ?? []);
-  include(input.interpolated?.values ?? []);
+  const { low, high } = widened(
+    widened(
+      limited(modelExtent(input), input.yLimit),
+      input.measurements?.values ?? [],
+    ),
+    input.interpolated?.values ?? [],
+  );
 
   if (low > high) {
     return null;
@@ -346,209 +380,115 @@ const lastTemperature = (
   return curve.temperatureK.at(-1) ?? 0;
 };
 
-/** It calculates nothing about the physics. */
-export const buildFigure = (
-  input: FigureInput,
-  theme: ChartTheme,
-): { data: Data[]; layout: Partial<Layout> } => {
-  const { measurements, fitRange } = input;
-  const maxK = axisMaxK(input);
+interface TraceStyle {
+  values: readonly (number | null)[];
+  width: number;
+  opacity: number;
+  /** Points that only join the faded part to the solid one get no marker of their own. */
+  joins?: readonly boolean[];
+  suffix?: string | undefined;
+}
 
-  const lines: Data[] = input.curves.flatMap((curve, index) => {
+const curveTrace = (
+  curve: ChartCurve,
+  color: string,
+  { values, width, opacity, joins = [], suffix }: TraceStyle,
+): Data => {
+  const dash =
+    curve.dotted === true ? "dot" : curve.dashed === true ? "dash" : "solid";
+  const markerSizes = loneMarkerSizes(values).map((size, point) =>
+    joins[point] === true ? 0 : size,
+  );
+
+  return {
+    type: "scatter",
+    mode: markerSizes.some((size) => size > 0) ? "lines+markers" : "lines",
+    name: plotlySubscripts(
+      suffix === undefined ? curve.label : `${curve.label}, ${suffix}`,
+    ),
+    x: [...curve.temperatureK],
+    y: [...values],
+    connectgaps: false,
+    opacity,
+    marker: { color, size: markerSizes },
+    line: { color, width, dash },
+  };
+};
+
+const curveTraces = (input: FigureInput, theme: ChartTheme): Data[] =>
+  input.curves.flatMap((curve, index) => {
     const color = theme.curves[curveColor(curve, index)];
-    const dash =
-      curve.dotted === true ? "dot" : curve.dashed === true ? "dash" : "solid";
-    const trace = (
-      values: readonly (number | null)[],
-      width: number,
-      opacity: number,
-      // Points that only join the faded part to the solid one get no marker of their own.
-      joins: readonly boolean[] = [],
-      suffix: string | undefined = undefined,
-    ): Data => {
-      const markerSizes = loneMarkerSizes(values).map((size, point) =>
-        joins[point] === true ? 0 : size,
-      );
-
-      return {
-        type: "scatter",
-        mode: markerSizes.some((size) => size > 0) ? "lines+markers" : "lines",
-        name: plotlySubscripts(
-          suffix === undefined ? curve.label : `${curve.label}, ${suffix}`,
-        ),
-        x: [...curve.temperatureK],
-        y: [...values],
-        connectgaps: false,
-        opacity,
-        marker: { color, size: markerSizes },
-        line: { color, width, dash },
-      };
-    };
-    const parts = splitAtFitRange(curve, fitRange);
+    const parts = splitAtFitRange(curve, input.fitRange);
 
     if (parts === null) {
-      return [trace(curve.values, 2, 1)];
+      return [
+        curveTrace(curve, color, {
+          values: curve.values,
+          width: 2,
+          opacity: 1,
+        }),
+      ];
     }
 
     return [
-      trace(
-        parts.outside,
-        OUTSIDE_LINE_WIDTH,
-        OUTSIDE_LINE_OPACITY,
-        parts.insideRange,
-        input.outsideRangeLabel,
-      ),
-      trace(parts.inside, 2, 1),
+      curveTrace(curve, color, {
+        values: parts.outside,
+        width: OUTSIDE_LINE_WIDTH,
+        opacity: OUTSIDE_LINE_OPACITY,
+        joins: parts.insideRange,
+        suffix: input.outsideRangeLabel,
+      }),
+      curveTrace(curve, color, { values: parts.inside, width: 2, opacity: 1 }),
     ];
   });
-  const points: Data[] =
-    measurements === null
-      ? []
-      : [
-          {
-            type: "scatter",
-            mode: "markers",
-            // A point at the end of the axis would otherwise be cut in half.
-            cliponaxis: false,
-            name: plotlySubscripts(measurements.label),
-            x: [...measurements.temperatureK],
-            y: [...measurements.values],
-            marker: {
-              size: 6.4,
-              color: theme.background,
-              line: {
-                width: 1.5,
-                color: measurements.temperatureK.map((temperatureK) =>
-                  isInside(temperatureK, fitRange)
-                    ? theme.measurement
-                    : theme.measurementOutside,
-                ),
-              },
+
+const measurementTraces = (input: FigureInput, theme: ChartTheme): Data[] => {
+  const { measurements, fitRange } = input;
+
+  return measurements === null
+    ? []
+    : [
+        {
+          type: "scatter",
+          mode: "markers",
+          // A point at the end of the axis would otherwise be cut in half.
+          cliponaxis: false,
+          name: plotlySubscripts(measurements.label),
+          x: [...measurements.temperatureK],
+          y: [...measurements.values],
+          marker: {
+            size: 6.4,
+            color: theme.background,
+            line: {
+              width: 1.5,
+              color: measurements.temperatureK.map((temperatureK) =>
+                isInside(temperatureK, fitRange)
+                  ? theme.measurement
+                  : theme.measurementOutside,
+              ),
             },
           },
-        ];
+        },
+      ];
+};
 
-  const tickFont = {
-    size: 11,
-    color: theme.tickText,
-    family: theme.fontFamily,
-  };
-  const titleFont = {
-    size: 12,
-    color: theme.titleText,
-    family: theme.fontFamily,
-  };
-  const layout: Partial<Layout> = {
-    height: CHART_HEIGHT_PX,
-    autosize: true,
-    margin: { t: 16, r: 16, b: 52, l: 56 },
-    paper_bgcolor: theme.background,
-    plot_bgcolor: theme.background,
-    font: { family: theme.fontFamily },
-    // The decimal comma of the rest of the app, with no grouping.
-    separators: ",",
-    showlegend: false,
-    hovermode: "closest",
-    xaxis: {
-      range:
-        input.xAxisSpan == null
-          ? [0, maxK]
-          : input.xAxisLog === true
-            ? input.xAxisSpan.map((value) => Math.log10(value))
-            : [...input.xAxisSpan],
-      ...(input.xAxisLog === true
-        ? { type: "log" as const, exponentformat: "power" as const }
-        : {}),
-      showgrid: false,
-      zeroline: false,
-      showline: true,
-      linecolor: theme.axis,
-      title: { text: plotlySubscripts(input.xAxisTitle), font: titleFont },
-      ...(input.xAxisScale === false
-        ? { showticklabels: false, ticks: "" as const }
-        : {
-            ticks: "outside" as const,
-            ticklen: 5,
-            tickcolor: theme.axis,
-            tickfont: tickFont,
-          }),
-      ...(input.xAxisSpan == null && maxK <= MAX_TICKED_K
-        ? { dtick: AXIS_STEP_K }
-        : {}),
-    },
-    yaxis: {
-      // An SI letter such as µ would read as part of the unit in the axis title.
-      exponentformat: "e",
-      title: { text: plotlySubscripts(input.yAxisTitle), font: titleFont },
-      gridcolor: theme.grid,
-      zeroline: false,
-      tickfont: tickFont,
-      automargin: true,
-      ...(input.yAxisLog === true
-        ? {
-            type: "log" as const,
-            exponentformat: "power" as const,
-            ...logAxisRange(input),
-          }
-        : yAxisTicks(input)),
-    },
-    shapes: [
-      ...(fitRange === null ? [] : outsideRangeShapes(fitRange, maxK, theme)),
-      ...input.referenceLines
-        .filter((line) => line.curve === undefined)
-        .map((line): Partial<Shape> => ({
-          type: "line",
-          layer: "above",
-          xref: "paper",
-          yref: "y",
-          x0: 0,
-          x1: 1,
-          y0: line.value,
-          y1: line.value,
-          line: { color: theme.axis, width: 1, dash: "dash" },
-        })),
-    ],
-    annotations: input.referenceLines
-      .filter((line) => !(line.curve !== undefined && line.inLegend === true))
-      .map((line) => ({
-        ...(line.curve === undefined
-          ? { xref: "paper" as const, x: 1 }
-          : {
-              xref: "x" as const,
-              x: ((at: number) =>
-                input.xAxisLog === true ? Math.log10(at) : at)(
-                line.labelAtStart === true
-                  ? firstTemperature(line.curve)
-                  : lastTemperature(line.curve),
-              ),
-            }),
-        yref: "y",
-        y:
-          input.yAxisLog === true && line.value > 0
-            ? Math.log10(line.value)
-            : line.value,
-        xanchor: line.labelAtStart === true ? "left" : "right",
-        yanchor: line.labelBelow === true ? "top" : "bottom",
-        showarrow: false,
-        text: plotlySubscripts(line.label),
-        font: { size: 11, color: theme.titleText, family: theme.fontFamily },
-      })),
-  };
-  const interpolated: Data[] =
-    input.interpolated == null
-      ? []
-      : [
-          {
-            type: "scatter",
-            mode: "markers",
-            cliponaxis: false,
-            name: plotlySubscripts(input.interpolated.label),
-            x: [...input.interpolated.temperatureK],
-            y: [...input.interpolated.values],
-            marker: { size: 5, color: theme.curves.orange },
-          },
-        ];
-  const references: Data[] = input.referenceLines.flatMap((line) =>
+const interpolatedTraces = (input: FigureInput, theme: ChartTheme): Data[] =>
+  input.interpolated == null
+    ? []
+    : [
+        {
+          type: "scatter",
+          mode: "markers",
+          cliponaxis: false,
+          name: plotlySubscripts(input.interpolated.label),
+          x: [...input.interpolated.temperatureK],
+          y: [...input.interpolated.values],
+          marker: { size: 5, color: theme.curves.orange },
+        },
+      ];
+
+const referenceTraces = (input: FigureInput, theme: ChartTheme): Data[] =>
+  input.referenceLines.flatMap((line) =>
     line.curve === undefined
       ? []
       : [
@@ -565,6 +505,155 @@ export const buildFigure = (
           } satisfies Data,
         ],
   );
+
+const axisFonts = (theme: ChartTheme) => ({
+  tickFont: { size: 11, color: theme.tickText, family: theme.fontFamily },
+  titleFont: { size: 12, color: theme.titleText, family: theme.fontFamily },
+});
+
+const xAxisRange = (input: FigureInput, maxK: number): number[] =>
+  input.xAxisSpan == null
+    ? [0, maxK]
+    : input.xAxisLog === true
+      ? input.xAxisSpan.map((value) => Math.log10(value))
+      : [...input.xAxisSpan];
+
+const xAxis = (
+  input: FigureInput,
+  theme: ChartTheme,
+  maxK: number,
+): Layout["xaxis"] => {
+  const { tickFont, titleFont } = axisFonts(theme);
+
+  return {
+    range: xAxisRange(input, maxK),
+    ...(input.xAxisLog === true
+      ? { type: "log" as const, exponentformat: "power" as const }
+      : {}),
+    showgrid: false,
+    zeroline: false,
+    showline: true,
+    linecolor: theme.axis,
+    title: { text: plotlySubscripts(input.xAxisTitle), font: titleFont },
+    ...(input.xAxisScale === false
+      ? { showticklabels: false, ticks: "" as const }
+      : {
+          ticks: "outside" as const,
+          ticklen: 5,
+          tickcolor: theme.axis,
+          tickfont: tickFont,
+        }),
+    ...(input.xAxisSpan == null && maxK <= MAX_TICKED_K
+      ? { dtick: AXIS_STEP_K }
+      : {}),
+  };
+};
+
+const yAxis = (input: FigureInput, theme: ChartTheme): Layout["yaxis"] => {
+  const { tickFont, titleFont } = axisFonts(theme);
+
+  return {
+    // An SI letter such as µ would read as part of the unit in the axis title.
+    exponentformat: "e",
+    title: { text: plotlySubscripts(input.yAxisTitle), font: titleFont },
+    gridcolor: theme.grid,
+    zeroline: false,
+    tickfont: tickFont,
+    automargin: true,
+    ...(input.yAxisLog === true
+      ? {
+          type: "log" as const,
+          exponentformat: "power" as const,
+          ...logAxisRange(input),
+        }
+      : yAxisTicks(input)),
+  };
+};
+
+const figureShapes = (
+  input: FigureInput,
+  theme: ChartTheme,
+  maxK: number,
+): Partial<Shape>[] => [
+  ...(input.fitRange === null
+    ? []
+    : outsideRangeShapes(input.fitRange, maxK, theme)),
+  ...input.referenceLines
+    .filter((line) => line.curve === undefined)
+    .map((line): Partial<Shape> => ({
+      type: "line",
+      layer: "above",
+      xref: "paper",
+      yref: "y",
+      x0: 0,
+      x1: 1,
+      y0: line.value,
+      y1: line.value,
+      line: { color: theme.axis, width: 1, dash: "dash" },
+    })),
+];
+
+const annotationX = (input: FigureInput, line: ReferenceLine) => {
+  if (line.curve === undefined) return { xref: "paper" as const, x: 1 };
+  const at =
+    line.labelAtStart === true
+      ? firstTemperature(line.curve)
+      : lastTemperature(line.curve);
+
+  return {
+    xref: "x" as const,
+    x: input.xAxisLog === true ? Math.log10(at) : at,
+  };
+};
+
+const figureAnnotations = (
+  input: FigureInput,
+  theme: ChartTheme,
+): Layout["annotations"] =>
+  input.referenceLines
+    .filter((line) => !(line.curve !== undefined && line.inLegend === true))
+    .map((line) => ({
+      ...annotationX(input, line),
+      yref: "y",
+      y:
+        input.yAxisLog === true && line.value > 0
+          ? Math.log10(line.value)
+          : line.value,
+      xanchor: line.labelAtStart === true ? "left" : "right",
+      yanchor: line.labelBelow === true ? "top" : "bottom",
+      showarrow: false,
+      text: plotlySubscripts(line.label),
+      font: { size: 11, color: theme.titleText, family: theme.fontFamily },
+    }));
+
+const figureLayout = (
+  input: FigureInput,
+  theme: ChartTheme,
+  maxK: number,
+): Partial<Layout> => ({
+  height: CHART_HEIGHT_PX,
+  autosize: true,
+  margin: { t: 16, r: 16, b: 52, l: 56 },
+  paper_bgcolor: theme.background,
+  plot_bgcolor: theme.background,
+  font: { family: theme.fontFamily },
+  // The decimal comma of the rest of the app, with no grouping.
+  separators: ",",
+  showlegend: false,
+  hovermode: "closest",
+  xaxis: xAxis(input, theme, maxK),
+  yaxis: yAxis(input, theme),
+  shapes: figureShapes(input, theme, maxK),
+  annotations: figureAnnotations(input, theme),
+});
+
+/** It calculates nothing about the physics. */
+export const buildFigure = (
+  input: FigureInput,
+  theme: ChartTheme,
+): { data: Data[]; layout: Partial<Layout> } => {
+  const maxK = axisMaxK(input);
+  const references = referenceTraces(input, theme);
   // Model lines last, so that the hollow markers, filled with the background, do not cut them.
   // A reference named in the legend goes over the points too, so that points on it do not
   // hide it.
@@ -573,12 +662,12 @@ export const buildFigure = (
   return {
     data: [
       ...references.filter((trace) => !named(trace)),
-      ...interpolated,
-      ...points,
+      ...interpolatedTraces(input, theme),
+      ...measurementTraces(input, theme),
       ...references.filter(named),
-      ...lines,
+      ...curveTraces(input, theme),
     ],
-    layout,
+    layout: figureLayout(input, theme, maxK),
   };
 };
 

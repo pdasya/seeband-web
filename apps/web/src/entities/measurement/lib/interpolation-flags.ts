@@ -24,12 +24,19 @@ export const flagsOf = (
       `${symbol}: ${reason === undefined ? flags.failed : flags.failedBecause[reason]}`,
     ];
   }
-  const interpolated = interpolation.values;
-  const result = interpolated[quantity];
+  const result = interpolation.values[quantity];
 
   if (result === undefined) {
     return [];
   }
+
+  return resultFlags(result).map((message) => `${symbol}: ${message}`);
+};
+
+const resultFlags = (
+  result: NonNullable<InterpolationState["values"][Quantity]>,
+): string[] => {
+  const flags = text.interpolation.flags;
   const messages: string[] = [];
 
   if (result.values.some((value) => value === null)) {
@@ -57,5 +64,5 @@ export const flagsOf = (
     messages.push(flags.underdetermined);
   }
 
-  return messages.map((message) => `${symbol}: ${message}`);
+  return messages;
 };

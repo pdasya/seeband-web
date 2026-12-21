@@ -190,15 +190,15 @@ const rowsOf = (
 ): ParameterRow[] =>
   mode === undefined
     ? []
-    : parameterRows(
+    : parameterRows({
         mode,
-        run.selection.scattering,
-        run.parameters,
-        { status: "done", result: run.result },
-        run.customBounds,
-        run.held,
-        run.selection,
-      );
+        scattering: run.selection.scattering,
+        saved: run.parameters,
+        fit: { status: "done", result: run.result },
+        custom: run.customBounds,
+        held: run.held,
+        selection: run.selection,
+      });
 
 const Cell = ({ row }: { row: ParameterRow | undefined }) => {
   if (row === undefined) {
