@@ -1,8 +1,8 @@
-import { bands } from "./support/bands";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import type { PlotlyHTMLElement } from "plotly.js";
 
-import { chart, show } from "./support/fitScreen";
+import { bands } from "./support/bands";
+import { chart, show } from "./support/fit-screen";
 
 // Like examples.spec.ts, this exercises the real parser and calculation server.
 test.skip(
@@ -13,11 +13,12 @@ test.skip(
 test.setTimeout(90_000);
 
 /** Read the data owned by the rendered Plotly graph, rather than React state or API answers. */
-async function traces(page: Page, index: number, mode: "lines" | "markers") {
-  return chart(page, index)
+const traces = async (page: Page, index: number, mode: "lines" | "markers") =>
+  chart(page, index)
     .locator(".js-plotly-plot")
     .evaluate((element, wanted) => {
       const graph = element as PlotlyHTMLElement;
+
       return graph.data
         .filter((trace) => "mode" in trace && trace.mode === wanted)
         .map((trace) => ({
@@ -25,13 +26,11 @@ async function traces(page: Page, index: number, mode: "lines" | "markers") {
           y: "y" in trace ? Array.from(trace.y as (number | null)[]) : [],
         }));
     }, mode);
-}
 
-async function curves(page: Page) {
-  return Promise.all([1, 2, 3].map((index) => traces(page, index, "lines")));
-}
+const curves = async (page: Page) =>
+  Promise.all([1, 2, 3].map((index) => traces(page, index, "lines")));
 
-async function expectCurves(page: Page) {
+const expectCurves = async (page: Page) => {
   for (const index of [1, 2, 3]) {
     await expect
       .poll(async () => (await traces(page, index, "lines")).length)
@@ -44,19 +43,19 @@ async function expectCurves(page: Page) {
     ).toBe(true);
     await expect(chart(page, index).locator("path.js-line")).toBeVisible();
   }
-}
+};
 
-async function selectTransportCharts(page: Page) {
+const selectTransportCharts = async (page: Page) => {
   await show(page, "Seebeck S(T)", 1);
   await show(page, "Resistivity ρ(T)", 2);
   await show(page, "Hall coefficient RH(T)", 3);
-}
+};
 
-async function setParameter(page: Page, name: string, value: string) {
+const setParameter = async (page: Page, name: string, value: string) => {
   const field = page.getByRole("textbox", { name, exact: true });
   await field.fill(value);
   await field.press("Enter");
-}
+};
 
 test("fresh DPB transport curves respond to mass ratio and survive measurements pointwise", async ({
   page,
@@ -158,6 +157,7 @@ for (const branch of [
     await expect
       .poll(async () => {
         const [hall] = await traces(page, 3, "lines");
+
         return hall?.y.every(
           (value) => value !== null && Math.sign(value) === branch.sign,
         );
@@ -177,8 +177,9 @@ test("either of two bands can be the Kane band, with finite curves, and three ba
 }) => {
   const sent: { model?: string; bands?: unknown }[] = [];
   page.on("request", (request) => {
-    if (request.url().endsWith("/api/calc"))
+    if (request.url().endsWith("/api/calc")) {
       sent.push(request.postDataJSON() as { model?: string; bands?: unknown });
+    }
   });
   await page.goto("/fit");
   await bands(page, 2);
@@ -224,19 +225,21 @@ test("either of two bands can be the Kane band, with finite curves, and three ba
   await expectCurves(page);
 
   // Two CB bands: E_F moves into band 1, so the curves stay.
-  for (const band of ["Band 1 type", "Band 2 type"])
+  for (const band of ["Band 1 type", "Band 2 type"]) {
     await page
       .getByRole("radiogroup", { name: band })
       .getByRole("radio", { name: "CB", exact: true })
       .click();
+  }
   await expectCurves(page);
   await expect(page.getByRole("alert")).toHaveCount(0);
 
   // Three bands are parabolic only: Kane is there on each card, and cannot be chosen.
   await bands(page, 3);
   await expect(label("TPB")).toBeVisible();
-  for (const band of [1, 2, 3])
+  for (const band of [1, 2, 3]) {
     await expect(shape(page, band, "Kane")).toBeDisabled();
+  }
   await bands(page, 2);
   await expect(label("DPB")).toBeVisible();
 

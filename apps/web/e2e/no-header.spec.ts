@@ -1,7 +1,7 @@
-import { bands } from "./support/bands";
-import { expect, test, type Page, type Route } from "@playwright/test";
+import { expect, type Page, type Route, test } from "@playwright/test";
 
-import { fitBadges } from "./support/fitScreen";
+import { bands } from "./support/bands";
+import { fitBadges } from "./support/fit-screen";
 import { DEMO, keptStart, serveModels } from "./support/models";
 
 interface ParseBody {
@@ -55,7 +55,7 @@ interface Stub {
  * As the API answers: with no header it leaves `headers` out, and with a mapping it gives the
  * quantity chosen. A text that starts with `T ` has a header.
  */
-async function open(
+const open = async (
   page: Page,
   {
     columns = 2,
@@ -64,7 +64,7 @@ async function open(
     firstWarnings = [],
     apply,
   }: Stub = {},
-) {
+) => {
   await serveModels(page);
   const bodies: ParseBody[] = [];
   const guesses: unknown[] = [];
@@ -73,11 +73,13 @@ async function open(
       start: Record<string, number>;
     };
     guesses.push(body);
+
     return route.fulfill({ json: keptStart(body) });
   });
   await page.route("**/api/parse", async (route) => {
     const body = route.request().postDataJSON() as ParseBody;
     bodies.push(body);
+
     if (body.text.startsWith("T ")) {
       return route.fulfill({
         json: answer({
@@ -86,6 +88,7 @@ async function open(
         }),
       });
     }
+
     if (body.mapping === undefined) {
       return route.fulfill({
         json: answer({
@@ -95,10 +98,12 @@ async function open(
         }),
       });
     }
+
     if (apply !== undefined && !(await apply(route))) {
       return undefined;
     }
     const role = body.mapping.find(({ role: r }) => r !== "temperature")?.role;
+
     return route.fulfill({
       json: answer({
         column_count: columns,
@@ -113,18 +118,20 @@ async function open(
   });
   await page.goto("/fit");
   await expect(page.getByRole("slider", { name: "EF" })).toBeVisible();
-  return { bodies, guesses };
-}
 
-function hold() {
+  return { bodies, guesses };
+};
+
+const hold = () => {
   let release: () => void = () => undefined;
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
-  return { held, release: () => release() };
-}
 
-async function choose(page: Page, name: string, slot = 0, header = false) {
+  return { held, release: () => release() };
+};
+
+const choose = async (page: Page, name: string, slot = 0, header = false) => {
   await page
     .locator('input[type="file"]')
     .nth(slot)
@@ -133,7 +140,7 @@ async function choose(page: Page, name: string, slot = 0, header = false) {
       mimeType: "text/plain",
       buffer: Buffer.from(header ? "T x\n100 1\n200 2\n" : "100 1\n200 2\n"),
     });
-}
+};
 
 const question = (page: Page) =>
   page.getByText(
@@ -148,17 +155,18 @@ const hint = (page: Page) => page.getByText(/^Choose the column that holds /);
 const slot = (page: Page, quantity: string) =>
   page.locator(`[data-file-slot="${quantity}"]`);
 
-async function pick(page: Page, column: number, option: string) {
+const pick = async (page: Page, column: number, option: string) => {
   await role(page, column).click();
   await page.getByRole("option", { name: option, exact: true }).click();
-}
+};
 
 const fileReads = (page: Page) =>
   page.evaluate(async () => {
-    const path = "/src/session/store.ts";
+    const path = "/src/entities/session/model/store.ts";
     const { useSessionStore } = (await import(/* @vite-ignore */ path)) as {
       useSessionStore: { getState: () => { slotsReading: string[] } };
     };
+
     return useSessionStore.getState().slotsReading.length;
   });
 
@@ -288,6 +296,7 @@ test("a unit chosen after a problem reads the choice again", async ({
   const { bodies } = await open(page, {
     apply: async (route) => {
       reads += 1;
+
       if (reads > 1) {
         return true;
       }
@@ -296,6 +305,7 @@ test("a unit chosen after a problem reads the choice again", async ({
           errors: [{ code: "non_positive_temperature", line: 1, column: 0 }],
         }),
       });
+
       return false;
     },
   });
@@ -576,6 +586,7 @@ test("the choice cannot change while it is read, and a removal then ends it", as
   await open(page, {
     apply: async () => {
       await gate.held;
+
       return true;
     },
   });
@@ -602,6 +613,7 @@ test("a lost connection while the choice is read says so, and the file waits", a
   await open(page, {
     apply: async (route) => {
       await route.abort();
+
       return false;
     },
   });

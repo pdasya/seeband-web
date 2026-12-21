@@ -1,36 +1,30 @@
-"""One to three explicit parabolic bands from a zero-temperature Fermi energy (P36, #282).
+"""One to three explicit parabolic bands, or one Kane band among them, from a 0 K Fermi energy.
 
-This is the forward model of the band-composition design (TDD v0.7, #272) for parabolic bands:
-SPB, the explicit two-band core and three parabolic bands (TPB) in one calculation. The models
-`tpb` and `kpb` use it.
+Core units: energies E/k_B in K, masses in m_e, SI elsewhere.
 
-Conventions, all in core units (energies E/k_B in K, masses in m_e, SI elsewhere):
-
-- Band 1 is the reference: its edge is 0 K, its mass ratio M₁ = 1 and its weight b₁ = 1. Band i
-  has a type (VB or CB), a signed edge offset Eᵢ − E₁, a positive single-valley mass mᵢ = m₁Mᵢ and
-  a positive integer valley count Nᵢ excluding spin. sᵢ = +1 for CB and −1 for VB; qᵢ = −sᵢe.
-- E_F, relative to edge 1, fixes the zero-temperature excess D = n − p at each trial point. One
-  chemical potential μ(T) solves Σᵢ sᵢCᵢ(T, μ) = D at every temperature, and ηᵢ = sᵢ(μ − Eᵢ)/T.
+- Band 1 is the reference: edge 0 K, mass ratio M₁ = 1, weight b₁ = 1. Band i has a type (VB or
+  CB), a signed edge offset Eᵢ − E₁, a positive single-valley mass mᵢ = m₁Mᵢ and a positive integer
+  valley count Nᵢ excluding spin. sᵢ = +1 for CB and −1 for VB; qᵢ = −sᵢe.
+- E_F, relative to edge 1, fixes the zero-temperature excess D = n − p. One chemical potential μ(T)
+  solves Σᵢ sᵢCᵢ(T, μ) = D at every temperature, and ηᵢ = sᵢ(μ − Eᵢ)/T.
 - σᵢ = a(T)·(Nᵢ/N₁)(bᵢ/Mᵢ)·F_λ(ηᵢ), with a(T) = A (acPh), F·T (dis) or A(T/300 K)³ (ionized).
-  The weight (Nᵢ/N₁)bᵢ/Mᵢ is the two-band P18 normalization extended to a third band: an
-  empirical relative channel factor, not a measured conductivity ratio (TDD §4, §11).
-- With acPh + dis, band i also carries T/(T + 300 K·rᵢ), rᵢ = τ_ac,ᵢ/τ_dis,ᵢ at 300 K (the old C
-  and D), in the modes with ρ. With `structural_s_only`, S-only follows the desktop structural sum
-  gᵢ = (Nᵢ/N₁)F₀(ηᵢ)/Mᵢ and ignores bᵢ and rᵢ (TDD §14). The models `tpb` and `kpb` turn this
-  off: their S-only uses the same bᵢ and rᵢ as their modes with ρ.
+  The weight (Nᵢ/N₁)bᵢ/Mᵢ is an empirical relative channel factor, not a measured conductivity
+  ratio (TDD §4, §11).
+- With acPh + dis, band i also carries T/(T + 300 K·rᵢ), rᵢ = τ_ac,ᵢ/τ_dis,ᵢ at 300 K, in the
+  modes with ρ. With `structural_s_only`, S-only follows the desktop structural sum
+  gᵢ = (Nᵢ/N₁)F₀(ηᵢ)/Mᵢ and ignores bᵢ and rᵢ (TDD §14); `tpb` and `kpb` turn it off.
 - With a single mechanism, S-only uses the researcher's bᵢ (default 1), which stay fixed.
 - S = ΣwᵢSᵢ, R_H = Σwᵢ²R_H,ᵢ and L = ΣwᵢLᵢ with wᵢ = σᵢ/Σσⱼ. The bipolar part Σwᵢ(Sᵢ − S)² is
-  reported separately, as in the two-band core.
+  reported separately.
 
-One band may be a Kane band (#284, P38): `kane_gap_ev` > 0 gives it the dispersion
-E(1 + E/E_K) = ħ²k²/2mᵢ and the acoustic rate of `kane_band` (Lin and Liu 2022, K = Ξ_v/Ξ_c = 1),
-with acoustic phonons only. Its density is Cᵢ = Gᵢ(k_BT)^{3/2}·(2/3)V(ηᵢ, εᵢ), εᵢ = T/E_K, and its
-channel 3J₀(ηᵢ, εᵢ) takes the place of F₀(ηᵢ), which it equals as E_K → ∞. The weight is the same
-constant (Nᵢ/N₁)bᵢ/Mᵢ (the project owner's choice, 2026-12-11), b = (Ξ₁/Ξᵢ)² as in the literature's
-multiband models with fixed masses and gap (Chasapis et al., PRB 91, 085207 (2015)), and
-on p-PbSe no constant weight reproduced the high-temperature Hall downturn (#284).
+A Kane band (`kane_gap_ev` > 0) has E(1 + E/E_K) = ħ²k²/2mᵢ and the acoustic rate of `kane_band`
+(Lin and Liu 2022, K = Ξ_v/Ξ_c = 1), acoustic phonons only. Its density is
+Cᵢ = Gᵢ(k_BT)^{3/2}·(2/3)V(ηᵢ, εᵢ), εᵢ = T/E_K, and its channel 3J₀(ηᵢ, εᵢ) replaces F₀(ηᵢ), which
+it equals as E_K → ∞. Its weight is the same constant (Nᵢ/N₁)bᵢ/Mᵢ, b = (Ξ₁/Ξᵢ)², as in multiband
+models with fixed masses and gap (Chasapis et al., PRB 91, 085207 (2015)). On p-PbSe no constant
+weight reproduced the high-temperature Hall downturn (#284).
 
-Ionized impurities use the #247 weight for every band. For three bands it was checked against an
+Ionized impurities use the #247 weight for every band, checked for three bands against an
 independent three-channel Boltzmann calculation (TDD §11, `tests/test_three_band_ionized.py`).
 """
 
@@ -62,8 +56,6 @@ _SIGN = {"vb": -1, "cb": 1}
 
 
 class UnsupportedCompositionError(ValueError):
-    """The composition, mechanism and mode are outside what the core supports."""
-
     def __init__(self, reason: str, *, code: str) -> None:
         super().__init__(reason)
         self.code = code
@@ -97,6 +89,26 @@ class ParabolicBand:
         return self.kane_gap_ev * kane_band.KANE_GAP_K_PER_EV
 
 
+def _check_band(band: ParabolicBand) -> None:
+    if band.type not in _SIGN:
+        raise ValueError(f"Band {band.id} has an unknown type {band.type!r}")
+    valleys = band.valleys
+    if isinstance(valleys, bool) or not isinstance(valleys, (int, np.integer)):
+        raise ValueError(f"Band {band.id} needs an integer valley count")
+    if valleys < 1:
+        raise ValueError(f"Band {band.id} needs a positive valley count")
+    if not isfinite(band.edge_offset_k):
+        raise ValueError(f"Band {band.id} needs a finite edge offset")
+    if not (isfinite(band.mass_ratio) and band.mass_ratio > 0):
+        raise ValueError(f"Band {band.id} needs a finite positive mass ratio")
+    if not (isfinite(band.relative_weight) and band.relative_weight >= 0):
+        raise ValueError(f"Band {band.id} needs a finite nonnegative relative weight")
+    if not (isfinite(band.crossover_ratio) and band.crossover_ratio >= 0):
+        raise ValueError(f"Band {band.id} needs a finite nonnegative crossover ratio")
+    if not (isfinite(band.kane_gap_ev) and band.kane_gap_ev >= 0):
+        raise ValueError(f"Band {band.id} needs a finite Kane gap, or 0 if parabolic")
+
+
 @dataclass(frozen=True)
 class BandComposition:
     bands: tuple[ParabolicBand, ...]
@@ -117,23 +129,7 @@ class BandComposition:
         if any(not band_id for band_id in ids) or len(set(ids)) != len(ids):
             raise ValueError("Band IDs must be unique and nonempty")
         for band in bands:
-            if band.type not in _SIGN:
-                raise ValueError(f"Band {band.id} has an unknown type {band.type!r}")
-            valleys = band.valleys
-            if isinstance(valleys, bool) or not isinstance(valleys, (int, np.integer)):
-                raise ValueError(f"Band {band.id} needs an integer valley count")
-            if valleys < 1:
-                raise ValueError(f"Band {band.id} needs a positive valley count")
-            if not isfinite(band.edge_offset_k):
-                raise ValueError(f"Band {band.id} needs a finite edge offset")
-            if not (isfinite(band.mass_ratio) and band.mass_ratio > 0):
-                raise ValueError(f"Band {band.id} needs a finite positive mass ratio")
-            if not (isfinite(band.relative_weight) and band.relative_weight >= 0):
-                raise ValueError(f"Band {band.id} needs a finite nonnegative relative weight")
-            if not (isfinite(band.crossover_ratio) and band.crossover_ratio >= 0):
-                raise ValueError(f"Band {band.id} needs a finite nonnegative crossover ratio")
-            if not (isfinite(band.kane_gap_ev) and band.kane_gap_ev >= 0):
-                raise ValueError(f"Band {band.id} needs a finite Kane gap, or 0 if parabolic")
+            _check_band(band)
         if sum(band.kane for band in bands) > 1:
             raise UnsupportedCompositionError(
                 "A composition has at most one Kane band", code="kane_band_count"
@@ -200,7 +196,6 @@ def potential_key(composition: BandComposition) -> tuple[object, ...]:
 
 
 def check_supported(composition: BandComposition, scattering: str, fit_mode: str) -> None:
-    """Refuse what the core does not support: unknown fit modes and scattering names."""
     if fit_mode not in COMPOSITION_FIT_MODES:
         raise UnsupportedCompositionError(f"Unknown fit mode {fit_mode!r}", code="fit_mode")
     if scattering not in COMPOSITION_SCATTERING:
@@ -280,7 +275,7 @@ def chemical_potentials(
         center = float((edges[signs < 0].max() + edges[signs > 0].min()) / 2)
     else:
         center = composition.fermi_energy_k
-    solver = _ChargeBalance(composition, t, prefactors, excess, target_log, intrinsic, center)
+    solver = ChargeBalance(composition, t, prefactors, excess, target_log, intrinsic, center)
     if fast:
         solved = solver.solve_newton(guess_k)
         if solved is not None:
@@ -293,7 +288,7 @@ def _min_zero(values: np.ndarray) -> np.ndarray:
     return np.where(0.0 < values, 0.0, values)
 
 
-def _log_fhalf_array(eta: np.ndarray) -> np.ndarray:
+def log_fhalf_array(eta: np.ndarray) -> np.ndarray:
     """log F_1/2(η) at each η: min(η, 0) + log of the scaled integral, or η + lgamma(1.5).
 
     Below −36 the omitted Fermi-Dirac correction is under exp(−36)/2^1.5 < 1e-16, relative.
@@ -309,7 +304,7 @@ def _log_fhalf_array(eta: np.ndarray) -> np.ndarray:
     return result.reshape(eta.shape)
 
 
-def _logsumexp_rows(a: np.ndarray) -> np.ndarray:
+def logsumexp_rows(a: np.ndarray) -> np.ndarray:
     """`scipy.special.logsumexp(a, axis=1)` to the last bit, without its per-call overhead.
 
     The same operations as SciPy's real, unweighted path: the largest term is taken out of the
@@ -330,8 +325,7 @@ def _logsumexp_rows(a: np.ndarray) -> np.ndarray:
     return np.asarray(np.where(np.isfinite(out), out, direct)[:, 0], dtype=float)
 
 
-def _less(first: tuple[np.ndarray, ...], second: tuple[np.ndarray, ...]) -> np.ndarray:
-    """Where the tuple `first` is less than `second`, as Python compares tuples of floats."""
+def less_than(first: tuple[np.ndarray, ...], second: tuple[np.ndarray, ...]) -> np.ndarray:
     result = np.zeros(first[0].shape, dtype=bool)
     equal = np.ones(first[0].shape, dtype=bool)
     for a, b in zip(first, second, strict=True):
@@ -342,8 +336,6 @@ def _less(first: tuple[np.ndarray, ...], second: tuple[np.ndarray, ...]) -> np.n
 
 @dataclass
 class _Solved:
-    """Each solved temperature's residual, μ − Eᵢ, μ and whether its root is unrepresentable."""
-
     lanes: np.ndarray
     residual: np.ndarray
     offsets: np.ndarray
@@ -355,7 +347,7 @@ class _Solved:
 _POLISH_STEPS = 2
 
 
-class _ChargeBalance:
+class ChargeBalance:
     """The charge balance at many temperatures, solved for μ at each at once.
 
     Each temperature keeps its own brackets and Brent iterations, as a solve of that temperature
@@ -388,7 +380,7 @@ class _ChargeBalance:
 
     def log_populations(self, offsets: np.ndarray, lanes: np.ndarray) -> np.ndarray:
         eta = self.signs * offsets / self.temperatures[lanes, None]
-        logs = (self.prefactors + self.log_temperature[lanes, None]) + _log_fhalf_array(eta)
+        logs = (self.prefactors + self.log_temperature[lanes, None]) + log_fhalf_array(eta)
         for i in self.kane:
             # (2/3)V(η, ε) in place of F_1/2(η).
             log_v, _ = kane_band.density_terms(eta[:, i], self.temperatures[lanes] / self.gaps[i])
@@ -400,10 +392,10 @@ class _ChargeBalance:
         signs = self.signs
         if self.intrinsic:
             # (n − p)/(n + p) = tanh(log(n/p)/2), defined even where n and p underflow.
-            log_n = _logsumexp_rows(logs[:, signs > 0])
-            log_p = _logsumexp_rows(logs[:, signs < 0])
+            log_n = logsumexp_rows(logs[:, signs > 0])
+            log_p = logsumexp_rows(logs[:, signs < 0])
             return np.asarray(np.tanh((log_n - log_p) / 2), dtype=float)
-        total = _logsumexp_rows(logs)
+        total = logsumexp_rows(logs)
         scale = np.where(self.target_log > total, self.target_log, total)
         target = np.array([exp(self.target_log - value) for value in scale])
         return np.asarray(
@@ -481,7 +473,7 @@ class _ChargeBalance:
         ]
         best_key = keys[0]
         for key in keys[1:]:
-            better = _less(key, best_key)
+            better = less_than(key, best_key)
             best_key = tuple(
                 np.where(better, new, old) for new, old in zip(key, best_key, strict=True)
             )
@@ -494,7 +486,7 @@ class _ChargeBalance:
             errors,
         )
 
-    def solve_newton(self, guess_k: np.ndarray | None) -> ChemicalPotentials | None:
+    def solve_newton(self, guess_k: np.ndarray | None) -> ChemicalPotentials | None:  # noqa: C901, PLR0912, PLR0915 - one Newton loop; splitting it would reorder floating-point steps
         """μ(T) by safeguarded Newton steps to the same charge tolerance, or None.
 
         The balance is strictly increasing in μ, with d log nᵢ/dμ = sᵢ F₋½(ηᵢ) / (2 T F½(ηᵢ)).
@@ -521,7 +513,6 @@ class _ChargeBalance:
             flat = eta.ravel()
             half = fast_scaled_fermi_integrals(0.5, flat)
             ratio = (fast_scaled_fermi_integrals(-0.5, flat) / half).reshape(eta.shape)
-            # log F½ as `_log_fhalf_array` takes it, from the same integrals.
             log_half = np.where(
                 flat < -36, flat + lgamma(1.5), np.minimum(flat, 0.0) + np.log(half)
             ).reshape(eta.shape)
@@ -532,8 +523,8 @@ class _ChargeBalance:
                 logs[:, i] = self.prefactors[i] + self.log_temperature + log(2 / 3) + log_v
                 slope[:, i] = dlog_v / t
             if self.intrinsic:
-                log_n = _logsumexp_rows(logs[:, positive])
-                log_p = _logsumexp_rows(logs[:, negative])
+                log_n = logsumexp_rows(logs[:, positive])
+                log_p = logsumexp_rows(logs[:, negative])
                 h = log_n - log_p
                 value = np.tanh(h / 2)
                 wn = np.exp(logs[:, positive] - log_n[:, None])
@@ -543,7 +534,7 @@ class _ChargeBalance:
                 )
                 step = -h / dh
             else:
-                total = _logsumexp_rows(logs)
+                total = logsumexp_rows(logs)
                 scale = np.where(self.target_log > total, self.target_log, total)
                 weights = np.exp(logs - scale[:, None])
                 target = np.exp(self.target_log - scale)
@@ -579,7 +570,7 @@ class _ChargeBalance:
         logs = self.log_populations(offsets, lanes)
         with np.errstate(over="ignore", under="ignore"):
             populations = np.exp(logs)
-        if not self.intrinsic and (_logsumexp_rows(logs) < _LOG_TINY).any():
+        if not self.intrinsic and (logsumexp_rows(logs) < _LOG_TINY).any():
             return None
         if not np.isfinite(populations).all():
             return None
@@ -619,7 +610,7 @@ class _ChargeBalance:
             closer = np.flatnonzero(np.abs(root - edge) < np.abs(root - center))
             if closer.size:
                 # A few kelvin from a distant edge, one float of absolute μ can move a population
-                # by more than the tolerance; μ − Eⱼ resolves it there (P34, #264).
+                # by more than the tolerance; μ − Eⱼ resolves it there.
                 near, _ = self.solve_about(
                     solved[closer],
                     edge[closer],
@@ -640,7 +631,7 @@ class _ChargeBalance:
         underflow = (
             np.zeros(len(solved), dtype=bool)
             if self.intrinsic
-            else _logsumexp_rows(logs) < _LOG_TINY
+            else logsumexp_rows(logs) < _LOG_TINY
         )
         for k, lane in enumerate(solved):
             temperature = float(t[lane])
@@ -669,7 +660,6 @@ class _ChargeBalance:
 
 
 def _bulk_law(scattering: str) -> str:
-    """The law whose energy exponent and T power each band's channel takes."""
     base = gb.base_scattering(scattering)
     return "acPh" if base == "acPhDis" else str(base)
 
@@ -682,41 +672,17 @@ def _amplitude_factor(scattering: str, temperatures_k: np.ndarray) -> np.ndarray
     return temperatures_k**power if dis else (temperatures_k / 300.0) ** power
 
 
-def composition_curves(
+def _channel_log_weights(
     composition: BandComposition,
-    temperatures_k: Sequence[float] | np.ndarray,
+    t: np.ndarray,
     scattering: str,
-    fit_mode: str,
-    amplitude: float = 1.0,
-    *,
-    structural_s_only: bool = True,
-    potentials: ChemicalPotentials | None = None,
-    fast: bool = False,
-) -> dict[str, np.ndarray]:
-    """Every curve of the composition at once, from one μ(T) and one set of channel weights.
-
-    `amplitude` is A in S/m (acPh, acPhDis, ionized, and with grain boundaries) or F in S/(m·K)
-    (dis, disGB). S-only ignores it.
-    `structural_s_only` keeps desktop SeeBand's acPh + dis S-only sum, which leaves out bᵢ and the
-    crossovers. False weighs S-only by the same conductivity fractions as the modes with ρ.
-    Keys carry their units; per-band keys use the band IDs. ρ is returned in the modes with ρ and
-    R_H in S + ρ + Hall.
-
-    `potentials`, when given, must be `chemical_potentials` of a composition with the same
-    `potential_key` at the same temperatures; it saves the μ(T) solve when only weights, crossovers
-    or the amplitude change.
-    """
-    check_supported(composition, scattering, fit_mode)
-    only_s = fit_mode == "s"
-    if not only_s and not (isfinite(amplitude) and amplitude > 0):
-        raise ValueError("The conductivity amplitude must be finite and positive")
-    t = np.asarray(temperatures_k, dtype=float)
-    if potentials is None:
-        potentials = chemical_potentials(composition, t)
+    only_s: bool,
+    structural_s_only: bool,
+) -> tuple[np.ndarray, bool]:
+    """Return the log channel weight of each band at each temperature, and whether S-only takes
+    the structural sum."""
     bands = composition.bands
-    signs, masses, valleys = composition.signs, composition.masses_me, composition.valleys
-    law = SCATTERING_LAWS[_bulk_law(scattering)]
-    lam = law.energy_lambda
+    signs, valleys = composition.signs, composition.valleys
     mixed = gb.base_scattering(scattering) == "acPhDis"
     ratios = np.array([band.mass_ratio for band in bands])
     weights = np.array([band.relative_weight for band in bands])
@@ -743,72 +709,78 @@ def composition_curves(
         )
     elif mixed and not structural:
         log_weights = log_weights + np.log(t[:, None] / (t[:, None] + 300.0 * crossovers))
-    log_f, log_hall, s_bands, l_bands = [], [], [], []
-    hall_prefactor = 3 * mm.hbar**3 * pi**2 / (mm.e * (2 * mm.kB * mm.me) ** 1.5)
-    for i in range(len(bands)):
-        eta = signs[i] * potentials.offsets_k[:, i] / t
-        # The valley count enters the Hall mass once, through |m|^1.5 N.
-        hall_mass = signs[i] * masses[i] * valleys[i] ** (2 / 3)
-        if bands[i].kane:
-            # The Kane channel 3J₀ in place of F₀ (equal as E_K → ∞), with |R_H,ᵢ|·(3J₀)² =
-            # 9U·3π²ħ³/(e(2m_D k_BT)^{3/2}): the band's own density cancels (`kane_band`).
-            moments = kane_band.moments(eta, t / bands[i].kane_gap_k)
-            log_f.append(log(3.0) + moments.log_j0)
-            log_u = np.log(moments.hall_factor) + 2 * moments.log_j0 - moments.log_v
-            log_hall.append(
-                log(9.0 * hall_prefactor) - 1.5 * np.log(t) - 1.5 * log(abs(hall_mass)) + log_u
-            )
-            s_bands.append(-signs[i] * (mm.kB / mm.e) * moments.mean)
-            l_bands.append((mm.kB / mm.e) ** 2 * moments.variance)
-            continue
-        if fast:
-            f, seebeck, lorenz, hall_weighted = fast_band_transport(t, eta, hall_mass, lam)
-        else:
-            f, seebeck, lorenz, hall_weighted = band_transport(
-                t, eta, hall_mass, lam, weighted_hall=True
-            )
-        tail = eta < -36
-        log_integral = np.full_like(t, -np.inf)
-        np.log(f, out=log_integral, where=f > 0)
-        log_integral[tail] = eta[tail] + lgamma(lam + 1)
-        log_h = np.full_like(t, -np.inf)
-        np.log(abs(hall_weighted), out=log_h, where=hall_weighted != 0)
-        log_h[tail] = (
-            log(hall_prefactor)
-            - 1.5 * np.log(t[tail])
-            - 1.5 * log(abs(hall_mass))
-            + lgamma(2 * lam + 1.5)
-            - 2 * log(lam + 1)
-            + eta[tail]
+    return log_weights, structural
+
+
+def _kane_band_moments(
+    t: np.ndarray,
+    eta: np.ndarray,
+    sign: float,
+    hall_mass: float,
+    kane_gap_k: float,
+    hall_prefactor: float,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Return log F, log of the weighted Hall term, S and L of a Kane band."""
+    # The Kane channel 3J₀ in place of F₀ (equal as E_K → ∞), with |R_H,ᵢ|·(3J₀)² =
+    # 9U·3π²ħ³/(e(2m_D k_BT)^{3/2}): the band's own density cancels (`kane_band`).
+    moments = kane_band.moments(eta, t / kane_gap_k)
+    log_f = log(3.0) + moments.log_j0
+    log_u = np.log(moments.hall_factor) + 2 * moments.log_j0 - moments.log_v
+    log_hall = log(9.0 * hall_prefactor) - 1.5 * np.log(t) - 1.5 * log(abs(hall_mass)) + log_u
+    return (
+        log_f,
+        log_hall,
+        -sign * (mm.kB / mm.e) * moments.mean,
+        (mm.kB / mm.e) ** 2 * moments.variance,
+    )
+
+
+def _parabolic_band_moments(
+    t: np.ndarray,
+    eta: np.ndarray,
+    hall_mass: float,
+    lam: float,
+    hall_prefactor: float,
+    fast: bool,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Return log F, log of the weighted Hall term, S and L of a parabolic band."""
+    if fast:
+        f, seebeck, lorenz, hall_weighted = fast_band_transport(t, eta, hall_mass, lam)
+    else:
+        f, seebeck, lorenz, hall_weighted = band_transport(
+            t, eta, hall_mass, lam, weighted_hall=True
         )
-        log_f.append(log_integral)
-        log_hall.append(log_h)
-        s_bands.append(seebeck)
-        l_bands.append(lorenz)
-    log_channels = np.asarray(log_f).T + log_weights
-    log_total = logsumexp(log_channels, axis=1)
-    fraction = np.exp(log_channels - log_total[:, None])
-    sb, lb = np.asarray(s_bands).T, np.asarray(l_bands).T
-    if not (np.isfinite(fraction).all() and np.isfinite(sb).all() and np.isfinite(lb).all()):
-        # Reached only far outside the physical domain, such as T near 1e-20 K, where η overflows.
-        raise mm.ChemicalPotentialError(None, "composition transport moments are not finite")
-    seebeck = np.sum(fraction * sb, axis=1)
-    # acPh + dis S-only weighs S by the structural sum, which is not the conductivity fraction of
-    # the modes with ρ: it leaves out bᵢ and the crossovers. Name it for what it is.
-    weight_key = "seebeck_weight" if structural else "conductivity_fraction"
-    output: dict[str, np.ndarray] = {
-        "chemical_potential_k": potentials.mu_k,
-        "seebeck_v_per_k": seebeck,
-        "lorenz_number_w_ohm_per_k2": np.sum(fraction * lb, axis=1),
-        "lorenz_number_bipolar_w_ohm_per_k2": np.sum(fraction * (sb - seebeck[:, None]) ** 2, 1),
-    }
-    for i, band in enumerate(bands):
-        output[f"{band.id}.carrier_concentration_per_m3"] = potentials.populations_per_m3[:, i]
-        output[f"{band.id}.seebeck_v_per_k"] = sb[:, i]
-        output[f"{band.id}.lorenz_number_w_ohm_per_k2"] = lb[:, i]
-        output[f"{band.id}.{weight_key}"] = fraction[:, i]
-    if only_s:
-        return output
+    tail = eta < -36
+    log_integral = np.full_like(t, -np.inf)
+    np.log(f, out=log_integral, where=f > 0)
+    log_integral[tail] = eta[tail] + lgamma(lam + 1)
+    log_h = np.full_like(t, -np.inf)
+    np.log(abs(hall_weighted), out=log_h, where=hall_weighted != 0)
+    log_h[tail] = (
+        log(hall_prefactor)
+        - 1.5 * np.log(t[tail])
+        - 1.5 * log(abs(hall_mass))
+        + lgamma(2 * lam + 1.5)
+        - 2 * log(lam + 1)
+        + eta[tail]
+    )
+    return log_integral, log_h, seebeck, lorenz
+
+
+def _add_conductivity_curves(
+    output: dict[str, np.ndarray],
+    composition: BandComposition,
+    t: np.ndarray,
+    scattering: str,
+    fit_mode: str,
+    amplitude: float,
+    log_hall: list[np.ndarray],
+    log_weights: np.ndarray,
+    log_total: np.ndarray,
+    fraction: np.ndarray,
+) -> None:
+    """Add σ, ρ and, for `s_rho_hall`, R_H with each band's part to `output`."""
+    bands, signs = composition.bands, composition.signs
     with np.errstate(over="ignore", under="ignore"):
         sigma = np.exp(log(amplitude) + np.log(_amplitude_factor(scattering, t)) + log_total)
         hall_terms = np.exp(np.asarray(log_hall).T + 2 * log_weights - 2 * log_total[:, None])
@@ -838,16 +810,98 @@ def composition_curves(
         output["hall_m3_per_c"] = signed.sum(axis=1)
         for i, band in enumerate(bands):
             output[f"{band.id}.weighted_hall_m3_per_c"] = signed[:, i]
+
+
+def composition_curves(
+    composition: BandComposition,
+    temperatures_k: Sequence[float] | np.ndarray,
+    scattering: str,
+    fit_mode: str,
+    amplitude: float = 1.0,
+    *,
+    structural_s_only: bool = True,
+    potentials: ChemicalPotentials | None = None,
+    fast: bool = False,
+) -> dict[str, np.ndarray]:
+    """Every curve of the composition at once, from one μ(T) and one set of channel weights.
+
+    `amplitude` is A in S/m, or F in S/(m·K) for dis and disGB. `structural_s_only` keeps the
+    desktop acPh + dis S-only sum without bᵢ and the crossovers. `potentials` must come from a
+    composition with the same `potential_key` at the same temperatures.
+    """
+    check_supported(composition, scattering, fit_mode)
+    only_s = fit_mode == "s"
+    if not only_s and not (isfinite(amplitude) and amplitude > 0):
+        raise ValueError("The conductivity amplitude must be finite and positive")
+    t = np.asarray(temperatures_k, dtype=float)
+    if potentials is None:
+        potentials = chemical_potentials(composition, t)
+    bands = composition.bands
+    signs, masses, valleys = composition.signs, composition.masses_me, composition.valleys
+    lam = SCATTERING_LAWS[_bulk_law(scattering)].energy_lambda
+    log_weights, structural = _channel_log_weights(
+        composition, t, scattering, only_s, structural_s_only
+    )
+    log_f, log_hall, s_bands, l_bands = [], [], [], []
+    hall_prefactor = 3 * mm.hbar**3 * pi**2 / (mm.e * (2 * mm.kB * mm.me) ** 1.5)
+    for i in range(len(bands)):
+        eta = signs[i] * potentials.offsets_k[:, i] / t
+        # The valley count enters the Hall mass once, through |m|^1.5 N.
+        hall_mass = signs[i] * masses[i] * valleys[i] ** (2 / 3)
+        if bands[i].kane:
+            moments = _kane_band_moments(
+                t, eta, signs[i], hall_mass, bands[i].kane_gap_k, hall_prefactor
+            )
+        else:
+            moments = _parabolic_band_moments(t, eta, hall_mass, lam, hall_prefactor, fast)
+        log_f.append(moments[0])
+        log_hall.append(moments[1])
+        s_bands.append(moments[2])
+        l_bands.append(moments[3])
+    log_channels = np.asarray(log_f).T + log_weights
+    log_total = logsumexp(log_channels, axis=1)
+    fraction = np.exp(log_channels - log_total[:, None])
+    sb, lb = np.asarray(s_bands).T, np.asarray(l_bands).T
+    if not (np.isfinite(fraction).all() and np.isfinite(sb).all() and np.isfinite(lb).all()):
+        # Reached only far outside the physical domain, such as T near 1e-20 K, where η overflows.
+        raise mm.ChemicalPotentialError(None, "composition transport moments are not finite")
+    seebeck = np.sum(fraction * sb, axis=1)
+    # acPh + dis S-only weighs S by the structural sum, which is not the conductivity fraction of
+    # the modes with ρ: it leaves out bᵢ and the crossovers. Name it for what it is.
+    weight_key = "seebeck_weight" if structural else "conductivity_fraction"
+    output: dict[str, np.ndarray] = {
+        "chemical_potential_k": potentials.mu_k,
+        "seebeck_v_per_k": seebeck,
+        "lorenz_number_w_ohm_per_k2": np.sum(fraction * lb, axis=1),
+        "lorenz_number_bipolar_w_ohm_per_k2": np.sum(fraction * (sb - seebeck[:, None]) ** 2, 1),
+    }
+    for i, band in enumerate(bands):
+        output[f"{band.id}.carrier_concentration_per_m3"] = potentials.populations_per_m3[:, i]
+        output[f"{band.id}.seebeck_v_per_k"] = sb[:, i]
+        output[f"{band.id}.lorenz_number_w_ohm_per_k2"] = lb[:, i]
+        output[f"{band.id}.{weight_key}"] = fraction[:, i]
+    if only_s:
+        return output
+    _add_conductivity_curves(
+        output,
+        composition,
+        t,
+        scattering,
+        fit_mode,
+        amplitude,
+        log_hall,
+        log_weights,
+        log_total,
+        fraction,
+    )
     return output
 
 
 def fermi_energy_in_gap(composition: BandComposition) -> bool:
     """Whether a mixed composition's E_F fills no band at T = 0, edges included.
 
-    Every such E_F gives the same zero excess D, so μ(T) and every curve are the same throughout
-    the gap (as DPB's `fermi_energy_in_gap`): with the other parameters fixed, transport cannot
-    tell these Fermi energies apart. A one-type composition always fills a band, or has no
-    carriers and no result.
+    Every such E_F gives the same zero excess, so μ(T) and every curve are the same throughout the
+    gap: transport cannot tell these Fermi energies apart.
     """
     filling = composition.signs * (composition.fermi_energy_k - composition.edges_k)
     return bool(composition.mixed and np.all(filling <= 0.0))
@@ -857,7 +911,7 @@ def fermi_energy_in_gap(composition: BandComposition) -> bool:
 # Fermi energy before it is a candidate for having no effect. Distance from the 0 K E_F alone does
 # not settle it: in a lightly filled or intrinsic case μ(T) moves several k_B·T into the gap, and a
 # heavy or strongly weighted band's tail still shows. A fit confirms each candidate by moving the
-# band `DISTANT_BAND_PUSH`·T_max further out and comparing χ² (`engine_fit`).
+# band `DISTANT_BAND_PUSH`·T_max further out and comparing χ² (`engine_result`).
 DISTANT_BAND_REACH = 15.0
 DISTANT_BAND_PUSH = 100.0
 # How far onto its empty side a subset fit (`EngineFit.subsets`) moves a band, in units of T_max.
@@ -886,16 +940,10 @@ def lone_band_starts(
     temperature_k: float,
 ) -> dict[int, tuple[float, float]]:
     """The 0 K Fermi energy and band 2's edge offset that start a subset fit of each band of two
-    alone (`EngineFit.subsets`), by band number; a band missing where the bounds cannot take the
-    other band `DISTANT_BAND_REACH`·T out of reach.
-
-    The band left out goes `SUBSET_REACH`·T onto its empty side of E_F (above it for a CB, sign
-    +1, below it for a VB, sign −1). The band kept takes the larger filling s·(E_F − edge) of the
-    two at the start, so that a start whose carriers sit in the other band does not become an
-    intrinsic one with E_F in the gap; a start with E_F in the gap keeps band 2's filling. Band 1
-    alone with E_F held and band 1 empty is left out, as nothing could fill it. Band 1 is the
-    energy zero: band 2 alone moves E_F and the offset together, and needs E_F free
-    (`fermi_bounds_k`, None if E_F is held); band 1 alone moves E_F only if it is free."""
+    alone, by band number; a band is missing where the bounds cannot take the other band
+    `DISTANT_BAND_REACH`·T out of reach. The band kept takes the larger filling of the two, so that
+    a start whose carriers sit in the other band does not become an intrinsic one with E_F in the
+    gap."""
     s1, s2 = signs
     filling = max(s1 * fermi_energy_k, s2 * (fermi_energy_k - edge_offset_k))
     found: dict[int, tuple[float, float]] = {}
@@ -944,15 +992,10 @@ def near_coincident_edges(
 ) -> tuple[tuple[str, str, float], ...]:
     """Every pair of bands, with |ΔE| in K, when all bands are of one type within `energy_scale_k`.
 
-    When all bands are of one type and share one edge, with one mechanism (or equal crossover
-    ratios), every band has the same η: S then cannot tell their masses and weights apart, and with
-    Hall, a common mass rescale and the amplitude remove what (Mⱼ, bⱼ) changes (TDD §6.1). Near
-    that case the directions are close to flat, so these pairs are a caution, not a finding. A
-    coincident pair beside a band at another edge or of the other type is not flagged (decided
-    2026-12-01): the pair still enters μ(T) through its summed DOS and weight. The result is empty
-    unless every band is of one type and the edges span less than `energy_scale_k`. A caller passes
-    the scale it resolves energies on, such as the highest measured temperature, which
-    identifiability also uses as its energy floor.
+    At one shared edge and one mechanism every band has the same η: S cannot tell their masses and
+    weights apart, and with Hall a common mass rescale and the amplitude remove what (Mⱼ, bⱼ)
+    changes (TDD §6.1). Near that case the directions are nearly flat, so these pairs are a caution,
+    not a finding.
     """
     if not (isfinite(energy_scale_k) and energy_scale_k > 0):
         raise ValueError("The energy scale must be finite and positive")

@@ -1,32 +1,21 @@
 """Start values from the data, for any model: the carrier type from S, then a quick pre-fit.
 
-On loading data, the curve on screen should start close to it, and a fit should start no worse
-than from the default values. Two steps, the same for every model:
-
-1. The carrier type comes from the sign of S in its coolest lobe (`carrier_type_from_seebeck`), or
-   from the carrier type the user chose. It puts a one-band model's band of that type
-   (`band_mass` > 0 for a CB, < 0 for a VB). In a multiband model it places E_F just past the
-   innermost band of that type and every band of the other type, so that at T = 0 only bands of
-   that type hold carriers, also where a VB and a CB overlap; an E_F already there stays. A model
-   with no band of that type keeps its E_F, so the fit shows the mismatch rather than hiding it.
-2. A pre-fit of the selected fit mode on a few evenly spread points of each quantity in the fit
-   range, on the fit engine with a short budget. S sets the band parameters first, as the full
-   fit does, where the mode has two steps.
-
-The answer is whichever of the given start, the placed start and the pre-fit has the lowest χ² on
-every point in the fit range, with the engine's default errors. So it is never worse there than
-what it was given. Held parameters keep their values. Nothing here changes the full fit.
+The carrier type (the user's, or S in its coolest lobe) places E_F so that at T = 0 only bands of
+that type hold carriers; a model with no band of that type keeps its E_F, so the fit shows the
+mismatch. The answer is the lowest χ² on every point in the fit range of the given start, the
+placed start and a short pre-fit, so it is never worse than what it was given. Nothing here
+changes the full fit.
 """
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, replace
 from math import isfinite
 from typing import Literal
 
 import numpy as np
 
-from seeband_core.band_engine_fit import carrier_type_from_seebeck
-from seeband_core.fit_engine import error_model
+from seeband_core.carrier_type import carrier_type_from_seebeck
+from seeband_core.engine_search import error_model
 from seeband_core.model_catalog import registry
 from seeband_core.model_interface import (
     CarrierType,
@@ -72,13 +61,11 @@ class SmartStart:
 
 
 def hall_sign_conflict(carrier: CarrierType | None, hall: Measurement | None) -> bool:
-    """Whether R_H has the other sign than the carrier type in its coolest lobe, by the same
-    rule as S (`carrier_type_from_seebeck`): a measured R_H > 0 on n-type S, or R_H < 0 on
-    p-type. Bands of one type give R_H the sign of their carriers, so such data cannot be fitted
-    with them as they are; often the file holds |R_H| or another sign convention. Bands of both
-    types can give S and R_H opposite signs (R_H weighs each band by n μ², S by σ), so
-    `smart_start` asks this only of bands of one type. It says so, and leaves the data to the
-    user."""
+    """Whether R_H has the other sign than the carrier type of S in its coolest lobe.
+
+    Bands of one type give R_H the sign of their carriers, so such data cannot be fitted with them;
+    often the file holds |R_H| or another sign convention. Bands of both types can give S and R_H
+    opposite signs (R_H weighs each band by n μ², S by σ)."""
     if carrier is None or hall is None:
         return False
     hall_type = carrier_type_from_seebeck(hall.temperature_k, hall.values)
@@ -131,11 +118,24 @@ def _band_signs_and_edges(
 
 
 def _one_type(request: FitRequest, start: Mapping[str, float]) -> bool:
-    """Whether every band of the start is of one type: one band, or VBs alone, or CBs alone."""
     if "band_mass" in start:
         return True
     bands = _band_signs_and_edges(request, start)
     return bands is not None and len(set(bands[0])) == 1
+
+
+def _one_band_placed(
+    start: dict[str, float], held: Collection[str], sign: float
+) -> dict[str, float]:
+    # One band: E_F has the sign of the mass, as the band's own energy axis turns with it. Both
+    # turn or neither, as a mass and E_F of opposite signs have no μ root.
+    names = [name for name in ("band_mass", "fermi_energy") if name in start]
+    if any(name in held and start[name] * sign < 0 for name in names):
+        return start
+    for name in names:
+        if name not in held:
+            start[name] = sign * abs(start[name])
+    return start
 
 
 def placed_start(request: FitRequest, carrier: CarrierType | None) -> dict[str, float]:
@@ -148,15 +148,7 @@ def placed_start(request: FitRequest, carrier: CarrierType | None) -> dict[str, 
         return start
     sign = 1.0 if carrier == "n" else -1.0
     if "band_mass" in start:
-        # One band: E_F has the sign of the mass, as the band's own energy axis turns with it. Both
-        # turn or neither, as a mass and E_F of opposite signs have no μ root.
-        names = [name for name in ("band_mass", "fermi_energy") if name in start]
-        if any(name in request.held and start[name] * sign < 0 for name in names):
-            return start
-        for name in names:
-            if name not in request.held:
-                start[name] = sign * abs(start[name])
-        return start
+        return _one_band_placed(start, request.held, sign)
     bands = _band_signs_and_edges(request, start)
     if bands is None or "fermi_energy" not in start or "fermi_energy" in request.held:
         return start

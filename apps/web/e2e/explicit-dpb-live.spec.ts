@@ -1,25 +1,32 @@
-import { bandRow, configure } from "./support/bands";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { expect, test, type Page } from "@playwright/test";
+
+import { expect, type Page, test } from "@playwright/test";
 import type { components } from "@seeband/api-client";
+
+import { bandRow, configure } from "./support/bands";
 
 test.skip(
   !process.env.SEEBAND_API_TARGET,
   "Requires the real API via SEEBAND_API_TARGET",
 );
 
-function canonical(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
-  if (typeof value === "object" && value !== null)
+const canonical = (value: unknown): string => {
+  if (Array.isArray(value)) {
+    return `[${value.map(canonical).join(",")}]`;
+  }
+
+  if (typeof value === "object" && value !== null) {
     return `{${Object.entries(value)
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([key, item]) => `${JSON.stringify(key)}:${canonical(item)}`)
       .join(",")}}`;
-  return JSON.stringify(value);
-}
+  }
 
-async function openSession(page: Page, buffer: Buffer) {
+  return JSON.stringify(value);
+};
+
+const openSession = async (page: Page, buffer: Buffer) => {
   const [chooser] = await Promise.all([
     page.waitForEvent("filechooser"),
     page.getByRole("button", { name: "Open session" }).click(),
@@ -29,7 +36,7 @@ async function openSession(page: Page, buffer: Buffer) {
     mimeType: "application/json",
     buffer,
   });
-}
+};
 
 test("explicit CB+CB curves and confirmed historical conversion round-trip", async ({
   page,
@@ -55,10 +62,13 @@ test("explicit CB+CB curves and confirmed historical conversion round-trip", asy
   await energy.fill("0.02");
   await energy.press("Enter");
   const calculated = page.waitForResponse((response) => {
-    if (!response.url().endsWith("/api/calc")) return false;
+    if (!response.url().endsWith("/api/calc")) {
+      return false;
+    }
     const body = response
       .request()
       .postDataJSON() as components["schemas"]["CalcRequest"];
+
     return (
       body.band_configuration === "cb_cb" &&
       (body.parameters.fermi_energy ?? 0) > 0
@@ -400,8 +410,11 @@ test("mixed transport drafts and locks survive S-only and session export", async
   await lockC.click();
   await lockD.click();
   const prediction = page.waitForResponse((response) => {
-    if (!response.url().endsWith("/api/calc")) return false;
+    if (!response.url().endsWith("/api/calc")) {
+      return false;
+    }
     const body = response.request().postDataJSON();
+
     return (
       body.scattering === "acPhDis" &&
       body.parameters.C === 1.2 &&
@@ -420,10 +433,11 @@ test("mixed transport drafts and locks survive S-only and session export", async
     });
   expect((await prediction).ok()).toBe(true);
   await page.getByRole("radio", { name: "S", exact: true }).click();
-  for (const name of ["A", "B", "C", "D"])
+  for (const name of ["A", "B", "C", "D"]) {
     await expect(page.getByRole("textbox", { name, exact: true })).toHaveCount(
       0,
     );
+  }
   await expect(
     page.getByRole("combobox", { name: "Scattering" }),
   ).toContainText("Acoustic phonons + alloy disorder");

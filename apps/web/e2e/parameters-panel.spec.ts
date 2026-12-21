@@ -1,13 +1,13 @@
-import { bands } from "./support/bands";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
+import { bands } from "./support/bands";
 import { serveModels } from "./support/models";
 
-async function open(page: Page) {
+const open = async (page: Page) => {
   await serveModels(page);
   await page.goto("/fit");
   await expect(page.getByRole("slider", { name: "EF" })).toBeVisible();
-}
+};
 
 const field = (page: Page, name: string) =>
   page.getByRole("textbox", { name, exact: true });
@@ -16,28 +16,28 @@ const slider = (page: Page, name: string) =>
 const choose = (page: Page, name: string) =>
   page.getByRole("radio", { name, exact: true }).click();
 
-async function chooseScattering(page: Page, name: RegExp) {
+const chooseScattering = async (page: Page, name: RegExp) => {
   await page.getByRole("combobox", { name: "Scattering" }).click();
   await page.getByRole("option", { name }).click();
-}
+};
 
-async function moveAway(page: Page) {
+const moveAway = async (page: Page) => {
   await page.getByRole("link", { name: "Results", exact: true }).click();
   await page.getByRole("link", { name: "Model fit" }).click();
-}
+};
 
 /** What the session holds for a mode, in core units. */
-function stored(page: Page, fitMode: string) {
-  return page.evaluate(async (id) => {
-    const path = "/src/session/store.ts";
+const stored = (page: Page, fitMode: string) =>
+  page.evaluate(async (id) => {
+    const path = "/src/entities/session/model/store.ts";
     const { useSessionStore } = (await import(/* @vite-ignore */ path)) as {
       useSessionStore: {
         getState: () => { parameters: Record<string, object | undefined> };
       };
     };
+
     return useSessionStore.getState().parameters[id];
   }, fitMode);
-}
 
 test("starts with the mode's parameters, defaults and ranges", async ({
   page,
@@ -61,7 +61,7 @@ test("starts with the mode's parameters, defaults and ranges", async ({
   );
   await expect(page.getByText("-0,3", { exact: true }).first()).toBeVisible();
   await expect(field(page, "EF")).toHaveAccessibleDescription(
-    "Fermi energy at T = 0, in eV",
+    "Fermi energy at T = 0 from the edge of band 1; also known as the chemical potential at T = 0; in eV",
   );
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
@@ -75,7 +75,9 @@ test("a parameter's meaning shows on its (i), not under it", async ({
   await expect(tip).toHaveCount(0);
 
   await about.hover();
-  await expect(tip).toContainText(/^single-valley mass ratio m₂\/m₁/);
+  await expect(tip).toContainText(
+    /^Single-valley mass ratio of band 2 to band 1/,
+  );
   await page.getByRole("heading", { name: "Parameters" }).hover();
   await expect(tip).toHaveCount(0);
 
@@ -297,6 +299,7 @@ test("dragging moves by whole control units, not by the step", async ({
   await chooseScattering(page, /^Alloy disorder$/);
   await slider(page, "G").scrollIntoViewIfNeeded();
   const box = await slider(page, "G").locator("..").locator("..").boundingBox();
+
   if (box === null) {
     throw new Error("No slider");
   }
@@ -371,14 +374,15 @@ test("leaving a field unchanged keeps a result and the exact value", async ({
   await open(page);
   const fitStatus = () =>
     page.evaluate(async () => {
-      const path = "/src/session/store.ts";
+      const path = "/src/entities/session/model/store.ts";
       const { useSessionStore } = (await import(/* @vite-ignore */ path)) as {
         useSessionStore: { getState: () => { fit: { status: string } } };
       };
+
       return useSessionStore.getState().fit.status;
     });
   await page.evaluate(async () => {
-    const path = "/src/session/store.ts";
+    const path = "/src/entities/session/model/store.ts";
     const { useSessionStore } = (await import(/* @vite-ignore */ path)) as {
       useSessionStore: {
         getState: () => {

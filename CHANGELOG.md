@@ -2,6 +2,46 @@
 
 ## Unreleased
 
+- API: `POST /api/fit/stability` (profiles and fit-range refits around a
+  converged fit) and `GET /api/dpb/parameter-domain` (the interval of one
+  manual DPB control) are removed, with the core code only they used
+  (`seeband_core.fit_stability`, `seeband_core.carrier_domain`). No client
+  called either (#419). Fits, calculations and their results are unchanged.
+
+- Exports are short by default. "Data to file" (Text, CSV) holds the
+  parameters as `#` lines and, for each quantity, the measured points and the
+  fitted curve only, under a short header (model, mode, scattering, range, how
+  the fit ended, RMSE and every caution). A "Full summary" switch in both
+  export dialogs, with a hover text that says what each setting holds, gives
+  today's full files, which now also carry every other curve against T (μ, S
+  by band, σ, κ_e, κ_bip, L, n by band, power factor, mobilities) and the
+  points made from the measurements. The ZIP is always full and now also holds
+  the power factor, mobility, Pisarenko and Jonker charts as drawn.
+
+- Model fit: the folded Data bar shows the sample's name, read from the data
+  file name without its extension, after "Data". Separate S, ρ and R_H files
+  give the part their names share before the quantity word, as BCSO858_S.csv and
+  BCSO858_rho.csv give BCSO858; files of different samples show each name, so
+  two samples never pass as one. The name takes only room the bar has free, is
+  cut with "…", and the full file names show on hover. A saved chart picture
+  shows the name above its legend, and its file name starts with it.
+
+- Model fit: the hint icon of every parameter now gives a short text, its name,
+  other names and unit, for example "Acoustic-phonon conductivity coefficient;
+  also known as the transport coefficient σ_E0; in S/m". It covers all models
+  (SPB, DPB, TPB, SKB, KPB) and follows the chosen scattering law; under grain
+  boundaries A and F say they are the bulk part. Results, exports and the
+  Conventions page keep the full meanings with formulas.
+
+- Results now shows the derived charts of Model fit too: power factor S²σ(T),
+  Hall mobility μ_H(T), weighted mobility μ_w(T), Pisarenko S(n_H) and Jonker
+  S(σ), each with its picture and its data as a CSV. Pisarenko and Jonker have
+  a T field (K), shared with Model fit. On Model fit these charts lose their
+  CSV button, their notes under the chart and the labels on the chart: the SPB
+  and Snyder comparison curves are named in the legend instead. The T field
+  and Save image now stay on the chart's top line. The paired points of S²/ρ,
+  |R_H|/ρ and Snyder's μ_w say so only when S or R_H was interpolated onto the
+  ρ temperatures.
 - Explicit DPB, VB + CB: a fit at exact compensation (n = p) now reports $E_F$
   at midgap again and draws the curves it fitted. The intrinsic μ(300 K) is a
   float, so n and p there differed by a rounding residue (about 10⁻¹⁴ of the
@@ -1291,7 +1331,7 @@ deploy/compose.yaml up --build`. The API image installs exactly `uv.lock`
   Model has no carrier polarity or density fields. Converting a signed-mass
   session carries its saved Fermi energy into Parameters. Already-saved
   fixed-density sessions replay with their archived carrier balance. Historical
-  signed-mass requests retain their versioned behavior. See [P18](docs/superpowers/specs/2026-11-20-p18-explicit-dpb-bands-design.md).
+  signed-mass requests retain their versioned behavior. See [P18](https://github.com/pdasya/seeband-web/blob/d61e5a7c1448ebf82c8a8dab9a879e250ff7d30e/docs/superpowers/specs/2026-11-20-p18-explicit-dpb-bands-design.md).
 
 - P18: correct the band-edge quadrature for the acoustic and alloy-disorder
   Hall moments in explicit DPB curves. The previous rule biased the magnitude

@@ -8,8 +8,8 @@ import {
   readLanguage,
 } from "../src/header/language";
 import type { HeaderModel } from "../src/header/model";
-import AstroHeader from "../src/header/SiteHeader.astro";
-import { SiteHeader } from "../src/header/SiteHeader";
+import { SiteHeader } from "../src/header/site-header";
+import AstroHeader from "../src/header/site-header.astro";
 
 const MODEL: HeaderModel = {
   name: "SeeBand",
@@ -34,11 +34,12 @@ const WITH_LANGUAGES: HeaderModel = {
 };
 
 /** Compares what a browser would build, as the two write the same markup differently. */
-function normalise(html: string): string {
+const normalise = (html: string): string => {
   const withoutAstro = html
     .replace(/<script[\s\S]*?<\/script>/g, "")
     .replace(/\sdata-astro-[\w-]*(="[^"]*")?/g, "")
     .replace(/<!--[\s\S]*?-->/g, "");
+
   return withoutAstro
     .replace(/>\s+</g, "><")
     .replace(
@@ -47,19 +48,21 @@ function normalise(html: string): string {
         const sorted = (attrs.match(/[\w:-]+(?:="[^"]*")?/g) ?? [])
           .sort()
           .join(" ");
+
         return `<${tag} ${sorted}${end.trim()}>`;
       },
     )
     .replace(/<path ([^>]*?)\s*\/?>(<\/path>)?/g, "<path $1/>")
     .trim();
-}
+};
 
-async function renderAstro(model: HeaderModel): Promise<string> {
+const renderAstro = async (model: HeaderModel): Promise<string> => {
   const container = await AstroContainer.create();
+
   return container.renderToString(AstroHeader as never, {
     props: model as never,
   });
-}
+};
 
 describe("both wrappers", () => {
   test.each([
@@ -76,9 +79,10 @@ describe("both wrappers", () => {
 });
 
 /** The brand link: its attributes, in any order, and what it holds. */
-function homeLink(html: string) {
+const homeLink = (html: string) => {
   const match =
     /<a\b([^>]*\bclass="sb-header__home"[^>]*)>([\s\S]*?)<\/a>/.exec(html);
+
   if (match === null) {
     return null;
   }
@@ -88,8 +92,9 @@ function homeLink(html: string) {
       m[2],
     ]),
   );
+
   return { attributes, content: match[2] ?? "" };
-}
+};
 
 describe("the logo and the name", () => {
   test("are one link to the overview, with the stage outside it", async () => {

@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route } from "@playwright/test";
+import { expect, type Page, type Route, test } from "@playwright/test";
 
 import { serveModels } from "./support/models";
 
@@ -25,47 +25,47 @@ interface Body {
   mapping?: unknown[];
 }
 
-function parsed(overrides: object = {}) {
-  return {
-    headers: ["T", "S"],
-    column_count: 2,
-    row_count: 3,
-    preview: [],
-    preview_si: [],
-    mapping: [
-      { column: 0, role: "temperature" },
-      { column: 1, role: "seebeck" },
-    ],
-    measurements: { seebeck: MEASUREMENT },
-    errors: [],
-    warnings: [],
-    warnings_omitted: 0,
-    interpolated: {},
-    interpolation_failed: [],
-    interpolation_failure_reasons: {},
-    ...overrides,
-  };
-}
+const parsed = (overrides: object = {}) => ({
+  headers: ["T", "S"],
+  column_count: 2,
+  row_count: 3,
+  preview: [],
+  preview_si: [],
+  mapping: [
+    { column: 0, role: "temperature" },
+    { column: 1, role: "seebeck" },
+  ],
+  measurements: { seebeck: MEASUREMENT },
+  errors: [],
+  warnings: [],
+  warnings_omitted: 0,
+  interpolated: {},
+  interpolation_failed: [],
+  interpolation_failure_reasons: {},
+  ...overrides,
+});
 
 // The summary also appears in a hidden status for a screen reader, so this looks at the cards.
 const slots = (page: Page) => page.locator("[data-file-slot]");
 
-async function setUp(
+const setUp = async (
   page: Page,
   answer: (body: Body, route: Route) => Promise<void> | void,
-) {
+) => {
   const bodies: Body[] = [];
   await serveModels(page);
   await page.route("**/api/parse", (route) => {
     const body = route.request().postDataJSON() as Body;
     bodies.push(body);
+
     return answer(body, route);
   });
   await page.goto("/fit");
-  return bodies;
-}
 
-async function loadSeebeck(page: Page, name = "s.txt") {
+  return bodies;
+};
+
+const loadSeebeck = async (page: Page, name = "s.txt") => {
   await page
     .locator('input[type="file"]')
     .first()
@@ -75,7 +75,7 @@ async function loadSeebeck(page: Page, name = "s.txt") {
       buffer: Buffer.from("T S\n100 1e-4\n"),
     });
   await expect(slots(page).getByText("3 points · 100–300 K")).toBeVisible();
-}
+};
 
 const interpolationSwitch = (page: Page) =>
   page.getByRole("switch", { name: "Interpolate data" });
@@ -310,6 +310,7 @@ test("a range it cannot use, and a server that is down, have their messages", as
     if (body.interpolate === undefined) {
       return route.fulfill({ json: parsed() });
     }
+
     return down
       ? route.fulfill({ status: 502, contentType: "text/plain", body: "" })
       : route.fulfill({
@@ -399,6 +400,7 @@ test("removing a file during the wait does not leave the panel waiting", async (
       return route.fulfill({ json: parsed() });
     }
     await new Promise((resolve) => setTimeout(resolve, 1000));
+
     return route.fulfill({
       json: parsed({ interpolated: { seebeck: INTERPOLATED } }),
     });
@@ -422,6 +424,7 @@ test("one file failing names it, and leaves the other's flags", async ({
     if (body.interpolate === undefined) {
       return route.fulfill({ json: parsed() });
     }
+
     return body.expected === "hall"
       ? route.fulfill({
           status: 429,
@@ -439,6 +442,7 @@ test("one file failing names it, and leaves the other's flags", async ({
   await loadSeebeck(page);
   await page.route("**/api/parse", (route) => {
     const body = route.request().postDataJSON() as Body;
+
     return body.interpolate === undefined
       ? route.fulfill({
           json: parsed({ measurements: { hall: MEASUREMENT } }),

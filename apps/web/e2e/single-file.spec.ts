@@ -1,6 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
-import { fitBadges } from "./support/fitScreen";
+import { fitBadges } from "./support/fit-screen";
 import { serveModels } from "./support/models";
 
 const TABLE =
@@ -19,62 +19,60 @@ const ALL_MAPPING = [
   { column: 3, role: "hall" },
 ];
 
-function parsed(overrides: object = {}) {
-  return {
-    headers: ["T", "S", "rho", "R_H"],
-    column_count: 4,
-    row_count: 3,
-    preview: [
-      [100, 1e-4, 1e-5, 1e-7],
-      [200, 2e-4, 2e-5, 2e-7],
-      [300, 3e-4, 3e-5, 3e-7],
-    ],
-    preview_text: [
-      ["100", "1.0e-4", "1e-5", "1e-7"],
-      ["200", "2.0e-4", "2e-5", "2e-7"],
-      ["300", "3.0e-4", "3e-5", "3e-7"],
-    ],
-    preview_si: [
-      [100, 1e-4, 1e-5, 1e-7],
-      [200, 2e-4, 2e-5, 2e-7],
-      [300, 3e-4, 3e-5, 3e-7],
-    ],
-    mapping: ALL_MAPPING,
-    measurements: {
-      seebeck: measurement,
-      resistivity: measurement,
-      hall: measurement,
-    },
-    errors: [],
-    warnings: [],
-    warnings_omitted: 0,
-    interpolated: {},
-    interpolation_failed: [],
-    interpolation_failure_reasons: {},
-    ...overrides,
-  };
-}
+const parsed = (overrides: object = {}) => ({
+  headers: ["T", "S", "rho", "R_H"],
+  column_count: 4,
+  row_count: 3,
+  preview: [
+    [100, 1e-4, 1e-5, 1e-7],
+    [200, 2e-4, 2e-5, 2e-7],
+    [300, 3e-4, 3e-5, 3e-7],
+  ],
+  preview_text: [
+    ["100", "1.0e-4", "1e-5", "1e-7"],
+    ["200", "2.0e-4", "2e-5", "2e-7"],
+    ["300", "3.0e-4", "3e-5", "3e-7"],
+  ],
+  preview_si: [
+    [100, 1e-4, 1e-5, 1e-7],
+    [200, 2e-4, 2e-5, 2e-7],
+    [300, 3e-4, 3e-5, 3e-7],
+  ],
+  mapping: ALL_MAPPING,
+  measurements: {
+    seebeck: measurement,
+    resistivity: measurement,
+    hall: measurement,
+  },
+  errors: [],
+  warnings: [],
+  warnings_omitted: 0,
+  interpolated: {},
+  interpolation_failed: [],
+  interpolation_failure_reasons: {},
+  ...overrides,
+});
 
-async function openSingleFile(page: Page) {
+const openSingleFile = async (page: Page) => {
   await serveModels(page);
   await page.goto("/fit");
   await page.getByRole("tab", { name: "One table" }).click();
-}
+};
 
-async function choose(page: Page, name = "all.csv", text = TABLE) {
+const choose = async (page: Page, name = "all.csv", text = TABLE) => {
   await page.locator('input[type="file"]').setInputFiles({
     name,
     mimeType: "text/plain",
     buffer: Buffer.from(text),
   });
-}
+};
 
-async function pickRole(page: Page, column: string, role: string) {
+const pickRole = async (page: Page, column: string, role: string) => {
   await page
     .getByRole("combobox", { name: `Quantity for column ${column}` })
     .click();
   await page.getByRole("option", { name: role, exact: true }).click();
-}
+};
 
 const slot = (page: Page) => page.locator('[data-file-slot="table"]');
 
@@ -125,6 +123,7 @@ test("the first read sends no mapping, so that the server suggests one", async (
   const bodies: unknown[] = [];
   await page.route("**/api/parse", (route) => {
     bodies.push(route.request().postDataJSON());
+
     return route.fulfill({ json: parsed() });
   });
   await openSingleFile(page);
@@ -145,6 +144,7 @@ test("a change sends the text again with the new mapping, and ignoring drops a c
       mapping?: { column: number; role: string }[];
     };
     bodies.push(body);
+
     return route.fulfill({
       json: parsed({
         mapping: body.mapping ?? ALL_MAPPING,
@@ -179,6 +179,7 @@ test("a mapping with no temperature shows its error, and keeps the choice", asyn
 }) => {
   await page.route("**/api/parse", (route) => {
     const body = route.request().postDataJSON() as { mapping?: object[] };
+
     return route.fulfill({
       json:
         body.mapping === undefined
@@ -209,6 +210,7 @@ test("a mapping with no temperature shows its error, and keeps the choice", asyn
 test("a quantity used twice shows its error", async ({ page }) => {
   await page.route("**/api/parse", (route) => {
     const body = route.request().postDataJSON() as { mapping?: object[] };
+
     return route.fulfill({
       json:
         body.mapping === undefined
@@ -309,6 +311,7 @@ test("a server that is down says so, and a wrong type sends nothing", async ({
   let requests = 0;
   await page.route("**/api/parse", (route) => {
     requests += 1;
+
     return route.fulfill({ status: 502, contentType: "text/plain", body: "" });
   });
   await openSingleFile(page);
@@ -326,6 +329,7 @@ test("a server that is down says so, and a wrong type sends nothing", async ({
 test("a failed change of mapping shows no data as loaded", async ({ page }) => {
   await page.route("**/api/parse", (route) => {
     const body = route.request().postDataJSON() as { mapping?: object[] };
+
     return body.mapping === undefined
       ? route.fulfill({ json: parsed() })
       : route.fulfill({ status: 502, contentType: "text/plain", body: "" });
@@ -417,6 +421,7 @@ test("a file still being read does not come back after a change of source", asyn
   let requests = 0;
   await page.route("**/api/parse", (route) => {
     requests += 1;
+
     return route.fulfill({ json: parsed() });
   });
   await openSingleFile(page);
@@ -425,6 +430,7 @@ test("a file still being read does not come back after a change of source", asyn
     const real = Blob.prototype.arrayBuffer;
     Blob.prototype.arrayBuffer = async function slow(this: Blob) {
       await new Promise((resolve) => setTimeout(resolve, 400));
+
       return real.call(this);
     };
   });
@@ -446,6 +452,7 @@ test("of two files, the last chosen counts, even if the first takes longer", asy
   const texts: string[] = [];
   await page.route("**/api/parse", (route) => {
     texts.push((route.request().postDataJSON() as { text: string }).text);
+
     return route.fulfill({ json: parsed() });
   });
   await openSingleFile(page);
@@ -455,6 +462,7 @@ test("of two files, the last chosen counts, even if the first takes longer", asy
       if (this instanceof File && this.name === "slow.csv") {
         await new Promise((resolve) => setTimeout(resolve, 500));
       }
+
       return real.call(this);
     };
     const drop = (name: string) => {
@@ -508,6 +516,7 @@ test("an older mapping's request is stopped by a newer one", async ({
 }) => {
   await page.route("**/api/parse", (route) => {
     const body = route.request().postDataJSON() as { mapping?: object[] };
+
     return body.mapping === undefined
       ? route.fulfill({ json: parsed() })
       : undefined;
@@ -534,6 +543,7 @@ test("a late answer to an older mapping does not overwrite a newer one", async (
     const body = route.request().postDataJSON() as {
       mapping?: { column: number; role: string }[];
     };
+
     if (body.mapping === undefined) {
       return route.fulfill({ json: parsed() });
     }
@@ -549,6 +559,7 @@ test("a late answer to an older mapping does not overwrite a newer one", async (
           }),
         }),
     });
+
     return undefined;
   });
   await openSingleFile(page);
@@ -599,6 +610,7 @@ test("each way keeps its own files, and only the open one counts", async ({
 }) => {
   await page.route("**/api/parse", (route) => {
     const body = route.request().postDataJSON() as { expected?: string };
+
     return route.fulfill({
       json:
         body.expected === "seebeck"
@@ -647,6 +659,7 @@ test("the chosen mapping stays when coming back", async ({ page }) => {
   await page.route("**/api/parse", (route) => {
     const body = route.request().postDataJSON() as { mapping?: string[] };
     bodies.push(body);
+
     return route.fulfill({
       json: parsed(body.mapping === undefined ? {} : { mapping: body.mapping }),
     });

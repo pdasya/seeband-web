@@ -1,7 +1,7 @@
-import { bands } from "./support/bands";
-import { expect, test, type Page, type Route } from "@playwright/test";
-import { clickRun } from "./support/fakeFit";
+import { expect, type Page, type Route, test } from "@playwright/test";
 
+import { bands } from "./support/bands";
+import { clickRun } from "./support/fake-fit";
 import { CALC, keptStart, serveModels } from "./support/models";
 
 interface StartBody {
@@ -51,16 +51,17 @@ const turned = (body: StartBody) => ({
   chi2_given: 3000,
 });
 
-async function open(
+const open = async (
   page: Page,
   answer: (route: Route, index: number) => Promise<void> = (route) =>
     route.fulfill({ json: turned(route.request().postDataJSON()) }),
   { spb = true }: { spb?: boolean } = {},
-) {
+) => {
   await serveModels(page);
   const bodies: StartBody[] = [];
   await page.route("**/api/start", (route) => {
     bodies.push(route.request().postDataJSON() as StartBody);
+
     return answer(route, bodies.length - 1);
   });
   await page.route("**/api/parse", (route) => {
@@ -68,6 +69,7 @@ async function open(
       expected?: string;
     };
     const quantity = expected ?? "seebeck";
+
     return route.fulfill({
       json: parsed(
         quantity,
@@ -77,11 +79,15 @@ async function open(
   });
   await page.goto("/fit");
   await expect(page.getByRole("slider", { name: "EF" })).toBeVisible();
-  if (spb) await bands(page, 1);
-  return bodies;
-}
 
-async function load(page: Page, quantity = "seebeck") {
+  if (spb) {
+    await bands(page, 1);
+  }
+
+  return bodies;
+};
+
+const load = async (page: Page, quantity = "seebeck") => {
   await page
     .locator(`[data-file-slot="${quantity}"] input[type="file"]`)
     .setInputFiles({
@@ -89,7 +95,7 @@ async function load(page: Page, quantity = "seebeck") {
       mimeType: "text/plain",
       buffer: Buffer.from("T S\n300 1\n"),
     });
-}
+};
 
 const button = (page: Page) =>
   page.getByRole("button", { name: "Initial guess" });
@@ -100,13 +106,14 @@ const badge = (page: Page, text: string) =>
 const choose = (page: Page, name: string) =>
   page.getByRole("radio", { name, exact: true }).click();
 
-function hold() {
+const hold = () => {
   let release: () => void = () => undefined;
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
+
   return { held, release: () => release() };
-}
+};
 
 test("a new file of S applies start values from the data", async ({ page }) => {
   const bodies = await open(page);
@@ -130,6 +137,7 @@ test("the curve follows the values it applies", async ({ page }) => {
     calcs.push(
       route.request().postDataJSON() as { parameters: Record<string, number> },
     );
+
     return route.fulfill({ json: CALC });
   });
 
@@ -143,6 +151,7 @@ test("an automatic estimate holds a value the user typed, and keeps it", async (
 }) => {
   const bodies = await open(page, (route) => {
     const body = route.request().postDataJSON() as StartBody;
+
     return route.fulfill({
       json: { ...turned(body), values: { ...turned(body).values, A: 1 } },
     });
@@ -294,6 +303,7 @@ test("R_H against the carrier type from S offers a flip, which can be undone", a
   const bodies = await open(page, (route) => {
     const body = route.request().postDataJSON() as StartBody;
     const hall = body.measurements.hall ?? body.hall_check;
+
     return route.fulfill({
       json: {
         ...turned(body),
@@ -314,6 +324,7 @@ test("R_H against the carrier type from S offers a flip, which can be undone", a
   await expect
     .poll(() => {
       const last = bodies.at(-1);
+
       return (last?.measurements.hall ?? last?.hall_check)?.values[0];
     })
     .toBe(-1e-7);

@@ -12,7 +12,7 @@ ENERGY_DISPLAY_UNIT = "eV"
 AMPLITUDE_BOUNDS: dict[str, Bounds] = {"A": Bounds(0.1, 1e7), "F": Bounds(3e-4, 1e5)}
 # With ρ, explicit DPB's ionized band weight holds the equal-impurity benchmark B = M² over the
 # whole mass-ratio range 0.01–100 (TDD §11, #247); 0 removes a band, outside the model. Log space.
-# TPB's ionized bᵢ use 0.1–10 instead (the project owner's window, 2026-12-09).
+# TPB's ionized bᵢ use 0.1–10 instead.
 IONIZED_WEIGHT_BOUNDS = Bounds(1e-4, 1e4)
 # A step of 0.01 eV, to which values show: the desktop's 1 K, about 0.086 meV, is too fine to read.
 ENERGY_DISPLAY_STEP_EV = 0.01
@@ -29,7 +29,6 @@ def scale_value(value: float, scale: float) -> float:
 
 
 def default_start_value(spec: ParameterSpec) -> float:
-    """Return the core value of a parameter's default."""
     return scale_value(spec.value_range.default, spec.fit_scale)
 
 
@@ -60,14 +59,12 @@ def control_value(spec: ParameterSpec, value: float) -> float:
 
 
 def core_to_display(spec: ParameterSpec, value: float) -> float:
-    """Return the value a user sees for a core value."""
     if spec.display_scale != spec.fit_scale:
         value = scale_value(value, spec.display_scale / spec.fit_scale)
     return value * spec.display_factor if spec.display_factor != 1.0 else value
 
 
 def display_to_core(spec: ParameterSpec, value: float) -> float:
-    """Return the core value for a value a user entered."""
     if spec.display_factor != 1.0:
         value = value / spec.display_factor
     if spec.display_scale == spec.fit_scale:
@@ -76,7 +73,6 @@ def display_to_core(spec: ParameterSpec, value: float) -> float:
 
 
 def core_range(spec: ParameterSpec) -> ValueRange:
-    """Return the range of a parameter's control in core units."""
     limits = spec.value_range
     return ValueRange(
         scale_value(limits.minimum, spec.fit_scale),
@@ -87,7 +83,6 @@ def core_range(spec: ParameterSpec) -> ValueRange:
 
 
 def display_range(spec: ParameterSpec) -> ValueRange:
-    """Return the range of a parameter's control as a user sees it, in its display unit."""
     scaled = spec.value_range
     factor = spec.display_factor
 

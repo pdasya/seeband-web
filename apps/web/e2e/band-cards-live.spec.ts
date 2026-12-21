@@ -1,5 +1,6 @@
+import { expect, type Page, test } from "@playwright/test";
+
 import { bands } from "./support/bands";
-import { expect, test, type Page } from "@playwright/test";
 
 test.skip(
   !process.env.SEEBAND_API_TARGET,
@@ -16,24 +17,27 @@ interface Store {
 
 const store = async (page: Page) =>
   page.evaluate(async () => {
-    const path = "/src/session/store.ts";
+    const path = "/src/entities/session/model/store.ts";
     const { useSessionStore } = (await import(/* @vite-ignore */ path)) as {
       useSessionStore: Store;
     };
     const state = useSessionStore.getState();
     const mode = state.selection.fitMode ?? "";
+
     return { mode, values: state.parameters[mode] ?? {} };
   });
 
 const setValues = (page: Page, values: Record<string, number>) =>
   page.evaluate(async (entries) => {
-    const path = "/src/session/store.ts";
+    const path = "/src/entities/session/model/store.ts";
     const { useSessionStore } = (await import(/* @vite-ignore */ path)) as {
       useSessionStore: Store;
     };
     const state = useSessionStore.getState();
     const mode = state.selection.fitMode ?? "";
-    for (const [name, value] of entries) state.setParameter(mode, name, value);
+    for (const [name, value] of entries) {
+      state.setParameter(mode, name, value);
+    }
   }, Object.entries(values));
 
 const typeOf = (page: Page, band: number) =>
@@ -53,12 +57,12 @@ const THREE = {
   "b3.weight": 6,
 };
 
-async function threeBands(page: Page) {
+const threeBands = async (page: Page) => {
   await page.goto("/fit");
   await bands(page, 3);
   await expect(typeOf(page, 3)).toHaveAccessibleName("VB");
   await setValues(page, THREE);
-}
+};
 
 test("removing band 2 of three makes band 3 band 2, with its own values", async ({
   page,

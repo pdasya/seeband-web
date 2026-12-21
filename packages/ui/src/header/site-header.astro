@@ -1,0 +1,103 @@
+---
+// The header for Astro. `site-header.tsx` draws the same markup, and a test compares them.
+import {
+  hasLanguageChoice,
+  HOME_HREF,
+  linkClass,
+  LOGO_PATHS,
+  type HeaderModel,
+} from "./model";
+
+type Props = HeaderModel;
+
+const {
+  name,
+  homeLabel,
+  homeHref = HOME_HREF,
+  stage,
+  navigationLabel,
+  links,
+  languages,
+} = Astro.props;
+const choice = hasLanguageChoice(languages) ? languages : null;
+---
+
+<header class="sb-header">
+  <div class="sb-header__inner">
+    <div class="sb-header__brand">
+      <a href={homeHref} class="sb-header__home" aria-label={homeLabel}>
+        <span class="sb-header__logo">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            {LOGO_PATHS.map((path) => <path d={path} />)}
+          </svg>
+        </span>
+        <span class="sb-header__name">{name}</span>
+      </a>
+      <span class="sb-header__stage">{stage}</span>
+    </div>
+    <nav aria-label={navigationLabel} class="sb-header__nav">
+      {
+        links.map((link) => (
+          <a
+              href={link.href}
+              class={linkClass(link.current)}
+              aria-current={link.current === true ? "page" : undefined}
+            >
+              {link.label}
+            </a>
+        ))
+      }
+    </nav>
+    {
+      Astro.slots.has("actions") && (
+        <div class="sb-header__actions">
+          <slot name="actions" />
+        </div>
+      )
+    }
+    {
+      choice !== null && (
+        <div
+          role="group"
+          aria-label={choice.label}
+          class="sb-header__languages"
+        >
+          {choice.options.map((option) => (
+            <button
+              type="button"
+              aria-pressed={option.code === choice.current ? "true" : "false"}
+              aria-label={option.name}
+              data-language={option.code}
+              class="sb-header__language"
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      )
+    }
+  </div>
+</header>
+
+<script>
+  // A page with no language choice has no such buttons, so this does nothing there.
+  // A static page cannot read the cookie, so S1 must also go to the page in that language.
+  import { languageCookie } from "./language";
+
+  for (const button of document.querySelectorAll<HTMLElement>("[data-language]")) {
+    button.addEventListener("click", () => {
+      document.cookie = languageCookie(button.dataset.language ?? "");
+      location.reload();
+    });
+  }
+</script>

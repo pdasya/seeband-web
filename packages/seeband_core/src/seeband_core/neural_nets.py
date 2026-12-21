@@ -1,7 +1,8 @@
 """Neural net start values for DPB fits, ported from SeeBand modules/neural_nets.py.
 
-Each net is four dense layers, run here with numpy instead of TensorFlow. P9 chooses the net
-from the real temperature span and orders paired rows before preparing its input.
+Each net is four dense layers, run here with numpy instead of TensorFlow. The net is chosen from
+the real temperature span, not the first and last rows, and paired rows are ordered before
+preparing its input.
 """
 
 import math
@@ -68,7 +69,6 @@ class NoNeuralNet:
 
 
 def select_range(temperature_k: np.ndarray) -> tuple[int, int] | None:
-    """Return the first net range spanned by the actual minimum and maximum, or None."""
     minimum_k, maximum_k = np.min(temperature_k), np.max(temperature_k)
     for low_k, high_k in NET_RANGES_K:
         if minimum_k <= low_k and maximum_k >= high_k:
@@ -89,7 +89,6 @@ def interpolate_seebeck(
 
 
 def temperatures_are_sorted(temperature_k: np.ndarray) -> bool:
-    """Say whether the submitted rows rise, for input-provenance warnings."""
     return bool(np.all(temperature_k[:-1] <= temperature_k[1:]))
 
 
@@ -191,7 +190,6 @@ def reverse_normalisation(output: np.ndarray) -> tuple[np.float64, np.float64, n
 def transform_prediction(
     interpolated_v_per_k: np.ndarray, reversed_norm: tuple[np.float64, np.float64, np.float64]
 ) -> tuple[np.float64, np.float64, np.float64]:
-    """Convert back for negative Seebeck, where the net saw the sign flipped."""
     if _seebeck_is_positive(interpolated_v_per_k):
         return reversed_norm
     mass, gap_k, fermi_energy_k = reversed_norm

@@ -189,6 +189,7 @@ def case(request):
                 starts=2,
                 budget_s=60.0,
                 band_parameters_from=how,
+                wall_clock_limits=False,
             )
         )
 
@@ -208,10 +209,10 @@ def test_the_band_parameters_come_from_s_alone(case):
         assert engine.seebeck_step is not None
         assert result.held == tuple(sorted(held))
     # ρ does not move the band parameters, but it moves the conductivity amplitude. The S steps
-    # are the same fit, but a subset fit the time budget cuts can hand them starts that differ
-    # with the machine's speed, so they agree to the engine's fine tolerance (1e-9), not bitwise.
+    # are the same fit on the same S data, and with no wall-clock cut-off (`wall_clock_limits`)
+    # nothing in them depends on the machine's speed, so they agree bitwise.
     for n in band:
-        assert flatter.parameters[n] == pytest.approx(clean.parameters[n], rel=1e-8, abs=1e-6), n
+        assert flatter.parameters[n] == clean.parameters[n], n
     assert flatter.parameters["A"] != pytest.approx(clean.parameters["A"], rel=1e-3)
 
 

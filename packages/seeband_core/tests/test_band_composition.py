@@ -19,9 +19,9 @@ from seeband_core.band_composition import (
     BandComposition,
     ParabolicBand,
     UnsupportedCompositionError,
-    _logsumexp_rows,
     chemical_potentials,
     composition_curves,
+    logsumexp_rows,
     near_coincident_edges,
     zero_temperature_excess,
 )
@@ -173,7 +173,7 @@ def test_row_logsumexp_is_scipys_to_the_bit(terms):
     values = np.vstack([values, np.repeat(rng.normal(size=(200, 1)), terms, axis=1)])
     with np.errstate(all="ignore"):
         expected = logsumexp(values, axis=1)
-    found = _logsumexp_rows(values)
+    found = logsumexp_rows(values)
     same = (found == expected) | (np.isnan(found) & np.isnan(expected))
     assert same.all()
     assert found[~np.isnan(found)].tobytes() == expected[~np.isnan(expected)].tobytes()

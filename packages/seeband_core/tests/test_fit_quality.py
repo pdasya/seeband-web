@@ -97,7 +97,7 @@ def test_zero_hall_has_no_pointwise_percentage_rmse() -> None:
 
 
 def test_nonfinite_preview_metric_is_unavailable_without_hiding_density_failures(monkeypatch):
-    from seeband_core import verified_fit
+    from seeband_core import spb_dpb_evaluation
 
     calls = []
 
@@ -105,7 +105,7 @@ def test_nonfinite_preview_metric_is_unavailable_without_hiding_density_failures
         calls.append(kwargs)
         return {"seebeck": np.full(temperature.shape, np.nan)}
 
-    monkeypatch.setattr(verified_fit, "evaluate", evaluation)
+    monkeypatch.setattr(spb_dpb_evaluation, "evaluate", evaluation)
     data = {"seebeck": synthetic_seebeck()}
     result = curve_rmse(registry.get("dpb"), "dpb_s", DPB_TRUE, data)
     assert result["seebeck"] == Rmse(None, "%")
@@ -122,7 +122,7 @@ def test_nonfinite_preview_metric_is_unavailable_without_hiding_density_failures
     def failure(*args, **kwargs):
         raise math_module.ChemicalPotentialError(100.0, "density residual exceeds tolerance", 0.1)
 
-    monkeypatch.setattr(verified_fit, "evaluate", failure)
+    monkeypatch.setattr(spb_dpb_evaluation, "evaluate", failure)
     with pytest.raises(math_module.ChemicalPotentialError, match="density residual"):
         curve_rmse(registry.get("dpb"), "dpb_s", DPB_TRUE, data)
 

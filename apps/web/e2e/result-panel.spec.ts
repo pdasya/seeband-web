@@ -1,8 +1,9 @@
-import { bands } from "./support/bands";
-import { expect, test, type Page } from "@playwright/test";
-import type { ModelDescription } from "../src/model/selection";
+import { expect, type Page, test } from "@playwright/test";
 
-import { fakeFit, clickRun } from "./support/fakeFit";
+import type { Schema } from "@shared/api";
+
+import { bands } from "./support/bands";
+import { clickRun, fakeFit } from "./support/fake-fit";
 import {
   CALC,
   MODELS,
@@ -52,11 +53,11 @@ const RMSE = {
 };
 
 /** DPB S + ρ with its data, the design's first state. */
-async function open(
+const open = async (
   page: Page,
   calc: object = { ...CALC, rmse: RMSE },
   models = MODELS,
-) {
+) => {
   await fakeFit(page);
   await serveModels(page, models);
   await page.route("**/api/calc", (route) => route.fulfill({ json: calc }));
@@ -64,6 +65,7 @@ async function open(
     const { expected } = route.request().postDataJSON() as {
       expected: string;
     };
+
     return route.fulfill({ json: PARSED(expected) });
   });
   await page.goto("/fit");
@@ -80,24 +82,24 @@ async function open(
     await expect(page.getByText(/^2 points/)).toHaveCount(filled + 1);
   }
   await expect(page.getByRole("button", { name: "Run fit" })).toBeEnabled();
-}
+};
 
 const send = (page: Page, event: object) =>
   page.evaluate((value) => {
     window.fitTest.send(value);
   }, event);
 
-async function startFit(page: Page) {
+const startFit = async (page: Page) => {
   await clickRun(page);
   await send(page, { type: "started" });
   await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
-}
+};
 
-async function finishWith(page: Page, result: object) {
+const finishWith = async (page: Page, result: object) => {
   await startFit(page);
   await send(page, { type: "done", result: { ...RESULT, ...result } });
   await expect(page.getByRole("button", { name: "Run fit" })).toBeVisible();
-}
+};
 
 const table = (page: Page) =>
   page.getByRole("table", { name: "Parameters in use" });
@@ -405,6 +407,7 @@ test("an error of one quantity marks that RMSE, with its text beside it", async 
       const note = await text.boundingBox();
       const cards = await metric(page, "RMSE, S").boundingBox();
       const parameters = await table(page).boundingBox();
+
       return (
         note !== null &&
         cards !== null &&
@@ -458,7 +461,7 @@ test("an error of the fit alone goes under the fitted values, once", async ({
   };
   const models = {
     ...MODELS,
-    models: (MODELS.models as ModelDescription[]).map((model) => ({
+    models: (MODELS.models as Schema<"ModelResponse">[]).map((model) => ({
       ...model,
       fit_modes: model.fit_modes.map((mode) => ({
         ...mode,

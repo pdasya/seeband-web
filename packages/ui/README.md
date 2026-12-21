@@ -15,8 +15,8 @@ The values come from the design, and chart accents are `--accent-blue`, `--accen
 `src/header` holds one header for two builds: `header.css`, with no build step in common, and a thin wrapper for each of React and Astro. Both take the same `HeaderModel`, and `tests/header.test.tsx` renders each, the Astro one with Astro itself, and compares their markup.
 
 ```tsx
-import { SiteHeader } from "@seeband/ui/SiteHeader"; // React, with `renderLink` for a router
-import SiteHeader from "@seeband/ui/SiteHeader.astro"; // Astro
+import { SiteHeader } from "@seeband/ui/site-header"; // React, with `renderLink` for a router
+import SiteHeader from "@seeband/ui/site-header.astro"; // Astro
 import "@seeband/ui/tokens.css"; // needed: the header takes its colours and width from these
 import "@seeband/ui/header.css";
 ```

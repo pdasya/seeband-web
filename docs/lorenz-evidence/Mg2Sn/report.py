@@ -19,7 +19,7 @@ for path, kind in [("published-2pb-curves", "2PB"), ("experimental-isolated-symb
     lookup = {(r.type, round(r.N20, 6)): r.sample for r in samples.itertuples()}
     d["sample"] = [
         lookup[(t, round(n / 1e20, 6))]
-        for t, n in zip(d.carrier_type, d.extrinsic_density_cm3, strict=False)  # noqa: E501
+        for t, n in zip(d.carrier_type, d.extrinsic_density_cm3, strict=False)
     ]
     d["observable"] = np.where(d.panel.isin(["a", "c"]), "S", "rho")
     d = d[(d.observable == "S") | (d.value > 0)].copy()

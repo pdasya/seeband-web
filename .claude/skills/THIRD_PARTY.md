@@ -14,7 +14,7 @@
 
 For Claude, both have a new `description` and a short section on this repository; the Codex `agents/openai.yaml` interface files are not copied. Their references are unchanged, except a pointer to `seeband-transport-physics` in `boltzmann-transport.md`.
 
-The `shadcn` skill is in `apps/web/.claude/skills`, from [shadcn-ui/ui](https://github.com/shadcn-ui/ui/tree/4233ed1caded8c38f4bc14b14afe1f93ebcaf966/skills/shadcn), commit `4233ed1caded8c38f4bc14b14afe1f93ebcaf966`, MIT, the repository's license. It differs from upstream on purpose: `shadcn@latest` is pinned to `4.23.0` in every file, as it runs a command each time it loads. That command uses `pnpm dlx` and points at `apps/web`, `allowed-tools` holds only commands that read, and it has a "SeeBand Web rules" section. To update it, read the upstream diff first, then copy the new files and reapply these changes.
+The `shadcn` skill is in `.claude/skills/shadcn`, from [shadcn-ui/ui](https://github.com/shadcn-ui/ui/tree/4233ed1caded8c38f4bc14b14afe1f93ebcaf966/skills/shadcn), commit `4233ed1caded8c38f4bc14b14afe1f93ebcaf966`, MIT, the repository's license. It differs from upstream on purpose: `shadcn@latest` is pinned to `4.23.0` in every file, as it runs a command each time it loads. That command uses `pnpm dlx` and points at `apps/web`, `allowed-tools` holds only commands that read, and it has a "SeeBand Web rules" section. To update it, read the upstream diff first, then copy the new files and reapply these changes.
 
 To update a copied skill, read the upstream diff first, copy the new files, and update the commit here.
 

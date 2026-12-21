@@ -45,14 +45,12 @@ export const LOGO_PATHS = [
   "M3 4c3 6 6 8 9 8s6-2 9-8",
 ] as const;
 
-export function linkClass(current: boolean | undefined): string {
-  return current === true
+export const linkClass = (current: boolean | undefined): string =>
+  current === true
     ? "sb-header__link sb-header__link--current"
     : "sb-header__link";
-}
 
-export function hasLanguageChoice(
+export const hasLanguageChoice = (
   languages: HeaderLanguages | undefined,
-): languages is HeaderLanguages {
-  return languages !== undefined && languages.options.length > 1;
-}
+): languages is HeaderLanguages =>
+  languages !== undefined && languages.options.length > 1;

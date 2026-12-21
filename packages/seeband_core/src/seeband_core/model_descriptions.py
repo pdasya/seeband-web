@@ -86,7 +86,6 @@ _SPB_UNAVAILABLE: _Unavailable = (
     ("electrical_conductivity_by_band", "single_band"),
     ("carrier_concentration_by_band", "not_on_desktop"),
 )
-# Why a mode lacks a kind of curve, as a code that a client shows through i18n.
 UNAVAILABLE_CURVES: dict[str, _Unavailable] = {
     "spb_s": (*_SPB_UNAVAILABLE, *_NEEDS_RESISTIVITY, *_NEEDS_HALL),
     "spb_s_rho": (*_SPB_UNAVAILABLE, *_NEEDS_HALL),
@@ -143,9 +142,9 @@ _ENERGY_DISPLAY: dict[str, Any] = {
 }
 
 
-# P20 (#177): the desktop wording leaves out conventions that the web states. #252 made m₁ the
-# mass of one valley, not the total density-of-states mass N₁^(2/3)m₁ (PH-09). With S alone, the
-# relative scattering prefactor is fixed at 1, so m₂/m₁ also sets band 2's weight (PH-10).
+# The desktop wording leaves out conventions that the web states. m₁ is the mass of one valley,
+# not the total density-of-states mass N₁^(2/3)m₁ (PH-09). With S alone, the relative scattering
+# prefactor is fixed at 1, so m₂/m₁ also sets band 2's weight (PH-10).
 _AMPLITUDE_UNITS = {"A": "S/m", "F": "S/(m K)"}
 _MODE_MEANINGS = {
     ("dpb_s", "m_eff"): (
@@ -160,10 +159,10 @@ _MODE_MEANINGS = {
 }
 
 
-# P31 (#261): the wide exploration preset, in core units. These are numerical allowances for a first
-# look at a sample, not bounds for it: whether a parabolic band applies, what bounds suit the
-# sample and how many valleys it has stay the researcher's judgment. Energies are given in eV and
-# kept in K. The historical ±3000 K is ±0.25852 eV.
+# The wide exploration preset, in core units. These are numerical allowances for a first look at a
+# sample, not bounds for it: whether a parabolic band applies, what bounds suit the sample and how
+# many valleys it has stay the researcher's judgment. Energies are given in eV and kept in K. The
+# historical ±3000 K is ±0.25852 eV.
 _EV_IN_K = 1 / BOLTZMANN_EV_PER_K
 EXPLORATION_BOUNDS: dict[str, Bounds] = {
     # Signed band-edge separation: negative is an overlap only for a valence and a conduction band.
@@ -208,7 +207,7 @@ def _parameter(entry: dict[str, Any], mode_id: str = "") -> ParameterSpec:
     # The web bounds replace the desktop's where the table records a deviation, such as D1.
     bounds = entry.get("web_fit_bounds") or entry.get("default_fit_bounds")
     fit_scale = entry.get("web_fit_scale", entry["fit_scale"])
-    # P31 (#261): SPB A and F take a researcher's bounds as the other amplitudes do.
+    # SPB A and F take a researcher's bounds as the other amplitudes do.
     editable = entry.get("editable", False) or entry["name"] in ("C", "A", "F")
     return with_exploration(
         ParameterSpec(
@@ -281,7 +280,6 @@ def _fit_mode(entry: dict[str, Any]) -> FitMode:
 
 
 def load_desktop_descriptions() -> dict[str, ModelDescription]:
-    """Return the descriptions by model id, in the order of the table."""
     path = resources.files("seeband_core") / "data" / "desktop_modes.json"
     table = json.loads(path.read_text(encoding="utf-8"))
     modes = table["modes"]
@@ -300,88 +298,81 @@ def load_desktop_descriptions() -> dict[str, ModelDescription]:
     }
 
 
-# E_F and the band offsets of every model with more than one band span ±3 eV (D36), the owner's
-# choice of one range for the slider, the bounds dialog and a fit. It narrows D34's E_F of the
-# offset range plus 3000 K into band 2 (±38000 K): with band 2 above 2.74 eV, E_F reaches less
-# than 0.26 eV into it, and a fit there ends at its bound, which Result marks. Bounds stay
-# editable. A physicist has not confirmed this range.
+# E_F and the band offsets of every model with more than one band span ±3 eV (D36), one range for
+# the slider, the bounds dialog and a fit. It narrows D34's E_F of the offset range plus 3000 K
+# into band 2 (±38000 K): with band 2 above 2.74 eV, E_F reaches less than 0.26 eV into it, and a
+# fit there ends at its bound, which Result marks. Bounds stay editable. A physicist has not
+# confirmed this range.
 ENERGY_LIMIT_K = 3 * _EV_IN_K
 EXPLICIT_OFFSET_LIMIT_K = ENERGY_LIMIT_K
 EXPLICIT_FERMI_ENERGY_LIMIT_K = ENERGY_LIMIT_K
 EXPLICIT_SCATTERING_RATIO_BOUNDS = Bounds(1e-3, 1e3)
 
 
+def _explicit_parameter(p: ParameterSpec, fermi_energy: bool) -> ParameterSpec | None:
+    """Return a desktop DPB parameter as explicit DPB has it, or None where it has none."""
+    if p.name == "m_eff":
+        return replace(
+            p,
+            name="mass_ratio",
+            meaning="Single-valley mass magnitude ratio m₂/|m₁|",
+            value_range=ValueRange(1, 10000, 1, 100),
+            # m₂ divides the band-2 weight, so the fit starts at the slider's minimum.
+            fit_bounds=Bounds(0.01, 100),
+        )
+    if p.name in ("A", "F"):
+        # Explicit curves need a positive amplitude: zero conductivity has no finite
+        # resistivity, so the slider starts at its first positive step. The fit bounds are
+        # the physical amplitude envelope (D33).
+        return replace(
+            p,
+            value_range=replace(
+                p.value_range, minimum=max(p.value_range.minimum, p.value_range.step)
+            ),
+        )
+    if p.name == "band_gap":
+        return replace(
+            p,
+            name="band_offset_k",
+            meaning="Band offset E₂ − E₁",
+            value_range=ValueRange(-EXPLICIT_OFFSET_LIMIT_K, EXPLICIT_OFFSET_LIMIT_K, 10, 1000),
+            fit_bounds=Bounds(-EXPLICIT_OFFSET_LIMIT_K, EXPLICIT_OFFSET_LIMIT_K),
+        )
+    if p.name == "fermi_energy":
+        if not fermi_energy:
+            return None
+        return replace(
+            p,
+            meaning="Zero-temperature Fermi energy relative to band 1",
+            # E_F is measured from band 1, so it must reach band 2 across the offset range (D34,
+            # narrowed to ±3 eV by D36). The legacy ±3000 K kept n-type vb_cb fits with a gap
+            # above 0.26 eV out of their conduction band.
+            value_range=replace(
+                p.value_range,
+                minimum=-EXPLICIT_FERMI_ENERGY_LIMIT_K,
+                maximum=EXPLICIT_FERMI_ENERGY_LIMIT_K,
+            ),
+            fit_bounds=Bounds(-EXPLICIT_FERMI_ENERGY_LIMIT_K, EXPLICIT_FERMI_ENERGY_LIMIT_K),
+        )
+    if p.name in ("C", "D"):
+        # tau_ac/tau_dis per band at 300 K runs from pure acoustic phonons (1e-3: disorder takes
+        # over below 0.3 K) to pure disorder (1e3: above 3e5 K), so a band may keep one mechanism
+        # (D34). 0.5-2 forced both mechanisms into both bands.
+        return replace(p, fit_bounds=EXPLICIT_SCATTERING_RATIO_BOUNDS)
+    return p
+
+
 @cache
 def explicit_dpb_description(fermi_energy: bool = False) -> ModelDescription:
-    """Controls for explicit band configurations with fixed density or a fitted Fermi energy."""
     desktop = load_desktop_descriptions()["dpb"]
     hall_mass = next(p for p in desktop.fit_mode("dpb_s_rho_rh").parameters if p.name == "m1")
     modes = []
     for mode in desktop.fit_modes:
         parameters = []
         for p in mode.parameters:
-            if p.name == "m_eff":
-                parameters.append(
-                    replace(
-                        p,
-                        name="mass_ratio",
-                        meaning="Single-valley mass magnitude ratio m₂/|m₁|",
-                        value_range=ValueRange(1, 10000, 1, 100),
-                        # m₂ divides the band-2 weight, so the fit starts at the slider's minimum.
-                        fit_bounds=Bounds(0.01, 100),
-                    )
-                )
-            elif p.name in ("A", "F"):
-                # Explicit curves need a positive amplitude: zero conductivity has no finite
-                # resistivity, so the slider starts at its first positive step. The fit bounds are
-                # the physical amplitude envelope (D33).
-                parameters.append(
-                    replace(
-                        p,
-                        value_range=replace(
-                            p.value_range, minimum=max(p.value_range.minimum, p.value_range.step)
-                        ),
-                    )
-                )
-            elif p.name == "band_gap":
-                parameters.append(
-                    replace(
-                        p,
-                        name="band_offset_k",
-                        meaning="Band offset E₂ − E₁",
-                        value_range=ValueRange(
-                            -EXPLICIT_OFFSET_LIMIT_K, EXPLICIT_OFFSET_LIMIT_K, 10, 1000
-                        ),
-                        fit_bounds=Bounds(-EXPLICIT_OFFSET_LIMIT_K, EXPLICIT_OFFSET_LIMIT_K),
-                    )
-                )
-            elif p.name == "fermi_energy":
-                if fermi_energy:
-                    parameters.append(
-                        replace(
-                            p,
-                            meaning="Zero-temperature Fermi energy relative to band 1",
-                            # E_F is measured from band 1, so it must reach band 2 across the
-                            # offset range (D34, narrowed to ±3 eV by D36). The legacy ±3000 K
-                            # kept n-type vb_cb fits with a gap above 0.26 eV out of their
-                            # conduction band.
-                            value_range=replace(
-                                p.value_range,
-                                minimum=-EXPLICIT_FERMI_ENERGY_LIMIT_K,
-                                maximum=EXPLICIT_FERMI_ENERGY_LIMIT_K,
-                            ),
-                            fit_bounds=Bounds(
-                                -EXPLICIT_FERMI_ENERGY_LIMIT_K, EXPLICIT_FERMI_ENERGY_LIMIT_K
-                            ),
-                        )
-                    )
-            elif p.name in ("C", "D"):
-                # tau_ac/tau_dis per band at 300 K runs from pure acoustic phonons (1e-3:
-                # disorder takes over below 0.3 K) to pure disorder (1e3: above 3e5 K), so a band
-                # may keep one mechanism (D34). 0.5-2 forced both mechanisms into both bands.
-                parameters.append(replace(p, fit_bounds=EXPLICIT_SCATTERING_RATIO_BOUNDS))
-            else:
-                parameters.append(p)
+            explicit = _explicit_parameter(p, fermi_energy)
+            if explicit is not None:
+                parameters.append(explicit)
         if "hall" not in mode.quantities:
             parameters.append(
                 replace(hall_mass, role="fixed", fit_bounds=None, bounds_editable=False)
@@ -435,7 +426,6 @@ def explicit_dpb_description(fermi_energy: bool = False) -> ModelDescription:
             parameter_meanings.with_meanings(
                 replace(
                     mode,
-                    # Renamed parameters take the preset of their own name and meaning.
                     parameters=tuple(with_exploration(p) for p in parameters),
                     # Grain boundaries act on ρ alone, which S-only does not see.
                     scattering=mode.scattering + (grain_boundary.GB_SCATTERING if grain else ()),

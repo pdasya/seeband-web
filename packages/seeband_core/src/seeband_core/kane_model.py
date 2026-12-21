@@ -1,21 +1,10 @@
-"""Single Kane band (SKB) behind the model interface (P37, #283).
+"""Single Kane band (SKB) behind the model interface; the physics is `kane_band`.
 
-The physics is `kane_band`; this module gives it a description, curves, a band diagram and a fit
-on `fit-engine-v1`, the same engine, error model, multistart, live iterations and identifiability
-report as SPB, DPB and TPB.
-
-Parameters are SPB's, with SPB's units, scales and carrier-branch rules, plus the Kane gap E_K:
-- `band_mass`: signed band-edge density-of-states mass in mₑ, −1 valence band, +1 conduction band.
-  As in SPB its size enters only n and R_H, so it is fitted only with Hall data.
-- `fermi_energy`: the 0 K Fermi energy from the band edge, in K, on the mass's branch.
-- `A`: the acoustic conductivity amplitude, the same scale as SPB's: SKB at E_K → ∞ is SPB.
-- `kane_gap_ev`: the Kane gap E_K in eV. Held at the researcher's value by default (a gap from
-  optics or the literature), as Lin and Liu take it; freed, it is fitted within 0.02–5 eV and the
-  identifiability report says whether the data determine it (the project owner, 2026-12-10).
-
-Scattering is acoustic phonons only: Lin and Liu derive no other rate for a Kane band, and the rate
-assumes equal deformation potentials of the two Kane-coupled bands, Ξ_v/Ξ_c = 1 (#283). As E_K → ∞
-refusing the other mechanisms is a choice of scope, not physics.
+Parameters are SPB's, plus the Kane gap E_K. `band_mass` is the signed band-edge density-of-states
+mass in mₑ; its size enters only n and R_H, so it is fitted only with Hall data. `A` has SPB's
+scale: SKB at E_K → ∞ is SPB. `kane_gap_ev` is held by default (a gap from optics or the
+literature), as Lin and Liu take it. Scattering is acoustic phonons only: Lin and Liu derive no
+other rate for a Kane band, and the rate assumes Ξ_v/Ξ_c = 1 (#283).
 """
 
 import dataclasses
@@ -39,9 +28,9 @@ from seeband_core.band_models import (
     lorenz_limit_curves,
 )
 from seeband_core.derived_curves import DERIVED_KINDS
-from seeband_core.engine_fit import ALGORITHM as ENGINE_ALGORITHM
-from seeband_core.engine_fit import CallbackFailed, EngineFit, check_engine_options
-from seeband_core.fit_engine import OutsideDomain
+from seeband_core.engine_result import ALGORITHM as ENGINE_ALGORITHM
+from seeband_core.engine_result import CallbackFailed, EngineFit, check_engine_options
+from seeband_core.engine_search import OutsideDomain
 from seeband_core.fit_module import branch_bounds
 from seeband_core.model_descriptions import load_desktop_descriptions
 from seeband_core.model_interface import (
@@ -64,8 +53,8 @@ from seeband_core.model_interface import (
     UnavailableCurve,
     ValueRange,
 )
+from seeband_core.spb_dpb_evaluation import SPB_FERMI_ENERGY_FLOOR_K, SPB_MASS_FLOOR_ME
 from seeband_core.two_step_fit import WHOLE_FIT, StepOptions
-from seeband_core.verified_fit import SPB_FERMI_ENERGY_FLOOR_K, SPB_MASS_FLOOR_ME
 
 MODEL_ID = "skb"
 ALGORITHM: FitAlgorithm = ENGINE_ALGORITHM
@@ -75,29 +64,28 @@ GAP = "kane_gap_ev"
 # PbTe ≈ 0.3 eV at 300 K, Bi₂Te₃ ≈ 0.15 eV) up to where the band is parabolic over any measured
 # window. A numerical search preset in log space, editable, not a range of any sample.
 GAP_BOUNDS = Bounds(0.02, 5.0)
-# The wide exploration preset (P31, #261) of E_K, a numerical allowance for a first look: from a
+# The wide exploration preset of E_K, a numerical allowance for a first look: from a
 # gap of a few meV to one where any measured window sees a parabolic band.
 GAP_EXPLORATION = Bounds(0.005, 20.0)
 # One band has no carriers across E_K, so a gap within a few k_B·T of the highest temperature
 # leaves out the bipolar conduction it must carry. Bipolar terms are negligible only above about
 # 6–10 k_B·T (Gibbs, Kim, Wang and Snyder, Appl. Phys. Lett. 106 (2015), doi:10.1063/1.4905922;
 # Pei et al., Energy Environ. Sci. 5, 7963 (2012), use SKB for n-PbTe, E_K ≈ 0.3 eV, only below
-# about 600 K). The flag uses the lower end, 6 k_B·T_max (the project owner, 2026-12-12 and
-# 2026-12-13): two equal-mass parabolic bands at 6 k_B·T lose under 2 % of S at η ≥ 0 (degenerate
-# samples, where SKB is used), but 7 % at η = −1, 25 % with a minority band four times heavier,
-# and all of S at η = −3, midgap (physics reviews, PRs 376 and 386). A lightly doped sample at
-# 6–10 k_B·T_max is therefore not flagged although carriers across the gap can matter; the data
-# check `data_suggest_bipolar` covers part of that case. At 10 k_B·T every n-PbTe/PbSe fit held
-# at a literature gap of 0.30–0.36 eV was flagged. It is a rough guide: the real minority gap can
-# also differ from E_K. The Kane dispersion itself has no such limit, so the bounds of E_K stay a
-# search range.
+# about 600 K). The flag uses the lower end, 6 k_B·T_max: two equal-mass parabolic bands at
+# 6 k_B·T lose under 2 % of S at η ≥ 0 (degenerate samples, where SKB is used), but 7 % at
+# η = −1, 25 % with a minority band four times heavier, and all of S at η = −3, midgap. A lightly
+# doped sample at 6–10 k_B·T_max is therefore not flagged although carriers across the gap can
+# matter; the data check `data_suggest_bipolar` covers part of that case. At 10 k_B·T every
+# n-PbTe/PbSe fit held at a literature gap of 0.30–0.36 eV was flagged. It is a rough guide: the
+# real minority gap can also differ from E_K. The Kane dispersion itself has no such limit, so
+# the bounds of E_K stay a search range.
 BIPOLAR_GAP_THERMAL_ENERGIES = 6.0
 GAP_BELOW_BIPOLAR_LIMIT = "kane_gap_below_bipolar_limit"
 # The same, where the fit set E_K: a lower E_K steepens S(T) and r_H(T), so a free gap can
 # take up a mass or gap that rises with temperature, which the model holds fixed, and the fitted
-# value need not be the real gap (blind PbTe test, 2026-12-12: a free E_K fell to 0.02–0.17 eV
-# against about 0.3 eV in the literature). It cannot take up carriers across the gap, which
-# flatten S and lower ρ and |R_H| (physics review, PR 381).
+# value need not be the real gap (in a blind PbTe test a free E_K fell to 0.02–0.17 eV against
+# about 0.3 eV in the literature). It cannot take up carriers across the gap, which flatten S
+# and lower ρ and |R_H|.
 GAP_FITTED_BELOW_BIPOLAR_LIMIT = "kane_gap_fitted_below_bipolar_limit"
 _MODES: dict[str, tuple[str, tuple[Quantity, ...]]] = {
     "skb_s": ("spb_s", ("seebeck",)),
@@ -161,8 +149,8 @@ def gap_below_bipolar_limit(gap_ev: float, max_temperature_k: float) -> bool:
 
 # With acoustic phonons alone the nondegenerate Kane Hall factor grows with ε = k_BT/E_K, about
 # linearly near 2 and as 3.2ε² for ε ≫ 1 (Ravich (A.5); Askerov (15.4)), and passes 2 at
-# E_K ≈ 4.5 k_BT, inside the 6 k_BT
-# cautions. It is the model's exact value, not clipped: clipping would break R_H's tie to S and σ.
+# E_K ≈ 4.5 k_BT, inside the 6 k_BT cautions. It is the model's exact value, not clipped:
+# clipping would break R_H's tie to S and σ.
 _HALL_FACTOR_NOTE = (
     "With acoustic phonons alone the Kane band's Hall factor also grows with k_B·T/E_K and "
     "passes 2 below about 4.5 k_B·T. That comes from the few carriers near the band edge, where "
@@ -214,7 +202,6 @@ def with_fitted_gap(issues: tuple[str, ...], fitted: bool) -> tuple[str, ...]:
 
 
 def _parameters(spb_mode: FitMode) -> tuple[ParameterSpec, ...]:
-    """SPB's acoustic parameters, with their units, scales and bounds, and the Kane gap."""
     specs = []
     for spec in spb_mode.parameters:
         if "acPh" not in spec.scattering:
@@ -302,7 +289,6 @@ class SkbModel:
         band_structure: BandStructure | None,
         quantities: tuple[Quantity, ...],
     ) -> dict[Quantity, np.ndarray]:
-        """The measured quantities at the given temperatures, from one forward calculation."""
         del band_structure
         fit_mode = self._mode(fit_mode_id, scattering)
         unknown = [q for q in quantities if q not in fit_mode.quantities]
@@ -341,9 +327,6 @@ class SkbModel:
         )
 
     def fit(self, request: FitRequest, on_iteration: IterationCallback | None = None) -> FitResult:
-        """One fit on fit-engine-v1; `on_iteration` hears of iterations as `EngineFit.run` says.
-        `band_parameters_from` "seebeck" fits S + ρ (+ R_H) in two steps
-        (`two_step_fit.fit_in_two_steps`)."""
         if request.band_parameters_from == "nested":
             from seeband_core.nested_band_fit import NESTED_REFUSAL
 
@@ -371,43 +354,14 @@ class SkbModel:
         on_iteration: IterationCallback | None = None,
         step: StepOptions = WHOLE_FIT,
     ) -> FitResult:
-        """One fit, or one step of a two-step fit as `step` says (`two_step_fit.StepOptions`)."""
         if request.algorithm != ALGORITHM:
             raise ValueError("The single Kane band fits with fit-engine-v1 only")
         fit_mode = self._mode(request.fit_mode, request.scattering)
         declared = {spec.name: spec for spec in fit_mode.parameters}
         start = dict(request.start)
-        missing = [name for name in declared if name not in start]
-        if missing:
-            raise ValueError(f"Start values are missing for {missing}")
-        unknown = [name for name in start if name not in declared]
-        if unknown:
-            raise ValueError(f"Fit mode {fit_mode.id} has no parameters {unknown}")
-        fitted = [name for name, spec in declared.items() if spec.role == "fitted"]
-        not_fitted = sorted(set(request.held) - set(fitted))
-        if not_fitted:
-            raise ValueError(f"Fit mode {fit_mode.id} does not fit parameters {not_fitted}")
-        free = [name for name in fitted if name not in request.held]
-        if not free:
-            raise ValueError("Every fitted parameter is held")
-        for name in request.bounds:
-            if name not in fitted:
-                raise ValueError(f"Fit mode {fit_mode.id} does not fit a parameter {name}")
+        free = _free_names(request, fit_mode.id, declared, start)
         kane_band.check_parameters(start["band_mass"], start["fermi_energy"], start[GAP])
-        bounds: dict[str, Bounds] = {}
-        for name in free:
-            limits = request.bounds.get(name, declared[name].fit_bounds)
-            if limits is None:
-                raise ValueError(f"Choose fit bounds for {name}")
-            if not (isfinite(limits.lower) and isfinite(limits.upper)):
-                raise ValueError(f"The bounds of {name} must be finite")
-            if not limits.lower < limits.upper:
-                raise ValueError(f"The lower bound of {name} must be below its upper bound")
-            if not limits.lower <= start[name] <= limits.upper:
-                raise ValueError(f"The start value of {name} must lie within its bounds")
-            bounds[name] = _on_branch(name, limits, start)
-        if "A" in bounds and bounds["A"].lower <= 0 or GAP in bounds and bounds[GAP].lower <= 0:
-            raise ValueError("Use positive bounds for A and the Kane gap")
+        bounds = _free_bounds(request, declared, free, start)
         for quantity in fit_mode.quantities:
             if quantity not in request.measurements:
                 raise ValueError(f"Fit mode {fit_mode.id} needs {quantity} measurements")
@@ -426,6 +380,55 @@ class SkbModel:
             return fit.run(on_iteration)
         except CallbackFailed as failed:
             raise failed.error from None
+
+
+def _free_names(
+    request: FitRequest,
+    fit_mode_id: str,
+    declared: Mapping[str, ParameterSpec],
+    start: Mapping[str, float],
+) -> list[str]:
+    """The fitted parameters the request does not hold, after checking its names."""
+    missing = [name for name in declared if name not in start]
+    if missing:
+        raise ValueError(f"Start values are missing for {missing}")
+    unknown = [name for name in start if name not in declared]
+    if unknown:
+        raise ValueError(f"Fit mode {fit_mode_id} has no parameters {unknown}")
+    fitted = [name for name, spec in declared.items() if spec.role == "fitted"]
+    not_fitted = sorted(set(request.held) - set(fitted))
+    if not_fitted:
+        raise ValueError(f"Fit mode {fit_mode_id} does not fit parameters {not_fitted}")
+    free = [name for name in fitted if name not in request.held]
+    if not free:
+        raise ValueError("Every fitted parameter is held")
+    for name in request.bounds:
+        if name not in fitted:
+            raise ValueError(f"Fit mode {fit_mode_id} does not fit a parameter {name}")
+    return free
+
+
+def _free_bounds(
+    request: FitRequest,
+    declared: Mapping[str, ParameterSpec],
+    free: list[str],
+    start: Mapping[str, float],
+) -> dict[str, Bounds]:
+    bounds: dict[str, Bounds] = {}
+    for name in free:
+        limits = request.bounds.get(name, declared[name].fit_bounds)
+        if limits is None:
+            raise ValueError(f"Choose fit bounds for {name}")
+        if not (isfinite(limits.lower) and isfinite(limits.upper)):
+            raise ValueError(f"The bounds of {name} must be finite")
+        if not limits.lower < limits.upper:
+            raise ValueError(f"The lower bound of {name} must be below its upper bound")
+        if not limits.lower <= start[name] <= limits.upper:
+            raise ValueError(f"The start value of {name} must lie within its bounds")
+        bounds[name] = _on_branch(name, limits, start)
+    if "A" in bounds and bounds["A"].lower <= 0 or GAP in bounds and bounds[GAP].lower <= 0:
+        raise ValueError("Use positive bounds for A and the Kane gap")
+    return bounds
 
 
 def _on_branch(name: str, limits: Bounds, start: Mapping[str, float]) -> Bounds:
@@ -489,8 +492,6 @@ def _select(
 
 
 class _SkbEngineFit(EngineFit):
-    """SKB as a `fit_engine.FitProblem`; `EngineFit` makes the result."""
-
     energies = ("fermi_energy",)
     single_band = True
     # μ(T) is solved to 1e-13 in ln n and the quadrature is exact to about 1e-12.

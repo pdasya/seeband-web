@@ -1,6 +1,7 @@
-import type { components } from "@seeband/api-client";
 import { expect, test } from "@playwright/test";
-import { chart, show } from "./support/fitScreen";
+import type { components } from "@seeband/api-client";
+
+import { chart, show } from "./support/fit-screen";
 
 test.skip(!process.env.SEEBAND_API_TARGET, "Requires the real calculation API");
 
@@ -20,10 +21,13 @@ test("an intrinsic DPB keeps current S, resistivity and Hall points when its low
   await edit("Eg", "0,25");
   const measuredResponse = () =>
     page.waitForResponse((response) => {
-      if (!response.url().endsWith("/api/calc")) return false;
+      if (!response.url().endsWith("/api/calc")) {
+        return false;
+      }
       const request = response
         .request()
         .postDataJSON() as components["schemas"]["CalcRequest"];
+
       return !request.kind && !!request.measurements?.hall;
     });
   const healthyResponse = measuredResponse();
@@ -68,7 +72,10 @@ test("an intrinsic DPB keeps current S, resistivity and Hall points when its low
   ] as const) {
     await show(page, tab);
     const values = next.curves[name];
-    if (!values) throw new Error("Missing API curve: " + name);
+
+    if (!values) {
+      throw new Error("Missing API curve: " + name);
+    }
     const graph = chart(page).locator(".js-plotly-plot");
     await expect
       .poll(() =>
@@ -76,6 +83,7 @@ test("an intrinsic DPB keeps current S, resistivity and Hall points when its low
           const plot = element as HTMLElement & {
             data?: { name?: string; y?: (number | null)[] }[];
           };
+
           return plot.data?.find((trace) => trace.name === "Model")?.y;
         }),
       )

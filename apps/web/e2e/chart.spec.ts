@@ -1,9 +1,9 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 const FIXTURE = "/e2e/chart-fixture.html";
 const POINTS = 9;
 
-async function openChart(page: Page) {
+const openChart = async (page: Page) => {
   const problems: string[] = [];
   page.on("pageerror", (error) => problems.push(error.message));
   page.on("console", (message) => {
@@ -17,8 +17,9 @@ async function openChart(page: Page) {
   });
   await page.goto(FIXTURE);
   await expect(page.locator(".main-svg").first()).toBeVisible();
+
   return problems;
-}
+};
 
 // The curves are the traces with a line; the points, markers only, come before them. The fit range
 // of 100 to 700 K splits each curve in two: its faded part beyond the range, then the fitted part.
@@ -43,6 +44,7 @@ test("draws curves, hollow markers, shading, a reference line and axes", async (
   const look = await points.evaluateAll((elements) =>
     elements.map((element) => {
       const style = getComputedStyle(element);
+
       return { fill: style.fill, stroke: style.stroke };
     }),
   );
@@ -92,6 +94,7 @@ test("beyond the fit range a curve is thinner and faded, in its own colour", asy
   const look = (index: number) =>
     curveTrace(page, index).evaluate((element) => {
       const line = element.querySelector("path.js-line");
+
       return {
         opacity: getComputedStyle(element).opacity,
         width: line === null ? null : getComputedStyle(line).strokeWidth,
@@ -119,6 +122,7 @@ test("the second curve is dashed, with its own colour", async ({ page }) => {
     .first()
     .evaluate((element) => {
       const style = getComputedStyle(element);
+
       return { dash: style.strokeDasharray, stroke: style.stroke };
     });
 
@@ -191,6 +195,9 @@ test("the chart follows the width of its container", async ({ page }) => {
     .toBe(true);
 });
 
+// The library, as built or as Vite prebundles it (plotly__js-…), not the app's load-plotly module.
+const PLOTLY_LIBRARY = /plotly(\.|__)js-basic-dist-min/;
+
 test("an empty state downloads no Plotly", async ({ page }) => {
   const requests: string[] = [];
   page.on("request", (request) => requests.push(request.url()));
@@ -199,11 +206,11 @@ test("an empty state downloads no Plotly", async ({ page }) => {
 
   await expect(page.getByText("No data yet")).toBeVisible();
   await expect(page.locator(".main-svg")).toHaveCount(0);
-  expect(requests.filter((url) => url.includes("plotly"))).toEqual([]);
+  expect(requests.filter((url) => PLOTLY_LIBRARY.test(url))).toEqual([]);
 });
 
 test("a failed download says so, and draws nothing", async ({ page }) => {
-  await page.route(/plotly/, (route) => route.abort());
+  await page.route(PLOTLY_LIBRARY, (route) => route.abort());
 
   await page.goto(FIXTURE);
 
@@ -222,7 +229,7 @@ test("ticks with decimals show a comma", async ({ page }) => {
   await openChart(page);
 
   await page.evaluate(async () => {
-    const path = "/src/charts/loadPlotly.ts";
+    const path = "/src/shared/ui/transport-chart/load-plotly.ts";
     const { loadPlotly } = (await import(/* @vite-ignore */ path)) as {
       loadPlotly: () => Promise<{
         relayout: (element: Element, update: object) => Promise<unknown>;
@@ -230,6 +237,7 @@ test("ticks with decimals show a comma", async ({ page }) => {
     };
     const plotly = await loadPlotly();
     const element = document.querySelector(".js-plotly-plot");
+
     if (element !== null) {
       await plotly.relayout(element, {
         "yaxis.range": [0, 0.5],
